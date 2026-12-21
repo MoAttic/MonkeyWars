@@ -120,7 +120,7 @@ if(BUILD_TESTING AND TARGET n64compat AND TARGET rw_com_config AND TARGET shimmy
         code/ui/ui_options_sound.c code/ui/binding_menu.c code/client/in_bindings.c code/client/in_bindcmd.c
         code/client/cl_resolution.c code/client/cl_framerate.c code/client/cl_update_check.c
         code/client/cl_update_http.c code/client/cl_quick_match.c code/debug/dbg_host_boot_off.c
-        code/sys/n64/runner/runner_off.c)
+        code/client/cl_runner_off.c)
     foreach(target test_settings_host test_settings_persistence test_settings_relaunch)
         if(NOT TARGET ${target})
             string(REGEX REPLACE "^test_" "" scenario "${target}")

@@ -664,13 +664,13 @@ function(rage_game target install)
         rage_release_lto(${target})
     endif()
     # The frame loop's test rig and the function replay of the debug flavour (dbg_public.h), or their empty stand-ins. The
-    # runner variant's rig is the scenario runner itself (code/sys/n64/runner/runner.h), with no function replay.
+    # runner variant's rig is the scenario runner itself (code/client/cl_runner.h), with no function replay.
     if("RUNNER" IN_LIST ARGN)
-        set(runner_dir "${PROJECT_SOURCE_DIR}/code/sys/n64/runner")
-        target_sources(${target} PRIVATE "${runner_dir}/runner.c" "${runner_dir}/runner_catalog.c"
-            "${runner_dir}/runner_script.c" "${runner_dir}/runner_stats.c" "${decomp_adapter}/replay_boot_off.c")
+        set(runner_dir "${PROJECT_SOURCE_DIR}/code/client")
+        target_sources(${target} PRIVATE "${runner_dir}/cl_runner.c" "${runner_dir}/cl_runner_catalog.c"
+            "${runner_dir}/cl_runner_script.c" "${runner_dir}/cl_runner_stats.c" "${decomp_adapter}/replay_boot_off.c")
         # What the renderer drew last and the size of its target, for the runner's report.
-        target_sources(${target} PRIVATE "${runner_dir}/runner_render.c")
+        target_sources(${target} PRIVATE "${runner_dir}/cl_runner_render.c")
         if(WIN32)
             target_link_libraries(${target} PRIVATE psapi)
         endif()
@@ -681,7 +681,7 @@ function(rage_game target install)
         target_sources(${target} PRIVATE "${decomp_adapter}/frame_rig_off.c" "${decomp_adapter}/replay_boot_off.c")
     endif()
     if(NOT "RUNNER" IN_LIST ARGN)
-        target_sources(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code/sys/n64/runner/runner_off.c")
+        target_sources(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code/client/cl_runner_off.c")
     endif()
     target_sources(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code/client/cl_resolution.c"
         "${PROJECT_SOURCE_DIR}/code/client/cl_update_check.c" "${PROJECT_SOURCE_DIR}/code/client/cl_update_http.c")
@@ -945,7 +945,7 @@ if(RAGE_INSTALL_TEST)
     rage_game(ragewars_install_test rage_install_test)
 endif()
 if(BUILD_TESTING AND NOT ANDROID)
-    # The same game driven by the scenario runner (code/sys/n64/runner): attract demos, split screen matches and menu
+    # The same game driven by the scenario runner (code/client): attract demos, split screen matches and menu
     # walks on scripted pads, with frame times. Never installed or packaged.
     rage_game(ragewars_runner rage_install RUNNER)
 endif()

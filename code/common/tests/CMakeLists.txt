@@ -85,7 +85,7 @@ if(TARGET rw_simloop)
 endif()
 # The match seed, the console commands over it, and the runner's console scenarios checked against those commands.
 find_package(Threads REQUIRED)
-add_executable(com_test_matchspec test_matchspec.c "${PROJECT_SOURCE_DIR}/code/sys/n64/runner/runner_catalog.c"
+add_executable(com_test_matchspec test_matchspec.c "${PROJECT_SOURCE_DIR}/code/client/cl_runner_catalog.c"
     "${PROJECT_SOURCE_DIR}/code/client/cl_match_bridge.c")
 target_link_libraries(com_test_matchspec PRIVATE rw_common Threads::Threads)
 target_include_directories(com_test_matchspec PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/code/sys/n64"

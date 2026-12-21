@@ -1,13 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The scenario runner's pure parts (code/sys/n64/runner): the catalog against the cartridge's demo tables, the frame time
+/* The scenario runner's pure parts (code/client): the catalog against the cartridge's demo tables, the frame time
  * statistics and the floor policy, and the script player against a fake game that shows the screens a script waits on.
  *   test_runner <fps-floors.txt> <default scenario id>...
  * The ids are the ones tests/e2e/runner/CMakeLists.txt runs: they must be exactly the catalog's default set, and the policy
  * must hold a floor for each gated one. */
-#include "runner_catalog.h"
+#include "cl_runner_catalog.h"
 #include "../../../code/client/cl_match_bridge.h"
-#include "runner_script.h"
-#include "runner_stats.h"
+#include "cl_runner_script.h"
+#include "cl_runner_stats.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>

@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The scenario runner (code/sys/n64/runner). The unit test needs no game. With RAGE_DECOMP_ROM set, every scenario of the
+# The scenario runner (code/client). The unit test needs no game. With RAGE_DECOMP_ROM set, every scenario of the
 # default set runs on the runner variant of the game, one at a time (frame times are only honest on an idle host), then
 # the summary reads their reports: ctest -L runner, or with the rest of the game image checks, ctest -L image.
 # The three test layers: unit (every build, each test within 100 ms), slice (these default scenarios: ctest -L slice) and
 # permutation (the combination matrix below: ctest -L permutation, narrowed by -R, such as -R match-2p-hopeless).
-set(runner_dir "${PROJECT_SOURCE_DIR}/code/sys/n64/runner")
+set(runner_dir "${PROJECT_SOURCE_DIR}/code/client")
 set(runner_floors "${CMAKE_CURRENT_SOURCE_DIR}/fps-floors.txt")
 # The catalog's default set in its own order; test_runner fails when the two differ.
 set(runner_default_scenarios
@@ -47,8 +47,8 @@ set(runner_aspect_views ultrawide:2560x1080 superwide:5120x1440 four-three:1024x
     tiny:320x240)
 set(runner_resolution_views fullhd:1920x1080 qhd:2560x1440 uhd4k:3840x2160 uhd8k:7680x4320)
 set(runner_view_scenarios menus split-2p-hopeless)
-add_executable(test_runner test_runner.c "${runner_dir}/runner_catalog.c" "${runner_dir}/runner_script.c"
-    "${runner_dir}/runner_stats.c" "${PROJECT_SOURCE_DIR}/code/qcommon/com_matchspec.c"
+add_executable(test_runner test_runner.c "${runner_dir}/cl_runner_catalog.c" "${runner_dir}/cl_runner_script.c"
+    "${runner_dir}/cl_runner_stats.c" "${PROJECT_SOURCE_DIR}/code/qcommon/com_matchspec.c"
     "${PROJECT_SOURCE_DIR}/code/client/cl_match_bridge.c")
 target_include_directories(test_runner PRIVATE "${runner_dir}" "${PROJECT_SOURCE_DIR}/code/sys/n64")
 find_package(Threads REQUIRED)

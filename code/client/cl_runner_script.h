@@ -3,7 +3,7 @@
  * advances the scenario's steps and fills the four pads. Pure, so a unit test plays a script against a fake game. */
 #ifndef RAGE_RUNNER_SCRIPT_H
 #define RAGE_RUNNER_SCRIPT_H
-#include "runner_catalog.h"
+#include "cl_runner_catalog.h"
 #include <stddef.h>
 #include <stdint.h>
 

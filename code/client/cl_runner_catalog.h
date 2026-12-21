@@ -4,8 +4,8 @@
  * rather than on a count of frames. Pure data and lookups, so a unit test reads it without the game. */
 #ifndef RAGE_RUNNER_CATALOG_H
 #define RAGE_RUNNER_CATALOG_H
-#include "../../../game/include/PORT/RUNNER_MATCH.H"
-#include "../../../qcommon/com_matchspec.h"
+#include "../game/include/PORT/RUNNER_MATCH.H"
+#include "../qcommon/com_matchspec.h"
 #include <stddef.h>
 #include <stdint.h>
 

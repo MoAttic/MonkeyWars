@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The scenario runner in every program but the runner variant (runner.h): no option is read, no match is asked for,
+/* The scenario runner in every program but the runner variant (cl_runner.h): no option is read, no match is asked for,
  * and the game's status is the program's. The frame loop's rig is frame_rig_off.c or the debug flavour's frame_rig.c. */
-#include "runner.h"
-#include "../../../game/include/PORT/RUNNER_MATCH.H"
+#include "cl_runner.h"
+#include "../game/include/PORT/RUNNER_MATCH.H"
 
 int RageRunner_Boot(int *argc, char ***argv)
 {

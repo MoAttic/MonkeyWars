@@ -18,7 +18,7 @@
 #include "../../client/cl_quick_match_cvars.h"
 #include "../../qcommon/pack_mods.h"
 #include "../../debug/dbg_host_boot.h"
-#include "runner/runner.h"
+#include "client/cl_runner.h"
 #include "ui/console.h"
 #include "../../client/cl_match_bridge.h"
 #include "client/in_bindcmd.h"
@@ -880,7 +880,7 @@ int main(int argc, char **argv) {
     Com_RunLine runline;
     char error[COM_COMMAND_TEXT];
     RageDebug_Boot();
-    /* The runner variant reads its scenario options here and adds its settings to the run line (runner/runner.h). */
+    /* The runner variant reads its scenario options here and adds its settings to the run line (client/cl_runner.h). */
     const int runner = RageRunner_Boot(&argc, &argv);
     if (runner >= 0)
         return runner;

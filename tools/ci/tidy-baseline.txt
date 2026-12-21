@@ -275,10 +275,10 @@ code/renderer/tests/test_r_sky.c 25
 code/renderer/tests/test_r_trials_present.c 1
 code/sys/audio_dsp.h 5
 code/sys/@/game_entry.c 105
-code/sys/@/runner/runner.c 86
-code/sys/@/runner/runner_catalog.c 4
-code/sys/@/runner/runner_script.c 23
-code/sys/@/runner/runner_stats.c 11
+code/client/cl_runner.c 86
+code/client/cl_runner_catalog.c 4
+code/client/cl_runner_script.c 23
+code/client/cl_runner_stats.c 11
 code/sys/@/sched_glue.c 5
 code/sys/sys_audio.c 4
 code/sys/sys_core.c 1

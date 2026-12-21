@@ -1,15 +1,15 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The scenario runner (runner.h). Three threads meet here, each through its own seam:
+/* The scenario runner (cl_runner.h). Three threads meet here, each through its own seam:
  *   the game thread polls the pads (IN_ContSetInput) and asks for a match (Runner_*, PORT/RUNNER_MATCH.H);
  *   the window thread presents pictures and runs the frame loop's rig calls (frame_rig.h), which time every picture;
  *   the runner's state crosses between them in atomics, and the report is written on the window thread once the script
  *   ended, after the last picture of the measured window was counted. */
-#include "runner.h"
-#include "runner_catalog.h"
-#include "runner_script.h"
-#include "runner_stats.h"
-#include "runner_render.h"
-#include "runner_rig.h"
+#include "cl_runner.h"
+#include "cl_runner_catalog.h"
+#include "cl_runner_script.h"
+#include "cl_runner_stats.h"
+#include "cl_runner_render.h"
+#include "cl_runner_rig.h"
 #include "input/in_cont.h"
 #include "ui/ui_menu.h"
 #include "ui/screens.h"
@@ -43,7 +43,7 @@ static struct {
     unsigned boss_kinds;
     int boss_control[RUNNER_BOSS_KINDS], boss_shield[RUNNER_BOSS_KINDS], boss_count[RUNNER_BOSS_KINDS];
     int match_was_running, match_level;
-    /* The renderer's diagnostics (runner_render.h) summed over the measured window, and the game frames at both ends of it. */
+    /* The renderer's diagnostics (cl_runner_render.h) summed over the measured window, and the game frames at both ends of it. */
     RunnerRenderTotals render_totals;
     int window_began, window_ended;
     unsigned long long frames_begin, frames_end;
@@ -75,7 +75,7 @@ static float cpu_series_storage[FRAME_CAPACITY], gpu_series_storage[FRAME_CAPACI
 static uint32_t frame_storage[FRAME_CAPACITY];
 static double process_cpu_ms(void);
 
-/* ---- the renderer's diagnostics (runner_render.h) */
+/* ---- the renderer's diagnostics (cl_runner_render.h) */
 
 static RunnerRenderHooks render_hooks;
 
@@ -630,7 +630,7 @@ static void write_report(void)
     fputs(", \"gpu\": ", f);
     runner_json_series(f, &run.gpu_series);
     fputc('}', f);
-    /* What the renderer drew over the measured window (runner_render.h), summed over the pictures shown. All zero,
+    /* What the renderer drew over the measured window (cl_runner_render.h), summed over the pictures shown. All zero,
      * with available 0, in a run that has no renderer installed. */
     fprintf(f, ",\n \"render\": {\"available\": %d, \"pictures\": %llu, \"items\": %llu, \"fills\": %llu, "
                "\"texrects\": %llu, \"draws\": %llu, \"passes\": %llu, "

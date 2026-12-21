@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The frame loop's rig calls the runner implements (the runner variant's stand-in for shim/boot/frame_rig.c), and the
- * frame loop's own functions it reads. Declared here with the runner's own types only, so runner.c includes no
+ * frame loop's own functions it reads. Declared here with the runner's own types only, so cl_runner.c includes no
  * renderer header. The signatures are the loop's: frame.c calls these by name. */
 #ifndef RAGE_RUNNER_RIG_H
 #define RAGE_RUNNER_RIG_H
@@ -11,7 +11,7 @@
 /* The presented image scaled to width x height (caller frees), NULL when never rendered. shown: the window's picture. */
 uint32_t *n64c_frame_read_presented(u32 width, u32 height, int quiet, int shown);
 
-/* ---- called by the loop, defined by runner.c */
+/* ---- called by the loop, defined by cl_runner.c */
 int n64c_frame_rig_speed(u32 *speed);
 void n64c_frame_rig_unlock(PresentationSettings *presentation);
 void n64c_frame_rig_live_open(void);

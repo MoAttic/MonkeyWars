@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "runner_catalog.h"
+#include "cl_runner_catalog.h"
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>

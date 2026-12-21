@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Layer 1: the deterministic match seed (com_matchspec.h) and the console commands over it. Pure data, no game, no disk. */
 #include "qcommon/com_matchspec.h"
-#include "sys/n64/runner/runner_catalog.h"
+#include "client/cl_runner_catalog.h"
 #include "client/cl_match_bridge.h"
 #include "sys/sys_public.h"
 #include "test_check.h"

@@ -34,7 +34,7 @@ add_executable(test_binding_menu ${binding_menu_sources}
     "${binding_root}/code/client/cl_framerate.c"
     "${binding_root}/code/client/cl_quick_match.c"
     "${binding_root}/code/debug/dbg_host_boot_off.c"
-    "${binding_root}/code/sys/n64/runner/runner_off.c")
+    "${binding_root}/code/client/cl_runner_off.c")
 target_include_directories(test_binding_menu PRIVATE "${binding_root}" "${binding_root}/code" "${binding_root}/shim"
     "${binding_root}/shim/boot")
 target_link_libraries(test_binding_menu PRIVATE SDL3::Headers Threads::Threads)

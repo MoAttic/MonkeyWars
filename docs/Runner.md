@@ -1,8 +1,8 @@
 # Scenario runner
 
 The scenario runner plays the game on four scripted pads and measures its frame times. It lives in
-`code/sys/n64/runner` and builds into `ragewars_runner`, a test variant of the game that is never installed or
-packaged. Every other program links `runner_off.c`, so a shipped game reads no runner option and starts no match on
+`code/client` and builds into `ragewars_runner`, a test variant of the game that is never installed or
+packaged. Every other program links `cl_runner_off.c`, so a shipped game reads no runner option and starts no match on
 its own.
 
 ## Running it
@@ -35,7 +35,7 @@ Other commands:
 - `--runner-catalog` prints the demo and scenario catalog as JSON.
 - `--runner-summary <dir>` reads every `<scenario>.json` of a folder into one table and `summary.json`.
 - `--runner-steps "<words>"` replaces a scenario's script with steps written as words, to explore a screen or
-  author a new script without a rebuild. The words are listed in `runner_script.h`.
+  author a new script without a rebuild. The words are listed in `cl_runner_script.h`.
   `mark` keeps the game's screen size and `same` fails unless the size is the marked one again.
 - The run logs every change of the game's screen size. Scenario `pause-4p` uses `mark` and `same` to catch a video
   mode that leaks past the tabbed options.
@@ -64,7 +64,7 @@ Other commands:
   them and the commands per task. A draw that moves to native submission lowers the commands per task of its screens.
 - The report's `render` entry sums what the renderer drew over the measured window, from the diagnostics of each
   picture shown: items, fills, texture rectangles, draws, passes, the guest commands it left alone (`foreign`) and the
-  draws it skipped. It is read only through the runner's render hooks (`runner_render.h`), which a run with
+  draws it skipped. It is read only through the runner's render hooks (`cl_runner_render.h`), which a run with
   the native shadow switch installs, so a run without them reports `"available": 0` and the GPU frame series stays zero.
 - `r_renderScale` applies to every 3D view the same way: at a scale other than native each view, alone or in a split
   screen, is drawn into the world target at that scale, sealed there and filtered back over its own clip. A single

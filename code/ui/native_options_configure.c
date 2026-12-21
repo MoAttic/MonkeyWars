@@ -313,8 +313,38 @@ static int configure_measure_panel_width(const OptText *sample_cap, const OptTex
  * The second selector hides its arrows when 0 or 1 device is assigned and shows both arrows when more than 1 is assigned.
  * Label plus value rows are justified (label left, value right); 0 to 100 percent options render as bar fill sliders
  * with the smaller menu font centered inside the bar in an inverse shade. */
+/* The tab of the player the page shows: a guest page turns its widgets, a host page's scene is built again by
+ * configure_show. */
+static void configure_tab(OptLive *live)
+{
+    if (live->host) live->sections.current = s_configure.player;
+    else show_section(&live->sections, s_configure.player);
+}
+
+/* A host page: the words of each row are the page's own and the scene reads them. */
+static void configure_show_host(OptLive *live)
+{
+    char dev_name[CONFIGURE_TEXT];
+    if (s_configure.device_count > 0)
+        assign_name(dev_name, sizeof dev_name, s_configure.devices[s_configure.device_index].name, NULL);
+    else
+        snprintf(dev_name, sizeof dev_name, "NO DEVICE ASSIGNED");
+    snprintf(s_configure.text[CONFIGURE_DEVICE_ROW], CONFIGURE_TEXT, "%s", dev_name);
+    int count = 0;
+    const ConfigureItem *items = configure_active_items(&count);
+    for (int slot = 0; slot < count && slot < CONFIGURE_MAX_SLOTS; ++slot) {
+        const int value = *configure_field_ptr(&s_configure.store, s_configure.pad_id, &items[slot], 0);
+        configure_format(s_configure.text[CONFIGURE_SLOT_FIRST + slot], CONFIGURE_TEXT, &items[slot], value);
+    }
+    host_refresh(live);
+}
+
 static void configure_show(OptLive *live)
 {
+    if (live->host) {
+        configure_show_host(live);
+        return;
+    }
     OptRoot *root = live->root;
     OptNode *panel = find(opt_child(&root->node), live->look->panel);
     if (!panel) abort();
@@ -442,7 +472,7 @@ static void configure_build(OptLive *live)
     s_configure.chosen_id[0] = 0;
     memset(s_configure.text, 0, sizeof s_configure.text);
     configure_read();
-    show_section(&live->sections, s_configure.player);
+    configure_tab(live);
     configure_show(live);
     In_NativeControlPulse(s_configure.player + 1);
 }
@@ -454,7 +484,7 @@ static void configure_player_changed(OptLive *live, int player)
     NativeControlOptions_SetSelectedPlayer(player);
     In_NativeControlPulse(player + 1);
     configure_read();
-    show_section(&live->sections, s_configure.player);
+    configure_tab(live);
     configure_show(live);
 }
 
@@ -485,7 +515,7 @@ static int configure_edit(OptLive *live, int row, int event)
             snprintf(s_configure.pad_id, sizeof s_configure.pad_id, "%.*s", N64C_CTL_ID_MAX - 1, s_configure.chosen_id);
         else
             s_configure.pad_id[0] = 0;
-        show_section(&live->sections, s_configure.player);
+        configure_tab(live);
         configure_show(live);
         return 1;
     }
@@ -566,7 +596,7 @@ static int configure_hook_settling(void)
 static void configure_direction(OptLive *live, s32 event, s32 press)
 {
     if (press != 1 || (event != EVENT_LEFT && event != EVENT_RIGHT)) return;
-    const int row = Menu_GetFocusedElementId() - OPT_ROW_ID;
+    const int row = page_focused_id(live) - OPT_ROW_ID;
     if (configure_edit(live, row, event)) {
         MarkMenuEventHandled();
         SoundElement_PlayFlatSound(3713);
@@ -591,17 +621,53 @@ static void configure_frame(OptLive *live)
         if (answer == N64C_ASK_REFUSED)
             fprintf(stderr, "boot-options: page configure refused: %s\n", error);
         In_NativeControlSettingsNow(&s_configure.store);
-        if (configure_refresh_devices()) show_section(&live->sections, s_configure.player);
+        if (configure_refresh_devices()) configure_tab(live);
         configure_show(live);
         if (s_configure.slide_want) {
             s_configure.slide_want = 0;
             configure_slide_apply(live, s_configure.slide_slot, s_configure.slide_value);
         }
     } else if (configure_refresh_devices()) {
-        show_section(&live->sections, s_configure.player);
+        configure_tab(live);
         configure_show(live);
     }
     In_NativeControlPulse(s_configure.player + 1);
+}
+
+/* What a host row of this page is now: the device selector's words, and a slot's caption, value and kind. */
+static int configure_host_row(const OptPage *page, OptLive *live, int row, HostRow *out)
+{
+    (void)page;
+    (void)live;
+    if (row == CONFIGURE_DEVICE_ROW) {
+        out->value = s_configure.text[row];
+        return 1;
+    }
+    int count = 0;
+    const ConfigureItem *items = configure_active_items(&count);
+    const int slot = row - CONFIGURE_SLOT_FIRST;
+    if (slot < 0 || slot >= count) return 0;
+    out->caption = items[slot].caption;
+    out->value = s_configure.text[row];
+    if (configure_is_percent_bar(&items[slot])) {
+        const int level = *configure_field_ptr(&s_configure.store, s_configure.pad_id, &items[slot], 0);
+        out->kind = MWUI_SLIDER;
+        out->level = (float)(level < 0 ? 0 : level > 100 ? 100 : level) / 100.0f;
+    }
+    return 1;
+}
+
+/* A bar of the page set by the pointer to a level, 0 to 100, as the guest page's pointer did. */
+static void configure_host_slide(OptLive *live, int row, int level)
+{
+    const int slot = row - CONFIGURE_SLOT_FIRST;
+    if (s_configure.pending) {
+        s_configure.slide_want = 1;
+        s_configure.slide_slot = slot;
+        s_configure.slide_value = level;
+    } else {
+        configure_slide_apply(live, slot, level);
+    }
 }
 
 #endif /* CONFIGURE_RUNTIME */

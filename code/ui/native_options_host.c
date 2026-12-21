@@ -72,6 +72,11 @@ static const char *host_text(void *user, const char *key)
     if (!value && strncmp(key, "row.", 4) != 0) return NULL;
     const int i = atoi(key + 4);
     if (i < 0 || i >= page->row_count - 1) return NULL;
+    HostRow now = {0};
+    if (page->hooks && page->hooks->host_row && page->hooks->host_row(page, (OptLive *)live, i, &now)) {
+        const char *own = value ? now.value : now.caption;
+        if (own) return own;
+    }
     if (!value) return page->rows[i].caption;
     if (page->rows[i].kind == ROW_ASSIGN) return s_assign.text[i]; /* the page writes this value itself */
     if (page->rows[i].kind == ROW_SLIDER) return live->slider_text[i];
@@ -85,6 +90,10 @@ static float host_level(void *user, int id)
     const OptLive *live = user;
     const OptPage *page = live ? live->hs.page : NULL;
     const int i = id - OPT_ROW_ID;
+    HostRow now = {0};
+    if (page && i >= 0 && i < page->row_count - 1 && page->hooks && page->hooks->host_row &&
+        page->hooks->host_row(page, (OptLive *)live, i, &now) && now.kind == MWUI_SLIDER)
+        return now.level;
     if (!page || i < 0 || i >= page->row_count - 1 || page->rows[i].kind != ROW_SLIDER) return 0.0f;
     const int max = slider_max(&page->rows[i]);
     return max > 0 ? (float)live->slider_level[i] / (float)max : 0.0f;
@@ -198,7 +207,13 @@ static void host_view_build(const OptPage *page, OptLive *live)
                 out[n++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = live->hs.nkey[line]};
             }
         }
-        if (host_row_shown(page, live, i)) out[n++] = live->hs.rows[i];
+        if (host_row_shown(page, live, i)) {
+            out[n] = live->hs.rows[i];
+            HostRow now = {0};
+            if (page->hooks && page->hooks->host_row && page->hooks->host_row(page, live, i, &now) && now.kind)
+                out[n].kind = (MwuiKind)now.kind;
+            ++n;
+        }
     }
     live->hs.vroot[at] = live->hs.root;
     live->hs.vroot[at].children = out;
@@ -268,6 +283,17 @@ static void host_lower(OptLive *live)
         s_host.live = NULL;
     }
     live->host_down = false;
+}
+
+/* The page changed what its rows are (a device, a player): the tree is built again in the other buffer and the scene takes
+ * it, keeping the focus where it stood. */
+static void host_refresh(OptLive *live)
+{
+    if (!live->host || !live->hs.page) return;
+    const int focus = native_ui_scene_focus();
+    host_view_build(live->hs.page, live);
+    host_disabled_sync(live);
+    if (s_host.live == live) host_scene_up(live, focus ? focus : SECTION_ROW);
 }
 
 /* The rows the page greys are shown in the disabled color, each tick, in the tree now drawn: a flag the engine reads. */
@@ -350,8 +376,8 @@ static void host_adjust(const OptPage *page, OptLive *live, int id, int delta)
     }
     const int i = row_at(page, live->look, id);
     if (i < 0 || (live->disabled_rows & (1u << i)) || live->closing) return;
-    if (page->rows[i].kind == ROW_ASSIGN) { /* the assignment's own rows turn through the page's direction */
-        assign_direction(live, delta < 0 ? EVENT_LEFT : EVENT_RIGHT, 1);
+    if (page->rows[i].kind == ROW_ASSIGN) { /* a page's own rows turn through the page's direction */
+        if (page->hooks && page->hooks->direction) page->hooks->direction(live, delta < 0 ? EVENT_LEFT : EVENT_RIGHT, 1);
         return;
     }
     if (live->lists[i]) {
@@ -391,15 +417,21 @@ static void host_slide(const OptPage *page, OptLive *live, int action, float wx,
         const int id = native_ui_scene_hit_at(wx, wy);
         const int i = id ? row_at(page, live->look, id) : -1;
         float x0, x1;
-        if (i < 0 || page->rows[i].kind != ROW_SLIDER || !live->sliders[i] || (live->disabled_rows & (1u << i)) ||
-            !native_ui_scene_track(id, &x0, &x1) || wx < x0 || wx > x1)
+        const int own = i >= 0 && page->hooks && page->hooks->host_slide && page->rows[i].kind == ROW_ASSIGN;
+        if (i < 0 || !(page->rows[i].kind == ROW_SLIDER || own) || (page->rows[i].kind == ROW_SLIDER && !live->sliders[i]) ||
+            (live->disabled_rows & (1u << i)) || !native_ui_scene_track(id, &x0, &x1) || wx < x0 || wx > x1)
             return;
         s_drag = id;
     }
     if (!s_drag) return;
     const int i = row_at(page, live->look, s_drag);
     float x0, x1;
-    if (i < 0 || !live->sliders[i] || !native_ui_scene_track(s_drag, &x0, &x1)) return;
+    if (i < 0 || !native_ui_scene_track(s_drag, &x0, &x1)) return;
+    if (page->rows[i].kind == ROW_ASSIGN) { /* a bar of the page's own: it is told the level, 0 to 100 */
+        if (page->hooks && page->hooks->host_slide) page->hooks->host_slide(live, i, slide_level(wx, x0, x1, 100));
+        return;
+    }
+    if (!live->sliders[i]) return;
     widget_slider_set(live, live->sliders[i], slide_level(wx, x0, x1, slider_max(&page->rows[i])));
     (void)wy;
 }

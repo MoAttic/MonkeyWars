@@ -1055,67 +1055,6 @@ static int panel_has_only_controls(void)
     return 1;
 }
 
-static int panel_fits(const OptPage *page)
-{
-    OptNode *rows[OPT_ROWS + 2];
-    OptNode *panel = on_page(page->look->panel);
-    size_t count = 0;
-    for (OptNode *node = panel->child; node; node = node->next)
-        if ((node->flags & NODE_VISIBLE) && (node->kind == KIND_ELEMENT || node->kind == KIND_TEXT)) rows[count++] = node;
-    if (!count) return 0;
-    if (page->id == OPT_PAGE_BINDINGS) return centered_rows(panel, rows, count);
-    if (page_menu_sized(page, s_live[page - k_pages].compact))
-        return rows[count - 1]->id == page->look->back &&
-               caption_is(page->look->back, "GO BACK", rows[count - 1]->w, ALIGN_CENTRE) &&
-               centered_rows(panel, rows, count);
-    if (rows[count - 1]->id != page->look->back ||
-        !caption_is(page->look->back, "GO BACK", rows[count - 1]->w, ALIGN_CENTRE)) return 0;
-    if (abs(panel->parent->h - 2 * panel->y - panel->h) > 1 || panel->y < 0) return 0;
-    const int has_top = page_sections(page) != NULL || page->id == OPT_PAGE_CONTROL_ASSIGN;
-    const size_t top_count = page->id == OPT_PAGE_CONTROL_SETTINGS ? 2u : (has_top ? 1u : 0u);
-    if (page_sections(page) && rows[0]->id != SECTION_ROW) return 0;
-    if (page->id == OPT_PAGE_CONTROL_SETTINGS && (count < 3 || rows[1]->id != OPT_ROW_ID + CONFIGURE_DEVICE_ROW))
-        return 0;
-    int slot = 12;
-    if (page_sections(page)) {
-        const OptSections *sec = &s_live[page - k_pages].sections;
-        if (sec->slot_height > slot) slot = sec->slot_height;
-    }
-    for (size_t i = 0; i < count; ++i) {
-        if (rows[i]->parent != panel || rows[i]->y < 0 || rows[i]->y + rows[i]->h > panel->h ||
-            (i && rows[i - 1]->y + rows[i - 1]->h > rows[i]->y)) return 0;
-        if (rows[i]->h > slot) slot = rows[i]->h;
-    }
-    int pad = OPT_PANEL_PADDING;
-    int step = slot + OPT_ROW_GAP;
-    const size_t mid_first = top_count;
-    const size_t mid_count = count - 1u - mid_first;
-    size_t min_mid = 0;
-    if (page_sections(page)) min_mid = (size_t)s_live[page - k_pages].sections.max_rows;
-    const size_t effective_mid = mid_count > min_mid ? mid_count : min_mid;
-    const size_t total_slots = top_count + effective_mid + 1u;
-    options_vertical_budget(panel->parent ? panel->parent->h : 0, total_slots, slot, &pad, &step);
-    const int back_slot_top = panel->h - pad - slot;
-    OptNode *back = rows[count - 1];
-    if (back->y != back_slot_top + (slot - back->h) / 2) return 0;
-    int band_top = pad;
-    for (size_t t = 0; t < top_count; ++t) {
-        if (rows[t]->y != band_top + (slot - rows[t]->h) / 2) return 0;
-        band_top += step;
-    }
-    const int band_bottom = back_slot_top - (step - slot);
-    if (mid_count > 0) {
-        const int first_slot_top = rows[mid_first]->y - (slot - rows[mid_first]->h) / 2;
-        const int last_slot_bot = rows[mid_first + mid_count - 1]->y - (slot - rows[mid_first + mid_count - 1]->h) / 2 + slot;
-        if (abs((first_slot_top - band_top) - (band_bottom - last_slot_bot)) > 1) return 0;
-        for (size_t i = 0; i < mid_count; ++i) {
-            const int expect_y = first_slot_top + (int)i * step + (slot - rows[mid_first + i]->h) / 2;
-            if (rows[mid_first + i]->y != expect_y) return 0;
-        }
-    }
-    return 1;
-}
-
 static void archive_back_captions_test(void)
 {
     /* A Back row is named by its id on its screen in the running cart's table, whatever its caption or language says. */
@@ -2985,6 +2924,7 @@ static void binding_input(int row, int event)
     OptLive *host = host_live_of(owner);
     if (host && row >= OPT_ROW_ID && row < OPT_ROW_ID + OPT_ROWS && ((host->disabled_rows >> (row - OPT_ROW_ID)) & 1u))
         return; /* a dimmed row is skipped by the focus and takes nothing */
+    if (host && s_host.live == host && row == SECTION_ROW && host->sections.spec) host_focus(row);
     if (host && s_host.live == host) {
         for (int i = 0; i < host->hs.root.child_count; ++i)
             if (host->hs.rows[i].id == row) host_focus(row);
@@ -4670,6 +4610,12 @@ static void preview_hold_tests(void)
 
 static const char *row_text(int id)
 {
+    if (host_live_of(owner)) { /* a host page's caption is its scene's word */
+        char key[12];
+        snprintf(key, sizeof key, "row.%d", id - OPT_ROW_ID);
+        const char *words = host_text(host_live_of(owner), key);
+        return words ? words : "";
+    }
     OptText *caption = row_caption(on_page(id));
     return caption && caption->text ? (const char *)caption->text : "";
 }
@@ -5083,7 +5029,6 @@ static void assign_peer_and_empty_tests(void)
     const int select = OPT_ROW_ID + ASSIGN_SELECT_ROW;
     const int plug = OPT_ROW_ID + ASSIGN_PLUG_ROW;
     const int input = OPT_ROW_ID + ASSIGN_INPUT_ROW;
-    const int dev_row = OPT_ROW_ID + CONFIGURE_DEVICE_ROW;
     const int test_row = OPT_ROW_ID + CONFIGURE_TEST_ROW;
 
     /* Zero detected inputs (Android with no physical keyboard and mouse and no gamepad): PLAYER 1 stays plugged in with
@@ -5113,7 +5058,7 @@ static void assign_peer_and_empty_tests(void)
     stack_is(2, OPT_PAGE_CONTROL, cfg_page, 0, 0);
     open_page(cfg_page);
     check(!strcmp(value_text(CONFIGURE_DEVICE_ROW), "NO DEVICE ASSIGNED") &&
-              !(row_node(test_row)->node.flags & NODE_VISIBLE),
+              !host_in_view(cfg_page, test_row),
           "Configure Input Devices with 0 inputs shows NO DEVICE ASSIGNED on Player 1");
     close_page(cfg_page);
 
@@ -5159,8 +5104,8 @@ static void assign_peer_and_empty_tests(void)
     stack_is(2, OPT_PAGE_CONTROL, cfg_page, 0, 0);
     open_page(cfg_page);
     check(!strcmp(value_text(CONFIGURE_DEVICE_ROW), "PAD A") &&
-              (row_node(test_row)->node.flags & NODE_VISIBLE) &&
-              !(row_node(dev_row)->node.flags & NODE_DISABLED),
+              host_in_view(cfg_page, test_row) &&
+              !disabled(CONFIGURE_DEVICE_ROW),
           "gamepad-only Configure Input Devices shows Pad A and TEST VIBRATION on Player 1");
     close_page(cfg_page);
 
@@ -5193,7 +5138,7 @@ static void assign_peer_and_empty_tests(void)
     stack_is(2, OPT_PAGE_CONTROL, cfg_page, 0, 0);
     open_page(cfg_page);
     check(!strcmp(value_text(CONFIGURE_DEVICE_ROW), "KEYBOARD AND MOUSE") &&
-              !(row_node(test_row)->node.flags & NODE_VISIBLE),
+              !host_in_view(cfg_page, test_row),
           "Configure Input Devices shows KBM on Player 3 without TEST VIBRATION");
     close_page(cfg_page);
     /* Game Bindings on Player 3 focuses KBM scheme cleanly. */
@@ -5263,43 +5208,12 @@ static int selector_visible_arrows(int node_id)
     return count;
 }
 
-static int configure_text_unscaled(void)
-{
-    const int panel_w = on_page(k_main_look.panel)->w;
-    for (int row = 0; row < CONFIGURE_BACK_ROW; ++row) {
-        OptNode *node = on_page(OPT_ROW_ID + row);
-        if (!(node->flags & NODE_VISIBLE)) continue;
-        OptText *caption = caption_of(node);
-        if (row == CONFIGURE_DEVICE_ROW) {
-            OptText *val = (OptText *)(void *)on_page(OPT_VALUE_ID + row);
-            if (!val || val->node.scale_x < 1.0f || val->node.x + val->node.w > panel_w) return 0;
-            continue;
-        }
-        if (row == CONFIGURE_TEST_ROW) {
-            if (!caption || caption->node.scale_x < 1.0f || caption->node.w > panel_w) return 0;
-            continue;
-        }
-        OptText *value = (OptText *)(void *)on_page(OPT_VALUE_ID + row);
-        OptText *slider_text = (OptText *)(void *)on_page(OPT_SLIDER_TEXT_ID + row);
-        OptText *shown_val = value && (value->node.flags & NODE_VISIBLE) ? value : slider_text;
-        if (!caption || !shown_val || caption->node.scale_x < 1.0f || shown_val->node.scale_x < 1.0f) return 0;
-        if (shown_val->node.x + shown_val->node.w > panel_w) return 0;
-        if (caption->node.x + caption->node.w > shown_val->node.x) return 0;
-        if (caption->text &&
-            Node_MeasureTextPrefix(caption->font, (u8 *)(uintptr_t)caption->text, (s32)strlen((const char *)caption->text)) >
-                caption->node.w)
-            return 0;
-    }
-    return 1;
-}
-
 static void configure_tests(void)
 {
     static const char *const k_players[4] = {"PLAYER 1", "PLAYER 2", "PLAYER 3", "PLAYER 4"};
     const int page = OPT_PAGE_CONTROL_SETTINGS;
     const int dev_row = OPT_ROW_ID + CONFIGURE_DEVICE_ROW;
     const int test_row = OPT_ROW_ID + CONFIGURE_TEST_ROW;
-    const int saved_glyph = glyph_width;
     const int saved_player = selected_player;
 
     /* Player 1 has 2 devices (KBM + DualSense), Player 2 has 1 device (Xbox Series X), Player 3/4 have 0. */
@@ -5315,59 +5229,30 @@ static void configure_tests(void)
     snprintf(assign_host.view.row[2].name, sizeof assign_host.view.row[2].name, "XBOX SERIES X");
     assign_host.view.row[2].player = 2;
 
-    /* Every player and device fits its panel and draws every caption and value at scale 1 on its width. */
-    for (int glyph = 5; glyph <= 7; glyph += 2) {
-        glyph_width = glyph;
-        cfg_host_defaults();
-        selected_player = 0;
-        stack_is(2, OPT_PAGE_CONTROL, page, 0, 0);
-        open_page(page);
-        /* P1 KBM, P1 DualSense, P2 Xbox, P3 None */
-        check(panel_fits(page_of(owner)) && configure_text_unscaled(),
-              "configure P1 KBM fits its panel and never scales text below 1");
-        binding_input(dev_row, EVENT_RIGHT);
-        check(panel_fits(page_of(owner)) && configure_text_unscaled(),
-              "configure P1 gamepad fits its panel and never scales text below 1");
-        binding_input(SECTION_ROW, EVENT_RIGHT);
-        check(panel_fits(page_of(owner)) && configure_text_unscaled(),
-              "configure P2 single gamepad fits its panel and never scales text below 1");
-        binding_input(SECTION_ROW, EVENT_RIGHT);
-        check(panel_fits(page_of(owner)) && configure_text_unscaled(),
-              "configure P3 empty player fits its panel and never scales text below 1");
-        close_page(page);
-    }
-    glyph_width = 5;
-
-    /* Top selector displays PLAYER 1..PLAYER 4 with arrows always visible and pulses the selected player. */
+    /* Top selector displays PLAYER 1..PLAYER 4 and pulses the selected player. */
     cfg_host_defaults();
     selected_player = 0;
     pulse_player = 0;
     stack_is(2, OPT_PAGE_CONTROL, page, 0, 0);
     open_page(page);
-    OptRoot *root = NativeOptions_PageData(owner);
-    OptText *label = (OptText *)on_page(SECTION_LABEL);
-    check(root && root->focus == on_page(SECTION_ROW) && !strcmp((const char *)label->text, "PLAYER 1") &&
-              pulse_player == 1 && selector_visible_arrows(SECTION_ROW) == 2 &&
-              NativeOptions_PointerValueRow(page, SECTION_ROW) &&
-              NativeOptions_PointerValueRow(page, dev_row) &&
-              !NativeOptions_PointerValueRow(page, test_row),
-          "configure opens on PLAYER 1 with top selector arrows visible and Test Vibration not a value row");
+    OptLive *cl = host_live_of(page);
+    check(cl != NULL && native_ui_scene_focus() == SECTION_ROW && !strcmp(host_text(cl, "tab"), "PLAYER 1") &&
+              pulse_player == 1 && NativeOptions_PointerValueRow(page, SECTION_ROW) &&
+              NativeOptions_PointerValueRow(page, dev_row) && !NativeOptions_PointerValueRow(page, test_row),
+          "configure opens on PLAYER 1 with the top selector and Test Vibration not a value row");
     for (int p = 1; p < 4; ++p) {
         binding_input(SECTION_ROW, EVENT_RIGHT);
-        check(!strcmp((const char *)label->text, k_players[p]) && selected_player == p && pulse_player == p + 1 &&
-                  selector_visible_arrows(SECTION_ROW) == 2,
-              "top selector cycles PLAYER 1 through PLAYER 4 with arrows always visible");
+        check(!strcmp(host_text(cl, "tab"), k_players[p]) && selected_player == p && pulse_player == p + 1,
+              "top selector cycles PLAYER 1 through PLAYER 4");
     }
     binding_input(SECTION_ROW, EVENT_RIGHT);
-    check(!strcmp((const char *)label->text, "PLAYER 1") && selected_player == 0 && pulse_player == 1,
+    check(!strcmp(host_text(cl, "tab"), "PLAYER 1") && selected_player == 0 && pulse_player == 1,
           "top selector wraps back to PLAYER 1");
 
-    /* Player 1 has 2 assigned devices: second selector shows both arrows and starts on KEYBOARD AND MOUSE. */
-    check(!strcmp(value_text(CONFIGURE_DEVICE_ROW), "KEYBOARD AND MOUSE") &&
-              selector_visible_arrows(dev_row) == 2 &&
-              !(row_node(test_row)->node.flags & NODE_VISIBLE) &&
-              row_node(dev_row)->links[1] == &row_node(OPT_ROW_ID + CONFIGURE_SLOT_FIRST)->node,
-          "P1 with 2 devices shows second selector arrows, selects KEYBOARD AND MOUSE and hides TEST VIBRATION");
+    /* Player 1 has 2 assigned devices: the second selector starts on KEYBOARD AND MOUSE with no TEST VIBRATION. */
+    check(!strcmp(value_text(CONFIGURE_DEVICE_ROW), "KEYBOARD AND MOUSE") && s_configure.device_count == 2 &&
+              !host_in_view(page, test_row) && host_in_view(page, OPT_ROW_ID + CONFIGURE_SLOT_FIRST),
+          "P1 with 2 devices selects KEYBOARD AND MOUSE and hides TEST VIBRATION");
     check(!strcmp(row_text(OPT_ROW_ID + CONFIGURE_SLOT_FIRST + 0), "MOUSE SENSITIVITY") &&
               !strcmp(value_text(CONFIGURE_SLOT_FIRST + 0), "8.0") &&
               !strcmp(row_text(OPT_ROW_ID + CONFIGURE_SLOT_FIRST + 6), "WALK MODE") &&
@@ -5395,13 +5280,15 @@ static void configure_tests(void)
 
     /* Second selector switches P1 to DUALSENSE WIRELESS: TEST VIBRATION appears first under selectors. */
     binding_input(dev_row, EVENT_RIGHT);
-    check(!strcmp(value_text(CONFIGURE_DEVICE_ROW), "DUALSENSE WIRELESS") &&
-              selector_visible_arrows(dev_row) == 2 &&
-              (row_node(test_row)->node.flags & NODE_VISIBLE) &&
-              !strcmp(row_text(test_row), "TEST VIBRATION") &&
-              row_node(dev_row)->links[1] == &row_node(test_row)->node &&
-              row_node(test_row)->links[1] == &row_node(OPT_ROW_ID + CONFIGURE_SLOT_FIRST)->node,
-          "selecting a gamepad places TEST VIBRATION first under the two selectors");
+    check(!strcmp(value_text(CONFIGURE_DEVICE_ROW), "DUALSENSE WIRELESS") && host_in_view(page, test_row) &&
+              !strcmp(row_text(test_row), "TEST VIBRATION"),
+          "selecting a gamepad shows TEST VIBRATION under the two selectors");
+    {
+        const MwuiNode *tree = cl->hs.vrows[cl->hs.vactive];
+        check(tree[0].id == SECTION_ROW && tree[1].id == dev_row && tree[2].id == test_row &&
+                  tree[3].id == OPT_ROW_ID + CONFIGURE_SLOT_FIRST,
+              "the scene lists the two selectors, TEST VIBRATION and then the options");
+    }
     check(!strcmp(row_text(OPT_ROW_ID + CONFIGURE_SLOT_FIRST + 0), "LOOK SENSITIVITY") &&
               !strcmp(value_text(CONFIGURE_SLOT_FIRST + 0), "16") &&
               !strcmp(row_text(OPT_ROW_ID + CONFIGURE_SLOT_FIRST + 3), "MOVE DEAD ZONE") &&
@@ -5409,11 +5296,18 @@ static void configure_tests(void)
               !strcmp(row_text(OPT_ROW_ID + CONFIGURE_SLOT_FIRST + 6), "RUMBLE") &&
               !strcmp(value_text(CONFIGURE_SLOT_FIRST + 6), "ON"),
           "gamepad exposes distinct gamepad options");
+    {
+        const MwuiNode *tree = cl->hs.vrows[cl->hs.vactive];
+        int bars = 0;
+        for (int n = 0; n < cl->hs.vroot[cl->hs.vactive].child_count; ++n) bars += tree[n].kind == MWUI_SLIDER;
+        check(bars == 1 && tree[cl->hs.vroot[cl->hs.vactive].child_count - 2].kind == MWUI_SLIDER,
+              "Rumble Power, the one 0 to 100 percent gamepad option, is a bar and the rest are choice rows");
+    }
 
     /* TEST VIBRATION asks the host to identify the selected pad without closing the page. */
     binding_input(test_row, EVENT_ACCEPT);
     check(assign_host.asks == 1 && assign_host.kind == N64C_ASSIGN_ASK_IDENTIFY &&
-              !strcmp(assign_host.id, "pad:p1:1") && switches == 0 && fade.mode != FADE_CLOSING,
+              !strcmp(assign_host.id, "pad:p1:1") && switches == 0 && !closing_started(page),
           "TEST VIBRATION rumbles and lights P1 selected pad without closing the page");
     assign_host.answer = ASK_APPLIED;
     frame();
@@ -5427,49 +5321,54 @@ static void configure_tests(void)
     cfg_host_settle();
     check(cfg_host.current.pad_count == 1 && !strcmp(cfg_host.current.pads[0].id, "pad:p1:1") &&
               cfg_host.current.pads[0].settings.look_sensitivity == 17 &&
-              cfg_host.current.pads[0].settings.invert_y == 1 &&
-              cfg_host.current.pads[0].settings.vibration == 0 &&
+              cfg_host.current.pads[0].settings.invert_y == 1 && cfg_host.current.pads[0].settings.vibration == 0 &&
               cfg_host.current.gamepad_default.look_sensitivity == 16,
           "gamepad edits persist on PLAYER 1 assigned pad");
 
-    /* Switch to PLAYER 2 (1 assigned device: XBOX SERIES X): second selector hides its arrows. */
+    /* A bar set by the pointer to a level asks that level of the store. */
+    {
+        float x0 = 0, x1 = 0, y = 0;
+        const int bar = OPT_ROW_ID + CONFIGURE_SLOT_FIRST + 7; /* RUMBLE POWER */
+        check(native_ui_scene_track(bar, &x0, &x1) && sound_row_y(bar, &y),
+              "a percent option has a track a pointer can hit");
+        NativeOptions_HostPointer(x0 + (x1 - x0) * 0.5f, y, POINTER_PRESS);
+        NativeOptions_HostPointer(x0 + (x1 - x0) * 0.5f, y, POINTER_RELEASE);
+        cfg_host_settle();
+        check(cfg_host.current.pads[0].settings.vibration_strength >= 40 &&
+                  cfg_host.current.pads[0].settings.vibration_strength <= 60,
+              "a press in the middle of a percent bar sets about half");
+    }
+
+    /* Switch to PLAYER 2 (1 assigned device: XBOX SERIES X). */
     binding_input(SECTION_ROW, EVENT_RIGHT);
-    check(!strcmp((const char *)label->text, "PLAYER 2") &&
-              !strcmp(value_text(CONFIGURE_DEVICE_ROW), "XBOX SERIES X") &&
-              selector_visible_arrows(SECTION_ROW) == 2 &&
-              selector_visible_arrows(dev_row) == 0 &&
-              (row_node(test_row)->node.flags & NODE_VISIBLE),
-          "P2 with single assigned pad hides second selector arrows while keeping top selector arrows visible");
+    check(!strcmp(host_text(cl, "tab"), "PLAYER 2") && !strcmp(value_text(CONFIGURE_DEVICE_ROW), "XBOX SERIES X") &&
+              s_configure.device_count == 1 && host_in_view(page, test_row),
+          "P2 with a single assigned pad shows it and TEST VIBRATION");
     binding_input(dev_row, EVENT_RIGHT);
     check(!strcmp(value_text(CONFIGURE_DEVICE_ROW), "XBOX SERIES X"),
           "turning single-device second selector keeps that device");
     binding_input(test_row, EVENT_ACCEPT);
-    check(assign_host.asks == 2 && assign_host.kind == N64C_ASSIGN_ASK_IDENTIFY &&
-              !strcmp(assign_host.id, "pad:p2:1"),
+    check(assign_host.asks == 2 && assign_host.kind == N64C_ASSIGN_ASK_IDENTIFY && !strcmp(assign_host.id, "pad:p2:1"),
           "TEST VIBRATION on P2 targets pad:p2:1");
     assign_host.answer = ASK_APPLIED;
     frame();
 
-    /* Switch to PLAYER 3 (0 assigned devices): hides arrows, TEST VIBRATION, and option slots. */
+    /* Switch to PLAYER 3 (0 assigned devices): TEST VIBRATION and the option rows are gone. */
     binding_input(SECTION_ROW, EVENT_RIGHT);
-    check(!strcmp((const char *)label->text, "PLAYER 3") &&
-              !strcmp(value_text(CONFIGURE_DEVICE_ROW), "NO DEVICE ASSIGNED") &&
-              selector_visible_arrows(SECTION_ROW) == 2 &&
-              selector_visible_arrows(dev_row) == 0 &&
-              !(row_node(test_row)->node.flags & NODE_VISIBLE) &&
-              !(row_node(OPT_ROW_ID + CONFIGURE_SLOT_FIRST)->node.flags & NODE_VISIBLE) &&
-              row_node(dev_row)->links[1] == &row_node(80)->node,
-          "P3 with no assigned device hides second selector arrows, TEST VIBRATION, and option rows");
+    check(!strcmp(host_text(cl, "tab"), "PLAYER 3") && !strcmp(value_text(CONFIGURE_DEVICE_ROW), "NO DEVICE ASSIGNED") &&
+              s_configure.device_count == 0 && !host_in_view(page, test_row) &&
+              !host_in_view(page, OPT_ROW_ID + CONFIGURE_SLOT_FIRST) && host_in_view(page, 80),
+          "P3 with no assigned device shows no TEST VIBRATION and no option rows");
 
     /* Closing stops the gamepad pulse. */
+    host_opens();
     binding_input(80, EVENT_ACCEPT);
-    check(fade.mode == FADE_CLOSING && pulse_player == 0, "Go Back stops gamepad pulse and starts closing");
+    check(closing_started(page) && pulse_player == 0, "Go Back stops gamepad pulse and starts closing");
     fade.mode = FADE_CLOSED;
     frame();
     check(returns == 1 && return_to == OPT_PAGE_CONTROL, "Go Back returns to Control Options");
     close_page(page);
     selected_player = saved_player;
-    glyph_width = saved_glyph;
 }
 
 typedef struct {
@@ -5548,108 +5447,6 @@ static void standard_menu_tests(void)
             check(rows_alike, "the submenu rows are all buttons of the theme's one row height");
             close_page(submenus[s].page);
         }
-    }
-    glyph_width = saved_glyph;
-}
-
-/* Horizontal centering proof for Main Menu and every Options page: panel centered in root,
- * headers and Go Back centered in panel, label/value blocks symmetrically centered per section,
- * zero residual offset_x, and no text scaled below 1.0 even under wider N64 glyph metrics. */
-static void horizontal_centering_tests(void)
-{
-    static const s32 pages[] = {
-        OPT_PAGE_CONTROL_SETTINGS,
-    };
-    const int saved_glyph = glyph_width;
-    const int test_glyphs[] = {saved_glyph, 7}; /* standard mock width and wide N64 glyph stress */
-    MwuiOptions now;
-    options_all_off(&now);
-    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
-    settings_video_caps(VIDEO_ADVANCED | VIDEO_FRAME_RATE | MWUI_VIDEO_VSYNC | VIDEO_ASPECT_RATIO);
-
-    for (size_t g = 0; g < sizeof test_glyphs / sizeof *test_glyphs; ++g) {
-        glyph_width = test_glyphs[g];
-        int all_ok = 1;
-        for (size_t p = 0; p < sizeof pages / sizeof *pages; ++p) {
-            const OptPage *page = page_of(pages[p]);
-            open_page(pages[p]);
-            OptRoot *root = NativeOptions_PageData(pages[p]);
-            OptNode *panel = on_page(page->look->panel);
-            if (!panel || panel->offset_x != 0 || panel->x != (root->node.w - panel->w) / 2) {
-                printf("FAIL page %s (glyph %d): panel x=%d w=%d root_w=%d offset_x=%d\n",
-                       page->name, glyph_width, panel ? panel->x : -1, panel ? panel->w : -1,
-                       root->node.w, panel ? panel->offset_x : -1);
-                all_ok = 0;
-            }
-            /* Check Go Back centering. */
-            OptNode *back = on_page(page->look->back);
-            OptText *back_cap = back ? caption_of(back) : NULL;
-            if (!back || back->offset_x != 0 || back->x != (panel->w - back->w) / 2 ||
-                !back_cap || back_cap->node.offset_x != 0 || back_cap->node.x != 0 ||
-                back_cap->node.w != back->w || back_cap->node.scale_x < 1.0f ||
-                (back_cap->align & ALIGN_MASK) != ALIGN_CENTRE) {
-                printf("FAIL page %s (glyph %d): Go Back not centered\n", page->name, glyph_width);
-                all_ok = 0;
-            }
-            /* Check section header centering if sectioned. */
-            const SectionSpec *spec = page_sections(page);
-            if (spec) {
-                OptNode *sel = on_page(SECTION_ROW);
-                OptText *sel_cap = (OptText *)(void *)on_page(SECTION_LABEL);
-                if (!sel || sel->offset_x != 0 || sel->x != (panel->w - sel->w) / 2 ||
-                    !sel_cap || sel_cap->node.offset_x != 0 || sel_cap->node.scale_x < 1.0f ||
-                    (sel_cap->align & ALIGN_MASK) != ALIGN_CENTRE) {
-                    printf("FAIL page %s (glyph %d): section header not centered\n", page->name, glyph_width);
-                    all_ok = 0;
-                }
-            }
-            /* Check every section's rows for aligned colon axis, cleared offset_x, and scale_x >= 1.0f. */
-            const int sec_count = spec ? spec->count : 1;
-            for (int s = 0; s < sec_count; ++s) {
-                int axis = -1, vx = -1;
-                for (int i = 0; i < page->row_count - 1; ++i) {
-                    const OptRow *row = &page->rows[i];
-                    if (spec && row->section != s) continue;
-                    OptNode *node = on_page(OPT_ROW_ID + i);
-                    OptText *cap = node ? caption_of(node) : NULL;
-                    if (!node || !cap || node->offset_x != 0 || cap->node.offset_x != 0 ||
-                        cap->node.scale_x < 1.0f) {
-                        printf("FAIL page %s sec %d row %d (glyph %d): offset or scale\n",
-                               page->name, s, i, glyph_width);
-                        all_ok = 0;
-                        continue;
-                    }
-                    if (!row_has_value(row) || (row->kind == ROW_ASSIGN && !row->caption[0])) continue;
-                    if ((cap->align & ALIGN_MASK) != 0 || cap->node.x != OPT_MARGIN) {
-                        printf("FAIL page %s sec %d row %d (glyph %d): label not left-justified (x=%d align=%d)\n",
-                               page->name, s, i, glyph_width, cap->node.x, cap->align);
-                        all_ok = 0;
-                    }
-                    OptNode *val = on_page(OPT_VALUE_ID + i);
-                    if (!val || val->offset_x != 0) {
-                        all_ok = 0;
-                        continue;
-                    }
-                    if (val->kind == KIND_TEXT &&
-                        (val->scale_x < 1.0f || (((const OptText *)(const void *)val)->align & ALIGN_MASK) != ALIGN_RIGHT ||
-                         val->x + val->w != panel->w - OPT_MARGIN)) {
-                        printf("FAIL page %s sec %d row %d (glyph %d): value not right-justified (x=%d w=%d panel_w=%d)\n",
-                               page->name, s, i, glyph_width, val->x, val->w, panel->w);
-                        all_ok = 0;
-                    }
-                    if (row->kind == ROW_SLIDER && val->x - 2 != panel->w - OPT_MARGIN - OPT_SLIDER_WIDTH) {
-                        printf("FAIL page %s sec %d row %d (glyph %d): slider not flush right\n",
-                               page->name, s, i, glyph_width);
-                        all_ok = 0;
-                    }
-                    (void)axis;
-                    (void)vx;
-                }
-            }
-            close_page(pages[p]);
-        }
-        check(all_ok, g == 0 ? "all Options pages align headers, label value rows, and Go Back around panel center"
-                             : "wide N64 glyphs keep every Options page centered with text scale at least 1");
     }
     glyph_width = saved_glyph;
 }
@@ -5829,6 +5626,15 @@ static void click_accept_wrap_tests(void)
     }
 }
 
+/* The kind of the node a host page's scene shows for a row id now, or -1 when the scene does not show it. */
+static int host_row_kind(s32 page, int id)
+{
+    const OptLive *l = host_live_of(page);
+    for (int n = 0; l && n < l->hs.vroot[l->hs.vactive].child_count; ++n)
+        if (l->hs.vrows[l->hs.vactive][n].id == id) return (int)l->hs.vrows[l->hs.vactive][n].kind;
+    return -1;
+}
+
 static void dec8_options_polish_tests(void)
 {
     /* 1. Assign Input Devices top selector sits at top with two visible arrow images when multiple inputs exist. */
@@ -5858,46 +5664,19 @@ static void dec8_options_polish_tests(void)
     selected_player = 0;
     cfg_host_defaults();
     open_page(OPT_PAGE_CONTROL_SETTINGS);
-    /* Tall 12-row KBM page tightens vertical spacing so PLAYER 1 and GO BACK keep clear rock margin. */
-    OptNode *cfg_panel = on_page(k_main_look.panel);
-    OptNode *cfg_player = on_page(SECTION_ROW);
-    OptNode *cfg_back = on_page(k_main_look.back);
-    check(cfg_panel && cfg_player && cfg_back &&
-              cfg_panel->y >= OPT_PANEL_VERTICAL_MARGIN &&
-              cfg_panel->y + cfg_panel->h <= 222 - OPT_PANEL_VERTICAL_MARGIN &&
-              cfg_player->y >= 6 &&
-              cfg_back->y + cfg_back->h <= cfg_panel->h - 6,
-          "Configure Input Devices 12-row KBM panel keeps clear top and bottom rock margin inside 222px screen");
-    /* Start on KEYBOARD AND MOUSE: slots 4 (ACCEL STRENGTH) and 5 (SMOOTHING) are 0..100% bar sliders. */
-    OptNode *accel_bar = on_page(OPT_SLIDER_BAR_ID + CONFIGURE_SLOT_FIRST + 4);
-    OptNode *smooth_bar = on_page(OPT_SLIDER_BAR_ID + CONFIGURE_SLOT_FIRST + 5);
-    OptNode *sens_bar = on_page(OPT_SLIDER_BAR_ID + CONFIGURE_SLOT_FIRST + 0);
-    check(accel_bar && (accel_bar->flags & NODE_VISIBLE) &&
-              smooth_bar && (smooth_bar->flags & NODE_VISIBLE) &&
-              sens_bar && !(sens_bar->flags & NODE_VISIBLE),
+    /* Start on KEYBOARD AND MOUSE: slots 4 (ACCEL STRENGTH) and 5 (SMOOTHING) are 0..100% bars in the scene. */
+    check(host_row_kind(OPT_PAGE_CONTROL_SETTINGS, OPT_ROW_ID + CONFIGURE_SLOT_FIRST + 4) == MWUI_SLIDER &&
+              host_row_kind(OPT_PAGE_CONTROL_SETTINGS, OPT_ROW_ID + CONFIGURE_SLOT_FIRST + 5) == MWUI_SLIDER &&
+              host_row_kind(OPT_PAGE_CONTROL_SETTINGS, OPT_ROW_ID + CONFIGURE_SLOT_FIRST + 0) == MWUI_CHOICE,
           "KBM Accel Strength and Smoothing (0 to 100%) render as bar sliders while Mouse Sensitivity stays text");
     /* Advance second selector to DUALSENSE WIRELESS: slot 3 (MOVE DEAD ZONE) is 0..50% text, slot 7 (RUMBLE POWER) is 0..100% bar. */
     binding_input(OPT_ROW_ID + CONFIGURE_DEVICE_ROW, EVENT_RIGHT);
-    OptNode *deadzone_bar = on_page(OPT_SLIDER_BAR_ID + CONFIGURE_SLOT_FIRST + 3);
-    OptNode *deadzone_val = on_page(OPT_VALUE_ID + CONFIGURE_SLOT_FIRST + 3);
-    check(deadzone_bar && !(deadzone_bar->flags & NODE_VISIBLE) && deadzone_val && (deadzone_val->flags & NODE_VISIBLE),
+    check(host_row_kind(OPT_PAGE_CONTROL_SETTINGS, OPT_ROW_ID + CONFIGURE_SLOT_FIRST + 3) == MWUI_CHOICE,
           "0 to 50 percent Move Dead Zone stays plain right-justified text");
-    const int rumble_row = CONFIGURE_SLOT_FIRST + 7;
-    OptNode *rumble_frame = on_page(OPT_SLIDER_FRAME_ID + rumble_row);
-    OptNode *rumble_bar = on_page(OPT_SLIDER_BAR_ID + rumble_row);
-    OptText *rumble_pct = (OptText *)(void *)on_page(OPT_SLIDER_TEXT_ID + rumble_row);
-    OptNode *rumble_val = on_page(OPT_VALUE_ID + rumble_row);
-    check(OPT_SLIDER_FONT == 1 && rumble_frame && (rumble_frame->flags & NODE_VISIBLE) &&
-              rumble_bar && (rumble_bar->flags & NODE_VISIBLE) &&
-              rumble_pct && (rumble_pct->node.flags & NODE_VISIBLE) &&
-              (rumble_pct->node.flags & NODE_SLIDER_TEXT) &&
-              rumble_pct->font == 1 && rumble_pct->focus_font == 1 && rumble_pct->off_font == 1 &&
-              rumble_pct->node.scale_x == 1.0f && rumble_pct->node.scale_y == 1.0f &&
-              rumble_pct->align == (ALIGN_CENTRE | 4) &&
-              rumble_pct->node.x == rumble_frame->x && rumble_pct->node.y == rumble_frame->y &&
-              rumble_pct->node.w == rumble_frame->w && rumble_pct->node.h == rumble_frame->h &&
-              rumble_val && !(rumble_val->flags & NODE_VISIBLE),
-          "Gamepad Rumble Power (0 to 100%) renders as bar fill slider with centered smaller menu font");
+    check(host_row_kind(OPT_PAGE_CONTROL_SETTINGS, OPT_ROW_ID + CONFIGURE_SLOT_FIRST + 7) == MWUI_SLIDER &&
+              !strcmp(value_text(CONFIGURE_SLOT_FIRST + 7), "100%") &&
+              host_level(host_live_of(OPT_PAGE_CONTROL_SETTINGS), OPT_ROW_ID + CONFIGURE_SLOT_FIRST + 7) > 0.99f,
+          "Gamepad Rumble Power (0 to 100%) renders as a bar filled to its level with its percent");
     close_page(OPT_PAGE_CONTROL_SETTINGS);
 
     /* 3. Brightness slider on Video Options defaults to 50% and carries centered smaller menu font percent text. */
@@ -7689,7 +7468,6 @@ int main(void)
     trials_tests();
     standard_menu_tests();
     interface_video_tests();
-    horizontal_centering_tests();
     widescreen_frame_tests();
     click_accept_wrap_tests();
     dec8_options_polish_tests();

@@ -1780,7 +1780,7 @@
 18 tests/test_intro_text_subpixel.c
 23 tests/test_mobile_render.c
 5 tests/test_model_bindings.c
-117 tests/test_native_options.c
+114 tests/test_native_options.c
 97 tests/test_sched_glue.c
 3 tests/test_trial_charselect_esc.c
 1 tests/test_trial_exit_teardown.c

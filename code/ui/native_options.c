@@ -245,6 +245,13 @@ static const OptRow k_root_rows[] = {
 enum { OPT_MAX_SECTIONS = 4 };
 typedef struct OptSections OptSections;
 typedef struct OptLive OptLive;
+/* What a host page's row shows now when the page decides it as it runs: its words, the kind of row it is (0 for the row's
+ * own kind) and the level of a bar from 0 to 1. A row it names with a NULL caption or value keeps the row's own. */
+typedef struct HostRow {
+    const char *caption, *value;
+    int kind;
+    float level;
+} HostRow;
 /* A page of tabs. The shared tab code asks the spec for what differs: which rows a tab shows, how many rows the
  * panel makes room for, how the rows are laid out and what a turn of the selector does. NULL is the shared default. */
 typedef struct SectionSpec {
@@ -279,6 +286,7 @@ static void show_section(OptSections *sections, int current);
 
 static int turn_section(OptLive *live, int event, int press);
 static void host_disabled_sync(OptLive *live);
+static void host_refresh(OptLive *live);
 static int page_focused_id(const OptLive *live);
 static void host_turn(const OptPage *page, OptLive *live, int step);
 static int widest_label(const OptText *text, const char *const *labels);
@@ -298,6 +306,8 @@ typedef struct OptPageHooks {
     void (*prepare)(void);                                      /* runs before the page's nodes are built: fills the lists a row shows */
     const SectionSpec *sections;                                /* the page is tabs: see SectionSpec */
     const char *const *notes;                                   /* a host page: lines of plain text before Go Back, ended by NULL */
+    int (*host_row)(const OptPage *page, OptLive *live, int row, HostRow *out); /* a host row decided as the page runs: nonzero when it did */
+    void (*host_slide)(OptLive *live, int row, int level);      /* a host bar of the page's own set to a level, 0 to 100, by the pointer */
     const OptRow *(*rows_now)(void);                            /* the page has several row lists under one id: the one in use now */
     int overlay_child;                                          /* a screen that hosts overlays opens this page as one */
     int panel;                                                  /* PANEL_FROM_ROWS: the widest row, PANEL_FROM_PAGE: measure alone */
@@ -352,6 +362,8 @@ static void assign_hook_destroy(OptLive *live);
 static int assign_hook_value_row(int row);
 static int assign_hook_settling(void);
 static void configure_frame(OptLive *live);
+static int configure_host_row(const OptPage *page, OptLive *live, int row, HostRow *out);
+static void configure_host_slide(OptLive *live, int row, int level);
 static void configure_direction(OptLive *live, s32 event, s32 press);
 static int configure_hook_accept(const OptPage *page, OptLive *live, int row);
 static void configure_hook_destroy(OptLive *live);
@@ -467,7 +479,8 @@ static const OptPageHooks k_configure_hooks = {.frame = configure_frame, .accept
     .settling = configure_hook_settling,
     .edge_arrows = configure_hook_edge_arrows, .pulses_controls = 1, .sections = &k_configure_sections,
     .measure = configure_measure_panel_width, .row_room = configure_row_room, .row_built = configure_row_built,
-    .create = configure_hook_create, .slide = configure_hook_slide};
+    .create = configure_hook_create, .slide = configure_hook_slide, .host_row = configure_host_row,
+    .host_slide = configure_host_slide, .host = 1};
 static const OptPageHooks k_game_hooks = {.gate = game_hook_gate, .overlay_child = 1, .sections = &k_game_sections,
     .rows_now = game_rows_now, .row_locked = game_hook_row_locked, .host = 1};
 static const OptPageHooks k_bindings_reset_hooks = {.confirmed = bindings_reset_confirmed, .prompt = "RESET BINDINGS?"};

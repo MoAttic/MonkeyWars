@@ -20,7 +20,9 @@
 #include "runner/runner.h"
 #include "ui/console.h"
 #include "match_bridge.h"
+#include "client/in_bindcmd.h"
 #include "qcommon/com_award.h"
+#include "qcommon/com_cvarcmd.h"
 #include "qcommon/com_cheatcmd.h"
 #include "qcommon/com_settings.h"
 #include "../../game/include/PORT/AWARDS.H"
@@ -736,6 +738,7 @@ static int console_is_open(void) { return mwui_console_is_open(); }
 
 /* badge, medal, icon and unlock edit the four profiles, and cheat is the Cheats screen's own calls (PORT/AWARDS.H and
  * PORT/CHEATS.H), each over the game's state. */
+static In_BindCommands bind_commands;
 static Com_AwardConsole award_console;
 static Com_CheatConsole cheat_console;
 static bool award_present(void *context, int profile) { (void)context; return Award_Present(profile) != 0; }
@@ -763,6 +766,8 @@ static void console_install(Com_Context *common) {
         fprintf(stderr, "console: cannot register the cheat command\n");
     if (!Com_SettingsConsoleInit(common))
         fprintf(stderr, "console: cannot register the settings commands\n");
+    if (!Com_CvarCommandsInit(common))
+        fprintf(stderr, "console: cannot register the variable commands\n");
     native_input_set_console_offer(ConsoleInput_Offer);
     native_input_set_console_open(console_is_open);
     n64c_boot_frame_set_console_text(mwui_console_text);
@@ -773,6 +778,7 @@ static void console_remove(void) {
     n64c_boot_frame_set_console_text(NULL);
     native_input_set_console_open(NULL);
     native_input_set_console_offer(NULL);
+    Com_CvarCommandsShutdown(match_console.common);
     Com_SettingsConsoleShutdown(match_console.common);
     Com_CheatConsoleShutdown(&cheat_console);
     Com_AwardConsoleShutdown(&award_console);
@@ -1109,7 +1115,10 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
                 fprintf(stderr, "boot-config: r_nativeGlyph=%d\n", R_GlyphMode);
         }
         console_install(common);
+        if (!In_BindCommandsInit(&bind_commands, common, &settings.bindings))
+            fprintf(stderr, "console: cannot register the binding commands\n");
         result = native_game_main(args_count, args);
+        In_BindCommandsShutdown(&bind_commands);
         console_remove();
         free(args);
         SDL_RemoveEventWatch(dispatch_commands, common);

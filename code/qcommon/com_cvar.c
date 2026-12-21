@@ -45,7 +45,16 @@ Com_Cvar *Com_CvarRegister(Com_Cvars *vars, const char *name, const char *value,
     *var = (Com_Cvar){.flags = flags};
     memcpy(var->name, name, strlen(name) + 1);
     memcpy(var->value, value, strlen(value) + 1);
+    memcpy(var->initial, value, strlen(value) + 1);
     return var;
+}
+bool Com_CvarReset(Com_Cvars *vars, const char *name) {
+    const Com_Cvar *var = Com_CvarFind(vars, name);
+    char initial[COM_VALUE];
+    if (!var)
+        return false;
+    memcpy(initial, var->initial, sizeof initial);
+    return Com_CvarSet(vars, name, initial);
 }
 bool Com_CvarSet(Com_Cvars *vars, const char *name, const char *value) {
     if (!valid_name(name) || !valid_value(value))

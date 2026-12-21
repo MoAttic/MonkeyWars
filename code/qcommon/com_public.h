@@ -57,6 +57,7 @@ typedef struct {
      * still equals `applied`. 2: the variable exists only for this run and is never archived. */
     unsigned char override;
     char kept[COM_VALUE], applied[COM_VALUE];
+    char initial[COM_VALUE]; /* the value it was registered with: what reset puts back */
 } Com_Cvar;
 typedef struct {
     Com_Cvar entries[COM_CVARS];
@@ -65,6 +66,9 @@ typedef struct {
 Com_Cvar *Com_CvarRegister(Com_Cvars *vars, const char *name, const char *value, unsigned flags);
 const Com_Cvar *Com_CvarFind(const Com_Cvars *vars, const char *name);
 bool Com_CvarSet(Com_Cvars *vars, const char *name, const char *value);
+/* Quake III's reset: puts the variable back to the value it was registered with, through its own check. False for an
+ * unknown or read only variable or a value its check now refuses. */
+bool Com_CvarReset(Com_Cvars *vars, const char *name);
 /* The player's choice: sets the value and what the archive keeps, and ends any command line override. */
 bool Com_CvarSetArchived(Com_Cvars *vars, const char *name, const char *value);
 /* What the archive keeps for the variable: the value before a command line override, else the value.

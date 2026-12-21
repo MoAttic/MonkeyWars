@@ -53,6 +53,16 @@ command queue and the 8191 byte `exec` file.
   defaults and `toggle <variable> [value ...]` flips or steps a variable
   (`code/qcommon/com_settings.h`). `set` writes any value, and each
   variable's own check refuses one out of range.
+- `cvarlist [prefix]`, `find <text>`, `reset <variable>` and `vstr <variable>`
+  (`code/qcommon/com_cvarcmd.h`) add the Quake III variable commands. `reset`
+  puts back the value a variable registered with. `set`, `seta`, `exec`,
+  `writeconfig` and `quit` are the base set, `cmdlist` and `help` the
+  console's.
+- `bind <player> <device> <action> [control [slot]]`, `unbind`, `unbindall` and
+  `bindlist` (`code/qcommon/com_bindcmd.h`, host side `code/client/in_bindcmd.c`)
+  edit the per player bindings through the controls host, which writes the
+  config. Controls read as SDL names them: `w`, `space`, `south`, `leftx+`,
+  `mouse1`, `wheelup`, `lookx-`.
 
 ## In game console
 

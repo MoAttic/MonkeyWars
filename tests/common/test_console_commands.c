@@ -2,7 +2,9 @@
 /* Layer 1: the award, cheat and settings consoles and the match limit commands. Every game call is a fake, and Com_Print
  * is the real one, so each command's words are the ones the player reads. */
 #include "qcommon/com_award.h"
+#include "qcommon/com_bindcmd.h"
 #include "qcommon/com_cheatcmd.h"
+#include "qcommon/com_cvarcmd.h"
 #include "qcommon/com_matchspec.h"
 #include "qcommon/com_settings.h"
 #include "sys/sys_public.h"
@@ -331,20 +333,23 @@ static void settings_commands(void) {
 
     line(&common, "settingreset r_msaa");
     Test_Check(!strcmp(Com_CvarFind(&common.cvars, "r_msaa")->value, "0") &&
-                   !strcmp(last_line(&common), "settingreset r_msaa: 1 reset, 0 with no stored default, 0 not registered"),
+                   !strcmp(last_line(&common), "settingreset r_msaa: 1 reset, 0 refused, 0 not registered"),
                "one setting resets");
     line(&common, "settingreset player");
-    Test_Check(!strcmp(last_line(&common), "settingreset player: 1 reset, 0 with no stored default, 14 not registered"),
+    Test_Check(!strcmp(last_line(&common), "settingreset player: 1 reset, 0 refused, 14 not registered"),
                "a group resets what is registered and counts the rest");
     Test_Check(!strcmp(Com_CvarFind(&common.cvars, "r_hudCorners2")->value, "1"), "a switch goes back to its default");
     line(&common, "settingreset sound");
     Test_Check(!strcmp(Com_CvarFind(&common.cvars, "s_musicVolume")->value, ""), "a chosen setting goes back to unchosen");
     line(&common, "settingreset all");
     Test_Check(!strcmp(Com_CvarFind(&common.cvars, "g_skipIntro")->value, "0") &&
-                   !strcmp(Com_CvarFind(&common.cvars, "r_vsync")->value, "1") && strstr(last_line(&common), "with no stored default"),
-               "all resets everything with a default and leaves the rest");
+                   !strcmp(Com_CvarFind(&common.cvars, "r_vsync")->value, "1") && strstr(last_line(&common), "refused"),
+               "all resets everything registered");
+    Test_Check(Com_CvarSet(&common.cvars, "r_vsync", "0"), "vsync is turned off");
     line(&common, "settingreset r_vsync");
-    Test_Check(strstr(last_line(&common), "0 reset, 1 with no stored default"), "a setting with no stored default is said");
+    Test_Check(!strcmp(Com_CvarFind(&common.cvars, "r_vsync")->value, "1") &&
+                   strstr(last_line(&common), "1 reset, 0 refused"),
+               "a setting with no default of its own goes back to the value it registered with");
     line(&common, "settingreset bogus");
     Test_Check(strstr(last_line(&common), "no such group or setting \"bogus\""), "no such setting");
     line(&common, "settingreset");
@@ -373,6 +378,175 @@ static void settings_commands(void) {
     Test_Check(strstr(last_line(&common), "usage: toggle"), "toggle needs a variable");
 
     Com_SettingsConsoleShutdown(&common);
+    Test_Check(common.commands.count == 0, "shutdown removes them");
+    Com_CommandBufferFree(&common.commands);
+}
+
+/* ---- variable commands */
+
+static void cvar_commands(void) {
+    Com_Context common = {0};
+    Test_Check(Com_CvarCommandsInit(&common) && common.commands.count == 4 && !Com_CvarCommandsInit(&common),
+               "four variable commands register once");
+    Test_Check(Com_CvarRegister(&common.cvars, "r_msaa", "4", COM_CVAR_ARCHIVE) &&
+                   Com_CvarRegister(&common.cvars, "r_vsync", "1", COM_CVAR_NONE) &&
+                   Com_CvarRegister(&common.cvars, "fixed", "7", COM_CVAR_READONLY) &&
+                   Com_CvarRegister(&common.cvars, "alias_a", "echo from a", COM_CVAR_NONE) &&
+                   Com_CvarRegister(&common.cvars, "loop", "vstr loop", COM_CVAR_NONE),
+               "variables register");
+
+    line(&common, "cvarlist r_");
+    Test_Check(!strcmp(last_line(&common), "2 variables") && !strcmp(line_back(&common, 2), "A  r_msaa \"4\""),
+               "cvarlist lists a prefix, archive marked");
+    line(&common, "cvarlist fixed");
+    Test_Check(!strcmp(line_back(&common, 1), " R fixed \"7\""), "and read only marked");
+    line(&common, "cvarlist");
+    Test_Check(!strcmp(last_line(&common), "5 variables"), "no prefix lists them all");
+    line(&common, "cvarlist a b");
+    Test_Check(strstr(last_line(&common), "usage: cvarlist"), "one prefix only");
+
+    line(&common, "find MSAA");
+    Test_Check(!strcmp(last_line(&common), "1 matches") && !strcmp(line_back(&common, 1), "variable r_msaa \"4\""),
+               "find matches a variable in any case");
+    line(&common, "find cvar");
+    Test_Check(strstr(line_back(&common, 1), "command cvarlist"), "find matches a command and shows its help");
+    line(&common, "find zzz");
+    Test_Check(!strcmp(last_line(&common), "0 matches"), "and none");
+    line(&common, "find");
+    Test_Check(strstr(last_line(&common), "usage: find"), "find needs text");
+
+    Test_Check(Com_CvarSet(&common.cvars, "r_msaa", "8"), "msaa is set to 8");
+    line(&common, "reset r_msaa");
+    Test_Check(!strcmp(Com_CvarFind(&common.cvars, "r_msaa")->value, "4") && !strcmp(last_line(&common), "\"r_msaa\" is \"4\""),
+               "reset puts back the registered value");
+    line(&common, "reset fixed");
+    Test_Check(strstr(last_line(&common), "refuses \"7\""), "a read only variable refuses");
+    line(&common, "reset nothing");
+    Test_Check(strstr(last_line(&common), "no such variable"), "no such variable");
+    line(&common, "reset");
+    Test_Check(strstr(last_line(&common), "usage: reset"), "reset needs a variable");
+
+    /* vstr runs the text a variable holds, before the commands still waiting. */
+    line(&common, "vstr loop");
+    Test_Check(strstr(last_line(&common), "runs itself"), "vstr refuses a variable that runs itself");
+    line(&common, "vstr nothing");
+    Test_Check(strstr(last_line(&common), "no such variable"), "no such variable");
+    Test_Check(Com_CvarSet(&common.cvars, "alias_a", "reset r_msaa"), "alias holds a command");
+    Test_Check(Com_CvarSet(&common.cvars, "r_msaa", "2"), "msaa is 2");
+    line(&common, "vstr alias_a");
+    Test_Check(!strcmp(Com_CvarFind(&common.cvars, "r_msaa")->value, "4"), "vstr ran the held command");
+    Com_CvarCommandsShutdown(&common);
+    Test_Check(common.commands.count == 0, "shutdown removes them");
+    Com_CommandBufferFree(&common.commands);
+}
+
+/* ---- bindings */
+
+enum { FAKE_PLAYERS = 4, FAKE_DEVICES = 3, FAKE_SLOTS = 2, FAKE_ACTIONS = 3 };
+static Com_BindControl bound[FAKE_PLAYERS][FAKE_DEVICES][FAKE_SLOTS][FAKE_ACTIONS];
+static const char *fake_device(int device) { return (const char *[]){"keyboard", "gamepad", "mouse"}[device]; }
+static const char *fake_action(int action) { return (const char *[]){"jump", "fire", "walk"}[action]; }
+static bool fake_parse(int device, const char *text, Com_BindControl *out) {
+    *out = (Com_BindControl){0};
+    if (device == 0 && !strcmp(text, "w"))
+        *out = (Com_BindControl){1, 0, 26};
+    else if (device == 0 && !strcmp(text, "space"))
+        *out = (Com_BindControl){1, 0, 44};
+    else if (device == 2 && !strcmp(text, "mouse1"))
+        *out = (Com_BindControl){4, 0, 1};
+    else
+        return false;
+    return true;
+}
+static void fake_format(int device, const Com_BindControl *control, char *out, size_t capacity) {
+    (void)device;
+    snprintf(out, capacity, "c%d", control->code);
+}
+static bool fake_bind_get(void *context, int player, int device, int slot, int action, Com_BindControl *out) {
+    (void)context;
+    *out = bound[player][device][slot][action];
+    return true;
+}
+static bool fake_bind_set(void *context, int player, int device, int slot, int action, const Com_BindControl *control,
+                          char *err, size_t err_size) {
+    (void)context;
+    if (control->kind && control->code == 44 && action == 2) {
+        snprintf(err, err_size, "space is taken");
+        return false;
+    }
+    bound[player][device][slot][action] = *control;
+    return true;
+}
+static bool fake_clear(void *context, int player, int device, char *err, size_t err_size) {
+    (void)context;
+    (void)err;
+    (void)err_size;
+    memset(bound[player][device], 0, sizeof bound[player][device]);
+    return true;
+}
+static const Com_BindOps bind_ops = {FAKE_PLAYERS, FAKE_DEVICES, FAKE_SLOTS, FAKE_ACTIONS, fake_device, fake_action,
+                                     fake_parse, fake_format, fake_bind_get, fake_bind_set, fake_clear};
+
+static void bind_commands(void) {
+    Com_Context common = {0};
+    Com_BindConsole console;
+    memset(bound, 0, sizeof bound);
+    Test_Check(Com_BindConsoleInit(&console, &common, &bind_ops, NULL) && common.commands.count == 4, "bind registers four commands");
+    Test_Check(!Com_BindConsoleInit(&console, &common, &bind_ops, NULL), "twice is refused");
+    Com_BindOps broken = bind_ops;
+    broken.set = NULL;
+    Com_Context other = {0};
+    Test_Check(!Com_BindConsoleInit(&console, &other, &broken, NULL), "a missing op is refused");
+
+    line(&common, "bind 1 keyboard jump w");
+    Test_Check(bound[0][0][0][0].code == 26 && !strcmp(last_line(&common), "player 1 keyboard jump: c26, -"), "bind sets slot 1");
+    line(&common, "bind 1 keyboard jump space 2");
+    Test_Check(bound[0][0][1][0].code == 44 && !strcmp(last_line(&common), "player 1 keyboard jump: c26, c44"), "and slot 2");
+    line(&common, "bind 1 keyboard 0");
+    Test_Check(!strcmp(last_line(&common), "player 1 keyboard jump: c26, c44"), "an action by number shows its slots");
+    line(&common, "bind 2 mouse FIRE mouse1");
+    Test_Check(bound[1][2][0][1].code == 1, "names and devices are read in any case");
+    line(&common, "bind 1 keyboard walk space");
+    Test_Check(!strcmp(last_line(&common), "bind: space is taken") && !bound[0][0][0][2].kind, "a refusal says why and changes nothing");
+    line(&common, "bind 1 keyboard jump zz");
+    Test_Check(strstr(last_line(&common), "no keyboard control \"zz\""), "no such control");
+    line(&common, "bind 5 keyboard jump w");
+    Test_Check(strstr(last_line(&common), "no such player \"5\", use 1-4"), "no player 5");
+    line(&common, "bind 1 joystick jump w");
+    Test_Check(strstr(last_line(&common), "no such device \"joystick\""), "no such device");
+    line(&common, "bind 1 keyboard crouch w");
+    Test_Check(strstr(last_line(&common), "no such action \"crouch\""), "no such action");
+    line(&common, "bind 1 keyboard jump w 3");
+    Test_Check(strstr(last_line(&common), "no such slot \"3\", use 1-2"), "no slot 3");
+    line(&common, "bind 1");
+    Test_Check(strstr(last_line(&common), "usage: bind"), "bind needs more");
+
+    line(&common, "bindlist");
+    Test_Check(!strcmp(last_line(&common), "2 bound") && !strcmp(line_back(&common, 1), "player 2 mouse fire: c1, -"),
+               "bindlist lists what is bound");
+    line(&common, "bindlist 1 keyboard");
+    Test_Check(!strcmp(last_line(&common), "1 bound"), "for one player and device");
+    line(&common, "bindlist 9");
+    Test_Check(strstr(last_line(&common), "no such player"), "no such player");
+
+    line(&common, "unbind 1 keyboard jump 1");
+    Test_Check(!bound[0][0][0][0].kind && bound[0][0][1][0].kind, "unbind clears one slot");
+    line(&common, "unbind 1 keyboard jump");
+    Test_Check(!bound[0][0][1][0].kind && !strcmp(last_line(&common), "player 1 keyboard jump: -, -"), "or both");
+    line(&common, "unbind 1 keyboard");
+    Test_Check(strstr(last_line(&common), "usage: unbind"), "unbind needs an action");
+
+    line(&common, "bind 3 keyboard jump w");
+    line(&common, "bind 3 mouse fire mouse1");
+    line(&common, "unbindall 3 keyboard");
+    Test_Check(!bound[2][0][0][0].kind && bound[2][2][0][1].kind && !strcmp(last_line(&common), "player 3 keyboard unbound"),
+               "unbindall clears one device");
+    line(&common, "unbindall 3");
+    Test_Check(!bound[2][2][0][1].kind && !strcmp(last_line(&common), "player 3 controls unbound"), "or every device");
+    line(&common, "unbindall");
+    Test_Check(strstr(last_line(&common), "usage: unbindall"), "unbindall needs a player");
+
+    Com_BindConsoleShutdown(&console);
     Test_Check(common.commands.count == 0, "shutdown removes them");
     Com_CommandBufferFree(&common.commands);
 }
@@ -426,6 +600,8 @@ int main(void) {
     cheat_command();
     table();
     settings_commands();
+    cvar_commands();
+    bind_commands();
     match_limits();
     puts("console commands ok");
     return 0;

@@ -153,13 +153,14 @@ static void settings_command(void *context, const Com_Command *command) {
         say(common, "map mode players bots weapons views skill timelimit fraglimit taglimit characters edit the pending match, matchspec shows it");
 }
 
-/* Puts one setting back. Returns 1 when it was reset, 0 when it has no stored default, -1 when it is not registered. */
+/* Puts one setting back. Returns 1 when it was reset, 0 when the variable refused the value, -1 when it is not registered.
+ * A setting with no default of its own goes back to the value it registered with. */
 static int reset_one(Com_Context *common, const Com_Setting *setting) {
     if (!Com_CvarFind(&common->cvars, setting->name))
         return -1;
     if (!setting->fallback)
-        return 0;
-    return Com_CvarSet(&common->cvars, setting->name, setting->fallback) ? 1 : -1;
+        return Com_CvarReset(&common->cvars, setting->name) ? 1 : 0; /* the value it registered with */
+    return Com_CvarSet(&common->cvars, setting->name, setting->fallback) ? 1 : 0;
 }
 
 static void reset_command(void *context, const Com_Command *command) {
@@ -184,7 +185,7 @@ static void reset_command(void *context, const Com_Command *command) {
         kept += result == 0;
         missing += result < 0;
     }
-    say(common, "settingreset %s: %d reset, %d with no stored default, %d not registered", target, done, kept, missing);
+    say(common, "settingreset %s: %d reset, %d refused, %d not registered", target, done, kept, missing);
 }
 
 static void toggle_command(void *context, const Com_Command *command) {

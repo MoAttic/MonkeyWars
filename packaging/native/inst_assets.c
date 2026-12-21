@@ -243,17 +243,17 @@ static void entries_free(InstWorldEntry **list, size_t *count) {
     *count = 0;
 }
 
-/* The sprite of group 16 that is the whoosh transition flipbook. It is held as a slideshow folder of its own,
- * <textures>/transitions/whoosh/0000.png and on, whatever the number of frames. */
-#define INST_WHOOSH_SPRITE 103
+/* The sprite bundle of group 16 whose id is 103 is the whoosh transition flipbook. It is held as a slideshow folder of its
+ * own, <textures>/transitions/whoosh/0000.png and on, whatever the number of frames. */
+#define INST_WHOOSH_SPRITE_ID 103
 
-static bool is_whoosh(bool texture, size_t index) {
-    return !texture && index == INST_WHOOSH_SPRITE;
+static bool is_whoosh(bool texture, size_t id) {
+    return !texture && id == INST_WHOOSH_SPRITE_ID;
 }
 
 /* The folder holding the files of one entry: the whoosh slideshow folder, else <textures>/<world or sprites>/<index>. */
-static int entry_dir(char *out, size_t capacity, const char *top, bool texture, size_t index) {
-    int n = is_whoosh(texture, index)
+static int entry_dir(char *out, size_t capacity, const char *top, bool texture, size_t index, size_t id) {
+    int n = is_whoosh(texture, id)
                 ? snprintf(out, capacity, "%s/transitions/whoosh", top)
                 : snprintf(out, capacity, "%s/%s/%04zu", top, texture ? "world" : "sprites", index);
     return n < 0 || (size_t)n >= capacity ? -1 : 0;
@@ -267,16 +267,16 @@ static int entry_file(char *out, size_t capacity, const char *entry, bool slides
 }
 
 /* Writes the files of one entry into its folder under the textures folder top. */
-static int write_entry_files(const char *top, bool texture, size_t index, const InstWorldFile *file, size_t frames,
-                             size_t palettes) {
+static int write_entry_files(const char *top, bool texture, size_t index, size_t id, const InstWorldFile *file,
+                             size_t frames, size_t palettes) {
     char entry[INST_PATH], path[INST_PATH];
-    const bool slideshow = is_whoosh(texture, index);
+    const bool slideshow = is_whoosh(texture, id);
     if (slideshow) {
         char transitions[INST_PATH];
         if (join(transitions, sizeof transitions, top, "transitions") || !ensure_dir(transitions))
             return -1;
     }
-    if (entry_dir(entry, sizeof entry, top, texture, index) || !ensure_dir(entry))
+    if (entry_dir(entry, sizeof entry, top, texture, index, id) || !ensure_dir(entry))
         return -1;
     for (size_t k = 0; k < frames + palettes; k++) {
         if (entry_file(path, sizeof path, entry, slideshow, frames, k) ||
@@ -331,7 +331,7 @@ static int convert_group(const char *stage, const uint8_t *world, size_t size, s
             if (!inst_world_texture_export(block, block_size, &files)) {
                 bad = inst_world_texture_import(&files, &back, &back_size) || back_size != block_size ||
                               memcmp(back, block, block_size) ||
-                              write_entry_files(top, true, i, files.file, files.frames, files.palettes)
+                              write_entry_files(top, true, i, 0, files.file, files.frames, files.palettes)
                           ? -1
                           : 0;
                 memcpy(e->info, files.info, 8);
@@ -346,7 +346,7 @@ static int convert_group(const char *stage, const uint8_t *world, size_t size, s
                 bad = !e->tags || files.frames > 4095 ||
                               inst_world_sprite_import(&files, &back, &back_size) || back_size != block_size ||
                               memcmp(back, block, block_size) ||
-                              write_entry_files(top, false, i, files.file, files.frames, 0)
+                              write_entry_files(top, false, i, files.id, files.file, files.frames, 0)
                           ? -1
                           : 0;
                 for (size_t k = 0; !bad && k < files.frames; k++) {
@@ -1039,13 +1039,13 @@ static void world_files_release(InstWorldFile *file, size_t count) {
 /* The unpacked block of one descriptor entry, read back from the PNG files of <group_path>/<index>/. */
 static int decode_entry(const char *top, bool texture, const InstWorldEntry *e, uint8_t **block, size_t *size) {
     char entry[INST_PATH], path[INST_PATH];
-    const bool slideshow = is_whoosh(texture, e->index);
+    const bool slideshow = is_whoosh(texture, e->id);
     InstSlideshow show = {0};
     size_t frames = texture ? e->frames : strlen(e->tags), palettes = texture ? e->palettes : 0;
     InstWorldFile *file = NULL;
     uint8_t *tags = NULL;
     int rc = -1;
-    if (entry_dir(entry, sizeof entry, top, texture, e->index))
+    if (entry_dir(entry, sizeof entry, top, texture, e->index, e->id))
         return -1;
     /* a slideshow folder holds as many frames as it has files: an edited pack may hold more or fewer than the stock ones */
     if (slideshow) {

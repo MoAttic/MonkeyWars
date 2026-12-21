@@ -120,9 +120,9 @@ int main(int argc, char **argv) {
     size_t frames = list(dir, ".png", &names, &other);
     printf("media pack: %zu whoosh frames, first %s last %s, %zu other files\n", frames, frames ? names[0] : "-",
            frames ? names[frames - 1] : "-", other);
-    Test_Check(frames > 0 && !other, "the whoosh sprite is a folder of PNG frames");
+    Test_Check(frames == 12 && !other, "the whoosh sprite is a folder of its 12 PNG frames");
     numbered(names, frames, ".png", "whoosh");
-    snprintf(path, sizeof path, "%s/textures/sprites/0103", stage);
+    snprintf(path, sizeof path, "%s/textures/sprites/0003", stage);
     Test_Check(access(path, F_OK), "sprite 103 is not a numbered sprite folder");
 
     /* the pack serves the ROM's audio bytes back, and keeps doing so when retained */

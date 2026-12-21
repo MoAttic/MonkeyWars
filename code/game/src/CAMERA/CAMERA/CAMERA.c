@@ -1476,7 +1476,7 @@ void Camera_SetupViewportAndFog(RacerViewport *view) {
             /* The view's clear fill as a native fill in the list, in the colour the 5551 fill word above rounds to. A fill
                rectangle in fill cycle includes its last row and column, a native fill ends before its right and bottom
                edge, so those are one past. */
-            if (n64c_native_fill_wanted(ulx, uly, lrx + 1, lry + 1)) {
+            if (UI_FillWanted(ulx, uly, lrx + 1, lry + 1)) {
                 if (view->effect != 0) {
                     NATIVE_FILL_RECT(0, 0, 0, 255, ulx, uly, lrx + 1, lry + 1);
                 } else {
@@ -2222,7 +2222,7 @@ void Camera_DrawActiveViews(Race *race, s32 world)
 #endif
 #if __SIZEOF_POINTER__ > 4
             /* The whole picture's black clear (the fill word above is 0x10001) as a native fill in the list. */
-            if (n64c_native_fill_wanted(0, 0, SCREEN_WD, SCREEN_HT)) {
+            if (UI_FillWanted(0, 0, SCREEN_WD, SCREEN_HT)) {
                 NATIVE_FILL_RECT(0, 0, 0, 255, 0, 0, SCREEN_WD, SCREEN_HT);
             } else
             gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, (SCREEN_WD), (SCREEN_HT));

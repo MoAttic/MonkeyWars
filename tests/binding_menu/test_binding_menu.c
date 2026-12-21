@@ -967,7 +967,7 @@ bool n64c_advanced_video_validate(const AdvancedVideoSettings *requested, char *
 void n64c_advanced_video_commit(const AdvancedVideoSettings *settings) { (void)settings; }
 void n64c_player_fov_commit(const int fov[MWUI_PLAYER_SLOTS]) { (void)fov; }
 void n64c_brightness_commit(int brightness) { (void)brightness; }
-void n64c_ui_filter_set(int mode) { (void)mode; }
+void UI_FilterSet(int mode) { (void)mode; }
 bool n64c_output_apply(const OutputSettings *requested, OutputSettings *effective,
                        char *error, size_t capacity) {
     (void)error; (void)capacity; *effective = *requested; return true;

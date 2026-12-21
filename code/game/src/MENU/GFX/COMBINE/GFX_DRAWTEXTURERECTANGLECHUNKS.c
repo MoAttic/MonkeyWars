@@ -428,11 +428,11 @@ void Combine_BindImageTexture(Texture *image) {
 
 #if __SIZEOF_POINTER__ > 4
 #include "render/r_queue.h"
-extern _Bool n64c_native_ui_part(const char *name);
-extern _Bool n64c_native_ui_image_packet(const void *image, u32 words[8]);
-extern void n64c_native_ui_set_medallion_bar(const void *image);
+extern _Bool UI_ImagesPart(const char *name);
+extern _Bool UI_ImagePacket(const void *image, u32 words[8]);
+extern void UI_SetMedallionBar(const void *image);
 
-/* The bound menu image and rectangle for the native seam; mirrors N64cUiImage in shim/render/native_ui.h. */
+/* The bound menu image and rectangle for the native seam; mirrors UI_Image in shim/render/ui_image.h. */
 typedef struct {
     const u8 *pixels;
     const u8 *palette;
@@ -451,7 +451,7 @@ typedef struct {
     unsigned role;
 } NativeUiImage;
 
-/* The edges (N64C_UI_EDGE_*) of the next bound image drawn natively that fade to black, 0 for none. */
+/* The edges (UI_EDGE_*) of the next bound image drawn natively that fade to black, 0 for none. */
 static unsigned g_nativeFadeEdges;
 /* Semantic menu role (N64C_MENU_ROLE_*) of the next bound image drawn natively, 0 for normal images. */
 static unsigned g_nativeImageRole;
@@ -488,7 +488,7 @@ void Combine_RegisterMedallionBarTexture(void *texPtr) {
     image.underX = image.underY = 0;
     image.fadeEdges = 0;
     image.role = 0;
-    n64c_native_ui_set_medallion_bar(&image);
+    UI_SetMedallionBar(&image);
 }
 
 /* The image whose texels fill the clear texels of the next bound image drawn natively, and where its top left lies in
@@ -515,7 +515,7 @@ static int combine_native_image_rect(f32 x0, f32 y0, f32 x1, f32 y1, f32 u0, f32
     u32 words[8];
     Texture *tex;
 
-    if (!n64c_native_ui_part("image") || g_combineBoundImage.gword == 0) {
+    if (!UI_ImagesPart("image") || g_combineBoundImage.gword == 0) {
         return 0;
     }
     tex = GUEST_GET(g_combineBoundImage, Texture *);
@@ -574,7 +574,7 @@ static int combine_native_image_rect(f32 x0, f32 y0, f32 x1, f32 y1, f32 u0, f32
         under.role = 0;
         image.under = &under;
     }
-    if (!n64c_native_ui_image_packet(&image, words)) {
+    if (!UI_ImagePacket(&image, words)) {
         return 0;
     }
     R_QueueTexrectWords(GUEST_GET(g_displayListCursor, Gfx *), words);

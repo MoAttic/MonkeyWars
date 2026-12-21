@@ -76,16 +76,16 @@ static void geometry(float w, float h, const char *name) {
 
 static int draws;
 
-static bool sink(void *user, R_NativeDraw *draw) {
+static bool sink(void *user, R_Draw *draw) {
     (void)user;
     ++draws;
-    R_NativeDrawFree(draw);
+    R_DrawFree(draw);
     return true;
 }
 
-static bool refusing_sink(void *user, R_NativeDraw *draw) {
+static bool refusing_sink(void *user, R_Draw *draw) {
     (void)user;
-    R_NativeDrawFree(draw);
+    R_DrawFree(draw);
     return false;
 }
 

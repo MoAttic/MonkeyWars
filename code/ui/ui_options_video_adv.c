@@ -1,16 +1,16 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "ui/ui_menu.h"
-#include "render/native_display.h"
+#include "render/r_display.h"
 #include "ui_options_rows.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-_Static_assert((int)NATIVE_WINDOW_WINDOWED == (int)WIN_WINDOWED,
+_Static_assert((int)R_WINDOW_WINDOWED == (int)WIN_WINDOWED,
                "the monitor row reads the options screen's windowed mode");
-_Static_assert((int)NATIVE_WINDOW_BORDERLESS == (int)N64C_WIN_BORDERLESS,
+_Static_assert((int)R_WINDOW_BORDERLESS == (int)N64C_WIN_BORDERLESS,
                "the monitor row reads the options screen's borderless mode");
-_Static_assert((int)NATIVE_WINDOW_FULLSCREEN == (int)WIN_FULLSCREEN,
+_Static_assert((int)R_WINDOW_FULLSCREEN == (int)WIN_FULLSCREEN,
                "the monitor row reads the options screen's fullscreen mode");
 
 static const char *const texture_names[] = {"N64 3-POINT", "SMOOTH (BILINEAR)", "SHARP (NEAREST)", NULL};
@@ -150,7 +150,7 @@ static int fps_read(const MwuiOptions *options) { return options->show_fps; }
 static void fps_write(MwuiOptions *options, int value) { options->show_fps = value; }
 static int cursor_read(const MwuiOptions *options) { return options->menu_cursor; }
 static void cursor_write(MwuiOptions *options, int value) { options->menu_cursor = value; }
-static const char *const k_ui_filters[] = {"SHARP (NEAREST)", "SMOOTH (LINEAR)", NULL}; /* N64cUiFilter order */
+static const char *const k_ui_filters[] = {"SHARP (NEAREST)", "SMOOTH (LINEAR)", NULL}; /* UI_Filter order */
 static int ui_filter_read(const MwuiOptions *options) { return options->ui_smooth != 0; }
 static void ui_filter_write(MwuiOptions *options, int value) { options->ui_smooth = value != 0; }
 
@@ -258,8 +258,8 @@ void options_output_prepare(void)
  * and where the host cannot move windows, live in Borderless Window and Fullscreen. */
 int options_output_monitor_greyed(const MwuiOptions *options, const OutputTopology *topology)
 {
-    return native_monitor_row_state(options->display.fullscreen, topology->monitors, topology->monitor_select != 0) ==
-           NATIVE_MONITOR_GREYED;
+    return R_MonitorRowState(options->display.fullscreen, topology->monitors, topology->monitor_select != 0) ==
+           R_MONITOR_GREYED;
 }
 
 static int monitor_read(const MwuiOptions *options)

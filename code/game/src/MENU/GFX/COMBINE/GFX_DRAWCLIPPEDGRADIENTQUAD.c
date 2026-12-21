@@ -156,7 +156,7 @@ static int gradient_clip(f32 x, f32 y, f32 w, f32 h, u32 col0, u32 col1, u32 col
 }
 
 #if __SIZEOF_POINTER__ > 4
-extern _Bool n64c_native_ui_part(const char *name);
+extern _Bool UI_ImagesPart(const char *name);
 extern uint64_t R_RenderSubmitGradient(float left, float top, float right, float bottom,
                                                    const uint8_t rgba[4][4], float ref_width, float ref_height);
 
@@ -270,7 +270,7 @@ void Combine_DrawClippedGradientQuad(f32 x, f32 y, f32 w, f32 h, u32 col0, u32 c
 int Combine_DrawGradientQuadNative(f32 x, f32 y, f32 w, f32 h, u32 col0, u32 col1, u32 col2, u32 col3) {
     GradientRect g;
 
-    if (!n64c_native_ui_part("gradient") || g_combineRenderSwitches.y == 0 ||
+    if (!UI_ImagesPart("gradient") || g_combineRenderSwitches.y == 0 ||
         g_combineRenderSwitches.x != 0) {
         return 0;
     }

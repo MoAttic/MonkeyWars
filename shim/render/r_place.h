@@ -19,7 +19,7 @@
 namespace R {
 
 struct PlaceContext {
-    uint32_t native_w = 320, native_h = 240; // the native surface the cartridge draws on, in pixels
+    uint32_t source_w = 320, source_h = 240; // the native surface the cartridge draws on, in pixels
     float target_w = 320.0f, target_h = 240.0f; // the surface it is stretched to
     float k = 1.0f, ky = 1.0f;                  // the horizontal and vertical expansion over 4:3
     WidePanelPlace panel{};                     // the split screen panel the draw lies in
@@ -44,13 +44,13 @@ struct FillPlace {
 inline FillPlace PlaceFill(int32_t& ulx, int32_t& uly, int32_t& lrx, int32_t& lry, const PlaceContext& c)
 {
     FillPlace f;
-    f.bottom = WideFillReachesBottom(ulx, uly, lrx, lry, c.native_w, c.native_h);
+    f.bottom = WideFillReachesBottom(ulx, uly, lrx, lry, c.source_w, c.source_h);
     f.x = c.panel.spread
               ? WidePanelFill(ulx, lrx, c.wide_panel, c.k, c.border, c.hud_anchor != WideNone)
           : c.hud_anchor != WideNone && WidePillar(c.target_w, c.k) > 0.0f
               ? (unsigned)WideNone
-              : WideFill(ulx, lrx, c.native_w, c.k, c.border, c.menu_page);
-    f.y = WideFillY(uly, lry, c.native_h, c.ky, f.bottom, c.border, c.menu_page);
+              : WideFill(ulx, lrx, c.source_w, c.k, c.border, c.menu_page);
+    f.y = WideFillY(uly, lry, c.source_h, c.ky, f.bottom, c.border, c.menu_page);
     return f;
 }
 
@@ -109,7 +109,7 @@ struct PlacedRect {
 inline PlacedRect PlaceRect(int32_t ulx, int32_t uly, int32_t lrx, int32_t lry, const PlaceContext& c, float hud_shift,
                             float viewport_dx)
 {
-    const float half_w = c.native_w * 0.5f, half_h = c.native_h * 0.5f;
+    const float half_w = c.source_w * 0.5f, half_h = c.source_h * 0.5f;
     // The clip space of the interpreter: x and y in -1..1 over the native surface, x compressed by 1/k and y by 1/ky.
     float cx0 = (ulx / 4.0f / half_w - 1.0f) / c.k, cx1 = (lrx / 4.0f / half_w - 1.0f) / c.k;
     float cy0 = (1.0f - uly / 4.0f / half_h) / c.ky, cy1 = (1.0f - lry / 4.0f / half_h) / c.ky;
@@ -178,13 +178,13 @@ inline void SolveBuilderEdges(float clip_first, float clip_second, float extent,
 }
 
 // PlaceRect, with the clip edges taken in the interpreter's own float order (AdjX and AdjY are its aspect functions) and
-// the pixel edges solved so the builder reproduces them. `native_w` is twice HALF_SCREEN_WIDTH, `viewport_w` the width of
+// the pixel edges solved so the builder reproduces them. `source_w` is twice HALF_SCREEN_WIDTH, `viewport_w` the width of
 // the viewport the rectangle is drawn under.
 template <class AdjX, class AdjY>
 inline PlacedRect PlaceRectExact(int32_t ulx, int32_t uly, int32_t lrx, int32_t lry, const PlaceContext& c, float hud_shift,
                                  float viewport_dx, AdjX adj_x, AdjY adj_y)
 {
-    const float half_w = (float)(c.native_w / 2u), half_h = (float)(c.native_h / 2u);
+    const float half_w = (float)(c.source_w / 2u), half_h = (float)(c.source_h / 2u);
     float ulxf = (float)ulx, ulyf = (float)uly, lrxf = (float)lrx, lryf = (float)lry;
     ulxf = ulxf / (4.0f * half_w) - 1.0f;
     ulyf = -(ulyf / (4.0f * half_h)) + 1.0f;

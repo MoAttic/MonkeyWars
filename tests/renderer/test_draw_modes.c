@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The GPU backend's shading and presentation modes, read back from the frame: blends, alpha compare, tile shift with
  * wrap, mirror and clamp, the N64 combiner, fog mix, render scale, MSAA and the armed capture. Every expected pixel is
- * worked out by hand from the draws. Needs a device, like test_native_gpu. */
-#include "renderer/r_native.h"
+ * worked out by hand from the draws. Needs a device, like test_draw_gpu. */
+#include "renderer/r_draw.h"
 #include "sys/sys_public.h"
 #include <math.h>
 #include <stdio.h>
@@ -35,8 +35,8 @@ static void make_quad(Quad *q, float x0, float y0, float x1, float y1, float z, 
     const uint32_t order[6] = {0, 1, 2, 0, 2, 3};
     memcpy(q->indices, order, sizeof(order));
 }
-static void fill_draw(R_NativeDraw *draw, const Quad *q, R_MaterialHandle material) {
-    R_NativeDrawInit(draw);
+static void fill_draw(R_Draw *draw, const Quad *q, R_MaterialHandle material) {
+    R_DrawInit(draw);
     draw->vertices = q->vertices;
     draw->vertex_count = 4;
     draw->indices = q->indices;
@@ -49,19 +49,19 @@ typedef struct {
     uint32_t w, h;
 } Shot;
 
-static R_NativeBuild build;
+static R_Build build;
 
 /* Draws in order into a cleared target and reads the frame back from memory. */
-static Shot shoot(const R_NativeDraw *const *draws, size_t count) {
+static Shot shoot(const R_Draw *const *draws, size_t count) {
     Shot shot = {0};
     R_CommandList list = {0};
     const float clear[4] = {0, 0, 0, 1};
     R_Begin(&list, clear);
     uint32_t w = 0, h = 0;
     bool ok = Sys_RenderTargetSize(&w, &h);
-    ok = ok && R_NativeBuildPasses(&list, &build, draws, count, w, h, clear, R_TEXFILTER_HARDWARE);
+    ok = ok && R_BuildPasses(&list, &build, draws, count, w, h, clear, R_TEXFILTER_HARDWARE);
     if (ok && build.table_changed) {
-        R_Mesh resources = R_NativeBuildResources(&build);
+        R_Mesh resources = R_BuildResources(&build);
         ok = Sys_UpdateRenderResources(&resources, build.first_new);
     }
     ok = ok && Sys_Render(&list) && Sys_CaptureFrameToMemory(&shot.rgb, &shot.w, &shot.h);
@@ -103,7 +103,7 @@ static void test_blends(void) {
     make_quad(&back, -1.0f, -1.0f, 1.0f, 1.0f, 0.0f, grey);
     R_MaterialDef base = flat_def();
     const R_MaterialHandle base_material = R_RegisterMaterial(&base);
-    R_NativeDraw back_draw, over_draw;
+    R_Draw back_draw, over_draw;
     fill_draw(&back_draw, &back, base_material);
     struct {
         uint32_t mode;
@@ -122,7 +122,7 @@ static void test_blends(void) {
         def.state.blend_mode = cases[i].mode;
         make_quad(&over, -0.5f, -0.5f, 0.5f, 0.5f, 0.0f, cases[i].src);
         fill_draw(&over_draw, &over, R_RegisterMaterial(&def));
-        const R_NativeDraw *draws[2] = {&back_draw, &over_draw};
+        const R_Draw *draws[2] = {&back_draw, &over_draw};
         Shot s = shoot(draws, 2);
         expect(&s, 0.5f, 0.5f, cases[i].want[0], cases[i].want[1], cases[i].want[2], 3, cases[i].what);
         expect(&s, 0.1f, 0.1f, 128, 128, 128, 2, "the background is untouched outside the blended quad");
@@ -162,9 +162,9 @@ static void test_alpha_compare(void) {
         def.state.alpha_cutoff = 0.5f;
         Quad quad;
         make_quad(&quad, -0.75f, -0.75f, 0.75f, 0.75f, 0.0f, cases[i].color);
-        R_NativeDraw draw;
+        R_Draw draw;
         fill_draw(&draw, &quad, R_RegisterMaterial(&def));
-        const R_NativeDraw *draws[1] = {&draw};
+        const R_Draw *draws[1] = {&draw};
         Shot s = shoot(draws, 1);
         expect(&s, 0.5f, 0.5f, cases[i].drawn ? 255 : 0, cases[i].drawn ? 255 : 0, cases[i].drawn ? 255 : 0, 2, cases[i].what);
         release(&s);
@@ -174,8 +174,8 @@ static void test_alpha_compare(void) {
     dither.state.alpha_compare = R_ALPHA_COMPARE_DITHER;
     const R_MaterialHandle dither_material = R_RegisterMaterial(&dither);
     Quad quad;
-    R_NativeDraw draw;
-    const R_NativeDraw *draws[1] = {&draw};
+    R_Draw draw;
+    const R_Draw *draws[1] = {&draw};
     unsigned total = 0;
     make_quad(&quad, -0.75f, -0.75f, 0.75f, 0.75f, 0.0f, none);
     fill_draw(&draw, &quad, dither_material);
@@ -215,9 +215,9 @@ static void test_tile_shift(void) {
         def.state.depth_test = false;
         def.state.sampler.wrap_u = def.state.sampler.wrap_v = cases[i].wrap;
         def.state.tile_shift_s = cases[i].shift;
-        R_NativeDraw draw;
+        R_Draw draw;
         fill_draw(&draw, &quad, R_RegisterMaterial(&def));
-        const R_NativeDraw *draws[1] = {&draw};
+        const R_Draw *draws[1] = {&draw};
         Shot s = shoot(draws, 1);
         expect(&s, in_quad(cases[i].f), in_quad(0.25f), cases[i].want[0], cases[i].want[1], cases[i].want[2], 2, cases[i].what);
         release(&s);
@@ -244,9 +244,9 @@ static void test_combiner(void) {
     def.state.combine[R_COMBINE_SLOT(0, 1, 1)] = R_CI_ZERO;
     def.state.combine[R_COMBINE_SLOT(0, 1, 2)] = R_CI_ONE;
     def.state.combine[R_COMBINE_SLOT(0, 1, 3)] = R_CI_ZERO;
-    R_NativeDraw draw;
+    R_Draw draw;
     fill_draw(&draw, &quad, R_RegisterMaterial(&def));
-    const R_NativeDraw *draws[1] = {&draw};
+    const R_Draw *draws[1] = {&draw};
     Shot s = shoot(draws, 1);
     expect(&s, 0.5f, 0.5f, 255, 128, 0, 3, "one cycle combiner gives texel times primitive colour");
     release(&s);
@@ -277,7 +277,7 @@ static void test_fog_mix(void) {
     make_quad(&back, -1.0f, -1.0f, 1.0f, 1.0f, 0.5f, grey);
     make_quad(&quad, -0.5f, -0.5f, 0.5f, 0.5f, 0.0f, red);
     R_MaterialDef backdef = flat_def();
-    R_NativeDraw back_draw, draw;
+    R_Draw back_draw, draw;
     fill_draw(&back_draw, &back, R_RegisterMaterial(&backdef));
     struct {
         uint32_t mix;
@@ -297,7 +297,7 @@ static void test_fog_mix(void) {
         /* Clip depth 0 encodes to 0.5, so linear fog from 0 to 1 is a factor of one half. */
         draw.fog = (R_FogState){.enabled = true, .mode = R_FOG_LINEAR_DEPTH, .color = {0, 0, 1, 1}, .near_plane = 0.0f,
                                 .far_plane = 1.0f, .mix = cases[i].mix};
-        const R_NativeDraw *draws[2] = {&back_draw, &draw};
+        const R_Draw *draws[2] = {&back_draw, &draw};
         Shot s = shoot(draws, 2);
         expect(&s, 0.5f, 0.5f, cases[i].want[0], cases[i].want[1], cases[i].want[2], 4, cases[i].what);
         release(&s);
@@ -321,9 +321,9 @@ static void test_scale_and_msaa(void) {
     const R_MaterialHandle material = R_RegisterMaterial(&def);
     Quad quad;
     make_quad(&quad, -0.5f, -0.5f, 0.5f, 0.5f, 0.0f, white);
-    R_NativeDraw draw;
+    R_Draw draw;
     fill_draw(&draw, &quad, material);
-    const R_NativeDraw *draws[1] = {&draw};
+    const R_Draw *draws[1] = {&draw};
     uint32_t base_w = 0, base_h = 0;
     check(Sys_RenderTargetSize(&base_w, &base_h), "the render target size reads");
     check(Sys_SetRenderScale(2.0f) && Sys_GetRenderScale() == 2.0f, "a render scale of two is taken");
@@ -350,14 +350,14 @@ static void test_scale_and_msaa(void) {
                              {.position = {0.8f, -0.5f, 0.0f}, .color = {1, 1, 1, 1}},
                              {.position = {-0.2f, 0.8f, 0.0f}, .color = {1, 1, 1, 1}}};
     const uint32_t order[3] = {0, 1, 2};
-    R_NativeDraw tri_draw;
-    R_NativeDrawInit(&tri_draw);
+    R_Draw tri_draw;
+    R_DrawInit(&tri_draw);
     tri_draw.vertices = tri;
     tri_draw.vertex_count = 3;
     tri_draw.indices = order;
     tri_draw.index_count = 3;
     tri_draw.material = material;
-    const R_NativeDraw *tri_draws[1] = {&tri_draw};
+    const R_Draw *tri_draws[1] = {&tri_draw};
     s = shoot(tri_draws, 1);
     check(count_between(&s) == 0, "without MSAA the triangle edge is pure");
     release(&s);
@@ -368,7 +368,7 @@ static void test_scale_and_msaa(void) {
         release(&s);
         check(Sys_SetMsaa(1) && Sys_GetMsaa() == 1, "MSAA goes back to off");
     } else {
-        puts("test_native_modes: 4 samples not supported here, MSAA edge check skipped");
+        puts("test_draw_modes: 4 samples not supported here, MSAA edge check skipped");
     }
     check(!Sys_SetMsaa(3), "a sample count of three is refused");
 }
@@ -378,9 +378,9 @@ static void test_armed_capture(void) {
     R_MaterialDef def = flat_def();
     Quad quad;
     make_quad(&quad, -0.75f, -0.75f, 0.75f, 0.75f, 0.0f, blue);
-    R_NativeDraw draw;
+    R_Draw draw;
     fill_draw(&draw, &quad, R_RegisterMaterial(&def));
-    const R_NativeDraw *draws[1] = {&draw};
+    const R_Draw *draws[1] = {&draw};
     check(Sys_ArmCapture() && Sys_CapturePending(), "a capture arms");
     Shot s = shoot(draws, 1);
     unsigned char *armed = NULL;
@@ -407,9 +407,9 @@ static void test_tint_and_overrides(void) {
     R_MaterialDef tinted = flat_def();
     tinted.state.tint_color[2] = 1.0f;
     tinted.state.tint_amount = 0.5f;
-    R_NativeDraw draw;
+    R_Draw draw;
     fill_draw(&draw, &quad, R_RegisterMaterial(&tinted));
-    const R_NativeDraw *draws[1] = {&draw};
+    const R_Draw *draws[1] = {&draw};
     Shot s = shoot(draws, 1);
     expect(&s, 0.5f, 0.5f, 128, 0, 128, 3, "a half tint toward blue mixes red with blue");
     release(&s);
@@ -449,7 +449,7 @@ static void test_tint_and_overrides(void) {
     release(&s);
     check(R_RegistryMaterialCount() == materials, "animated colours on the draw register no new material");
     draw.prim_color[0] = NAN;
-    check(!R_ValidateNativeDraw(&draw), "a non finite override colour is refused");
+    check(!R_ValidateDraw(&draw), "a non finite override colour is refused");
 }
 
 /* Nothing here depends on the frame rate or the resolution. A target the device cannot make fails the
@@ -459,9 +459,9 @@ static void test_limits(void) {
     R_MaterialDef def = flat_def();
     Quad quad;
     make_quad(&quad, -0.5f, -0.5f, 0.5f, 0.5f, 0.0f, white);
-    R_NativeDraw draw;
+    R_Draw draw;
     fill_draw(&draw, &quad, R_RegisterMaterial(&def));
-    const R_NativeDraw *draws[1] = {&draw};
+    const R_Draw *draws[1] = {&draw};
     check(Sys_SetRenderSize(100000, 64), "a render size of 100000 by 64 is taken as a request");
     R_CommandList list = {0};
     const float clear[4] = {0, 0, 0, 1};
@@ -469,7 +469,7 @@ static void test_limits(void) {
     for (unsigned frame = 0; frame < 50; ++frame) {
         R_BeginKeep(&list, clear);
         uint32_t w = 0, h = 0;
-        if (Sys_RenderTargetSize(&w, &h) && R_NativeBuildPasses(&list, &build, draws, 1, w, h, clear, R_TEXFILTER_HARDWARE) &&
+        if (Sys_RenderTargetSize(&w, &h) && R_BuildPasses(&list, &build, draws, 1, w, h, clear, R_TEXFILTER_HARDWARE) &&
             Sys_Render(&list))
             any_ok = true;
     }
@@ -482,7 +482,7 @@ static void test_limits(void) {
     for (unsigned frame = 0; frame < 2000; ++frame) {
         R_BeginKeep(&list, clear);
         uint32_t w = 0, h = 0;
-        if (Sys_RenderTargetSize(&w, &h) && R_NativeBuildPasses(&list, &build, draws, 1, w, h, clear, R_TEXFILTER_HARDWARE) &&
+        if (Sys_RenderTargetSize(&w, &h) && R_BuildPasses(&list, &build, draws, 1, w, h, clear, R_TEXFILTER_HARDWARE) &&
             Sys_Render(&list))
             ++drawn;
         if (frame == 0)
@@ -543,7 +543,7 @@ int main(void) {
     test_tint_and_overrides();
     test_limits();
     test_sys_calls();
-    R_NativeBuildRelease(&build);
+    R_BuildRelease(&build);
     Sys_Shutdown();
     if (failures) {
         fprintf(stderr, "native modes device test: %d failures\n", failures);

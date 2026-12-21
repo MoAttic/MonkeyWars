@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "r_native.h"
+#include "r_draw.h"
 #include <math.h>
 #include <pthread.h>
 #include <stdint.h>
@@ -336,10 +336,10 @@ void R_MatrixMultiply(float out[16], const float a[16], const float b[16]) {
         }
 }
 
-void R_NativeDrawInit(R_NativeDraw *draw) {
+void R_DrawInit(R_Draw *draw) {
     if (!draw)
         return;
-    *draw = (R_NativeDraw){.material = R_MATERIAL_NONE};
+    *draw = (R_Draw){.material = R_MATERIAL_NONE};
     R_MatrixIdentity(draw->model);
     R_MatrixIdentity(draw->view);
     R_MatrixIdentity(draw->projection);
@@ -352,7 +352,7 @@ static bool finite_all(const float *values, size_t count) {
     return true;
 }
 
-bool R_ValidateNativeDraw(const R_NativeDraw *draw) {
+bool R_ValidateDraw(const R_Draw *draw) {
     if (!draw || !draw->vertices || !draw->indices || !draw->vertex_count || !draw->index_count ||
         draw->index_count % 3 || (uint64_t)draw->vertex_count > UINT32_MAX ||
         (uint64_t)draw->index_count > UINT32_MAX ||
@@ -397,41 +397,41 @@ bool R_ValidateNativeDraw(const R_NativeDraw *draw) {
     return true;
 }
 
-size_t R_NativeDrawCloneBytes(const R_NativeDraw *draw) {
+size_t R_DrawCloneBytes(const R_Draw *draw) {
     if (!draw || draw->vertex_count > SIZE_MAX / sizeof(R_Vertex) / 2 ||
         draw->index_count > SIZE_MAX / sizeof(uint32_t) / 2 ||
-        draw->model_factor_count > SIZE_MAX / sizeof(R_NativeInterpFactor) / 4 ||
-        draw->projection_factor_count > SIZE_MAX / sizeof(R_NativeInterpFactor) / 4)
+        draw->model_factor_count > SIZE_MAX / sizeof(R_InterpFactor) / 4 ||
+        draw->projection_factor_count > SIZE_MAX / sizeof(R_InterpFactor) / 4)
         return 0;
     const size_t vertex_bytes = draw->vertex_count * sizeof(R_Vertex);
     const size_t normal_bytes = draw->normals ? draw->vertex_count * 3 * sizeof(float) : 0;
     const size_t index_bytes = draw->index_count * sizeof(uint32_t);
-    const size_t model_bytes = draw->model_factor_count * sizeof(R_NativeInterpFactor);
-    const size_t projection_bytes = draw->projection_factor_count * sizeof(R_NativeInterpFactor);
+    const size_t model_bytes = draw->model_factor_count * sizeof(R_InterpFactor);
+    const size_t projection_bytes = draw->projection_factor_count * sizeof(R_InterpFactor);
     /* One block: the draw, then vertices, normals, indices and the interpolation factors, each aligned for its type. */
-    const size_t head = (sizeof(R_NativeDraw) + 15u) & ~(size_t)15u;
+    const size_t head = (sizeof(R_Draw) + 15u) & ~(size_t)15u;
     const size_t factor_at = (head + vertex_bytes + normal_bytes + index_bytes + 15u) & ~(size_t)15u;
     return (factor_at + model_bytes + projection_bytes + 15u) & ~(size_t)15u;
 }
 
-R_NativeDraw *R_NativeDrawClone(const R_NativeDraw *draw) {
-    const size_t bytes = R_ValidateNativeDraw(draw) ? R_NativeDrawCloneBytes(draw) : 0;
+R_Draw *R_DrawClone(const R_Draw *draw) {
+    const size_t bytes = R_ValidateDraw(draw) ? R_DrawCloneBytes(draw) : 0;
     void *block = bytes ? malloc(bytes) : NULL;
-    return block ? R_NativeDrawCloneInto(block, draw) : NULL;
+    return block ? R_DrawCloneInto(block, draw) : NULL;
 }
 
-R_NativeDraw *R_NativeDrawCloneInto(void *memory, const R_NativeDraw *draw) {
-    if (!memory || !R_ValidateNativeDraw(draw))
+R_Draw *R_DrawCloneInto(void *memory, const R_Draw *draw) {
+    if (!memory || !R_ValidateDraw(draw))
         return NULL;
     const size_t vertex_bytes = draw->vertex_count * sizeof(R_Vertex);
     const size_t normal_bytes = draw->normals ? draw->vertex_count * 3 * sizeof(float) : 0;
     const size_t index_bytes = draw->index_count * sizeof(uint32_t);
-    const size_t model_bytes = draw->model_factor_count * sizeof(R_NativeInterpFactor);
-    const size_t projection_bytes = draw->projection_factor_count * sizeof(R_NativeInterpFactor);
-    const size_t head = (sizeof(R_NativeDraw) + 15u) & ~(size_t)15u;
+    const size_t model_bytes = draw->model_factor_count * sizeof(R_InterpFactor);
+    const size_t projection_bytes = draw->projection_factor_count * sizeof(R_InterpFactor);
+    const size_t head = (sizeof(R_Draw) + 15u) & ~(size_t)15u;
     const size_t factor_at = (head + vertex_bytes + normal_bytes + index_bytes + 15u) & ~(size_t)15u;
     unsigned char *block = memory;
-    R_NativeDraw *copy = (R_NativeDraw *)block;
+    R_Draw *copy = (R_Draw *)block;
     *copy = *draw;
     R_Vertex *vertices = (R_Vertex *)(block + head);
     float(*normals)[3] = (float(*)[3])(block + head + vertex_bytes);
@@ -443,8 +443,8 @@ R_NativeDraw *R_NativeDrawCloneInto(void *memory, const R_NativeDraw *draw) {
     copy->vertices = vertices;
     copy->normals = draw->normals ? (const float(*)[3])normals : NULL;
     copy->indices = indices;
-    R_NativeInterpFactor *model = (R_NativeInterpFactor *)(block + factor_at);
-    R_NativeInterpFactor *projection = (R_NativeInterpFactor *)(block + factor_at + model_bytes);
+    R_InterpFactor *model = (R_InterpFactor *)(block + factor_at);
+    R_InterpFactor *projection = (R_InterpFactor *)(block + factor_at + model_bytes);
     if (model_bytes)
         memcpy(model, draw->model_factors, model_bytes);
     if (projection_bytes)
@@ -454,47 +454,47 @@ R_NativeDraw *R_NativeDrawCloneInto(void *memory, const R_NativeDraw *draw) {
     return copy;
 }
 
-void R_NativeDrawFree(R_NativeDraw *draw) { free(draw); }
+void R_DrawFree(R_Draw *draw) { free(draw); }
 
-R_NativeDraw *R_NativeDrawDepthClear(void) {
-    R_NativeDraw *draw = malloc(sizeof *draw);
+R_Draw *R_DrawDepthClear(void) {
+    R_Draw *draw = malloc(sizeof *draw);
     if (!draw)
         return NULL;
-    R_NativeDrawInit(draw);
+    R_DrawInit(draw);
     draw->depth_clear = true;
     return draw;
 }
 
-size_t R_NativeDrawQuadsBytes(size_t count) {
+size_t R_DrawQuadsBytes(size_t count) {
     if (!count || count > SIZE_MAX / 4 / sizeof(R_Vertex) / 2 || count > UINT32_MAX / 6)
         return 0;
-    const size_t head = (sizeof(R_NativeDraw) + 15u) & ~(size_t)15u;
+    const size_t head = (sizeof(R_Draw) + 15u) & ~(size_t)15u;
     return (head + count * 4 * sizeof(R_Vertex) + count * 6 * sizeof(uint32_t) + 15u) & ~(size_t)15u;
 }
 
-R_NativeDraw *R_NativeDrawFromQuads(const R_Quad *quads, size_t count, R_MaterialHandle material,
+R_Draw *R_DrawFromQuads(const R_Quad *quads, size_t count, R_MaterialHandle material,
                                     float ref_width, float ref_height, const R_Scissor *scissor) {
-    const size_t bytes = R_NativeDrawQuadsBytes(count);
+    const size_t bytes = R_DrawQuadsBytes(count);
     void *block = bytes ? malloc(bytes) : NULL;
-    R_NativeDraw *draw = block ? R_NativeDrawFromQuadsInto(block, quads, count, material, ref_width, ref_height, scissor) : NULL;
+    R_Draw *draw = block ? R_DrawFromQuadsInto(block, quads, count, material, ref_width, ref_height, scissor) : NULL;
     if (!draw)
         free(block);
     return draw;
 }
 
-R_NativeDraw *R_NativeDrawFromQuadsInto(void *memory, const R_Quad *quads, size_t count, R_MaterialHandle material,
+R_Draw *R_DrawFromQuadsInto(void *memory, const R_Quad *quads, size_t count, R_MaterialHandle material,
                                         float ref_width, float ref_height, const R_Scissor *scissor) {
     R_MaterialDef def;
-    if (!memory || !quads || !R_NativeDrawQuadsBytes(count) || !isfinite(ref_width) || !isfinite(ref_height) ||
+    if (!memory || !quads || !R_DrawQuadsBytes(count) || !isfinite(ref_width) || !isfinite(ref_height) ||
         ref_width <= 0.0f || ref_height <= 0.0f || !R_MaterialFromHandle(material, &def))
         return NULL;
     const R_Texture *texture =
         def.texture == R_TEXTURE_NONE ? NULL : R_TextureFromHandle(def.texture);
     const float tw = texture ? (float)texture->width : 1.0f;
     const float th = texture ? (float)texture->height : 1.0f;
-    /* One block, laid out as R_NativeDrawClone lays a draw out: the draw, then its vertices and indices. */
-    const size_t head = (sizeof(R_NativeDraw) + 15u) & ~(size_t)15u;
-    R_NativeDraw *result = NULL;
+    /* One block, laid out as R_DrawClone lays a draw out: the draw, then its vertices and indices. */
+    const size_t head = (sizeof(R_Draw) + 15u) & ~(size_t)15u;
+    R_Draw *result = NULL;
     R_Vertex *vertices = (R_Vertex *)((unsigned char *)memory + head);
     uint32_t *indices = (uint32_t *)((unsigned char *)memory + head + count * 4 * sizeof(R_Vertex));
     {
@@ -519,8 +519,8 @@ R_NativeDraw *R_NativeDrawFromQuadsInto(void *memory, const R_Quad *quads, size_
             const uint32_t order[6] = {base, base + 1, base + 2, base, base + 2, base + 3};
             memcpy(&indices[i * 6], order, sizeof(order));
         }
-        R_NativeDraw draw;
-        R_NativeDrawInit(&draw);
+        R_Draw draw;
+        R_DrawInit(&draw);
         draw.vertices = vertices;
         draw.vertex_count = count * 4;
         draw.indices = indices;
@@ -530,8 +530,8 @@ R_NativeDraw *R_NativeDrawFromQuadsInto(void *memory, const R_Quad *quads, size_
         draw.ref_height = ref_height;
         if (scissor)
             draw.scissor = *scissor;
-        *(R_NativeDraw *)memory = draw;
-        result = R_ValidateNativeDraw(&draw) ? (R_NativeDraw *)memory : NULL;
+        *(R_Draw *)memory = draw;
+        result = R_ValidateDraw(&draw) ? (R_Draw *)memory : NULL;
     }
     return result;
 }
@@ -541,9 +541,9 @@ R_NativeDraw *R_NativeDrawFromQuadsInto(void *memory, const R_Quad *quads, size_
  * table only changes when a texture is added. */
 
 /* A new frame hands its normal blocks back for reuse. They are kept, so a steady frame allocates none. */
-static void native_free_normals(R_NativeBuild *build) { build->normal_block_count = 0; }
+static void free_normals(R_Build *build) { build->normal_block_count = 0; }
 
-void R_NativeBuildRelease(R_NativeBuild *build) {
+void R_BuildRelease(R_Build *build) {
     if (!build)
         return;
     free(build->table);
@@ -554,19 +554,19 @@ void R_NativeBuildRelease(R_NativeBuild *build) {
         free(build->normal_blocks[i]);
     free(build->normal_blocks);
     free(build->normal_block_verts);
-    *build = (R_NativeBuild){0};
+    *build = (R_Build){0};
 }
 
-void R_NativeBuildSetLights(R_NativeBuild *build, const R_LightSet *lights) {
+void R_BuildSetLights(R_Build *build, const R_LightSet *lights) {
     if (!build)
         return;
-    native_free_normals(build); /* a new frame: the last frame's derived normals are drawn */
+    free_normals(build); /* a new frame: the last frame's derived normals are drawn */
     build->lights = lights;
 }
 
 /* Area weighted vertex normals of a triangle list, unit length, in the draw's model space. A vertex no triangle reaches,
  * or a degenerate one, takes +Z. Triangles with an index outside the vertices add nothing. Linear in the triangle count. */
-static float (*native_world_normals(R_NativeBuild *build, const R_NativeDraw *draw))[3] {
+static float (*world_normals(R_Build *build, const R_Draw *draw))[3] {
     if (!draw->vertex_count || draw->vertex_count > SIZE_MAX / sizeof(float[3]))
         return NULL;
     if (build->normal_block_count == build->normal_block_made) {
@@ -625,7 +625,7 @@ static float (*native_world_normals(R_NativeBuild *build, const R_NativeDraw *dr
 }
 
 /* Brings the texture table up to the registry. Sets table_changed when it was rebuilt. */
-static bool native_build_table(R_NativeBuild *build) {
+static bool build_table(R_Build *build) {
     const uint64_t generation = R_RegistryGeneration();
     const size_t count = R_RegistryTextureCount();
     if (build->table_ready && build->generation == generation && build->table_count == count)
@@ -656,7 +656,7 @@ static bool native_build_table(R_NativeBuild *build) {
     return true;
 }
 
-static bool native_build_grow(R_NativeBuild *build, size_t count) {
+static bool build_grow(R_Build *build, size_t count) {
     if (count <= build->capacity)
         return true;
     if (count > SIZE_MAX / sizeof(R_Material) || count > SIZE_MAX / sizeof(R_Batch) || count > SIZE_MAX / sizeof(R_DrawState))
@@ -677,7 +677,7 @@ static bool native_build_grow(R_NativeBuild *build, size_t count) {
 }
 
 /* GL clip depth runs from -w to w. The GPU backend's runs from 0 to w, so depth is halved and moved by half of w. */
-static void native_clip_fix(float out[16]) {
+static void clip_fix(float out[16]) {
     R_MatrixIdentity(out);
     out[10] = 0.5f;
     out[14] = 0.5f;
@@ -686,13 +686,13 @@ static void native_clip_fix(float out[16]) {
 /* The cartridge's perspective matrices are built for its own 4:3 picture. The game loads P * V (projection times camera view)
  * as its projection, so element 15 is nonzero from the camera translation. What marks perspective is the w row's x, y and z
  * terms (column major indices 3, 7 and 11), which hold the camera's forward vector. An orthographic matrix has them all 0. */
-bool R_NativeIsPerspective(const float projection[16]) {
+bool R_IsPerspective(const float projection[16]) {
     return projection && (fabsf(projection[3]) > 1e-6f || fabsf(projection[7]) > 1e-6f || fabsf(projection[11]) > 1e-6f);
 }
 
-bool R_NativeAspectCorrection(float out[16], const float projection[16], float ref_aspect, float vp_aspect) {
+bool R_AspectCorrection(float out[16], const float projection[16], float ref_aspect, float vp_aspect) {
     R_MatrixIdentity(out);
-    if (!R_NativeIsPerspective(projection) || !(ref_aspect > 0.0f) || !(vp_aspect > 0.0f) || !isfinite(ref_aspect) ||
+    if (!R_IsPerspective(projection) || !(ref_aspect > 0.0f) || !(vp_aspect > 0.0f) || !isfinite(ref_aspect) ||
         !isfinite(vp_aspect))
         return false;
     /* Square world pixels need clip x scaled by ref/vp against clip y. Hor+ narrows x when the viewport is wider than the
@@ -704,8 +704,8 @@ bool R_NativeAspectCorrection(float out[16], const float projection[16], float r
     return true;
 }
 
-bool R_NativeWeaponAnchor(float out[16], const float projection[16], float ref_aspect, float vp_aspect) {
-    if (!R_NativeAspectCorrection(out, projection, ref_aspect, vp_aspect))
+bool R_WeaponAnchor(float out[16], const float projection[16], float ref_aspect, float vp_aspect) {
+    if (!R_AspectCorrection(out, projection, ref_aspect, vp_aspect))
         return false;
     /* Column major: element 12 adds a multiple of w to clip x and 13 to clip y. x' = s x + (1 - s) w keeps x = w fixed. */
     out[12] = 1.0f - out[0];
@@ -714,36 +714,36 @@ bool R_NativeWeaponAnchor(float out[16], const float projection[16], float ref_a
 }
 
 /* The aspect the cartridge's own picture has when a draw names no design surface (its 320 by 240 and 480 by 360 screens). */
-#define R_NATIVE_FALLBACK_ASPECT (4.0f / 3.0f)
+#define R_FALLBACK_ASPECT (4.0f / 3.0f)
 
 /* The aspect the draw's matrices were built for: its design viewport, else its whole design surface, else the cartridge's. */
-float R_NativeReferenceAspect(const R_NativeDraw *draw) {
+float R_ReferenceAspect(const R_Draw *draw) {
     if (draw && draw->ref_width > 0.0f && draw->ref_height > 0.0f) {
         if (draw->viewport.enabled && draw->viewport.width > 0.0f && draw->viewport.height > 0.0f)
             return draw->viewport.width / draw->viewport.height;
         return draw->ref_width / draw->ref_height;
     }
-    return R_NATIVE_FALLBACK_ASPECT;
+    return R_FALLBACK_ASPECT;
 }
 
 /* One guest pixel in the quarter pixel design space the lists keep their viewports and scissors in. */
-#define R_NATIVE_UNITS_PER_PIXEL 4.0f
+#define R_UNITS_PER_PIXEL 4.0f
 
 /* Opens one axis of a viewport or scissor (pos and size in the design space of extent ref) to the edge of the surface it
  * comes within a guest pixel of. An edge past the surface, or farther in, stays where it is. */
-static void native_open_edges(float *pos, float *size, float ref) {
+static void open_edges(float *pos, float *size, float ref) {
     float lo = *pos, hi = *pos + *size;
-    if (lo >= 0.0f && lo <= R_NATIVE_UNITS_PER_PIXEL)
+    if (lo >= 0.0f && lo <= R_UNITS_PER_PIXEL)
         lo = 0.0f;
-    if (hi < ref && hi >= ref - R_NATIVE_UNITS_PER_PIXEL)
+    if (hi < ref && hi >= ref - R_UNITS_PER_PIXEL)
         hi = ref;
     *pos = lo;
     *size = hi - lo;
 }
 
-static void native_open_edges_i(int32_t *pos, uint32_t *size, float ref) {
+static void open_edges_i(int32_t *pos, uint32_t *size, float ref) {
     float p = (float)*pos, s = (float)*size;
-    native_open_edges(&p, &s, ref);
+    open_edges(&p, &s, ref);
     *pos = (int32_t)p;
     *size = (uint32_t)s;
 }
@@ -752,7 +752,7 @@ static double scissor_pixel(double value) {
     return value < 0.0 ? 0.0 : value > (double)INT32_MAX ? (double)INT32_MAX : value;
 }
 
-bool R_NativeBuildPasses(R_CommandList *list, R_NativeBuild *build, const R_NativeDraw *const *draws, size_t count,
+bool R_BuildPasses(R_CommandList *list, R_Build *build, const R_Draw *const *draws, size_t count,
                          uint32_t target_width, uint32_t target_height, const float clear[4],
                          uint32_t texture_filter) {
     if (!list || !build || (count && !draws) || !target_width || !target_height || target_width > INT32_MAX ||
@@ -764,18 +764,18 @@ bool R_NativeBuildPasses(R_CommandList *list, R_NativeBuild *build, const R_Nati
         R_MaterialDef def;
         if (draws[i] && draws[i]->depth_clear)
             continue; /* a marker holds no mesh */
-        if (!draws[i] || !R_ValidateNativeDraw(draws[i]) || draws[i]->use_guest_matrices || (draws[i]->lit && !build->lights) ||
+        if (!draws[i] || !R_ValidateDraw(draws[i]) || draws[i]->use_guest_matrices || (draws[i]->lit && !build->lights) ||
             !R_MaterialFromHandle(draws[i]->material, &def))
             return false;
     }
-    if (!native_build_table(build) || !native_build_grow(build, count))
+    if (!build_table(build) || !build_grow(build, count))
         return false;
     float fix[16];
-    native_clip_fix(fix);
+    clip_fix(fix);
     size_t first_new = list->pass_count;
     bool clear_depth_next = false;
     for (size_t i = 0; i < count; ++i) {
-        const R_NativeDraw *draw = draws[i];
+        const R_Draw *draw = draws[i];
         if (draw->depth_clear) {
             /* The pass of the next draw clears the depth and keeps the colour: a clear that ends the earlier draws' depth
              * where the game's depth fill did, so a weapon never clips into the wall it was drawn after and a split
@@ -828,14 +828,14 @@ bool R_NativeBuildPasses(R_CommandList *list, R_NativeBuild *build, const R_Nati
          * pixel of, so the clear colour never shows as a one pixel line down a side or along the top or bottom. */
         R_Viewport view = draw->viewport;
         R_Scissor clip = draw->scissor;
-        if (!framed && draw->ref_width > 0.0f && draw->ref_height > 0.0f && R_NativeIsPerspective(draw->projection)) {
+        if (!framed && draw->ref_width > 0.0f && draw->ref_height > 0.0f && R_IsPerspective(draw->projection)) {
             if (view.enabled) {
-                native_open_edges(&view.x, &view.width, draw->ref_width);
-                native_open_edges(&view.y, &view.height, draw->ref_height);
+                open_edges(&view.x, &view.width, draw->ref_width);
+                open_edges(&view.y, &view.height, draw->ref_height);
             }
             if (clip.enabled) {
-                native_open_edges_i(&clip.x, &clip.width, draw->ref_width);
-                native_open_edges_i(&clip.y, &clip.height, draw->ref_height);
+                open_edges_i(&clip.x, &clip.width, draw->ref_width);
+                open_edges_i(&clip.y, &clip.height, draw->ref_height);
             }
         }
         double vp_w = fw, vp_h = fh;
@@ -855,9 +855,9 @@ bool R_NativeBuildPasses(R_CommandList *list, R_NativeBuild *build, const R_Nati
          * on any surface and in any split screen panel. Orthographic draws are left to their own placement. */
         float aspect[16], corrected[16], clip_model[16];
         const float vp_aspect = vp_h > 0.0 ? (float)(vp_w / vp_h) : 0.0f;
-        const float ref_aspect = R_NativeReferenceAspect(draw);
-        const bool corrected_ok = draw->weapon ? R_NativeWeaponAnchor(aspect, draw->projection, ref_aspect, vp_aspect)
-                                               : R_NativeAspectCorrection(aspect, draw->projection, ref_aspect, vp_aspect);
+        const float ref_aspect = R_ReferenceAspect(draw);
+        const bool corrected_ok = draw->weapon ? R_WeaponAnchor(aspect, draw->projection, ref_aspect, vp_aspect)
+                                               : R_AspectCorrection(aspect, draw->projection, ref_aspect, vp_aspect);
         if (corrected_ok) {
             R_MatrixMultiply(corrected, aspect, proj_view_model);
             R_MatrixMultiply(clip_model, fix, corrected);
@@ -944,7 +944,7 @@ bool R_NativeBuildPasses(R_CommandList *list, R_NativeBuild *build, const R_Nati
         if (!lit && draw->world_lit && build->lights && build->lights->light_count > 0) {
             /* A vertex coloured world draw has no normals: derive them from its triangles so the frame's lights reach it.
              * When memory runs out the draw stays as its baked colours. */
-            normals = native_world_normals(build, draw);
+            normals = world_normals(build, draw);
             lit = normals != NULL;
         }
         if (lit) {
@@ -967,7 +967,7 @@ fail:
     return false;
 }
 
-R_Mesh R_NativeBuildResources(R_NativeBuild *build) {
+R_Mesh R_BuildResources(R_Build *build) {
     R_Mesh mesh = {0};
     if (!build)
         return mesh;

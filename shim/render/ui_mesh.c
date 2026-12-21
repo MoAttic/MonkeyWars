@@ -128,7 +128,7 @@ bool UI_MeshEmit(const MwuiBox *boxes, int count, const MwuiTheme *theme, float 
         for (int c = 0; c < NINE_CELLS; ++c)
             if (!rect_empty(cells[c].dst))
                 n += append_cell(quads + n, &tiling[c], &cells[c], w, h, texel_px);
-        R_NativeDraw *draw = R_NativeDrawFromQuads(quads, n, material, target_w, target_h, NULL);
+        R_Draw *draw = R_DrawFromQuads(quads, n, material, target_w, target_h, NULL);
         free(quads);
         if (!draw) {
             if (skipped)

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The draw state a material carries: combiner, blend, alpha compare, tile shift and fog mix. The registry keeps two
  * materials apart when any of them differs, and the validators refuse values the backends cannot draw. */
-#include "renderer/r_native.h"
+#include "renderer/r_draw.h"
 #include "renderer/r_public.h"
 #include "../test_check.h"
 #include <math.h>

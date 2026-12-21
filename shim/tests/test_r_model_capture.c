@@ -275,7 +275,7 @@ static void test_part_draw(void) {
           "the drawn model decodes");
     R_Vertex vertices[8];
     uint32_t indices[8];
-    R_NativeDraw draw;
+    R_Draw draw;
     const R_CaptureTexFrame tex = {32.0f, 16.0f, 32768u, 65536u};
     check(R_CaptureModelPartDraw(&model, 0, NULL, &tex, 5, vertices, indices, &draw), "the part makes a draw");
     check(draw.vertex_count == 4 && draw.index_count == 6 && draw.material == 5 && draw.indices == indices &&
@@ -403,13 +403,13 @@ static void test_material_capture(void) {
 /* A stored draw's header and first vertices copied out, with the draw released: what the checks read. */
 typedef struct {
     bool found;
-    R_NativeDraw draw;
+    R_Draw draw;
     R_Vertex v[4];
 } Stored;
 static Stored take_stored(uint64_t id) {
     Stored s;
     memset(&s, 0, sizeof s);
-    const R_NativeDraw *d = id ? R_RenderDrawAcquire(id) : NULL;
+    const R_Draw *d = id ? R_RenderDrawAcquire(id) : NULL;
     if (d) {
         s.found = true;
         s.draw = *d;

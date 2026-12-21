@@ -140,8 +140,8 @@ int main(void) {
                 meshes[m].vertices[t * 3 + 2].position[2] = -2.975f;
             }
         }
-        R_NativeDraw draw;
-        R_NativeDrawInit(&draw);
+        R_Draw draw;
+        R_DrawInit(&draw);
         draw.vertices = meshes[m].vertices;
         draw.vertex_count = VERTS;
         draw.indices = meshes[m].indices;
@@ -158,12 +158,12 @@ int main(void) {
             draw.lit = true;
             draw.normals = (const float(*)[3])meshes[m].normals;
         }
-        R_NativeDraw *stored = R_NativeDrawClone(&draw);
+        R_Draw *stored = R_DrawClone(&draw);
         check(stored != NULL, "a mesh draw is valid");
         if (!stored)
             return EXIT_FAILURE;
         ids[m] = R_RenderSubmitDraw(stored);
-        R_NativeDrawFree(stored);
+        R_DrawFree(stored);
         check(ids[m] != 0, "the draw store takes the mesh");
     }
 

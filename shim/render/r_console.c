@@ -305,7 +305,7 @@ static bool emit_quads(const R_Quad *quads, size_t count, R_MaterialHandle mater
                        R_ConsoleSink sink, void *user) {
     if (count == 0)
         return true;
-    R_NativeDraw *draw = R_NativeDrawFromQuads(quads, count, material, target_w, target_h, NULL);
+    R_Draw *draw = R_DrawFromQuads(quads, count, material, target_w, target_h, NULL);
     return draw ? sink(user, draw) : true; /* a draw the renderer refuses is left out, not the frame */
 }
 

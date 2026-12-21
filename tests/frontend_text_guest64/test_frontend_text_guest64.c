@@ -429,14 +429,14 @@ int input_player_prompt_cap(int port, int glyph, SteelCap *out, PromptNoun *noun
 static SteelCap boundCell;
 static int cellBound, cellFocused;
 static int cellFocusExtend;
-int n64c_native_ui_bind_focus_get(const void *widget, int *extend) {
+int UI_BindFocusGet(const void *widget, int *extend) {
     (void)widget;
     *extend = cellFocusExtend;
     return cellFocused;
 }
-int n64c_native_ui_bind_bracket_alpha(double seconds) { (void)seconds; return 220; }
+int UI_BindBracketAlpha(double seconds) { (void)seconds; return 220; }
 f64 N64Eng_GetTimeSeconds(void) { return 0.0; }
-int n64c_native_ui_bind_cap_get(const void *widget, SteelCap *cap) {
+int UI_BindCapGet(const void *widget, SteelCap *cap) {
     (void)widget;
     if (!cellBound) return 0;
     *cap = boundCell;

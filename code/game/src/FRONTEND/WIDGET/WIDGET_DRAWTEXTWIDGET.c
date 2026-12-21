@@ -390,9 +390,9 @@ static s32 pakSlideBeginDraw(MwuiPakPart part, f32 x0, f32 x1, struct CacheResou
 
 #if __SIZEOF_POINTER__ > 4
 #include <string.h>
-extern int n64c_native_ui_bind_cap_get(const void *widget, SteelCap *cap);
-extern int n64c_native_ui_bind_focus_get(const void *widget, int *extend);
-extern int n64c_native_ui_bind_bracket_alpha(double seconds);
+extern int UI_BindCapGet(const void *widget, SteelCap *cap);
+extern int UI_BindFocusGet(const void *widget, int *extend);
+extern int UI_BindBracketAlpha(double seconds);
 extern void *ESmem_AllocateFrameHeapHigh(s32 size);
 extern s32 Frontend_GetImagePixelType(u8 *);
 extern s32 Frontend_HasImageFormatMaskComponent(u8 *);
@@ -711,7 +711,7 @@ static void Widget_DrawBindFocusBrackets(const struct CacheResourceBlockView *ar
     const f32 width = (f32)(area->second - area->first + 1) + 2.0f * sx + (extend > 0.0f ? extend : 0.0f);
     const f32 height = (f32)(area->fourth - area->third + 1) + 2.0f * sy;
     f32 armW = (height / sy * 0.25f + 2.0f) * sx, armH = (height / sy * 0.25f + 2.0f) * sy;
-    const s32 pulse = n64c_native_ui_bind_bracket_alpha(N64Eng_GetTimeSeconds());
+    const s32 pulse = UI_BindBracketAlpha(N64Eng_GetTimeSeconds());
     const u32 alpha = (u32)(pulse * (s32)args->alpha / 255);
     const s32 color = (s32)((alpha << 24) | BIND_BRACKET_GOLD);
     Gfx *firstCommand;
@@ -1204,7 +1204,7 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
     /* The focused Game Bindings cell wears the Player Stats brackets, outside any clip of its own. */
     {
         int extend = 0;
-        if (n64c_native_ui_bind_focus_get(widget, &extend))
+        if (UI_BindFocusGet(widget, &extend))
             Widget_DrawBindFocusBrackets(&area, &args, (f32)extend * args.XScale, widget);
     }
 #endif
@@ -1220,7 +1220,7 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
     /* A Game Bindings cell with a steel cap draws the cap in place of its words. */
     {
         SteelCap bound;
-        if (n64c_native_ui_bind_cap_get(widget, &bound)) {
+        if (UI_BindCapGet(widget, &bound)) {
             const f32 cellW = (f32)(area.second - area.first + 1), cellH = (f32)(area.fourth - area.third + 1);
             int capW, capH;
             f32 drawW, drawH;

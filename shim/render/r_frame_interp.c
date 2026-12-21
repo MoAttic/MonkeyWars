@@ -22,7 +22,7 @@ typedef struct {
 /* The samples the translation of the tick's lists bound to matrix operands, keyed by the host pointer of the operand. */
 typedef struct {
     const void *key;
-    R_NativeInterpFactor factor;
+    R_InterpFactor factor;
     bool used;
 } SampleSlot;
 
@@ -47,7 +47,7 @@ struct R_FrameInterp {
     unsigned active;
     /* The stand-in draws of the picture being drawn. They are kept from picture to picture and only grow, so a glide
      * allocates nothing once it has run: draw reuses the first pool_used on the next picture. */
-    R_NativeDraw **pool;
+    R_Draw **pool;
     size_t pool_used, pool_made, pool_capacity;
 };
 
@@ -175,7 +175,7 @@ void R_FrameInterpMatrixBound(void *user, const uintptr_t cmd[2], uintptr_t gues
     pthread_mutex_unlock(&interp->lock);
 }
 
-bool R_FrameInterpMatrixSample(void *user, const void *matrix, R_NativeInterpFactor *out) {
+bool R_FrameInterpMatrixSample(void *user, const void *matrix, R_InterpFactor *out) {
     R_FrameInterp *interp = user;
     if (!interp || !matrix || !out)
         return false;
@@ -227,7 +227,7 @@ static bool is_camera(uint32_t kind) {
     return kind == R_INTERP_CAMERA_PROJ || kind == R_INTERP_CAMERA_WEAPON_PROJ;
 }
 
-static void scan_factors(Frame *f, const R_NativeInterpFactor *list, size_t count) {
+static void scan_factors(Frame *f, const R_InterpFactor *list, size_t count) {
     for (size_t i = 0; i < count; ++i) {
         if (!list[i].moved)
             continue;
@@ -253,7 +253,7 @@ void R_FrameInterpTask(R_FrameInterp *interp, const uintptr_t *root, uint32_t su
         const R_ListItem *item = &f->list.items[i];
         if (item->kind != R_LIST_DRAW)
             continue;
-        const R_NativeDraw *draw = R_RenderDrawAcquire(item->draw);
+        const R_Draw *draw = R_RenderDrawAcquire(item->draw);
         if (!draw)
             continue;
         if (!frame_hold(f, item->draw)) {
@@ -335,7 +335,7 @@ unsigned R_FrameInterpActiveTransforms(const R_FrameInterp *interp) {
 }
 
 /* The product of a draw's factors at alpha: each moving factor evaluated, the rest held, multiplied newest first. */
-static void eval_factors(const R_NativeInterpFactor *list, size_t count, float alpha, float yaw, float pitch,
+static void eval_factors(const R_InterpFactor *list, size_t count, float alpha, float yaw, float pitch,
                          float out[16]) {
     float acc[16] = {0}, next[16] = {0}, product[16] = {0};
     for (size_t i = 0; i < count; ++i) {
@@ -363,25 +363,25 @@ static void eval_factors(const R_NativeInterpFactor *list, size_t count, float a
     memcpy(out, acc, sizeof acc);
 }
 
-static R_NativeDraw *filter_draw(void *user, const R_NativeDraw *draw) {
+static R_Draw *filter_draw(void *user, const R_Draw *draw) {
     R_FrameInterp *interp = user;
     if (!draw->model_factor_count && !draw->projection_factor_count)
         return NULL;
     if (interp->pool_used == interp->pool_made) {
         if (interp->pool_made == interp->pool_capacity) {
             const size_t grown = interp->pool_capacity ? interp->pool_capacity * 2 : 64;
-            R_NativeDraw **bigger = realloc(interp->pool, grown * sizeof *bigger);
+            R_Draw **bigger = realloc(interp->pool, grown * sizeof *bigger);
             if (!bigger)
                 return NULL;
             interp->pool = bigger;
             interp->pool_capacity = grown;
         }
-        R_NativeDraw *fresh = malloc(sizeof *fresh);
+        R_Draw *fresh = malloc(sizeof *fresh);
         if (!fresh)
             return NULL;
         interp->pool[interp->pool_made++] = fresh;
     }
-    R_NativeDraw *copy = interp->pool[interp->pool_used++]; /* the interp owns it: the present never frees it */
+    R_Draw *copy = interp->pool[interp->pool_used++]; /* the interp owns it: the present never frees it */
     *copy = *draw; /* borrows the stored draw's vertices and factors, which the frame holds */
     if (draw->model_factor_count)
         eval_factors(draw->model_factors, draw->model_factor_count, interp->alpha, 0.0f, 0.0f, copy->model);

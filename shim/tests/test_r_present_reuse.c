@@ -91,12 +91,12 @@ int main(void) {
                          .color = {1, 1, 1, 1}};
     uint64_t draw_ids[DRAWS];
     for (int i = 0; i < DRAWS; ++i) {
-        R_NativeDraw *built = R_NativeDrawFromQuads(&quad, 1, material, 320, 240, NULL);
+        R_Draw *built = R_DrawFromQuads(&quad, 1, material, 320, 240, NULL);
         check(built != NULL, "build a quad draw");
         if (!built)
             return EXIT_FAILURE;
         draw_ids[i] = R_RenderSubmitDraw(built);
-        R_NativeDrawFree(built);
+        R_DrawFree(built);
     }
 
     const size_t words = (size_t)FILLS * 2u + (size_t)TEXRECTS * N64C_DL_TEXRECT_PARTS + DRAWS + 1u;

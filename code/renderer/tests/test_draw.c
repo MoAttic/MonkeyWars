@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "renderer/r_native.h"
+#include "renderer/r_draw.h"
 #include "test_check.h"
 #include <math.h>
 #include <stdint.h>
@@ -92,39 +92,39 @@ int main(void) {
                                   {{1, 0, 0}, {0, 1, 0, 1}, {1, 0}},
                                   {{0, 1, 0}, {0, 0, 1, 1}, {0, 1}}};
     const uint32_t indices[3] = {0, 1, 2};
-    R_NativeDraw draw;
-    R_NativeDrawInit(&draw);
+    R_Draw draw;
+    R_DrawInit(&draw);
     draw.vertices = vertices;
     draw.vertex_count = 3;
     draw.indices = indices;
     draw.index_count = 3;
-    Test_Check(!R_ValidateNativeDraw(&draw), "a draw without a material is refused");
+    Test_Check(!R_ValidateDraw(&draw), "a draw without a material is refused");
     draw.material = m0;
-    Test_Check(R_ValidateNativeDraw(&draw), "valid draw accepted");
+    Test_Check(R_ValidateDraw(&draw), "valid draw accepted");
     draw.lit = true;
-    Test_Check(!R_ValidateNativeDraw(&draw), "a lit draw needs normals");
+    Test_Check(!R_ValidateDraw(&draw), "a lit draw needs normals");
     draw.lit = false;
     uint32_t bad_indices[3] = {0, 1, 3};
     draw.indices = bad_indices;
-    Test_Check(!R_ValidateNativeDraw(&draw), "index past the vertices refused");
+    Test_Check(!R_ValidateDraw(&draw), "index past the vertices refused");
     draw.indices = indices;
-    R_NativeDraw *owned = R_NativeDrawClone(&draw);
+    R_Draw *owned = R_DrawClone(&draw);
     Test_Check(owned && owned->vertices != vertices && owned->indices != indices &&
                    !memcmp(owned->vertices, vertices, sizeof(vertices)),
                "clone owns its arrays");
-    R_NativeDrawFree(owned);
+    R_DrawFree(owned);
     {
         /* Into caller memory: the same bytes as the owned clone, in a block the caller sizes and never frees. */
-        const size_t clone_bytes = R_NativeDrawCloneBytes(&draw);
+        const size_t clone_bytes = R_DrawCloneBytes(&draw);
         unsigned char *memory = malloc(clone_bytes ? clone_bytes : 1);
-        R_NativeDraw *into = clone_bytes && memory ? R_NativeDrawCloneInto(memory, &draw) : NULL;
-        Test_Check(clone_bytes && clone_bytes % 16u == 0 && into == (R_NativeDraw *)memory &&
+        R_Draw *into = clone_bytes && memory ? R_DrawCloneInto(memory, &draw) : NULL;
+        Test_Check(clone_bytes && clone_bytes % 16u == 0 && into == (R_Draw *)memory &&
                        !memcmp(into->vertices, vertices, sizeof(vertices)) &&
                        !memcmp(into->indices, indices, sizeof(indices)) &&
                        (const unsigned char *)into->indices + sizeof(indices) <= memory + clone_bytes,
                    "a clone into caller memory fits the bytes it asked for");
         draw.lit = true;
-        Test_Check(R_NativeDrawCloneBytes(&draw) > 0 && !R_NativeDrawCloneInto(memory, &draw),
+        Test_Check(R_DrawCloneBytes(&draw) > 0 && !R_DrawCloneInto(memory, &draw),
                    "a clone into caller memory refuses an invalid draw");
         draw.lit = false;
         free(memory);
@@ -135,7 +135,7 @@ int main(void) {
                               .src_height = 4, .color = {1, 1, 1, 1}},
                              {.x = 160, .y = 120, .width = 160, .height = 120, .src_x = 2, .src_y = 2,
                               .src_width = 2, .src_height = 2, .color = {1, 0, 0, 1}}};
-    R_NativeDraw *q = R_NativeDrawFromQuads(quads, 2, m0, 320.0f, 240.0f, &(R_Scissor){0, 0, 100, 100, true});
+    R_Draw *q = R_DrawFromQuads(quads, 2, m0, 320.0f, 240.0f, &(R_Scissor){0, 0, 100, 100, true});
     Test_Check(q && q->vertex_count == 8 && q->index_count == 12 && q->scissor.enabled && q->ref_width == 320.0f,
                "quads build one draw");
     Test_Check(fabsf(q->vertices[0].position[0] + 1.0f) < 1e-6f && fabsf(q->vertices[0].position[1] - 1.0f) < 1e-6f &&
@@ -143,29 +143,29 @@ int main(void) {
                "quad corners map to clip space");
     Test_Check(fabsf(q->vertices[4].uv[0] - 0.5f) < 1e-6f && fabsf(q->vertices[6].uv[1] - 1.0f) < 1e-6f,
                "quad source texels map to uv");
-    Test_Check(R_ValidateNativeDraw(q), "quad draw is valid");
+    Test_Check(R_ValidateDraw(q), "quad draw is valid");
     {
         /* The same quads into caller memory are the same draw as the owned one. */
-        const size_t quad_bytes = R_NativeDrawQuadsBytes(2);
+        const size_t quad_bytes = R_DrawQuadsBytes(2);
         unsigned char *memory = malloc(quad_bytes ? quad_bytes : 1);
-        R_NativeDraw *into = quad_bytes && memory
-                                 ? R_NativeDrawFromQuadsInto(memory, quads, 2, m0, 320.0f, 240.0f,
+        R_Draw *into = quad_bytes && memory
+                                 ? R_DrawFromQuadsInto(memory, quads, 2, m0, 320.0f, 240.0f,
                                                              &(R_Scissor){0, 0, 100, 100, true})
                                  : NULL;
-        Test_Check(quad_bytes && quad_bytes % 16u == 0 && into == (R_NativeDraw *)memory && q &&
+        Test_Check(quad_bytes && quad_bytes % 16u == 0 && into == (R_Draw *)memory && q &&
                        into->vertex_count == q->vertex_count && into->index_count == q->index_count &&
                        !memcmp(into->vertices, q->vertices, q->vertex_count * sizeof(R_Vertex)) &&
                        !memcmp(into->indices, q->indices, q->index_count * sizeof(uint32_t)) &&
-                       R_ValidateNativeDraw(into),
+                       R_ValidateDraw(into),
                    "quads into caller memory build the draw the owned form builds");
-        Test_Check(!R_NativeDrawFromQuadsInto(memory, quads, 0, m0, 320.0f, 240.0f, NULL) && R_NativeDrawQuadsBytes(0) == 0 &&
-                       !R_NativeDrawFromQuadsInto(NULL, quads, 2, m0, 320.0f, 240.0f, NULL) &&
-                       !R_NativeDrawFromQuadsInto(memory, quads, 2, m0, 0.0f, 240.0f, NULL),
+        Test_Check(!R_DrawFromQuadsInto(memory, quads, 0, m0, 320.0f, 240.0f, NULL) && R_DrawQuadsBytes(0) == 0 &&
+                       !R_DrawFromQuadsInto(NULL, quads, 2, m0, 320.0f, 240.0f, NULL) &&
+                       !R_DrawFromQuadsInto(memory, quads, 2, m0, 0.0f, 240.0f, NULL),
                    "quads into caller memory refuse no quads, no memory and no design size");
         free(memory);
     }
-    R_NativeDrawFree(q);
-    Test_Check(R_NativeDrawFromQuads(quads, 0, m0, 320.0f, 240.0f, NULL) == NULL, "no quads is refused");
+    R_DrawFree(q);
+    Test_Check(R_DrawFromQuads(quads, 0, m0, 320.0f, 240.0f, NULL) == NULL, "no quads is refused");
 
     float x[16], y[16], out[16];
     R_MatrixIdentity(x);
@@ -186,9 +186,9 @@ int main(void) {
         const R_MaterialHandle mt = R_RegisterMaterial(&textured);
         const R_MaterialHandle mp = R_RegisterMaterial(&(R_MaterialDef){.texture = R_TEXTURE_NONE,
                                                                         .state = R_MaterialDefault(R_TEXTURE_NONE).state});
-        R_NativeDraw d[2];
+        R_Draw d[2];
         for (int i = 0; i < 2; ++i) {
-            R_NativeDrawInit(&d[i]);
+            R_DrawInit(&d[i]);
             d[i].vertices = pv;
             d[i].vertex_count = 3;
             d[i].indices = pi;
@@ -203,13 +203,13 @@ int main(void) {
                                 .near_plane = 0.2f, .far_plane = 0.9f};
         d[1].material = mp;
         d[1].model[12] = 2.0f;
-        const R_NativeDraw *ptrs[2] = {&d[0], &d[1]};
+        const R_Draw *ptrs[2] = {&d[0], &d[1]};
         const float clear[4] = {0.1f, 0.2f, 0.3f, 1.0f};
         R_CommandList list = {0};
-        R_NativeBuild build = {0};
+        R_Build build = {0};
         R_Begin(&list, clear);
         Test_Check(mt != R_MATERIAL_NONE && mp != R_MATERIAL_NONE &&
-                       R_NativeBuildPasses(&list, &build, ptrs, 2, 640, 480, clear, R_TEXFILTER_THREE_POINT),
+                       R_BuildPasses(&list, &build, ptrs, 2, 640, 480, clear, R_TEXFILTER_THREE_POINT),
                    "native draws build passes");
         Test_Check(list.pass_count == 2 && R_Validate(&list), "one valid pass per draw");
         Test_Check(list.passes[0].clear_flags == R_CLEAR_ALL && list.passes[1].clear_flags == 0 &&
@@ -235,7 +235,7 @@ int main(void) {
         Test_Check(list.passes[0].draw_states[0].cull_mode == R_CULL_BACK &&
                        list.passes[0].draw_states[0].blend_mode == R_BLEND_ALPHA,
                    "draw state comes from the material");
-        R_Mesh resources = R_NativeBuildResources(&build);
+        R_Mesh resources = R_BuildResources(&build);
         Test_Check(R_ValidateMesh(&resources) && resources.textures == build.table &&
                        resources.texture_count == build.table_count && build.first_new == 0,
                    "the resource mesh is valid and holds the table, all of it new the first time");
@@ -243,7 +243,7 @@ int main(void) {
         R_Free(&list);
         const R_Texture *table_before = build.table;
         R_Begin(&list, clear);
-        Test_Check(R_NativeBuildPasses(&list, &build, ptrs, 2, 640, 480, clear, R_TEXFILTER_THREE_POINT) && !build.table_changed &&
+        Test_Check(R_BuildPasses(&list, &build, ptrs, 2, 640, 480, clear, R_TEXFILTER_THREE_POINT) && !build.table_changed &&
                        build.table == table_before,
                    "an unchanged registry keeps its table");
         /* A new texture makes a new table. */
@@ -253,28 +253,28 @@ int main(void) {
         const size_t before_count = build.table_count;
         Test_Check(R_RegisterTexture(4, 4, c) != R_TEXTURE_NONE, "a new texture registers");
         R_Begin(&list, clear);
-        Test_Check(R_NativeBuildPasses(&list, &build, ptrs, 2, 640, 480, clear, R_TEXFILTER_THREE_POINT) && build.table_changed &&
+        Test_Check(R_BuildPasses(&list, &build, ptrs, 2, 640, 480, clear, R_TEXFILTER_THREE_POINT) && build.table_changed &&
                        build.table_count == before_count + 1 && build.first_new == before_count,
                    "a new texture makes a new table that keeps the old textures in place");
         /* A draw the backend cannot make yet refuses the whole list and leaves it as it was. */
         R_Free(&list);
         R_Begin(&list, clear);
         d[1].use_guest_matrices = true;
-        Test_Check(!R_NativeBuildPasses(&list, &build, ptrs, 2, 640, 480, clear, R_TEXFILTER_THREE_POINT) && list.pass_count == 0,
+        Test_Check(!R_BuildPasses(&list, &build, ptrs, 2, 640, 480, clear, R_TEXFILTER_THREE_POINT) && list.pass_count == 0,
                    "a draw that needs the guest's matrices refuses the list");
         d[1].use_guest_matrices = false;
-        Test_Check(!R_NativeBuildPasses(&list, &build, ptrs, 2, 0, 480, clear, R_TEXFILTER_THREE_POINT) &&
+        Test_Check(!R_BuildPasses(&list, &build, ptrs, 2, 0, 480, clear, R_TEXFILTER_THREE_POINT) &&
                        list.pass_count == 0,
                    "a target with no width is refused");
         d[1].use_guest_matrices = false;
-        Test_Check(!R_NativeBuildPasses(&list, &build, ptrs, 2, 640, 480, clear, R_TEXFILTER_POINT + 1u) &&
+        Test_Check(!R_BuildPasses(&list, &build, ptrs, 2, 640, 480, clear, R_TEXFILTER_POINT + 1u) &&
                        list.pass_count == 0,
                    "a texture filter mode that does not exist is refused");
-        Test_Check(R_NativeBuildPasses(&list, &build, ptrs, 2, 640, 480, clear, R_TEXFILTER_POINT) &&
+        Test_Check(R_BuildPasses(&list, &build, ptrs, 2, 640, 480, clear, R_TEXFILTER_POINT) &&
                        list.passes[0].texture_filter == R_TEXFILTER_POINT && R_Validate(&list),
                    "the pass carries the texture filter mode");
         R_Free(&list);
-        R_NativeBuildRelease(&build);
+        R_BuildRelease(&build);
         Test_Check(build.table == NULL && build.capacity == 0, "release leaves the build zeroed");
     }
 
@@ -286,8 +286,8 @@ int main(void) {
         const uint32_t li[3] = {0, 1, 2};
         const R_MaterialHandle lit_material = R_RegisterMaterial(
             &(R_MaterialDef){.texture = R_TEXTURE_NONE, .state = R_MaterialDefault(R_TEXTURE_NONE).state});
-        R_NativeDraw ld;
-        R_NativeDrawInit(&ld);
+        R_Draw ld;
+        R_DrawInit(&ld);
         ld.vertices = lv;
         ld.vertex_count = 3;
         ld.indices = li;
@@ -297,19 +297,19 @@ int main(void) {
         ld.lit = true;
         ld.weapon_pass = true;
         ld.model[12] = 5.0f;
-        const R_NativeDraw *lp[1] = {&ld};
+        const R_Draw *lp[1] = {&ld};
         const R_PointLight lamps[2] = {{{0, 0, 1}, 0.5f, {1, 1, 1}, 1.0f, 2.0f, 0.0f, 0.22f, 0.42f},
                                        {{4, 0, 1}, 0.5f, {1, 0, 0}, 1.0f, 2.0f, 0.0f, 0.22f, 0.42f}};
         const R_ShadowCaster blockers[1] = {{{0, 0, 0.5f}, 8.0f}};
         const R_LightSet light_set = {.lights = lamps, .light_count = 2, .world_light_count = 1, .casters = blockers,
                                       .caster_count = 1, .camera = {0, 0, 10}};
         R_CommandList ll = {0};
-        R_NativeBuild lb = {0};
+        R_Build lb = {0};
         R_Begin(&ll, NULL);
-        Test_Check(!R_NativeBuildPasses(&ll, &lb, lp, 1, 64, 64, NULL, R_TEXFILTER_HARDWARE) && ll.pass_count == 0,
+        Test_Check(!R_BuildPasses(&ll, &lb, lp, 1, 64, 64, NULL, R_TEXFILTER_HARDWARE) && ll.pass_count == 0,
                    "a lit draw is refused while the build has no light set");
-        R_NativeBuildSetLights(&lb, &light_set);
-        Test_Check(R_NativeBuildPasses(&ll, &lb, lp, 1, 64, 64, NULL, R_TEXFILTER_HARDWARE) && ll.pass_count == 1 &&
+        R_BuildSetLights(&lb, &light_set);
+        Test_Check(R_BuildPasses(&ll, &lb, lp, 1, 64, 64, NULL, R_TEXFILTER_HARDWARE) && ll.pass_count == 1 &&
                        R_Validate(&ll),
                    "a lit draw builds once the build has a light set");
         Test_Check(ll.passes[0].lit && ll.passes[0].weapon_pass && ll.passes[0].lights == &light_set &&
@@ -327,7 +327,7 @@ int main(void) {
         bad.lights = &crooked;
         Test_Check(!R_ValidatePass(&bad), "more world lights than lights does not validate");
         R_Free(&ll);
-        R_NativeBuildRelease(&lb);
+        R_BuildRelease(&lb);
     }
 
     /* Depth clear markers: the draw after a marker clears the depth and keeps the colour, the first pass clears both, and a
@@ -337,22 +337,22 @@ int main(void) {
         const uint32_t di[3] = {0, 1, 2};
         const R_MaterialHandle dm = R_RegisterMaterial(
             &(R_MaterialDef){.texture = R_TEXTURE_NONE, .state = R_MaterialDefault(R_TEXTURE_NONE).state});
-        R_NativeDraw d0;
-        R_NativeDrawInit(&d0);
+        R_Draw d0;
+        R_DrawInit(&d0);
         d0.vertices = dv;
         d0.vertex_count = 3;
         d0.indices = di;
         d0.index_count = 3;
         d0.material = dm;
-        R_NativeDraw *marker = R_NativeDrawDepthClear();
-        Test_Check(marker != NULL && marker->depth_clear && !R_ValidateNativeDraw(marker),
+        R_Draw *marker = R_DrawDepthClear();
+        Test_Check(marker != NULL && marker->depth_clear && !R_ValidateDraw(marker),
                    "a depth clear marker is a marker and not a valid mesh");
         const float black[4] = {0, 0, 0, 1};
-        const R_NativeDraw *seq[5] = {marker, &d0, marker, &d0, marker};
+        const R_Draw *seq[5] = {marker, &d0, marker, &d0, marker};
         R_CommandList dl = {0};
-        R_NativeBuild db = {0};
+        R_Build db = {0};
         R_Begin(&dl, black);
-        Test_Check(marker && R_NativeBuildPasses(&dl, &db, seq, 5, 64, 64, black, R_TEXFILTER_HARDWARE) &&
+        Test_Check(marker && R_BuildPasses(&dl, &db, seq, 5, 64, 64, black, R_TEXFILTER_HARDWARE) &&
                        dl.pass_count == 2 && R_Validate(&dl),
                    "markers make no pass of their own: two draws, two passes");
         if (dl.pass_count == 2) {
@@ -362,8 +362,8 @@ int main(void) {
                        "the draw after a marker clears the depth and keeps the colour");
         }
         R_Free(&dl);
-        R_NativeBuildRelease(&db);
-        R_NativeDrawFree(marker);
+        R_BuildRelease(&db);
+        R_DrawFree(marker);
     }
 
     /* World draws: vertex coloured arena geometry has no normals (F3DEX2 lighting is off). A world_lit draw still gets the
@@ -379,23 +379,23 @@ int main(void) {
         const uint32_t wi[12] = {0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7};
         const R_MaterialHandle world_material = R_RegisterMaterial(
             &(R_MaterialDef){.texture = R_TEXTURE_NONE, .state = R_MaterialDefault(R_TEXTURE_NONE).state});
-        R_NativeDraw wd;
-        R_NativeDrawInit(&wd);
+        R_Draw wd;
+        R_DrawInit(&wd);
         wd.vertices = wv;
         wd.vertex_count = 8;
         wd.indices = wi;
         wd.index_count = 12;
         wd.material = world_material;
         wd.world_lit = true; /* no normals, lit false */
-        const R_NativeDraw *wp[1] = {&wd};
+        const R_Draw *wp[1] = {&wd};
         const R_PointLight glow[1] = {{{0.5f, 2, 0.5f}, 0.1f, {1.0f, 0.17f, 0.04f}, 1.0f, 2.0f, 0.0f, 0.22f, 0.42f}};
         const R_LightSet world_set = {.lights = glow, .light_count = 1, .world_light_count = 1};
         const R_LightSet no_lights = {0};
         R_CommandList wl = {0};
-        R_NativeBuild wb = {0};
+        R_Build wb = {0};
         R_Begin(&wl, NULL);
-        R_NativeBuildSetLights(&wb, &world_set);
-        Test_Check(R_NativeBuildPasses(&wl, &wb, wp, 1, 64, 64, NULL, R_TEXFILTER_HARDWARE) && wl.pass_count == 1 &&
+        R_BuildSetLights(&wb, &world_set);
+        Test_Check(R_BuildPasses(&wl, &wb, wp, 1, 64, 64, NULL, R_TEXFILTER_HARDWARE) && wl.pass_count == 1 &&
                        R_Validate(&wl),
                    "a world draw with no normals builds when the frame has lights");
         const R_Pass *wpass = &wl.passes[0];
@@ -417,28 +417,28 @@ int main(void) {
 
         /* A frame with no lights leaves the world draw as its baked colours, and a new frame gives the normals back. */
         R_Begin(&wl, NULL);
-        R_NativeBuildSetLights(&wb, &no_lights);
-        Test_Check(R_NativeBuildPasses(&wl, &wb, wp, 1, 64, 64, NULL, R_TEXFILTER_HARDWARE) && wl.pass_count == 1 &&
+        R_BuildSetLights(&wb, &no_lights);
+        Test_Check(R_BuildPasses(&wl, &wb, wp, 1, 64, 64, NULL, R_TEXFILTER_HARDWARE) && wl.pass_count == 1 &&
                        !wl.passes[0].lit && wl.passes[0].mesh.normals == NULL && wb.normal_block_count == 0,
                    "a world draw in a frame with no lights stays unlit and derives nothing");
         R_Free(&wl);
         R_Begin(&wl, NULL);
-        R_NativeBuildSetLights(&wb, &world_set);
-        Test_Check(R_NativeBuildPasses(&wl, &wb, wp, 1, 64, 64, NULL, R_TEXFILTER_HARDWARE) && wb.normal_block_count == 1,
+        R_BuildSetLights(&wb, &world_set);
+        Test_Check(R_BuildPasses(&wl, &wb, wp, 1, 64, 64, NULL, R_TEXFILTER_HARDWARE) && wb.normal_block_count == 1,
                    "the derived normals of a frame are kept for that frame");
-        R_NativeBuildSetLights(&wb, &world_set);
+        R_BuildSetLights(&wb, &world_set);
         Test_Check(wb.normal_block_count == 0, "the next frame's light set gives the derived normals back");
         R_Free(&wl);
         /* A steady frame derives its normals into the blocks the last frame left: nothing new is made. */
         float(*const kept)[3] = wb.normal_blocks[0];
         const size_t made = wb.normal_block_made;
         R_Begin(&wl, NULL);
-        Test_Check(R_NativeBuildPasses(&wl, &wb, wp, 1, 64, 64, NULL, R_TEXFILTER_HARDWARE) && wb.normal_block_count == 1 &&
+        Test_Check(R_BuildPasses(&wl, &wb, wp, 1, 64, 64, NULL, R_TEXFILTER_HARDWARE) && wb.normal_block_count == 1 &&
                        wb.normal_block_made == made && wb.normal_blocks[0] == kept && wl.passes[0].mesh.normals == kept,
                    "the next frame derives its normals into the block of the last");
         R_Free(&wl);
-        R_NativeBuildSetLights(&wb, &world_set);
-        R_NativeBuildRelease(&wb);
+        R_BuildSetLights(&wb, &world_set);
+        R_BuildRelease(&wb);
         Test_Check(wb.normal_blocks == NULL && wb.normal_block_count == 0, "release frees the derived normals");
     }
 
@@ -449,8 +449,8 @@ int main(void) {
         const uint32_t ri[3] = {0, 1, 2};
         const R_MaterialHandle flat = R_RegisterMaterial(&(R_MaterialDef){.texture = R_TEXTURE_NONE,
                                                                          .state = R_MaterialDefault(R_TEXTURE_NONE).state});
-        R_NativeDraw rd;
-        R_NativeDrawInit(&rd);
+        R_Draw rd;
+        R_DrawInit(&rd);
         rd.vertices = rv;
         rd.vertex_count = 3;
         rd.indices = ri;
@@ -460,13 +460,13 @@ int main(void) {
         rd.ref_height = 240.0f;
         rd.viewport = (R_Viewport){80.0f, 60.0f, 160.0f, 120.0f, 0.0f, 1.0f, true};
         rd.scissor = (R_Scissor){10, 20, 30, 40, true};
-        const R_NativeDraw *rp[1] = {&rd};
+        const R_Draw *rp[1] = {&rd};
         const uint32_t sizes[] = {1u, 7u, 320u, 640u, 100000u, 1000000u, 2147483647u};
         for (size_t s = 0; s < sizeof(sizes) / sizeof(sizes[0]); ++s) {
             R_CommandList rl = {0};
-            R_NativeBuild rb = {0};
+            R_Build rb = {0};
             R_Begin(&rl, NULL);
-            const bool built = R_NativeBuildPasses(&rl, &rb, rp, 1, sizes[s], sizes[s], NULL, R_TEXFILTER_HARDWARE);
+            const bool built = R_BuildPasses(&rl, &rb, rp, 1, sizes[s], sizes[s], NULL, R_TEXFILTER_HARDWARE);
             Test_Check(built && rl.pass_count == 1 && R_Validate(&rl), "a draw builds for every target size");
             const double scale = (double)sizes[s] / 320.0;
             Test_Check(fabs((double)rl.passes[0].viewport.width - 160.0 * scale) <= 160.0 * scale * 1e-6 + 1e-6,
@@ -475,18 +475,18 @@ int main(void) {
                            (uint64_t)rl.passes[0].scissor.x + rl.passes[0].scissor.width <= (uint64_t)INT32_MAX,
                        "the scissor stays inside the pixel type");
             R_Free(&rl);
-            R_NativeBuildRelease(&rb);
+            R_BuildRelease(&rb);
         }
         /* A scissor scaled far past the pixel type is cut, and one wholly outside the surface draws nothing. */
         rd.scissor = (R_Scissor){100000, 0, 10, 10, true};
         R_CommandList far_list = {0};
-        R_NativeBuild far_build = {0};
+        R_Build far_build = {0};
         R_Begin(&far_list, NULL);
-        Test_Check(R_NativeBuildPasses(&far_list, &far_build, rp, 1, 2147483647u, 2147483647u, NULL, R_TEXFILTER_HARDWARE) &&
+        Test_Check(R_BuildPasses(&far_list, &far_build, rp, 1, 2147483647u, 2147483647u, NULL, R_TEXFILTER_HARDWARE) &&
                        far_list.pass_count == 0,
                    "a scissor past the pixel type draws nothing and does not wrap");
         R_Free(&far_list);
-        R_NativeBuildRelease(&far_build);
+        R_BuildRelease(&far_build);
 
         /* A per draw scissor: a design space of 1280 by 960 in quarter pixel N64 units, enabled, with the
          * viewport disabled. At a 640 by 480 target the units halve. */
@@ -495,16 +495,16 @@ int main(void) {
         rd.ref_height = 960.0f;
         rd.scissor = (R_Scissor){40, 80, 200, 120, true};
         R_CommandList quarter_list = {0};
-        R_NativeBuild quarter_build = {0};
+        R_Build quarter_build = {0};
         R_Begin(&quarter_list, NULL);
-        Test_Check(R_NativeBuildPasses(&quarter_list, &quarter_build, rp, 1, 640, 480, NULL, R_TEXFILTER_HARDWARE) &&
+        Test_Check(R_BuildPasses(&quarter_list, &quarter_build, rp, 1, 640, 480, NULL, R_TEXFILTER_HARDWARE) &&
                        quarter_list.pass_count == 1 && !quarter_list.passes[0].viewport.enabled &&
                        quarter_list.passes[0].scissor.enabled && quarter_list.passes[0].scissor.x == 20 &&
                        quarter_list.passes[0].scissor.y == 40 && quarter_list.passes[0].scissor.width == 100 &&
                        quarter_list.passes[0].scissor.height == 60,
                    "a quarter pixel design space scissor with no viewport scales to the target");
         R_Free(&quarter_list);
-        R_NativeBuildRelease(&quarter_build);
+        R_BuildRelease(&quarter_build);
 
         /* A registry cleared between builds is a new table: nothing of the old one is kept. */
         R_RegistryClear();
@@ -516,9 +516,9 @@ int main(void) {
         rd.material = R_RegisterMaterial(&after_clear);
         rd.scissor.enabled = false;
         R_CommandList clear_list = {0};
-        R_NativeBuild clear_build = {0};
+        R_Build clear_build = {0};
         R_Begin(&clear_list, NULL);
-        Test_Check(R_NativeBuildPasses(&clear_list, &clear_build, rp, 1, 64, 64, NULL, R_TEXFILTER_HARDWARE) &&
+        Test_Check(R_BuildPasses(&clear_list, &clear_build, rp, 1, 64, 64, NULL, R_TEXFILTER_HARDWARE) &&
                        clear_build.table_changed && clear_build.first_new == 0 && clear_build.table_count == 1,
                    "the first table after a registry clear is all new");
         R_Free(&clear_list);
@@ -527,11 +527,11 @@ int main(void) {
         after_clear = R_MaterialDefault(t2);
         rd.material = R_RegisterMaterial(&after_clear);
         R_Begin(&clear_list, NULL);
-        Test_Check(R_NativeBuildPasses(&clear_list, &clear_build, rp, 1, 64, 64, NULL, R_TEXFILTER_HARDWARE) &&
+        Test_Check(R_BuildPasses(&clear_list, &clear_build, rp, 1, 64, 64, NULL, R_TEXFILTER_HARDWARE) &&
                        clear_build.table_changed && clear_build.first_new == 0 && clear_build.table_count == 1,
                    "a registry cleared and refilled to the same size keeps nothing of the old table");
         R_Free(&clear_list);
-        R_NativeBuildRelease(&clear_build);
+        R_BuildRelease(&clear_build);
     }
 
     R_RegistryClear();

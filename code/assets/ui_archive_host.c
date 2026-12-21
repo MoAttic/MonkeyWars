@@ -10,7 +10,7 @@
 #include "../../shim/core/n64c_internal.h"
 #include "../debug/dbg_prof.h"
 #include "../../shim/render/r_console.h"
-#include "../../shim/render/native_ui.h"
+#include "../../shim/render/ui_image.h"
 #include "ui_archive.h"
 
 uint8_t *native_ui_texture_rgba(unsigned texture, int *width, int *height);
@@ -108,21 +108,21 @@ uint8_t *native_ui_texture_rgba(unsigned texture, int *width, int *height)
 {
     if (!g_archive || texture >= g_archive->textureCount) return NULL;
     const NativeUiTexture *t = &g_archive->textures[texture];
-    const int type = t->bitsPerPixel == 4 ? N64C_UI_CI4 : t->bitsPerPixel == 8 ? N64C_UI_CI8 : t->bitsPerPixel == 16 ? N64C_UI_RGBA16 : 0;
+    const int type = t->bitsPerPixel == 4 ? UI_PIXEL_CI4 : t->bitsPerPixel == 8 ? UI_PIXEL_CI8 : t->bitsPerPixel == 16 ? UI_PIXEL_RGBA16 : 0;
     if (!type || t->width <= 0 || t->height <= 0) return NULL;
-    const size_t stride = type == N64C_UI_CI4 ? ((size_t)t->width + 15u) & ~(size_t)15u
-                          : type == N64C_UI_CI8 ? ((size_t)t->width + 7u) & ~(size_t)7u
+    const size_t stride = type == UI_PIXEL_CI4 ? ((size_t)t->width + 15u) & ~(size_t)15u
+                          : type == UI_PIXEL_CI8 ? ((size_t)t->width + 7u) & ~(size_t)7u
                                                 : ((size_t)t->width + 3u) & ~(size_t)3u;
     const size_t bytes = stride * (size_t)t->height * (size_t)t->bitsPerPixel / 8u;
-    const size_t palette_bytes = type == N64C_UI_RGBA16 ? 0 : (size_t)(t->clutColors > 0 ? t->clutColors : 0) * 2u;
-    if (type != N64C_UI_RGBA16 && !palette_bytes) return NULL;
+    const size_t palette_bytes = type == UI_PIXEL_RGBA16 ? 0 : (size_t)(t->clutColors > 0 ? t->clutColors : 0) * 2u;
+    if (type != UI_PIXEL_RGBA16 && !palette_bytes) return NULL;
     uint8_t *pixels = malloc(bytes + palette_bytes);
     if (!pixels) return NULL;
     uint8_t *palette = pixels + bytes;
     uint8_t *rgba = NULL;
     if (Pack_ReadRaw(g_rom + (uint32_t)g_archive->header.textureData + (uint32_t)t->imageOffset, pixels, (uint32_t)bytes) == 0 &&
         (!palette_bytes || Pack_ReadRaw(g_rom + (uint32_t)g_archive->header.textureData + (uint32_t)t->clutOffset, palette, (uint32_t)palette_bytes) == 0))
-        rgba = n64c_native_ui_decode(pixels, palette_bytes ? palette : NULL, type, t->width, t->height, (int)stride, t->height, true, false);
+        rgba = UI_ImageDecode(pixels, palette_bytes ? palette : NULL, type, t->width, t->height, (int)stride, t->height, true, false);
     free(pixels);
     if (rgba) {
         *width = t->width;

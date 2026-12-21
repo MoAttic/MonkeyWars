@@ -7,10 +7,10 @@
 // Everything here is plain float arithmetic over the target size it is handed. No resolution, frame rate or pixel count
 // is assumed or capped: a target of any width and height gives the same layout scaled to it, and nothing reads time.
 // The aspect factor has no cap either: a 64:9 and a 9:32 target place the way a 16:9 one does.
-// Input rectangles and texel areas are in the cartridge's reference surface (native_w by native_h pixels) and the
+// Input rectangles and texel areas are in the cartridge's reference surface (source_w by source_h pixels) and the
 // output is in target pixels from the top left.
-#ifndef N64C_NATIVE_UI_PLACE_H
-#define N64C_NATIVE_UI_PLACE_H
+#ifndef UI_PLACE_H
+#define UI_PLACE_H
 
 #include <algorithm>
 #include <cmath>
@@ -56,17 +56,17 @@ inline float UiScaleY(float target_w, float target_h)
     return std::max((4.0f / 3.0f) / (target_w / target_h), 1.0f);
 }
 
-// The context of the placement for a target of target_w by target_h and a reference surface of native_w by native_h.
-inline PlaceContext UiContext(float native_w, float native_h, float target_w, float target_h, const UiLive& live)
+// The context of the placement for a target of target_w by target_h and a reference surface of source_w by source_h.
+inline PlaceContext UiContext(float source_w, float source_h, float target_w, float target_h, const UiLive& live)
 {
     PlaceContext c;
-    c.native_w = (uint32_t)std::lround(native_w);
-    c.native_h = (uint32_t)std::lround(native_h);
+    c.source_w = (uint32_t)std::lround(source_w);
+    c.source_h = (uint32_t)std::lround(source_h);
     c.target_w = target_w;
     c.target_h = target_h;
     c.k = UiScaleX(target_w, target_h);
     c.ky = UiScaleY(target_w, target_h);
-    c.panel = WidePanelPlaceOf(live.panel, (float)c.native_w, target_w, c.k);
+    c.panel = WidePanelPlaceOf(live.panel, (float)c.source_w, target_w, c.k);
     c.wide_panel = live.panel;
     c.hud_anchor = live.hud_anchor;
     c.hud_panel = live.hud_panel;
@@ -86,10 +86,10 @@ inline UiArea UiScissor(const PlaceContext& c, const HudPlace& hud, float zoom, 
     GuestScissor native;
     native.ulx = 0;
     native.uly = 0;
-    native.lrx = (int32_t)(c.native_w * 4u);
-    native.lry = (int32_t)(c.native_h * 4u);
-    native.width = c.native_w;
-    native.height = c.native_h;
+    native.lrx = (int32_t)(c.source_w * 4u);
+    native.lry = (int32_t)(c.source_h * 4u);
+    native.width = c.source_w;
+    native.height = c.source_h;
     UiArea area = PlaceScissor(c, frame, native, fill_flags, hud, 0.0f);
     if (zoom != 1.0f)
         MenuZoomScissor(area, zoom, c.target_w, c.target_h);
@@ -98,10 +98,10 @@ inline UiArea UiScissor(const PlaceContext& c, const HudPlace& hud, float zoom, 
 
 // Places `rect` (reference pixels) on the target and cuts it to the scissor, cutting the texture area with it. False
 // when nothing of the rectangle is left to draw.
-inline bool PlaceUiRect(float native_w, float native_h, float target_w, float target_h, const UiLive& live,
+inline bool PlaceUiRect(float source_w, float source_h, float target_w, float target_h, const UiLive& live,
                         UiRect& rect)
 {
-    PlaceContext c = UiContext(native_w, native_h, target_w, target_h, live);
+    PlaceContext c = UiContext(source_w, source_h, target_w, target_h, live);
     const HudPlace hud = PlaceHud(c, true, true, WideNone);
     const UiArea scissor = UiScissor(c, hud, live.menu_zoom);
     c.menu_zoom = live.menu_zoom;
@@ -135,10 +135,10 @@ inline bool PlaceUiRect(float native_w, float native_h, float target_w, float ta
 // Places a fill rectangle (reference pixels, whole numbers) the way the interpreter places a native fill: the edges
 // widen toward the target edges (PlaceFill), the HUD shift moves it, the scissor follows. `border` is the view edge a
 // border rectangle lies on. False when nothing of the fill is left.
-inline bool PlaceUiFill(float native_w, float native_h, float target_w, float target_h, const UiLive& live,
+inline bool PlaceUiFill(float source_w, float source_h, float target_w, float target_h, const UiLive& live,
                         unsigned border, UiRect& rect)
 {
-    PlaceContext c = UiContext(native_w, native_h, target_w, target_h, live);
+    PlaceContext c = UiContext(source_w, source_h, target_w, target_h, live);
     c.border = border;
     int32_t ulx = (int32_t)std::lround(rect.left * 4.0f), uly = (int32_t)std::lround(rect.top * 4.0f);
     int32_t lrx = (int32_t)std::lround(rect.right * 4.0f), lry = (int32_t)std::lround(rect.bottom * 4.0f);

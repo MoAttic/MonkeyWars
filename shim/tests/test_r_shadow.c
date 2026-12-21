@@ -99,12 +99,12 @@ int main(void) {
     def.state.depth_test = def.state.depth_write = false;
     const R_MaterialHandle material = R_RegisterMaterial(&def);
     const R_Quad quad = {.x = 100, .y = 100, .width = 32, .height = 32, .src_width = 2, .src_height = 2, .color = {1, 1, 1, 1}};
-    R_NativeDraw *built = R_NativeDrawFromQuads(&quad, 1, material, 320, 240, NULL);
+    R_Draw *built = R_DrawFromQuads(&quad, 1, material, 320, 240, NULL);
     check(built != NULL, "build a quad draw");
     if (!built)
         return EXIT_FAILURE;
     const uint64_t draw_id = R_RenderSubmitDraw(built);
-    R_NativeDrawFree(built);
+    R_DrawFree(built);
     check(draw_id != 0, "store the quad draw");
 
     memset(memory, 0, sizeof memory);

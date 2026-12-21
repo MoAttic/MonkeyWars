@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The native host (render/r_host.h) on the fake platform of native_host_fake.h, over a real translation: a task is
+/* The native host (render/r_host.h) on the fake platform of r_host_fake.h, over a real translation: a task is
  * translated, its colour image is found from the list, it is drawn on the render target, remembered by that image and
  * shown by the present of that image. Events, lifecycle, display, capture, picture settings and the stop text go through
  * the table. This test calls every host function once, which is the set a frame loop on the host can use. */
 #include "gfx/n64c_dl.h"
-#include "native_host_fake.h"
+#include "r_host_fake.h"
 #include "render/r_overlay_text.h"
 #include "render/r_render.h"
 #include "renderer/r_interp.h"
@@ -71,12 +71,12 @@ int main(void) {
     def.state.depth_test = def.state.depth_write = false;
     const R_MaterialHandle material = R_RegisterMaterial(&def);
     const R_Quad quad = {.x = 100, .y = 100, .width = 32, .height = 32, .src_width = 2, .src_height = 2, .color = {1, 1, 1, 1}};
-    R_NativeDraw *built = R_NativeDrawFromQuads(&quad, 1, material, 320, 240, NULL);
+    R_Draw *built = R_DrawFromQuads(&quad, 1, material, 320, 240, NULL);
     check(built != NULL, "build a quad draw");
     if (!built)
         return EXIT_FAILURE;
     const uint64_t draw_id = R_RenderSubmitDraw(built);
-    R_NativeDrawFree(built);
+    R_DrawFree(built);
     check(draw_id != 0, "store the quad draw");
 
     /* A list that names its colour image (G_SETCIMG, RGBA 16 bit, 320 wide, at 0x800), a fill and the stored draw. */
@@ -271,7 +271,7 @@ int main(void) {
         const uintptr_t cmd[2] = {0, (uintptr_t)&operand};
         R_HostGroupBegin(glide);
         R_FrameInterpMatrixBound(interp, cmd, 0x4321);
-        R_NativeInterpFactor sample;
+        R_InterpFactor sample;
         check(R_FrameInterpMatrixSample(interp, &operand, &sample) && sample.moved && sample.curr[12] > sample.prev[12],
               "the lookup the host set gives a moving matrix a moved factor, so frames are interpolated");
         R_HostGroupEnd(glide);

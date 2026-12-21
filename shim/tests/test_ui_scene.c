@@ -44,7 +44,7 @@ typedef struct {
     float min_x, max_x, min_y, max_y;
 } Taken;
 
-static bool take(void *user, R_NativeDraw *draw) {
+static bool take(void *user, R_Draw *draw) {
     Taken *t = user;
     t->draws++;
     t->vertices += (int)draw->vertex_count;
@@ -56,7 +56,7 @@ static bool take(void *user, R_NativeDraw *draw) {
         if (y < t->min_y) t->min_y = y;
         if (y > t->max_y) t->max_y = y;
     }
-    R_NativeDrawFree(draw);
+    R_DrawFree(draw);
     return true;
 }
 

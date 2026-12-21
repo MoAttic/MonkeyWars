@@ -2,7 +2,7 @@
 /* Native draws through the GPU backend: registry textures, depth between draws, vertex factor fog and the three point
  * filter, read back from the frame. The expected pixels are worked out by hand from the draws, so no other renderer is
  * needed to judge them. Needs a device, like test_gpu. */
-#include "renderer/r_native.h"
+#include "renderer/r_draw.h"
 #include "sys/sys_public.h"
 #include "glyph_golden.h"
 #include <math.h>
@@ -68,8 +68,8 @@ static void make_quad(Quad *q, float x0, float y0, float x1, float y1, float z, 
     memcpy(q->indices, order, sizeof(order));
 }
 
-static void fill_draw(R_NativeDraw *draw, const Quad *q, R_MaterialHandle material) {
-    R_NativeDrawInit(draw);
+static void fill_draw(R_Draw *draw, const Quad *q, R_MaterialHandle material) {
+    R_DrawInit(draw);
     draw->vertices = q->vertices;
     draw->vertex_count = 4;
     draw->indices = q->indices;
@@ -78,7 +78,7 @@ static void fill_draw(R_NativeDraw *draw, const Quad *q, R_MaterialHandle materi
 }
 
 /* Builds the passes for the draws, uploads the texture table when it changed, draws, and reads the frame back. */
-static unsigned char *render(R_NativeBuild *build, const R_NativeDraw *const *draws, size_t count, uint32_t filter,
+static unsigned char *render(R_Build *build, const R_Draw *const *draws, size_t count, uint32_t filter,
                              const char *path, unsigned *width, unsigned *height) {
     R_CommandList list = {0};
     const float black[4] = {0, 0, 0, 1};
@@ -86,9 +86,9 @@ static unsigned char *render(R_NativeBuild *build, const R_NativeDraw *const *dr
     /* The target is the window's size, asked each frame as a game would, so nothing here is fixed to a resolution. */
     uint32_t target_w = SIZE, target_h = SIZE;
     check(Sys_VideoSize(&target_w, &target_h), "read the window size");
-    bool ok = R_NativeBuildPasses(&list, build, draws, count, target_w, target_h, black, filter);
+    bool ok = R_BuildPasses(&list, build, draws, count, target_w, target_h, black, filter);
     if (ok && build->table_changed) {
-        R_Mesh resources = R_NativeBuildResources(build);
+        R_Mesh resources = R_BuildResources(build);
         ok = Sys_UpdateRenderResources(&resources, build->first_new);
     }
     /* A host draws with Sys_Draw and shows with Sys_Present, once: the drawn frame is the one the capture reads. */
@@ -100,7 +100,7 @@ static unsigned char *render(R_NativeBuild *build, const R_NativeDraw *const *dr
 
 int main(int argc, char **argv) {
     if (argc != 2) {
-        fprintf(stderr, "usage: test_native_gpu OUTPUT_PREFIX\n");
+        fprintf(stderr, "usage: test_draw_gpu OUTPUT_PREFIX\n");
         return EXIT_FAILURE;
     }
     const Sys_Config config = {.application_id = "rage-renderer-native-test",
@@ -111,7 +111,7 @@ int main(int argc, char **argv) {
         return EXIT_FAILURE;
     char path[1024];
     R_RegistryClear();
-    R_NativeBuild build = {0};
+    R_Build build = {0};
     const float white[4] = {1, 1, 1, 1};
 
     /* A 2 x 2 texture, red and green over blue and yellow, on a quad. Texel centres are a quarter in from each edge. */
@@ -125,9 +125,9 @@ int main(int argc, char **argv) {
     check(texture != R_TEXTURE_NONE && nearest != R_MATERIAL_NONE && linear != R_MATERIAL_NONE, "register a texture");
     Quad textured;
     make_quad(&textured, -0.75f, -0.75f, 0.75f, 0.75f, 0.0f, white);
-    R_NativeDraw draw;
+    R_Draw draw;
     fill_draw(&draw, &textured, nearest);
-    const R_NativeDraw *one[1] = {&draw};
+    const R_Draw *one[1] = {&draw};
     unsigned w = 0, h = 0;
     snprintf(path, sizeof(path), "%s-texture.ppm", argv[1]);
     unsigned char *pixels = render(&build, one, 1, R_TEXFILTER_HARDWARE, path, &w, &h);
@@ -160,10 +160,10 @@ int main(int argc, char **argv) {
     Quad near_quad, far_quad;
     make_quad(&near_quad, -0.25f, -0.25f, 0.25f, 0.25f, -0.5f, red);
     make_quad(&far_quad, -0.75f, -0.75f, 0.75f, 0.75f, 0.5f, blue);
-    R_NativeDraw near_draw, far_draw;
+    R_Draw near_draw, far_draw;
     fill_draw(&near_draw, &near_quad, flat);
     fill_draw(&far_draw, &far_quad, flat);
-    const R_NativeDraw *depth_order[2] = {&near_draw, &far_draw};
+    const R_Draw *depth_order[2] = {&near_draw, &far_draw};
     snprintf(path, sizeof(path), "%s-depth.ppm", argv[1]);
     pixels = render(&build, depth_order, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
     if (pixels) {
@@ -171,7 +171,7 @@ int main(int argc, char **argv) {
         expect_pixel(pixels, w, w / 4, h / 2, 0, 0, 255, 2, "the far draw shows beside the near one");
         free(pixels);
     }
-    const R_NativeDraw *reversed[2] = {&far_draw, &near_draw};
+    const R_Draw *reversed[2] = {&far_draw, &near_draw};
     pixels = render(&build, reversed, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
     if (pixels) {
         expect_pixel(pixels, w, w / 2, h / 2, 255, 0, 0, 2, "the near draw hides the far draw it was drawn after");
@@ -182,11 +182,11 @@ int main(int argc, char **argv) {
     const float fogged[4] = {1, 0, 0, 0.5f};
     Quad fog_quad;
     make_quad(&fog_quad, -0.75f, -0.75f, 0.75f, 0.75f, 0.0f, fogged);
-    R_NativeDraw fog_draw;
+    R_Draw fog_draw;
     fill_draw(&fog_draw, &fog_quad, flat);
     fog_draw.fog = (R_FogState){.enabled = true, .mode = R_FOG_VERTEX_FACTOR, .color = {0, 0, 1, 1},
                                 .near_plane = 0.0f, .far_plane = 1.0f};
-    const R_NativeDraw *fog_one[1] = {&fog_draw};
+    const R_Draw *fog_one[1] = {&fog_draw};
     snprintf(path, sizeof(path), "%s-fog.ppm", argv[1]);
     pixels = render(&build, fog_one, 1, R_TEXFILTER_HARDWARE, path, &w, &h);
     if (pixels) {
@@ -205,10 +205,10 @@ int main(int argc, char **argv) {
     Quad left, right;
     make_quad(&left, -0.9f, -0.5f, -0.1f, 0.5f, 0.0f, white);
     make_quad(&right, 0.1f, -0.5f, 0.9f, 0.5f, 0.0f, white);
-    R_NativeDraw left_draw, right_draw;
+    R_Draw left_draw, right_draw;
     fill_draw(&left_draw, &left, nearest);
     fill_draw(&right_draw, &right, cyan_material);
-    const R_NativeDraw *pair[2] = {&left_draw, &right_draw};
+    const R_Draw *pair[2] = {&left_draw, &right_draw};
     snprintf(path, sizeof(path), "%s-incremental.ppm", argv[1]);
     pixels = render(&build, pair, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
     check(build.table_changed && build.first_new == 1, "the second texture is the only new one in the table");
@@ -234,7 +234,7 @@ int main(int argc, char **argv) {
         Quad ortho_mesh, deep_mesh;
         make_quad(&ortho_mesh, -0.5f, -0.5f, 0.5f, 0.5f, 0.0f, white);
         make_quad(&deep_mesh, -1.5f, -1.5f, 1.5f, 1.5f, -2.0f, white);
-        R_NativeDraw lit_draw, view_draw, framed_draw;
+        R_Draw lit_draw, view_draw, framed_draw;
         fill_draw(&lit_draw, &ortho_mesh, flat);
         lit_draw.normals = up;
         lit_draw.lit = true;
@@ -247,9 +247,9 @@ int main(int argc, char **argv) {
         view_draw.scissor = (R_Scissor){.x = 40, .y = 30, .width = 240, .height = 180, .enabled = true};
         framed_draw = view_draw;
         framed_draw.fit_frame = true;
-        const R_NativeDraw *lit_one[1] = {&lit_draw}, *view_one[1] = {&view_draw}, *framed_one[1] = {&framed_draw};
-        R_NativeBuildSetLights(&build, &no_lights);
-        const struct { const R_NativeDraw *const *draws; const char *name; const char *what; } meshes[] = {
+        const R_Draw *lit_one[1] = {&lit_draw}, *view_one[1] = {&view_draw}, *framed_one[1] = {&framed_draw};
+        R_BuildSetLights(&build, &no_lights);
+        const struct { const R_Draw *const *draws; const char *name; const char *what; } meshes[] = {
             {lit_one, "lit", "a lit mesh is not black"},
             {view_one, "viewport", "a perspective mesh through a viewport and scissor is not black"},
             {framed_one, "framed", "a framed menu preview mesh is not black"}};
@@ -264,11 +264,11 @@ int main(int argc, char **argv) {
                 free(pixels);
             }
         }
-        R_NativeBuildSetLights(&build, NULL);
+        R_BuildSetLights(&build, NULL);
     }
 
     /* Glyphs: the recorded pictures of the interpreter's glyph draw (glyph_golden.h), drawn here by R_COMBINER_GLYPH from
-     * R_NativeDrawFromQuads over the same flat background. The surface here has 8 bits a channel and the recording was
+     * R_DrawFromQuads over the same flat background. The surface here has 8 bits a channel and the recording was
      * held in the game's 5 bit surface, so the frame is held to 5 bits the same way before it is compared. A one step
      * difference in the same few channels (a rounding tie) is allowed, as in the CPU reference test. */
     uint8_t glyph_texels[16 * 8 * 4];
@@ -307,15 +307,15 @@ int main(int argc, char **argv) {
                               .src_height = 8,
                               .color = {(float)golden->prim[0] / 255.0f, (float)golden->prim[1] / 255.0f,
                                         (float)golden->prim[2] / 255.0f, fade}};
-        R_NativeDraw *back_draw = R_NativeDrawFromQuads(&back, 1, back_material, SIZE, SIZE, NULL);
-        R_NativeDraw *glyph_draw = R_NativeDrawFromQuads(&glyph, 1, glyph_material, SIZE, SIZE, NULL);
+        R_Draw *back_draw = R_DrawFromQuads(&back, 1, back_material, SIZE, SIZE, NULL);
+        R_Draw *glyph_draw = R_DrawFromQuads(&glyph, 1, glyph_material, SIZE, SIZE, NULL);
         check(back_draw && glyph_draw, "build the glyph draws from quads");
         if (!back_draw || !glyph_draw) {
-            R_NativeDrawFree(back_draw);
-            R_NativeDrawFree(glyph_draw);
+            R_DrawFree(back_draw);
+            R_DrawFree(glyph_draw);
             continue;
         }
-        const R_NativeDraw *both[2] = {back_draw, glyph_draw};
+        const R_Draw *both[2] = {back_draw, glyph_draw};
         snprintf(path, sizeof(path), "%s-glyph%zu.ppm", argv[1], index);
         pixels = render(&build, both, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
         if (pixels) {
@@ -339,8 +339,8 @@ int main(int argc, char **argv) {
             check(over == 0 && ties * 100u <= total * 12u, "the native glyph matches the interpreter's picture");
             free(pixels);
         }
-        R_NativeDrawFree(back_draw);
-        R_NativeDrawFree(glyph_draw);
+        R_DrawFree(back_draw);
+        R_DrawFree(glyph_draw);
     }
     /* A lit quad. One point light 1 unit above the quad's middle, radius 2, falloff 2, over a grey surface of 0.4. At the
      * pixel under x = -0.496 the light is 1.118 away and 0.894 along the normal: attenuation (1 - 1.118 / 2)^2 = 0.1945,
@@ -351,7 +351,7 @@ int main(int argc, char **argv) {
     make_quad(&lit_quad, -0.9f, -0.5f, -0.1f, 0.5f, 0.0f, grey);
     make_quad(&plain_quad, 0.1f, -0.5f, 0.9f, 0.5f, 0.0f, grey);
     const float up[4][3] = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}};
-    R_NativeDraw lit_draw, plain_draw;
+    R_Draw lit_draw, plain_draw;
     fill_draw(&lit_draw, &lit_quad, flat);
     fill_draw(&plain_draw, &plain_quad, flat);
     lit_draw.normals = up;
@@ -362,8 +362,8 @@ int main(int argc, char **argv) {
     lit_draw.projection[0] = lit_draw.projection[5] = lit_draw.projection[10] = 0.01f;
     const R_PointLight lamp = {{0, 0, 100}, 0.005f, {1, 1, 1}, 1.0f, 2.0f, 0.0f, 0.22f, 0.42f};
     const R_LightSet lamps = {.lights = &lamp, .light_count = 1, .world_light_count = 1};
-    R_NativeBuildSetLights(&build, &lamps);
-    const R_NativeDraw *lit_pair[2] = {&lit_draw, &plain_draw};
+    R_BuildSetLights(&build, &lamps);
+    const R_Draw *lit_pair[2] = {&lit_draw, &plain_draw};
     snprintf(path, sizeof(path), "%s-lit.ppm", argv[1]);
     pixels = render(&build, lit_pair, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
     if (pixels) {
@@ -378,7 +378,7 @@ int main(int argc, char **argv) {
     const R_ShadowCaster blocker = {{-25.0f, 0.0f, 50.0f}, 30.0f};
     const R_LightSet shadowed = {.lights = &shadowing, .light_count = 1, .world_light_count = 1, .casters = &blocker,
                                  .caster_count = 1};
-    R_NativeBuildSetLights(&build, &shadowed);
+    R_BuildSetLights(&build, &shadowed);
     snprintf(path, sizeof(path), "%s-shadow.ppm", argv[1]);
     pixels = render(&build, lit_pair, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
     if (pixels) {
@@ -387,7 +387,7 @@ int main(int argc, char **argv) {
         expect_pixel(pixels, w, 190, 128, 102, 102, 102, 2, "the unlit quad is not shadowed");
         free(pixels);
     }
-    R_NativeBuildSetLights(&build, NULL);
+    R_BuildSetLights(&build, NULL);
 
     /* Present modes. A window the device presents to offers some and an offscreen target none. Whatever is offered must
      * set and read back, and what is not must fail and leave the mode as it was. */
@@ -413,9 +413,9 @@ int main(int argc, char **argv) {
     check(Sys_VideoSize(&window_w, &window_h) && window_w == SIZE && window_h == SIZE, "the window is the size asked for");
     if (Sys_SetWindowSize(320, 200)) {
         check(Sys_VideoSize(&window_w, &window_h) && window_w == 320 && window_h == 200, "the window took its new size");
-        R_NativeDraw wide_draw;
+        R_Draw wide_draw;
         fill_draw(&wide_draw, &textured, nearest);
-        const R_NativeDraw *wide_one[1] = {&wide_draw};
+        const R_Draw *wide_one[1] = {&wide_draw};
         snprintf(path, sizeof(path), "%s-resized.ppm", argv[1]);
         pixels = render(&build, wide_one, 1, R_TEXFILTER_HARDWARE, path, &w, &h);
         check(w == 320 && h == 200, "the frame after a resize is the new size");
@@ -434,7 +434,7 @@ int main(int argc, char **argv) {
         printf("native device test: this window cannot be resized here, resize not checked\n");
     }
 
-    R_NativeBuildRelease(&build);
+    R_BuildRelease(&build);
     R_RegistryClear();
     Sys_Shutdown();
     if (failures) {

@@ -9,7 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define CHECK(x) do { if (!(x)) { fprintf(stderr, "native_task:%d: %s\n", __LINE__, #x); exit(1); } } while (0)
+#define CHECK(x) do { if (!(x)) { fprintf(stderr, "sys_task:%d: %s\n", __LINE__, #x); exit(1); } } while (0)
 
 static char events[256];
 static char trace_lines[2048];
@@ -200,6 +200,6 @@ int main(void)
     CHECK(strstr(ev_native, "w9 ") != NULL && strstr(ev_native, "pr14 ") != NULL);
     rules();
     run_again();
-    printf("native_task: ok\n");
+    printf("sys_task: ok\n");
     return 0;
 }

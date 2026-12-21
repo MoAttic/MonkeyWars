@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "r_present.h"
-#include "native_ui_filter.h"
+#include "ui_filter.h"
 #include "r_console.h"
 #include "ui_scene.h"
 #include "r_list.h"
 #include "r_render.h"
-#include "native_ui.h"
+#include "ui_image.h"
 #include "gfx/n64c_lights.h"
 #include "ui/design.h"
 #include "ui/ui_menu.h"
@@ -114,9 +114,9 @@ typedef struct {
  * frame and put back when it is drawn). The frame keeps its arrays and its draw memory from one frame to the next and
  * only grows them, so a steady frame allocates nothing: the end of a frame resets the counts and the arena offset. */
 typedef struct {
-    const R_NativeDraw **draws;
+    const R_Draw **draws;
     size_t count, capacity;
-    R_NativeDraw **owned; /* draws that came from malloc (the console's) and are freed with the frame */
+    R_Draw **owned; /* draws that came from malloc (the console's) and are freed with the frame */
     size_t owned_count, owned_capacity;
     uint64_t *held;
     size_t held_count, held_capacity;
@@ -165,7 +165,7 @@ static void *frame_alloc(FrameDraws *f, size_t bytes) {
  * says where that box lands on the target, and the draw is moved there through a viewport of the whole reference shifted
  * by the difference, which keeps its aspect correction and its size. NULL when the draw is no HUD mesh, has nothing on
  * screen, or stays where it is. */
-static R_NativeDraw *place_hud_mesh(FrameDraws *frame, const R_NativeDraw *draw, const void *place_in, float target_w,
+static R_Draw *place_hud_mesh(FrameDraws *frame, const R_Draw *draw, const void *place_in, float target_w,
                                     float target_h) {
     const R_ListPlace *place = place_in;
     const R_ItemPlaceFn place_fn = atomic_load(&g_item_place);
@@ -202,7 +202,7 @@ static R_NativeDraw *place_hud_mesh(FrameDraws *frame, const R_NativeDraw *draw,
     /* Where the draw lands unplaced: a perspective picture keeps its 4:3 height and widens (Hor+) or keeps its width and
      * grows (Vert+) about the centre; any other projection stretches over the target. */
     float at_x, at_y;
-    if (R_NativeIsPerspective(draw->projection)) {
+    if (R_IsPerspective(draw->projection)) {
         const float scale = target_w * REF_H >= target_h * REF_W ? target_h / REF_H : target_w / REF_W;
         at_x = target_w * 0.5f + (centre_x - REF_W * 0.5f) * scale;
         at_y = target_h * 0.5f + (centre_y - REF_H * 0.5f) * scale;
@@ -213,8 +213,8 @@ static R_NativeDraw *place_hud_mesh(FrameDraws *frame, const R_NativeDraw *draw,
     const float dx = (rect[0] + rect[2]) * 0.5f - at_x, dy = (rect[1] + rect[3]) * 0.5f - at_y;
     if (fabsf(dx) < 0.5f && fabsf(dy) < 0.5f)
         return NULL;
-    const size_t bytes = R_NativeDrawCloneBytes(draw);
-    R_NativeDraw *moved = bytes ? R_NativeDrawCloneInto(frame_alloc(frame, bytes), draw) : NULL;
+    const size_t bytes = R_DrawCloneBytes(draw);
+    R_Draw *moved = bytes ? R_DrawCloneInto(frame_alloc(frame, bytes), draw) : NULL;
     if (!moved)
         return NULL;
     if (!vp) {
@@ -232,10 +232,10 @@ static R_NativeDraw *place_hud_mesh(FrameDraws *frame, const R_NativeDraw *draw,
     return moved;
 }
 
-/* Places the quads of a 2D draw (the glyphs and the quads of R_NativeDrawFromQuads: four vertices a quad, top left, top
+/* Places the quads of a 2D draw (the glyphs and the quads of R_DrawFromQuads: four vertices a quad, top left, top
  * right, bottom right, bottom left, no depth, in the design space of the draw). Returns a copy in the frame's arena laid
  * out in target pixels, or NULL when the draw is not such a quad draw or nothing of it is left. */
-static R_NativeDraw *place_quad_draw(FrameDraws *frame, const R_NativeDraw *draw, const R_ListPlace *place,
+static R_Draw *place_quad_draw(FrameDraws *frame, const R_Draw *draw, const R_ListPlace *place,
                                      const MenuLayout *menu_layout, float target_w, float target_h) {
     R_MaterialDef def;
     const bool use_container = menu_layout && menu_layout->active;
@@ -245,8 +245,8 @@ static R_NativeDraw *place_quad_draw(FrameDraws *frame, const R_NativeDraw *draw
         draw->vertex_count % 4 != 0 || draw->index_count != draw->vertex_count / 4 * 6 ||
         !R_MaterialFromHandle(draw->material, &def) || def.state.depth_test)
         return NULL;
-    const size_t bytes = R_NativeDrawCloneBytes(draw);
-    R_NativeDraw *copy = bytes ? R_NativeDrawCloneInto(frame_alloc(frame, bytes), draw) : NULL;
+    const size_t bytes = R_DrawCloneBytes(draw);
+    R_Draw *copy = bytes ? R_DrawCloneInto(frame_alloc(frame, bytes), draw) : NULL;
     if (!copy)
         return NULL;
     R_Vertex *vertices = (R_Vertex *)copy->vertices; /* the clone owns them */
@@ -322,7 +322,7 @@ typedef struct {
 
 struct R_Present {
     R_PresentBackend backend;
-    R_NativeBuild build;
+    R_Build build;
     R_MaterialHandle flat; /* the untextured material of the fills */
     MenuShadeCache shade;
     R_PresentDrawFilter filter;
@@ -492,7 +492,7 @@ static bool texture_material(R_Present *present, uint32_t id, const R_Texture *t
     return made != R_MATERIAL_NONE;
 }
 
-static R_NativeDraw *make_rect_quad(FrameDraws *frame, R_MaterialHandle material, float x0, float y0, float x1, float y1,
+static R_Draw *make_rect_quad(FrameDraws *frame, R_MaterialHandle material, float x0, float y0, float x1, float y1,
                                     float u0, float v0, float u1, float v1, const float color[4], float target_w,
                                     float target_h) {
     if (material == R_MATERIAL_NONE || !(x1 > x0) || !(y1 > y0))
@@ -514,7 +514,7 @@ static R_NativeDraw *make_rect_quad(FrameDraws *frame, R_MaterialHandle material
     q.src_width = (u1 - u0) * tw;
     q.src_height = (v1 - v0) * th;
     memcpy(q.color, color, sizeof q.color);
-    return R_NativeDrawFromQuadsInto(frame_alloc(frame, R_NativeDrawQuadsBytes(1)), &q, 1, material, target_w, target_h,
+    return R_DrawFromQuadsInto(frame_alloc(frame, R_DrawQuadsBytes(1)), &q, 1, material, target_w, target_h,
                                      NULL);
 }
 
@@ -548,7 +548,7 @@ R_Present *R_PresentOpen(const R_PresentBackend *backend) {
 void R_PresentClose(R_Present *present) {
     if (!present)
         return;
-    R_NativeBuildRelease(&present->build);
+    R_BuildRelease(&present->build);
     destroy_frame(&present->frame);
     R_Free(&present->commands);
     free(present->textures);
@@ -564,7 +564,7 @@ static bool area_covers_ref(float x, float y, float width, float height, float r
     return x <= slack && y <= slack && x + width >= ref_w - slack && y + height >= ref_h - slack;
 }
 
-bool R_PresentIsPreview(const R_NativeDraw *draw, const R_ListPlace *place) {
+bool R_PresentIsPreview(const R_Draw *draw, const R_ListPlace *place) {
     if (!draw || !place || draw->vertex_count == 0 || !(draw->viewport.enabled || draw->scissor.enabled) ||
         place->panel_slot >= 0 || place->panel_known)
         return false;
@@ -586,7 +586,7 @@ bool R_PresentCoversTarget(const float rect[4], float target_w, float target_h) 
     return rect[0] <= 0.5f && rect[1] <= 0.5f && rect[2] >= target_w - 0.5f && rect[3] >= target_h - 0.5f;
 }
 
-bool R_PresentPreviewsAfterBackdrop(const R_NativeDraw **draws, size_t count, size_t backdrop_end) {
+bool R_PresentPreviewsAfterBackdrop(const R_Draw **draws, size_t count, size_t backdrop_end) {
     if (!draws || backdrop_end == 0 || backdrop_end > count)
         return true;
     size_t previews = 0;
@@ -594,7 +594,7 @@ bool R_PresentPreviewsAfterBackdrop(const R_NativeDraw **draws, size_t count, si
         previews += draws[i]->fit_frame;
     if (previews == 0)
         return true;
-    const R_NativeDraw **moved = malloc(backdrop_end * sizeof *moved);
+    const R_Draw **moved = malloc(backdrop_end * sizeof *moved);
     if (!moved)
         return false;
     size_t kept = 0, at = 0;
@@ -623,16 +623,16 @@ static bool grow(void **array, size_t *capacity, size_t count, size_t element) {
     return true;
 }
 
-static bool add_draw(FrameDraws *f, const R_NativeDraw *draw) {
+static bool add_draw(FrameDraws *f, const R_Draw *draw) {
     if (!grow((void **)&f->draws, &f->capacity, f->count, sizeof *f->draws))
         return false;
     f->draws[f->count++] = draw;
     return true;
 }
 
-static bool add_owned(FrameDraws *f, R_NativeDraw *draw) {
+static bool add_owned(FrameDraws *f, R_Draw *draw) {
     if (!grow((void **)&f->owned, &f->owned_capacity, f->owned_count, sizeof *f->owned)) {
-        R_NativeDrawFree(draw);
+        R_DrawFree(draw);
         return false;
     }
     f->owned[f->owned_count++] = draw;
@@ -640,7 +640,7 @@ static bool add_owned(FrameDraws *f, R_NativeDraw *draw) {
 }
 
 /* A stored draw the frame holds until it is drawn. False (the caller puts it back) when memory ran out. */
-static bool add_held(FrameDraws *f, uint64_t id, const R_NativeDraw *draw) {
+static bool add_held(FrameDraws *f, uint64_t id, const R_Draw *draw) {
     if (!grow((void **)&f->held, &f->held_capacity, f->held_count, sizeof *f->held) || !add_draw(f, draw))
         return false;
     f->held[f->held_count++] = id;
@@ -710,7 +710,7 @@ static void release_frame(FrameDraws *f) {
     for (size_t i = 0; i < f->held_count; ++i)
         R_RenderDrawPut(f->held[i]);
     for (size_t i = 0; i < f->owned_count; ++i)
-        R_NativeDrawFree(f->owned[i]);
+        R_DrawFree(f->owned[i]);
     f->count = f->owned_count = f->held_count = 0;
     f->chunk_at = f->chunk_used = 0;
 }
@@ -738,14 +738,14 @@ bool R_PresentFrame(R_Present *present, const uintptr_t *root, uint32_t target_w
     return drawn;
 }
 
-static bool console_sink(void *user, R_NativeDraw *draw) { return add_owned(user, draw); }
+static bool console_sink(void *user, R_Draw *draw) { return add_owned(user, draw); }
 
 static bool emit_obsidian_backdrop(R_Present *present, FrameDraws *frame, float target_w, float target_h,
                                    bool *emitted) {
     if (*emitted || present->shade.backdrop == R_MATERIAL_NONE)
         return true;
     static const float white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
-    R_NativeDraw *bg = make_rect_quad(frame, present->shade.backdrop, 0.0f, 0.0f, target_w, target_h, 0.0f, 0.0f, 1.0f,
+    R_Draw *bg = make_rect_quad(frame, present->shade.backdrop, 0.0f, 0.0f, target_w, target_h, 0.0f, 0.0f, 1.0f,
                                       1.0f, white, target_w, target_h);
     if (!bg)
         return false;
@@ -764,13 +764,13 @@ static bool emit_glass_fx(R_Present *present, FrameDraws *frame, const MenuLayou
     const float tw = layout->target_w, th = layout->target_h;
     static const float white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
     if (present->shade.scan_mul != R_MATERIAL_NONE) {
-        R_NativeDraw *mul = make_rect_quad(frame, present->shade.scan_mul, g[0], g[1], g[2], g[3], 0.0f, 0.0f, 1.0f,
+        R_Draw *mul = make_rect_quad(frame, present->shade.scan_mul, g[0], g[1], g[2], g[3], 0.0f, 0.0f, 1.0f,
                                            1.0f, white, tw, th);
         if (!mul || !add_draw(frame, mul))
             return false;
     }
     if (present->shade.amber_add != R_MATERIAL_NONE) {
-        R_NativeDraw *add = make_rect_quad(frame, present->shade.amber_add, g[0], g[1], g[2], g[3], 0.0f, 0.0f, 1.0f,
+        R_Draw *add = make_rect_quad(frame, present->shade.amber_add, g[0], g[1], g[2], g[3], 0.0f, 0.0f, 1.0f,
                                            1.0f, white, tw, th);
         if (!add || !add_draw(frame, add))
             return false;
@@ -784,7 +784,7 @@ static bool emit_glass_fx(R_Present *present, FrameDraws *frame, const MenuLayou
         const float *b = bands[i].rect;
         if (bands[i].material == R_MATERIAL_NONE || !(b[2] > b[0] && b[3] > b[1]))
             continue;
-        R_NativeDraw *band = make_rect_quad(frame, bands[i].material, b[0], b[1], b[2], b[3], 0.0f, 0.0f, 1.0f, 1.0f,
+        R_Draw *band = make_rect_quad(frame, bands[i].material, b[0], b[1], b[2], b[3], 0.0f, 0.0f, 1.0f, 1.0f,
                                             white, tw, th);
         if (!band || !add_draw(frame, band))
             return false;
@@ -803,7 +803,7 @@ static bool emit_rail_fx(R_Present *present, FrameDraws *frame, const MenuLayout
         const float *bar = layout->medallion_bar;
         if (bar[2] > bar[0] && bar[3] > bar[1]) {
             bool drew_rom_bar = false;
-            const uint32_t bar_tex_id = n64c_native_ui_medallion_bar_texture();
+            const uint32_t bar_tex_id = UI_MedallionBarTexture();
             R_Texture bar_tex;
             if (bar_tex_id != 0 && R_TextureStoreGet(bar_tex_id, &bar_tex)) {
                 const R_TextureHandle h = R_RegisterTexture(bar_tex.width, bar_tex.height, bar_tex.rgba8);
@@ -816,7 +816,7 @@ static bool emit_rail_fx(R_Present *present, FrameDraws *frame, const MenuLayout
                     def.state.sampler.filter = R_FILTER_LINEAR;
                     const R_MaterialHandle mat = R_RegisterMaterial(&def);
                     static const float white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
-                    R_NativeDraw *img = make_rect_quad(frame, mat, bar[0], bar[1], bar[2], bar[3], 0.0f, 0.0f, 1.0f,
+                    R_Draw *img = make_rect_quad(frame, mat, bar[0], bar[1], bar[2], bar[3], 0.0f, 0.0f, 1.0f,
                                                        1.0f, white, tw, th);
                     if (img) {
                         if (!add_draw(frame, img))
@@ -829,7 +829,7 @@ static bool emit_rail_fx(R_Present *present, FrameDraws *frame, const MenuLayout
                 const R_MaterialHandle flat = ensure_flat_material(present);
                 if (flat != R_MATERIAL_NONE) {
                     static const float steel[4] = {0.11f, 0.12f, 0.14f, 0.96f};
-                    R_NativeDraw *body = make_rect_quad(frame, flat, bar[0], bar[1], bar[2], bar[3], 0.0f, 0.0f, 1.0f,
+                    R_Draw *body = make_rect_quad(frame, flat, bar[0], bar[1], bar[2], bar[3], 0.0f, 0.0f, 1.0f,
                                                         1.0f, steel, tw, th);
                     if (body && !add_draw(frame, body))
                         return false;
@@ -841,7 +841,7 @@ static bool emit_rail_fx(R_Present *present, FrameDraws *frame, const MenuLayout
                                               : (bar[0] + bar[2]) * 0.5f;
                 const float cy = (bar[1] + bar[3]) * 0.5f;
                 const float glow[4] = {pulse * 0.50f, pulse * 0.50f, pulse * 0.50f, 1.0f};
-                R_NativeDraw *med = make_rect_quad(frame, present->shade.medallion, cx - r, cy - r, cx + r, cy + r,
+                R_Draw *med = make_rect_quad(frame, present->shade.medallion, cx - r, cy - r, cx + r, cy + r,
                                                    0.0f, 0.0f, 1.0f, 1.0f, glow, tw, th);
                 if (med && !add_draw(frame, med))
                     return false;
@@ -859,7 +859,7 @@ static bool emit_rail_fx(R_Present *present, FrameDraws *frame, const MenuLayout
             const float cx = (float)(meds[i].cx * tw);
             const float cy = (float)(meds[i].cy * th);
             const float rr = (float)(meds[i].r * tw) * 1.45f;
-            R_NativeDraw *mg = make_rect_quad(frame, present->shade.medallion, cx - rr, cy - rr, cx + rr, cy + rr,
+            R_Draw *mg = make_rect_quad(frame, present->shade.medallion, cx - rr, cy - rr, cx + rr, cy + rr,
                                               0.0f, 0.0f, 1.0f, 1.0f, glow, tw, th);
             if (mg && !add_draw(frame, mg))
                 return false;
@@ -868,7 +868,7 @@ static bool emit_rail_fx(R_Present *present, FrameDraws *frame, const MenuLayout
     return true;
 }
 
-static bool preview_apply_container_box(R_NativeDraw *draw, const MenuLayout *layout) {
+static bool preview_apply_container_box(R_Draw *draw, const MenuLayout *layout) {
     if (!draw || !layout || !layout->active || !(draw->ref_width > 0.0f) || !(draw->ref_height > 0.0f))
         return false;
     float clip[4];
@@ -903,7 +903,7 @@ static bool preview_apply_container_box(R_NativeDraw *draw, const MenuLayout *la
 static void move_last_to(FrameDraws *f, size_t at, size_t count) {
     if (count == 0 || count > f->count || at > f->count - count)
         return;
-    const R_NativeDraw *moved[4];
+    const R_Draw *moved[4];
     if (count > sizeof moved / sizeof *moved)
         return;
     memcpy(moved, f->draws + (f->count - count), count * sizeof *moved);
@@ -922,12 +922,12 @@ static bool emit_pak_well(R_Present *present, FrameDraws *frame, const MenuLayou
     static const float wood[4] = {0.22f, 0.175f, 0.10f, 1.0f};
     static const float white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
     const R_MaterialHandle flat = ensure_flat_material(present);
-    R_NativeDraw *base = make_rect_quad(frame, flat, well[0], well[1], well[2], well[3], 0.0f, 0.0f, 1.0f, 1.0f, wood,
+    R_Draw *base = make_rect_quad(frame, flat, well[0], well[1], well[2], well[3], 0.0f, 0.0f, 1.0f, 1.0f, wood,
                                         layout->target_w, layout->target_h);
     if (base && !add_draw(frame, base))
         return false;
     if (present->shade.scan_mul != R_MATERIAL_NONE) {
-        R_NativeDraw *lines = make_rect_quad(frame, present->shade.scan_mul, well[0], well[1], well[2], well[3], 0.0f,
+        R_Draw *lines = make_rect_quad(frame, present->shade.scan_mul, well[0], well[1], well[2], well[3], 0.0f,
                                              0.0f, 1.0f, 1.0f, white, layout->target_w, layout->target_h);
         if (lines && !add_draw(frame, lines))
             return false;
@@ -992,7 +992,7 @@ static bool emit_rail_plates(R_Present *present, FrameDraws *frame, const MenuLa
             /* The socket is a chrome disc over the baked ring and its yellow face, the cap goes on it below. */
             float px[4];
             rail_plate_to_pixels(rail, patches[i].rect, px);
-            R_NativeDraw *disc = make_rect_quad(frame, present->shade.disc, px[0], px[1], px[2], px[3], 0.0f, 0.0f, 1.0f,
+            R_Draw *disc = make_rect_quad(frame, present->shade.disc, px[0], px[1], px[2], px[3], 0.0f, 0.0f, 1.0f,
                                                 1.0f, white, layout->target_w, layout->target_h);
             if (disc && !add_draw(frame, disc))
                 return false;
@@ -1010,7 +1010,7 @@ static bool emit_rail_plates(R_Present *present, FrameDraws *frame, const MenuLa
             px[1] = floorf(px[1]);
             px[2] = ceilf(px[2]);
             px[3] = ceilf(px[3]);
-            R_NativeDraw *bay = make_rect_quad(frame, flat, px[0], px[1], px[2], px[3], 0.0f, 0.0f, 1.0f, 1.0f, color,
+            R_Draw *bay = make_rect_quad(frame, flat, px[0], px[1], px[2], px[3], 0.0f, 0.0f, 1.0f, 1.0f, color,
                                                layout->target_w, layout->target_h);
             if (bay && !add_draw(frame, bay))
                 return false;
@@ -1029,7 +1029,7 @@ static bool emit_rail_plates(R_Present *present, FrameDraws *frame, const MenuLa
         for (int t = 0; t < n; ++t) {
             float px[4];
             rail_plate_to_pixels(rail, tiles[t].rect, px);
-            R_NativeDraw *quad = make_rect_quad(frame, present->shade.plate, px[0], px[1], px[2], px[3],
+            R_Draw *quad = make_rect_quad(frame, present->shade.plate, px[0], px[1], px[2], px[3],
                                                 tiles[t].uv[0], tiles[t].uv[1], tiles[t].uv[2], tiles[t].uv[3], white,
                                                 layout->target_w, layout->target_h);
             if (quad && !add_draw(frame, quad))
@@ -1073,7 +1073,7 @@ static bool emit_rail_plates(R_Present *present, FrameDraws *frame, const MenuLa
                 continue;
             rail_plate_cap_rect(patches[i].rail, cap_w, cap_h, art);
             rail_plate_to_pixels(rail, art, px);
-            R_NativeDraw *quad = make_rect_quad(frame, present->shade.socket_cap, px[0], px[1], px[2], px[3], 0.0f, 0.0f,
+            R_Draw *quad = make_rect_quad(frame, present->shade.socket_cap, px[0], px[1], px[2], px[3], 0.0f, 0.0f,
                                                 1.0f, 1.0f, white, layout->target_w, layout->target_h);
             if (quad && !add_draw(frame, quad))
                 return false;
@@ -1111,7 +1111,7 @@ bool R_PresentList(R_Present *present, const R_List *list_in, bool list_ok, uint
     for (size_t i = 0; ok && i < list.count; ++i) {
         const R_ListItem *item = &list.items[i];
         if (item->kind == R_LIST_DRAW) {
-            const R_NativeDraw *draw = R_RenderDrawAcquire(item->draw);
+            const R_Draw *draw = R_RenderDrawAcquire(item->draw);
             if (!draw) {
                 stats->skipped_missing++;
                 continue;
@@ -1124,7 +1124,7 @@ bool R_PresentList(R_Present *present, const R_List *list_in, bool list_ok, uint
                 continue;
             }
             /* A 2D quad draw (a glyph) lands where the Container layout or HUD/panel/zoom spans put it. */
-            R_NativeDraw *placed = place_quad_draw(&frame, draw, &item->place, use_container ? &menu_layout : NULL,
+            R_Draw *placed = place_quad_draw(&frame, draw, &item->place, use_container ? &menu_layout : NULL,
                                                    (float)target_width, (float)target_height);
             if (placed) {
                 if (use_container && !emitted_obsidian) {
@@ -1142,14 +1142,14 @@ bool R_PresentList(R_Present *present, const R_List *list_in, bool list_ok, uint
             /* The filter may stand a changed copy in for the draw (the matrices of a picture between two ticks). The copy
              * borrows the stored draw's vertices, so the stored draw stays held until the frame is released. The filter
              * owns the copy's memory, so the frame never frees it. */
-            R_NativeDraw *standin = present->filter ? present->filter(present->filter_user, draw) : NULL;
+            R_Draw *standin = present->filter ? present->filter(present->filter_user, draw) : NULL;
             /* A mesh draw through a partial viewport or scissor and no split screen panel is a menu's 3D preview (the
              * Character Select, Trial Catalog, and Pause bay previews). Under the Container layout it maps directly
              * into its solved rail bay; outside a Container it maps into the centred 4:3 frame. */
             const bool preview = item->place.hud_anchor == 0 && R_PresentIsPreview(draw, &item->place);
             if (preview && !standin) {
-                const size_t framed_bytes = R_NativeDrawCloneBytes(draw);
-                R_NativeDraw *framed = framed_bytes ? R_NativeDrawCloneInto(frame_alloc(&frame, framed_bytes), draw) : NULL;
+                const size_t framed_bytes = R_DrawCloneBytes(draw);
+                R_Draw *framed = framed_bytes ? R_DrawCloneInto(frame_alloc(&frame, framed_bytes), draw) : NULL;
                 if (!framed) {
                     R_RenderDrawPut(item->draw);
                     ok = false;
@@ -1163,7 +1163,7 @@ bool R_PresentList(R_Present *present, const R_List *list_in, bool list_ok, uint
                 ok = add_draw(&frame, framed);
                 continue;
             }
-            R_NativeDraw *hud = place_hud_mesh(&frame, standin ? standin : draw, &item->place, (float)target_width,
+            R_Draw *hud = place_hud_mesh(&frame, standin ? standin : draw, &item->place, (float)target_width,
                                                (float)target_height);
             if (hud) { /* a copy of its own: the stored draw is let go */
                 R_RenderDrawPut(item->draw);
@@ -1192,12 +1192,12 @@ bool R_PresentList(R_Present *present, const R_List *list_in, bool list_ok, uint
             }
             stats->draws++;
         } else if (item->kind == R_LIST_DEPTH_CLEAR) {
-            R_NativeDraw *marker = frame_alloc(&frame, sizeof *marker);
+            R_Draw *marker = frame_alloc(&frame, sizeof *marker);
             if (!marker) {
                 ok = false;
                 break;
             }
-            R_NativeDrawInit(marker);
+            R_DrawInit(marker);
             marker->depth_clear = true;
             stats->depth_clears++;
             ok = add_draw(&frame, marker);
@@ -1234,9 +1234,9 @@ bool R_PresentList(R_Present *present, const R_List *list_in, bool list_ok, uint
             quad.y = rect[1];
             quad.width = R_PlaceSpan(rect[0], rect[2]);
             quad.height = R_PlaceSpan(rect[1], rect[3]);
-            R_NativeDraw *draw = flat == R_MATERIAL_NONE || quad.width <= 0.0f || quad.height <= 0.0f
+            R_Draw *draw = flat == R_MATERIAL_NONE || quad.width <= 0.0f || quad.height <= 0.0f
                                      ? NULL
-                                     : R_NativeDrawFromQuadsInto(frame_alloc(&frame, R_NativeDrawQuadsBytes(1)), &quad, 1,
+                                     : R_DrawFromQuadsInto(frame_alloc(&frame, R_DrawQuadsBytes(1)), &quad, 1,
                                                                  flat, (float)target_width, (float)target_height, NULL);
             if (!draw) {
                 stats->skipped_missing++;
@@ -1251,7 +1251,7 @@ bool R_PresentList(R_Present *present, const R_List *list_in, bool list_ok, uint
                 continue;
             }
             R_MaterialHandle material = R_MATERIAL_NONE;
-            (void)texture_material(present, item->rect.texture, &texture, n64c_ui_filter_linear(), &material);
+            (void)texture_material(present, item->rect.texture, &texture, UI_FilterLinear(), &material);
             R_Quad quad;
             memset(&quad, 0, sizeof quad);
             /* The rectangle is in quarter pixels, the texture start in texels with 5 fraction bits and the step per
@@ -1302,9 +1302,9 @@ bool R_PresentList(R_Present *present, const R_List *list_in, bool list_ok, uint
             quad.src_y = uv[1];
             quad.src_width = uv[2] - uv[0];
             quad.src_height = uv[3] - uv[1];
-            R_NativeDraw *draw = material == R_MATERIAL_NONE || quad.width <= 0.0f || quad.height <= 0.0f
+            R_Draw *draw = material == R_MATERIAL_NONE || quad.width <= 0.0f || quad.height <= 0.0f
                                      ? NULL
-                                     : R_NativeDrawFromQuadsInto(frame_alloc(&frame, R_NativeDrawQuadsBytes(1)), &quad, 1,
+                                     : R_DrawFromQuadsInto(frame_alloc(&frame, R_DrawQuadsBytes(1)), &quad, 1,
                                                                  material, (float)target_width, (float)target_height,
                                                                  NULL);
             if (!draw) {
@@ -1360,16 +1360,16 @@ bool R_PresentList(R_Present *present, const R_List *list_in, bool list_ok, uint
     bool drawn = false;
     FrameLights frame_lights;
     frame_lights_fill(&frame_lights);
-    R_NativeBuildSetLights(&present->build, &frame_lights.set);
+    R_BuildSetLights(&present->build, &frame_lights.set);
     if (ok) {
         static const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
         R_CommandList commands = present->commands;
         R_BeginKeep(&commands, clear ? clear : black); /* keeps the pass array of the last frame */
-        if (frame.count == 0 || R_NativeBuildPasses(&commands, &present->build, frame.draws, frame.count, target_width,
+        if (frame.count == 0 || R_BuildPasses(&commands, &present->build, frame.draws, frame.count, target_width,
                                                     target_height, clear ? clear : black, R_TEXFILTER_HARDWARE)) {
             bool resources = true;
             if (frame.count != 0 && present->build.table_changed) {
-                const R_Mesh mesh = R_NativeBuildResources(&present->build);
+                const R_Mesh mesh = R_BuildResources(&present->build);
                 resources = present->backend.update_resources(present->backend.user, &mesh, present->build.first_new);
             }
             stats->passes = commands.pass_count;
@@ -1377,7 +1377,7 @@ bool R_PresentList(R_Present *present, const R_List *list_in, bool list_ok, uint
         }
         present->commands = commands; /* the pass array may have grown */
     }
-    R_NativeBuildSetLights(&present->build, NULL); /* the set lives on this stack frame */
+    R_BuildSetLights(&present->build, NULL); /* the set lives on this stack frame */
     release_frame(&frame);
     present->frame = frame;
     return drawn;

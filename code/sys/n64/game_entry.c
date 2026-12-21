@@ -5,7 +5,7 @@
 #include "ui/binding_menu.h"
 #include "input/in_input.h"
 #include "ui/ui_menu.h"
-#include "render/native_ui_filter.h"
+#include "render/ui_filter.h"
 #include "ui/notice.h"
 #include "update_check.h"
 #include "sys/sys_cpu_budget.h"
@@ -570,7 +570,7 @@ static bool request_standard(void *context, const MwuiOptions *requested,
             if (advanced_changed) n64c_advanced_video_commit(&actual.advanced_video);
             if (player_fov_changed) n64c_player_fov_commit(actual.player_fov);
             if (actual.brightness != prior.brightness) n64c_brightness_commit(actual.brightness);
-            if (actual.ui_smooth != prior.ui_smooth) n64c_ui_filter_set(actual.ui_smooth);
+            if (actual.ui_smooth != prior.ui_smooth) UI_FilterSet(actual.ui_smooth);
             observe_settings(settings, &actual);
             snprintf(settings->framerate.committed, sizeof settings->framerate.committed, "%s", values[UNLOCK]);
             *effective = actual;

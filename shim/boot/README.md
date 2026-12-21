@@ -37,7 +37,7 @@ record offsets and matrix contents on the required 32-bit ABI.
 
 `native.h` imports the compiler's `<stdarg.h>` without shadow guards or MIPS
 argument macros. Native callers and formatters carry `va_list` throughout.
-The `n64c_native_varargs` test covers promoted integers, doubles, 64-bit integers,
+The `varargs` test covers promoted integers, doubles, 64-bit integers,
 pointers, forwarding and `va_copy`. The same source can be cross-linked with
 `<target-cc> -Wall -Wextra -Werror -shared -Wl,--no-undefined
-shim/tests/test_native_varargs.c -o <output>`; host CTest also executes it.
+shim/tests/test_varargs.c -o <output>`; host CTest also executes it.

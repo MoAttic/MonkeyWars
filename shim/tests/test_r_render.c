@@ -314,7 +314,7 @@ int main(void) {
         fan.combine = 33;
         const uint64_t id = R_SkyFanNativeSubmit(&fan);
         check(id != 0, "a sky fan is stored as a draw");
-        const R_NativeDraw *stored = R_RenderDrawAcquire(id);
+        const R_Draw *stored = R_RenderDrawAcquire(id);
         check(stored != NULL && stored->use_guest_matrices, "the fan draws on the guest's matrices");
         check(stored->vertex_count == 3 && stored->index_count == 3, "one triangle is three vertices");
         /* s of 64 over a 2 texel image at 32 per texel is 1.0, times the 0.5 gSPTexture scale */
@@ -433,7 +433,7 @@ int main(void) {
         check(R_GlyphSubmit != NULL, "the renderer installs the glyph submit");
         const uint64_t id = R_GlyphSubmit(&glyph);
         check(id != 0, "a glyph is stored as a draw");
-        const R_NativeDraw *stored = R_RenderDrawAcquire(id);
+        const R_Draw *stored = R_RenderDrawAcquire(id);
         check(stored != NULL && stored->vertex_count == 4 && stored->index_count == 6, "one quad is four vertices");
         if (stored) {
             int low = 0, high = 0;

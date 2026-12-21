@@ -7,7 +7,7 @@
  * - a held tick, where the game records the same pose again, leaves the pose unchanged and never smears it
  * - the endpoints are exact and the alphas in between stay between the two poses */
 #include "renderer/r_interp.h"
-#include "renderer/r_native.h"
+#include "renderer/r_draw.h"
 
 #include <math.h>
 #include <stdint.h>

@@ -58,11 +58,11 @@ void R_MarkBorderEnd(const void *cursor) {
     open_span = -1;
 }
 /* No native reader runs here, so the game writes no span tags beside the model's spans. */
-_Bool n64c_native_spans_wanted(void) { return 0; }
-_Bool n64c_native_ui_active(void) { return 0; }
-_Bool n64c_native_ui_part(const char *name) { (void)name; return 0; }
+_Bool UI_SpansWanted(void) { return 0; }
+_Bool UI_ImagesActive(void) { return 0; }
+_Bool UI_ImagesPart(const char *name) { (void)name; return 0; }
 int UI_SpanPanelSkipped(void) { return 0; }
-_Bool n64c_native_fill_wanted(int left, int top, int right, int bottom) { (void)left; (void)top; (void)right; (void)bottom; return 0; }
+_Bool UI_FillWanted(int left, int top, int right, int bottom) { (void)left; (void)top; (void)right; (void)bottom; return 0; }
 /* The native submission queue (render/r_queue.h) has no reader here either. */
 void R_QueueSpan(const void *at, unsigned int kind, unsigned int data) { (void)at; (void)kind; (void)data; }
 void R_QueueFill(const void *at, unsigned int r, unsigned int g, unsigned int b, unsigned int a, unsigned int left,

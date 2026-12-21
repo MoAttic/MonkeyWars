@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#ifndef N64C_NATIVE_BIND_CAPS_H
-#define N64C_NATIVE_BIND_CAPS_H
+#ifndef UI_BIND_CAPS_H
+#define UI_BIND_CAPS_H
 
 #include "ui/steel_caps.h"
 
@@ -10,19 +10,19 @@ extern "C" {
 
 /* The widgets that draw a steel cap in place of their text: the Game Bindings cells. The options page binds a cap to
  * a cell's widget, and the game's own text widget draw asks for it by the widget. A null cap unbinds the widget. */
-void native_ui_bind_cap_set(const void *widget, const SteelCap *cap);
-void native_ui_bind_cap_clear(void); /* unbinds every cap and the focus */
-int n64c_native_ui_bind_cap_get(const void *widget, SteelCap *cap);
+void UI_BindCapSet(const void *widget, const SteelCap *cap);
+void UI_BindCapClear(void); /* unbinds every cap and the focus */
+int UI_BindCapGet(const void *widget, SteelCap *cap);
 
 /* The one Game Bindings cell that holds the focus: the text widget draw puts the Player Stats gold corner brackets
  * around it, reaching extend menu units past its right edge (the [X] that cell gives its right end to). focused 0
  * releases the widget if it held the focus. Get answers whether widget holds the focus and stores the reach. */
-void native_ui_bind_focus_set(const void *widget, int focused, int extend);
-int n64c_native_ui_bind_focus_get(const void *widget, int *extend);
+void UI_BindFocusSet(const void *widget, int focused, int extend);
+int UI_BindFocusGet(const void *widget, int *extend);
 
 /* The pulse of the Player Stats cursor (menu resource 563) the brackets copy: 30 either side of 220 alpha, one turn
  * every 2 pi / 3.33 seconds, as Frontend_AnimateSlotSelectionMenu drives it. */
-int n64c_native_ui_bind_bracket_alpha(double seconds);
+int UI_BindBracketAlpha(double seconds);
 
 #ifdef __cplusplus
 }

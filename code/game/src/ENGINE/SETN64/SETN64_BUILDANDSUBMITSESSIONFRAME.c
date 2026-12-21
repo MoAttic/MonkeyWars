@@ -168,7 +168,7 @@ void SetN64_BuildAndSubmitSessionFrame(TimingWorld *world) {
 #endif
 #if __SIZEOF_POINTER__ > 4
         /* The video mode change's black frame (the fill word above is 0x10001) as a native fill in the list. */
-        if (n64c_native_fill_wanted(0, 0, 480, 360)) {
+        if (UI_FillWanted(0, 0, 480, 360)) {
             NATIVE_FILL_RECT(0, 0, 0, 255, 0, 0, 480, 360);
         } else
         gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))),0,0,480,360);

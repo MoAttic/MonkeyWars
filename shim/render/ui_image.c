@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "native_ui.h"
+#include "ui_image.h"
 #include "r_render.h"
 #include "r_shadow.h"
 #include "gfx/n64c_dl_tags.h"
@@ -11,28 +11,28 @@
 
 static atomic_int g_ui_switch = -1; /* -1 unread, 0 off, 1 on */
 
-void n64c_native_ui_set_enabled(bool on) { atomic_store(&g_ui_switch, on ? 1 : 0); }
+void UI_ImagesSetEnabled(bool on) { atomic_store(&g_ui_switch, on ? 1 : 0); }
 
-bool n64c_native_ui_active(void) {
+bool UI_ImagesActive(void) {
     int state = atomic_load(&g_ui_switch);
     if (state < 0) {
-        const char *env = getenv("N64C_NATIVE_UI");
+        const char *env = getenv("RW_UI_IMAGES");
         state = env && env[0] == '0' ? 0 : 1;
         atomic_store(&g_ui_switch, state);
     }
     return state == 1;
 }
 
-bool n64c_native_ui_part(const char *name) {
+bool UI_ImagesPart(const char *name) {
     (void)name; /* every part is native while the switch is on: no guest command draws a part any more */
-    return n64c_native_ui_active();
+    return UI_ImagesActive();
 }
 
-bool n64c_native_fill_wanted(int left, int top, int right, int bottom) {
-    return n64c_native_ui_part("fill") && R_RenderFillInListExact(left, top, right, bottom);
+bool UI_FillWanted(int left, int top, int right, int bottom) {
+    return UI_ImagesPart("fill") && R_RenderFillInListExact(left, top, right, bottom);
 }
 
-bool n64c_native_spans_wanted(void) { return n64c_native_ui_active() || R_ShadowActive(); }
+bool UI_SpansWanted(void) { return UI_ImagesActive() || R_ShadowActive(); }
 
 /* One 5551 colour from its two cartridge order bytes. Quirk, an old N64 one erased: the RDP widens 5 bits to 8 by
  * shifting, which leaves white at 248. The widened value repeats the top bits so white is 255. */
@@ -49,11 +49,11 @@ static void put_5551(uint8_t *out, const uint8_t *entry, bool keep_alpha) {
         out[0] = out[1] = out[2] = 0;
 }
 
-uint8_t *n64c_native_ui_decode(const uint8_t *pixels, const uint8_t *palette, int pixel_type, int width, int height,
+uint8_t *UI_ImageDecode(const uint8_t *pixels, const uint8_t *palette, int pixel_type, int width, int height,
                                int stride, int rows, bool keep_alpha, bool swizzled) {
     if (!pixels || width <= 0 || height <= 0 || stride < width || rows < height ||
-        (pixel_type != N64C_UI_CI4 && pixel_type != N64C_UI_CI8 && pixel_type != N64C_UI_RGBA16) ||
-        (pixel_type != N64C_UI_RGBA16 && !palette) || (size_t)width > SIZE_MAX / 4u / (size_t)height)
+        (pixel_type != UI_PIXEL_CI4 && pixel_type != UI_PIXEL_CI8 && pixel_type != UI_PIXEL_RGBA16) ||
+        (pixel_type != UI_PIXEL_RGBA16 && !palette) || (size_t)width > SIZE_MAX / 4u / (size_t)height)
         return NULL;
     uint8_t *rgba = malloc((size_t)width * (size_t)height * 4u);
     if (!rgba)
@@ -61,8 +61,8 @@ uint8_t *n64c_native_ui_decode(const uint8_t *pixels, const uint8_t *palette, in
     /* Quirk kept, the cartridge's own layout: a menu image is stored with each row rounded up to 8 bytes, the line of
      * the texture memory tile the game sets (stride in bytes, in whole 8 byte words), and every reader of the image
      * (the RDP, Fast3D's block load) steps rows by that line. Stepping by the unrounded row shears the picture. */
-    const size_t unpadded = pixel_type == N64C_UI_CI4 ? ((size_t)stride + 1u) / 2u
-                            : pixel_type == N64C_UI_CI8 ? (size_t)stride
+    const size_t unpadded = pixel_type == UI_PIXEL_CI4 ? ((size_t)stride + 1u) / 2u
+                            : pixel_type == UI_PIXEL_CI8 ? (size_t)stride
                                                         : (size_t)stride * 2u;
     const size_t row_bytes = (unpadded + 7u) / 8u * 8u;
     for (int y = 0; y < height; ++y) {
@@ -74,12 +74,12 @@ uint8_t *n64c_native_ui_decode(const uint8_t *pixels, const uint8_t *palette, in
         const size_t flip = swizzled && (y & 1) ? 4u : 0u;
         for (int x = 0; x < width; ++x) {
             uint8_t *out = rgba + ((size_t)y * (size_t)width + (size_t)x) * 4u;
-            if (pixel_type == N64C_UI_RGBA16) {
+            if (pixel_type == UI_PIXEL_RGBA16) {
                 const uint8_t entry[2] = {row[((size_t)x * 2u) ^ flip], row[((size_t)x * 2u + 1u) ^ flip]};
                 put_5551(out, entry, keep_alpha);
             } else {
-                const size_t at = (pixel_type == N64C_UI_CI8 ? (size_t)x : (size_t)(x >> 1)) ^ flip;
-                const unsigned index = pixel_type == N64C_UI_CI8 ? row[at]
+                const size_t at = (pixel_type == UI_PIXEL_CI8 ? (size_t)x : (size_t)(x >> 1)) ^ flip;
+                const unsigned index = pixel_type == UI_PIXEL_CI8 ? row[at]
                                        : (x & 1) ? (row[at] & 15u)
                                                  : (unsigned)(row[at] >> 4);
                 put_5551(out, palette + (size_t)index * 2u, keep_alpha);
@@ -89,7 +89,7 @@ uint8_t *n64c_native_ui_decode(const uint8_t *pixels, const uint8_t *palette, in
     return rgba;
 }
 
-uint8_t *n64c_native_ui_compose_masked(const uint8_t *colors, const uint8_t *opacity, int width, int height) {
+uint8_t *UI_ImageComposeMasked(const uint8_t *colors, const uint8_t *opacity, int width, int height) {
     if (!colors || !opacity || width <= 0 || height <= 0 || (size_t)width > SIZE_MAX / 4u / (size_t)height)
         return NULL;
     uint8_t *rgba = malloc((size_t)width * (size_t)height * 4u);
@@ -118,23 +118,23 @@ static float fade_step(float distance, float span) {
     return t * t * (3.0f - 2.0f * t);
 }
 
-void n64c_native_ui_fade_edges(uint8_t *rgba, int width, int height, unsigned edges) {
+void UI_ImageFadeEdges(uint8_t *rgba, int width, int height, unsigned edges) {
     if (!rgba || width <= 0 || height <= 0 || !edges)
         return;
-    const float span_x = (float)width * N64C_UI_FADE_SPAN_X, span_y = (float)height * N64C_UI_FADE_SPAN_Y;
+    const float span_x = (float)width * UI_FADE_SPAN_X, span_y = (float)height * UI_FADE_SPAN_Y;
     for (int y = 0; y < height; ++y) {
         const float cy = (float)y + 0.5f;
         float row = 1.0f;
-        if (edges & N64C_UI_EDGE_TOP)
+        if (edges & UI_EDGE_TOP)
             row *= fade_step(cy, span_y);
-        if (edges & N64C_UI_EDGE_BOTTOM)
+        if (edges & UI_EDGE_BOTTOM)
             row *= fade_step((float)height - cy, span_y);
         for (int x = 0; x < width; ++x) {
             const float cx = (float)x + 0.5f;
             float shade = row;
-            if (edges & N64C_UI_EDGE_LEFT)
+            if (edges & UI_EDGE_LEFT)
                 shade *= fade_step(cx, span_x);
-            if (edges & N64C_UI_EDGE_RIGHT)
+            if (edges & UI_EDGE_RIGHT)
                 shade *= fade_step((float)width - cx, span_x);
             uint8_t *out = rgba + ((size_t)y * (size_t)width + (size_t)x) * 4u;
             out[0] = (uint8_t)((float)out[0] * shade + 0.5f);
@@ -144,7 +144,7 @@ void n64c_native_ui_fade_edges(uint8_t *rgba, int width, int height, unsigned ed
     }
 }
 
-void n64c_native_ui_fill_clear(uint8_t *rgba, int width, int height, const uint8_t *under_rgba, int under_w, int under_h,
+void UI_ImageFillClear(uint8_t *rgba, int width, int height, const uint8_t *under_rgba, int under_w, int under_h,
                                int under_x, int under_y) {
     if (!rgba || !under_rgba || width <= 0 || height <= 0 || under_w <= 0 || under_h <= 0)
         return;
@@ -168,7 +168,7 @@ void n64c_native_ui_fill_clear(uint8_t *rgba, int width, int height, const uint8
     }
 }
 
-uint32_t n64c_native_ui_tint(uint32_t color, bool prim_alpha) {
+uint32_t UI_ImageTint(uint32_t color, bool prim_alpha) {
     const uint32_t a = prim_alpha ? color >> 24 & 0xffu : 255u;
     return (color >> 16 & 0xffu) << 24 | (color >> 8 & 0xffu) << 16 | (color & 0xffu) << 8 | a;
 }
@@ -180,7 +180,7 @@ static int quarter(float v) {
     return q < 0 || q > 4095 ? -1 : (int)q;
 }
 
-bool n64c_native_ui_image_packet(const N64cUiImage *image, uint32_t words[8]) {
+bool UI_ImagePacket(const UI_Image *image, uint32_t words[8]) {
     if (!image || !words)
         return false;
     /* The packet's rectangle is in the draw handler's reference (R_REF_WIDTH by R_REF_HEIGHT). The
@@ -201,7 +201,7 @@ bool n64c_native_ui_image_packet(const N64cUiImage *image, uint32_t words[8]) {
     if (s < 0.0f || t < 0.0f || s > 32767.0f || t > 32767.0f || dsdx > 32767.0f || dtdy > 32767.0f)
         return false;
     uint8_t *rgba;
-    if (image->pixel_type == N64C_UI_RGBA8) {
+    if (image->pixel_type == UI_PIXEL_RGBA8) {
         /* Already decoded (a masked image the game composed): width by height texels, 4 bytes each, no row padding. */
         const size_t bytes = (size_t)image->width * (size_t)image->height * 4u;
         if (!image->pixels || (size_t)image->width > SIZE_MAX / 4u / (size_t)image->height)
@@ -210,32 +210,32 @@ bool n64c_native_ui_image_packet(const N64cUiImage *image, uint32_t words[8]) {
         if (rgba)
             memcpy(rgba, image->pixels, bytes);
     } else {
-        rgba = n64c_native_ui_decode(image->pixels, image->palette, image->pixel_type, image->width, image->height,
+        rgba = UI_ImageDecode(image->pixels, image->palette, image->pixel_type, image->width, image->height,
                                      image->stride, image->rows, image->mask_component, image->swizzled);
     }
     if (!rgba)
         return false;
-    if (image->under && image->under->pixel_type != N64C_UI_RGBA8) {
-        const N64cUiImage *under = image->under;
-        uint8_t *under_rgba = n64c_native_ui_decode(under->pixels, under->palette, under->pixel_type, under->width,
+    if (image->under && image->under->pixel_type != UI_PIXEL_RGBA8) {
+        const UI_Image *under = image->under;
+        uint8_t *under_rgba = UI_ImageDecode(under->pixels, under->palette, under->pixel_type, under->width,
                                                     under->height, under->stride, under->rows, false, under->swizzled);
         if (under_rgba) {
-            n64c_native_ui_fill_clear(rgba, image->width, image->height, under_rgba, under->width, under->height,
+            UI_ImageFillClear(rgba, image->width, image->height, under_rgba, under->width, under->height,
                                       image->under_x, image->under_y);
             free(under_rgba);
         }
     }
-    n64c_native_ui_fade_edges(rgba, image->width, image->height, image->fade_edges);
+    UI_ImageFadeEdges(rgba, image->width, image->height, image->fade_edges);
     const size_t known = R_TextureStoreCount();
     const uint32_t id = R_TextureStoreRegister((uint32_t)image->width, (uint32_t)image->height, rgba);
     if (!id) {
         free(rgba);
         return false;
     }
-    /* N64C_NATIVE_UI_TRACE names each image the first time it is registered, for a parity run to read.
-     * N64C_NATIVE_UI_DUMP=dir also writes each new image there as a ppm, texels with alpha 0 in magenta. */
+    /* RW_UI_TRACE names each image the first time it is registered, for a parity run to read.
+     * RW_UI_DUMP=dir also writes each new image there as a ppm, texels with alpha 0 in magenta. */
     if (R_TextureStoreCount() > known) {
-        const char *dir = getenv("N64C_NATIVE_UI_DUMP");
+        const char *dir = getenv("RW_UI_DUMP");
         if (dir && dir[0]) {
             char path[1024];
             snprintf(path, sizeof path, "%s/image-%u.ppm", dir, (unsigned)id);
@@ -258,7 +258,7 @@ bool n64c_native_ui_image_packet(const N64cUiImage *image, uint32_t words[8]) {
                 fclose(file);
             }
         }
-        const char *trace = getenv("N64C_NATIVE_UI_TRACE");
+        const char *trace = getenv("RW_UI_TRACE");
         if (trace && trace[0] != '0')
             fprintf(stderr,
                     "native ui image %u type %d size %dx%d stride %d rows %d mask %d primalpha %d swizzled %d color %08x\n",
@@ -275,7 +275,7 @@ bool n64c_native_ui_image_packet(const N64cUiImage *image, uint32_t words[8]) {
                             .t = (int32_t)t,
                             .dsdx = (int32_t)dsdx,
                             .dtdy = (int32_t)dtdy,
-                            .rgba = n64c_native_ui_tint(image->color, image->prim_alpha),
+                            .rgba = UI_ImageTint(image->color, image->prim_alpha),
                             /* Look kept: menu art is drawn bilinear, as the cartridge's rectangle filter does. */
                             .flags = n64c_dl_texrect_with_role(N64C_DL_TEXRECT_FILTER_LINEAR, image->role)};
     uint64_t part[N64C_DL_TEXRECT_PARTS];
@@ -289,14 +289,14 @@ bool n64c_native_ui_image_packet(const N64cUiImage *image, uint32_t words[8]) {
 
 static atomic_uint_fast32_t g_medallion_bar_tex = 0;
 
-void n64c_native_ui_set_medallion_bar(const N64cUiImage *image) {
+void UI_SetMedallionBar(const UI_Image *image) {
     if (!image || image->width <= 0 || image->height <= 0 || !image->pixels)
         return;
     const uint32_t prev = (uint32_t)atomic_load(&g_medallion_bar_tex);
     R_Texture existing;
     if (prev != 0 && R_TextureStoreGet(prev, &existing))
         return;
-    uint8_t *rgba = n64c_native_ui_decode(image->pixels, image->palette, image->pixel_type, image->width, image->height,
+    uint8_t *rgba = UI_ImageDecode(image->pixels, image->palette, image->pixel_type, image->width, image->height,
                                           image->stride, image->rows, image->mask_component, image->swizzled);
     if (!rgba)
         return;
@@ -306,7 +306,7 @@ void n64c_native_ui_set_medallion_bar(const N64cUiImage *image) {
         atomic_store(&g_medallion_bar_tex, id);
 }
 
-uint32_t n64c_native_ui_medallion_bar_texture(void) {
+uint32_t UI_MedallionBarTexture(void) {
     const uint32_t id = (uint32_t)atomic_load(&g_medallion_bar_tex);
     R_Texture existing;
     return (id != 0 && R_TextureStoreGet(id, &existing)) ? id : 0;

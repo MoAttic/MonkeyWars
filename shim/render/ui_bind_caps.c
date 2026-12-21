@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "native_bind_caps.h"
+#include "ui_bind_caps.h"
 #include <math.h>
 #include <pthread.h>
 #include <string.h>
@@ -8,7 +8,7 @@ enum { BIND_CAP_MAX = 128 };
 static struct { const void *widget; SteelCap cap; } g_bind_caps[BIND_CAP_MAX];
 static pthread_mutex_t g_bind_cap_lock = PTHREAD_MUTEX_INITIALIZER;
 
-void native_ui_bind_cap_set(const void *widget, const SteelCap *cap) {
+void UI_BindCapSet(const void *widget, const SteelCap *cap) {
     int free_slot = -1;
     pthread_mutex_lock(&g_bind_cap_lock);
     for (int i = 0; i < BIND_CAP_MAX; ++i) {
@@ -33,14 +33,14 @@ void native_ui_bind_cap_set(const void *widget, const SteelCap *cap) {
 static const void *g_bind_focus;
 static int g_bind_focus_extend;
 
-void native_ui_bind_cap_clear(void) {
+void UI_BindCapClear(void) {
     pthread_mutex_lock(&g_bind_cap_lock);
     memset(g_bind_caps, 0, sizeof g_bind_caps);
     g_bind_focus = NULL;
     pthread_mutex_unlock(&g_bind_cap_lock);
 }
 
-void native_ui_bind_focus_set(const void *widget, int focused, int extend) {
+void UI_BindFocusSet(const void *widget, int focused, int extend) {
     pthread_mutex_lock(&g_bind_cap_lock);
     if (focused) {
         g_bind_focus = widget;
@@ -52,7 +52,7 @@ void native_ui_bind_focus_set(const void *widget, int focused, int extend) {
     pthread_mutex_unlock(&g_bind_cap_lock);
 }
 
-int n64c_native_ui_bind_focus_get(const void *widget, int *extend) {
+int UI_BindFocusGet(const void *widget, int *extend) {
     pthread_mutex_lock(&g_bind_cap_lock);
     const int focused = widget && g_bind_focus == widget;
     if (extend) *extend = focused ? g_bind_focus_extend : 0;
@@ -60,11 +60,11 @@ int n64c_native_ui_bind_focus_get(const void *widget, int *extend) {
     return focused;
 }
 
-int n64c_native_ui_bind_bracket_alpha(double seconds) {
+int UI_BindBracketAlpha(double seconds) {
     return (int)lround(cos(seconds * 1000.0 * 0.0033333334) * 30.0 + 220.0);
 }
 
-int n64c_native_ui_bind_cap_get(const void *widget, SteelCap *cap) {
+int UI_BindCapGet(const void *widget, SteelCap *cap) {
     int found = 0;
     pthread_mutex_lock(&g_bind_cap_lock);
     for (int i = 0; i < BIND_CAP_MAX && !found; ++i)

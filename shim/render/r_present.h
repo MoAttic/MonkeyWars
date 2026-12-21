@@ -4,7 +4,7 @@
 
 #include "r_item_place.h"
 #include "r_list.h"
-#include "renderer/r_native.h"
+#include "renderer/r_draw.h"
 #include "renderer/r_public.h"
 #include <stdbool.h>
 #include <stddef.h>
@@ -16,7 +16,7 @@ extern "C" {
 
 /* The standalone present of a frame, with no Fast3D in it: the list the game built (what n64c_dl_translate returns) is
  * walked for the tags the game wrote for the native renderer (r_list.h), each becomes a native draw, the draws
- * become the passes of one renderer command list (R_NativeBuildPasses), and a backend draws it. The backend is the three
+ * become the passes of one renderer command list (R_BuildPasses), and a backend draws it. The backend is the three
  * calls of the platform's video (Sys_UpdateRenderResources, Sys_Render, Sys_CaptureFrame), handed in so the unit tests
  * run the module with a fake and the game wires the real ones.
  *
@@ -65,13 +65,13 @@ bool R_PresentList(R_Present *present, const R_List *list, bool list_ok, uint32_
  * instead, and the copy may borrow the vertices, normals and indices of the original, which stays held until the frame is
  * released. The hook owns the copy's memory and keeps it valid until the present call returns: the frame never frees it.
  * NULL keeps the draw as it is. Frame interpolation uses it to set the matrices of the tick in between. */
-typedef R_NativeDraw *(*R_PresentDrawFilter)(void *user, const R_NativeDraw *draw);
+typedef R_Draw *(*R_PresentDrawFilter)(void *user, const R_Draw *draw);
 void R_PresentSetFilter(R_Present *present, R_PresentDrawFilter filter, void *user);
 
 /* Whether a mesh draw is a menu's 3D preview, which is mapped into the centred 4:3 frame: it has vertices, is clipped by
  * a viewport or scissor, belongs to no split screen panel, and that clip leaves out part of the draw's reference space.
  * The world of a one player match is drawn through the whole view and is no preview, so it fills the target. */
-bool R_PresentIsPreview(const R_NativeDraw *draw, const R_ListPlace *place);
+bool R_PresentIsPreview(const R_Draw *draw, const R_ListPlace *place);
 
 /* Whether a placed rectangle (left, top, right, bottom in target pixels) covers the whole target, to half a pixel. */
 bool R_PresentCoversTarget(const float rect[4], float target_w, float target_h);
@@ -79,7 +79,7 @@ bool R_PresentCoversTarget(const float rect[4], float target_w, float target_h);
 /* Moves the menu 3D previews (draws with fit_frame) among the first backdrop_end draws to just after them, keeping every
  * other order, so the page's wallpaper, drawn last of those, does not paint over them. backdrop_end is the count of draws
  * up to and including the wallpaper: 0 or past count changes nothing. False only when memory ran out (the order stays). */
-bool R_PresentPreviewsAfterBackdrop(const R_NativeDraw **draws, size_t count, size_t backdrop_end);
+bool R_PresentPreviewsAfterBackdrop(const R_Draw **draws, size_t count, size_t backdrop_end);
 
 /* The last frame's picture to a file through the backend's capture. False when the backend has none or it failed. */
 bool R_PresentCapture(R_Present *present, const char *path);

@@ -6,7 +6,7 @@ a guest display list. Nothing here has a fixed count. Storage grows with the fra
 ## Files
 
 - `r_public.h` is the data model: vertices, meshes, passes, draw states and `R_CommandList` for `Sys_Render`.
-- `r_native.h` is the Quake 3 style API below. `r_native.c` holds the registry.
+- `r_draw.h` is the Quake 3 style API below. `r_draw.c` holds the registry.
 - `r_ui.h` builds 2D meshes and text. `r_frame.h` prepares viewports, scissors and light for a view.
 - `shim/render/r_render.h` stores submitted draws and `shim/fast3d` draws them in order with the guest.
 
@@ -24,7 +24,7 @@ A mesh draw carries the model, view and projection matrices (column major), vert
 material, fog, a lit flag, and a viewport and scissor.
 
 ```c
-R_NativeDraw d; R_NativeDrawInit(&d);
+R_Draw d; R_DrawInit(&d);
 d.vertices = v; d.vertex_count = nv; d.indices = ix; d.index_count = ni; d.material = m;
 uint64_t id = R_RenderSubmitDraw(&d);       /* copies it, returns an id, 0 if refused */
 ```
@@ -59,9 +59,9 @@ The list names the draw by id, so a replay of the list draws it again. Release d
 
 ## The standalone backend
 
-`R_NativeBuildPasses` makes passes for `Sys_Render` (SDL_GPU), with no interpreter: matrices folded with depth moved
-to GPU clip, viewport, scissor and fog per draw. Upload the registry table with `R_NativeBuildResources` when
-`table_changed`. A pass picks the hardware, N64 three point or point filter. `test_native_gpu.c` reads pixels back.
+`R_BuildPasses` makes passes for `Sys_Render` (SDL_GPU), with no interpreter: matrices folded with depth moved
+to GPU clip, viewport, scissor and fog per draw. Upload the registry table with `R_BuildResources` when
+`table_changed`. A pass picks the hardware, N64 three point or point filter. `test_draw_gpu.c` reads pixels back.
 
 ## Not done yet
 

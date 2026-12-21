@@ -4,15 +4,15 @@
 // panel, the menu zoom, the Controller Pak part) are defined. When a native textured rectangle of the list is drawn the
 // sprite builder asks this function where the rectangle lands on the target, so the game writes its native packets in
 // reference pixels and never needs the interpreter's aspect or panel state at record time.
-#ifndef N64C_NATIVE_UI_LIVE_H
-#define N64C_NATIVE_UI_LIVE_H
+#ifndef UI_LIVE_H
+#define UI_LIVE_H
 
 #include <cstdio>
 #include <cstdlib>
 
 #include "r_item_place.h"
 #include "r_sprite.h"
-#include "native_ui_place.h"
+#include "ui_place.h"
 
 namespace N64c {
 
@@ -23,9 +23,9 @@ inline bool UiLivePlace(R_Sprite* sprite, uint32_t viewport_width, uint32_t view
 {
     if (g_pak_part != PAK_NONE || g_pak_biased || g_wide_full_rect)
         return true;
-    // N64C_NATIVE_UI_SKIP=id drops every draw of one native image, for a parity run to bisect a defect by image.
+    // RW_UI_SKIP=id drops every draw of one native image, for a parity run to bisect a defect by image.
     static const long skip = [] {
-        const char* id = std::getenv("N64C_NATIVE_UI_SKIP");
+        const char* id = std::getenv("RW_UI_SKIP");
         return id ? std::atol(id) : 0L;
     }();
     if (skip && (long)sprite->texture == skip)
@@ -47,10 +47,10 @@ inline bool UiLivePlace(R_Sprite* sprite, uint32_t viewport_width, uint32_t view
     const R::UiRect before = rect;
     const bool placed = R::PlaceUiRect((float)sprite->ref_width, (float)sprite->ref_height, (float)viewport_width,
                                     (float)viewport_height, live, rect);
-    // N64C_NATIVE_UI_TRACE=1 names the first placements of a run, for a parity run to read.
+    // RW_UI_TRACE=1 names the first placements of a run, for a parity run to read.
     // 1 names the first 60 draws, 2 names every draw.
     static const int trace = [] {
-        const char* on = std::getenv("N64C_NATIVE_UI_TRACE");
+        const char* on = std::getenv("RW_UI_TRACE");
         return on ? std::atoi(on) : 0;
     }();
     static unsigned traced = 0;
@@ -80,7 +80,7 @@ inline bool UiLivePlace(R_Sprite* sprite, uint32_t viewport_width, uint32_t view
     return true;
 }
 
-// The item placement itself (UiItemPlace) is in native_ui_place.h, which has no interpreter state in it.
+// The item placement itself (UiItemPlace) is in ui_place.h, which has no interpreter state in it.
 
 // Registers the item placement with the standalone presenter when this code is loaded. The reference is weak because a
 // build that links the interpreter without the presenter has nothing to register with.

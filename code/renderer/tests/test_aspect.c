@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Perspective draws keep square world pixels on every surface shape and in every split screen panel. The cartridge's
- * projection is authored for 4:3. The test builds passes through R_NativeBuildPasses, projects two unit steps of the
+ * projection is authored for 4:3. The test builds passes through R_BuildPasses, projects two unit steps of the
  * world at equal depth through the pass matrix and measures them in pixels of the pass viewport. */
-#include "renderer/r_native.h"
+#include "renderer/r_draw.h"
 #include "test_check.h"
 #include <math.h>
 #include <stdint.h>
@@ -52,8 +52,8 @@ static void camera(float v[16], float vi[16]) {
 static bool square(uint32_t w, uint32_t h, bool use_viewport, R_Viewport design_vp) {
     R_Vertex v[3] = {{{0, 0, 0}, {1, 1, 1, 1}, {0, 0}}, {{1, 0, 0}, {1, 1, 1, 1}, {1, 0}}, {{0, 1, 0}, {1, 1, 1, 1}, {0, 1}}};
     const uint32_t idx[3] = {0, 1, 2};
-    R_NativeDraw d;
-    R_NativeDrawInit(&d);
+    R_Draw d;
+    R_DrawInit(&d);
     d.vertices = v;
     d.vertex_count = 3;
     d.indices = idx;
@@ -71,21 +71,21 @@ static bool square(uint32_t w, uint32_t h, bool use_viewport, R_Viewport design_
         camera(v, vi);
         R_MatrixMultiply(d.projection, p, v);
         memcpy(d.view, vi, sizeof(d.view));
-        if (d.projection[15] == 0.0f || !R_NativeIsPerspective(d.projection))
+        if (d.projection[15] == 0.0f || !R_IsPerspective(d.projection))
             return false;
     }
-    const R_NativeDraw *ptrs[1] = {&d};
+    const R_Draw *ptrs[1] = {&d};
     R_CommandList list = {0};
-    R_NativeBuild build = {0};
+    R_Build build = {0};
     R_Begin(&list, NULL);
-    if (!R_NativeBuildPasses(&list, &build, ptrs, 1, w, h, NULL, R_TEXFILTER_THREE_POINT) || list.pass_count != 1)
+    if (!R_BuildPasses(&list, &build, ptrs, 1, w, h, NULL, R_TEXFILTER_THREE_POINT) || list.pass_count != 1)
         return false;
     const R_Pass *pass = &list.passes[0];
     const double vw = pass->viewport.enabled ? pass->viewport.width : w;
     const double vh = pass->viewport.enabled ? pass->viewport.height : h;
     double px, py;
     pixel_scale(pass->projection.matrix, vw, vh, &px, &py);
-    R_NativeBuildRelease(&build);
+    R_BuildRelease(&build);
     R_Free(&list);
     return px > 0.0 && fabs(px / py - 1.0) < 1e-4;
 }
@@ -95,8 +95,8 @@ static bool square(uint32_t w, uint32_t h, bool use_viewport, R_Viewport design_
 static bool framed(uint32_t w, uint32_t h, bool with_viewport) {
     R_Vertex v[3] = {{{0, 0, 0}, {1, 1, 1, 1}, {0, 0}}, {{1, 0, 0}, {1, 1, 1, 1}, {1, 0}}, {{0, 1, 0}, {1, 1, 1, 1}, {0, 1}}};
     const uint32_t idx[3] = {0, 1, 2};
-    R_NativeDraw d;
-    R_NativeDrawInit(&d);
+    R_Draw d;
+    R_DrawInit(&d);
     d.vertices = v;
     d.vertex_count = 3;
     d.indices = idx;
@@ -109,11 +109,11 @@ static bool framed(uint32_t w, uint32_t h, bool with_viewport) {
     if (with_viewport)
         d.viewport = (R_Viewport){40, 30, 100, 120, 0, 1, true};
     perspective(d.projection, with_viewport ? 100.0f / 120.0f : 4.0f / 3.0f);
-    const R_NativeDraw *ptrs[1] = {&d};
+    const R_Draw *ptrs[1] = {&d};
     R_CommandList list = {0};
-    R_NativeBuild build = {0};
+    R_Build build = {0};
     R_Begin(&list, NULL);
-    if (!R_NativeBuildPasses(&list, &build, ptrs, 1, w, h, NULL, R_TEXFILTER_THREE_POINT) || list.pass_count != 1)
+    if (!R_BuildPasses(&list, &build, ptrs, 1, w, h, NULL, R_TEXFILTER_THREE_POINT) || list.pass_count != 1)
         return false;
     const R_Pass *pass = &list.passes[0];
     /* The frame is the largest 4:3 rectangle that fits, centred. */
@@ -129,7 +129,7 @@ static bool framed(uint32_t w, uint32_t h, bool with_viewport) {
                        pass->scissor.y >= (int32_t)floor(fy) && (double)pass->scissor.y + pass->scissor.height <= fy + fh + 1.0;
     double px, py;
     pixel_scale(pass->projection.matrix, pass->viewport.width, pass->viewport.height, &px, &py);
-    R_NativeBuildRelease(&build);
+    R_BuildRelease(&build);
     R_Free(&list);
     return vp_ok && sc_ok && px > 0.0 && fabs(px / py - 1.0) < 1e-4;
 }
@@ -139,8 +139,8 @@ static bool framed(uint32_t w, uint32_t h, bool with_viewport) {
 static bool edge_clip(uint32_t w, uint32_t h, bool weapon, float *cx, float *cy) {
     R_Vertex v[3] = {{{0, 0, 0}, {1, 1, 1, 1}, {0, 0}}, {{1, 0, 0}, {1, 1, 1, 1}, {1, 0}}, {{0, 1, 0}, {1, 1, 1, 1}, {0, 1}}};
     const uint32_t idx[3] = {0, 1, 2};
-    R_NativeDraw d;
-    R_NativeDrawInit(&d);
+    R_Draw d;
+    R_DrawInit(&d);
     d.vertices = v;
     d.vertex_count = 3;
     d.indices = idx;
@@ -150,11 +150,11 @@ static bool edge_clip(uint32_t w, uint32_t h, bool weapon, float *cx, float *cy)
     d.ref_height = kRefHeight;
     d.weapon = weapon;
     perspective(d.projection, 4.0f / 3.0f);
-    const R_NativeDraw *ptrs[1] = {&d};
+    const R_Draw *ptrs[1] = {&d};
     R_CommandList list = {0};
-    R_NativeBuild build = {0};
+    R_Build build = {0};
     R_Begin(&list, NULL);
-    if (!R_NativeBuildPasses(&list, &build, ptrs, 1, w, h, NULL, R_TEXFILTER_THREE_POINT) || list.pass_count != 1)
+    if (!R_BuildPasses(&list, &build, ptrs, 1, w, h, NULL, R_TEXFILTER_THREE_POINT) || list.pass_count != 1)
         return false;
     const float *m = list.passes[0].projection.matrix;
     const float t = 1.0f / tanf(0.5f * 0.785398163f);
@@ -163,7 +163,7 @@ static bool edge_clip(uint32_t w, uint32_t h, bool weapon, float *cx, float *cy)
     const float wv = m[3] * px + m[7] * py + m[11] * pz + m[15];
     *cx = x / wv;
     *cy = y / wv;
-    R_NativeBuildRelease(&build);
+    R_BuildRelease(&build);
     R_Free(&list);
     return true;
 }
@@ -180,8 +180,8 @@ typedef struct {
 static bool edge_pass(const EdgeCase *c, uint32_t w, uint32_t h, R_Pass *out) {
     R_Vertex v[3] = {{{0, 0, 0}, {1, 1, 1, 1}, {0, 0}}, {{1, 0, 0}, {1, 1, 1, 1}, {1, 0}}, {{0, 1, 0}, {1, 1, 1, 1}, {0, 1}}};
     const uint32_t idx[3] = {0, 1, 2};
-    R_NativeDraw d;
-    R_NativeDrawInit(&d);
+    R_Draw d;
+    R_DrawInit(&d);
     d.vertices = v;
     d.vertex_count = 3;
     d.indices = idx;
@@ -199,14 +199,14 @@ static bool edge_pass(const EdgeCase *c, uint32_t w, uint32_t h, R_Pass *out) {
     } else {
         R_MatrixIdentity(d.projection);
     }
-    const R_NativeDraw *ptrs[1] = {&d};
+    const R_Draw *ptrs[1] = {&d};
     R_CommandList list = {0};
-    R_NativeBuild build = {0};
+    R_Build build = {0};
     R_Begin(&list, NULL);
-    const bool ok = R_NativeBuildPasses(&list, &build, ptrs, 1, w, h, NULL, R_TEXFILTER_THREE_POINT) && list.pass_count == 1;
+    const bool ok = R_BuildPasses(&list, &build, ptrs, 1, w, h, NULL, R_TEXFILTER_THREE_POINT) && list.pass_count == 1;
     if (ok)
         *out = list.passes[0];
-    R_NativeBuildRelease(&build);
+    R_BuildRelease(&build);
     R_Free(&list);
     return ok;
 }
@@ -262,10 +262,10 @@ static void edge_tests(void) {
                "a draw that is no preview still rounds its scissor outward");
     c = (EdgeCase){.vx = 0, .vy = 0, .vw = 0, .vh = 0, .sx = 160, .sy = 120, .sw = 1, .sh = 1, .perspective_draw = true, .fit = true};
     Test_Check(!edge_pass(&c, 100, 75, &p), "a preview box that rounds to nothing draws nothing");
-    R_NativeDraw none;
-    R_NativeDrawInit(&none);
-    Test_Check(fabsf(R_NativeReferenceAspect(&none) - 4.0f / 3.0f) < 1e-6f &&
-                   fabsf(R_NativeReferenceAspect(NULL) - 4.0f / 3.0f) < 1e-6f,
+    R_Draw none;
+    R_DrawInit(&none);
+    Test_Check(fabsf(R_ReferenceAspect(&none) - 4.0f / 3.0f) < 1e-6f &&
+                   fabsf(R_ReferenceAspect(NULL) - 4.0f / 3.0f) < 1e-6f,
                "a draw naming no design surface has the cartridge's aspect");
 }
 
@@ -331,24 +331,24 @@ int main(void) {
     /* The correction itself: identity at the reference, Hor+ narrows x, Vert+ narrows y, no cap, no effect on ortho. */
     float p[16], a[16], ortho[16];
     perspective(p, 4.0f / 3.0f);
-    Test_Check(R_NativeAspectCorrection(a, p, 4.0f / 3.0f, 4.0f / 3.0f) && a[0] == 1.0f && a[5] == 1.0f, "reference is identity");
-    Test_Check(R_NativeAspectCorrection(a, p, 4.0f / 3.0f, 64.0f / 9.0f) && fabsf(a[0] - (4.0f / 3.0f) / (64.0f / 9.0f)) < 1e-6f &&
+    Test_Check(R_AspectCorrection(a, p, 4.0f / 3.0f, 4.0f / 3.0f) && a[0] == 1.0f && a[5] == 1.0f, "reference is identity");
+    Test_Check(R_AspectCorrection(a, p, 4.0f / 3.0f, 64.0f / 9.0f) && fabsf(a[0] - (4.0f / 3.0f) / (64.0f / 9.0f)) < 1e-6f &&
                    a[5] == 1.0f,
                "Hor+ scales x by ref over vp with no cap");
-    Test_Check(R_NativeAspectCorrection(a, p, 4.0f / 3.0f, 9.0f / 32.0f) && a[0] == 1.0f &&
+    Test_Check(R_AspectCorrection(a, p, 4.0f / 3.0f, 9.0f / 32.0f) && a[0] == 1.0f &&
                    fabsf(a[5] - (9.0f / 32.0f) / (4.0f / 3.0f)) < 1e-6f,
                "Vert+ scales y by vp over ref with no cap");
     /* The weapon anchor: identity at the reference, the right edge (x = w) fixed under Hor+, the bottom edge (y = -w) fixed
      * under Vert+, the same scale as the plain correction, and the gun's distance from the right edge in square world
      * pixels equal to the 4:3 picture's on every surface. */
     float wa[16];
-    Test_Check(R_NativeWeaponAnchor(wa, p, 4.0f / 3.0f, 4.0f / 3.0f) && wa[0] == 1.0f && wa[5] == 1.0f && wa[12] == 0.0f &&
+    Test_Check(R_WeaponAnchor(wa, p, 4.0f / 3.0f, 4.0f / 3.0f) && wa[0] == 1.0f && wa[5] == 1.0f && wa[12] == 0.0f &&
                    wa[13] == 0.0f,
                "weapon anchor is identity at the reference");
     const float shapes[][2] = {{1920, 1080}, {2560, 1080}, {3840, 540}, {7680, 4320}, {1024, 1024}, {400, 1422}, {640, 480}};
     for (unsigned i = 0; i < sizeof shapes / sizeof shapes[0]; ++i) {
         const float vp = shapes[i][0] / shapes[i][1];
-        Test_Check(R_NativeWeaponAnchor(wa, p, 4.0f / 3.0f, vp) && R_NativeAspectCorrection(a, p, 4.0f / 3.0f, vp), "anchor builds");
+        Test_Check(R_WeaponAnchor(wa, p, 4.0f / 3.0f, vp) && R_AspectCorrection(a, p, 4.0f / 3.0f, vp), "anchor builds");
         Test_Check(wa[0] == a[0] && wa[5] == a[5] && wa[10] == 1.0f && wa[15] == 1.0f, "anchor scales as the plain correction");
         /* Clip x of the right edge (x = w = 1) stays 1 and clip y of the bottom edge (y = -w) stays -1. */
         Test_Check(fabsf(wa[0] * 1.0f + wa[12] * 1.0f - 1.0f) < 1e-6f, "the right edge stays at the right edge");
@@ -364,12 +364,12 @@ int main(void) {
     }
     memset(ortho, 0, sizeof(ortho));
     ortho[0] = ortho[5] = ortho[10] = ortho[15] = 1.0f;
-    Test_Check(!R_NativeAspectCorrection(a, ortho, 4.0f / 3.0f, 64.0f / 9.0f) && a[0] == 1.0f && a[5] == 1.0f &&
-                   !R_NativeIsPerspective(ortho) && R_NativeIsPerspective(p),
+    Test_Check(!R_AspectCorrection(a, ortho, 4.0f / 3.0f, 64.0f / 9.0f) && a[0] == 1.0f && a[5] == 1.0f &&
+                   !R_IsPerspective(ortho) && R_IsPerspective(p),
                "orthographic projections are left alone");
-    Test_Check(!R_NativeWeaponAnchor(wa, ortho, 4.0f / 3.0f, 64.0f / 9.0f) && wa[0] == 1.0f && wa[12] == 0.0f,
+    Test_Check(!R_WeaponAnchor(wa, ortho, 4.0f / 3.0f, 64.0f / 9.0f) && wa[0] == 1.0f && wa[12] == 0.0f,
                "the weapon anchor leaves an orthographic projection alone");
-    Test_Check(!R_NativeWeaponAnchor(wa, p, 0.0f, 16.0f / 9.0f) && !R_NativeWeaponAnchor(wa, p, 4.0f / 3.0f, 0.0f),
+    Test_Check(!R_WeaponAnchor(wa, p, 0.0f, 16.0f / 9.0f) && !R_WeaponAnchor(wa, p, 4.0f / 3.0f, 0.0f),
                "the weapon anchor refuses a bad aspect");
     return 0;
 }

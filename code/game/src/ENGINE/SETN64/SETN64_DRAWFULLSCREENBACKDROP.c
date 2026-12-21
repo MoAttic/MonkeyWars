@@ -71,7 +71,7 @@ void SetN64_DrawFullscreenBackdrop(void *unused) {
 #endif
 #if __SIZEOF_POINTER__ > 4
     /* The black clear of the whole picture (the fill word above is 0x10001) as a native fill in the list. */
-    if (n64c_native_fill_wanted(0, 0, SCREEN_WD, SCREEN_HT)) {
+    if (UI_FillWanted(0, 0, SCREEN_WD, SCREEN_HT)) {
         NATIVE_FILL_RECT(0, 0, 0, 255, 0, 0, SCREEN_WD, SCREEN_HT);
     } else
     gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, (SCREEN_WD), (SCREEN_HT));

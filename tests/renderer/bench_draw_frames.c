@@ -3,8 +3,8 @@
  * fogged quads into its own viewport of the frame, as a split screen does. It prints the frame rate over the run, at the
  * 99th percentile and at the slowest frame (the p100 minimum), for the CPU cost of building and submitting a frame and
  * for the whole run with the GPU drained at the end. It is a measurement, not a pass or fail test.
- * usage: bench_native_frames PLAYERS QUADS_PER_PLAYER FRAMES [RENDER_SCALE] */
-#include "renderer/r_native.h"
+ * usage: bench_draw_frames PLAYERS QUADS_PER_PLAYER FRAMES [RENDER_SCALE] */
+#include "renderer/r_draw.h"
 #include "sys/sys_public.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,7 +17,7 @@ static int compare_u64(const void *a, const void *b) {
 
 int main(int argc, char **argv) {
     if (argc < 4) {
-        fprintf(stderr, "usage: bench_native_frames PLAYERS QUADS_PER_PLAYER FRAMES [RENDER_SCALE]\n");
+        fprintf(stderr, "usage: bench_draw_frames PLAYERS QUADS_PER_PLAYER FRAMES [RENDER_SCALE]\n");
         return EXIT_FAILURE;
     }
     const unsigned players = (unsigned)strtoul(argv[1], NULL, 10);
@@ -63,13 +63,13 @@ int main(int argc, char **argv) {
         for (int k = 0; k < 6; ++k)
             indices[i * 6u + (size_t)k] = base + order[k];
     }
-    R_NativeDraw draws[4];
-    const R_NativeDraw *list_draws[4];
+    R_Draw draws[4];
+    const R_Draw *list_draws[4];
     uint32_t w = 0, h = 0;
     if (!Sys_RenderTargetSize(&w, &h))
         return EXIT_FAILURE;
     for (unsigned p = 0; p < players; ++p) {
-        R_NativeDrawInit(&draws[p]);
+        R_DrawInit(&draws[p]);
         draws[p].vertices = vertices;
         draws[p].vertex_count = quads * 4u;
         draws[p].indices = indices;
@@ -86,7 +86,7 @@ int main(int argc, char **argv) {
                                          .min_depth = 0.0f, .max_depth = 1.0f, .enabled = true};
         list_draws[p] = &draws[p];
     }
-    R_NativeBuild build = {0};
+    R_Build build = {0};
     uint64_t *cpu_ns = malloc(frames * sizeof(*cpu_ns));
     uint64_t *render_ns = malloc(frames * sizeof(*render_ns)), *build_ns = malloc(frames * sizeof(*build_ns));
     if (!cpu_ns || !render_ns || !build_ns)
@@ -99,9 +99,9 @@ int main(int argc, char **argv) {
             run_start = Sys_Nanoseconds(); /* five warm up frames build pipelines and upload the texture */
         const uint64_t start = Sys_Nanoseconds();
         R_BeginKeep(&list, clear);
-        bool ok = R_NativeBuildPasses(&list, &build, list_draws, players, w, h, clear, R_TEXFILTER_HARDWARE);
+        bool ok = R_BuildPasses(&list, &build, list_draws, players, w, h, clear, R_TEXFILTER_HARDWARE);
         if (ok && build.table_changed) {
-            R_Mesh resources = R_NativeBuildResources(&build);
+            R_Mesh resources = R_BuildResources(&build);
             ok = Sys_UpdateRenderResources(&resources, build.first_new);
         }
         const uint64_t render_start = Sys_Nanoseconds();
@@ -148,7 +148,7 @@ int main(int argc, char **argv) {
            1e9 / (double)worst);
     printf("whole run fps with the GPU drained: %.1f\n", 1e9 * (double)frames / (double)total_ns);
     R_Free(&list);
-    R_NativeBuildRelease(&build);
+    R_BuildRelease(&build);
     free(cpu_ns);
     free(vertices);
     free(indices);

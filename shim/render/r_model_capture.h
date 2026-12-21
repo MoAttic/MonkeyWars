@@ -5,7 +5,7 @@
  * records: position s16 x3, a flag, texture coordinates s16 x2 in s10.5, then colour or normal bytes x4) and its parts
  * (section 2: one pack per part, whose section 0 is the part's material record and section 1 its packed command bytes).
  * Geometry_ExpandModelCommands turns the packed commands into guest display lists. This module reads the same bytes into
- * one native mesh instead, so the game can submit the model with R_NativeDraw and no display list opcode at run time.
+ * one native mesh instead, so the game can submit the model with R_Draw and no display list opcode at run time.
  *
  * The packed commands, as Geometry_ExpandModelCommands reads them (bytes, big end first in each pair):
  *   0x80 set: one triangle, three 5 bit vertex slots in bits 10 to 14, 5 to 9 and 0 to 4 of the pair. A second pair
@@ -21,7 +21,7 @@
  *
  * It fails closed: a slot read before any load, a load past the records, or a command that runs off its bytes stops the
  * decode with false. Nothing here has a fixed count. */
-#include "renderer/r_native.h"
+#include "renderer/r_draw.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -116,7 +116,7 @@ typedef struct {
  * part's index_count entries. The draw borrows both and gets material and identity matrices; the caller sets its matrices,
  * fog, lighting and clip. False for a bad part or an empty one. */
 bool R_CaptureModelPartDraw(const R_CaptureModel *model, size_t part, const float (*posed)[3], const R_CaptureTexFrame *tex,
-                          R_MaterialHandle material, R_Vertex *vertices, uint32_t *indices, R_NativeDraw *draw);
+                          R_MaterialHandle material, R_Vertex *vertices, uint32_t *indices, R_Draw *draw);
 
 /* The colour combiner Geometry_SetCombineMode(mode) selects, as the renderer's own N64 combiner: sets state's combiner
  * mode to R_COMBINER_N64, both cycles' selectors (a, b, c and d of colour then alpha, as gDPSetCombineLERP names them)

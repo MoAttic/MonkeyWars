@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "r_render.h"
-#include "native_ui_filter.h"
+#include "ui_filter.h"
 #include "r_glyph.h"
 #include "r_report.h"
 #include "r_sky.h"
@@ -28,7 +28,7 @@ static R_ReportCause g_overlay_full, g_overlay_no_reference;
  * It grows by doubling with no fixed size. The head moves past released slots. */
 typedef struct {
     uint64_t id;
-    R_NativeDraw *draw; /* NULL once freed */
+    R_Draw *draw; /* NULL once freed */
     uint32_t refs;
     bool retired;
 } DrawSlot;
@@ -54,7 +54,7 @@ static void slots_drop_front(void) {
 static void slot_retire(DrawSlot *slot) {
     slot->retired = true;
     if (!slot->refs) {
-        R_NativeDrawFree(slot->draw);
+        R_DrawFree(slot->draw);
         slot->draw = NULL;
     }
 }
@@ -73,7 +73,7 @@ static DrawSlot *slot_find(uint64_t id) {
     return NULL;
 }
 
-static uint64_t store_draw(R_NativeDraw *owned) {
+static uint64_t store_draw(R_Draw *owned) {
     if (!owned)
         return 0;
     pthread_mutex_lock(&g_native_render_lock);
@@ -94,14 +94,14 @@ static uint64_t store_draw(R_NativeDraw *owned) {
     }
     pthread_mutex_unlock(&g_native_render_lock);
     if (!id) {
-        R_NativeDrawFree(owned);
+        R_DrawFree(owned);
         R_ReportAdd(&g_draw_refused, "native draw refused: memory for the draw store ran out");
     }
     return id;
 }
 
-uint64_t R_RenderSubmitDraw(const R_NativeDraw *draw) {
-    R_NativeDraw *owned = R_NativeDrawClone(draw);
+uint64_t R_RenderSubmitDraw(const R_Draw *draw) {
+    R_Draw *owned = R_DrawClone(draw);
     if (!owned) {
         R_ReportAdd(&g_draw_refused, "native draw refused: the draw is not valid");
         return 0;
@@ -111,7 +111,7 @@ uint64_t R_RenderSubmitDraw(const R_NativeDraw *draw) {
 
 uint64_t R_RenderSubmitQuads(const R_Quad *quads, size_t count, R_MaterialHandle material,
                                          float ref_width, float ref_height, const R_Scissor *scissor) {
-    R_NativeDraw *owned = R_NativeDrawFromQuads(quads, count, material, ref_width, ref_height, scissor);
+    R_Draw *owned = R_DrawFromQuads(quads, count, material, ref_width, ref_height, scissor);
     if (!owned) {
         R_ReportAdd(&g_draw_refused, "native draw refused: the quads are not valid");
         return 0;
@@ -142,8 +142,8 @@ uint64_t R_RenderSubmitGradient(float left, float top, float right, float bottom
     /* The split runs along the top left to bottom right diagonal, as the guest's two triangles do, so a corner colour
      * blends over the same triangles. */
     const uint32_t indices[6] = {0, 1, 2, 0, 2, 3};
-    R_NativeDraw draw;
-    R_NativeDrawInit(&draw);
+    R_Draw draw;
+    R_DrawInit(&draw);
     draw.vertices = vertices;
     draw.vertex_count = 4;
     draw.indices = indices;
@@ -179,10 +179,10 @@ void R_RenderRelease(uint64_t id) {
     pthread_mutex_unlock(&g_native_render_lock);
 }
 
-const R_NativeDraw *R_RenderDrawAcquire(uint64_t id) {
+const R_Draw *R_RenderDrawAcquire(uint64_t id) {
     pthread_mutex_lock(&g_native_render_lock);
     DrawSlot *slot = slot_find(id);
-    const R_NativeDraw *draw = NULL;
+    const R_Draw *draw = NULL;
     /* A released draw that a holder still keeps (a stored frame of the interpolation) stays drawable for as long as it is
      * held: its holder took it to draw that frame again, after the list that named it stopped running. */
     if (slot && slot->draw && (!slot->retired || slot->refs)) {
@@ -199,7 +199,7 @@ void R_RenderDrawPut(uint64_t id) {
     if (slot && slot->refs) {
         --slot->refs;
         if (slot->retired && !slot->refs) {
-            R_NativeDrawFree(slot->draw);
+            R_DrawFree(slot->draw);
             slot->draw = NULL;
             slots_drop_front();
         }
@@ -689,7 +689,7 @@ bool R_RenderBuildSpriteList(const R_Sprite *sprite, uint32_t viewport_width,
                                             .alpha_cutoff = 0.0f,
                                             .sampler = {.wrap_u = R_WRAP_CLAMP,
                                                         .wrap_v = R_WRAP_CLAMP,
-                                                        .filter = n64c_ui_filter_linear() ? R_FILTER_LINEAR : R_FILTER_NEAREST}};
+                                                        .filter = UI_FilterLinear() ? R_FILTER_LINEAR : R_FILTER_NEAREST}};
     const float clear_zero[4] = {0.0f, 0.0f, 0.0f, 0.0f};
     R_Begin(out_list, clear_zero);
     out_list->retired_gbi_commands = 0;
@@ -722,7 +722,7 @@ bool R_RenderBuildSpriteList(const R_Sprite *sprite, uint32_t viewport_width,
                                       (float)sprite->b / 255.0f, (float)sprite->a / 255.0f},
                              .wrap_u = R_WRAP_CLAMP,
                              .wrap_v = R_WRAP_CLAMP,
-                             .filter = n64c_ui_filter_linear() ? R_FILTER_LINEAR : R_FILTER_NEAREST,
+                             .filter = UI_FilterLinear() ? R_FILTER_LINEAR : R_FILTER_NEAREST,
                              .alpha_mode = R_ALPHA_BLEND,
                              .alpha_cutoff = 0.0f};
     const R_UIBuffers buffers = {.vertices = scratch->vertices,
@@ -857,8 +857,8 @@ static uint64_t sky_fan_submit(const R_SkyFanSubmit *fan) {
     const R_MaterialHandle material = R_RegisterMaterial(&def);
     if (material == R_MATERIAL_NONE)
         return 0;
-    R_NativeDraw draw;
-    R_NativeDrawInit(&draw);
+    R_Draw draw;
+    R_DrawInit(&draw);
     draw.vertices = mesh.vertices;
     draw.vertex_count = mesh.vertex_count;
     draw.indices = mesh.indices;
@@ -930,10 +930,10 @@ __attribute__((constructor)) static void install_sky_flare_tile(void) {
     R_SkyFlareNativeTile = flare_tile;
 }
 
-static _Atomic(bool (*)(void *, const void *, R_NativeInterpFactor *)) g_matrix_sample;
+static _Atomic(bool (*)(void *, const void *, R_InterpFactor *)) g_matrix_sample;
 static _Atomic(void *) g_matrix_sample_user;
 
-void R_RenderSetMatrixSample(bool (*sample)(void *user, const void *matrix, R_NativeInterpFactor *out),
+void R_RenderSetMatrixSample(bool (*sample)(void *user, const void *matrix, R_InterpFactor *out),
                                           void *user) {
     atomic_store(&g_matrix_sample_user, user);
     atomic_store(&g_matrix_sample, sample);
@@ -943,8 +943,8 @@ void *R_RenderMatrixSampleUser(void) {
     return atomic_load(&g_matrix_sample) ? atomic_load(&g_matrix_sample_user) : NULL;
 }
 
-bool R_RenderSample(const void *matrix, R_NativeInterpFactor *out) {
-    bool (*sample)(void *, const void *, R_NativeInterpFactor *) = atomic_load(&g_matrix_sample);
+bool R_RenderSample(const void *matrix, R_InterpFactor *out) {
+    bool (*sample)(void *, const void *, R_InterpFactor *) = atomic_load(&g_matrix_sample);
     return sample && sample(atomic_load(&g_matrix_sample_user), matrix, out);
 }
 

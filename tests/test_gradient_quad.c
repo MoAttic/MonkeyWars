@@ -51,7 +51,7 @@ void N64Eng_GetClipBounds(s32 *left, s32 *top, s32 *right, s32 *bottom) {
 }
 
 static int ui_on = 1;
-_Bool n64c_native_ui_part(const char *name) {
+_Bool UI_ImagesPart(const char *name) {
     (void)name;
     return ui_on;
 }

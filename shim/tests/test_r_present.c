@@ -100,14 +100,14 @@ int main(void) {
     const R_MaterialHandle material = R_RegisterMaterial(&def);
     const R_Quad quad = {.x = 10, .y = 10, .width = 20, .height = 20, .src_width = 2, .src_height = 2,
                          .color = {1, 1, 1, 1}};
-    R_NativeDraw *built = R_NativeDrawFromQuads(&quad, 1, material, 320, 240, NULL);
+    R_Draw *built = R_DrawFromQuads(&quad, 1, material, 320, 240, NULL);
     check(built != NULL, "build a quad draw");
     if (!built)
         return EXIT_FAILURE;
     const uint64_t quad_id = R_RenderSubmitDraw(built);
     built->use_guest_matrices = true;
     const uint64_t guest_id = R_RenderSubmitDraw(built);
-    R_NativeDrawFree(built);
+    R_DrawFree(built);
     check(quad_id != 0 && guest_id != 0 && quad_id != guest_id, "store a quad draw and a guest matrix draw");
 
     N64cDlTexRect rect = {.texture = texture, .left = 400, .top = 320, .right = 464, .bottom = 352, .s = 0, .t = 0,
@@ -180,11 +180,11 @@ int main(void) {
     /* A mid frame depth fill (the first person weapon after the world, a split screen panel after the one before): the
      * pass of the draw after it clears the depth and keeps the colour, and the first pass is the only one that clears both. */
     {
-        R_NativeDraw *again = R_NativeDrawFromQuads(&quad, 1, material, 320, 240, NULL);
+        R_Draw *again = R_DrawFromQuads(&quad, 1, material, 320, 240, NULL);
         check(again != NULL, "build a second quad draw");
         if (again) {
             const uint64_t id = R_RenderSubmitDraw(again);
-            R_NativeDrawFree(again);
+            R_DrawFree(again);
             uintptr_t zl[32];
             memset(zl, 0, sizeof zl);
             size_t zat = 0;
@@ -222,9 +222,9 @@ int main(void) {
     /* The menu previews draw after the wallpaper: stable, only among the draws up to the wallpaper, and a no-op for a list
      * with no wallpaper or no preview. */
     {
-        R_NativeDraw d[6];
+        R_Draw d[6];
         memset(d, 0, sizeof d);
-        const R_NativeDraw *order[6];
+        const R_Draw *order[6];
         for (size_t i = 0; i < 6; ++i)
             order[i] = &d[i];
         d[0].fit_frame = true; /* a preview before the wallpaper */
@@ -254,7 +254,7 @@ int main(void) {
 
     /* A menu preview is a mesh clipped to its bay. The world of a one player match, through the whole view, is not. */
     {
-        R_NativeDraw d;
+        R_Draw d;
         R_ListPlace place;
         memset(&d, 0, sizeof d);
         memset(&place, 0, sizeof place);

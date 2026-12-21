@@ -3,7 +3,7 @@
 #define R_FRAME_INTERP_H
 
 #include "r_present.h"
-#include "renderer/r_native.h"
+#include "renderer/r_draw.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -51,7 +51,7 @@ void R_FrameInterpSetTarget(R_FrameInterp *interp, uint32_t width, uint32_t heig
  * translated, so the user pointer of the translation's hooks is the interpolation. */
 void R_FrameInterpMatrixBound(void *interp, const uintptr_t cmd[2], uintptr_t guest_addr);
 void R_FrameInterpBuildTick(void *interp, uint32_t tick16);
-bool R_FrameInterpMatrixSample(void *interp, const void *matrix, R_NativeInterpFactor *out);
+bool R_FrameInterpMatrixSample(void *interp, const void *matrix, R_InterpFactor *out);
 
 /* Before the tick's tasks run: forgets the matrix samples of the tick before and starts an empty group. */
 void R_FrameInterpGroupBegin(R_FrameInterp *interp);

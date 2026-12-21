@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Menu image parity: the native packet of a bound menu image carries the texels, tint and rectangle the guest's own
  * texture load and rectangle would draw. Checked at the packet and at the sprite list the interpreter builds from it. */
-#include "render/native_ui.h"
+#include "render/ui_image.h"
 #include "render/r_render.h"
 #include "gfx/n64c_dl_tags.h"
 #include <stdio.h>
@@ -29,7 +29,7 @@ int main(void) {
     const uint8_t palette[6] = {0xff, 0xff, 0xf8, 0x00, 0x84, 0x3f};
     /* Two rows of four texels at stride 4: CI4 rows are two bytes, high nibble first, and a row starts every 8 bytes. */
     const uint8_t ci4[16] = {0x01, 0x21, 0, 0, 0, 0, 0, 0, 0x20, 0x01, 0, 0, 0, 0, 0, 0};
-    uint8_t *rgba = n64c_native_ui_decode(ci4, palette, N64C_UI_CI4, 4, 2, 4, 2, true, false);
+    uint8_t *rgba = UI_ImageDecode(ci4, palette, UI_PIXEL_CI4, 4, 2, 4, 2, true, false);
     check(rgba != NULL, "ci4 decodes");
     check(!memcmp(rgba, "\xff\xff\xff\xff", 4), "ci4 texel 0 is white");
     check(rgba[4] == 0 && rgba[5] == 0 && rgba[6] == 0 && rgba[7] == 0, "ci4 texel 1 has the alpha bit clear, so no colour");
@@ -38,12 +38,12 @@ int main(void) {
           "ci4 texel 2 widens 5 bits by repeating the top bits");
     check(rgba[16] == (16 << 3 | 16 >> 2) && rgba[16 + 3] == 255, "second row reads at its own step");
     free(rgba);
-    rgba = n64c_native_ui_decode(ci4, palette, N64C_UI_CI4, 4, 2, 4, 2, false, false);
+    rgba = UI_ImageDecode(ci4, palette, UI_PIXEL_CI4, 4, 2, 4, 2, false, false);
     check(rgba && rgba[7] == 255, "keep_alpha false makes every texel opaque");
     free(rgba);
 
     const uint8_t ci8[16] = {2, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0};
-    rgba = n64c_native_ui_decode(ci8, palette, N64C_UI_CI8, 2, 2, 2, 2, true, false);
+    rgba = UI_ImageDecode(ci8, palette, UI_PIXEL_CI8, 2, 2, 2, 2, true, false);
     check(rgba && rgba[0] == (16 << 3 | 16 >> 2) && rgba[12] == (16 << 3 | 16 >> 2) && rgba[4] == 255, "ci8 indexes the palette");
     free(rgba);
 
@@ -51,13 +51,13 @@ int main(void) {
      * and texel 1 at byte 5. A 6 by 2 image, row 0 plain and row 1 swapped, decodes to the same two rows. */
     const uint8_t plain8[16] = {0, 2, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0};
     const uint8_t fixed8[16] = {0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0};
-    uint8_t *want = n64c_native_ui_decode(plain8, palette, N64C_UI_CI8, 8, 2, 8, 2, true, false);
-    rgba = n64c_native_ui_decode(fixed8, palette, N64C_UI_CI8, 8, 2, 8, 2, true, true);
+    uint8_t *want = UI_ImageDecode(plain8, palette, UI_PIXEL_CI8, 8, 2, 8, 2, true, false);
+    rgba = UI_ImageDecode(fixed8, palette, UI_PIXEL_CI8, 8, 2, 8, 2, true, true);
     check(want && rgba && !memcmp(want, rgba, 8 * 2 * 4), "a swizzled image reads back the same as a plain one");
     free(want);
     free(rgba);
-    want = n64c_native_ui_decode(plain8, palette, N64C_UI_CI8, 8, 2, 8, 2, true, false);
-    rgba = n64c_native_ui_decode(fixed8, palette, N64C_UI_CI8, 8, 2, 8, 2, true, false);
+    want = UI_ImageDecode(plain8, palette, UI_PIXEL_CI8, 8, 2, 8, 2, true, false);
+    rgba = UI_ImageDecode(fixed8, palette, UI_PIXEL_CI8, 8, 2, 8, 2, true, false);
     check(want && rgba && memcmp(want, rgba, 8 * 2 * 4) != 0, "left unswizzled the odd row reads differently");
     free(want);
     free(rgba);
@@ -67,37 +67,37 @@ int main(void) {
                                  0, 2, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0};
     const uint8_t fixed10[32] = {0, 2, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0,
                                  0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0};
-    want = n64c_native_ui_decode(plain10, palette, N64C_UI_CI8, 10, 2, 16, 2, true, false);
-    rgba = n64c_native_ui_decode(fixed10, palette, N64C_UI_CI8, 10, 2, 16, 2, true, true);
+    want = UI_ImageDecode(plain10, palette, UI_PIXEL_CI8, 10, 2, 16, 2, true, false);
+    rgba = UI_ImageDecode(fixed10, palette, UI_PIXEL_CI8, 10, 2, 16, 2, true, true);
     check(want && rgba && !memcmp(want, rgba, 10 * 2 * 4), "the swap holds across the whole rounded row");
     free(want);
     free(rgba);
 
     const uint8_t direct[4] = {0xff, 0xff, 0x00, 0x00};
-    rgba = n64c_native_ui_decode(direct, NULL, N64C_UI_RGBA16, 2, 1, 2, 1, true, false);
+    rgba = UI_ImageDecode(direct, NULL, UI_PIXEL_RGBA16, 2, 1, 2, 1, true, false);
     check(rgba && !memcmp(rgba, "\xff\xff\xff\xff\x00\x00\x00\x00", 8), "rgba16 needs no palette");
     free(rgba);
-    check(n64c_native_ui_decode(ci8, NULL, N64C_UI_CI8, 2, 2, 2, 2, true, false) == NULL, "a palette image needs a palette");
-    check(n64c_native_ui_decode(ci8, palette, N64C_UI_CI8, 3, 2, 2, 2, true, false) == NULL, "width past stride is refused");
+    check(UI_ImageDecode(ci8, NULL, UI_PIXEL_CI8, 2, 2, 2, 2, true, false) == NULL, "a palette image needs a palette");
+    check(UI_ImageDecode(ci8, palette, UI_PIXEL_CI8, 3, 2, 2, 2, true, false) == NULL, "width past stride is refused");
 
     /* Combiner: the colour is 0xAARRGGBB. */
-    check(n64c_native_ui_tint(0x80102030u, true) == 0x10203080u, "primitive alpha is the packet alpha");
-    check(n64c_native_ui_tint(0x80102030u, false) == 0x102030ffu, "no primitive alpha flag draws alpha 1");
+    check(UI_ImageTint(0x80102030u, true) == 0x10203080u, "primitive alpha is the packet alpha");
+    check(UI_ImageTint(0x80102030u, false) == 0x102030ffu, "no primitive alpha flag draws alpha 1");
 
     /* The switch. The picture shape does not gate it, the draw places the packet. */
-    n64c_native_ui_set_enabled(false);
-    check(!n64c_native_ui_active(), "off by default");
-    n64c_native_ui_set_enabled(true);
+    UI_ImagesSetEnabled(false);
+    check(!UI_ImagesActive(), "off by default");
+    UI_ImagesSetEnabled(true);
     R_RenderSetWidescreen(false);
-    check(n64c_native_ui_active(), "on for a 4:3 picture");
+    check(UI_ImagesActive(), "on for a 4:3 picture");
     R_RenderSetWidescreen(true);
-    check(n64c_native_ui_active(), "on for a widescreen picture");
+    check(UI_ImagesActive(), "on for a widescreen picture");
     R_RenderSetWidescreen(false);
 
     /* A packet for the whole 4 by 2 image drawn at 10,20 to 18,24 (twice the size). */
-    N64cUiImage image = {.pixels = ci4,
+    UI_Image image = {.pixels = ci4,
                          .palette = palette,
-                         .pixel_type = N64C_UI_CI4,
+                         .pixel_type = UI_PIXEL_CI4,
                          .width = 4,
                          .height = 2,
                          .stride = 4,
@@ -114,7 +114,7 @@ int main(void) {
                          .u1 = 1.0f,
                          .v1 = 1.0f};
     uint32_t words[8];
-    check(n64c_native_ui_image_packet(&image, words), "packet built");
+    check(UI_ImagePacket(&image, words), "packet built");
     N64cDlTexRect rect = unpack(words);
     check(rect.left == 40 && rect.top == 80 && rect.right == 72 && rect.bottom == 96, "edges in quarter pixels");
     check(rect.s == 0 && rect.t == 0, "texture starts at the corner");
@@ -157,7 +157,7 @@ int main(void) {
     image.y0 = 0.0f;
     image.x1 = 284.0f;
     image.y1 = 222.0f;
-    check(n64c_native_ui_image_packet(&image, words), "packet for a menu surface built");
+    check(UI_ImagePacket(&image, words), "packet for a menu surface built");
     rect = unpack(words);
     check(rect.left == 0 && rect.top == 0 && rect.right == 320 * 4 && rect.bottom == 240 * 4,
           "the whole menu surface is the whole reference");
@@ -170,9 +170,9 @@ int main(void) {
 
     /* Refusals leave the guest rectangle. */
     image.x1 = image.x0;
-    check(!n64c_native_ui_image_packet(&image, words), "an empty rectangle is refused");
+    check(!UI_ImagePacket(&image, words), "an empty rectangle is refused");
     image.x1 = 5000.0f;
-    check(!n64c_native_ui_image_packet(&image, words), "an edge past 12 bits is refused");
+    check(!UI_ImagePacket(&image, words), "an edge past 12 bits is refused");
     /* The under image fills the clear texels of its window and nothing else: a 4 by 3 image with clear texels at (1,1),
      * (2,1) and (0,0), under a 2 by 2 image at (1,1) whose texels are opaque but the last, which is clear. */
     {
@@ -185,18 +185,18 @@ int main(void) {
         base[(1 * 4 + 1) * 4 + 3] = 0; /* clear, under texel 0 */
         base[(1 * 4 + 2) * 4 + 3] = 255; /* opaque, under texel 1: stays */
         base[(2 * 4 + 2) * 4 + 3] = 0; /* clear, under texel 3 which is clear: stays clear */
-        n64c_native_ui_fill_clear(base, 4, 3, under, 2, 2, 1, 1);
+        UI_ImageFillClear(base, 4, 3, under, 2, 2, 1, 1);
         check(base[(1 * 4 + 1) * 4] == 10 && base[(1 * 4 + 1) * 4 + 3] == 255, "a clear texel in the window is filled");
         check(base[(1 * 4 + 2) * 4] == 200, "an opaque texel in the window stays");
         check(base[(2 * 4 + 2) * 4 + 3] == 0, "a clear texel under a clear texel stays clear");
         check(base[3] == 0, "a clear texel outside the window stays clear");
         /* A window partly off the image is cut to the image, and bad arguments change nothing. */
-        n64c_native_ui_fill_clear(base, 4, 3, under, 2, 2, 3, 2);
-        n64c_native_ui_fill_clear(base, 4, 3, under, 2, 2, -1, -1);
-        n64c_native_ui_fill_clear(NULL, 4, 3, under, 2, 2, 0, 0);
-        n64c_native_ui_fill_clear(base, 4, 3, NULL, 2, 2, 0, 0);
-        n64c_native_ui_fill_clear(base, 0, 3, under, 2, 2, 0, 0);
-        n64c_native_ui_fill_clear(base, 4, 3, under, 2, 0, 0, 0);
+        UI_ImageFillClear(base, 4, 3, under, 2, 2, 3, 2);
+        UI_ImageFillClear(base, 4, 3, under, 2, 2, -1, -1);
+        UI_ImageFillClear(NULL, 4, 3, under, 2, 2, 0, 0);
+        UI_ImageFillClear(base, 4, 3, NULL, 2, 2, 0, 0);
+        UI_ImageFillClear(base, 0, 3, under, 2, 2, 0, 0);
+        UI_ImageFillClear(base, 4, 3, under, 2, 0, 0, 0);
     }
     /* Faded edges: black at the edge, the image's colour past the span, a smooth step between, alpha untouched. */
     {
@@ -204,13 +204,13 @@ int main(void) {
         uint8_t img[W * H * 4];
         for (size_t i = 0; i < sizeof img; i += 4)
             img[i] = img[i + 1] = img[i + 2] = 200, img[i + 3] = 77;
-        n64c_native_ui_fade_edges(img, W, H, 0); /* no edge: nothing changes */
+        UI_ImageFadeEdges(img, W, H, 0); /* no edge: nothing changes */
         check(img[0] == 200, "no faded edge changes nothing");
-        n64c_native_ui_fade_edges(NULL, W, H, N64C_UI_EDGE_LEFT);
-        n64c_native_ui_fade_edges(img, 0, H, N64C_UI_EDGE_LEFT);
-        n64c_native_ui_fade_edges(img, W, 0, N64C_UI_EDGE_LEFT);
+        UI_ImageFadeEdges(NULL, W, H, UI_EDGE_LEFT);
+        UI_ImageFadeEdges(img, 0, H, UI_EDGE_LEFT);
+        UI_ImageFadeEdges(img, W, 0, UI_EDGE_LEFT);
         check(img[0] == 200, "bad arguments change nothing");
-        n64c_native_ui_fade_edges(img, W, H, N64C_UI_EDGE_LEFT);
+        UI_ImageFadeEdges(img, W, H, UI_EDGE_LEFT);
         check(img[(5 * W + 0) * 4] < 50, "the left edge texel is nearly black");
         check(img[(5 * W + 0) * 4] < img[(5 * W + 3) * 4] && img[(5 * W + 3) * 4] < img[(5 * W + 9) * 4],
               "the left fade rises toward the inside");
@@ -218,7 +218,7 @@ int main(void) {
         check(img[(5 * W + 0) * 4 + 3] == 77, "alpha is untouched");
         for (size_t i = 0; i < sizeof img; i += 4)
             img[i] = img[i + 1] = img[i + 2] = 200;
-        n64c_native_ui_fade_edges(img, W, H, N64C_UI_EDGE_RIGHT | N64C_UI_EDGE_TOP | N64C_UI_EDGE_BOTTOM);
+        UI_ImageFadeEdges(img, W, H, UI_EDGE_RIGHT | UI_EDGE_TOP | UI_EDGE_BOTTOM);
         check(img[(5 * W + 19) * 4] < 50, "the right edge texel is nearly black");
         check(img[(0 * W + 10) * 4] < 160 && img[(19 * W + 10) * 4] < 160, "the top and bottom rows darken");
         check(img[(10 * W + 9) * 4] == 200 && img[(10 * W + 0) * 4] == 200, "the middle and the unfaded left stay");
@@ -227,16 +227,16 @@ int main(void) {
     /* A packet of an image with an under image registers one filled texture. */
     {
         const uint8_t hole_px[8] = {0, 0, 0, 0, 0, 0, 0, 0}, fill_px[8] = {2, 2, 2, 2, 2, 2, 2, 2};
-        N64cUiImage under = {.pixels = fill_px, .palette = (const uint8_t[512]){0}, .pixel_type = N64C_UI_CI8,
+        UI_Image under = {.pixels = fill_px, .palette = (const uint8_t[512]){0}, .pixel_type = UI_PIXEL_CI8,
                              .width = 2, .height = 1, .stride = 2, .rows = 1};
-        N64cUiImage base = {.pixels = hole_px, .palette = (const uint8_t[512]){0}, .pixel_type = N64C_UI_CI8,
+        UI_Image base = {.pixels = hole_px, .palette = (const uint8_t[512]){0}, .pixel_type = UI_PIXEL_CI8,
                             .width = 4, .height = 1, .stride = 4, .rows = 1, .mask_component = true,
                             .prim_alpha = true, .color = 0xffffffffu, .x0 = 0, .y0 = 0, .x1 = 4, .y1 = 1,
                             .u0 = 0, .v0 = 0, .u1 = 1, .v1 = 1, .under = &under, .under_x = 1, .under_y = 0};
         uint32_t words[8];
-        check(n64c_native_ui_image_packet(&base, words), "a packet with an under image is built");
-        under.pixel_type = N64C_UI_RGBA8;
-        check(n64c_native_ui_image_packet(&base, words), "an under image already decoded is ignored, not refused");
+        check(UI_ImagePacket(&base, words), "a packet with an under image is built");
+        under.pixel_type = UI_PIXEL_RGBA8;
+        check(UI_ImagePacket(&base, words), "an under image already decoded is ignored, not refused");
     }
     puts("native ui: ok");
     return 0;

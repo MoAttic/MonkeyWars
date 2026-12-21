@@ -290,7 +290,7 @@ static R_TextureHandle lookup_texture(const uint8_t *pack, size_t pack_bytes, ui
 }
 
 bool R_CaptureModelPartDraw(const R_CaptureModel *model, size_t part, const float (*posed)[3], const R_CaptureTexFrame *tex,
-                          R_MaterialHandle material, R_Vertex *vertices, uint32_t *indices, R_NativeDraw *draw) {
+                          R_MaterialHandle material, R_Vertex *vertices, uint32_t *indices, R_Draw *draw) {
     if (!model || part >= model->part_count || !vertices || !indices || !draw || !model->parts[part].index_count)
         return false;
     const R_CaptureModelPart *p = &model->parts[part];
@@ -308,7 +308,7 @@ bool R_CaptureModelPartDraw(const R_CaptureModel *model, size_t part, const floa
         o->uv[1] = (float)v->st[1] / 32.0f * (v->st_final ? 1.0f : st) / h;
     }
     memcpy(indices, model->indices + p->first_index, (size_t)p->index_count * sizeof *indices);
-    R_NativeDrawInit(draw);
+    R_DrawInit(draw);
     draw->vertices = vertices;
     draw->vertex_count = model->vertex_count;
     draw->indices = indices;
@@ -784,8 +784,8 @@ static bool invert_rows(const float in[16], float out[16]) {
  * the space of the reference matrix ref (the record ref_record), which becomes the draw's model matrix, so the frame
  * interpolation can move the draw between ticks by that record's sample, and the projection by the loaded projection
  * record's sample, which also carries the late mouse look. factors holds two and must live as long as the draw is built. */
-static void attach_frame(R_NativeDraw *draw, R_Vertex *vertices, size_t count, const float ref[16], const void *ref_record,
-                         R_NativeInterpFactor factors[2]) {
+static void attach_frame(R_Draw *draw, R_Vertex *vertices, size_t count, const float ref[16], const void *ref_record,
+                         R_InterpFactor factors[2]) {
     float inv[16];
     if (!invert_rows(ref, inv))
         return; /* the eye space positions stay, with identity matrices: no interpolation */
@@ -814,7 +814,7 @@ static void view_reference(float *width, float *height) {
 }
 
 /* The loaded viewport and scissor of a native draw, in the design space they were loaded on. */
-static void apply_view(R_NativeDraw *draw) {
+static void apply_view(R_Draw *draw) {
     if (!view.viewport_set && !view.scissor_set)
         return;
     view_reference(&draw->ref_width, &draw->ref_height);
@@ -958,8 +958,8 @@ uint64_t R_CaptureModelSubmitRuns(const R_CaptureVertexRun *runs, uint32_t run_c
         }
         for (uint32_t i = 0; i < index_count; ++i)
             wide[i] = indices[i];
-        R_NativeDraw draw;
-        R_NativeDrawInit(&draw);
+        R_Draw draw;
+        R_DrawInit(&draw);
         draw.vertices = vertices;
         draw.vertex_count = count;
         draw.indices = wide;
@@ -979,7 +979,7 @@ uint64_t R_CaptureModelSubmitRuns(const R_CaptureVertexRun *runs, uint32_t run_c
             ref = first;
             ref_record = runs[0].matrix;
         }
-        R_NativeInterpFactor factors[2];
+        R_InterpFactor factors[2];
         attach_frame(&draw, vertices, count, ref, ref_record, factors);
         id = R_RenderSubmitDraw(&draw);
     }
@@ -1172,7 +1172,7 @@ static uint64_t submit_part(const R_CaptureModel *model, uint32_t part, const vo
         } else {
             R_CaptureModelSkin(model, (const float (*)[16])matrices, bone_count, posed);
         }
-        R_NativeDraw draw;
+        R_Draw draw;
         if (R_CaptureModelPartDraw(model, part, (const float (*)[3])posed, &material.tex, material.material, vertices,
                                  indices, &draw)) {
             for (size_t i = 0; shaded && i < model->vertex_count; ++i) {
@@ -1199,7 +1199,7 @@ static uint64_t submit_part(const R_CaptureModel *model, uint32_t part, const vo
             /* the bone of the part's first triangle is the frame the interpolation moves it by */
             const uint32_t first_bone = bone_count > 1 ? model->vertices[indices[0]].bone : 0;
             const uint32_t ref = first_bone < bone_count ? first_bone : 0;
-            R_NativeInterpFactor factors[2];
+            R_InterpFactor factors[2];
             attach_frame(&draw, vertices, model->vertex_count, matrices[ref], (const uint8_t *)bones + (size_t)ref * 64,
                          factors);
             id = R_RenderSubmitDraw(&draw);

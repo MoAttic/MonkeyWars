@@ -11,7 +11,7 @@
 #include <string.h>
 #include "render/r_item_place.h"
 #include "render/r_glyph.h"
-#include "render/native_ui.h"
+#include "render/ui_image.h"
 #include "render/r_font.h"
 extern size_t R_ConsoleMissingGlyphs(int language, char *out, size_t cap); /* render/r_console.h */
 #include "render/r_queue.h"
@@ -380,21 +380,21 @@ static s32 onscrn_spriteAlpha = 255;
    loads and the 8 byte row lines. Look kept: the opacity cut out and the sprite pass opacity. */
 static int onscrn_native_masked(const void *colors, const void *opacity, f32 x0, f32 y0, f32 x1, f32 y1, int width,
                                 int height) {
-    N64cUiImage image;
+    UI_Image image;
     uint8_t *rgba;
     uint32_t words[8];
     int ok;
 
-    if (!n64c_native_ui_part("masked") || colors == 0 || opacity == 0) {
+    if (!UI_ImagesPart("masked") || colors == 0 || opacity == 0) {
         return 0;
     }
-    rgba = n64c_native_ui_compose_masked((const uint8_t *)colors, (const uint8_t *)opacity, width, height);
+    rgba = UI_ImageComposeMasked((const uint8_t *)colors, (const uint8_t *)opacity, width, height);
     if (rgba == 0) {
         return 0;
     }
     memset(&image, 0, sizeof(image));
     image.pixels = rgba;
-    image.pixel_type = N64C_UI_RGBA8;
+    image.pixel_type = UI_PIXEL_RGBA8;
     image.width = width;
     image.height = height;
     image.stride = width;
@@ -412,7 +412,7 @@ static int onscrn_native_masked(const void *colors, const void *opacity, f32 x0,
     image.v0 = 0.0f;
     image.u1 = 1.0f;
     image.v1 = 1.0f;
-    ok = n64c_native_ui_image_packet(&image, words);
+    ok = UI_ImagePacket(&image, words);
     free(rgba);
     if (!ok) {
         return 0;
@@ -648,7 +648,7 @@ void OnScreen_DrawScaledIntensityTexture(void *pTexture, f32 XPos, f32 YPos, int
     uint64_t nativeId = 0;
     /* r_nativeGlyph asks for the mode. With the native menu switch on and no mode asked, a glyph is drawn natively in
        place of the guest's commands (mode 2), so the text of the frame is native like the rest of its UI. */
-    int glyphMode = R_GlyphMode != 0 ? R_GlyphMode : (n64c_native_ui_part("glyph") ? 2 : 0);
+    int glyphMode = R_GlyphMode != 0 ? R_GlyphMode : (UI_ImagesPart("glyph") ? 2 : 0);
 
     if (onscrn_glyphKeyValid) {
         onscrn_glyphKeyValid = 0;

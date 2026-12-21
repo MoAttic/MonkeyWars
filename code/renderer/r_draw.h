@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#ifndef R_NATIVE_H
-#define R_NATIVE_H
+#ifndef R_DRAW_H
+#define R_DRAW_H
 #include "r_public.h"
 #ifdef __cplusplus
 extern "C" {
@@ -52,7 +52,7 @@ typedef struct {
     uint32_t kind;
     uint8_t moved;
     uint8_t snapped;
-} R_NativeInterpFactor;
+} R_InterpFactor;
 
 /* One mesh draw, borrowed by the caller until it is submitted. Matrices are column major (OpenGL). Clip depth is what
  * the interpreter's own draws write, so native and guest draws depth test against each other in the guest surface.
@@ -86,11 +86,11 @@ typedef struct {
     /* A lit draw of the first person weapon: it is shaded by every light, with its own highlight. */
     bool weapon_pass;
     /* A draw between the first person weapon's begin and end tags, lit or not. A weapon draw keeps its place at the
-     * right hand edge of the picture on any surface shape (R_NativeWeaponAnchor) instead of sliding toward the middle. */
+     * right hand edge of the picture on any surface shape (R_WeaponAnchor) instead of sliding toward the middle. */
     bool weapon;
     /* A depth clear marker, not a mesh: the next draw's pass clears the depth buffer and keeps the colour (the game filled
      * the depth image mid frame, before the first person weapon or the next split screen panel). Every other field is
-     * ignored. A marker with no draw after it clears nothing. Make one with R_NativeDrawDepthClear. */
+     * ignored. A marker with no draw after it clears nothing. Make one with R_DrawDepthClear. */
     bool depth_clear;
     /* Viewport and scissor in a design space of ref_width x ref_height with the origin at the top left, scaled to the
      * target surface at draw time. With ref_width 0 they are in surface pixels. A disabled viewport covers the
@@ -122,44 +122,44 @@ typedef struct {
     /* The engine tracked factors of the model and projection matrices, newest first: the matrix is the first factor times
      * the second and so on (row vector order, as the guest multiplies). Counts of zero mean the matrices are fixed for
      * the frame. Set only when some factor moves. The model and projection above are the current tick's product. */
-    const R_NativeInterpFactor *model_factors;
+    const R_InterpFactor *model_factors;
     size_t model_factor_count;
-    const R_NativeInterpFactor *projection_factors;
+    const R_InterpFactor *projection_factors;
     size_t projection_factor_count;
-} R_NativeDraw;
+} R_Draw;
 
 /* Identity matrices, no mesh, no fog, whole surface. */
-void R_NativeDrawInit(R_NativeDraw *draw);
-bool R_ValidateNativeDraw(const R_NativeDraw *draw);
-/* Deep copy into one block. Free with R_NativeDrawFree. NULL when the draw is invalid or memory ran out. */
-R_NativeDraw *R_NativeDrawClone(const R_NativeDraw *draw);
-/* The bytes R_NativeDrawClone takes for a draw, a multiple of 16, or 0 when the draw cannot be cloned. */
-size_t R_NativeDrawCloneBytes(const R_NativeDraw *draw);
-/* R_NativeDrawClone into memory the caller owns: at least R_NativeDrawCloneBytes bytes, aligned to 16. The result is the
- * memory itself and is never freed with R_NativeDrawFree. NULL when the draw is invalid. */
-R_NativeDraw *R_NativeDrawCloneInto(void *memory, const R_NativeDraw *draw);
-void R_NativeDrawFree(R_NativeDraw *draw);
-/* An owned depth clear marker (see R_NativeDraw.depth_clear), freed with R_NativeDrawFree. NULL when memory ran out. */
-R_NativeDraw *R_NativeDrawDepthClear(void);
+void R_DrawInit(R_Draw *draw);
+bool R_ValidateDraw(const R_Draw *draw);
+/* Deep copy into one block. Free with R_DrawFree. NULL when the draw is invalid or memory ran out. */
+R_Draw *R_DrawClone(const R_Draw *draw);
+/* The bytes R_DrawClone takes for a draw, a multiple of 16, or 0 when the draw cannot be cloned. */
+size_t R_DrawCloneBytes(const R_Draw *draw);
+/* R_DrawClone into memory the caller owns: at least R_DrawCloneBytes bytes, aligned to 16. The result is the
+ * memory itself and is never freed with R_DrawFree. NULL when the draw is invalid. */
+R_Draw *R_DrawCloneInto(void *memory, const R_Draw *draw);
+void R_DrawFree(R_Draw *draw);
+/* An owned depth clear marker (see R_Draw.depth_clear), freed with R_DrawFree. NULL when memory ran out. */
+R_Draw *R_DrawDepthClear(void);
 
 /* Column major 4x4 helpers: out = a * b. out may alias neither input. */
 void R_MatrixMultiply(float out[16], const float a[16], const float b[16]);
 void R_MatrixIdentity(float out[16]);
 
 /* True for a perspective projection, also when it is P * V: any of the column major elements 3, 7 and 11 is nonzero. */
-bool R_NativeIsPerspective(const float projection[16]);
+bool R_IsPerspective(const float projection[16]);
 /* The aspect the draw's matrices were authored for: its design viewport, else its design surface, else 4:3. */
-float R_NativeReferenceAspect(const R_NativeDraw *draw);
+float R_ReferenceAspect(const R_Draw *draw);
 /* Writes the matrix that makes a perspective projection authored for ref_aspect draw with square pixels in a viewport of
  * vp_aspect (width over height). Hor+ scales clip x by ref/vp when vp is wider. Vert+ scales clip y by vp/ref when it is
  * taller. There is no cap. Writes identity and returns false for a non perspective projection or a bad aspect. */
-bool R_NativeAspectCorrection(float out[16], const float projection[16], float ref_aspect, float vp_aspect);
+bool R_AspectCorrection(float out[16], const float projection[16], float ref_aspect, float vp_aspect);
 /* The same correction for the first person weapon, anchored to the hand: Hor+ scales clip x by ref/vp about the right edge
  * of the picture (clip x of 1), so the gun keeps its distance from the right edge in square world pixels and never drifts
  * toward the middle as the picture widens. Vert+ scales clip y by vp/ref about the bottom edge. The weapon lens never takes
  * the field of view setting, so the placement holds for every setting. Writes identity and returns false for a non
  * perspective projection or a bad aspect. */
-bool R_NativeWeaponAnchor(float out[16], const float projection[16], float ref_aspect, float vp_aspect);
+bool R_WeaponAnchor(float out[16], const float projection[16], float ref_aspect, float vp_aspect);
 
 /* A textured or flat 2D quad for UI and fonts, in design pixels (origin top left, y down). Source is in texels
  * of the material's texture and ignored when it has none. */
@@ -171,13 +171,13 @@ typedef struct {
 /* Builds an owned draw of count quads in the design space ref_width x ref_height under one material. Depth is
  * off in the draw's own state, so the material should be registered with depth_test false. Later quads cover earlier
  * ones. scissor, when enabled, is in the same design pixels. NULL when invalid. */
-R_NativeDraw *R_NativeDrawFromQuads(const R_Quad *quads, size_t count, R_MaterialHandle material,
+R_Draw *R_DrawFromQuads(const R_Quad *quads, size_t count, R_MaterialHandle material,
                                     float ref_width, float ref_height, const R_Scissor *scissor);
-/* The bytes R_NativeDrawFromQuadsInto takes for count quads, a multiple of 16, or 0 for a count that cannot be built. */
-size_t R_NativeDrawQuadsBytes(size_t count);
-/* R_NativeDrawFromQuads into memory the caller owns: at least R_NativeDrawQuadsBytes(count) bytes, aligned to 16. The
- * result is the memory itself and is never freed with R_NativeDrawFree. NULL when invalid. */
-R_NativeDraw *R_NativeDrawFromQuadsInto(void *memory, const R_Quad *quads, size_t count, R_MaterialHandle material,
+/* The bytes R_DrawFromQuadsInto takes for count quads, a multiple of 16, or 0 for a count that cannot be built. */
+size_t R_DrawQuadsBytes(size_t count);
+/* R_DrawFromQuads into memory the caller owns: at least R_DrawQuadsBytes(count) bytes, aligned to 16. The
+ * result is the memory itself and is never freed with R_DrawFree. NULL when invalid. */
+R_Draw *R_DrawFromQuadsInto(void *memory, const R_Quad *quads, size_t count, R_MaterialHandle material,
                                         float ref_width, float ref_height, const R_Scissor *scissor);
 /* Native draws as passes of a renderer command list, for the GPU backend (Sys_Render). Each draw becomes one pass with
  * its own matrices (model, view and projection folded into one, with depth moved from GL clip to GPU clip), viewport,
@@ -191,7 +191,7 @@ typedef struct {
     R_DrawState *states;
     size_t capacity;
     const R_LightSet *lights; /* the frame's lights for lit draws, borrowed until the list is drawn */
-    /* Normals the build derived for world_lit draws. They live until the next R_NativeBuildSetLights (one per frame) or
+    /* Normals the build derived for world_lit draws. They live until the next R_BuildSetLights (one per frame) or
      * the release, so the passes of the frame can point into them. */
     float (**normal_blocks)[3];
     size_t normal_block_count, normal_block_capacity;
@@ -204,25 +204,25 @@ typedef struct {
     uint64_t epoch;
     size_t first_new;   /* when table_changed: the textures before this index are the previous table's, unchanged */
     bool table_ready;
-    bool table_changed; /* the last build made a new table: hand R_NativeBuildResources to Sys_UpdateRenderResources
+    bool table_changed; /* the last build made a new table: hand R_BuildResources to Sys_UpdateRenderResources
                            with first_new, so only the new textures upload */
     /* Sys_SetRenderResources checks a whole mesh, so the resource mesh carries one placeholder triangle. */
     R_Vertex placeholder_vertices[3];
     uint32_t placeholder_indices[3];
     R_Material placeholder_material;
     R_Batch placeholder_batch;
-} R_NativeBuild;
-void R_NativeBuildRelease(R_NativeBuild *build);
+} R_Build;
+void R_BuildRelease(R_Build *build);
 /* Sets the frame's lights. A lit draw is refused while none are set. Pass NULL to clear them. */
-void R_NativeBuildSetLights(R_NativeBuild *build, const R_LightSet *lights);
+void R_BuildSetLights(R_Build *build, const R_LightSet *lights);
 /* Appends one pass per draw to the list, which must hold no mesh. The first pass of an empty list clears colour and
  * depth to clear when it is given. A draw the backend cannot make yet (the guest's own matrices, dynamic lights) or an
  * invalid draw refuses the whole call and leaves the list as it was. The draws are borrowed until the list is drawn. */
-bool R_NativeBuildPasses(R_CommandList *list, R_NativeBuild *build, const R_NativeDraw *const *draws, size_t count,
+bool R_BuildPasses(R_CommandList *list, R_Build *build, const R_Draw *const *draws, size_t count,
                          uint32_t target_width, uint32_t target_height, const float clear[4],
                          uint32_t texture_filter /* R_TextureFilterMode */);
 /* The texture table as the mesh Sys_SetRenderResources takes: the table and a placeholder triangle that draws nothing. */
-R_Mesh R_NativeBuildResources(R_NativeBuild *build);
+R_Mesh R_BuildResources(R_Build *build);
 #ifdef __cplusplus
 }
 #endif

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Screen 25, the Quickmatch notice, as a declarative screen of the game mod. It names a panel and its lines and nothing
- * about how they are drawn: the engine (shim/render/native_ui.h) solves and submits whatever tree a screen hands it. The
+ * about how they are drawn: the engine (shim/render/ui_image.h) solves and submits whatever tree a screen hands it. The
  * panel is the Main Menu's width, 156 design units. The text keys resolve to the cartridge's own strings through the
  * host's text lookup. */
 #ifndef MWUI_SCREEN_NOTICE_H

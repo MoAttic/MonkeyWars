@@ -22,7 +22,7 @@ extern "C" {
 enum { R_EDGE_LEFT = 1, R_EDGE_RIGHT = 2, R_EDGE_TOP = 3, R_EDGE_BOTTOM = 4 };
 /* The menu archive texture ids of the front end's rock art and its inset (both CI8 image widgets). */
 enum { R_MENU_ART_ROCK_IMAGE = 1, R_MENU_ART_INSET_IMAGE = 7 };
-/* The edges of a menu image that fade to black (render/native_ui.h): the Machine Console Frame's rails. */
+/* The edges of a menu image that fade to black (render/ui_image.h): the Machine Console Frame's rails. */
 enum { R_FADE_LEFT = 1, R_FADE_RIGHT = 2, R_FADE_TOP = 4, R_FADE_BOTTOM = 8 };
 
 void R_MarkHudBegin(int anchor, const void *root, const void *cursor, int viewport_count);

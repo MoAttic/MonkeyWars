@@ -10,7 +10,7 @@
 #include "render/r_present.h"
 #include "render/r_render.h"
 #include "renderer/r_interp.h"
-#include "renderer/r_native.h"
+#include "renderer/r_draw.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -60,8 +60,8 @@ static void translation(float m[16], float x) {
     m[12] = x;
 }
 
-static R_NativeInterpFactor factor(float x0, float x1) {
-    R_NativeInterpFactor f;
+static R_InterpFactor factor(float x0, float x1) {
+    R_InterpFactor f;
     memset(&f, 0, sizeof f);
     translation(f.prev, x0);
     translation(f.curr, x1);
@@ -70,13 +70,13 @@ static R_NativeInterpFactor factor(float x0, float x1) {
     return f;
 }
 
-static uint64_t store_draw(R_MaterialHandle material, const R_NativeInterpFactor *f) {
+static uint64_t store_draw(R_MaterialHandle material, const R_InterpFactor *f) {
     static const R_Vertex verts[3] = {{{-0.5f, -0.5f, 0.0f}, {1, 1, 1, 1}, {0, 0}},
                                       {{0.5f, -0.5f, 0.0f}, {1, 1, 1, 1}, {1, 0}},
                                       {{0.0f, 0.5f, 0.0f}, {1, 1, 1, 1}, {0, 1}}};
     static const uint32_t indices[3] = {0, 1, 2};
-    R_NativeDraw draw;
-    R_NativeDrawInit(&draw);
+    R_Draw draw;
+    R_DrawInit(&draw);
     draw.vertices = verts;
     draw.vertex_count = 3;
     draw.indices = indices;
@@ -123,7 +123,7 @@ int main(void) {
     const R_MaterialHandle material = R_RegisterMaterial(&def);
 
     /* The last gliding tick, then the game draws nothing more: every refresh replays it. */
-    const R_NativeInterpFactor glide = factor(0.0f, 8.0f);
+    const R_InterpFactor glide = factor(0.0f, 8.0f);
     const uint64_t world = store_draw(material, &glide);
     check(run_group(interp, world, 0x1000) == 3, "the gameplay frame is kept");
     check(replay(interp, 0x1000, 0.5f), "the kept frame replays");
@@ -152,7 +152,7 @@ int main(void) {
     check(stable, "the end of the tick is the same picture on every refresh");
 
     /* The pause page over a frozen world is drawn to the other colour image and does not glide. */
-    const R_NativeInterpFactor still = factor(3.0f, 3.0f);
+    const R_InterpFactor still = factor(3.0f, 3.0f);
     const uint64_t page = store_draw(material, &still);
     check(run_group(interp, page, 0x2000) == 1, "the pause page does not glide, so it is not kept");
     int mismatched = 0;
@@ -162,7 +162,7 @@ int main(void) {
     check(R_FrameInterpSelect(interp, 0x2000, 0) == 0, "the pause page has no frame to glide");
 
     /* The page begins to glide (a moving preview): the new frame stands alone and replays from its own ticks. */
-    const R_NativeInterpFactor breathe = factor(3.0f, 4.0f);
+    const R_InterpFactor breathe = factor(3.0f, 4.0f);
     const uint64_t bay = store_draw(material, &breathe);
     check(run_group(interp, bay, 0x2000) == 3, "a gliding pause page is kept");
     check(replay(interp, 0x2000, 0.5f) && fabsf(fake.matrix[12] - 3.5f) < 1e-3f,
@@ -172,9 +172,9 @@ int main(void) {
     R_FrameInterpClose(interp);
     R_PresentClose(present);
     if (failures) {
-        fprintf(stderr, "native_pause: %d failures\n", failures);
+        fprintf(stderr, "r_pause: %d failures\n", failures);
         return EXIT_FAILURE;
     }
-    printf("native_pause: ok\n");
+    printf("r_pause: ok\n");
     return EXIT_SUCCESS;
 }

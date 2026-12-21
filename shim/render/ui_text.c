@@ -231,7 +231,7 @@ bool UI_TextEmit(UI_Text *text, const char *line, UI_TextBox box, int align, con
             memcpy(q->color, color, sizeof q->color);
         }
         if (count) {
-            R_NativeDraw *draw = R_NativeDrawFromQuads(quads, count, text->glyph[code], target_w, target_h, NULL);
+            R_Draw *draw = R_DrawFromQuads(quads, count, text->glyph[code], target_w, target_h, NULL);
             if (draw)
                 ok = sink(user, draw); /* a draw the renderer refuses is left out, not the line */
         }

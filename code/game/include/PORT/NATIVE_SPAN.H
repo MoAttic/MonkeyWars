@@ -3,7 +3,7 @@
 /* The placement spans the game submits to the native renderer (render/r_queue.h): a HUD element's anchor, a view
    border, a split screen panel with its span, a menu zoom section with its factor. Each goes to the native submission
    queue at the place of the display list cursor, and nothing is written into the list. They are submitted only while a
-   reader wants them (the native menu switch or the native shadow, n64c_native_spans_wanted).
+   reader wants them (the native menu switch or the native shadow, UI_SpansWanted).
 
    Including files need Gfx and g_displayListCursor, as HUD_ANCHOR.H does. */
 #if __SIZEOF_POINTER__ > 4
@@ -12,7 +12,7 @@
 #include "render/r_item_place.h"
 #include "render/r_queue.h"
 
-extern _Bool n64c_native_spans_wanted(void);
+extern _Bool UI_SpansWanted(void);
 
 /* The host address of the next command slot of the list being built: where a native submission belongs. */
 #define NATIVE_LIST_CURSOR() ((const void *)GUEST_GET(g_displayListCursor, Gfx *))
@@ -20,7 +20,7 @@ extern _Bool n64c_native_spans_wanted(void);
 /* A macro and not a function so it reads the includer's own g_displayListCursor where it is used. */
 #define Native_SpanTag(kind_, data_)                                                                                  \
     do {                                                                                                              \
-        if (n64c_native_spans_wanted()) {                                                                             \
+        if (UI_SpansWanted()) {                                                                             \
             R_QueueSpan(NATIVE_LIST_CURSOR(), (kind_), (data_));                                           \
         }                                                                                                             \
     } while (0)
@@ -44,17 +44,17 @@ static inline unsigned Native_SpanFixed(float factor) {
 }
 
 /* A colour fill the renderer draws natively at this place in the list (R_QueueFill), for a fill the game would
-   write as a set fill colour and a fill rectangle. n64c_native_fill_wanted says whether the edges fit the native screen
+   write as a set fill colour and a fill rectangle. UI_FillWanted says whether the edges fit the native screen
    and the native menu switch is on. The edges are the ones the guest's fill rectangle takes. */
-extern _Bool n64c_native_fill_wanted(int left, int top, int right, int bottom);
+extern _Bool UI_FillWanted(int left, int top, int right, int bottom);
 #define NATIVE_FILL_RECT(r_, g_, b_, a_, left_, top_, right_, bottom_)                                                \
     R_QueueFill(NATIVE_LIST_CURSOR(), (r_), (g_), (b_), (a_), (left_), (top_), (right_), (bottom_))
-extern _Bool n64c_native_ui_part(const char *name);
+extern _Bool UI_ImagesPart(const char *name);
 /* A fill the game writes with an alpha of 0 (a view's edge mask in a blended pass): it changes no pixel, so with the native
    menu switch on it is not written at all. guest_ is the fill's own statement. */
 #define NATIVE_FILL_INVISIBLE(guest_)                                                                                 \
     do {                                                                                                              \
-        if (!n64c_native_ui_part("fill")) {                                                                           \
+        if (!UI_ImagesPart("fill")) {                                                                           \
             guest_;                                                                                                   \
         }                                                                                                             \
     } while (0)
@@ -63,7 +63,7 @@ extern _Bool n64c_native_ui_part(const char *name);
 #define NATIVE_FILL_BLACK_INCLUSIVE(x0_, y0_, x1_, y1_, guest_)                                                       \
     do {                                                                                                              \
         int nativeL_ = (int)(x0_), nativeT_ = (int)(y0_), nativeR_ = (int)(x1_) + 1, nativeB_ = (int)(y1_) + 1;       \
-        if (n64c_native_fill_wanted(nativeL_, nativeT_, nativeR_, nativeB_)) {                                        \
+        if (UI_FillWanted(nativeL_, nativeT_, nativeR_, nativeB_)) {                                        \
             NATIVE_FILL_RECT(0, 0, 0, 255, nativeL_, nativeT_, nativeR_, nativeB_);                                   \
         } else {                                                                                                      \
             guest_;                                                                                                   \

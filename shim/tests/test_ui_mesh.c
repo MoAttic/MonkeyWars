@@ -50,7 +50,7 @@ typedef struct {
     int refuse_after;
 } Taken;
 
-static bool take(void *user, R_NativeDraw *draw) {
+static bool take(void *user, R_Draw *draw) {
     Taken *t = user;
     t->draws++;
     t->vertices += (int)draw->vertex_count;
@@ -62,7 +62,7 @@ static bool take(void *user, R_NativeDraw *draw) {
         if (y < t->min_y) t->min_y = y;
         if (y > t->max_y) t->max_y = y;
     }
-    R_NativeDrawFree(draw);
+    R_DrawFree(draw);
     return t->refuse_after < 0 || t->draws <= t->refuse_after;
 }
 

@@ -31,7 +31,7 @@
 #include "ui/ui_menu.h"
 #include "render/r_model_capture.h"
 #include "render/r_sources.h"
-#include "render/native_ui_filter.h"
+#include "render/ui_filter.h"
 #include "../core/n64c_memory.h"
 #include "../core/pack_cart.h"
 #include "../core/boot_system.h"
@@ -990,7 +990,7 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
     n64c_boot_frame_presentation(&options.presentation);
     n64c_boot_frame_advanced_video(&options.advanced_video);
     n64c_brightness_commit(options.brightness);
-    n64c_ui_filter_set(options.ui_smooth);
+    UI_FilterSet(options.ui_smooth);
     n64c_boot_frame_options(&options);
     {
         static const char *const modes[]={"windowed","borderless","fullscreen"};

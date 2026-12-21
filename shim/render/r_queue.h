@@ -28,7 +28,7 @@ void R_QueueFill(const void *at, uint32_t r, uint32_t g, uint32_t b, uint32_t a,
 void R_QueueDraw(const void *at, uint64_t id);
 /* A textured rectangle, as the four packed parts of n64c_dl_texrect_pack. */
 void R_QueueTexrect(const void *at, const uint64_t part[4]);
-/* A textured rectangle, as the w0, w1 pairs n64c_native_ui_image_packet writes. */
+/* A textured rectangle, as the w0, w1 pairs UI_ImagePacket writes. */
 void R_QueueTexrectWords(const void *at, const uint32_t words[8]);
 /* A placement span (n64c_dl_span_w0 and n64c_dl_span_w1 of the kind and its data). */
 void R_QueueSpan(const void *at, uint32_t kind, uint32_t data);

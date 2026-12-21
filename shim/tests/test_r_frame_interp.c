@@ -78,8 +78,8 @@ static void translation(float m[16], float x, float y) {
     m[13] = y;
 }
 
-static R_NativeInterpFactor moving(float x0, float x1, uint32_t kind) {
-    R_NativeInterpFactor f;
+static R_InterpFactor moving(float x0, float x1, uint32_t kind) {
+    R_InterpFactor f;
     memset(&f, 0, sizeof f);
     translation(f.prev, x0, 0.0f);
     translation(f.curr, x1, 0.0f);
@@ -88,8 +88,8 @@ static R_NativeInterpFactor moving(float x0, float x1, uint32_t kind) {
     return f;
 }
 
-static R_NativeInterpFactor fixed(float y) {
-    R_NativeInterpFactor f;
+static R_InterpFactor fixed(float y) {
+    R_InterpFactor f;
     memset(&f, 0, sizeof f);
     translation(f.prev, 0.0f, y);
     translation(f.curr, 0.0f, y);
@@ -97,14 +97,14 @@ static R_NativeInterpFactor fixed(float y) {
 }
 
 /* Stores a triangle draw whose model is the product of the factors at the current tick. */
-static uint64_t store_draw(R_MaterialHandle material, const R_NativeInterpFactor *factors, size_t count, float cur_x,
+static uint64_t store_draw(R_MaterialHandle material, const R_InterpFactor *factors, size_t count, float cur_x,
                            float cur_y) {
     static const R_Vertex verts[3] = {{{-0.5f, -0.5f, 0.0f}, {1, 1, 1, 1}, {0, 0}},
                                       {{0.5f, -0.5f, 0.0f}, {1, 1, 1, 1}, {1, 0}},
                                       {{0.0f, 0.5f, 0.0f}, {1, 1, 1, 1}, {0, 1}}};
     static const uint32_t indices[3] = {0, 1, 2};
-    R_NativeDraw draw;
-    R_NativeDrawInit(&draw);
+    R_Draw draw;
+    R_DrawInit(&draw);
     draw.vertices = verts;
     draw.vertex_count = 3;
     draw.indices = indices;
@@ -148,10 +148,10 @@ int main(void) {
     const R_MaterialHandle material = R_RegisterMaterial(&def);
 
     /* The stored draw keeps its factors. */
-    const R_NativeInterpFactor one = moving(0.0f, 10.0f, R_INTERP_SIMPLE);
+    const R_InterpFactor one = moving(0.0f, 10.0f, R_INTERP_SIMPLE);
     const uint64_t id = store_draw(material, &one, 1, 10.0f, 0.0f);
     check(id != 0, "store a draw with a moving matrix");
-    const R_NativeDraw *held = R_RenderDrawAcquire(id);
+    const R_Draw *held = R_RenderDrawAcquire(id);
     check(held && held->model_factor_count == 1 && held->model_factors && near_to(held->model_factors[0].curr[12], 10.0f),
           "the store keeps the factors of a draw");
     if (held)
@@ -214,7 +214,7 @@ int main(void) {
           "a pause keeps the frame and shows the same picture");
 
     /* A newer group of the image replaces the frame. */
-    const R_NativeInterpFactor next = moving(10.0f, 30.0f, R_INTERP_SIMPLE);
+    const R_InterpFactor next = moving(10.0f, 30.0f, R_INTERP_SIMPLE);
     const uint64_t id2 = store_draw(material, &next, 1, 30.0f, 0.0f);
     check(run_group(interp, id2, 0x1000) == 3, "the next group is kept");
     const uint64_t serial2 = R_FrameInterpSelect(interp, 0x1000, 0);
@@ -224,7 +224,7 @@ int main(void) {
 
     /* A model made of several matrices is the product of the factors at alpha, never the blend of the products. */
     {
-        const R_NativeInterpFactor chain[2] = {moving(0.0f, 10.0f, R_INTERP_SIMPLE), fixed(4.0f)};
+        const R_InterpFactor chain[2] = {moving(0.0f, 10.0f, R_INTERP_SIMPLE), fixed(4.0f)};
         const uint64_t chain_id = store_draw(material, chain, 2, 10.0f, 4.0f);
         check(run_group(interp, chain_id, 0x3000) == 3, "a chain of factors is kept");
         R_FrameInterpSelect(interp, 0x3000, 0);
@@ -235,7 +235,7 @@ int main(void) {
     /* The camera filter: a frame with no moving 3D camera is not shown as a sequence. */
     {
         check(R_FrameInterpSelect(interp, 0x1000, 1) == 0, "an object only frame is not a camera sequence");
-        const R_NativeInterpFactor cam = moving(0.0f, 8.0f, R_INTERP_CAMERA_PROJ);
+        const R_InterpFactor cam = moving(0.0f, 8.0f, R_INTERP_CAMERA_PROJ);
         const uint64_t cam_id = store_draw(material, &cam, 1, 8.0f, 0.0f);
         check(run_group(interp, cam_id, 0x4000) == 3, "a camera frame is kept");
         check(R_FrameInterpSelect(interp, 0x4000, 1) != 0, "a moving camera frame is a camera sequence");
@@ -258,11 +258,11 @@ int main(void) {
         const uintptr_t cmd[2] = {0, (uintptr_t)&operand};
         R_FrameInterpGroupBegin(interp);
         R_FrameInterpMatrixBound(interp, cmd, 0x1234);
-        R_NativeInterpFactor sample;
+        R_InterpFactor sample;
         check(R_FrameInterpMatrixSample(interp, &operand, &sample) && !sample.moved && sample.snapped,
               "a cut owner's sample is snapped and does not move");
         check(near_to(sample.prev[12], sample.curr[12]), "a snapped sample has no previous pose to smear from");
-        const R_NativeInterpFactor still = fixed(0.0f);
+        const R_InterpFactor still = fixed(0.0f);
         const uint64_t still_id = store_draw(material, &still, 1, 0.0f, 0.0f);
         check(run_group(interp, still_id, 0x1000) == 1, "a frame with no moving matrix is not kept");
         check(R_FrameInterpSelect(interp, 0x1000, 0) == 0, "its image keeps no older frame to glide from");

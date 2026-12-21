@@ -2,7 +2,7 @@
 #ifndef UI_MESH_H
 #define UI_MESH_H
 
-#include "renderer/r_native.h"
+#include "renderer/r_draw.h"
 #include "ui/mwui_menu.h"
 #include <stdbool.h>
 
@@ -19,7 +19,7 @@ extern "C" {
 typedef R_MaterialHandle (*UI_SkinMaterial)(void *user, MwuiSkin skin, int *width, int *height);
 
 /* Hands the sink each owned draw (it takes ownership, true when it did). The cells are in the target's pixels. */
-typedef bool (*UI_Sink)(void *user, R_NativeDraw *draw);
+typedef bool (*UI_Sink)(void *user, R_Draw *draw);
 
 /* Emits every skinned box of the tree in tree order. A skin whose material is none is left out and counted in
  * *skipped when that is not NULL, never drawn from another skin. The focused button wears the focus skin. Returns false

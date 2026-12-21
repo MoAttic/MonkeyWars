@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The native UI placement (render/native_ui_place.h) on 4:3, 16:9, 20:9 and 21:9 targets and at sizes from a postage
+// The native UI placement (render/ui_place.h) on 4:3, 16:9, 20:9 and 21:9 targets and at sizes from a postage
 // stamp to 100 thousand pixels wide: the same layout scaled, with no size cap anywhere.
-#include "../render/native_ui_place.h"
+#include "../render/ui_place.h"
 
 #include <cmath>
 #include <cstdio>
@@ -360,7 +360,7 @@ void test_4p_divider()
     for (const float image : {480.0f, 320.0f})
     for (const Target& t : targets) {
         char what[160];
-        const float native_px = t.w / image, half = image / 2.0f, rows = image * 0.75f / 2.0f;
+        const float px_per_unit = t.w / image, half = image / 2.0f, rows = image * 0.75f / 2.0f;
         // player 1, the top left view: x 0, half the image wide, the top half of its rows
         R_ListPlace p1 = {};
         p1.panel_slot = 0;
@@ -374,13 +374,13 @@ void test_4p_divider()
         std::snprintf(what, sizeof what, "%s on %.0f: player 1's right border places", t.name, image);
         check(right_placed, what);
         const bool spread = t.w / t.h > 4.0f / 3.0f + 1e-3f;
-        const float overhang = spread ? 0.0f : native_px;
+        const float overhang = spread ? 0.0f : px_per_unit;
         std::snprintf(what, sizeof what, "%s: player 1's right border ends on the divider (%.2f of %.2f)", t.name, right[2],
                       t.w / 2.0f + overhang);
         check(right_placed && std::fabs(right[2] - (t.w / 2.0f + overhang)) <= 0.5f, what);
         std::snprintf(what, sizeof what, "%s: player 1's right border is a line against the divider (%.2f to %.2f)", t.name,
                       right[0], right[2]);
-        check(right_placed && right[0] < right[2] && t.w / 2.0f - right[0] <= 2.0f * native_px + 1.0f, what);
+        check(right_placed && right[0] < right[2] && t.w / 2.0f - right[0] <= 2.0f * px_per_unit + 1.0f, what);
         // player 2, the top right view: x half, half the image wide
         R_ListPlace p2 = p1;
         p2.panel_slot = 1;
@@ -391,7 +391,7 @@ void test_4p_divider()
         const bool left_placed = R::UiItemPlace(&p2, true, t.w, t.h, left, nullptr);
         std::snprintf(what, sizeof what, "%s: player 2's left border starts on the divider (%.2f of %.2f)", t.name, left[0],
                       t.w / 2.0f);
-        check(left_placed && std::fabs(left[0] - t.w / 2.0f) <= 0.5f && left[2] - left[0] <= 2.0f * native_px + 1.0f, what);
+        check(left_placed && std::fabs(left[0] - t.w / 2.0f) <= 0.5f && left[2] - left[0] <= 2.0f * px_per_unit + 1.0f, what);
     }
 }
 

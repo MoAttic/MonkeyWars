@@ -1487,13 +1487,13 @@ static struct {
 } s_bindings;
 
 #if __SIZEOF_POINTER__ > 4
-void native_ui_bind_cap_set(const void *widget, const SteelCap *cap);
-void native_ui_bind_cap_clear(void);
-void native_ui_bind_focus_set(const void *widget, int focused, int extend);
+void UI_BindCapSet(const void *widget, const SteelCap *cap);
+void UI_BindCapClear(void);
+void UI_BindFocusSet(const void *widget, int focused, int extend);
 #else
-static void native_ui_bind_cap_set(const void *widget, const SteelCap *cap) { (void)widget; (void)cap; }
-static void native_ui_bind_cap_clear(void) {}
-static void native_ui_bind_focus_set(const void *widget, int focused, int extend)
+static void UI_BindCapSet(const void *widget, const SteelCap *cap) { (void)widget; (void)cap; }
+static void UI_BindCapClear(void) {}
+static void UI_BindFocusSet(const void *widget, int focused, int extend)
 {
     (void)widget;
     (void)focused;
@@ -1991,9 +1991,9 @@ static void bindings_draw(OptLive *live)
             /* The hovered bound cell gives its right edge to the [X], and its words or cap keep the rest. */
             const int marked = clear_mark && i == marked_row && col == s_bindings.hover_col;
             bindings_cell(cell, text, cell_x, marked ? cell_w - s_bindings.clear_w : cell_w);
-            native_ui_bind_cap_set(cell, s_bindings.cap_ok[i][col] && !is_cap_cell
+            UI_BindCapSet(cell, s_bindings.cap_ok[i][col] && !is_cap_cell
                                         ? &s_bindings.caps[i][col] : NULL);
-            native_ui_bind_focus_set(cell, i == focus_row && col == focused_col, marked ? s_bindings.clear_w : 0);
+            UI_BindFocusSet(cell, i == focus_row && col == focused_col, marked ? s_bindings.clear_w : 0);
             if (marked) {
                 int x = 0, y = 0;
                 bindings_offset_in(&cell->node, opt_parent(&clear_mark->node), &x, &y);
@@ -3137,7 +3137,7 @@ static int bindings_hook_back(OptLive *live)
 static void bindings_hook_destroy(OptLive *live)
 {
     (void)live;
-    native_ui_bind_cap_clear(); /* cells are torn down here; keep caps intact through the close animation */
+    UI_BindCapClear(); /* cells are torn down here; keep caps intact through the close animation */
     if (s_bindings.capturing) In_NativeBindingMenuCancel();
     In_NativeBindingMenuView(false);
     In_NativeControlPulse(0);

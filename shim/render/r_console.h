@@ -2,7 +2,7 @@
 #ifndef R_CONSOLE_H
 #define R_CONSOLE_H
 
-#include "renderer/r_native.h"
+#include "renderer/r_draw.h"
 #include <stdbool.h>
 #include <stddef.h>
 
@@ -104,7 +104,7 @@ void R_ConsoleClose(R_Console *console);
 
 /* Hands the sink each owned draw of the console (it takes ownership, true when it did) for a frame target_w by target_h
  * at wall clock time now (seconds). Nothing while the console is closed and slid away. False when the sink refused. */
-typedef bool (*R_ConsoleSink)(void *user, R_NativeDraw *draw);
+typedef bool (*R_ConsoleSink)(void *user, R_Draw *draw);
 bool R_ConsoleEmit(R_Console *console, float target_w, float target_h, double now,
                               R_ConsoleSink sink, void *user);
 

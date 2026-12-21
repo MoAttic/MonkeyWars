@@ -119,7 +119,7 @@ bool n64c_advanced_video_validate(const AdvancedVideoSettings *requested, char *
 }
 void n64c_advanced_video_commit(const AdvancedVideoSettings *settings) { (void)settings; }
 void n64c_player_fov_commit(const int fov[MWUI_PLAYER_SLOTS]) { (void)fov; }
-void n64c_ui_filter_set(int mode) { (void)mode; }
+void UI_FilterSet(int mode) { (void)mode; }
 void n64c_brightness_commit(int brightness)
 {
     (void)brightness;

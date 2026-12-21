@@ -2,7 +2,7 @@
 /* The host overlay text the game draws in its own list (render/r_overlay_text.h): set, read, replace and clear,
  * a text of any length, and the switch that says the game draws it. */
 #include "render/r_overlay_text.h"
-#include "render/native_ui.h"
+#include "render/ui_image.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -54,11 +54,11 @@ int main(void) {
     R_OverlayTextSet("SHOWN", 0, 2);
     R_OverlayTextSet(NULL, 0, 2);
     check(R_OverlayTextGet(buf, sizeof buf, NULL, NULL) == 0, "a null text takes the overlay away");
-    n64c_native_ui_set_enabled(false);
+    UI_ImagesSetEnabled(false);
     check(!R_OverlayTextWanted(), "the game draws no overlay with the native switch off");
-    n64c_native_ui_set_enabled(true);
+    UI_ImagesSetEnabled(true);
     check(R_OverlayTextWanted(), "and draws it with the switch on");
-    n64c_native_ui_set_enabled(false);
+    UI_ImagesSetEnabled(false);
     if (failures) {
         fprintf(stderr, "r_overlay_text: %d failures\n", failures);
         return EXIT_FAILURE;

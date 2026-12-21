@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "r_overlay_text.h"
-#include "native_ui.h"
+#include "ui_image.h"
 
 #include <pthread.h>
 #include <stdlib.h>
@@ -12,7 +12,7 @@ static size_t g_length;
 static int g_selected = -1;
 static int g_scale = 2;
 
-bool R_OverlayTextWanted(void) { return n64c_native_ui_active(); }
+bool R_OverlayTextWanted(void) { return UI_ImagesActive(); }
 
 void R_OverlayTextSet(const char *text, int selected_line, int max_scale) {
     char *copy = NULL;

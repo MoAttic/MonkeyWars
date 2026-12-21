@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#ifndef N64C_TEST_NATIVE_HOST_FAKE_H
-#define N64C_TEST_NATIVE_HOST_FAKE_H
+#ifndef R_HOST_FAKE_H
+#define R_HOST_FAKE_H
 /* A fake platform for tests of the native host (render/r_host.h) and of the frame loop that runs on it. It stands
  * in for every call the loop makes of the platform: window, events, display, topology, present, capture, lifecycle,
  * audio device and window events, and the picture settings. Every call is counted, what it answers is set through

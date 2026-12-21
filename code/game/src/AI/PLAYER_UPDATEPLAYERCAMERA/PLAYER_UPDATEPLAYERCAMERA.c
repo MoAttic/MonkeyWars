@@ -249,8 +249,8 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
             gDPSetEnvColor(g_displayListCursor++, (r), (g), (b), 250);
 #endif
             for (k = 0; k < 4; k++) {
-                HUD_ANCHOR_BEGIN(HUD_ANCHOR_FLASH_FROM_CENTRE(g_hudSpriteVerticalOffsets[k + 4])); OnScreen_DrawSpriteResource(520, k, y + scaleX * g_hudSpriteVerticalOffsets[k + 4], x + scaleY * g_hudSpriteHorizontalOffsets[k + 4], sx,
-                              scaleY * 1.5f, 1); HUD_ANCHOR_END();
+                HUD_ANCHOR_BEGIN(HUD_ANCHOR_FLASH_FROM_CENTRE(g_hudSpriteVerticalOffsets[k + 4])); OnScreen_DrawSpriteResource(520, k, y + scaleX * g_hudSpriteVerticalOffsets[k + 4], x + scaleY * g_hudSpriteHorizontalOffsets[k + 4], hud_flash_width_scale(sx, kx),
+                              hud_flash_height_scale(sy, ky), 1); HUD_ANCHOR_END();
             }
             player->flashState = 0;
         }
@@ -271,8 +271,8 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
                 gDPSetEnvColor(g_displayListCursor++, (r), (g), (b), (player->flashAlpha));
 #endif
                 for (k = 0; k < 4; k++) {
-                    HUD_ANCHOR_BEGIN(HUD_ANCHOR_FLASH_FROM_CENTRE(g_hudSpriteVerticalOffsets[k + 4])); OnScreen_DrawSpriteResource(520, k, y + scaleX * g_hudSpriteVerticalOffsets[k + 4], x + scaleY * g_hudSpriteHorizontalOffsets[k + 4], sx,
-                                  scaleY * 1.5f, 1); HUD_ANCHOR_END();
+                    HUD_ANCHOR_BEGIN(HUD_ANCHOR_FLASH_FROM_CENTRE(g_hudSpriteVerticalOffsets[k + 4])); OnScreen_DrawSpriteResource(520, k, y + scaleX * g_hudSpriteVerticalOffsets[k + 4], x + scaleY * g_hudSpriteHorizontalOffsets[k + 4], hud_flash_width_scale(sx, kx),
+                              hud_flash_height_scale(sy, ky), 1); HUD_ANCHOR_END();
                 }
             } else {
                 player->flashState = 0;

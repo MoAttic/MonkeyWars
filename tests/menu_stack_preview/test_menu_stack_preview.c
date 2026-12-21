@@ -69,7 +69,11 @@ s32 g_menuModelFillEnabled;
 float g_menuModelFillColor[4];
 unsigned int g_menuPlayerScissorRects[16];
 N64cGuestPtr g_displayListCursor;
-static unsigned scissors;
+static unsigned scissors, surfaces;
+void R_CaptureSurface(unsigned width, unsigned height) {
+    (void)width; (void)height;
+    ++surfaces;
+}
 void R_CaptureScissor(unsigned x, unsigned y, unsigned right, unsigned bottom) {
     (void)x; (void)y; (void)right; (void)bottom;
     ++scissors;
@@ -132,7 +136,7 @@ int main(void)
 {
     build_stack(1);
     DispatchScreenRangeEvent(0, DRAW_EVENT, DRAW_AFTER, NULL, 0);
-    check(model_draws == 2 && scissors >= 2, "the catalogue on top draws its portrait panels");
+    check(model_draws == 2 && scissors >= 2 && surfaces >= 1, "the catalogue on top draws its portrait panels");
 
     build_stack(2);
     DispatchScreenRangeEvent(0, DRAW_EVENT, DRAW_AFTER, NULL, 0);

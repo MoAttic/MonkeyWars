@@ -26,6 +26,7 @@
 #if __SIZEOF_POINTER__ > 4
 #include "renderer/r_interp.h"
 #endif
+extern void R_CaptureSurface(unsigned, unsigned);
 extern void R_CaptureScissor(unsigned, unsigned, unsigned, unsigned);
 extern void R_CaptureViewport(const void *);
 
@@ -212,6 +213,7 @@ void Menu_DrawPauseBayModel(void) {
         s_bay_vp->vtrans[1] = (s16)(g_screenDrawHeight * 2);
         s_bay_vp->vtrans[2] = 0;
         s_bay_vp->vtrans[3] = 0;
+        R_CaptureSurface((unsigned)g_screenDrawWidth, (unsigned)g_screenDrawHeight);
         R_CaptureViewport(s_bay_vp);
         preview->sub190.flags |= PAUSE_BAY_NO_CULL;
         SetN64_ClearDepthRect(0, bay[0], bay[2], bay[1], bay[3], 0);
@@ -224,6 +226,7 @@ void Menu_DrawPauseBayModel(void) {
         cam->position = gameplayPos;
         view->camera = gameplayCamera;
     }
+    R_CaptureSurface((unsigned)SCREEN_WD, (unsigned)SCREEN_HT);
     pause_bay_clip(0, 0, SCREEN_WD - 1, SCREEN_HT - 1);
 }
 

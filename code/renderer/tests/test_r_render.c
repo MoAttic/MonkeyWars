@@ -316,11 +316,14 @@ int main(void) {
         const uint32_t model[16] = {3u << 16u};
         R_CaptureViewProjection(projection);
         R_CaptureViewModelview(model);
+        check(!R_SkyFanNativeSubmit(&fan), "sky refuses unset surface dimensions");
+        R_CaptureSurface(320, 240);
         const uint64_t id = R_SkyFanNativeSubmit(&fan);
         check(id != 0, "a sky fan is stored as a draw");
         const R_Draw *stored = R_RenderDrawAcquire(id);
-        check(stored && !stored->use_guest_matrices && stored->projection[0] == 2 && stored->model[0] == 3,
-              "sky snapshots both camera matrices");
+        check(stored && !stored->use_guest_matrices && stored->projection[0] == 2 && stored->model[0] == 3 &&
+                  stored->ref_width == 1280.0f && stored->ref_height == 960.0f,
+              "sky snapshots camera matrices and explicit surface dimensions");
         check(stored->vertex_count == 3 && stored->index_count == 3, "one triangle is three vertices");
         /* s of 64 over a 2 texel image at 32 per texel is 1.0, times the 0.5 gSPTexture scale */
         check(fabsf(stored->vertices[1].uv[0] - 0.5f) < 1e-5f && fabsf(stored->vertices[2].uv[1] - 1.0f) < 1e-5f,

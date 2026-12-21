@@ -179,14 +179,16 @@ bool R_CaptureMaterialBuild(R_CaptureMaterial *out);
 
 /* ---- the view the game loaded for the draws that follow, captured where it loads it.
  * The game supplies every load as the game writes it: a matrix (64 byte fixed point record, projection or
- * modelview, loaded or multiplied), a viewport (16 byte record, scale then translate, s16 x4 each, quarter pixels), a
- * scissor (quarter pixels) and the width of the colour image they are measured on (the menu surface 284 by 222, any
- * other 4:3). R_CaptureViewProjection loads a projection record directly, and R_CaptureViewReset forgets the view (the
- * start of a frame). */
+ * modelview, loaded or multiplied), the active framebuffer dimensions (R_CaptureSurface, required before any viewport,
+ * scissor or draw submission), a viewport (16 byte record, scale then translate, s16 x4 each, quarter pixels), a
+ * scissor (quarter pixels) and an explicit preview flag (R_CapturePreview) set only by real menu 3D preview callers.
+ * R_CaptureViewProjection loads a projection record directly, and R_CaptureViewReset forgets the view (the start of a
+ * frame). */
 void R_CaptureMatrix(const void *record, unsigned int param);
+void R_CaptureSurface(uint32_t width, uint32_t height);
+void R_CapturePreview(bool active);
 void R_CaptureViewport(const void *record);
 void R_CaptureScissor(unsigned int ulx, unsigned int uly, unsigned int lrx, unsigned int lry);
-void R_CaptureColorImage(unsigned int width);
 void R_CaptureViewProjection(const void *record);
 void R_CaptureViewReset(void);
 /* The modelview record (64 byte fixed point) the game loaded for the loose triangles that follow, such as a particle's

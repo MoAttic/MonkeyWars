@@ -114,6 +114,7 @@ void Preview_SelectMatchingPreviewModel(ModelPreview *preview, s32 id, s32 extra
 #include "MENU/GFX/COMBINE_CONFIGUREPRIMITIVERENDERFLAGS.H"
 #include "TYPES.H"
 extern void R_CaptureViewProjection(const void *);
+extern void R_CapturePreview(_Bool);
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "ui/preview_idle.h"
 s32 Gobjinst_UpdateActorRootDisplacement(void *);
@@ -174,11 +175,13 @@ void Preview_DrawModelPreview(ModelPreview *self) {
         draw->yaw = self->angleDegrees * 0.017453294f;
         draw->position = local20;
         draw->referencePosition = local20;
+        R_CapturePreview(1);
         Geometry_BeginModelBatch();
         Gobjinst_DrawVisibleCachedActor(draw, view);
         draw->lightingZero = g_menuModelPreviewLighting;
         draw->lightingOne = g_menuModelPreviewLighting;
         Geometry_FlushModelBatch();
+        R_CapturePreview(0);
         g_geometryFogEffectEnabled = saved;
     }
 }

@@ -125,6 +125,28 @@ void test_degenerate()
     const R::UiLive plain;
     R::UiRect r = rect(0, 0, 320, 240);
     check(R::UiScaleX(0, 0) == 1.0f && R::UiScaleY(0, 0) == 1.0f, "an empty target has no expansion");
+    R::PlaceContext empty_ctx{};
+    check(empty_ctx.source_w == 0 && empty_ctx.source_h == 0 && empty_ctx.target_w == 0.0f &&
+              empty_ctx.target_h == 0.0f,
+          "PlaceContext defaults to zero dimensions with no silent 320x240 fallback");
+    check(!R::PlaceUiRect(0, 240, 1920, 1080, plain, r) && !R::PlaceUiFill(320, 0, 1920, 1080, plain, 0, r),
+          "PlaceUiRect and PlaceUiFill fail fast on missing source dimensions");
+    R_ListPlace unset_fill = {};
+    unset_fill.panel_slot = -1;
+    float frect[4] = {0, 0, 100, 100};
+    check(!R::UiItemPlace(&unset_fill, true, 1280, 720, frect, nullptr),
+          "fill placement fails fast when surface_width or surface_height is unset");
+    unset_fill.surface_width = 480;
+    check(!R::UiItemPlace(&unset_fill, true, 1280, 720, frect, nullptr),
+          "fill placement fails fast when surface_height is unset");
+    R_ListPlace unset_panel = {};
+    unset_panel.panel_slot = 0;
+    unset_panel.panel_known = true;
+    unset_panel.panel_left = 0.0f;
+    unset_panel.panel_right = 240.0f;
+    float prect[4] = {10, 10, 20, 20};
+    check(!R::UiItemPlace(&unset_panel, false, 1280, 720, prect, nullptr),
+          "panel placement fails fast when surface_width is unset");
     check(R::PlaceUiRect(320, 240, 1920, 1080, plain, r) && r.right > r.left, "a normal target places");
     // A portrait target keeps the picture in a centred 4:3 band.
     R::UiRect p = rect(0, 0, 320, 240);
@@ -146,7 +168,8 @@ void test_panel_items()
         right.panel_known = true;
         right.panel_left = 240.0f;
         right.panel_right = 480.0f;
-        right.image_width = 480;
+        right.surface_width = 480;
+        right.surface_height = 360;
         right.hud_anchor = R_PLACE_LEFT;
         right.hud_panel = true;
         float rect[4] = {170.0f, 200.0f, 178.0f, 208.0f};
@@ -330,7 +353,8 @@ void test_panel_icon_top()
             panel.panel_known = true;
             panel.panel_left = 0.0f;
             panel.panel_right = 240.0f;
-            panel.image_width = 480;
+            panel.surface_width = 480;
+            panel.surface_height = 360;
             panel.hud_anchor = R_PLACE_LEFT;
             panel.hud_panel = true;
             float rect[4] = {6, 2, 22, 18}, uv[4] = {0, 0, 1, 1};
@@ -369,7 +393,8 @@ void test_4p_divider()
         p1.panel_known = true;
         p1.panel_left = 0.0f;
         p1.panel_right = half;
-        p1.image_width = (uint16_t)image;
+        p1.surface_width = (uint16_t)image;
+        p1.surface_height = (uint16_t)(image * 0.75f);
         p1.border = R_PLACE_RIGHT;
         float right[4] = {half - 1.0f, 0.0f, half + 1.0f, rows};
         const bool right_placed = R::UiItemPlace(&p1, true, t.w, t.h, right, nullptr);
@@ -409,7 +434,8 @@ static void test_flash_panels()
                     for (float dx : {-118.0f, 74.0f}) {
                         const HudCorner corner = hud_flash_corner(x, y, w, h, 480, ref_h, dx, 64);
                         R_ListPlace place{};
-                        place.image_width = 480;
+                        place.surface_width = 480;
+                        place.surface_height = (uint16_t)ref_h;
                         place.panel_known = place.hud_panel = players > 1;
                         place.panel_left = x;
                         place.panel_right = x + w;

@@ -41,11 +41,12 @@ void R_QueueBegin(const void *root) {
     pthread_mutex_unlock(&lock);
 }
 
-void R_QueueFrameTarget(uint32_t surface, uint32_t tick16, uint16_t width) {
+void R_QueueFrameTarget(uint32_t surface, uint32_t tick16, uint16_t width, uint16_t height) {
     pthread_mutex_lock(&lock);
-    if (!current || !surface || !width)
+    if (!current || !surface || !width || !height)
         abort();
-    current->placement.image_width = width;
+    current->placement.surface_width = width;
+    current->placement.surface_height = height;
     current->scene.surface = surface;
     current->scene.tick = tick16 & 0xffffu;
     pthread_mutex_unlock(&lock);
@@ -69,6 +70,13 @@ void R_QueueUIAnchor(uint8_t edge, bool panel) {
     pthread_mutex_unlock(&lock);
 }
 
+void R_QueuePreview(bool active) {
+    pthread_mutex_lock(&lock);
+    if (current)
+        current->placement.preview = active;
+    pthread_mutex_unlock(&lock);
+}
+
 void R_QueueUI(uint64_t draw) {
     if (!draw)
         abort();
@@ -83,8 +91,15 @@ void R_QueueDraw(const void *key, uint64_t id) {
 
 void R_QueueFill(const void *key, uint32_t r, uint32_t g, uint32_t b, uint32_t a,
                  uint32_t left, uint32_t top, uint32_t right, uint32_t bottom) {
-    submit(key, (R_ListItem){.kind = R_LIST_FILL, .r = r, .g = g, .b = b, .a = a,
-                            .left = left, .top = top, .right = right, .bottom = bottom});
+    pthread_mutex_lock(&lock);
+    if (!current || (key && current->key != key) ||
+        !current->placement.surface_width || !current->placement.surface_height)
+        abort();
+    R_ListItem item = {.kind = R_LIST_FILL, .r = r, .g = g, .b = b, .a = a,
+                       .left = left, .top = top, .right = right, .bottom = bottom,
+                       .place = current->placement};
+    R_ListAppend(&current->scene.items, item);
+    pthread_mutex_unlock(&lock);
 }
 
 void R_QueueTexrect(const void *key, R_TexRect rect) {

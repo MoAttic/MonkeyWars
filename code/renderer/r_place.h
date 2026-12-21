@@ -19,8 +19,8 @@
 namespace R {
 
 struct PlaceContext {
-    uint32_t source_w = 320, source_h = 240; // the native surface the cartridge draws on, in pixels
-    float target_w = 320.0f, target_h = 240.0f; // the surface it is stretched to
+    uint32_t source_w = 0, source_h = 0; // the native surface the cartridge draws on, in pixels (explicit, no default)
+    float target_w = 0.0f, target_h = 0.0f; // the target surface it is stretched to (explicit, no default)
     float k = 1.0f, ky = 1.0f;                  // the horizontal and vertical expansion over 4:3
     WidePanelPlace panel{};                     // the split screen panel the draw lies in
     WidePanel wide_panel{};                     // the panel the game declared

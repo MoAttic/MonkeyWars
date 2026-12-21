@@ -99,6 +99,8 @@ int main(void) {
                          .mask_component = true,
                          .prim_alpha = true,
                          .color = 0xc0ffffffu,
+                         .surface_w = 320.0f,
+                         .surface_h = 240.0f,
                          .x0 = 10.0f,
                          .y0 = 20.0f,
                          .x1 = 18.0f,
@@ -160,8 +162,15 @@ int main(void) {
     check(UI_ImageRect(&image, &rect), "packet for a menu surface built");
     check(rect.left == 0 && rect.top == 0 && rect.right == 320 * 4 && rect.bottom == 240 * 4,
           "the whole menu surface is the whole reference");
+    /* Unset surface dimensions fail fast instead of silently falling back to 320x240. */
     image.surface_w = 0.0f;
+    image.surface_h = 240.0f;
+    check(!UI_ImageRect(&image, &rect), "unset surface_w is refused");
+    image.surface_w = 320.0f;
     image.surface_h = 0.0f;
+    check(!UI_ImageRect(&image, &rect), "unset surface_h is refused");
+    image.surface_w = 320.0f;
+    image.surface_h = 240.0f;
     image.x0 = 10.0f;
     image.y0 = 20.0f;
     image.x1 = 18.0f;
@@ -230,7 +239,8 @@ int main(void) {
                              .width = 2, .height = 1, .stride = 2, .rows = 1};
         UI_Image base = {.pixels = hole_px, .palette = (const uint8_t[512]){0}, .pixel_type = UI_PIXEL_CI8,
                             .width = 4, .height = 1, .stride = 4, .rows = 1, .mask_component = true,
-                            .prim_alpha = true, .color = 0xffffffffu, .x0 = 0, .y0 = 0, .x1 = 4, .y1 = 1,
+                            .prim_alpha = true, .color = 0xffffffffu, .surface_w = 320.0f, .surface_h = 240.0f,
+                            .x0 = 0, .y0 = 0, .x1 = 4, .y1 = 1,
                             .u0 = 0, .v0 = 0, .u1 = 1, .v1 = 1, .under = &under, .under_x = 1, .under_y = 0};
         R_TexRect rect;
         check(UI_ImageRect(&base, &rect), "a packet with an under image is built");
@@ -240,7 +250,7 @@ int main(void) {
     const uint8_t white[] = {255, 255, 255, 255}, mask[] = {255};
     R_Scene frame = {0};
     R_QueueBegin(white);
-    R_QueueFrameTarget(1, 0, 320);
+    R_QueueFrameTarget(1, 0, 320, 240);
     UI_DrawTile(white, mask, 2, 1, 12.125f, 20, 7.25f, 8, 0xfd000080u, 320, 240);
     UI_DrawTile(white, mask, 2, 1, 12.125f, 20, 7.25f, 8, 0x7dc622fau, 320, 240);
     UI_DrawTile(white, mask, 2, 1, 12.125f, 20, 7.25f, 8, 0x0069b3fau, 320, 240);

@@ -65,6 +65,7 @@ s32 Menu_PositionSelectionMenuModel(void) {
     return 0;
 }
 
+extern void R_CaptureSurface(unsigned, unsigned);
 extern void R_CaptureScissor(unsigned, unsigned, unsigned, unsigned);
 #include "COMMON/VIDEO_DIMENSIONS.H"
 extern int Model_GetModelRecordCount(void *);
@@ -86,6 +87,7 @@ s32 Menu_DrawMenuBlockModel(void *window, void *item, s32 event) {
         g_menuModelFillColor[1] = 255.0f;
         g_menuModelFillColor[2] = 255.0f;
         g_menuModelFillColor[3] = 255.0f;
+        R_CaptureSurface((unsigned)SCREEN_WD, (unsigned)SCREEN_HT);
         R_CaptureScissor((0) * 4, (0) * 4, (SCREEN_WD - 1) * 4, (SCREEN_HT - 1) * 4);
 #if __SIZEOF_POINTER__ > 4
         if (Model_GetModelRecordCount(&GUEST_GET(g_profileStatisticsScreen, SlotSelectionMenuBlock *)->record) != 0) {

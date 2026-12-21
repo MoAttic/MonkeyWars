@@ -50,17 +50,19 @@ static bool place_rect(const R_ListPlace *place, bool fill, float target_w, floa
             logged < 96) {
             logged++;
             fprintf(stderr,
-                    "native-place: border %u panel %d known %d %.2f..%.2f image %u rect %.1f %.1f %.1f %.1f -> %.2f %.2f "
+                    "native-place: border %u panel %d known %d %.2f..%.2f surface %ux%u rect %.1f %.1f %.1f %.1f -> %.2f %.2f "
                     "%.2f %.2f on %.0fx%.0f\n",
                     (unsigned)place->border, (int)place->panel_slot, (int)place->panel_known, place->panel_left,
-                    place->panel_right, (unsigned)place->image_width, in[0], in[1], in[2], in[3], rect[0], rect[1], rect[2],
+                    place->panel_right, (unsigned)place->surface_width, (unsigned)place->surface_height, in[0], in[1], in[2], in[3], rect[0], rect[1], rect[2],
                     rect[3], target_w, target_h);
         }
         return placed;
     }
-    /* A fill's edges are in the colour image it was drawn on, every other item's in the 320 by 240 screen. */
-    const float sx = target_w / (fill ? R_PlaceFillRefWidth(place) : (float)R_REF_WIDTH);
-    const float sy = target_h / (fill ? R_PlaceFillRefHeight(place) : (float)R_REF_HEIGHT);
+    /* A fill's edges are in its explicit active surface; missing dimensions fail fast. */
+    if (fill && (!place || place->surface_width == 0 || place->surface_height == 0))
+        return false;
+    const float sx = target_w / (fill ? (float)place->surface_width : (float)R_REF_WIDTH);
+    const float sy = target_h / (fill ? (float)place->surface_height : (float)R_REF_HEIGHT);
     rect[0] *= sx;
     rect[1] *= sy;
     rect[2] *= sx;
@@ -584,30 +586,6 @@ void R_PresentClose(R_Present *present) {
     UI_SceneClose(present->ui_scene);
     UI_SceneClose(present->ui_layers);
     free(present);
-}
-
-/* Whether the area (x, y, width, height) reaches every edge of a ref_w by ref_h space, give or take a few pixels. */
-static bool area_covers_ref(float x, float y, float width, float height, float ref_w, float ref_h) {
-    const float slack = 4.0f;
-    return x <= slack && y <= slack && x + width >= ref_w - slack && y + height >= ref_h - slack;
-}
-
-bool R_PresentIsPreview(const R_Draw *draw, const R_ListPlace *place) {
-    if (!draw || !place || draw->vertex_count == 0 || !(draw->viewport.enabled || draw->scissor.enabled) ||
-        place->panel_slot >= 0 || place->panel_known)
-        return false;
-    if (!(draw->ref_width > 0.0f && draw->ref_height > 0.0f))
-        return true; /* in surface pixels: there is no whole to compare with, so a clipped draw is a preview */
-    /* The world of a one player match is drawn through the whole view, so a viewport and a scissor that reach every edge
-     * make it no preview. A menu preview is clipped to its bay by one of them. */
-    const bool viewport_whole = !draw->viewport.enabled || area_covers_ref(draw->viewport.x, draw->viewport.y,
-                                                                           draw->viewport.width, draw->viewport.height,
-                                                                           draw->ref_width, draw->ref_height);
-    const bool scissor_whole = !draw->scissor.enabled || area_covers_ref((float)draw->scissor.x, (float)draw->scissor.y,
-                                                                         (float)draw->scissor.width,
-                                                                         (float)draw->scissor.height, draw->ref_width,
-                                                                         draw->ref_height);
-    return !(viewport_whole && scissor_whole);
 }
 
 bool R_PresentCoversTarget(const float rect[4], float target_w, float target_h) {
@@ -1192,10 +1170,11 @@ bool R_PresentList(R_Present *present, const R_List *list_in, bool list_ok, uint
              * borrows the stored draw's vertices, so the stored draw stays held until the frame is released. The filter
              * owns the copy's memory, so the frame never frees it. */
             R_Draw *standin = present->filter ? present->filter(present->filter_user, draw) : NULL;
-            /* A mesh draw through a partial viewport or scissor and no split screen panel is a menu's 3D preview (the
-             * Character Select, Trial Catalog, and Pause bay previews). Under the Container layout it maps directly
-             * into its solved rail bay; outside a Container it maps into the centred 4:3 frame. */
-            const bool preview = item->place.hud_anchor == 0 && R_PresentIsPreview(draw, &item->place);
+            /* Menu 3D previews are flagged explicitly by their callers (R_CapturePreview / place.preview), never
+             * guessed from viewport or scissor dimensions. Under the Container layout they map into their solved rail
+             * bay; outside a Container they map into the centred 4:3 frame. */
+            const bool preview = (draw->fit_frame || item->place.preview) && item->place.hud_anchor == 0 &&
+                                 item->place.panel_slot < 0 && !item->place.panel_known;
             if (preview && !standin) {
                 const size_t framed_bytes = R_DrawCloneBytes(draw);
                 R_Draw *framed = framed_bytes ? R_DrawCloneInto(frame_alloc(&frame, framed_bytes), draw) : NULL;
@@ -1263,11 +1242,14 @@ bool R_PresentList(R_Present *present, const R_List *list_in, bool list_ok, uint
             quad.color[2] = (float)item->b / 255.0f;
             quad.color[3] = (float)item->a / 255.0f;
             float rect[4] = {quad.x, quad.y, quad.x + quad.width, quad.y + quad.height};
-            const bool placed = use_container
-                                    ? UI_LayoutPlace2d(&menu_layout, MENU_ROLE_NONE, false,
-                                                                R_PlaceFillRefWidth(&item->place),
-                                                                R_PlaceFillRefHeight(&item->place), rect, NULL)
-                                    : place_rect(&item->place, true, (float)target_width, (float)target_height, rect, NULL);
+            const bool placed =
+                item->place.surface_width == 0 || item->place.surface_height == 0
+                    ? false
+                    : (use_container
+                           ? UI_LayoutPlace2d(&menu_layout, MENU_ROLE_NONE, false,
+                                              (float)item->place.surface_width,
+                                              (float)item->place.surface_height, rect, NULL)
+                           : place_rect(&item->place, true, (float)target_width, (float)target_height, rect, NULL));
             if (!placed) {
                 stats->skipped_missing++;
                 continue;

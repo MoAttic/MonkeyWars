@@ -76,7 +76,7 @@ int main(void) {
 
     int key = 0;
     R_QueueBegin(&key);
-    R_QueueFrameTarget(0x800, 1, 320);
+    R_QueueFrameTarget(0x800, 1, 320, 240);
     R_QueueFill(&key, 200, 100, 50, 255, 20, 30, 120, 130);
     R_QueueDraw(&key, draw_id);
     R_HostGroupBegin(host);
@@ -107,7 +107,7 @@ int main(void) {
     check(!R_HostPresentScene(host, NULL), "a scene requires a key");
     host_fake.refuse_render = true;
     R_QueueBegin(&key);
-    R_QueueFrameTarget(0x800, 2, 320);
+    R_QueueFrameTarget(0x800, 2, 320, 240);
     check(!R_HostPresentScene(host, &key), "a refused frame fails");
     host_fake.refuse_render = false;
 

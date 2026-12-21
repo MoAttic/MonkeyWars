@@ -8,6 +8,7 @@
 #include "TYPES.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"
+extern void R_CaptureSurface(unsigned, unsigned);
 extern void R_CaptureScissor(unsigned, unsigned, unsigned, unsigned);
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "COMMON/INTEGERSTATE530.H"
@@ -96,6 +97,7 @@ s32 Results_RenderResultsOptionsPreview(void *unused0, void *unused1, s32 event)
         if (g_gameSettings.controllerMode == 2) {
             views = 2;
         }
+        R_CaptureSurface((unsigned)SCREEN_WD, (unsigned)SCREEN_HT);
         for (i = 0, k = 0; i < views; i++, k = 2) {
             R_CaptureScissor((g_menuPlayerScissorRects[k].left) * 4, (g_menuPlayerScissorRects[k].top) * 4, (g_menuPlayerScissorRects[k].right) * 4, (g_menuPlayerScissorRects[k].bottom) * 4);
 #if __SIZEOF_POINTER__ > 4

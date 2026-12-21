@@ -27,7 +27,7 @@ int main(void) {
     check(near_to(corner.x, 271.5f) && near_to(corner.y, 114), "ROM offsets in lower right panel");
     R_Scene scene = {0};
     R_QueueBegin(coverage);
-    R_QueueFrameTarget(1, 0, 480);
+    R_QueueFrameTarget(1, 0, 480, 360);
     for (int i = 0; i < 3; ++i)
         UI_DrawFlashTile(coverage, 2, 2, corner.x, 119.25f, &corner, colors[i], 480, 240);
     check(R_QueueTakeScene(coverage, &scene) && scene.items.count == 3, "three flash draws");

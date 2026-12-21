@@ -148,7 +148,7 @@ void R_MatrixIdentity(float out[16]);
 
 /* True for a perspective projection, also when it is P * V: any of the column major elements 3, 7 and 11 is nonzero. */
 bool R_IsPerspective(const float projection[16]);
-/* The aspect the draw's matrices were authored for: its design viewport, else its design surface, else 4:3. */
+/* The aspect the draw's matrices were authored for: its design viewport, else its design surface, else 0.0f. */
 float R_ReferenceAspect(const R_Draw *draw);
 /* Writes the matrix that makes a perspective projection authored for ref_aspect draw with square pixels in a viewport of
  * vp_aspect (width over height). Hor+ scales clip x by ref/vp when vp is wider. Vert+ scales clip y by vp/ref when it is

@@ -826,13 +826,12 @@ bool R_CaptureMaterialBuild(R_CaptureMaterial *out) {
 }
 
 typedef struct {
-    bool projection_set, viewport_set, modelview_set, scissor_set;
+    bool projection_set, viewport_set, modelview_set, scissor_set, preview;
     float projection[16]; /* guest row major, row vectors: the same memory is the column major matrix of column vectors */
     float modelview[16];  /* the same layout */
     R_Viewport viewport;
-    R_Scissor scissor;    /* quarter pixels of the colour image */
-    float ref_width, ref_height;
-    uint32_t image_width; /* the colour image the list draws into, 0 before one is named */
+    R_Scissor scissor;    /* quarter pixels of the active surface */
+    uint32_t surface_width, surface_height; /* active framebuffer dimensions in pixels, 0 when unset */
     /* the records the projection and the modelview were loaded from, NULL after a multiply: the frame interpolation's
      * samples are keyed by them */
     const void *projection_record, *modelview_record;
@@ -898,23 +897,25 @@ static void attach_frame(R_Draw *draw, R_Vertex *vertices, size_t count, const f
     }
 }
 
-/* The design space a viewport or scissor of the current colour image is measured on: its quarter pixels. The menu
- * surface is 284 by 222, every other image 4:3, and 320 wide when none was named. */
-static void view_reference(float *width, float *height) {
-    const float w = view.image_width >= 64 ? (float)view.image_width : 320.0f;
-    *width = w * 4.0f;
-    *height = (w == 284.0f ? 222.0f : w * 0.75f) * 4.0f;
+/* The active surface in quarter pixels. Refuses (false) when no surface dimensions were declared. */
+static bool view_surface_quarters(float *width, float *height) {
+    if (!view.surface_width || !view.surface_height)
+        return false;
+    *width = (float)view.surface_width * 4.0f;
+    *height = (float)view.surface_height * 4.0f;
+    return true;
 }
 
-/* The loaded viewport and scissor of a native draw, in the design space they were loaded on. */
-static void apply_view(R_Draw *draw) {
-    if (!view.viewport_set && !view.scissor_set)
-        return;
-    view_reference(&draw->ref_width, &draw->ref_height);
+/* Applies the active surface, preview state, viewport and scissor to a native draw. False when surface is unset. */
+static bool apply_view(R_Draw *draw) {
+    if (!view_surface_quarters(&draw->ref_width, &draw->ref_height))
+        return false;
+    draw->fit_frame = view.preview;
     if (view.viewport_set)
         draw->viewport = view.viewport;
     if (view.scissor_set)
         draw->scissor = view.scissor;
+    return true;
 }
 
 static void multiply_rows(float out[16], const float a[16], const float b[16]) {
@@ -943,19 +944,33 @@ void R_CaptureMatrix(const void *record, unsigned int param) {
     *set = true;
 }
 
-void R_CaptureColorImage(unsigned int width) { view.image_width = width; }
+void R_CaptureSurface(uint32_t width, uint32_t height) {
+    if (!width || !height) {
+        view.surface_width = 0;
+        view.surface_height = 0;
+        return;
+    }
+    view.surface_width = width;
+    view.surface_height = height;
+}
+
+void R_CapturePreview(bool active) {
+    view.preview = active;
+    R_QueuePreview(active);
+}
 
 void R_CaptureViewport(const void *record) {
     int16_t vp[8];
-    if (!record)
-        return;
-    memcpy(vp, record, sizeof vp);
     float ref_w, ref_h;
-    view_reference(&ref_w, &ref_h);
+    if (!record || !view_surface_quarters(&ref_w, &ref_h)) {
+        view.viewport_set = false;
+        return;
+    }
+    memcpy(vp, record, sizeof vp);
     const float sx = vp[0], sy = vp[1], tx = vp[4], ty = vp[5];
     const float x = tx - sx, y = ty - sy, w = 2.0f * sx, h = 2.0f * sy;
     view.viewport = (R_Viewport){x, y, w, h, 0.0f, 1.0f, true};
-    /* a viewport that covers the whole colour image is no viewport */
+    /* a viewport that covers the whole active surface is no viewport */
     if (x <= 0.0f && y <= 0.0f && x + w >= ref_w && y + h >= ref_h)
         view.viewport.enabled = false;
     view.viewport_set = true;
@@ -963,9 +978,12 @@ void R_CaptureViewport(const void *record) {
 
 void R_CaptureScissor(unsigned int ulx, unsigned int uly, unsigned int lrx, unsigned int lry) {
     float ref_w, ref_h;
-    view_reference(&ref_w, &ref_h);
+    if (!view_surface_quarters(&ref_w, &ref_h)) {
+        view.scissor_set = false;
+        return;
+    }
     view.scissor = (R_Scissor){(int32_t)ulx, (int32_t)uly, lrx > ulx ? lrx - ulx : 0u, lry > uly ? lry - uly : 0u, true};
-    /* a scissor that covers the whole colour image is none */
+    /* a scissor that covers the whole active surface is none */
     if (ulx == 0 && uly == 0 && (float)lrx >= ref_w && (float)lry >= ref_h)
         view.scissor.enabled = false;
     view.scissor_set = true;
@@ -979,7 +997,10 @@ void R_CaptureViewProjection(const void *record) {
     view.projection_record = record;
 }
 
-void R_CaptureViewReset(void) { memset(&view, 0, sizeof view); }
+void R_CaptureViewReset(void) {
+    memset(&view, 0, sizeof view);
+    R_QueuePreview(false);
+}
 
 
 void R_CaptureViewModelview(const void *record) {
@@ -992,11 +1013,10 @@ void R_CaptureViewModelview(const void *record) {
 
 
 bool R_CaptureApplyView(R_Draw *draw) {
-    if (!view.projection_set || !view.modelview_set)
+    if (!draw || !view.projection_set || !view.modelview_set || !apply_view(draw))
         return false;
     memcpy(draw->projection, view.projection, sizeof draw->projection);
     memcpy(draw->model, view.modelview, sizeof draw->model);
-    apply_view(draw);
     return true;
 }
 
@@ -1038,7 +1058,7 @@ uint64_t R_CaptureModelSubmitRuns(const R_CaptureVertexRun *runs, uint32_t run_c
         count += runs[r].count;
         needs_modelview |= runs[r].matrix == NULL;
     }
-    if (!count || !indices || !index_count || !view.projection_set ||
+    if (!count || !indices || !index_count || !view.projection_set || !view.surface_width || !view.surface_height ||
         (needs_modelview && !view.modelview_set) || !R_CaptureMaterialBuild(&material))
         return 0;
     for (uint32_t i = 0; i < index_count; ++i)
@@ -1089,7 +1109,11 @@ uint64_t R_CaptureModelSubmitRuns(const R_CaptureVertexRun *runs, uint32_t run_c
         draw.index_count = index_count;
         draw.material = material.material;
         memcpy(draw.projection, view.projection, sizeof draw.projection);
-        apply_view(&draw);
+        if (!apply_view(&draw)) {
+            free(vertices);
+            free(wide);
+            return 0;
+        }
         draw.override_colors = true;
         memcpy(draw.prim_color, material.prim, sizeof draw.prim_color);
         memcpy(draw.env_color, material.env, sizeof draw.env_color);
@@ -1271,7 +1295,7 @@ static uint64_t submit_part(const R_CaptureModel *model, uint32_t part, const vo
     const bool shaded = lit || lights.set;
     const int why = !model ? 0
                     : part >= model->part_count || !model->parts[part].index_count ? 1
-                    : !view.projection_set                                         ? 2
+                    : !view.projection_set || !view.surface_width || !view.surface_height ? 2
                     : shaded && !lights.set                                        ? 3
                     : !bones || !bone_count || (model->bone_count > bone_count && bone_count != 1) ? 4
                     : !(material_override ? (material = *material_override, true) : R_CaptureMaterialBuild(&material)) ? 5
@@ -1320,17 +1344,18 @@ static uint64_t submit_part(const R_CaptureModel *model, uint32_t part, const vo
                 }
             }
             memcpy(draw.projection, view.projection, sizeof draw.projection);
-            apply_view(&draw);
-            draw.override_colors = true;
-            memcpy(draw.prim_color, material.prim, sizeof draw.prim_color);
-            memcpy(draw.env_color, material.env, sizeof draw.env_color);
-            /* the bone of the part's first triangle is the frame the interpolation moves it by */
-            const uint32_t first_bone = bone_count > 1 ? model->vertices[indices[0]].bone : 0;
-            const uint32_t ref = first_bone < bone_count ? first_bone : 0;
-            R_InterpFactor factors[2];
-            attach_frame(&draw, vertices, model->vertex_count, matrices[ref], (const uint8_t *)bones + (size_t)ref * 64,
-                         factors);
-            id = R_RenderSubmitDraw(&draw);
+            if (apply_view(&draw)) {
+                draw.override_colors = true;
+                memcpy(draw.prim_color, material.prim, sizeof draw.prim_color);
+                memcpy(draw.env_color, material.env, sizeof draw.env_color);
+                /* the bone of the part's first triangle is the frame the interpolation moves it by */
+                const uint32_t first_bone = bone_count > 1 ? model->vertices[indices[0]].bone : 0;
+                const uint32_t ref = first_bone < bone_count ? first_bone : 0;
+                R_InterpFactor factors[2];
+                attach_frame(&draw, vertices, model->vertex_count, matrices[ref], (const uint8_t *)bones + (size_t)ref * 64,
+                             factors);
+                id = R_RenderSubmitDraw(&draw);
+            }
         }
     }
     free(matrices);

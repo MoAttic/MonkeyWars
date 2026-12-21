@@ -713,17 +713,14 @@ bool R_WeaponAnchor(float out[16], const float projection[16], float ref_aspect,
     return true;
 }
 
-/* The aspect the cartridge's own picture has when a draw names no design surface (its 320 by 240 and 480 by 360 screens). */
-#define R_FALLBACK_ASPECT (4.0f / 3.0f)
-
-/* The aspect the draw's matrices were built for: its design viewport, else its whole design surface, else the cartridge's. */
+/* The aspect the draw's matrices were built for: its design viewport, else its whole design surface.
+ * Returns 0.0f when no design surface was declared (no silent 4:3 fallback). */
 float R_ReferenceAspect(const R_Draw *draw) {
-    if (draw && draw->ref_width > 0.0f && draw->ref_height > 0.0f) {
-        if (draw->viewport.enabled && draw->viewport.width > 0.0f && draw->viewport.height > 0.0f)
-            return draw->viewport.width / draw->viewport.height;
-        return draw->ref_width / draw->ref_height;
-    }
-    return R_FALLBACK_ASPECT;
+    if (!draw || !(draw->ref_width > 0.0f) || !(draw->ref_height > 0.0f))
+        return 0.0f;
+    if (draw->viewport.enabled && draw->viewport.width > 0.0f && draw->viewport.height > 0.0f)
+        return draw->viewport.width / draw->viewport.height;
+    return draw->ref_width / draw->ref_height;
 }
 
 /* One guest pixel in the quarter pixel design space the lists keep their viewports and scissors in. */
@@ -799,30 +796,30 @@ bool R_BuildPasses(R_CommandList *list, R_Build *build, const R_Draw *const *dra
         R_MatrixMultiply(view_model, draw->view, draw->model);
         R_MatrixMultiply(proj_view_model, draw->projection, view_model);
         /* Viewport and scissor are in a design space of ref_width by ref_height, or in surface pixels when it is 0. */
-        float sx = draw->ref_width > 0.0f ? (float)target_width / draw->ref_width : 1.0f;
-        float sy = draw->ref_height > 0.0f ? (float)target_height / draw->ref_height : 1.0f;
         /* A menu preview lives in the centred frame of the design aspect: the largest such rectangle that fits the target,
-         * in any shape of target, with no cap. fx and fy are the frame's top left, fw and fh its size. */
-        float fx = 0.0f, fy = 0.0f, fw = (float)target_width, fh = (float)target_height;
+         * in any shape of target, with no cap. dfx and dfy are the frame's top left, dfw and dfh its size in double so
+         * scaled scissor edges never drift past an exact target boundary by float32 rounding error. */
+        double dfx = 0.0, dfy = 0.0, dfw = (double)target_width, dfh = (double)target_height;
         const bool framed = draw->fit_frame && draw->ref_width > 0.0f && draw->ref_height > 0.0f;
         if (framed) {
             if (draw->has_frame_box) {
-                fx = draw->frame_box[0];
-                fy = draw->frame_box[1];
-                fw = draw->frame_box[2];
-                fh = draw->frame_box[3];
+                dfx = draw->frame_box[0];
+                dfy = draw->frame_box[1];
+                dfw = draw->frame_box[2];
+                dfh = draw->frame_box[3];
             } else {
                 const double design = (double)draw->ref_width / draw->ref_height;
                 if ((double)target_width / target_height > design)
-                    fw = (float)((double)target_height * design);
+                    dfw = (double)target_height * design;
                 else
-                    fh = (float)((double)target_width / design);
-                fx = ((float)target_width - fw) * 0.5f;
-                fy = ((float)target_height - fh) * 0.5f;
+                    dfh = (double)target_width / design;
+                dfx = ((double)target_width - dfw) * 0.5;
+                dfy = ((double)target_height - dfh) * 0.5;
             }
-            sx = fw / draw->ref_width;
-            sy = fh / draw->ref_height;
         }
+        const float fx = (float)dfx, fy = (float)dfy, fw = (float)dfw, fh = (float)dfh;
+        const float sx = draw->ref_width > 0.0f ? (float)(dfw / (double)draw->ref_width) : 1.0f;
+        const float sy = draw->ref_height > 0.0f ? (float)(dfh / (double)draw->ref_height) : 1.0f;
         /* The cartridge's own viewport and scissor stop a guest pixel short of the screen on each side. A world draw
          * (perspective, in the guest's quarter pixel design space) is opened to the screen edge it comes within a guest
          * pixel of, so the clear colour never shows as a one pixel line down a side or along the top or bottom. */
@@ -891,10 +888,24 @@ bool R_BuildPasses(R_CommandList *list, R_Build *build, const R_Draw *const *dra
              * rounds inward: its bay's own art covers the box exactly, so a pixel taken outward shows as a hairline box
              * around the picture. Every other draw rounds outward so no pixel of it is lost. A scissor limit cuts the
              * scissor first and always rounds inward, so the draw stays strictly inside it. */
-            double lo_x = clip.enabled ? (double)clip.x * sx + fx : (double)fx;
-            double lo_y = clip.enabled ? (double)clip.y * sy + fy : (double)fy;
-            double hi_x = clip.enabled ? ((double)clip.x + clip.width) * sx + fx : (double)fx + fw;
-            double hi_y = clip.enabled ? ((double)clip.y + clip.height) * sy + fy : (double)fy + fh;
+            double lo_x = clip.enabled
+                              ? (draw->ref_width > 0.0f ? (double)clip.x * dfw / (double)draw->ref_width + dfx
+                                                        : (double)clip.x + dfx)
+                              : dfx;
+            double lo_y = clip.enabled
+                              ? (draw->ref_height > 0.0f ? (double)clip.y * dfh / (double)draw->ref_height + dfy
+                                                         : (double)clip.y + dfy)
+                              : dfy;
+            double hi_x = clip.enabled
+                              ? (draw->ref_width > 0.0f
+                                     ? ((double)clip.x + clip.width) * dfw / (double)draw->ref_width + dfx
+                                     : ((double)clip.x + clip.width) + dfx)
+                              : dfx + dfw;
+            double hi_y = clip.enabled
+                              ? (draw->ref_height > 0.0f
+                                     ? ((double)clip.y + clip.height) * dfh / (double)draw->ref_height + dfy
+                                     : ((double)clip.y + clip.height) + dfy)
+                              : dfy + dfh;
             if (draw->has_scissor_limit) {
                 lo_x = lo_x > draw->scissor_limit[0] ? lo_x : (double)draw->scissor_limit[0];
                 lo_y = lo_y > draw->scissor_limit[1] ? lo_y : (double)draw->scissor_limit[1];

@@ -167,13 +167,12 @@ uint32_t UI_ImageTint(uint32_t color, bool prim_alpha) {
 }
 
 bool UI_ImageRect(const UI_Image *image, R_TexRect *out) {
-    if (!image || !out)
+    if (!image || !out || !(image->surface_w > 0.0f) || !(image->surface_h > 0.0f))
         return false;
-    /* The packet's rectangle is in the draw handler's reference (R_REF_WIDTH by R_REF_HEIGHT). The
-     * game's rectangle is in its own surface, 284 by 222 for a menu. The placement depends only on where an edge lies
-     * as a share of the surface, so the edges are carried over by that share. */
-    const float sw = image->surface_w > 0 ? image->surface_w : (float)R_REF_WIDTH;
-    const float sh = image->surface_h > 0 ? image->surface_h : (float)R_REF_HEIGHT;
+    /* The packet's rectangle is in the draw handler's authoring reference (R_REF_WIDTH by R_REF_HEIGHT). The
+     * caller passes its explicit source surface dimensions (284 by 222 for menus); unset dimensions fail fast. */
+    const float sw = image->surface_w;
+    const float sh = image->surface_h;
     const float left = image->x0 * (float)R_REF_WIDTH / sw, top = image->y0 * (float)R_REF_HEIGHT / sh;
     const float right = image->x1 * (float)R_REF_WIDTH / sw, bottom = image->y1 * (float)R_REF_HEIGHT / sh;
     if (left < 0 || top < 0 || right <= left || bottom <= top || right > 1023.75f || bottom > 1023.75f ||

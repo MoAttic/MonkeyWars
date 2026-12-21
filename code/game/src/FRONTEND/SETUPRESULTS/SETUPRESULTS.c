@@ -5,6 +5,7 @@
 #include "COMMON/MENU_OPTIONS_AND_RESULTS.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
+extern void R_CaptureSurface(unsigned, unsigned);
 extern void R_CaptureScissor(unsigned, unsigned, unsigned, unsigned);
 #include "COMMON/SHAREDTRACKOBJECTPREFIX.H"
 #include "COMMON/SESSIONHANDLERROW.H"
@@ -62,6 +63,7 @@ s32 Frontend_DrawSetupResultPanels(void *unused0, void *unused1, s32 event) {
         g_menuModelFillColor[1] = 255.0f;
         g_menuModelFillColor[2] = 255.0f;
         g_menuModelFillColor[3] = 255.0f;
+        R_CaptureSurface((unsigned)g_hudReferenceViewportWidth, (unsigned)g_hudReferenceViewportHeight);
         R_CaptureScissor((0) * 4, (0) * 4, (g_hudReferenceViewportWidth - 1) * 4, (g_hudReferenceViewportHeight - 1) * 4);
         g_menuModelFillColor[3] = 210.0f;
         if (GetMenuScreenOwner() == 20 && g_selectionMessageReply.ready == 0) {

@@ -45,6 +45,8 @@ extern int Geometry_SetModePreset(int);
 #include "PORT/RENDER_SPAN.H"
 /* The view the native part draws use (code/renderer/r_model_capture.h), captured where the camera loads it. */
 extern void R_CaptureViewProjection(const void *record);
+extern void R_CaptureSurface(unsigned int, unsigned int);
+extern void R_CapturePreview(_Bool);
 extern void R_CaptureViewport(const void *record);
 extern void R_CaptureScissor(unsigned int, unsigned int, unsigned int, unsigned int);
 #include "PORT/FRAME_RATE_HUD.H"
@@ -1319,6 +1321,7 @@ void Camera_SetupViewportAndFog(RacerViewport *view) {
     view->viewports[frame].vscale[1] = vy;
     view->viewports[frame].vtrans[0] = (vx * 0.25f + view->viewportX) * 4.0f;
     view->viewports[frame].vtrans[1] = (vy * 0.25f + view->viewportY) * 4.0f;
+    R_CaptureSurface((unsigned int)SCREEN_WD, (unsigned int)SCREEN_HT);
     R_CaptureViewport(&view->viewports[frame]);
     R_CaptureScissor(ulx * 4, uly * 4, lrx * 4, lry * 4);
     Geometry_SetViewEffect(view->effect);
@@ -1923,6 +1926,7 @@ void Camera_DrawActiveViews(Race *race, s32 world)
             racer->viewports[g_lightingBufferIndex].vscale[1] = SCREEN_HT;
             racer->viewports[g_lightingBufferIndex].vtrans[0] = SCREEN_WD;
             racer->viewports[g_lightingBufferIndex].vtrans[1] = SCREEN_HT;
+            R_CaptureSurface((unsigned int)SCREEN_WD, (unsigned int)SCREEN_HT);
             R_CaptureViewport(&racer->viewports[g_lightingBufferIndex]);
             R_CaptureScissor(0, 0, (SCREEN_WD - 1) * 4, (SCREEN_HT - 1) * 4);
             R_FILL_RECT(0, 0, 0, 255, 0, 0, SCREEN_WD, SCREEN_HT);
@@ -1937,6 +1941,10 @@ void Camera_DrawActiveViews(Race *race, s32 world)
 #endif
 #line 1686
         const void *world_begin = R_LIST_CURSOR();
+        const int is_menu_preview = Cinema_IsSequenceInWindow() != 0 && Tsmos_IsFrontendActive() != 0;
+        if (is_menu_preview) {
+            R_CapturePreview(1);
+        }
         HUD_PANEL_BEGIN_PLAYER(race->header.views.count, camera_owner_port(find_owner((View *)racer)), racer->viewportX, racer->viewportWidth); Camera_SetupViewportAndFog(racer);
 #if __SIZEOF_POINTER__ > 4
         Camera_DrawWorldViewLayers((char *) racer, GUEST_PTR(world, char *));
@@ -1944,6 +1952,9 @@ void Camera_DrawActiveViews(Race *race, s32 world)
 #line 1828
         Camera_DrawWorldViewLayers((char *) racer, (char *) world);
 #endif
+        if (is_menu_preview) {
+            R_CapturePreview(0);
+        }
 #line 1829
         /* Ordinary views clear their own colour and depth; the menu preview
          * can reuse both. Single views keep the world target and glide, while

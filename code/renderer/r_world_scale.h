@@ -40,18 +40,4 @@ static inline const char *R_WorldScaleLabel(int scale)
     return labels[R_WorldScaleIndex(scale)];
 }
 
-static inline void R_WorldScaleSize(int scale, uint32_t width, uint32_t height,
-                                        uint32_t *world_width, uint32_t *world_height)
-{
-    if (scale == 0) {
-        *world_width = 320;
-        *world_height = 240;
-        return;
-    }
-    const uint64_t w = (uint64_t)width * (unsigned)scale / 100;
-    const uint64_t h = (uint64_t)height * (unsigned)scale / 100;
-    *world_width = w == 0 ? 1 : w > UINT32_MAX ? UINT32_MAX : (uint32_t)w;
-    *world_height = h == 0 ? 1 : h > UINT32_MAX ? UINT32_MAX : (uint32_t)h;
-}
-
 #endif

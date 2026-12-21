@@ -39,6 +39,8 @@ enum {
     R_MARK_HUD_BOTTOM_BEGIN = 28,
     R_MARK_BACKDROP_BEGIN = 29, /* data: the menu rows the backdrop covers, top in bits 0 to 11, bottom in 12 to 23 */
     R_MARK_BACKDROP_END = 30,
+    R_MARK_PREVIEW_BEGIN = 31,
+    R_MARK_PREVIEW_END = 32,
     R_MARK_PANEL_BEGIN_BASE = 0x200,
     R_MARK_PANEL_SLOTS = 64
 };
@@ -60,21 +62,10 @@ typedef struct {
     float panel_left;    /* the open panel's left and right edge in the colour image's pixels, when panel_known */
     float panel_right;
     float zoom;          /* the open menu zoom section's factor, 0 when it named none */
-    uint16_t image_width; /* the colour image the latest G_SETCIMG named, in pixels, 0 before the first. A fill's edges
-                           * are laid out on it (320 by 240 or 480 by 360). */
+    uint16_t surface_width;  /* active framebuffer width in pixels, 0 when unset */
+    uint16_t surface_height; /* active framebuffer height in pixels, 0 when unset */
+    bool preview;            /* explicit menu 3D preview draw (Character Select, Trial Catalog, Results, Pause Bay) */
 } R_ListPlace;
-
-/* The reference space a fill of this placement is laid out on: the colour image's size, 4:3. 320 by 240 when the list
- * names none, as the interpreter takes it. */
-static inline float R_PlaceFillRefWidth(const R_ListPlace *place)
-{
-    return place && place->image_width >= 64 ? (float)place->image_width : 320.0f;
-}
-static inline float R_PlaceFillRefHeight(const R_ListPlace *place)
-{
-    const float width = R_PlaceFillRefWidth(place);
-    return width == 284.0f ? 222.0f : width * 0.75f; /* the menu surface is 284 by 222, every other image 4:3 */
-}
 
 /* The extent that takes a quad from `first` to exactly `second`. The quad builder reads an edge as first + extent, so a
  * plain second - first can land an ulp off the neighbour's own edge, and on a pixel centre (a target whose width is a

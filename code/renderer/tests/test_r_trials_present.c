@@ -115,9 +115,11 @@ int main(void) {
     /* The Trials frame: the preview is the first item, then a page fill that covers part of the screen. */
     const uint64_t preview = submit_preview(material);
     Test_Check(preview != 0, "the preview draw is stored");
-    R_ListItem items[2] = {{.kind = R_LIST_DRAW, .draw = preview},
-                           {.kind = R_LIST_FILL, .r = 16, .g = 16, .b = 32, .a = 255, .left = 0, .top = 0, .right = 40,
-                            .bottom = 20}};
+    R_ListItem items[2] = {
+        {.kind = R_LIST_DRAW, .draw = preview,
+         .place = {.panel_slot = -1, .surface_width = 320, .surface_height = 240, .preview = true}},
+        {.kind = R_LIST_FILL, .r = 16, .g = 16, .b = 32, .a = 255, .left = 0, .top = 0, .right = 40, .bottom = 20,
+         .place = {.panel_slot = -1, .surface_width = 320, .surface_height = 240}}};
     R_List list = {.items = items, .count = 2, .capacity = 2};
 
     for (int frame = 0; frame < 3; ++frame) {

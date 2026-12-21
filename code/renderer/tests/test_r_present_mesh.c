@@ -164,7 +164,8 @@ int main(void) {
 
     /* Two lists: the three meshes with a fill and a rectangle between them, and the three meshes alone. */
     R_List list_a = {0}, list_b = {0};
-    R_ListAppend(&list_a, (R_ListItem){.kind = R_LIST_FILL, .a = 255, .right = 320, .bottom = 240, .place.panel_slot = -1});
+    R_ListAppend(&list_a, (R_ListItem){.kind = R_LIST_FILL, .a = 255, .right = 320, .bottom = 240,
+                                       .place = {.panel_slot = -1, .surface_width = 320, .surface_height = 240}});
     for (int m = 0; m < MESHES; ++m) {
         R_ListItem item = {.kind = R_LIST_DRAW, .draw = ids[m], .place.panel_slot = -1};
         R_ListAppend(&list_a, item);

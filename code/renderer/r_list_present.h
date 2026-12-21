@@ -61,11 +61,6 @@ bool R_PresentList(R_Present *present, const R_List *list, bool list_ok, uint32_
 typedef R_Draw *(*R_PresentDrawFilter)(void *user, const R_Draw *draw);
 void R_PresentSetFilter(R_Present *present, R_PresentDrawFilter filter, void *user);
 
-/* Whether a mesh draw is a menu's 3D preview, which is mapped into the centred 4:3 frame: it has vertices, is clipped by
- * a viewport or scissor, belongs to no split screen panel, and that clip leaves out part of the draw's reference space.
- * The world of a one player match is drawn through the whole view and is no preview, so it fills the target. */
-bool R_PresentIsPreview(const R_Draw *draw, const R_ListPlace *place);
-
 /* Whether a placed rectangle (left, top, right, bottom in target pixels) covers the whole target, to half a pixel. */
 bool R_PresentCoversTarget(const float rect[4], float target_w, float target_h);
 

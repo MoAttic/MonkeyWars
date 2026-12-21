@@ -80,7 +80,8 @@ void SetN64_BuildAndSubmitSessionFrame(TimingWorld *world) {
     SetN64_BeginFrameDisplayList(world);
     /* The frame names the tick it is built on: the host may present it on a later tick. */
     R_QueueFrameTarget(GUEST_WORD(u32, GUEST_GET(g_currentTaskFrame, Frame *)->colorImage) & 0x1FFFFFFFu,
-                       R_InterpTick(R_InterpGlobal()), g_hudReferenceViewportWidth);
+                       R_InterpTick(R_InterpGlobal()), (uint16_t)g_hudReferenceViewportWidth,
+                       (uint16_t)g_hudReferenceViewportHeight);
     Defs_ToggleSavedFlag();
     Control_TrackControllerPakChanges();
     Camera_UpdateViewportLayoutAndBounds(&world->viewport);

@@ -66,11 +66,19 @@ Shared_ParticleLighting g_defaultParticleLighting;
 
 static int modelBatches;
 static int projectionCalls;
+static int previewBegins, previewEnds;
 static const void *lastProjection;
 
 void R_CaptureViewProjection(const void *record) {
     projectionCalls++;
     lastProjection = record;
+}
+
+void R_CapturePreview(_Bool active) {
+    if (active)
+        previewBegins++;
+    else
+        previewEnds++;
 }
 
 void Combine_ConfigurePrimitiveRenderFlags(s32 flags) { (void)flags; }
@@ -119,7 +127,7 @@ int main(void) {
     assert(g_cursorBlock.cursor.gword == start);
     assert(g_cursorBlock.guard == GUARD);
     for (i = 0; i < 16; i++) assert(listWordIsZero(i));
-    assert(modelBatches == 1);
+    assert(modelBatches == 1 && previewBegins == 1 && previewEnds == 1);
 
     /* A model of minus one draws nothing and leaves projection, cursor and guard alone. */
     item.model = -1;
@@ -127,7 +135,7 @@ int main(void) {
     assert(projectionCalls == 1);
     assert(g_cursorBlock.cursor.gword == start);
     assert(g_cursorBlock.guard == GUARD);
-    assert(modelBatches == 1);
+    assert(modelBatches == 1 && previewBegins == 1 && previewEnds == 1);
 
     puts("preview_cursor_guest64: ok");
     return 0;

@@ -264,9 +264,8 @@ static void edge_tests(void) {
     Test_Check(!edge_pass(&c, 100, 75, &p), "a preview box that rounds to nothing draws nothing");
     R_Draw none;
     R_DrawInit(&none);
-    Test_Check(fabsf(R_ReferenceAspect(&none) - 4.0f / 3.0f) < 1e-6f &&
-                   fabsf(R_ReferenceAspect(NULL) - 4.0f / 3.0f) < 1e-6f,
-               "a draw naming no design surface has the cartridge's aspect");
+    Test_Check(R_ReferenceAspect(&none) == 0.0f && R_ReferenceAspect(NULL) == 0.0f,
+               "a draw naming no design surface returns zero with no silent 4:3 fallback");
 }
 
 int main(void) {

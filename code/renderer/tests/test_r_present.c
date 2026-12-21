@@ -3,6 +3,7 @@
  * list, in list order. The draws it cannot make yet and the guest commands are counted and not drawn. */
 #include "renderer/r_list_present.h"
 #include "renderer/r_render.h"
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -22,6 +23,9 @@ typedef struct {
     int updates, renders, captures;
     size_t last_keep, last_passes, last_table;
     uint32_t pass_flags[8]; /* the clear flags of the first passes of the last frame */
+    R_Viewport pass_viewport[8];
+    R_Scissor pass_scissor[8];
+    float pass_proj_m00[8];
     int refuse_render;
 } Fake;
 
@@ -37,8 +41,12 @@ static bool fake_render(void *user, const R_CommandList *commands) {
     Fake *fake = user;
     ++fake->renders;
     fake->last_passes = commands->pass_count;
-    for (size_t i = 0; i < commands->pass_count && i < 8; ++i)
+    for (size_t i = 0; i < commands->pass_count && i < 8; ++i) {
         fake->pass_flags[i] = commands->passes[i].clear_flags;
+        fake->pass_viewport[i] = commands->passes[i].viewport;
+        fake->pass_scissor[i] = commands->passes[i].scissor;
+        fake->pass_proj_m00[i] = commands->passes[i].projection.matrix[0];
+    }
     return !fake->refuse_render && R_Validate(commands);
 }
 
@@ -111,7 +119,11 @@ int main(void) {
         {.kind = R_LIST_DRAW, .draw = guest_id},
         {.kind = R_LIST_DRAW, .draw = 0x7fffffffffull}
     };
-    for (size_t i = 0; i < 5; ++i) items[i].place.panel_slot = -1;
+    for (size_t i = 0; i < 5; ++i) {
+        items[i].place.panel_slot = -1;
+        items[i].place.surface_width = 320;
+        items[i].place.surface_height = 240;
+    }
     R_List list = {.items = items, .count = 5};
 
     R_PresentStats stats;
@@ -221,49 +233,82 @@ int main(void) {
               "a rectangle short of an edge does not");
     }
 
-    /* A menu preview is a mesh clipped to its bay. The world of a one player match, through the whole view, is not. */
+    /* A fill with missing surface dimensions fails fast instead of silently defaulting to 320x240. */
     {
-        R_Draw d;
-        R_ListPlace place;
-        memset(&d, 0, sizeof d);
-        memset(&place, 0, sizeof place);
-        place.panel_slot = -1;
-        d.vertex_count = 12;
-        d.ref_width = 1132.0f;
-        d.ref_height = 884.0f;
-        check(!R_PresentIsPreview(&d, &place), "a draw with no viewport and no scissor is no preview");
-        d.viewport = (R_Viewport){.x = 0, .y = 0, .width = 1136, .height = 888, .enabled = true};
-        check(!R_PresentIsPreview(&d, &place), "the world through the whole viewport is no preview");
-        d.scissor = (R_Scissor){.x = 0, .y = 0, .width = 1132, .height = 884, .enabled = true};
-        check(!R_PresentIsPreview(&d, &place), "the world through a whole viewport and scissor is no preview");
-        d.scissor = (R_Scissor){.x = 72, .y = 60, .width = 136, .height = 316, .enabled = true};
-        check(R_PresentIsPreview(&d, &place), "a bay scissor makes a preview");
-        d.scissor.enabled = false;
-        d.viewport = (R_Viewport){.x = 72, .y = 512, .width = 268, .height = 316, .enabled = true};
-        check(R_PresentIsPreview(&d, &place), "a bay viewport makes a preview");
-        d.viewport = (R_Viewport){.x = 0, .y = 0, .width = 1136, .height = 300, .enabled = true};
-        check(R_PresentIsPreview(&d, &place), "a viewport short of the bottom edge makes a preview");
-        d.viewport = (R_Viewport){.x = 20, .y = 0, .width = 1116, .height = 888, .enabled = true};
-        check(R_PresentIsPreview(&d, &place), "a viewport short of the left edge makes a preview");
-        d.viewport = (R_Viewport){.x = 0, .y = 0, .width = 1000, .height = 888, .enabled = true};
-        check(R_PresentIsPreview(&d, &place), "a viewport short of the right edge makes a preview");
-        d.viewport.enabled = false;
-        d.scissor = (R_Scissor){.x = 0, .y = 20, .width = 1132, .height = 864, .enabled = true};
-        check(R_PresentIsPreview(&d, &place), "a scissor short of the top edge makes a preview");
-        d.scissor = (R_Scissor){.x = 72, .y = 60, .width = 136, .height = 316, .enabled = true};
-        place.panel_slot = 2;
-        check(!R_PresentIsPreview(&d, &place), "a draw in a split screen panel is no preview");
-        place.panel_slot = -1;
-        place.panel_known = true;
-        check(!R_PresentIsPreview(&d, &place), "a draw in a declared panel span is no preview");
-        place.panel_known = false;
-        d.vertex_count = 0;
-        check(!R_PresentIsPreview(&d, &place), "a draw with no vertices is no preview");
-        d.vertex_count = 12;
-        d.ref_width = 0.0f;
-        check(R_PresentIsPreview(&d, &place), "a clipped draw in surface pixels is a preview");
-        check(!R_PresentIsPreview(NULL, &place) && !R_PresentIsPreview(&d, NULL),
-              "no draw or no place is no preview");
+        R_ListItem bad_fill = {.kind = R_LIST_FILL, .r = 255, .a = 255, .right = 100, .bottom = 100,
+                               .place = {.panel_slot = -1, .surface_width = 0, .surface_height = 0}};
+        R_List bad_list = {.items = &bad_fill, .count = 1};
+        check(R_PresentList(present, &bad_list, true, 1280, 720, NULL, &stats) && stats.fills == 0 &&
+                  stats.skipped_missing == 1 && stats.passes == 0,
+              "fill with unset surface dimensions fails fast without 320x240 fallback");
+    }
+
+    /* 1P/4-bot gameplay draws at 284x222 or 480x360 NEVER get fit_frame = true and fill full 16:9 Hor+ on 1280x720.
+     * Only draws with explicit preview flag (place.preview = true) fit their menu preview bay. */
+    {
+        const R_Vertex tri[3] = {{{0, 0, -5}, {1, 1, 1, 1}, {0, 0}},
+                                 {{1, 0, -5}, {1, 1, 1, 1}, {1, 0}},
+                                 {{0, 1, -5}, {1, 1, 1, 1}, {0, 1}}};
+        const uint32_t idx[3] = {0, 1, 2};
+        const float cases[][2] = {{284.0f, 222.0f}, {480.0f, 360.0f}};
+        for (size_t c = 0; c < 2; ++c) {
+            const float sw = cases[c][0], sh = cases[c][1];
+            R_Draw d;
+            R_DrawInit(&d);
+            d.vertices = tri;
+            d.vertex_count = 3;
+            d.indices = idx;
+            d.index_count = 3;
+            d.material = material;
+            d.ref_width = sw * 4.0f;
+            d.ref_height = sh * 4.0f;
+            /* Perspective projection matrix (column major, m[11] = -1). */
+            memset(d.projection, 0, sizeof d.projection);
+            d.projection[0] = 1.0f / (sw / sh);
+            d.projection[5] = 1.0f;
+            d.projection[10] = -1.0f;
+            d.projection[11] = -1.0f;
+            d.projection[14] = -2.0f;
+            /* Full-screen cartridge scissor (one guest pixel short of far edges). */
+            d.scissor = (R_Scissor){0, 0, (uint32_t)((sw - 1.0f) * 4.0f), (uint32_t)((sh - 1.0f) * 4.0f), true};
+            const uint64_t gid = R_RenderSubmitDraw(&d);
+            check(gid != 0, "submit gameplay draw");
+
+            /* Gameplay draw (preview = false): MUST NOT be boxed into 4:3, MUST fill full 1280x720 Hor+. */
+            R_ListItem gp = {.kind = R_LIST_DRAW, .draw = gid,
+                             .place = {.panel_slot = -1, .surface_width = (uint16_t)sw,
+                                       .surface_height = (uint16_t)sh, .preview = false}};
+            R_List glist = {.items = &gp, .count = 1};
+            check(R_PresentList(present, &glist, true, 1280, 720, NULL, &stats) && stats.passes == 1,
+                  "gameplay draw presents");
+            check(!fake.pass_viewport[0].enabled,
+                  "gameplay draw at 284x222 or 480x360 keeps full 1280x720 viewport (never fit_frame 4:3)");
+            check(fake.pass_scissor[0].enabled && fake.pass_scissor[0].x == 0 && fake.pass_scissor[0].y == 0 &&
+                      fake.pass_scissor[0].width == 1280 && fake.pass_scissor[0].height == 720,
+                  "gameplay scissor opens to full 1280x720 with zero pillarboxes");
+            const float expected_hor_plus = (1.0f / (sw / sh)) * ((sw / sh) / (1280.0f / 720.0f));
+            check(fabsf(fake.pass_proj_m00[0] - expected_hor_plus) < 1e-4f,
+                  "gameplay draw applies 16:9 Hor+ aspect correction");
+
+            /* Explicit menu 3D preview (preview = true) with a bay scissor fits inside its centred frame bay. */
+            R_Draw pd = d;
+            pd.scissor = (R_Scissor){72, 60, 136, 316, true};
+            const uint64_t pid = R_RenderSubmitDraw(&pd);
+            R_ListItem prev_item = {.kind = R_LIST_DRAW, .draw = pid,
+                                    .place = {.panel_slot = -1, .surface_width = (uint16_t)sw,
+                                              .surface_height = (uint16_t)sh, .preview = true}};
+            R_List plist = {.items = &prev_item, .count = 1};
+            check(R_PresentList(present, &plist, true, 1280, 720, NULL, &stats) && stats.passes == 1,
+                  "explicit menu 3D preview presents");
+            check(fake.pass_viewport[0].enabled && fake.pass_viewport[0].x > 0.0f &&
+                      fake.pass_viewport[0].width < 1280.0f,
+                  "explicit menu 3D preview fits inside its framed bay");
+            check(fake.pass_scissor[0].enabled && fake.pass_scissor[0].width < 400 &&
+                      fake.pass_scissor[0].x >= (int32_t)fake.pass_viewport[0].x,
+                  "explicit menu 3D preview scissor stays clipped inside its bay");
+            R_RenderRelease(gid);
+            R_RenderRelease(pid);
+        }
     }
 
     R_PresentClose(present);

@@ -99,6 +99,12 @@ static inline void R_ListSpan(R_ListPlace *p, uint64_t payload, uint32_t data) {
         p->menu_zoom = false;
         p->zoom = 0.0f;
         break;
+    case R_MARK_PREVIEW_BEGIN:
+        p->preview = true;
+        break;
+    case R_MARK_PREVIEW_END:
+        p->preview = false;
+        break;
     default: break;
     }
 }

@@ -16,9 +16,10 @@ typedef struct {
 } R_Scene;
 
 void R_QueueBegin(const void *root);
-void R_QueueFrameTarget(uint32_t surface, uint32_t tick16, uint16_t width);
+void R_QueueFrameTarget(uint32_t surface, uint32_t tick16, uint16_t width, uint16_t height);
 bool R_QueueTakeScene(const void *root, R_Scene *out);
 void R_QueueUIAnchor(uint8_t edge, bool panel);
+void R_QueuePreview(bool active);
 void R_QueueUI(uint64_t draw);
 void R_QueueDraw(const void *key, uint64_t id);
 void R_QueueFill(const void *key, uint32_t r, uint32_t g, uint32_t b, uint32_t a,

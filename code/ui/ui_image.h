@@ -53,7 +53,7 @@ typedef struct UI_Image {
     bool prim_alpha;
     bool swizzled; /* the image has the row fix (an image that needs the chunked load while the row fix is on) */
     uint32_t color;
-    float surface_w, surface_h; /* the cartridge surface the rectangle is in (0 when it is the 320 by 240 reference) */
+    float surface_w, surface_h; /* the source surface the rectangle is in (required, must be positive) */
     float x0, y0, x1, y1;
     float u0, v0, u1, v1;
     /* An image that fills this image's clear texels, placed with its top left at (under_x, under_y) texels (NULL for

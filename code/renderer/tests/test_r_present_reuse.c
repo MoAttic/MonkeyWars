@@ -97,7 +97,8 @@ int main(void) {
     R_List list = {0};
     for (int i = 0; i < FILLS; ++i)
         R_ListAppend(&list, (R_ListItem){.kind = R_LIST_FILL, .r = i * 9, .g = 90, .b = 160, .a = 255,
-                                        .left = i * 4, .right = 320, .bottom = 240, .place.panel_slot = -1});
+                                        .left = i * 4, .right = 320, .bottom = 240,
+                                        .place = {.panel_slot = -1, .surface_width = 320, .surface_height = 240}});
     for (int i = 0; i < TEXRECTS; ++i) {
         R_TexRect rect = {.texture = texture[i % TEXTURES], .left = 400 + i * 8, .top = 320, .right = 464 + i * 8,
                               .bottom = 352, .s = 0, .t = 0, .dsdx = 512, .dtdy = 512, .rgba = 0xffffffffu, .flags = 0};

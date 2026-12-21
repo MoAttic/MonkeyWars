@@ -452,11 +452,45 @@ static void test_submit_part(void) {
     identity_record(projection, 0);
     check(R_CaptureModelSubmitPart(expanded, 0, bone, 1, false, NULL) == 0, "no projection loaded draws nothing native");
     R_CaptureViewProjection(projection);
+    check(R_CaptureModelSubmitPart(expanded, 0, bone, 1, false, NULL) == 0,
+          "unset surface dimensions fail fast without 320x240 fallback");
+    R_CaptureSurface(0, 240);
+    check(R_CaptureModelSubmitPart(expanded, 0, bone, 1, false, NULL) == 0,
+          "zero surface width fails fast");
+    R_CaptureSurface(320, 0);
+    check(R_CaptureModelSubmitPart(expanded, 0, bone, 1, false, NULL) == 0,
+          "zero surface height fails fast");
+    R_CaptureSurface(284, 222);
     check(R_CaptureModelSubmitPart(expanded, 0, bone, 1, true, NULL) == 0, "a lit part needs lights");
     check(R_CaptureModelSubmitPart(expanded, 1, bone, 1, false, NULL) == 0, "a part past the model is rejected");
     const uint64_t id = R_CaptureModelSubmitPart(expanded, 0, bone, 1, false, NULL);
     check(id != 0, "an unlit part on a loaded view is drawn natively");
     const Stored draw = take_stored(id);
+    check(draw.found && draw.draw.ref_width == 284.0f * 4.0f && draw.draw.ref_height == 222.0f * 4.0f &&
+              !draw.draw.fit_frame,
+          "a gameplay draw carries explicit 284x222 surface dimensions and fit_frame false");
+    /* Explicit 480x360 gameplay viewport and scissor never become a preview. */
+    R_CaptureSurface(480, 360);
+    const int16_t vp480[8] = {480 * 2, 360 * 2, 1023, 0, 480 * 2, 360 * 2, 0, 0};
+    R_CaptureViewport(vp480);
+    R_CaptureScissor(0, 0, (480 - 1) * 4, (360 - 1) * 4);
+    const Stored gp480 = take_stored(R_CaptureModelSubmitPart(expanded, 0, bone, 1, false, NULL));
+    check(gp480.found && gp480.draw.ref_width == 1920.0f && gp480.draw.ref_height == 1440.0f &&
+              !gp480.draw.viewport.enabled && !gp480.draw.fit_frame,
+          "a 480x360 gameplay draw keeps exact ref dimensions and fit_frame false");
+    /* Explicit preview state flags only real menu preview draws. */
+    R_CaptureSurface(284, 222);
+    R_CaptureScissor(18 * 4, 15 * 4, 52 * 4, 94 * 4);
+    R_CapturePreview(true);
+    const Stored prev = take_stored(R_CaptureModelSubmitPart(expanded, 0, bone, 1, false, NULL));
+    check(prev.found && prev.draw.fit_frame && prev.draw.scissor.enabled &&
+              prev.draw.ref_width == 1136.0f && prev.draw.ref_height == 888.0f,
+          "R_CapturePreview(true) marks menu preview draws explicitly");
+    R_CapturePreview(false);
+    const Stored after_prev = take_stored(R_CaptureModelSubmitPart(expanded, 0, bone, 1, false, NULL));
+    check(after_prev.found && !after_prev.draw.fit_frame, "R_CapturePreview(false) clears preview flag");
+    R_CaptureScissor(0, 0, 284 * 4, 222 * 4);
+    R_CaptureSurface(320, 240);
     check(draw.found && draw.draw.vertex_count == 3 && draw.draw.index_count == 3 && draw.draw.override_colors &&
               fabsf(draw.draw.prim_color[1] - 20.0f / 255.0f) < 1e-6f,
           "the stored draw holds the part and the captured colours");
@@ -514,7 +548,7 @@ static void test_submit_part(void) {
     R_CaptureReplayEnd();
     for (unsigned frame = 1; frame <= 2; ++frame) {
         R_QueueBegin(base);
-        R_QueueFrameTarget(1, frame, 320);
+        R_QueueFrameTarget(1, frame, 320, 240);
         check(R_CaptureReplaySubmit(scene_key, base) == 1, "replay draws once per frame");
         R_Scene scene = {0};
         check(R_QueueTakeScene(base, &scene) && scene.items.count == 1 &&

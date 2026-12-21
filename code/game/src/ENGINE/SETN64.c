@@ -297,6 +297,7 @@ extern s32 g_lightingBufferIndex;
 #include "COMMON/VIDEO_DIMENSIONS.H"
 #include "renderer/r_queue.h"
 extern void R_CaptureViewReset(void);
+extern void R_CaptureSurface(unsigned, unsigned);
 extern void R_CaptureViewport(const void *);
 extern void R_CaptureScissor(unsigned, unsigned, unsigned, unsigned);
 void SetN64_BeginFrameDisplayList(void *world) {
@@ -305,6 +306,7 @@ void SetN64_BeginFrameDisplayList(void *world) {
     GUEST_SET(g_displayListCursor, root);
     R_QueueBegin(root);
     R_CaptureViewReset();
+    R_CaptureSurface((unsigned)SCREEN_WD, (unsigned)SCREEN_HT);
     viewport = &g_fullScreenViewports[g_lightingBufferIndex];
     viewport->vscale[0] = SCREEN_WD * 2;
     viewport->vscale[1] = SCREEN_HT * 2;

@@ -101,6 +101,8 @@ inline UiArea UiScissor(const PlaceContext& c, const HudPlace& hud, float zoom, 
 inline bool PlaceUiRect(float source_w, float source_h, float target_w, float target_h, const UiLive& live,
                         UiRect& rect)
 {
+    if (!(source_w > 0.0f) || !(source_h > 0.0f) || !(target_w > 0.0f) || !(target_h > 0.0f))
+        return false;
     PlaceContext c = UiContext(source_w, source_h, target_w, target_h, live);
     const HudPlace hud = PlaceHud(c, true, true, WideNone);
     const UiArea scissor = UiScissor(c, hud, live.menu_zoom);
@@ -138,6 +140,8 @@ inline bool PlaceUiRect(float source_w, float source_h, float target_w, float ta
 inline bool PlaceUiFill(float source_w, float source_h, float target_w, float target_h, const UiLive& live,
                         unsigned border, UiRect& rect)
 {
+    if (!(source_w > 0.0f) || !(source_h > 0.0f) || !(target_w > 0.0f) || !(target_h > 0.0f))
+        return false;
     PlaceContext c = UiContext(source_w, source_h, target_w, target_h, live);
     c.border = border;
     int32_t ulx = (int32_t)std::lround(rect.left * 4.0f), uly = (int32_t)std::lround(rect.top * 4.0f);
@@ -259,11 +263,13 @@ inline bool UiShiftVertical(bool top, float target_h, float ky, UiRect& r)
 inline bool UiItemPlace(const R_ListPlace* place, bool fill, float target_w, float target_h, float rect[4],
                         float uv[4])
 {
-    // The RDP's screen, R_REF_WIDTH by R_REF_HEIGHT, or for a fill the colour image it was drawn on.
-    const float ref_w = fill ? R_PlaceFillRefWidth(place) : 320.0f;
-    const float ref_h = fill ? R_PlaceFillRefHeight(place) : 240.0f;
     if (!(target_w > 0.0f) || !(target_h > 0.0f))
         return false;
+    if (fill && (!place || place->surface_width == 0 || place->surface_height == 0))
+        return false;
+    // The RDP's screen (320 by 240 authoring coordinates) for texrects, or the explicit framebuffer surface for fills.
+    const float ref_w = fill ? (float)place->surface_width : 320.0f;
+    const float ref_h = fill ? (float)place->surface_height : 240.0f;
     const float k = UiScaleX(target_w, target_h), ky = UiScaleY(target_w, target_h);
     const bool zoomed = place && place->menu_zoom && place->zoom > 0.0f && place->zoom != 1.0f;
     if (place && place->backdrop && !fill)
@@ -299,7 +305,9 @@ inline bool UiItemPlace(const R_ListPlace* place, bool fill, float target_w, flo
                                                               : (unsigned)WideNone;
     live.hud_panel = place->hud_panel;
     if (place->panel_known) { // the split screen view's own span, which the game's panel tag carried
-        const float into_ref = place->image_width >= 64 ? ref_w / (float)place->image_width : 1.0f;
+        if (place->surface_width == 0)
+            return false;
+        const float into_ref = ref_w / (float)place->surface_width;
         live.panel.left = place->panel_left * into_ref;
         live.panel.right = place->panel_right * into_ref;
         live.panel.active = true;

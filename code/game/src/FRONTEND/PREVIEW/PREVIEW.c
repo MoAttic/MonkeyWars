@@ -14,6 +14,7 @@
 #include "abi.h"
 #include "TYPES.H"
 extern void R_CaptureViewProjection(const void *);
+extern void R_CapturePreview(_Bool);
 #include "MENU/GFX/COMBINE_CONFIGUREPRIMITIVERENDERFLAGS.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -86,9 +87,11 @@ void Preview_DrawMenuModelItem(MenuModelItem *item) {
   scale.y=item->scale.y*(g_fallbackScreenMessageEmitter[0].height/(f32)g_hudReferenceViewportHeight);
   ScaleMatrixLocal(&matrix,scale.x,scale.y,scale.z);SwapMatrixUpForward(&matrix);
   Graphu64_ConvertMatrixToFixed(&matrix,item->matrices+(g_lightingBufferIndex<<6));
+  R_CapturePreview(1);
   model=Scene_GetIndexedModelResource(&g_world,item->model);Geometry_BeginModelBatch();
   Geometry_QueueDirectModel(model,item->matrices+(g_lightingBufferIndex<<6),&g_defaultParticleLighting,0,item->flags);
   Geometry_FlushModelBatch();
+  R_CapturePreview(0);
  }
  g_geometryFogEffectEnabled=saved;
 }

@@ -16,6 +16,7 @@ extern int Graphu64_NextRandom(void);
 #include "FRONTEND/MENU_IMAGE.H"
 #include "FRONTEND/EQUIP_ACTIVATEEQUIPMENTPANEL.H"
 #include "FRONTEND/PLAYER.H"
+extern void R_CaptureSurface(unsigned, unsigned);
 extern void R_CaptureScissor(unsigned, unsigned, unsigned, unsigned);
 
 /* 800E1FC0.CPP */
@@ -652,6 +653,7 @@ s32 Player_DrawFourPlayerResults(void *window, void *item, s32 event) {
         g_menuModelFillColor[1] = 255.0f;
         g_menuModelFillColor[2] = 255.0f;
         g_menuModelFillColor[3] = 255.0f;
+        R_CaptureSurface((unsigned)SCREEN_WD, (unsigned)SCREEN_HT);
         for (i = 0; i < 4; i++) {
 #if __SIZEOF_POINTER__ > 4
             if (GUEST_GET(g_equipmentAndResultsScreen, struct FourPlayerResultsScreen *)->panels[i].state == 1 || GUEST_GET(g_equipmentAndResultsScreen, struct FourPlayerResultsScreen *)->panels[i].state == 2) {

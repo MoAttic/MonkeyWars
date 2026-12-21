@@ -33,6 +33,7 @@ fi
 
 echo "ci: repository layout"
 sh tools/ci/format-check.sh --strict
+sh tools/ci/n64_gate.sh
 sh tools/ci/test_wiki.sh
 sh tools/ci/test_release_workflow.sh
 

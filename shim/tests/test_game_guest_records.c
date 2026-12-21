@@ -2,7 +2,7 @@
 #include "COMMON/SLOTRECATCV1.H"
 #include "FRONTEND/ARCHIVEDATA.H"
 #include "assets/asset_handle.h"
-#include "mixer/s_game_heap.h"
+#include "audio/s_game_heap.h"
 #undef NDEBUG
 #include <assert.h>
 #include <string.h>

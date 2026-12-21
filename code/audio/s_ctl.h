@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #ifndef S_CTL_H
 #define S_CTL_H
-#include "../n64c_os.h"
+#include "../../shim/n64c_os.h"
 /* Wave tables of a container, each once (shared sounds visited once), for the native mixer (mixer/). type is
  * N64C_AL_ADPCM_WAVE or N64C_AL_RAW16_WAVE; base and len are bytes of the tbl image; loop and book are byte offsets
  * of the wave's loop record and ADPCM book in the container (0 when absent). */

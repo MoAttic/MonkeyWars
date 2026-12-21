@@ -66,7 +66,7 @@ END {
 
 # 4. Product files hold no rig code.
 for rel in \
-    shim/mixer/s_audio_runtime.c shim/mixer/s_reverb.c shim/mixer/s_reverb.h \
+    code/audio/s_audio_runtime.c code/audio/s_reverb.c code/audio/s_reverb.h \
     code/input/in_input.c code/input/in_native.c \
     code/assets/ui_archive_host.c; do
     if grep -Eq 'N64cDebugReleaseAudio|TAP_LEAD_MS|dry_capture|mute_output|fopen\(|NativeDebugKeyScript|now_ms\(' "$ROOT/$rel"; then

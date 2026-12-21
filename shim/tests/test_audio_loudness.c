@@ -3,8 +3,8 @@
  * The reference below is the Original's integer arithmetic: libaudio __vsVol, the envelope squaring,
  * the equal power pan table and dry and wet amounts of env.c, and the Q15 multiplies of the RSP
  * envelope mixer. It is written out here from those rules and shares no code with the mixer. */
-#include "../mixer/s_players.h"
-#include "../mixer/s_audio_bridge.h"
+#include "../../code/audio/s_players.h"
+#include "../../code/audio/s_audio_bridge.h"
 
 #undef NDEBUG
 #include <assert.h>

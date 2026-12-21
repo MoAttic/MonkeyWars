@@ -2,8 +2,8 @@
 #include "s_out_sdl.h"
 #include "s_out_hrtf.h"
 #include "s_out_route.h"
-#include "../../code/audio/audio_sink.h"
-#include "../../code/audio/snd_sdl.h"
+#include "audio_sink.h"
+#include "snd_sdl.h"
 #include "../../code/sys/audio_dsp.h"
 
 #include <SDL3/SDL.h>

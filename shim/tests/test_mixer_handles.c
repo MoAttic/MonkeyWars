@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "../mixer/s_handles.h"
+#include "../../code/audio/s_handles.h"
 #include "test_check.h"
 
 int main(void)

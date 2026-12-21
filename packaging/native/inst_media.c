@@ -3,7 +3,7 @@
 #include "packaging/native/inst_midi.h"
 #include "packaging/native/inst_texture.h"
 #include "../../code/assets/ui_archive.h"
-#include "../../shim/mixer/s_ctl.h"
+#include "../../code/audio/s_ctl.h"
 #include <stdlib.h>
 #include <string.h>
 

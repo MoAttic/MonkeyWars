@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "../mixer/s_release_assets.h"
+#include "../../code/audio/s_release_assets.h"
 
 #include <stdio.h>
 

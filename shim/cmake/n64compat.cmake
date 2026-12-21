@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Hand-written gfx/OS shim. Audio is the native mixer (shim/mixer).
+# Hand-written gfx/OS shim. Audio is the mixer (code/audio/mixer.cmake).
 # Consumer contract: N64C_M32 (build -m32), an SDL3::SDL3-static target when the window/input/audio backends are wanted.
 get_filename_component(N64C_SHIM_DIR "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 get_filename_component(N64C_CODE_DIR "${N64C_SHIM_DIR}/../code" ABSOLUTE)
@@ -29,6 +29,8 @@ foreach(unit IN LISTS n64c_debug_units)
         list(REMOVE_ITEM n64compat_sources "${unit}.c")
     endif()
 endforeach()
+# The mixer sources of code/audio are rw_mixer's (code/audio/mixer.cmake), never a second copy here.
+list(FILTER n64compat_sources EXCLUDE REGEX "/code/audio/s_(adpcm|audio_[a-z]+|bank|compact|ctl|game_[a-z]+|handles|out[a-z_]*|players|release_assets|reverb|synth|tree)\\.c$")
 # s_thread.c is rw_sthread's (cmake/threading.cmake), linked below, never a second copy here.
 list(REMOVE_ITEM n64compat_sources "${PROJECT_SOURCE_DIR}/code/audio/s_thread.c")
 if(NOT TARGET rw_simloop)

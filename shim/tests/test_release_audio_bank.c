@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The control bank is read where the caller's audio section table says, whichever cartridge version that is. */
-#include "../mixer/s_audio_bank.h"
+#include "../../code/audio/s_audio_bank.h"
 
 #include <assert.h>
 #include <stdio.h>

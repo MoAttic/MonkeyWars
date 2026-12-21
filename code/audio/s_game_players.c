@@ -2,7 +2,7 @@
 #include "s_game_players.h"
 #include "s_tree.h"
 #include "s_release_assets.h"
-#include "../core/n64c_host_fpu.h"
+#include "../../shim/core/n64c_host_fpu.h"
 #include "COMMON/ALBANK_S.H"
 #include "COMMON/SOUNDVOICEPOOL.H"
 #include "mods.h"

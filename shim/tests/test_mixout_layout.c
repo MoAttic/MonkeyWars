@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "../mixer/s_out_sdl.h"
+#include "../../code/audio/s_out_sdl.h"
 #include "test_check.h"
 
 #include <string.h>

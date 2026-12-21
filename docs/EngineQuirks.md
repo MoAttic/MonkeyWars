@@ -36,7 +36,7 @@ Baseline for this page: `6217116`.
 - VI coupled tick and frame unlock: `shim/boot/loop_clock.h`.
 - 4 bit `LoadTile` crop and pitch: `ComputeLoadTileMetrics` in
   `shim/fast3d/f3d_tmem.h`.
-- Upfront soundbank decode: `shim/mixer/s_bank.c` decodes on first play.
+- Upfront soundbank decode: `code/audio/s_bank.c` decodes on first play.
 
 ## Open
 

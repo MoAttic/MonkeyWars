@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "mixer/s_game_players.h"
-#include "mixer/s_out_sdl.h"
-#include "mixer/s_audio_runtime.h"
+#include "audio/s_game_players.h"
+#include "audio/s_out_sdl.h"
+#include "audio/s_audio_runtime.h"
 #include "../../code/audio/snd_dma.h"
 #include "../../code/debug/dbg_switches.h"
 #include "n64c_os.h"

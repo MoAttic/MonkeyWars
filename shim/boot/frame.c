@@ -3,7 +3,7 @@
  * through the native renderer (render/r_host.h) on the platform's window; the capture reads back
  * the window picture the VI last presented. */
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
-#include "mixer/s_audio_runtime.h"
+#include "audio/s_audio_runtime.h"
 #endif
 #include "frame.h"
 #include "loop_clock.h"

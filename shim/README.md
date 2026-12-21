@@ -1,6 +1,6 @@
 # n64 shim
 The game-agnostic N64 compatibility layer for N64 ports: hand-written OS, display-list, audio, controller and
-ROM-DMA code (`n64c_*.c`), the Fast3D glue (`fast3d/`), the native mixer (`mixer/`) and the boot
+ROM-DMA code (`n64c_*.c`), the Fast3D glue (`fast3d/`), the mixer (`code/audio/`) and the boot
 tooling that links an original-C game against it (`boot/`). GPL-3.0-or-later; every file keeps its SPDX header.
 It holds no game facts: a port owns those in its own repository and hands them over as below.
 
@@ -28,7 +28,7 @@ headers that are never linked.
 - `debug/`: debug switches, probes, TAS playback, and diagnostics (`dbg_switches.c`, `dbg_probe.c`, `dbg_tas.c`).
 - `tests/`: unit goldens and the Fast3D replay tool (`n64c_f3d_replay`). Build: cmake -DRAGE_N64COMPAT_ONLY=ON [-DRAGE_N64COMPAT_M32=ON].
 
-Audio: the native mixer in `mixer/` renders the game's sound and music data from the tick. There is no RSP audio
+Audio: the mixer in `code/audio/` renders the game's sound and music data from the tick. There is no RSP audio
 path and no AI output emulation.
 `RAGE_N64COMPAT_M32` selects 32-bit compilation for the whole project, including
 SDL, so every linked library has the same architecture.

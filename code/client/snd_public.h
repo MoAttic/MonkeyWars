@@ -6,7 +6,7 @@
 #include <stdint.h>
 /* S_SAMPLE_RATE is the rate this tone mixer makes and the rate Sys_AudioOpen asks the device for. It is not the rate the
  * sound server runs: the open logs the stream rate and the hardware rate side by side (audio_dsp.h Audio_FormatOpen), so
- * a log never names one for the other. The native game mixer keeps its own rate (shim/mixer). */
+ * a log never names one for the other. The native game mixer keeps its own rate (code/audio). */
 enum { S_CHANNELS = 16, S_SAMPLE_RATE = 48000 };
 typedef struct {
     double phase, frequency;

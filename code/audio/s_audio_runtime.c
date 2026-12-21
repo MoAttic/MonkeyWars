@@ -9,17 +9,17 @@
 #include <string.h>
 
 #include "n64c_os.h"
-#include "../boot/pacing.h"
-#include "../core/n64c_host_fpu.h"
+#include "../../shim/boot/pacing.h"
+#include "../../shim/core/n64c_host_fpu.h"
 #include "s_handles.h"
 #include "s_out_sdl.h"
 #include "s_audio_bank.h"
 #include "s_audio_bridge.h"
-#include "../../code/audio/sample_clock.h"
-#include "../../code/audio/tick_debt.h"
-#include "audio/s_thread.h"
+#include "sample_clock.h"
+#include "tick_debt.h"
+#include "s_thread.h"
 #include "qcommon/com_threads.h"
-#include "../../code/audio/snd_dma.h"
+#include "snd_dma.h"
 #include "../../code/sys/audio_dsp.h"
 #include <stdatomic.h>
 

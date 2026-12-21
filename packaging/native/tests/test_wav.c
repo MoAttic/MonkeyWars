@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "../../../shim/mixer/s_bank.h"
+#include "../../../code/audio/s_bank.h"
 #include "../../../tests/test_check.h"
 #include "packaging/native/inst_wav.h"
 #include <math.h>

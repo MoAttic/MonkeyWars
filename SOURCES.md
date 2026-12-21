@@ -8,7 +8,7 @@ retain their original notices and licenses. See PROVENANCE.md for data origin.
 |---|---|---|
 | monkeywars engine, platform adapters, tests, tools, CMake and shaders | Project-owned source | GPL-3.0-or-later, LICENSE and source SPDX headers |
 | Rage Wars decomp audio library | RageWarsDecomp a80567951; the generated code/game/include/LIBAUDIO/libaudio.h (the 46 library units are deleted, see PROVENANCE.md "Audio library") | The decomp's own terms, as for the game source fork in code/game (PROVENANCE.md "Game source fork") |
-| Native release mixer and tests | Project-owned shim/mixer and synthetic fixtures in shim/tests | GPL-3.0-or-later, LICENSE and source SPDX headers |
+| Native release mixer and tests | Project-owned code/audio mixer and synthetic fixtures in shim/tests | GPL-3.0-or-later, LICENSE and source SPDX headers |
 | SDL3 | 7f3ae3d57459e59943a4ecfefc8f6277ec6bf540, fetched by CMake | zlib, upstream LICENSE.txt |
 | SDL3 HIDAPI and yuv2rgb | Included in the SDL pin | BSD-3-Clause option for HIDAPI (src/hidapi/LICENSE-bsd.txt); yuv2rgb src/video/yuv2rgb/LICENSE |
 | SDL3 Khronos headers, stb_image, X11 helpers and filesystem helper | Included in the SDL pin | Apache-2.0 or MIT as identified by their retained headers; stb_image uses its MIT option |

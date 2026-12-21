@@ -4,7 +4,7 @@
  * no guest code, data layout or hardware address is inferred here. */
 #define _GNU_SOURCE
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
-#include "mixer/s_audio_runtime.h"
+#include "audio/s_audio_runtime.h"
 #endif
 #include "../../code/debug/dbg_prof.h"
 #include "../../code/debug/dbg_public.h"

@@ -1512,7 +1512,6 @@
 112 shim/tests/test_memory64.c
 46 shim/tests/test_memory_win.c
 34 shim/tests/test_menu.c
-2 shim/tests/test_menu_grade.c
 9 shim/tests/test_n64lint.c
 101 shim/tests/test_pacing.c
 27 shim/tests/test_pacing_sweep.c

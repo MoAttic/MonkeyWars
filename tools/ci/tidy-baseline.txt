@@ -276,7 +276,6 @@ code/ui/screens.h 4
 code/ui/steel_caps.c 24
 code/ui/tests/test_mwui_draw.c 5
 code/ui/ui_frontend.c 28
-code/ui/ui_grade.c 21
 code/ui/ui_menu.c 32
 code/ui/ui_menu.h 28
 code/ui/ui_options.c 158

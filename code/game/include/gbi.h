@@ -1401,6 +1401,14 @@ extern void native_gbi_env(unsigned int rgba) __attribute__((weak));
     (native_gbi_other_mode ? native_gbi_other_mode((unsigned int)(c), (unsigned int)(s), (unsigned int)(l), (d)) : (void)0)
 #define NATIVE_GBI_PRIM(w) (native_gbi_prim ? native_gbi_prim(w) : (void)0)
 #define NATIVE_GBI_ENV(w) (native_gbi_env ? native_gbi_env(w) : (void)0)
+/* The guest triangle source count (shim/render/r_sources.h): each call, segment load and triangle command with the
+ * source file that writes it, the measure the native world cutover is planned on. */
+extern void R_SourceCall(unsigned int target, const char *file) __attribute__((weak));
+extern void R_SourceSegment(unsigned int segment, unsigned int base) __attribute__((weak));
+extern void R_SourceTriangles(unsigned int count, const char *file) __attribute__((weak));
+#define R_SOURCE_CALL(dl) (R_SourceCall ? R_SourceCall(GUEST_WORD_DL(unsigned int, dl), __FILE__) : (void)0)
+#define R_SOURCE_SEGMENT(seg, base) (R_SourceSegment ? R_SourceSegment((unsigned int)(seg), GUEST_WORD_DL(unsigned int, base)) : (void)0)
+#define R_SOURCE_TRIANGLES(n) (R_SourceTriangles ? R_SourceTriangles((n), __FILE__) : (void)0)
 #else
 #define NATIVE_GBI_MATRIX(m, p) ((void)0)
 #define NATIVE_GBI_VIEWPORT(v) ((void)0)
@@ -1409,6 +1417,9 @@ extern void native_gbi_env(unsigned int rgba) __attribute__((weak));
 #define NATIVE_GBI_OTHER_MODE(c, s, l, d) ((void)0)
 #define NATIVE_GBI_PRIM(w) ((void)0)
 #define NATIVE_GBI_ENV(w) ((void)0)
+#define R_SOURCE_CALL(dl) ((void)0)
+#define R_SOURCE_SEGMENT(seg, base) ((void)0)
+#define R_SOURCE_TRIANGLES(n) ((void)0)
 #endif
 
 #if defined(F3DEX_GBI_2)
@@ -1461,11 +1472,11 @@ extern void native_gbi_env(unsigned int rgba) __attribute__((weak));
 #define gsSPVertex(v, n, v0) \
     { { _SHIFTL(G_VTX, 24, 8) | _SHIFTL(n, 12, 8) | _SHIFTL((v0) + (n), 1, 7), (unsigned int)(v) } }
 #define gSP1Triangle(pkt, v0, v1, v2, flag) \
-    _GBI_CMD(pkt, _SHIFTL(G_TRI1, 24, 8) | (_SHIFTL(_GBI_V3(v0,v1,v2,flag) * 2, 16, 8) | _SHIFTL(_GBI_V3(v1,v2,v0,flag) * 2, 8, 8) | _SHIFTL(_GBI_V3(v2,v0,v1,flag) * 2, 0, 8)), 0)
+    { R_SOURCE_TRIANGLES(1); _GBI_CMD(pkt, _SHIFTL(G_TRI1, 24, 8) | (_SHIFTL(_GBI_V3(v0,v1,v2,flag) * 2, 16, 8) | _SHIFTL(_GBI_V3(v1,v2,v0,flag) * 2, 8, 8) | _SHIFTL(_GBI_V3(v2,v0,v1,flag) * 2, 0, 8)), 0) }
 #define gsSP1Triangle(v0, v1, v2, flag) \
     { { _SHIFTL(G_TRI1, 24, 8) | _SHIFTL(_GBI_V3(v0,v1,v2,flag) * 2, 16, 8) | _SHIFTL(_GBI_V3(v1,v2,v0,flag) * 2, 8, 8) | _SHIFTL(_GBI_V3(v2,v0,v1,flag) * 2, 0, 8), 0 } }
 #define gSP2Triangles(pkt, v00, v01, v02, flag0, v10, v11, v12, flag1) \
-    _GBI_CMD(pkt, _SHIFTL(G_TRI2, 24, 8) | (_SHIFTL(_GBI_V3(v00,v01,v02,flag0) * 2, 16, 8) | _SHIFTL(_GBI_V3(v01,v02,v00,flag0) * 2, 8, 8) | _SHIFTL(_GBI_V3(v02,v00,v01,flag0) * 2, 0, 8)), _SHIFTL(_GBI_V3(v10,v11,v12,flag1) * 2, 16, 8) | _SHIFTL(_GBI_V3(v11,v12,v10,flag1) * 2, 8, 8) | _SHIFTL(_GBI_V3(v12,v10,v11,flag1) * 2, 0, 8))
+    { R_SOURCE_TRIANGLES(2); _GBI_CMD(pkt, _SHIFTL(G_TRI2, 24, 8) | (_SHIFTL(_GBI_V3(v00,v01,v02,flag0) * 2, 16, 8) | _SHIFTL(_GBI_V3(v01,v02,v00,flag0) * 2, 8, 8) | _SHIFTL(_GBI_V3(v02,v00,v01,flag0) * 2, 0, 8)), _SHIFTL(_GBI_V3(v10,v11,v12,flag1) * 2, 16, 8) | _SHIFTL(_GBI_V3(v11,v12,v10,flag1) * 2, 8, 8) | _SHIFTL(_GBI_V3(v12,v10,v11,flag1) * 2, 0, 8)) }
 #define gsSP2Triangles(v00, v01, v02, flag0, v10, v11, v12, flag1) \
     { { _SHIFTL(G_TRI2, 24, 8) | _SHIFTL(_GBI_V3(v00,v01,v02,flag0) * 2, 16, 8) | _SHIFTL(_GBI_V3(v01,v02,v00,flag0) * 2, 8, 8) | _SHIFTL(_GBI_V3(v02,v00,v01,flag0) * 2, 0, 8), _SHIFTL(_GBI_V3(v10,v11,v12,flag1) * 2, 16, 8) | _SHIFTL(_GBI_V3(v11,v12,v10,flag1) * 2, 8, 8) | _SHIFTL(_GBI_V3(v12,v10,v11,flag1) * 2, 0, 8) } }
 #define gSPModifyVertex(pkt, v, where, data) \
@@ -1613,11 +1624,11 @@ extern void native_gbi_env(unsigned int rgba) __attribute__((weak));
 #define gsDPSetCombineLERP(a0, b0, c0, d0, Aa0, Ab0, Ac0, Ad0, a1, b1, c1, d1, Aa1, Ab1, Ac1, Ad1) \
     { { _SHIFTL(G_SETCOMBINE, 24, 8) | _SHIFTL(G_CCMUX_##a0, 20, 4) | _SHIFTL(G_CCMUX_##c0, 15, 5) | _SHIFTL(G_ACMUX_##Aa0, 12, 3) | _SHIFTL(G_ACMUX_##Ac0, 9, 3) | _SHIFTL(G_CCMUX_##a1, 5, 4) | _SHIFTL(G_CCMUX_##c1, 0, 5), _SHIFTL(G_CCMUX_##b0, 28, 4) | _SHIFTL(G_CCMUX_##b1, 24, 4) | _SHIFTL(G_ACMUX_##Aa1, 21, 3) | _SHIFTL(G_ACMUX_##Ac1, 18, 3) | _SHIFTL(G_CCMUX_##d0, 15, 3) | _SHIFTL(G_ACMUX_##Ab0, 12, 3) | _SHIFTL(G_ACMUX_##Ad0, 9, 3) | _SHIFTL(G_CCMUX_##d1, 6, 3) | _SHIFTL(G_ACMUX_##Ab1, 3, 3) | _SHIFTL(G_ACMUX_##Ad1, 0, 3) } }
 #define gSPDisplayList(pkt, dl) \
-    _GBI_CMD(pkt, _SHIFTL(G_DL, 24, 8) | _SHIFTL(G_DL_PUSH, 16, 8), GUEST_WORD_DL(unsigned int, dl))
+    { R_SOURCE_CALL(dl); _GBI_CMD(pkt, _SHIFTL(G_DL, 24, 8) | _SHIFTL(G_DL_PUSH, 16, 8), GUEST_WORD_DL(unsigned int, dl)) }
 #define gsSPDisplayList(dl) \
     { { _SHIFTL(G_DL, 24, 8) | _SHIFTL(G_DL_PUSH, 16, 8), (unsigned int)(dl) } }
 #define gSPBranchList(pkt, dl) \
-    _GBI_CMD(pkt, _SHIFTL(G_DL, 24, 8) | _SHIFTL(G_DL_NOPUSH, 16, 8), GUEST_WORD_DL(unsigned int, dl))
+    { R_SOURCE_CALL(dl); _GBI_CMD(pkt, _SHIFTL(G_DL, 24, 8) | _SHIFTL(G_DL_NOPUSH, 16, 8), GUEST_WORD_DL(unsigned int, dl)) }
 #define gsSPBranchList(dl) \
     { { _SHIFTL(G_DL, 24, 8) | _SHIFTL(G_DL_NOPUSH, 16, 8), (unsigned int)(dl) } }
 
@@ -1629,7 +1640,7 @@ extern void native_gbi_env(unsigned int rgba) __attribute__((weak));
 #define gsDPSetScissor(mode, ulx, uly, lrx, lry) gsDPSetScissorFrac(mode, (int)((float)(ulx) * 4.0F), (int)((float)(uly) * 4.0F), (int)((float)(lrx) * 4.0F), (int)((float)(lry) * 4.0F))
 #define gDPSetRenderMode(pkt, c1, c2) gSPSetOtherMode(pkt, G_SETOTHERMODE_L, G_MDSFT_RENDERMODE, 29, (c1) | (c2))
 #define gsDPSetRenderMode(c1, c2) gsSPSetOtherMode(G_SETOTHERMODE_L, G_MDSFT_RENDERMODE, 29, (c1) | (c2))
-#define gSPSegment(pkt, seg, base) gSPMoveWord(pkt, G_MW_SEGMENT, (seg) * 4, base)
+#define gSPSegment(pkt, seg, base) { R_SOURCE_SEGMENT(seg, base); gSPMoveWord(pkt, G_MW_SEGMENT, (seg) * 4, base) }
 #define gsSPSegment(seg, base) gsSPMoveWord(G_MW_SEGMENT, (seg) * 4, base)
 #define gDPSetCycleType(pkt, data) gSPSetOtherMode(pkt, G_SETOTHERMODE_H, G_MDSFT_CYCLETYPE, 2, data)
 #define gsDPSetCycleType(data) gsSPSetOtherMode(G_SETOTHERMODE_H, G_MDSFT_CYCLETYPE, 2, data)

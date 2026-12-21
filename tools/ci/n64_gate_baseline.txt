@@ -1538,7 +1538,7 @@
 22 shim/render/native_ui_place.h
 11 shim/render/native_ui_text.c
 3 shim/render/native_widescreen.h
-655 shim/tests/CMakeLists.txt
+656 shim/tests/CMakeLists.txt
 4 shim/tests/actor_list.h
 2 shim/tests/anim_clip_pack.h
 1 shim/tests/data/boot_tlb_miss_800004.txt

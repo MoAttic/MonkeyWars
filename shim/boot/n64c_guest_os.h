@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#ifndef N64C_GUEST_OS_H
-#define N64C_GUEST_OS_H
+#ifndef NATIVE_GUEST_OS_H
+#define NATIVE_GUEST_OS_H
 /* Original 32-bit C ABI imports. Written from the callers and the shim's public
  * API, not vendor headers. The linker binds these names to the native shim.
  * A guest owns its record layouts; pointers and message words cross unchanged.

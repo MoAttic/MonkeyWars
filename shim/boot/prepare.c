@@ -116,7 +116,7 @@ static void scan(char *text, Name **missing, Name **data) {
         if (!token(&cursor, "extern")) continue;
         bool function = token(&cursor, "void");
         if (!function && !token(&cursor, "char")) continue;
-        const char *prefix = function ? "n64c_missing_marker_" : "n64c_data_marker_";
+        const char *prefix = function ? "native_missing_marker_" : "native_data_marker_";
         char *name = skip(cursor);
         if (strncmp(name, prefix, strlen(prefix))) continue;
         name += strlen(prefix);

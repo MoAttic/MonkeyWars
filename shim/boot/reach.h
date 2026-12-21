@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#ifndef N64C_DECOMP_REACH_H
-#define N64C_DECOMP_REACH_H
+#ifndef NATIVE_DECOMP_REACH_H
+#define NATIVE_DECOMP_REACH_H
 /* Reach records: which functions the run has entered (GAME-RUNNER 10a). The live page lights its grid from them.
  * Pure logic over a table of per-row entry counts, so a test can feed counts and decode the stream; trace.c owns the
  * counts (its entry hook) and the socket. Little-endian wire record, at most N64C_REACH_MAX bytes:
@@ -24,7 +24,7 @@ typedef struct {
     int started;
 } N64cReach;
 
-static inline unsigned char *n64c_reach_put_varint(unsigned char *o, uint32_t v)
+static inline unsigned char *native_reach_put_varint(unsigned char *o, uint32_t v)
 {
     while (v > 127) {
         *o++ = (unsigned char)(v & 127) | 128;
@@ -33,14 +33,14 @@ static inline unsigned char *n64c_reach_put_varint(unsigned char *o, uint32_t v)
     *o++ = (unsigned char)v;
     return o;
 }
-static inline size_t n64c_reach_varint_size(uint32_t v)
+static inline size_t native_reach_varint_size(uint32_t v)
 {
     size_t n = 1;
     for (; v > 127; v >>= 7)
         n++;
     return n;
 }
-static inline unsigned char *n64c_reach_put_header(unsigned char *o, int type, uint32_t poll)
+static inline unsigned char *native_reach_put_header(unsigned char *o, int type, uint32_t poll)
 {
     *o++ = (unsigned char)type;
     for (int i = 0; i < 4; i++)
@@ -70,7 +70,7 @@ static inline void n64c_reach_free(N64cReach *r)
     memset(r, 0, sizeof *r);
 }
 /* Keep the cap rows that grew most, in ascending row order. */
-static inline unsigned n64c_reach_top(N64cReach *r, unsigned n, unsigned cap)
+static inline unsigned native_reach_top(N64cReach *r, unsigned n, unsigned cap)
 {
     if (n <= cap)
         return n;
@@ -89,9 +89,9 @@ static inline unsigned n64c_reach_top(N64cReach *r, unsigned n, unsigned cap)
     }
     return kept;
 }
-static inline size_t n64c_reach_full(N64cReach *r, uint32_t poll, unsigned char *out)
+static inline size_t native_reach_full(N64cReach *r, uint32_t poll, unsigned char *out)
 {
-    unsigned char *o = n64c_reach_put_header(out, N64C_REACH_FULL, poll);
+    unsigned char *o = native_reach_put_header(out, N64C_REACH_FULL, poll);
     memcpy(o, r->bits, (r->rows + 7) / 8);
     r->since_full = 0;
     return (size_t)(o - out) + (r->rows + 7) / 8;
@@ -117,34 +117,34 @@ static inline size_t n64c_reach_next(N64cReach *r, uint32_t poll, unsigned char 
     }
     if (!r->started) {
         r->started = 1;
-        return n64c_reach_full(r, poll, out);
+        return native_reach_full(r, poll, out);
     }
     if (!nf && !nh)
         return 0;
     if (++r->since_full >= N64C_REACH_RESYNC)
-        return n64c_reach_full(r, poll, out);
-    unsigned char *o = n64c_reach_put_header(out, N64C_REACH_DELTA, poll);
-    size_t fresh_bytes = n64c_reach_varint_size(nf);
+        return native_reach_full(r, poll, out);
+    unsigned char *o = native_reach_put_header(out, N64C_REACH_DELTA, poll);
+    size_t fresh_bytes = native_reach_varint_size(nf);
     for (unsigned i = 0, p = 0; i < nf; p = r->fresh[i++])
-        fresh_bytes += n64c_reach_varint_size(r->fresh[i] - p);
+        fresh_bytes += native_reach_varint_size(r->fresh[i] - p);
     if ((size_t)(o - out) + fresh_bytes + 1 > N64C_REACH_MAX) /* the 1 is the hot count, at least a byte */
-        return n64c_reach_full(r, poll, out);
-    o = n64c_reach_put_varint(o, nf);
+        return native_reach_full(r, poll, out);
+    o = native_reach_put_varint(o, nf);
     for (unsigned i = 0, p = 0; i < nf; p = r->fresh[i++])
-        o = n64c_reach_put_varint(o, r->fresh[i] - p);
-    nh = n64c_reach_top(r, nh, N64C_REACH_HOT_CAP);
+        o = native_reach_put_varint(o, r->fresh[i] - p);
+    nh = native_reach_top(r, nh, N64C_REACH_HOT_CAP);
     unsigned fit = 0;
     size_t hot_bytes = 0;
     for (unsigned i = 0, p = 0; i < nh; p = r->hot[i++]) {
-        const size_t b = n64c_reach_varint_size(r->hot[i] - p);
+        const size_t b = native_reach_varint_size(r->hot[i] - p);
         if ((size_t)(o - out) + 2 + hot_bytes + b > N64C_REACH_MAX) /* the 2 is the hot count of up to 1024 rows */
             break;
         hot_bytes += b;
         fit++;
     }
-    o = n64c_reach_put_varint(o, fit);
+    o = native_reach_put_varint(o, fit);
     for (unsigned i = 0, p = 0; i < fit; p = r->hot[i++])
-        o = n64c_reach_put_varint(o, r->hot[i] - p);
+        o = native_reach_put_varint(o, r->hot[i] - p);
     return (size_t)(o - out);
 }
 #endif

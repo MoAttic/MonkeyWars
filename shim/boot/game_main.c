@@ -84,7 +84,7 @@ enum { EXIT_RUNTIME = 1, EXIT_USAGE = 2, EXIT_USER = 3, EXIT_PROGRAM_TREE = 4 };
 
 /* The debug flavour's function replay (replay_boot.c, `decomp behave --replay`): 1 with its result when it ran the recorded
  * function calls on the loaded image instead of booting. */
-int n64c_replay_boot(int *result);
+int native_replay_boot(int *result);
 
 typedef struct {
     const char *rom, *user_dir, *pak, *cpak;
@@ -271,7 +271,7 @@ static void refresh_peripherals_snapshot(void)
         n=snprintf(buf+used,sizeof buf-used,"  SDL Video Driver: %s\n",driver);
         if (n>0) used+=(size_t)n<sizeof buf-used ? (size_t)n : sizeof buf-used-1;
     }
-    used+=n64c_boot_frame_format_display(n64c_boot_frame_renderer(),buf+used,sizeof buf-used);
+    used+=native_boot_frame_format_display(native_boot_frame_renderer(),buf+used,sizeof buf-used);
     Sys_CrashSetPeripherals(buf);
 }
 
@@ -293,7 +293,7 @@ static void crash_watch(const Options *o)
     };
     n64c_boot_frame_set_telemetry(&hooks);
     n64c_input_set_event_hook(on_input_telemetry_event);
-    if (n64c_runon_requested && n64c_runon_requested()) {
+    if (native_runon_requested && native_runon_requested()) {
         Sys_CrashUninstall();
         return;
     }
@@ -419,27 +419,27 @@ static u8 *read_verified_base(const InstAssets *assets,u32 bytes)
     return NULL;
 }
 
-static void generate_boot_image(const N64cBootLoad *load)
+static void generate_boot_image(const NativeBootLoad *load)
 {
     u8 *image=load->image;
     memset(image,0,load->bytes);
     switch (load->recipe) {
-    case N64C_BOOT_NO_RECIPE:
+    case NATIVE_BOOT_NO_RECIPE:
         break;
-    case N64C_BOOT_MENU_DIGITS:
+    case NATIVE_BOOT_MENU_DIGITS:
         image[0]=' ';
         for (unsigned i=0;i<10;i++) image[4*(i+1)]=(u8)('0'+i);
         break;
-    case N64C_BOOT_FORMAT_PADDING:
+    case NATIVE_BOOT_FORMAT_PADDING:
         memset(image,' ',16);
         memset(image+16,'0',16);
         break;
-    case N64C_BOOT_PAK_SENTINEL:
+    case NATIVE_BOOT_PAK_SENTINEL:
         memset(image+24,0xff,4);
         break;
-    case N64C_BOOT_HEX_LOWER:
-    case N64C_BOOT_HEX_UPPER: {
-        const unsigned letter=load->recipe==N64C_BOOT_HEX_LOWER ? 'a' : 'A';
+    case NATIVE_BOOT_HEX_LOWER:
+    case NATIVE_BOOT_HEX_UPPER: {
+        const unsigned letter=load->recipe==NATIVE_BOOT_HEX_LOWER ? 'a' : 'A';
         for (unsigned i=0;i<16;i++) image[i]=(u8)(i<10 ? '0'+i : letter+i-10);
         break;
     }
@@ -450,18 +450,18 @@ static int register_boot_loads(const InstAssets *assets,const InstPack *pack,u32
 {
     u8 *verified=NULL;
     int result=0;
-    for (size_t i=0;i<n64c_boot_load_count;i++) {
-        const N64cBootLoad *load=&n64c_boot_loads[i];
+    for (size_t i=0;i<native_boot_load_count;i++) {
+        const NativeBootLoad *load=&native_boot_loads[i];
         const u32 prefix=load->raw_prefix_bytes;
         if (load->rom>rom_bytes || load->bytes>rom_bytes-load->rom ||
             (prefix && (prefix!=16 || load->kind!=N64C_RES_SWAP32 || load->fields ||
-                !load->image || !load->verified_cart || load->ram==N64C_BOOT_ROM_ONLY ||
-                load->recipe!=N64C_BOOT_NO_RECIPE || prefix>=load->bytes ||
-                load->ram>n64c_boot_ram_bytes || load->bytes>n64c_boot_ram_bytes-load->ram ||
+                !load->image || !load->verified_cart || load->ram==NATIVE_BOOT_ROM_ONLY ||
+                load->recipe!=NATIVE_BOOT_NO_RECIPE || prefix>=load->bytes ||
+                load->ram>native_boot_ram_bytes || load->bytes>native_boot_ram_bytes-load->ram ||
                 ((load->rom|load->ram|(load->bytes-prefix))&3u)))) {
             result=-1;
         } else if (load->image) {
-            if (load->recipe!=N64C_BOOT_NO_RECIPE) {
+            if (load->recipe!=NATIVE_BOOT_NO_RECIPE) {
                 generate_boot_image(load);
             } else {
                 if (!pack && !verified) verified=read_verified_base(assets,rom_bytes);
@@ -500,8 +500,8 @@ static int register_boot_loads(const InstAssets *assets,const InstPack *pack,u32
  * compiled against, so its tables are where the manifest says. A missing name is a build defect, not a fallback. */
 static u32 boot_resource_rom(const char *symbol)
 {
-    for (size_t i=0;i<n64c_boot_resource_count;i++)
-        if (!strcmp(n64c_boot_resources[i].symbol,symbol)) return n64c_boot_resources[i].rom;
+    for (size_t i=0;i<native_boot_resource_count;i++)
+        if (!strcmp(native_boot_resources[i].symbol,symbol)) return native_boot_resources[i].rom;
     fprintf(stderr,"boot-input: this build's layout has no resource %s\n",symbol);
     _Exit(EXIT_RUNTIME);
 }
@@ -549,8 +549,8 @@ static int register_pack_resources(const InstPack *pack,u32 rom_bytes,
     const char *cart=inst_ragewars_pack_dump(pack)->id;
     for (size_t i=0;i<range_count;i++) {
         const PackResource *range=&ranges[i];
-        const N64cBootLoad *same=range->packed ? n64c_boot_packed : n64c_boot_resources;
-        const size_t count=range->packed ? n64c_boot_packed_count : n64c_boot_resource_count;
+        const NativeBootLoad *same=range->packed ? native_boot_packed : native_boot_resources;
+        const size_t count=range->packed ? native_boot_packed_count : native_boot_resource_count;
         N64cResKind kind=N64C_RES_UNTYPED;
         const char *fields=range->label;
         if (range->reference) {
@@ -579,10 +579,10 @@ static int register_pack_resources(const InstPack *pack,u32 rom_bytes,
 /* The typed fact of the RNC stream that starts at a ROM offset: the boot's packed table row. The world's textures and
  * sprites that live as PNG files have void original ranges (no RNC header to register), so their facts are looked up
  * here by the original offset and copied to the overlay range that now holds the unpacked block. */
-static const N64cBootLoad *packed_fact(u32 rom)
+static const NativeBootLoad *packed_fact(u32 rom)
 {
-    for (size_t i=0;i<n64c_boot_packed_count;i++)
-        if (n64c_boot_packed[i].rom==rom) return &n64c_boot_packed[i];
+    for (size_t i=0;i<native_boot_packed_count;i++)
+        if (native_boot_packed[i].rom==rom) return &native_boot_packed[i];
     return NULL;
 }
 
@@ -592,7 +592,7 @@ static const N64cBootLoad *packed_fact(u32 rom)
 static bool world_fact_check(uint32_t rom,const uint8_t *block,size_t size,void *context)
 {
     (void)context;
-    const N64cBootLoad *fact=packed_fact(rom);
+    const NativeBootLoad *fact=packed_fact(rom);
     if (!fact || size>UINT32_MAX) return false;
     if (fact->kind==N64C_RES_GRAPH) return n64c_pi_layout_fits(fact->kind,fact->fields,block,(u32)size)!=0;
     return fact->kind==N64C_RES_RAW;
@@ -603,7 +603,7 @@ static int register_world_overlay(const InstWorldRange *ranges,size_t count,u32 
 {
     for (size_t i=0;i<count;i++) {
         const InstWorldRange *range=&ranges[i];
-        const N64cBootLoad *fact=packed_fact(range->rom);
+        const NativeBootLoad *fact=packed_fact(range->rom);
         if (!fact || range->lo<rom_bytes || range->hi<=range->lo ||
             n64c_pi_register(range->lo,range->hi,fact->kind,fact->kind==N64C_RES_RAW ? NULL : fact->fields)!=0) {
             fprintf(stderr,"boot-input: world overlay range 0x%x of the stream at 0x%x has no usable fact: extract the "
@@ -667,7 +667,7 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
         fputc('\n',stderr);
     }
     const char *cart_path=pack ? NULL : assets->cart;
-    long bytes=n64c_boot_rom_bytes;
+    long bytes=native_boot_rom_bytes;
     if (!pack) {
         FILE *cart=fopen(cart_path,"rb");
         if (!cart || fseek(cart,0,SEEK_END)!=0) {
@@ -678,7 +678,7 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
         bytes=ftell(cart);
         fclose(cart);
     }
-    if (bytes<=0 || (unsigned long)bytes!=n64c_boot_rom_bytes) {
+    if (bytes<=0 || (unsigned long)bytes!=native_boot_rom_bytes) {
         fprintf(stderr,"boot-input: cart image extent differs from the project layout\n");
         return EXIT_RUNTIME;
     }
@@ -720,8 +720,8 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
         n64c_pi_set_cart_layout((u32)graphics_bytes+1,(u32)audio_table);
     }
     n64c_pi_set_overlay(Mods_ApplyCartAssets);
-    const size_t descriptor_counts[]={n64c_boot_load_count,n64c_boot_resource_count,
-                                      n64c_boot_packed_count,n64c_boot_rom_image_count};
+    const size_t descriptor_counts[]={native_boot_load_count,native_boot_resource_count,
+                                      native_boot_packed_count,native_boot_rom_image_count};
     size_t descriptors=0;
     for (size_t i=0;i<sizeof descriptor_counts/sizeof *descriptor_counts;i++) {
         if (descriptor_counts[i]>SIZE_MAX-descriptors) {
@@ -742,8 +742,8 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
         return EXIT_RUNTIME;
     }
 #else
-    for (size_t i=0;i<n64c_boot_load_count;i++) {
-        const N64cBootLoad *load=&n64c_boot_loads[i];
+    for (size_t i=0;i<native_boot_load_count;i++) {
+        const NativeBootLoad *load=&native_boot_loads[i];
         if (load->raw_prefix_bytes || load->rom>(u32)bytes || load->bytes>(u32)bytes-load->rom ||
             n64c_pi_register(load->rom,load->rom+load->bytes,load->kind,load->fields)!=0) {
             fprintf(stderr,"boot-input: invalid ROM layout %s\n",load->symbol);
@@ -759,8 +759,8 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
         n64c_shutdown();
         return EXIT_RUNTIME;
     }
-    for (size_t i=0;!regional_resources && i<n64c_boot_resource_count;i++) {
-        const N64cBootLoad *resource=&n64c_boot_resources[i];
+    for (size_t i=0;!regional_resources && i<native_boot_resource_count;i++) {
+        const NativeBootLoad *resource=&native_boot_resources[i];
         if (resource->raw_prefix_bytes || resource->rom>(u32)bytes || resource->bytes>(u32)bytes-resource->rom ||
             register_mod_resource(resource->symbol,resource->rom,resource->rom+resource->bytes,
                                   resource->kind,resource->fields)!=0) {
@@ -783,8 +783,8 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
         fprintf(stderr,"boot-world: %zu entries in the overlay, %zu bytes decoded, pristine %s\n",world_count,
                 inst_pack_overlay_bytes(pack),inst_pack_world_pristine(pack) ? inst_pack_world_pristine(pack) : "none");
     }
-    for (size_t i=0;!regional_resources && i<n64c_boot_packed_count;i++) {
-        const N64cBootLoad *stream=&n64c_boot_packed[i];
+    for (size_t i=0;!regional_resources && i<native_boot_packed_count;i++) {
+        const NativeBootLoad *stream=&native_boot_packed[i];
         if (world_replaced(world_ranges,world_count,stream->rom)) continue;
         if (stream->raw_prefix_bytes || stream->rom>(u32)bytes || stream->bytes>(u32)bytes-stream->rom ||
             n64c_pi_register_packed(stream->rom,stream->rom+stream->bytes,stream->kind,stream->fields)!=0) {
@@ -799,8 +799,8 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
         n64c_shutdown();
         return EXIT_RUNTIME;
     }
-    for (size_t i=0;i<n64c_boot_rom_image_count;i++) {
-        const N64cBootRomImage *part=&n64c_boot_rom_image[i];
+    for (size_t i=0;i<native_boot_rom_image_count;i++) {
+        const NativeBootRomImage *part=&n64c_boot_rom_image[i];
         if (part->rom>(u32)bytes || part->bytes>(u32)bytes-part->rom ||
             n64c_pi_register_image(part->rom,part->rom+part->bytes,n64c_boot_image_bytes+part->offset)!=0) {
             fprintf(stderr,"boot-input: invalid overlay data image at ROM 0x%08x\n",part->rom);
@@ -809,8 +809,8 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
         }
     }
     u32 ram_bytes;
-    n64c_parse_pak(o->pak,n64c_boot_ram_bytes,&ram_bytes);  /* parse() already refused any other text */
-    N64cMemoryConfig memory={ram_bytes,(u32)bytes,n64c_boot_video_clock};
+    n64c_parse_pak(o->pak,native_boot_ram_bytes,&ram_bytes);  /* parse() already refused any other text */
+    N64cMemoryConfig memory={ram_bytes,(u32)bytes,native_boot_video_clock};
     if (!n64c_memory_open(&memory)) {
         fprintf(stderr,"boot-input: native address windows unavailable\n");
         n64c_shutdown();
@@ -830,12 +830,12 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
             const u32 start=entry&0x1fffffffu;
             const u32 copied_bytes=(want-N64C_IPL3_ROM_START)&~3u;
             const u8 *raw=head+N64C_IPL3_ROM_START;
-            n64c_boot_image_padding(ram,raw,start,copied_bytes);
+            native_boot_image_padding(ram,raw,start,copied_bytes);
 #ifdef RAGE_NO_SDK_AUDIO
-            for (size_t i=0;i<n64c_boot_load_count;i++) {
-                const N64cBootLoad *load=&n64c_boot_loads[i];
-                if (load->image && load->ram!=N64C_BOOT_ROM_ONLY)
-                    n64c_boot_restore_edges(ram,raw,start,copied_bytes,load->ram,load->bytes);
+            for (size_t i=0;i<native_boot_load_count;i++) {
+                const NativeBootLoad *load=&native_boot_loads[i];
+                if (load->image && load->ram!=NATIVE_BOOT_ROM_ONLY)
+                    native_boot_restore_edges(ram,raw,start,copied_bytes,load->ram,load->bytes);
             }
 #endif
         }
@@ -848,8 +848,8 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
         }
     }
     N64C_PROFILE_START();
-    for (size_t i=0;i<n64c_boot_image_count;i++) {
-        const N64cBootImage *part=&n64c_boot_image[i];
+    for (size_t i=0;i<native_boot_image_count;i++) {
+        const NativeBootImage *part=&native_boot_image[i];
         void *destination=n64c_memory_ram(part->ram,part->bytes);
         if (!destination) {
             fprintf(stderr,"boot-input: data image outside RDRAM at 0x%08x\n",part->ram);
@@ -865,10 +865,10 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
         return EXIT_RUNTIME;
     }
 #endif
-    for (size_t i=0;i<n64c_boot_load_count;i++) {
-        const N64cBootLoad *load=&n64c_boot_loads[i];
+    for (size_t i=0;i<native_boot_load_count;i++) {
+        const NativeBootLoad *load=&native_boot_loads[i];
 #ifdef RAGE_NO_SDK_AUDIO
-        if (load->ram==N64C_BOOT_ROM_ONLY) continue;
+        if (load->ram==NATIVE_BOOT_ROM_ONLY) continue;
 #endif
         void *destination=n64c_memory_ram(load->ram,load->bytes);
         int read_result=-1;
@@ -891,11 +891,11 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
             return EXIT_RUNTIME;
         }
     }
-    if (n64c_boot_system.initialized) {
-        n64c_system_bind(&n64c_boot_system, n64c_boot_tv_type, n64c_boot_reset_type, ram_bytes);
+    if (native_boot_system.initialized) {
+        n64c_system_bind(&native_boot_system, native_boot_tv_type, native_boot_reset_type, ram_bytes);
     }
     int replay_result;
-    if (n64c_replay_boot(&replay_result)) {
+    if (native_replay_boot(&replay_result)) {
         n64c_shutdown();
         return replay_result;
     }
@@ -921,8 +921,8 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
         n64c_shutdown();
         return EXIT_RUNTIME;
     }
-    Sys_CrashSetGraphics(SDL_GetCurrentVideoDriver(),n64c_boot_frame_renderer());
-    n64c_boot_frame_presentation(&options.presentation);
+    Sys_CrashSetGraphics(SDL_GetCurrentVideoDriver(),native_boot_frame_renderer());
+    native_boot_frame_presentation(&options.presentation);
     n64c_boot_frame_advanced_video(&options.advanced_video);
     n64c_brightness_commit(options.brightness);
     n64c_ui_filter_set(options.ui_smooth);
@@ -939,8 +939,8 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
         Sys_CrashSetActivity("loading game");
     }
     n64c_game_scheduler_attach();
-    if (n64c_trace_init) n64c_trace_init();
-    if (n64c_runon_init) n64c_runon_init();
+    if (native_trace_init) native_trace_init();
+    if (native_runon_init) native_runon_init();
     fprintf(stderr,"boot-entry: original C\n");
     if (live) fprintf(stderr,"boot-step: original C\n");
     fflush(stderr);
@@ -949,7 +949,7 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
     else release_audio_prepare(cart_path,boot_resource_rom("audio_section_table"));
 #endif
     refresh_peripherals_snapshot();
-    int result=n64c_boot_entry();
+    int result=native_boot_entry();
 #ifdef RAGE_NO_SDK_AUDIO
     const char *audio_warning=release_audio_warning();
     if (audio_warning) {
@@ -966,7 +966,7 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
     if (!release_audio_close()) ok=0;
     return ok ? 0 : 1;
 #else
-    const int rc=n64c_runon_end ? n64c_runon_end(ok ? 0 : 1) : ok ? 0 : 1;
+    const int rc=native_runon_end ? native_runon_end(ok ? 0 : 1) : ok ? 0 : 1;
     n64c_boot_frame_close();
     n64c_shutdown();
     return rc;

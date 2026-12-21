@@ -2,7 +2,7 @@
 /* Function replay (`decomp behave --replay`): run one native function on recorded inputs, in isolation.
  *
  * With N64C_REPLAY=PLAN the game executable opens its address windows and loads the data image as for a boot, then
- * calls n64c_replay_run instead of starting the game: no scheduler, no frame, no game thread. The plan is a text file
+ * calls native_replay_run instead of starting the game: no scheduler, no frame, no game thread. The plan is a text file
  * (the recorder's inputs already laid out in this build's native shape by the tool that writes it):
  *     out PATH              result file (appended; one write per line)
  *     timeout SECONDS       wall clock one case may take (default 5)
@@ -25,7 +25,7 @@
 #ifdef _WIN32
 /* The replay tool forks a child per case; the Windows build has no fork and no replay. */
 #include <stdio.h>
-int n64c_replay_run(const char *plan)
+int native_replay_run(const char *plan)
 {
     fprintf(stderr, "replay: %s: function replay needs fork and is not available on Windows\n", plan);
     return 2;
@@ -204,7 +204,7 @@ static void clear(ReplayCase *c)
     memset(c, 0, sizeof *c);
 }
 
-int n64c_replay_run(const char *plan)
+int native_replay_run(const char *plan)
 {
     FILE *file = fopen(plan, "r");
     if (!file) {

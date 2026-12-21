@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The frame loop's test rig (n64c_debug.h): frame_rig.c in a build with RAGE_DEBUG_SWITCHES on, frame_rig_off.c without it.
- * The live loop (frame.c) calls the n64c_frame_rig_* functions at the points where a test watches or steers it, and the rig
- * reads the loop only through the n64c_frame_* functions below. */
-#ifndef N64C_BOOT_FRAME_RIG_H
-#define N64C_BOOT_FRAME_RIG_H
+ * The live loop (frame.c) calls the native_frame_rig_* functions at the points where a test watches or steers it, and the rig
+ * reads the loop only through the native_frame_* functions below. */
+#ifndef NATIVE_BOOT_FRAME_RIG_H
+#define NATIVE_BOOT_FRAME_RIG_H
 #include "frame.h"
 #include "../render/native_host.h"
 #include <stdint.h>
@@ -12,11 +12,11 @@
 /* ---- read by the rig, defined by frame.c */
 N64cNativeHost *n64c_frame_native_host(void);
 /* 1 once a picture was presented by a task that was accepted. */
-int n64c_frame_has_picture(void);
+int native_frame_has_picture(void);
 /* The presented image scaled to width x height (caller frees), NULL when never rendered. shown: the window's picture. */
 uint32_t *n64c_frame_read_presented(u32 width,u32 height,int quiet,int shown);
 /* A new file for writing that must not exist yet. */
-FILE *n64c_frame_fopen_new(const char *path);
+FILE *native_frame_fopen_new(const char *path);
 /* 1 while the frame-rate unlock machinery runs, with the rate it presents at (*hz, 0: no limit) and the cap policy in force. */
 int n64c_frame_unlock(u32 *hz,int *cap_policy);
 

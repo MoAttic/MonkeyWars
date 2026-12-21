@@ -3,8 +3,8 @@
  * The guest counts retraces; the wall clock paces them at the NTSC rate 60000/1001 Hz (OS_VI_NTSC_HZ_NUM/DEN), divided
  * by the run's speed. Every wall-clock period in the frame loop comes from here, never from a measured span. The
  * display's refresh enters only as the window's whole-Hz query. */
-#ifndef N64C_BOOT_PACING_H
-#define N64C_BOOT_PACING_H
+#ifndef NATIVE_BOOT_PACING_H
+#define NATIVE_BOOT_PACING_H
 #include "n64c_os.h"
 #include <stdint.h>
 
@@ -66,10 +66,10 @@ static inline uint32_t n64c_vi_nominal_hz(uint32_t speed)
 /* The rate an unlocked run takes when nothing sets one. Two pictures to every VI is the fewest that adds a picture
  * between two VIs, and a whole multiple of the VI rate keeps the pictures on the VI's phase (follows_vi below). The
  * display's own rate wins when it is higher. */
-enum { N64C_UNLOCK_PICTURES_PER_VI_MIN=2 };
+enum { NATIVE_UNLOCK_PICTURES_PER_VI_MIN=2 };
 static inline uint32_t n64c_unlock_default_hz(uint32_t refresh_hz)
 {
-    const uint32_t least=N64C_UNLOCK_PICTURES_PER_VI_MIN*n64c_vi_nominal_hz(1);
+    const uint32_t least=NATIVE_UNLOCK_PICTURES_PER_VI_MIN*n64c_vi_nominal_hz(1);
     return refresh_hz>least ? refresh_hz : least;
 }
 
@@ -82,12 +82,12 @@ static inline uint32_t n64c_unlock_period(uint32_t vis)
     return vis<1 ? 1 : vis>N64C_UNLOCK_PERIOD_MAX ? N64C_UNLOCK_PERIOD_MAX : vis;
 }
 
-/* The running cost of drawing one picture: an exponential average with the weight 1/N64C_COST_FRAMES, so it follows
+/* The running cost of drawing one picture: an exponential average with the weight 1/NATIVE_COST_FRAMES, so it follows
  * about the last four draws. The first draw seeds it (average 0). */
-enum { N64C_COST_FRAMES=4 };
+enum { NATIVE_COST_FRAMES=4 };
 static inline long long n64c_cost_average(long long average,long long took)
 {
-    return average ? (average*(N64C_COST_FRAMES-1)+took)/N64C_COST_FRAMES : took;
+    return average ? (average*(NATIVE_COST_FRAMES-1)+took)/NATIVE_COST_FRAMES : took;
 }
 
 /* Where the unlocked presentation puts its pictures inside one VI: vi_ns is the VI's wall length; the pictures are

@@ -153,7 +153,7 @@ static int trace_table(char **args) {
     if (!f)
         fail("cannot write", "trace_table.c.tmp");
     fprintf(f, "/* Generated boot trace table; addresses and names only. */\n#include "
-               "\"trace.h\"\nconst N64cTraceEntry n64c_trace_entries[] = {\n");
+               "\"trace.h\"\nconst NativeTraceEntry native_trace_entries[] = {\n");
     for (size_t i = 0; i < count; i++) {
         TraceRow *r = rows + i;
         bool shim = false;
@@ -165,7 +165,7 @@ static int trace_table(char **args) {
         fprintf(f, "}},\n");
     }
     fprintf(f,
-            "};\nconst unsigned n64c_trace_count = %zu;\n\nconst N64cShimEntry n64c_shim_entries[] "
+            "};\nconst unsigned native_trace_count = %zu;\n\nconst NativeShimEntry native_shim_entries[] "
             "= {\n",
             count);
     for (size_t i = 0; i < NativeJson_Size(native); i++) {
@@ -178,7 +178,7 @@ static int trace_table(char **args) {
     if (!NativeJson_Size(native))
         fprintf(f, "    {0, 0},\n");
     fprintf(f,
-            "};\nconst unsigned n64c_shim_count = %zu;\n\nconst char *const n64c_trace_functions[] "
+            "};\nconst unsigned native_shim_count = %zu;\n\nconst char *const native_trace_functions[] "
             "= {\n",
             NativeJson_Size(native));
     size_t untraced = 0;
@@ -191,7 +191,7 @@ static int trace_table(char **args) {
     }
     if (!untraced)
         fprintf(f, "    0,\n");
-    fprintf(f, "};\nconst unsigned n64c_trace_function_count = %zu;\n", untraced);
+    fprintf(f, "};\nconst unsigned native_trace_function_count = %zu;\n", untraced);
     if (ferror(f) || fclose(f) || rename("trace_table.c.tmp", "trace_table.c"))
         fail("cannot write", "trace_table.c");
     return 0;

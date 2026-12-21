@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#ifndef N64C_BOOT_IMAGE_PADDING_H
-#define N64C_BOOT_IMAGE_PADDING_H
+#ifndef NATIVE_BOOT_IMAGE_PADDING_H
+#define NATIVE_BOOT_IMAGE_PADDING_H
 #include <stdint.h>
 #include <string.h>
 
@@ -9,7 +9,7 @@
  * the cartridge before placing ANY objects, so uncovered bytes retain their
  * original values and adjacent native objects are still written exactly once.
  * ram starts at physical zero; rom starts at the validated IPL3 source span. */
-static inline void n64c_boot_restore_edges(unsigned char *ram, const unsigned char *rom,
+static inline void native_boot_restore_edges(unsigned char *ram, const unsigned char *rom,
                                             uint32_t start, uint32_t bytes,
                                             uint32_t first, uint32_t size)
 {
@@ -23,12 +23,12 @@ static inline void n64c_boot_restore_edges(unsigned char *ram, const unsigned ch
     }
 }
 
-static inline void n64c_boot_image_padding(unsigned char *ram, const unsigned char *rom,
+static inline void native_boot_image_padding(unsigned char *ram, const unsigned char *rom,
                                            uint32_t start, uint32_t bytes)
 {
-    for (size_t i = 0; i < n64c_boot_image_count; ++i) {
-        const N64cBootImage *part = &n64c_boot_image[i];
-        n64c_boot_restore_edges(ram, rom, start, bytes, part->ram & 0x1fffffffu, part->bytes);
+    for (size_t i = 0; i < native_boot_image_count; ++i) {
+        const NativeBootImage *part = &native_boot_image[i];
+        native_boot_restore_edges(ram, rom, start, bytes, part->ram & 0x1fffffffu, part->bytes);
     }
 }
 #endif

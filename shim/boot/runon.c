@@ -43,7 +43,7 @@ static volatile unsigned distinct;
 static int active, ended;
 static unsigned hang_seconds = 15, limit_seconds;
 static pthread_mutex_t diag_lock = PTHREAD_MUTEX_INITIALIZER;
-static N64cTraceStack *volatile hang_target;
+static NativeTraceStack *volatile hang_target;
 static unsigned hangs;
 static volatile int hang_broken;
 /* The frame driver is the single producer; only the watchdog reads this count.
@@ -57,7 +57,7 @@ NOINST void n64c_diag_rendered_frame(void)
 NOINST static const char *name_of(const void *address, char *buffer, size_t size)
 {
     unsigned offset = 0;
-    const char *name = n64c_trace_symbol(address, &offset);
+    const char *name = native_trace_symbol(address, &offset);
     if (!name)
         snprintf(buffer, size, "%p", address);
     else if (offset)
@@ -67,14 +67,14 @@ NOINST static const char *name_of(const void *address, char *buffer, size_t size
     return buffer;
 }
 /* "in=f<g<h": the innermost instrumented frames of a stack, skipping a generated stop function named skip. */
-NOINST static void frames_text(const N64cTraceStack *stack, const char *skip, char *out, size_t size)
+NOINST static void frames_text(const NativeTraceStack *stack, const char *skip, char *out, size_t size)
 {
     size_t used = (size_t)snprintf(out, size, "in=");
     int shown = 0;
     if (stack) {
-        unsigned depth = stack->depth < N64C_TRACE_DEPTH ? stack->depth : N64C_TRACE_DEPTH;
+        unsigned depth = stack->depth < NATIVE_TRACE_DEPTH ? stack->depth : NATIVE_TRACE_DEPTH;
         for (unsigned k = depth; k-- > 0 && shown < 4 && used < size;) {
-            const char *name = n64c_trace_symbol(stack->frame[k].fn, NULL);
+            const char *name = native_trace_symbol(stack->frame[k].fn, NULL);
             if (!name || (skip && !strcmp(name, skip)))
                 continue;
             used += (size_t)snprintf(out + used, size - used, "%s%s", shown ? "<" : "", name);
@@ -91,7 +91,7 @@ NOINST static void print_end(const char *why)
     ended = 1;
     unsigned total = 0;
     const char *last = NULL;
-    const unsigned hits = n64c_trace_position(&total, &last);
+    const unsigned hits = native_trace_position(&total, &last);
     fprintf(stderr, "boot-diag: end %u failures (", n_seen);
     for (int c = 0; c < CLASSES; c++)
         fprintf(stderr, "%s%u %s", c ? ", " : "", per_class[c], class_names[c]);
@@ -134,10 +134,10 @@ NOINST static unsigned long record_at(int cls, const char *subject, const char *
         distinct = n_seen;
         unsigned total = 0;
         const char *last = NULL;
-        const unsigned hits = n64c_trace_position(&total, &last);
+        const unsigned hits = native_trace_position(&total, &last);
         char own_where[512];
         if (!where) {
-            frames_text(n64c_trace_stack(), skip, own_where, sizeof own_where);
+            frames_text(native_trace_stack(), skip, own_where, sizeof own_where);
             where = own_where;
         }
         fprintf(stderr, "boot-diag: %s %s at=%u/%u after=%s %s%s%s\n", class_names[cls], subject, hits, total,
@@ -237,12 +237,12 @@ NOINST static void *unwind_here(ucontext_t *uc)
     unsigned offset = 0, length;
     const unsigned char *pc = (const unsigned char *)(uintptr_t)g[REG_EIP];
     int slot[3];
-    if (!n64c_trace_symbol(pc, &offset))
+    if (!native_trace_symbol(pc, &offset))
         return NULL;
     const unsigned char *fn = pc - offset;
     const uintptr_t fp = (uintptr_t)g[REG_EBP], sp = (uintptr_t)g[REG_ESP];
     if (!instrumented(fn) || !(length = saved_slots(fn, slot)) || offset <= length || fp < sp ||
-        fp - sp > (16u << 20) || !n64c_trace_symbol(((void **)fp)[1], NULL))
+        fp - sp > (16u << 20) || !native_trace_symbol(((void **)fp)[1], NULL))
         return NULL;
     for (int r = 0; r < 3; r++)
         if (slot[r])
@@ -252,8 +252,8 @@ NOINST static void *unwind_here(ucontext_t *uc)
     g[REG_ESP] = (greg_t)(fp + 8);
     g[REG_EAX] = g[REG_EDX] = g[REG_ECX] = 0;
     g[REG_EFL] &= ~(greg_t)(0x100 | 0x400);
-    N64cTraceStack *stack = n64c_trace_stack();
-    while (stack && stack->depth && stack->depth <= N64C_TRACE_DEPTH &&
+    NativeTraceStack *stack = native_trace_stack();
+    while (stack && stack->depth && stack->depth <= NATIVE_TRACE_DEPTH &&
            (uintptr_t)stack->frame[stack->depth - 1].frame <= fp)
         stack->depth--;
     return (void *)fn;
@@ -267,17 +267,17 @@ NOINST static void *unwind(ucontext_t *uc)
     void *here = unwind_here(uc);
     if (here)
         return here;
-    N64cTraceStack *stack = n64c_trace_stack();
-    if (!stack || !stack->depth || stack->depth > N64C_TRACE_DEPTH)
+    NativeTraceStack *stack = native_trace_stack();
+    if (!stack || !stack->depth || stack->depth > NATIVE_TRACE_DEPTH)
         return NULL;
     greg_t *g = uc->uc_mcontext.gregs;
     const uintptr_t sp = (uintptr_t)g[REG_ESP];
     for (unsigned k = stack->depth; k-- > 0;) {
-        const N64cTraceFrame *f = &stack->frame[k];
+        const NativeTraceFrame *f = &stack->frame[k];
         const uintptr_t fp = (uintptr_t)f->frame;
         int slot[3];
         if (!fp || fp < sp || fp - sp > (16u << 20) || ((void **)fp)[1] != f->site ||
-            !n64c_trace_symbol(f->site, NULL) || !saved_slots(f->fn, slot))
+            !native_trace_symbol(f->site, NULL) || !saved_slots(f->fn, slot))
             continue;
         for (int r = 0; r < 3; r++)
             g[saved_regs[r]] = slot[r] ? *(greg_t *)(fp + (intptr_t)slot[r]) : (greg_t)f->regs[r];
@@ -333,7 +333,7 @@ NOINST int n64c_diag_fault(int signal_number, void *info_opaque, void *context)
                                    info ? "addr" : "TLB-miss", (unsigned long)(uintptr_t)address, access,
                                    (unsigned long)(uintptr_t)pc);
     provenance(uc, address, details + used, sizeof details - used);
-    frames_text(n64c_trace_stack(), NULL, where, sizeof where); /* before the unwind drops the frames */
+    frames_text(native_trace_stack(), NULL, where, sizeof where); /* before the unwind drops the frames */
     const void *fn = unwind(uc);
     used = strlen(details);
     snprintf(details + used, sizeof details - used, " return=%s",
@@ -358,7 +358,7 @@ NOINST int n64c_diag_code_pointer(u32 address, void *context)
     snprintf(subject, sizeof subject, "0x%08x", address);
     /* The fetch faulted at the target: the call's return address is on top of the stack. */
     void *ret = *sp;
-    const int ok = n64c_trace_symbol(ret, NULL) != NULL;
+    const int ok = native_trace_symbol(ret, NULL) != NULL;
     snprintf(details, sizeof details, "return=%s", ok ? name_of(ret, back, sizeof back) : "none");
     if (record(CLASS_CODE_POINTER, subject, NULL, details) > FAULT_REPEATS)
         give_up("one code pointer repeats without end");
@@ -395,7 +395,7 @@ NOINST static void hang_handler(int signal_number, siginfo_t *info, void *contex
 {
     (void)signal_number;
     (void)info;
-    if (n64c_trace_stack() == hang_target && !hang_broken && unwind_here(context))
+    if (native_trace_stack() == hang_target && !hang_broken && unwind_here(context))
         hang_broken = 1;
 }
 static int install(void)
@@ -417,7 +417,7 @@ static int install(void)
 }
 NOINST static void break_hang(void)
 {
-    N64cTraceStack *stack = n64c_trace_last_stack();
+    NativeTraceStack *stack = native_trace_last_stack();
     char where[512], subject[96];
     frames_text(stack, NULL, where, sizeof where);
     snprintf(subject, sizeof subject, "%.80s", where + 3);
@@ -469,7 +469,7 @@ NOINST static void *watchdog(void *unused)
         clock_gettime(CLOCK_MONOTONIC, &now);
         if (limit_seconds && now.tv_sec - start.tv_sec >= (time_t)limit_seconds)
             give_up("time limit");
-        const unsigned hits = n64c_trace_position(NULL, NULL), d = distinct;
+        const unsigned hits = native_trace_position(NULL, NULL), d = distinct;
         const unsigned frames = __atomic_load_n(&rendered_frames,__ATOMIC_RELAXED);
         if (hits != last_hits || d != last_distinct || frames != last_frames) {
             last_hits = hits;
@@ -491,14 +491,14 @@ NOINST static unsigned seconds(N64cDebugSwitch option, unsigned fallback)
     unsigned long value = text && *text ? strtoul(text, &end, 10) : fallback;
     return text && *text && *end ? fallback : (unsigned)value;
 }
-NOINST int n64c_runon_requested(void)
+NOINST int native_runon_requested(void)
 {
     const char *on = n64c_debug_env(N64cDebugRunOn);
     return on && strcmp(on, "1") == 0;
 }
-NOINST int n64c_runon_init(void)
+NOINST int native_runon_init(void)
 {
-    if (!n64c_runon_requested())
+    if (!native_runon_requested())
         return 0;
     hang_seconds = seconds(N64cDebugRunOnHang, 15);
     limit_seconds = seconds(N64cDebugRunOnLimit, 0);
@@ -519,7 +519,7 @@ NOINST int n64c_runon_init(void)
     fflush(stderr);
     return 1;
 }
-NOINST int n64c_runon_end(int rc)
+NOINST int native_runon_end(int rc)
 {
     if (!active)
         return rc;

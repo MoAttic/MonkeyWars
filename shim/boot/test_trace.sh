@@ -65,13 +65,13 @@ EOF
 table="$tmp/out/trace_table.c"
 grep -Fq '{2, 0x80000020u, 0, {"beta_old", "beta"}}' "$table"
 grep -Fq '{5, 0x80000050u, 1, {"shimmed"}}' "$table"
-grep -Fq 'n64c_trace_count = 8;' "$table"
+grep -Fq 'native_trace_count = 8;' "$table"
 host_line=$(grep -F '{"host_shim",' "$table")
 printf '%s\n' "$host_line" | grep -Fq 'host_shim'
 printf '%s\n' "$host_line" | grep -Fq 'shimmed'
 printf '%s\n' "$host_line" | grep -Fq 'shimmed_alias'
-grep -Fq 'n64c_shim_count = 3;' "$table"
-grep -Fq 'n64c_trace_function_count = 1;' "$table"
+grep -Fq 'native_shim_count = 3;' "$table"
+grep -Fq 'native_trace_function_count = 1;' "$table"
 ! grep -Fq '"game_alias"' "$table"
 
 # 2. Malformed trace TSV is refused.
@@ -107,11 +107,11 @@ int real_main(void) {
 EOF
 
 cat > "$tmp/driver.c" <<'EOF'
-extern void n64c_trace_init(void);
+extern void native_trace_init(void);
 extern void n64c_trace_summary(void);
 extern int real_main(void);
 int main(void) {
-    n64c_trace_init();
+    native_trace_init();
     int r = real_main();
     n64c_trace_summary();
     return r;

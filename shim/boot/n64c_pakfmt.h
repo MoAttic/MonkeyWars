@@ -11,8 +11,8 @@
  *
  * Until this module the port wrote both in host order with a host order checksum. Such a card is read once: decode
  * answers N64C_PAKFMT_LEGACY for it, leaves the fields as they are and the caller writes the note back through encode. */
-#ifndef N64C_PAKFMT_H
-#define N64C_PAKFMT_H
+#ifndef NATIVE_PAKFMT_H
+#define NATIVE_PAKFMT_H
 #include <stdint.h>
 #ifdef __cplusplus
 extern "C" {
@@ -21,7 +21,7 @@ extern "C" {
 #define N64C_PAKFMT_PROFILE_BYTES 400u
 #define N64C_PAKFMT_PLAYER_CRC_BYTES 1600u
 #define N64C_PAKFMT_PLAYER_BYTES 1608u
-#define N64C_PAKFMT_CONTROL_BYTES 24u
+#define NATIVE_PAKFMT_CONTROL_BYTES 24u
 typedef enum {
     N64C_PAKFMT_BAD = 0,    /* the checksum fits neither order: a damaged note */
     N64C_PAKFMT_CART = 1,   /* the cartridge order: fields were converted to host order */

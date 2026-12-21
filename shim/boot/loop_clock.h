@@ -4,8 +4,8 @@
  * uncapped run with no wall pacing, a primed first tick, and dropping unrun ticks of a burst. Display refresh rates, fast
  * vsync swaps and triple-buffered swaps never re-anchor or advance this clock faster than 1.0x. The arithmetic is the
  * native simulation's (tests/shim test_tick_equivalence holds the two bit identical), not a copy of it. */
-#ifndef N64C_BOOT_LOOP_CLOCK_H
-#define N64C_BOOT_LOOP_CLOCK_H
+#ifndef NATIVE_BOOT_LOOP_CLOCK_H
+#define NATIVE_BOOT_LOOP_CLOCK_H
 #include "pacing.h"
 #include "../../code/qcommon/com_tick_core.h"
 
@@ -25,7 +25,7 @@ typedef struct {
 
 /* The native clock at the VI rate times speed. Ticks stepped are kept, the accumulator starts empty. Speed 0 holds no
  * rate: the loop does not pace by wall time then. */
-static inline void n64c_loop_clock_set_speed(N64cLoopClock *clock,uint32_t speed)
+static inline void native_loop_clock_set_speed(N64cLoopClock *clock,uint32_t speed)
 {
     const uint64_t ticks=clock->tick.ticks;
     clock->speed=speed;
@@ -34,9 +34,9 @@ static inline void n64c_loop_clock_set_speed(N64cLoopClock *clock,uint32_t speed
     clock->tick.ticks=ticks;
 }
 
-static inline void n64c_loop_clock_reset(N64cLoopClock *clock,uint32_t speed,uint64_t now_ns)
+static inline void native_loop_clock_reset(N64cLoopClock *clock,uint32_t speed,uint64_t now_ns)
 {
-    n64c_loop_clock_set_speed(clock,speed);
+    native_loop_clock_set_speed(clock,speed);
     clock->last_ns=now_ns;
     clock->started=1;
 }
@@ -44,7 +44,7 @@ static inline void n64c_loop_clock_reset(N64cLoopClock *clock,uint32_t speed,uin
 static inline void n64c_loop_clock_init(N64cLoopClock *clock,uint32_t speed,uint64_t now_ns)
 {
     *clock=(N64cLoopClock){0};
-    n64c_loop_clock_reset(clock,speed,now_ns);
+    native_loop_clock_reset(clock,speed,now_ns);
 }
 
 /* Prime the accumulator with one ready tick so start or resume runs the first tick immediately. */

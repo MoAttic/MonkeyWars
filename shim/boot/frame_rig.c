@@ -3,7 +3,7 @@
  * player asks for. A viewer's picture of the run, a per-picture frame time trace,
  * the first display list written to a file, the options screen driven by a script, a check that the unlock machinery at
  * alpha 1 draws the game's own picture, and the run's speed. Linked only when RAGE_DEBUG_SWITCHES is on, in
- * place of frame_rig_off.c. It reads the loop only through the n64c_frame_* functions of frame.c. */
+ * place of frame_rig_off.c. It reads the loop only through the native_frame_* functions of frame.c. */
 #include "frame.h"
 #include "frame_rig.h"
 #include "../debug/n64c_debug_switches.h"
@@ -128,7 +128,7 @@ static void view_open(void)
 }
 void n64c_frame_rig_view(int force)
 {
-    if (!view.path || view.failed || !n64c_frame_has_picture()) return;
+    if (!view.path || view.failed || !native_frame_has_picture()) return;
     struct timespec now;
     clock_gettime(CLOCK_MONOTONIC,&now);
     if (!force && view.written &&
@@ -191,7 +191,7 @@ void n64c_frame_rig_first_gfx(void *data_ptr,u32 data_size)
     u32 physical=data_ptr ? n64c_memory_physical(data_ptr) : 0;
     const unsigned char *data=data_ptr && data_size && !(data_size%8)
         ? n64c_memory_ram(physical,data_size) : NULL;
-    FILE *out=data ? n64c_frame_fopen_new(path) : NULL;
+    FILE *out=data ? native_frame_fopen_new(path) : NULL;
     int ok=out!=NULL;
     for (u32 i=0;ok && i<data_size;i+=4) {
         u32 word;memcpy(&word,data+i,4);

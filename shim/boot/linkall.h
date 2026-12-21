@@ -559,7 +559,7 @@ static void emit_manifest(const char *output, size_t n) {
         fprintf(out, "__attribute__((%saligned(16))) char %s[4096];\n",
                 *prefix || (coff && *coff && strcmp(coff, "0")) ? "" : "weak, ", keyof(names, i));
     if (!countof(names))
-        fputs("typedef void n64c_autodata_translation_unit;\n", out);
+        fputs("typedef void native_autodata_translation_unit;\n", out);
     if (ferror(out) || fclose(out))
         fail("cannot write", file);
     free(file);

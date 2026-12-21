@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#ifndef N64C_GUEST_AL_H
-#define N64C_GUEST_AL_H
+#ifndef NATIVE_GUEST_AL_H
+#define NATIVE_GUEST_AL_H
 /* Audio imports at the original 32-bit C ABI. Guest record names describe
  * caller-owned storage; the implementations are the decomp audio library's original units
  * (code/game/src/LIBAUDIO). Declarations only. */

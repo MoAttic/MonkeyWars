@@ -51,7 +51,7 @@ int actual(void) { return 23; }
 #else
 INCLUDE_ASM("text", actual);
 #endif
-const char *literal = "extern void n64c_missing_marker_fake(void);";
+const char *literal = "extern void native_missing_marker_fake(void);";
 EOF
 "$PREPARE" --compiler "$CC" --source "$tmp/t2/source.c" \
     --output "$tmp/t2/source.i" --stubs "$tmp/t2/stubs.c" \

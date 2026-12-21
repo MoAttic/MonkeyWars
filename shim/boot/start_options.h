@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#ifndef N64C_BOOT_START_OPTIONS_H
-#define N64C_BOOT_START_OPTIONS_H
+#ifndef NATIVE_BOOT_START_OPTIONS_H
+#define NATIVE_BOOT_START_OPTIONS_H
 
 #include "ui/menu.h"
 #include <stdio.h>

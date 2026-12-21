@@ -54,9 +54,9 @@ static int summarised;
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static const char *events[8];
 static unsigned event_count;
-static __thread N64cTraceStack *own;   /* this thread's live instrumented frames */
-static __thread int own_overflowed;    /* this thread's frames passed N64C_TRACE_DEPTH: its overflow row is written */
-static N64cTraceStack *stacks, *last_stack;
+static __thread NativeTraceStack *own;   /* this thread's live instrumented frames */
+static __thread int own_overflowed;    /* this thread's frames passed NATIVE_TRACE_DEPTH: its overflow row is written */
+static NativeTraceStack *stacks, *last_stack;
 /* The running image's own symbol table (.symtab of /proc/self/exe): a name -> address lookup that needs no
  * dynamic exports, so --gc-sections keeps working. Functions the link dropped are simply absent. */
 static const unsigned char *image;
@@ -118,12 +118,12 @@ NOINST static Slot *slot_find(const void *fn)
 }
 NOINST static const char *entry_name(unsigned i)
 {
-    return found[i] ? found[i] : n64c_trace_entries[i].names[0];
+    return found[i] ? found[i] : native_trace_entries[i].names[0];
 }
 /* The first entry no body has reached yet; entries with no instrumented body cannot be reached. */
 NOINST static int expected_entry(void)
 {
-    for (unsigned i = 0; i < n64c_trace_count; i++)
+    for (unsigned i = 0; i < native_trace_count; i++)
         if (resolved[i] && !hit[i])
             return (int)i;
     return -1;
@@ -174,7 +174,7 @@ NOINST static long trace_tid(void)
 /* The trace order of a slot's function: 0 for one outside the trace. */
 NOINST static unsigned slot_order(const Slot *slot)
 {
-    return slot->index ? n64c_trace_entries[slot->index - 1].order : 0;
+    return slot->index ? native_trace_entries[slot->index - 1].order : 0;
 }
 NOINST static int ca_write(int fd, const void *data, size_t size)
 {
@@ -355,7 +355,7 @@ NOINST static void ca_init(void)
     }
 #endif
     dprintf(ca_log, "{\"k\":\"meta\",\"side\":\"port\",\"mode\":\"calls\",\"first\":%u,\"trace\":%u,"
-            "\"ring\":\"pow2\",\"window\":%d,\"ordinal\":\"thread\",\"totals\":\"poll\"}\n", ca_limit, n64c_trace_count, CA_WINDOW);
+            "\"ring\":\"pow2\",\"window\":%d,\"ordinal\":\"thread\",\"totals\":\"poll\"}\n", ca_limit, native_trace_count, CA_WINDOW);
     ca_on = 1;
     fprintf(stderr, "boot-calls: on, first %u calls of each function, file %s\n", ca_limit, path);
 }
@@ -368,10 +368,10 @@ NOINST static void ca_line_out(int fd, const char *line, int n)
     pthread_mutex_unlock(&ca_lock);
 }
 #if defined(__i386__)
-void n64c_calls_return_i386(void);
+void native_calls_return_i386(void);
 /* The trampoline a recorded call returns through: block holds st(0) (2 words), whether st(0) was full, edx, eax;
  * the returning function's stack pointer is just above it. Returns the original return address. */
-NOINST __attribute__((used, force_align_arg_pointer)) unsigned long n64c_calls_returned_i386(const unsigned long *block)
+NOINST __attribute__((used, force_align_arg_pointer)) unsigned long native_calls_returned_i386(const unsigned long *block)
 {
     const unsigned long esp = (unsigned long)(block + 5);
     while (ca_depth && ca_shadow[ca_depth - 1].frame + 12 < esp) /* frames a longjmp or run-on unwound past */
@@ -394,9 +394,9 @@ NOINST __attribute__((used, force_align_arg_pointer)) unsigned long n64c_calls_r
     return r.ret;
 }
 __asm__(".text\n"
-        ".globl n64c_calls_return_i386\n"
-        ".type n64c_calls_return_i386, @function\n"
-        "n64c_calls_return_i386:\n"
+        ".globl native_calls_return_i386\n"
+        ".type native_calls_return_i386, @function\n"
+        "native_calls_return_i386:\n"
         "    pushl %eax\n"
         "    pushl %edx\n"
         "    subl $12, %esp\n"
@@ -410,24 +410,24 @@ __asm__(".text\n"
         "    movl $1, 8(%esp)\n"
         "1:  movl %esp, %eax\n"
         "    pushl %eax\n"
-        "    call n64c_calls_returned_i386\n"
+        "    call native_calls_returned_i386\n"
         "    addl $4, %esp\n"
         "    movl %eax, %ecx\n"
         "    addl $12, %esp\n"
         "    popl %edx\n"
         "    popl %eax\n"
         "    jmp *%ecx\n"
-        ".size n64c_calls_return_i386, .-n64c_calls_return_i386\n");
+        ".size native_calls_return_i386, .-native_calls_return_i386\n");
 #endif
 /* Whether a call of the slot's function entered a frame of its own. GCC instruments inlined bodies too: their hook runs
  * inside the caller, whose ebp is not an argument frame for this function, and recursive inlining stays inside the same
  * standalone symbol, whose logical parent still owns the physical frame (trace_enter has already pushed this entry onto
  * the logical stack). Such a call is still a call of the original code: it is counted and named, with no argument words
  * and no return. The first one of each function writes an `unframed` line. */
-NOINST static int ca_framed(Slot *slot, const unsigned long *regs, const N64cTraceStack *stack)
+NOINST static int ca_framed(Slot *slot, const unsigned long *regs, const NativeTraceStack *stack)
 {
     const uintptr_t pc = regs[4] - 1;
-    const int shared_frame = stack && (stack->depth > N64C_TRACE_DEPTH ||
+    const int shared_frame = stack && (stack->depth > NATIVE_TRACE_DEPTH ||
         (stack->depth > 1 && stack->frame[stack->depth - 2].frame == (void *)regs[3]));
     if (!shared_frame && pc >= (uintptr_t)slot->fn && pc < slot->end)
         return 1;
@@ -452,9 +452,9 @@ NOINST static void ca_args(char *out, size_t cap, const unsigned long *frame, in
  * original symbol (a port static helper, inlined or not, the shim and host glue) is attributed to its parent, so a
  * pair is the original's (caller, callee) whatever helpers the port's source splits a body into. NULL when no
  * original frame is live (a thread's entry) or the stack is deeper than its record. */
-NOINST static const void *ca_parent(const N64cTraceStack *stack)
+NOINST static const void *ca_parent(const NativeTraceStack *stack)
 {
-    if (!stack || stack->depth < 2 || stack->depth > N64C_TRACE_DEPTH)
+    if (!stack || stack->depth < 2 || stack->depth > NATIVE_TRACE_DEPTH)
         return NULL;
     for (unsigned k = stack->depth - 1; k-- > 0;) {
         const void *fn = stack->frame[k].fn;
@@ -468,7 +468,7 @@ NOINST static void ca_call(Slot *slot, void *call_site, const unsigned long *reg
 {
     if (!regs)
         return;
-    const N64cTraceStack *stack = own;
+    const NativeTraceStack *stack = own;
     const int framed = ca_framed(slot, regs, stack);
     const unsigned call = __atomic_fetch_add(&slot->calls, 1, __ATOMIC_RELAXED);
     const char *caller = "?";
@@ -479,7 +479,7 @@ NOINST static void ca_call(Slot *slot, void *call_site, const unsigned long *reg
                      (reach_poll >= ca_window_from && reach_poll <= ca_window_to);
     if (keep) {
         unsigned off;
-        if (parent && (caller = n64c_trace_symbol(parent, &off)) == NULL)
+        if (parent && (caller = native_trace_symbol(parent, &off)) == NULL)
             caller = "?";
     }
     if (ordinal == 0 && pair != UINT_MAX) {
@@ -504,7 +504,7 @@ NOINST static void ca_call(Slot *slot, void *call_site, const unsigned long *reg
         CaReturn *shadow = &ca_shadow[ca_depth++];
         *shadow = (CaReturn){(unsigned long)frame, frame[1], slot, call, ordinal, caller, {0}};
         memcpy(shadow->arg, frame + 2, sizeof shadow->arg);
-        frame[1] = (unsigned long)n64c_calls_return_i386;
+        frame[1] = (unsigned long)native_calls_return_i386;
     }
 #else
     (void)call_site;
@@ -694,7 +694,7 @@ NOINST static void reach_final(void)
         return;
     unsigned char record[N64C_REACH_MAX];
     n64c_reach_next(&reach, (uint32_t)reach_poll, record); /* takes up the counts since the last tick */
-    const size_t size = n64c_reach_full(&reach, (uint32_t)reach_poll, record);
+    const size_t size = native_reach_full(&reach, (uint32_t)reach_poll, record);
     sendto(reach_fd, record, size, MSG_DONTWAIT | MSG_NOSIGNAL, (const struct sockaddr *)&reach_addr, reach_addr_len);
 }
 NOINST static HookSlot *hook_slot(void *fn)
@@ -708,7 +708,7 @@ NOINST static HookSlot *hook_slot(void *fn)
 /* False when the table cannot be allocated: the trace then stays unarmed. */
 NOINST static int hooks_build(void)
 {
-    unsigned count = n64c_shim_count + slot_used + (row_slots ? row_mask + 1 : 0);
+    unsigned count = native_shim_count + slot_used + (row_slots ? row_mask + 1 : 0);
     unsigned size = 1024;
     while (size < count * 2)
         size <<= 1;
@@ -727,20 +727,20 @@ NOINST static int hooks_build(void)
                 hook_slot(row_slots[s].fn)->row = row_slots[s].row + 1;
     return 1;
 }
-/* Whether name is one of n64c_trace_functions, through by_name (mask + 1 slots of index + 1, 0 free). */
+/* Whether name is one of native_trace_functions, through by_name (mask + 1 slots of index + 1, 0 free). */
 NOINST static int untraced_function(const unsigned *by_name, unsigned mask, const char *name)
 {
     for (unsigned s = row_hash(name) & mask; by_name[s]; s = (s + 1) & mask)
-        if (!strcmp(n64c_trace_functions[by_name[s] - 1], name))
+        if (!strcmp(native_trace_functions[by_name[s] - 1], name))
             return 1;
     return 0;
 }
-/* N64C_CALLS records the calls of every original function, not only the trace's: each of n64c_trace_functions the image
+/* N64C_CALLS records the calls of every original function, not only the trace's: each of native_trace_functions the image
  * links takes a slot of its own (index 0, named by its symbol), in a table grown to hold them. The native shim code is
  * instrumented too, but ordinarily has no slot and writes no call line. */
 NOINST static void slots_all(void)
 {
-    const unsigned count = n64c_trace_function_count;
+    const unsigned count = native_trace_function_count;
     unsigned names = 1024, size = slot_mask + 1;
     while (names < count * 2)
         names <<= 1;
@@ -755,7 +755,7 @@ NOINST static void slots_all(void)
         return;
     }
     for (unsigned i = 0; i < count; i++) {
-        unsigned s = row_hash(n64c_trace_functions[i]) & (names - 1);
+        unsigned s = row_hash(native_trace_functions[i]) & (names - 1);
         while (by_name[s])
             s = (s + 1) & (names - 1);
         by_name[s] = i + 1;
@@ -780,9 +780,9 @@ NOINST static void slots_all(void)
     }
     free(by_name);
 }
-NOINST void n64c_trace_init(void)
+NOINST void native_trace_init(void)
 {
-    const unsigned total = n64c_trace_count;
+    const unsigned total = native_trace_count;
     unsigned size = 1024;
     while (size < total * 4)
         size <<= 1;
@@ -795,16 +795,16 @@ NOINST void n64c_trace_init(void)
     slot_mask = size - 1;
     symbols_open();
     unsigned shim_size = 1024;
-    while (shim_size < n64c_shim_count * 4)
+    while (shim_size < native_shim_count * 4)
         shim_size <<= 1;
     shim_slots = calloc(shim_size, sizeof *shim_slots);
     if (!shim_slots)
         return;
     shim_mask = shim_size - 1;
-    for (unsigned i = 0; i < n64c_shim_count; i++) {
-        fprintf(stderr, "boot-shim-bind: %s %s\n", n64c_shim_entries[i].native, n64c_shim_entries[i].bound);
+    for (unsigned i = 0; i < native_shim_count; i++) {
+        fprintf(stderr, "boot-shim-bind: %s %s\n", native_shim_entries[i].native, native_shim_entries[i].bound);
         uintptr_t end = 0;
-        void *fn = symbol_address(n64c_shim_entries[i].native, &end);
+        void *fn = symbol_address(native_shim_entries[i].native, &end);
         if (!fn)
             continue;
         unsigned s = slot_of(fn) & shim_mask;
@@ -814,7 +814,7 @@ NOINST void n64c_trace_init(void)
         shim_slots[s].index = i + 1;
     }
     for (unsigned i = 0; i < total; i++) {
-        const N64cTraceEntry *e = &n64c_trace_entries[i];
+        const NativeTraceEntry *e = &native_trace_entries[i];
         if (e->shim_bound) {
             shim_bound++;
             continue;
@@ -869,40 +869,40 @@ NOINST static void first_hit(unsigned i)
         const int expected = expected_entry();
         hit[i] = 1;
         hits++;
-        last_order = n64c_trace_entries[i].order;
+        last_order = native_trace_entries[i].order;
         last_name = entry_name(i);
-        fprintf(stderr, "boot-step: %u/%u %s\n", hits, n64c_trace_count, last_name);
+        fprintf(stderr, "boot-step: %u/%u %s\n", hits, native_trace_count, last_name);
         if (expected >= 0 && (unsigned)expected != i && (unsigned)expected + 1 != expected_noted) {
             expected_noted = (unsigned)expected + 1;
             fprintf(stderr, "boot-step: out of oracle order: %s (order %u) before %s (order %u)\n", last_name,
-                    last_order, entry_name((unsigned)expected), n64c_trace_entries[expected].order);
+                    last_order, entry_name((unsigned)expected), native_trace_entries[expected].order);
         }
         fflush(stderr);
     }
     pthread_mutex_unlock(&lock);
 }
-/* A thread's frames passed N64C_TRACE_DEPTH: past it an exit can only count down, so a frame that never returns
+/* A thread's frames passed NATIVE_TRACE_DEPTH: past it an exit can only count down, so a frame that never returns
  * there would leave the count wrong for the rest of the thread (callers and frames read from it go wrong silently).
  * That is never expected; it is reported once per thread, loudly: an `overflow` row in the calls record and a stderr line. */
 NOINST static void frame_overflow(void *fn, unsigned depth)
 {
     own_overflowed = 1;
     unsigned offset = 0;
-    const char *name = n64c_trace_symbol(fn, &offset);
+    const char *name = native_trace_symbol(fn, &offset);
     char line[320];
     const int n = snprintf(line, sizeof line,
                            "{\"k\":\"overflow\",\"thr\":%ld,\"poll\":%ld,\"depth\":%u,\"fn\":\"%.200s\"}\n", trace_tid(),
                            reach_poll, depth, name ? name : "?");
     ca_line_out(ca_log, line, n);
     fprintf(stderr, "boot-step: frame record overflow: thread %ld at poll %ld passed %u frames in %s; the record is "
-            "refused\n", trace_tid(), reach_poll, (unsigned)N64C_TRACE_DEPTH, name ? name : "?");
+            "refused\n", trace_tid(), reach_poll, (unsigned)NATIVE_TRACE_DEPTH, name ? name : "?");
     fflush(stderr);
 }
 /* The frame record of one instrumented entry. regs: ebx, esi, edi, ebp (the entered function's frame), the hook's
  * return address, then the two hook arguments (fn, call_site), as the i386 entry stub below lays them out. */
 NOINST RAWSTACK static void push_frame(void *fn, void *call_site, const unsigned long *regs)
 {
-    N64cTraceStack *mine = own;
+    NativeTraceStack *mine = own;
     if (!mine) {
         if (!(mine = calloc(1, sizeof *mine)))
             return;
@@ -913,10 +913,10 @@ NOINST RAWSTACK static void push_frame(void *fn, void *call_site, const unsigned
         pthread_mutex_unlock(&lock);
         own = mine;
     }
-    if (mine->depth == N64C_TRACE_DEPTH && !own_overflowed)
+    if (mine->depth == NATIVE_TRACE_DEPTH && !own_overflowed)
         frame_overflow(fn, mine->depth + 1);
-    if (mine->depth < N64C_TRACE_DEPTH) {
-        N64cTraceFrame *f = &mine->frame[mine->depth];
+    if (mine->depth < NATIVE_TRACE_DEPTH) {
+        NativeTraceFrame *f = &mine->frame[mine->depth];
         f->fn = fn;
         f->site = call_site;
         f->frame = regs ? (void *)regs[3] : NULL;
@@ -943,7 +943,7 @@ NOINST RAWSTACK static void trace_enter(void *fn, void *call_site, const unsigne
             if (!shim_slots[s].entered) {
                 __atomic_store_n(&shim_slots[s].entered, 1, __ATOMIC_RELAXED);
                 h->shim_left--;
-                const N64cShimEntry *e = &n64c_shim_entries[shim_slots[s].index - 1];
+                const NativeShimEntry *e = &native_shim_entries[shim_slots[s].index - 1];
                 fprintf(stderr, "boot-shim: %s %s\n", e->native, e->bound);
                 fflush(stderr);
             }
@@ -966,7 +966,7 @@ NOINST RAWSTACK static void trace_enter(void *fn, void *call_site, const unsigne
 #if defined(__i386__)
 /* The entry hook keeps the callee-saved registers as the instrumented function's caller left them: ebx, esi and
  * edi are not touched by a function before it saves them, and ebp is the function's own frame. */
-NOINST RAWSTACK __attribute__((used, force_align_arg_pointer)) void n64c_trace_enter_i386(const unsigned long *regs)
+NOINST RAWSTACK __attribute__((used, force_align_arg_pointer)) void native_trace_enter_i386(const unsigned long *regs)
 {
     trace_enter((void *)regs[5], (void *)regs[6], regs);
 }
@@ -981,7 +981,7 @@ __asm__(".text\n"
         "    movl %esp, %eax\n"
         "    subl $8, %esp\n"
         "    pushl %eax\n"
-        "    call n64c_trace_enter_i386\n"
+        "    call native_trace_enter_i386\n"
         "    addl $12, %esp\n"
         "    popl %ebx\n"
         "    popl %esi\n"
@@ -1000,13 +1000,13 @@ NOINST void __cyg_profile_func_exit(void *fn, void *call_site)
     (void)call_site;
     if (census_only)
         return;
-    N64cTraceStack *mine = own;
+    NativeTraceStack *mine = own;
     if (!mine || !mine->depth)
         return;
     /* A frame entered before the census armed has no record: only the matching record is dropped. Frames above the
      * matching one never returned (a _Noreturn resume such as n64c_host_resume, which a signal return leaves, or a
      * longjmp): they go with it, or every later exit on this thread would miss its record. */
-    if (mine->depth > N64C_TRACE_DEPTH) {
+    if (mine->depth > NATIVE_TRACE_DEPTH) {
         mine->depth--;
         return;
     }
@@ -1016,22 +1016,22 @@ NOINST void __cyg_profile_func_exit(void *fn, void *call_site)
             return;
         }
 }
-NOINST N64cTraceStack *n64c_trace_stack(void)
+NOINST NativeTraceStack *native_trace_stack(void)
 {
     return own;
 }
-NOINST N64cTraceStack *n64c_trace_last_stack(void)
+NOINST NativeTraceStack *native_trace_last_stack(void)
 {
     return last_stack;
 }
-NOINST N64cTraceStack *n64c_trace_stacks(void)
+NOINST NativeTraceStack *native_trace_stacks(void)
 {
     pthread_mutex_lock(&lock);
-    N64cTraceStack *first = stacks;
+    NativeTraceStack *first = stacks;
     pthread_mutex_unlock(&lock);
     return first;
 }
-NOINST const char *n64c_trace_symbol(const void *address, unsigned *offset)
+NOINST const char *native_trace_symbol(const void *address, unsigned *offset)
 {
     const uintptr_t at = (uintptr_t)address;
     for (unsigned i = 0; i < sym_count; i++)
@@ -1043,7 +1043,7 @@ NOINST const char *n64c_trace_symbol(const void *address, unsigned *offset)
         }
     return NULL;
 }
-NOINST unsigned n64c_trace_position(unsigned *total, const char **last)
+NOINST unsigned native_trace_position(unsigned *total, const char **last)
 {
     pthread_mutex_lock(&lock);
     const unsigned n = hits;
@@ -1051,7 +1051,7 @@ NOINST unsigned n64c_trace_position(unsigned *total, const char **last)
         *last = last_name;
     pthread_mutex_unlock(&lock);
     if (total)
-        *total = n64c_trace_count;
+        *total = native_trace_count;
     return n;
 }
 NOINST void n64c_trace_event(const char *kind)
@@ -1062,7 +1062,7 @@ NOINST void n64c_trace_event(const char *kind)
         i++;
     if (i == event_count && event_count < sizeof events / sizeof *events) {
         events[event_count++] = kind;
-        fprintf(stderr, "boot-step: %s (after %u/%u)\n", kind, hits, n64c_trace_count);
+        fprintf(stderr, "boot-step: %s (after %u/%u)\n", kind, hits, native_trace_count);
         fflush(stderr);
     }
     pthread_mutex_unlock(&lock);
@@ -1075,11 +1075,11 @@ NOINST void n64c_trace_summary(void)
     if (armed && !summarised) {
         summarised = 1;
         const int expected = expected_entry();
-        fprintf(stderr, "boot-step: census %u/%u hit, %u watched, last %s (order %u)", hits, n64c_trace_count,
+        fprintf(stderr, "boot-step: census %u/%u hit, %u watched, last %s (order %u)", hits, native_trace_count,
                 eligible, last_name ? last_name : "none", last_order);
         if (expected >= 0)
             fprintf(stderr, ", next in oracle order %s (order %u)", entry_name((unsigned)expected),
-                    n64c_trace_entries[expected].order);
+                    native_trace_entries[expected].order);
         fputc('\n', stderr);
         fflush(stderr);
     }

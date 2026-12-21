@@ -17,7 +17,7 @@ __asm__(
 );
 #else
 __asm__(
-    ".section .rodata.n64c_boot_image,\"a\"\n"
+    ".section .rodata.native_boot_image,\"a\"\n"
     ".incbin \"x/image.bin\", 0, 4\n"
     ".long Action_ClearBreakableState\n"
     ".incbin \"x/image.bin\", 8, 8\n"
@@ -26,10 +26,10 @@ __asm__(
     ".previous\n"
 );
 #endif
-const N64cBootImage n64c_boot_image[] = {
+const NativeBootImage native_boot_image[] = {
     {847076u, 0u, 24u},
 };
-const N64cBootRomImage n64c_boot_rom_image[] = {
+const NativeBootRomImage n64c_boot_rom_image[] = {
     {0x1bd2a0u, 0u, 4u},
 };
 EOF

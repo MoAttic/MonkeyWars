@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#ifndef N64C_BOOT_FRAME_H
-#define N64C_BOOT_FRAME_H
+#ifndef NATIVE_BOOT_FRAME_H
+#define NATIVE_BOOT_FRAME_H
 #include "n64c_os.h"
 #include "ui/menu.h"
 #include <stdbool.h>
@@ -122,9 +122,9 @@ void n64c_boot_frame_set_input(const N64cFrameInputHooks *hooks);
 /* The platform the native host runs on: the real one by default, or a table a test hands in (render/native_host.h). Before
  * n64c_boot_frame_start. NULL goes back to the real one. */
 struct N64cHostSys;
-void n64c_boot_frame_set_sys(const struct N64cHostSys *sys);
+void native_boot_frame_set_sys(const struct N64cHostSys *sys);
 /* The renderer the platform names, empty before the window opens. */
-const char *n64c_boot_frame_renderer(void);
+const char *native_boot_frame_renderer(void);
 /* Format active display and GPU state (renderer, window/render sizes, mode, refresh rate, scale). */
-size_t n64c_boot_frame_format_display(const char *gpu_name,char *out,size_t cap);
+size_t native_boot_frame_format_display(const char *gpu_name,char *out,size_t cap);
 #endif

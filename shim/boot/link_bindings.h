@@ -39,7 +39,7 @@ static void require_note(Json *row, const char *key) {
         fail("missing evidence", key);
 }
 static void emit_description(FILE *c, Descriptor d) {
-    fprintf(c, "N64C_RES_%s, ", d.kind);
+    fprintf(c, "NATIVE_RES_%s, ", d.kind);
     if (d.fields)
         fprintf(c, "\"%s\"", d.fields);
     else
@@ -50,7 +50,7 @@ static void resource(FILE *c, const char *name, Span span, Descriptor d) {
         fail("invalid resource range", name);
     fprintf(c, "    {\"%s\", %uu, 0u, %uu, ", name, span.lo, span.hi - span.lo);
     emit_description(c, d);
-    fputs(", false, NULL, N64C_BOOT_NO_RECIPE, 0u},\n", c);
+    fputs(", false, NULL, NATIVE_BOOT_NO_RECIPE, 0u},\n", c);
 }
 static bool yes(Json *row, const char *key) {
     return NativeJson_GetBool(member(row, key));
@@ -109,7 +109,7 @@ static void loads(FILE *c) {
         number(member(at(list, i), "bytes"));
     if (total)
         fprintf(c, "static u8 cartridge_image[%zu];\n", total);
-    fputs("const N64cBootLoad n64c_boot_loads[] = {\n", c);
+    fputs("const NativeBootLoad native_boot_loads[] = {\n", c);
     each(i, list) {
         Json *row = at(list, i);
         const char *name = symbol_name(str(member(row, "symbol")));
@@ -129,7 +129,7 @@ static void loads(FILE *c) {
             fail("partial load field", name);
         fprintf(c, "    {\"%s\", %uu, ", name, span.lo);
         if (rom_only)
-            fputs("N64C_BOOT_ROM_ONLY", c);
+            fputs("NATIVE_BOOT_ROM_ONLY", c);
         else
             fprintf(c, "%uu", ram);
         fprintf(c, ", %uu, ", size);
@@ -141,10 +141,10 @@ static void loads(FILE *c) {
             offset += size;
         } else
             fputs("NULL", c);
-        fprintf(c, ", N64C_BOOT_%s, %uu},\n", recipe_name(row, size), raw_prefix(row, name, addr));
+        fprintf(c, ", NATIVE_BOOT_%s, %uu},\n", recipe_name(row, size), raw_prefix(row, name, addr));
     }
-    fputs("};\nconst size_t n64c_boot_load_count = sizeof n64c_boot_loads / sizeof "
-          "n64c_boot_loads[0];\n",
+    fputs("};\nconst size_t native_boot_load_count = sizeof native_boot_loads / sizeof "
+          "native_boot_loads[0];\n",
           c);
 }
 typedef struct {
@@ -315,11 +315,11 @@ static void end_resources(FILE *c, const char *group) {
     const char *name = !strcmp(group, "resource") ? "resources" : group;
     fputs("    {0},  /* keeps the array non-empty; the count below excludes it */\n};\n", c);
     fprintf(c,
-            "const size_t n64c_boot_%s_count = sizeof n64c_boot_%s / sizeof n64c_boot_%s[0] - 1;\n",
+            "const size_t native_boot_%s_count = sizeof native_boot_%s / sizeof native_boot_%s[0] - 1;\n",
             group, name, name);
 }
 static void resources(FILE *c) {
-    fputs("const N64cBootLoad n64c_boot_resources[] = {\n", c);
+    fputs("const NativeBootLoad native_boot_resources[] = {\n", c);
     Json *rows = member(project, "resources");
     each(i, rows) {
         Json *row = at(rows, i);
@@ -401,7 +401,7 @@ static void resources(FILE *c) {
         }
     }
     end_resources(c, "resource");
-    fputs("const N64cBootLoad n64c_boot_packed[] = {\n", c);
+    fputs("const NativeBootLoad native_boot_packed[] = {\n", c);
     for (size_t j = 0; j < nblobs; j++) {
         Blob *b = blobs + j;
         if (b->packed) {
@@ -425,8 +425,8 @@ static void resources(FILE *c) {
 static void system_fields(FILE *c) {
     Json *system = member(project, "system");
     if (!countof(system)) {
-        fputs("const N64cSystemGlobals n64c_boot_system = {0};\nconst u32 n64c_boot_tv_type = 0, "
-              "n64c_boot_reset_type = 0;\n",
+        fputs("const N64cSystemGlobals native_boot_system = {0};\nconst u32 native_boot_tv_type = 0, "
+              "native_boot_reset_type = 0;\n",
               c);
     } else {
         const char *names[] = {"initialized", "tv_type",    "reset_type", "memory_size",
@@ -437,7 +437,7 @@ static void system_fields(FILE *c) {
         if (countof(globals) != 8 || tv > 2 || reset > 1)
             fail("invalid system fields", "boot");
         Ranges used = {0};
-        fputs("const N64cSystemGlobals n64c_boot_system = {\n", c);
+        fputs("const N64cSystemGlobals native_boot_system = {\n", c);
         for (int i = 0; i < 8; i++) {
             const char *sym = symbol_name(str(member(globals, names[i])));
             unsigned addr = number(member(member(project, "data"), sym)), size = i == 5   ? 8
@@ -454,7 +454,7 @@ static void system_fields(FILE *c) {
         }
         free(used.rows);
         fprintf(c,
-                "};\nconst u32 n64c_boot_tv_type = %uu;\nconst u32 n64c_boot_reset_type = %uu;\n",
+                "};\nconst u32 native_boot_tv_type = %uu;\nconst u32 native_boot_reset_type = %uu;\n",
                 tv, reset);
     }
 }
@@ -599,10 +599,10 @@ static int generate_bindings(char **args) {
         fprintf(c, "long long %s(void) { return n64c_boot_missing(\"%s\"); }\n", s, s);
     }
     const char *entry = symbol_name(str(member(project, "entry")));
-    fprintf(c, "extern int %s(void);\nint n64c_boot_entry(void) { return %s(); }\n", entry, entry);
+    fprintf(c, "extern int %s(void);\nint native_boot_entry(void) { return %s(); }\n", entry, entry);
     fprintf(c,
-            "const u32 n64c_boot_ram_bytes = %uu;\nconst u32 n64c_boot_video_clock = %uu;\nconst "
-            "u32 n64c_boot_rom_bytes = %uu;\n",
+            "const u32 native_boot_ram_bytes = %uu;\nconst u32 native_boot_video_clock = %uu;\nconst "
+            "u32 native_boot_rom_bytes = %uu;\n",
             ram_size, clock, rom_size);
     loads(c);
     resources(c);

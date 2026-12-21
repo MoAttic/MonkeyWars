@@ -4,12 +4,12 @@
  * on, with replay.c, in place of replay_boot_off.c. */
 #include "../debug/n64c_debug_switches.h"
 
-int n64c_replay_run(const char *plan);
+int native_replay_run(const char *plan);
 
-int n64c_replay_boot(int *result)
+int native_replay_boot(int *result)
 {
     const char *plan = n64c_debug_env(N64cDebugReplay);
     if (!plan || !*plan) return 0;
-    *result = n64c_replay_run(plan);
+    *result = native_replay_run(plan);
     return 1;
 }

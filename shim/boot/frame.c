@@ -40,7 +40,7 @@ void n64c_sched_trace(void (*sink)(const char *line, void *user), void *user);
 #include <io.h>
 #endif
 /* A new file for writing that must not exist yet (fopen's "wbx"; the C runtime of Windows has no "x"). */
-FILE *n64c_frame_fopen_new(const char *path)
+FILE *native_frame_fopen_new(const char *path)
 {
 #ifdef _WIN32
     const int fd=_open(path,_O_WRONLY|_O_CREAT|_O_EXCL|_O_BINARY,0644);
@@ -63,9 +63,9 @@ static struct {
     N64cNativeHost *host;
     N64cGfxMem memory;
 } frame;
-/* The platform the host runs on: the real one, or a test's fake (n64c_boot_frame_set_sys). */
+/* The platform the host runs on: the real one, or a test's fake (native_boot_frame_set_sys). */
 static const N64cHostSys *host_sys;
-void n64c_boot_frame_set_sys(const N64cHostSys *sys) { host_sys=sys; }
+void native_boot_frame_set_sys(const N64cHostSys *sys) { host_sys=sys; }
 static u32 refresh_hz(void)
 {
     Sys_DisplayInfo info;
@@ -97,7 +97,7 @@ static int poll_events(void)
     return 1;
 }
 static char renderer_name[64];
-const char *n64c_boot_frame_renderer(void) { return renderer_name; }
+const char *native_boot_frame_renderer(void) { return renderer_name; }
 
 /* The times the audio device ran dry since the run began, 0 where the native mixer does not play. */
 static unsigned long long audio_underruns(void)
@@ -1444,7 +1444,7 @@ int n64c_boot_frame_live(void)
             render_pacer_reset(&pacer);
             const int held_now=menu_is_open();
             const u32 resume_pace=held_now ? 1 : n64c_tas_gate_seeking() ? 0 : speed;
-            n64c_loop_clock_reset(&sim,resume_pace,resume_ns);
+            native_loop_clock_reset(&sim,resume_pace,resume_ns);
             n64c_loop_clock_prime(&sim);
         }
 
@@ -1465,7 +1465,7 @@ int n64c_boot_frame_live(void)
             render_pacer_reset(&pacer);
             const int held_now=menu_is_open();
             const u32 resume_pace=held_now ? 1 : n64c_tas_gate_seeking() ? 0 : speed;
-            n64c_loop_clock_reset(&sim,resume_pace,resume_ns);
+            native_loop_clock_reset(&sim,resume_pace,resume_ns);
             n64c_loop_clock_prime(&sim);
         }
 
@@ -1491,7 +1491,7 @@ int n64c_boot_frame_live(void)
         }
         const u32 pace=held ? 1 : n64c_tas_gate_seeking() ? 0 : speed;
         if (clock_reanchored || pace!=sim.speed) {
-            n64c_loop_clock_reset(&sim,pace,(uint64_t)wall_ns());
+            native_loop_clock_reset(&sim,pace,(uint64_t)wall_ns());
             n64c_loop_clock_prime(&sim);
             render_pacer_reset(&pacer);
         }
@@ -1521,7 +1521,7 @@ int n64c_boot_frame_live(void)
                 pacing.end=pacing.swap=0;
                 pacing.speed=0;
                 render_pacer_reset(&pacer);
-                n64c_loop_clock_reset(&sim,pace,(uint64_t)wall_ns());
+                native_loop_clock_reset(&sim,pace,(uint64_t)wall_ns());
                 telemetry_frame_done();
                 idle_poll_wait();
                 break;
@@ -1558,8 +1558,8 @@ int n64c_boot_frame_live(void)
             if (frame.tasks!=tasks_before) burst_live_gpu=1; /* a task is drawn when it runs */
             if (n64c_sched_halted()) {
                 show_stop(n64c_boot_stop_symbol);
-                if (n64c_coverage_dump) n64c_coverage_dump();
-                n64c_boot_stopped();
+                if (native_coverage_dump) native_coverage_dump();
+                native_boot_stopped();
             }
             if (!alive) {
                 fprintf(stderr,"boot-frame: no live original threads at retrace %u\n",n64c_vi_retrace_count());
@@ -1645,7 +1645,7 @@ void n64c_boot_frame_close(void)
 
 /* ---- what the rig reads of the loop (frame_rig.h) */
 N64cNativeHost *n64c_frame_native_host(void) { return frame.host; }
-int n64c_frame_has_picture(void) { return frame.presented && frame.tasks; }
+int native_frame_has_picture(void) { return frame.presented && frame.tasks; }
 uint32_t *n64c_frame_read_presented(u32 width,u32 height,int quiet,int shown) { return read_presented(width,height,quiet,shown); }
 int n64c_frame_unlock(u32 *hz,int *cap_policy)
 {
@@ -1653,7 +1653,7 @@ int n64c_frame_unlock(u32 *hz,int *cap_policy)
     if (cap_policy) *cap_policy=present_now.cap_policy;
     return unlock.on;
 }
-size_t n64c_boot_frame_format_display(const char *gpu_name,char *out,size_t cap)
+size_t native_boot_frame_format_display(const char *gpu_name,char *out,size_t cap)
 {
     if (!out || cap==0) return 0;
     out[0]='\0';

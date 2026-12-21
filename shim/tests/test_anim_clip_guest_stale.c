@@ -32,7 +32,7 @@ int main(void) {
     static uint8_t pack[16384];
     static uint8_t other[16384];
     size_t size = build_pack(pack, sizeof pack, NATIVE_ANIM_ORDER_HOST);
-    const N64cMemoryConfig config = {.rdram_bytes = 0x400000u, .rom_bytes = 0x2000u, .video_clock_hz = 48681812u};
+    const N64cMemoryConfig config = {.rdram_bytes = 0x400000u, .rom_bytes = 0x2000u};
     if (!n64c_memory_open(&config)) {
         puts("anim_clip_guest_stale: skipped, this build opens no guest memory");
         return 0;

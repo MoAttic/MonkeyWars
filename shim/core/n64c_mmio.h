@@ -5,7 +5,7 @@
 /* Register transactions run in normal thread context, never a signal handler.
  * Only aligned 32-bit accesses to the documented PI/VI/AI/SI pages are accepted.
  * Return zero for an unsupported transaction instead of fabricating hardware. */
-void n64c_mmio_reset(u32 video_clock_hz);
+void n64c_mmio_reset(void);
 int n64c_mmio_read(u32 physical, u32 *value);
 int n64c_mmio_write(u32 physical, u32 value);
 #endif

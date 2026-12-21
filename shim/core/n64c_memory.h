@@ -7,7 +7,7 @@
  * reaches guest memory through the PI layer, never a mapped window). No guest instruction is executed.
  * Close only after guest threads have stopped. Unsupported platforms refuse. */
 typedef struct {
-    u32 rdram_bytes, rom_bytes, video_clock_hz;
+    u32 rdram_bytes, rom_bytes;
 } N64cMemoryConfig;
 int n64c_memory_open(const N64cMemoryConfig *config);
 void n64c_memory_close(void);

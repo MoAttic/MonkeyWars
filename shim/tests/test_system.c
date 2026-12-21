@@ -26,10 +26,10 @@ static void rom_header(u32 value)
     CHECK(n64c_pi_open(path));
     unlink(path);
 }
-static u32 initialized,mem,video,rom;
+static u32 initialized,mem,rom;
 static u64 rate;
 static u8 buffer[66];
-static const N64cSystemGlobals globals={&initialized,&mem,&video,&rate,buffer+1,&rom};
+static const N64cSystemGlobals globals={&initialized,&mem,&rate,buffer+1,&rom};
 
 static void failure(int kind,const char *message,int signal_number)
 {
@@ -92,7 +92,6 @@ static void test_boot_globals(void)
     const N64cSystemGlobals bound = {
         .initialized = &initialized,
         .memory_size = &boot[6],
-        .video_clock = &video,
         .clock_rate = &boot_rate,
         .nmi_buffer = (u8 *)&boot[7],
         .rom_base = &boot[2],
@@ -250,7 +249,7 @@ int main(void)
     bind_failure(&globals,0x400000, "boot-missing: system-already-bound\n");
     CHECK(mem==0x800000 && rom==0xB0000000u);
     n64c_system_initialize();
-    CHECK(initialized==1 && rate==46875000 && video==48681812);
+    CHECK(initialized==1 && rate==46875000);
     CHECK(buffer[0]==0xA5 && buffer[65]==0xA5);
     for (int i=1;i<65;i++) CHECK(buffer[i]==0);
     CHECK(fegetround()==FE_TONEAREST && fegetexcept()==FE_INVALID);
@@ -268,7 +267,7 @@ int main(void)
         memset(buffer,0x5A,sizeof buffer);initialized=0;rom_header(62500015);
         n64c_system_bind(&globals,0x400000);
         n64c_system_initialize();
-        CHECK(initialized==1 && video==N64C_VIDEO_CLOCK_HZ && rate==OS_CPU_COUNTER && mem==0x400000);
+        CHECK(initialized==1 && rate==OS_CPU_COUNTER && mem==0x400000);
         CHECK(buffer[0]==0x5A && buffer[65]==0x5A);
         for (int i=1;i<65;i++) CHECK(buffer[i]==0);
         n64c_system_initialize();CHECK(rate==OS_CPU_COUNTER);

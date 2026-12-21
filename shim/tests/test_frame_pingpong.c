@@ -199,7 +199,7 @@ int main(void)
     }
     N64cConfig cfg = {.rom_path = rom_path};
     n64c_init(&cfg);
-    CHECK(n64c_memory_open(&(N64cMemoryConfig){.rdram_bytes = 0x400000u, .rom_bytes = 4096u, .video_clock_hz = 48681812u}));
+    CHECK(n64c_memory_open(&(N64cMemoryConfig){.rdram_bytes = 0x400000u, .rom_bytes = 4096u}));
     const u32 ram_bytes = n64c_memory_ram_size();
     uint8_t *ram = n64c_memory_ram(0, ram_bytes);
     CHECK(ram != NULL && ram_bytes >= 0x1000);

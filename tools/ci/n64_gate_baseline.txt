@@ -1387,7 +1387,7 @@
 128 shim/boot/game_main.c
 20 shim/boot/image_build.c
 5 shim/boot/image_padding.h
-15 shim/boot/link_bindings.h
+14 shim/boot/link_bindings.h
 1 shim/boot/link_layout.h
 7 shim/boot/linkall.h
 17 shim/boot/loop_clock.h
@@ -1438,8 +1438,8 @@
 8 shim/core/n64c_rnc.h
 93 shim/core/n64c_sched.c
 87 shim/core/n64c_scsched.c
-71 shim/core/n64c_system.c
-31 shim/core/n64c_system.h
+70 shim/core/n64c_system.c
+30 shim/core/n64c_system.h
 12 shim/core/n64c_trace_hash.h
 30 shim/core/n64c_vi.c
 13 shim/core/n64c_wake.c
@@ -1573,7 +1573,7 @@
 67 shim/tests/test_light_infer.c
 327 shim/tests/test_lights.c
 125 shim/tests/test_memory.c
-113 shim/tests/test_memory64.c
+112 shim/tests/test_memory64.c
 47 shim/tests/test_memory_win.c
 34 shim/tests/test_menu.c
 2 shim/tests/test_menu_grade.c
@@ -1627,7 +1627,7 @@
 22 shim/tests/test_si_timing.c
 26 shim/tests/test_stack_place.c
 14 shim/tests/test_steel_caps.c
-53 shim/tests/test_system.c
+52 shim/tests/test_system.c
 59 shim/tests/test_tas.c
 8 shim/tests/test_tick_equivalence.c
 1 shim/tests/test_title_prompt.c

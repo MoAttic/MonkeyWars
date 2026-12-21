@@ -9,9 +9,8 @@
 #include <string.h>
 
 static u32 vi[14], pi[13], si_dram;
-void n64c_mmio_reset(u32 clock)
+void n64c_mmio_reset(void)
 {
-    (void)clock;
     memset(vi,0,sizeof vi);
     memset(pi,0,sizeof pi);
     si_dram=0;

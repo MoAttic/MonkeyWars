@@ -542,7 +542,7 @@ int n64c_memory_open(const N64cMemoryConfig *config)
 {
     if (!config || map_count || (config->rdram_bytes!=0x400000u &&
         config->rdram_bytes!=0x800000u) || !config->rom_bytes ||
-        config->rom_bytes>0x0FC00000u || !config->video_clock_hz ||
+        config->rom_bytes>0x0FC00000u ||
         n64c_host_page_size()!=PAGE_BYTES) return 0;
     const size_t granule=n64c_host_granule();
     size_t cart_bytes=((size_t)config->rom_bytes+granule-1u)&~(granule-1u);
@@ -561,7 +561,7 @@ int n64c_memory_open(const N64cMemoryConfig *config)
         ok=map_pair(devices[i],granule,N64C_PROT_NONE,(size_t)config->rdram_bytes+cart_bytes+i*granule);
     if (!ok) { n64c_memory_close(); return 0; }
     ram_size=config->rdram_bytes;
-    n64c_mmio_reset(config->video_clock_hz);
+    n64c_mmio_reset();
     static int exit_hook;
     if (!exit_hook) exit_hook=atexit(report_unserved)==0; /* a thread the guest never restarts: its miss is named at exit */
     n64c_memory_thread_arm();
@@ -611,12 +611,12 @@ static u32 arena_size;
 int n64c_memory_open(const N64cMemoryConfig *config)
 {
     if (!config || arena_size || (config->rdram_bytes!=0x400000u && config->rdram_bytes!=0x800000u) ||
-        !config->rom_bytes || config->rom_bytes>0x0FC00000u || !config->video_clock_hz) return 0;
+        !config->rom_bytes || config->rom_bytes>0x0FC00000u) return 0;
     arena_block=calloc(1,(size_t)config->rdram_bytes+ARENA_ALIGN);
     if (!arena_block) return 0;
     arena_ram=(unsigned char *)(((uintptr_t)arena_block+ARENA_ALIGN-1u)&~(uintptr_t)(ARENA_ALIGN-1u));
     arena_size=config->rdram_bytes;
-    n64c_mmio_reset(config->video_clock_hz);
+    n64c_mmio_reset();
     return 1;
 }
 void n64c_memory_close(void)

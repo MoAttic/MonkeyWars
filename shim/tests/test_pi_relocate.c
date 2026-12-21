@@ -115,7 +115,7 @@ int main(void)
     CHECK(osPiStartDma(NULL,0,OS_READ,0x90,&byte,1,&queue)==0 && byte==0x5A);
     event(1);
 #if defined(__linux__) && defined(__i386__)
-    N64cMemoryConfig memory={0x800000,sizeof image,48681812};
+    N64cMemoryConfig memory={0x800000,sizeof image};
     CHECK(!n64c_memory_open(&memory)); /* unresolved pointer refuses mapped ROM */
     allow_extra=1;
     CHECK(n64c_memory_open(&memory));

@@ -2,7 +2,6 @@
   "source_pin": "d6940cc21f95f2db8c6460b81ce079932f5928cf",
   "version": "us-rev1",
   "rdram_bytes": "0x800000",
-  "video_clock_hz": 48681812,
   "entry": "ItemMenu_RestoreBootMemory",
   "sources": [
     "src/ITEMMENU/ITEMMENU.c",
@@ -166,7 +165,6 @@
     "__osFinalrom": "0x8014FD98",
     "g_cartridgeRomBaseAddress": "0x80000308",
     "osMemSize": "0x80000318",
-    "g_audioClockRate": "0x800D9280",
     "g_systemClockFrequency": "0x8014FD90",
     "osAppNMIBuffer": "0x8000031C",
     "g_frameElapsedTime": "0x800D2988",
@@ -2241,7 +2239,6 @@
     "globals": {
       "initialized": "__osFinalrom",
       "memory_size": "osMemSize",
-      "video_clock": "g_audioClockRate",
       "clock_rate": "g_systemClockFrequency",
       "nmi_buffer": "osAppNMIBuffer",
       "rom_base": "g_cartridgeRomBaseAddress"

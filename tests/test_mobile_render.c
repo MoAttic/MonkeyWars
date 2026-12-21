@@ -15,7 +15,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 
 typedef struct {
-    u32 rdram_bytes, rom_bytes, video_clock_hz;
+    u32 rdram_bytes, rom_bytes;
 } N64cMemoryConfig;
 
 extern int n64c_pi_open(const char *path);
@@ -191,7 +191,7 @@ int main(void)
     uint32_t words[16];
     int failed = 0;
 
-    const N64cMemoryConfig mem_cfg = {.rdram_bytes = 0x400000u, .rom_bytes = 0x2000u, .video_clock_hz = 48681812u};
+    const N64cMemoryConfig mem_cfg = {.rdram_bytes = 0x400000u, .rom_bytes = 0x2000u};
     n64c_pi_open("/dev/zero");
     const int have_guest_mem = n64c_memory_open(&mem_cfg);
 

@@ -51,7 +51,7 @@ static int mapped(uintptr_t at)
 }
 static N64cMemoryConfig config(u32 rdram)
 {
-    return (N64cMemoryConfig){.rdram_bytes=rdram,.rom_bytes=4096,.video_clock_hz=48681812};
+    return (N64cMemoryConfig){.rdram_bytes=rdram,.rom_bytes=4096};
 }
 /* RDRAM is one store seen through both windows. */
 static void check_alias(u32 rdram)

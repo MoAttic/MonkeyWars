@@ -16,7 +16,7 @@ static void target(void) {}
 
 int main(void) {
 #if __SIZEOF_POINTER__ > 4
-    N64cMemoryConfig config = {0x400000, 0x1000, 48681812};
+    N64cMemoryConfig config = {0x400000, 0x1000};
     unsigned char *ram;
     N64cCallbackEntry entry;
     int on_stack = 0;

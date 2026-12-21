@@ -12,7 +12,7 @@ int main(int argc, char **argv)
 {
     int rc;
 #if __SIZEOF_POINTER__ > 4
-    N64cMemoryConfig config = {0x400000, 0x1000, 48681812};
+    N64cMemoryConfig config = {0x400000, 0x1000};
     n64c_pi_open("/dev/zero");
     if (!n64c_memory_open(&config)) {
         fprintf(stderr, "FAIL: guest memory arena opens for pin tokens\n");

@@ -42,7 +42,7 @@ _Static_assert(sizeof(struct ResMgr) == 3108, "ResMgr must be 3108 bytes");
 #if __SIZEOF_POINTER__ > 4
 #define N64C_GUEST_KSEG0 0x80000000u
 typedef struct {
-    u32 rdram_bytes, rom_bytes, video_clock_hz;
+    u32 rdram_bytes, rom_bytes;
 } N64cMemoryConfig;
 extern int n64c_memory_open(const N64cMemoryConfig *config);
 extern void n64c_memory_close(void);
@@ -53,7 +53,7 @@ extern int n64c_pi_open(const char *path);
 
 int main(void) {
 #if __SIZEOF_POINTER__ > 4
-    N64cMemoryConfig cfg = {0x400000, 0x1000, 48681812};
+    N64cMemoryConfig cfg = {0x400000, 0x1000};
     unsigned char *ram;
     OSMesgQueue *mq;
     OSMesg *slots;

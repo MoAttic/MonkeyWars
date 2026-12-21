@@ -44,7 +44,7 @@ extern const size_t n64c_boot_resource_count;
  * order and types their unpacked bytes by kind/fields (n64c_pi_register_packed; RAW when the manifest gives none). */
 extern const NativeBootLoad n64c_boot_packed[];
 extern const size_t n64c_boot_packed_count;
-extern const u32 n64c_boot_ram_bytes, n64c_boot_video_clock;
+extern const u32 n64c_boot_ram_bytes;
 extern const u32 n64c_boot_rom_bytes;
 extern const N64cSystemGlobals n64c_boot_system;
 int n64c_boot_entry(void);

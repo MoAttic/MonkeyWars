@@ -392,7 +392,7 @@ static void test_ram(void)
     CHECK(rom_file && fwrite(rom_image, 1, sizeof rom_image, rom_file) == sizeof rom_image && fclose(rom_file) == 0);
     const N64cConfig console = {.rom_path = rom_path};
     n64c_init(&console);
-    const N64cMemoryConfig config = {.rdram_bytes = 0x800000u, .rom_bytes = sizeof rom_image, .video_clock_hz = 48681812u};
+    const N64cMemoryConfig config = {.rdram_bytes = 0x800000u, .rom_bytes = sizeof rom_image};
     CHECK(n64c_memory_open(&config));
     uint8_t *ram = n64c_memory_ram(0, 0x800000u);
     CHECK(ram);

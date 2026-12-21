@@ -18,7 +18,7 @@ echo '{}' > image.json
 cat > manifest.json <<'JSON'
 {
  "entry":"game_entry","sources":[],"bindings":{},"stops":{},"data":{"marker":"0x80000100"},
- "version":"us-rev1","rdram_bytes":"0x400000","rom_bytes":4096,"video_clock_hz":48681812,
+ "version":"us-rev1","rdram_bytes":"0x400000","rom_bytes":4096,
  "source_pin":"abcdef0123456789abcdef0123456789abcdef01",
  "dumps":[{"id":"us-rev1","size":4096,"supported":true,
  "sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}],

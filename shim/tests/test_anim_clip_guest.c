@@ -25,7 +25,7 @@ static uint8_t *place(uint32_t guest, const uint8_t *bytes, size_t size) {
 int main(void) {
     static uint8_t pack[16384];
     size_t size = build_pack(pack, sizeof pack, NATIVE_ANIM_ORDER_HOST);
-    const N64cMemoryConfig config = {.rdram_bytes = 0x400000u, .rom_bytes = 0x2000u, .video_clock_hz = 48681812u};
+    const N64cMemoryConfig config = {.rdram_bytes = 0x400000u, .rom_bytes = 0x2000u};
     if (!n64c_memory_open(&config)) {
         /* The shim library is built without the sanitizer flags of this test, so under ASan the library keeps the native
          * address windows (which a sanitized process cannot map) while the test would expect the arena. */

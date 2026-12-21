@@ -75,7 +75,7 @@ static void callbacks(void)
 #ifdef N64C_HOST_ARENA
 static void refused_configs(void)
 {
-    const N64cMemoryConfig good={.rdram_bytes=0x400000u,.rom_bytes=0x1000u,.video_clock_hz=48681812u};
+    const N64cMemoryConfig good={.rdram_bytes=0x400000u,.rom_bytes=0x1000u};
     N64cMemoryConfig bad;
     CHECK(!n64c_memory_open(NULL));
     bad=good; bad.rdram_bytes=0x1000u;   CHECK(!n64c_memory_open(&bad));
@@ -84,7 +84,6 @@ static void refused_configs(void)
     bad=good; bad.rdram_bytes=0x1000000u; CHECK(!n64c_memory_open(&bad));
     bad=good; bad.rom_bytes=0;           CHECK(!n64c_memory_open(&bad));
     bad=good; bad.rom_bytes=0x0FC00001u; CHECK(!n64c_memory_open(&bad));
-    bad=good; bad.video_clock_hz=0;      CHECK(!n64c_memory_open(&bad));
     CHECK(n64c_memory_ram_size()==0);    /* a refusal opens nothing */
 }
 
@@ -102,7 +101,7 @@ static void closed(void)
 /* One open arena of `bytes` (0x400000 or 0x800000): every boundary, both segments, both directions. */
 static void arena(u32 bytes)
 {
-    const N64cMemoryConfig config={.rdram_bytes=bytes,.rom_bytes=0x2000u,.video_clock_hz=48681812u};
+    const N64cMemoryConfig config={.rdram_bytes=bytes,.rom_bytes=0x2000u};
     char local;
     u32 guest;
     CHECK(n64c_memory_open(&config));

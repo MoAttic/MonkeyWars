@@ -157,7 +157,7 @@ int main(void)
     n64c_init(&cfg);
 #if __SIZEOF_POINTER__ > 4
     {
-        const N64cMemoryConfig memory = {.rdram_bytes = 0x400000u, .rom_bytes = 0x1000u, .video_clock_hz = 48681812u};
+        const N64cMemoryConfig memory = {.rdram_bytes = 0x400000u, .rom_bytes = 0x1000u};
         n64c_pi_open("/dev/zero");
         if (!n64c_memory_open(&memory)) {
             printf("FAIL arena_opens\n");

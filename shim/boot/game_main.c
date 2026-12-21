@@ -825,7 +825,7 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
     }
     u32 ram_bytes;
     n64c_parse_pak(o->pak,n64c_boot_ram_bytes,&ram_bytes);  /* parse() already refused any other text */
-    N64cMemoryConfig memory={ram_bytes,(u32)bytes,n64c_boot_video_clock};
+    N64cMemoryConfig memory={ram_bytes,(u32)bytes};
     if (!n64c_memory_open(&memory)) {
         fprintf(stderr,"boot-input: native address windows unavailable\n");
         n64c_shutdown();

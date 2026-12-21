@@ -213,10 +213,10 @@ static void test_mask_restore_and_reset(void)
     n64c_system_reset();
     CHECK(fesetround(FE_DOWNWARD) == 0);
     unsigned host_csr = _mm_getcsr();
-    u32 initialized = 0, mem = 0, video = 0, rom = 0;
+    u32 initialized = 0, mem = 0, rom = 0;
     u64 rate = 0;
     u8 nmi[64] = {0};
-    N64cSystemGlobals globals = {&initialized, &mem, &video, &rate, nmi, &rom};
+    N64cSystemGlobals globals = {&initialized, &mem, &rate, nmi, &rom};
     char rom_path[] = "/tmp/n64c_soft_traps_rom_XXXXXX";
     int rom_fd = mkstemp(rom_path);
     CHECK(rom_fd >= 0);
@@ -299,7 +299,7 @@ static void test_nav_select_player_state(void)
 
     unsigned char *ram = NULL;
 #if __SIZEOF_POINTER__ > 4
-    N64cMemoryConfig config = {0x400000, 0x1000, 48681812};
+    N64cMemoryConfig config = {0x400000, 0x1000};
     (void)n64c_pi_open("/dev/zero");
     CHECK(n64c_memory_open(&config) != 0);
     ram = n64c_memory_ram(0, config.rdram_bytes);

@@ -113,9 +113,6 @@ void n64c_system_bind(const N64cSystemGlobals *globals, u32 memory_size)
     if (!globals->memory_size) {
         stop("global-memory_size");
     }
-    if (!globals->video_clock) {
-        stop("global-video_clock");
-    }
     if (!globals->clock_rate) {
         stop("global-clock_rate");
     }
@@ -313,7 +310,6 @@ void n64c_system_initialize(void)
     stop("FPU-platform");
 #endif
     *state.clock_rate=counter;
-    *state.video_clock=N64C_VIDEO_CLOCK_HZ;
     memset(state.nmi_buffer,0,64);
     *state.initialized=1;
 }

@@ -69,7 +69,7 @@ static void pfs_queue_word(void)
     OSMesgQueue host_mq;
     OSMesgQueue *mq;
     u32 word;
-    N64cMemoryConfig memory = {0x400000, 0x1000, 48681812};
+    N64cMemoryConfig memory = {0x400000, 0x1000};
     n64c_init(&cfg);
     n64c_pi_open("/dev/zero");
     CHECK(n64c_memory_open(&memory));

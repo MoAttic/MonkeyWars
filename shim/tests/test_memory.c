@@ -214,8 +214,7 @@ int main(void)
     FILE *file=fopen(path,"wb");
     CHECK(file && fwrite(image,1,sizeof image,file)==sizeof image && fclose(file)==0);
     N64cConfig console={.rom_path=path};
-    N64cMemoryConfig config={.rdram_bytes=0x800000,.rom_bytes=sizeof image,
-        .video_clock_hz=48681812};
+    N64cMemoryConfig config={.rdram_bytes=0x800000,.rom_bytes=sizeof image};
     n64c_init(&console);
     CHECK(n64c_pi_register(0x20,0x30,N64C_RES_SWAP32,NULL)==0);
     CHECK(!n64c_memory_open(NULL));
@@ -542,7 +541,7 @@ int main(void)
 #else
 int main(void)
 {
-    N64cMemoryConfig config={0x800000,4096,48681812};
+    N64cMemoryConfig config={0x800000,4096};
 #ifdef N64C_HOST_ARENA
     /* x86_64 and AArch64 open the checked RDRAM arena (tests/test_memory64.c covers it); it has no register pages */
     CHECK(n64c_memory_open(&config) && n64c_memory_ram_size()==0x800000);

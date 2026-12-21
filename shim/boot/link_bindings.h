@@ -427,24 +427,23 @@ static void system_fields(FILE *c) {
     if (!countof(system)) {
         fputs("const N64cSystemGlobals n64c_boot_system = {0};\n", c);
     } else {
-        const char *names[] = {"initialized", "memory_size", "video_clock",
-                               "clock_rate",  "nmi_buffer",  "rom_base"};
+        const char *names[] = {"initialized", "memory_size", "clock_rate", "nmi_buffer", "rom_base"};
         Json *globals = member(system, "globals");
-        if (countof(globals) != 6)
+        if (countof(globals) != 5)
             fail("invalid system fields", "boot");
         Ranges used = {0};
         fputs("const N64cSystemGlobals n64c_boot_system = {\n", c);
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < 5; i++) {
             const char *sym = symbol_name(str(member(globals, names[i])));
-            unsigned addr = number(member(member(project, "data"), sym)), size = i == 3   ? 8
-                                                                                 : i == 4 ? 64
+            unsigned addr = number(member(member(project, "data"), sym)), size = i == 2   ? 8
+                                                                                 : i == 3 ? 64
                                                                                           : 4;
             if (addr % 4)
                 fail("unaligned system global", sym);
             reserve_range(&used, (Span){addr, addr + size}, 0x80000000u + ram_size, sym);
             fprintf(c, "    .%s = (%s *)0x%08xu,\n", names[i],
-                    i == 3   ? "u64"
-                    : i == 4 ? "u8"
+                    i == 2   ? "u64"
+                    : i == 3 ? "u8"
                              : "u32",
                     addr);
         }
@@ -574,8 +573,7 @@ static int generate_bindings(char **args) {
         fail("invalid source pin", version);
     ram_size = number(member(project, "rdram_bytes"));
     rom_size = number(member(project, "rom_bytes"));
-    unsigned clock = number(member(project, "video_clock_hz"));
-    if (!clock || (ram_size != 0x400000 && ram_size != 0x800000))
+    if ((ram_size != 0x400000 && ram_size != 0x800000))
         fail("invalid memory configuration", version);
     validate_dump(version);
     char *script = NULL, *code = NULL;
@@ -595,9 +593,8 @@ static int generate_bindings(char **args) {
     const char *entry = symbol_name(str(member(project, "entry")));
     fprintf(c, "extern int %s(void);\nint n64c_boot_entry(void) { return %s(); }\n", entry, entry);
     fprintf(c,
-            "const u32 n64c_boot_ram_bytes = %uu;\nconst u32 n64c_boot_video_clock = %uu;\nconst "
-            "u32 n64c_boot_rom_bytes = %uu;\n",
-            ram_size, clock, rom_size);
+            "const u32 n64c_boot_ram_bytes = %uu;\nconst u32 n64c_boot_rom_bytes = %uu;\n",
+            ram_size, rom_size);
     loads(c);
     resources(c);
     system_fields(c);

@@ -527,6 +527,7 @@ if(RAGE_N64COMPAT_ONLY)
                 set_tests_properties(sys_test_pipeline_states PROPERTIES LABELS unit)
                 add_test(NAME sys_test_pipeline_prewarm COMMAND sys_test_probe_frames)
                 set_tests_properties(sys_test_pipeline_prewarm PROPERTIES LABELS unit TIMEOUT 120 SKIP_RETURN_CODE 77
+                    RUN_SERIAL TRUE
                     ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy")
                 add_test(NAME sys_test_audio_exit COMMAND sys_test_audio_exit)
                 set_tests_properties(sys_test_audio_exit PROPERTIES LABELS unit TIMEOUT 30

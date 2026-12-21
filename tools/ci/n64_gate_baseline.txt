@@ -1418,8 +1418,8 @@
 2 shim/cmake/sources.cmake
 1 shim/cmake/warnings.cmake
 3 shim/core/n64c_completion_queue.h
-10 shim/core/n64c_fpcr.c
-10 shim/core/n64c_fpcr.h
+10 shim/core/sys_fpcr.c
+10 shim/core/sys_fpcr.h
 6 shim/core/n64c_frame_timing.h
 28 shim/core/n64c_gu.c
 18 shim/core/n64c_gu.h

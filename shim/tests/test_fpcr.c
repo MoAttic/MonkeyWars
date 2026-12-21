@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The FCSR to FPCR mapping (n64c_fpcr.c) against a fake FPCR, on any host. Two cores: one keeps every trap enable written
+/* The FCSR to FPCR mapping (sys_fpcr.c) against a fake FPCR, on any host. Two cores: one keeps every trap enable written
  * to it, the other reads them back as zero (trapping not implemented). The log is read back from a file stderr points to. */
-#include "../core/n64c_fpcr.h"
+#include "../core/sys_fpcr.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,13 +19,13 @@ static const char log_path[] = "n64c_test_fpcr.log";
 static u32 control(void)
 {
     u32 value = 0xFFFFFFFFu;
-    CHECK(n64c_fpcr_get_control(&value) == NULL);
+    CHECK(Sys_FpcrGetControl(&value) == NULL);
     return value;
 }
 static u32 set(u32 value)
 {
     u32 previous = 0xFFFFFFFFu;
-    CHECK(n64c_fpcr_set_control(value, &previous) == NULL);
+    CHECK(Sys_FpcrSetControl(value, &previous) == NULL);
     return previous;
 }
 static size_t log_lines(char *text, size_t size)
@@ -59,15 +59,15 @@ static void keeping_core(void)
     CHECK(set(0x3u) == 0x00000f82u); /* minus infinity */
     CHECK(fpcr == (2ull << 22));
     CHECK(set(0x01000c00u) == 0x3u);
-    const u32 saved = n64c_fpcr_traps_mask();
+    const u32 saved = Sys_FpcrTrapsMask();
     CHECK((fpcr & TRAPS) == 0);
-    n64c_fpcr_traps_restore(saved);
+    Sys_FpcrTrapsRestore(saved);
     CHECK(control() == 0x01000c00u);
     fpcr |= 1ull << 25; /* default NaN: no FCSR meaning */
     u32 value;
-    CHECK(n64c_fpcr_get_control(&value) != NULL);
+    CHECK(Sys_FpcrGetControl(&value) != NULL);
     fpcr &= ~(1ull << 25);
-    CHECK(n64c_fpcr_set_control(0x2000u, &value) != NULL); /* an FCSR bit with no mapping */
+    CHECK(Sys_FpcrSetControl(0x2000u, &value) != NULL); /* an FCSR bit with no mapping */
 }
 
 /* A core that reads the enables back as zero: the guest's word keeps them, each enable is named once, no stop. */
@@ -89,8 +89,8 @@ static void dropping_core(void)
     CHECK(strstr(strchr(text, '\n') + 1, "divide-by-zero") && !strstr(strchr(text, '\n') + 1, "invalid"));
     CHECK(set(0x01000c00u) == 0x01000c01u);
     CHECK(log_lines(text, sizeof text) == 2);
-    const u32 saved = n64c_fpcr_traps_mask();
-    n64c_fpcr_traps_restore(saved);
+    const u32 saved = Sys_FpcrTrapsMask();
+    Sys_FpcrTrapsRestore(saved);
     CHECK(control() == 0x01000c00u);
     CHECK(set(0x2u) == 0x01000c00u); /* the dropped enables go with the guest's next word */
     CHECK(control() == 0x2u);
@@ -100,14 +100,14 @@ int main(void)
 {
 #if !defined(__aarch64__)
     u32 value;
-    n64c_fpcr_port_set(NULL);
-    CHECK(n64c_fpcr_get_control(&value) != NULL); /* no FPCR on this host and no port: a named stop, never a guess */
+    Sys_FpcrPortSet(NULL);
+    CHECK(Sys_FpcrGetControl(&value) != NULL); /* no FPCR on this host and no port: a named stop, never a guess */
 #endif
     CHECK(freopen(log_path, "w", stderr) != NULL);
-    n64c_fpcr_port_set(&fake);
+    Sys_FpcrPortSet(&fake);
     keeping_core();
     dropping_core();
-    n64c_fpcr_port_set(NULL);
+    Sys_FpcrPortSet(NULL);
     remove(log_path);
     printf("fpcr checks=%u\n", checks);
     return 0;

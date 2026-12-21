@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The guest's FCSR control word on an AArch64 FPCR (contracts and policy in n64c_fpcr.h). */
-#include "n64c_fpcr.h"
+/* The guest's FCSR control word on an AArch64 FPCR (contracts and policy in sys_fpcr.h). */
+#include "sys_fpcr.h"
 #include <stddef.h>
 #include <stdio.h>
 
@@ -35,7 +35,7 @@ static const N64cFpcrPort *port = DEFAULT_PORT;
 /* The enables the guest wrote on this thread that the core did not keep. FPCR is per thread, and so is this. */
 static _Thread_local u32 dropped;
 
-void n64c_fpcr_port_set(const N64cFpcrPort *replacement) { port = replacement ? replacement : DEFAULT_PORT; }
+void Sys_FpcrPortSet(const N64cFpcrPort *replacement) { port = replacement ? replacement : DEFAULT_PORT; }
 
 static u64 fpcr_traps(u32 fcsr)
 {
@@ -68,7 +68,7 @@ static void name_dropped(u32 enables)
             "and no trap is raised\n", list, (unsigned)fresh);
 }
 
-const char *n64c_fpcr_get_control(u32 *control)
+const char *Sys_FpcrGetControl(u32 *control)
 {
     if (!port) return "FPU-platform";
     const u64 fpcr = port->read();
@@ -77,9 +77,9 @@ const char *n64c_fpcr_get_control(u32 *control)
     return NULL;
 }
 
-const char *n64c_fpcr_set_control(u32 control, u32 *previous)
+const char *Sys_FpcrSetControl(u32 control, u32 *previous)
 {
-    const char *failed = n64c_fpcr_get_control(previous);
+    const char *failed = Sys_FpcrGetControl(previous);
     if (failed) return failed;
     if (control & ~(FCSR_RM | FCSR_ENABLES | FCSR_FS)) return "FPU-unsupported-bits";
     const u64 want = (port->read() & ~(u64)(FPCR_TRAPS | FPCR_RMODE | FPCR_FZ)) | (u64)to_rmode[control & FCSR_RM] << 22 |
@@ -93,14 +93,14 @@ const char *n64c_fpcr_set_control(u32 control, u32 *previous)
     return NULL;
 }
 
-u32 n64c_fpcr_traps_mask(void)
+u32 Sys_FpcrTrapsMask(void)
 {
     const u64 fpcr = port->read();
     if (fpcr & FPCR_TRAPS) port->write(fpcr & ~(u64)FPCR_TRAPS);
     return (u32)fpcr;
 }
 
-void n64c_fpcr_traps_restore(u32 saved)
+void Sys_FpcrTrapsRestore(u32 saved)
 {
     if (saved & FPCR_TRAPS) port->write((port->read() & ~(u64)FPCR_TRAPS) | (saved & FPCR_TRAPS));
 }

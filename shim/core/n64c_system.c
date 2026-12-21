@@ -24,9 +24,9 @@
 #define NATIVE_FPU 1
 #define NATIVE_SSE 0
 #elif defined(__linux__) && defined(__aarch64__)
-/* AArch64: the control word lives in FPCR (n64c_fpcr.c). The trap enables are optional there, so each write probes the
+/* AArch64: the control word lives in FPCR (sys_fpcr.c). The trap enables are optional there, so each write probes the
  * core: an enable it keeps traps as on x86, an enable it drops stays in the guest's word and is named once in the log. */
-#include "n64c_fpcr.h"
+#include "sys_fpcr.h"
 #define NATIVE_FPU 1
 #define NATIVE_SSE 0
 #define NATIVE_FPCR 1
@@ -73,7 +73,7 @@ static N64cSystemGlobals state;
 static fenv_t host_environment;
 static int environment_saved;
 #if NATIVE_FPU && !NATIVE_FPCR && N64C_FPU_SOFT_TRAPS
-/* Guest FCSR trap enable bits (bits 7..11) tracked per thread while hardware FP traps stay masked, matching n64c_fpcr.c. */
+/* Guest FCSR trap enable bits (bits 7..11) tracked per thread while hardware FP traps stay masked, matching sys_fpcr.c. */
 static _Thread_local u32 soft_trap_enables;
 #endif
 
@@ -180,7 +180,7 @@ u32 n64c_fpu_get_control(void)
     if (fetestexcept(FE_ALL_EXCEPT)) stop("FPU-status");
 #endif
     u32 control;
-    const char *failed=n64c_fpcr_get_control(&control);
+    const char *failed=Sys_FpcrGetControl(&control);
     if (failed) stop(failed);
     return control;
 #elif NATIVE_FPU
@@ -231,7 +231,7 @@ u32 n64c_fpu_set_control(u32 control)
     if (fetestexcept(FE_ALL_EXCEPT)) stop("FPU-status");
 #endif
     u32 previous;
-    const char *failed=n64c_fpcr_set_control(control,&previous);
+    const char *failed=Sys_FpcrSetControl(control,&previous);
     if (failed) stop(failed);
     return previous;
 #elif NATIVE_FPU
@@ -391,11 +391,11 @@ void *n64c_dev_handler(void) { return dev_handler; }
  * RSP and RDP never see the CPU's FCSR. Every x86 build (Linux and Windows) masks them where host code is called. */
 #if NATIVE_FPCR
 /* The enables the core keeps are cleared while host code runs; the flags host code raised are cleared before they return. */
-int n64c_fp_traps_mask(void) { return (int)n64c_fpcr_traps_mask(); }
+int n64c_fp_traps_mask(void) { return (int)Sys_FpcrTrapsMask(); }
 void n64c_fp_traps_restore(int saved)
 {
     (void)feclearexcept(FE_ALL_EXCEPT);
-    n64c_fpcr_traps_restore((u32)saved);
+    Sys_FpcrTrapsRestore((u32)saved);
 }
 #elif NATIVE_SSE && N64C_FPU_SOFT_TRAPS
 /* Hardware FP traps stay masked on soft-trap builds; mask ensures both registers stay masked and saves rounding and

@@ -114,8 +114,9 @@ bool n64c_model_part_draw(const N64cModel *model, size_t part, const float (*pos
 
 /* The colour combiner Geometry_SetCombineMode(mode) selects, as the renderer's own N64 combiner: sets state's combiner
  * mode to R_COMBINER_N64, both cycles' selectors (a, b, c and d of colour then alpha, as gDPSetCombineLERP names them)
- * and two_cycle. False, leaving state as it was, for a mode past the game's table or one that reads the second texel or
- * the level of detail fraction, which the renderer does not model. */
+ * and two_cycle. The detail texture modes (5, 12, 35, 36, 37) take their look at level of detail fraction 0, the texel
+ * alone. False, leaving state as it was, for a mode past the game's table or one that reads the second texel as a factor
+ * (26, 27), which the renderer does not model. */
 bool n64c_model_combine_mode(uint32_t mode, R_DrawState *state);
 /* The number of combine modes the game's table holds. */
 enum { N64C_MODEL_COMBINE_MODES = 42 };

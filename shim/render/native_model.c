@@ -306,7 +306,9 @@ size_t n64c_model_skin(const N64cModel *model, const float (*bones)[16], size_t 
 
 /* Geometry_SetCombineMode's table (code/game/src/ENGINE/GEOMETRY/GEOMETRY_SETUPMATERIAL.c), each row the sixteen
  * gDPSetCombineLERP arguments: colour a b c d, alpha a b c d of the first cycle, then the same of the second. K_X is an
- * input the renderer does not model (TEXEL1, LOD_FRACTION). */
+ * input the renderer does not model (TEXEL1, LOD_FRACTION). The detail texture groups of modes 5, 12, 35, 36 and 37,
+ * (TEXEL1 - TEXEL0) * LOD_FRACTION + TEXEL0, are written as their value at fraction 0, which is TEXEL0: the close up
+ * look, without the fade toward the detail texture with distance. */
 enum { K_C, K_T, K_P, K_S, K_E, K_I, K_Z, K_EA, K_CA, K_X };
 static const uint8_t k_combine_modes[N64C_MODEL_COMBINE_MODES][16] = {
     /*  0 */ {K_P, K_E, K_T, K_E, K_S, K_Z, K_T, K_Z, K_Z, K_Z, K_Z, K_C, K_Z, K_Z, K_Z, K_C},
@@ -314,14 +316,14 @@ static const uint8_t k_combine_modes[N64C_MODEL_COMBINE_MODES][16] = {
     /*  2 */ {K_P, K_E, K_T, K_E, K_T, K_Z, K_P, K_Z, K_Z, K_Z, K_Z, K_C, K_Z, K_Z, K_Z, K_C},
     /*  3 */ {K_P, K_E, K_T, K_E, K_S, K_Z, K_T, K_Z, K_C, K_Z, K_S, K_Z, K_Z, K_Z, K_Z, K_C},
     /*  4 */ {K_P, K_E, K_T, K_E, K_T, K_Z, K_P, K_Z, K_C, K_Z, K_S, K_Z, K_Z, K_Z, K_Z, K_C},
-    /*  5 */ {K_X, K_T, K_X, K_T, K_X, K_T, K_X, K_T, K_Z, K_Z, K_Z, K_C, K_Z, K_Z, K_Z, K_S},
+    /*  5 */ {K_Z, K_Z, K_Z, K_T, K_Z, K_Z, K_Z, K_T, K_Z, K_Z, K_Z, K_C, K_Z, K_Z, K_Z, K_S},
     /*  6 */ {K_Z, K_Z, K_Z, K_T, K_T, K_Z, K_P, K_Z, K_Z, K_Z, K_Z, K_C, K_Z, K_Z, K_Z, K_C},
     /*  7 */ {K_Z, K_Z, K_Z, K_T, K_T, K_Z, K_P, K_Z, K_Z, K_Z, K_Z, K_C, K_C, K_Z, K_E, K_Z},
     /*  8 */ {K_Z, K_Z, K_Z, K_T, K_T, K_Z, K_P, K_Z, K_E, K_C, K_EA, K_C, K_Z, K_Z, K_Z, K_C},
     /*  9 */ {K_Z, K_Z, K_Z, K_T, K_T, K_Z, K_P, K_Z, K_E, K_C, K_S, K_C, K_Z, K_Z, K_Z, K_C},
     /* 10 */ {K_Z, K_Z, K_Z, K_T, K_T, K_Z, K_P, K_Z, K_Z, K_Z, K_Z, K_E, K_C, K_Z, K_E, K_Z},
     /* 11 */ {K_Z, K_Z, K_Z, K_T, K_T, K_Z, K_P, K_Z, K_E, K_C, K_EA, K_C, K_C, K_Z, K_P, K_Z},
-    /* 12 */ {K_X, K_T, K_X, K_T, K_X, K_T, K_X, K_T, K_C, K_Z, K_S, K_Z, K_Z, K_Z, K_Z, K_S},
+    /* 12 */ {K_Z, K_Z, K_Z, K_T, K_Z, K_Z, K_Z, K_T, K_C, K_Z, K_S, K_Z, K_Z, K_Z, K_Z, K_S},
     /* 13 */ {K_T, K_Z, K_S, K_Z, K_T, K_Z, K_P, K_Z, K_Z, K_Z, K_Z, K_C, K_Z, K_Z, K_Z, K_C},
     /* 14 */ {K_T, K_Z, K_S, K_Z, K_T, K_Z, K_P, K_Z, K_Z, K_Z, K_Z, K_C, K_C, K_Z, K_E, K_Z},
     /* 15 */ {K_T, K_Z, K_S, K_Z, K_T, K_Z, K_P, K_Z, K_E, K_C, K_EA, K_C, K_Z, K_Z, K_Z, K_C},
@@ -344,9 +346,9 @@ static const uint8_t k_combine_modes[N64C_MODEL_COMBINE_MODES][16] = {
     /* 32 */ {K_E, K_S, K_T, K_S, K_S, K_Z, K_T, K_Z, K_E, K_S, K_T, K_S, K_S, K_Z, K_T, K_Z},
     /* 33 */ {K_T, K_Z, K_S, K_Z, K_Z, K_Z, K_Z, K_S, K_T, K_Z, K_S, K_Z, K_Z, K_Z, K_Z, K_S},
     /* 34 */ {K_Z, K_Z, K_Z, K_Z, K_T, K_Z, K_P, K_Z, K_Z, K_Z, K_Z, K_C, K_Z, K_Z, K_Z, K_C},
-    /* 35 */ {K_X, K_T, K_X, K_T, K_Z, K_Z, K_Z, K_P, K_P, K_E, K_C, K_E, K_Z, K_Z, K_Z, K_C},
-    /* 36 */ {K_P, K_Z, K_S, K_Z, K_X, K_T, K_X, K_T, K_C, K_E, K_CA, K_E, K_Z, K_Z, K_Z, K_P},
-    /* 37 */ {K_E, K_Z, K_S, K_Z, K_X, K_T, K_X, K_T, K_P, K_C, K_CA, K_C, K_Z, K_Z, K_Z, K_P},
+    /* 35 */ {K_Z, K_Z, K_Z, K_T, K_Z, K_Z, K_Z, K_P, K_P, K_E, K_C, K_E, K_Z, K_Z, K_Z, K_C},
+    /* 36 */ {K_P, K_Z, K_S, K_Z, K_Z, K_Z, K_Z, K_T, K_C, K_E, K_CA, K_E, K_Z, K_Z, K_Z, K_P},
+    /* 37 */ {K_E, K_Z, K_S, K_Z, K_Z, K_Z, K_Z, K_T, K_P, K_C, K_CA, K_C, K_Z, K_Z, K_Z, K_P},
     /* 38 */ {K_Z, K_Z, K_Z, K_I, K_T, K_Z, K_P, K_Z, K_Z, K_Z, K_Z, K_C, K_Z, K_Z, K_Z, K_C},
     /* 39 */ {K_Z, K_Z, K_Z, K_I, K_T, K_Z, K_S, K_Z, K_Z, K_Z, K_Z, K_C, K_Z, K_Z, K_Z, K_C},
     /* 40 */ {K_T, K_Z, K_S, K_Z, K_T, K_Z, K_S, K_Z, K_T, K_Z, K_S, K_Z, K_T, K_Z, K_S, K_Z},

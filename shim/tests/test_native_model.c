@@ -248,8 +248,12 @@ static void test_combine(void) {
           "the selectors follow the gDPSetCombineLERP order");
     check(n64c_model_combine_mode(8, &s) && s.combine[R_COMBINE_SLOT(1, 0, 2)] == R_CI_ENV_ALPHA,
           "the environment alpha input maps");
+    check(n64c_model_combine_mode(5, &s) && s.combine[R_COMBINE_SLOT(0, 0, 3)] == R_CI_TEXEL &&
+              s.combine[R_COMBINE_SLOT(0, 0, 2)] == R_CI_ZERO && s.combine[R_COMBINE_SLOT(1, 1, 3)] == R_CI_SHADE,
+          "a detail texture mode takes its look at fraction 0, the texel");
     memset(&s, 0, sizeof s);
-    check(!n64c_model_combine_mode(5, &s) && s.combiner_mode == 0, "a mode reading the second texel is refused untouched");
+    check(!n64c_model_combine_mode(26, &s) && s.combiner_mode == 0,
+          "a mode using the second texel as a factor is refused untouched");
     check(!n64c_model_combine_mode(N64C_MODEL_COMBINE_MODES, &s), "a mode past the table is refused");
 }
 
@@ -291,8 +295,8 @@ static void test_material_capture(void) {
           "the texture frame and the colours come with it");
     N64cModelMaterial again;
     check(n64c_native_material_build(&again) && again.material == m.material, "the same choice is the same material");
-    n64c_native_material_combine(5);
-    check(!n64c_native_material_build(&again), "a combine mode reading the second texel is refused");
+    n64c_native_material_combine(26);
+    check(!n64c_native_material_build(&again), "a combine mode using the second texel as a factor is refused");
     n64c_native_material_combine(13);
     check(n64c_native_material_build(&again) && again.material == m.material, "a kept texture is reused");
 }

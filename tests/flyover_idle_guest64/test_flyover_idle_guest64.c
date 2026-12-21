@@ -23,6 +23,16 @@ extern void Player_UpdateStandingState(SharedPlayer *player, void *body);
 extern void Playerai_UpdateWalkingMovement(void *player, void *body);
 extern s32 Player_FlyoverHoldsIdle(void);
 
+int g_fragTagModelId = 7777;
+s32 g_playerSpecialModelIds[4] = {7001, 7002, 7003, 7004};
+unsigned char g_playerSpecialAnimationTable[16];
+float g_frameElapsedTime = 1.0f;
+float g_playerWalkingJumpDelayLimit, g_playerWalkingStepSpeedThreshold, g_playerWalkingStepInterval = 1.0f,
+      g_playerWalkAnimationSwapTime, g_playerWalkFireFA0Duration, g_playerWalkFire1004Duration,
+      g_playerWalkFire5E5BDuration, g_playerWalkFire5E56Duration, g_playerWalkFire5E5CDuration,
+      g_playerWalkFire5E57Duration, g_playerWalkFire5E59Duration, g_playerWalkFire5E54Duration,
+      g_playerWalkFire5E5ADuration, g_playerWalkFire5E55Duration;
+
 static int cinema_active, run_option;
 static int state_requests, last_state, thrust_calls;
 static char guest_scratch[8192];

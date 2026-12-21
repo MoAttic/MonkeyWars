@@ -1330,11 +1330,12 @@
 10 code/ui/menu_pointer.h
 2 code/ui/name_entry.c
 2 code/ui/name_entry.h
-38 code/ui/native_options.c
+40 code/ui/native_options.c
 6 code/ui/native_options_assign.c
 41 code/ui/native_options_configure.c
 1 code/ui/native_options_control.c
 13 code/ui/native_options_game.c
+2 code/ui/native_options_host.c
 4 code/ui/native_options_rows.h
 5 code/ui/native_options_sound.c
 11 code/ui/native_options_video_adv.c
@@ -1537,13 +1538,8 @@
 6 shim/render/native_ui_filter.c
 8 shim/render/native_ui_filter.h
 13 shim/render/native_ui_live.h
-2 shim/render/native_ui_mesh.c
-4 shim/render/native_ui_mesh.h
 22 shim/render/native_ui_place.h
-1 shim/render/native_ui_scene.c
-1 shim/render/native_ui_scene.h
-12 shim/render/native_ui_text.c
-1 shim/render/native_ui_text.h
+11 shim/render/native_ui_text.c
 3 shim/render/native_widescreen.h
 661 shim/tests/CMakeLists.txt
 4 shim/tests/actor_list.h
@@ -1787,7 +1783,7 @@
 18 tests/test_intro_text_subpixel.c
 23 tests/test_mobile_render.c
 5 tests/test_model_bindings.c
-135 tests/test_native_options.c
+143 tests/test_native_options.c
 97 tests/test_sched_glue.c
 3 tests/test_trial_charselect_esc.c
 1 tests/test_trial_exit_teardown.c

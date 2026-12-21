@@ -424,6 +424,10 @@ static int onscrn_native_masked(const void *colors, const void *opacity, f32 x0,
 }
 #endif
 
+#if __SIZEOF_POINTER__ > 4
+static Gfx *onscrn_next_gfx(void) { return (Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)); }
+#endif
+
 /* Sets the environment colour of the sprite pass, the tint its texels take, and writes the guest's command for it. */
 void Onscrn_SetSpriteEnvColor(s32 red, s32 green, s32 blue, s32 alpha) {
 #if __SIZEOF_POINTER__ > 4
@@ -431,7 +435,7 @@ void Onscrn_SetSpriteEnvColor(s32 red, s32 green, s32 blue, s32 alpha) {
     onscrn_spriteGreen = green;
     onscrn_spriteBlue = blue;
     onscrn_spriteAlpha = alpha;
-    gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), red, green, blue, alpha);
+    gDPSetEnvColor(onscrn_next_gfx(), red, green, blue, alpha);
 #else
     gDPSetEnvColor(g_displayListCursor++, red, green, blue, alpha);
 #endif
@@ -443,13 +447,13 @@ void Onscrn_SetupSpriteMode(s32 color) {
     onscrn_spriteRed = onscrn_spriteGreen = onscrn_spriteBlue = 255;
 #endif
 #if __SIZEOF_POINTER__ > 4
-    gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
+    gDPPipeSync(onscrn_next_gfx());
 #else
 #line 109
     gDPPipeSync(g_displayListCursor++);
 #endif
 #if __SIZEOF_POINTER__ > 4
-    gDPSetCycleType(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_CYC_2CYCLE);
+    gDPSetCycleType(onscrn_next_gfx(), G_CYC_2CYCLE);
 #else
 #line 110
     gDPSetCycleType(g_displayListCursor++, G_CYC_2CYCLE);
@@ -458,7 +462,7 @@ void Onscrn_SetupSpriteMode(s32 color) {
     Geometry_SetModePreset(25);
     {
 #if __SIZEOF_POINTER__ > 4
-        Gfx *cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
+        Gfx *cmd = onscrn_next_gfx();
 #else
 #line 114
         Gfx *cmd = g_displayListCursor++;
@@ -466,13 +470,13 @@ void Onscrn_SetupSpriteMode(s32 color) {
         gDPSetEnvColor(cmd, 255, 255, 255, color);
     }
 #if __SIZEOF_POINTER__ > 4
-    gSPTexture(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 32768, 32768, 0, 0, G_ON);
+    gSPTexture(onscrn_next_gfx(), 32768, 32768, 0, 0, G_ON);
 #else
 #line 117
     gSPTexture(g_displayListCursor++, 32768, 32768, 0, 0, G_ON);
 #endif
 #if __SIZEOF_POINTER__ > 4
-    gDPSetTextureLUT(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TT_NONE);
+    gDPSetTextureLUT(onscrn_next_gfx(), G_TT_NONE);
 #else
 #line 118
     gDPSetTextureLUT(g_displayListCursor++, G_TT_NONE);

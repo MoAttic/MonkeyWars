@@ -16,10 +16,6 @@ void *guest_pointer(u32 word)
 {
     return (void *)(__UINTPTR_TYPE__)word;
 }
-u32 n64c_guest_word(const void *host)
-{
-    return (u32)(__UINTPTR_TYPE__)host;
-}
 #endif
 
 char g_world[1];

@@ -1264,7 +1264,7 @@ void Playerai_StopInactivePlayerSounds(char *game) {
                 saved_value = g_frameElapsedTime;
                 ((FragTagSelectionActorView *)actor)->flags |= 0x200;
                 base->value = 16;
-                base->flags &= 0xFFFDFFFF;
+                base->flags = (s32)((u32)base->flags & 0xFFFDFFFFu);
                 Gobjinst_UpdateActorController(base);
                 if (((ObjRecV5 *)(actor))->cooldown <= 0.0f) {
                     Gobjinst_UpdateActorRootDisplacement((char *)base);

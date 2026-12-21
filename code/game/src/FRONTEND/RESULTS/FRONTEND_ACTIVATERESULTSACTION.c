@@ -93,7 +93,7 @@ s32 Frontend_ActivateResultsAction(void) {
 #elif defined(VERSION_EU_X)
     case 574 - 2:
 #endif
-        if (((u8 *)paused)[-(((ptrdiff_t)offsetof(Shared_MenuData, pause)) - ((ptrdiff_t)offsetof(Shared_MenuData, game.controllerMode)))] == 0) {
+        if (g_gameSettings.controllerMode == 0) {
 #if __SIZEOF_POINTER__ > 4
             Frontend_StartMenuImageTransition(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreen *));
 #else
@@ -133,7 +133,7 @@ s32 Frontend_ActivateResultsAction(void) {
             Random_SetMenuChoiceResult(33);
             return 0;
         }
-        if (((u8 *)paused)[-(((ptrdiff_t)offsetof(Shared_MenuData, pause)) - ((ptrdiff_t)offsetof(Shared_MenuData, game.controllerMode)))] == 0) {
+        if (g_gameSettings.controllerMode == 0) {
             SmXlate_SwitchScreen(Menu_ResolveMatchExitScreen(20));
         } else {
             SmXlate_SwitchScreen(15);

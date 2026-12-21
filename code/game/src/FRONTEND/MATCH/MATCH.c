@@ -1,124 +1,171 @@
-#include "COMMON/RESIDENT_EVENT_HANDLER.H"
-#include "include_asm.h"
-#include "COMMON/ITEMRECAT20V1.H"
-#include "COMMON/SHAREDPLAYER.H"
-#include "COMMON/AIPROFILE.H"
-#include "COMMON/MENU_INITIALIZEOPTIONSSCENE.H"
-#include "TYPES.H"
-#include "MENU/EXTERNS.H"
-#include "COMMON/SCREEN.H"
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module Routes scenario, arena, match options, multiplayer and quickmatch setup screen actions.
+ */
+#include "MATCH_INTERNAL.h"
+#include "PORT/MENU_SEAM.H"
+#include "audio/s_events.h"
+#include "motech/status.h"
+#include "ui/ui_screen.h"
 
-/* 80406A88_12.CPP */
-#if defined(VERSION_EU_X)
-/* Dispatches event eventId through this file's 12-byte handler table, whose rows hold an event at g_matchMenuEventIds, an actor kind at g_matchMenuEventKinds and a handler at g_matchMenuEventHandlers: the first row whose event equals eventId and whose kind equals the actor's halfword kind at 0xC, or is the wildcard 0x7530, receives all five arguments and its result is returned; with no such row, or an empty table, the result is zero. Adapted from Menu_DispatchOptionsTransitionEvent. */
+extern void Frontend_StartQuickmatchPlayers(int humans);
+extern void Stage_StartConfiguredMatch(void);
 
-s32 Match_DispatchEuxMatchMenuEvent(void *eventObject, s32 eventId, s32 eventPayload, s32 eventValue, s32 eventExtra) {
-    s32 actor_kind;
-    const ResidentEventHandlerEntry *row = g_matchMenuEventTable;
+/**
+ * Plays one cue of the match setup screens as a flat event.
+ * @param cue Cue identifier.
+ * @return MOTECH_OK or the S_EventPlay error.
+ */
+int Match_CuePlay(unsigned cue) {
+    const S_EventSource source = {.gain = 1.0f, .pitch = 1.0f, .player = -1, .spatial = false};
 
-    if (row->handler != 0) {
-        do {
-            if (row->event == eventId) {
-                actor_kind = ((struct MenuActorInputView *) ((char *) eventObject))->input;
-                if ((row->actorKind == actor_kind) || (row->actorKind == RESIDENT_EVENT_ANY_ACTOR)) {
-                    return row->handler(eventObject, eventId, eventPayload, eventValue, eventExtra);
-                }
-            }
-            row++;
-        } while (row->handler != 0);
+    return S_EventPlay(cue, &source, nullptr);
+}
+
+/**
+ * Handles one action of the multiplayer screen (20018).
+ * @param action Solved menu action.
+ * @return MOTECH_OK or a negative MoTechStatus code.
+ */
+static int match_multiplayer(const MwuiAction *action) {
+    if (action->kind == MWUI_ACT_BACK || (action->kind == MWUI_ACT_ACTIVATE && action->id == MATCH_ROW_BACK)) {
+        return UI_ScreenClose(MATCH_SCREEN_MULTIPLAYER);
     }
-    return 0;
-}
-#endif
-
-#if defined(VERSION_EU_X)
-unsigned int func_80429DEC_eu_x_padding_119E7C[1] = {
-    0x00000000,
-};
-#endif
-
-/* 80408AC4.CPP */
-#if defined(VERSION_DE)
-unsigned int g_matchPackedCodeAddresses_de[3] = {
-    0x004297A8, 0x00429754, 0x004297A8,
-};
-#endif
-
-#if defined(VERSION_DE)
-#include "COMMON/OWNERRECAT8V1.H"
-
-s32 Match_ClearGermanLoadingHints(void) {
-    SmpButton_WrapButtonWidget(469);
-    SmpButton_WrapButtonWidget(470);
-    return 0;
-}
-#endif
-
-#if defined(VERSION_DE)
-#include "FRONTEND/MATCH_MENU_MESSAGE_IDS.H"
-#include "MENU/PAK_LOAD.H"
-#include "COMMON/GAME_SESSION.H"
-#include "COMMON/MENULISTSCREEN.H"
-#include "COMMON/REQUESTRECAT10.H"
-
-/* Handles the menu message Menu_GetFocusedElementId reports after MarkMenuEventHandled. 0x1D5: when
-   Menu_GetPreviousScreenOwner(0) reports 0x16 it stops the menu object and the menu data g_playerViewRenderContext, releases
-   g_world_AchieveUpdateresultsscreen, restarts Cache_SetResourceActivityState when Cache_GetResourceActivityState reports it idle, sets the menu stage to 8
-   and sends Random_SetMenuChoiceResult 20, 10, 15 or 10 by the controller mode (3 for any other mode); otherwise
-   it sends 3. 0x1D6 sends 11 when Menu_GetPreviousScreenOwner(0) reports 11 and -1 otherwise. Either then calls
-   Menu_ReturnToPreviousScreen. Returns zero. */
-extern void Pools_ResetActorPools(void *, s32);
-extern void Player_InitializePlayerPool(void *, s32, s32);
-extern void Scene_LoadLevelResources(void *, s32, s32);
-extern s32 Cache_GetResourceActivityState(void);
-extern void Cache_SetResourceActivityState(unsigned int);
-extern void Menu_ReturnToPreviousScreen(void);
-
-s32 Match_HandleMatchMessage(void) {
-    MarkMenuEventHandled();
-    switch (Menu_GetFocusedElementId()) {
+    if (action->kind != MWUI_ACT_ACTIVATE) {
+        return MOTECH_OK;
+    }
+    switch (action->id) {
+    case MATCH_ROW_VERSUS:
+        return UI_ScreenOpen(MATCH_SCREEN_PLAYERS);
+    case MATCH_ROW_QUICKMATCH:
+        return UI_ScreenOpen(MATCH_SCREEN_QUICKMATCH);
     default:
-        return 0;
-    case MATCH_MENU_ELEMENT_LOAD_LEVEL_RESOURCES:
-        if (Menu_GetPreviousScreenOwner(0) == 22) {
-            Pools_ResetActorPools(&g_playerViewRenderContext.object, 0);
-            Player_InitializePlayerPool(&g_playerViewRenderContext, 0, 0);
-            Scene_LoadLevelResources(&g_world, 0, 0);
-            if (Cache_GetResourceActivityState() == 0) {
-                Cache_SetResourceActivityState(1);
-            }
-            g_playerViewRenderContext.stage = 8;
-            switch (g_playerViewRenderContext.game.controllerMode) {
-            case 0:
-                Random_SetMenuChoiceResult(20);
-                break;
-            case 1:
-                Random_SetMenuChoiceResult(10);
-                break;
-            case 2:
-                Random_SetMenuChoiceResult(15);
-                break;
-            case 3:
-            case 4:
-                Random_SetMenuChoiceResult(10);
-                break;
-            default:
-                Random_SetMenuChoiceResult(3);
-                break;
-            }
-        } else {
-            Random_SetMenuChoiceResult(3);
-        }
-        break;
-    case MATCH_MENU_ELEMENT_RETURN_PREVIOUS_OWNER:
-        if (Menu_GetPreviousScreenOwner(0) == 11) {
-            Random_SetMenuChoiceResult(11);
-        } else {
-            Random_SetMenuChoiceResult(-1);
-        }
-        break;
+        return MOTECH_ERR_NOT_FOUND;
     }
-    Menu_ReturnToPreviousScreen();
-    return 0;
 }
-#endif
+
+/**
+ * Handles one action of the multiplayer player count screen (26).
+ * @param action Solved menu action.
+ * @return MOTECH_OK or a negative MoTechStatus code.
+ */
+static int match_players(const MwuiAction *action) {
+    if (action->kind == MWUI_ACT_BACK || (action->kind == MWUI_ACT_ACTIVATE && action->id == MATCH_ROW_BACK)) {
+        return UI_ScreenClose(MATCH_SCREEN_PLAYERS);
+    }
+    if (action->kind == MWUI_ACT_ADJUST && action->id == MATCH_ROW_PLAYERS) {
+        return PlayerCount_Step(action->delta);
+    }
+    if (action->kind != MWUI_ACT_ACTIVATE) {
+        return MOTECH_OK;
+    }
+    switch (action->id) {
+    case MATCH_ROW_PLAYERS:
+        return PlayerCount_Step(0);
+    case MATCH_ROW_CONFIRM: {
+        int status = PlayerCount_Confirm();
+        if (status != MOTECH_OK) {
+            return status;
+        }
+        return UI_ScreenClose(MATCH_SCREEN_PLAYERS);
+    }
+    default:
+        return MOTECH_ERR_NOT_FOUND;
+    }
+}
+
+/**
+ * Handles one action of the quickmatch player count screen (20027).
+ * @param action Solved menu action.
+ * @return MOTECH_OK or a negative MoTechStatus code.
+ */
+static int match_quickmatch(const MwuiAction *action) {
+    if (action->kind == MWUI_ACT_BACK || (action->kind == MWUI_ACT_ACTIVATE && action->id == MATCH_ROW_BACK)) {
+        return UI_ScreenClose(MATCH_SCREEN_QUICKMATCH);
+    }
+    if (action->kind != MWUI_ACT_ACTIVATE) {
+        return MOTECH_OK;
+    }
+    if (action->id < MATCH_ROW_HUMANS_1 || action->id > MATCH_ROW_HUMANS_4) {
+        return MOTECH_ERR_NOT_FOUND;
+    }
+    int status = UI_ScreenClose(MATCH_SCREEN_QUICKMATCH);
+    if (status != MOTECH_OK) {
+        return status;
+    }
+    Frontend_StartQuickmatchPlayers(action->id - MATCH_ROW_HUMANS_1 + 1);
+    return MOTECH_OK;
+}
+
+/**
+ * Handles one action of the scenario and arena screen (20).
+ * @param action Solved menu action.
+ * @return MOTECH_OK or a negative MoTechStatus code.
+ */
+static int match_scenario(const MwuiAction *action) {
+    if (action->kind == MWUI_ACT_BACK || (action->kind == MWUI_ACT_ACTIVATE && action->id == MATCH_ROW_BACK)) {
+        Setup_Release();
+        return UI_ScreenClose(MATCH_SCREEN_SCENARIO);
+    }
+    if (action->kind == MWUI_ACT_ADJUST) {
+        return Setup_Step(action->id, action->delta);
+    }
+    if (action->kind != MWUI_ACT_ACTIVATE) {
+        return MOTECH_OK;
+    }
+    switch (action->id) {
+    case MATCH_ROW_CATEGORY:
+    case MATCH_ROW_ARENA:
+        return Setup_Step(action->id, 1);
+    case MATCH_ROW_CONFIRM:
+        return UI_ScreenOpen(MATCH_SCREEN_OPTIONS);
+    default:
+        return MOTECH_ERR_NOT_FOUND;
+    }
+}
+
+/**
+ * Handles one action of the match options screen (21).
+ * @param action Solved menu action.
+ * @return MOTECH_OK or a negative MoTechStatus code.
+ */
+static int match_options(const MwuiAction *action) {
+    if (action->kind == MWUI_ACT_BACK || (action->kind == MWUI_ACT_ACTIVATE && action->id == MATCH_ROW_BACK)) {
+        return UI_ScreenClose(MATCH_SCREEN_OPTIONS);
+    }
+    if (action->kind != MWUI_ACT_ACTIVATE) {
+        return MOTECH_OK;
+    }
+    if (action->id != MATCH_ROW_START) {
+        return MOTECH_ERR_NOT_FOUND;
+    }
+    Setup_Release();
+    Stage_StartConfiguredMatch();
+    return MOTECH_OK;
+}
+
+/**
+ * Handles scenario, arena, multiplayer, and quickmatch setup actions.
+ * @param owner Screen owner identifier of the match setup slice.
+ * @param action Solved menu action.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a null action, or MOTECH_ERR_NOT_FOUND for an owner or row this slice lacks.
+ */
+int G_MenuMatchAction(int owner, const MwuiAction *action) {
+    if (!action) {
+        return MOTECH_ERR_INVALID;
+    }
+    switch (owner) {
+    case MATCH_SCREEN_SCENARIO:
+        return match_scenario(action);
+    case MATCH_SCREEN_OPTIONS:
+        return match_options(action);
+    case MATCH_SCREEN_PLAYERS:
+        return match_players(action);
+    case MATCH_SCREEN_MULTIPLAYER:
+        return match_multiplayer(action);
+    case MATCH_SCREEN_QUICKMATCH:
+        return match_quickmatch(action);
+    default:
+        return MOTECH_ERR_NOT_FOUND;
+    }
+}

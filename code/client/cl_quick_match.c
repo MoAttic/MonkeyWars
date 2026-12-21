@@ -97,10 +97,12 @@ bool QuickMatch_SkillValid(const char *text)
     return QuickMatch_ParseNumber(text, QUICK_MATCH_SKILL_MIN, QUICK_MATCH_SKILL_MAX, &ignored);
 }
 
-void QuickMatch_FromText(QuickMatchChoices *choices, const char *skill)
+bool QuickMatch_FromText(QuickMatchChoices *choices, const char *skill)
 {
-    QuickMatch_Defaults(choices);
-    (void)QuickMatch_ParseNumber(skill, QUICK_MATCH_SKILL_MIN, QUICK_MATCH_SKILL_MAX, &choices->skill);
+    int parsed;
+    if (!QuickMatch_ParseNumber(skill, QUICK_MATCH_SKILL_MIN, QUICK_MATCH_SKILL_MAX, &parsed)) return false;
+    choices->skill = parsed;
+    return true;
 }
 
 static const QuickMatchRule *pick_weighted_rule(QuickMatchRandom *random)
@@ -111,7 +113,6 @@ static const QuickMatchRule *pick_weighted_rule(QuickMatchRandom *random)
     for (i = 0; i < QUICK_MATCH_RULES; ++i) {
         if (QuickMatch_Rules[i].weight > 0) total += (uint32_t)QuickMatch_Rules[i].weight;
     }
-    if (total == 0) return &QuickMatch_Rules[0];
     ticket = QuickMatchRandom_Below(random, total);
     for (i = 0; i < QUICK_MATCH_RULES; ++i) {
         const uint32_t weight = QuickMatch_Rules[i].weight > 0 ? (uint32_t)QuickMatch_Rules[i].weight : 0u;

@@ -23,10 +23,10 @@ static inline bool register_quick_match(MoTechCvarRegistry *vars) {
            motech_cvar_set_validator(vars, quick_skill_cvar, validate_quick_skill, nullptr) == MOTECH_OK;
 }
 
-/* Reads the cvar into the choices the game side asks for. */
-static inline void load_quick_match(const MoTechCvarRegistry *vars, QuickMatchChoices *choices) {
+/* Reads the cvar into the choices the game side asks for. False when the cvar is missing or holds no valid rank. */
+static inline bool load_quick_match(const MoTechCvarRegistry *vars, QuickMatchChoices *choices) {
     const MoTechCvar *skill = motech_cvar_find(vars, quick_skill_cvar);
-    QuickMatch_FromText(choices, skill ? skill->string : nullptr);
+    return skill && QuickMatch_FromText(choices, skill->string);
 }
 
 #endif

@@ -16,7 +16,7 @@ GAME="$SOURCE/code/game"
 
 # 1. Material group key: pass is key low byte.
 GDMG="$GAME/src/ENGINE/GEOMETRY/GEOMETRY_DRAWMATERIALGROUPS.c"
-count=$(grep -Fo 'Geometry_SetupMaterial(group->source,(s8)group->key)' "$GDMG" | wc -l | tr -d ' ')
+count=$(grep -Fo 'Geometry_SetupMaterial(GUEST_GET(group->source, void *),(s8)group->key)' "$GDMG" | wc -l | tr -d ' ')
 [ "$count" -eq 2 ] || { echo "expected 2 Geometry_SetupMaterial calls with (s8)group->key, got $count" >&2; exit 1; }
 if grep -Fq 'Group18' "$GDMG" || grep -Eq -- '->mode([^A-Za-z0-9_]|$)' "$GDMG"; then
     echo "legacy Group18 or ->mode found in GEOMETRY_DRAWMATERIALGROUPS.c" >&2

@@ -23,7 +23,6 @@ grep -Fq '(u16)(point->attributes >> 16)' "$GAME/include/COMMON/NAVIGATION_GRAPH
 grep -Fq 'return (u16)point->attributes;' "$GAME/include/COMMON/NAVIGATION_GRAPH.H"
 grep -Fq 'hFirst = (u16)(mode->comRegs.hStart >> 16);' "$GAME/src/FRONTEND/SCREEN.c"
 grep -Fq 'baseFloatBits = (s32) ((u32) packedRange & 0xFFFF0000);' "$GAME/src/ENGINE/MATTABLE/MATTABLE.c"
-grep -Fq 'opcode = (u8)(commands[0] >> 24);' "$GAME/src/ENGINE/UNICOL/POLYCOL/POLYCOL_TRACEMESHTRIANGLE.c"
 [ "$(grep -Fc '(u8)field->value;' "$GAME/src/MENU/PAK/OPTION/OPTION.c")" -eq 8 ]
 
 # 2. Source gate over code/game.

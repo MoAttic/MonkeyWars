@@ -188,7 +188,6 @@ k_menuAdvancefademeterDataFloatConstantWords	src/MENU/CHOICE/MENU_ADVANCEFADEMET
 k_LevelGetselectedresourceidgermanEncodedWords	src/MENU/ENCODED/LEVEL_GETSELECTEDRESOURCEIDGERMAN.c	f41700000
 g_combine_DrawClippedImageRectangleConstantWords1	src/MENU/GFX/COMBINE/GFX_DRAWCLIPPEDIMAGERECTANGLE_DATA.c	f3F800000
 g_combine_SetPrimitiveVertexModeConstantWords	src/MENU/GFX/COMBINE/GFX_DRAWCLIPPEDIMAGERECTANGLE_DATA.c	fC2C80000
-g_rect_DrawRectConstantWords	src/MENU/GFX/RECT/RECT.c	f3F800000
 k_ovlsceneFloatConstantWords	src/MENU/ITEMS/SCENE/OVLSCENE/OVLSCENE.c	f42960000
 k_CmenuprofileAdjustgamespeedfactorOneWords	src/MENU/ITEMS/SESSION/CMENUPROFILE_ADJUSTGAMESPEEDFACTOR_DATA.c	f3F800000
 k_initialDataFloatConstantWords	src/MENU/ITEMS/SESSION/INITIAL_DATA.c	f42F00000

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Profiling build (preset "profile"): Tracy client (BSD-3-Clause, pinned) linked into the shim and the game, so every run
 # can be captured headless by a Tracy capture client: sampled call stacks for every function, zones at the platform
-# boundaries (code/debug/native_prof.h) and the frame mark. Off by default; a release build contains no Tracy code.
+# boundaries (code/debug/dbg_prof.h) and the frame mark. Off by default; a release build contains no Tracy code.
 option(RAGE_PROFILE "Link the Tracy profiler client (zones at the shim/platform boundaries, sampling, frame marks)" OFF)
 # Zone-only captures instrument the owners; sampled builds also need consumer frame pointers.
 function(rage_profile_attach)

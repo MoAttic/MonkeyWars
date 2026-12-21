@@ -3,7 +3,7 @@
 #include "mixer/mixout_sdl.h"
 #include "mixer/release_audio_runtime.h"
 #include "../../code/audio/snd_dma.h"
-#include "../../code/debug/native_debug_switches.h"
+#include "../../code/debug/dbg_switches.h"
 #include "n64c_os.h"
 
 #include <assert.h>

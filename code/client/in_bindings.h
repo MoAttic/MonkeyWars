@@ -2,7 +2,7 @@
 #ifndef IN_BINDINGS_H
 #define IN_BINDINGS_H
 #include "qcommon/com_public.h"
-#include "input/native_binds.h"
+#include "input/in_binds.h"
 
 /* Window-thread owner only. After Com_Init, register before draining its queued
  * default.cfg/config.cfg/autoexec.cfg commands; apply after the drain.
@@ -19,7 +19,7 @@ typedef struct {
 bool In_BindingsInit(In_Bindings *bindings, Com_Context *common, NativeBinds *live);
 /* Validate every archived field before changing any live slot. */
 bool In_BindingsApply(In_Bindings *bindings);
-/* native_input_host_bind callbacks; registration/unbind belongs to the entry owner.
+/* IN_HostBind callbacks; registration/unbind belongs to the entry owner.
  * Load reads the guarded archive. Request persists the complete supported edit
  * to COM_CONFIG before publishing it; refusal leaves host state unchanged.
  */

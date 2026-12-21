@@ -11,7 +11,7 @@ static const char *const device_names[NATIVE_DEV_COUNT] = {"keyboard", "gamepad"
 static const char *device_name(int device) {
     return device >= 0 && device < NATIVE_DEV_COUNT ? device_names[device] : "?";
 }
-static const char *action_name(int action) { return native_action_name(action); }
+static const char *action_name(int action) { return IN_ActionName(action); }
 
 /* A whole number from 1 to 255 in digits alone. */
 static bool mouse_number(const char *text, int *out) {
@@ -136,13 +136,13 @@ static bool set(void *context, int player, int device, int slot, int action, con
     const NativeBind bind = {(unsigned char)control->kind, (signed char)control->dir, (short)control->code};
     const int index = device * NATIVE_SLOTS_PER_DEVICE + slot;
     int other_player, other_action;
-    if (!native_binds_set(&candidate, player, action, index, bind)) {
+    if (!IN_BindsSet(&candidate, player, action, index, bind)) {
         snprintf(err, err_size, "that control does not fit a %s slot", device_name(device));
         return false;
     }
-    if (bind.kind && native_binds_conflict(&candidate, player, action, index, &other_player, &other_action)) {
+    if (bind.kind && IN_BindsConflict(&candidate, player, action, index, &other_player, &other_action)) {
         snprintf(err, err_size, "player %d %s already holds it, unbind that first", other_player + 1,
-                 native_action_name(other_action));
+                 IN_ActionName(other_action));
         return false;
     }
     candidate.device_override[player] |= 1u << device;
@@ -154,7 +154,7 @@ static bool clear_device(void *context, int player, int device, char *err, size_
     NativeBinds candidate = *commands->bindings->live;
     for (int action = 0; action < NATIVE_ACT_COUNT; ++action)
         for (int slot = 0; slot < NATIVE_SLOTS_PER_DEVICE; ++slot)
-            (void)native_binds_set(&candidate, player, action, device * NATIVE_SLOTS_PER_DEVICE + slot, (NativeBind){0});
+            (void)IN_BindsSet(&candidate, player, action, device * NATIVE_SLOTS_PER_DEVICE + slot, (NativeBind){0});
     candidate.device_override[player] |= 1u << device;
     return request(commands, &candidate, err, err_size);
 }

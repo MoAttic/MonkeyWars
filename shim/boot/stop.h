@@ -14,7 +14,7 @@ extern void (*volatile n64c_boot_stop_hook)(const char *symbol);
 /* Coverage flavour (coverage.c): write the gcov counters. Call it before n64c_boot_stopped, where a debugger holds and
  * then kills the process. Absent (NULL) in every other build. */
 #ifdef _WIN32
-#include "../../code/debug/native_hook.h"
+#include "../../code/debug/dbg_hook.h"
 #define Boot_CoverageDump NATIVE_ABSENT(void (*)(void))
 #else
 void Boot_CoverageDump(void) __attribute__((weak));

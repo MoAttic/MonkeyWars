@@ -6,8 +6,8 @@
 #include "../boot/stop.h"
 #include "../render/r_host.h"
 #include "../core/n64c_memory.h"
-#include "../../code/debug/native_tas.h"
-#include "../../code/debug/native_diag.h"
+#include "../../code/debug/dbg_tas.h"
+#include "../../code/debug/dbg_diag.h"
 #include "../core/n64c_gu.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -16,7 +16,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 static unsigned checks,render_progress;
-void native_diag_rendered_frame(void) { render_progress++; }
+void Dbg_DiagRenderedFrame(void) { render_progress++; }
 #define CHECK(x) do { checks++;if (!(x)) { fprintf(stderr,"FAIL:%d:%s\n",__LINE__,#x);exit(1); } } while (0)
 static N64cTaskFn tasks[3];
 static R_PresentFn presenter;
@@ -28,16 +28,16 @@ void n64c_set_present(R_PresentFn fn,void *user) { (void)user;presenter=fn; }
 void *n64c_memory_ram(u32 address,u32 size) { return ((!address && size==sizeof ram) || (address && address<=sizeof ram && size<=sizeof ram-address)) ? ram+address : NULL; }
 u32 n64c_memory_ram_size(void) { return sizeof ram; }
 u32 n64c_memory_physical(const void *p) { return (u32)(uintptr_t)p & 0x1fffffffu; }
-/* TAS seam stand-in: no movie and no live input. The real native_tas.c reads the scheduler clock,
+/* TAS seam stand-in: no movie and no live input. The real dbg_tas.c reads the scheduler clock,
  * which would link the real scheduler, VI, memory and audio over the stand-ins above. */
-unsigned long native_tas_live_seq(void) { return 0; }
-unsigned native_tas_gate_epoch(void) { return 0; }
-int native_tas_gate_seeking(void) { return 0; }
-long native_tas_poll_count(void) { return 0; }
+unsigned long Dbg_TasLiveSeq(void) { return 0; }
+unsigned Dbg_TasGateEpoch(void) { return 0; }
+int Dbg_TasGateSeeking(void) { return 0; }
+long Dbg_TasPollCount(void) { return 0; }
 static int tas_playing;
-int native_tas_playing(void) { return tas_playing; }
-int native_tas_live_taken(void) { return 0; }
-int native_tas_live_released(void) { return 0; }
+int Dbg_TasPlaying(void) { return tas_playing; }
+int Dbg_TasLiveTaken(void) { return 0; }
+int Dbg_TasLiveReleased(void) { return 0; }
 /* Renderer stand-in: one handle, tasks counted, the presented colour image (physical 0x300) was
  * rendered unless scenario 4. */
 static int renderer,window_mode;

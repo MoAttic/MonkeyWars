@@ -42,7 +42,7 @@ preserved feel. None of them is a tuning knob.
 - `code/qcommon/com_inputlatch.c` keeps every input sample since the last
   tick, oldest first, and folds them into one command per tick. A press and
   release inside one tick are both seen.
-- `native_padproc_move` output has magnitude 1 at 72 angles within 1e-4 and
+- `IN_PadprocMove` output has magnitude 1 at 72 angles within 1e-4 and
   keeps direction (dot above 0.9999). Port tuning never exceeds the cartridge
   stick range.
 - Commit `52cc434` adds the latch. Commit `b0ed297` moves the press latch out

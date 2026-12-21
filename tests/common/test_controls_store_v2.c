@@ -42,7 +42,7 @@ bool Sys_WriteFile(const char *path, const void *buffer, size_t size) {
     exists = true;
     return true;
 }
-int native_input_pad_label_swap(const char *pad_id) { (void)pad_id; return 0; }
+int IN_PadLabelSwap(const char *pad_id) { (void)pad_id; return 0; }
 
 static char *slurp(const char *path) {
     FILE *f = fopen(path, "rb");
@@ -107,16 +107,16 @@ static void dump(const NativeBinds *binds, char *out, size_t capacity) {
     for (int player = 0; player < NATIVE_PLAYERS; ++player)
         for (int layout = 0; layout < 3; ++layout) {
             NativePlayerBinds table, pad;
-            native_binds_player_effective(binds, player, layout, &table);
+            IN_BindsPlayerEffective(binds, player, layout, &table);
             memset(&pad, 0, sizeof pad);
-            native_binds_compose_pad(binds, "pad:store:1", player, layout, &pad);
+            IN_BindsComposePad(binds, "pad:store:1", player, layout, &pad);
             n = snprintf(out + used, capacity - used, "player %d layout %d\n", player + 1, layout);
             used += (size_t)n;
             for (int action = 0; action < NATIVE_ALL_ACT_COUNT; ++action) {
-                n = snprintf(out + used, capacity - used, "%s", native_action_name(action));
+                n = snprintf(out + used, capacity - used, "%s", IN_ActionName(action));
                 used += (size_t)n;
                 for (int slot = 0; slot < NATIVE_SLOT_COUNT; ++slot) {
-                    const NativeBind b = native_bind_slot_device(slot) == NATIVE_DEV_GAMEPAD ? pad.slot[action][slot]
+                    const NativeBind b = IN_BindSlotDevice(slot) == NATIVE_DEV_GAMEPAD ? pad.slot[action][slot]
                                                                                       : table.slot[action][slot];
                     Test_Check(dump_bind(out, capacity, &used, b), "dump fits");
                 }
@@ -128,7 +128,7 @@ static void dump(const NativeBinds *binds, char *out, size_t capacity) {
 static void load(const char *config, NativeBinds *live) {
     Com_Context common;
     In_Bindings host;
-    native_binds_defaults(live);
+    IN_BindsDefaults(live);
     strcpy(saved, config);
     exists = true;
     Test_Check(Com_Init(&common, "user", "user") && In_BindingsInit(&host, &common, live), "init");
@@ -164,7 +164,7 @@ int main(int argc, char **argv) {
     Com_Context common;
     In_Bindings host;
     char error[96];
-    native_binds_defaults(&live);
+    IN_BindsDefaults(&live);
     strcpy(saved, config);
     exists = true;
     Test_Check(Com_Init(&common, "user", "user") && In_BindingsInit(&host, &common, &live), "init to save");
@@ -173,7 +173,7 @@ int main(int argc, char **argv) {
     Test_Check(In_BindingsRequest(&host, &live, error, sizeof error), "save");
     Com_Shutdown(&common);
     NativeBinds again;
-    native_binds_defaults(&again);
+    IN_BindsDefaults(&again);
     Test_Check(Com_Init(&common, "user", "user") && In_BindingsInit(&host, &common, &again), "init to reload");
     Com_CommandExecute(&common.commands, COM_COMMAND_QUEUE);
     Test_Check(In_BindingsApply(&host), "apply the saved store");

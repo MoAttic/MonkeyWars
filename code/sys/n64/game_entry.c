@@ -3,7 +3,7 @@
 #include "resolution_settings.h"
 #include "framerate_settings.h"
 #include "ui/binding_menu.h"
-#include "input/native_input.h"
+#include "input/in_input.h"
 #include "ui/ui_menu.h"
 #include "render/native_ui_filter.h"
 #include "ui/notice.h"
@@ -769,16 +769,16 @@ static void console_install(Com_Context *common) {
         fprintf(stderr, "console: cannot register the settings commands\n");
     if (!Com_CvarCommandsInit(common))
         fprintf(stderr, "console: cannot register the variable commands\n");
-    native_input_set_console_offer(ConsoleInput_Offer);
-    native_input_set_console_open(console_is_open);
+    IN_SetConsoleOffer(ConsoleInput_Offer);
+    IN_SetConsoleOpen(console_is_open);
     n64c_boot_frame_set_console_text(mwui_console_text);
     n64c_boot_frame_set_console_view(console_set_view);
 }
 static void console_remove(void) {
     n64c_boot_frame_set_console_view(NULL);
     n64c_boot_frame_set_console_text(NULL);
-    native_input_set_console_open(NULL);
-    native_input_set_console_offer(NULL);
+    IN_SetConsoleOpen(NULL);
+    IN_SetConsoleOffer(NULL);
     Com_CvarCommandsShutdown(match_console.common);
     Com_SettingsConsoleShutdown(match_console.common);
     Com_CheatConsoleShutdown(&cheat_console);
@@ -993,7 +993,7 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
     bool ready = Com_InitWithDefaults(common, user, base, NULL, runline->count != 0);
     EntrySettings settings = {0};
     bool settings_bound = false, bindings_bound = false;
-    native_binds_defaults(&settings.live);
+    IN_BindsDefaults(&settings.live);
     if (ready)
         ready = CL_ResolutionInit(&settings.resolution, common, apply_resolution, &settings) &&
             In_BindingsInit(&settings.bindings, common, &settings.live) &&
@@ -1011,7 +1011,7 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
         if (settings_bound)
             settings_video_caps(VIDEO_FRAME_RATE | MWUI_VIDEO_VSYNC | VIDEO_ASPECT_RATIO |
                                      VIDEO_ADVANCED);
-        bindings_bound = native_input_host_bind(&settings.binding_menu, In_BindingMenuLoad, In_BindingMenuRequest);
+        bindings_bound = IN_HostBind(&settings.binding_menu, In_BindingMenuLoad, In_BindingMenuRequest);
         ready = settings_bound && bindings_bound;
     }
     if (ready) {
@@ -1138,7 +1138,7 @@ cleanup:
     Mods_Close();
     mod_context = NULL;
     if (bindings_bound)
-        native_input_host_unbind();
+        IN_HostUnbind();
     In_BindingMenuSetChangeHook(NULL, NULL);
     In_BindingMenuCancel(&settings.binding_menu);
     if (settings_bound)

@@ -11,7 +11,7 @@
 #include "stop.h"
 #include "trace.h"
 #include "../render/r_host.h"
-#include "../../code/input/native_look.h"
+#include "../../code/input/in_look.h"
 #include "ui/ui_menu.h"
 #include "ui/screens.h"
 #include "../gfx/n64c_lights.h"
@@ -22,11 +22,11 @@
 #include "../core/n64c_memory.h"
 #include "../core/n64c_trace_hash.h"
 void n64c_sched_trace(void (*sink)(const char *line, void *user), void *user);
-#include "../../code/debug/native_diag.h"
-#include "../../code/debug/native_tas.h"
+#include "../../code/debug/dbg_diag.h"
+#include "../../code/debug/dbg_tas.h"
 #include "../core/n64c_wake.h"
-#include "../../code/debug/native_hook.h"
-#include "../../code/debug/native_prof.h"
+#include "../../code/debug/dbg_hook.h"
+#include "../../code/debug/dbg_prof.h"
 #include "../../code/audio/snd_sdl.h"
 #include "os/n64c_host.h"
 #include <limits.h>
@@ -122,7 +122,7 @@ static u32 audio_count(void)
 /* A task the native handlers refuse ends the boot; run-on (the walk's diagnostic boot) records it and drops the task. */
 static void task_stop(const char *subject,const char *message)
 {
-    if (native_diag_stop && native_diag_stop(subject,1)) return;
+    if (Dbg_DiagStop && Dbg_DiagStop(subject,1)) return;
     fprintf(stderr,"boot-frame: %s\n",message);
     _Exit(78);
 }
@@ -472,7 +472,7 @@ static void present(void *fb,void *user)
      * progress. An idle VI repaint must not conceal a blocked game thread. */
     if (!frame.closed && frame.tasks!=frame.progress_tasks) {
         frame.progress_tasks=frame.tasks;
-        if (native_diag_rendered_frame) native_diag_rendered_frame();
+        if (Dbg_DiagRenderedFrame) Dbg_DiagRenderedFrame();
     }
     if (fb && frame.tasks && !frame.shown++)
         fprintf(stderr,"boot-step: first presentation retrace=%u surface=0x%08x tasks=%u\n",
@@ -1156,7 +1156,7 @@ static int flip_interpolated(float alpha)
     const long long t_draw=measure ? wall_ns() : 0;
     /* The newest mouse count turns this picture's camera now, not at the next 30 Hz tick. */
     NativeMouseLook late;
-    (void)native_look_late_primary(&late,alpha);
+    (void)IN_LookLatePrimary(&late,alpha);
     R_HostInterpLateLook(frame.host,(float)late.x,(float)late.y);
     if (!R_HostInterpDraw(frame.host,alpha)) {
         unlock.live=0;
@@ -1398,7 +1398,7 @@ int n64c_boot_frame_live(void)
     live_running=1;
     unlock_rate_setup();
     const u32 run_speed=speed; /* the speed a release (live input handed back) returns to */
-    unsigned gate_seen=native_tas_gate_epoch();
+    unsigned gate_seen=Dbg_TasGateEpoch();
     int held_seen=0; /* the options screen holds the guest: no poll, no VI, no clock while it is open */
     int bg_seen=0; /* app is backgrounded or GL surface is paused: hold guest, audio, and clock */
     uint64_t lifecycle_epoch=R_HostLifecycleEpoch(frame.host);
@@ -1443,7 +1443,7 @@ int n64c_boot_frame_live(void)
             unlock.cost_ns=0;
             render_pacer_reset(&pacer);
             const int held_now=UI_MenuIsOpen();
-            const u32 resume_pace=held_now ? 1 : native_tas_gate_seeking() ? 0 : speed;
+            const u32 resume_pace=held_now ? 1 : Dbg_TasGateSeeking() ? 0 : speed;
             native_loop_clock_reset(&sim,resume_pace,resume_ns);
             n64c_loop_clock_prime(&sim);
         }
@@ -1464,24 +1464,24 @@ int n64c_boot_frame_live(void)
             unlock.cost_ns=0;
             render_pacer_reset(&pacer);
             const int held_now=UI_MenuIsOpen();
-            const u32 resume_pace=held_now ? 1 : native_tas_gate_seeking() ? 0 : speed;
+            const u32 resume_pace=held_now ? 1 : Dbg_TasGateSeeking() ? 0 : speed;
             native_loop_clock_reset(&sim,resume_pace,resume_ns);
             n64c_loop_clock_prime(&sim);
         }
 
         int clock_reanchored=0;
-        if (speed!=1 && native_tas_live_taken()) {
+        if (speed!=1 && Dbg_TasLiveTaken()) {
             fprintf(stderr,"boot-frame: live input: real time from retrace %u\n",n64c_vi_retrace_count());
             speed=live_speed=1;
             clock_reanchored=1;
         }
-        if (speed!=run_speed && native_tas_live_released()) {
+        if (speed!=run_speed && Dbg_TasLiveReleased()) {
             fprintf(stderr,"boot-frame: live input released: speed %u from retrace %u\n",run_speed,n64c_vi_retrace_count());
             speed=live_speed=run_speed;
             clock_reanchored=1;
         }
-        if (native_tas_gate_epoch()!=gate_seen) { /* held or released: pace from here, not from the time spent held */
-            gate_seen=native_tas_gate_epoch();
+        if (Dbg_TasGateEpoch()!=gate_seen) { /* held or released: pace from here, not from the time spent held */
+            gate_seen=Dbg_TasGateEpoch();
             clock_reanchored=1;
         }
         const int held=UI_MenuIsOpen();
@@ -1489,7 +1489,7 @@ int n64c_boot_frame_live(void)
             held_seen=held;
             clock_reanchored=1;
         }
-        const u32 pace=held ? 1 : native_tas_gate_seeking() ? 0 : speed;
+        const u32 pace=held ? 1 : Dbg_TasGateSeeking() ? 0 : speed;
         if (clock_reanchored || pace!=sim.speed) {
             native_loop_clock_reset(&sim,pace,(uint64_t)wall_ns());
             n64c_loop_clock_prime(&sim);

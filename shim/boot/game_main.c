@@ -6,8 +6,8 @@
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
 #include "mixer/release_audio_runtime.h"
 #endif
-#include "../../code/debug/native_prof.h"
-#include "../../code/debug/native_debug.h"
+#include "../../code/debug/dbg_prof.h"
+#include "../../code/debug/dbg_public.h"
 #include "boot.h"
 #include "image_padding.h"
 #include "frame.h"
@@ -24,7 +24,7 @@
 #include "qcommon/com_sha256.h"
 #include "sys/sys_crash.h"
 #include "sys/sys_public.h"
-#include "../../code/input/native_input.h"
+#include "../../code/input/in_input.h"
 #include "../core/n64c_internal.h"
 #include "ui/ui_menu.h"
 #include "render/r_model_capture.h"
@@ -254,7 +254,7 @@ static void refresh_peripherals_snapshot(void)
     size_t used=0;
     int n=snprintf(buf+used,sizeof buf-used,"Input:\n");
     if (n>0) used+=(size_t)n<sizeof buf-used ? (size_t)n : sizeof buf-used-1;
-    used+=native_input_format_peripherals(buf+used,sizeof buf-used);
+    used+=IN_FormatPeripherals(buf+used,sizeof buf-used);
 
     n=snprintf(buf+used,sizeof buf-used,"Audio:\n");
     if (n>0) used+=(size_t)n<sizeof buf-used ? (size_t)n : sizeof buf-used-1;
@@ -293,7 +293,7 @@ static void crash_watch(const Options *o)
         .frame_done=Sys_CrashFrame,
     };
     n64c_boot_frame_set_telemetry(&hooks);
-    native_input_set_event_hook(on_input_telemetry_event);
+    IN_SetEventHook(on_input_telemetry_event);
     if (native_runon_requested && native_runon_requested()) {
         Sys_CrashUninstall();
         return;
@@ -622,8 +622,8 @@ static bool world_replaced(const InstWorldRange *ranges,size_t count,u32 rom)
 }
 
 /* The frame loop starts the game's input with the window and feeds it the window's events. */
-static int input_start(void *window,int headless) { return native_input_start((SDL_Window *)window,headless); }
-static void input_event(const void *event) { native_input_event((const SDL_Event *)event); }
+static int input_start(void *window,int headless) { return IN_Start((SDL_Window *)window,headless); }
+static void input_event(const void *event) { IN_Event((const SDL_Event *)event); }
 
 /* The languages of the locale, as the language row lists them: the codes the g_language setting holds and their names. */
 static void publish_languages(const InstI18nLocale *locale)
@@ -922,8 +922,8 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
     }
     const int live=!o->retrace;
     n64c_boot_frame_host(NULL,NULL,o->offscreen || !live);
-    const N64cFrameInputHooks input={.start=input_start,.stop=native_input_stop,.event=input_event,.update=native_input_update,
-                                     .pause=native_input_background_pause,.resume=native_input_background_resume};
+    const N64cFrameInputHooks input={.start=input_start,.stop=IN_Stop,.event=input_event,.update=IN_Update,
+                                     .pause=IN_BackgroundPause,.resume=IN_BackgroundResume};
     n64c_boot_frame_set_input(&input);
     MwuiOptions options;
     n64c_boot_load_options(&options,o->out_w,o->out_h,o->window_set || !live);
@@ -1486,14 +1486,14 @@ static int program(int argc,char **argv)
     /* A host bound before native_game_main (settings or controls) keeps its binding through the run and after it; only when none
      * is bound does this program bind its flags-only host, for this run, and unbind what it bound. */
     const bool own_host=settings_bind(NULL,boot_settings_load,boot_settings_request,boot_settings_observe);
-    const bool own_controls=native_input_host_bind(NULL,boot_controls_load,boot_controls_request);
+    const bool own_controls=IN_HostBind(NULL,boot_controls_load,boot_controls_request);
     rc=boot(&st->o,&st->assets,pack,st->user);
     if (st->o.locale) frontend_translation_set(NULL,NULL);
     inst_i18n_locale_free(st->o.locale);
     inst_pack_close(pack);
-    if (own_controls) native_input_host_unbind();
+    if (own_controls) IN_HostUnbind();
     if (own_host) settings_unbind();
-    native_input_set_event_hook(NULL);
+    IN_SetEventHook(NULL);
     n64c_boot_frame_set_telemetry(NULL);
     Sys_CrashUninstall();
 out:
@@ -1508,7 +1508,7 @@ int main(int argc,char **argv)
     /* The guest thread stacks are held before SDL, OpenGL, Vulkan or an audio driver loads and allocates: a driver that
      * takes 0x60000000 later no longer meets a free range there. A band with no room is named once the log is open. */
     (void)n64c_host_guest_stack_reserve(N64C_GUEST_STACK_SLOT);
-    native_debug_boot();
+    Dbg_Boot();
     inst_world_set_fact(world_fact_check,NULL);
     return n64c_host_run(program,argc,argv);
 }

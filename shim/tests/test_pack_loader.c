@@ -374,9 +374,9 @@ static void test_table_entries(void)
 }
 
 #if __SIZEOF_POINTER__ > 4 && !defined(_WIN32)
-#include "../../code/debug/native_diag.h"
+#include "../../code/debug/dbg_diag.h"
 static int stops;
-int native_diag_stop(const char *subject, int can_continue)
+int Dbg_DiagStop(const char *subject, int can_continue)
 {
     CHECK(strncmp(subject, "pack-", 5) == 0 && can_continue);
     stops++;

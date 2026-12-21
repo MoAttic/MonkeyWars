@@ -8,7 +8,7 @@ the behavior. Each row names the file that locks it.
 | quirk | lock |
 | --- | --- |
 | movement, jump, swim, wade, gravity, drag, collision | `shim/tests/test_physics_sacred.c` |
-| stick acceleration and deadzone feel | `shim/tests/test_physics_sacred.c`, `code/input/native_padproc.h` |
+| stick acceleration and deadzone feel | `shim/tests/test_physics_sacred.c`, `code/input/in_padproc.h` |
 | turn and aim feel | `tests/turret_track/test_turret_track.c` |
 | 15 unit game clock, VI paced ticks | `code/game/src/ENGINE/SETN64/SETN64_UPDATEFRAMETIMING.c` |
 | fixed tick, display rate interpolation | `shim/tests/test_fps_decouple.c` |
@@ -29,7 +29,7 @@ the behavior. Each row names the file that locks it.
 
 - The stick bytes are read at 0.0125 per unit, so the arena full deflection of
   80 is a forward speed of exactly 1 (`NATIVE_LOOK_STICK_FULL`).
-- `native_padproc_move` keeps direction (dot product above 0.9999) and never
+- `IN_PadprocMove` keeps direction (dot product above 0.9999) and never
   exceeds magnitude 1 at any of 72 sampled angles.
 - Turret tracking keeps the cartridge response: `tests/turret_track`.
 

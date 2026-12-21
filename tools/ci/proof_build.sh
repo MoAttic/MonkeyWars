@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The proof build: the one build the lockstep proof and the record gate both read. It is the debug flavour (RAGE_DEBUG_SWITCHES
-# on, code/debug/native_debug.h) of each architecture, in build/ci-proof-<arch>/game of the checkout. The shipped build links the
+# on, code/debug/dbg_public.h) of each architecture, in build/ci-proof-<arch>/game of the checkout. The shipped build links the
 # empty stand-ins of the same units and no other unit differs, so the proof is a statement about the shipped game's code and
 # no step reads a build the other did not.
 # Sourced by the CI scripts from the checkout root. It needs JOBS (the width a build takes) and RAGE_DEPS_DIR (the pinned

@@ -21,7 +21,7 @@ int Pack_Reserve(size_t count);
  * (its widths sum to the record size). DMA subranges return slices of the converted records, including partial fields.
  * Register the ROM range [lo, hi) as one resource type. fields is used by STRUCT: widths in bytes, e.g. "222 2 22 1111"; p is a relocated32-bit pointer.
  * ALCTL (fields NULL): an audio control bank container the game maps and reads in place; at registration the range is
- * read from the ROM and its record graph walked (native_al_ctl_widths) into a per-byte width map that every DMA of a
+ * read from the ROM and its record graph walked (S_AlCtlWidths) into a per-byte width map that every DMA of a
  * subrange applies. Registration needs the ROM open and fails on a malformed container.
  * Resources must be disjoint whole records. DMA boundaries may split multibyte fields;
  * each read returns the same bytes as that slice of a whole-resource read.
@@ -35,7 +35,7 @@ int Pack_LayoutFits(N64cResKind kind, const char *fields, const u8 *bytes, u32 s
  * declaration; it cannot override a typed layout or an UNTYPED gate. DMA coverage diagnostics recognize it. */
 /* UNTYPED (Pack_Register, or Pack_RegisterPacked for an RNC stream): fields is the name of a decomp blob fact
  * that no layout types (the manifest byte-order gate, link.py): the first DMA that starts in the range stops the boot
- * with exit 78 and names the blob; when the untyped probe (native_probe.h) answers yes it is served raw, so one
+ * with exit 78 and names the blob; when the untyped probe (dbg_probe.h) answers yes it is served raw, so one
  * diagnostic boot lists every untyped blob it reads. */
 /* IMAGE: the ROM range [lo, hi) holds data the source types (overlay data units compiled natively, image.py); every
  * DMA of a subrange receives the matching bytes of image (hi-lo bytes, kept by the caller) in place of the ROM's,

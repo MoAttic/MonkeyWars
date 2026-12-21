@@ -14,8 +14,8 @@
  *     circle, the default tuning reaches the full stick exactly, and the arena's full stick maps to the forward speed 1.0
  *     the cartridge's own stick path gives it. */
 #include "../boot/loop_clock.h"
-#include "../../code/input/native_look.h"
-#include "../../code/input/native_padproc.h"
+#include "../../code/input/in_look.h"
+#include "../../code/input/in_padproc.h"
 #include <ctype.h>
 #include <math.h>
 #include <stdint.h>
@@ -206,10 +206,10 @@ static void the_move_stick_never_exceeds_the_cartridges(void)
     /* The cartridge reads the stick bytes at 0.0125 a unit: the arena's full 80 is a forward speed of exactly 1. */
     CHECK(NATIVE_LOOK_STICK_FULL * 0.0125f == 1.0f);
 
-    NativePadTuning tuning = native_padproc_defaults();
+    NativePadTuning tuning = IN_PadprocDefaults();
     for (int degrees = 0; degrees < 360; degrees += 5) {
         const float x = cosf((float)degrees * 0.017453292f), y = sinf((float)degrees * 0.017453292f);
-        const NativePadVec move = native_padproc_move(&tuning, x, y);
+        const NativePadVec move = IN_PadprocMove(&tuning, x, y);
         CHECK(fabsf(hypotf(move.x, move.y) - 1.0f) < 1e-4f);
         CHECK(move.x * x + move.y * y > 0.9999f); /* direction kept */
     }
@@ -217,14 +217,14 @@ static void the_move_stick_never_exceeds_the_cartridges(void)
         for (int sensitivity = 1; sensitivity <= 32; ++sensitivity)
             for (int dead = 0; dead <= 50; dead += 5)
                 for (int outer = 0; outer <= 20; outer += 5) {
-                    tuning = native_padproc_defaults();
+                    tuning = IN_PadprocDefaults();
                     tuning.dead_zone_shape = shape;
                     tuning.move_sensitivity = sensitivity;
                     tuning.move_dead_zone = dead;
                     tuning.outer_dead_zone = outer;
                     for (int ix = -10; ix <= 10; ++ix)
                         for (int iy = -10; iy <= 10; ++iy) {
-                            const NativePadVec move = native_padproc_move(&tuning, (float)ix / 10.0f, (float)iy / 10.0f);
+                            const NativePadVec move = IN_PadprocMove(&tuning, (float)ix / 10.0f, (float)iy / 10.0f);
                             /* Radial tunings stay in the unit circle. An axial pad keeps each axis within the unit
                              * range, as the cartridge's own stick does. */
                             if (shape == NATIVE_PAD_SHAPE_RADIAL) CHECK(hypotf(move.x, move.y) <= 1.0001f);

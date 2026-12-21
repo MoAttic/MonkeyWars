@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "pack_loader.h"
-#include "../debug/native_diag.h"
+#include "../debug/dbg_diag.h"
 #include "../../shim/core/n64c_memory.h"
 #include "../../shim/core/pack_rnc.h"
 #include <stdio.h>
@@ -77,7 +77,7 @@ static void pack_stop(const char *what)
 {
     char subject[48];
     snprintf(subject, sizeof subject, "pack-%s", what);
-    if (native_diag_stop && native_diag_stop(subject, 1)) return; /* run-on: recorded, the caller gets zeros */
+    if (Dbg_DiagStop && Dbg_DiagStop(subject, 1)) return; /* run-on: recorded, the caller gets zeros */
     fprintf(stderr, "boot-missing: %s\n", subject);
     fflush(stderr);
     _Exit(78);

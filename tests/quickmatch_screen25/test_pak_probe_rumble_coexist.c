@@ -26,7 +26,7 @@ s32 Control_AcquireControllerLock(s32 a) { (void)a; return 0; }
 void Control_ReadControllerStates(void) {}
 void Control_ReleasePakLock(void) {}
 
-s32 native_motor_init(u8 *mq, u8 *pfs, s32 channel)
+s32 IN_MotorInit(u8 *mq, u8 *pfs, s32 channel)
 {
     (void)mq;
     (void)pfs;

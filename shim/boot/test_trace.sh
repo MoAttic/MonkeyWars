@@ -120,7 +120,7 @@ EOF
 
 "$CC" $ARCH -finstrument-functions -I"$ROOT" -I"$SHIM_DIR" -c "$tmp/game.c" -o "$tmp/game.o"
 "$CC" $ARCH -I"$ROOT" -I"$SHIM_DIR" -c "$ROOT/trace.c" -o "$tmp/trace.o"
-"$CC" $ARCH -DRAGE_DEBUG_SWITCHES=1 -I"$ROOT" -I"$SHIM_DIR" -c "$SHIM_DIR/../code/debug/native_debug_switches.c" -o "$tmp/sw.o"
+"$CC" $ARCH -DRAGE_DEBUG_SWITCHES=1 -I"$ROOT" -I"$SHIM_DIR" -c "$SHIM_DIR/../code/debug/dbg_switches.c" -o "$tmp/sw.o"
 "$CC" $ARCH -I"$ROOT" -I"$SHIM_DIR" -c "$table" -o "$tmp/table.o"
 "$CC" $ARCH -I"$ROOT" -I"$SHIM_DIR" -c "$ROOT/test_clock_stub.c" -o "$tmp/clock.o"
 "$CC" $ARCH -I"$ROOT" -c "$tmp/driver.c" -o "$tmp/driver.o"

@@ -47,8 +47,8 @@ extern f32 g_playerGroundMovementSpeedLimits[];
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "PORT/HUD_ANCHOR.H"
-#include "input/native_look.h"
-#include "input/native_look_host.h"
+#include "input/in_look.h"
+#include "input/in_look_host.h"
 #include "PORT/MOUSE_LOOK.H"
 
 extern s32 Player_TryEnterHitReactionState(void *, void *);
@@ -2484,8 +2484,8 @@ const float g_playerThrowConstantsUsRev1[7] = {
 f32 Player_TurnForAnimation(SharedPlayer *player, f32 heading) {
     const struct ControllerProfile *controller = GUEST_GET(player->views5E8.view698_36.controller, const struct ControllerProfile *);
     const int port = Port_LocalControllerPort(controller);
-    if (port < 0 || native_look_current_scheme(port) != 2) return heading;
-    return (f32)native_turn_track_update(native_turn_tracker(port), heading);
+    if (port < 0 || IN_LookCurrentScheme(port) != 2) return heading;
+    return (f32)IN_TurnTrackUpdate(IN_TurnTracker(port), heading);
 }
 
 void Player_UpdateViewAngles(Player *player, Player *body, ViewTuning *tuning) {
@@ -2506,7 +2506,7 @@ void Player_UpdateViewAngles(Player *player, Player *body, ViewTuning *tuning) {
         const struct ControllerProfile *controller = GUEST_GET(((SharedPlayer *)player)->views5E8.view698_36.controller, const struct ControllerProfile *);
         const int port = Port_LocalControllerPort(controller);
         if (port >= 0) {
-            const NativeMouseLook angles = native_look_take_step(port);
+            const NativeMouseLook angles = IN_LookTakeStep(port);
             if (angles.x != 0.0 && tuning->yawScale != 0.0f) {
                 surface = GUEST_PTR(InstHdr_FindActorModelEntry(body), SurfaceView *);
                 if (surface == 0 || (surface->flags2 & 0x6000) != 0x2000)
@@ -2517,7 +2517,7 @@ void Player_UpdateViewAngles(Player *player, Player *body, ViewTuning *tuning) {
             const f32 full_pitch = NATIVE_LOOK_STICK_FULL * NATIVE_LOOK_LEGACY_DEGREES_PER_STICK_UNIT * NATIVE_LOOK_RAD_PER_DEGREE_F;
             const f32 low = full_pitch * tuning->downScale;
             const f32 high = full_pitch * tuning->upScale;
-            player->pitchOffset = native_pitch_clamp(player->pitchOffset, angles.y, low, high);
+            player->pitchOffset = IN_PitchClamp(player->pitchOffset, angles.y, low, high);
             const f32 limit = player->pitchOffset < 0.0f ? -low : high;
             player->pitch = limit > 0.0f ? -player->pitchOffset / limit : 0.0f;
             return;

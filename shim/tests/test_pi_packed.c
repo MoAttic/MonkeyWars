@@ -7,7 +7,7 @@
 #include "../n64c_os.h"
 #include "../core/n64c_internal.h"
 #include "../core/pack_cart.h"
-#include "../../code/debug/native_probe.h"
+#include "../../code/debug/dbg_probe.h"
 #include "../core/pack_rnc.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -419,7 +419,7 @@ static void registry_count_test(void)
 }
 
 static u32 coverage_misses, coverage_bytes;
-void native_diag_layout(const char *what,u32 rom,u32 bytes,const void *ram)
+void Dbg_DiagLayout(const char *what,u32 rom,u32 bytes,const void *ram)
 {
     (void)what; (void)rom; (void)ram;
     coverage_misses++;
@@ -594,14 +594,14 @@ int main(void)
     CHECK(exits78(unfacted_dma));                                                      /* an RNC stream, no fact */
     dma(UNFACTED+4,ram,8);                                                             /* not its start: raw */
     CHECK(memcmp(ram,rom+UNFACTED+4,8)==0);
-    native_untyped_probe=serve_raw;                                                      /* diagnostic: raw */
+    Dbg_UntypedProbe=serve_raw;                                                      /* diagnostic: raw */
     dma(UNTYPED,ram,8);
     CHECK(memcmp(ram,rom+UNTYPED,8)==0);
     dma(PLANES2,ram,(u32)size4);
     memset(out,0,sizeof out);
     Pack_GuestRnc2Unpack(ram,out,size4-18,sizeof planes);
     CHECK(memcmp(out,planes,sizeof planes)==0);
-    native_untyped_probe=NULL;
+    Dbg_UntypedProbe=NULL;
     n64c_shutdown();
     CHECK(remove(path)==0);
     sized_tests();

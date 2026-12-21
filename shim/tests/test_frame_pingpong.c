@@ -5,8 +5,8 @@
 #include "../boot/start_options.h"
 #include "../core/n64c_internal.h"
 #include "../core/n64c_memory.h"
-#include "../../code/debug/native_diag.h"
-#include "../../code/debug/native_tas.h"
+#include "../../code/debug/dbg_diag.h"
+#include "../../code/debug/dbg_tas.h"
 #include "../render/r_host.h"
 
 #include <pthread.h>
@@ -25,7 +25,7 @@ static int checks;
         }                                                                                                              \
     } while (0)
 
-void native_diag_rendered_frame(void) {}
+void Dbg_DiagRenderedFrame(void) {}
 
 static pthread_t host_thread;
 static int renderer;

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "../../code/debug/native_probe.h"
+#include "../../code/debug/dbg_probe.h"
 #include "stop.h"
-#include "../../code/debug/native_diag.h"
+#include "../../code/debug/dbg_diag.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,9 +18,9 @@ __attribute__((noinline, noreturn)) void n64c_boot_stopped(void)
 }
 long long n64c_boot_missing(const char *symbol)
 {
-    if (native_missing_probe && native_missing_probe(symbol))
-        return 0; /* the sweep boot (native_debug_boot.c): the call returns 0 so one run lists every stub the match reaches */
-    if (native_diag_missing && native_diag_missing(symbol))
+    if (Dbg_MissingProbe && Dbg_MissingProbe(symbol))
+        return 0; /* the sweep boot (dbg_boot.c): the call returns 0 so one run lists every stub the match reaches */
+    if (Dbg_DiagMissing && Dbg_DiagMissing(symbol))
         return 0; /* run-on: recorded in boot order; the call returns 0 and the boot goes on */
     fprintf(stderr, "boot-missing: %s\n", symbol);
     fflush(stderr);

@@ -13,15 +13,15 @@
  *            (any kind above, or GRAPH: a typed record graph of directories, leaves and records with offset
  *            references) applied after the game unpacks it
  *   UNTYPED  a blob of the decomp's blob facts that nothing types yet (the byte-order gate): a DMA that starts in it
- *            stops the boot naming the blob (the untyped probe, native_probe.h, may serve it raw)
+ *            stops the boot naming the blob (the untyped probe, dbg_probe.h, may serve it raw)
  * A DMA may cover any sub-range of a resource; alignment is taken relative to the resource start. Every DMA also
  * records where its bytes came from (RAM range -> cartridge offset), so an unpack call can name its stream. */
-#include "../../code/debug/native_probe.h"
+#include "../../code/debug/dbg_probe.h"
 #include "n64c_internal.h"
 #include "pack_cart.h"
-#include "../../code/audio/native_alctl.h"
+#include "../../code/audio/s_alctl.h"
 #include "pack_rnc.h"
-#include "../../code/debug/native_diag.h"
+#include "../../code/debug/dbg_diag.h"
 #include "../os/n64c_host.h"
 #include <pthread.h>
 #include <stddef.h>
@@ -529,7 +529,7 @@ int Pack_Register(u32 lo,u32 hi,N64cResKind kind,const char *fields)
         if (fields || (!rom && !cart_reader) || hi-lo>0x01000000u) return -1;
         u8 *bytes=malloc(hi-lo), *widths=malloc(hi-lo);
         int ok=bytes && widths && cart_read(lo,bytes,hi-lo)==0 &&
-            native_al_ctl_widths(bytes,(s32)(hi-lo),widths);
+            S_AlCtlWidths(bytes,(s32)(hi-lo),widths);
         free(bytes);
         if (!ok) { free(widths); return -1; }
         entry.widths=widths;
@@ -562,7 +562,7 @@ int Pack_LayoutFits(N64cResKind kind,const char *fields,const u8 *bytes,u32 size
 #if !(__SIZEOF_POINTER__ > 4)
     if (kind==N64C_RES_ALCTL) {
         u8 *widths=bytes && !fields && size<=0x01000000u ? malloc(size) : NULL;
-        const int ok=widths && native_al_ctl_widths(bytes,(s32)size,widths);
+        const int ok=widths && S_AlCtlWidths(bytes,(s32)size,widths);
         free(widths);
         return ok;
     }
@@ -618,7 +618,7 @@ static int convert_field(u8 *bytes,char field)
     }
     return 1;
 }
-/* A DMA that cuts a typed field tells the cut probe (native_probe.h): the wave-5 cut table. */
+/* A DMA that cuts a typed field tells the cut probe (dbg_probe.h): the wave-5 cut table. */
 /* The destination's bytes before this thread's DMA overwrote them, at both ends (a cut field reaches at most 7 bytes
  * into the DMA): a host byte of a cut field the DMA delivers no guest byte to keeps this value. */
 typedef struct { const u8 *ram; u32 bytes; u8 head[8], tail[8]; } Prior;
@@ -671,9 +671,9 @@ static int fix_field(char field,uint64_t position,uint64_t start,uint64_t finish
     const uint64_t hi=next<finish ? next : finish;
     u8 *const host=destination-(ptrdiff_t)((int64_t)dev-(int64_t)position); /* the field's first host byte */
     cut_bytes(host,width,lo-position,hi-position,native,destination,start-dev,finish-dev,prior);
-    if (native_pi_cut_probe) {
+    if (Dbg_PiCutProbe) {
         const char name[2]={field,0};
-        native_pi_cut_probe(name,(u32)position,width,(u32)(lo-position),(u32)(hi-position),dev,(u32)(uintptr_t)host);
+        Dbg_PiCutProbe(name,(u32)position,width,(u32)(lo-position),(u32)(hi-position),dev,(u32)(uintptr_t)host);
     }
     return 1;
 }
@@ -723,10 +723,10 @@ static int fix_widths(const Res *entry,uint64_t start,uint64_t finish,u32 dev,u8
     return 1;
 }
 /* The byte-order gate: a DMA reached a blob nothing types. Stop naming it (exit 78, like a misfit layout), or with
- * the untyped probe (native_probe.h) answer to serve its bytes raw (a diagnostic run that lists every untyped blob). */
+ * the untyped probe (dbg_probe.h) answer to serve its bytes raw (a diagnostic run that lists every untyped blob). */
 static void untyped(Res *entry,u32 dev)
 {
-    if (native_untyped_probe && native_untyped_probe(entry->fields,entry->lo)) return;
+    if (Dbg_UntypedProbe && Dbg_UntypedProbe(entry->fields,entry->lo)) return;
     fprintf(stderr,"boot-input: DMA of ROM 0x%08x reads blob %s (ROM 0x%08x-0x%08x), which has no byte-order layout: "
             "add a blob_layouts row or a byte_streams declaration to the manifest\n",dev,entry->fields,entry->lo,
             entry->hi);
@@ -793,8 +793,8 @@ static int fixup(u32 dev,u8 *destination,u32 bytes,const Prior *prior)
                 if (position>=start && next<=finish) memcpy(host,entry->header+at,width);
                 else {
                     cut_bytes(host,width,lo-position,hi-position,entry->header+at,destination,start-dev,finish-dev,prior);
-                    if (native_pi_cut_probe)
-                        native_pi_cut_probe("rnc",(u32)position,width,(u32)(lo-position),(u32)(hi-position),dev,
+                    if (Dbg_PiCutProbe)
+                        Dbg_PiCutProbe("rnc",(u32)position,width,(u32)(lo-position),(u32)(hi-position),dev,
                                           (u32)(uintptr_t)host);
                 }
             }
@@ -803,8 +803,8 @@ static int fixup(u32 dev,u8 *destination,u32 bytes,const Prior *prior)
         if (entry->kind==N64C_RES_IMAGE) {
             /* a native data image has no field map: a DMA edge off a word boundary would cut a field unmirrored.
              * The guest's image DMAs (pager pages, boot loads) are word-aligned; the diagnostic names any that is not */
-            if (native_pi_cut_probe && (((start-entry->lo)&3) || ((finish-entry->lo)&3)))
-                native_pi_cut_probe("image",entry->lo,0,(u32)(start-entry->lo),(u32)(finish-entry->lo),dev,
+            if (Dbg_PiCutProbe && (((start-entry->lo)&3) || ((finish-entry->lo)&3)))
+                Dbg_PiCutProbe("image",entry->lo,0,(u32)(start-entry->lo),(u32)(finish-entry->lo),dev,
                                   (u32)(uintptr_t)destination);
             memcpy(destination+(size_t)(start-dev),entry->image+(size_t)(start-entry->lo),(size_t)(finish-start));
             continue;
@@ -968,18 +968,18 @@ int Pack_SeedWindow(void *destination,u32 bytes)
  * covers. Those bytes reach the game big-endian; the first reader decides whether that is right (texels, ADPCM). */
 static void layout_misses(u32 dev,const void *ram,u32 bytes)
 {
-    if (!native_diag_layout || !bytes) return;
+    if (!Dbg_DiagLayout || !bytes) return;
     const uint64_t end=(uint64_t)dev+bytes;
     for (uint64_t cursor=dev;cursor<end;) {
         const Res *next=NULL;
         for (size_t i=0;i<n_res;i++)
             if (res[i].hi>cursor && res[i].lo<end && (!next || res[i].lo<next->lo)) next=&res[i];
         if (!next) {
-            native_diag_layout("dma",(u32)cursor,(u32)(end-cursor),(const u8 *)ram+(cursor-dev));
+            Dbg_DiagLayout("dma",(u32)cursor,(u32)(end-cursor),(const u8 *)ram+(cursor-dev));
             return;
         }
         if (next->lo>cursor)
-            native_diag_layout("dma",(u32)cursor,(u32)(next->lo-cursor),(const u8 *)ram+(cursor-dev));
+            Dbg_DiagLayout("dma",(u32)cursor,(u32)(next->lo-cursor),(const u8 *)ram+(cursor-dev));
         if (next->hi>cursor) cursor=next->hi;
     }
 }
@@ -1002,7 +1002,7 @@ static void unfacted_stream(u32 dev,const void *ram,u32 bytes)
         if (res[i].lo<=dev && dev<res[i].hi) return;
     char subject[48];
     snprintf(subject,sizeof subject,"unfacted-rnc-0x%08x",dev);
-    if (native_diag_stop && native_diag_stop(subject,1)) return; /* run-on: served raw */
+    if (Dbg_DiagStop && Dbg_DiagStop(subject,1)) return; /* run-on: served raw */
     Pack_StopUnfactedStream(dev,b[3]);
 }
 /* A DMA the guest starts (osPiStartDma, osPiRawStartDma, the PI registers): the read, then the run-on check. */
@@ -1372,7 +1372,7 @@ static void stop_unpacked_layout(const Res *stream,s32 unpacked_size)
 {
     char subject[48];
     snprintf(subject,sizeof subject,"rnc-layout-0x%08x",stream->lo);
-    if (native_diag_stop && native_diag_stop(subject,1)) return; /* run-on: the bytes stay as unpacked */
+    if (Dbg_DiagStop && Dbg_DiagStop(subject,1)) return; /* run-on: the bytes stay as unpacked */
     fprintf(stderr,"boot-input: unpacked layout of the RNC stream at ROM 0x%08x does not fit its %d bytes\n",
             stream->lo,(int)unpacked_size);
     fflush(stderr);
@@ -1387,7 +1387,7 @@ static const Res *unpacked_fact(u32 rom,s32 unpacked_size)
     if (!stream) {
         char subject[48];
         snprintf(subject,sizeof subject,"rnc-unpack-0x%08x",rom);
-        if (native_diag_stop && native_diag_stop(subject,1)) return NULL; /* run-on: the bytes stay as unpacked */
+        if (Dbg_DiagStop && Dbg_DiagStop(subject,1)) return NULL; /* run-on: the bytes stay as unpacked */
         if (rom==NO_ORIGIN)
             fprintf(stderr,"boot-input: an RNC stream is unpacked from bytes no cartridge DMA wrote (so no blob fact "
                     "can name it): unpack only streams read from the cartridge\n");

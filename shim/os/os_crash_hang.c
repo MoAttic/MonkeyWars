@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The crash handler's hang watchdog seconds in the debug flavour (n64c_host.h), linked in place of os_crash_hang_off.c. */
-#include "../../code/debug/native_debug_switches.h"
+#include "../../code/debug/dbg_switches.h"
 #include "n64c_host.h"
 #include <stdbool.h>
 #include <stdlib.h>

@@ -7,7 +7,7 @@
 #define N64C_OPT_HOST_PTRS 1
 #include "ui/ui_options.c"
 #include "render/native_bind_caps.h"
-#include "input/native_look_host.h"
+#include "input/in_look_host.h"
 #include "gfx/n64c_world_scale.h"
 /* Use the engine's archive writer behind the mock accessory host. */
 #include "qcommon/com_cvar.c"
@@ -832,25 +832,25 @@ unsigned UI_BindingTake(MwuiOptions *now)
             controls.answer = N64C_ASK_REFUSED;
         } else {
             if (edit->kind == N64C_CONTROL_TUNE) {
-                check(native_binds_tuning_set(&controls.current, edit->action, edit->slot), "mock accepts valid tuning");
+                check(IN_BindsTuningSet(&controls.current, edit->action, edit->slot), "mock accepts valid tuning");
             } else if (edit->scheme[0]) {
                 if (!strcmp(edit->scheme, "kbm")) {
                     if (edit->kind == CONTROL_RESET) {
-                        native_binds_kbm_reset(&controls.current);
+                        IN_BindsKbmReset(&controls.current);
                     } else {
-                        controls.current.device_override[0] |= 1u << native_bind_slot_device(edit->slot);
+                        controls.current.device_override[0] |= 1u << IN_BindSlotDevice(edit->slot);
                         if (edit->kind == CONTROL_BIND && edit->has_replace && edit->replace_slot >= 0 &&
                             edit->replace_slot < NATIVE_SLOT_COUNT && edit->replace_slot != edit->slot) {
-                            controls.current.device_override[0] |= 1u << native_bind_slot_device(edit->replace_slot);
+                            controls.current.device_override[0] |= 1u << IN_BindSlotDevice(edit->replace_slot);
                             controls.current.player[0].slot[edit->action][edit->replace_slot] = (NativeBind){0};
                         }
                         controls.current.player[0].slot[edit->action][edit->slot] = edit->bind;
                     }
                 } else if (edit->kind == CONTROL_RESET) {
-                    (void)native_binds_pad_reset(&controls.current, edit->scheme);
+                    (void)IN_BindsPadReset(&controls.current, edit->scheme);
                 } else {
                     const int first = NATIVE_DEV_GAMEPAD * NATIVE_SLOTS_PER_DEVICE;
-                    (void)native_binds_pad_set(&controls.current, edit->scheme, edit->player, edit->action,
+                    (void)IN_BindsPadSet(&controls.current, edit->scheme, edit->player, edit->action,
                                              edit->slot - first, edit->bind);
                 }
             } else if (edit->kind == CONTROL_RESET) {
@@ -3203,7 +3203,7 @@ static void binding_pad_cell_tests(int page)
           "Pad X clears the focused Secondary pad slot");
     (void)UI_MenuTake(&now);
     frame();
-    const NativePadScheme *scheme = native_binds_pad_find(&controls.current, "pad:p2:1");
+    const NativePadScheme *scheme = IN_BindsPadFind(&controls.current, "pad:p2:1");
     check(scheme && scheme->map.slot[action][1].kind == NATIVE_BIND_NONE, "the cleared pad slot reads NONE");
 
     host_focus(first);
@@ -3221,7 +3221,7 @@ static void binding_pad_cell_tests(int page)
           "the pad countdown clears its slot at zero");
     (void)UI_MenuTake(&now);
     frame();
-    scheme = native_binds_pad_find(&controls.current, "pad:p2:1");
+    scheme = IN_BindsPadFind(&controls.current, "pad:p2:1");
     check(scheme && scheme->map.slot[action][0].kind == NATIVE_BIND_NONE && !s_bindings.asking,
           "the expired pad cell reads NONE");
 }
@@ -3242,7 +3242,7 @@ static void binding_single_device_tests(void)
         char message[128];
         controls.current = controls.defaults;
         selected_player = pad ? 1 : 0;
-        native_look_scheme(selected_player, BIND_PC);
+        IN_LookScheme(selected_player, BIND_PC);
         stack_is(2, OPT_PAGE_CONTROL_SETTINGS, page, 0, 0);
         open_page(page);
         UI_PointerPadInput();
@@ -3316,8 +3316,8 @@ static void binding_single_device_tests(void)
     UI_PointerPadInput();
     selected_player = 0;
     controls.current = controls.defaults;
-    native_look_scheme(0, BIND_NORMAL);
-    native_look_scheme(1, BIND_NORMAL);
+    IN_LookScheme(0, BIND_NORMAL);
+    IN_LookScheme(1, BIND_NORMAL);
 }
 
 static void binding_tests(void)
@@ -3329,16 +3329,16 @@ static void binding_tests(void)
     MwuiOptions now;
     controls.devices = (1u << NATIVE_DEV_COUNT) - 1;
     memset(&controls.defaults, 0, sizeof controls.defaults);
-    native_binds_defaults(&controls.defaults);
+    IN_BindsDefaults(&controls.defaults);
     controls.defaults.device_override[0] = (1u << NATIVE_DEV_KEYBOARD) | (1u << NATIVE_DEV_MOUSE);
     controls.defaults.player[0].slot[NATIVE_ACT_STICK_UP][0] = (NativeBind){NATIVE_BIND_KEY, 0, 1};
     controls.defaults.player[0].slot[NATIVE_ACT_STICK_UP][1] = (NativeBind){0};
     controls.defaults.player[0].slot[NATIVE_ACT_MENU_DOWN][4] = (NativeBind){NATIVE_BIND_MOUSE_BUTTON, 0, 5};
-    (void)native_binds_pad_set(&controls.defaults, "pad:p2:1", 1, NATIVE_ACT_CUP, 0, (NativeBind){0});
-    (void)native_binds_pad_set(&controls.defaults, "pad:p2:1", 1, NATIVE_ACT_LOOK_UP, 0, (NativeBind){0});
-    (void)native_binds_pad_set(&controls.defaults, "pad:p2:1", 1, NATIVE_ACT_STICK_UP, 0,
+    (void)IN_BindsPadSet(&controls.defaults, "pad:p2:1", 1, NATIVE_ACT_CUP, 0, (NativeBind){0});
+    (void)IN_BindsPadSet(&controls.defaults, "pad:p2:1", 1, NATIVE_ACT_LOOK_UP, 0, (NativeBind){0});
+    (void)IN_BindsPadSet(&controls.defaults, "pad:p2:1", 1, NATIVE_ACT_STICK_UP, 0,
                              (NativeBind){NATIVE_BIND_PAD_AXIS, -1, 3});
-    (void)native_binds_pad_set(&controls.defaults, "pad:p2:1", 1, NATIVE_ACT_STICK_UP, 1, (NativeBind){0});
+    (void)IN_BindsPadSet(&controls.defaults, "pad:p2:1", 1, NATIVE_ACT_STICK_UP, 1, (NativeBind){0});
     controls.current = controls.defaults;
 
     /* Unplugged player skipping: only PLAYER 1 plugged in ignores Left/Right on PLAYER 1. */
@@ -3394,7 +3394,7 @@ static void binding_tests(void)
     assign_host.view.row[1].player = 2;
     selected_player = 1;
     for (int layout = BIND_NORMAL; layout <= BIND_PC; ++layout) {
-        native_look_scheme(1, layout);
+        IN_LookScheme(1, layout);
         stack_is(2, OPT_PAGE_CONTROL_SETTINGS, page, 0, 0);
         open_page(page);
         OptLive *bl = host_live_of(page);
@@ -3443,7 +3443,7 @@ static void binding_tests(void)
 
     /* Switch to PLAYER 1 (kbm) and verify unified KBM columns, conflicts, capture, clear, and reset. */
     selected_player = 0;
-    native_look_scheme(0, BIND_PC);
+    IN_LookScheme(0, BIND_PC);
     stack_is(2, OPT_PAGE_CONTROL_SETTINGS, page, 0, 0);
     open_page(page);
     OptLive *bl = host_live_of(page);
@@ -3537,7 +3537,7 @@ static void binding_tests(void)
     stack_is(2, OPT_PAGE_CONTROL_SETTINGS, page, 0, 0);
     (void)UI_MenuTake(&now);
     frame();
-    const NativePadScheme *p2_after = native_binds_pad_find(&controls.current, "pad:p2:1");
+    const NativePadScheme *p2_after = IN_BindsPadFind(&controls.current, "pad:p2:1");
     check(p2_after && p2_after->map.slot[NATIVE_ACT_STICK_UP][0].code == 3,
           "resetting kbm leaves pad:p2:1 untouched");
 
@@ -3561,8 +3561,8 @@ static void binding_tests(void)
     (void)UI_MenuTake(&now);
     frame();
     NativePadMap pad_defaults;
-    native_binds_pad_defaults(&pad_defaults);
-    p2_after = native_binds_pad_find(&controls.current, "pad:p2:1");
+    IN_BindsPadDefaults(&pad_defaults);
+    p2_after = IN_BindsPadFind(&controls.current, "pad:p2:1");
     check(p2_after && p2_after->map.slot[NATIVE_ACT_STICK_UP][0].code == pad_defaults.slot[NATIVE_ACT_STICK_UP][0].code &&
               p2_after->map.slot[NATIVE_ACT_DLEFT][0].kind == NATIVE_BIND_PAD_BUTTON &&
               p2_after->map.slot[NATIVE_ACT_DLEFT][0].code == 2 /* SDL_GAMEPAD_BUTTON_WEST */ &&
@@ -3582,8 +3582,8 @@ static void binding_tests(void)
     close_page(page);
     check(!controls.view && blocks == 0, "closing releases the page and shortcuts");
     selected_player = 0;
-    native_look_scheme(0, BIND_NORMAL);
-    native_look_scheme(1, BIND_NORMAL);
+    IN_LookScheme(0, BIND_NORMAL);
+    IN_LookScheme(1, BIND_NORMAL);
 }
 
 /* Whether a host page's scene shows the row with this id now, under the tab it is on. */
@@ -4806,13 +4806,13 @@ static void assign_contiguous_tests(void)
             const int want = player == 1 || (plugged & (1u << (player - 2))) != 0;
             snprintf(what, sizeof what, "P1..P4 plugged mask %u%u%u%u: PLAYER %d %s", plugged & 1, (plugged >> 1) & 1,
                      (plugged >> 2) & 1, (plugged >> 3) & 1, player, want ? "can be chosen" : "cannot be chosen");
-            check(native_assign_player_selectable(plugged, player) == want, what);
+            check(IN_AssignPlayerSelectable(plugged, player) == want, what);
             snprintf(what, sizeof what, "P1..P4 plugged mask %u%u%u%u: PLUGGED IN of PLAYER %d %s", plugged & 1,
                      (plugged >> 1) & 1, (plugged >> 2) & 1, (plugged >> 3) & 1, player,
                      player != 1 && want ? "turns" : "is fixed");
-            check(native_assign_player_toggleable(plugged, player) == (player != 1 && want), what);
+            check(IN_AssignPlayerToggleable(plugged, player) == (player != 1 && want), what);
         }
-        check(!native_assign_player_selectable(plugged, 0) && !native_assign_player_selectable(plugged, 5),
+        check(!IN_AssignPlayerSelectable(plugged, 0) && !IN_AssignPlayerSelectable(plugged, 5),
               "no player outside 1 to 4 can be chosen");
     }
 
@@ -4849,12 +4849,12 @@ static void assign_contiguous_tests(void)
                 const int toggle_works = !((disabled(plug - OPT_ROW_ID) ? NODE_DISABLED : 0));
                 snprintf(what, sizeof what, "P2..P4 plugged %u%u%u: PLUGGED IN of PLAYER %d works as the rule says",
                          higher & 1, (higher >> 1) & 1, (higher >> 2) & 1, shown);
-                check(toggle_works == native_assign_player_toggleable(plugged, shown), what);
+                check(toggle_works == IN_AssignPlayerToggleable(plugged, shown), what);
             }
         }
         unsigned allowed = 0;
         for (int player = 1; player <= 4; ++player)
-            if (native_assign_player_selectable(plugged, player)) allowed |= 1u << (player - 1);
+            if (IN_AssignPlayerSelectable(plugged, player)) allowed |= 1u << (player - 1);
         snprintf(what, sizeof what, "P2..P4 plugged %u%u%u: the selector visits exactly the players allowed",
                  higher & 1, (higher >> 1) & 1, (higher >> 2) & 1);
         check(visited == allowed, what);

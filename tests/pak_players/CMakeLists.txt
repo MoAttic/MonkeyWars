@@ -18,7 +18,7 @@ set_source_files_properties(${game_sources} PROPERTIES
 set_source_files_properties(test_pak_players.c PROPERTIES
     COMPILE_OPTIONS "-include;${root}/shim/boot/native.h")
 set(target test_pak_players)
-add_executable(${target} test_pak_players.c "${root}/code/input/native_pakfmt.c" ${game_sources})
+add_executable(${target} test_pak_players.c "${root}/code/input/in_pakfmt.c" ${game_sources})
 target_include_directories(${target} PRIVATE "${root}/shim" "${root}/code" "${root}/shim/boot")
 target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C F3DEX_GBI_2
     PAK_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")

@@ -4,8 +4,8 @@
  * later) is the message the game's next poll waits for. A query is the status command's write and read. Times are Count
  * ticks (46.875 MHz): 64 us = 3000, 576 us = 27000, from T0, the end of the host's first query. */
 #include "../core/n64c_internal.h"
-#include "../../code/input/native_cont.h"
-#include "../../code/input/native_si.h"
+#include "../../code/input/in_cont.h"
+#include "../../code/input/in_si.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -49,14 +49,14 @@ static void poll_entry(void *arg)
         done_at[i] = osGetTime();
     }
 }
-/* native_cont_bus_reset: the reset (0xFF) is written and read, the caller waiting out both; the next read writes its request again */
+/* IN_ContBusReset: the reset (0xFF) is written and read, the caller waiting out both; the next read writes its request again */
 static void reset_entry(void *arg)
 {
     (void)arg;
     OSContStatus st[MAXCONTROLLERS];
     OSMesg m;
     reset_call = osGetTime();
-    CHECK(native_cont_rescan(&q, st) == 0 && q.validCount == 0);
+    CHECK(IN_ContRescan(&q, st) == 0 && q.validCount == 0);
     reset_ret = osGetTime();
     read_call = osGetTime();
     CHECK(n64c_cont_start_read_data(&q) == 0);
@@ -68,7 +68,7 @@ int main(void)
     n64c_init(&cfg);
     osCreateMesgQueue(&q, slot, 1);
     osSetEventMesg(OS_EVENT_SI, &q, (OSMesg){.data32 = 1});
-    native_cont_set_input(pad_source, NULL);
+    IN_ContSetInput(pad_source, NULL);
     /* names q the controller reply queue: the write is waited out, the call returns with the read on the bus */
     CHECK(n64c_cont_start_query(&q) == 0 && osGetTime() == WRITE && q.validCount == 0);
     n64c_clock_advance_to(WRITE + READ);

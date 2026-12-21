@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "button_icons.h"
-#include "input/native_binds.h"
+#include "input/in_binds.h"
 #include "steel_caps.h"
 #include <stdatomic.h>
 #include <string.h>

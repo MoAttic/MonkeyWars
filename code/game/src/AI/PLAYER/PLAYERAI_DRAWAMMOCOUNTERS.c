@@ -9,7 +9,7 @@
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "PORT/HUD_ANCHOR.H"
-#include "debug/native_probe.h"
+#include "debug/dbg_probe.h"
 
 void Playerai_DrawAmmoCounters(PowerHudPlayer *player, Shared_HudView *view) {
     f32 sx,sy,numberScale,offset,halfWidth,x,y;

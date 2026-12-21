@@ -41,9 +41,9 @@ menu_hack code/game/src/MENU/ITEMS/PLAYER/PLAYER_DRAWPULSINGMENUSPRITE.c '"PRESS
 menu_hack code/game/src/UI/SMOS/CONTROLLER/math_controller_events.c 'CONTROLLER_PAK_SCREEN' G16
 menu_hack code/game/src/FRONTEND/WIDGET/WIDGET_DRAWTEXTWIDGET.c 'memcmp(text, "BUTTON"' N8
 menu_hack code/game/src/FRONTEND/MENU_CHOICE/FRONTEND_DISPATCHPLAYMODEEVENT.c 'TAIL_TICKS' N9
-menu_hack code/input/native_binds.c 'int s = 4;' I8
-menu_hack code/input/native_padproc.h 'percent == 24' I14
-menu_hack code/input/native_padproc.h 'percent == 50' I14
+menu_hack code/input/in_binds.c 'int s = 4;' I8
+menu_hack code/input/in_padproc.h 'percent == 24' I14
+menu_hack code/input/in_padproc.h 'percent == 50' I14
 
 # R21: HUD owns movie frame rate.
 grep -Fq 'hud_frame_rate_for' "$ROOT/code/ui/ui_frontend.c" ||
@@ -85,9 +85,9 @@ i9_hooks() { # header, source, hook name prefix: every hook the header declares 
         grep -Eq "${h}\(" "$2" || bad "I9: $(basename "$2") missing $h"
     done
 }
-i9_hooks "$ROOT/code/input/native_input_edition.h" "$ROOT/code/input/native_input_native.c" native_input_ed_
+i9_hooks "$ROOT/code/input/in_edition.h" "$ROOT/code/input/in_native.c" IN_Ed
 i9_hooks "$ROOT/code/ui/ui_edition.h" "$ROOT/code/ui/ui_frontend.c" UI_Edition
-[ -f "$ROOT/code/input/native_input_native.c" ] || bad "I9: missing code/input/native_input_native.c"
+[ -f "$ROOT/code/input/in_native.c" ] || bad "I9: missing code/input/in_native.c"
 [ -f "$ROOT/code/ui/ui_frontend.c" ] || bad "I9: missing code/ui/ui_frontend.c"
 
 # B10: single frame pacing in shim/boot/frame.c (and no per-tick GL context unbind ping-pong).

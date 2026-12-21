@@ -661,7 +661,7 @@ function(rage_game target install)
     if(NOT "RUNNER" IN_LIST ARGN AND NOT install STREQUAL "rage_install_test")
         rage_release_lto(${target})
     endif()
-    # The frame loop's test rig and the function replay of the debug flavour (native_debug.h), or their empty stand-ins. The
+    # The frame loop's test rig and the function replay of the debug flavour (dbg_public.h), or their empty stand-ins. The
     # runner variant's rig is the scenario runner itself (code/sys/n64/runner/runner.h), with no function replay.
     if("RUNNER" IN_LIST ARGN)
         set(runner_dir "${PROJECT_SOURCE_DIR}/code/sys/n64/runner")

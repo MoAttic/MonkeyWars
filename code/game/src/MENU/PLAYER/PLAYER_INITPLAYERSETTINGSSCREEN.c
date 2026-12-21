@@ -8,7 +8,7 @@
 #include "MENU/PLAYER_INITPLAYERSETTINGSSCREEN.H"
 #include "COMMON/WIDGETRECAT1A.H"
 #include "PORT/CONTROL_SCHEME.H"
-#include "input/native_look.h"
+#include "input/in_look.h"
 static char s_classicControlLabel[] = "CLASSIC";
 static char s_arcadeControlLabel[] = "ARCADE";
 static char s_pcControlLabel[] = "MODERN";

@@ -29,10 +29,10 @@
 #include "sys/n64/mods.h"
 #include "sys/n64/native_json.h"
 #include <ctype.h>
-#include "input/native_control_labels.h"
-#include "input/native_assign.h"
+#include "input/in_control_labels.h"
+#include "input/in_assign.h"
 #include "ui/steel_caps.h"
-#include "input/native_look_host.h"
+#include "input/in_look_host.h"
 #include "../game/include/PORT/UI_OPTIONS.H"
 #include <stddef.h>
 #include <stdio.h>
@@ -1794,13 +1794,13 @@ static void bindings_draw_host(OptLive *live)
     NativePadMap pad_map;
     memset(&effective, 0, sizeof effective);
     if (is_pad) {
-        native_binds_compose_pad(&s_bindings.binds, s_bindings.pad_id, s_bindings.player, s_bindings.layout, &effective);
+        IN_BindsComposePad(&s_bindings.binds, s_bindings.pad_id, s_bindings.player, s_bindings.layout, &effective);
         binding_hide_inactive(&effective, s_bindings.layout);
         for (int a = 0; a < NATIVE_ALL_ACT_COUNT; ++a)
             for (int sl = 0; sl < NATIVE_SLOTS_PER_DEVICE; ++sl)
                 pad_map.slot[a][sl] = effective.slot[a][pad_primary + sl];
     } else if (s_bindings.has_kbm) {
-        native_binds_player_effective(&s_bindings.binds, 0, s_bindings.layout, &effective);
+        IN_BindsPlayerEffective(&s_bindings.binds, 0, s_bindings.layout, &effective);
         binding_hide_inactive(&effective, s_bindings.layout);
     }
     bindings_countdown_text(s_bindings.countdown);
@@ -1821,8 +1821,8 @@ static void bindings_draw_host(OptLive *live)
             char raw[32];
             bindings_label(bind, raw);
             const int conflict = is_pad
-                ? native_binds_pad_conflict(&pad_map, action, col, NULL)
-                : native_binds_kbm_conflict(&effective, action, slot, NULL);
+                ? IN_BindsPadConflict(&pad_map, action, col, NULL)
+                : IN_BindsKbmConflict(&effective, action, slot, NULL);
             char *label = s_bindings.labels[i][col];
             if (conflict) snprintf(label, 32, "! %.29s", raw);
             else snprintf(label, 32, "%.31s", raw);
@@ -1860,13 +1860,13 @@ static void bindings_draw(OptLive *live)
     NativePadMap pad_map;
     memset(&effective, 0, sizeof effective);
     if (is_pad) {
-        native_binds_compose_pad(&s_bindings.binds, s_bindings.pad_id, s_bindings.player, s_bindings.layout, &effective);
+        IN_BindsComposePad(&s_bindings.binds, s_bindings.pad_id, s_bindings.player, s_bindings.layout, &effective);
         binding_hide_inactive(&effective, s_bindings.layout);
         for (int a = 0; a < NATIVE_ALL_ACT_COUNT; ++a)
             for (int s = 0; s < NATIVE_SLOTS_PER_DEVICE; ++s)
                 pad_map.slot[a][s] = effective.slot[a][pad_primary + s];
     } else if (s_bindings.has_kbm) {
-        native_binds_player_effective(&s_bindings.binds, 0, s_bindings.layout, &effective);
+        IN_BindsPlayerEffective(&s_bindings.binds, 0, s_bindings.layout, &effective);
         binding_hide_inactive(&effective, s_bindings.layout);
     }
 
@@ -1910,8 +1910,8 @@ static void bindings_draw(OptLive *live)
             char raw[32];
             bindings_label(bind, raw);
             const int conflict = is_pad
-                ? native_binds_pad_conflict(&pad_map, action, col, NULL)
-                : native_binds_kbm_conflict(&effective, action, slot, NULL);
+                ? IN_BindsPadConflict(&pad_map, action, col, NULL)
+                : IN_BindsKbmConflict(&effective, action, slot, NULL);
             char *label = s_bindings.labels[i][col];
             if (conflict) snprintf(label, 32, "! %.29s", raw);
             else snprintf(label, 32, "%.31s", raw);
@@ -1981,7 +1981,7 @@ static void bindings_draw(OptLive *live)
         bindings_cell(caption_of(name_row), binding_action_label(s_bindings.layout, action), act_x, act_w);
         for (int col = 0; col < NATIVE_SLOTS_PER_DEVICE; ++col) {
             const int slot = s_bindings.cell_slot[i][col];
-            const int device = native_bind_slot_device(slot);
+            const int device = IN_BindSlotDevice(slot);
             const int enabled = (s_bindings.devices & (1u << device)) != 0;
             OptText *cell = bindings_text(live, col == 0 ? OPT_VALUE_ID + BIND_FIRST + i : BIND_SECOND_ID + i);
             cell->node.alpha = enabled && col == focused_col ? 255 : 180;
@@ -2082,7 +2082,7 @@ static void bindings_create(OptLive *live)
     s_bindings.hover_row = s_bindings.hover_col = -1;
     s_bindings.player = bindings_first_plugged_player(UI_ControlOptions_SelectedPlayer());
     UI_ControlOptions_SetSelectedPlayer(s_bindings.player);
-    s_bindings.layout = native_look_current_scheme(s_bindings.player);
+    s_bindings.layout = IN_LookCurrentScheme(s_bindings.player);
     s_bindings.devices = In_NativeBindingMenuNow(&s_bindings.binds);
     bindings_sync_player_devices();
     In_NativeBindingMenuView(true);
@@ -2104,7 +2104,7 @@ static void bindings_player_changed(OptLive *live, int player)
     s_bindings.slot = 0;
     s_bindings.hover_row = s_bindings.hover_col = -1;
     UI_ControlOptions_SetSelectedPlayer(player);
-    s_bindings.layout = native_look_current_scheme(s_bindings.player);
+    s_bindings.layout = IN_LookCurrentScheme(s_bindings.player);
     bindings_sync_player_devices();
     In_NativeControlPulse(s_bindings.player + 1);
     bindings_error("");
@@ -2205,9 +2205,9 @@ static int bindings_capture_target_slot(const NativeBind *bind, int *out_has_rep
                             ? NATIVE_DEV_MOUSE
                             : NATIVE_DEV_KEYBOARD;
     const int old_slot = s_bindings.capture_slot;
-    if (native_bind_slot_device(old_slot) == new_dev) return old_slot;
+    if (IN_BindSlotDevice(old_slot) == new_dev) return old_slot;
     NativePlayerBinds effective;
-    native_binds_player_effective(&s_bindings.binds, 0, s_bindings.layout, &effective);
+    IN_BindsPlayerEffective(&s_bindings.binds, 0, s_bindings.layout, &effective);
     const int first = new_dev * NATIVE_SLOTS_PER_DEVICE;
     int chosen = -1;
     for (int s = first; s < first + NATIVE_SLOTS_PER_DEVICE; ++s) {
@@ -2256,7 +2256,7 @@ static void bindings_frame(OptLive *live)
         s_bindings.player = bindings_first_plugged_player(s_bindings.player);
         s_bindings.slot = 0;
         UI_ControlOptions_SetSelectedPlayer(s_bindings.player);
-        s_bindings.layout = native_look_current_scheme(s_bindings.player);
+        s_bindings.layout = IN_LookCurrentScheme(s_bindings.player);
         bindings_sync_player_devices();
         bindings_category();
         bindings_tab(live);

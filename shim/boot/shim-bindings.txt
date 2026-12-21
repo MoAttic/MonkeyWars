@@ -27,10 +27,10 @@ func_802B74B0_de n64c_cont_start_query sdk/libultra/os/contquery.CPP:12-26 statu
 func_802B7538_de n64c_cont_get_query sdk/libultra/os/contquery.CPP:29-32 unpacks the reply block into the caller's status array
 func_802B7560_de n64c_cont_start_read_data sdk/libultra/os/controller.CPP:11-26 read-buttons command (1) for every channel, one SI write, one read; caller's queue gets the completion
 func_802B75F4_de n64c_cont_get_read_data sdk/libultra/os/controller.CPP:17-31 per channel button, stick_x, stick_y or the error nibble from the reply block
-func_802B7740_de native_cont_rescan sdk/libultra/os/controller.CPP:66-90 controller reset command (0xFF) on every channel then the status poll into the caller's array; RENDER/80263760_5.CPP:308 case 3
+func_802B7740_de IN_ContRescan sdk/libultra/os/controller.CPP:66-90 controller reset command (0xFF) on every channel then the status poll into the caller's array; RENDER/80263760_5.CPP:308 case 3
 func_802B7880_de n64c_cont_init sdk/libultra/os/controller.CPP:19-45 one-time init guard, 4 channels, status poll, bitpattern; OVLGAME/8044BAC0.CPP:44
-Control_StopMotorEuX native_motor_stop sdk/libultra/os/control_updatecontrollerrumble_data.CPP:15-50 rumble-pak packet from the all-zero buffer checked against its CRC, (handle with queue +4, channel +8); returns 5 when the motor never initialised
-Control_StartMotorEuX native_motor_start sdk/libultra/os/control_updatecontrollerrumble_data.CPP:52-90 same exchange from the all-ones buffer
+Control_StopMotorEuX IN_MotorStop sdk/libultra/os/control_updatecontrollerrumble_data.CPP:15-50 rumble-pak packet from the all-zero buffer checked against its CRC, (handle with queue +4, channel +8); returns 5 when the motor never initialised
+Control_StartMotorEuX IN_MotorStart sdk/libultra/os/control_updatecontrollerrumble_data.CPP:52-90 same exchange from the all-ones buffer
 __osSiGetAccess __osSiGetAccess sdk/libultra/os/siaccess/siaccess.CPP one-slot queue created on first use, then a blocking receive; every SI exchange in OS_2 and PFS brackets with it
 __osSiRelAccess __osSiRelAccess sdk/libultra/os/siaccess.CPP non-blocking send of the token back to the SI access queue
 osPfsInitPak osPfsInitPak src/MENU/PAK/NOTE/NOTE_CREATEANDWRITENOTE.c:116 (queue, handle, channel) result 0 or a PFS error; sdk/libultra/pfs/ospfschecker.CPP:34
@@ -41,7 +41,7 @@ Pfs_ReadWriteFile IN_PakReadWriteFilesrc/MENU/PAK/NOTE/NOTE_CREATEANDWRITENOTE.c
 osPfsDeleteFile IN_PakDeleteFile src/MENU/PAK/NOTE/NOTE_CREATEANDWRITENOTE.c:205 (handle, company, game code, name, ext) removes the note after a failed write
 osPfsAllocateFile osPfsAllocateFile src/MENU/PAK/NOTE/NOTE_CREATEANDWRITENOTE.c:197 (handle, company, game code, name, ext, size, file index out)
 osPfsFindFile IN_PakFindFile sdk/libultra/pfs/ospfsrepairid/ospfsrepairid.CPP:104 (handle, company, game code, name, ext, file index out) directory scan
-osPfsRepairId native_pfs_check_id src/MENU/PAK/NOTE/NOTE_READNOTEDATA.c:178 reads page 1, verifies/repairs the id block and loads the layout into the handle; sdk/libultra/pfs/ospfsrepairid/ospfsrepairid.CPP:28
+osPfsRepairId IN_PfsCheckId src/MENU/PAK/NOTE/NOTE_READNOTEDATA.c:178 reads page 1, verifies/repairs the id block and loads the layout into the handle; sdk/libultra/pfs/ospfsrepairid/ospfsrepairid.CPP:28
 Math_Cosf n64c_cosf src/sdk/lib_802BB630/802BB630.CPP:22-60 cos of a float, zero beyond 2^28; called as cot = cos/sin in 802BBEC0.CPP:48,100
 Gu_Sinf n64c_sinf src/sdk/lib_802BB630/802BC200.CPP:13-50 sin of a float, zero beyond 2^28; divisor of the cotangent in 802BBEC0.CPP:48,100
 Gu_Sqrtf n64c_sqrtf src/sdk/lib_802BB630/802BC380.CPP:4-6 returns the square root of its argument; normalises the axes in 802BB740.CPP:19-33

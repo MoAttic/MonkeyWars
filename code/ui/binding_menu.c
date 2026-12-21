@@ -1,13 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "binding_menu.h"
-#include "input/native_input.h"
+#include "input/in_input.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "core/n64c_ranges.h"
-#include "input/native_control_labels.h"
+#include "input/in_control_labels.h"
 #include "ui/ui_menu.h"
-#include "input/native_look_host.h"
+#include "input/in_look_host.h"
 #include "sys/n64/native_controls.h"
 #include "sys/n64/com_config.h"
 #include <pthread.h>
@@ -20,8 +20,8 @@ static bool assign_load(void *context, NativeAssignStore *store);
 static bool assign_request(void *context, const NativeAssignStore *store, char *error, size_t capacity);
 static bool native_commit(const NativeBinds *candidate, char *error, size_t capacity)
 {
-    *native_input_binds() = *candidate;
-    return native_input_binds_commit(error, capacity);
+    *IN_Binds() = *candidate;
+    return IN_BindsCommit(error, capacity);
 }
 
 static In_BindingMenuNotifyFn change_hook_fn;
@@ -65,8 +65,8 @@ static void menu_field(int player, char name[COM_NAME])
 
 static bool pack_menu_bind(int slot, NativeBind bind, unsigned *value)
 {
-    const int device = native_bind_slot_device(slot);
-    if (!native_bind_fits(device, &bind)) return false;
+    const int device = IN_BindSlotDevice(slot);
+    if (!IN_BindFits(device, &bind)) return false;
     switch (bind.kind) {
     case NATIVE_BIND_NONE:
         *value = 0;
@@ -85,7 +85,7 @@ static bool pack_menu_bind(int slot, NativeBind bind, unsigned *value)
         *value = MENU_MOTION_CODE + (unsigned)bind.code * 2u + (bind.dir > 0);
         return true;
     case NATIVE_BIND_MOUSE_BUTTON:
-        if (!native_mouse_bind_supported(&bind)) return false;
+        if (!IN_MouseBindSupported(&bind)) return false;
         break;
     }
     *value = (unsigned)bind.code + 1u;
@@ -94,7 +94,7 @@ static bool pack_menu_bind(int slot, NativeBind bind, unsigned *value)
 
 static NativeBind unpack_menu_bind(int slot, unsigned value)
 {
-    const int device = native_bind_slot_device(slot);
+    const int device = IN_BindSlotDevice(slot);
     static const unsigned char button_kinds[] = {NATIVE_BIND_KEY, NATIVE_BIND_PAD_BUTTON, NATIVE_BIND_MOUSE_BUTTON};
     if (!value) return (NativeBind){0};
     if (device == NATIVE_DEV_GAMEPAD && value >= MENU_AXIS_CODE)
@@ -167,7 +167,7 @@ static bool schemes_to_store(const NativeBinds *binds, char *error, size_t capac
     N64cControlSettings store;
     NativeControls_Get(&store);
     for (int i = 0; i < store.pad_count; ++i)
-        if (!native_binds_pad_find(binds, store.pads[i].id)) store.pads[i].bindings[0] = 0;
+        if (!IN_BindsPadFind(binds, store.pads[i].id)) store.pads[i].bindings[0] = 0;
     for (int i = 0; i < binds->pad_count; ++i) {
         const NativePadScheme *scheme = &binds->pad[i];
         char text[N64C_CTL_BIND_MAX];
@@ -203,12 +203,12 @@ static void schemes_from_store(NativeBinds *binds)
         NativeBinds *work = malloc(sizeof *work);
         if (work) {
             memset(work, 0, sizeof *work);
-            native_binds_defaults(work);
+            IN_BindsDefaults(work);
             NativePadMap map;
             if (In_BindingsLegacyPadParse(work, store.pad_template)) {
                 /* The template has no version either: its edit is told once, by the migration of the store. */
-                native_binds_migrate_unversioned(work);
-                if (native_binds_legacy_pad(work, 0, &map)) {
+                IN_BindsMigrateUnversioned(work);
+                if (IN_BindsLegacyPad(work, 0, &map)) {
                     binds->pad_template = map;
                     binds->has_template = 1;
                 }
@@ -219,7 +219,7 @@ static void schemes_from_store(NativeBinds *binds)
     for (int i = 0; i < store.pad_count && binds->pad_count < NATIVE_BIND_PADS; ++i) {
         NativePadScheme *scheme = &binds->pad[binds->pad_count];
         if (!store.pads[i].bindings[0] || !In_BindingsPadParse(&scheme->map, store.pads[i].bindings)) continue;
-        if (native_binds_pad_is_previous_defaults(&scheme->map)) continue;
+        if (IN_BindsPadIsPreviousDefaults(&scheme->map)) continue;
         snprintf(scheme->id, sizeof scheme->id, "%s", store.pads[i].id);
         ++binds->pad_count;
     }
@@ -302,15 +302,15 @@ static bool edit(In_BindingMenu *menu, int player, int action, int slot, NativeB
         return false;
     if (!target(player, action, slot))
         return refuse(menu->error, sizeof(menu->error), "bindings: unsupported target");
-    if (native_action_is_menu(action)) {
+    if (IN_ActionIsMenu(action)) {
         NativeBinds candidate;
-        if (!In_BindingMenuLoad(menu, &candidate) || !native_binds_set(&candidate, player, action, slot, bind))
+        if (!In_BindingMenuLoad(menu, &candidate) || !IN_BindsSet(&candidate, player, action, slot, bind))
             return refuse(menu->error, sizeof(menu->error), "bindings: invalid menu control");
         if (menu == native_menu) return native_commit(&candidate, menu->error, sizeof(menu->error));
         return In_BindingMenuRequest(menu, &candidate, menu->error, sizeof(menu->error));
     }
     static const char *const devices[] = {"keyboard", "gamepad", "mouse"};
-    const char *device = devices[native_bind_slot_device(slot)];
+    const char *device = devices[IN_BindSlotDevice(slot)];
     char control[32] = "";
     if (bind.kind == NATIVE_BIND_KEY && bind.dir == 0)
         snprintf(control, sizeof(control), "key:%d", bind.code);
@@ -320,7 +320,7 @@ static bool edit(In_BindingMenu *menu, int player, int action, int slot, NativeB
         snprintf(control, sizeof(control), "axis:%d%c", bind.code, bind.dir > 0 ? '+' : '-');
     else if (bind.kind == NATIVE_BIND_MOUSE_BUTTON && bind.dir == 0)
         snprintf(control, sizeof(control), "mouse:%d", bind.code);
-    else if (bind.kind == NATIVE_BIND_MOUSE_LOOK && native_bind_fits(NATIVE_DEV_MOUSE, &bind))
+    else if (bind.kind == NATIVE_BIND_MOUSE_LOOK && IN_BindFits(NATIVE_DEV_MOUSE, &bind))
         snprintf(control, sizeof(control), "look:%c%c", bind.code ? 'y' : 'x', bind.dir > 0 ? '+' : '-');
     else if (bind.kind != NATIVE_BIND_NONE || bind.code != 0 || bind.dir != 0)
         return refuse(menu->error, sizeof(menu->error), "bindings: unsupported replacement");
@@ -343,10 +343,10 @@ static bool edit(In_BindingMenu *menu, int player, int action, int slot, NativeB
     }
     char command[COM_COMMAND_TEXT];
     snprintf(command, sizeof(command), "%s %d %s %s %d %s", control[0] ? "bind" : "unbind",
-             player + 1, device, native_action_name(action), slot % NATIVE_SLOTS_PER_DEVICE + 1, control);
+             player + 1, device, IN_ActionName(action), slot % NATIVE_SLOTS_PER_DEVICE + 1, control);
     bool accepted = Com_CommandAppend(&staged.commands, command) &&
                     Com_CommandExecute(&staged.commands, 1) == 1 &&
-                    native_bind_equal(&candidate.player[player].slot[action][slot], &bind);
+                    IN_BindEqual(&candidate.player[player].slot[action][slot], &bind);
     Com_CommandBufferFree(&staged.commands);
     if (!accepted)
         return refuse(menu->error, sizeof(menu->error), "bindings: command refused replacement");
@@ -358,7 +358,7 @@ bool In_BindingMenuCapture(In_BindingMenu *menu, int player, int action, int slo
         return false;
     if (!target(player, action, slot) || menu->capturing || menu->pending)
         return refuse(menu->error, sizeof(menu->error), "bindings: invalid or busy capture");
-    if (!native_input_capture_begin(native_bind_slot_device(slot)))
+    if (!IN_CaptureBegin(IN_BindSlotDevice(slot)))
         return refuse(menu->error, sizeof(menu->error), "bindings: capture unavailable");
     menu->player = player;
     menu->action = action;
@@ -370,7 +370,7 @@ bool In_BindingMenuCapture(In_BindingMenu *menu, int player, int action, int slo
 int In_BindingMenuPoll(In_BindingMenu *menu) {
     if (!active(menu) || !menu->capturing)
         return -1;
-    int result = native_input_capture_poll(&menu->replacement);
+    int result = IN_CapturePoll(&menu->replacement);
     if (result == 0)
         return 0;
     menu->capturing = false;
@@ -384,7 +384,7 @@ void In_BindingMenuCancel(In_BindingMenu *menu) {
         return;
     if (menu == native_menu) native_unwatch(menu);
     if (menu->capturing)
-        native_input_capture_cancel();
+        IN_CaptureCancel();
     menu->capturing = menu->pending = false;
     menu->error[0] = '\0';
 }
@@ -458,7 +458,7 @@ static bool SDLCALL editor_filter(void *context, SDL_Event *event)
     /* A right click is input for a keyboard and mouse cell. It ends only a gamepad cell's capture, which a mouse
      * button can never bind. */
     if (event->type == SDL_EVENT_MOUSE_BUTTON_DOWN && event->button.button == SDL_BUTTON_RIGHT && menu->capturing &&
-        native_bind_slot_device(menu->slot) == NATIVE_DEV_GAMEPAD) {
+        IN_BindSlotDevice(menu->slot) == NATIVE_DEV_GAMEPAD) {
         editor_cancel = true;
         return false;
     }
@@ -497,7 +497,7 @@ static void native_register(In_BindingMenu *menu)
     memset(&controls_menu, 0, sizeof controls_menu);
     In_NativeBindingMenuView(false);
     /* The assignment is kept in the controls store, so the callbacks hold no context. */
-    (void)native_input_assign_bind(NULL, assign_load, assign_request);
+    (void)IN_AssignBind(NULL, assign_load, assign_request);
 }
 
 unsigned In_NativeBindingMenuNow(NativeBinds *binds)
@@ -508,11 +508,11 @@ unsigned In_NativeBindingMenuNow(NativeBinds *binds)
     pthread_mutex_unlock(&native_lock);
     /* The guest can change the scheme before the next window tick. */
     for (int player = 0; player < NATIVE_PLAYERS; ++player) {
-        native_binds_player_effective(binds, player, native_look_current_scheme(player), &binds->player[player]);
+        IN_BindsPlayerEffective(binds, player, IN_LookCurrentScheme(player), &binds->player[player]);
         /* The page shows the scheme of the pad that plays this player, and the defaults when none does. */
-        const char *pad_id = native_input_port_pad_id(player);
+        const char *pad_id = IN_PortPadId(player);
         NativePadMap map;
-        native_binds_pad_map(binds, pad_id, player, &map);
+        IN_BindsPadMap(binds, pad_id, player, &map);
         for (int action = 0; action < NATIVE_ALL_ACT_COUNT; ++action)
             for (int slot = 0; slot < NATIVE_SLOTS_PER_DEVICE; ++slot)
                 binds->player[player].slot[action][NATIVE_DEV_GAMEPAD * NATIVE_SLOTS_PER_DEVICE + slot] = map.slot[action][slot];
@@ -524,7 +524,7 @@ bool In_NativeBindingMenuCapture(int player, int action, int slot)
 {
     pthread_mutex_lock(&native_lock);
     bool ok = target(player, action, slot) && native.capture == CAP_IDLE &&
-              (native.devices & (1u << native_bind_slot_device(slot)));
+              (native.devices & (1u << IN_BindSlotDevice(slot)));
     if (ok) {
         native.target = (ControlEdit){.player = player, .action = action, .slot = slot};
         native.capture = CAP_START;
@@ -600,7 +600,7 @@ int In_NativeBindingMenuAnswer(char *error, size_t capacity)
 
 void In_NativeBindingMenuLabel(const NativeBind *bind, char *label, size_t capacity)
 {
-    native_bind_label(bind, label, capacity);
+    IN_BindLabel(bind, label, capacity);
 }
 
 /* While raw capture is active the shim neutralizes the guest pad. Observe B
@@ -609,7 +609,7 @@ static bool SDLCALL native_capture_back(void *context, SDL_Event *event)
 {
     if (!SDL_IsMainThread()) return true;
     const In_BindingMenu *menu = context;
-    const NativeBinds *binds = native_input_binds();
+    const NativeBinds *binds = IN_Binds();
     NativeBind input;
     int pressed;
     switch (event->type) {
@@ -637,14 +637,14 @@ static bool SDLCALL native_capture_back(void *context, SDL_Event *event)
         return true;
     }
     if (!pressed) {
-        if (back_down && native_bind_equal(&input, &back_input)) back_down = 2;
+        if (back_down && IN_BindEqual(&input, &back_input)) back_down = 2;
         return true;
     }
     NativePlayerBinds composed = binds->player[menu->player];
-    native_binds_compose_pad(binds, native_input_port_pad_id(menu->player), menu->player, 0, &composed);
+    IN_BindsComposePad(binds, IN_PortPadId(menu->player), menu->player, 0, &composed);
     for (int slot = 0; slot < NATIVE_SLOT_COUNT; slot++) {
-        if (native_bind_slot_device(slot) != native_bind_slot_device(menu->slot) &&
-            native_bind_equal(&input, &composed.slot[NATIVE_ACT_MENU_BACK][slot])) {
+        if (IN_BindSlotDevice(slot) != IN_BindSlotDevice(menu->slot) &&
+            IN_BindEqual(&input, &composed.slot[NATIVE_ACT_MENU_BACK][slot])) {
             back_input = input;
             back_down = 1;
             break;
@@ -665,11 +665,11 @@ static bool native_capture_start(In_BindingMenu *menu, const ControlEdit *edit)
     if (!active(menu)) return false;
     if (!target(edit->player, edit->action, edit->slot) || menu->capturing || menu->pending)
         return refuse(menu->error, sizeof(menu->error), "bindings: invalid or busy capture");
-    const int dev = native_bind_slot_device(edit->slot);
+    const int dev = IN_BindSlotDevice(edit->slot);
     const int allow_motion = edit->action >= NATIVE_ACT_LOOK_UP && edit->action <= NATIVE_ACT_LOOK_RIGHT;
     const int started = dev == NATIVE_DEV_GAMEPAD
-                            ? native_input_capture_begin(NATIVE_DEV_GAMEPAD)
-                            : native_input_capture_begin_kbm(allow_motion);
+                            ? IN_CaptureBegin(NATIVE_DEV_GAMEPAD)
+                            : IN_CaptureBeginKbm(allow_motion);
     if (!started)
         return refuse(menu->error, sizeof(menu->error), "bindings: capture unavailable");
     menu->player = edit->player;
@@ -721,10 +721,10 @@ static bool native_apply_scheme(NativeBinds *candidate, const ControlEdit *edit,
     const bool is_kbm = !strcmp(edit->scheme, "kbm");
     if (edit->kind == CONTROL_RESET) {
         if (is_kbm) {
-            native_binds_kbm_reset(candidate);
+            IN_BindsKbmReset(candidate);
             return native_commit(candidate, error, capacity);
         }
-        if (!native_binds_pad_reset(candidate, edit->scheme))
+        if (!IN_BindsPadReset(candidate, edit->scheme))
             return refuse(error, capacity, "bindings: unsupported scheme");
         return native_commit(candidate, error, capacity);
     }
@@ -733,7 +733,7 @@ static bool native_apply_scheme(NativeBinds *candidate, const ControlEdit *edit,
     if (edit->kind != CONTROL_BIND && edit->kind != CONTROL_CLEAR)
         return refuse(error, capacity, "bindings: invalid request");
 
-    const int device = native_bind_slot_device(edit->slot);
+    const int device = IN_BindSlotDevice(edit->slot);
     const int first = device * NATIVE_SLOTS_PER_DEVICE;
     const NativeBind bind = edit->kind == CONTROL_BIND ? edit->bind : (NativeBind){0};
 
@@ -741,17 +741,17 @@ static bool native_apply_scheme(NativeBinds *candidate, const ControlEdit *edit,
         if (device == NATIVE_DEV_GAMEPAD)
             return refuse(error, capacity, "bindings: invalid control");
         const int layout_port = edit->player >= 0 && edit->player < NATIVE_PLAYERS ? edit->player : 0;
-        const int layout = native_look_current_scheme(layout_port);
-        if (!native_action_is_menu(edit->action)) {
+        const int layout = IN_LookCurrentScheme(layout_port);
+        if (!IN_ActionIsMenu(edit->action)) {
             NativePlayerBinds chosen;
-            native_binds_player_effective(candidate, 0, layout, &chosen);
+            IN_BindsPlayerEffective(candidate, 0, layout, &chosen);
             candidate->device_override[0] |= 1u << device;
             for (int action = 0; action < NATIVE_ACT_MENU_UP; ++action)
                 memcpy(&candidate->player[0].slot[action][first], &chosen.slot[action][first],
                        sizeof(NativeBind) * NATIVE_SLOTS_PER_DEVICE);
             if (edit->kind == CONTROL_BIND && edit->has_replace && edit->replace_slot >= 0 &&
                 edit->replace_slot < NATIVE_SLOT_COUNT && edit->replace_slot != edit->slot) {
-                const int old_dev = native_bind_slot_device(edit->replace_slot);
+                const int old_dev = IN_BindSlotDevice(edit->replace_slot);
                 if (old_dev == NATIVE_DEV_GAMEPAD)
                     return refuse(error, capacity, "bindings: invalid control");
                 if (old_dev != device) {
@@ -765,24 +765,24 @@ static bool native_apply_scheme(NativeBinds *candidate, const ControlEdit *edit,
         }
         if (edit->kind == CONTROL_BIND && edit->has_replace && edit->replace_slot >= 0 &&
             edit->replace_slot < NATIVE_SLOT_COUNT && edit->replace_slot != edit->slot) {
-            if (native_bind_slot_device(edit->replace_slot) == NATIVE_DEV_GAMEPAD ||
-                !native_binds_set(candidate, 0, edit->action, edit->replace_slot, (NativeBind){0}))
+            if (IN_BindSlotDevice(edit->replace_slot) == NATIVE_DEV_GAMEPAD ||
+                !IN_BindsSet(candidate, 0, edit->action, edit->replace_slot, (NativeBind){0}))
                 return refuse(error, capacity, "bindings: invalid control");
         }
-        if (!native_binds_set(candidate, 0, edit->action, edit->slot, bind))
+        if (!IN_BindsSet(candidate, 0, edit->action, edit->slot, bind))
             return refuse(error, capacity, "bindings: invalid control");
         NativePlayerBinds effective;
-        native_binds_player_effective(candidate, 0, layout, &effective);
+        IN_BindsPlayerEffective(candidate, 0, layout, &effective);
         binding_hide_inactive(&effective, layout);
         if (edit->kind == CONTROL_BIND)
             effective.slot[edit->action][edit->slot] = bind;
         int other_action = 0;
         for (int guard = 0; guard < NATIVE_ALL_ACT_COUNT &&
-                            native_binds_kbm_conflict(&effective, edit->action, edit->slot, &other_action);
+                            IN_BindsKbmConflict(&effective, edit->action, edit->slot, &other_action);
              ++guard) {
             for (int s = first; s < first + NATIVE_SLOTS_PER_DEVICE; ++s) {
-                if (native_bind_equal(&effective.slot[other_action][s], &bind)) {
-                    (void)native_binds_set(candidate, 0, other_action, s, (NativeBind){0});
+                if (IN_BindEqual(&effective.slot[other_action][s], &bind)) {
+                    (void)IN_BindsSet(candidate, 0, other_action, s, (NativeBind){0});
                     effective.slot[other_action][s] = (NativeBind){0};
                 }
             }
@@ -794,16 +794,16 @@ static bool native_apply_scheme(NativeBinds *candidate, const ControlEdit *edit,
         return refuse(error, capacity, "bindings: invalid control");
     int port = -1;
     for (int p = 0; p < NATIVE_PLAYERS; ++p)
-        if (!strcmp(native_input_port_pad_id(p), edit->scheme)) {
+        if (!strcmp(IN_PortPadId(p), edit->scheme)) {
             port = p;
             break;
         }
-    const int layout = native_look_current_scheme(port >= 0 ? port : 0);
-    if (!native_binds_pad_set(candidate, edit->scheme, port, edit->action, edit->slot - first, bind))
+    const int layout = IN_LookCurrentScheme(port >= 0 ? port : 0);
+    if (!IN_BindsPadSet(candidate, edit->scheme, port, edit->action, edit->slot - first, bind))
         return refuse(error, capacity, "bindings: invalid control");
     NativePlayerBinds composed;
     memset(&composed, 0, sizeof composed);
-    native_binds_compose_pad(candidate, edit->scheme, port, layout, &composed);
+    IN_BindsComposePad(candidate, edit->scheme, port, layout, &composed);
     binding_hide_inactive(&composed, layout);
     if (edit->kind == CONTROL_BIND)
         composed.slot[edit->action][edit->slot] = bind;
@@ -813,11 +813,11 @@ static bool native_apply_scheme(NativeBinds *candidate, const ControlEdit *edit,
             effective_pad.slot[a][s] = composed.slot[a][first + s];
     int other_action = 0;
     for (int guard = 0; guard < NATIVE_ALL_ACT_COUNT &&
-                        native_binds_pad_conflict(&effective_pad, edit->action, edit->slot - first, &other_action);
+                        IN_BindsPadConflict(&effective_pad, edit->action, edit->slot - first, &other_action);
          ++guard) {
         for (int s = 0; s < NATIVE_SLOTS_PER_DEVICE; ++s) {
-            if (native_bind_equal(&effective_pad.slot[other_action][s], &bind)) {
-                (void)native_binds_pad_set(candidate, edit->scheme, port, other_action, s, (NativeBind){0});
+            if (IN_BindEqual(&effective_pad.slot[other_action][s], &bind)) {
+                (void)IN_BindsPadSet(candidate, edit->scheme, port, other_action, s, (NativeBind){0});
                 effective_pad.slot[other_action][s] = (NativeBind){0};
             }
         }
@@ -829,9 +829,9 @@ static bool native_apply(In_BindingMenu *menu, const ControlEdit *edit, char *er
 {
     if (!active(menu))
         return refuse(error, capacity, "bindings: no active menu host");
-    NativeBinds candidate = *native_input_binds();
+    NativeBinds candidate = *IN_Binds();
     if (edit->kind == N64C_CONTROL_TUNE) {
-        if (!native_binds_tuning_set(&candidate, edit->action, edit->slot))
+        if (!IN_BindsTuningSet(&candidate, edit->action, edit->slot))
             return refuse(error, capacity, "bindings: invalid tuning value");
         return native_commit(&candidate, error, capacity);
     }
@@ -840,23 +840,23 @@ static bool native_apply(In_BindingMenu *menu, const ControlEdit *edit, char *er
     if (edit->kind == CONTROL_RESET) {
         if (edit->player < 0 || edit->player >= NATIVE_PLAYERS)
             return refuse(error, capacity, "bindings: unsupported player");
-        native_binds_player_defaults(&candidate, edit->player);
-        (void)native_binds_pad_reset(&candidate, native_input_port_pad_id(edit->player));
+        IN_BindsPlayerDefaults(&candidate, edit->player);
+        (void)IN_BindsPadReset(&candidate, IN_PortPadId(edit->player));
         return native_commit(&candidate, error, capacity);
     }
     if (!target(edit->player, edit->action, edit->slot))
         return refuse(error, capacity, "bindings: unsupported target");
 
-    int device = native_bind_slot_device(edit->slot);
+    int device = IN_BindSlotDevice(edit->slot);
     int first = device * NATIVE_SLOTS_PER_DEVICE;
-    const bool menu_action = native_action_is_menu(edit->action);
+    const bool menu_action = IN_ActionIsMenu(edit->action);
     const bool pad_slot = device == NATIVE_DEV_GAMEPAD;
     /* A gamepad slot belongs to the scheme of the pad that plays this player. Nothing else changes. */
-    const char *pad_id = native_input_port_pad_id(edit->player);
+    const char *pad_id = IN_PortPadId(edit->player);
     if (pad_slot && !*pad_id) return refuse(error, capacity, "bindings: no pad plays this player");
     if (!menu_action && !pad_slot) {
         NativePlayerBinds chosen;
-        native_binds_player_effective(&candidate, edit->player, native_look_current_scheme(edit->player), &chosen);
+        IN_BindsPlayerEffective(&candidate, edit->player, IN_LookCurrentScheme(edit->player), &chosen);
         candidate.device_override[edit->player] |= 1u << device;
         for (int action = 0; action < NATIVE_ACT_MENU_UP; ++action)
             memcpy(&candidate.player[edit->player].slot[action][first], &chosen.slot[action][first],
@@ -865,37 +865,37 @@ static bool native_apply(In_BindingMenu *menu, const ControlEdit *edit, char *er
 
     if (edit->kind == CONTROL_BIND || edit->kind == CONTROL_CLEAR) {
         NativeBind bind = edit->kind == CONTROL_BIND ? edit->bind : (NativeBind){0};
-        if (pad_slot ? !native_binds_pad_set(&candidate, pad_id, edit->player, edit->action, edit->slot - first, bind)
-                     : !native_binds_set(&candidate, edit->player, edit->action, edit->slot, bind))
+        if (pad_slot ? !IN_BindsPadSet(&candidate, pad_id, edit->player, edit->action, edit->slot - first, bind)
+                     : !IN_BindsSet(&candidate, edit->player, edit->action, edit->slot, bind))
             return refuse(error, capacity, "bindings: invalid control");
         NativeBinds effective = candidate;
         for (int p = 0; p < NATIVE_PLAYERS; ++p) {
-            const int layout = native_look_current_scheme(p);
-            native_binds_player_effective(&candidate, p, layout, effective.player + p);
-            native_binds_compose_pad(&candidate, native_input_port_pad_id(p), p, 0,effective.player + p);
+            const int layout = IN_LookCurrentScheme(p);
+            IN_BindsPlayerEffective(&candidate, p, layout, effective.player + p);
+            IN_BindsComposePad(&candidate, IN_PortPadId(p), p, 0,effective.player + p);
             binding_hide_inactive(effective.player + p, layout);
         }
         if (edit->kind == CONTROL_BIND)
             effective.player[edit->player].slot[edit->action][edit->slot] = bind;
         int player, action;
         for (int guard = 0; guard < NATIVE_PLAYERS * NATIVE_ALL_ACT_COUNT &&
-                            native_binds_conflict(&effective, edit->player, edit->action, edit->slot, &player, &action);
+                            IN_BindsConflict(&effective, edit->player, edit->action, edit->slot, &player, &action);
              ++guard) {
-            if (!pad_slot && !native_action_is_menu(action) && !(candidate.device_override[player] & (1u << device))) {
+            if (!pad_slot && !IN_ActionIsMenu(action) && !(candidate.device_override[player] & (1u << device))) {
                 NativePlayerBinds other_eff;
-                native_binds_player_effective(&candidate, player, native_look_current_scheme(player), &other_eff);
+                IN_BindsPlayerEffective(&candidate, player, IN_LookCurrentScheme(player), &other_eff);
                 candidate.device_override[player] |= 1u << device;
                 for (int a = 0; a < NATIVE_ACT_MENU_UP; ++a)
                     memcpy(&candidate.player[player].slot[a][first], &other_eff.slot[a][first],
                            sizeof(NativeBind) * NATIVE_SLOTS_PER_DEVICE);
             }
             for (int s = first; s < first + NATIVE_SLOTS_PER_DEVICE; ++s) {
-                if (native_bind_equal(&effective.player[player].slot[action][s], &bind)) {
+                if (IN_BindEqual(&effective.player[player].slot[action][s], &bind)) {
                     if (pad_slot)
-                        (void)native_binds_pad_set(&candidate, native_input_port_pad_id(player), player, action, s - first,
+                        (void)IN_BindsPadSet(&candidate, IN_PortPadId(player), player, action, s - first,
                                                  (NativeBind){0});
                     else
-                        (void)native_binds_set(&candidate, player, action, s, (NativeBind){0});
+                        (void)IN_BindsSet(&candidate, player, action, s, (NativeBind){0});
                     effective.player[player].slot[action][s] = (NativeBind){0};
                 }
             }
@@ -983,7 +983,7 @@ bool In_BindingsTuningFromStore(NativeBinds *binds, const N64cControlSettings *s
         store->mouse.sensitivity > N64C_RANGE_MOUSE_SENSITIVITY_MAX) {
         if (error && capacity)
             snprintf(error, capacity, "settings: %s %d is outside the archive range",
-                     native_tuning_ranges[NATIVE_TUNE_MOUSE_SENSITIVITY].cvar, store->mouse.sensitivity);
+                     IN_TuningRanges[NATIVE_TUNE_MOUSE_SENSITIVITY].cvar, store->mouse.sensitivity);
         return false;
     }
     int legacy_mouse = (store->mouse.sensitivity + N64C_RANGE_MOUSE_SENSITIVITY_SCALE / 2) /
@@ -998,9 +998,9 @@ bool In_BindingsTuningFromStore(NativeBinds *binds, const N64cControlSettings *s
         [NATIVE_TUNE_RUMBLE] = store->gamepad_default.vibration,
     };
     for (int i = 0; i < NATIVE_TUNE_COUNT; ++i)
-        if (!native_binds_tuning_set(binds, i, values[i])) {
+        if (!IN_BindsTuningSet(binds, i, values[i])) {
             if (error && capacity)
-                snprintf(error, capacity, "settings: %s %d is outside the archive range", native_tuning_ranges[i].cvar, values[i]);
+                snprintf(error, capacity, "settings: %s %d is outside the archive range", IN_TuningRanges[i].cvar, values[i]);
             return false;
         }
     return true;
@@ -1009,7 +1009,7 @@ bool In_BindingsTuningFromStore(NativeBinds *binds, const N64cControlSettings *s
 static bool controls_settings_apply(In_BindingMenu *menu, const N64cControlSettings *requested, char *error,
                                     size_t capacity)
 {
-    NativeBinds *live = native_input_binds();
+    NativeBinds *live = IN_Binds();
     if (live) {
         /* Every tuning is checked on a copy first, so a refused one changes neither the store nor the live bindings. */
         NativeBinds *tuned = malloc(sizeof *tuned);
@@ -1075,34 +1075,34 @@ void In_NativeAssignPulse(const char *id, int player)
 }
 
 /* Window thread, under native_lock. The game says whether a match is on (UI_MenuMatchRunning: its session is in play,
- * the pause menu included). The roster is fixed from the start to the end of it (native_input_match_lock). */
+ * the pause menu included). The roster is fixed from the start to the end of it (IN_MatchLock). */
 static void assign_service(In_BindingMenu *menu)
 {
     const int in_match = UI_MenuMatchRunning();
-    if (in_match != assign_menu.in_match) native_input_match_lock(in_match);
+    if (in_match != assign_menu.in_match) IN_MatchLock(in_match);
     assign_menu.in_match = in_match;
 
     if (assign_menu.answer == N64C_ASK_PENDING) {
         bool ok;
         assign_menu.error[0] = 0;
         if (assign_menu.kind == ASSIGN_ASK_SET)
-            ok = native_input_assign_set(assign_menu.id, assign_menu.player, assign_menu.error, sizeof assign_menu.error);
+            ok = IN_InputAssignSet(assign_menu.id, assign_menu.player, assign_menu.error, sizeof assign_menu.error);
         else if (assign_menu.kind == ASSIGN_ASK_AUTO)
-            ok = native_input_assign_auto(assign_menu.error, sizeof assign_menu.error);
+            ok = IN_InputAssignAuto(assign_menu.error, sizeof assign_menu.error);
         else if (assign_menu.kind == ASSIGN_ASK_PLUG)
-            ok = native_input_assign_plug(assign_menu.id, assign_menu.player != 0, assign_menu.error,
+            ok = IN_InputAssignPlug(assign_menu.id, assign_menu.player != 0, assign_menu.error,
                                         sizeof assign_menu.error);
         else if (assign_menu.kind == N64C_ASSIGN_ASK_DEFAULTS)
-            ok = native_input_assign_defaults(assign_menu.id, assign_menu.error, sizeof assign_menu.error);
+            ok = IN_AssignDefaults(assign_menu.id, assign_menu.error, sizeof assign_menu.error);
         else if (assign_menu.kind == N64C_ASSIGN_ASK_IDENTIFY)
-            ok = native_input_identify(assign_menu.id) != 0;
+            ok = IN_Identify(assign_menu.id) != 0;
         else if (assign_menu.kind == ASSIGN_ASK_REFRESH)
-            ok = native_input_refresh_devices();
+            ok = IN_RefreshDevices();
         else if (assign_menu.kind == N64C_ASSIGN_ASK_PLAYER_ON || assign_menu.kind == ASSIGN_ASK_PLAYER_OFF) {
-            ok = native_input_assign_player_plug(assign_menu.player, assign_menu.kind == N64C_ASSIGN_ASK_PLAYER_ON,
+            ok = IN_InputAssignPlayerPlug(assign_menu.player, assign_menu.kind == N64C_ASSIGN_ASK_PLAYER_ON,
                                                assign_menu.error, sizeof assign_menu.error);
         } else if (assign_menu.kind == N64C_ASSIGN_ASK_GIVE) {
-            ok = native_input_assign_player_give(assign_menu.player, assign_menu.id, assign_menu.error,
+            ok = IN_InputAssignPlayerGive(assign_menu.player, assign_menu.id, assign_menu.error,
                                                sizeof assign_menu.error);
         } else
             ok = false;
@@ -1121,21 +1121,21 @@ static void assign_service(In_BindingMenu *menu)
         assign_menu.answer = ok ? ASK_APPLIED : N64C_ASK_REFUSED;
     }
 
-    native_input_focus_heartbeat(assign_menu.pulse_id, assign_menu.pulse_player);
+    IN_FocusHeartbeat(assign_menu.pulse_id, assign_menu.pulse_player);
 
     NativeInputDevice devices[ASSIGNVIEW_ROWS];
     AssignView *view = &assign_menu.view;
-    view->count = native_input_devices(devices, ASSIGNVIEW_ROWS);
+    view->count = IN_Devices(devices, ASSIGNVIEW_ROWS);
     for (int i = 0; i < view->count; ++i) {
         snprintf(view->row[i].id, sizeof view->row[i].id, "%.*s", (int)sizeof view->row[i].id - 1, devices[i].id);
         snprintf(view->row[i].name, sizeof view->row[i].name, "%s", devices[i].name);
         view->row[i].player = devices[i].player;
         view->row[i].choices = devices[i].choices;
     }
-    view->automatic = native_input_assign_is_auto();
+    view->automatic = IN_AssignIsAuto();
     view->in_match = in_match;
-    view->press = native_input_last_pad_serial();
-    snprintf(view->focus, sizeof view->focus, "%s", native_input_last_pad());
+    view->press = IN_LastPadSerial();
+    snprintf(view->focus, sizeof view->focus, "%s", IN_LastPad());
 }
 
 /* The Options session (Com_ConfigStage): the end the page posted (YES or a clean Go Back commits, NO discards) is
@@ -1182,17 +1182,17 @@ static void assign_follow(const N64cControlSettings *store)
 {
     char error[96];
     if (store->auto_assign) {
-        if (!native_input_assign_is_auto()) (void)native_input_assign_auto(error, sizeof error);
+        if (!IN_AssignIsAuto()) (void)IN_InputAssignAuto(error, sizeof error);
         return;
     }
     NativeInputDevice devices[ASSIGNVIEW_ROWS];
-    const int count = native_input_devices(devices, ASSIGNVIEW_ROWS);
+    const int count = IN_Devices(devices, ASSIGNVIEW_ROWS);
     for (int i = 0; i < count; ++i) {
         int player = !strcmp(devices[i].id, "kbm") ? store->kbm_player : N64C_CTL_UNSET;
         for (int p = 0; p < store->pad_count; ++p)
             if (!strcmp(store->pads[p].id, devices[i].id)) player = store->pads[p].player;
         if (player != N64C_CTL_UNSET && player != devices[i].player)
-            (void)native_input_assign_set(devices[i].id, player, error, sizeof error);
+            (void)IN_InputAssignSet(devices[i].id, player, error, sizeof error);
     }
 }
 
@@ -1214,7 +1214,7 @@ static bool settings_discard(In_BindingMenu *menu)
     char error[96];
     if (loaded && In_BindingMenuLoad(menu, loaded)) {
         ok = native_commit(loaded, error, sizeof error) && ok;
-        ok = In_BindingsTuningFromStore(native_input_binds(), &store, error, sizeof error) && ok;
+        ok = In_BindingsTuningFromStore(IN_Binds(), &store, error, sizeof error) && ok;
     } else {
         ok = false;
     }
@@ -1249,8 +1249,8 @@ unsigned UI_BindingTake(MwuiOptions *now)
                                             sizeof controls_menu.error);
         controls_menu.answer = kept ? ASK_APPLIED : N64C_ASK_REFUSED;
     }
-    native_input_configure_pulse_player(controls_menu.pulse_player);
-    native.binds = *native_input_binds();
+    IN_ConfigurePulsePlayer(controls_menu.pulse_player);
+    native.binds = *IN_Binds();
     assign_service(menu);
     /* Last: the end comes after every request the page posted before it, so their changes are in the one save. A
      * commit first hands the session the bindings Game Bindings staged (In_BindingsFlush), so they are in that save. */

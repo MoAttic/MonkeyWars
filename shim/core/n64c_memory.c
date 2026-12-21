@@ -5,12 +5,12 @@
  * runs on a separate TLS stack after the fault handler returned, with the result written into the saved context. A resume
  * restores it past the instruction. No single-step (so the same under a debugger), guest CPU, ptrace or callbacks
  * in signal context. The decoder knows only the 32-bit mov forms; any other access stops by name. */
-#include "../../code/debug/native_probe.h"
+#include "../../code/debug/dbg_probe.h"
 #include "n64c_memory.h"
 #include "../../code/assets/asset_handle.h"
 #include "n64c_internal.h"
 #include "n64c_mmio.h"
-#include "../../code/debug/native_diag.h"
+#include "../../code/debug/dbg_diag.h"
 #include "../os/n64c_host.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -360,7 +360,7 @@ int n64c_memory_on_fault(const N64cHostFault *fault)
     void *context=fault->context;
     if (guest_code_fetch(fault)) {
         n64c_host_describe("code-pointer call from",fault,1);
-        if (native_diag_code_pointer && native_diag_code_pointer((u32)fault->address,context)) return 1;
+        if (Dbg_DiagCodePointer && Dbg_DiagCodePointer((u32)fault->address,context)) return 1;
         code_pointer_stop((u32)fault->address);
     }
     u32 physical;
@@ -441,7 +441,7 @@ static _Noreturn __attribute__((no_instrument_function)) void dispatch(void)
     if (!ok) {
         char subject[32];
         snprintf(subject,sizeof subject,"MMIO-%08x",transaction.physical);
-        if (!native_diag_stop || !native_diag_stop(subject,transaction.stage==5)) {
+        if (!Dbg_DiagStop || !Dbg_DiagStop(subject,transaction.stage==5)) {
             fprintf(stderr,"boot-missing: %s\n",subject);
             fflush(stderr);
             _Exit(78);

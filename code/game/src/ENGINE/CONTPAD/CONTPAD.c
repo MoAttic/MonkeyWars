@@ -13,8 +13,8 @@
 #include "COMMON/RESOURCELOADSTATE.H"
 #include "COMMON/VECTOR4F.H"
 #include "MENU/TEAMMENU.H"
-#include "input/native_look.h"
-#include "input/native_look_host.h"
+#include "input/in_look.h"
+#include "input/in_look_host.h"
 #include "n64c_weapon_select.h"
 #include "PORT/MOUSE_LOOK.H"
 #include <math.h>
@@ -35,9 +35,9 @@ static int apply_native_control_scheme(AiProfile *profile, int port) {
         profile->controlMode = 2;
         profile->pitchMode = 0;
         profile->remap = 0;
-        native_look_scheme(port, 2);
+        IN_LookScheme(port, 2);
     } else {
-        native_look_scheme(port, profile->controlMode);
+        IN_LookScheme(port, profile->controlMode);
     }
     return 1;
 }
@@ -480,7 +480,7 @@ void ContPad_BuildControllerState(ControllerInput *input, Player *player) {
         input->strafe = 0.0f;
         input->turn = 0.0f;
         if (nativePort >= 0) {
-            const NativeModernInput modern = native_modern_input_read(nativePort);
+            const NativeModernInput modern = IN_ModernInputRead(nativePort);
             if (!player->locked) {
                 /* Recorded pads still supply the cartridge stick bytes. */
                 input->forward = modern.has_sample ? modern.move.y : controller->previousStickY * 0.0125f;
@@ -490,12 +490,12 @@ void ContPad_BuildControllerState(ControllerInput *input, Player *player) {
                     const double stick_step = NATIVE_LOOK_STICK_DEGREES_PER_CLOCK_UNIT * NATIVE_LOOK_RAD_PER_DEGREE * g_frameElapsedTime;
                     const double digital_x = NATIVE_LOOK_DIGITAL_LEVEL * (((buttons & 1) != 0) - ((buttons & 2) != 0));
                     const double digital_y = NATIVE_LOOK_DIGITAL_LEVEL * (((buttons & 4) != 0) - ((buttons & 8) != 0));
-                    native_look_stage(nativePort, (NativeMouseLook){
+                    IN_LookStage(nativePort, (NativeMouseLook){
                         modern.mouse.x * mouse_gain + (modern.aim.x + digital_x) * stick_step,
                         -modern.mouse.y * mouse_gain + (modern.aim.y + digital_y) * stick_step,
                     });
                 } else {
-                    native_look_defer_mouse(nativePort, modern.mouse);
+                    IN_LookDeferMouse(nativePort, modern.mouse);
                 }
             }
             input->shapedStrafe = input->strafe;

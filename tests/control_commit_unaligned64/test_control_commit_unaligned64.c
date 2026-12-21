@@ -65,7 +65,7 @@ unsigned UI_MenuInputSerial(void) {
     return menu_serial;
 }
 
-void native_cont_consume_buttons(int port, u16 buttons) {
+void IN_ContConsumeButtons(int port, u16 buttons) {
     assert(port >= 0 && port < 4);
     consumed_buttons[port] = buttons;
     consume_calls++;

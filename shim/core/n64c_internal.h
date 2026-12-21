@@ -42,7 +42,7 @@ int Pack_ReadRaw(u32 address,void *destination,u32 bytes); /* the cartridge byte
 int Pack_SeedWindow(void *destination,u32 bytes);
 int Pack_Dma(u32 address,void *destination,u32 bytes); /* a guest DMA: native_pi_read + run-on layout check */
 void Pack_Close(void);
-/* native_cont.c */
-void native_cont_reset(const N64cConfig *cfg);
+/* in_cont.c */
+void IN_ContReset(const N64cConfig *cfg);
 void n64c_cont_close(void);
 #endif

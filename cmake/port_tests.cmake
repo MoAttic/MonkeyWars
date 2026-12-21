@@ -174,8 +174,8 @@ function(rage_settings_tests)
     if(NOT TARGET test_framerate)
         add_subdirectory("${PROJECT_SOURCE_DIR}/tests/framerate" "${PROJECT_BINARY_DIR}/tests/framerate")
         add_executable(test_bindings "${PROJECT_SOURCE_DIR}/tests/common/test_bindings.c"
-            "${PROJECT_SOURCE_DIR}/code/client/in_bindings.c" "${PROJECT_SOURCE_DIR}/code/input/native_binds.c"
-            "${PROJECT_SOURCE_DIR}/code/input/native_input_config.c")
+            "${PROJECT_SOURCE_DIR}/code/client/in_bindings.c" "${PROJECT_SOURCE_DIR}/code/input/in_binds.c"
+            "${PROJECT_SOURCE_DIR}/code/input/in_config.c")
         target_compile_definitions(test_bindings PRIVATE NATIVE_INPUT_SDL3)
         target_include_directories(test_bindings PRIVATE "${N64C_SHIM_DIR}" "${PROJECT_SOURCE_DIR}/code")
         target_link_libraries(test_bindings PRIVATE rw_common SDL3::SDL3-static)
@@ -184,8 +184,8 @@ function(rage_settings_tests)
         set_tests_properties(bindings PROPERTIES LABELS unit)
         # A real schema version 2 store kept from before the controls version existed must play the same controls (tests/common/test_controls_store_v2.c).
         add_executable(test_controls_store_v2 "${PROJECT_SOURCE_DIR}/tests/common/test_controls_store_v2.c"
-            "${PROJECT_SOURCE_DIR}/code/client/in_bindings.c" "${PROJECT_SOURCE_DIR}/code/input/native_binds.c"
-            "${PROJECT_SOURCE_DIR}/code/input/native_input_config.c")
+            "${PROJECT_SOURCE_DIR}/code/client/in_bindings.c" "${PROJECT_SOURCE_DIR}/code/input/in_binds.c"
+            "${PROJECT_SOURCE_DIR}/code/input/in_config.c")
         target_compile_definitions(test_controls_store_v2 PRIVATE NATIVE_INPUT_SDL3)
         target_include_directories(test_controls_store_v2 PRIVATE "${N64C_SHIM_DIR}" "${PROJECT_SOURCE_DIR}/code")
         target_link_libraries(test_controls_store_v2 PRIVATE rw_common SDL3::SDL3-static)
@@ -219,13 +219,13 @@ function(rage_settings_tests)
     if(NOT WIN32 AND NOT TARGET n64c_test_debug_boot)
         # The debug flavour's game layer start (debug_boot.c) with fakes of the two functions it sets and the switch reader.
         add_executable(n64c_test_debug_boot "${PROJECT_SOURCE_DIR}/tests/common/test_debug_boot.c"
-            "${PROJECT_SOURCE_DIR}/code/sys/n64/debug_boot.c" "${PROJECT_SOURCE_DIR}/code/debug/native_debug_switches.c")
+            "${PROJECT_SOURCE_DIR}/code/sys/n64/debug_boot.c" "${PROJECT_SOURCE_DIR}/code/debug/dbg_switches.c")
         target_compile_definitions(n64c_test_debug_boot PRIVATE RAGE_DEBUG_SWITCHES=1)
         target_include_directories(n64c_test_debug_boot PRIVATE "${PROJECT_SOURCE_DIR}/code"
             "${PROJECT_SOURCE_DIR}/code/sys/n64" "${N64C_SHIM_DIR}")
         rw_warnings(n64c_test_debug_boot)
-        add_test(NAME native_debug_boot COMMAND n64c_test_debug_boot)
-        set_tests_properties(native_debug_boot PROPERTIES LABELS unit TIMEOUT 10)
+        add_test(NAME Dbg_Boot COMMAND n64c_test_debug_boot)
+        set_tests_properties(Dbg_Boot PROPERTIES LABELS unit TIMEOUT 10)
     endif()
     # Match the rig's unit-options target and test name conventions.
     foreach(test IN ITEMS framerate bindings binding_menu)

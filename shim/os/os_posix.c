@@ -6,7 +6,7 @@
 #define _GNU_SOURCE
 #include "n64c_host.h"
 #include "../core/n64c_memory.h"
-#include "../../code/debug/native_diag.h"
+#include "../../code/debug/dbg_diag.h"
 
 #if defined(__linux__)
 #include <errno.h>

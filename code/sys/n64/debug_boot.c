@@ -2,7 +2,7 @@
 #include "debug_boot.h"
 #include "mods.h"
 #include "quick_match.h"
-#include "debug/native_debug_switches.h"
+#include "debug/dbg_switches.h"
 #include <errno.h>
 #include <stdlib.h>
 

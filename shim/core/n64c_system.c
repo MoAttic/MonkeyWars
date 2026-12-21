@@ -7,8 +7,8 @@
 #define _GNU_SOURCE
 #include "n64c_system.h"
 #include "n64c_memory.h"
-#include "../../code/debug/native_diag.h"
-#include "../../code/debug/native_hook.h"
+#include "../../code/debug/dbg_diag.h"
+#include "../../code/debug/dbg_hook.h"
 #include <fenv.h>
 #include <stdio.h>
 #include <stdarg.h>
@@ -91,8 +91,8 @@ static _Noreturn void stop(const char *reason)
     char subject[64];
 
     snprintf(subject, sizeof subject, "system-%s", reason);
-    if (native_diag_stop) {
-        (void)native_diag_stop(subject, 0);
+    if (Dbg_DiagStop) {
+        (void)Dbg_DiagStop(subject, 0);
     }
     fprintf(stderr, "boot-missing: %s\n", subject);
     fflush(stderr);

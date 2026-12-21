@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "ui/binding_menu.h"
-#include "input/native_input.h"
+#include "input/in_input.h"
 #include "../test_check.h"
 #include <SDL3/SDL_gamepad.h>
 #include <SDL3/SDL_keyboard.h>
@@ -77,24 +77,24 @@ SDL_GamepadAxis SDL_GetGamepadAxisFromString(const char *name) { (void)name; ret
 SDL_GamepadButton SDL_GetGamepadButtonFromString(const char *name) { (void)name; return SDL_GAMEPAD_BUTTON_INVALID; }
 const char *SDL_GetGamepadStringForAxis(SDL_GamepadAxis axis) { (void)axis; return NULL; }
 const char *SDL_GetGamepadStringForButton(SDL_GamepadButton button) { (void)button; return NULL; }
-int native_input_capture_begin(int device) {
+int IN_CaptureBegin(int device) {
     ++starts;
     capture_device = device;
     return capture_available;
 }
-int native_input_capture_begin_kbm(int allow_motion) {
+int IN_CaptureBeginKbm(int allow_motion) {
     ++starts;
     ++capture_kbm_starts;
     capture_device = NATIVE_DEV_KEYBOARD;
     capture_kbm_motion = allow_motion;
     return capture_available;
 }
-int native_input_capture_poll(NativeBind *out) {
+int IN_CapturePoll(NativeBind *out) {
     if (capture_result == 1)
         *out = captured;
     return capture_result;
 }
-void native_input_capture_cancel(void) { ++cancels; }
+void IN_CaptureCancel(void) { ++cancels; }
 static void check(bool condition, const char *message) {
     ++checks;
     Test_Check(condition, message);
@@ -106,19 +106,19 @@ static SDL_EventFilter window_filter;
 static void *window_filter_context;
 static SDL_Keymod window_mods;
 static int window_owner = NATIVE_EDIT_BINDINGS_PAGE;
-NativeBinds *native_input_binds(void) { return &window_binds; }
+NativeBinds *IN_Binds(void) { return &window_binds; }
 /* The pads that play the first two ports. Ports 3 and 4 have none. */
 static const char *window_pad[NATIVE_PLAYERS] = {"pad:aa:1", "pad:bb:1", "", ""};
-int native_input_pad_label_swap(const char *pad_id) { (void)pad_id; return 0; }
-const char *native_input_port_pad_id(int port) { return port >= 0 && port < NATIVE_PLAYERS ? window_pad[port] : ""; }
-bool native_input_binds_commit(char *error, size_t capacity)
+int IN_PadLabelSwap(const char *pad_id) { (void)pad_id; return 0; }
+const char *IN_PortPadId(int port) { return port >= 0 && port < NATIVE_PLAYERS ? window_pad[port] : ""; }
+bool IN_BindsCommit(char *error, size_t capacity)
 {
     if (In_BindingMenuRequest(window_menu, &window_binds, error, capacity)) return true;
     window_binds = window_menu->bindings->accepted;
     return false;
 }
-void native_bind_label(const NativeBind *bind, char *out, size_t capacity) { (void)bind; (void)out; (void)capacity; }
-int native_look_current_scheme(int player) { (void)player; return 2; }
+void IN_BindLabel(const NativeBind *bind, char *out, size_t capacity) { (void)bind; (void)out; (void)capacity; }
+int IN_LookCurrentScheme(int player) { (void)player; return 2; }
 unsigned UI_MenuTake(MwuiOptions *now) { (void)now; return 0; }
 MenuPresentation UI_MenuPresentation(void) { return (MenuPresentation){.owner = window_owner}; }
 bool SDL_IsMainThread(void) { return true; }
@@ -154,7 +154,7 @@ static struct {
 } shim_assign;
 /* A store holds every value in its range, as the real one does. */
 static N64cControlSettings controls_store = {.mouse = {.sensitivity = 8}, .gamepad_default = {.look_sensitivity = 16}};
-bool native_input_assign_bind(void *context, NativeInputAssignLoadFn load, NativeInputAssignRequestFn request)
+bool IN_AssignBind(void *context, NativeInputAssignLoadFn load, NativeInputAssignRequestFn request)
 {
     (void)context;
     shim_assign.load = load;
@@ -164,21 +164,21 @@ bool native_input_assign_bind(void *context, NativeInputAssignLoadFn load, Nativ
 }
 unsigned UI_MenuCurrent(void) { return shim_assign.context; }
 int UI_MenuMatchRunning(void) { return shim_assign.match; }
-void native_input_match_lock(int locked)
+void IN_MatchLock(int locked)
 {
     shim_assign.locks++;
     shim_assign.lock_state = locked;
 }
-int native_input_devices(NativeInputDevice *out, int capacity)
+int IN_Devices(NativeInputDevice *out, int capacity)
 {
     const int count = shim_assign.devices < capacity ? shim_assign.devices : capacity;
     for (int i = 0; i < count; ++i) out[i] = shim_assign.device[i];
     return count;
 }
-int native_input_assign_is_auto(void) { return 1; }
-unsigned native_input_last_pad_serial(void) { return shim_assign.press; }
-const char *native_input_last_pad(void) { return "pad:aa:1"; }
-bool native_input_assign_set(const char *id, int player, char *error, size_t capacity)
+int IN_AssignIsAuto(void) { return 1; }
+unsigned IN_LastPadSerial(void) { return shim_assign.press; }
+const char *IN_LastPad(void) { return "pad:aa:1"; }
+bool IN_InputAssignSet(const char *id, int player, char *error, size_t capacity)
 {
     shim_assign.sets++;
     snprintf(shim_assign.set_id, sizeof shim_assign.set_id, "%s", id);
@@ -186,33 +186,33 @@ bool native_input_assign_set(const char *id, int player, char *error, size_t cap
     if (shim_assign.refuse) snprintf(error, capacity, "%s", "no such input");
     return !shim_assign.refuse;
 }
-bool native_input_assign_auto(char *error, size_t capacity)
+bool IN_InputAssignAuto(char *error, size_t capacity)
 {
     (void)error;
     (void)capacity;
     shim_assign.autos++;
     return true;
 }
-int native_input_identify(const char *id)
+int IN_Identify(const char *id)
 {
     shim_assign.buzzes++;
     snprintf(shim_assign.buzz_id, sizeof shim_assign.buzz_id, "%s", id);
     return 1;
 }
 static int shim_pulse_player;
-void native_input_configure_pulse_player(int player)
+void IN_ConfigurePulsePlayer(int player)
 {
     shim_pulse_player = player;
 }
 static int shim_heartbeat_player, shim_player_plugs, shim_player_plug_player, shim_player_plug_on, shim_gives,
     shim_give_player, shim_stages, shim_staged, shim_saves;
 static char shim_give_id[NATIVE_ASSIGN_ID_MAX];
-void native_input_focus_heartbeat(const char *id, int player)
+void IN_FocusHeartbeat(const char *id, int player)
 {
     snprintf(shim_assign.heartbeat_id, sizeof shim_assign.heartbeat_id, "%s", id ? id : "");
     shim_heartbeat_player = player;
 }
-bool native_input_assign_player_plug(int player, bool on, char *error, size_t capacity)
+bool IN_InputAssignPlayerPlug(int player, bool on, char *error, size_t capacity)
 {
     (void)error;
     (void)capacity;
@@ -221,7 +221,7 @@ bool native_input_assign_player_plug(int player, bool on, char *error, size_t ca
     shim_player_plug_on = on;
     return true;
 }
-bool native_input_assign_player_give(int player, const char *id, char *error, size_t capacity)
+bool IN_InputAssignPlayerGive(int player, const char *id, char *error, size_t capacity)
 {
     (void)error;
     (void)capacity;
@@ -230,12 +230,12 @@ bool native_input_assign_player_give(int player, const char *id, char *error, si
     snprintf(shim_give_id, sizeof shim_give_id, "%s", id);
     return true;
 }
-void native_input_assign_stage(bool staged)
+void IN_AssignStage(bool staged)
 {
     shim_stages++;
     shim_staged = staged;
 }
-bool native_input_assign_save(char *error, size_t capacity)
+bool IN_AssignSave(char *error, size_t capacity)
 {
     (void)error;
     (void)capacity;
@@ -243,12 +243,12 @@ bool native_input_assign_save(char *error, size_t capacity)
     shim_staged = 0;
     return true;
 }
-bool native_input_refresh_devices(void)
+bool IN_RefreshDevices(void)
 {
     shim_assign.refreshes++;
     return !shim_assign.refuse;
 }
-bool native_input_assign_plug(const char *id, int on, char *error, size_t capacity)
+bool IN_InputAssignPlug(const char *id, int on, char *error, size_t capacity)
 {
     (void)error;
     (void)capacity;
@@ -257,7 +257,7 @@ bool native_input_assign_plug(const char *id, int on, char *error, size_t capaci
     snprintf(shim_assign.plug_id, sizeof shim_assign.plug_id, "%s", id);
     return true;
 }
-bool native_input_assign_defaults(const char *id, char *error, size_t capacity)
+bool IN_AssignDefaults(const char *id, char *error, size_t capacity)
 {
     (void)error;
     (void)capacity;
@@ -490,7 +490,7 @@ int main(void)
     In_BindingMenu menu;
     NativeBinds live, defaults, loaded;
     char game_field[COM_VALUE], error[96];
-    native_binds_defaults(&defaults);
+    IN_BindsDefaults(&defaults);
     live = defaults;
     check(Com_Init(&common, "user", "user") && In_BindingsInit(&host, &common, &live), "initialize existing game bindings");
     check(Com_WriteConfig(&common, COM_CONFIG), "persist a config written before menu bindings");
@@ -505,10 +505,10 @@ int main(void)
     const NativeBind key = {NATIVE_BIND_KEY, 0, SDL_SCANCODE_F7};
     const NativeBind pad = {NATIVE_BIND_PAD_AXIS, -1, SDL_GAMEPAD_AXIS_RIGHTY};
     const NativeBind mouse = {NATIVE_BIND_MOUSE_BUTTON, 0, SDL_BUTTON_MIDDLE};
-    check(native_binds_set(&edited, 0, NATIVE_ACT_MENU_CONFIRM, 0, key) &&
-          native_binds_set(&edited, 0, NATIVE_ACT_MENU_PAUSE, 2, pad) &&
-          native_binds_set(&edited, 0, NATIVE_ACT_MENU_BACK, 4, mouse) &&
-          native_binds_set(&edited, 0, NATIVE_ACT_MENU_UP, 1, (NativeBind){0}), "edit or clear each menu device");
+    check(IN_BindsSet(&edited, 0, NATIVE_ACT_MENU_CONFIRM, 0, key) &&
+          IN_BindsSet(&edited, 0, NATIVE_ACT_MENU_PAUSE, 2, pad) &&
+          IN_BindsSet(&edited, 0, NATIVE_ACT_MENU_BACK, 4, mouse) &&
+          IN_BindsSet(&edited, 0, NATIVE_ACT_MENU_UP, 1, (NativeBind){0}), "edit or clear each menu device");
     check(In_BindingMenuRequest(&menu, &edited, error, sizeof error), "save game and menu atomically");
     check(!strcmp(game_field, Com_CvarFind(&common.cvars, "in_bind1_keyboard")->value),
           "menu editing preserves the gameplay archive bytes");
@@ -636,10 +636,10 @@ int main(void)
           "a pad slot edit on the first player is saved");
     check(writes == staged_writes && host.staging && host.unsaved,
           "an edit inside Game Bindings stays in memory and writes nothing to disk");
-    const NativePadScheme *pad_a = native_binds_pad_find(&window_binds, "pad:aa:1");
-    const NativePadScheme *pad_b = native_binds_pad_find(&window_binds, "pad:bb:1");
+    const NativePadScheme *pad_a = IN_BindsPadFind(&window_binds, "pad:aa:1");
+    const NativePadScheme *pad_b = IN_BindsPadFind(&window_binds, "pad:bb:1");
     check(pad_a && pad_a->map.slot[NATIVE_ACT_CUP][1].code == SDL_GAMEPAD_BUTTON_MISC1 &&
-              pad_b && !memcmp(pad_b, native_binds_pad_find(&pre, "pad:bb:1"), sizeof *pad_b) &&
+              pad_b && !memcmp(pad_b, IN_BindsPadFind(&pre, "pad:bb:1"), sizeof *pad_b) &&
               !memcmp(window_binds.player, pre.player, sizeof pre.player),
           "the edit changes pad A only, not pad B, the keyboard and mouse or any player table");
     NativeBinds shown;
@@ -651,8 +651,8 @@ int main(void)
           "a player with no pad has no gamepad scheme to edit");
     check(native_request((ControlEdit){.kind = CONTROL_BIND, .player = 1, .action = NATIVE_ACT_CLEFT, .slot = 2,
                                            .bind = {NATIVE_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_TOUCHPAD}}, error) == ASK_APPLIED &&
-              native_binds_pad_find(&window_binds, "pad:bb:1")->map.slot[NATIVE_ACT_CLEFT][0].code == SDL_GAMEPAD_BUTTON_TOUCHPAD &&
-              native_binds_pad_find(&window_binds, "pad:bb:1")->map.slot[NATIVE_ACT_Z][1].kind == NATIVE_BIND_NONE,
+              IN_BindsPadFind(&window_binds, "pad:bb:1")->map.slot[NATIVE_ACT_CLEFT][0].code == SDL_GAMEPAD_BUTTON_TOUCHPAD &&
+              IN_BindsPadFind(&window_binds, "pad:bb:1")->map.slot[NATIVE_ACT_Z][1].kind == NATIVE_BIND_NONE,
           "rebinding a held pad button inside one pad scheme auto-clears the old slot");
     NativeBinds after_edit = window_binds;
     check(writes == staged_writes, "refused and accepted edits alike leave the disk alone while the page is open");
@@ -671,10 +671,10 @@ int main(void)
     window_binds = loaded;
     In_NativeBindingMenuView(true);
     NativePadMap position;
-    native_binds_pad_defaults(&position);
+    IN_BindsPadDefaults(&position);
     check(native_request((ControlEdit){.kind = CONTROL_RESET, .player = 0}, error) == ASK_APPLIED, "reset of the first player is saved");
-    const NativePadScheme *reset_a = native_binds_pad_find(&window_binds, "pad:aa:1");
-    check(reset_a && !memcmp(&reset_a->map, &position, sizeof position) && native_binds_pad_find(&window_binds, "pad:bb:1"),
+    const NativePadScheme *reset_a = IN_BindsPadFind(&window_binds, "pad:aa:1");
+    check(reset_a && !memcmp(&reset_a->map, &position, sizeof position) && IN_BindsPadFind(&window_binds, "pad:bb:1"),
           "reset of the first player makes its pad's scheme the position defaults and leaves the other pad");
     In_NativeBindingMenuView(false);
     UI_BindingTake(NULL);
@@ -717,7 +717,7 @@ int main(void)
                                  .bind = home, .scheme = "pad:aa:1"};
     const NativePadScheme *pad_a_after_dup;
     check(native_request(pad_a_dup, error) == ASK_APPLIED &&
-              (pad_a_after_dup = native_binds_pad_find(&window_binds, "pad:aa:1")) != NULL &&
+              (pad_a_after_dup = IN_BindsPadFind(&window_binds, "pad:aa:1")) != NULL &&
               pad_a_after_dup->map.slot[NATIVE_ACT_B][1].code == SDL_GAMEPAD_BUTTON_MISC1 &&
               pad_a_after_dup->map.slot[NATIVE_ACT_Z][1].kind == NATIVE_BIND_NONE,
           "duplicate button inside one pad scheme auto-clears the prior action");
@@ -726,15 +726,15 @@ int main(void)
     check(native_request(pad_wrong, error) == N64C_ASK_REFUSED, "keyboard slot is refused on pad scheme");
     ControlEdit pad_a_reset = {.kind = CONTROL_RESET, .scheme = "pad:aa:1"};
     check(native_request(pad_a_reset, error) == ASK_APPLIED, "focused pad reset applies");
-    const NativePadScheme *after_pad_reset_a = native_binds_pad_find(&window_binds, "pad:aa:1");
-    const NativePadScheme *after_pad_reset_b = native_binds_pad_find(&window_binds, "pad:bb:1");
+    const NativePadScheme *after_pad_reset_a = IN_BindsPadFind(&window_binds, "pad:aa:1");
+    const NativePadScheme *after_pad_reset_b = IN_BindsPadFind(&window_binds, "pad:bb:1");
     check(after_pad_reset_a && !memcmp(&after_pad_reset_a->map, &position, sizeof position) &&
               after_pad_reset_b && after_pad_reset_b->map.slot[NATIVE_ACT_CDOWN][1].code == SDL_GAMEPAD_BUTTON_MISC1 &&
               window_binds.player[0].slot[NATIVE_ACT_B][1].code == SDL_SCANCODE_Y,
           "resetting pad A restores pad A only and leaves pad B and kbm untouched");
     ControlEdit kbm_reset = {.kind = CONTROL_RESET, .scheme = "kbm"};
     check(native_request(kbm_reset, error) == ASK_APPLIED, "focused kbm reset applies");
-    after_pad_reset_b = native_binds_pad_find(&window_binds, "pad:bb:1");
+    after_pad_reset_b = IN_BindsPadFind(&window_binds, "pad:bb:1");
     check(window_binds.player[0].slot[NATIVE_ACT_B][1].kind == NATIVE_BIND_NONE &&
               after_pad_reset_b && after_pad_reset_b->map.slot[NATIVE_ACT_CDOWN][1].code == SDL_GAMEPAD_BUTTON_MISC1,
           "resetting kbm restores kbm only and leaves pad schemes untouched");
@@ -743,8 +743,8 @@ int main(void)
     ControlEdit look_edit = {.kind = CONTROL_BIND, .player = 0, .action = NATIVE_ACT_LOOK_UP, .slot = 3,
                                  .bind = home, .scheme = "pad:aa:1"};
     check(native_request(look_edit, error) == ASK_APPLIED, "a LOOK edit applies");
-    const NativePadScheme *looked = native_binds_pad_find(&window_binds, "pad:aa:1");
-    check(looked && native_bind_equal(&looked->map.slot[NATIVE_ACT_LOOK_UP][1], &home) &&
+    const NativePadScheme *looked = IN_BindsPadFind(&window_binds, "pad:aa:1");
+    check(looked && IN_BindEqual(&looked->map.slot[NATIVE_ACT_LOOK_UP][1], &home) &&
               looked->map.slot[NATIVE_ACT_LOOK_UP][0].kind == NATIVE_BIND_PAD_AXIS &&
               looked->map.slot[NATIVE_ACT_CUP][0].kind == NATIVE_BIND_PAD_AXIS,
           "a LOOK edit leaves the right stick on its look slot and on the C button");
@@ -755,12 +755,12 @@ int main(void)
     tuning.gamepad_default.look_sensitivity = 16;
     NativeBinds *tuned = calloc(1, sizeof *tuned);
     check(tuned && In_BindingsTuningFromStore(tuned, &tuning, error, sizeof error) &&
-              native_binds_tuning_get(tuned, NATIVE_TUNE_LOOK_SENSITIVITY) == 16 &&
-              native_binds_tuning_get(tuned, NATIVE_TUNE_MOUSE_SENSITIVITY) == 8,
+              IN_BindsTuningGet(tuned, NATIVE_TUNE_LOOK_SENSITIVITY) == 16 &&
+              IN_BindsTuningGet(tuned, NATIVE_TUNE_MOUSE_SENSITIVITY) == 8,
           "the archive takes the tuning of the store");
     tuning.mouse.sensitivity = 4;
     check(In_BindingsTuningFromStore(tuned, &tuning, error, sizeof error) &&
-              native_binds_tuning_get(tuned, NATIVE_TUNE_MOUSE_SENSITIVITY) == 1,
+              IN_BindsTuningGet(tuned, NATIVE_TUNE_MOUSE_SENSITIVITY) == 1,
           "fine sub integer mouse sensitivity clamps cleanly to archive minimum");
     tuning.mouse.sensitivity = 321;
     check(!In_BindingsTuningFromStore(tuned, &tuning, error, sizeof error) && strstr(error, "in_mouseSensitivity"),
@@ -775,8 +775,8 @@ int main(void)
 
     /* A file with an edited gamepad template of an older build: a pad with no scheme of its own plays it. */
     NativeBinds old;
-    native_binds_defaults(&old);
-    check(native_binds_set(&old, 0, NATIVE_ACT_A, 2, (NativeBind){NATIVE_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_WEST}), "an old edit");
+    IN_BindsDefaults(&old);
+    check(IN_BindsSet(&old, 0, NATIVE_ACT_A, 2, (NativeBind){NATIVE_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_WEST}), "an old edit");
     char field[COM_VALUE];
     In_BindingsFieldText(&old, 0, NATIVE_DEV_GAMEPAD, field);
     N64cControlSettings file;
@@ -786,7 +786,7 @@ int main(void)
     NativeBinds from_file;
     check(In_BindingMenuLoad(&menu, &from_file) && from_file.has_template && !from_file.pad_count, "an edited template loads");
     NativePadMap played;
-    native_binds_pad_map(&from_file, "pad:zz:1", 3, &played);
+    IN_BindsPadMap(&from_file, "pad:zz:1", 3, &played);
     check(played.slot[NATIVE_ACT_A][0].code == SDL_GAMEPAD_BUTTON_WEST && played.slot[NATIVE_ACT_B][0].code == SDL_GAMEPAD_BUTTON_EAST,
           "a pad with no scheme plays the edited template");
     /* A file with nothing edited gives the position default. */
@@ -794,7 +794,7 @@ int main(void)
     snprintf(file.pad_template, sizeof file.pad_template, "%s", field);
     NativeControls_Set(&file, NULL, 0);
     check(In_BindingMenuLoad(&menu, &from_file) && !from_file.has_template, "a template that matches the factory is no edit");
-    native_binds_pad_map(&from_file, "pad:zz:1", 3, &played);
+    IN_BindsPadMap(&from_file, "pad:zz:1", 3, &played);
     check(!memcmp(&played, &position, sizeof played), "a pad with nothing stored plays the position defaults");
     memset(&file, 0, sizeof file);
     NativeControls_Set(&file, NULL, 0);
@@ -821,12 +821,12 @@ int main(void)
               In_BindingsPadText(&custom, edited_pad->bindings, sizeof edited_pad->bindings),
           "prior default and edited pad schemes serialize into the controls store");
     NativeControls_Set(&file, NULL, 0);
-    check(In_BindingMenuLoad(&menu, &from_file) && !native_binds_pad_find(&from_file, "pad:old:1") &&
-              native_binds_pad_find(&from_file, "pad:edit:1"),
+    check(In_BindingMenuLoad(&menu, &from_file) && !IN_BindsPadFind(&from_file, "pad:old:1") &&
+              IN_BindsPadFind(&from_file, "pad:edit:1"),
           "unedited prior defaults migrate off the store while edited pad schemes stay");
-    native_binds_pad_map(&from_file, "pad:old:1", 0, &played);
+    IN_BindsPadMap(&from_file, "pad:old:1", 0, &played);
     check(!memcmp(&played, &position, sizeof played), "migrated pad plays the new defaults");
-    native_binds_pad_map(&from_file, "pad:edit:1", 0, &played);
+    IN_BindsPadMap(&from_file, "pad:edit:1", 0, &played);
     check(played.slot[NATIVE_ACT_Z][0].code == SDL_GAMEPAD_BUTTON_MISC1, "edited pad keeps its custom binding");
     memset(&file, 0, sizeof file);
     NativeControls_Set(&file, NULL, 0);
@@ -839,7 +839,7 @@ int main(void)
 #else
 static void replace(In_BindingMenu *menu, int player, int action, int slot, NativeBind bind) {
     check(In_BindingMenuCapture(menu, player, action, slot), "capture starts");
-    check(capture_device == native_bind_slot_device(slot), "correct capture device");
+    check(capture_device == IN_BindSlotDevice(slot), "correct capture device");
     capture_result = 0;
     check(In_BindingMenuPoll(menu) == 0, "event reports waiting");
     capture_result = 1;
@@ -854,49 +854,49 @@ static unsigned games, unbinds, watches;
 static NativeBinds window_binds;
 static In_BindingMenu *window_menu;
 static N64cControlSettings controls_store = {.mouse = {.sensitivity = 8}, .gamepad_default = {.look_sensitivity = 16}};
-NativeBinds *native_input_binds(void) { return &window_binds; }
-int native_input_pad_label_swap(const char *pad_id) { (void)pad_id; return 0; }
-const char *native_input_port_pad_id(int port) { (void)port; return ""; }
-bool native_input_binds_commit(char *error, size_t capacity) {
+NativeBinds *IN_Binds(void) { return &window_binds; }
+int IN_PadLabelSwap(const char *pad_id) { (void)pad_id; return 0; }
+const char *IN_PortPadId(int port) { (void)port; return ""; }
+bool IN_BindsCommit(char *error, size_t capacity) {
     if (In_BindingMenuRequest(window_menu, &window_binds, error, capacity)) return true;
     window_binds = window_menu->bindings->accepted;
     return false;
 }
-void native_bind_label(const NativeBind *bind, char *out, size_t capacity) { (void)bind; (void)out; (void)capacity; }
-int native_look_current_scheme(int player) { (void)player; return 2; }
+void IN_BindLabel(const NativeBind *bind, char *out, size_t capacity) { (void)bind; (void)out; (void)capacity; }
+int IN_LookCurrentScheme(int player) { (void)player; return 2; }
 unsigned UI_MenuTake(MwuiOptions *now) { (void)now; return 0; }
 MenuPresentation UI_MenuPresentation(void) { return (MenuPresentation){0}; }
 unsigned UI_MenuCurrent(void) { return 0; }
 int UI_MenuMatchRunning(void) { return 0; }
 bool mwui_console_is_open(void) { return false; }
-bool native_input_assign_bind(void *context, NativeInputAssignLoadFn load, NativeInputAssignRequestFn request) {
+bool IN_AssignBind(void *context, NativeInputAssignLoadFn load, NativeInputAssignRequestFn request) {
     (void)context; (void)load; (void)request; return true;
 }
-void native_input_match_lock(int locked) { (void)locked; }
-int native_input_devices(NativeInputDevice *out, int capacity) { (void)out; (void)capacity; return 0; }
-int native_input_assign_is_auto(void) { return 1; }
-unsigned native_input_last_pad_serial(void) { return 0; }
-const char *native_input_last_pad(void) { return ""; }
-bool native_input_assign_set(const char *id, int player, char *error, size_t capacity) {
+void IN_MatchLock(int locked) { (void)locked; }
+int IN_Devices(NativeInputDevice *out, int capacity) { (void)out; (void)capacity; return 0; }
+int IN_AssignIsAuto(void) { return 1; }
+unsigned IN_LastPadSerial(void) { return 0; }
+const char *IN_LastPad(void) { return ""; }
+bool IN_InputAssignSet(const char *id, int player, char *error, size_t capacity) {
     (void)id; (void)player; (void)error; (void)capacity; return true;
 }
-bool native_input_assign_auto(char *error, size_t capacity) { (void)error; (void)capacity; return true; }
-int native_input_identify(const char *id) { (void)id; return 1; }
-void native_input_configure_pulse_player(int player) { (void)player; }
-void native_input_focus_heartbeat(const char *id, int player) { (void)id; (void)player; }
-bool native_input_assign_player_plug(int player, bool on, char *error, size_t capacity) {
+bool IN_InputAssignAuto(char *error, size_t capacity) { (void)error; (void)capacity; return true; }
+int IN_Identify(const char *id) { (void)id; return 1; }
+void IN_ConfigurePulsePlayer(int player) { (void)player; }
+void IN_FocusHeartbeat(const char *id, int player) { (void)id; (void)player; }
+bool IN_InputAssignPlayerPlug(int player, bool on, char *error, size_t capacity) {
     (void)player; (void)on; (void)error; (void)capacity; return true;
 }
-bool native_input_assign_player_give(int player, const char *id, char *error, size_t capacity) {
+bool IN_InputAssignPlayerGive(int player, const char *id, char *error, size_t capacity) {
     (void)player; (void)id; (void)error; (void)capacity; return true;
 }
-void native_input_assign_stage(bool staged) { (void)staged; }
-bool native_input_assign_save(char *error, size_t capacity) { (void)error; (void)capacity; return true; }
-bool native_input_refresh_devices(void) { return true; }
-bool native_input_assign_plug(const char *id, int on, char *error, size_t capacity) {
+void IN_AssignStage(bool staged) { (void)staged; }
+bool IN_AssignSave(char *error, size_t capacity) { (void)error; (void)capacity; return true; }
+bool IN_RefreshDevices(void) { return true; }
+bool IN_InputAssignPlug(const char *id, int on, char *error, size_t capacity) {
     (void)id; (void)on; (void)error; (void)capacity; return true;
 }
-bool native_input_assign_defaults(const char *id, char *error, size_t capacity) {
+bool IN_AssignDefaults(const char *id, char *error, size_t capacity) {
     (void)id; (void)error; (void)capacity; return true;
 }
 void NativeControls_Get(N64cControlSettings *out) { *out = controls_store; }
@@ -1118,7 +1118,7 @@ bool n64c_presentation_apply(const PresentationSettings *requested,
     *effective = *requested;
     return true;
 }
-bool native_input_host_bind(void *context, NativeInputLoadFn load, NativeInputRequestFn request) {
+bool IN_HostBind(void *context, NativeInputLoadFn load, NativeInputRequestFn request) {
     check(context && load == In_BindingMenuLoad && request == In_BindingMenuRequest,
           "entry registers menu adapter callbacks");
     if (refuse_registration)
@@ -1130,7 +1130,7 @@ bool native_input_host_bind(void *context, NativeInputLoadFn load, NativeInputRe
     registered_request = request;
     return true;
 }
-void native_input_host_unbind(void) {
+void IN_HostUnbind(void) {
     In_BindingMenu *menu = registered_context;
     check(menu && menu->bindings->common->files.root[0], "unbind precedes common teardown");
     registered_context = NULL;
@@ -1223,7 +1223,7 @@ int main(void) {
     In_Bindings host;
     In_BindingMenu menu;
     NativeBinds live, loaded;
-    native_binds_defaults(&live);
+    IN_BindsDefaults(&live);
     check(Com_Init(&common, "user", "user") && In_BindingsInit(&host, &common, &live), "host init");
     Com_CommandExecute(&common.commands, COM_COMMAND_QUEUE);
     check(In_BindingMenuInit(&menu, &host), "adapter init");
@@ -1245,7 +1245,7 @@ int main(void) {
     check(In_BindingMenuApply(&menu) && !menu.pending && writes == 1, "keyboard apply saves once");
     check(!memcmp(&queued, &common.commands, sizeof(queued)) && common.running, "isolated command queue");
     check(live.player[0].slot[NATIVE_ACT_A][0].code == SDL_SCANCODE_Y &&
-          !native_bind_equal(&before.player[0].slot[NATIVE_ACT_A][0], &live.player[0].slot[NATIVE_ACT_A][0]), "old slot replaced");
+          !IN_BindEqual(&before.player[0].slot[NATIVE_ACT_A][0], &live.player[0].slot[NATIVE_ACT_A][0]), "old slot replaced");
     Com_CommandClear(&common.commands);
     replace(&menu, 3, NATIVE_ACT_Z, 3, (NativeBind){NATIVE_BIND_PAD_AXIS, -1, SDL_GAMEPAD_AXIS_RIGHTX});
     check(In_BindingMenuApply(&menu) && writes == 2, "gamepad axis apply");
@@ -1285,7 +1285,7 @@ int main(void) {
           live.player[0].slot[NATIVE_ACT_A][4].kind == NATIVE_BIND_NONE, "mouse unbind applies");
     NativeBind y_negative = {NATIVE_BIND_MOUSE_LOOK, -1, 1};
     replace(&menu, 0, NATIVE_ACT_LOOK_UP, 5, y_negative);
-    check(In_BindingMenuApply(&menu) && native_bind_equal(&live.player[0].slot[NATIVE_ACT_LOOK_UP][5], &y_negative),
+    check(In_BindingMenuApply(&menu) && IN_BindEqual(&live.player[0].slot[NATIVE_ACT_LOOK_UP][5], &y_negative),
           "mouse Y negative axis capture applies to the second slot without losing its sign");
     before = live;
     NativeBinds invalid = live;
@@ -1297,7 +1297,7 @@ int main(void) {
     Com_Context restart;
     In_Bindings restarted;
     NativeBinds fresh;
-    native_binds_defaults(&fresh);
+    IN_BindsDefaults(&fresh);
     check(Com_Init(&restart, "user", "user") && In_BindingsInit(&restarted, &restart, &fresh), "fresh host init");
     Com_CommandExecute(&restart.commands, COM_COMMAND_QUEUE);
     check(In_BindingsApply(&restarted) && !memcmp(&live, &fresh, sizeof(live)), "restart reads same mapping from config.cfg");

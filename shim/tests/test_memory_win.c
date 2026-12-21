@@ -6,7 +6,7 @@
 #endif
 #include "../core/n64c_memory.h"
 #include "../core/pack_cart.h"
-#include "../../code/input/native_cont.h"
+#include "../../code/input/in_cont.h"
 #include "../core/n64c_internal.h"
 #include "../os/n64c_host.h"
 #include <stdio.h>

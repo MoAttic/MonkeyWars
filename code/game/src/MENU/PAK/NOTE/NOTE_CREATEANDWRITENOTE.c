@@ -44,7 +44,7 @@ extern u8 g_controllerPakFrontendState;
 
 extern PakRecord g_controllerPakChannelRecords[];
 
-s32 native_motor_init(OSMesgQueue *mq, OSPfs *pfs, int channel);
+s32 IN_MotorInit(OSMesgQueue *mq, OSPfs *pfs, int channel);
 
 extern s32 Note_UpdateStatus(s32);
 
@@ -207,7 +207,7 @@ void Note_ProbeAllChannels(void) {
             present = 0;
             record->present = 0;
         } else {
-            record->present = native_motor_init(g_controllerSiMessageQueue, record->pak, channel) == 0;
+            record->present = IN_MotorInit(g_controllerSiMessageQueue, record->pak, channel) == 0;
             present = record->present;
         }
         if (Note_UpdateStatus(channel) != 0) g_controllerPakChannelStates[channel] = 3;

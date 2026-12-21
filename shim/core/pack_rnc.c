@@ -7,7 +7,7 @@
  * (match, literal run) pairs. Code lengths are 4 bits, assigned canonically by
  * (length, symbol index), bit-reversed; symbols >= 2 carry symbol-1 extra bits. */
 #include "pack_rnc.h"
-#include "../../code/debug/native_diag.h"
+#include "../../code/debug/dbg_diag.h"
 #include <setjmp.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,7 +30,7 @@ static _Noreturn void corrupt_stop(const char *method, const char *why)
     snprintf(subject, sizeof subject, "%s-%s", method, why);
     if (escape && quiet)
         longjmp(*escape, 1);
-    if (escape && native_diag_stop && native_diag_stop(subject, 1))
+    if (escape && Dbg_DiagStop && Dbg_DiagStop(subject, 1))
         longjmp(*escape, 1);
     fprintf(stderr, "boot-missing: %s\n", subject);
     fflush(stderr);

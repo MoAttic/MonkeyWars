@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Boot hit census: the -finstrument-functions entry hook of the original units. */
 #define _GNU_SOURCE
-#include "../../code/debug/native_debug_switches.h"
+#include "../../code/debug/dbg_switches.h"
 #include "trace.h"
 #include "reach.h"
 #include <elf.h>

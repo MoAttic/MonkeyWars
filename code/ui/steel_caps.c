@@ -217,7 +217,7 @@ int steel_cap_for_player(int present, InputFamily family, PromptGlyph glyph,
          * mouse buttons, a pad its own gamepad slots. */
         for (int slot = 0; slot < NATIVE_SLOT_COUNT; ++slot) {
             const NativeBind *bind = &binds->slot[action][slot];
-            if ((native_bind_slot_device(slot) == NATIVE_DEV_GAMEPAD) == keyboard || bind->kind == NATIVE_BIND_NONE)
+            if ((IN_BindSlotDevice(slot) == NATIVE_DEV_GAMEPAD) == keyboard || bind->kind == NATIVE_BIND_NONE)
                 continue;
             if (steel_cap_for_bind(family, bind, out) >= 0) {
                 if (noun)

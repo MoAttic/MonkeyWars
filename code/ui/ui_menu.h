@@ -5,12 +5,12 @@
  * No SDL here: the host reports the display's sizes and applies what the screen asks for (UI_MenuTake). */
 #ifndef MENU_H
 #define MENU_H
-#include "input/native_cont.h"
+#include "input/in_cont.h"
 #include "prompt_marks.h"
 #include <stdbool.h>
 #include <stddef.h>
 #ifndef __cplusplus
-#include "input/native_control_labels.h"
+#include "input/in_control_labels.h"
 static inline const char *binding_action_label(int layout, int action)
 {
     static const char *const menu[] = {
@@ -30,8 +30,8 @@ static inline const char *binding_action_label(int layout, int action)
 static inline int binding_page(int layout, int category, int *actions, int capacity)
 {
     int count = 0;
-    for (size_t i = 0; i < sizeof native_binding_display_order; ++i) {
-        const int action = native_binding_display_order[i];
+    for (size_t i = 0; i < sizeof IN_BindingDisplayOrder; ++i) {
+        const int action = IN_BindingDisplayOrder[i];
         if (UI_BindingCategory(layout, action) != category || !binding_action_label(layout, action)) continue;
         if (count == capacity) return -1;
         actions[count++] = action;
@@ -453,7 +453,7 @@ bool In_NativeBindingMenuTakeClear(void);
 /* The Select Players page (Control Options, "SELECT PLAYERS") reads a copy of the connected inputs and posts its edits through a
  * mailbox that the window thread serves in UI_BindingTake, as the bindings page does. A row's player is 0 when the
  * input plays nobody and 1 to 4 otherwise. choices is the mask of players an input may take, bit p - 1 for player p.
- * Player 1 is always plugged in and players 2 to 4 are plugged in while a row plays them (native_assign_plugged_players).
+ * Player 1 is always plugged in and players 2 to 4 are plugged in while a row plays them (IN_AssignPluggedPlayers).
  * in_match is 1 while a match runs or is paused: the roster is read only then. press counts the pad button presses and
  * focus is the id of the pad pressed last. The asks: SET (id, player, 0 is OFF), PLUG (id, player 1 is ON and 0 is OFF),
  * IDENTIFY (the test of a pad), DEFAULTS (SET DEFAULT BINDINGS of an input), REFRESH (rescan connected SDL3 gamepads),
@@ -468,7 +468,7 @@ typedef struct {
     char id[ASSIGNVIEW_ID];
     char name[ASSIGNVIEW_NAME];
     int player;
-    unsigned choices; /* bit (p - 1): the row may show PLAYER p (native_assign_choices). NONE is always offered. */
+    unsigned choices; /* bit (p - 1): the row may show PLAYER p (IN_AssignChoices). NONE is always offered. */
 } AssignRow;
 typedef struct {
     int count, automatic, in_match;
@@ -481,7 +481,7 @@ void In_NativeAssignAsk(int kind, const char *id, int player);
 /* ASK_NONE when nothing was asked, PENDING until the window thread has served it, then APPLIED or REFUSED. */
 int In_NativeAssignAnswer(char *error, size_t capacity);
 /* The input Select Players shows for PLAYER player: a gamepad id beats that player's cadence rumble and LED
- * identification (native_input_focus_heartbeat), NULL or "" stops it at once. */
+ * identification (IN_FocusHeartbeat), NULL or "" stops it at once. */
 void In_NativeAssignPulse(const char *id, int player);
 /* The Options session. A page that opens stages: each change takes effect in memory and settings.json is not written,
  * and the window thread keeps the settings as saved. Each take says whether the settings differ from them (dirty) and

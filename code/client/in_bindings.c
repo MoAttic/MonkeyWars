@@ -36,7 +36,7 @@ static bool supported(int device, NativeBind bind) {
                bind.code < SDL_SCANCODE_COUNT && bind.code != SDL_SCANCODE_F10 &&
                *SDL_GetScancodeName((SDL_Scancode)bind.code);
     if (device == NATIVE_DEV_MOUSE)
-        return native_mouse_bind_supported(&bind);
+        return IN_MouseBindSupported(&bind);
     if (device != NATIVE_DEV_GAMEPAD)
         return false;
     if (bind.kind == NATIVE_BIND_PAD_BUTTON)
@@ -117,7 +117,7 @@ static bool parse_field(NativeBinds *map, int player, int device, const char *te
             NativeBind bind = decode(device, value);
             if (!supported(device, bind))
                 return false;
-            if (map && !native_binds_set(map, player, action, device * NATIVE_SLOTS_PER_DEVICE + slot, bind))
+            if (map && !IN_BindsSet(map, player, action, device * NATIVE_SLOTS_PER_DEVICE + slot, bind))
                 return false;
         }
     return true;
@@ -203,7 +203,7 @@ static bool migrate_archive(In_Bindings *bindings, NativeBinds *next) {
     }
     if (version == NATIVE_BINDS_VERSION)
         return true;
-    native_binds_migrate_unversioned(next);
+    IN_BindsMigrateUnversioned(next);
     Com_Cvars staged = bindings->common->cvars;
     char text[COM_VALUE];
     for (int player = 0; player < NATIVE_PLAYERS; ++player)
@@ -237,11 +237,11 @@ static bool read_archive(In_Bindings *bindings, NativeBinds *next) {
             }
         }
     for (int i = 0; i < NATIVE_TUNE_COUNT; ++i) {
-        const NativeTuningRange *rule = &native_tuning_ranges[i];
+        const NativeTuningRange *rule = &IN_TuningRanges[i];
         const Com_Cvar *var = Com_CvarFind(&bindings->common->cvars, rule->cvar);
         int value;
         if (!var || !number(var->value, (unsigned)rule->maximum, &value) ||
-            !native_binds_tuning_set(next, i, value)) {
+            !IN_BindsTuningSet(next, i, value)) {
             Com_Print(bindings->common, "bindings: invalid tuning; live bindings unchanged");
             return false;
         }
@@ -284,7 +284,7 @@ bool In_BindingsRequest(void *context, const NativeBinds *requested, char *error
     if (requested->button_threshold != bindings->accepted.button_threshold)
         return refuse_request(error, capacity, "bindings: button threshold is file-only");
     if (requested->deadzone < 0 || requested->deadzone > 32767 ||
-        requested->deadzone != native_deadzone_from_percent(native_deadzone_to_percent(requested->deadzone)))
+        requested->deadzone != IN_DeadzoneFromPercent(IN_DeadzoneToPercent(requested->deadzone)))
         return refuse_request(error, capacity, "bindings: invalid stick deadzone");
     /* Stage the existing common archive, keeping every unrelated setting. The
      * window-thread callback publishes nothing until the atomic file write holds. */
@@ -293,7 +293,7 @@ bool In_BindingsRequest(void *context, const NativeBinds *requested, char *error
         for (int action = 0; action < NATIVE_ACT_COUNT; ++action)
             for (int slot = 0; slot < NATIVE_SLOT_COUNT; ++slot) {
                 NativeBind bind = requested->player[player].slot[action][slot];
-                int device = native_bind_slot_device(slot);
+                int device = IN_BindSlotDevice(slot);
                 if (!supported(device, bind))
                     return refuse_request(error, capacity, "bindings: invalid control");
             }
@@ -315,9 +315,9 @@ bool In_BindingsRequest(void *context, const NativeBinds *requested, char *error
     }
     for (int i = 0; i < NATIVE_TUNE_COUNT; ++i) {
         char text[COM_VALUE];
-        const char *name = native_tuning_ranges[i].cvar;
+        const char *name = IN_TuningRanges[i].cvar;
         const Com_Cvar *var = Com_CvarFind(&staged.cvars, name);
-        snprintf(text, sizeof text, "%d", native_binds_tuning_get(requested, i));
+        snprintf(text, sizeof text, "%d", IN_BindsTuningGet(requested, i));
         if (!var || !(var->flags & COM_CVAR_ARCHIVE) || !Com_CvarSet(&staged.cvars, name, text))
             return refuse_request(error, capacity, "bindings: archive refused tuning");
     }
@@ -400,14 +400,14 @@ static void command(void *context, const Com_Command *cmd) {
         if (!strcmp(cmd->argv[2], devices[d]))
             device = d;
     for (int a = 0; a < NATIVE_ACT_COUNT; ++a)
-        if (!strcmp(cmd->argv[3], native_action_name(a)))
+        if (!strcmp(cmd->argv[3], IN_ActionName(a)))
             action = a;
     if (device < 0 || action < 0 || (!clearing && !control(device, cmd->argv[5], &bind)))
         goto refuse;
     NativeBinds next;
     if (!read_archive(bindings, &next))
         return;
-    if (!native_binds_set(&next, player - 1, action, device * NATIVE_SLOTS_PER_DEVICE + slot - 1, bind))
+    if (!IN_BindsSet(&next, player - 1, action, device * NATIVE_SLOTS_PER_DEVICE + slot - 1, bind))
         goto refuse;
     next.device_override[player - 1] |= 1u << device; /* a bound or unbound control is an edit of the device */
     char name[COM_NAME], text[COM_VALUE];
@@ -428,7 +428,7 @@ bool In_BindingsInit(In_Bindings *bindings, Com_Context *common, NativeBinds *li
     /* Preflight on a copy of the variables, and the commands last: no partially registered feature on a refusal. */
     Com_Cvars vars = common->cvars;
     NativeBinds defaults;
-    native_binds_defaults(&defaults);
+    IN_BindsDefaults(&defaults);
     for (int player = 0; player < NATIVE_PLAYERS; ++player)
         for (int device = 0; device < NATIVE_DEV_COUNT; ++device) {
             char name[COM_NAME], text[COM_VALUE];
@@ -452,7 +452,7 @@ bool In_BindingsInit(In_Bindings *bindings, Com_Context *common, NativeBinds *li
             return false;
     }
     for (int i = 0; i < NATIVE_TUNE_COUNT; ++i) {
-        const NativeTuningRange *rule = &native_tuning_ranges[i];
+        const NativeTuningRange *rule = &IN_TuningRanges[i];
         char text[COM_VALUE];
         snprintf(text, sizeof text, "%d", rule->initial);
         Com_Cvar *var = Com_CvarRegister(&vars, rule->cvar, text, COM_CVAR_ARCHIVE);

@@ -6,7 +6,7 @@
 #ifndef STEEL_CAPS_H
 #define STEEL_CAPS_H
 
-#include "input/native_binds.h"
+#include "input/in_binds.h"
 #include "button_icons.h"
 #include <stdint.h>
 

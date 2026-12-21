@@ -26,8 +26,8 @@ set(binding_menu_sources test_binding_menu.c
     "${binding_root}/code/client/in_bindcmd.c"
     "${binding_root}/code/sys/n64/com_config_controls.c"
     "${binding_root}/code/qcommon/com_cvar.c"
-    "${binding_root}/code/input/native_binds.c"
-    "${binding_root}/code/input/native_input_config.c")
+    "${binding_root}/code/input/in_binds.c"
+    "${binding_root}/code/input/in_config.c")
 find_package(Threads REQUIRED)
 add_executable(test_binding_menu ${binding_menu_sources}
     "${binding_root}/code/sys/n64/resolution_settings.c"

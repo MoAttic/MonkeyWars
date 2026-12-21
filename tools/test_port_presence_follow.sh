@@ -35,8 +35,8 @@ END {
         print "ordering mismatch: read=" read_line " follow=" follow_line " update=" update_line > "/dev/stderr"
         exit 1
     }
-    if (index(fn_body, "native_cont_rescan(0, g_controllerQueryStatus);") == 0) {
-        print "missing native_cont_rescan(0, g_controllerQueryStatus);" > "/dev/stderr"; exit 1
+    if (index(fn_body, "IN_ContRescan(0, g_controllerQueryStatus);") == 0) {
+        print "missing IN_ContRescan(0, g_controllerQueryStatus);" > "/dev/stderr"; exit 1
     }
     norm = fn_body
     gsub(/[ \t\r\n]+/, " ", norm)

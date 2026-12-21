@@ -20,8 +20,8 @@ extern u8 g_controllerPakFrontendState;
 extern char g_controllerSiMessageQueue;
 extern ContPad g_controllerPadData[4];
 extern void n64c_cont_get_query(void *);
-extern void native_cont_bus_reset(void *, void *);
-extern s32 native_cont_rescan(void *, void *);
+extern void IN_ContBusReset(void *, void *);
+extern s32 IN_ContRescan(void *, void *);
 
 /* A pad is assigned to a player in a menu while the game runs, so the ports that answer change after the one status
  * request the cartridge makes at start. Read the status again and let each profile follow it, as the query state does,
@@ -30,7 +30,7 @@ extern s32 native_cont_rescan(void *, void *);
 static void Control_FollowPortPresence(void) {
     s32 i;
 
-    native_cont_rescan(0, g_controllerQueryStatus);
+    IN_ContRescan(0, g_controllerQueryStatus);
     for (i = 0; i < 4; i++) {
         s32 mode = g_controllerProfiles[i].mode;
 
@@ -103,7 +103,7 @@ void Control_ReadControllerStates(void) {
     case 2:
         break;
     case 3:
-        native_cont_bus_reset(&g_controllerSiMessageQueue, g_controllerQueryStatus);
+        IN_ContBusReset(&g_controllerSiMessageQueue, g_controllerQueryStatus);
         break;
     }
 }

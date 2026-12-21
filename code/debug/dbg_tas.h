@@ -1,0 +1,74 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#ifndef NATIVE_TAS_H
+#define NATIVE_TAS_H
+#include "../input/in_cont.h"
+#include <stddef.h>
+#include <stdio.h>
+#include <stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+/* Called once per guest controller poll with the pads (an array of Dbg_TasPads() entries) after the live
+ * input source; replays or records them per NATIVE_TAS_PLAY / NATIVE_TAS_RECORD. */
+void Dbg_TasPoll(IN_PadState *pad);
+/* Controllers the guest sees: NATIVE_PADS (1..4, default 1). A movie line and a recorded line hold that many
+ * "BUTTONS X Y" triples; live datagrams may end in a pad index ("SEQ BUTTONS X Y [PAD]"). */
+int Dbg_TasPads(void);
+/* With NATIVE_INPUT, the SEQ of the newest live input a poll applied (0 before any). */
+unsigned long Dbg_TasLiveSeq(void);
+/* 1 once live input (NATIVE_INPUT) drives the pads: from the start without a movie, else after a "take" or at poll
+ * NATIVE_TAS_TAKE_AT. */
+/* The poll gate (dbg_tas.c): the epoch moves whenever the gate closes or opens, so the frame loop restarts its pacing
+ * instead of catching up on the time spent held; while seeking the run is unpaced. */
+unsigned Dbg_TasGateEpoch(void);
+int Dbg_TasGateSeeking(void);
+int Dbg_TasLiveTaken(void);
+/* 1 after a "release" datagram handed a taken run back: neutral input, the run's own speed, recording goes on. */
+int Dbg_TasLiveReleased(void);
+/* 1 when a recorded movie (NATIVE_TAS_PLAY) is driving the pads; always 0 in release builds. */
+int Dbg_TasPlaying(void);
+/* How many controller polls the guest has made so far (the number of the newest hash line): the poll a sanitizer
+ * report belongs to. */
+long Dbg_TasPollCount(void);
+/* The hash NATIVE_TAS_HASH writes per poll, over any bytes (exposed for tests and tools). */
+uint64_t Dbg_TasHashBytes(const void *data, size_t bytes);
+/* The word a host code address reads as in the RDRAM hash and dump ("CODE"). */
+#define NATIVE_TAS_CODE_WORD 0x434F4445u
+/* Replace each of count words in [lo, hi) with NATIVE_TAS_CODE_WORD; answers how many were replaced. */
+size_t Dbg_TasCanonCode(uint32_t *words, size_t count, uintptr_t lo, uintptr_t hi);
+/* Replace each of count words that is a callback token (n64c_memory.h) with NATIVE_TAS_CODE_WORD, the word a 32 bit build's
+ * host code address reads as, so the hash and dump of the two builds agree; answers how many were replaced. */
+size_t Dbg_TasCanonTokens(uint32_t *words, size_t count);
+/* The tag of a pin token (guest_pin in n64c_memory.c): a 64 bit build names a host object a guest record holds by such a
+ * word. Replace each of count words with that tag by NATIVE_TAS_CODE_WORD, as the address of the object reads on a 32 bit build. */
+#define NATIVE_TAS_PIN_TAG 0xCE000000u
+size_t Dbg_TasCanonPins(uint32_t *words, size_t count);
+/* The word a pointer into a guest thread stack reads as in the RDRAM hash and dump ("STKW"): the game stores the address of a
+ * local of its thread, and the two builds lay the frames out differently, so the address differs by the depth of the call. */
+#define NATIVE_TAS_STACK_WORD 0x53544B57u
+/* Replace each of count words in [lo, hi) with NATIVE_TAS_STACK_WORD; answers how many were replaced. */
+size_t Dbg_TasCanonStack(uint32_t *words, size_t count, uintptr_t lo, uintptr_t hi);
+/* Guest address ranges [lo, hi) the hash and dump skip (NATIVE_TAS_SKIP "lo-hi,lo-hi" in hex): words the two builds hold
+ * differently by design, such as the pager's page residency under the native audio of the 64 bit build. */
+#define NATIVE_TAS_SKIP_MAX 64
+#define NATIVE_TAS_EXPR_MAX 128
+/* A range is fixed (lo, hi) or read from the build at every poll: start and size name a guest address and a byte count by
+ * an expression over hex numbers, + and *, where [E] is the guest word at address E. A buffer the game allocates, named by
+ * the word that holds its address and sized by the word that holds its length, then needs no address of its own. */
+typedef struct { uint32_t lo, hi; char start[NATIVE_TAS_EXPR_MAX], size[NATIVE_TAS_EXPR_MAX]; } NativeTasSkip;
+/* Parse spec into out (at most max ranges, ascending order not needed); answers the count, or -1 for a bad spec. A range is
+ * "lo-hi" or "START:SIZE" (the two expressions above). */
+int Dbg_TasSkipParse(const char *spec, NativeTasSkip *out, int max);
+/* Evaluate the expression at p over the words (the RDRAM from guest address base); answers 0 and the value in *out, -1 for a
+ * bad expression and -2 when a word it reads lies outside the words or off a word boundary. */
+int Dbg_TasExprEval(const char *p, const uint32_t *words, size_t count, uint32_t base, uint64_t *out);
+/* Turn each range of in into the fixed range out[i] it names over these words: a range that reads outside them, holds no word
+ * or is empty becomes the empty range 0-0. Read every range before any is zeroed, so one range never changes another. */
+void Dbg_TasSkipResolve(const uint32_t *words, size_t count, uint32_t base, const NativeTasSkip *in, int n, NativeTasSkip *out);
+/* Zero the words of the skipped ranges (words hold the RDRAM from guest address base) and store in hashes[i] the hash of the
+ * range i before it was zeroed, so a range that never differs between two builds can be told. Answers the words zeroed. */
+size_t Dbg_TasSkipApply(uint32_t *words, size_t count, uint32_t base, const NativeTasSkip *ranges, int n, uint64_t *hashes);
+#ifdef __cplusplus
+}
+#endif
+#endif

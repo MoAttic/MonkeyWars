@@ -13,9 +13,9 @@
  * whatever the original code does with a 0, so a later failure may be a consequence of an earlier one; the list is
  * in boot order so the first entries are the independent ones. */
 #define _GNU_SOURCE
-#include "../../code/debug/native_debug_switches.h"
+#include "../../code/debug/dbg_switches.h"
 #include "trace.h"
-#include "../../code/debug/native_diag.h"
+#include "../../code/debug/dbg_diag.h"
 #include "../core/n64c_memory.h"
 #include "../core/pack_cart.h"
 #include <pthread.h>
@@ -49,7 +49,7 @@ static volatile int hang_broken;
 /* The frame driver is the single producer; only the watchdog reads this count.
  * Use an atomic counter rather than sharing renderer or scheduler internals. */
 static unsigned rendered_frames;
-NOINST void native_diag_rendered_frame(void)
+NOINST void Dbg_DiagRenderedFrame(void)
 {
     __atomic_add_fetch(&rendered_frames,1,__ATOMIC_RELAXED);
 }
@@ -154,14 +154,14 @@ NOINST static unsigned long record(int cls, const char *subject, const char *ski
 {
     return record_at(cls, subject, skip, details, NULL);
 }
-NOINST int native_diag_missing(const char *symbol)
+NOINST int Dbg_DiagMissing(const char *symbol)
 {
     if (!active)
         return 0;
     record(CLASS_MISSING, symbol, symbol, NULL);
     return 1;
 }
-NOINST int native_diag_stop(const char *subject, int can_continue)
+NOINST int Dbg_DiagStop(const char *subject, int can_continue)
 {
     if (!active)
         return 0;
@@ -173,7 +173,7 @@ NOINST int native_diag_stop(const char *subject, int can_continue)
     }
     return can_continue;
 }
-NOINST void native_diag_layout(const char *what, u32 rom, u32 bytes, const void *ram)
+NOINST void Dbg_DiagLayout(const char *what, u32 rom, u32 bytes, const void *ram)
 {
     if (!active)
         return;
@@ -347,7 +347,7 @@ NOINST int n64c_diag_fault(int signal_number, void *info_opaque, void *context)
     }
     return fn != NULL;
 }
-NOINST int native_diag_code_pointer(u32 address, void *context)
+NOINST int Dbg_DiagCodePointer(u32 address, void *context)
 {
     if (!active)
         return 0;
@@ -446,7 +446,7 @@ NOINST int n64c_diag_fault(int signal_number, void *info, void *context)
     (void)signal_number; (void)info; (void)context;
     return 0;
 }
-NOINST int native_diag_code_pointer(u32 address, void *context)
+NOINST int Dbg_DiagCodePointer(u32 address, void *context)
 {
     (void)address; (void)context;
     return 0;

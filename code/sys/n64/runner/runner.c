@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The scenario runner (runner.h). Three threads meet here, each through its own seam:
- *   the game thread polls the pads (native_cont_set_input) and asks for a match (NativeRunner_*, PORT/NATIVE_RUNNER.H);
+ *   the game thread polls the pads (IN_ContSetInput) and asks for a match (NativeRunner_*, PORT/NATIVE_RUNNER.H);
  *   the window thread presents pictures and runs the frame loop's rig calls (frame_rig.h), which time every picture;
  *   the runner's state crosses between them in atomics, and the report is written on the window thread once the script
  *   ended, after the last picture of the measured window was counted. */
@@ -10,7 +10,7 @@
 #include "runner_stats.h"
 #include "runner_native.h"
 #include "runner_rig.h"
-#include "input/native_cont.h"
+#include "input/in_cont.h"
 #include "ui/ui_menu.h"
 #include "ui/screens.h"
 #include "os/n64c_host.h"
@@ -453,8 +453,8 @@ static int pad_present(int port, void *user)
 static void attach_pads(void)
 {
     if (!run.scenario) return;
-    native_cont_set_presence(pad_present, NULL);
-    native_cont_set_input(pad_input, NULL);
+    IN_ContSetPresence(pad_present, NULL);
+    IN_ContSetInput(pad_input, NULL);
 }
 
 int NativeRunner_TakeMatch(int owner, NativeRunnerMatch *match)

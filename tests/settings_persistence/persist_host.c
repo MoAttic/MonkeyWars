@@ -3,13 +3,13 @@
  * the Controller Pak and mod saves), with binding_menu.c, in_bindings.c, the resolution and frame rate adapters, the
  * native settings store and the real seam (ui_menu.c) linked as the game links them. What is stubbed is what needs
  * a window or devices: the display and audio apply calls, the input adapter's device table (kept by the shim's own
- * assignment rules, native_assign.c) and capture, the crash reporter and the installer. */
+ * assignment rules, in_assign.c) and capture, the crash reporter and the installer. */
 #define main persist_game_entry_main
 #include "../../code/sys/n64/game_entry.c"
 #define CONSOLE_HOST_STUBS_REAL_MODEL
 #include "../console_host_stubs.h"
 #undef main
-#include "input/native_assign.h"
+#include "input/in_assign.h"
 #include "os/n64c_host.h"
 #include "persist.h"
 #include <time.h>
@@ -169,31 +169,31 @@ static const char *device_names[NATIVE_ASSIGN_DEVICES];
 static NativeBind next_capture;
 static int capture_state; /* 0 idle, 1 waiting: the next poll reads next_capture */
 
-/* The live table and the controls host bound to it, as code/input/native_input.c keeps them: a commit asks the host
+/* The live table and the controls host bound to it, as code/input/in_input.c keeps them: a commit asks the host
  * (In_BindingMenuRequest, which saves) and a refusal puts the last accepted table back. */
 static NativeBinds window_committed;
 static void *controls_context;
 static NativeInputLoadFn controls_load;
 static NativeInputRequestFn controls_request;
-NativeBinds *native_input_binds(void) { return &window_binds; }
-bool native_input_host_bind(void *context, NativeInputLoadFn load, NativeInputRequestFn request)
+NativeBinds *IN_Binds(void) { return &window_binds; }
+bool IN_HostBind(void *context, NativeInputLoadFn load, NativeInputRequestFn request)
 {
     if (!context || !load || !request) return false;
     controls_context = context;
     controls_load = load;
     controls_request = request;
-    native_binds_defaults(&window_binds);
+    IN_BindsDefaults(&window_binds);
     window_committed = window_binds;
     return true;
 }
-void native_input_host_unbind(void) { controls_context = NULL, controls_load = NULL, controls_request = NULL; }
+void IN_HostUnbind(void) { controls_context = NULL, controls_load = NULL, controls_request = NULL; }
 /* The input start reads the host's table (load_config of the shim). */
 static void controls_start(void)
 {
     NativeBinds work = window_binds;
     if (controls_load && controls_load(controls_context, &work)) window_binds = window_committed = work;
 }
-bool native_input_binds_commit(char *error, size_t capacity)
+bool IN_BindsCommit(char *error, size_t capacity)
 {
     const NativeBinds requested = window_binds;
     if (controls_request && controls_request(controls_context, &requested, error, capacity)) {
@@ -203,23 +203,23 @@ bool native_input_binds_commit(char *error, size_t capacity)
     window_binds = window_committed;
     return false;
 }
-bool native_input_assign_bind(void *context, NativeInputAssignLoadFn load, NativeInputAssignRequestFn request)
+bool IN_AssignBind(void *context, NativeInputAssignLoadFn load, NativeInputAssignRequestFn request)
 {
     assign_context = context;
     assign_load_fn = load;
     assign_request_fn = request;
     NativeAssignStore store;
-    native_assign_init(&assign);
-    if (load && load(context, &store)) native_assign_import(&assign, &store);
+    IN_AssignInit(&assign);
+    if (load && load(context, &store)) IN_AssignImport(&assign, &store);
     return true;
 }
 void Persist_AddDevice(const char *id, const char *name, int player)
 {
-    if (!strcmp(id, NATIVE_ASSIGN_KBM)) native_assign_set_kbm_present(&assign, 1);
-    else native_assign_connect(&assign, id);
-    const int at = native_assign_find(&assign, id);
+    if (!strcmp(id, NATIVE_ASSIGN_KBM)) IN_AssignSetKbmPresent(&assign, 1);
+    else IN_AssignConnect(&assign, id);
+    const int at = IN_AssignFind(&assign, id);
     if (at >= 0) device_names[at] = name;
-    if (player > 0) native_assign_set(&assign, id, player);
+    if (player > 0) IN_AssignSet(&assign, id, player);
 }
 static bool assign_staged;
 /* An edit the host refuses puts the table back, as the shim's assign_commit does. */
@@ -227,75 +227,75 @@ static bool assign_commit(const NativeAssign *before, char *error, size_t capaci
 {
     if (assign_staged) return true;
     NativeAssignStore store;
-    native_assign_export(&assign, &store);
+    IN_AssignExport(&assign, &store);
     if (!assign_request_fn || assign_request_fn(assign_context, &store, error, capacity)) return true;
     assign = *before;
     return false;
 }
-void native_input_assign_stage(bool staged) { assign_staged = staged; }
-bool native_input_assign_save(char *error, size_t capacity)
+void IN_AssignStage(bool staged) { assign_staged = staged; }
+bool IN_AssignSave(char *error, size_t capacity)
 {
     const NativeAssign before = assign;
     assign_staged = false;
     return assign_commit(&before, error, capacity);
 }
-bool native_input_assign_player_plug(int player, bool on, char *error, size_t capacity)
+bool IN_InputAssignPlayerPlug(int player, bool on, char *error, size_t capacity)
 {
     const NativeAssign before = assign;
-    if (!native_assign_player_plug(&assign, player, on)) {
+    if (!IN_AssignPlayerPlug(&assign, player, on)) {
         snprintf(error, capacity, "cannot change player %d plug state", player);
         return false;
     }
     return assign_commit(&before, error, capacity);
 }
-bool native_input_assign_player_give(int player, const char *id, char *error, size_t capacity)
+bool IN_InputAssignPlayerGive(int player, const char *id, char *error, size_t capacity)
 {
     const NativeAssign before = assign;
-    if (!native_assign_player_give(&assign, player, id)) {
+    if (!IN_AssignPlayerGive(&assign, player, id)) {
         snprintf(error, capacity, "cannot assign input to player %d", player);
         return false;
     }
     return assign_commit(&before, error, capacity);
 }
-bool native_input_assign_set(const char *id, int player, char *error, size_t capacity)
+bool IN_InputAssignSet(const char *id, int player, char *error, size_t capacity)
 {
     const NativeAssign before = assign;
-    if (!native_assign_set(&assign, id, player)) {
+    if (!IN_AssignSet(&assign, id, player)) {
         snprintf(error, capacity, "no such input");
         return false;
     }
     return assign_commit(&before, error, capacity);
 }
-bool native_input_assign_auto(char *error, size_t capacity)
+bool IN_InputAssignAuto(char *error, size_t capacity)
 {
     const NativeAssign before = assign;
-    native_assign_auto(&assign);
+    IN_AssignAuto(&assign);
     return assign_commit(&before, error, capacity);
 }
-bool native_input_assign_plug(const char *id, int on, char *error, size_t capacity)
+bool IN_InputAssignPlug(const char *id, int on, char *error, size_t capacity)
 {
     const NativeAssign before = assign;
-    if (!native_assign_plug(&assign, id, on)) {
+    if (!IN_AssignPlug(&assign, id, on)) {
         snprintf(error, capacity, "no such input");
         return false;
     }
     return assign_commit(&before, error, capacity);
 }
-bool native_input_assign_defaults(const char *id, char *error, size_t capacity)
+bool IN_AssignDefaults(const char *id, char *error, size_t capacity)
 {
     (void)id;
     (void)error;
     (void)capacity;
     return true;
 }
-int native_input_devices(NativeInputDevice *out, int capacity)
+int IN_Devices(NativeInputDevice *out, int capacity)
 {
     int count = 0;
     for (int i = 0; i < NATIVE_ASSIGN_DEVICES && count < capacity; ++i) {
         const NativeAssignDevice *dev = &assign.dev[i];
         if (!dev->id[0] || !dev->connected) continue;
         int choices[NATIVE_ASSIGN_PLAYERS];
-        const int offered = native_assign_choices(&assign, dev->id, choices);
+        const int offered = IN_AssignChoices(&assign, dev->id, choices);
         out[count] = (NativeInputDevice){.player = dev->owner};
         snprintf(out[count].id, sizeof out[count].id, "%s", dev->id);
         snprintf(out[count].name, sizeof out[count].name, "%s", device_names[i] ? device_names[i] : dev->id);
@@ -304,54 +304,54 @@ int native_input_devices(NativeInputDevice *out, int capacity)
     }
     return count;
 }
-int native_input_assign_is_auto(void) { return assign.auto_mode; }
-const char *native_input_port_pad_id(int port)
+int IN_AssignIsAuto(void) { return assign.auto_mode; }
+const char *IN_PortPadId(int port)
 {
-    const int at = native_assign_pad_for_port(&assign, port);
+    const int at = IN_AssignPadForPort(&assign, port);
     return at >= 0 ? assign.dev[at].id : "";
 }
-int native_input_pad_label_swap(const char *pad_id)
+int IN_PadLabelSwap(const char *pad_id)
 {
     (void)pad_id;
     return 0;
 }
-void native_input_match_lock(int locked) { native_assign_lock(&assign, locked); }
-unsigned native_input_last_pad_serial(void) { return 0; }
-const char *native_input_last_pad(void) { return ""; }
-int native_input_identify(const char *id)
+void IN_MatchLock(int locked) { IN_AssignLock(&assign, locked); }
+unsigned IN_LastPadSerial(void) { return 0; }
+const char *IN_LastPad(void) { return ""; }
+int IN_Identify(const char *id)
 {
     (void)id;
     return 1;
 }
-bool native_input_refresh_devices(void) { return true; }
-void native_input_configure_pulse_player(int player) { (void)player; }
-void native_input_focus_heartbeat(const char *id, int player)
+bool IN_RefreshDevices(void) { return true; }
+void IN_ConfigurePulsePlayer(int player) { (void)player; }
+void IN_FocusHeartbeat(const char *id, int player)
 {
     (void)id;
     (void)player;
 }
-int native_input_capture_begin(int device)
+int IN_CaptureBegin(int device)
 {
     (void)device;
     capture_state = 1;
     return 1;
 }
-int native_input_capture_begin_kbm(int allow_motion)
+int IN_CaptureBeginKbm(int allow_motion)
 {
     (void)allow_motion;
     capture_state = 1;
     return 1;
 }
-int native_input_capture_poll(NativeBind *out)
+int IN_CapturePoll(NativeBind *out)
 {
     if (capture_state != 1) return 0;
     *out = next_capture;
     capture_state = 0;
     return 1;
 }
-void native_input_capture_cancel(void) { capture_state = 0; }
+void IN_CaptureCancel(void) { capture_state = 0; }
 void Persist_NextCapture(NativeBind bind) { next_capture = bind; }
-void native_bind_label(const NativeBind *bind, char *out, size_t capacity)
+void IN_BindLabel(const NativeBind *bind, char *out, size_t capacity)
 {
     snprintf(out, capacity, "%d:%d", bind->kind, bind->code);
 }
@@ -400,7 +400,7 @@ static NativeBinds fresh_live;
 bool Persist_FreshLoad(Com_Context *fresh, const char *user)
 {
     fresh_settings = (EntrySettings){0};
-    native_binds_defaults(&fresh_live);
+    IN_BindsDefaults(&fresh_live);
     bool ready = Com_InitWithDefaults(fresh, user, user, NULL, false) &&
                  CL_ResolutionInit(&fresh_settings.resolution, fresh, NULL, NULL) &&
                  In_BindingsInit(&fresh_settings.bindings, fresh, &fresh_live) &&

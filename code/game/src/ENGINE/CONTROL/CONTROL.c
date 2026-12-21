@@ -14,21 +14,21 @@
 #include "n64c_guest_os.h"
 extern float g_controllerInputScale;
 extern unsigned UI_MenuInputSerial(void);
-extern int native_cont_rumble_level(int channel, float level);
+extern int IN_ContRumbleLevel(int channel, float level);
 #include "TYPES.H"
 #include "n64c_guest_os.h"
 
 /* 80263760_6.CPP */
 extern void Rumble_FreeAllPoolNodes(s32 *);
-extern void native_cont_consume_buttons(int port, u16 buttons);
+extern void IN_ContConsumeButtons(int port, u16 buttons);
 
 #if defined(VERSION_EU)
 #elif defined(VERSION_EU_X) || defined(VERSION_US_REV1)
 extern unsigned int Control_StartMotorEuX(void *motorContext);
 #elif defined(VERSION_US)
-extern unsigned int native_motor_start(void *motorContext);
+extern unsigned int IN_MotorStart(void *motorContext);
 #else
-extern unsigned int native_motor_start(void *motorContext);
+extern unsigned int IN_MotorStart(void *motorContext);
 #endif
 #if defined(VERSION_EU)
 
@@ -79,7 +79,7 @@ reset:
                         level = profile->amount / g_controllerRumbleUpdateInterval;
                     }
                 }
-                native_cont_rumble_level(((OSPfs *)profile->status)->channel, level);
+                IN_ContRumbleLevel(((OSPfs *)profile->status)->channel, level);
                 return;
             }
             if (profile->amount != 0.0f) {
@@ -92,9 +92,9 @@ Control_StartMotorEu
 #elif defined(VERSION_EU_X) || defined(VERSION_US_REV1)
 Control_StartMotorEuX
 #elif defined(VERSION_US)
-native_motor_start
+IN_MotorStart
 #else
-native_motor_start
+IN_MotorStart
 #endif
 ((void *)profile->status);
                     return;
@@ -111,9 +111,9 @@ Control_StopMotorEuX
 #endif
 #elif defined(VERSION_US)
 #if defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US_REV1)
-native_motor_stop
+IN_MotorStop
 #elif defined(VERSION_US)
-((unsigned int (*)(void *))native_motor_stop)
+((unsigned int (*)(void *))IN_MotorStop)
 #endif
 #else
 #if defined(VERSION_DE)
@@ -138,7 +138,7 @@ extern char g_controllerSiMessageQueue;
 
 extern s32 Rumble_InitPoolNodes(void *, void *, s32);
 
-extern s32 native_motor_init(void *, void *, s32);
+extern s32 IN_MotorInit(void *, void *, s32);
 
 #if defined(VERSION_EU)
 
@@ -176,7 +176,7 @@ void Control_ResetControllerPak(ControllerProfile *pakProfile) {
         ((ControllerRumbleView *)o)->amount = 0;
         ((ControllerRumbleView *)o)->timer = 0;
         Rumble_InitPoolNodes(&((ControllerProfile *)o)->effectPool, &((ControllerProfile *)o)->effectNodes, 3);
-        native_motor_init(&g_controllerSiMessageQueue, &((ControllerProfile *)o)->pak, pakProfile->port);
+        IN_MotorInit(&g_controllerSiMessageQueue, &((ControllerProfile *)o)->pak, pakProfile->port);
 
 #if defined(VERSION_EU)
 Control_StopMotorEu
@@ -188,9 +188,9 @@ Control_StopMotorEuX
 #endif
 #elif defined(VERSION_US)
 #if defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US_REV1)
-native_motor_stop
+IN_MotorStop
 #elif defined(VERSION_US)
-((u32 (*)(void *))native_motor_stop)
+((u32 (*)(void *))IN_MotorStop)
 #endif
 #else
 #if defined(VERSION_DE)
@@ -211,9 +211,9 @@ Control_StopMotorEuX
 #endif
 #elif defined(VERSION_US)
 #if defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US_REV1)
-native_motor_stop
+IN_MotorStop
 #elif defined(VERSION_US)
-((u32 (*)(void *))native_motor_stop)
+((u32 (*)(void *))IN_MotorStop)
 #endif
 #else
 #if defined(VERSION_DE)
@@ -223,7 +223,7 @@ Control_StopMotorDe
 #endif
 #endif
 (((ControllerRumbleView *)o)->status);
-        if (native_motor_init(&g_controllerSiMessageQueue, &((ControllerProfile *)o)->pak, pakProfile->port) == 0) {
+        if (IN_MotorInit(&g_controllerSiMessageQueue, &((ControllerProfile *)o)->pak, pakProfile->port) == 0) {
             ((ControllerRumbleView *)o)->active = 1;
         }
         g_controllerPakFrontendState = 2;
@@ -307,7 +307,7 @@ void Control_CommitControllerInputs(void) {
             x += p->previousStickX;
             y += p->previousStickY;
             if (p->connected != 0) {
-                native_cont_consume_buttons(i, (u16)p->buttons);
+                IN_ContConsumeButtons(i, (u16)p->buttons);
             }
             frontendActive = Tsmos_IsFrontendActive();
             if (frontendActive != one) {

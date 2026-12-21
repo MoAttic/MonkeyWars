@@ -10,8 +10,8 @@
 #include "n64c_system.h"
 #include "n64c_wake.h"
 #include "../os/n64c_host.h"
-#include "../../code/debug/native_hook.h"
-#include "../../code/input/native_si.h"
+#include "../../code/debug/dbg_hook.h"
+#include "../../code/input/in_si.h"
 #include <pthread.h>
 #include <errno.h>
 #include <setjmp.h>

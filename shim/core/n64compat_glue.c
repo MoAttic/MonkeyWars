@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* n64compat_glue: the host frame driver and RSP task dispatch. This is the only place that ties the
  * adapters together (sched, vi, pi, cont, gfx); every function is a ledger-tracked adapter, no framework. */
-#include "../../code/debug/native_prof.h"
+#include "../../code/debug/dbg_prof.h"
 #include "n64c_internal.h"
-#include "../../code/debug/native_diag.h"
+#include "../../code/debug/dbg_diag.h"
 #include "n64c_memory.h"
 #include "n64c_system.h"
 #include "n64c_host_fpu.h"
@@ -67,7 +67,7 @@ void osSpTaskStartGo(OSTask *t)
 s32 osDpSetNextBuffer(void *buffer, u64 size)
 {
     if (buffer && buffer == (void *)rendered_output) return 0;
-    if (native_diag_stop && native_diag_stop("rdp-buffer", 1)) { /* run-on: the buffer is dropped, the DP completes */
+    if (Dbg_DiagStop && Dbg_DiagStop("rdp-buffer", 1)) { /* run-on: the buffer is dropped, the DP completes */
         n64c_event_post(OS_EVENT_DP);
         return 0;
     }
@@ -83,7 +83,7 @@ void n64c_init(const N64cConfig *cfg)
     n64c_memory_close();
     n64c_vi_reset();
     Pack_Close();
-    native_cont_reset(cfg);
+    IN_ContReset(cfg);
     memset(handlers, 0, sizeof handlers);
     present_fn = NULL;
     rendered_output = NULL;

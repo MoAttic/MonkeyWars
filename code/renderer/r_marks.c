@@ -16,7 +16,7 @@
 
 enum { MENU_WIDTH = 284 };
 
-/* The placement payloads are written once, in r_item_place.h, and held in shim/tests. */
+/* The placement payloads are written once, in r_item_place.h, and held in renderer/tests. */
 _Static_assert((int)R_EDGE_LEFT == (int)R_PLACE_LEFT && (int)R_EDGE_RIGHT == (int)R_PLACE_RIGHT &&
                    (int)R_EDGE_TOP == (int)R_PLACE_TOP && (int)R_EDGE_BOTTOM == (int)R_PLACE_BOTTOM,
                "the edges are the placement edges");

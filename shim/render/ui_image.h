@@ -2,7 +2,7 @@
 #ifndef UI_IMAGE_H
 #define UI_IMAGE_H
 
-#include "render/r_marks.h"
+#include "renderer/r_marks.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -26,7 +26,7 @@ bool UI_ImagesActive(void);
 /* Whether one part of the native UI (image, glyph, masked, gradient, fill) is on: every part is while the switch is. */
 bool UI_ImagesPart(const char *name);
 
-/* Whether the game submits its placement spans to the native queue (render/r_queue.h): while the native menu switch is
+/* Whether the game submits its placement spans to the native queue (renderer/r_queue.h): while the native menu switch is
  * on or the native shadow runs, the two readers of them. */
 bool UI_SpansWanted(void);
 

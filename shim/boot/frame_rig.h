@@ -5,7 +5,7 @@
 #ifndef NATIVE_BOOT_FRAME_RIG_H
 #define NATIVE_BOOT_FRAME_RIG_H
 #include "frame.h"
-#include "../render/r_host.h"
+#include "../../code/renderer/r_host.h"
 #include <stdint.h>
 #include <stdio.h>
 

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "r_render.h"
-#include "ui_filter.h"
+#include "render/ui_filter.h"
 #include "r_glyph.h"
 #include "r_report.h"
 #include "r_sky.h"

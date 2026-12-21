@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "render/r_render.h"
-#include "render/r_glyph.h"
-#include "render/r_sky_data.h"
+#include "renderer/r_render.h"
+#include "renderer/r_glyph.h"
+#include "renderer/r_sky_data.h"
 #include "renderer/r_translate.h"
 #include "renderer/r_tags.h"
 #include <math.h>

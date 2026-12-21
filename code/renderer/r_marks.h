@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #ifndef R_MARKS_H
 #define R_MARKS_H
-/* What the game's display list writers declare while they write (the spans of render/r_marks.c): a HUD element,
+/* What the game's display list writers declare while they write (the spans of renderer/r_marks.c): a HUD element,
  * a view border, a split screen panel, a full wide quad, a menu section and its widgets, a world range, a menu font
  * range, and a camera cut. Each call records a section of the list by its byte offset from the task's root list. The
  * native list walker takes the sections of a root when the root is submitted (R_MarkersTake) and replays them

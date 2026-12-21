@@ -780,7 +780,7 @@ s32 Fx_SelectAnimationFrame(AnimationFrameState *state, AnimationFrameDefinition
  * combiner and colours (greyscale on a monochrome camera), then emits two vertex rows per clock node and the
  * triangle strip between them. */
 #if __SIZEOF_POINTER__ > 4
-/* The ribbon segment as one native draw over two posed rows (render/r_model_capture.h R_CaptureVertexRun). */
+/* The ribbon segment as one native draw over two posed rows (renderer/r_model_capture.h R_CaptureVertexRun). */
 typedef struct { const void *records; unsigned int count; const void *matrix; } R_CaptureRibbonRun;
 extern unsigned long long R_CaptureModelSubmitRuns(const R_CaptureRibbonRun *runs, unsigned int run_count,
                                                    const unsigned short *indices, unsigned int index_count);
@@ -1016,7 +1016,7 @@ void Linked_DrawTexturedRibbon(VertexArena *pool, RibbonActor *actor, GameplayCa
 #endif
 #if __SIZEOF_POINTER__ > 4
         {
-            /* the segment natively (render/r_model_capture.h): the same triangles over the clock row and the next row */
+            /* the segment natively (renderer/r_model_capture.h): the same triangles over the clock row and the next row */
             R_CaptureRibbonRun runs[2];
             unsigned short tris[6 * 32 + 6];
             unsigned int n = 0;

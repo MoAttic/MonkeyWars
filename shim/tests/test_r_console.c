@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The drop down console overlay (render/r_console.h): the half screen 9 slice on 4:3, 16:9 and 21:9, the slide open and
+/* The drop down console overlay (renderer/r_console.h): the half screen 9 slice on 4:3, 16:9 and 21:9, the slide open and
  * closed, and the draws it hands the present. */
-#include "render/r_console.h"
-#include "render/r_font.h"
+#include "renderer/r_console.h"
+#include "renderer/r_font.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>

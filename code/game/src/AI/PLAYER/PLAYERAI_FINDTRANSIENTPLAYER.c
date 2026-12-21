@@ -16,7 +16,7 @@
 #include "AI/PLAYER/PLAYER_MODEL_AND_HELD_WEAPON_RENDERING.H"
 #include "renderer/r_interp.h"
 #if __SIZEOF_POINTER__ > 4
-/* The vertex triangles drawn natively (render/r_model_capture.h, render/r_queue.h). */
+/* The vertex triangles drawn natively (renderer/r_model_capture.h, renderer/r_queue.h). */
 extern void R_CaptureMaterialUntextured(void);
 extern unsigned long long R_CaptureModelSubmitVertices(const void *records, unsigned int count,
                                                        const unsigned short *indices, unsigned int index_count);

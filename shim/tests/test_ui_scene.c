@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The host text of a declarative menu (render/ui_text.h), the scene the game mod hands the engine
  * (render/ui_scene.h) and the pixels of the theme's skins (ui/mwui_skin.h). */
-#include "render/r_font.h"
+#include "renderer/r_font.h"
 #include "render/ui_scene.h"
 #include "ui/mwui_screen_notice.h"
 #include "ui/mwui_skin.h"

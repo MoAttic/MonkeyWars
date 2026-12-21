@@ -4,9 +4,9 @@
  * realloc (the link wraps them) over a run of frames after a warm up, and prints the time a frame takes. The same file
  * builds against the present before the reuse, where the count is not zero, which is the before number of the card. */
 #include "renderer/r_translate.h"
-#include "render/r_list.h"
-#include "render/r_present.h"
-#include "render/r_render.h"
+#include "renderer/r_list.h"
+#include "renderer/r_list_present.h"
+#include "renderer/r_render.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

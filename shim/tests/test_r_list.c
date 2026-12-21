@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The native list walker (render/r_list.h) on translated lists built by hand: the tags it keeps and their order, the
+/* The native list walker (renderer/r_list.h) on translated lists built by hand: the tags it keeps and their order, the
  * calls and branches it follows, the guest commands it counts and does not draw, and the tags that make no whole item. */
-#include "render/r_list.h"
+#include "renderer/r_list.h"
 #include "renderer/r_translate.h"
 #include <stdio.h>
 #include <stdlib.h>

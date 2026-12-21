@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The native submission queue (render/r_queue.h): what a frame keeps and drops, the marker words it hands out, and
+/* The native submission queue (renderer/r_queue.h): what a frame keeps and drops, the marker words it hands out, and
  * that a list built with queued items walks to the same native items as the same list with the tags written into it. */
-#include "render/r_queue.h"
-#include "render/r_list.h"
+#include "renderer/r_queue.h"
+#include "renderer/r_list.h"
 #include "renderer/r_translate.h"
 #include <stdio.h>
 #include <stdlib.h>

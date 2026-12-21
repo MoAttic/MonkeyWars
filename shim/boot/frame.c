@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Public original-source frame capture. No replay inputs or fabricated tasks. Graphics tasks run
- * through the native renderer (render/r_host.h) on the platform's window; the capture reads back
+ * through the native renderer (renderer/r_host.h) on the platform's window; the capture reads back
  * the window picture the VI last presented. */
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
 #include "audio/s_audio_runtime.h"
@@ -10,15 +10,15 @@
 #include "frame_rig.h"
 #include "stop.h"
 #include "trace.h"
-#include "../render/r_host.h"
-#include "../render/r_smp.h"
+#include "../../code/renderer/r_host.h"
+#include "../../code/renderer/r_smp.h"
 #include "qcommon/com_threads.h"
 #include "../../code/input/in_look.h"
 #include "ui/ui_menu.h"
 #include "ui/screens.h"
 #include "renderer/r_lights.h"
-#include "../render/r_overlay_text.h"
-#include "../render/r_console.h"
+#include "../../code/renderer/r_overlay_text.h"
+#include "../../code/renderer/r_console.h"
 #include "ui/notice.h"
 #include "../core/n64c_gu.h"
 #include "../core/n64c_memory.h"
@@ -361,8 +361,8 @@ static void menu_update(void)
     /* An open console covers the news line and yields to the options screen. */
     int console_selected=-1,console_scale=2;
     const char *console=n==0 && console_text ? console_text(&console_selected,&console_scale) : NULL;
-    /* The console slides in from the top of the frame (render/r_console.h). Every other overlay text is drawn by the game
-     * in its own list, in its canonical font (render/r_overlay_text.h). */
+    /* The console slides in from the top of the frame (renderer/r_console.h). Every other overlay text is drawn by the game
+     * in its own list, in its canonical font (renderer/r_overlay_text.h). */
     R_ConsoleSet(console!=NULL,console);
     if (console_view && R_ConsoleColumns()>0) console_view(R_CONSOLE_ROWS,R_ConsoleColumns());
     R_OverlayTextSet(console ? NULL : n ? text : news ? notice : NULL,selected,n ? scale : 2);
@@ -482,7 +482,7 @@ static void present(void *fb,void *user)
 }
 /* What the window shows once the run has stopped: the last picture drawn, in both buffers of the double-buffered window,
  * so it stays on screen while a debugger holds the process. The status text goes to the log and to the overlay text the
- * game draws in its canonical font (render/r_overlay_text.h): no font is drawn here. */
+ * game draws in its canonical font (renderer/r_overlay_text.h): no font is drawn here. */
 static void show_stop(const char *symbol)
 {
     char text[256];
@@ -660,7 +660,7 @@ int n64c_boot_frame_start(u32 width,u32 height,u32 ram_bytes,u32 window_width,u3
     const R_HostConfig config={.application_id="monkeywars",.window_title="MonkeyWars",
                                        .width=(int)(live ? window_width : width),
                                        .height=(int)(live ? window_height : height),.headless=headless};
-    /* r_smp 1 draws on the render thread (render/r_smp.h); r_smp 0 hands the platform table through unchanged. */
+    /* r_smp 1 draws on the render thread (renderer/r_smp.h); r_smp 0 hands the platform table through unchanged. */
     const R_HostSys *sys=R_SmpSys(host_sys ? host_sys : R_HostGetSys(),Com_ThreadsSettings().smp);
     if (!(frame.host=R_HostOpen(sys,&config))) {
         n64c_boot_frame_close();

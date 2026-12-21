@@ -10,7 +10,7 @@
 #include "COMMON/DESCRIPTORRECAT29.H"
 #include "GFX/TEXT/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
 #include "COMMON/LENS_FLARE.H"
-#include "render/r_sky_data.h"
+#include "renderer/r_sky_data.h"
 
 /* 80233920_10.CPP */
 /* Clears effect state and initializes its scalar, vector and resource defaults. */

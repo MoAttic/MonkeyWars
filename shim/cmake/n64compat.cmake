@@ -11,9 +11,15 @@ file(GLOB n64compat_sources CONFIGURE_DEPENDS "${N64C_SHIM_DIR}/core/*.c" "${PRO
 include("${N64C_CODE_DIR}/ui/ui_sources.cmake")
 list(APPEND n64compat_sources ${MWUI_PORT_C})
 if(TARGET rw_renderer)
-    file(GLOB n64compat_render_sources CONFIGURE_DEPENDS "${N64C_SHIM_DIR}/render/*.c")
+    # The renderer's r_ units that need the shim headers: every unit under code/renderer that rw_renderer, rw_framequeue
+    # and rw_imagecache do not build, and the ui_ interface seams of shim/render.
+    file(GLOB n64compat_render_sources CONFIGURE_DEPENDS "${N64C_CODE_DIR}/renderer/r_*.c" "${N64C_SHIM_DIR}/render/*.c")
+    get_target_property(n64compat_renderer_own rw_renderer SOURCES)
+    list(TRANSFORM n64compat_renderer_own PREPEND "${PROJECT_SOURCE_DIR}/")
+    list(REMOVE_ITEM n64compat_render_sources ${n64compat_renderer_own}
+        "${N64C_CODE_DIR}/renderer/r_framequeue.c" "${N64C_CODE_DIR}/renderer/r_imagecache.c")
     if(CMAKE_CXX_COMPILER_LOADED)
-        file(GLOB n64compat_render_cxx CONFIGURE_DEPENDS "${N64C_SHIM_DIR}/render/*.cpp")
+        file(GLOB n64compat_render_cxx CONFIGURE_DEPENDS "${N64C_CODE_DIR}/renderer/r_*.cpp" "${N64C_SHIM_DIR}/render/*.cpp")
         list(APPEND n64compat_render_sources ${n64compat_render_cxx})
     endif()
     list(APPEND n64compat_sources ${n64compat_render_sources})
@@ -37,7 +43,7 @@ list(FILTER n64compat_sources EXCLUDE REGEX "/code/debug/dbg_host_boot(_off)?\\.
 # s_thread.c is rw_sthread's (cmake/threading.cmake), linked below, never a second copy here.
 list(REMOVE_ITEM n64compat_sources "${PROJECT_SOURCE_DIR}/code/audio/s_thread.c")
 if(NOT TARGET rw_simloop)
-    list(REMOVE_ITEM n64compat_sources "${N64C_SHIM_DIR}/render/r_smp.c")
+    list(REMOVE_ITEM n64compat_sources "${N64C_CODE_DIR}/renderer/r_smp.c")
 endif()
 include("${CMAKE_CURRENT_LIST_DIR}/afile.cmake")
 add_library(n64compat STATIC ${n64compat_sources})
@@ -51,7 +57,7 @@ if(TARGET rw_renderer)
     target_link_libraries(n64compat PUBLIC rw_renderer)
 endif()
 # The thread seams (cmake/threading.cmake): the audio thread is rw_sthread's, and the host's render thread
-# (render/r_smp.c) and the boot's thread layout read the frame queue and Com_Threads. A shim configured without them
+# (renderer/r_smp.c) and the boot's thread layout read the frame queue and Com_Threads. A shim configured without them
 # leaves those units out.
 if(TARGET rw_simloop)
     target_link_libraries(n64compat PUBLIC rw_sthread rw_simloop)

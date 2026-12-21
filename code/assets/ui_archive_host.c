@@ -9,7 +9,7 @@
 
 #include "../../shim/core/n64c_internal.h"
 #include "../debug/dbg_prof.h"
-#include "../../shim/render/r_console.h"
+#include "../../code/renderer/r_console.h"
 #include "../../shim/render/ui_image.h"
 #include "ui_archive.h"
 

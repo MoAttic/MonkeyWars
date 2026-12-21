@@ -471,7 +471,7 @@ if(RAGE_N64COMPAT_ONLY)
                 add_subdirectory(tests/slot_panel)
             endif()
         endif()
-        # The platform the boot frame loop runs on (render/r_host.h): the window, input, audio and video units of the
+        # The platform the boot frame loop runs on (renderer/r_host.h): the window, input, audio and video units of the
         # native backend. The game's own platform here is rw_n64_platform (sys_file.c).
         if(TARGET rw_cpu_budget)
             find_program(GLSLANG_VALIDATOR glslangValidator REQUIRED)

@@ -8,7 +8,7 @@ a guest display list. Nothing here has a fixed count. Storage grows with the fra
 - `r_public.h` is the data model: vertices, meshes, passes, draw states and `R_CommandList` for `Sys_Render`.
 - `r_draw.h` is the Quake 3 style API below. `r_draw.c` holds the registry.
 - `r_ui.h` builds 2D meshes and text. `r_frame.h` prepares viewports, scissors and light for a view.
-- `shim/render/r_render.h` stores submitted draws and `shim/fast3d` draws them in order with the guest.
+- `code/renderer/r_render.h` stores submitted draws and `shim/fast3d` draws them in order with the guest.
 
 ## The API
 

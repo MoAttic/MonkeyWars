@@ -49,9 +49,9 @@ menu_hack code/input/in_padproc.h 'percent == 50' I14
 grep -Fq 'hud_frame_rate_for' "$ROOT/code/ui/ui_frontend.c" ||
     bad "R21: HUD no longer owns movie frame rate"
 
-# R14: shim/render contains only the 58 live files (the r_ render seams and the ui_ interface seams), and retired symbols stay gone.
+# R14: shim/render contains only the 14 ui_ interface seams, the r_ render seams live in code/renderer, and retired symbols stay gone.
 render_files=$(ls "$ROOT/shim/render" | LC_ALL=C sort | tr '\n' ' ')
-[ "$render_files" = "r_2d_enhance.h r_console.c r_console.h r_display.h r_font.c r_font.h r_frame_interp.c r_frame_interp.h r_glyph.c r_glyph.h r_host.c r_host.h r_host_sys.c r_item_place.cpp r_item_place.h r_list.c r_list.h r_marks.c r_marks.h r_model_capture.c r_model_capture.h r_overlay_text.c r_overlay_text.h r_place.h r_present.c r_present.h r_queue.c r_queue.h r_render.c r_render.h r_report.h r_shadow.c r_shadow.h r_shadow_atlas.c r_shadow_atlas.h r_sky.c r_sky.h r_sky_data.h r_smp.c r_smp.h r_sources.c r_sources.h r_sprite.h r_widescreen.h ui_bind_caps.c ui_bind_caps.h ui_filter.c ui_filter.h ui_image.c ui_image.h ui_live.h ui_mesh.c ui_mesh.h ui_place.h ui_scene.c ui_scene.h ui_text.c ui_text.h " ] ||
+[ "$render_files" = "ui_bind_caps.c ui_bind_caps.h ui_filter.c ui_filter.h ui_image.c ui_image.h ui_live.h ui_mesh.c ui_mesh.h ui_place.h ui_scene.c ui_scene.h ui_text.c ui_text.h " ] ||
     bad "R14: unexpected shim/render contents: $render_files"
 for tok in n64c_native_ui_commit_frame n64c_native_ui_latch_frame n64c_native_ui_submit_ \
     n64c_ui_emit_hud n64c_native_scene_ n64c_texcache_ compose_native_ui; do

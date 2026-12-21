@@ -4,7 +4,7 @@
 // colour at a coverage, over its drop shadow, blended over the background and held in the 5 bit surface. This test builds
 // that picture on the CPU from the image alone and compares every pixel with the picture the interpreter drew, recorded once
 // in glyph_golden.h. It runs no renderer.
-#include "render/r_2d_enhance.h"
+#include "renderer/r_2d_enhance.h"
 #include "glyph_golden.h"
 #include <algorithm>
 #include <cmath>

@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #ifndef R_HOST_FAKE_H
 #define R_HOST_FAKE_H
-/* A fake platform for tests of the native host (render/r_host.h) and of the frame loop that runs on it. It stands
+/* A fake platform for tests of the native host (renderer/r_host.h) and of the frame loop that runs on it. It stands
  * in for every call the loop makes of the platform: window, events, display, topology, present, capture, lifecycle,
  * audio device and window events, and the picture settings. Every call is counted, what it answers is set through
  * host_fake, and a platform event can be raised by hand. Include it in one translation unit of a test. */
-#include "render/r_host.h"
+#include "renderer/r_host.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The guest triangle source count (render/r_sources.h): a list's triangle commands as the RSP runs them, with nested
+/* The guest triangle source count (renderer/r_sources.h): a list's triangle commands as the RSP runs them, with nested
  * calls, segment addresses, branches and the command budget, and the counts kept per source file. */
-#include "render/r_sources.h"
+#include "renderer/r_sources.h"
 #include <stdio.h>
 #include <string.h>
 

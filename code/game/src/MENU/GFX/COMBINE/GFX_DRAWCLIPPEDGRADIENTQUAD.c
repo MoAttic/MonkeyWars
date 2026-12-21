@@ -15,7 +15,7 @@
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #if __SIZEOF_POINTER__ > 4
 #include <stdint.h>
-#include "render/r_queue.h"
+#include "renderer/r_queue.h"
 #endif
 
 #if __SIZEOF_POINTER__ > 4

@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The standalone present (render/r_present.h) on a fake backend: a frame's tags become the passes of one command
+/* The standalone present (renderer/r_list_present.h) on a fake backend: a frame's tags become the passes of one command
  * list, in list order. The draws it cannot make yet and the guest commands are counted and not drawn. */
 #include "renderer/r_translate.h"
-#include "render/r_present.h"
-#include "render/r_render.h"
+#include "renderer/r_list_present.h"
+#include "renderer/r_render.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

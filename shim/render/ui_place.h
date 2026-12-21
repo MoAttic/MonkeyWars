@@ -16,8 +16,8 @@
 #include <cmath>
 #include <cstdint>
 
-#include "r_item_place.h"
-#include "r_place.h"
+#include "renderer/r_item_place.h"
+#include "renderer/r_place.h"
 
 namespace R {
 

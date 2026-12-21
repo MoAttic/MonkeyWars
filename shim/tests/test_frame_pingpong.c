@@ -7,7 +7,7 @@
 #include "../core/n64c_memory.h"
 #include "../../code/debug/dbg_diag.h"
 #include "../../code/debug/dbg_tas.h"
-#include "../render/r_host.h"
+#include "../../code/renderer/r_host.h"
 
 #include <pthread.h>
 #include <stdio.h>

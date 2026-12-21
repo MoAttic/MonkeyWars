@@ -19,11 +19,11 @@
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
 #include "RENDER/SETN64_GETPACKSECTION.H"
 #if __SIZEOF_POINTER__ > 4
-extern _Bool R_CaptureModelRemember(const void *packed, const void *expanded); /* render/r_model_capture.h */
+extern _Bool R_CaptureModelRemember(const void *packed, const void *expanded); /* renderer/r_model_capture.h */
 extern void R_CaptureMaterialLights(const void *ambient, const void *directional);
 extern unsigned long long R_CaptureModelSubmitPart(const void *expanded, unsigned int part, const void *bones,
                                                         unsigned int bone_count, _Bool lit, const void *vertex_base);
-extern void R_QueueDraw(const void *at, unsigned long long id); /* render/r_queue.h */
+extern void R_QueueDraw(const void *at, unsigned long long id); /* renderer/r_queue.h */
 #endif
 
 #if __SIZEOF_POINTER__ > 4
@@ -504,7 +504,7 @@ void Geometry_ExpandModelCommands(s32 unused, struct CacheResourceBlockView **re
             }
 #if __SIZEOF_POINTER__ > 4
             /* The native mesh of the model, decoded from the packed commands while they are still here
-             * (render/r_model_capture.h): the draws find it by the expanded pack. */
+             * (renderer/r_model_capture.h): the draws find it by the expanded pack. */
             R_CaptureModelRemember(old, dst);
 #endif
         }
@@ -588,7 +588,7 @@ extern s32 Geometry_SetupMaterial(void *material, s32 pass);
  * character 0x12 the part must equal the bits for its variant (or be a fade/bonus part whose flag is set),
  * otherwise the 0x38/0x30/0x10 groups are drawn only when the matching flag (fade, bonus, glow) is set. */
 #if __SIZEOF_POINTER__ > 4
-/* Draws one part of an actor model natively at its place in the list (render/r_model_capture.h), posed by the segment's
+/* Draws one part of an actor model natively at its place in the list (renderer/r_model_capture.h), posed by the segment's
  * matrix array or the one loaded matrix, or writes the part's display list call when the native path cannot draw it:
  * a lit part with no lights loaded, a material or view it does not model. */
 static void Geometry_DrawActorPart(struct Pack *header, s32 part, void *matrix, s32 segment, void *lights,

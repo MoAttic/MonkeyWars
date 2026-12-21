@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The spans the game's list writers declare (render/r_marks.h), recorded by byte offset from the task's root
+/* The spans the game's list writers declare (renderer/r_marks.h), recorded by byte offset from the task's root
  * list for the native list walker. Same rules as the interpreter's emitters had: one view span open at a time, a split
  * screen panel is a point in the list, a menu section holds its page, item, art, cursor and frame edge records, and a
  * section that starts before the last one ended drops the older ones (a new frame). */
-#include "render/r_marks.h"
+#include "renderer/r_marks.h"
 #include "r_item_place.h"
 #include "renderer/r_interp.h"
 #include "ui/pak_part.h"

@@ -21,7 +21,7 @@
 #include "SYSTEM/LIST.H"
 #include "renderer/r_interp.h"
 #if __SIZEOF_POINTER__ > 4
-/* The vertex triangles drawn natively (render/r_model_capture.h, render/r_queue.h). */
+/* The vertex triangles drawn natively (renderer/r_model_capture.h, renderer/r_queue.h). */
 extern void R_CaptureMaterialUntextured(void);
 extern void R_CaptureMaterialIntensity(const void *texels, unsigned int width, unsigned int height);
 extern void R_CaptureMaterialCombine(unsigned int mode);
@@ -197,7 +197,7 @@ void Fx_DrawBoundedParticleQuads(ParticleQuadPoolScene *scene) {
     gDPSetPrimColor(g_displayListCursor++, 0, 0, 255, 255, 255, 200);
 #endif
 #if __SIZEOF_POINTER__ > 4
-    /* the material g_particleQuadRenderSetup sets, told to the native capture (render/r_model_capture.h) */
+    /* the material g_particleQuadRenderSetup sets, told to the native capture (renderer/r_model_capture.h) */
     R_CaptureMaterialIntensity(&g_materialIntensityMaskTexture, 16, 16);
     R_CaptureMaterialCombine(34);
     R_CaptureMaterialRender(0xC8104B50u, 0);

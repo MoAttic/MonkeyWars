@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The sky owners' native data against the guest's own arithmetic. The reference functions below are the code the game
- * ran before it moved to render/r_sky.c, kept here with the original control flow: Sky_DrawClippedEffectFan
+ * ran before it moved to renderer/r_sky.c, kept here with the original control flow: Sky_DrawClippedEffectFan
  * (CAMERA/SKY/SKY.c) and Sky_DrawLensFlare (CAMERA/GSKY/SKY_DRAWLENSFLARE.c). */
-#include "render/r_sky.h"
+#include "renderer/r_sky.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>

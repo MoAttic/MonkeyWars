@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The runner build's side of the renderer (runner_render.h). The boot frame loop draws every graphics task on the
- * render host (render/r_host.h), so the runner reads what the host drew last
+ * render host (renderer/r_host.h), so the runner reads what the host drew last
  * through a hook, installed from a constructor so the game's entry and the unit tests that build it need no change. */
 #include "frame_rig.h"
 #include "runner_render.h"
-#include "render/r_host.h"
+#include "renderer/r_host.h"
 #include <stdio.h>
 
 static bool runner_last(RunnerRenderFrame *out) {

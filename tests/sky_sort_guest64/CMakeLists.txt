@@ -16,7 +16,7 @@ set_source_files_properties("${sky}" "${qsort}" PROPERTIES
 set_source_files_properties(test_sky_sort_guest64.c PROPERTIES
     COMPILE_OPTIONS "-include;${root}/shim/boot/native.h")
 set(target test_sky_sort_guest64)
-set(r_sky "${root}/shim/render/r_sky.c")
+set(r_sky "${root}/code/renderer/r_sky.c")
 set_source_files_properties("${r_sky}" PROPERTIES INCLUDE_DIRECTORIES "${root}/shim;${root}/code")
 add_executable(${target} test_sky_sort_guest64.c "${sky}" "${qsort}" "${r_sky}")
 target_include_directories(${target} PRIVATE "${root}/shim" "${root}/code" "${root}/shim/boot")

@@ -267,7 +267,7 @@ typedef struct SceneStaticBounds {
     Box bounds;
 } SceneStaticBounds;
 #if __SIZEOF_POINTER__ > 4
-extern unsigned long R_CaptureReplaySubmit(const void *key, const void *at); /* render/r_model_capture.h */
+extern unsigned long R_CaptureReplaySubmit(const void *key, const void *at); /* renderer/r_model_capture.h */
 #endif
 void Scene_DrawTransparentObjects(Shared_World *world, void *camera) {
     LevelActor *object;

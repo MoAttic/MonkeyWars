@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The load time model converter (render/r_model_capture.h) on a model pack built by hand: the vertices a load takes, the
+/* The load time model converter (renderer/r_model_capture.h) on a model pack built by hand: the vertices a load takes, the
  * bone each keeps, triangles and double triangles, a texture coordinate change that leaves earlier triangles alone, the
  * packs it refuses, the fixed point matrix and the CPU pose. */
-#include "render/r_model_capture.h"
-#include "render/r_render.h"
+#include "renderer/r_model_capture.h"
+#include "renderer/r_render.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>

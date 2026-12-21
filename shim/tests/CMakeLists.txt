@@ -405,7 +405,7 @@ if(NOT RAGE_DECOMP_COVERAGE)
     endif()
     add_test(NAME r_light_infer COMMAND test_r_light_infer)
     set_tests_properties(r_light_infer PROPERTIES LABELS unit TIMEOUT 10)
-    add_executable(test_r_shadow_atlas test_r_shadow_atlas.c ../render/r_shadow_atlas.c ../../code/renderer/r_lights.c)
+    add_executable(test_r_shadow_atlas test_r_shadow_atlas.c ../../code/renderer/r_shadow_atlas.c ../../code/renderer/r_lights.c)
     target_include_directories(test_r_shadow_atlas PRIVATE .. ../../code)
     target_compile_options(test_r_shadow_atlas PRIVATE -Wall -Wextra -Werror)
     target_link_libraries(test_r_shadow_atlas PRIVATE Threads::Threads m)
@@ -767,7 +767,7 @@ endif()
 add_test(NAME n64c_release_audio_runtime COMMAND n64c_test_release_audio_runtime)
 set_tests_properties(n64c_release_audio_runtime PROPERTIES LABELS unit)
 
-# r_smp: the host's render thread on a fake platform (render/r_smp.c).
+# r_smp: the host's render thread on a fake platform (renderer/r_smp.c).
 if(TARGET rw_simloop)
     add_executable(n64c_test_r_smp test_r_smp.c)
     target_link_libraries(n64c_test_r_smp PRIVATE n64compat)

@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Host text for a declarative menu. See ui_text.h. */
 #include "ui_text.h"
-#include "r_console.h"
-#include "r_font.h"
+#include "renderer/r_console.h"
+#include "renderer/r_font.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>

@@ -236,7 +236,7 @@ extern DraftStreamHandle *Statinst_AcquireGeometry(ObjectSceneDrawCachedOpaqueGe
 extern void Graphu64_ConvertMatrixToFloat(f32 *dst, PackedMatrixWords *src);
 
 #if __SIZEOF_POINTER__ > 4
-extern void R_CaptureModelRecording(_Bool on); /* render/r_model_capture.h */
+extern void R_CaptureModelRecording(_Bool on); /* renderer/r_model_capture.h */
 extern void R_CaptureReplayBegin(const void *key);
 extern void R_CaptureReplayEnd(void);
 extern unsigned long R_CaptureReplaySubmit(const void *key, const void *at);

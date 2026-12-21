@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "render/r_sky.h"
+#include "renderer/r_sky.h"
 
 #include <math.h>
 #include <stdbool.h>

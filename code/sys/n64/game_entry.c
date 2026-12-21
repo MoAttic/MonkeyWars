@@ -36,8 +36,8 @@
 static Com_Context *mod_context;
 
 static void record_crash_settings(const Com_Context *common);
-extern int R_WorldMode; /* shim/render/r_sky_data.h: the r_nativeWorld setting */
-extern int R_GlyphMode; /* shim/render/r_glyph.h: the r_nativeGlyph setting */
+extern int R_WorldMode; /* code/renderer/r_sky_data.h: the r_nativeWorld setting */
+extern int R_GlyphMode; /* code/renderer/r_glyph.h: the r_nativeGlyph setting */
 
 /* Makes a cvar the player's choice and writes the config. A failed write puts the cvar back as it was. */
 static bool save_archived(Com_Context *common, const char *name, const char *value) {

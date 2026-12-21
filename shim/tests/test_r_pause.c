@@ -6,9 +6,9 @@
  *   an older gliding frame of another colour image is never replayed over it
  * - a gliding picture the game draws after it is shown again from its own two ticks, not from the older frame. */
 #include "renderer/r_translate.h"
-#include "render/r_frame_interp.h"
-#include "render/r_present.h"
-#include "render/r_render.h"
+#include "renderer/r_frame_interp.h"
+#include "renderer/r_list_present.h"
+#include "renderer/r_render.h"
 #include "renderer/r_interp.h"
 #include "renderer/r_draw.h"
 #include <math.h>

@@ -63,7 +63,7 @@ _Bool UI_ImagesActive(void) { return 0; }
 _Bool UI_ImagesPart(const char *name) { (void)name; return 0; }
 int UI_SpanPanelSkipped(void) { return 0; }
 _Bool UI_FillWanted(int left, int top, int right, int bottom) { (void)left; (void)top; (void)right; (void)bottom; return 0; }
-/* The native submission queue (render/r_queue.h) has no reader here either. */
+/* The native submission queue (renderer/r_queue.h) has no reader here either. */
 void R_QueueSpan(const void *at, unsigned int kind, unsigned int data) { (void)at; (void)kind; (void)data; }
 void R_QueueFill(const void *at, unsigned int r, unsigned int g, unsigned int b, unsigned int a, unsigned int left,
                             unsigned int top, unsigned int right, unsigned int bottom) {
@@ -72,7 +72,7 @@ void R_QueueFill(const void *at, unsigned int r, unsigned int g, unsigned int b,
 void R_QueueWeapon(const void *at, _Bool begin) { (void)at; (void)begin; }
 void R_CaptureViewProjection(const void *record) { (void)record; }
 
-/* The view capture of the gbi.h macros (render/r_model_capture.h), modelled: each call keeps the record it was handed. */
+/* The view capture of the gbi.h macros (renderer/r_model_capture.h), modelled: each call keeps the record it was handed. */
 static const void *captured_matrix, *captured_viewport;
 static int matrix_calls, viewport_calls;
 void R_CaptureMatrix(const void *record, unsigned int param) { (void)param; captured_matrix = record; matrix_calls++; }

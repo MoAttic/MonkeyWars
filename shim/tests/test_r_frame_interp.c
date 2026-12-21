@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The native frame interpolation (render/r_frame_interp.h) on a fake backend: a kept frame draws at alpha 0, one half and 1
+/* The native frame interpolation (renderer/r_frame_interp.h) on a fake backend: a kept frame draws at alpha 0, one half and 1
  * with the engine's matrices set that far between two ticks, a camera cut shows no smear, a paused game shows the same
  * picture again, and a frame with no moving matrix is not kept. */
 #include "renderer/r_translate.h"
-#include "render/r_frame_interp.h"
-#include "render/r_present.h"
-#include "render/r_render.h"
+#include "renderer/r_frame_interp.h"
+#include "renderer/r_list_present.h"
+#include "renderer/r_render.h"
 #include "renderer/r_interp.h"
 #include <math.h>
 #include <stdio.h>

@@ -1,6 +1,6 @@
 #ifndef PORT_RENDER_SPAN_H
 #define PORT_RENDER_SPAN_H
-/* The placement spans the game submits to the native renderer (render/r_queue.h): a HUD element's anchor, a view
+/* The placement spans the game submits to the native renderer (renderer/r_queue.h): a HUD element's anchor, a view
    border, a split screen panel with its span, a menu zoom section with its factor. Each goes to the native submission
    queue at the place of the display list cursor, and nothing is written into the list. They are submitted only while a
    reader wants them (the native menu switch or the native shadow, UI_SpansWanted).
@@ -9,8 +9,8 @@
 #if __SIZEOF_POINTER__ > 4
 #include <stdint.h>
 #include "renderer/r_tags.h"
-#include "render/r_item_place.h"
-#include "render/r_queue.h"
+#include "renderer/r_item_place.h"
+#include "renderer/r_queue.h"
 
 extern _Bool UI_SpansWanted(void);
 

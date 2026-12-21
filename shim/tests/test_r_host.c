@@ -1,12 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The native host (render/r_host.h) on the fake platform of r_host_fake.h, over a real translation: a task is
+/* The native host (renderer/r_host.h) on the fake platform of r_host_fake.h, over a real translation: a task is
  * translated, its colour image is found from the list, it is drawn on the render target, remembered by that image and
  * shown by the present of that image. Events, lifecycle, display, capture, picture settings and the stop text go through
  * the table. This test calls every host function once, which is the set a frame loop on the host can use. */
 #include "renderer/r_translate.h"
 #include "r_host_fake.h"
-#include "render/r_overlay_text.h"
-#include "render/r_render.h"
+#include "renderer/r_overlay_text.h"
+#include "renderer/r_render.h"
 #include "renderer/r_interp.h"
 
 static int failures;

@@ -78,7 +78,7 @@ enum {
     R_LIGHT_MODES
 };
 /* The shadow quality setting (r_shadowQuality), the menu's N64C_SHADOW_QUALITY_* values. The atlas it sizes is
- * shim/render/r_shadow_atlas.h. */
+ * code/renderer/r_shadow_atlas.h. */
 enum {
     R_SHADOW_OFF,
     R_SHADOW_LOW,

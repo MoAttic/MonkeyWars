@@ -10,8 +10,8 @@
 #include <cstdio>
 #include <cstdlib>
 
-#include "r_item_place.h"
-#include "r_sprite.h"
+#include "renderer/r_item_place.h"
+#include "renderer/r_sprite.h"
 #include "ui_place.h"
 
 namespace N64c {

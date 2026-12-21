@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "ui_image.h"
-#include "r_render.h"
-#include "r_shadow.h"
+#include "renderer/r_render.h"
+#include "renderer/r_shadow.h"
 #include "renderer/r_tags.h"
 #include <math.h>
 #include <stdatomic.h>

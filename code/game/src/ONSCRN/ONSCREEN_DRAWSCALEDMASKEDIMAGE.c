@@ -9,12 +9,12 @@
 #if __SIZEOF_POINTER__ > 4
 #include <stdlib.h>
 #include <string.h>
-#include "render/r_item_place.h"
-#include "render/r_glyph.h"
+#include "renderer/r_item_place.h"
+#include "renderer/r_glyph.h"
 #include "render/ui_image.h"
-#include "render/r_font.h"
-extern size_t R_ConsoleMissingGlyphs(int language, char *out, size_t cap); /* render/r_console.h */
-#include "render/r_queue.h"
+#include "renderer/r_font.h"
+extern size_t R_ConsoleMissingGlyphs(int language, char *out, size_t cap); /* renderer/r_console.h */
+#include "renderer/r_queue.h"
 #endif
 
 /* 802A8A94_3.CPP */
@@ -204,13 +204,13 @@ void Onscrn_DrawFrameRate(s32 rate, f32 screenWidth, f32 screenHeight, s32 alpha
 #line 99
 
 #if __SIZEOF_POINTER__ > 4
-#include "render/r_overlay_text.h"
+#include "renderer/r_overlay_text.h"
 extern void *ESmem_AllocateFrameHeapHigh(s32 size);
 extern bool UI_SceneActive(void);                                       /* render/ui_scene.h */
-extern size_t R_FontMissingGlyphs(int language, char *out, size_t cap); /* render/r_console.h */
+extern size_t R_FontMissingGlyphs(int language, char *out, size_t cap); /* renderer/r_console.h */
 extern void SetN64_DrawColorRectangle(void *unused, u8 *color, s32 left, s32 top, s32 right, s32 bottom);
 
-/* The host's overlay text (the options screen and the in game console, shim/render/r_overlay_text.h) as one more
+/* The host's overlay text (the options screen and the in game console, code/renderer/r_overlay_text.h) as one more
    item of the frame's list: an opaque panel centred on the screen, a highlight under the selected line and the lines in the
    game's canonical font (capitals, as the menus draw), through the same glyph path as the frame counter. The glyph height
    is the text scale the host asked for, cut down until the longest line and the line count fit the screen. Only the
@@ -616,7 +616,7 @@ void OnScreen_ClearNativeGlyphColors(void) {
 }
 
 /* The character the next glyph tile belongs to: the first tile OnScreen_DrawScaledIntensityTexture draws after this is kept
-   in the host's font cache (render/r_font.h) as that character's glyph. */
+   in the host's font cache (renderer/r_font.h) as that character's glyph. */
 static int onscrn_glyphKeyValid;
 static int onscrn_glyphKeyLanguage;
 static int onscrn_glyphKeyCode;

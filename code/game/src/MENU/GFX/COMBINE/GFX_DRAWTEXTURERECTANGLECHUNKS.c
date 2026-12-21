@@ -427,7 +427,7 @@ void Combine_BindImageTexture(Texture *image) {
 }
 
 #if __SIZEOF_POINTER__ > 4
-#include "render/r_queue.h"
+#include "renderer/r_queue.h"
 extern _Bool UI_ImagesPart(const char *name);
 extern _Bool UI_ImagePacket(const void *image, u32 words[8]);
 extern void UI_SetMedallionBar(const void *image);
@@ -503,7 +503,7 @@ void Combine_SetNativeImageUnderlay(void *under, int texelX, int texelY) {
     g_nativeUnderlayY = texelY;
 }
 
-/* Draws the bound menu image natively: one queued packet (render/r_queue.h) in place of the texture load and the
+/* Draws the bound menu image natively: one queued packet (renderer/r_queue.h) in place of the texture load and the
  * rectangle.
  * Returns 0 when the packet cannot be written (switch off, an image the packet cannot carry), and the
  * caller then writes the guest's own rectangle.

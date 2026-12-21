@@ -2,7 +2,7 @@
 #ifndef R_SKY_H
 #define R_SKY_H
 
-#include "render/r_sky_data.h"
+#include "renderer/r_sky_data.h"
 #include "renderer/r_public.h"
 
 #ifdef __cplusplus

@@ -7,7 +7,7 @@
 #include "frame.h"
 #include "frame_rig.h"
 #include "../../code/debug/dbg_switches.h"
-#include "../render/r_host.h"
+#include "../../code/renderer/r_host.h"
 #include "ui/ui_menu.h"
 #include "../core/n64c_memory.h"
 #include "../../code/debug/dbg_tas.h"

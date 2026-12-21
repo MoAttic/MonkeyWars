@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The native shadow (render/r_shadow.h) on a fake backend, over a real translation: a list in game memory with a fill,
+/* The native shadow (renderer/r_shadow.h) on a fake backend, over a real translation: a list in game memory with a fill,
  * a call into a second list and a stored draw is translated by R_Translate and drawn as passes in list order, and the
  * native picture is written beside a shot. */
 #include "renderer/r_translate.h"
-#include "render/r_render.h"
-#include "render/r_shadow.h"
+#include "renderer/r_render.h"
+#include "renderer/r_shadow.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

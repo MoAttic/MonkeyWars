@@ -1371,7 +1371,7 @@
 /* Single evaluation of pkt, as in traditional GBI command builders. */
 #define _GBI_CMD(pkt, a, b) { Gfx *_gbi = (Gfx *)(pkt); _gbi->words.w0 = (a); _gbi->words.w1 = (b); }
 #if __SIZEOF_POINTER__ > 4
-/* The native view capture (shim/render/r_model_capture.h): each matrix, viewport, scissor and colour image command also
+/* The native view capture (code/renderer/r_model_capture.h): each matrix, viewport, scissor and colour image command also
  * reports what it loads, so a native draw takes the view the list loaded at its place. Weak, so a unit test that links a
  * game unit alone has none and captures nothing. */
 extern void R_CaptureMatrix(const void *record, unsigned int param) __attribute__((weak));
@@ -1401,7 +1401,7 @@ extern void R_CaptureEnv(unsigned int rgba) __attribute__((weak));
     (R_CaptureOtherMode ? R_CaptureOtherMode((unsigned int)(c), (unsigned int)(s), (unsigned int)(l), (d)) : (void)0)
 #define R_CAPTURE_PRIM(w) (R_CapturePrim ? R_CapturePrim(w) : (void)0)
 #define R_CAPTURE_ENV(w) (R_CaptureEnv ? R_CaptureEnv(w) : (void)0)
-/* The guest triangle source count (shim/render/r_sources.h): each call, segment load and triangle command with the
+/* The guest triangle source count (code/renderer/r_sources.h): each call, segment load and triangle command with the
  * source file that writes it, the measure the native world cutover is planned on. */
 extern void R_SourceCall(unsigned int target, const char *file) __attribute__((weak));
 extern void R_SourceSegment(unsigned int segment, unsigned int base) __attribute__((weak));

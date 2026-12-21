@@ -22,10 +22,10 @@
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "SYSTEM/LIST.H"
 #include "GSKY/SKY.H"
-#include "render/r_sky_data.h"
+#include "renderer/r_sky_data.h"
 #include "RENDER/SETN64_GETPACKSECTION.H"
 #if __SIZEOF_POINTER__ > 4
-#include "render/r_queue.h"
+#include "renderer/r_queue.h"
 #endif
 
 /* 8023A284_4.CPP */

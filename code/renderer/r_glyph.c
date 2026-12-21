@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "render/r_glyph.h"
+#include "renderer/r_glyph.h"
 
 int R_GlyphMode;
 uint64_t (*R_GlyphSubmit)(const R_GlyphSubmitFn *glyph);

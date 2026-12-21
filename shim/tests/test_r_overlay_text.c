@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The host overlay text the game draws in its own list (render/r_overlay_text.h): set, read, replace and clear,
+/* The host overlay text the game draws in its own list (renderer/r_overlay_text.h): set, read, replace and clear,
  * a text of any length, and the switch that says the game draws it. */
-#include "render/r_overlay_text.h"
+#include "renderer/r_overlay_text.h"
 #include "render/ui_image.h"
 #include <stdio.h>
 #include <stdlib.h>

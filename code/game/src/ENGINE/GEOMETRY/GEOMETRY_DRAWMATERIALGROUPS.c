@@ -63,7 +63,7 @@ extern const char s_simpModelText[11];
 #define s_simpModelText STORAGE_VIEW(s_simpModelText, s32)
 
 #if __SIZEOF_POINTER__ > 4
-/* The batched meshes as native part draws (render/r_model_capture.h, render/r_queue.h). */
+/* The batched meshes as native part draws (renderer/r_model_capture.h, renderer/r_queue.h). */
 extern unsigned long long R_CaptureModelSubmitList(const void *list, const void *bones, unsigned int bone_count,
                                                    _Bool lit, const void *vertex_base);
 extern void R_QueueDraw(const void *at, unsigned long long id);

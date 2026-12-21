@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The native marker emitters (render/r_marks.c): each records its span by byte offset from the root list with the
+/* The native marker emitters (renderer/r_marks.c): each records its span by byte offset from the root list with the
  * markers it replays under, the named stops of a broken span leave nothing behind, and the sections are taken once. */
-#include "../render/r_marks.h"
-#include "../render/r_item_place.h"
+#include "../../code/renderer/r_marks.h"
+#include "../../code/renderer/r_item_place.h"
 #include "ui/pak_part.h"
 #include <stdint.h>
 #include <stdio.h>

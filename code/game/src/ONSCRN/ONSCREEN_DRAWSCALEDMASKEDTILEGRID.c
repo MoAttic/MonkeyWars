@@ -27,9 +27,9 @@
 #include "COMMON/ENTRYRECATE.H"
 #include "ONSCRN/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
 #include "GFX/TEXTURE_TILE_TYPES.H"
-#include "render/r_sky_data.h"
+#include "renderer/r_sky_data.h"
 #include "renderer/r_tags.h"
-#include "render/r_queue.h"
+#include "renderer/r_queue.h"
 
 /* 802A8A94_4.CPP */
 s32 OnScreen_UpdateMoverScript(void *);

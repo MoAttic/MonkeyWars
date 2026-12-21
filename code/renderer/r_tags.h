@@ -26,7 +26,7 @@ static inline uint32_t R_TagFillRectW1(uint32_t right, uint32_t bottom)
 static inline int R_TagIsFillColor(uint32_t w1) { return (w1 >> 20u) == R_TAG_FILL_COLOR_TAG; }
 static inline int R_TagIsFillRect(uint32_t w1) { return (w1 >> 20u) == R_TAG_FILL_RECT_TAG; }
 
-/* A native mesh or quad draw the renderer holds by id (render/r_render.h). One no-op carries the id: its low 24 bits
+/* A native mesh or quad draw the renderer holds by id (renderer/r_render.h). One no-op carries the id: its low 24 bits
  * in word 0 (the top byte of word 0 is the no-op opcode, zero) and the next 20 bits in the low bits of word 1, under the
  * command name in the top 12 bits. That is a 44 bit id, so ids do not run out in a session. The walker turns it into a
  * marker with both top bits set, so the list names the draw and a replay of the list draws it again at the same place. */
@@ -184,7 +184,7 @@ static inline uint64_t R_TagTexrectMarkerPayload(uint64_t marker) { return marke
 /* A placement span the game opens or closes in its own list: a HUD element's anchor, a view border, a split screen panel
  * with its span, a menu zoom section with its factor. One no-op carries it: 44 bits, the low 24 in word 0 and the next 20
  * in the low bits of word 1 under the command name R_TAG_SPAN_TAG. The low 12 bits of the payload name the span (the
- * values of render/r_item_place.h, R_MARK_*) and the 32 above them are its data: a panel begin holds the view's
+ * values of renderer/r_item_place.h, R_MARK_*) and the 32 above them are its data: a panel begin holds the view's
  * left and right edge in quarter pixels (12 bits each), a zoom begin the factor in 16.16 fixed point. The translator
  * leaves it a no-op (the interpreter skips it) and the walker reads it there, keeping the placement it names for the items
  * after it. */

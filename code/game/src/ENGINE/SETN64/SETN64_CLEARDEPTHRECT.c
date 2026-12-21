@@ -26,13 +26,13 @@ extern s32 Geometry_SetModePreset(s32 mode);
 
 
 #if __SIZEOF_POINTER__ > 4
-extern void R_QueueDepthClear(const void *at); /* render/r_queue.h */
+extern void R_QueueDepthClear(const void *at); /* renderer/r_queue.h */
 #endif
 void SetN64_ClearDepthRect(void *unused, s32 ulx, s32 lrx, s32 uly, s32 lry, s32 interlaced) {
     s32 y;
 
 #if __SIZEOF_POINTER__ > 4
-    /* The depth clear as a native item at this place in the list (render/r_queue.h): the walker treats any
+    /* The depth clear as a native item at this place in the list (renderer/r_queue.h): the walker treats any
      * fill of the depth image as a clear of the whole depth buffer, so the rectangle and the interlace rows of the
      * cartridge's fills draw the same. */
     Geometry_SetModePreset(20);

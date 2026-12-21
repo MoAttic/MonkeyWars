@@ -46,7 +46,7 @@ extern int Geometry_SetModePreset(int);
 #include "PORT/HUD_ANCHOR.H"
 #include "PORT/RENDER_SPAN.H"
 #if __SIZEOF_POINTER__ > 4
-/* The view the native part draws use (shim/render/r_model_capture.h), captured where the camera loads it. */
+/* The view the native part draws use (code/renderer/r_model_capture.h), captured where the camera loads it. */
 extern void R_CaptureViewProjection(const void *record);
 #endif
 #include "PORT/FRAME_RATE_HUD.H"

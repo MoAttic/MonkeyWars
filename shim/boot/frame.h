@@ -119,7 +119,7 @@ typedef struct {
     void (*resume)(void);
 } N64cFrameInputHooks;
 void n64c_boot_frame_set_input(const N64cFrameInputHooks *hooks);
-/* The platform the native host runs on: the real one by default, or a table a test hands in (render/r_host.h). Before
+/* The platform the native host runs on: the real one by default, or a table a test hands in (renderer/r_host.h). Before
  * n64c_boot_frame_start. NULL goes back to the real one. */
 struct R_HostSys;
 void n64c_boot_frame_set_sys(const struct R_HostSys *sys);

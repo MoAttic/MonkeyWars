@@ -325,7 +325,7 @@ void Geometry_FlushModelBatch(void) {
 #if __SIZEOF_POINTER__ > 4
 extern unsigned long long R_CaptureModelSubmitPart(const void *expanded, unsigned int part, const void *bones,
                                                         unsigned int bone_count, _Bool lit, const void *vertex_base);
-extern void R_QueueDraw(const void *at, unsigned long long id); /* render/r_queue.h */
+extern void R_QueueDraw(const void *at, unsigned long long id); /* renderer/r_queue.h */
 #endif
 void Geometry_DrawModelResource(void **resource, void *matrix, s32 segment, void *lights, void *textures, s32 pass) {
     void *header;
@@ -382,7 +382,7 @@ void Geometry_DrawModelResource(void **resource, void *matrix, s32 segment, void
             void *list = SetN64_GetPackSection(part, 1);
 
 #if __SIZEOF_POINTER__ > 4
-            /* the part natively at its list place (render/r_model_capture.h), or its display list call */
+            /* the part natively at its list place (renderer/r_model_capture.h), or its display list call */
             {
                 unsigned long long nativeId = R_CaptureModelSubmitPart(header, (unsigned int)i, matrix,
                                                                             segment != 0 ? 0u : 1u, lights != 0,

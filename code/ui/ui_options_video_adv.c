@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "ui/ui_menu.h"
-#include "render/r_display.h"
+#include "renderer/r_display.h"
 #include "ui_options_rows.h"
 #include <stdio.h>
 #include <stdlib.h>

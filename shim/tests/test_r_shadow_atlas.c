@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Layer 1: the Wave 2 shadow atlas plan, tile assignment and the one pass, against a fake backend. */
-#include "../render/r_shadow_atlas.h"
+#include "../../code/renderer/r_shadow_atlas.h"
 
 #include <stdio.h>
 #include <string.h>

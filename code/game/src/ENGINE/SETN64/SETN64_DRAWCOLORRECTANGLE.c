@@ -17,7 +17,7 @@ void Player_InitializePlayerPool(void *pool, s32 count, s32 force_active);
 
 #if __SIZEOF_POINTER__ > 4
 #include <stdbool.h>
-#include "render/r_queue.h"
+#include "renderer/r_queue.h"
 extern bool R_RenderFillInListExact(s32 left, s32 top, s32 right, s32 bottom);
 #endif
 

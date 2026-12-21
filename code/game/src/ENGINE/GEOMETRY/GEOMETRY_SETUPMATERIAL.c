@@ -16,7 +16,7 @@ extern N64cGuestPtr g_displayListCursor;
 extern Gfx *g_displayListCursor;
 #endif
 #if __SIZEOF_POINTER__ > 4
-/* The native material capture (shim/render/r_model_capture.h): the combine mode and texturing choices below report
+/* The native material capture (code/renderer/r_model_capture.h): the combine mode and texturing choices below report
  * themselves, and the gbi.h macros report the render mode and colours, so a native part draw takes the game's own
  * material decision. */
 extern void R_CaptureMaterialCombine(unsigned int mode);
@@ -662,7 +662,7 @@ void Geometry_DrawIntensityMask(void *matrix, s32 pass, u32 alpha) {
     Gfx *list;
 #if __SIZEOF_POINTER__ > 4
     {
-        /* The mask natively (render/r_model_capture.h), as the cartridge's two mask lists draw it: the 16 by 16 I8 mask,
+        /* The mask natively (renderer/r_model_capture.h), as the cartridge's two mask lists draw it: the 16 by 16 I8 mask,
          * clamped, at G_TEXTURE scale 0.5; colour 0 with the alpha of the texel times the primitive (combine mode 34);
          * forced blend in the translucent depth mode (default list) or the decal one (alternate list), with G_ZBUFFER off;
          * on the shared particle quad's four vertices, triangles 0 1 2 and 0 2 3. */

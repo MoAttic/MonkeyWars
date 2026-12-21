@@ -127,7 +127,7 @@ bool R_RenderConsumeCommandList(uint32_t viewport_width, uint32_t viewport_heigh
                                              R_CommandList *out_list, R_RenderStats *out_stats);
 
 /* In order native mesh and quad draws (r_draw.h). The game submits a draw, gets its id, and queues the id at the place
- * of its list the draw belongs (R_QueueDraw, render/r_queue.h). The renderer draws it there, in list
+ * of its list the draw belongs (R_QueueDraw, renderer/r_queue.h). The renderer draws it there, in list
  * order with the draws around it. The translated list names the draw by id and not by value, so a replay of the
  * translated list draws it again.
  * The store keeps a draw until the game releases it. Release the draws of lists that no replay will run again,
@@ -143,7 +143,7 @@ uint64_t R_RenderSubmitQuads(const R_Quad *quads, size_t count, R_MaterialHandle
 uint64_t R_RenderSubmitGradient(float left, float top, float right, float bottom, const uint8_t rgba[4][4],
                                             float ref_width, float ref_height);
 /* Sets the lookup the model capture asks for the engine's published sample of each matrix operand (the frame interpolation,
- * render/r_frame_interp.h, supplies it). Draws captured afterwards keep the factors of the matrices that move. NULL
+ * renderer/r_frame_interp.h, supplies it). Draws captured afterwards keep the factors of the matrices that move. NULL
  * clears it. Set once at start, before lists are translated. */
 void R_RenderSetMatrixSample(bool (*sample)(void *user, const void *matrix, R_InterpFactor *out),
                                           void *user);

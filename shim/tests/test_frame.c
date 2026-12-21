@@ -4,7 +4,7 @@
 #include "../boot/pacing.h"
 #include "../boot/start_options.h"
 #include "../boot/stop.h"
-#include "../render/r_host.h"
+#include "../../code/renderer/r_host.h"
 #include "../core/n64c_memory.h"
 #include "../../code/debug/dbg_tas.h"
 #include "../../code/debug/dbg_diag.h"
@@ -46,7 +46,7 @@ static uint32_t mock_max_w=4096,mock_max_h=4096;
 static unsigned presents,f3d_reads;
 static uint32_t shown;
 static int host_closed;
-/* The native host stand-in. The frame loop is given this in place of render/r_host.c, so the tests drive frame.c
+/* The native host stand-in. The frame loop is given this in place of renderer/r_host.c, so the tests drive frame.c
  * alone. R_Host is an opaque type: the one host here is the address of renderer. */
 #define HOST ((R_Host *)&renderer)
 static int opened_headless,fake_window_object;

@@ -41,7 +41,7 @@ s32 g_creditsTextDrawingEnabled = 0;
 s32 g_frontendCurrentVideoModeIndex = 1;
 f32 g_maskedImageRectangleCoordinateScale = 4.0f;
 f32 g_maskedImageTextureCoordinateScale = 4.0f;
-/* The native glyph draw (render/r_glyph.h) is the renderer's: the game unit under test only reads these two. */
+/* The native glyph draw (renderer/r_glyph.h) is the renderer's: the game unit under test only reads these two. */
 int R_GlyphMode;
 uint64_t (*R_GlyphSubmit)(const void *glyph);
 /* The native menu switch is off here and the host draws no overlay text in the list (shim/render/ui_image.h,

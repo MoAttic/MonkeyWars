@@ -6,9 +6,9 @@
  * real one would encode them. */
 #include "renderer/r_translate.h"
 #include "renderer/r_lights.h"
-#include "render/r_list.h"
-#include "render/r_present.h"
-#include "render/r_render.h"
+#include "renderer/r_list.h"
+#include "renderer/r_list_present.h"
+#include "renderer/r_render.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>

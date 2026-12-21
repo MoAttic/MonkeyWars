@@ -198,7 +198,7 @@ void Textload_LoadTextureFrame(s32 *output, void **resource, s32 frame, s32 seco
     Cache_MarkResourceInUse(0, resource);
 #if __SIZEOF_POINTER__ > 4
     header = GUEST_GET(*(N64cGuestPtr *)resource, void *);
-    /* The native part draw samples this frame (shim/render/r_model_capture.h). */
+    /* The native part draw samples this frame (code/renderer/r_model_capture.h). */
     R_CaptureMaterialTexture(header, (unsigned int)frame, (unsigned int)secondary, (unsigned int)wrapS, (unsigned int)wrapT);
 #else
 #line 172

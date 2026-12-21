@@ -105,7 +105,7 @@ static inline f32 lesser(f32 a, f32 b) { return a > b ? b : a; }
 static inline f32 greater(f32 a, f32 b) { return a < b ? b : a; }
 
 #if __SIZEOF_POINTER__ > 4
-/* The sprite quad as a native draw (render/r_model_capture.h, render/r_queue.h). */
+/* The sprite quad as a native draw (renderer/r_model_capture.h, renderer/r_queue.h). */
 extern void R_CaptureViewModelview(const void *record);
 extern void R_CaptureMaterialScale(unsigned int scale_s, unsigned int scale_t);
 extern unsigned long long R_CaptureModelSubmitVertices(const void *records, unsigned int count,

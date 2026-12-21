@@ -34,7 +34,7 @@ bool UI_FillWanted(int left, int top, int right, int bottom) {
 
 bool UI_SpansWanted(void) { return UI_ImagesActive() || R_ShadowActive(); }
 
-/* One 5551 colour from its two cartridge order bytes. Quirk, an old N64 one erased: the RDP widens 5 bits to 8 by
+/* One 5551 colour from its two cartridge order bytes. Quirk, an old cartridge one erased: the RDP widens 5 bits to 8 by
  * shifting, which leaves white at 248. The widened value repeats the top bits so white is 255. */
 static void put_5551(uint8_t *out, const uint8_t *entry, bool keep_alpha) {
     const unsigned v = (unsigned)entry[0] << 8u | entry[1];

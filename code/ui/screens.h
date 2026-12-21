@@ -36,7 +36,7 @@ enum { PAUSE_NONE, N64C_PAUSE_PAGE, PAUSE_ROOT, N64C_PAUSE_CONFIRM, PAUSE_UNATTA
 
 enum {
     NEEDS_TITLE_PRESS = 1,    /* waits for the press that leaves the title (the Press Any Button page) */
-    NEEDS_RAW_BUTTONS = 2,    /* the screen's own code reads N64 L, R, C-left and C-right (the cheat code) */
+    NEEDS_RAW_BUTTONS = 2,    /* the screen's own code reads the cartridge pad's L, R, C-left and C-right (the cheat code) */
     NEEDS_BORDER_CROP = 4,    /* cartridge art whose VI overscan border is cropped in every mode */
     NEEDS_WIDE_RIGHT_BAR = 8, /* a symmetric Machine Console Frame: the right console mirrors the left one */
     NEEDS_OVERLAY_CHILDREN = 16, /* the options pages it opens are drawn as overlays over it (the pause tabs) */

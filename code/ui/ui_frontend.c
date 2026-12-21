@@ -810,7 +810,7 @@ enum PointerAction UI_PointerValueClick(float across)
 
 /* Feel kept: the level is the nearest whole step to the pointer. The outermost unit of the track at each end counts as
  * the end itself, so a click on the bar's last pixel is 100 percent and one on its first is 0, whatever a drawn pixel
- * does to the fraction. N64 quirk erased: the cart only stepped a bar with left and right (A wrapped full to empty), so
+ * does to the fraction. Cartridge quirk erased: the cart only stepped a bar with left and right (A wrapped full to empty), so
  * a click never could jump and never wrapped. */
 int UI_PointerSlideLevel(float x, float track_x, float track_w, int max)
 {

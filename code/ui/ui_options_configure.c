@@ -495,7 +495,7 @@ static int configure_edit(OptLive *live, int row, int event)
 }
 
 /* A percent bar set by the pointer to an absolute level: the nearest multiple of the item's step, clamped to its range.
- * Feel kept: a keyboard or pad step past the top still wraps to the bottom (configure_next_value). N64 quirk erased:
+ * Feel kept: a keyboard or pad step past the top still wraps to the bottom (configure_next_value). Cartridge quirk erased:
  * the pointer never wraps, a click at 100 percent is 100 percent. A save is asked one at a time, so a bar moved while
  * one is unanswered waits and asks its latest level when the answer comes. */
 static void configure_slide_apply(OptLive *live, int slot, int level)

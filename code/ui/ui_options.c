@@ -1445,7 +1445,7 @@ static void pak_follow(const OptRow *row, OptLive *live, int i)
         if (answer == N64C_ASK_PENDING) return;
         live->asked = -1;
         if (answer == N64C_ASK_REFUSED)
-            fprintf(stderr, "boot-options: %s Cannot save N64 Pak setting\n", row->caption);
+            fprintf(stderr, "boot-options: %s Cannot save Pak setting\n", row->caption);
         list_show(row, live, i, NULL);
         return;
     }

@@ -180,7 +180,7 @@ static void three_player_write(MwuiOptions *options, int value)
      .read = frag_tag_bug_read, .write = frag_tag_bug_write}, \
     GAME_FLYOVER_OPTION
 
-/* ON restores the N64 run in place while the arena intro camera flies over, OFF has the players stand idle. */
+/* ON restores the cartridge run in place while the arena intro camera flies over, OFF has the players stand idle. */
 #define GAME_FLYOVER_OPTION \
     {.kind = ROW_LIST, .section = 2, .caption = "FLYOVER RUNNING:", .values = k_toggles, .what = DO_FLYOVER_RUN, \
      .read = flyover_run_read, .write = flyover_run_write}
@@ -205,30 +205,30 @@ static void three_player_write(MwuiOptions *options, int value)
 #define GAME_MOD_OPTION \
     {.kind = ROW_FS_GAME, .section = 1, .caption = "MOD PACK:"}
 
-#define GAME_N64_ROWS \
+#define GAME_LEGACY_ROWS \
     {.kind = ROW_PAK, .section = 2, .caption = "CONTROLLER PAK:", .values = k_toggles, .what = PAK_CONTROLLER}, \
     {.kind = ROW_PAK, .section = 2, .caption = "EXPANSION PAK:", .values = k_toggles, .what = PAK_EXPANSION}
 
 /* MATCH is section 0, GENERAL section 1, and the N64 tab section 2: Frag Tag Bug, the optional Censored Models, then
  * the two Paks. */
 static const OptRow k_game_rows[] = {
-    GAME_MATCH_ROWS, GAME_SKIP_INTRO_OPTION, GAME_MOD_OPTION, GAME_FRAG_OPTION, GAME_N64_ROWS, {.kind = ROW_BACK}
+    GAME_MATCH_ROWS, GAME_SKIP_INTRO_OPTION, GAME_MOD_OPTION, GAME_FRAG_OPTION, GAME_LEGACY_ROWS, {.kind = ROW_BACK}
 };
 static const OptRow k_game_cart_rows[] = {
     GAME_MATCH_ROWS, GAME_SKIP_INTRO_OPTION, GAME_MOD_OPTION, GAME_FRAG_OPTION, GAME_CENSORED_OPTION,
-    GAME_N64_ROWS, {.kind = ROW_BACK}
+    GAME_LEGACY_ROWS, {.kind = ROW_BACK}
 };
 static const OptRow k_game_cart_base_rows[] = {
     GAME_MATCH_ROWS, GAME_SKIP_INTRO_OPTION, GAME_BASE_VERSION_OPTION, GAME_MOD_OPTION, GAME_FRAG_OPTION,
-    GAME_CENSORED_OPTION, GAME_N64_ROWS, {.kind = ROW_BACK}
+    GAME_CENSORED_OPTION, GAME_LEGACY_ROWS, {.kind = ROW_BACK}
 };
 static const OptRow k_game_locale_rows[] = {
     GAME_MATCH_ROWS, GAME_SKIP_INTRO_OPTION, GAME_LANGUAGE_OPTION, GAME_MOD_OPTION, GAME_FRAG_OPTION,
-    GAME_CENSORED_OPTION, GAME_N64_ROWS, {.kind = ROW_BACK}
+    GAME_CENSORED_OPTION, GAME_LEGACY_ROWS, {.kind = ROW_BACK}
 };
 static const OptRow k_game_locale_base_rows[] = {
     GAME_MATCH_ROWS, GAME_SKIP_INTRO_OPTION, GAME_LANGUAGE_OPTION, GAME_BASE_VERSION_OPTION, GAME_MOD_OPTION,
-    GAME_FRAG_OPTION, GAME_CENSORED_OPTION, GAME_N64_ROWS, {.kind = ROW_BACK}
+    GAME_FRAG_OPTION, GAME_CENSORED_OPTION, GAME_LEGACY_ROWS, {.kind = ROW_BACK}
 };
 #undef GAME_FRAG_OPTION
 #undef GAME_FLYOVER_OPTION
@@ -238,7 +238,7 @@ static const OptRow k_game_locale_base_rows[] = {
 #undef GAME_SKIP_INTRO_OPTION
 #undef GAME_CENSORED_OPTION
 #undef GAME_MOD_OPTION
-#undef GAME_N64_ROWS
+#undef GAME_LEGACY_ROWS
 
 static int bots_available(void)
 {

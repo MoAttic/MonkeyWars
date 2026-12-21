@@ -1520,7 +1520,7 @@ static void pak_tests(void)
      * Game Options < GENERAL > tab (section 1): SKIP INTRO, MOD PACK (+ LANGUAGE/BASE VERSION when present).
      * Game Options < N64 > tab (section 2): FRAG TAG BUG, CENSORED MODELS (when present), CONTROLLER PAK, EXPANSION PAK.
      * ENABLE ALL CHEATS and ENABLE ALL UNLOCKS live in the Cheats menu (screen 28). */
-    enum { GAME_MATCH_THREE = 2, GAME_N64_FRAG = 6, GAME_N64_CPAK = 8, GAME_N64_EPAK = 9 };
+    enum { GAME_MATCH_THREE = 2, GAME_LEGACY_FRAG = 6, GAME_LEGACY_CPAK = 8, GAME_LEGACY_EPAK = 9 };
     stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_GAME, 0);
     open_page(OPT_PAGE_GAME);
     OptLive *game = host_live_of(OPT_PAGE_GAME);
@@ -1529,14 +1529,14 @@ static void pak_tests(void)
         const int id = game->hs.vrows[game->hs.vactive][n].id;
         shows[0] += id == OPT_ROW_ID + 1;
         shows[1] += id == OPT_ROW_ID + GAME_MATCH_THREE;
-        shows[2] += id == OPT_ROW_ID + GAME_N64_FRAG;
+        shows[2] += id == OPT_ROW_ID + GAME_LEGACY_FRAG;
     }
     check(game && label_is(OPT_ROW_ID + 1, "2 PLAYER LAYOUT:") &&
               label_is(OPT_ROW_ID + GAME_MATCH_THREE, "3 PLAYER LAYOUT:") &&
-              label_is(OPT_ROW_ID + GAME_N64_FRAG, "FRAG TAG BUG:") && shows[0] == 1 && shows[1] == 1 && shows[2] == 0 &&
+              label_is(OPT_ROW_ID + GAME_LEGACY_FRAG, "FRAG TAG BUG:") && shows[0] == 1 && shows[1] == 1 && shows[2] == 0 &&
               game->hs.vrows[game->hs.vactive][game->hs.vroot[game->hs.vactive].child_count - 1].id == 80,
           "Game Options Match tab ends at 3 PLAYER LAYOUT and holds no FRAG TAG BUG");
-    check(!UI_Options_IsPage(20016), "RESET TO N64 FIDELITY confirmation page is completely removed");
+    check(!UI_Options_IsPage(20016), "RESET TO CARTRIDGE FIDELITY confirmation page is completely removed");
     {
         MockList *three = list_at(GAME_MATCH_THREE);
         check(three->widget.count == 2 && !strcmp(three->widget.entries[0], "CENTRE") &&
@@ -1556,27 +1556,27 @@ static void pak_tests(void)
         frame();
     }
     focused = SECTION_ROW;
-    send(owner, UI_Options_PageData(owner), EVENT_LEFT); /* wraps from MATCH (0) straight to N64 (2) with ENHANCED removed */
+    send(owner, UI_Options_PageData(owner), EVENT_LEFT); /* wraps from MATCH (0) straight to the last tab (2) with ENHANCED removed */
     int last_tab_shows[4] = {0, 0, 0, 0};
     for (int n = 0; game && n < game->hs.vroot[game->hs.vactive].child_count; ++n) {
         const int id = game->hs.vrows[game->hs.vactive][n].id;
-        last_tab_shows[0] += id == OPT_ROW_ID + GAME_N64_CPAK;
-        last_tab_shows[1] += id == OPT_ROW_ID + GAME_N64_EPAK;
-        last_tab_shows[2] += id == OPT_ROW_ID + GAME_N64_FRAG;
+        last_tab_shows[0] += id == OPT_ROW_ID + GAME_LEGACY_CPAK;
+        last_tab_shows[1] += id == OPT_ROW_ID + GAME_LEGACY_EPAK;
+        last_tab_shows[2] += id == OPT_ROW_ID + GAME_LEGACY_FRAG;
         last_tab_shows[3] += id == OPT_ROW_ID + GAME_MATCH_THREE;
     }
     check(!strcmp(host_text(game, "tab"), "N64") && last_tab_shows[0] == 1 && last_tab_shows[1] == 1 && last_tab_shows[2] == 1 &&
               last_tab_shows[3] == 0 &&
-              label_is(OPT_ROW_ID + GAME_N64_FRAG, "FRAG TAG BUG:") &&
-              label_is(OPT_ROW_ID + GAME_N64_CPAK, "CONTROLLER PAK:") &&
-              label_is(OPT_ROW_ID + GAME_N64_EPAK, "EXPANSION PAK:") &&
+              label_is(OPT_ROW_ID + GAME_LEGACY_FRAG, "FRAG TAG BUG:") &&
+              label_is(OPT_ROW_ID + GAME_LEGACY_CPAK, "CONTROLLER PAK:") &&
+              label_is(OPT_ROW_ID + GAME_LEGACY_EPAK, "EXPANSION PAK:") &&
               caption_is(80, "GO BACK", 195, ALIGN_CENTRE),
           "Game Options < N64 > tab holds Frag Tag Bug, Controller Pak and Expansion Pak with ENHANCED tab removed");
-    check(list_at(GAME_N64_CPAK)->selected == 1 && list_at(GAME_N64_EPAK)->selected == 1,
+    check(list_at(GAME_LEGACY_CPAK)->selected == 1 && list_at(GAME_LEGACY_EPAK)->selected == 1,
           "Controller Pak and Expansion Pak default to ON");
     pak_archive_is(enabled);
     for (int next = 0; next <= 1; ++next) {
-        const int rows[2] = {GAME_N64_CPAK, GAME_N64_EPAK};
+        const int rows[2] = {GAME_LEGACY_CPAK, GAME_LEGACY_EPAK};
         for (int i = 0; i < 2; ++i) {
             step(list_at(rows[i]), next ? 1 : -1);
             check(pak_host.answer == N64C_ASK_PENDING && pak_host.pending == paks[i] && pak_host.enabled == next,
@@ -1589,10 +1589,10 @@ static void pak_tests(void)
         pak_archive_is(next ? enabled : disabled_config);
     }
 
-    step(list_at(GAME_N64_CPAK), -1);
+    step(list_at(GAME_LEGACY_CPAK), -1);
     pak_host.answer = N64C_ASK_REFUSED;
     frame();
-    check(list_at(GAME_N64_CPAK)->selected == 1, "a refused Pak write restores the archived selection");
+    check(list_at(GAME_LEGACY_CPAK)->selected == 1, "a refused Pak write restores the archived selection");
     pak_archive_is(enabled);
     close_page(OPT_PAGE_GAME);
     settings_video_caps(0);
@@ -2639,7 +2639,7 @@ static void overlay_gateway_tests(s32 gateway)
           "GO BACK publishes -1 and returns to the gateway once the fade closes");
     close_page(OPT_PAGE_VIDEO);
 
-    /* Wide N64 glyph stress on compact pause Video Options: panel widens so values never clip past panel->w. */
+    /* Wide glyph stress on compact pause Video Options: panel widens so values never clip past panel->w. */
     {
         const int saved_glyph = glyph_width;
         glyph_width = 7;
@@ -3609,7 +3609,7 @@ static void game_tests(void)
     static const struct { int mode, bot, enabled; } cases[] = {
         {0, 0, 0}, {0, 1, 1}, {1, 1, 0}, {2, 1, 0}, {3, 1, 0}, {4, 1, 0},
     };
-    enum { GAME_SKIP_INTRO_ROW = 4, GAME_MOD_ROW = 5, GAME_N64_FRAG_ROW = 6, GAME_N64_FLYOVER_ROW = 7 };
+    enum { GAME_SKIP_INTRO_ROW = 4, GAME_MOD_ROW = 5, GAME_LEGACY_FRAG_ROW = 6, GAME_LEGACY_FLYOVER_ROW = 7 };
     MwuiOptions options;
     size_t i;
     int resume_choice;
@@ -3639,21 +3639,21 @@ static void game_tests(void)
               label_is(OPT_ROW_ID + 1, "2 PLAYER LAYOUT:") &&
               label_is(OPT_ROW_ID + 2, "3 PLAYER LAYOUT:") &&
               !host_in_view(OPT_PAGE_GAME, OPT_ROW_ID + GAME_BOT_ROW) &&
-              label_is(OPT_ROW_ID + GAME_N64_FRAG_ROW, "FRAG TAG BUG:") &&
-              label_is(OPT_ROW_ID + GAME_N64_FLYOVER_ROW, "FLYOVER RUNNING:") &&
+              label_is(OPT_ROW_ID + GAME_LEGACY_FRAG_ROW, "FRAG TAG BUG:") &&
+              label_is(OPT_ROW_ID + GAME_LEGACY_FLYOVER_ROW, "FLYOVER RUNNING:") &&
               label_is(OPT_ROW_ID + GAME_SKIP_INTRO_ROW, "SKIP INTRO MOVIE:") &&
               label_is(OPT_ROW_ID + GAME_MOD_ROW, "MOD PACK:") &&
               host_in_view(OPT_PAGE_GAME, OPT_ROW_ID + 1) && host_in_view(OPT_PAGE_GAME, OPT_ROW_ID + 2) &&
-              host_in_view(OPT_PAGE_GAME, 80) && !host_in_view(OPT_PAGE_GAME, OPT_ROW_ID + GAME_N64_FRAG_ROW),
+              host_in_view(OPT_PAGE_GAME, 80) && !host_in_view(OPT_PAGE_GAME, OPT_ROW_ID + GAME_LEGACY_FRAG_ROW),
           "page 20005 builds Match, General, and N64 rows with inapplicable BOT CONFIGURATION hidden");
     check(list_at(0)->widget.count == 3 && list_at(0)->selected == 1 && !strcmp(list_at(0)->widget.entries[0], "OFF") &&
               !strcmp(list_at(0)->widget.entries[1], "RED") && !strcmp(list_at(0)->widget.entries[2], "GREEN") &&
               list_at(1)->widget.count == 2 && !strcmp(list_at(1)->widget.entries[0], "HORIZONTAL") &&
               !strcmp(list_at(1)->widget.entries[1], "VERTICAL"),
           "the lists show the saved blood colour and two player layout");
-    check(list_at(GAME_N64_FRAG_ROW)->widget.count == 2 && !strcmp(list_at(GAME_N64_FRAG_ROW)->widget.entries[0], "OFF") &&
-              !strcmp(list_at(GAME_N64_FRAG_ROW)->widget.entries[1], "ON") && list_at(GAME_N64_FRAG_ROW)->selected == 0 &&
-              !disabled(GAME_N64_FRAG_ROW), "Frag Tag starts off and is editable");
+    check(list_at(GAME_LEGACY_FRAG_ROW)->widget.count == 2 && !strcmp(list_at(GAME_LEGACY_FRAG_ROW)->widget.entries[0], "OFF") &&
+              !strcmp(list_at(GAME_LEGACY_FRAG_ROW)->widget.entries[1], "ON") && list_at(GAME_LEGACY_FRAG_ROW)->selected == 0 &&
+              !disabled(GAME_LEGACY_FRAG_ROW), "Frag Tag starts off and is editable");
     player_moves(list_at(0), 2);
     player_moves(list_at(1), 1);
     frame();
@@ -3669,21 +3669,21 @@ static void game_tests(void)
               host.stored.game.chosen == ((1u << GAME_BLOOD_COLOR) | (1u << N64C_GAME_TWO_PLAYER_LAYOUT)),
           "the waiting 2 Player Layout move writes the game byte once Blood Color is answered and the host keeps both");
     frame();
-    player_moves(list_at(GAME_N64_FRAG_ROW), 1);
+    player_moves(list_at(GAME_LEGACY_FRAG_ROW), 1);
     frame();
     check(UI_Options_FragTagBug() == 0 &&
               UI_BindingTake(&options) == DO_FRAG_TAG_BUG &&
               UI_Options_FragTagBug() == 1, "an accepted Frag Tag request changes the score rule");
     frame();
-    check(list_at(GAME_N64_FLYOVER_ROW)->widget.count == 2 && !strcmp(list_at(GAME_N64_FLYOVER_ROW)->widget.entries[0], "OFF") &&
-              !strcmp(list_at(GAME_N64_FLYOVER_ROW)->widget.entries[1], "ON") &&
-              list_at(GAME_N64_FLYOVER_ROW)->selected == 0 && UI_Options_FlyoverRun() == 0 &&
-              !disabled(GAME_N64_FLYOVER_ROW),
+    check(list_at(GAME_LEGACY_FLYOVER_ROW)->widget.count == 2 && !strcmp(list_at(GAME_LEGACY_FLYOVER_ROW)->widget.entries[0], "OFF") &&
+              !strcmp(list_at(GAME_LEGACY_FLYOVER_ROW)->widget.entries[1], "ON") &&
+              list_at(GAME_LEGACY_FLYOVER_ROW)->selected == 0 && UI_Options_FlyoverRun() == 0 &&
+              !disabled(GAME_LEGACY_FLYOVER_ROW),
           "Flyover Running starts off so the players stand idle, and is editable");
-    step(list_at(GAME_N64_FLYOVER_ROW), 1);
+    step(list_at(GAME_LEGACY_FLYOVER_ROW), 1);
     check(UI_BindingTake(&options) == DO_FLYOVER_RUN && options.flyover_run && host.stored.flyover_run &&
               UI_Options_FlyoverRun() == 1, "turning Flyover Running on commits through the host and restores the N64 run");
-    step(list_at(GAME_N64_FLYOVER_ROW), 1);
+    step(list_at(GAME_LEGACY_FLYOVER_ROW), 1);
     check(UI_BindingTake(&options) == DO_FLYOVER_RUN && !options.flyover_run && !host.stored.flyover_run &&
               UI_Options_FlyoverRun() == 0, "turning Flyover Running off commits through the host and stands idle again");
     frame();
@@ -3708,17 +3708,17 @@ static void game_tests(void)
     UI_MenuConfigure(&options, 0, &caps);
     frag_tag_fix_set(0);
     open_page(OPT_PAGE_GAME);
-    check(UI_Options_FragTagBug() == 1 && list_at(GAME_N64_FRAG_ROW)->selected == 1 &&
-              disabled(GAME_N64_FRAG_ROW), "without a fix cart Frag Tag is forced on");
-    player_moves(list_at(GAME_N64_FRAG_ROW), 0);
+    check(UI_Options_FragTagBug() == 1 && list_at(GAME_LEGACY_FRAG_ROW)->selected == 1 &&
+              disabled(GAME_LEGACY_FRAG_ROW), "without a fix cart Frag Tag is forced on");
+    player_moves(list_at(GAME_LEGACY_FRAG_ROW), 0);
     frame();
-    check(UI_Options_FragTagBug() == 1 && list_at(GAME_N64_FRAG_ROW)->selected == 1 &&
+    check(UI_Options_FragTagBug() == 1 && list_at(GAME_LEGACY_FRAG_ROW)->selected == 1 &&
               UI_BindingTake(&options) == 0 && options.frag_tag_bug == 0,
           "a locked Frag Tag row keeps both the effective rule and the saved choice");
     close_page(OPT_PAGE_GAME);
     frag_tag_fix_set(1);
     open_page(OPT_PAGE_GAME);
-    check(!UI_Options_FragTagBug() && list_at(GAME_N64_FRAG_ROW)->selected == 0,
+    check(!UI_Options_FragTagBug() && list_at(GAME_LEGACY_FRAG_ROW)->selected == 0,
           "a fix cart restores the editable setting and its saved default");
     close_page(OPT_PAGE_GAME);
 
@@ -3982,7 +3982,7 @@ static void spanish_language_tests(void)
     frontend_cart_set("");
 }
 
-/* With every optional row present, each row lives in exactly one tab: the four N64 rows in section 2, MATCH and
+/* With every optional row present, each row lives in exactly one tab: the four legacy rows in section 2, MATCH and
  * GENERAL keeping their own. */
 static void game_section_membership_tests(void)
 {
@@ -5276,7 +5276,7 @@ static void standard_menu_tests(void)
 
     const int saved_glyph = glyph_width;
     for (size_t g = 0; g < 2; ++g) {
-        glyph_width = g ? 7 : saved_glyph; /* the standard mock glyph, then wide N64 glyph stress */
+        glyph_width = g ? 7 : saved_glyph; /* the standard mock glyph, then wide glyph stress */
         for (size_t s = 0; s < sizeof submenus / sizeof *submenus; ++s) {
             open_page(submenus[s].page);
             /* A submenu is a host page: its panel is the scene's, at the Main Menu's width, its rows one theme row apart. */

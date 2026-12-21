@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Metal plate patches over the chrome rails of the Trial Catalog, Player Stats and Character Select pages.
  *
- * The cartridge bakes things into the rail art that the port does not want: the yellow N64 button socket beside the
+ * The cartridge bakes things into the rail art that the port does not want: the yellow button socket beside the
  * PLAYERS, OPTIONS and SKINS tab, a faint dark outline around the Trial Catalog's bust and weapon container, and a framed
  * empty box below its fourth weapon slot. This module says where they are, as rects of the rail art (100 by 217, the art
  * a rail rect is drawn from), so the presenter can lay procedural metal over each and draw the prompt cap of the active
@@ -33,7 +33,7 @@ enum {
     MWUI_RAIL_RIGHT = 1
 };
 
-/* The prompt the socket shows: the option button, which is C-UP on the N64 pad. */
+/* The prompt the socket shows: the option button, which is C-UP on the cartridge pad. */
 #define RAIL_SOCKET_GLYPH PROMPT_OPTION
 
 typedef enum {

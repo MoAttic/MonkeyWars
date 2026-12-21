@@ -11,7 +11,7 @@ static int selected_player;
 
 int UI_ControlOptions_Gateway(int id)
 {
-    /* The pause, trials, and archive handlers still post 5 or 12; route both superseded N64 control screens to Player Options. */
+    /* The pause, trials, and archive handlers still post 5 or 12; route both superseded cartridge control screens to Player Options. */
     if (id == COMPACT_PLAYER_RESULT || id == FRONTEND_PLAYER_SCREEN) return OPT_PAGE_CONTROL;
     return UI_Options_Gateway(id);
 }

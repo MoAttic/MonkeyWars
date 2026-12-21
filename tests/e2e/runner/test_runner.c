@@ -8,19 +8,30 @@
 #include "../../../code/client/cl_match_bridge.h"
 #include "runner_script.h"
 #include "runner_stats.h"
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 static int failures;
+
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((format(printf, 3, 4)))
+#endif
+static void check_fail(const char *file, int line, const char *fmt, ...)
+{
+    va_list ap;
+    (void)fprintf(stderr, "FAIL %s:%d: ", file, line);
+    va_start(ap, fmt);
+    (void)vfprintf(stderr, fmt, ap);
+    va_end(ap);
+    (void)fputc('\n', stderr);
+    ++failures;
+}
+
 #define CHECK(cond, ...)                                                                                              \
     do {                                                                                                              \
-        if (!(cond)) {                                                                                                \
-            fprintf(stderr, "FAIL %s:%d: ", __FILE__, __LINE__);                                                      \
-            fprintf(stderr, __VA_ARGS__);                                                                             \
-            fputc('\n', stderr);                                                                                      \
-            ++failures;                                                                                               \
-        }                                                                                                             \
+        if (!(cond)) check_fail(__FILE__, __LINE__, __VA_ARGS__);                                                     \
     } while (0)
 
 static void test_catalog(void)

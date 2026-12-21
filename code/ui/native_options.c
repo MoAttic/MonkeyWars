@@ -450,7 +450,7 @@ static void video_prepare(void);
 static void video_frame(OptLive *live);
 static void sound_frame(OptLive *live);
 static const OptPageHooks k_video_hooks = {.overlay_child = 1, .sections = &k_video_sections,
-    .prepare = video_prepare, .frame = video_frame};
+    .prepare = video_prepare, .frame = video_frame, .host = 1};
 static const OptPageHooks k_sound_hooks = {.overlay_child = 1, .host = 1};
 static const OptPageHooks k_sound_output_hooks = {.prepare = options_sound_prepare, .frame = sound_frame, .host = 1};
 static const OptPageHooks k_control_hooks = {.overlay_child = 1, .host = 1};
@@ -1904,6 +1904,10 @@ static void resolution_show(OptLive *live, int row, const DisplaySettings *displ
     }
     resolution_label(list->entries[selected], sizeof list->entries[0],
                      (OptResolution){display->width, display->height}, !windowed);
+    if (live->host) { /* the scene places its own words */
+        live->shown[row] = selected;
+        return;
+    }
     OptNode *panel = find(opt_child(&live->root->node), live->look->panel);
     OptText *value = (OptText *)(void *)find(opt_child(panel), OPT_VALUE_ID + row);
     const int value_x = live->row_value_x[row] > 0 ? live->row_value_x[row] : live->value_x;

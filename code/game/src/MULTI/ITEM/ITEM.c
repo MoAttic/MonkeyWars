@@ -56,38 +56,9 @@ void Multi_DrawPlayerItemAvailability(struct MultiplayerItemAvailabilityView *it
         available = player->flags[index] != 0;
         break;
     }
-    if (g_multiplayerItemRenderState != 5) {
-        g_multiplayerItemRenderState = 5;
-        Onscrn_SetupSpriteMode((s32)(context->fade * (context->alpha * g_playerItemAlphaScale[0])));
-    }
-#if __SIZEOF_POINTER__ > 4
-    gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 51
-    gDPPipeSync(g_displayListCursor++);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPSetCycleType(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_CYC_2CYCLE);
-#else
-#line 52
-    gDPSetCycleType(g_displayListCursor++, G_CYC_2CYCLE);
-#endif
-    if (available) {
-#if __SIZEOF_POINTER__ > 4
-        gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 255, 255, 255, (s32)(context->fade * (context->alpha * g_playerItemAlphaScale[1])));
-#else
-#line 54
-        gDPSetEnvColor(g_displayListCursor++, 255, 255, 255, (s32)(context->fade * (context->alpha * g_playerItemAlphaScale[1])));
-#endif
-    } else {
-#if __SIZEOF_POINTER__ > 4
-        gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 50, 50, 50, (s32)(context->fade * (context->alpha * g_playerItemDisabledAlphaScale)));
-#else
-#line 56
-        gDPSetEnvColor(g_displayListCursor++, 50, 50, 50, (s32)(context->fade * (context->alpha * g_playerItemDisabledAlphaScale)));
-#endif
-    }
-    OnScreen_DrawSpriteResource(item->resource, 0, box->left, box->top, box->scaleX, box->scaleY, 1);
+    const f32 factor = available ? g_playerItemAlphaScale[1] : g_playerItemDisabledAlphaScale;
+    const u32 tint = (available ? 0xffffff00u : 0x32323200u) | (u8)(s32)(context->fade * context->alpha * factor);
+    OnScreen_DrawSpriteResource(item->resource, 0, box->left, box->top, box->scaleX, box->scaleY, 1, tint);
 }
 
 /* Does nothing. Nothing in the cartridge image calls it or stores its address as a word. */

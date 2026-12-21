@@ -45,14 +45,10 @@ unsigned int n64c_guest_word(const void *host) {
 }
 
 /* The draw model: the update must leave all of these at zero. */
-static int sprite_setups;
 static int sprite_draws;
 static int drawn_resource;
-void Onscrn_SetupSpriteMode(s32 mode) {
-    (void)mode;
-    ++sprite_setups;
-}
-s32 OnScreen_DrawSpriteResource(s32 resource, s32 index, s16 x, s16 y, f32 sx, f32 sy, s32 scaled) {
+s32 OnScreen_DrawSpriteResource(s32 resource, s32 index, f32 x, f32 y, f32 sx, f32 sy, s32 scaled, u32 rgba) {
+    (void)rgba;
     (void)index; (void)x; (void)y; (void)sx; (void)sy; (void)scaled;
     drawn_resource = resource;
     ++sprite_draws;
@@ -139,7 +135,6 @@ static void reset_world(s32 state) {
     g_gameSettings.counters.elapsed = 1;
     g_gameSettings.counters.m_FragTagFlipTimer = 1;
     g_fragTagSelectionState = state;
-    sprite_setups = 0;
     sprite_draws = 0;
 }
 
@@ -151,7 +146,6 @@ int main(void) {
     for (s = 0; s < sizeof(icon_states) / sizeof(icon_states[0]); ++s) {
         reset_world(icon_states[s]);
         Player_UpdateFragTagSelection((s8 *)&g_gameSettings);
-        Test_Check(sprite_setups == 0, "the world update sets up no sprite mode");
         Test_Check(sprite_draws == 0, "the world update draws no sprite");
         HUD_DRAW(NULL);
         Test_Check(sprite_draws == 0, "a HUD pass with no view draws nothing");
@@ -168,7 +162,6 @@ int main(void) {
     Test_Check(sprite_draws == 0, "another view's HUD pass does not draw it");
     HUD_DRAW(&views[0]);
     Test_Check(sprite_draws == 1 && drawn_resource == 507, "the chosen view's HUD pass draws sprite 507 once");
-    Test_Check(sprite_setups == 1, "the HUD pass sets up the sprite mode for its own draw");
     hud_draws = sprite_draws;
     HUD_DRAW(&views[0]);
     Test_Check(sprite_draws == hud_draws, "a drawn icon is dropped, the next HUD pass draws nothing");

@@ -30,26 +30,11 @@
    HUD LAYOUT CENTRE and moving to the screen or split panel corners on HUD LAYOUT CORNERS. */
 #define HUD_ANCHOR_FLASH_FROM_CENTRE(offset) ((offset) < 0.0f ? HUD_LEFT : HUD_RIGHT)
 
-/* An element of one player's view: a split screen keeps it in its panel. */
-/* Each also writes the same span as a no-op tag of the game's own list (RENDER_SPAN.H) while a native reader wants it, so
-   the native list walker places the draws inside it with no interpreter to read the span from. */
-#define HUD_ANCHOR_BEGIN(anchor)                                                                                      \
-    do {                                                                                                              \
-        int hudViews_ = ((TimingWorld *)&g_gameSession)->viewport.header.views.count;                                 \
-        R_MarkHudBegin((anchor), HUD_LIST_ROOT(), HUD_LIST_CURSOR(), hudViews_);                                  \
-        R_SPAN_HUD_BEGIN((anchor), hudViews_ > 1);                                                               \
-    } while (0)
-/* An element of the whole screen, whatever the view count. */
-#define HUD_SCREEN_ANCHOR_BEGIN(anchor)                                                                               \
-    do {                                                                                                              \
-        R_MarkHudBegin((anchor), HUD_LIST_ROOT(), HUD_LIST_CURSOR(), 1);                                          \
-        R_SPAN_HUD_BEGIN((anchor), 0);                                                                           \
-    } while (0)
-#define HUD_ANCHOR_END()                                                                                              \
-    do {                                                                                                              \
-        R_MarkHudEnd(HUD_LIST_CURSOR());                                                                          \
-        R_SPAN(R_MARK_HUD_END, 0);                                                                            \
-    } while (0)
+/* UI placement belongs to the open frame. Only scene borders and panels need list addresses. */
+#include "renderer/r_queue.h"
+#define HUD_ANCHOR_BEGIN(anchor) R_QueueUIAnchor((anchor), ((TimingWorld *)&g_gameSession)->viewport.header.views.count > 1)
+#define HUD_SCREEN_ANCHOR_BEGIN(anchor) R_QueueUIAnchor((anchor), 0)
+#define HUD_ANCHOR_END() R_QueueUIAnchor(0, 0)
 
 #define HUD_BORDER_BEGIN(side)                                                                                        \
     do {                                                                                                              \

@@ -2,6 +2,9 @@
 /* Menu image parity: the native packet of a bound menu image carries the texels, tint and rectangle the guest's own
  * texture load and rectangle would draw. Checked at the packet and at the sprite list the interpreter builds from it. */
 #include "ui/ui_image.h"
+#include "ui/ui_submit.h"
+#include "renderer/r_queue.h"
+#include <math.h>
 #include "renderer/r_render.h"
 #include "renderer/r_tags.h"
 #include <stdio.h>
@@ -83,15 +86,6 @@ int main(void) {
     /* Combiner: the colour is 0xAARRGGBB. */
     check(UI_ImageTint(0x80102030u, true) == 0x10203080u, "primitive alpha is the packet alpha");
     check(UI_ImageTint(0x80102030u, false) == 0x102030ffu, "no primitive alpha flag draws alpha 1");
-    /* The HUD sprites tint by the environment colour: the damage flash is red, the toxic one green, the frozen one blue. */
-    check(UI_ImageEnvColor(253, 0, 0, 100) == 0x64fd0000u, "the damage flash colour is red at its alpha");
-    check(UI_ImageEnvColor(125, 198, 34, 250) == 0xfa7dc622u, "the toxic flash colour is green");
-    check(UI_ImageEnvColor(0, 105, 179, 250) == 0xfa0069b3u, "the frozen flash colour is blue");
-    check(UI_ImageEnvColor(255, 255, 255, 255) == 0xffffffffu, "the plain sprite pass is white");
-    check(UI_ImageEnvColor(-5, 300, 256, 999) == 0xff00ffffu && UI_ImageEnvColor(1, 2, 3, -1) == 0x00010203u,
-          "each channel is held to 0 to 255");
-    check(UI_ImageTint(UI_ImageEnvColor(253, 0, 0, 100), true) == 0xfd000064u, "the flash colour reaches the packet as red");
-
     /* The switch. The picture shape does not gate it, the draw places the packet. */
     UI_ImagesSetEnabled(false);
     check(!UI_ImagesActive(), "off by default");
@@ -246,6 +240,26 @@ int main(void) {
         under.pixel_type = UI_PIXEL_RGBA8;
         check(UI_ImagePacket(&base, words), "an under image already decoded is ignored, not refused");
     }
+    const uint8_t white[] = {255, 255, 255, 255}, mask[] = {255};
+    R_List scene = {0};
+    R_QueueBegin(white);
+    UI_DrawTile(white, mask, 2, 1, 12.125f, 20, 7.25f, 8, 0xfd000080u, 320, 240);
+    UI_DrawTile(white, mask, 2, 1, 12.125f, 20, 7.25f, 8, 0x7dc622fau, 320, 240);
+    UI_DrawTile(white, mask, 2, 1, 12.125f, 20, 7.25f, 8, 0x0069b3fau, 320, 240);
+    check(R_QueueAppendUI(white, &scene) && scene.count == 3, "masked draws arrive without scene commands");
+    const int expected[3][4] = {{253, 0, 0, 128}, {125, 198, 34, 250}, {0, 105, 179, 250}};
+    for (size_t i = 0; i < scene.count; ++i) {
+        const R_Draw *draw = R_RenderDrawAcquire(scene.items[i].draw);
+        check(draw && draw->vertex_count == 4, "masked tile is a quad");
+        const R_Vertex *v = draw->vertices;
+        check(fabsf((v->position[0] + 1) * 160 - 12.125f) < 0.0001f, "fractional sprite origin");
+        for (int channel = 0; channel < 4; ++channel)
+            check(fabsf(v->color[channel] * 255 - (float)expected[i][channel]) < 0.001f,
+                  "damage, toxic and freeze each retain their own tint and fade");
+        R_RenderDrawPut(scene.items[i].draw);
+    }
+    R_ListFree(&scene);
+    R_QueueReset();
     puts("native ui: ok");
     return 0;
 }

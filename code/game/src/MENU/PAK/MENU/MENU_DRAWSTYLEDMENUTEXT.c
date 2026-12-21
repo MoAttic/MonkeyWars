@@ -39,7 +39,6 @@ void Menu_DrawMenuPanel(StyledMenuTextPanel *menu, TextBoundsText *text, s32 rel
 
 extern CMenuFontInfo g_menuFontStyles[];
 
-void Onscrn_SetupSpriteMode(s32);
 
 void OnScreen_SetupFillMode(void);
 
@@ -206,7 +205,6 @@ void Menu_DrawMenuOptionSprite(MenuOption *option, MenuOptionBox *box, s32 dir, 
     }
     if (g_multiplayerItemRenderState != 3) {
         g_multiplayerItemRenderState = 3;
-        Onscrn_SetupSpriteMode((s32) (fadeState->fade * (fadeState->alpha * g_menuSpriteAlphaScale)));
     }
-    OnScreen_DrawSpriteResource(option->resource, 0, (s16)box->left, (s16)box->top, box->scaleX, box->scaleY, 1);
+    OnScreen_DrawSpriteResource(option->resource, 0, (s16)box->left, (s16)box->top, box->scaleX, box->scaleY, 1, (0xffffff00u | (u8)((s32) (fadeState->fade * (fadeState->alpha * g_menuSpriteAlphaScale)))));
 }

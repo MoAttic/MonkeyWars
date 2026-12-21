@@ -50,7 +50,6 @@ extern u8 g_playerHudSpriteMode;
 extern s32 g_hudReferenceViewportWidth;
 
 
-void Onscrn_SetupSpriteMode(s32 color);
 
 extern const struct ScalarPair g_playerEyeMarkerYawAndHeight;
 
@@ -177,7 +176,6 @@ void Playerai_DrawHudSprite1FC(char *player, char *view) {
     f32 w;
     f32 screenX, screenY;
 
-    Onscrn_SetupSpriteMode(g_playerHudSpriteMode);
 
     x = ((Shared_HudView *)view)->width;
     sx = x / (f32) g_hudReferenceViewportWidth;
@@ -194,7 +192,7 @@ void Playerai_DrawHudSprite1FC(char *player, char *view) {
     screenX = t1 + bx;
     screenY = t2 + by;
 
-    OnScreen_DrawSpriteResource(508, (s32) w, (s16) (s32) screenX, (s16) (s32) screenY, sx, sy, 1);
+    OnScreen_DrawSpriteResource(508, (s32) w, screenX, screenY, sx, sy, 1, (0xffffff00u | (u8)(g_playerHudSpriteMode)));
 }
 
 void Playerai_DrawHudSprite1FB(void *unusedPlayer, struct ScreenRectangle *viewport)
@@ -209,7 +207,6 @@ void Playerai_DrawHudSprite1FB(void *unusedPlayer, struct ScreenRectangle *viewp
   f32 by;
   f32 screenX;
   f32 screenY;
-  Onscrn_SetupSpriteMode(g_playerHudSpriteMode);
   x = viewport->x;
   ax = x * g_playerHudSprite1FBCenterScale;
   y = viewport->y;
@@ -220,7 +217,7 @@ void Playerai_DrawHudSprite1FB(void *unusedPlayer, struct ScreenRectangle *viewp
   by = sy * g_playerHudSprite1FBOffset;
   screenX = ((viewport->width) + ax) - bx;
   screenY = ((viewport->height) + ay) - by;
-  OnScreen_DrawSpriteResource(507, 0, (s16) ((s32) (((viewport->width) + ax) - bx)), (s16) ((s32) screenY), sx, sy, 1);
+  OnScreen_DrawSpriteResource(507, 0, viewport->width + ax - bx, screenY, sx, sy, 1, (0xffffff00u | (u8)(g_playerHudSpriteMode)));
 }
 
 void Playerai_DrawHudSprite201(char *player, char *view) {
@@ -231,7 +228,6 @@ void Playerai_DrawHudSprite201(char *player, char *view) {
     f32 w;
     f32 screenX, screenY;
 
-    Onscrn_SetupSpriteMode(g_playerHudSpriteMode);
 
     x = ((Shared_HudView *)view)->width;
     sx = x / (f32) g_hudReferenceViewportWidth;
@@ -250,7 +246,7 @@ void Playerai_DrawHudSprite201(char *player, char *view) {
     screenX = t1 + bx;
     screenY = t2 + by;
 
-    OnScreen_DrawSpriteResource(513, (s32) w, (s16) (s32) screenX, (s16) (s32) screenY, sx, cz, 1);
+    OnScreen_DrawSpriteResource(513, (s32) w, screenX, screenY, sx, cz, 1, (0xffffff00u | (u8)(g_playerHudSpriteMode)));
 }
 
 void *Playerai_ResetProfileState(void *actorObject) {

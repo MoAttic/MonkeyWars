@@ -95,7 +95,6 @@ void OnScreen_DrawStatusBars(void *playerHud) {
     OnScreen_LoadTextTileModeOne();
     OnScreen_SetTextScale(g_hudStatusBarTextScale, g_hudStatusBarTextScale);
     OnScreen_SetTextColors(0xFF, 0xFF, 0xFF, 200, 200, 200);
-    Onscrn_SetupSpriteMode(g_gameSettings.hudFade);
     if (((Hud *)playerHud)->bars[0].enabled != 0) {
         OnScreen_DrawStatusBar(playerHud, 1);
     }
@@ -410,22 +409,14 @@ void OnScreen_DrawTextWithShadow(s32 text, f32 x, f32 y, f32 width, f32 height, 
 #endif
 
 extern void Text_DrawTileGrid(void *handle, s32 index, int initialX, s16 initialY, f32 scaleX, f32 scaleY, s32 scaled);
-s32 OnScreen_DrawSpriteResource(s32 resourceId, s32 index, s16 x, s16 y, f32 scaleX, f32 scaleY, s32 scaled) {
-
+extern void Text_DrawTileGridF(void *, s32, f32, f32, f32, f32, s32, u32, int, int);
+s32 OnScreen_DrawSpriteResource(s32 resourceId, s32 index, f32 x, f32 y, f32 scaleX, f32 scaleY, s32 scaled, u32 rgba) {
     s32 resourceHandle;
-
-#if __SIZEOF_POINTER__ > 4
-    if ((u32)(g_displayListCapacityUsRev1 - ((GUEST_WORD(u32, GUEST_GET(g_displayListCursor, Gfx *)) - (u32)GUEST_GET(g_gameSession.ring.current, Frame *)->commands) >> 3)) < 1000
-#else
-#line 314
-    if ((u32)(g_displayListCapacityUsRev1 - (((u32)g_displayListCursor - (u32)g_gameSession.ring.current->commands) >> 3)) < 1000
-#endif
-#line 315
-        || g_screenImageResourcesEnabled == 0
+    if (g_screenImageResourcesEnabled == 0
         || (resourceHandle = Scene_StartWorldEffect(&g_world, resourceId, 0, 1), resourceHandle == 0)) {
         return 0;
     }
-    Text_DrawTileGrid(GUEST_PTR(resourceHandle, void *), index, x, y, scaleX, scaleY, scaled);
+    Text_DrawTileGridF(GUEST_PTR(resourceHandle, void *), index, x, y, scaleX, scaleY, scaled, rgba, -1, 0);
     Cache_UnlockResource(0, GUEST_PTR(resourceHandle, void *));
     return 1;
 }

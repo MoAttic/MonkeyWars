@@ -281,15 +281,11 @@ void ItemMenu_DrawEntries(ToggleMenu *panel, ToggleMenuPlayerInputView *player) 
                 row >>= 2;
                 x = view[2] + view[0]*unit + ((origin - (f32)(n-row*4)*grid)+spacing)*unit*view[0];
                 y = view[3] + view[1]*unit + (origin - (f32)(row))*unit*view[1];
-#if __SIZEOF_POINTER__ > 4
-                gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), r, g, b, opacity*colorScale);
-#else
-#line 224
-                gDPSetEnvColor(g_displayListCursor++, r, g, b, opacity*colorScale);
-#endif
+                const u32 tint = ((u32)(u8)r << 24) | ((u32)(u8)g << 16) |
+                                 ((u32)(u8)b << 8) | (u8)(s32)(opacity * colorScale);
                 OnScreen_DrawSpriteResource(slot->image, slot->imageFrame,
-                (s16)(s32)(x-(f32)width*sx*unit),
-                (s16)(s32)(y-(f32)height*sy*unit), sx, sy, 1);
+                x - (f32)width * sx * unit,
+                y - (f32)height * sy * unit, sx, sy, 1, tint);
                 if (magnitude != slot->bounce && opacity < grid) {
                     spacing += grid - opacity;
                 }
@@ -330,16 +326,12 @@ void ItemMenu_DrawEntries(ToggleMenu *panel, ToggleMenuPlayerInputView *player) 
                         b = 128;
                         opacity = unit;
                     }
-#if __SIZEOF_POINTER__ > 4
-                    gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), r, g, b, opacity*colorScale);
-#else
-#line 268
-                    gDPSetEnvColor(g_displayListCursor++, r, g, b, opacity*colorScale);
-#endif
+                    const u32 tint = ((u32)(u8)r << 24) | ((u32)(u8)g << 16) |
+                                     ((u32)(u8)b << 8) | (u8)(s32)(opacity * colorScale);
                     n++;
                     OnScreen_DrawSpriteResource(slot->image, slot->imageFrame,
-                    (s16)(s32)(x-(f32)width*sx*unit),
-                    (s16)(s32)(y-(f32)height*sy*unit), sx, sy, 1);
+                    x - (f32)width * sx * unit,
+                    y - (f32)height * sy * unit, sx, sy, 1, tint);
                 }
             }
         }

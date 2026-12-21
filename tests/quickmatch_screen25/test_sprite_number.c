@@ -9,7 +9,7 @@
 
 #include "TYPES.H"
 
-extern void OnScreen_DrawSpriteNumber(s32 value, f32 x, f32 y, f32 size, f32 scaleY, s32 scaled, s32 rightAlign, s32 minDigits);
+extern void OnScreen_DrawSpriteNumber(s32 value, f32 x, f32 y, f32 size, f32 scaleY, s32 scaled, s32 rightAlign, s32 minDigits, u32 rgba);
 
 #if __SIZEOF_POINTER__ > 4
 void *guest_pointer(u32 word)
@@ -25,10 +25,9 @@ s32 Scene_StartWorldEffect(void *world, s32 effect, s32 flags, s32 extra)
     return 0x1000;
 }
 void Cache_UnlockResource(void *a, void *b) { (void)a; (void)b; }
-s32 OnScreen_DrawSpriteResource(s32 id, s32 index, s16 x, s16 y, f32 sx, f32 sy, s32 scaled)
+s32 OnScreen_DrawSpriteResource(s32 id, s32 index, f32 x, f32 y, f32 sx, f32 sy, s32 scaled, u32 rgba)
 {
-    (void)id; (void)index; (void)x; (void)y; (void)sx; (void)sy; (void)scaled;
-    return 1;
+    return id > 0 && index >= 0 && x >= 0 && y >= 0 && sx > 0 && sy > 0 && scaled && rgba != 0;
 }
 
 typedef struct {
@@ -38,23 +37,24 @@ typedef struct {
 static Drawn drawn[16];
 static int count, integer_calls;
 
-void Text_DrawTileGridF(void *handle, s32 index, f32 x, f32 y, f32 sx, f32 sy, s32 scaled)
+void Text_DrawTileGridF(void *handle, s32 index, f32 x, f32 y, f32 sx, f32 sy, s32 scaled, u32 rgba, int language, int code)
 {
-    (void)handle; (void)sy; (void)scaled;
+    if (!handle || sy <= 0 || !scaled || rgba != 0xffffffffu || language != -1 || code != 0)
+        return;
     if (count < 16) drawn[count] = (Drawn){index, x, y, sx};
     count++;
 }
 void Text_DrawTileGrid(void *handle, s32 index, s32 x, s16 y, f32 sx, f32 sy, s32 scaled)
 {
-    (void)handle; (void)index; (void)x; (void)y; (void)sx; (void)sy; (void)scaled;
-    integer_calls++;
+    if (handle || index || x || y || sx || sy || scaled)
+        integer_calls++;
 }
 
 static int failed;
 static void check(int ok, const char *what, int value, float scale)
 {
     if (!ok) {
-        fprintf(stderr, "FAIL: %s (value %d, scale %.4f)\n", what, value, (double)scale);
+        (void)fprintf(stderr, "FAIL: %s (value %d, scale %.4f)\n", what, value, (double)scale);
         failed = 1;
     }
 }
@@ -77,7 +77,7 @@ int main(void)
             /* left to right: the most significant digit first, each at its exact pen */
             count = 0;
             integer_calls = 0;
-            OnScreen_DrawSpriteNumber(value, x0, y0, size, size, 1, 0, 0);
+            OnScreen_DrawSpriteNumber(value, x0, y0, size, size, 1, 0, 0, 0xffffffffu);
             check(count == n && integer_calls == 0, "every digit goes to the exact tile grid", value, size);
             float pen = x0;
             for (int i = 0; i < n && i < count; ++i) {
@@ -90,7 +90,7 @@ int main(void)
 
             /* right aligned: the least significant digit first, each one advance left of the last */
             count = 0;
-            OnScreen_DrawSpriteNumber(value, x0 + 60.0f, y0, size, size, 1, 1, 0);
+            OnScreen_DrawSpriteNumber(value, x0 + 60.0f, y0, size, size, 1, 1, 0, 0xffffffffu);
             check(count == n, "a right aligned number draws every digit", value, size);
             pen = x0 + 60.0f;
             for (int i = 0; i < n && i < count; ++i) {

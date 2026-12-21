@@ -163,6 +163,21 @@ static void test_queue_walks_like_tags(void) {
 int main(void) {
     test_frame_keeping();
     test_queue_walks_like_tags();
+    unsigned char frame[2];
+    R_List scene = {0};
+    R_QueueBegin(frame);
+    R_QueueUIAnchor(R_PLACE_LEFT, true);
+    R_QueueUI(11);
+    R_QueueUIAnchor(R_PLACE_NONE, false);
+    R_QueueUI(12);
+    R_QueueBegin(frame + 1);
+    R_QueueUI(13);
+    check(R_QueueAppendUI(frame + 1, &scene) && R_QueueAppendUI(frame, &scene) &&
+          R_QueueAppendUI(frame, &scene) && scene.count == 3 && scene.items[0].draw == 13 &&
+          scene.items[1].draw == 11 && scene.items[2].draw == 12 && scene.items[1].place.hud_panel &&
+          scene.items[1].place.hud_anchor == R_PLACE_LEFT && !scene.items[2].place.hud_panel, "each frame appends its UI once in order");
+    R_ListFree(&scene);
+    R_QueueReset();
     if (failures)
         return 1;
     puts("native queue: ok");

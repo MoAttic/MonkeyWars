@@ -14,12 +14,11 @@
 #include "RENDER/VIEW_MATRICES.H"
 #include "GFX/TEXT/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
 
-/* Clears the screen: clears the depth buffer over the whole screen through SetN64_ClearDepthRect, emits a full-screen scissor, the frame's colour image, fill cycle, combiner, no-op render mode, fill colour 0x10001 and a full-screen fill rectangle, then, when image 0x386 has a size, draws it stretched across the screen through OnScreen_DrawSpriteResource after Onscrn_SetupSpriteMode_Setn64Drawfullscreenbackdrop(255). Written with libultra-style display-list macros and the screen size read from g_hudReferenceViewportWidth and g_hudReferenceViewportHeight. */
+/* Clears the screen: clears the depth buffer over the whole screen through SetN64_ClearDepthRect, emits a full-screen scissor, the frame's colour image, fill cycle, combiner, no-op render mode, fill colour 0x10001 and a full-screen fill rectangle, then, when image 0x386 has a size, draws it stretched across the screen through OnScreen_DrawSpriteResource. Written with libultra-style display-list macros and the screen size read from g_hudReferenceViewportWidth and g_hudReferenceViewportHeight. */
 #include "COMMON/DISPLAY.H"
 #include "PORT/RENDER_SPAN.H"
 extern void SetN64_ClearDepthRect(void *unused, s32 ulx, s32 lrx, s32 uly, s32 lry, s32 interlaced);
 
-extern void Onscrn_SetupSpriteMode(s32 alpha);
 void SetN64_DrawFullscreenBackdrop(void *unused) {
 #if __SIZEOF_POINTER__ > 4
     Frame *frame = GUEST_GET(g_gameSession.ring.current, Frame *);
@@ -81,7 +80,6 @@ void SetN64_DrawFullscreenBackdrop(void *unused) {
 #endif
     OnScreen_GetImageDimensions(902, 0, &width, &height);
     if (width != 0 && height != 0) {
-        Onscrn_SetupSpriteMode(0xFF);
-        OnScreen_DrawSpriteResource(902, 0, 0, 0, (f32)SCREEN_WD / (f32)width, (f32)SCREEN_HT / (f32)height, 1);
+        OnScreen_DrawSpriteResource(902, 0, 0, 0, (f32)SCREEN_WD / (f32)width, (f32)SCREEN_HT / (f32)height, 1, 0xffffffffu);
     }
 }

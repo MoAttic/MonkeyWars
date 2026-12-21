@@ -5,7 +5,7 @@ extern s32 OnScreen_StartMoverScript(void *widget, s32 *);
 extern void OnScreen_SetFirstBarTarget(char *object, int value);
 extern void OnScreen_DrawStatusBars(void *);
 extern f32 OnScreen_GetGlyphWidth(void);
-extern s32 OnScreen_DrawSpriteResource(s32, s32, s16, s16, f32, f32, s32);
+extern s32 OnScreen_DrawSpriteResource(s32, s32, f32, f32, f32, f32, s32, u32 rgba);
 extern void OnScreen_LoadFontTexture(void);
 extern u8 *OnScreen_GetFontTexture(void);
 extern void OnScreen_DrawMaskedTileGrid(u16 *grid, s16 x0, s32 y);

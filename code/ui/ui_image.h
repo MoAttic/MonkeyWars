@@ -23,7 +23,7 @@ void UI_ImagesSetEnabled(bool on);
  * target of any size and shape, so the picture shape does not gate it. */
 bool UI_ImagesActive(void);
 
-/* Whether one part of the native UI (image, glyph, masked, gradient, fill) is on: every part is while the switch is. */
+/* The menu image switch controls background images, gradients and fills. HUD tiles and text submit independently. */
 bool UI_ImagesPart(const char *name);
 
 /* Whether the game submits its placement spans to the native queue (renderer/r_queue.h): while the native menu switch is
@@ -39,7 +39,7 @@ enum { UI_PIXEL_CI4 = 4, UI_PIXEL_CI8 = 8, UI_PIXEL_RGBA16 = 16, UI_PIXEL_RGBA8 
 
 /* A masked image of the HUD: 16 bit 5551 colour texels with a 4 bit opacity image beside them, width by height texels
  * each, composed into RGBA8 (the opacity is the alpha, the colour of a clear texel is 0). Returns a malloc block for the
- * caller to free, or NULL for a bad argument. Hand it to UI_ImagePacket as an UI_PIXEL_RGBA8 image. */
+ * caller to free, or NULL for a bad argument. */
 uint8_t *UI_ImageComposeMasked(const uint8_t *colors, const uint8_t *opacity, int width, int height);
 
 /* Decodes the first width by height texels of an image whose rows are stride texels apart into RGBA8 (row 0 on top),
@@ -102,10 +102,6 @@ void UI_ImageFillClear(uint8_t *rgba, int width, int height, const uint8_t *unde
  * colour with the primitive alpha when the flag is set. Mode 1 (mask) is the same with the texel alpha kept, so the
  * packet alpha is the primitive alpha and the texture alpha does the cut out. The flag clear gives alpha 1. */
 uint32_t UI_ImageTint(uint32_t color, bool prim_alpha);
-
-/* The game's rectangle colour 0xAARRGGBB of an environment colour and its alpha, each channel held to 0 to 255. The HUD sprites
- * (the damage, toxic and frozen flash, the weapon wheel icons) tint their texels by the environment colour. */
-uint32_t UI_ImageEnvColor(int red, int green, int blue, int alpha);
 
 /* Registers the image and writes the four parts of the packet as w0, w1 pairs into words[8]. False when the image or
  * rectangle cannot be carried (the caller then keeps the guest rectangle). */

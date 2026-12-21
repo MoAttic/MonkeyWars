@@ -2,5 +2,5 @@
 #define GFX_TEXT_ONSCREEN_DRAWSCALEDMASKEDTILEGRID_H
 #include "TYPES.H"
 extern void OnScreen_SetupFillMode(void);
-extern s32 OnScreen_DrawSpriteResource(s32 resourceId, s32 index, s16 screenX, s16 screenY, f32 scaleX, f32 scaleY, s32 scaled);
+extern s32 OnScreen_DrawSpriteResource(s32 resourceId, s32 index, f32 screenX, f32 screenY, f32 scaleX, f32 scaleY, s32 scaled, u32 rgba);
 #endif

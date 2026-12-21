@@ -109,10 +109,9 @@ void Graphu64_IdentityMatrix(Matrix *m) { memset(m, 0, sizeof *m); }
 void RollMatrix(Matrix *m, f32 a) { (void)m; (void)a; }
 void Graphu64_TransformPoint(Matrix *m, CVector3 *in, CVector3 *out) { (void)m; *out = *in; }
 void Graphu64_WrapPeriodicValue(f32 *v) { (void)v; }
-void Onscrn_SetupSpriteMode(s32 a) { (void)a; }
-void Onscrn_SetSpriteEnvColor(u32 rgba) { (void)rgba; }
 void OnScreen_GetImageDimensions(s32 a, s32 b, s32 *w, s32 *h) { (void)a; (void)b; *w = 32; *h = 32; }
-void OnScreen_DrawSpriteResource(s32 a, s32 b, f32 x, f32 y, f32 sx, f32 sy, s32 c) {
+void OnScreen_DrawSpriteResource(s32 a, s32 b, f32 x, f32 y, f32 sx, f32 sy, s32 c, u32 rgba) {
+    (void)rgba;
     (void)a; (void)b; (void)x; (void)y; (void)sx; (void)sy; (void)c;
 }
 f32 Math_Cosf(f32 x) { return cosf(x); }

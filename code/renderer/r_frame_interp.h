@@ -56,6 +56,7 @@ bool R_FrameInterpMatrixSample(void *interp, const void *matrix, R_InterpFactor 
 /* Before the tick's tasks run: forgets the matrix samples of the tick before and starts an empty group. */
 void R_FrameInterpGroupBegin(R_FrameInterp *interp);
 /* A task of the group, with the root its translation returned and the physical address of the colour image it drew. */
+void R_FrameInterpList(R_FrameInterp *interp, const R_List *scene, uint32_t surface);
 void R_FrameInterpTask(R_FrameInterp *interp, const uintptr_t *root, uint32_t surface);
 /* After the tasks: 0 when none ran, else 1, plus 2 when the group is kept for interpolation (one task, moving matrices).
  * A group that is not kept leaves no frame behind, of its image or of any other: the picture the game drew last is the one

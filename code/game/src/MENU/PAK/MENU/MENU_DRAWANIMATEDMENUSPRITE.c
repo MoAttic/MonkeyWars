@@ -232,7 +232,7 @@ void Menu_DrawAnimatedMenuSprite(MenuSpriteElement *e) {
         OnScreen_DrawSpriteResource(103, frame, e->owner->x, e->owner->y,
 #endif
 #line 175
-                      w / (f32)g_hudReferenceViewportWidth * 5.0f, h / (f32)g_hudReferenceViewportHeight * 4.0f, 1);
+                      w / (f32)g_hudReferenceViewportWidth * 5.0f, h / (f32)g_hudReferenceViewportHeight * 4.0f, 1, 0xffffffffu);
     }
 }
 

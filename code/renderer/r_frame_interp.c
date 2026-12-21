@@ -238,6 +238,12 @@ static void scan_factors(Frame *f, const R_InterpFactor *list, size_t count) {
 }
 
 void R_FrameInterpTask(R_FrameInterp *interp, const uintptr_t *root, uint32_t surface) {
+    R_List scene = {0};
+    R_FrameInterpList(interp, R_ListWalk(root, &scene) ? &scene : NULL, surface);
+    R_ListFree(&scene);
+}
+
+void R_FrameInterpList(R_FrameInterp *interp, const R_List *scene, uint32_t surface) {
     if (!interp)
         return;
     interp->pending_surface = surface;
@@ -245,10 +251,15 @@ void R_FrameInterpTask(R_FrameInterp *interp, const uintptr_t *root, uint32_t su
     if (interp->pending_tasks++ != 0)
         return;
     Frame *f = &interp->pending;
-    if (!R_ListWalk(root, &f->list)) {
+    if (scene && scene->count)
+        f->list.items = malloc(scene->count * sizeof(*scene->items));
+    if (!scene || (scene->count && !f->list.items)) {
         interp->pending_tasks = 2; /* a list that could not be read in full is not kept */
         return;
     }
+    f->list.count = f->list.capacity = scene->count;
+    if (scene->count)
+        memcpy(f->list.items, scene->items, scene->count * sizeof(*scene->items));
     for (size_t i = 0; i < f->list.count; ++i) {
         const R_ListItem *item = &f->list.items[i];
         if (item->kind != R_LIST_DRAW)

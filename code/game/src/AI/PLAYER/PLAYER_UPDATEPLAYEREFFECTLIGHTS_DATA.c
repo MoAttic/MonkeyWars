@@ -41,5 +41,5 @@ void Playerai_DrawProjectedAimIcon(View *view, CVector3 *point, s32 icon, f32 fr
         }
     }
     offset = scale * size - 1.0f;
-    OnScreen_DrawSpriteResource(icon, frame, x - offset, y - offset, size, size, 1);
+    OnScreen_DrawSpriteResource(icon, frame, x - offset, y - offset, size, size, 1, 0xffffffffu);
 }

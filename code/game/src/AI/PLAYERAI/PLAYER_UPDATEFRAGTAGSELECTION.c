@@ -122,8 +122,7 @@ void Player_DrawFragTagAssignmentIcon(const void *view) {
         FragTagIconRequest *slot = &s_fragTagIcons[i];
         if ((slot->view != 0) && (slot->view == view)) {
             slot->view = 0;
-            Onscrn_SetupSpriteMode((s32) g_playerHudSpriteMode);
-            OnScreen_DrawSpriteResource(507, 0, slot->x, slot->y, slot->scaleX, slot->scaleY, 1);
+            OnScreen_DrawSpriteResource(507, 0, slot->x, slot->y, slot->scaleX, slot->scaleY, 1, (0xffffff00u | (u8)((s32) g_playerHudSpriteMode)));
         }
     }
 }
@@ -1496,7 +1495,6 @@ void Player_DrawMatchCountdown(void *unusedPlayer, ViewState *viewState) {
     if (Cinema_IsSequenceInWindow() != 0) {
         return;
     }
-    Onscrn_SetupSpriteMode(g_playerHudSpriteMode);
     /* The countdown is the round time at 0x14 of g_matchRoundCounters (0x801468B4), which the original addresses
        from g_playerHudSpriteMode's page. */
     if (g_matchRoundCounters.timeLimit <= 0.0f) {
@@ -1529,9 +1527,9 @@ void Player_DrawMatchCountdown(void *unusedPlayer, ViewState *viewState) {
     }
 
     OnScreen_DrawSpriteNumber((s32)x, center_x - (scale_x * g_playerMatchCountdownDigitOffsets[0]),
-                   center_y, scale_x, scale_y, 1, 1, 0);
+                   center_y, scale_x, scale_y, 1, 1, 0, (0xffffff00u | (u8)(g_playerHudSpriteMode)));
     OnScreen_DrawSpriteNumber((s32)position, center_x + (2.0f * scale_x),
-                   center_y, scale_x, scale_y, 1, 0, 2);
+                   center_y, scale_x, scale_y, 1, 0, 2, (0xffffff00u | (u8)(g_playerHudSpriteMode)));
     OnScreen_SetupTextRendering();
     Onscrn_DrawText(&g_playerMatchCountdownText,
                   (s32)(center_x - (scale_x * g_playerMatchCountdownDigitOffsets[1])),

@@ -7,207 +7,65 @@
 #include "GFX/TEXTURE_TILE_TYPES.H"
 #include "include_asm.h"
 
-/* Text_DrawTileGrid.CPP */
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_displayListCursor;
-#else
-#line 11
-extern Gfx *g_displayListCursor;
-#endif
+#include "ui/ui_submit.h"
+#include "renderer/r_font.h"
 
 void OnScreen_GetImageEntry(OnScreenImageTableView **handle, s32 index, void **out, u8 *tag);
-void OnScreen_DrawScaledIntensityTexture(void *pTexture, f32 XPos, f32 YPos, int TextureWidth, int TextureHeight, f32 ScaleX, f32 ScaleY);
-void OnScreen_DrawIntensityTexture(void *pTexture, int XPos, int YPos, int TextureWidth, int TextureHeight);
-void OnScreen_DrawScaledMaskedImage(void *pTexture, void *pOpacity, float XPos, float YPos, int TextureWidth, int TextureHeight, float ScaleX, float ScaleY);
-void OnScreen_DrawTextureWithOpacity(void *pTexture, void *pOpacity, int XPos, int YPos, int TextureWidth, int TextureHeight);
 
-void Text_DrawTileGrid(void *handle, s32 index, s32 initialX, s16 initialY, f32 scaleX, f32 scaleY, s32 scaled);
-void Text_DrawTileGridF(void *handle, s32 index, f32 initialX, f32 initialY, f32 scaleX, f32 scaleY, s32 scaled) {
-    void *resource;
-    u8 intensity;
-    TextureTileGrid *grid;
-    if (!scaled) {
-        Text_DrawTileGrid(handle, index, (s32)initialX, (s16)initialY, scaleX, scaleY, 0);
+void Text_DrawTileGridF(void *handle, s32 index, f32 start, f32 y, f32 sx, f32 sy, s32 scaled,
+                        u32 rgba, int language, int code) {
+    void *resource = NULL;
+    u8 intensity = 0;
+    if (!handle)
         return;
-    }
-#if __SIZEOF_POINTER__ > 4
-    gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 28
-    gDPPipeSync(g_displayListCursor++);
-#endif
-    if (handle != NULL) {
-        OnScreen_GetImageEntry(handle, index, &resource, &intensity);
-        grid = resource;
-        if (grid != NULL) {
-            TextureTileGrid *branchGrid = grid;
-            TextureTileBlock *tile = (TextureTileBlock *)branchGrid->blocks;
-            u32 width, height = 0;
-            f32 x, y = initialY, column, row = (f32)branchGrid->rows, startX = initialX;
-            if (intensity != 0) {
-                while (row-- != 0.0f) {
-                    column = (f32)branchGrid->columns;
-                    x = startX;
-                    while (column-- != 0.0f) {
-                        height = tile->height;
-                        width = tile->width;
-                        OnScreen_DrawScaledIntensityTexture(tile->pixels, x, y, width, height, scaleX, scaleY);
-                        x += (f32)width * scaleX;
-                        tile = (TextureTileBlock *)((u8 *)tile + ((width * height >> 1)));
-                        tile++;
-                    }
-                    y += (f32)height * scaleY;
-                }
-            } else {
-                while (row-- != 0.0f) {
-                    column = (f32)branchGrid->columns;
-                    x = startX;
-                    while (column-- != 0.0f) {
-                        height = tile->height;
-                        width = tile->width;
-                        OnScreen_DrawScaledMaskedImage(tile->pixels, tile->pixels + width * height * 2, x, y, width, height, scaleX, scaleY);
-                        x += (f32)width * scaleX;
-                        tile = (TextureTileBlock *)((u8 *)tile + (width * height * 2 + (width * height >> 1)));
-                        tile++;
-                    }
-                    y += (f32)height * scaleY;
-                }
-            }
+    OnScreen_GetImageEntry(handle, index, &resource, &intensity);
+    TextureTileGrid *grid = resource;
+    if (!grid)
+        return;
+    if (!scaled)
+        sx = sy = 1.0f;
+    TextureTileBlock *tile = (TextureTileBlock *)grid->blocks;
+    int row, col;
+    for (row = 0; row < grid->rows; ++row) {
+        float x = start, h = 0;
+        for (col = 0; col < grid->columns; ++col) {
+            int width = tile->width, height = tile->height;
+            size_t area = (size_t)width * (size_t)height;
+            float w = (float)width * sx;
+            h = (float)height * sy;
+            if (language >= 0 && intensity && !row && !col)
+                R_FontRemember(language, (unsigned)code, tile->pixels, width, height);
+            UI_DrawTile(tile->pixels, intensity ? NULL : tile->pixels + area * 2, width, height,
+                        x, y, w, h, rgba, (float)g_hudReferenceViewportWidth, (float)g_hudReferenceViewportHeight);
+            x += w;
+            tile = (TextureTileBlock *)((u8 *)(tile + 1) + area / 2 + (intensity ? 0 : area * 2));
         }
-    }
-}
-#line 19
-void Text_DrawTileGrid(void *handle, s32 index, s32 initialX, s16 initialY, f32 scaleX, f32 scaleY, s32 scaled) {
-    void *resource;
-    u8 intensity;
-    TextureTileGrid *grid;
-#if __SIZEOF_POINTER__ > 4
-    gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 23
-    gDPPipeSync(g_displayListCursor++);
-#endif
-    if(handle != NULL) {
-        OnScreen_GetImageEntry(handle,index,&resource,&intensity);
-        grid=resource;
-        if(grid != NULL) {
-            if(intensity != 0) {
-                if(scaled != 0) {
-                    TextureTileGrid *branchGrid=grid;
-                    TextureTileBlock *tile;
-                    u32 width, height;
-                    f32 x, y, column, row, startX;
-                    y=(f32)initialY;
-                    tile=(TextureTileBlock *)branchGrid->blocks;
-                    height=0;
-                    row=(f32)branchGrid->rows;
-                    startX=(f32)(s16)initialX;
-                    while(row-- != 0.0f) {
-                        column=(f32)branchGrid->columns;
-                        x=startX;
-                        while(column-- != 0.0f) {
-                            height=tile->height;
-                            width=tile->width;
-                            OnScreen_DrawScaledIntensityTexture(tile->pixels,x,y,width,height,scaleX,scaleY);
-                            x+=(f32)width*scaleX;
-                            tile=(TextureTileBlock *)((u8 *)tile+((width*height>>1)));
-                            tile++;
-                        }
-                        y+=(f32)height*scaleY;
-                    }
-                }
-                else {
-                    TextureTileGrid *branchGrid=grid;
-                    TextureTileBlock *tile;
-                    u32 width,height;
-                    s32 x,column,row;
-                    s16 y;
-                    y=initialY;
-                    tile=(TextureTileBlock *)branchGrid->blocks;
-                    height=0;
-                    row=branchGrid->rows;
-                    row--;
-                    while(row != -1) {
-                        column=branchGrid->columns;
-                        column--;
-                        x=(s16)initialX;
-                        while(column != -1) {
-                            width=tile->width;
-                            height=tile->height;
-                            OnScreen_DrawIntensityTexture(tile->pixels,x,y,width,height);
-                            x+=width;
-                            tile=(TextureTileBlock *)((u8 *)tile+((width*height>>1)));
-                            tile++;
-                            --column;
-                        }
-                        y=(s16)(y+height);
-                        --row;
-                    }
-                }
-            }
-            else {
-                if(scaled != 0) {
-                    TextureTileGrid *branchGrid=grid;
-                    TextureTileBlock *tile;
-                    u32 width, height;
-                    f32 x, y, column, row, startX;
-                    y=(f32)initialY;
-                    tile=(TextureTileBlock *)branchGrid->blocks;
-                    height=0;
-                    row=(f32)branchGrid->rows;
-                    startX=(f32)(s16)initialX;
-                    while(row-- != 0.0f) {
-                        column=(f32)branchGrid->columns;
-                        x=startX;
-                        while(column-- != 0.0f) {
-                            height=tile->height;
-                            width=tile->width;
-                            OnScreen_DrawScaledMaskedImage(tile->pixels,tile->pixels+width*height*2,x,y,width,height,scaleX,scaleY);
-                            x+=(f32)width*scaleX;
-                            tile=(TextureTileBlock *)((u8 *)tile+(width*height*2+(width*height>>1)));
-                            tile++;
-                        }
-                        y+=(f32)height*scaleY;
-                    }
-                }
-                else {
-                    TextureTileGrid *branchGrid=grid;
-                    TextureTileBlock *tile;
-                    u32 width,height;
-                    s32 x,column,row;
-                    s16 y;
-                    y=initialY;
-                    tile=(TextureTileBlock *)branchGrid->blocks;
-                    height=0;
-                    row=branchGrid->rows;
-                    row--;
-                    while(row != -1) {
-                        column=branchGrid->columns;
-                        column--;
-                        x=(s16)initialX;
-                        while(column != -1) {
-                            width=tile->width;
-                            height=tile->height;
-                            OnScreen_DrawTextureWithOpacity(tile->pixels,tile->pixels+width*height*2,x,y,width,height);
-                            x+=width;
-                            tile=(TextureTileBlock *)((u8 *)tile+(width*height*2+(width*height>>1)));
-                            tile++;
-                            --column;
-                        }
-                        y=(s16)(y+height);
-                        --row;
-                    }
-                }
-            }
-            Cache_MarkResourceInUse(0,handle);
-        }
+        y += h;
     }
 }
 
-/* 800CB384.CPP */
+void Text_DrawTileGrid(void *handle, s32 index, s32 x, s16 y, f32 sx, f32 sy, s32 scaled) {
+    Text_DrawTileGridF(handle, index, (float)x, (float)y, sx, sy, scaled, 0xffffffffu, -1, 0);
+}
 
-/* 800CB380.CPP */
-/* ROM-grounded data: src/g_OnScreen_DrawStatusBarsConstantWords_TextDrawtilegrid.c */
+void OnScreen_DrawScaledMaskedImage(void *pixels, void *mask, float x, float y, int w, int h, float sx, float sy) {
+    UI_DrawTile(pixels, mask, w, h, x, y, (float)w * sx, (float)h * sy, 0xffffffffu,
+                (float)g_hudReferenceViewportWidth, (float)g_hudReferenceViewportHeight);
+}
+
+void OnScreen_DrawTextureWithOpacity(s32 *pixels, char *mask, s32 x, int y, s32 w, s32 h) {
+    OnScreen_DrawScaledMaskedImage(pixels, mask, (float)x, (float)y, w, h, 1, 1);
+}
+
+void OnScreen_DrawScaledIntensityTexture(u32 *pixels, f32 x, f32 y, u32 w, u32 h, f32 sx, f32 sy) {
+    OnScreen_DrawScaledMaskedImage(pixels, NULL, x, y, (int)w, (int)h, sx, sy);
+}
+
+void OnScreen_DrawIntensityTexture(s32 *pixels, s32 x, int y, s32 w, s32 h) {
+    OnScreen_DrawScaledMaskedImage(pixels, NULL, (float)x, (float)y, w, h, 1, 1);
+}
+
+/* The status bar digit advance for a one. */
 const float g_OnScreen_DrawStatusBarsConstantWords[1] = {
     0.7f,
 };

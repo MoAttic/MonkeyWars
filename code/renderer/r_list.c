@@ -45,70 +45,7 @@ typedef struct {
 /* A host marker of the list: the payload names the span it opens or closes. The ones that carry placement change the
  * walk's placement state, the rest (world, weapon, menu cover and font) draw nothing and are passed over. */
 static void take_span(WalkState *w, uint64_t payload, uint32_t data) {
-    R_ListPlace *p = &w->place;
-    if (payload >= R_MARK_PANEL_BEGIN_BASE && payload < R_MARK_PANEL_BEGIN_BASE + R_MARK_PANEL_SLOTS) {
-        p->panel_slot = (int16_t)(payload - R_MARK_PANEL_BEGIN_BASE);
-        if (data) { /* the game's own tag names the view's span: left and right in quarter pixels, 12 bits each */
-            p->panel_known = true;
-            p->panel_left = (float)(data & 0xfffu) / 4.0f;
-            p->panel_right = (float)(data >> 12 & 0xfffu) / 4.0f;
-        }
-        return;
-    }
-    switch (payload) {
-    case R_MARK_HUD_LEFT_BEGIN:
-    case R_MARK_HUD_PANEL_LEFT_BEGIN:
-        p->hud_anchor = R_PLACE_LEFT;
-        p->hud_panel = payload == R_MARK_HUD_PANEL_LEFT_BEGIN;
-        break;
-    case R_MARK_HUD_RIGHT_BEGIN:
-    case R_MARK_HUD_PANEL_RIGHT_BEGIN:
-        p->hud_anchor = R_PLACE_RIGHT;
-        p->hud_panel = payload == R_MARK_HUD_PANEL_RIGHT_BEGIN;
-        break;
-    case R_MARK_HUD_TOP_BEGIN:
-        p->hud_anchor = R_PLACE_TOP;
-        p->hud_panel = false;
-        break;
-    case R_MARK_HUD_BOTTOM_BEGIN:
-        p->hud_anchor = R_PLACE_BOTTOM;
-        p->hud_panel = false;
-        break;
-    case R_MARK_HUD_END:
-        p->hud_anchor = R_PLACE_NONE;
-        p->hud_panel = false;
-        break;
-    case R_MARK_BORDER_LEFT_BEGIN: p->border = R_PLACE_LEFT; break;
-    case R_MARK_BORDER_RIGHT_BEGIN: p->border = R_PLACE_RIGHT; break;
-    case R_MARK_BORDER_TOP_BEGIN: p->border = R_PLACE_TOP; break;
-    case R_MARK_BORDER_BOTTOM_BEGIN: p->border = R_PLACE_BOTTOM; break;
-    case R_MARK_BORDER_END: p->border = R_PLACE_NONE; break;
-    case R_MARK_PANEL_END:
-        p->panel_slot = -1;
-        p->panel_known = false;
-        p->panel_left = p->panel_right = 0.0f;
-        break;
-    case R_MARK_BACKDROP_BEGIN:
-        p->backdrop = true;
-        p->backdrop_top = (float)(data & 0xfffu);
-        p->backdrop_bottom = (float)(data >> 12 & 0xfffu);
-        break;
-    case R_MARK_BACKDROP_END:
-        p->backdrop = false;
-        p->backdrop_top = p->backdrop_bottom = 0.0f;
-        break;
-    case R_MARK_FULL_WIDE_BEGIN: p->full_wide = true; break;
-    case R_MARK_FULL_WIDE_END: p->full_wide = false; break;
-    case R_MARK_MENU_ZOOM_BEGIN:
-        p->menu_zoom = true;
-        p->zoom = (float)data / 65536.0f; /* 16.16 fixed point, 0 when the section names none */
-        break;
-    case R_MARK_MENU_ZOOM_END:
-        p->menu_zoom = false;
-        p->zoom = 0.0f;
-        break;
-    default: break;
-    }
+    R_ListSpan(&w->place, payload, data);
 }
 
 /* The next native draw must not test against the depth the earlier draws wrote: the first person weapon after the world,

@@ -134,8 +134,7 @@ void SetN64_DrawIntroBackdrop(void) {
 #endif
     OnScreen_GetImageDimensions(904, 0, &width, &height);
     if ((width != 0) && (height != 0)) {
-        Onscrn_SetupSpriteMode(250);
-        OnScreen_DrawSpriteResource(904, 0, 0, 0, (f32)g_hudReferenceViewportWidth / (f32)width, (f32)g_hudReferenceViewportHeight / (f32)height, 1);
+        OnScreen_DrawSpriteResource(904, 0, 0, 0, (f32)g_hudReferenceViewportWidth / (f32)width, (f32)g_hudReferenceViewportHeight / (f32)height, 1, (0xffffff00u | (u8)(250)));
     }
 }
 

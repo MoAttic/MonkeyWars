@@ -409,10 +409,16 @@ int R_HostRunTask(R_Host *host, const R_GuestMem *mem, uint32_t dl, R_TranslateS
         return 0;
     R_FrameInterpSetTarget(host->interp, host->target_w, host->target_h);
     const uint32_t surface = host->translate.surface;
-    R_FrameInterpTask(host->interp, root, surface);
+    R_List scene = {0};
+    bool walked = R_ListWalk(root, &scene);
+    if (mem->base && !mem->replay)
+        walked = R_QueueAppendUI(mem->base + ((dl & 0x1FFFFFFFu) & mem->mask), &scene) && walked;
+    R_FrameInterpList(host->interp, walked ? &scene : NULL, surface);
     R_PresentStats drawn;
     memset(&drawn, 0, sizeof drawn);
-    if (!R_PresentFrame(host->present, root, host->target_w, host->target_h, NULL, &drawn))
+    const bool presented = R_PresentList(host->present, &scene, walked, host->target_w, host->target_h, NULL, &drawn);
+    R_ListFree(&scene);
+    if (!presented)
         return 0;
     host->last = drawn;
     host->have_last = true;

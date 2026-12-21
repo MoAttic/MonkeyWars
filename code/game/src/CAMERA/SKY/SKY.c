@@ -65,10 +65,10 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, ClipView *view) {
             frame = animation.frames;
 #endif
 #line 58
-            phase = object->phase / frame[1];
+            phase = object->phase / (f32)frame[1];
             scale = descriptor->textureScale * (object->textureScale * 768.0f);
-            scaleS = (s32)((1 << frame[2]) * scale);
-            scaleT = (s32)((1 << frame[3]) * scale);
+            scaleS = (s32)((f32)(1u << (u32)frame[2]) * scale);
+            scaleT = (s32)((f32)(1u << (u32)frame[3]) * scale);
 #if __SIZEOF_POINTER__ > 4
             gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
 #else

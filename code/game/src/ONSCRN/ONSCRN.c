@@ -15,7 +15,6 @@
 #include "include_asm.h"
 
 /* 802A6AC0_9.CPP */
-extern void Onscrn_SetupSpriteMode(s32 color);
 
 /* Draws one of the two gauges of the head-up panel, the first at hud->bars[0] and the second at
    hud->bars[1]: steps the gauge's scripted mover, walks its shown amount toward the gauge's target
@@ -110,11 +109,10 @@ void OnScreen_DrawStatusBar(Hud *hud, s32 which) {
                   left + ((right - left) * bar->fill) / 100,
                   (s32) ((f32) y + scale * 15.0f), red, green, blue,
                   (u8) (*fade * 180 / 255));
-    Onscrn_SetupSpriteMode(*fade);
     if (which == 1) {
         shift = scale * 27.0f;
-        OnScreen_DrawSpriteResource(514, 0, (s16) (x + 70), (s16) (s32) (bar->y + shift), 1.0f, scale * 1.5f, which);
-        OnScreen_DrawSpriteResource(515, 0, (s16) (g_hudReferenceViewportWidth + x - 109), (s16) (s32) (bar->y + shift), 1.0f, scale * 1.5f, which);
+        OnScreen_DrawSpriteResource(514, 0, (s16) (x + 70), (s16) (s32) (bar->y + shift), 1.0f, scale * 1.5f, which, (0xffffff00u | (u8)(*fade)));
+        OnScreen_DrawSpriteResource(515, 0, (s16) (g_hudReferenceViewportWidth + x - 109), (s16) (s32) (bar->y + shift), 1.0f, scale * 1.5f, which, (0xffffff00u | (u8)(*fade)));
         OnScreen_SetupTextRendering();
         OnScreen_SetTextScale(0.4f, scale * 0.4f);
         OnScreen_SetTextColors(0xFF, 0xFF, 0xFF, 200, 200, 200);
@@ -166,7 +164,7 @@ static inline void rectangle(s32 x0,s32 y0,s32 x1,s32 y1,s32 r,s32 g,s32 b,s32 a
 extern s32 Scene_StartWorldEffect(void *world, s32 effectId, s32 flags, s32 extra);
 
 extern void Text_DrawTileGrid(void *handle, s32 index, int initialX, s16 initialY, f32 scaleX, f32 scaleY, s32 scaled);
-extern void Text_DrawTileGridF(void *handle, s32 index, f32 initialX, f32 initialY, f32 scaleX, f32 scaleY, s32 scaled);
+extern void Text_DrawTileGridF(void *handle, s32 index, f32 initialX, f32 initialY, f32 scaleX, f32 scaleY, s32 scaled, u32, int, int);
 
 extern void Geometry_SetCombineMode(u32 mode);
 
@@ -358,7 +356,7 @@ void OnScreen_DrawBevelBox(s32 x0,s32 y0,s32 x1,s32 y1,s32 border,s32 invert,s32
     rectangle(x0,y0,x0+border,y1,darkR,darkG,darkB,a);
 }
 
-void OnScreen_DrawSpriteNumber(s32 value, f32 x, f32 y, f32 size, f32 scaleY, s32 scaled, s32 rightAlign, s32 minDigits) {
+void OnScreen_DrawSpriteNumber(s32 value, f32 x, f32 y, f32 size, f32 scaleY, s32 scaled, s32 rightAlign, s32 minDigits, u32 rgba) {
     s32 sprites;
     s32 negative;
     s32 thousands;
@@ -402,7 +400,7 @@ void OnScreen_DrawSpriteNumber(s32 value, f32 x, f32 y, f32 size, f32 scaleY, s3
         last = minDigits - 1;
     }
     if (negative) {
-        OnScreen_DrawSpriteResource(4, 10, x, y, size, scaleY, scaled);
+        OnScreen_DrawSpriteResource(4, 10, x, y, size, scaleY, scaled, rgba);
         x += size * 13.0f;
     }
     for (i = last; i >= 0; i--) {
@@ -436,7 +434,7 @@ void OnScreen_DrawSpriteNumber(s32 value, f32 x, f32 y, f32 size, f32 scaleY, s3
         if ((u32)digit < 10) {
             /* The pen moves by a fraction of a pixel a digit (a split screen scale, a digit 1 at 0.7), so the digit is drawn at
                its exact pen: the integer tile grid cut the pen to a whole pixel and the digits sat unevenly. */
-            Text_DrawTileGridF(GUEST_PTR(sprites, void *), digit, x, y, size, scaleY, scaled);
+            Text_DrawTileGridF(GUEST_PTR(sprites, void *), digit, x, y, size, scaleY, scaled, rgba, -1, 0);
         }
         if (!rightAlign) {
             x += width;
@@ -453,249 +451,17 @@ release:
 }
 
 void OnScreen_SetupTextRendering(void) {
-    u8 *texture;
-
-    texture = OnScreen_GetFontTexture();
-    if (texture != 0) {
-
-        {
-            Gfx *cmd;
-#if __SIZEOF_POINTER__ > 4
-            cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 349
-            cmd = g_displayListCursor++;
-#endif
-            gDPPipeSync(cmd);
-#if __SIZEOF_POINTER__ > 4
-            cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 351
-            cmd = g_displayListCursor++;
-#endif
-            gDPSetCycleType(cmd, G_CYC_2CYCLE);
-        }
-
-        Geometry_SetCombineMode(26);
-        Geometry_SetModePreset(21);
-
-        g_creditsTextDrawingEnabled = 0;
-        {
-        Gfx *cmd;
-#if __SIZEOF_POINTER__ > 4
-        cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 361
-        cmd = g_displayListCursor++;
-#endif
-        gSPTexture(cmd, 32768, 32768, 0, 0, G_ON);
-#if __SIZEOF_POINTER__ > 4
-        cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 363
-        cmd = g_displayListCursor++;
-#endif
-        gDPSetTextureLUT(cmd, G_TT_NONE);
-#if __SIZEOF_POINTER__ > 4
-        cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 365
-        cmd = g_displayListCursor++;
-#endif
-        gDPSetTexturePersp(cmd, G_TP_NONE);
-#if __SIZEOF_POINTER__ > 4
-        cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 367
-        cmd = g_displayListCursor++;
-#endif
-        gDPSetTextureFilter(cmd, G_TF_BILERP);
-#if __SIZEOF_POINTER__ > 4
-        cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 369
-        cmd = g_displayListCursor++;
-#endif
-        gDPSetTextureImage(cmd, G_IM_FMT_I, G_IM_SIZ_16b, 1, texture);
-#if __SIZEOF_POINTER__ > 4
-        cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 371
-        cmd = g_displayListCursor++;
-#endif
-        gDPSetTile(cmd, G_IM_FMT_I, G_IM_SIZ_16b, 0, 0, G_TX_LOADTILE, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0);
-#if __SIZEOF_POINTER__ > 4
-        cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 373
-        cmd = g_displayListCursor++;
-#endif
-        gDPLoadSync(cmd);
-#if __SIZEOF_POINTER__ > 4
-        cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 375
-        cmd = g_displayListCursor++;
-#endif
-        gDPLoadBlock(cmd, G_TX_LOADTILE, 0, 0, 143, 2048);
-#if __SIZEOF_POINTER__ > 4
-        cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 377
-        cmd = g_displayListCursor++;
-#endif
-        gDPPipeSync(cmd);
-#if __SIZEOF_POINTER__ > 4
-        cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 379
-        cmd = g_displayListCursor++;
-#endif
-        gDPSetTile(cmd, G_IM_FMT_I, G_IM_SIZ_4b, 2, 0, G_TX_RENDERTILE, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0);
-#if __SIZEOF_POINTER__ > 4
-        cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 381
-        cmd = g_displayListCursor++;
-#endif
-        gDPSetTileSize(cmd, G_TX_RENDERTILE, 0, 0, 92, 92);
-#if __SIZEOF_POINTER__ > 4
-        cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 383
-        cmd = g_displayListCursor++;
-#endif
-        gDPSetTile(cmd, G_IM_FMT_I, G_IM_SIZ_4b, 0, 0, 1, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0);
-#if __SIZEOF_POINTER__ > 4
-        cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 385
-        cmd = g_displayListCursor++;
-#endif
-        gDPSetTileSize(cmd, 1, 0, 0, 60, 60);
-        }
-
-        OnScreen_SetTextColors(140, 140, 140, 140, 140, 140);
-        OnScreen_SetTextScale(g_onscreenDefaultTextScale, g_onscreenDefaultTextScale);
-        g_tutorialStatusBars.shadowX = 2;
-        g_tutorialStatusBars.shadowY = 2;
-    }
+    g_creditsTextDrawingEnabled = 0;
+    OnScreen_SetTextColors(140, 140, 140, 140, 140, 140);
+    OnScreen_SetTextScale(g_onscreenDefaultTextScale, g_onscreenDefaultTextScale);
+    g_tutorialStatusBars.shadowX = 2;
+    g_tutorialStatusBars.shadowY = 2;
 }
 
 void OnScreen_LoadTextTileModeOne(void) {
-    Gfx *cmd;
-    u8 *v0;
-
-    v0 = OnScreen_GetFontTexture();
-    if (v0 != 0) {
-        g_creditsTextDrawingEnabled = 1;
-#if __SIZEOF_POINTER__ > 4
-        cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 403
-        cmd = g_displayListCursor++;
-#endif
-        gDPSetTextureImage(cmd, G_IM_FMT_I, G_IM_SIZ_16b, 1, v0);
-#if __SIZEOF_POINTER__ > 4
-        cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 405
-        cmd = g_displayListCursor++;
-#endif
-        gDPSetTile(cmd, G_IM_FMT_I, G_IM_SIZ_16b, 0, 256, G_TX_LOADTILE, 0, G_TX_WRAP, 3, 0, G_TX_WRAP, 4, 0);
-#if __SIZEOF_POINTER__ > 4
-        cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 407
-        cmd = g_displayListCursor++;
-#endif
-        gDPLoadSync(cmd);
-#if __SIZEOF_POINTER__ > 4
-        cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 409
-        cmd = g_displayListCursor++;
-#endif
-        gDPLoadBlock(cmd, G_TX_LOADTILE, 0, 0, 31, 2048);
-#if __SIZEOF_POINTER__ > 4
-        cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 411
-        cmd = g_displayListCursor++;
-#endif
-        gDPPipeSync(cmd);
-#if __SIZEOF_POINTER__ > 4
-        cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 413
-        cmd = g_displayListCursor++;
-#endif
-        gDPSetTile(cmd, G_IM_FMT_I, G_IM_SIZ_4b, 1, 256, G_TX_RENDERTILE, 0, G_TX_WRAP, 3, 0, G_TX_WRAP, 4, 0);
-#if __SIZEOF_POINTER__ > 4
-        cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 415
-        cmd = g_displayListCursor++;
-#endif
-        gDPSetTileSize(cmd, G_TX_RENDERTILE, 0, 0, 60, 28);
-    }
+    g_creditsTextDrawingEnabled = 1;
 }
 
 void OnScreen_LoadTextTileModeTwo(void) {
-    Gfx *cmd;
-    u8 *v0;
-
-    v0 = OnScreen_GetFontTexture();
-    if (v0 != 0) {
-        g_creditsTextDrawingEnabled = 2;
-#if __SIZEOF_POINTER__ > 4
-        cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 427
-        cmd = g_displayListCursor++;
-#endif
-        gDPSetTextureImage(cmd, G_IM_FMT_I, G_IM_SIZ_16b, 1, v0);
-#if __SIZEOF_POINTER__ > 4
-        cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 429
-        cmd = g_displayListCursor++;
-#endif
-        gDPSetTile(cmd, G_IM_FMT_I, G_IM_SIZ_16b, 0, 256, G_TX_LOADTILE, 0, G_TX_WRAP, 3, 0, G_TX_WRAP, 4, 0);
-#if __SIZEOF_POINTER__ > 4
-        cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 431
-        cmd = g_displayListCursor++;
-#endif
-        gDPLoadSync(cmd);
-#if __SIZEOF_POINTER__ > 4
-        cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 433
-        cmd = g_displayListCursor++;
-#endif
-        gDPLoadBlock(cmd, G_TX_LOADTILE, 0, 0, 31, 2048);
-#if __SIZEOF_POINTER__ > 4
-        cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 435
-        cmd = g_displayListCursor++;
-#endif
-        gDPPipeSync(cmd);
-#if __SIZEOF_POINTER__ > 4
-        cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 437
-        cmd = g_displayListCursor++;
-#endif
-        gDPSetTile(cmd, G_IM_FMT_I, G_IM_SIZ_4b, 1, 256, G_TX_RENDERTILE, 0, G_TX_WRAP, 3, 0, G_TX_WRAP, 4, 0);
-#if __SIZEOF_POINTER__ > 4
-        cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 439
-        cmd = g_displayListCursor++;
-#endif
-        gDPSetTileSize(cmd, G_TX_RENDERTILE, 0, 0, 60, 28);
-    }
+    g_creditsTextDrawingEnabled = 2;
 }

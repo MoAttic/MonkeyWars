@@ -77,15 +77,11 @@ void TeamSelect_DrawWeaponIcons(CBarrel *menu, Item *items, s32 count, Player *p
                 green = red;
                 blue = red;
             }
-#if __SIZEOF_POINTER__ > 4
-            Onscrn_SetSpriteEnvColor((((u32)(s32)red & 0xFFu) << 24u) | (((u32)(s32)green & 0xFFu) << 16u) | (((u32)(s32)blue & 0xFFu) << 8u) | ((u32)(alpha * fade) & 0xFFu));
-#else
-#line 71
-            gDPSetEnvColor(g_displayListCursor++, red, green, blue, (u32)(alpha * fade));
-#endif
+            const u32 tint = ((u32)(u8)red << 24) | ((u32)(u8)green << 16) |
+                             ((u32)(u8)blue << 8) | (u8)(s32)(alpha * fade);
             OnScreen_DrawSpriteResource(item->icon, 0, x - width * item->height * scaleX * 0.5f,
                              y - height * item->height * scaleY * 0.5f,
-                             scaleX * item->height, scaleY * item->height, 1);
+                             scaleX * item->height, scaleY * item->height, 1, tint);
         }
         item++;
     }
@@ -145,7 +141,8 @@ void TeamSelect_DrawWeaponWheel(CBarrel *menu, s32 unusedView, s32 viewPlayer) {
                 }
                 if (weapon >= 22) {
                 no_icon:
-                    item->icon = item->width = 0;
+                    item->icon = 0;
+                item->width = 0.0f;
                     item->slot = i;
                     item->weapon = menu->m_WeaponList[i].m_Weapon;
                     item->position = position;
@@ -528,15 +525,6 @@ void TeamSelect_ResetWeaponWheel(CBarrel *menu) {
 void TeamSelect_DrawWeaponWheelSprites(CBarrel *menu, void *unusedView, Player *player) {
 #else
 void TeamSelect_DrawWeaponWheelSprites(s32 menu, s32 unusedView, s32 player) {
-#endif
-    Gfx *cmd;
-
-    Onscrn_SetupSpriteMode(0xFF);
-#if __SIZEOF_POINTER__ > 4
-    gDPSetTextureFilter(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TF_BILERP);
-#else
-#line 418
-    gDPSetTextureFilter(g_displayListCursor++, G_TF_BILERP);
 #endif
 #if __SIZEOF_POINTER__ > 4
     TeamSelect_DrawWeaponWheel(menu, unusedView, player);

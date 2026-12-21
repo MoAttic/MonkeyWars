@@ -5,6 +5,7 @@
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 typedef struct {
     size_t offset;
@@ -13,6 +14,8 @@ typedef struct {
 
 typedef struct {
     uintptr_t root;
+    R_List ui;
+    R_ListPlace placement;
     QueueItem *items;
     size_t count, capacity;
     uint32_t build_tick;
@@ -51,6 +54,8 @@ void R_QueueBegin(const void *root) {
     current = (uintptr_t)root;
     RootQueue *q = root ? find_root(current, true) : NULL;
     if (q) {
+        q->ui.count = 0;
+        q->placement = (R_ListPlace){.panel_slot = -1};
         q->count = 0;
         q->build_tick_set = false;
     }
@@ -125,8 +130,63 @@ void R_QueueTexrectWords(const void *at, const uint32_t packet[8]) {
 }
 
 void R_QueueSpan(const void *at, uint32_t kind, uint32_t data) {
+    pthread_mutex_lock(&lock);
+    RootQueue *q = find_root(current, false);
+    if (q)
+        R_ListSpan(&q->placement, kind, data);
+    pthread_mutex_unlock(&lock);
     const uintptr_t words[1][2] = {{R_TagSpanW0(kind, data), R_TagSpanW1(kind, data)}};
     push(at, words, 1);
+}
+
+static bool reserve_ui(R_List *list, size_t count) {
+    if (count <= list->capacity)
+        return true;
+    size_t capacity = count + count / 2 + 32;
+    R_ListItem *items = realloc(list->items, capacity * sizeof(*items));
+    if (!items)
+        return false;
+    list->items = items;
+    list->capacity = capacity;
+    return true;
+}
+
+void R_QueueUIAnchor(uint8_t edge, bool panel) {
+    pthread_mutex_lock(&lock);
+    RootQueue *q = find_root(current, false);
+    if (q) {
+        q->placement.hud_anchor = edge;
+        q->placement.hud_panel = panel;
+    }
+    pthread_mutex_unlock(&lock);
+}
+
+void R_QueueUI(uint64_t draw) {
+    if (!draw)
+        return;
+    pthread_mutex_lock(&lock);
+    RootQueue *q = find_root(current, false);
+    if (q && reserve_ui(&q->ui, q->ui.count + 1))
+        q->ui.items[q->ui.count++] = (R_ListItem){.kind = R_LIST_DRAW, .draw = draw, .place = q->placement};
+    else
+        ++dropped;
+    pthread_mutex_unlock(&lock);
+}
+
+bool R_QueueAppendUI(const void *root, R_List *scene) {
+    pthread_mutex_lock(&lock);
+    RootQueue *q = find_root((uintptr_t)root, false);
+    bool ok = true;
+    if (q && q->ui.count) {
+        ok = reserve_ui(scene, scene->count + q->ui.count);
+        if (ok) {
+            memcpy(scene->items + scene->count, q->ui.items, q->ui.count * sizeof(*scene->items));
+            scene->count += q->ui.count;
+        }
+        q->ui.count = 0;
+    }
+    pthread_mutex_unlock(&lock);
+    return ok;
 }
 
 void R_QueueWeapon(const void *at, bool begin) {
@@ -185,7 +245,7 @@ size_t R_QueuePending(void) {
     pthread_mutex_lock(&lock);
     size_t n = 0;
     for (size_t i = 0; i < root_count; ++i)
-        n += roots[i].count;
+        n += roots[i].count + roots[i].ui.count;
     pthread_mutex_unlock(&lock);
     return n;
 }
@@ -199,8 +259,10 @@ size_t R_QueueDropped(void) {
 
 void R_QueueReset(void) {
     pthread_mutex_lock(&lock);
-    for (size_t i = 0; i < root_count; ++i)
+    for (size_t i = 0; i < root_count; ++i) {
+        free(roots[i].ui.items);
         free(roots[i].items);
+    }
     free(roots);
     roots = NULL;
     root_count = root_capacity = dropped = 0;

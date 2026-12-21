@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Verify intro/overlay/menu text preserves U10.2 quarter-pixel
- * precision across consecutive animated frames (no whole-pixel snapping or glyph
- * width jitter) while static integer coordinates match exact N64 U10.2 positions. */
+/* Native glyphs are observed at submission. Express them in the same test units as
+ * menu widget rectangles so the animation checks can compare consecutive frames. */
 #include "COMMON/FONT_STYLE_AND_GLYPH_OPERATIONS.H"
 #include "COMMON/GFX.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -65,20 +64,11 @@ s32 g_playerWeaponClassMode = 1;
 float g_playerMatchCountdownSpriteScale = 0.8f;
 f32 g_maskedImageRectangleCoordinateScale = 4.0f;
 f32 g_maskedImageTextureCoordinateScale = 4.0f;
-/* The native glyph draw (renderer/r_glyph.h) is the renderer's: the game units under test only read these two. */
-int R_GlyphMode;
-uint64_t (*R_GlyphSubmit)(const void *glyph);
-int R_GlyphNativeDraws(void) { return 0; }
 /* The native menu switch is off here and the host draws no overlay text in the list (shim/render/ui_image.h,
  * r_overlay_text.h). */
 _Bool UI_ImagesActive(void) { return 0; }
 _Bool UI_ImagesPart(const char *name) { (void)name; return 0; }
 void R_FontRemember(int language, unsigned code, const u8 *texels, int width, int height) { (void)language; (void)code; (void)texels; (void)width; (void)height; }
-u8 *UI_ImageComposeMasked(const u8 *colors, const u8 *opacity, int width, int height) { (void)colors; (void)opacity; (void)width; (void)height; return 0; }
-uint32_t UI_ImageEnvColor(int r, int g, int b, int a) { (void)r; (void)g; (void)b; (void)a; return 0xFFFFFFFFu; }
-_Bool UI_ImagePacket(const void *image, unsigned int words[8]) { (void)image; (void)words; return 0; }
-void R_QueueDraw(const void *at, uint64_t id) { (void)at; (void)id; }
-void R_QueueTexrectWords(const void *at, const unsigned int words[8]) { (void)at; (void)words; }
 _Bool R_OverlayTextWanted(void) { return 0; }
 __SIZE_TYPE__ R_OverlayTextGet(char *buf, __SIZE_TYPE__ cap, int *selected, int *scale) { (void)buf; (void)cap; (void)selected; (void)scale; return 0; }
 void SetN64_DrawColorRectangle(void *unused, u8 *color, s32 left, s32 top, s32 right, s32 bottom) { (void)unused; (void)color; (void)left; (void)top; (void)right; (void)bottom; }
@@ -198,9 +188,23 @@ typedef struct TexRect {
     int xl, yl, xh, yh;
 } TexRect;
 
+static TexRect tiles[64];
+static int tile_count;
+static u32 last_color;
+
+void UI_DrawTile(const u8 *pixels, const u8 *opacity, int width, int height, float x, float y,
+                 float w, float h, u32 rgba, float view_w, float view_h) {
+    (void)pixels; (void)opacity; (void)width; (void)height; (void)view_w; (void)view_h;
+    last_color = rgba;
+    if (tile_count < 64)
+        tiles[tile_count++] = (TexRect){(int)(4*x + 0.5f), (int)(4*y + 0.5f), (int)(4*(x+w) + 0.5f), (int)(4*(y+h) + 0.5f)};
+}
+
 static int collect_texrects(TexRect *out, int max_out)
 {
-    int count = 0;
+    int count = tile_count < max_out ? tile_count : max_out;
+    memcpy(out, tiles, (size_t)count * sizeof(*out));
+    tile_count = 0;
     Gfx *end = GUEST_GET(g_displayListCursor, Gfx *);
     for (Gfx *p = dl_buf; p < end; ++p) {
         if ((p->words.w0 >> 24) == G_TEXRECT && count < max_out) {
@@ -370,8 +374,9 @@ static s32 sprite_number_value;
 static f32 sprite_number_x, sprite_number_y, sprite_number_size, sprite_number_scale_y;
 static s32 sprite_number_right_align;
 
-void OnScreen_DrawSpriteNumber(s32 value, f32 x, f32 y, f32 size, f32 scaleY, s32 scaled, s32 rightAlign, s32 minDigits)
+void OnScreen_DrawSpriteNumber(s32 value, f32 x, f32 y, f32 size, f32 scaleY, s32 scaled, s32 rightAlign, s32 minDigits, u32 rgba)
 {
+    (void)rgba;
     (void)scaled; (void)minDigits;
     ++sprite_number_calls;
     sprite_number_value = value;
@@ -379,14 +384,7 @@ void OnScreen_DrawSpriteNumber(s32 value, f32 x, f32 y, f32 size, f32 scaleY, s3
     sprite_number_right_align = rightAlign;
 }
 
-static int count_env_colors(u32 rgb, int alpha)
-{
-    int count = 0;
-    Gfx *end = GUEST_GET(g_displayListCursor, Gfx *);
-    for (Gfx *p = dl_buf; p < end; ++p)
-        if ((p->words.w0 >> 24) == G_SETENVCOLOR && p->words.w1 == ((rgb << 8) | (u32)alpha)) ++count;
-    return count;
-}
+
 
 static int near_f32(f32 a, f32 b)
 {
@@ -415,7 +413,7 @@ static void test_frame_rate_uses_hud_text_path(void)
     CHECK(sprite_number_calls == 0);
     CHECK(hud_text_setups == 1 && font_request_count == 2 && font_requests_after_setup == 2);
     CHECK(font_requests[0] == 1 && font_requests[1] == 1);
-    CHECK(count_env_colors(0xFFFFC8, 255) >= 1);
+    CHECK(last_color == 0x56472fffu);
 }
 
 /* 6. The frame counter lies fully inside the top left quadrant (inside the 3/8 widescreen left-anchor zone)

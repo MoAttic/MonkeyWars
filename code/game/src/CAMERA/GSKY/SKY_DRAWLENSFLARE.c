@@ -87,39 +87,18 @@ void Sky_DrawLensFlare(FlareActor *actor, f32 x, f32 y, f32 intensity, s32 speci
         input.colors[i] = colors.value[i];
     }
     quadCount = R_SkyFlareBuild(&input, quads);
-#if __SIZEOF_POINTER__ > 4
-    /* r_nativeWorld 1 or 2 gives the flare combiner a defined prim colour (black) in place of whatever the last particle
-     * left in the list, so the native sprites and the guest's draw the same colour: env times texel. */
-    if (R_WorldMode != 0 && R_SkyFlareNativeTile && quadCount != 0) {
-        gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, 0, 0, 0, 0);
-    }
-#endif
     for (quadIndex = 0; quadIndex < quadCount; quadIndex++) {
+        const u8 env[4] = {(u8)quads[quadIndex].env[0], (u8)quads[quadIndex].env[1],
+                           (u8)quads[quadIndex].env[2], (u8)(u32)quads[quadIndex].env_alpha};
 #if __SIZEOF_POINTER__ > 4
-        if (R_WorldMode != 0 && R_SkyFlareNativeTile) {
-            u8 env[4];
-            env[0] = (u8)quads[quadIndex].env[0];
-            env[1] = (u8)quads[quadIndex].env[1];
-            env[2] = (u8)quads[quadIndex].env[2];
-            env[3] = (u8)(u32)quads[quadIndex].env_alpha;
-            gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), quads[quadIndex].env[0], quads[quadIndex].env[1], quads[quadIndex].env[2], quads[quadIndex].env_alpha);
-            if (R_WorldMode == 2 &&
-                OnScreen_DrawFlareSpriteNative(quads[quadIndex].resource, quads[quadIndex].x, quads[quadIndex].y, quads[quadIndex].size, quads[quadIndex].size, env))
-                continue;
-            if (R_WorldMode == 1) {
-                OnScreen_DrawSpriteResource(quads[quadIndex].resource, 0, quads[quadIndex].x, quads[quadIndex].y, quads[quadIndex].size, quads[quadIndex].size, 1);
-                OnScreen_DrawFlareSpriteNative(quads[quadIndex].resource, quads[quadIndex].x, quads[quadIndex].y, quads[quadIndex].size, quads[quadIndex].size, env);
-                continue;
-            }
-            OnScreen_DrawSpriteResource(quads[quadIndex].resource, 0, quads[quadIndex].x, quads[quadIndex].y, quads[quadIndex].size, quads[quadIndex].size, 1);
+        if (R_WorldMode && R_SkyFlareNativeTile &&
+            OnScreen_DrawFlareSpriteNative(quads[quadIndex].resource, quads[quadIndex].x, quads[quadIndex].y,
+                                           quads[quadIndex].size, quads[quadIndex].size, env))
             continue;
-        }
-        gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), quads[quadIndex].env[0], quads[quadIndex].env[1], quads[quadIndex].env[2], quads[quadIndex].env_alpha);
-#else
-#line 107
-        gDPSetEnvColor(g_displayListCursor++, quads[quadIndex].env[0], quads[quadIndex].env[1], quads[quadIndex].env[2], quads[quadIndex].env_alpha);
 #endif
-        OnScreen_DrawSpriteResource(quads[quadIndex].resource, 0, quads[quadIndex].x, quads[quadIndex].y, quads[quadIndex].size, quads[quadIndex].size, 1);
+        const u32 tint = ((u32)env[0] << 24) | ((u32)env[1] << 16) | ((u32)env[2] << 8) | env[3];
+        OnScreen_DrawSpriteResource(quads[quadIndex].resource, 0, quads[quadIndex].x, quads[quadIndex].y,
+                                    quads[quadIndex].size, quads[quadIndex].size, 1, tint);
     }
 }
 
@@ -161,7 +140,6 @@ typedef struct FlareSourceList { N64cGuestPtr first; } FlareSourceList;
 typedef struct FlareSourceList { FlareSource *first; } FlareSourceList;
 #endif
 extern FlareSourceList g_lensFlareSources;
-extern void Onscrn_SetupSpriteMode(s32);
 extern s32 Geometry_SetModePreset(s32);
 extern void Graphu64_ProjectPoint(void *, void *, CVector3 *);
 
@@ -186,7 +164,6 @@ void Gsky_DrawObjectFlares(FlareActor *view) {
     f32 x, y;
     s32 mask = 8 << view->index;
 
-    Onscrn_SetupSpriteMode(100);
     Geometry_SetModePreset(26);
 #if __SIZEOF_POINTER__ > 4
     g = GUEST_GET(g_displayListCursor, Gfx *);

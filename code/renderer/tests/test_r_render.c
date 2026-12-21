@@ -415,22 +415,16 @@ int main(void) {
         /* A 16 by 2 image on a rectangle 16 by 8 pixels at (100, 80) that steps one texel across and a quarter down. */
         uint8_t texels[16];
         memset(texels, 0x1F, sizeof texels);
-        R_GlyphSubmitFn glyph;
+        R_Glyph glyph;
         memset(&glyph, 0, sizeof glyph);
         glyph.texels = texels;
         glyph.width = 16;
         glyph.height = 2;
-        glyph.xl = 400;
-        glyph.yl = 320;
-        glyph.xh = 464;
-        glyph.yh = 352;
-        glyph.dsdx = 1024;
-        glyph.dtdy = 256;
-        glyph.prim[0] = 200;
-        glyph.prim[1] = 160;
-        glyph.prim[2] = 40;
-        glyph.env_alpha = 128;
-        check(R_GlyphSubmit != NULL, "the renderer installs the glyph submit");
+        glyph.x = 100.125f;
+        glyph.y = 80.0f;
+        glyph.w = 16.0f;
+        glyph.h = 8.0f;
+        glyph.rgba = 0xc8a02880u;
         const uint64_t id = R_GlyphSubmit(&glyph);
         check(id != 0, "a glyph is stored as a draw");
         const R_Draw *stored = R_RenderDrawAcquire(id);
@@ -457,27 +451,21 @@ int main(void) {
         check(odd != 0, "an odd width is drawn");
         R_RenderDrawPut(odd);
         glyph.width = 16;
-        glyph.xh = glyph.xl;
+        glyph.w = 0;
         check(R_GlyphSubmit(&glyph) == 0, "an empty rectangle is declined");
-        glyph.xh = 464;
+        glyph.w = 16;
         R_RenderSetWidescreen(true);
         const uint64_t wide = R_GlyphSubmit(&glyph);
         check(wide != 0, "a widescreen picture draws the glyph natively");
         R_RenderDrawPut(wide);
         R_RenderSetWidescreen(false);
         check(R_GlyphSubmit(&glyph) != 0, "the glyph draws again on the normal picture");
-        /* The right half of a centred line on the 480 by 360 match picture: edges past 1023 quarter pixels (256 pixels)
-         * are drawn natively like any other, as the guest no longer draws a glyph the native path declines. */
-        enum { MATCH_W = 480, MATCH_H = 360, QUARTERS = 4, PAST_TEN_BITS = 1024 };
-        glyph.ref_width = MATCH_W;
-        glyph.ref_height = MATCH_H;
-        glyph.xl = PAST_TEN_BITS + glyph.xl;
-        glyph.xh = PAST_TEN_BITS + 464;
-        check(R_GlyphRectDrawable(glyph.xl, glyph.yl, glyph.xh, glyph.yh), "a glyph past 256 pixels is drawable");
-        check(glyph.xh < MATCH_W * QUARTERS && R_GlyphSubmit(&glyph) != 0,
-              "a glyph past 256 pixels of the match picture is drawn natively");
-        check(!R_GlyphRectDrawable(10, 10, 10, 20) && !R_GlyphRectDrawable(10, 20, 30, 20),
-              "an empty rectangle is not drawable");
+        glyph.ref_width = 480;
+        glyph.ref_height = 360;
+        glyph.x = 356.125f;
+        check(R_GlyphSubmit(&glyph) != 0, "a fractional glyph in the right half of the match is drawn");
+        glyph.h = 0;
+        check(R_GlyphSubmit(&glyph) == 0, "a zero height glyph is refused");
         R_RenderReleaseBefore(R_RenderNextDrawId());
     }
     R_RenderReset();

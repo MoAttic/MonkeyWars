@@ -55,10 +55,10 @@ void Playerai_DrawAmmoCounters(PowerHudPlayer *player, Shared_HudView *view) {
             x=player->a.x*sx+view->x;
             y=player->a.y*sy+view->y+view->height;
             x+=offset;
-            OnScreen_DrawSpriteResource(3050,0,(s16)(x-halfWidth),(s16)(y-sy*g_playerAmmoFirstIconYOffset),sx,sy,1);
+            OnScreen_DrawSpriteResource(3050,0,x-halfWidth,(y-sy*g_playerAmmoFirstIconYOffset),sx,sy,1, 0xffffffffu);
             x-=sx*g_playerAmmoFirstNumberXOffset;
             y-=sy*g_playerAmmoFirstNumberYOffset;
-            OnScreen_DrawSpriteNumber(player->first,x,y,sx*numberScale,sy,1,0,0);
+            OnScreen_DrawSpriteNumber(player->first,x,y,sx*numberScale,sy,1,0,0, 0xffffffffu);
         }
 #if __SIZEOF_POINTER__ > 4
         if(GUEST_GET_WORD(player->b.object) && player->b.state && player->weapon<18) {
@@ -70,10 +70,10 @@ void Playerai_DrawAmmoCounters(PowerHudPlayer *player, Shared_HudView *view) {
             x=player->b.x*sx+view->x;
             y=player->b.y*sy+view->y+view->height;
             x+=offset;
-            OnScreen_DrawSpriteResource(3051,0,(s16)(x-halfWidth),(s16)(y-sy*g_playerAmmoSecondIconYOffset),sx,sy,1);
+            OnScreen_DrawSpriteResource(3051,0,x-halfWidth,(y-sy*g_playerAmmoSecondIconYOffset),sx,sy,1, 0xffffffffu);
             x-=sx*g_playerAmmoSecondNumberXOffset;
             y-=sy*g_playerAmmoSecondNumberYOffset;
-            OnScreen_DrawSpriteNumber(player->second,x,y,sx*numberScale,sy,1,0,0);
+            OnScreen_DrawSpriteNumber(player->second,x,y,sx*numberScale,sy,1,0,0, 0xffffffffu);
         }
 #if __SIZEOF_POINTER__ > 4
         if(GUEST_GET_WORD(player->c.object) && player->c.state && player->weapon<18) {
@@ -85,10 +85,10 @@ void Playerai_DrawAmmoCounters(PowerHudPlayer *player, Shared_HudView *view) {
             x=player->c.x*sx+view->x;
             y=player->c.y*sy+view->y+view->height;
             x+=offset;
-            OnScreen_DrawSpriteResource(3052,0,(s16)(x-halfWidth),(s16)(y-sy*g_playerAmmoThirdIconYOffset),sx,sy,1);
+            OnScreen_DrawSpriteResource(3052,0,x-halfWidth,(y-sy*g_playerAmmoThirdIconYOffset),sx,sy,1, 0xffffffffu);
             x-=sx*g_playerAmmoThirdNumberXOffset;
             y-=sy*g_playerAmmoThirdNumberYOffset;
-            OnScreen_DrawSpriteNumber(player->third,x,y,sx*numberScale,sy,1,0,0);
+            OnScreen_DrawSpriteNumber(player->third,x,y,sx*numberScale,sy,1,0,0, 0xffffffffu);
         }
     }
     HUD_ANCHOR_END();

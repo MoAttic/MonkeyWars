@@ -135,11 +135,6 @@ bool Com_InitWithDefaults(Com_Context *common, const char *data_directory,
         Com_Print(common, "Cvar_Get: couldn't register r_nativeWorld");
         return false;
     }
-    /* r_nativeGlyph: native text glyph rendering mode (2 draws native cached font glyphs directly). */
-    if (!Com_CvarRegister(&common->cvars, "r_nativeGlyph", "2", COM_CVAR_NONE)) {
-        Com_Print(common, "Cvar_Get: couldn't register r_nativeGlyph");
-        return false;
-    }
     if (!Com_CommandRegisterHelp(&common->commands, "echo", "echo <text> : print text to the console", echo_command, common) ||
         !Com_CommandRegisterHelp(&common->commands, "set", "set <variable> <value> : set a variable", set_command,
                                  common) ||

@@ -521,7 +521,7 @@ void Frontend_DrawMenuImage(MenuImage *menu) {
 #if __SIZEOF_POINTER__ > 4
             const void *wideBegin = GUEST_GET(g_displayListCursor, const void *);
             OnScreen_DrawSpriteResource(menu->image, frame, (s16)(s32)screen[169], (s16)(s32)screen[170],
-                             a * 9.0f, b * 4.0f, 1);
+                             a * 9.0f, b * 4.0f, 1, 0xffffffffu);
             if (GUEST_GET_WORD(g_currentTaskFrame)) {
                 R_MarkFullWideRange(GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, const void *),
                                          wideBegin, GUEST_GET(g_displayListCursor, const void *));
@@ -529,7 +529,7 @@ void Frontend_DrawMenuImage(MenuImage *menu) {
 #else
             const void *wideBegin = g_displayListCursor;
             OnScreen_DrawSpriteResource(menu->image, frame, (s16)(s32)screen[169], (s16)(s32)screen[170],
-                             a * 9.0f, b * 4.0f, 1);
+                             a * 9.0f, b * 4.0f, 1, 0xffffffffu);
             if (g_currentTaskFrame) {
                 R_MarkFullWideRange(GUEST_PTR(g_currentTaskFrame->commands, const void *),
                                          wideBegin, g_displayListCursor);

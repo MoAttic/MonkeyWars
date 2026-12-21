@@ -40,7 +40,7 @@ static unsigned long scan(const unsigned char *list, const uint32_t segments[16]
         --*budget;
         const uint32_t w0 = word_at(list), w1 = word_at(list + 4);
         list += 8;
-        switch (w0 >> 24) {
+        switch (w0 >> 24u) {
         case OP_TRI1: triangles += 1; break;
         case OP_TRI2:
         case OP_QUAD: triangles += 2; break;

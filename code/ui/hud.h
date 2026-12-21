@@ -18,18 +18,14 @@ void hud_frame_rate_sample(int rate);
 /* The rate the counter draws while a TAS movie plays: the movie replays to the same display list as when it was
  * recorded, so the digit count must not follow the host's wall clock. */
 enum { HUD_MOVIE_FRAME_RATE = 60 };
-/* The size of a damage, toxic or frozen flash corner (sprite 520). The corner is placed by the view scale times the mode's
- * layout factor (kx, ky: 1 in the low resolution mode, 1.5 in the high one) and drawn 1.5 times as tall as wide. The width
- * takes the same layout factor as the height, so the corner keeps its proportions in every mode: the width over the
- * height is 1 over 1.5 in both. The width of the high resolution mode was the view scale alone, 1 against a height of
- * 2.25, which drew the corner a third too narrow. */
-static inline float hud_flash_width_scale(float view_scale_x, float layout_x)
-{
-    return view_scale_x * layout_x;
-}
-static inline float hud_flash_height_scale(float view_scale_y, float layout_y)
-{
-    return view_scale_y * layout_y * 1.5f;
+/* Flash art is authored on a 320 by 240 canvas with vertically compressed texels. */
+typedef struct { float x, y, sx, sy; } HudCorner;
+static inline HudCorner hud_flash_corner(float x, float y, float width, float height, float dx, float dy) {
+    const float sx = width / 320.0f, sy = height / 240.0f;
+    const float scale = sx < sy ? sx : sy;
+    HudCorner corner = {x + width * (0.5f + dx / 320.0f), y + height * (0.5f + dy / 240.0f),
+                        scale, scale * 1.5f};
+    return corner;
 }
 /* The rate the match HUD draws: the measured one, or the fixed one while a movie plays. */
 static inline int hud_frame_rate_for(int measured, int movie_playing)

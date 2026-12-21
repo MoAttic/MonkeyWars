@@ -173,36 +173,22 @@ uint32_t UI_ImageTint(uint32_t color, bool prim_alpha) {
     return (color >> 16u & 0xffu) << 24u | (color >> 8u & 0xffu) << 16u | (color & 0xffu) << 8u | a;
 }
 
-uint32_t UI_ImageEnvColor(int red, int green, int blue, int alpha) {
-    const uint32_t r = (uint32_t)(red < 0 ? 0 : red > 255 ? 255 : red);
-    const uint32_t g = (uint32_t)(green < 0 ? 0 : green > 255 ? 255 : green);
-    const uint32_t b = (uint32_t)(blue < 0 ? 0 : blue > 255 ? 255 : blue);
-    const uint32_t a = (uint32_t)(alpha < 0 ? 0 : alpha > 255 ? 255 : alpha);
-    return a << 24u | r << 16u | g << 8u | b;
-}
-
-/* Quarter pixels of an edge, or -1 when the 12 bit field cannot hold it. Quirk kept: a rectangle edge sits on a
- * quarter pixel, as the RDP's does, so the native rectangle covers what the guest's covers. */
-static int quarter(float v) {
-    const long q = lroundf(v * 4.0f);
-    return q < 0 || q > 4095 ? -1 : (int)q;
-}
-
 bool UI_ImagePacket(const UI_Image *image, uint32_t words[8]) {
     if (!image || !words)
         return false;
     /* The packet's rectangle is in the draw handler's reference (R_REF_WIDTH by R_REF_HEIGHT). The
      * game's rectangle is in its own surface, 284 by 222 for a menu. The placement depends only on where an edge lies
      * as a share of the surface, so the edges are carried over by that share. */
-    const float to_ref_x = image->surface_w > 0.0f ? (float)R_REF_WIDTH / image->surface_w : 1.0f;
-    const float to_ref_y = image->surface_h > 0.0f ? (float)R_REF_HEIGHT / image->surface_h : 1.0f;
-    const int left = quarter(image->x0 * to_ref_x), top = quarter(image->y0 * to_ref_y),
-              right = quarter(image->x1 * to_ref_x), bottom = quarter(image->y1 * to_ref_y);
-    if (left < 0 || top < 0 || right <= left || bottom <= top || image->u1 < image->u0 || image->v1 < image->v0 ||
+    const float sw = image->surface_w > 0 ? image->surface_w : (float)R_REF_WIDTH;
+    const float sh = image->surface_h > 0 ? image->surface_h : (float)R_REF_HEIGHT;
+    const float left = image->x0 * (float)R_REF_WIDTH / sw, top = image->y0 * (float)R_REF_HEIGHT / sh;
+    const float right = image->x1 * (float)R_REF_WIDTH / sw, bottom = image->y1 * (float)R_REF_HEIGHT / sh;
+    if (left < 0 || top < 0 || right <= left || bottom <= top || right > 1023.75f || bottom > 1023.75f ||
+        image->u1 < image->u0 || image->v1 < image->v0 ||
         image->width <= 0 || image->height <= 0)
         return false;
     /* The texture start and step, truncated so the step never reads past the image edge. */
-    const float span_x = (float)(right - left) / 4.0f, span_y = (float)(bottom - top) / 4.0f;
+    const float span_x = right - left, span_y = bottom - top;
     const float s = image->u0 * (float)image->width * 32.0f, t = image->v0 * (float)image->height * 32.0f;
     const float dsdx = (image->u1 - image->u0) * (float)image->width / span_x * 1024.0f;
     const float dtdy = (image->v1 - image->v0) * (float)image->height / span_y * 1024.0f;
@@ -275,10 +261,10 @@ bool UI_ImagePacket(const UI_Image *image, uint32_t words[8]) {
     }
     free(rgba);
     R_TagTexRect packet = {.texture = id,
-                            .left = (uint32_t)left,
-                            .top = (uint32_t)top,
-                            .right = (uint32_t)right,
-                            .bottom = (uint32_t)bottom,
+                            .left = (uint32_t)(left * 4.0f),
+                            .top = (uint32_t)(top * 4.0f),
+                            .right = (uint32_t)(right * 4.0f),
+                            .bottom = (uint32_t)(bottom * 4.0f),
                             .s = (int32_t)s,
                             .t = (int32_t)t,
                             .dsdx = (int32_t)dsdx,

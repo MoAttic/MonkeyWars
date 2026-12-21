@@ -42,15 +42,6 @@ void TeamSelect_DrawTeamWheelSprites(void *menu, void *unused1, void *player) {
 #else
 void TeamSelect_DrawTeamWheelSprites(s32 menu, s32 unused1, s32 player) {
 #endif
-    Gfx *cmd;
-
-    Onscrn_SetupSpriteMode(0xFF);
-#if __SIZEOF_POINTER__ > 4
-    gDPSetTextureFilter(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TF_BILERP);
-#else
-#line 38
-    gDPSetTextureFilter(g_displayListCursor++, G_TF_BILERP);
-#endif
     Cteamselect_DrawTeamWheel(GUEST_PTR(menu, void *), GUEST_WORD(int, unused1), GUEST_PTR(player, void *));
 }
 

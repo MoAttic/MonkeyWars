@@ -13,7 +13,7 @@
 static int failed;
 static void check(int ok, const char *what) {
     if (!ok) {
-        fprintf(stderr, "FAIL: %s\n", what);
+        (void)fprintf(stderr, "FAIL: %s\n", what);
         failed = 1;
     }
 }
@@ -21,24 +21,17 @@ static void check(int ok, const char *what) {
 /* The pen of a line: the cell of a digit is TILE texels wide at the text scale, and a digit advances one cell. */
 enum { TILE = 24, CELLS = 12 };
 
-static void line(const char *number, float x, float y, float scale, int exact, float *left, float *width, int *count) {
+static void line(const char *number, float x, float y, float *left, float *width, float scale, int exact, int *count) {
     int n = 0;
     float pen = x;
     for (const char *c = number; *c; ++c) {
-        R_GlyphSubmitFn glyph;
+        R_Glyph glyph;
         memset(&glyph, 0, sizeof glyph);
         const float cell = (float)TILE * scale;
-        /* the guest's rectangle: the pen and the cell rounded to quarter pixels, the way OnScreen_DrawScaledIntensityTexture does */
-        glyph.xl = (int32_t)floorf(pen * 4.0f + 0.5f);
-        glyph.xh = (int32_t)floorf((pen + cell) * 4.0f + 0.5f);
-        glyph.yl = (int32_t)floorf(y * 4.0f + 0.5f);
-        glyph.yh = (int32_t)floorf((y + cell) * 4.0f + 0.5f);
-        if (exact) {
-            glyph.fx = pen;
-            glyph.fy = y;
-            glyph.fw = cell;
-            glyph.fh = cell;
-        }
+        glyph.x = exact ? pen : floorf(pen * 4.0f + 0.5f) / 4.0f;
+        glyph.y = y;
+        glyph.w = exact ? cell : floorf((pen + cell) * 4.0f + 0.5f) / 4.0f - glyph.x;
+        glyph.h = cell;
         float rect[4];
         R_GlyphQuadRect(&glyph, rect);
         left[n] = rect[0];
@@ -78,26 +71,19 @@ static void native_line(const char *number, float ref_w, float ref_h, float scal
     R_RenderSetWidescreen(widescreen != 0);
     for (const char *c = number; *c; ++c) {
         const float pen = ref_w * 0.0731f + 0.37f + (float)n * cell;
-        R_GlyphSubmitFn glyph;
+        R_Glyph glyph;
         memset(&glyph, 0, sizeof glyph);
         glyph.texels = texels;
         glyph.width = 8;
         glyph.height = 2;
-        glyph.xl = (int32_t)floorf(pen * 4.0f + 0.5f);
-        glyph.xh = (int32_t)floorf((pen + cell) * 4.0f + 0.5f);
-        glyph.yl = 40;
-        glyph.yh = 120;
-        glyph.dsdx = 1024;
-        glyph.dtdy = 1024;
-        glyph.env_alpha = 255;
-        glyph.ref_width = (int32_t)ref_w;
-        glyph.ref_height = (int32_t)ref_h;
-        glyph.fx = pen;
-        glyph.fy = 10.0f;
-        glyph.fw = cell;
-        glyph.fh = cell;
-        check(R_GlyphSubmit != NULL, "the renderer installs the glyph submit");
-        const uint64_t id = R_GlyphSubmit ? R_GlyphSubmit(&glyph) : 0;
+        glyph.rgba = 0xffffffffu;
+        glyph.ref_width = ref_w;
+        glyph.ref_height = ref_h;
+        glyph.x = pen;
+        glyph.y = 10.0f;
+        glyph.w = cell;
+        glyph.h = cell;
+        const uint64_t id = R_GlyphSubmit(&glyph);
         check(id != 0, "a digit is drawn natively, widescreen or not");
         const R_Draw *draw = id ? R_RenderDrawAcquire(id) : NULL;
         check(draw != NULL && draw->vertex_count == 4, "a digit is one quad");
@@ -129,8 +115,8 @@ int main(void) {
                 float left[CELLS], width[CELLS], qleft[CELLS], qwidth[CELLS];
                 int n = 0, qn = 0;
                 const float x = pictures[p][0] * 0.0731f + 0.37f, y = pictures[p][1] * 0.0917f + 0.11f;
-                line(numbers[k], x, y, scales[s], 1, left, width, &n);
-                line(numbers[k], x, y, scales[s], 0, qleft, qwidth, &qn);
+                line(numbers[k], x, y, left, width, scales[s], 1, &n);
+                line(numbers[k], x, y, qleft, qwidth, scales[s], 0, &qn);
                 check(n == (int)strlen(numbers[k]) && qn == n, "a glyph for every digit");
                 for (int i = 0; i < n; ++i) {
                     const float want = x + (float)i * (float)TILE * scales[s];

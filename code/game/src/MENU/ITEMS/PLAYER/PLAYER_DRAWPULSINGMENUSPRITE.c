@@ -107,7 +107,6 @@ void Player_DrawPulsingMenuSprite(PulsingMenuSpriteView *spriteState, CItemInfo 
     } else {
         amount = (s32) ((f32) phase * menuStyle->alpha * menuStyle->fade);
     }
-    Onscrn_SetupSpriteMode(amount);
     {
         /* Every pulsing menu sprite is the killed by screen's respawn prompt (the respawn entries of the object data
            are its only users): the port draws it as words that take any button, in the menu's language

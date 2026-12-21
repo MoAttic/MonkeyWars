@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* HUD text spacing: the glyph rectangles Onscrn_DrawTextF emits for the proportional (kerned) font must be even.
- * Every glyph of a string gets the same rectangle extent, every glyph starts within an eighth of a pixel of the
+ * Every glyph of a string gets the same rectangle extent, every glyph starts at the
  * pen the real Menu_GetGlyphAdvance walks, and centred text is centred on the width the draw really uses. It runs
  * the real measure, advance, glyph and masked rectangle code with strings full of narrow glyphs (I, i, l, f, t, r)
  * at the 4:3 scale and at a widescreen scale, and at fractional start positions. The test knows no string. */
@@ -59,20 +59,11 @@ s32 g_hudReferenceViewportHeight = 222;
 s32 g_creditsTextDrawingEnabled = 0;
 f32 g_maskedImageRectangleCoordinateScale = 4.0f;
 f32 g_maskedImageTextureCoordinateScale = 4.0f;
-/* The native glyph draw (renderer/r_glyph.h) is the renderer's: the game units under test only read these two. */
-int R_GlyphMode;
-uint64_t (*R_GlyphSubmit)(const void *glyph);
-int R_GlyphNativeDraws(void) { return 0; }
 /* The native menu switch is off here and the host draws no overlay text in the list (shim/render/ui_image.h,
  * r_overlay_text.h). */
 _Bool UI_ImagesActive(void) { return 0; }
 _Bool UI_ImagesPart(const char *name) { (void)name; return 0; }
 void R_FontRemember(int language, unsigned code, const u8 *texels, int width, int height) { (void)language; (void)code; (void)texels; (void)width; (void)height; }
-u8 *UI_ImageComposeMasked(const u8 *colors, const u8 *opacity, int width, int height) { (void)colors; (void)opacity; (void)width; (void)height; return 0; }
-uint32_t UI_ImageEnvColor(int r, int g, int b, int a) { (void)r; (void)g; (void)b; (void)a; return 0xFFFFFFFFu; }
-_Bool UI_ImagePacket(const void *image, unsigned int words[8]) { (void)image; (void)words; return 0; }
-void R_QueueDraw(const void *at, uint64_t id) { (void)at; (void)id; }
-void R_QueueTexrectWords(const void *at, const unsigned int words[8]) { (void)at; (void)words; }
 _Bool R_OverlayTextWanted(void) { return 0; }
 __SIZE_TYPE__ R_OverlayTextGet(char *buf, __SIZE_TYPE__ cap, int *selected, int *scale) { (void)buf; (void)cap; (void)selected; (void)scale; return 0; }
 void SetN64_DrawColorRectangle(void *unused, u8 *color, s32 left, s32 top, s32 right, s32 bottom) { (void)unused; (void)color; (void)left; (void)top; (void)right; (void)bottom; }
@@ -98,23 +89,27 @@ void OnScreen_GetImageEntry(OnScreenImageTableView **handle, s32 index, void **o
 }
 
 typedef struct TexRect {
-    int xl, yl, xh, yh;
+    float xl, yl, xh, yh;
 } TexRect;
+
+static TexRect tiles[64];
+static int tile_count;
+static u32 last_color;
+
+void UI_DrawTile(const u8 *pixels, const u8 *opacity, int width, int height, float x, float y,
+                 float w, float h, u32 rgba, float view_w, float view_h) {
+    (void)pixels; (void)opacity; (void)width; (void)height; (void)view_w; (void)view_h;
+    last_color = rgba;
+    if (tile_count < 64)
+        tiles[tile_count++] = (TexRect){x, y, x + w, y + h};
+}
 
 static int collect_texrects(TexRect *out, int max_out)
 {
-    int count = 0;
-    Gfx *end = GUEST_GET(g_displayListCursor, Gfx *);
-    for (Gfx *p = dl_buf; p < end; ++p) {
-        if ((p->words.w0 >> 24) == G_TEXRECT && count < max_out) {
-            out[count].xh = (int)((p->words.w0 >> 12) & 0xFFF);
-            out[count].yh = (int)(p->words.w0 & 0xFFF);
-            out[count].xl = (int)((p->words.w1 >> 12) & 0xFFF);
-            out[count].yl = (int)(p->words.w1 & 0xFFF);
-            ++count;
-        }
-    }
-    return count;
+    int count = tile_count < max_out ? tile_count : max_out;
+    memcpy(out, tiles, (size_t)count * sizeof(*out));
+    tile_count = 0;
+    return GUEST_GET(g_displayListCursor, Gfx *) == dl_buf ? count : -1;
 }
 
 static int failures;
@@ -159,7 +154,7 @@ static const char *const strings[] = {
     "Flamethrower", "Mini Gun", "Tek Bow", "Alt Fire",
 };
 
-/* Left aligned: every glyph has the same extent and starts within an eighth pixel of the exact pen. */
+/* Left aligned: every glyph has the same extent and starts at the exact pen. */
 static void test_even_spacing(void)
 {
     for (unsigned m = 0; m < sizeof modes / sizeof modes[0]; ++m) {
@@ -178,10 +173,10 @@ static void test_even_spacing(void)
                 CHECK(n == len);
                 if (n != len) continue;
                 for (int g = 0; g < len; ++g) {
-                    const int extent = rects[g].xh - rects[g].xl;
-                    const f32 start_error = (f32)rects[g].xl / 4.0f - pen;
-                    if (g > 0) CHECK(extent == rects[0].xh - rects[0].xl);
-                    CHECK(start_error <= 0.1251f && start_error >= -0.1251f);
+                    const float extent = rects[g].xh - rects[g].xl;
+                    const f32 start_error = (f32)rects[g].xl - pen;
+                    if (g > 0) CHECK(extent > cell - 0.0001f && extent < cell + 0.0001f);
+                    CHECK(start_error <= 0.0001f && start_error >= -0.0001f);
                     pen += Menu_GetGlyphAdvance((s32)(u8)text[g], (u8)text[g + 1], cell, cell);
                 }
             }
@@ -207,8 +202,8 @@ static void test_centred_on_drawn_width(void)
             GUEST_SET(g_displayListCursor, dl_buf);
             Onscrn_DrawTextF((void *)text, centre, 80.0f, 255, 1, 0, modes[m].scale_x, 1.0f);
             CHECK(collect_texrects(rects, 16) == len);
-            const f32 first_error = (f32)rects[0].xl / 4.0f - (centre - total * 0.5f);
-            CHECK(first_error <= 0.1251f && first_error >= -0.1251f);
+            const f32 first_error = (f32)rects[0].xl - (centre - total * 0.5f);
+            CHECK(first_error <= 0.0001f && first_error >= -0.0001f);
         }
     }
 }

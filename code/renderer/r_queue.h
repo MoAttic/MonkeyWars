@@ -10,6 +10,7 @@
  * address, so it draws in order with the draws around it. A frame built ahead of the one being drawn keeps its own items.
  *
  * Nothing here has a fixed count. Thread safe. */
+#include "r_list.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -17,6 +18,11 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+/* Ordered UI draws belong to the frame and have no command address. */
+void R_QueueUIAnchor(uint8_t edge, bool panel);
+void R_QueueUI(uint64_t draw);
+bool R_QueueAppendUI(const void *root, R_List *scene);
 
 /* Opens a frame's list at root. Items of an earlier frame of the same root that no translation took are dropped, and the
  * submissions that follow belong to root. */

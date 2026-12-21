@@ -91,7 +91,8 @@ void N64Eng_SetClipBounds(unsigned int l, unsigned int t, unsigned int r, unsign
     clip_r = (int)r;
     clip_b = (int)b;
 }
-s32 OnScreen_DrawSpriteResource(s32 resourceId, s32 index, s16 x, s16 y, f32 sx, f32 sy, s32 scaled) {
+s32 OnScreen_DrawSpriteResource(s32 resourceId, s32 index, f32 x, f32 y, f32 sx, f32 sy, s32 scaled, u32 rgba) {
+    (void)rgba;
     (void)x;
     (void)y;
     (void)sx;

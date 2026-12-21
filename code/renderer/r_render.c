@@ -951,29 +951,11 @@ bool R_RenderSample(const void *matrix, R_InterpFactor *out) {
 /* A text glyph as one native quad under R_COMBINER_GLYPH (the clean sampling and drop shadow of the guest's 2D enhance
  * pass, in the standalone backend's shader). The quad is the guest's texture rectangle: its edges in quarter pixels of the
  * 320 by 240 screen, and the texture span it covers from the guest's step per pixel. */
-int R_GlyphNativeDraws(void) { return R_GlyphSubmit != NULL; }
 
-static uint64_t glyph_submit(const R_GlyphSubmitFn *glyph) {
-    if (!glyph || !glyph->texels || glyph->width <= 0 || glyph->height <= 0 || glyph->xh <= glyph->xl ||
-        glyph->yh <= glyph->yl || glyph->dsdx <= 0 || glyph->dtdy <= 0)
+uint64_t R_GlyphSubmit(const R_Glyph *glyph) {
+    if (!glyph || !glyph->texels || glyph->width <= 0 || glyph->height <= 0 || glyph->w <= 0 ||
+        glyph->h <= 0 || (size_t)glyph->height > SIZE_MAX / 4u / (size_t)glyph->width)
         return 0;
-    /* Any width draws: the texels are packed two a byte with no row padding, which is how the image is stored. The guest
-     * reads a width that is not a multiple of 16 at an 8 byte row stride (an old N64 quirk, erased here). */
-    if ((size_t)glyph->height > SIZE_MAX / 4u / (size_t)glyph->width)
-        return 0;
-    /* N64C_NATIVE_GLYPH_TRACE=1 names the first 200 glyphs the game hands over: their size and first bytes, for a parity
-     * run to read. */
-    static int glyph_trace = -1;
-    static atomic_uint glyph_traced;
-    if (glyph_trace < 0) {
-        const char *env = getenv("N64C_NATIVE_GLYPH_TRACE");
-        glyph_trace = env && env[0] == '1';
-    }
-    if (glyph_trace && atomic_fetch_add(&glyph_traced, 1) < 200)
-        fprintf(stderr, "native-glyph: %dx%d rect %d %d %d %d step %d %d bytes %02x%02x%02x%02x%02x%02x%02x%02x\n",
-                glyph->width, glyph->height, glyph->xl, glyph->yl, glyph->xh, glyph->yh, glyph->dsdx, glyph->dtdy,
-                glyph->texels[0], glyph->texels[1], glyph->texels[2], glyph->texels[3], glyph->texels[4],
-                glyph->texels[5], glyph->texels[6], glyph->texels[7]);
     uint8_t *rgba = malloc((size_t)glyph->width * (size_t)glyph->height * 4u);
     if (!rgba)
         return 0;
@@ -990,7 +972,8 @@ static uint64_t glyph_submit(const R_GlyphSubmitFn *glyph) {
     def.state.depth_write = false;
     def.state.blend_mode = R_BLEND_PREMULTIPLIED;
     def.state.combiner_mode = R_COMBINER_GLYPH;
-    def.state.glyph_shadow_strength = R_GlyphShadowStrength(glyph->prim, glyph->env, glyph->env_alpha);
+    const uint8_t rgb[] = {(uint8_t)(glyph->rgba >> 24u), (uint8_t)(glyph->rgba >> 16u), (uint8_t)(glyph->rgba >> 8u)};
+    def.state.glyph_shadow_strength = R_GlyphShadowStrength(rgb, rgb, (uint8_t)glyph->rgba);
     def.state.sampler.wrap_u = R_WRAP_CLAMP;
     def.state.sampler.wrap_v = R_WRAP_CLAMP;
     const R_MaterialHandle material = R_RegisterMaterial(&def);
@@ -1006,14 +989,10 @@ static uint64_t glyph_submit(const R_GlyphSubmitFn *glyph) {
     quad.height = rect[3];
     quad.src_x = 0.0f;
     quad.src_y = 0.0f;
-    /* The guest steps dsdx / 1024 texels a pixel, so the rectangle covers this many texels. */
-    quad.src_width = quad.width * (float)glyph->dsdx / 1024.0f;
-    quad.src_height = quad.height * (float)glyph->dtdy / 1024.0f;
-    quad.color[0] = (float)glyph->prim[0] / 255.0f;
-    quad.color[1] = (float)glyph->prim[1] / 255.0f;
-    quad.color[2] = (float)glyph->prim[2] / 255.0f;
-    quad.color[3] = (float)glyph->env_alpha / 255.0f;
-    /* The rectangle is laid out on the colour image it was drawn on, 480 by 360 for a match and not 320 by 240. */
+    quad.src_width = (float)glyph->width;
+    quad.src_height = (float)glyph->height;
+    for (unsigned i = 0; i < 4; ++i)
+        quad.color[i] = (float)((glyph->rgba >> (24u - i * 8u)) & 255u) / 255.0f;
     const float ref_w = glyph->ref_width > 0 ? (float)glyph->ref_width : (float)R_REF_WIDTH;
     const float ref_h = glyph->ref_height > 0 ? (float)glyph->ref_height : (float)R_REF_HEIGHT;
     const uint64_t id = R_RenderSubmitQuads(&quad, 1, material, ref_w, ref_h, NULL);
@@ -1022,13 +1001,9 @@ static uint64_t glyph_submit(const R_GlyphSubmitFn *glyph) {
         static atomic_ullong glyphs;
         const unsigned long long count = atomic_fetch_add(&glyphs, 1) + 1;
         if (count == 1 || count % 1000 == 0)
-            fprintf(stderr, "native-glyph: glyph draws submitted %llu\n", count);
+            (void)fprintf(stderr, "native-glyph: glyph draws submitted %llu\n", count);
     }
     return id;
-}
-
-__attribute__((constructor)) static void install_glyph_submit(void) {
-    R_GlyphSubmit = glyph_submit;
 }
 
 bool R_RenderLastStats(R_RenderStats *out_stats) {

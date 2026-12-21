@@ -21,7 +21,7 @@ END {
         print "pen no longer moves by advance times quad scale" > "/dev/stderr"; exit 1
     }
     tmp = loop; sx_n = gsub(/sx = width;/, "", tmp)
-    if (sx_n != 1 || index(loop, "Text_DrawTileGridF(font, glyph, glyphSnapX(x), y, sx, sy, 1)") == 0) {
+    if (sx_n != 1 || index(loop, "Text_DrawTileGridF(font, glyph, x, y, sx, sy, 1, rgba, shadow ? -1 : language, ch)") == 0) {
         print "glyph quad is not drawn with the scale the pen uses" > "/dev/stderr"; exit 1
     }
 }

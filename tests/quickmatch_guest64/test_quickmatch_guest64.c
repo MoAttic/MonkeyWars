@@ -90,8 +90,6 @@ MenuMatchGlobals g_frontendScreenStatus;
 /* Stubs for TeamSelect_DrawWeaponWheelSprites / TeamSelect_DrawWeaponWheel / TeamSelect_DrawWeaponIcons. */
 static int sprite_draws;
 static s32 last_sprite_icon;
-void Onscrn_SetupSpriteMode(s32 alpha) { (void)alpha; }
-void Onscrn_SetSpriteEnvColor(u32 rgba) { (void)rgba; }
 f32 Graphu64_ApproachValue(f32 cur, f32 target, f32 step) { (void)cur; (void)step; return target; }
 void Graphu64_IdentityMatrix(Matrix *m) { memset(m, 0, sizeof *m); }
 void RollMatrix(Matrix *m, f32 angle) { (void)m; (void)angle; }
@@ -102,7 +100,8 @@ void OnScreen_GetImageDimensions(s32 icon, s32 frame, s32 *w, s32 *h) {
 }
 f32 Math_Cosf(f32 x) { (void)x; return 1.0f; }
 s32 Playerai_PlayerHasAmmoForWeapon(void *p, s32 w) { (void)p; (void)w; return 1; }
-void OnScreen_DrawSpriteResource(s32 icon, s32 frame, f32 x, f32 y, f32 sx, f32 sy, s32 mode) {
+void OnScreen_DrawSpriteResource(s32 icon, s32 frame, f32 x, f32 y, f32 sx, f32 sy, s32 mode, u32 rgba) {
+    (void)rgba;
     (void)frame; (void)x; (void)y; (void)sx; (void)sy; (void)mode;
     sprite_draws++;
     last_sprite_icon = icon;

@@ -483,7 +483,7 @@ static void check_source_wiring(void)
                "Player_StartSourceEffect trims source-effect target names");
     Test_Check(source_has(SRC_ROOT "/code/game/src/ONSCRN/ONSCREEN_DRAWTEXTGLYPHS.c", "x += advance * sx;") == 1 &&
                    source_has(SRC_ROOT "/code/game/src/ONSCRN/ONSCREEN_DRAWTEXTGLYPHS.c",
-                              "Text_DrawTileGridF(font, glyph, glyphSnapX(x), y, sx, sy, 1);") == 1,
+                              "Text_DrawTileGridF(font, glyph, x, y, sx, sy, 1, rgba, shadow ? -1 : language, ch);") == 1,
                "OnScreen_DrawTextGlyphs shares one horizontal scale between quad and pen advance");
 }
 

@@ -23,7 +23,6 @@ static int anchor;
 static int spans_opened;
 static int wheel_draws;
 static int wheel_anchor_seen;
-static int sprite_mode_anchor_seen;
 
 static Gfx list[64];
 N64cGuestPtr g_displayListCursor;
@@ -47,8 +46,6 @@ _Bool UI_SpansWanted(void) { return 0; }
 void R_QueueSpan(const void *at, unsigned int kind, unsigned int data) { (void)at; (void)kind; (void)data; }
 int UI_SpanPanelSkipped(void) { return 0; }
 
-void Onscrn_SetupSpriteMode(s32 color) { (void)color; sprite_mode_anchor_seen = anchor; }
-void Onscrn_SetSpriteEnvColor(u32 rgba) { (void)rgba; }
 void Cteamselect_DrawTeamWheel(s32 menu, s32 unused1, s32 player) {
     (void)menu; (void)unused1; (void)player;
     ++wheel_draws;
@@ -69,7 +66,6 @@ int main(void) {
     assert(wheel_draws == 1);
     /* The icons and the caption between them draw with no anchor, so no glyph moves by itself. */
     assert(wheel_anchor_seen == 0);
-    assert(sprite_mode_anchor_seen == 0);
     /* The wheel declares no HUD span of its own. */
     assert(spans_opened == 0);
 

@@ -43,11 +43,11 @@ int main(void) {
     const Com_Cvar *pak = Com_CvarFind(&common.cvars, "com_expansionPak");
     Test_Check(pak && !strcmp(pak->value, "1") && (pak->flags & COM_CVAR_ARCHIVE),
                "Expansion Pak defaults on and is archived");
-    Test_Check(N64_RdramBytes(&common.cvars) == UINT32_C(0x800000),
+    Test_Check(Sys_RdramBytes(&common.cvars) == UINT32_C(0x800000),
                "default maps to 8 MiB osMemSize");
     saved_config = "seta com_expansionPak \"0\"\n";
     Com_CommandExecute(&common.commands, COM_COMMAND_QUEUE);
-    Test_Check(!common.commands.length && N64_RdramBytes(&common.cvars) == UINT32_C(0x400000),
+    Test_Check(!common.commands.length && Sys_RdramBytes(&common.cvars) == UINT32_C(0x400000),
                "archived config maps off to 4 MiB osMemSize before boot");
     char archive[1024];
     Test_Check(Com_CvarWriteArchive(&common.cvars, archive, sizeof(archive)) > 0 &&
@@ -57,11 +57,11 @@ int main(void) {
     saved_config = archive;
     Test_Check(Com_Init(&common, "user", "user"), "second startup");
     Com_CommandExecute(&common.commands, COM_COMMAND_QUEUE);
-    Test_Check(N64_RdramBytes(&common.cvars) == UINT32_C(0x400000),
+    Test_Check(Sys_RdramBytes(&common.cvars) == UINT32_C(0x400000),
                "archived off setting survives restart");
     Test_Check(Com_CommandAppend(&common.commands, "set com_expansionPak 1"), "runtime command");
     Com_CommandExecute(&common.commands, COM_COMMAND_QUEUE);
-    Test_Check(N64_RdramBytes(&common.cvars) == UINT32_C(0x800000),
+    Test_Check(Sys_RdramBytes(&common.cvars) == UINT32_C(0x800000),
                "on maps back to 8 MiB osMemSize");
     Com_Shutdown(&common);
     return 0;

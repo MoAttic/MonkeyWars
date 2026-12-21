@@ -1,35 +1,35 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "sys_memory_config.h"
-#include "../../client/cl_resolution.h"
-#include "../../client/cl_framerate.h"
+#include "../client/cl_resolution.h"
+#include "../client/cl_framerate.h"
 #include "ui/binding_menu.h"
 #include "input/in_input.h"
 #include "ui/ui_menu.h"
 #include "ui/ui_filter.h"
 #include "ui/notice.h"
-#include "../../client/cl_update_check.h"
+#include "../client/cl_update_check.h"
 #include "sys/sys_cpu_budget.h"
 #include "sys/sys_crash.h"
 #include "ui/options.h"
-#include "../../qcommon/com_config_cvars.h"
-#include "../../qcommon/com_config_controls.h"
-#include "../../qcommon/com_config.h"
-#include "../../input/in_controls_json.h"
-#include "../../client/cl_quick_match_cvars.h"
-#include "../../qcommon/pack_mods.h"
-#include "../../debug/dbg_host_boot.h"
+#include "../qcommon/com_config_cvars.h"
+#include "../qcommon/com_config_controls.h"
+#include "../qcommon/com_config.h"
+#include "../input/in_controls_json.h"
+#include "../client/cl_quick_match_cvars.h"
+#include "../qcommon/pack_mods.h"
+#include "../debug/dbg_host_boot.h"
 #include "client/cl_runner.h"
 #include "ui/console.h"
-#include "../../client/cl_match_bridge.h"
+#include "../client/cl_match_bridge.h"
 #include "client/in_bindcmd.h"
 #include "qcommon/com_award.h"
 #include "qcommon/com_cvarcmd.h"
 #include "qcommon/com_cheatcmd.h"
 #include "qcommon/com_settings.h"
 #include "qcommon/com_threads.h"
-#include "../../game/include/PORT/AWARDS.H"
-#include "../../game/include/PORT/CHEATS.H"
-#include "../../client/cl_console_input.h"
+#include "../game/include/PORT/AWARDS.H"
+#include "../game/include/PORT/CHEATS.H"
+#include "../client/cl_console_input.h"
 #include <stdatomic.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -105,7 +105,7 @@ static atomic_int boot_pak_reply;
 static void boot_pak_read(const Com_Cvars *vars) {
     const Com_Cvar *card = Com_CvarFind(vars, COM_CONTROLLER_PAK);
     const unsigned controller = (unsigned)(card && strcmp(card->value, "off") != 0) << PAK_CONTROLLER;
-    const unsigned expansion = (unsigned)(N64_RdramBytes(vars) == UINT32_C(0x800000)) << PAK_EXPANSION;
+    const unsigned expansion = (unsigned)(Sys_RdramBytes(vars) == UINT32_C(0x800000)) << PAK_EXPANSION;
     atomic_store(&boot_paks, controller | expansion);
 }
 
@@ -1043,7 +1043,7 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
         load_quick_match(&common->cvars, &quick);
         QuickMatch_Remember(&quick);
     }
-    uint32_t bytes = ready ? N64_RdramBytes(&common->cvars) : 0;
+    uint32_t bytes = ready ? Sys_RdramBytes(&common->cvars) : 0;
     if (!ready) {
         fprintf(stderr, "boot-config: common config startup failed\n");
         show_startup_error(crash_headless, "common config startup failed", user);

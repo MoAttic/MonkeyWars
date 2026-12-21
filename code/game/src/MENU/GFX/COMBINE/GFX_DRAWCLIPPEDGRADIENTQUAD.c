@@ -13,7 +13,7 @@
 #include "MENU/GFX/IMAGE.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include <stdint.h>
-#include "renderer/r_queue.h"
+#include "ONSCRN/HUD_DRAW.H"
 
 extern void * g_displayListCursor;
 extern unsigned char g_combineRenderSwitches[];
@@ -116,16 +116,12 @@ static int gradient_clip(f32 x, f32 y, f32 w, f32 h, u32 col0, u32 col1, u32 col
     return 1;
 }
 
-extern uint64_t R_RenderSubmitGradient(float left, float top, float right, float bottom,
-                                                   const uint8_t rgba[4][4], float ref_width, float ref_height);
-
-/* Submits one quad with a colour on each corner, given top left, top right, bottom right then bottom left as the game
-   holds them (alpha in the top byte), and queues it at the list place. The quad is in the menu's 284 by 222 virtual
-   screen, matching combine_native_image_rect. Returns 0 when the renderer refuses it. */
+/* Draws one quad with a colour on each corner, given top left, top right, bottom right then bottom left as the game
+   holds them (alpha in the top byte), through the HUD gradient of the open view. A flat quad is one R_HudFill. The
+   renderer reports every refusal fatally. */
 static int gradient_submit(f32 left, f32 top, f32 right, f32 bottom, u32 tl, u32 tr, u32 br, u32 bl) {
     const u32 corners[4] = {tl, tr, br, bl};
     uint8_t rgba[4][4];
-    uint64_t id;
     int corner;
 
     for (corner = 0; corner < 4; corner++) {
@@ -134,11 +130,11 @@ static int gradient_submit(f32 left, f32 top, f32 right, f32 bottom, u32 tl, u32
         rgba[corner][2] = (uint8_t)corners[corner];
         rgba[corner][3] = (uint8_t)(corners[corner] >> 24);
     }
-    id = R_RenderSubmitGradient(left, top, right, bottom, rgba, 284.0f, 222.0f);
-    if (id == 0) {
-        return 0;
+    if (tl == tr && tr == br && br == bl) {
+        Hud_Fill(left, top, right, bottom, rgba[0][0], rgba[0][1], rgba[0][2], rgba[0][3]);
+    } else {
+        Hud_Gradient(left, top, right, bottom, rgba);
     }
-    R_QueueDraw(((const void *)(g_displayListCursor)), id);
     return 1;
 }
 

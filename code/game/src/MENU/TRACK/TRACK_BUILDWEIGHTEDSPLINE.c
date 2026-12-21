@@ -1,4 +1,5 @@
-#include "RSP/RANDOM_DIRECTION_AND_AFFINE_MATH.H"
+#include <math.h>
+#include "COMMON/OBJRECAT4V7.H"
 #include "COMMON/ENTRYRECAT8V4.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "TYPES.H"
@@ -102,7 +103,7 @@ void Track_BuildWeightedSpline(s32 count, CVector3 *points, f32 *weights, Spline
             break;
         }
         Graphu64_SubtractVectors(&delta, &nodes[i].p, &nodes[i + 1].p);
-        length += R_Sqrtf(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
+        length += sqrtf(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
     }
     for (i = 0; i < count; i++) {
         ys[i] = nodes[i].p.x;

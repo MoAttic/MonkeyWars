@@ -19,9 +19,11 @@
 
 extern void DrawColorRectangle(void *,u8 *,s32,s32,s32,s32);
 static inline u32 toUnsigned(f32 v,f32 limit) {
-    extern u32 R_F32ToU32(f32);
     (void)limit;
-    return R_F32ToU32(v);
+    if (!(v > 0.0f)) {
+        return 0;
+    }
+    return v >= 4294967296.0f ? 0xFFFFFFFFu : (u32)v;
 }
 static inline f32 unsignedWidth(u32 v) { f64 d=(s32)v; if((s32)v<0)d+=g_trackOverlayWidthUnsignedBias; return (f32)d; }
 static inline f32 unsignedHeight(u32 v) { f64 d=(s32)v; if((s32)v<0)d+=g_trackOverlayHeightUnsignedBias; return (f32)d; }

@@ -8,10 +8,17 @@
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "MENU/PAK/MENU_CREATEMENUFROMTEMPLATE.H"
+#include "COMMON/HUD_REFERENCE.H"
+#include "COMMON/SHAREDTRACKOBJECTPREFIX.H"
+#include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
+#include "PORT/GAME_FAIL.H"
+#include "motech/status.h"
+#include "renderer/r_font.h"
+#include "renderer/r_hud.h"
 
 /* 802A8A94_2.CPP */
 extern void *Scene_StartWorldEffect(Shared_World *, s32, s32, s32);
-extern void Text_DrawTileGridF(void *, s32, f32, f32, f32, f32, s32, u32, int, int);
+extern void Text_RememberGlyph(void *handle, s32 index, int language, int code);
 extern void Cache_UnlockResource(void *, CacheResourceNode *);
 
 typedef struct {
@@ -57,7 +64,7 @@ f32 OnScreen_FitLine(const u8 *text, s32 language, f32 limit, f32 *scale)
     while (text && *text && *text != '\n') {
         const TextStep step = glyphStep(text++, language);
         if (step.icon)
-            icons += step.advance * (g_hudReferenceViewportWidth / 284.0f);
+            icons += step.advance * (g_hudReferenceViewportWidth * HUD_PER_REF_W);
         else
             cells += step.advance;
     }
@@ -69,30 +76,62 @@ f32 OnScreen_FitLine(const u8 *text, s32 language, f32 limit, f32 *scale)
     return icons + cells * *scale;
 }
 
+/**
+ * Draws one line of game text through R_HudText in the font of the language. The renderer reads its glyphs from the
+ * font cache, so a glyph it lacks is first handed over from the font resource. The horizontal scale is the uniform scale
+ * of the line.
+ * @param text Game text, one byte a character, ended by a null or a newline.
+ * @param x Left edge of the line.
+ * @param y Top edge of the line.
+ * @param width Horizontal glyph scale.
+ * @param height Vertical glyph scale, which a uniform HUD scale cannot carry apart from the width.
+ * @param shadow Non zero to draw the black drop shadow pass.
+ * @param alpha Opacity of the pass.
+ * @param language The game's text language, which picks its font.
+ */
 void OnScreen_DrawTextGlyphs(u8 *text, f32 x, f32 y, f32 width, f32 height, s32 shadow, s32 alpha, s32 language)
 {
+    char line[512];
+    size_t length = 0;
+    uint8_t rgba[4] = {0, 0, 0, (uint8_t)alpha};
+    FontStyle *style = &g_tutorialStatusBars;
+    CacheResourceNode *font;
+    (void)height;
     if (!validFont(language))
         return;
-    FontStyle *style = &g_tutorialStatusBars;
-    u32 rgba = (u8)alpha;
     if (shadow) {
-        x += style->shadowX * (g_hudReferenceViewportWidth / 284.0f);
-        y += style->shadowY * (g_hudReferenceViewportHeight / 222.0f);
+        x += style->shadowX * (g_hudReferenceViewportWidth * HUD_PER_REF_W);
+        y += style->shadowY * (g_hudReferenceViewportHeight * HUD_PER_REF_H);
     } else {
-        rgba |= ((u32)(u8)style->primR << 24) | ((u32)(u8)style->primG << 16) | ((u32)(u8)style->primB << 8);
+        rgba[0] = (uint8_t)style->primR;
+        rgba[1] = (uint8_t)style->primG;
+        rgba[2] = (uint8_t)style->primB;
     }
-    CacheResourceNode *font = ((void *)(uintptr_t)(Scene_StartWorldEffect(&g_world, fonts[language].resource, 16, 1)));
+    font = ((void *)(uintptr_t)(Scene_StartWorldEffect(&g_world, fonts[language].resource, 16, 1)));
     if (!font)
         return;
     while (text && *text && *text != '\n') {
         const TextStep step = glyphStep(text, language);
-        const f32 sx = step.icon ? g_hudReferenceViewportWidth / 284.0f : width;
-        const f32 sy = step.icon ? g_hudReferenceViewportHeight / 222.0f : height;
-        if (step.index != 255)
-            Text_DrawTileGridF(font, step.index, x, y, sx, sy, 1, rgba, shadow ? -1 : language, *text);
-        x += step.advance * sx;
+        unsigned code = step.index == 255 ? ' ' : *text;
+        R_FontGlyph known;
+        if (code != ' ' && !R_FontLookup(language, code, &known))
+            Text_RememberGlyph(font, step.index, language, (int)code);
+        if (length + 3 > sizeof line)
+            G_Fatal("a line of game text is longer than %zu bytes", sizeof line - 3);
+        if (code < 0x80) {
+            line[length++] = (char)code;
+        } else {
+            line[length++] = (char)(0xC0u | code >> 6);
+            line[length++] = (char)(0x80u | (code & 0x3Fu));
+        }
         ++text;
     }
     Cache_UnlockResource(0, font);
+    line[length] = '\0';
+    if (length == 0)
+        return;
+    R_FontLanguageSet(language);
+    if (R_HudText(line, x, y, width, rgba) != MOTECH_OK)
+        G_Fatal("R_HudText failed for a line of game text in language %d", (int)language);
 }
 

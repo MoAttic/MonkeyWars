@@ -1,0 +1,165 @@
+#ifndef ONSCRN_HUD_DRAW_H
+#define ONSCRN_HUD_DRAW_H
+/**
+ * @module The game side of the 2D HUD: every fill, image tile, gradient and depth clear of the frame goes through R_HudBegin,
+ * R_HudEnd, R_HudDepthClear, R_HudFill and R_HudImage from here. Coordinates are in the pixels of the reference viewport
+ * the game lays out in (g_hudReferenceViewportWidth by g_hudReferenceViewportHeight), measured in the open view. Every call
+ * fails fast through G_Fatal on a renderer error. Nothing here has a fallback.
+ */
+#include <stdbool.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/**
+ * Opens the frame recording and the full screen HUD pass of player 0.
+ * Must be paired with Hud_FrameClose before the next Hud_FrameOpen.
+ */
+void Hud_FrameOpen(void);
+
+/**
+ * Closes the open HUD pass. The recorded frame stays open until Hud_FrameFinish or Hud_FrameDiscard.
+ */
+void Hud_FrameClose(void);
+
+/**
+ * Tells whether a frame was opened by Hud_FrameOpen and not yet finished or discarded.
+ * @return True while a frame recording is open.
+ */
+bool Hud_FrameIsOpen(void);
+
+/**
+ * Finishes the open frame into a packet, stamps it with the tick and the interpolation alpha and publishes it.
+ * @param tick Tick number of the frame.
+ * @param alpha Interpolation factor of the host between two ticks.
+ */
+void Hud_FramePublish(uint64_t tick, double alpha);
+
+/**
+ * Finishes the open frame and drops it without publishing, for a frame the build skipped or a tick the host never drew.
+ */
+void Hud_FrameDiscard(void);
+
+/**
+ * Opens the pass of one player's panel of a split screen. One view has no panel and the call does nothing.
+ * @param views Number of views of the screen.
+ * @param player Zero-based player index of the panel.
+ * @param left Left edge of the panel in reference pixels.
+ * @param width Width of the panel in reference pixels.
+ */
+void Hud_PanelBegin(int views, int player, float left, float width);
+
+/**
+ * Closes the pass of a panel and reopens the full screen pass. One view has no panel and the call does nothing.
+ * @param views Number of views of the screen.
+ */
+void Hud_PanelEnd(int views);
+
+/**
+ * Checks the edge a HUD element is placed from. The open view is the solved view of the element, so the edge only has to
+ * name one of the four sides.
+ * @param anchor One of the HUD_ANCHOR_ edges, or 0 to leave the anchored element.
+ */
+void Hud_AnchorCheck(int anchor);
+
+/**
+ * Clears the depth buffer inside the open view.
+ */
+void Hud_DepthClear(void);
+
+/**
+ * Fills one rectangle of the open view with a flat color. An empty rectangle or a clear alpha draws nothing.
+ * @param x0 Left edge.
+ * @param y0 Top edge.
+ * @param x1 Right edge.
+ * @param y1 Bottom edge.
+ * @param r Red.
+ * @param g Green.
+ * @param b Blue.
+ * @param a Alpha.
+ */
+void Hud_Fill(float x0, float y0, float x1, float y1, uint8_t r, uint8_t g, uint8_t b, uint8_t a);
+
+/**
+ * Fills one rectangle with a color on each corner, blended linearly between them.
+ * @param x0 Left edge.
+ * @param y0 Top edge.
+ * @param x1 Right edge.
+ * @param y1 Bottom edge.
+ * @param rgba Corner colors: top left, top right, bottom right, bottom left.
+ */
+void Hud_Gradient(float x0, float y0, float x1, float y1, const uint8_t rgba[4][4]);
+
+/**
+ * Draws one 16 bit image tile with a 4 bit opacity plane, or a 4 bit intensity tile when the plane is NULL.
+ * @param pixels Tile texels in cartridge byte order.
+ * @param opacity Four bit opacity plane, two texels a byte, or NULL for an intensity tile.
+ * @param width Width of the tile in texels.
+ * @param height Height of the tile in texels.
+ * @param x Left edge of the drawn tile.
+ * @param y Top edge of the drawn tile.
+ * @param w Drawn width.
+ * @param h Drawn height.
+ * @param rgba Tint, red in the top byte and alpha in the low byte.
+ */
+void Hud_Tile(const uint8_t *pixels, const uint8_t *opacity, int width, int height, float x, float y, float w, float h,
+              uint32_t rgba);
+
+/**
+ * Draws a coverage tile of a screen flash corner, cropped to the corner's panel.
+ * @param coverage Four bit coverage, two texels a byte.
+ * @param width Width of the tile in texels.
+ * @param height Height of the tile in texels.
+ * @param x Left edge of the tile before the crop.
+ * @param y Top edge of the tile before the crop.
+ * @param sx Horizontal scale of a texel.
+ * @param sy Vertical scale of a texel.
+ * @param left Left edge of the panel.
+ * @param top Top edge of the panel.
+ * @param right Right edge of the panel.
+ * @param bottom Bottom edge of the panel.
+ * @param tint Tint, red in the top byte and alpha in the low byte.
+ */
+void Hud_FlashTile(const uint8_t *coverage, int width, int height, float x, float y, float sx, float sy, float left,
+                   float top, float right, float bottom, uint32_t tint);
+
+/**
+ * Draws a decoded menu image into a rectangle of the open view.
+ * @param rgba Width by height texels of four bytes.
+ * @param width Width of the image in texels.
+ * @param height Height of the image in texels.
+ * @param x0 Left edge.
+ * @param y0 Top edge.
+ * @param x1 Right edge.
+ * @param y1 Bottom edge.
+ * @param u0 Left texture coordinate.
+ * @param v0 Top texture coordinate.
+ * @param u1 Right texture coordinate.
+ * @param v1 Bottom texture coordinate.
+ * @param tint Tint, red in the top byte and alpha in the low byte.
+ */
+void Hud_Image(const uint8_t *rgba, int width, int height, float x0, float y0, float x1, float y1, float u0, float v0,
+               float u1, float v1, uint32_t tint);
+
+/**
+ * Decodes a cartridge menu image (4 bit or 8 bit palette, or 16 bit color) to four bytes a texel. A layout it cannot read is fatal.
+ * @param pixels Texels in cartridge order, each row rounded up to 8 bytes.
+ * @param palette 5551 palette for the palette types, else NULL.
+ * @param pixelType 4, 8 or 16 as Frontend_GetImagePixelType numbers them.
+ * @param width Width in texels.
+ * @param height Height in texels.
+ * @param stride Texels in a stored row.
+ * @param keepAlpha True to read the alpha bit of each color.
+ * @param swizzled True when the odd rows hold their words swapped.
+ * @return Newly allocated width by height texels, released with free.
+ */
+uint8_t *Hud_ImageDecode(const uint8_t *pixels, const uint8_t *palette, int pixelType, int width, int height,
+                         int stride, bool keepAlpha, bool swizzled);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

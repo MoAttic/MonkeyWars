@@ -1,7 +1,7 @@
 #include "include_asm.h"
 #include "COMMON/SHAREDTRACKOBJECTPREFIX.H"
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
-#include "renderer/r_queue.h"
+#include "ONSCRN/HUD_DRAW.H"
 #include "TYPES.H"
 #include "COMMON/TRIPLE.H"
 
@@ -12,13 +12,12 @@ extern void * g_displayListCursor;
 void Track_DrawLetterboxBorder(s32 inset) {
     const s32 w = g_hudReferenceViewportWidth;
     const s32 bottom = g_hudReferenceViewportHeight - inset;
-    const void *at = ((const void *)(g_displayListCursor));
     if (w <= 0 || inset < 0 || bottom <= inset)
         return;
-    R_QueueFill(at, 0, 0, 0, 255, 0, inset, w, inset + 1);
-    R_QueueFill(at, 0, 0, 0, 255, 0, bottom - 1, w, bottom);
-    R_QueueFill(at, 0, 0, 0, 255, 0, inset, 1, bottom);
-    R_QueueFill(at, 0, 0, 0, 255, w - 1, inset, w, bottom);
+    Hud_Fill(0, inset, w, inset + 1, 0, 0, 0, 255);
+    Hud_Fill(0, bottom - 1, w, bottom, 0, 0, 0, 255);
+    Hud_Fill(0, inset, 1, bottom, 0, 0, 0, 255);
+    Hud_Fill(w - 1, inset, w, bottom, 0, 0, 0, 255);
 }
 
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
@@ -45,9 +44,8 @@ void Track_DrawLetterboxBands(void) {
     const s32 h = g_hudReferenceViewportHeight;
     const s32 inset = height > 0 ? (s32)height : 0;
     if (inset > 0) {
-        const void *at = ((const void *)(g_displayListCursor));
-        R_QueueFill(at, 0, 0, 0, 255, 0, 0, w, inset);
-        R_QueueFill(at, 0, 0, 0, 255, 0, h - inset, w, h);
+        Hud_Fill(0, 0, w, inset, 0, 0, 0, 255);
+        Hud_Fill(0, h - inset, w, h, 0, 0, 0, 255);
     }
     Track_DrawLetterboxBorder(inset);
 }

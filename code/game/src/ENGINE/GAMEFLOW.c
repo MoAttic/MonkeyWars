@@ -37,7 +37,8 @@
 #include "COMMON/VIEWFLAGS.H"
 #include "COMMON/GEOMETRY_BLEND_AND_INSTANCE_VIEWS.H"
 #include "COMMON/VIDEO_DIMENSIONS.H"
-#include "renderer/r_queue.h"
+#include <string.h>
+#include "ONSCRN/HUD_DRAW.H"
 
 enum {
     GAME_VI_HZ = 60,
@@ -56,10 +57,6 @@ extern void BeginModeTransition(GameSession *session, s32 targetMode);
 extern void UpdateGameMode(void *session);
 extern void UpdateFrameTiming(void *session);
 extern void Cache_SendCompletionMessage(s32 unusedCache, s32 message);
-extern void R_CaptureViewReset(void);
-extern void R_CaptureSurface(unsigned, unsigned);
-extern void R_CaptureViewport(const void *);
-extern void R_CaptureScissor(unsigned, unsigned, unsigned, unsigned);
 extern UnitVp g_fullScreenViewports[];
 extern s32 g_lightingBufferIndex;
 extern u32 g_gameFrameCounter, g_gameLoopFrameCount;
@@ -67,7 +64,6 @@ extern u32 g_gameFrameCounter, g_gameLoopFrameCount;
 static double (*s_clock)(void *user);
 static void *s_clockUser;
 static double s_clockOrigin;
-static const void *s_builtRoot;
 
 /**
  * Sets up the frame ring: the three frames, their surfaces and the session counters.
@@ -80,7 +76,11 @@ void InitFrameRing(RenderState *state) {
     state->handle = -1;
     BeginSessionFadeIn(state);
     ((g_displayListCursor) = (0));
-    R_MtxIdent((void *)&g_skyEffectProjectionMatrix);
+    {
+        float *sky = (float *)&g_skyEffectProjectionMatrix;
+        memset(sky, 0, 16 * sizeof(float));
+        sky[0] = sky[5] = sky[10] = sky[15] = 1.0f;
+    }
     if (g_systemBootMarkerComparison) {
         Control_ResetActorSnapshot();
         Items_ResetGameOptions(&g_gameSettings);
@@ -209,18 +209,7 @@ void Game_Tick(GameSession *session, uint32_t retraces) {
 }
 
 /**
- * Takes the capture of the frame built by the last Game_Tick.
- * @param scene Receives the captured scene.
- * @return True when a frame was built since the last call.
- */
-bool Game_TakeBuiltScene(R_Scene *scene) {
-    const void *root = s_builtRoot;
-    s_builtRoot = NULL;
-    return root != NULL && R_QueueTakeScene(root, scene);
-}
-
-/**
- * Opens the capture of one frame and sets the full screen view.
+ * Opens the recording of one frame and its full screen HUD pass, and sets the full screen view.
  * @param world The session timing record.
  */
 void BeginFrameDisplayList(void *world) {
@@ -228,9 +217,7 @@ void BeginFrameDisplayList(void *world) {
     Frame *root = ((Frame *)(g_gameSession.ring.current));
     (void)world;
     ((g_displayListCursor) = (root));
-    R_QueueBegin(root);
-    R_CaptureViewReset();
-    R_CaptureSurface((unsigned)SCREEN_WD, (unsigned)SCREEN_HT);
+    Hud_FrameOpen();
     viewport = &g_fullScreenViewports[g_lightingBufferIndex];
     viewport->vscale[0] = SCREEN_WD * 2;
     viewport->vscale[1] = SCREEN_HT * 2;
@@ -240,17 +227,15 @@ void BeginFrameDisplayList(void *world) {
     viewport->vtrans[1] = SCREEN_HT * 2;
     viewport->vtrans[2] = 0;
     viewport->vtrans[3] = 0;
-    R_CaptureViewport(viewport);
-    R_CaptureScissor(0, 0, (SCREEN_WD - 1) * 4, (SCREEN_HT - 1) * 4);
 }
 
 /**
- * Marks the frame as captured, advances the ring and queues the release of its cache slot.
+ * Closes the HUD pass of the built frame, advances the ring and queues the release of its cache slot.
  * @param display Frame ring of the session.
  * @param frame The frame that was built.
  */
 void Game_FrameBuilt(Display *display, Frame *frame) {
-    s_builtRoot = frame;
+    Hud_FrameClose();
     g_gameFrameCounter++;
     g_gameLoopFrameCount++;
     g_lightingBufferIndex ^= 1;
@@ -259,8 +244,8 @@ void Game_FrameBuilt(Display *display, Frame *frame) {
 }
 
 /**
- * Marks that the last frame build had nothing to draw.
+ * Drops the recording of a frame build that had nothing to draw.
  */
 void Game_FrameSkipped(void) {
-    s_builtRoot = NULL;
+    Hud_FrameDiscard();
 }

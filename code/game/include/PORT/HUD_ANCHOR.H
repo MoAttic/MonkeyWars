@@ -1,19 +1,11 @@
 #ifndef PORT_HUD_ANCHOR_H
 #define PORT_HUD_ANCHOR_H
-/* A HUD element declares the view edge it is placed from, and a view border rectangle declares its side, around the
-   display list it writes (shim/hud.h). The widescreen renderer then moves the element into the pillar beside that
-   edge. It reads nothing from where or how wide a draw is.
-
-   The anchor is the base the element's own code measures from: an x that starts at view->x is HUD_ANCHOR_LEFT, an x
-   that starts at view->x + view->width is HUD_ANCHOR_RIGHT, and a centred or projected element declares nothing.
-
-   Including files need Frame, GameSession,
-   g_currentTaskFrame, g_displayListCursor and g_gameSession. */
+/* A HUD element declares the view edge it is placed from. The renderer places a HUD pass in the solved view of its
+   player (R_HudBegin), so the edge only has to name a real side. The anchor is the base the element's own code measures
+   from: an x that starts at view->x is HUD_ANCHOR_LEFT, an x that starts at view->x + view->width is HUD_ANCHOR_RIGHT,
+   and a centred or projected element declares nothing. */
 #include "ui/hud.h"
-#include "PORT/RENDER_SPAN.H"
-
-#define HUD_LIST_ROOT() ((Frame *)(g_currentTaskFrame))
-#define HUD_LIST_CURSOR() ((void *)(g_displayListCursor))
+#include "ONSCRN/HUD_DRAW.H"
 
 #define HUD_ANCHOR_LEFT HUD_LEFT
 #define HUD_ANCHOR_RIGHT HUD_RIGHT
@@ -25,45 +17,17 @@
    HUD LAYOUT CENTRE and moving to the screen or split panel corners on HUD LAYOUT CORNERS. */
 #define HUD_ANCHOR_FLASH_FROM_CENTRE(offset) ((offset) < 0.0f ? HUD_LEFT : HUD_RIGHT)
 
-/* UI placement belongs to the open frame. Only scene borders and panels need list addresses. */
-#include "renderer/r_queue.h"
-#define HUD_ANCHOR_BEGIN(anchor) R_QueueUIAnchor((anchor), g_gameSession.players->active.count > 1)
-#define HUD_SCREEN_ANCHOR_BEGIN(anchor) R_QueueUIAnchor((anchor), 0)
-#define HUD_ANCHOR_END() R_QueueUIAnchor(0, 0)
+#define HUD_ANCHOR_BEGIN(anchor) Hud_AnchorCheck(anchor)
+#define HUD_SCREEN_ANCHOR_BEGIN(anchor) Hud_AnchorCheck(anchor)
+#define HUD_ANCHOR_END() Hud_AnchorCheck(0)
 
-#define HUD_BORDER_BEGIN(side)                                                                                        \
-    do {                                                                                                              \
-        R_MarkBorderBegin((side), HUD_LIST_ROOT(), HUD_LIST_CURSOR());                                            \
-        R_SPAN_BORDER_BEGIN(side);                                                                               \
-    } while (0)
-#define HUD_BORDER_END()                                                                                              \
-    do {                                                                                                              \
-        R_MarkBorderEnd(HUD_LIST_CURSOR());                                                                       \
-        R_SPAN(R_MARK_BORDER_END, 0);                                                                         \
-    } while (0)
+#define HUD_BORDER_BEGIN(side) Hud_AnchorCheck(side)
+#define HUD_BORDER_END() Hud_AnchorCheck(0)
 
 /* One player's view of a split screen, around the draws of that view: views is the view count (one view has no panel),
-   left and width the view's x span in colour image pixels. */
-#define HUD_PANEL_BEGIN(views, left, width)                                                                           \
-    do {                                                                                                              \
-        R_MarkPanelBegin(HUD_LIST_ROOT(), HUD_LIST_CURSOR(), (views), (left), (left) + (width));                  \
-        if ((views) > 1) {                                                                                            \
-            R_SPAN_PANEL_BEGIN((left), (left) + (width));                                                        \
-        }                                                                                                             \
-    } while (0)
-/* A pause page's window view is no panel: the interpreter skips it, so the span is not written for it either. */
-#define HUD_PANEL_BEGIN_PLAYER(views, player, left, width)                                                            \
-    do {                                                                                                              \
-        R_MarkPanelBeginPlayer(HUD_LIST_ROOT(), HUD_LIST_CURSOR(), (views), (player), (left), (left) + (width)); \
-        if ((views) > 1 && !UI_SpanPanelSkipped()) {                                                       \
-            R_SPAN_PANEL_BEGIN((left), (left) + (width));                                                        \
-        }                                                                                                             \
-    } while (0)
-#define HUD_PANEL_END(views)                                                                                          \
-    do {                                                                                                              \
-        R_MarkPanelEnd(HUD_LIST_ROOT(), HUD_LIST_CURSOR(), (views));                                              \
-        if ((views) > 1) {                                                                                            \
-            R_SPAN(R_MARK_PANEL_END, 0);                                                                      \
-        }                                                                                                             \
-    } while (0)
+   left and width the view's x span in reference pixels. Each panel is one HUD pass. */
+#define HUD_PANEL_BEGIN(views, left, width) Hud_PanelBegin((views), 0, (float)(left), (float)(width))
+#define HUD_PANEL_BEGIN_PLAYER(views, player, left, width) \
+    Hud_PanelBegin((views), (player), (float)(left), (float)(width))
+#define HUD_PANEL_END(views) Hud_PanelEnd(views)
 #endif

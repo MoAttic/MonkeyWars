@@ -7,7 +7,7 @@
 #include "GFX/TEXT/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
 #include "GFX/OVERLAY_SCRIPT_AND_TEXT_TABLE_VIEWS.H"
 #include "abi.h"
-#include "renderer/r_queue.h"
+#include "ONSCRN/HUD_DRAW.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "SCENE/CACHE_ALLOCATERESOURCEAT.H"
@@ -126,8 +126,7 @@ void OnScreen_DrawStatusBar(Hud *hud, s32 which) {
 static inline void rectangle(s32 x0,s32 y0,s32 x1,s32 y1,s32 r,s32 g,s32 b,s32 a) {
     if (x0 < 0) x0 = 0;
     if (y0 < 0) y0 = 0;
-    if (a && x1 > x0 && y1 > y0)
-        R_QueueFill(((const void *)(g_displayListCursor)), r, g, b, a, x0, y0, x1, y1);
+    Hud_Fill((f32)x0, (f32)y0, (f32)x1, (f32)y1, (u8)r, (u8)g, (u8)b, (u8)a);
 }
 
 extern void *Scene_StartWorldEffect(void *world, s32 effectId, s32 flags, s32 extra);

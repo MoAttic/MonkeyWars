@@ -1,8 +1,8 @@
 /**
  * @module MonkeyWars GameMod plugin: the MoTechGameModApi table and its five callbacks.
  *
- * G_Tick runs one cartridge frame synchronously on the simulation thread. G_Render takes the frame that tick captured
- * and submits it through R_FrameBegin, R_FramePass and R_FrameEnd. Asset reads run as Sys_Jobs jobs and complete on the
+ * G_Tick runs one cartridge frame synchronously on the simulation thread and records it through R_FrameBegin and the
+ * R_Hud passes. G_Render finishes the frame that tick recorded with R_FrameEnd and publishes it. Asset reads run as Sys_Jobs jobs and complete on the
  * simulation thread inside G_Tick.
  */
 #include <math.h>
@@ -19,8 +19,8 @@
 #include "renderer/r_plugin.h"
 
 #include "COMMON/GAME_SESSION.H"
-#include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
 #include "ITEMMENU/ITEMMENU.H"
+#include "ONSCRN/HUD_DRAW.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/GAME_LOOP.H"
 #include "PORT/LOAD_SOURCE.H"
@@ -104,46 +104,12 @@ void G_Tick(void *self, double fixed_dt) {
     Game_Tick(&g_gameSession, module->retracesPerTick);
 }
 
-/**
- * Hands one pass of the captured frame to the renderer.
- * @param pass Pass to record.
- * @param user Unused.
- * @return MOTECH_OK or the renderer status.
- */
-static int emitPass(const R_Pass *pass, void *user) {
-    (void)user;
-    return R_FramePass(pass);
-}
-
 void G_Render(void *self, double alpha) {
     GameModule *module = self;
-    R_Scene scene;
-    if (!Game_TakeBuiltScene(&scene)) {
+    if (!Hud_FrameIsOpen()) {
         return;
     }
-    int status = R_FrameBegin((uint32_t)g_hudReferenceViewportWidth, (uint32_t)g_hudReferenceViewportHeight);
-    if (status != MOTECH_OK) {
-        G_Fatal("R_FrameBegin failed with status %d", status);
-    }
-    status = R_SceneEachPass(&scene, alpha, emitPass, NULL);
-    if (status != MOTECH_OK) {
-        G_Fatal("recording the frame passes failed with status %d", status);
-    }
-    R_FrameQueue *queue = R_LiveFrameQueue();
-    R_FramePacket *packet = R_FrameQueueBeginWrite(queue);
-    if (packet == NULL) {
-        R_ListFree(&scene.items);
-        return;
-    }
-    status = R_FrameEnd(packet);
-    if (status != MOTECH_OK) {
-        R_FrameQueueCancelWrite(queue, packet);
-        G_Fatal("R_FrameEnd failed with status %d", status);
-    }
-    packet->tick = ++module->renderedFrames;
-    packet->alpha = alpha;
-    R_FrameQueuePublish(queue, packet);
-    R_ListFree(&scene.items);
+    Hud_FramePublish(++module->renderedFrames, alpha);
 }
 
 void G_OnInput(void *self, const MoTechInputEvent *event) {

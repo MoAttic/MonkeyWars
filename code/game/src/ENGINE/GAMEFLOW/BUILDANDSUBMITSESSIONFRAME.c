@@ -34,12 +34,11 @@ extern u32 osVirtualToPhysical(void *);
 #include "TYPES.H"
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "renderer/r_interp.h"
-#include "renderer/r_texrect.h"
-#include "PORT/RENDER_SPAN.H"
+#include "ONSCRN/HUD_DRAW.H"
 #line 35
 extern void Camera_UpdateViewportLayoutAndBounds(struct ScreenMessageOwner *);
 extern void DrawColorRectangle(void *, u8 *, s32,s32,s32,s32);
-extern void Onscrn_DrawHostOverlay(f32 screenWidth, f32 screenHeight);
+extern void Onscrn_WarmFontCache(f32 screenWidth, f32 screenHeight);
 extern void ClearDepthRect(void *, s32,s32,s32,s32,s32);
 static __inline__ s32 hasFadeMode(u8 *mode) { return *mode != 0; }
 void BuildAndSubmitSessionFrame(GameSession *world) {
@@ -72,10 +71,6 @@ void BuildAndSubmitSessionFrame(GameSession *world) {
     TextLoad_ResetTextureCache();
     Geometry_InitializeModelRenderState();
     BeginFrameDisplayList(world);
-    /* The frame names the tick it is built on: the host may present it on a later tick. */
-    R_QueueFrameTarget((uint32_t)(((Frame *)g_currentTaskFrame) - g_gameSession.ring.frames) + 1u,
-                       R_InterpTick(R_InterpGlobal()), (uint16_t)g_hudReferenceViewportWidth,
-                       (uint16_t)g_hudReferenceViewportHeight);
     Defs_ToggleSavedFlag();
     Control_TrackControllerPakChanges();
     Camera_UpdateViewportLayoutAndBounds(g_gameSession.players);
@@ -108,11 +103,11 @@ void BuildAndSubmitSessionFrame(GameSession *world) {
         if (g_selectionMessageStage == 20) {
             Frontend_AdvanceVideoMode();
         }
-        ClearDepthRect(world, 0, 480, 0, 360, 0);
-        R_FILL_RECT(0, 0, 0, 255, 0, 0, 480, 360);
+        ClearDepthRect(world, 0, g_hudReferenceViewportWidth, 0, g_hudReferenceViewportHeight, 0);
+        Hud_Fill(0.0f, 0.0f, (f32)g_hudReferenceViewportWidth, (f32)g_hudReferenceViewportHeight, 0, 0, 0, 255);
         g_selectionMessageStage--;
     }
-    Onscrn_DrawHostOverlay((f32)g_hudReferenceViewportWidth, (f32)g_hudReferenceViewportHeight);
+    Onscrn_WarmFontCache((f32)g_hudReferenceViewportWidth, (f32)g_hudReferenceViewportHeight);
     ((Frame *)(g_currentTaskFrame))->ticks = (s32) g_frameTimingTicks;
     end = Game_ClockTicks();
     duration = ((end - startTime) << 6) / 3;

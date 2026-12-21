@@ -5,10 +5,32 @@
 #include "GFX/TEXTURE_TILE_TYPES.H"
 #include "include_asm.h"
 
-#include "ui/ui_submit.h"
+#include "ONSCRN/HUD_DRAW.H"
 #include "renderer/r_font.h"
+#include "ui/hud.h"
 
 void OnScreen_GetImageEntry(OnScreenImageTableView **handle, s32 index, void **out, u8 *tag);
+
+/**
+ * Hands the first tile of one font glyph to the font cache the renderer draws HUD text from.
+ * @param handle Font resource of the language.
+ * @param index Glyph index in the font resource.
+ * @param language The game's text language, which picks its font.
+ * @param code Character code the glyph draws.
+ */
+void Text_RememberGlyph(void *handle, s32 index, int language, int code) {
+    void *resource = NULL;
+    u8 intensity = 0;
+    TextureTileGrid *grid;
+    if (!handle)
+        return;
+    OnScreen_GetImageEntry(handle, index, &resource, &intensity);
+    grid = resource;
+    if (!grid || !intensity)
+        return;
+    R_FontRemember(language, (unsigned)code, ((TextureTileBlock *)grid->blocks)->pixels,
+                   ((TextureTileBlock *)grid->blocks)->width, ((TextureTileBlock *)grid->blocks)->height);
+}
 
 static void draw_grid(void *handle, s32 index, f32 start, f32 y, f32 sx, f32 sy, s32 scaled,
                         u32 rgba, int language, int code, const HudCorner *corner) {
@@ -35,11 +57,10 @@ static void draw_grid(void *handle, s32 index, f32 start, f32 y, f32 sx, f32 sy,
                 R_FontRemember(language, (unsigned)code, tile->pixels, width, height);
             const u8 *mask = intensity ? NULL : tile->pixels + area * 2;
             if (corner)
-                UI_DrawFlashTile(intensity ? tile->pixels : mask, width, height, x, y, corner, rgba,
-                                 g_hudReferenceViewportWidth, g_hudReferenceViewportHeight);
+                Hud_FlashTile(intensity ? tile->pixels : mask, width, height, x, y, corner->sx, corner->sy,
+                              corner->left, corner->top, corner->right, corner->bottom, rgba);
             else
-                UI_DrawTile(tile->pixels, mask, width, height, x, y, w, h, rgba,
-                            g_hudReferenceViewportWidth, g_hudReferenceViewportHeight);
+                Hud_Tile(tile->pixels, mask, width, height, x, y, w, h, rgba);
             x += w;
             tile = (TextureTileBlock *)((u8 *)(tile + 1) + area / 2 + (intensity ? 0 : area * 2));
         }
@@ -61,8 +82,7 @@ void Text_DrawTileGrid(void *handle, s32 index, s32 x, s16 y, f32 sx, f32 sy, s3
 }
 
 void OnScreen_DrawScaledMaskedImage(void *pixels, void *mask, float x, float y, int w, int h, float sx, float sy) {
-    UI_DrawTile(pixels, mask, w, h, x, y, (float)w * sx, (float)h * sy, 0xffffffffu,
-                (float)g_hudReferenceViewportWidth, (float)g_hudReferenceViewportHeight);
+    Hud_Tile(pixels, mask, w, h, x, y, (float)w * sx, (float)h * sy, 0xffffffffu);
 }
 
 void OnScreen_DrawTextureWithOpacity(s32 *pixels, char *mask, s32 x, int y, s32 w, s32 h) {

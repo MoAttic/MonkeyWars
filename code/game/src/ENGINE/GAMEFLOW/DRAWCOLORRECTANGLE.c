@@ -13,14 +13,11 @@ void Pools_ResetActorPools(void *owner, s32 count);
 
 void Player_InitializePlayerPool(void *pool, s32 count, s32 force_active);
 
-#include "renderer/r_queue.h"
+#include "ONSCRN/HUD_DRAW.H"
 
 void DrawColorRectangle(void *unused, u8 *color, s32 left, s32 top, s32 right, s32 bottom) {
-    if (left < 0) left = 0;
-    if (top < 0) top = 0;
-    if (color[3] && right > left && bottom > top)
-        R_QueueFill(((const void *)(g_displayListCursor)), color[0], color[1], color[2], color[3],
-                    left, top, right, bottom);
+    (void)unused;
+    Hud_Fill((f32)left, (f32)top, (f32)right, (f32)bottom, color[0], color[1], color[2], color[3]);
 }
 
 /** Thin wrapper around Control_CommitControllerInputs. */

@@ -15,7 +15,6 @@
 #include "COMMON/LONE/SCREEN_IMAGE_RESOURCES_ENABLED.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/SHAREDPLAYER.H"
-#include "renderer/r_queue.h"
 #include "COMMON/MATH_HELPERS.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/WORLDSORTENTRY.H"
@@ -26,9 +25,7 @@
 #include "COMMON/ENTRYRECATE.H"
 #include "ONSCRN/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
 #include "GFX/TEXTURE_TILE_TYPES.H"
-#include "renderer/r_sky_data.h"
-#include "renderer/r_texrect.h"
-#include "renderer/r_queue.h"
+#include "ONSCRN/HUD_DRAW.H"
 
 /* 802A8A94_4.CPP */
 s32 OnScreen_UpdateMoverScript(void *);
@@ -159,8 +156,7 @@ void OnScreen_FillRectangle(s32 x0,s32 y0,s32 x1,s32 y1,u8 r,u8 g,u8 b,u8 a) {
 
     if (x0 < 0) x0 = 0;
     if (y0 < 0) y0 = 0;
-    if (a && x1 > x0 && y1 > y0)
-        R_QueueFill(((const void *)(g_displayListCursor)), r, g, b, a, x0, y0, x1, y1);
+    Hud_Fill((f32)x0, (f32)y0, (f32)x1, (f32)y1, r, g, b, a);
 }
 #endif
 
@@ -234,8 +230,7 @@ void OnScreen_FillRectangle(s32 x0,s32 y0,s32 x1,s32 y1,u8 r,u8 g,u8 b,u8 a) {
 
     if (x0 < 0) x0 = 0;
     if (y0 < 0) y0 = 0;
-    if (a && x1 > x0 && y1 > y0)
-        R_QueueFill(((const void *)(g_displayListCursor)), r, g, b, a, x0, y0, x1, y1);
+    Hud_Fill((f32)x0, (f32)y0, (f32)x1, (f32)y1, r, g, b, a);
 }
 
 /** Store six words into the global record. */
@@ -292,10 +287,8 @@ s32 OnScreen_DrawSpriteResource(s32 resourceId, s32 index, f32 x, f32 y, f32 sca
  * its grid, written as tagged no-ops in the place of the guest's tile commands. env is the guest's environment colour.
  * Returns 1 when drawn. It returns 0 and writes nothing when the sprite is not an intensity grid or the renderer cannot
  * draw a tile, and the caller then draws the guest's commands. */
-extern float g_maskedImageRectangleCoordinateScale;
-static inline s32 onscrn_flare_round(f32 value) {
-    return value <= 0.0f ? 0 : (s32)(value + 0.5f);
-}
+/* Draws the intensity sprite of OnScreen_DrawSpriteResource (index 0, scaled) as one HUD tile per tile of its grid, tinted
+ * by env. Returns 1 when drawn and 0 when the sprite is not an intensity grid or the resource is absent. */
 s32 OnScreen_DrawFlareSpriteNative(s32 resourceId, s16 x, s16 y, f32 scaleX, f32 scaleY, const u8 env[4]) {
     void *resourceHandle;
     void *resource;
@@ -304,63 +297,37 @@ s32 OnScreen_DrawFlareSpriteNative(s32 resourceId, s16 x, s16 y, f32 scaleX, f32
     TextureTileBlock *tile;
     f32 px, py, column, row;
     s32 done = 0;
-    int pass;
+    const u32 tint = ((u32)env[0] << 24) | ((u32)env[1] << 16) | ((u32)env[2] << 8) | (u32)env[3];
 
-    if (R_SkyFlareNativeTile == 0 || g_screenImageResourcesEnabled == 0 ||
+    if (g_screenImageResourcesEnabled == 0 ||
         (resourceHandle = Scene_StartWorldEffect(&g_world, resourceId, 0, 1), resourceHandle == 0)) {
         return 0;
     }
     OnScreen_GetImageEntry(((OnScreenImageTableView **)(resourceHandle)), 0, &resource, &intensity);
     grid = resource;
     if (grid != 0 && intensity != 0) {
-        /* Pass 0 asks the renderer about every tile, pass 1 writes them, so a sprite is never half native. */
-        for (pass = 0; pass < 2; pass++) {
-            tile = (TextureTileBlock *)grid->blocks;
-            py = (f32)y;
-            row = (f32)grid->rows;
-            while (row-- != 0.0f) {
-                u32 height = 0;
-                column = (f32)grid->columns;
-                px = (f32)x;
-                while (column-- != 0.0f) {
-                    u32 width = tile->width;
-                    R_SkyFlareTile native;
-                    height = tile->height;
-                    native.pixels = tile->pixels;
-                    native.width = width;
-                    native.height = height;
-                    native.left = (u32)onscrn_flare_round(px * g_maskedImageRectangleCoordinateScale);
-                    native.top = (u32)onscrn_flare_round(py * g_maskedImageRectangleCoordinateScale);
-                    native.right = (u32)onscrn_flare_round((px + width * scaleX) * g_maskedImageRectangleCoordinateScale);
-                    native.bottom = (u32)onscrn_flare_round((py + height * scaleY) * g_maskedImageRectangleCoordinateScale);
-                    native.dsdx = scaleX != 0.0f ? (s32)((f32)(1 << 10) / scaleX) : 1 << 10;
-                    native.dtdy = scaleY != 0.0f ? (s32)((f32)(1 << 10) / scaleY) : 1 << 10;
-                    native.env[0] = env[0];
-                    native.env[1] = env[1];
-                    native.env[2] = env[2];
-                    native.env[3] = env[3];
-                    if (pass == 0) {
-                        if (!R_SkyFlareNativeTile(&native, 0)) { done = -1; break; }
-                    } else {
-                        R_TexRect rect;
-                        if (!R_SkyFlareNativeTile(&native, &rect)) { done = -1; break; }
-                        R_QueueTexrect(((void *)(g_displayListCursor)), rect);
-                        done = 1;
-                    }
-                    px += (f32)width * scaleX;
-                    tile = (TextureTileBlock *)((u8 *)tile + ((width * height >> 1)));
-                    tile++;
-                }
-                if (done < 0) break;
-                py += (f32)height * scaleY;
+        tile = (TextureTileBlock *)grid->blocks;
+        py = (f32)y;
+        row = (f32)grid->rows;
+        while (row-- != 0.0f) {
+            u32 height = 0;
+            column = (f32)grid->columns;
+            px = (f32)x;
+            while (column-- != 0.0f) {
+                u32 width = tile->width;
+                height = tile->height;
+                Hud_Tile(tile->pixels, NULL, (int)width, (int)height, px, py, (f32)width * scaleX,
+                         (f32)height * scaleY, tint);
+                done = 1;
+                px += (f32)width * scaleX;
+                tile = (TextureTileBlock *)((u8 *)tile + ((width * height >> 1)));
+                tile++;
             }
-            if (done < 0) break;
+            py += (f32)height * scaleY;
         }
-    } else {
-        done = -1;
     }
     Cache_UnlockResource(0, ((void *)(resourceHandle)));
-    return done > 0;
+    return done;
 }
 
 extern u8 g_onScreenFontTextureStorage[144];

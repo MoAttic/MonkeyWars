@@ -4,7 +4,7 @@
 #include "abi.h"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/OBJRECAT20V1.H"
-#include "renderer/r_queue.h"
+#include "ONSCRN/HUD_DRAW.H"
 #include "TYPES.H"
 #include "COMMON/VIDEO_DIMENSIONS.H"
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
@@ -22,7 +22,7 @@ void Session_DrawFullscreenBackdrop(void *unused) {
     ClearDepthRect(unused, 0, SCREEN_WD, 0, SCREEN_HT, 0);
     width = 0;
     height = 0;
-    R_QueueFill(((const void *)(g_displayListCursor)), 0, 0, 0, 255, 0, 0, SCREEN_WD, SCREEN_HT);
+    Hud_Fill(0.0f, 0.0f, (f32)SCREEN_WD, (f32)SCREEN_HT, 0, 0, 0, 255);
     OnScreen_GetImageDimensions(902, 0, &width, &height);
     if (width != 0 && height != 0) {
         OnScreen_DrawSpriteResource(902, 0, 0, 0, (f32)SCREEN_WD / (f32)width, (f32)SCREEN_HT / (f32)height, 1, 0xffffffffu);

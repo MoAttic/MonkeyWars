@@ -11,7 +11,7 @@ get_filename_component(root "../.." ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DI
 set(RAGE_INSTALL_ROM_DIR "" CACHE PATH "Directory holding baserom.<id>.z64 files for real-ROM installer tests")
 set(target test_menu_pointer_ids)
 add_executable(${target} test_menu_pointer_ids.c "${root}/code/assets/ui_archive.c")
-target_include_directories(${target} PRIVATE "${root}/shim" "${root}/code" "${root}/code/game/include" "${root}/shim/boot")
+target_include_directories(${target} PRIVATE "${root}/code" "${root}/code/game/include")
 target_compile_definitions(${target} PRIVATE _LANGUAGE_C)
 target_compile_options(${target} PRIVATE -Wall -Wextra -Werror -UNDEBUG)
 add_test(NAME menu_pointer_ids COMMAND ${target} "${RAGE_INSTALL_ROM_DIR}")

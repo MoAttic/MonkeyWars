@@ -20,14 +20,10 @@ set(game_sources
     "${root}/code/game/src/ENGINE/AUDIO/VOICE/VOICE.c")
 set_source_files_properties(${game_sources} PROPERTIES
     INCLUDE_DIRECTORIES "${root}/code/game/include"
-    COMPILE_OPTIONS "-std=gnu89;-Wno-incompatible-pointer-types;-Wno-int-conversion;-include;${root}/shim/boot/native.h")
-# The voice unit is the game's own C89 source, built here as the game builds it: its warnings are the decomp's.
-set_property(SOURCE "${root}/code/game/src/ENGINE/AUDIO/VOICE/VOICE.c" APPEND PROPERTY COMPILE_OPTIONS "-w")
-set_source_files_properties(test_main_menu_back_title.c PROPERTIES
-    COMPILE_OPTIONS "-include;${root}/shim/boot/native.h")
+    COMPILE_OPTIONS "-w")
 set(target test_main_menu_back_title)
 add_executable(${target} test_main_menu_back_title.c whoosh_pacing.c ${game_sources} "${root}/code/renderer/r_interp.c")
-target_include_directories(${target} PRIVATE "${root}/code" "${root}/shim" "${root}/shim/boot")
+target_include_directories(${target} PRIVATE "${root}/code")
 target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US _LANGUAGE_C F3DEX_GBI_2)
 target_compile_options(${target} PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections
     -Werror -UNDEBUG -idirafter "${root}/code/game/include")
@@ -43,11 +39,9 @@ set_tests_properties(main_menu_back_title PROPERTIES LABELS unit)
 set(hold_game_source "${root}/code/game/src/FRONTEND/MENU_IMAGE/MENU_IMAGE.c")
 set_source_files_properties(${hold_game_source} PROPERTIES
     INCLUDE_DIRECTORIES "${root}/code/game/include"
-    COMPILE_OPTIONS "-std=gnu89;-Wno-incompatible-pointer-types;-Wno-int-conversion;-include;${root}/shim/boot/native.h")
-set_source_files_properties(test_menu_image_hold.c PROPERTIES
-    COMPILE_OPTIONS "-include;${root}/shim/boot/native.h")
+    COMPILE_OPTIONS "-w")
 add_executable(test_menu_image_hold test_menu_image_hold.c ${hold_game_source})
-target_include_directories(test_menu_image_hold PRIVATE "${root}/shim" "${root}/shim/boot" "${root}/code")
+target_include_directories(test_menu_image_hold PRIVATE "${root}/code")
 target_compile_definitions(test_menu_image_hold PRIVATE NON_MATCHING VERSION_US _LANGUAGE_C F3DEX_GBI_2)
 target_compile_options(test_menu_image_hold PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections
     -Werror -UNDEBUG -idirafter "${root}/code/game/include")

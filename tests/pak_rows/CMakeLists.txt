@@ -12,12 +12,10 @@ set(rows "${rows_dir}/PAKINTERFACE_RELABELSLOTROWS.c" "${rows_dir}/PAKINTERFACE_
     "${rows_dir}/PAKINTERFACE_LABELACTIVEPROFILEROWS.c")
 set_source_files_properties(${rows} PROPERTIES
     INCLUDE_DIRECTORIES "${root}/code/game/include"
-    COMPILE_OPTIONS "-std=gnu89;-Wno-incompatible-pointer-types;-Wno-int-conversion;-include;${root}/shim/boot/native.h")
-set_source_files_properties(test_pak_rows.c guest_words.c PROPERTIES
-    COMPILE_OPTIONS "-include;${root}/shim/boot/native.h")
+    COMPILE_OPTIONS "-w")
 set(target test_pak_rows)
 add_executable(${target} test_pak_rows.c guest_words.c ${rows})
-target_include_directories(${target} PRIVATE "${root}/shim" "${root}/code" "${root}/shim/boot")
+target_include_directories(${target} PRIVATE "${root}/code")
 target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C F3DEX_GBI_2)
 target_compile_options(${target} PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections
     -Werror -UNDEBUG -idirafter "${root}/code/game/include")
@@ -36,12 +34,10 @@ set(name_edit_sources "${name_edit_dir}/PAKINTERFACE_INCREMENTNAMECHARACTER.c"
     "${name_edit_dir}/PAKINTERFACE_BEGINSCREENEXIT.c")
 set_source_files_properties(${name_edit_sources} PROPERTIES
     INCLUDE_DIRECTORIES "${root}/code/game/include"
-    COMPILE_OPTIONS "-std=gnu89;-Wno-incompatible-pointer-types;-Wno-int-conversion;-include;${root}/shim/boot/native.h")
-set_source_files_properties(test_pak_name_edit.c PROPERTIES
-    COMPILE_OPTIONS "-include;${root}/shim/boot/native.h")
+    COMPILE_OPTIONS "-w")
 set(name_edit_target test_pak_name_edit)
 add_executable(${name_edit_target} test_pak_name_edit.c guest_words.c ${name_edit_sources})
-target_include_directories(${name_edit_target} PRIVATE "${root}/shim" "${root}/code" "${root}/shim/boot")
+target_include_directories(${name_edit_target} PRIVATE "${root}/code")
 target_compile_definitions(${name_edit_target} PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C F3DEX_GBI_2)
 target_compile_options(${name_edit_target} PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections
     -Werror -UNDEBUG -idirafter "${root}/code/game/include")
@@ -59,12 +55,10 @@ set(links_sources "${rows_dir}/PAKINTERFACE_JOINCHOSENPROFILE.c" "${rows_dir}/PA
     "${rows_dir}/PAKINTERFACE_LOADALLLINKEDPROFILES.c" "${rows_dir}/PAKINTERFACE_REASSIGNLOCALPROFILES.c")
 set_source_files_properties(${links_sources} PROPERTIES
     INCLUDE_DIRECTORIES "${root}/code/game/include"
-    COMPILE_OPTIONS "-std=gnu89;-Wno-incompatible-pointer-types;-Wno-int-conversion;-include;${root}/shim/boot/native.h")
-set_source_files_properties(test_pak_links.c PROPERTIES
-    COMPILE_OPTIONS "-include;${root}/shim/boot/native.h")
+    COMPILE_OPTIONS "-w")
 set(links_target test_pak_links)
 add_executable(${links_target} test_pak_links.c guest_words.c ${links_sources})
-target_include_directories(${links_target} PRIVATE "${root}/shim" "${root}/code" "${root}/shim/boot")
+target_include_directories(${links_target} PRIVATE "${root}/code")
 target_compile_definitions(${links_target} PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C F3DEX_GBI_2)
 target_compile_options(${links_target} PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections
     -Werror -UNDEBUG -idirafter "${root}/code/game/include")

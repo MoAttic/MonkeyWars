@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#ifndef N64C_NATIVE_SHADOW_H
-#define N64C_NATIVE_SHADOW_H
+#ifndef R_SHADOW_H
+#define R_SHADOW_H
 
 #include "gfx/n64c_dl.h"
 #include "native_present.h"
@@ -23,19 +23,19 @@ typedef struct {
     N64cPresentBackend present;
     /* Opens the backend's window or offscreen target and says its size. Called once, on the first graphics task. */
     bool (*open)(void *user, uint32_t *width, uint32_t *height);
-} N64cShadowHost;
+} R_ShadowHost;
 
-void n64c_native_shadow_install(const N64cShadowHost *host);
-bool n64c_native_shadow_active(void);
+void R_ShadowInstall(const R_ShadowHost *host);
+bool R_ShadowActive(void);
 
 /* The task at dl in mem, drawn natively. Silent and cheap when nothing is installed or the host failed to open. */
-void n64c_native_shadow_task(const N64cGfxMem *mem, uint32_t dl);
+void R_ShadowTask(const N64cGfxMem *mem, uint32_t dl);
 
 /* What the last task drew. False before the first. */
-bool n64c_native_shadow_last(N64cPresentStats *stats);
+bool R_ShadowLast(N64cPresentStats *stats);
 
 /* Releases the arena and the present. The install stays. */
-void n64c_native_shadow_reset(void);
+void R_ShadowReset(void);
 
 #ifdef __cplusplus
 }

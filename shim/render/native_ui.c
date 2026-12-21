@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "native_ui.h"
 #include "native_render.h"
-#include "native_shadow.h"
+#include "r_shadow.h"
 #include "gfx/n64c_dl_tags.h"
 #include <math.h>
 #include <stdatomic.h>
@@ -32,7 +32,7 @@ bool n64c_native_fill_wanted(int left, int top, int right, int bottom) {
     return n64c_native_ui_part("fill") && n64c_native_render_fill_in_list_exact(left, top, right, bottom);
 }
 
-bool n64c_native_spans_wanted(void) { return n64c_native_ui_active() || n64c_native_shadow_active(); }
+bool n64c_native_spans_wanted(void) { return n64c_native_ui_active() || R_ShadowActive(); }
 
 /* One 5551 colour from its two cartridge order bytes. Quirk, an old N64 one erased: the RDP widens 5 bits to 8 by
  * shifting, which leaves white at 248. The widened value repeats the top bits so white is 255. */

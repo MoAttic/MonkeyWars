@@ -1513,10 +1513,6 @@
 96 shim/render/native_render.c
 45 shim/render/native_render.h
 6 shim/render/native_report.h
-19 shim/render/native_shadow.c
-12 shim/render/native_shadow.h
-18 shim/render/native_shadow_atlas.c
-27 shim/render/native_shadow_atlas.h
 6 shim/render/native_sprite.h
 3 shim/render/native_texture.c
 4 shim/render/native_texture.h
@@ -1535,8 +1531,12 @@
 2 shim/render/r_place.h
 19 shim/render/r_queue.c
 5 shim/render/r_queue.h
+13 shim/render/r_shadow.c
+6 shim/render/r_shadow.h
+9 shim/render/r_shadow_atlas.c
+8 shim/render/r_shadow_atlas.h
 1 shim/render/r_sky_data.h
-644 shim/tests/CMakeLists.txt
+632 shim/tests/CMakeLists.txt
 4 shim/tests/actor_list.h
 2 shim/tests/anim_clip_pack.h
 1 shim/tests/data/boot_tlb_miss_800004.txt
@@ -1612,7 +1612,6 @@
 24 shim/tests/test_native_present_mesh.c
 25 shim/tests/test_native_present_reuse.c
 152 shim/tests/test_native_render.c
-32 shim/tests/test_native_shadow.c
 15 shim/tests/test_native_task.c
 59 shim/tests/test_native_ui.c
 56 shim/tests/test_native_ui_place.cpp
@@ -1634,6 +1633,8 @@
 1 shim/tests/test_pickup_ammo_bundle.sh
 6 shim/tests/test_r_model_capture.c
 34 shim/tests/test_r_queue.c
+10 shim/tests/test_r_shadow.c
+18 shim/tests/test_r_shadow_atlas.c
 8 shim/tests/test_rail_plate.c
 17 shim/tests/test_rdram_layouts.c
 19 shim/tests/test_reach.c
@@ -1643,7 +1644,6 @@
 21 shim/tests/test_scene_assets.c
 54 shim/tests/test_sched.c
 53 shim/tests/test_scsched.c
-42 shim/tests/test_shadow_atlas.c
 16 shim/tests/test_si_pfs.c
 22 shim/tests/test_si_timing.c
 26 shim/tests/test_stack_place.c

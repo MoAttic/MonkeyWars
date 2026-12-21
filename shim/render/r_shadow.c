@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "native_shadow.h"
+#include "r_shadow.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -7,7 +7,7 @@
 
 static struct {
     bool installed;
-    N64cShadowHost host;
+    R_ShadowHost host;
     bool opened, failed;
     uint32_t width, height;
     N64cNativePresent *present;
@@ -17,8 +17,8 @@ static struct {
     N64cPresentStats last;
 } shadow;
 
-void n64c_native_shadow_install(const N64cShadowHost *host) {
-    n64c_native_shadow_reset();
+void R_ShadowInstall(const R_ShadowHost *host) {
+    R_ShadowReset();
     memset(&shadow, 0, sizeof shadow);
     if (!host || !host->open || !host->present.render || !host->present.update_resources)
         return;
@@ -26,9 +26,9 @@ void n64c_native_shadow_install(const N64cShadowHost *host) {
     shadow.installed = true;
 }
 
-bool n64c_native_shadow_active(void) { return shadow.installed && !shadow.failed; }
+bool R_ShadowActive(void) { return shadow.installed && !shadow.failed; }
 
-void n64c_native_shadow_reset(void) {
+void R_ShadowReset(void) {
     if (shadow.present)
         n64c_native_present_close(shadow.present);
     shadow.present = NULL;
@@ -61,8 +61,8 @@ static bool open_once(void) {
     return true;
 }
 
-void n64c_native_shadow_task(const N64cGfxMem *mem, uint32_t dl) {
-    if (!mem || !n64c_native_shadow_active() || !open_once())
+void R_ShadowTask(const N64cGfxMem *mem, uint32_t dl) {
+    if (!mem || !R_ShadowActive() || !open_once())
         return;
     n64c_dl_arena_reset(&shadow.arena);
     N64cDlStats translated;
@@ -84,7 +84,7 @@ void n64c_native_shadow_task(const N64cGfxMem *mem, uint32_t dl) {
                 stats.passes, stats.foreign, stats.skipped_unsupported, stats.skipped_missing);
 }
 
-bool n64c_native_shadow_last(N64cPresentStats *stats) {
+bool R_ShadowLast(N64cPresentStats *stats) {
     if (!shadow.have_last)
         return false;
     if (stats)

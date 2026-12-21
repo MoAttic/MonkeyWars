@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The native shadow (render/native_shadow.h) on a fake backend, over a real translation: a list in game memory with a fill,
+/* The native shadow (render/r_shadow.h) on a fake backend, over a real translation: a list in game memory with a fill,
  * a call into a second list and a stored draw is translated by n64c_dl_translate and drawn as passes in list order, and the
  * native picture is written beside a shot. */
 #include "gfx/n64c_dl.h"
 #include "render/native_render.h"
-#include "render/native_shadow.h"
+#include "render/r_shadow.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -70,27 +70,27 @@ int main(void) {
     N64cDlStats unused;
     (void)unused;
     /* Nothing installed: every call does nothing. */
-    check(!n64c_native_shadow_active(), "nothing is installed at first");
-    n64c_native_shadow_task(NULL, 0);
-    check(!n64c_native_shadow_last(NULL), "no last frame");
+    check(!R_ShadowActive(), "nothing is installed at first");
+    R_ShadowTask(NULL, 0);
+    check(!R_ShadowLast(NULL), "no last frame");
 
     /* A host with no way to render is not installed. */
-    const N64cShadowHost incomplete = {.open = fake_open};
-    n64c_native_shadow_install(&incomplete);
-    check(!n64c_native_shadow_active(), "an incomplete host is refused");
+    const R_ShadowHost incomplete = {.open = fake_open};
+    R_ShadowInstall(&incomplete);
+    check(!R_ShadowActive(), "an incomplete host is refused");
 
     /* A host whose backend does not open stops after the first try and says so once. */
     Fake refused_fake;
     memset(&refused_fake, 0, sizeof refused_fake);
-    const N64cShadowHost refusing = {.present = {fake_update, fake_render, fake_capture, &refused_fake}, .open = refuse_open};
-    n64c_native_shadow_install(&refusing);
-    check(n64c_native_shadow_active(), "a host that has not tried to open is active");
+    const R_ShadowHost refusing = {.present = {fake_update, fake_render, fake_capture, &refused_fake}, .open = refuse_open};
+    R_ShadowInstall(&refusing);
+    check(R_ShadowActive(), "a host that has not tried to open is active");
     uint32_t memory[1024];
     memset(memory, 0, sizeof memory);
     const N64cGfxMem mem = {.base = (const uint8_t *)memory, .mask = sizeof memory - 1, .replay = 0};
     command(memory, 0x100, 0xDF000000u, 0);
-    n64c_native_shadow_task(&mem, 0x80000100u);
-    check(!n64c_native_shadow_active() && refused_fake.renders == 0, "a backend that does not open is dropped");
+    R_ShadowTask(&mem, 0x80000100u);
+    check(!R_ShadowActive() && refused_fake.renders == 0, "a backend that does not open is dropped");
 
     /* The list: a colour and a rectangle, a call into a second list that holds a guest command, and a stored draw. */
     uint32_t id_texels[4] = {0xff0000ffu, 0xff00ff00u, 0xffff0000u, 0xff00ffffu};
@@ -118,31 +118,31 @@ int main(void) {
 
     Fake fake;
     memset(&fake, 0, sizeof fake);
-    const N64cShadowHost host = {.present = {fake_update, fake_render, fake_capture, &fake}, .open = fake_open};
-    n64c_native_shadow_install(&host);
-    check(n64c_native_shadow_active(), "the host is installed");
-    n64c_native_shadow_task(&mem, 0x80000100u);
+    const R_ShadowHost host = {.present = {fake_update, fake_render, fake_capture, &fake}, .open = fake_open};
+    R_ShadowInstall(&host);
+    check(R_ShadowActive(), "the host is installed");
+    R_ShadowTask(&mem, 0x80000100u);
     N64cPresentStats stats;
-    check(n64c_native_shadow_last(&stats), "a task was drawn");
+    check(R_ShadowLast(&stats), "a task was drawn");
     check(fake.opens == 1 && fake.renders == 1, "the backend opens once and draws the task");
     check(stats.fills == 1 && stats.draws == 1 && stats.passes == 2 && fake.passes == 2,
           "the fill and the stored draw are two passes, found through the call");
     check(stats.foreign >= 1, "the guest command in the called list is counted");
-    n64c_native_shadow_task(&mem, 0x80000100u);
+    R_ShadowTask(&mem, 0x80000100u);
     check(fake.opens == 1 && fake.renders == 2, "the second task draws on the open backend");
 
-    n64c_native_shadow_reset();
-    check(n64c_native_shadow_active(), "a reset keeps the install");
-    n64c_native_shadow_task(&mem, 0x80000100u);
+    R_ShadowReset();
+    check(R_ShadowActive(), "a reset keeps the install");
+    R_ShadowTask(&mem, 0x80000100u);
     check(fake.opens == 2, "after a reset the backend opens again");
-    n64c_native_shadow_install(NULL);
-    check(!n64c_native_shadow_active(), "installing none turns it off");
+    R_ShadowInstall(NULL);
+    check(!R_ShadowActive(), "installing none turns it off");
     n64c_native_render_reset();
 
     if (failures) {
-        fprintf(stderr, "native_shadow: %d failures\n", failures);
+        fprintf(stderr, "r_shadow: %d failures\n", failures);
         return EXIT_FAILURE;
     }
-    puts("native_shadow: a translated list drawn as native passes beside the interpreter");
+    puts("r_shadow: a translated list drawn as native passes beside the interpreter");
     return EXIT_SUCCESS;
 }

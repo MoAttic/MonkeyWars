@@ -582,7 +582,6 @@ int main(void) {
                             .width = 101, .height = 76, .scaleX = 1, .scaleY = 1,
                             .colors = {0xC8000000u, 0xC8000000u, 0xC8000000u, 0xC8000000u}};
         sm_dldc args = {.alpha = 255, .XScale = 1, .YScale = 1};
-        taskFrame.commands = taskCmds;
         g_currentTaskFrame = &taskFrame;
         g_displayListCursor = taskCmds;
         enhancedMenus = 1;
@@ -656,7 +655,6 @@ int main(void) {
         memcpy(choice.raw + TYPE_AT, &choice_type, sizeof choice_type);
         memcpy(choice.raw + NORMAL_AT, &child, sizeof child);
         memcpy(choice.raw + SELECTED_AT, &child, sizeof child);
-        taskFrame.commands = taskCmds;
         g_currentTaskFrame = &taskFrame;
         g_displayListCursor = taskCmds;
         cursorCalls = 0;

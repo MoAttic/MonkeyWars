@@ -2,8 +2,6 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "COMMON/ITEMRECAT20V1.H"
-#include "gbi.h"
-#include "COMMON/GFX.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
 #include "COMMON/PAKQUEUESTATE.H"
@@ -15,66 +13,14 @@ void Pools_ResetActorPools(void *owner, s32 count);
 
 void Player_InitializePlayerPool(void *pool, s32 count, s32 force_active);
 
-#if __SIZEOF_POINTER__ > 4
-#include <stdbool.h>
 #include "renderer/r_queue.h"
-extern bool R_RenderFillInListExact(s32 left, s32 top, s32 right, s32 bottom);
-#endif
 
 void SetN64_DrawColorRectangle(void *unused, u8 *color, s32 left, s32 top, s32 right, s32 bottom) {
-#if __SIZEOF_POINTER__ > 4
-    /* The renderer draws the fill natively at this place in the list, submitted in place of the fill's commands. */
-    if (color[3] != 0 && R_RenderFillInListExact(left, top, right, bottom)) {
-        R_QueueFill(GUEST_GET(g_displayListCursor, Gfx *), color[0], color[1], color[2], color[3],
-                               (u32)left, (u32)top, (u32)right, (u32)bottom);
-        return;
-    }
-#endif
-    if (color[3] != 0) {
-#if __SIZEOF_POINTER__ > 4
-        gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 20
-        gDPPipeSync(g_displayListCursor++);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        gDPSetCycleType(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_CYC_1CYCLE);
-#else
-#line 21
-        gDPSetCycleType(g_displayListCursor++, G_CYC_1CYCLE);
-#endif
-        Geometry_SetModePreset(19);
-        Geometry_SetCombineMode(25);
-#if __SIZEOF_POINTER__ > 4
-        gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 255, 255, color[0], color[1], color[2], color[3]);
-#else
-#line 24
-        gDPSetPrimColor(g_displayListCursor++, 255, 255, color[0], color[1], color[2], color[3]);
-#endif
-        {
-#if __SIZEOF_POINTER__ > 4
-            Gfx *cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 26
-            Gfx *cmd = g_displayListCursor++;
-#endif
-            s32 x, y, x0, y0;
-            u32 high, low, high0;
-            x = right;
-            if (x < 0) x = 0;
-            y = bottom;
-            high = _SHIFTL(x,14,10);
-            if (y < 0) y = 0;
-            low = _SHIFTL(y,2,10) | _SHIFTL(G_FILLRECT,24,8);
-            cmd->words.w0 = high | low;
-            x0 = left;
-            if (x0 < 0) x0 = 0;
-            y0 = top;
-            high0 = _SHIFTL(x0,14,10);
-            if (y0 < 0) y0 = 0;
-            cmd->words.w1 = high0 | _SHIFTL(y0,2,10);
-        }
-    }
+    if (left < 0) left = 0;
+    if (top < 0) top = 0;
+    if (color[3] && right > left && bottom > top)
+        R_QueueFill(GUEST_GET(g_displayListCursor, const void *), color[0], color[1], color[2], color[3],
+                    left, top, right, bottom);
 }
 
 /** Thin wrapper around Control_CommitControllerInputs. */

@@ -1,9 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The menu gradient quad (GFX_DRAWCLIPPEDGRADIENTQUAD.c) draws natively in both of its forms and writes no guest
- * triangle or line: the early draw before the render mode is set, the filled quad once the switches ask for triangles,
- * and the outline when they ask for lines. The clip bounds, the render switches, the gradient submission and the queue
- * are faked, so the test reads exactly what the game unit hands the renderer. 64 bit hosts only: the 32 bit build keeps
- * the guest commands. */
+/* Verify filled and outlined native menu gradients. */
 #include "TYPES.H"
 #include <stdint.h>
 #include <stdio.h>
@@ -50,12 +46,6 @@ void N64Eng_GetClipBounds(s32 *left, s32 *top, s32 *right, s32 *bottom) {
     *bottom = clip[3];
 }
 
-static int ui_on = 1;
-_Bool UI_ImagesPart(const char *name) {
-    (void)name;
-    return ui_on;
-}
-
 /* What the renderer was handed: each gradient with its corners, and each queued id with its place. */
 typedef struct {
     float left, top, right, bottom, ref_width, ref_height;
@@ -83,7 +73,6 @@ void R_QueueDraw(const void *at, uint64_t id) {
     ++queued_count;
 }
 
-extern int Combine_DrawGradientQuadNative(f32 x, f32 y, f32 w, f32 h, u32 c0, u32 c1, u32 c2, u32 c3);
 extern void Combine_DrawClippedGradientQuad(f32 x, f32 y, f32 w, f32 h, u32 c0, u32 c1, u32 c2, u32 c3);
 
 static int failures;
@@ -124,23 +113,6 @@ int main(void) {
     clip[2] = 283;
     clip[3] = 221;
 
-    /* The early draw: one gradient at the cursor and no guest command. */
-    reset();
-    set_switches(0, 1);
-    check(Combine_DrawGradientQuadNative(10.0f, 20.0f, 30.0f, 40.0f, tl, tr, bl, br) == 1, "the early draw takes the quad");
-    check(g_displayListCursor.gword == ARENA_WORD, "the early draw writes no guest command");
-    check(gradient_count == 1 && gradient_is(0, 10.0f, 20.0f, 40.0f, 60.0f, (const u32[4]){tl, tr, br, bl}),
-          "the early draw keeps each corner's place and colour");
-
-    /* Stale switches refuse the early draw, and so does the switch being off. */
-    set_switches(1, 1);
-    check(Combine_DrawGradientQuadNative(10.0f, 20.0f, 30.0f, 40.0f, tl, tr, bl, br) == 0, "stale switches refuse");
-    set_switches(0, 1);
-    ui_on = 0;
-    check(Combine_DrawGradientQuadNative(10.0f, 20.0f, 30.0f, 40.0f, tl, tr, bl, br) == 0, "the switch off refuses");
-    ui_on = 1;
-
-    /* Once the render mode is set the filled form draws natively. */
     reset();
     set_switches(0, 1);
     Combine_DrawClippedGradientQuad(10.0f, 20.0f, 30.0f, 40.0f, tl, tr, bl, br);
@@ -163,7 +135,6 @@ int main(void) {
      * outline keeps its one pixel lines. */
     reset();
     set_switches(0, 1);
-    check(Combine_DrawGradientQuadNative(142.0f, 109.0f, 0.0f, 5.0f, tl, tr, bl, br) == 1, "an empty quad is done early");
     Combine_DrawClippedGradientQuad(142.0f, 109.0f, 0.0f, 5.0f, tl, tr, bl, br);
     check(g_displayListCursor.gword == ARENA_WORD && gradient_count == 0, "an empty filled quad writes nothing");
     set_switches(0, 0);
@@ -171,11 +142,11 @@ int main(void) {
     check(g_displayListCursor.gword == ARENA_WORD && gradient_count == 4, "an empty outline keeps its four lines");
     check(gradient_is(3, 142.0f, 109.0f, 143.0f, 114.0f, (const u32[4]){tl, tl, bl, bl}), "the empty outline's left line");
 
-    /* A quad wholly outside the clip draws nothing and the early draw still takes it. */
+    /* A quad wholly outside the clip draws nothing. */
     reset();
     set_switches(0, 1);
     clip[2] = 5;
-    check(Combine_DrawGradientQuadNative(10.0f, 20.0f, 30.0f, 40.0f, tl, tr, bl, br) == 1, "a clipped away quad is done");
+    Combine_DrawClippedGradientQuad(10, 20, 30, 40, tl, tr, bl, br);
     check(gradient_count == 0 && queued_count == 0, "a clipped away quad draws nothing");
 
     if (failures)

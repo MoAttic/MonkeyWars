@@ -14,8 +14,7 @@
 
 extern void Onscrn_DrawTextF(void *text, f32 x, f32 y, s32 alpha, s32 centred, s32 shadow, f32 scaleX, f32 scaleY);
 extern void Onscrn_DrawText(void *text, s32 x, s32 y, s32 alpha, s32 centred, s32 shadow, f32 scaleX, f32 scaleY);
-extern void Rect_EmitTextureRect(s32 left, s32 top, s32 right, s32 bottom, f32 u0, f32 v0, f32 u1, f32 v1);
-extern void Rect_EmitTextureRectF(f32 x0, f32 y0, f32 x1, f32 y1, f32 u0, f32 v0, f32 u1, f32 v1);
+#include "MENU/GFX/RECT.H"
 
 static struct {
     Gfx dl_buf[1024];
@@ -317,53 +316,29 @@ static void test_static_arena_intro_stability(void)
     }
 }
 
-/* 4. Frontend menu widget rect emission: static integer rects match Rect_EmitTextureRect identically,
- * while fractional animating rects preserve exact quarter-pixel U10.2 steps. */
 static void test_menu_widget_subpixel_rect(void)
 {
-    TexRect r_int[2], r_flt[2];
-    GUEST_SET(g_displayListCursor, dl_buf);
-    Rect_EmitTextureRect(10, 20, 25, 31, 0.0f, 0.0f, 1.0f, 1.0f);
-    CHECK(collect_texrects(r_int, 2) == 1);
-
-    GUEST_SET(g_displayListCursor, dl_buf);
-    Rect_EmitTextureRectF(10.0f, 20.0f, 26.0f, 32.0f, 0.0f, 0.0f, 1.0f, 1.0f);
-    CHECK(collect_texrects(r_flt, 2) == 1);
-    CHECK(r_int[0].xl == r_flt[0].xl && r_int[0].yl == r_flt[0].yl &&
-          r_int[0].xh == r_flt[0].xh && r_int[0].yh == r_flt[0].yh);
-
     for (int q = 0; q < 4; ++q) {
-        TexRect rq[2];
-        GUEST_SET(g_displayListCursor, dl_buf);
-        Rect_EmitTextureRectF(10.0f + 0.25f * (f32)q, 20.0f + 0.25f * (f32)q,
-                              26.0f + 0.25f * (f32)q, 32.0f + 0.25f * (f32)q,
-                              0.0f, 0.0f, 1.0f, 1.0f);
-        CHECK(collect_texrects(rq, 2) == 1);
-        CHECK(rq[0].xl == 40 + q && rq[0].yl == 80 + q);
-        CHECK(rq[0].xh == 104 + q && rq[0].yh == 128 + q);
+        f32 x = 10 + q * 0.25f, right = x + 16, u = 0, v = 1;
+        CHECK(Rect_ClipAxis(&x, &right, &u, &v, 0, 284));
+        CHECK(x == 10 + q * 0.25f && right - x == 16 && u == 0 && v == 1);
     }
 }
 
-/* 4b. A rect partly left of and above the screen is clipped there, not moved: the visible part starts at the screen
- * edge with the texture coordinate of that point, and the step is the whole rect's. A rect wholly off the screen
- * emits nothing. */
 static void test_rect_clips_negative_edges(void)
 {
-    TexRect r[2];
-    GUEST_SET(g_displayListCursor, dl_buf);
-    /* 16 x 8 pixels over the whole 16 x 16 texture, a quarter of each span off the screen. */
-    Rect_EmitTextureRectF(-4.0f, -2.0f, 12.0f, 6.0f, 0.0f, 0.0f, 1.0f, 1.0f);
-    CHECK(collect_texrects(r, 2) == 1);
-    CHECK(r[0].xl == 0 && r[0].yl == 0 && r[0].xh == 48 && r[0].yh == 24);
-    const Gfx *half1 = dl_buf + 1, *half2 = dl_buf + 2;
-    /* S and T start a quarter into the texture (0.25 * (16 << 10) >> 5 = 128). */
-    CHECK((half1->words.w1 >> 16) == 128u && (half1->words.w1 & 0xFFFFu) == 128u);
-    /* One texel per pixel across (1024 in 5.10) and two down (2048), as for the unclipped rect. */
-    CHECK((half2->words.w1 >> 16) == 1024u && (half2->words.w1 & 0xFFFFu) == 2048u);
-
-    GUEST_SET(g_displayListCursor, dl_buf);
-    Rect_EmitTextureRectF(-20.0f, 4.0f, -4.0f, 12.0f, 0.0f, 0.0f, 1.0f, 1.0f);
-    CHECK(collect_texrects(r, 2) == 0);
+    f32 x = -4, right = 12, u = 0, v = 1;
+    CHECK(Rect_ClipAxis(&x, &right, &u, &v, 0, 284));
+    CHECK(x == 0 && right == 12 && u == 0.25f && v == 1);
+    x = -20;
+    right = -4;
+    CHECK(!Rect_ClipAxis(&x, &right, &u, &v, 0, 284));
+    x = 12;
+    right = -4;
+    u = 0;
+    v = 1;
+    CHECK(Rect_ClipAxis(&x, &right, &u, &v, 0, 284));
+    CHECK(x == 0 && right == 12 && u == 0.75f && v == 0);
 }
 
 extern void Onscrn_DrawFrameRate(s32 rate, f32 screenWidth, f32 screenHeight, s32 alpha);

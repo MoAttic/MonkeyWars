@@ -16,7 +16,7 @@ extern int Graphu64_NextRandom(void);
 #include "FRONTEND/MENU_IMAGE.H"
 #include "FRONTEND/EQUIP_ACTIVATEEQUIPMENTPANEL.H"
 #include "FRONTEND/PLAYER.H"
-#include "gbi.h"
+extern void R_CaptureScissor(unsigned, unsigned, unsigned, unsigned);
 
 /* 800E1FC0.CPP */
 #if defined(VERSION_DE) || defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US_REV1)
@@ -625,12 +625,6 @@ s32 Player_UpdateFourPlayerResults(void) {
     return 0;
 }
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_displayListCursor;
-#else
-#line 483
-extern Gfx *g_displayListCursor;
-#endif
 extern s32 g_hudReferenceViewportWidth;
 extern void Preview_DrawModelPreview(struct ResultsPlayerPanel *);
 extern int Model_GetModelRecordCount(void *);
@@ -665,12 +659,7 @@ s32 Player_DrawFourPlayerResults(void *window, void *item, s32 event) {
 #line 505
             if (g_equipmentAndResultsScreen->panels[i].state == 1 || g_equipmentAndResultsScreen->panels[i].state == 2) {
 #endif
-#if __SIZEOF_POINTER__ > 4
-                gDPSetScissor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_SC_NON_INTERLACE, g_menuPlayerScissorRects[i].left, g_menuPlayerScissorRects[i].top, g_menuPlayerScissorRects[i].right, g_menuPlayerScissorRects[i].bottom);
-#else
-#line 506
-                gDPSetScissor(g_displayListCursor++, G_SC_NON_INTERLACE, g_menuPlayerScissorRects[i].left, g_menuPlayerScissorRects[i].top, g_menuPlayerScissorRects[i].right, g_menuPlayerScissorRects[i].bottom);
-#endif
+                R_CaptureScissor((g_menuPlayerScissorRects[i].left) * 4, (g_menuPlayerScissorRects[i].top) * 4, (g_menuPlayerScissorRects[i].right) * 4, (g_menuPlayerScissorRects[i].bottom) * 4);
 #if __SIZEOF_POINTER__ > 4
                 Preview_DrawModelPreview(&GUEST_GET(g_equipmentAndResultsScreen, struct FourPlayerResultsScreen *)->panels[i]);
 #else
@@ -679,12 +668,7 @@ s32 Player_DrawFourPlayerResults(void *window, void *item, s32 event) {
 #endif
             }
         }
-#if __SIZEOF_POINTER__ > 4
-        gDPSetScissor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_SC_NON_INTERLACE, 0, 0, SCREEN_WD - 1, SCREEN_HT - 1);
-#else
-#line 510
-        gDPSetScissor(g_displayListCursor++, G_SC_NON_INTERLACE, 0, 0, SCREEN_WD - 1, SCREEN_HT - 1);
-#endif
+        R_CaptureScissor((0) * 4, (0) * 4, (SCREEN_WD - 1) * 4, (SCREEN_HT - 1) * 4);
         for (i = 0; i < 4; i++) {
 #if __SIZEOF_POINTER__ > 4
             if (GUEST_GET(g_equipmentAndResultsScreen, struct FourPlayerResultsScreen *)->panels[i].state == 1 && Model_GetModelRecordCount(GUEST_GET(g_equipmentAndResultsScreen, struct FourPlayerResultsScreen *)->badges[i]) != 0) {

@@ -8,7 +8,7 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SELECTIONSCREENSTATE.H"
-#include "gbi.h"
+extern void R_CaptureScissor(unsigned, unsigned, unsigned, unsigned);
 #include "COMMON/GFX.H"
 #include "TYPES.H"
 #include "FRONTEND/WIDGET_FINDWIDGETATPOINT.H"
@@ -22,12 +22,6 @@ extern unsigned int g_menuPlayerScissorRects[16];
 extern s32 g_hudReferenceViewportWidth;
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_displayListCursor;
-#else
-#line 23
-extern Gfx *g_displayListCursor;
-#endif
 
 extern void Preview_DrawModelPreview(void *);
 extern u8 g_profileCharacterUnlockCounts[][0x190];
@@ -194,12 +188,7 @@ s32 Menu_RenderPlayerCharacterPreviews(void *unusedObject, void *unusedContext, 
 #line 168
                 if (g_characterSelectionMenu->players[i].kind != -1) {
 #endif
-#if __SIZEOF_POINTER__ > 4
-                    gDPSetScissor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_SC_NON_INTERLACE, g_menuPlayerScissorRects[i].first, g_menuPlayerScissorRects[i].second, g_menuPlayerScissorRects[i].third, g_menuPlayerScissorRects[i].fourth);
-#else
-#line 169
-                    gDPSetScissor(g_displayListCursor++, G_SC_NON_INTERLACE, g_menuPlayerScissorRects[i].first, g_menuPlayerScissorRects[i].second, g_menuPlayerScissorRects[i].third, g_menuPlayerScissorRects[i].fourth);
-#endif
+                    R_CaptureScissor((g_menuPlayerScissorRects[i].first) * 4, (g_menuPlayerScissorRects[i].second) * 4, (g_menuPlayerScissorRects[i].third) * 4, (g_menuPlayerScissorRects[i].fourth) * 4);
 #if __SIZEOF_POINTER__ > 4
                     if (GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->players[i].tintFramesLeft > 0) {
 #else
@@ -235,12 +224,7 @@ s32 Menu_RenderPlayerCharacterPreviews(void *unusedObject, void *unusedContext, 
             }
         }
         g_menuModelFillEnabled = 0;
-#if __SIZEOF_POINTER__ > 4
-        gDPSetScissor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_SC_NON_INTERLACE, 0, 0, SCREEN_WD - 1, SCREEN_HT - 1);
-#else
-#line 190
-        gDPSetScissor(g_displayListCursor++, G_SC_NON_INTERLACE, 0, 0, SCREEN_WD - 1, SCREEN_HT - 1);
-#endif
+        R_CaptureScissor((0) * 4, (0) * 4, (SCREEN_WD - 1) * 4, (SCREEN_HT - 1) * 4);
         g_menuModelFillColor[0] = 255.0f;
         g_menuModelFillColor[1] = 255.0f;
         g_menuModelFillColor[2] = 255.0f;

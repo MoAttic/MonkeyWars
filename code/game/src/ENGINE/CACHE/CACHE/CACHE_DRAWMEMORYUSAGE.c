@@ -207,22 +207,21 @@ ResourceLoadRequest *Cache_FinalizeResourceLoad(s32 unused, ResourceLoadRequest 
     return 0;
 }
 
-#include "gbi.h"
+#include "renderer/r_queue.h"
 #include "UTIL/HEAP.H"
 #include "SCENE/RESOURCE_BINDING_AND_FADE_VIEWS.H"
 
 
-#if __SIZEOF_POINTER__ > 4
 extern N64cGuestPtr g_displayListCursor;
-#else
-#line 199
-extern Gfx *g_displayListCursor;
-#endif
 extern unsigned char g_resourceCacheFrameStamp[];
 #define g_resourceCacheFrameStamp STORAGE_VIEW(g_resourceCacheFrameStamp, struct MemoryUsageStats)
 extern Manager g_resourceRequestManager;
-extern void Geometry_SetCombineMode(u32);
-extern s32 Geometry_SetModePreset(s32);
+static void Cache_DrawBar(s32 left, s32 top, s32 right, s32 bottom, u8 r, u8 g, u8 b) {
+    if (top < 0) top = 0;
+    if (left < 0) left = 0;
+    if (right > left && bottom > top)
+        R_QueueFill(GUEST_GET(g_displayListCursor, const void *), r, g, b, 255, left, top, right, bottom);
+}
 
 /* The main heap (its other users declare g_runtimeHeap as a plain byte); its block list is read through this view. */
 static inline struct Heap *mainHeap(void) {
@@ -271,46 +270,7 @@ void Cache_DrawMemoryUsage(s32 unused, s32 left, s32 top, s32 right, s32 bottom)
     s32 b;
     u32 base;
 
-#if __SIZEOF_POINTER__ > 4
-    gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 258
-    gDPPipeSync(g_displayListCursor++);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPSetCycleType(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_CYC_1CYCLE);
-#else
-#line 259
-    gDPSetCycleType(g_displayListCursor++, G_CYC_1CYCLE);
-#endif
-    Geometry_SetCombineMode(25);
-    Geometry_SetModePreset(21);
-#if __SIZEOF_POINTER__ > 4
-    gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, 0xA0, 0xA0, 0xA0, 0x00);
-#else
-#line 262
-    gDPSetPrimColor(g_displayListCursor++, 0, 0, 0xA0, 0xA0, 0xA0, 0x00);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), left - 1, top - 1, right + 1, bottom + 1);
-#else
-#line 263
-    gDPFillRectangle(g_displayListCursor++, left - 1, top - 1, right + 1, bottom + 1);
-#endif
-    Geometry_SetModePreset(27);
-#if __SIZEOF_POINTER__ > 4
-    gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, 0xA0, 0xA0, 0xA0, 0xFF);
-#else
-#line 265
-    gDPSetPrimColor(g_displayListCursor++, 0, 0, 0xA0, 0xA0, 0xA0, 0xFF);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), left, top, right, bottom);
-#else
-#line 266
-    gDPFillRectangle(g_displayListCursor++, left, top, right, bottom);
-#endif
-
+    Cache_DrawBar(left, top, right, bottom, 160, 160, 160);
     lock();
 
     base = 0x80000000;
@@ -339,24 +299,13 @@ void Cache_DrawMemoryUsage(s32 unused, s32 left, s32 top, s32 right, s32 bottom)
     }
 
 #if __SIZEOF_POINTER__ > 4
-    gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, 0x64, 0x64, 0x00, 0xFF);
-#else
-#line 190
-    gDPSetPrimColor(g_displayListCursor++, 0, 0, 0x64, 0x64, 0x00, 0xFF);
-#endif
-#if __SIZEOF_POINTER__ > 4
     hi = bottom - ((u32)((((u32)GUEST_GET_WORD(mainHeap()->first)) - base) * (bottom - top)) / total) - 1;
 #else
 #line 191
     hi = bottom - ((u32)(((u32)mainHeap()->first - base) * (bottom - top)) / total) - 1;
 #endif
 #line 192
-#if __SIZEOF_POINTER__ > 4
-    gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), left, hi, right, bottom + 1);
-#else
-#line 192
-    gDPFillRectangle(g_displayListCursor++, left, hi, right, bottom + 1);
-#endif
+    Cache_DrawBar(left, hi, right, bottom + 1, 100, 100, 0);
 
     for (pass = 0; pass < 2; pass++) {
 #if __SIZEOF_POINTER__ > 4
@@ -380,64 +329,16 @@ void Cache_DrawMemoryUsage(s32 unused, s32 left, s32 top, s32 right, s32 bottom)
             else if (node->flags & 0x600) { r = 0; g = 0; b = 255; }
             else { r = 0; g = 255; b = 0; }
 
-#if __SIZEOF_POINTER__ > 4
-            gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, r, g, b, 0xFF);
-#else
-#line 210
-            gDPSetPrimColor(g_displayListCursor++, 0, 0, r, g, b, 0xFF);
-#endif
             hi = bottom - ((u32)(((node->start + node->end) - base) * (bottom - top)) / total) - 1;
             lo = bottom - ((u32)(((node->start - base) - 32) * (bottom - top)) / total) - 1;
-            if (hi < lo) {
-#if __SIZEOF_POINTER__ > 4
-                gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), left, hi, right, lo);
-#else
-#line 214
-                gDPFillRectangle(g_displayListCursor++, left, hi, right, lo);
-#endif
-            }
-#if __SIZEOF_POINTER__ > 4
-            gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, DARKEN(r), DARKEN(g), DARKEN(b), 0xFF);
-#else
-#line 216
-            gDPSetPrimColor(g_displayListCursor++, 0, 0, DARKEN(r), DARKEN(g), DARKEN(b), 0xFF);
-#endif
-#if __SIZEOF_POINTER__ > 4
-            gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), left, lo - 1, right, lo);
-#else
-#line 217
-            gDPFillRectangle(g_displayListCursor++, left, lo - 1, right, lo);
-#endif
+            Cache_DrawBar(left, hi, right, lo, r, g, b);
+            Cache_DrawBar(left, lo - 1, right, lo, DARKEN(r), DARKEN(g), DARKEN(b));
 
             if (!(node->flags & 0x702)) {
                 r = g = b = 0xFF;
                 if ((u32)(g_resourceCacheFrameStamp.value - node->stamp) >= 5U) {
-#if __SIZEOF_POINTER__ > 4
-                gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, r, g, b, 255);
-#else
-#line 222
-                gDPSetPrimColor(g_displayListCursor++, 0, 0, r, g, b, 255);
-#endif
-                if (hi < lo) {
-#if __SIZEOF_POINTER__ > 4
-                    gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), left + 8, hi, right, lo);
-#else
-#line 224
-                    gDPFillRectangle(g_displayListCursor++, left + 8, hi, right, lo);
-#endif
-                }
-#if __SIZEOF_POINTER__ > 4
-                gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, BRIGHTEN(r), BRIGHTEN(g), BRIGHTEN(b), 255);
-#else
-#line 226
-                gDPSetPrimColor(g_displayListCursor++, 0, 0, BRIGHTEN(r), BRIGHTEN(g), BRIGHTEN(b), 255);
-#endif
-#if __SIZEOF_POINTER__ > 4
-                gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), left + 8, lo - 1, right, lo);
-#else
-#line 227
-                gDPFillRectangle(g_displayListCursor++, left + 8, lo - 1, right, lo);
-#endif
+                    Cache_DrawBar(left + 8, hi, right, lo, r, g, b);
+                    Cache_DrawBar(left + 8, lo - 1, right, lo, BRIGHTEN(r), BRIGHTEN(g), BRIGHTEN(b));
                 }
             }
         }

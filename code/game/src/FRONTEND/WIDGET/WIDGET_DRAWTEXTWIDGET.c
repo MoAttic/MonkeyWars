@@ -24,12 +24,11 @@
 #include "ui/textmeasure.h"
 #include "ui/ui_pointer.h"
 #include "COMMON/DISPLAY.H"
-#include "COMMON/GFX.H"
 #if __SIZEOF_POINTER__ > 4
 extern N64cGuestPtr g_displayListCursor;
 #else
 #line 26
-extern Gfx *g_displayListCursor;
+extern const void *g_displayListCursor;
 #endif
 extern int UI_MenuPauseRoot(void);
 extern int UI_TitleRockBackdrop(void);
@@ -536,9 +535,9 @@ void Widget_FlushTextBatches(void) {
         last = page;
     }
 #if __SIZEOF_POINTER__ > 4
-    Gfx *fontBatchStart = GUEST_GET(g_displayListCursor, Gfx *);
+    const void *fontBatchStart = GUEST_GET(g_displayListCursor, const void *);
 #else
-    Gfx *fontBatchStart = g_displayListCursor;
+    const void *fontBatchStart = g_displayListCursor;
 #endif
     for (current = first; current <= last; current++) {
         loaded = 0;
@@ -573,10 +572,10 @@ void Widget_FlushTextBatches(void) {
                     unsigned slideTag;
                     s32 slideActive;
 #if __SIZEOF_POINTER__ > 4
-                    Gfx *firstCommand = GUEST_GET(g_displayListCursor, Gfx *);
+                    const void *firstCommand = GUEST_GET(g_displayListCursor, const void *);
 #else
 #line 186
-                    Gfx *firstCommand = g_displayListCursor;
+                    const void *firstCommand = g_displayListCursor;
 #endif
                     slideActive = pakSlideBeginDraw((MwuiPakPart)textPart[i], sprite->x, sprite->x + sprite->width,
                                                     &slideClip, &slideBias, &slideTag);
@@ -586,7 +585,7 @@ void Widget_FlushTextBatches(void) {
                         Widget_RestoreClipBounds(&slideClip);
                     }
 #if __SIZEOF_POINTER__ > 4
-                    R_MarkMenuItem(firstCommand, GUEST_GET(g_displayListCursor, Gfx *), textOwner[i],
+                    R_MarkMenuItem(firstCommand, GUEST_GET(g_displayListCursor, const void *), textOwner[i],
                                        2u + sprite->glyph, slideTag);
 #else
 #line 190
@@ -607,7 +606,7 @@ void Widget_FlushTextBatches(void) {
 #if __SIZEOF_POINTER__ > 4
     if (GUEST_GET_WORD(g_currentTaskFrame)) {
         R_MarkMenuFontRange(GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, const void *),
-                                 fontBatchStart, GUEST_GET(g_displayListCursor, Gfx *));
+                                 fontBatchStart, GUEST_GET(g_displayListCursor, const void *));
     }
 #else
     if (g_currentTaskFrame) {
@@ -652,7 +651,7 @@ static void Widget_DrawSteelCap(f32 x, f32 y, f32 w, f32 h, const SteelCap *cap,
     u8 capPixels[2048 * 2];
     int capW, capH, capStride, texels;
     f32 fitW = Widget_SteelCapFitWidth(cap, h);
-    Gfx *firstCommand;
+    const void *firstCommand;
     s32 format = Widget_PromptCapFormat();
 
     if (format < 0 || w <= 0.0f || h <= 0.0f || alpha == 0) return;
@@ -682,13 +681,13 @@ static void Widget_DrawSteelCap(f32 x, f32 y, f32 w, f32 h, const SteelCap *cap,
         f32 slideBias;
         unsigned slideTag;
         s32 slideActive;
-        firstCommand = GUEST_GET(g_displayListCursor, Gfx *);
+        firstCommand = GUEST_GET(g_displayListCursor, const void *);
         slideActive = pakSlideBeginDraw(pakPartOfWidget(owner), x, x + fitW, &slideClip, &slideBias, &slideTag);
         Rect_DrawRect(x + slideBias, y, 0.0f, fitW, h, ((u32)alpha << 24) | 0xFFFFFF);
         if (slideActive) {
             Widget_RestoreClipBounds(&slideClip);
         }
-        R_MarkMenuItem(firstCommand, GUEST_GET(g_displayListCursor, Gfx *), drawingSelection ? 0 : owner, 1,
+        R_MarkMenuItem(firstCommand, GUEST_GET(g_displayListCursor, const void *), drawingSelection ? 0 : owner, 1,
                            slideTag);
     }
 }
@@ -714,7 +713,7 @@ static void Widget_DrawBindFocusBrackets(const struct CacheResourceBlockView *ar
     const s32 pulse = UI_BindBracketAlpha(N64Eng_GetTimeSeconds());
     const u32 alpha = (u32)(pulse * (s32)args->alpha / 255);
     const s32 color = (s32)(((u32)alpha << 24) | BIND_BRACKET_GOLD);
-    Gfx *firstCommand;
+    const void *firstCommand;
     s32 corner;
 
     if (alpha == 0 || width <= 2.0f * sx || height <= 2.0f * sy) return;
@@ -726,7 +725,7 @@ static void Widget_DrawBindFocusBrackets(const struct CacheResourceBlockView *ar
         g_frontendRenderStateInitialized = 1;
     }
     Combine_BindImageTexture(0);
-    firstCommand = GUEST_GET(g_displayListCursor, Gfx *);
+    firstCommand = GUEST_GET(g_displayListCursor, const void *);
     for (corner = 0; corner < 4; corner++) {
         const f32 x = (corner & 1) ? left + width - armW : left;
         const f32 y = (corner & 2) ? top + height - sy : top;
@@ -735,7 +734,7 @@ static void Widget_DrawBindFocusBrackets(const struct CacheResourceBlockView *ar
         Rect_DrawGradientRectangle(x, y, 0, armW, sy, color, color, color, color);
         Rect_DrawGradientRectangle(stemX, stemY, 0, sx, armH, color, color, color, color);
     }
-    R_MarkMenuItem(firstCommand, GUEST_GET(g_displayListCursor, Gfx *), drawingSelection ? 0 : owner, 1,
+    R_MarkMenuItem(firstCommand, GUEST_GET(g_displayListCursor, const void *), drawingSelection ? 0 : owner, 1,
                        pakPartOfWidget(owner));
 }
 
@@ -945,13 +944,13 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
         UI_TitleRockBackdrop()) {
         s32 rockTexture = Node_GetImageTexture(R_MENU_ART_ROCK_IMAGE, 1);
         if (rockTexture) {
-            Gfx *rockCommand;
+            const void *rockCommand;
             /* The rock with its inset baked in is one backdrop: the span tells the native list to place it through one
                aspect cover of the menu rows 18 to 201. It is written before the rock's first command is taken, so the
                art record that replaces the rock's commands does not cover it. */
             R_SPAN(R_MARK_BACKDROP_BEGIN, 18u | 201u << 12);
 #if __SIZEOF_POINTER__ > 4
-            rockCommand = GUEST_GET(g_displayListCursor, Gfx *);
+            rockCommand = GUEST_GET(g_displayListCursor, const void *);
 #else
             rockCommand = g_displayListCursor;
 #endif
@@ -960,7 +959,7 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
             Rect_DrawRect(0.0f, 18.0f, 0.0f, 284.0f, 183.0f, 0xFFFFFFFFu);
             widgetBakeRockInset(0);
 #if __SIZEOF_POINTER__ > 4
-            R_MarkMenuArt(rockCommand, GUEST_GET(g_displayListCursor, Gfx *), R_MENU_ART_ROCK_IMAGE, 18, 201, 0,
+            R_MarkMenuArt(rockCommand, GUEST_GET(g_displayListCursor, const void *), R_MENU_ART_ROCK_IMAGE, 18, 201, 0,
                               284, (int)(u8)args.alpha);
 #else
             R_MarkMenuArt(rockCommand, g_displayListCursor, R_MENU_ART_ROCK_IMAGE, 18, 201, 0, 284,
@@ -976,15 +975,15 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
         unsigned slideTag;
         s32 slideActive;
 #if __SIZEOF_POINTER__ > 4
-        Gfx *artFirstCommand = GUEST_GET(g_displayListCursor, Gfx *);
-        Gfx *firstCommand;
+        const void *artFirstCommand = GUEST_GET(g_displayListCursor, const void *);
+        const void *firstCommand;
 #else
-        Gfx *artFirstCommand = g_displayListCursor;
-        Gfx *firstCommand;
+        const void *artFirstCommand = g_displayListCursor;
+        const void *firstCommand;
 #endif
         Combine_BindImageTexture(GUEST_PTR(texture, void *));
 #if __SIZEOF_POINTER__ > 4
-        firstCommand = GUEST_GET(g_displayListCursor, Gfx *);
+        firstCommand = GUEST_GET(g_displayListCursor, const void *);
 #else
 #line 235
         firstCommand = g_displayListCursor;
@@ -1001,9 +1000,9 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
             Widget_RestoreClipBounds(&slideClip);
         }
 #if __SIZEOF_POINTER__ > 4
-        R_MarkMenuItem(firstCommand, GUEST_GET(g_displayListCursor, Gfx *), drawingSelection ? 0 : widget, 0,
+        R_MarkMenuItem(firstCommand, GUEST_GET(g_displayListCursor, const void *), drawingSelection ? 0 : widget, 0,
                            slideTag);
-        R_MarkMenuArt(artFirstCommand, GUEST_GET(g_displayListCursor, Gfx *), widget->image, area.third,
+        R_MarkMenuArt(artFirstCommand, GUEST_GET(g_displayListCursor, const void *), widget->image, area.third,
                           area.fourth + 1, area.first, area.second + 1, (int)(u8)args.alpha);
 #else
 #line 239
@@ -1093,10 +1092,10 @@ void Widget_DrawGradientWidget(WidgetLayout *widget, sm_dldc args) {
         unsigned slideTag;
         s32 slideActive;
 #if __SIZEOF_POINTER__ > 4
-        Gfx *firstCommand = GUEST_GET(g_displayListCursor, Gfx *);
+        const void *firstCommand = GUEST_GET(g_displayListCursor, const void *);
 #else
 #line 280
-        Gfx *firstCommand = g_displayListCursor;
+        const void *firstCommand = g_displayListCursor;
 #endif
         slideActive = pakSlideBeginDraw(pakPartOfWidget(widget), (f32)area.first, (f32)(area.second + 1), &slideClip,
                                         &slideBias, &slideTag);
@@ -1113,7 +1112,7 @@ void Widget_DrawGradientWidget(WidgetLayout *widget, sm_dldc args) {
 #if __SIZEOF_POINTER__ > 4
             if (GUEST_GET_WORD(g_currentTaskFrame)) {
                 R_MarkFullWideRange(GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, const void *),
-                                         firstCommand, GUEST_GET(g_displayListCursor, Gfx *));
+                                         firstCommand, GUEST_GET(g_displayListCursor, const void *));
             }
 #else
             if (g_currentTaskFrame) {
@@ -1123,7 +1122,7 @@ void Widget_DrawGradientWidget(WidgetLayout *widget, sm_dldc args) {
 #endif
         }
 #if __SIZEOF_POINTER__ > 4
-        R_MarkMenuItem(firstCommand, GUEST_GET(g_displayListCursor, Gfx *), drawingSelection ? 0 : widget, 1,
+        R_MarkMenuItem(firstCommand, GUEST_GET(g_displayListCursor, const void *), drawingSelection ? 0 : widget, 1,
                            slideTag);
 #else
 #line 288
@@ -1138,16 +1137,16 @@ void Widget_DrawGradientWidget(WidgetLayout *widget, sm_dldc args) {
         const u32 backingTop = ((u32)(args.alpha * PAUSE_PANEL_BACKING_TOP_ALPHA / 255) << 24);
         const u32 backingBottom = ((u32)(args.alpha * PAUSE_PANEL_BACKING_BOTTOM_ALPHA / 255) << 24);
 #if __SIZEOF_POINTER__ > 4
-        Gfx *backingCommand = GUEST_GET(g_displayListCursor, Gfx *);
+        const void *backingCommand = GUEST_GET(g_displayListCursor, const void *);
 #else
-        Gfx *backingCommand = g_displayListCursor;
+        const void *backingCommand = g_displayListCursor;
 #endif
         Rect_DrawGradientRectangle(panelArea.first, panelArea.third, 0.0f,
                                    panelArea.second - panelArea.first + 1,
                                    panelArea.fourth - panelArea.third + 1,
                                    backingTop, backingTop, backingBottom, backingBottom);
 #if __SIZEOF_POINTER__ > 4
-        R_MarkMenuItem(backingCommand, GUEST_GET(g_displayListCursor, Gfx *), widget, 1,
+        R_MarkMenuItem(backingCommand, GUEST_GET(g_displayListCursor, const void *), widget, 1,
                            pakPartOfWidget(widget));
 #else
         R_MarkMenuItem(backingCommand, g_displayListCursor, widget, 1, 0);
@@ -1567,7 +1566,7 @@ static void drawPanelShadow(DraftWidget *widget, const struct CacheResourceBlock
     f32 bottom = (f32)(area->fourth + 1);
     s32 count;
     s32 i;
-    Gfx *firstCommand;
+    const void *firstCommand;
 
     if (box != 0 && !panel_shadow_shown(&left, &top, &right, &bottom, (f32)box->first, (f32)box->third,
                                              (f32)box->second, (f32)box->fourth)) {
@@ -1596,7 +1595,7 @@ static void drawPanelShadow(DraftWidget *widget, const struct CacheResourceBlock
     }
     Combine_BindImageTexture(0);
 #if __SIZEOF_POINTER__ > 4
-    firstCommand = GUEST_GET(g_displayListCursor, Gfx *);
+    firstCommand = GUEST_GET(g_displayListCursor, const void *);
 #else
     firstCommand = g_displayListCursor;
 #endif
@@ -1607,7 +1606,7 @@ static void drawPanelShadow(DraftWidget *widget, const struct CacheResourceBlock
                                    (s32)((u32)cell->alpha[3] << 24));
     }
 #if __SIZEOF_POINTER__ > 4
-    R_MarkMenuItem(firstCommand, GUEST_GET(g_displayListCursor, Gfx *), widget, 1, pakPartOfWidget(widget));
+    R_MarkMenuItem(firstCommand, GUEST_GET(g_displayListCursor, const void *), widget, 1, pakPartOfWidget(widget));
 #else
     R_MarkMenuItem(firstCommand, g_displayListCursor, widget, 1, pakPartOfWidget(widget));
 #endif
@@ -1625,7 +1624,7 @@ static void drawPanelFrame(DraftWidget *widget, const struct CacheResourceBlockV
     f32 bottom = (f32)(area->fourth + 1);
     s32 count;
     s32 i;
-    Gfx *firstCommand;
+    const void *firstCommand;
 
     if (box != 0 && !panel_shadow_shown(&left, &top, &right, &bottom, (f32)box->first, (f32)box->third,
                                              (f32)box->second, (f32)box->fourth)) {
@@ -1644,7 +1643,7 @@ static void drawPanelFrame(DraftWidget *widget, const struct CacheResourceBlockV
     }
     Combine_BindImageTexture(0);
 #if __SIZEOF_POINTER__ > 4
-    firstCommand = GUEST_GET(g_displayListCursor, Gfx *);
+    firstCommand = GUEST_GET(g_displayListCursor, const void *);
 #else
     firstCommand = g_displayListCursor;
 #endif
@@ -1653,7 +1652,7 @@ static void drawPanelFrame(DraftWidget *widget, const struct CacheResourceBlockV
                                    (s32)cells[i].argb[1], (s32)cells[i].argb[2], (s32)cells[i].argb[3]);
     }
 #if __SIZEOF_POINTER__ > 4
-    R_MarkMenuItem(firstCommand, GUEST_GET(g_displayListCursor, Gfx *), widget, 1, pakPartOfWidget(widget));
+    R_MarkMenuItem(firstCommand, GUEST_GET(g_displayListCursor, const void *), widget, 1, pakPartOfWidget(widget));
 #else
     R_MarkMenuItem(firstCommand, g_displayListCursor, widget, 1, pakPartOfWidget(widget));
 #endif

@@ -65,16 +65,10 @@ s32 Menu_PositionSelectionMenuModel(void) {
     return 0;
 }
 
-#include "gbi.h"
+extern void R_CaptureScissor(unsigned, unsigned, unsigned, unsigned);
 #include "COMMON/VIDEO_DIMENSIONS.H"
 extern int Model_GetModelRecordCount(void *);
 extern void Preview_DrawMenuModelItem(struct RecordFrontendSetPreviewModel *record);
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_displayListCursor;
-#else
-#line 57
-extern Gfx *g_displayListCursor;
-#endif
 extern s32 g_hudReferenceViewportWidth;
 extern s32 Menu_IsDispatchingTopScreen(void);
 /* Draw callback of the menu block:on draw event 1 in state 3 it clears the fill mode g_menuModelFillEnabled, sets the fill
@@ -92,12 +86,7 @@ s32 Menu_DrawMenuBlockModel(void *window, void *item, s32 event) {
         g_menuModelFillColor[1] = 255.0f;
         g_menuModelFillColor[2] = 255.0f;
         g_menuModelFillColor[3] = 255.0f;
-#if __SIZEOF_POINTER__ > 4
-        gDPSetScissor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_SC_NON_INTERLACE, 0, 0, SCREEN_WD - 1, SCREEN_HT - 1);
-#else
-#line 69
-        gDPSetScissor(g_displayListCursor++, G_SC_NON_INTERLACE, 0, 0, SCREEN_WD - 1, SCREEN_HT - 1);
-#endif
+        R_CaptureScissor((0) * 4, (0) * 4, (SCREEN_WD - 1) * 4, (SCREEN_HT - 1) * 4);
 #if __SIZEOF_POINTER__ > 4
         if (Model_GetModelRecordCount(&GUEST_GET(g_profileStatisticsScreen, SlotSelectionMenuBlock *)->record) != 0) {
 #else

@@ -2,8 +2,7 @@
 #include "COMMON/TEXTURE.H"
 #include "TYPES.H"
 #include "COMMON/SHAREDPLAYER.H"
-#include "COMMON/GFX.H"
-#include "gbi.h"
+#include <stdlib.h>
 #include "COMMON/ARGB_COLOR.H"
 #include "abi.h"
 #include "COMMON/TRIPLE.H"
@@ -18,46 +17,10 @@
 #include "renderer/r_queue.h"
 #endif
 
-#if __SIZEOF_POINTER__ > 4
 extern N64cGuestPtr g_displayListCursor;
-#else
-#line 16
-extern Gfx *g_displayListCursor;
-#endif
 extern unsigned char g_combineRenderSwitches[];
 #define g_combineRenderSwitches STORAGE_VIEW(g_combineRenderSwitches, Triple)
 extern void N64Eng_GetClipBounds(s32 *, s32 *, s32 *, s32 *);
-
-/* Clips a screen rectangle to the viewport N64Eng_GetClipBounds reports, interpolating the four corner
-   colours along each clipped edge, then writes the corners into vertices 0-3 with gSPModifyVertex
-   (screen position, colour rotated to RGBA, texture coordinates 0) and draws them as an outline of
-   four lines, or as two triangles when g_combineRenderSwitches.y is set. */
-/* Sets vertex index's screen position, colour and texture coordinates. */
-static inline void put_vertex(s32 index, s32 x, s32 y, u32 color) {
-    Gfx *g;
-
-#if __SIZEOF_POINTER__ > 4
-    g = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 28
-    g = g_displayListCursor++;
-#endif
-    gSPModifyVertex(g, index, G_MWO_POINT_XYSCREEN, (x << 18) | ((y & 0xFFFF) << 2));
-#if __SIZEOF_POINTER__ > 4
-    g = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 30
-    g = g_displayListCursor++;
-#endif
-    gSPModifyVertex(g, index, G_MWO_POINT_RGBA, (color << 8) | (color >> 24));
-#if __SIZEOF_POINTER__ > 4
-    g = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 32
-    g = g_displayListCursor++;
-#endif
-    gSPModifyVertex(g, index, G_MWO_POINT_ST, 0);
-}
 
 /* The quad after the clip rectangle has cut it: its edges (right and bottom are one past the last pixel) and the colour
    of each corner (top left, top right, bottom left, bottom right). */
@@ -155,8 +118,6 @@ static int gradient_clip(f32 x, f32 y, f32 w, f32 h, u32 col0, u32 col1, u32 col
     return 1;
 }
 
-#if __SIZEOF_POINTER__ > 4
-extern _Bool UI_ImagesPart(const char *name);
 extern uint64_t R_RenderSubmitGradient(float left, float top, float right, float bottom,
                                                    const uint8_t rgba[4][4], float ref_width, float ref_height);
 
@@ -179,7 +140,7 @@ static int gradient_submit(f32 left, f32 top, f32 right, f32 bottom, u32 tl, u32
     if (id == 0) {
         return 0;
     }
-    R_QueueDraw(GUEST_GET(g_displayListCursor, Gfx *), id);
+    R_QueueDraw(GUEST_GET(g_displayListCursor, const void *), id);
     return 1;
 }
 
@@ -208,232 +169,12 @@ static int gradient_outline(const GradientRect *g) {
            gradient_submit(g->x, last_y, right, bottom, g->col[2], g->col[3], g->col[3], g->col[2]) &&
            gradient_submit(g->x, g->y, g->x + 1.0f, bottom, g->col[0], g->col[0], g->col[2], g->col[2]);
 }
-#endif
-
 void Combine_DrawClippedGradientQuad(f32 x, f32 y, f32 w, f32 h, u32 col0, u32 col1, u32 col2, u32 col3) {
     GradientRect g;
 
     if (!gradient_clip(x, y, w, h, col0, col1, col2, col3, &g)) {
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    /* The render switches are set by now, so the quad draws natively in the form they ask for. */
-    if (g_combineRenderSwitches.y != 0 ? gradient_quad(&g) : gradient_outline(&g)) {
-        return;
-    }
-#endif
-    put_vertex(0, g.x, g.y, g.col[0]);
-    put_vertex(1, g.x, g.bottom, g.col[2]);
-    put_vertex(2, g.right, g.bottom, g.col[3]);
-    put_vertex(3, g.right, g.y, g.col[1]);
-    if (g_combineRenderSwitches.y == 0) {
-#if __SIZEOF_POINTER__ > 4
-        gSPLine3D(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 1, 0);
-#else
-#line 114
-        gSPLine3D(g_displayListCursor++, 0, 1, 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        gSPLine3D(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 1, 2, 0);
-#else
-#line 115
-        gSPLine3D(g_displayListCursor++, 1, 2, 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        gSPLine3D(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 2, 3, 0);
-#else
-#line 116
-        gSPLine3D(g_displayListCursor++, 2, 3, 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        gSPLine3D(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 3, 0, 0);
-#else
-#line 117
-        gSPLine3D(g_displayListCursor++, 3, 0, 0);
-#endif
-    } else {
-#if __SIZEOF_POINTER__ > 4
-        gSP2Triangles(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 1, 2, 0, 2, 3, 0, 0);
-#else
-#line 119
-        gSP2Triangles(g_displayListCursor++, 0, 1, 2, 0, 2, 3, 0, 0);
-#endif
-    }
-}
-
-#if __SIZEOF_POINTER__ > 4
-/* Draws the gradient quad natively before the caller sets its render state, so the caller writes none of the guest's
-   commands that set the render mode, the combiner, the matrix and the four vertices. Returns 1 when the quad is drawn (or
-   has nothing left inside the clip rectangle or no area), and 0 when the caller must go on: the switch is off, or the
-   render switches ask for the outline or the first switch is set. The caller then sets the render mode and
-   Combine_DrawClippedGradientQuad draws the quad natively in the form the switches ask for. */
-int Combine_DrawGradientQuadNative(f32 x, f32 y, f32 w, f32 h, u32 col0, u32 col1, u32 col2, u32 col3) {
-    GradientRect g;
-
-    if (!UI_ImagesPart("gradient") || g_combineRenderSwitches.y == 0 ||
-        g_combineRenderSwitches.x != 0) {
-        return 0;
-    }
-    if (!gradient_clip(x, y, w, h, col0, col1, col2, col3, &g)) {
-        return 1;
-    }
-    return gradient_quad(&g);
-}
-#endif
-
-/* Switches the graphics combiner and emits a pipeline sync once per frame. */
-extern int g_combineCachedCombineMode;
-#if __SIZEOF_POINTER__ > 4
-static inline void sync(void){g_combinePipelineSyncPending=1;gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));}
-#else
-#line 125
-static inline void sync(void){g_combinePipelineSyncPending=1;gDPPipeSync(g_displayListCursor++);}
-#endif
-
-void Combine_SetCombineMode(int mode){
- if(mode!=g_combineCachedCombineMode){
- g_combineCachedCombineMode=mode;
- if(!g_combinePipelineSyncPending)sync();
-#if __SIZEOF_POINTER__ > 4
- gDPSetCycleType(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_CYC_1CYCLE);
-#else
-#line 131
- gDPSetCycleType(g_displayListCursor++, G_CYC_1CYCLE);
-#endif
- switch(mode){
-#if __SIZEOF_POINTER__ > 4
- case 1: if(g_primitiveRenderFlagSelect3000){gDPSetCombineLERP(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), TEXEL0, 0, ENVIRONMENT, 0, PRIMITIVE, ENVIRONMENT, TEXEL0, ENVIRONMENT, TEXEL0, 0, ENVIRONMENT, 0, PRIMITIVE, ENVIRONMENT, TEXEL0, ENVIRONMENT);}else{gDPSetCombineLERP(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), TEXEL0, 0, ENVIRONMENT, 0, 0, 0, 0, 1, TEXEL0, 0, ENVIRONMENT, 0, 0, 0, 0, 1);}break;
-#else
-#line 133
- case 1: if(g_primitiveRenderFlagSelect3000){gDPSetCombineLERP(g_displayListCursor++, TEXEL0, 0, ENVIRONMENT, 0, PRIMITIVE, ENVIRONMENT, TEXEL0, ENVIRONMENT, TEXEL0, 0, ENVIRONMENT, 0, PRIMITIVE, ENVIRONMENT, TEXEL0, ENVIRONMENT);}else{gDPSetCombineLERP(g_displayListCursor++, TEXEL0, 0, ENVIRONMENT, 0, 0, 0, 0, 1, TEXEL0, 0, ENVIRONMENT, 0, 0, 0, 0, 1);}break;
-#endif
-#if __SIZEOF_POINTER__ > 4
- case 2: if(g_primitiveRenderFlagSelect3000){gDPSetCombineLERP(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), TEXEL0, 0, ENVIRONMENT, 0, 0, 0, 0, PRIMITIVE, TEXEL0, 0, ENVIRONMENT, 0, 0, 0, 0, PRIMITIVE);}else{gDPSetCombineLERP(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), TEXEL0, 0, ENVIRONMENT, 0, 0, 0, 0, 1, TEXEL0, 0, ENVIRONMENT, 0, 0, 0, 0, 1);}break;
-#else
-#line 134
- case 2: if(g_primitiveRenderFlagSelect3000){gDPSetCombineLERP(g_displayListCursor++, TEXEL0, 0, ENVIRONMENT, 0, 0, 0, 0, PRIMITIVE, TEXEL0, 0, ENVIRONMENT, 0, 0, 0, 0, PRIMITIVE);}else{gDPSetCombineLERP(g_displayListCursor++, TEXEL0, 0, ENVIRONMENT, 0, 0, 0, 0, 1, TEXEL0, 0, ENVIRONMENT, 0, 0, 0, 0, 1);}break;
-#endif
-#if __SIZEOF_POINTER__ > 4
- case 3: gDPSetCombineLERP(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), TEXEL0, 0, ENVIRONMENT, 0, 0, 0, 0, 1, TEXEL0, 0, ENVIRONMENT, 0, 0, 0, 0, 1);break;
-#else
-#line 135
- case 3: gDPSetCombineLERP(g_displayListCursor++, TEXEL0, 0, ENVIRONMENT, 0, 0, 0, 0, 1, TEXEL0, 0, ENVIRONMENT, 0, 0, 0, 0, 1);break;
-#endif
-#if __SIZEOF_POINTER__ > 4
- case 4: if(g_primitiveRenderFlagSelect3000){gDPSetCombineLERP(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), TEXEL0, 0, SHADE, 0, TEXEL0, 0, SHADE, 0, TEXEL0, 0, SHADE, 0, TEXEL0, 0, SHADE, 0);}else{gDPSetCombineLERP(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), TEXEL0, 0, SHADE, 0, 0, 0, 0, 1, TEXEL0, 0, SHADE, 0, 0, 0, 0, 1);}break;
-#else
-#line 136
- case 4: if(g_primitiveRenderFlagSelect3000){gDPSetCombineLERP(g_displayListCursor++, TEXEL0, 0, SHADE, 0, TEXEL0, 0, SHADE, 0, TEXEL0, 0, SHADE, 0, TEXEL0, 0, SHADE, 0);}else{gDPSetCombineLERP(g_displayListCursor++, TEXEL0, 0, SHADE, 0, 0, 0, 0, 1, TEXEL0, 0, SHADE, 0, 0, 0, 0, 1);}break;
-#endif
-#if __SIZEOF_POINTER__ > 4
- case 5: if(g_primitiveRenderFlagSelect3000){gDPSetCombineLERP(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, 0, SHADE, 0, 0, 0, SHADE, 0, 0, 0, SHADE, 0, 0, 0, SHADE);}else{gDPSetCombineLERP(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, 0, SHADE, 0, 0, 0, 1, 0, 0, 0, SHADE, 0, 0, 0, 1);}break;
-#else
-#line 137
- case 5: if(g_primitiveRenderFlagSelect3000){gDPSetCombineLERP(g_displayListCursor++, 0, 0, 0, SHADE, 0, 0, 0, SHADE, 0, 0, 0, SHADE, 0, 0, 0, SHADE);}else{gDPSetCombineLERP(g_displayListCursor++, 0, 0, 0, SHADE, 0, 0, 0, 1, 0, 0, 0, SHADE, 0, 0, 0, 1);}break;
-#endif
- }
- }
-}
-
-/* Selects vertex mode when it differs from g_combineCachedPrimitiveMode: mode 9 loads an identity model matrix
-   through XMath_SetIdentityMatrix and Image_EmitMatrix, transforms the point (0, 0, g_gradientQuadProjectionDepth) by the view
-   g_uiPointTransform, loads four white vertices at that point and marks each vertex's screen position for
-   modification. */
-
-extern s32 g_combineCachedPrimitiveMode;
-
-extern char g_uiPointTransform;
-
-extern void XMath_SetIdentityMatrix(Matrix *m);
-extern void *ESmem_AllocateFrameHeapHigh(s32 size);
-
-void Combine_SetPrimitiveVertexMode(s32 mode) {
-    CVector3 point;
-    CVector3 projected;
-    Matrix identity;
-    Vtx10 *vertices;
-    s32 count;
-    s32 i;
-
-    if (mode == g_combineCachedPrimitiveMode) {
-        return;
-    }
-    if (mode == 9) {
-        XMath_SetIdentityMatrix(&identity);
-        Image_EmitMatrix(&identity);
-        point.x = 0.0f;
-        point.y = 0.0f;
-        point.z = g_gradientQuadProjectionDepth;
-        Graphu64_TransformPoint(&g_uiPointTransform, &point, &projected);
-        count = 4;
-        vertices = ESmem_AllocateFrameHeapHigh(64);
-        for (i = 0; i < count; i++) {
-            vertices[i].v.ob[0] = projected.x;
-            vertices[i].v.ob[1] = projected.y;
-            vertices[i].v.ob[2] = projected.z;
-            vertices[i].v.tc[0] = 0;
-            vertices[i].v.tc[1] = 0;
-            vertices[i].v.cn[0] = 0xFF;
-            vertices[i].v.cn[1] = 0xFF;
-            vertices[i].v.cn[2] = 0xFF;
-            vertices[i].v.cn[3] = 0xFF;
-        }
-        {
-#if __SIZEOF_POINTER__ > 4
-            Gfx *cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 186
-            Gfx *cmd = g_displayListCursor++;
-#endif
-#if __SIZEOF_POINTER__ > 4
-            gSPVertex(cmd, GUEST_WORD(u32, vertices), count, 0);
-#else
-#line 187
-            gSPVertex(cmd, (u32)vertices, count, 0);
-#endif
-#line 188
-        }
-        for (i = 0; i < count; i++) {
-#if __SIZEOF_POINTER__ > 4
-            Gfx *cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 190
-            Gfx *cmd = g_displayListCursor++;
-#endif
-            gSPModifyVertex(cmd, i, G_MWO_POINT_ZSCREEN, 0);
-        }
-    }
-    g_combineCachedPrimitiveMode = mode;
-}
-
-/* Selects render mode 11 or 12 (always 11 while g_combineRenderSwitches's enable word is clear) when it differs
-   from the cached mode g_combineCachedRenderMode: flushes through Rect_ResetRenderState and applies the mode word built
-   from the mode's base bits (0x53 or 0x33, with bit 2 when the first switch is set), then 0x300 or
-   0x500, 0x3000 or 0x5000 and 0x30000 or 0x50000 chosen by the three further switches, through
-   Combine_ConfigurePrimitiveRenderFlags. */
-
-
-extern s32 g_combineCachedRenderMode;
-
-void Combine_SetRenderMode(s32 mode) {
-    s32 bits;
-
-    if (g_combineRenderSwitches.y == 0) {
-        mode = 11;
-    }
-    if (mode == g_combineCachedRenderMode) {
-        return;
-    }
-    g_combineCachedRenderMode = mode;
-    if (mode == 11) {
-        Rect_ResetRenderState();
-        bits = g_combineRenderSwitches.x ? 0x55 : 0x53;
-        bits |= g_combineRenderSwitches.z ? 0x300 : 0x500;
-        Combine_ConfigurePrimitiveRenderFlags(bits | (g_primitiveRenderFlagSelect3000 ? 0x3000 : 0x5000) | (g_primitiveRenderFlagSelect30000 ? 0x30000 : 0x50000));
-    } else if (mode == 12) {
-        Rect_ResetRenderState();
-        bits = g_combineRenderSwitches.x ? 0x35 : 0x33;
-        bits |= g_combineRenderSwitches.z ? 0x300 : 0x500;
-        Combine_ConfigurePrimitiveRenderFlags(bits | (g_primitiveRenderFlagSelect3000 ? 0x3000 : 0x5000) | (g_primitiveRenderFlagSelect30000 ? 0x30000 : 0x50000));
-    }
+    if (!(g_combineRenderSwitches.y ? gradient_quad(&g) : gradient_outline(&g)))
+        abort();
 }

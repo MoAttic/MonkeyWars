@@ -10,7 +10,7 @@
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/MESSAGESEMAPHORE.H"
-#include "gbi.h"
+extern void R_CaptureMaterialRender(unsigned, unsigned);
 #include "TYPES.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -42,12 +42,6 @@ const float k_PlayerDrawtintedplayerEncodedWordsBlock1[4] = {
    through Geometry_DrawOwnerFilteredPass with 255 less twice that alpha, mode 1 draws only the second pass in fading
    yellow starting at alpha 128, and mode 3 draws through Gobjinst_DrawActorPartsWithViewEffects with an alpha rising with the
    time; the override is switched off afterwards. */
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_displayListCursor;
-#else
-#line 44
-extern Gfx *g_displayListCursor;
-#endif
 extern struct CGameStatus_t g_matchRoundCounters;
 #define g_matchRoundCounters STORAGE_VIEW(g_matchRoundCounters, Shared_MatchRules [])
 extern s32 g_lightingBufferIndex;
@@ -56,7 +50,6 @@ extern void Gobjinst_DrawActorPartsWithViewEffects(LevelActor *, PlayerControlle
 
 void Player_DrawTintedPlayer(LevelActor *actor, s32 animationContext, Draw *draw) {
     PlayerControllerView *player;
-    Gfx *gfx;
 
     if (actor != 0) {
 #if __SIZEOF_POINTER__ > 4
@@ -67,12 +60,7 @@ void Player_DrawTintedPlayer(LevelActor *actor, s32 animationContext, Draw *draw
 #endif
 #line 56
         if (player != 0) {
-#if __SIZEOF_POINTER__ > 4
-            gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0xC4404B50, 0);
-#else
-#line 57
-            gDPSetRenderMode(g_displayListCursor++, 0xC4404B50, 0);
-#endif
+            R_CaptureMaterialRender(0xC4404B50, 0);
             Geometry_SetCombineMode(2);
 #if __SIZEOF_POINTER__ > 4
             if (g_matchRoundCounters->countRule != 0 && GUEST_GET(player->controls, FragTagProfileFlagView *)->fragTagEnabled != 0) {

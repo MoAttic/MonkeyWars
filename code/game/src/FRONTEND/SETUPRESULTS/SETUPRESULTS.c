@@ -5,7 +5,7 @@
 #include "COMMON/MENU_OPTIONS_AND_RESULTS.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
-#include "gbi.h"
+extern void R_CaptureScissor(unsigned, unsigned, unsigned, unsigned);
 #include "COMMON/GFX.H"
 #include "COMMON/SHAREDTRACKOBJECTPREFIX.H"
 #include "COMMON/SESSIONHANDLERROW.H"
@@ -63,12 +63,7 @@ s32 Frontend_DrawSetupResultPanels(void *unused0, void *unused1, s32 event) {
         g_menuModelFillColor[1] = 255.0f;
         g_menuModelFillColor[2] = 255.0f;
         g_menuModelFillColor[3] = 255.0f;
-#if __SIZEOF_POINTER__ > 4
-        gDPSetScissor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_SC_NON_INTERLACE, 0, 0, g_hudReferenceViewportWidth - 1, g_hudReferenceViewportHeight - 1);
-#else
-#line 54
-        gDPSetScissor(g_displayListCursor++, G_SC_NON_INTERLACE, 0, 0, g_hudReferenceViewportWidth - 1, g_hudReferenceViewportHeight - 1);
-#endif
+        R_CaptureScissor((0) * 4, (0) * 4, (g_hudReferenceViewportWidth - 1) * 4, (g_hudReferenceViewportHeight - 1) * 4);
         g_menuModelFillColor[3] = 210.0f;
         if (GetMenuScreenOwner() == 20 && g_selectionMessageReply.ready == 0) {
             for (i = 0; i < 4; i++) {

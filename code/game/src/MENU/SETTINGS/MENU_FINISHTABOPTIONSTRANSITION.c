@@ -27,7 +27,8 @@
 #if __SIZEOF_POINTER__ > 4
 #include "renderer/r_interp.h"
 #endif
-#include "gbi.h"
+extern void R_CaptureScissor(unsigned, unsigned, unsigned, unsigned);
+extern void R_CaptureViewport(const void *);
 
 #undef g_fallbackScreenMessageEmitter
 extern unsigned char g_fallbackScreenMessageEmitter[];
@@ -117,11 +118,7 @@ static void pause_bay_start(ModelPreview *preview, int character, int row) {
 }
 
 static void pause_bay_clip(s32 left, s32 top, s32 right, s32 bottom) {
-#if __SIZEOF_POINTER__ > 4
-    gDPSetScissor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_SC_NON_INTERLACE, left, top, right, bottom);
-#else
-    gDPSetScissor(g_displayListCursor++, G_SC_NON_INTERLACE, left, top, right, bottom);
-#endif
+    R_CaptureScissor(left * 4, top * 4, right * 4, bottom * 4);
 }
 
 /* Draws the bay model for one frame. Menu_AnimateTabOptionsMenu calls it every frame the page is up. */
@@ -216,11 +213,7 @@ void Menu_DrawPauseBayModel(void) {
         s_bay_vp->vtrans[1] = (s16)(g_screenDrawHeight * 2);
         s_bay_vp->vtrans[2] = 0;
         s_bay_vp->vtrans[3] = 0;
-#if __SIZEOF_POINTER__ > 4
-        gSPViewport(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), s_bay_vp);
-#else
-        gSPViewport(g_displayListCursor++, s_bay_vp);
-#endif
+        R_CaptureViewport(s_bay_vp);
         preview->sub190.flags |= PAUSE_BAY_NO_CULL;
         SetN64_ClearDepthRect(0, bay[0], bay[2], bay[1], bay[3], 0);
         pause_bay_clip(bay[0], bay[1], bay[2], bay[3]);

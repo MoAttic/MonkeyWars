@@ -127,6 +127,13 @@ int main(void) {
     check(R_TextureStoreGet(rect.texture, &texture) && texture.width == 4 && texture.height == 2,
           "the registered texture is the whole image");
 
+    UI_Image mirrored = image;
+    mirrored.u0 = 1.0f;
+    mirrored.u1 = 0.0f;
+    uint32_t reversed[8];
+    check(UI_ImagePacket(&mirrored, reversed) && unpack(reversed).dsdx == -512,
+          "horizontal mirroring keeps a signed texture step");
+
     /* The same packet becomes a sprite list the renderer draws. */
     R_Sprite sprite = {.texture = rect.texture,
                                .left = rect.left / 4.0f,

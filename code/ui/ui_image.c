@@ -184,7 +184,6 @@ bool UI_ImagePacket(const UI_Image *image, uint32_t words[8]) {
     const float left = image->x0 * (float)R_REF_WIDTH / sw, top = image->y0 * (float)R_REF_HEIGHT / sh;
     const float right = image->x1 * (float)R_REF_WIDTH / sw, bottom = image->y1 * (float)R_REF_HEIGHT / sh;
     if (left < 0 || top < 0 || right <= left || bottom <= top || right > 1023.75f || bottom > 1023.75f ||
-        image->u1 < image->u0 || image->v1 < image->v0 ||
         image->width <= 0 || image->height <= 0)
         return false;
     /* The texture start and step, truncated so the step never reads past the image edge. */
@@ -192,7 +191,8 @@ bool UI_ImagePacket(const UI_Image *image, uint32_t words[8]) {
     const float s = image->u0 * (float)image->width * 32.0f, t = image->v0 * (float)image->height * 32.0f;
     const float dsdx = (image->u1 - image->u0) * (float)image->width / span_x * 1024.0f;
     const float dtdy = (image->v1 - image->v0) * (float)image->height / span_y * 1024.0f;
-    if (s < 0.0f || t < 0.0f || s > 32767.0f || t > 32767.0f || dsdx > 32767.0f || dtdy > 32767.0f)
+    if (s < 0.0f || t < 0.0f || s > 32767.0f || t > 32767.0f ||
+        dsdx < -32768.0f || dsdx > 32767.0f || dtdy < -32768.0f || dtdy > 32767.0f)
         return false;
     uint8_t *rgba;
     if (image->pixel_type == UI_PIXEL_RGBA8) {

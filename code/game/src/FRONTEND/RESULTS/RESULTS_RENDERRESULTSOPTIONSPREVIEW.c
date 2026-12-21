@@ -8,7 +8,7 @@
 #include "TYPES.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"
-#include "gbi.h"
+extern void R_CaptureScissor(unsigned, unsigned, unsigned, unsigned);
 #include "COMMON/GFX.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "COMMON/INTEGERSTATE530.H"
@@ -98,24 +98,14 @@ s32 Results_RenderResultsOptionsPreview(void *unused0, void *unused1, s32 event)
             views = 2;
         }
         for (i = 0, k = 0; i < views; i++, k = 2) {
-#if __SIZEOF_POINTER__ > 4
-            gDPSetScissor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_SC_NON_INTERLACE, g_menuPlayerScissorRects[k].left, g_menuPlayerScissorRects[k].top, g_menuPlayerScissorRects[k].right, g_menuPlayerScissorRects[k].bottom);
-#else
-#line 82
-            gDPSetScissor(g_displayListCursor++, G_SC_NON_INTERLACE, g_menuPlayerScissorRects[k].left, g_menuPlayerScissorRects[k].top, g_menuPlayerScissorRects[k].right, g_menuPlayerScissorRects[k].bottom);
-#endif
+            R_CaptureScissor((g_menuPlayerScissorRects[k].left) * 4, (g_menuPlayerScissorRects[k].top) * 4, (g_menuPlayerScissorRects[k].right) * 4, (g_menuPlayerScissorRects[k].bottom) * 4);
 #if __SIZEOF_POINTER__ > 4
             Preview_DrawModelPreview(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->panels[i]);
 #else
 #line 83
             Preview_DrawModelPreview(g_trialCatalogueScreen->panels[i]);
 #endif
-#if __SIZEOF_POINTER__ > 4
-            gDPSetScissor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_SC_NON_INTERLACE, 0, 0, SCREEN_WD - 1, SCREEN_HT - 1);
-#else
-#line 84
-            gDPSetScissor(g_displayListCursor++, G_SC_NON_INTERLACE, 0, 0, SCREEN_WD - 1, SCREEN_HT - 1);
-#endif
+            R_CaptureScissor((0) * 4, (0) * 4, (SCREEN_WD - 1) * 4, (SCREEN_HT - 1) * 4);
         }
         if (g_gameSettings.controllerMode != 2 && GetMenuScreenOwner() != 25) {
 #if __SIZEOF_POINTER__ > 4

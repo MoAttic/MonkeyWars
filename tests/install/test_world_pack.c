@@ -163,7 +163,9 @@ int main(int argc, char **argv) {
     /* the run time's lookup: each frame in each palette, keyed from the bytes the game holds, finds the picture the
      * importer decoded, also when its last section runs on past the data as in a rebuilt variation block */
     {
-        InstTexturePack *textures = inst_texture_pack_open(stage);
+        /* the boot opens them from the folder of the pack in use, which the pack names */
+        Test_Check(inst_pack_dir(pack) && !strcmp(inst_pack_dir(pack), stage), "the pack names the folder it opened");
+        InstTexturePack *textures = inst_texture_pack_open(inst_pack_dir(pack));
         Test_Check(textures != NULL, "open the world textures");
         size_t gs = be32(original + 4 * (INST_WORLD_GROUP_TEXTURES + 1)), n = be32(original + gs), found = 0, missed = 0;
         for (size_t i = 0; i < n; i++) {

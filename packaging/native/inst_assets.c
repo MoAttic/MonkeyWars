@@ -750,6 +750,7 @@ struct InstPack {
     InstWorldRange *ranges; /* the converted entries as the overlay serves them */
     size_t range_count;
     size_t overlay_bytes;
+    char dir[INST_PATH]; /* the folder the pack was opened from */
 };
 
 void inst_pack_close(InstPack *pack) {
@@ -1306,6 +1307,10 @@ static InstPack *open_slices(const char *dir, const InstPackSlice *layout,
     pack->count = count;
     pack->file_count = count;
     pack->split = split;
+    if (snprintf(pack->dir, sizeof pack->dir, "%s", dir) >= (int)sizeof pack->dir) {
+        free(pack);
+        return NULL;
+    }
     for (size_t i = 0; i < count; ++i) {
         const InstPackSlice *slice = &layout[i];
         InstPackMember *member = &pack->members[i];
@@ -1417,6 +1422,10 @@ const char *inst_pack_world_pristine(const InstPack *pack) {
 
 size_t inst_pack_overlay_bytes(const InstPack *pack) {
     return pack->overlay_bytes;
+}
+
+const char *inst_pack_dir(const InstPack *pack) {
+    return pack ? pack->dir : NULL;
 }
 
 /* US v1.1 offsets from decomp 49455eea config.toml and the port manifest.

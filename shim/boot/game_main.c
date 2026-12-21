@@ -666,7 +666,8 @@ static void open_world_textures(const char *dir)
 
 static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const char *user)
 {
-    open_world_textures(assets->dir);
+    /* the world textures lie in the folder of the pack in use: on the pack installer path the assets name none */
+    open_world_textures(pack ? inst_pack_dir(pack) : assets->dir[0] ? assets->dir : NULL);
     const InstCartSelection base_cart={.dump=pack ? inst_ragewars_pack_dump(pack) : assets->dump};
     frag_tag_fix_set(pack ? o->frag_tag_fix : inst_cart_frag_tag_fix(&base_cart,1));
     frontend_cart_set(base_cart.dump->id);

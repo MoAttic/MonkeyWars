@@ -148,6 +148,8 @@ size_t inst_pack_world_ranges(const InstPack *pack, InstWorldRange *out, size_t 
 const char *inst_pack_world_pristine(const InstPack *pack);
 /* The bytes the overlay decoded at open holds in memory, 0 without one. */
 size_t inst_pack_overlay_bytes(const InstPack *pack);
+/* The folder a pack was opened from: its extracted files, the world texture PNG files among them. NULL for no pack. */
+const char *inst_pack_dir(const InstPack *pack);
 #ifdef RAGE_INSTALL_TEST
 bool inst_test_map_de_widgets(uint8_t *image, size_t bytes);
 bool inst_test_map_us_weapon_fields(uint8_t *image, size_t bytes);

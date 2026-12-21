@@ -12,6 +12,7 @@
 
 #include "mwui_theme.h"
 #include "n64c_ninepatch.h"
+#include <stdbool.h>
 #include <stddef.h>
 
 #ifdef __cplusplus
@@ -62,6 +63,10 @@ MwuiSkin mwui_node_skin(const MwuiNode *node);
  * too small to hold the tree. A box never leaves its parent: a tree that cannot fit shrinks its weighted children first,
  * then every fixed child evenly. */
 int mwui_layout(const MwuiNode *root, const MwuiTheme *theme, MwuiRect view, float scale, MwuiBox *out, int capacity);
+
+/* The size a tree asks for at a scale, in window pixels: what a root needs to hold its children, its border and its own
+ * minimum. False for a missing argument or a scale not above zero. A screen uses it to centre a tree in the window. */
+bool mwui_measure(const MwuiNode *root, const MwuiTheme *theme, float scale, float *width, float *height);
 
 /* The nine cells of a box wearing a skin. Returns how many are not empty, 0 for a box with no skin. */
 int mwui_box_slices(const MwuiBox *box, const MwuiTheme *theme, float scale, N64cNineSlice out[N64C_NINE_CELLS]);

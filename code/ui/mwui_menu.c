@@ -199,6 +199,16 @@ int mwui_layout(const MwuiNode *root, const MwuiTheme *theme, MwuiRect view, flo
     return s.written;
 }
 
+bool mwui_measure(const MwuiNode *root, const MwuiTheme *theme, float scale, float *width, float *height)
+{
+    if (!root || !theme || !width || !height || !isfinite(scale) || !(scale > 0.0f) || count_nodes(root, 0) < 0)
+        return false;
+    const Size s = measure(root, theme, scale, 0);
+    *width = s.w;
+    *height = s.h;
+    return true;
+}
+
 int mwui_box_slices(const MwuiBox *box, const MwuiTheme *theme, float scale, N64cNineSlice out[N64C_NINE_CELLS])
 {
     const MwuiSkinSpec *spec = box ? mwui_theme_skin(theme, mwui_node_skin(box->node)) : NULL;

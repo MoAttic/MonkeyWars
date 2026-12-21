@@ -4,62 +4,34 @@
 #include "TYPES.H"
 #include "input/in_pakfmt.h"
 
-/* Receives player p's 0x648-byte packet through Note_ReadNoteData into the buffer at 0x2E28 of the
-   records g_pakProfileScreenState points to and, when Note_Crc32_PakinterfaceBuildsavepacket checksums its first 0x640 bytes to the
-   word stored after them (the card holds that word big endian, as the cartridge does), copies those bytes to the data at 0x18 of the player's 2920-byte record
-   at 0x58 and the trailing word at 0x640 to the record's last word, returning 1; otherwise it reports the failure through
-   Note_DeleteNote, marks both of the record's states at 0x0 and 0x14 as 2 and returns 0. Written
-   from the assembly with nested tests each reporting the failure, which GCC cross-jumps into one
-   call. */
+/* Reads player p's 1608 byte note through Note_ReadNoteData into the save packet of the block g_pakProfileScreenState
+   points to. The note holds the cartridge's bytes. The decode checks their CRC-32 and brings the fields to host order.
+   A good packet copies its 1600 bytes into the player's slots and its saved profile word into the player's profile, and
+   returns 1. A note written in host order by an older port is written back in the cartridge's order. A failed read or
+   a bad packet deletes the note, sets both the back and the state of the player's panel to 2 and returns 0. */
 
-
-
-
-
-
+enum { NOTE_BYTES = 1608, SLOTS_BYTES = 1600, FAILED_PANEL_STATE = 2 };
 
 extern s32 Note_ReadNoteData(s32 slot, s32 noteIndex, s32 destination, s32 length);
 extern s32 Note_DeleteNote(s32, s32);
 extern s32 Note_RewriteNoteData(s32 channel, s32 noteIndex, s32 length, void *data);
 
 s32 PAKInterface_ReadRecordsNote(s32 player, s32 channel) {
-    PakSavePacket *packet;
+    struct PakMenuController *menu = GUEST_GET(g_pakProfileScreenState, struct PakMenuController *);
+    struct PakProfilePanelState *panel = &menu->players[player];
+    PakSavePacket *packet = &menu->packet;
     IN_PakFmt pakFormat;
-    s32 received;
+    s32 received = 0;
 
-    received = 0;
-#if __SIZEOF_POINTER__ > 4
-    packet = &GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->packet;
-#else
-#line 29
-    packet = &g_pakProfileScreenState->packet;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    if (Note_ReadNoteData(player, channel, GUEST_WORD(s32, packet), 1608) == 0) {
-#else
-#line 30
-    if (Note_ReadNoteData(player, channel, GUEST_WORD(int, packet), 1608) == 0) {
-#endif
-        /* The note holds the cartridge's bytes. Decode checks their CRC-32 and brings the fields to host order. A note
-           the port wrote in host order before this module reads once and is written back in the cartridge's order. */
+    if (Note_ReadNoteData(player, channel, GUEST_WORD(s32, packet), NOTE_BYTES) == 0) {
         pakFormat = in_pakfmt_players_decode((unsigned char *)packet);
         if (pakFormat != IN_PAKFMT_BAD) {
-#if __SIZEOF_POINTER__ > 4
-            XPlus_CopyBytes(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].slots, &GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->packet, 1600);
-#else
-#line 32
-            XPlus_CopyBytes(g_pakProfileScreenState->players[player].slots, &g_pakProfileScreenState->packet, 1600);
-#endif
+            XPlus_CopyBytes(panel->slots, packet, SLOTS_BYTES);
             received = 1;
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].profile = GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->packet.savedProfile;
-#else
-#line 34
-            g_pakProfileScreenState->players[player].profile = g_pakProfileScreenState->packet.savedProfile;
-#endif
+            panel->profile = packet->savedProfile;
             if (pakFormat == IN_PAKFMT_LEGACY) {
                 in_pakfmt_players_encode((unsigned char *)packet);
-                Note_RewriteNoteData(player, channel, 1608, packet);
+                Note_RewriteNoteData(player, channel, NOTE_BYTES, packet);
                 in_pakfmt_players_decode((unsigned char *)packet);
             }
         } else {
@@ -69,18 +41,8 @@ s32 PAKInterface_ReadRecordsNote(s32 player, s32 channel) {
         Note_DeleteNote(player, channel);
     }
     if (received == 0) {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].back = 2;
-#else
-#line 42
-        g_pakProfileScreenState->players[player].back = 2;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].state = 2;
-#else
-#line 43
-        g_pakProfileScreenState->players[player].state = 2;
-#endif
+        panel->back = FAILED_PANEL_STATE;
+        panel->state = FAILED_PANEL_STATE;
     }
     return received;
 }

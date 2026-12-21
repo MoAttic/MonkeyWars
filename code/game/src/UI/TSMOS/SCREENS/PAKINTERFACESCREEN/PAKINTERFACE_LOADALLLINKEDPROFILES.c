@@ -7,22 +7,17 @@
 #include "TYPES.H"
 #include "FRONTEND/PAKINTERFACE_COUNTACTIVEPLAYERPANELS.H"
 
-/* Counts how many of the four 2920-byte entries g_pakProfileScreenState points to have a non-zero word at
-   offset 0x58. */
+/* Counts how many of the four panels of the block g_pakProfileScreenState points to have a state other than 0. */
 
-
+enum { PANEL_COUNT = 4, LINK_COUNT = 4, PROFILE_BYTES = 400, LINK_FREE = -1 };
 
 s32 PAKInterface_CountActivePlayerPanels(void) {
+    struct PakMenuController *menu = GUEST_GET(g_pakProfileScreenState, struct PakMenuController *);
     s32 count = 0;
     s32 i;
 
-    for (i = 0; i < 4; i++) {
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[i].state != 0) {
-#else
-#line 19
-        if (g_pakProfileScreenState->players[i].state != 0) {
-#endif
+    for (i = 0; i < PANEL_COUNT; i++) {
+        if (menu->players[i].state != 0) {
             count++;
         }
     }
@@ -33,31 +28,23 @@ typedef struct { char pad[12]; s8 profileEntryIndex, linkedPlayerIndex; char res
 extern unsigned char g_localPlayerProfiles[];
 #define g_localPlayerProfiles STORAGE_VIEW(g_localPlayerProfiles, MatchProfile58 [])
 
+/* Fills the four local profiles from the four links. A claimed link copies the owning player's slot of its entry and
+   marks the profile with the entry. A free link only stamps the profile with the link's player (-1). */
 void PAKInterface_LoadAllLinkedProfiles(void) {
-    s32 i = 0; s32 none = -1;
-    do {
-#if __SIZEOF_POINTER__ > 4
-        s32 player = GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->links[i].player;
-#else
-#line 32
-        s32 player = g_pakProfileScreenState->links[i].player;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        s32 entry = GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->links[i].entry;
-#else
-#line 33
-        s32 entry = g_pakProfileScreenState->links[i].entry;
-#endif
+    struct PakMenuController *menu = GUEST_GET(g_pakProfileScreenState, struct PakMenuController *);
+    s32 i;
+
+    for (i = 0; i < LINK_COUNT; i++) {
+        const s32 player = menu->links[i].player;
+        const s32 entry = menu->links[i].entry;
         MatchProfile58 *dst = &g_localPlayerProfiles[i];
-#if __SIZEOF_POINTER__ > 4
-        if (player != none) { XPlus_CopyBytes(dst, GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].slots[entry], 400); dst->profileEntryIndex = entry; }
-#else
-#line 35
-        if (player != none) { XPlus_CopyBytes(dst, g_pakProfileScreenState->players[player].slots[entry], 400); dst->profileEntryIndex = entry; }
-#endif
-        else { dst->linkedPlayerIndex = player; }
-        i++;
-    } while (i < 4);
+        if (player != LINK_FREE) {
+            XPlus_CopyBytes(dst, menu->players[player].slots[entry], PROFILE_BYTES);
+            dst->profileEntryIndex = (s8)entry;
+        } else {
+            dst->linkedPlayerIndex = (s8)player;
+        }
+    }
 }
 /* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)

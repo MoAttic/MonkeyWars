@@ -5,48 +5,24 @@
 #include "TYPES.H"
 #include "FRONTEND/PAKINTERFACE_LOADLINKEDPLAYERPROFILE.H"
 
-/* Copies the block's chosen 400-byte record for the place at slot linkIndex into g_localPlayerProfiles[linkIndex]: when
-   the place is claimed (id != -1), copies the owning player's chosen slot into the record and marks
-   the record's owned-slot byte, then always stamps the record's place-id byte. */
+/* Fills g_localPlayerProfiles[linkIndex] from the link of that index. A claimed link (player not -1) copies the owning
+   player's slot of that entry into the 400 byte record and marks the record's slot byte with the entry. The record's
+   place byte is always stamped with the link's player. */
 
-
-
-
-
-
+enum { PROFILE_BYTES = 400, LINK_FREE = -1 };
 
 extern unsigned char g_localPlayerProfiles[];
 #define g_localPlayerProfiles STORAGE_VIEW(g_localPlayerProfiles, char[])
 
-
-
-
 void PAKInterface_LoadLinkedPlayerProfile(s32 linkIndex) {
-    char *record;
-    s32 place;
-    s32 owner;
+    struct PakMenuController *menu = GUEST_GET(g_pakProfileScreenState, struct PakMenuController *);
+    const s32 place = menu->links[linkIndex].player;
+    const s32 owner = menu->links[linkIndex].entry;
+    char *record = &g_localPlayerProfiles[linkIndex * (long)PROFILE_BYTES];
 
-#if __SIZEOF_POINTER__ > 4
-    place = GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->links[linkIndex].player;
-#else
-#line 27
-    place = g_pakProfileScreenState->links[linkIndex].player;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    owner = GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->links[linkIndex].entry;
-#else
-#line 28
-    owner = g_pakProfileScreenState->links[linkIndex].entry;
-#endif
-    record = &g_localPlayerProfiles[linkIndex * 400];
-    if (place != -1) {
-#if __SIZEOF_POINTER__ > 4
-        XPlus_CopyBytes(record, GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[place].slots[owner], 400);
-#else
-#line 31
-        XPlus_CopyBytes(record, g_pakProfileScreenState->players[place].slots[owner], 400);
-#endif
-        ((struct LinkedProfileOwnerRecord *)record)->slot = (s8) owner;
+    if (place != LINK_FREE) {
+        XPlus_CopyBytes(record, menu->players[place].slots[owner], PROFILE_BYTES);
+        ((struct LinkedProfileOwnerRecord *)record)->slot = (s8)owner;
     }
-    ((struct LinkedProfileOwnerRecord *)record)->place = (s8) place;
+    ((struct LinkedProfileOwnerRecord *)record)->place = (s8)place;
 }

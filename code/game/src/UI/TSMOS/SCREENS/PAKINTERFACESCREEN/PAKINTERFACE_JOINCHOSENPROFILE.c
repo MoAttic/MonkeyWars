@@ -6,100 +6,49 @@
 #include "FRONTEND/PAKINTERFACE_JOINCHOSENPROFILE.H"
 #include "FRONTEND/PAKINTERFACE_FINDEMPTYPLAYERLINK.H"
 
-/* Places player p's chosen record into a free place: when the flag word for the chosen slot (index
-   at 0xAEC of the player's 2920-byte record at 0x58, flags from 0xAF0) is 1, it takes the first of
-   the four 12-byte places at 0x2DF8 of the block g_pakProfileScreenState points to whose id is -1, records it in
-   the entry PAKInterface_FindEmptyPlayerLink returns (id 0, value the place, word 8 set to 1), copies the chosen
-   400-byte slot from 0x18 of the player's record into that place of g_localPlayerProfiles through
-   XPlus_CopyBytes, marks p as its owner at 0xD, clears the player's word at 0x4 and relabels through
-   PAKInterface_RelabelSlotRows_FrontendResetlinkedlocalprofile(-1), returning 1; otherwise it returns 0. */
+/* Places player p's chosen record into a free place. When the use flag of the chosen slot is 1 and one of the four links
+   of the block g_pakProfileScreenState points to is free (player -1), the first free link is its place. The entry
+   PAKInterface_FindEmptyPlayerLink returns, when it is not negative, records the place (player 0, entry the place,
+   state 1). The chosen 400 byte slot is copied into that place of g_localPlayerProfiles, p becomes its owner, the
+   player's sub state is cleared and the slot rows are relabelled for no player. It returns 1, or 0 when nothing was
+   placed. */
 
-
-
-
-
-
-
-
+enum { LINK_COUNT = 4, PROFILE_BYTES = 400, LINK_FREE = -1 };
 
 extern unsigned char g_localPlayerProfiles[];
 #define g_localPlayerProfiles STORAGE_VIEW(g_localPlayerProfiles, struct RecordPAKInterfaceReassignLocalProfiles [])
 extern void PAKInterface_RelabelSlotRows(s32);
 
 s32 PAKInterface_JoinChosenProfile(s32 player) {
+    struct PakMenuController *menu = GUEST_GET(g_pakProfileScreenState, struct PakMenuController *);
+    struct PakProfilePanelState *panel = &menu->players[player];
+    const s32 chosen = panel->chosen;
     struct RecordPAKInterfaceReassignLocalProfiles *record;
-    s32 chosen;
-    s32 place;
-    s32 found;
+    s32 place = -1;
     s32 entry;
-    s32 result;
     s32 i;
 
-#if __SIZEOF_POINTER__ > 4
-    chosen = GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].chosen;
-#else
-#line 36
-    chosen = g_pakProfileScreenState->players[player].chosen;
-#endif
-    result = 0;
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].used[chosen] == 1) {
-#else
-#line 38
-    if (g_pakProfileScreenState->players[player].used[chosen] == 1) {
-#endif
-        found = -1;
-        for (i = 0; i < 4 && found == -1; i++) {
-#if __SIZEOF_POINTER__ > 4
-            if (GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->links[i].player == -1) {
-#else
-#line 41
-            if (g_pakProfileScreenState->links[i].player == -1) {
-#endif
-                found = i;
-            }
-        }
-        place = found;
-        if (place >= 0) {
-            entry = PAKInterface_FindEmptyPlayerLink();
-            if (entry >= 0) {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->links[entry].player = 0;
-#else
-#line 49
-                g_pakProfileScreenState->links[entry].player = 0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->links[entry].entry = place;
-#else
-#line 50
-                g_pakProfileScreenState->links[entry].entry = place;
-#endif
-#if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->links[entry].state = 1;
-#else
-#line 51
-                g_pakProfileScreenState->links[entry].state = 1;
-#endif
-            }
-            record = &g_localPlayerProfiles[found];
-#if __SIZEOF_POINTER__ > 4
-            XPlus_CopyBytes(record, GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].slots[chosen], 400);
-#else
-#line 54
-            XPlus_CopyBytes(record, g_pakProfileScreenState->players[player].slots[chosen], 400);
-#endif
-            record->owner = player;
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].sub = 0;
-#else
-#line 56
-            g_pakProfileScreenState->players[player].sub = 0;
-#endif
-            place = -1;
-            PAKInterface_RelabelSlotRows(place);
-            result = 1;
+    if (panel->used[chosen] != 1) {
+        return 0;
+    }
+    for (i = 0; i < LINK_COUNT && place == -1; i++) {
+        if (menu->links[i].player == LINK_FREE) {
+            place = i;
         }
     }
-    return result;
+    if (place < 0) {
+        return 0;
+    }
+    entry = PAKInterface_FindEmptyPlayerLink();
+    if (entry >= 0) {
+        menu->links[entry].player = 0;
+        menu->links[entry].entry = place;
+        menu->links[entry].state = 1;
+    }
+    record = &g_localPlayerProfiles[place];
+    XPlus_CopyBytes(record, panel->slots[chosen], PROFILE_BYTES);
+    record->owner = (s8)player;
+    panel->sub = 0;
+    PAKInterface_RelabelSlotRows(-1);
+    return 1;
 }

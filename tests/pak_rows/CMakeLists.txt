@@ -52,3 +52,26 @@ endif()
 target_link_options(${name_edit_target} PRIVATE -Wl,--gc-sections)
 add_test(NAME pak_name_edit COMMAND ${name_edit_target})
 set_tests_properties(pak_name_edit PROPERTIES LABELS unit)
+
+# The linked profile modules, on the same guest word arena.
+set(links_sources "${rows_dir}/PAKINTERFACE_JOINCHOSENPROFILE.c" "${rows_dir}/PAKINTERFACE_BUILDSAVEPACKET.c"
+    "${rows_dir}/PAKINTERFACE_LOADLINKEDPLAYERPROFILE.c" "${rows_dir}/PAKINTERFACE_BEGINLINKEDPROFILETRANSFER.c"
+    "${rows_dir}/PAKINTERFACE_LOADALLLINKEDPROFILES.c")
+set_source_files_properties(${links_sources} PROPERTIES
+    INCLUDE_DIRECTORIES "${root}/code/game/include"
+    COMPILE_OPTIONS "-std=gnu89;-Wno-incompatible-pointer-types;-Wno-int-conversion;-include;${root}/shim/boot/native.h")
+set_source_files_properties(test_pak_links.c PROPERTIES
+    COMPILE_OPTIONS "-include;${root}/shim/boot/native.h")
+set(links_target test_pak_links)
+add_executable(${links_target} test_pak_links.c guest_words.c ${links_sources})
+target_include_directories(${links_target} PRIVATE "${root}/shim" "${root}/code" "${root}/shim/boot")
+target_compile_definitions(${links_target} PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C F3DEX_GBI_2)
+target_compile_options(${links_target} PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections
+    -Werror -UNDEBUG -idirafter "${root}/code/game/include")
+if(RAGE_SANITIZERS)
+    target_compile_options(${links_target} PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(${links_target} PRIVATE -fsanitize=address,undefined)
+endif()
+target_link_options(${links_target} PRIVATE -Wl,--gc-sections)
+add_test(NAME pak_links COMMAND ${links_target})
+set_tests_properties(pak_links PROPERTIES LABELS unit)

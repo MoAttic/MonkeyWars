@@ -270,9 +270,9 @@ int main(void) {
         const int operand = 0;
         const uintptr_t cmd[2] = {0, (uintptr_t)&operand};
         n64c_native_host_group_begin(glide);
-        n64c_native_interp_matrix_bound(interp, cmd, 0x4321);
+        R_FrameInterpMatrixBound(interp, cmd, 0x4321);
         R_NativeInterpFactor sample;
-        check(n64c_native_interp_matrix_sample(interp, &operand, &sample) && sample.moved && sample.curr[12] > sample.prev[12],
+        check(R_FrameInterpMatrixSample(interp, &operand, &sample) && sample.moved && sample.curr[12] > sample.prev[12],
               "the lookup the host set gives a moving matrix a moved factor, so frames are interpolated");
         n64c_native_host_group_end(glide);
         n64c_native_host_close(glide);

@@ -13,7 +13,7 @@
 
 /* What the translation's hooks share: the interpolation they feed and the colour image the list named. */
 typedef struct {
-    N64cNativeInterp *interp;
+    R_FrameInterp *interp;
     uint32_t surface;
 } TranslateContext;
 
@@ -35,7 +35,7 @@ struct N64cNativeHost {
     bool sys_open;
     bool quit;
     N64cNativePresent *present;
-    N64cNativeInterp *interp;
+    R_FrameInterp *interp;
     N64cDlArena arena;
     uint32_t target_w, target_h;
     uint32_t *drawn; /* the colour images a task drew, by physical address */
@@ -92,7 +92,7 @@ static int hook_color_image(void *user, uint32_t phys, uint32_t width, uint32_t 
 }
 
 static void hook_matrix_bound(void *user, const uintptr_t cmd[2], uintptr_t guest_addr) {
-    n64c_native_interp_matrix_bound(((TranslateContext *)user)->interp, cmd, guest_addr);
+    R_FrameInterpMatrixBound(((TranslateContext *)user)->interp, cmd, guest_addr);
 }
 
 static void on_event(void *context, const void *event) {
@@ -128,8 +128,8 @@ N64cNativeHost *n64c_native_host_open(const N64cHostSys *sys, const N64cNativeHo
     const N64cPresentBackend backend = {backend_update, backend_render, backend_capture, host};
     host->present = n64c_native_present_open(&backend);
     if (host->present) {
-        const N64cInterpDisplay display = {display_present, display_read, host};
-        host->interp = n64c_native_interp_open(host->present, &display);
+        const R_FrameInterpDisplay display = {display_present, display_read, host};
+        host->interp = R_FrameInterpOpen(host->present, &display);
     }
     if (!host->interp) {
         n64c_native_host_close(host);
@@ -138,9 +138,9 @@ N64cNativeHost *n64c_native_host_open(const N64cHostSys *sys, const N64cNativeHo
     host->translate.interp = host->interp;
     /* The extractor keeps the factors of the matrices that move only through this lookup. Without it every frame is a
      * still frame and the present waits for the 60 Hz retrace. */
-    n64c_native_render_set_matrix_sample(n64c_native_interp_matrix_sample, host->interp);
+    n64c_native_render_set_matrix_sample(R_FrameInterpMatrixSample, host->interp);
     n64c_native_host_target(host, &host->target_w, &host->target_h);
-    n64c_native_interp_set_target(host->interp, host->target_w, host->target_h);
+    R_FrameInterpSetTarget(host->interp, host->target_w, host->target_h);
     return host;
 }
 
@@ -156,7 +156,7 @@ void n64c_native_host_close(N64cNativeHost *host) {
     /* The lookup points into the interpolation, so it goes first, and only when it is this host's. */
     if (host->interp && n64c_native_render_matrix_sample_user() == host->interp)
         n64c_native_render_set_matrix_sample(NULL, NULL);
-    n64c_native_interp_close(host->interp);
+    R_FrameInterpClose(host->interp);
     n64c_native_present_close(host->present);
     n64c_dl_arena_free(&host->arena);
     if (host->sys_open)
@@ -201,7 +201,7 @@ bool n64c_native_host_display(N64cNativeHost *host, const Sys_DisplayRequest *re
     if (!host->sys.apply_display(request, applied_scale, error, error_size))
         return false;
     n64c_native_host_target(host, &host->target_w, &host->target_h);
-    n64c_native_interp_set_target(host->interp, host->target_w, host->target_h);
+    R_FrameInterpSetTarget(host->interp, host->target_w, host->target_h);
     return true;
 }
 
@@ -253,10 +253,10 @@ void n64c_native_host_lifecycle_hook(N64cNativeHost *host, N64cNativeHostLifecyc
 
 void n64c_native_host_group_begin(N64cNativeHost *host) {
     if (host)
-        n64c_native_interp_group_begin(host->interp);
+        R_FrameInterpGroupBegin(host->interp);
 }
 
-int n64c_native_host_group_end(N64cNativeHost *host) { return host ? n64c_native_interp_group_end(host->interp) : 0; }
+int n64c_native_host_group_end(N64cNativeHost *host) { return host ? R_FrameInterpGroupEnd(host->interp) : 0; }
 
 static bool remember_surface(N64cNativeHost *host, uint32_t surface) {
     for (size_t i = 0; i < host->drawn_count; ++i)
@@ -389,7 +389,7 @@ int n64c_native_host_run_task(N64cNativeHost *host, const N64cGfxMem *mem, uint3
     uint32_t tick16 = 0;
     if (mem->base && !mem->replay &&
         R_QueueTakeBuildTick(mem->base + ((dl & 0x1FFFFFFFu) & mem->mask), &tick16))
-        n64c_native_interp_build_tick(host->interp, tick16); /* before the translation binds the frame's matrices */
+        R_FrameInterpBuildTick(host->interp, tick16); /* before the translation binds the frame's matrices */
     size_t marker_count = 0;
     N64cDlMarker *markers = collect_markers(host, mem, dl, &marker_count);
     N64cDlHooks hooks;
@@ -407,9 +407,9 @@ int n64c_native_host_run_task(N64cNativeHost *host, const N64cGfxMem *mem, uint3
     n64c_native_host_target(host, &host->target_w, &host->target_h);
     if (!host->target_w || !host->target_h)
         return 0;
-    n64c_native_interp_set_target(host->interp, host->target_w, host->target_h);
+    R_FrameInterpSetTarget(host->interp, host->target_w, host->target_h);
     const uint32_t surface = host->translate.surface;
-    n64c_native_interp_task(host->interp, root, surface);
+    R_FrameInterpTask(host->interp, root, surface);
     N64cPresentStats drawn;
     memset(&drawn, 0, sizeof drawn);
     if (!n64c_native_present_frame(host->present, root, host->target_w, host->target_h, NULL, &drawn))
@@ -453,31 +453,31 @@ bool n64c_native_host_present(N64cNativeHost *host, uint32_t surface) {
 bool n64c_native_host_closed(const N64cNativeHost *host) { return !host || host->quit; }
 
 uint64_t n64c_native_host_interp_select(N64cNativeHost *host, uint32_t surface, int sequence) {
-    return host ? n64c_native_interp_select(host->interp, surface, sequence) : 0;
+    return host ? R_FrameInterpSelect(host->interp, surface, sequence) : 0;
 }
 
 void n64c_native_host_interp_late_look(N64cNativeHost *host, float yaw, float pitch) {
     if (host)
-        n64c_native_interp_set_late_look(host->interp, yaw, pitch);
+        R_FrameInterpSetLateLook(host->interp, yaw, pitch);
 }
 
 bool n64c_native_host_interp_draw(N64cNativeHost *host, float alpha) {
     if (!host)
         return false;
     n64c_native_host_target(host, &host->target_w, &host->target_h);
-    n64c_native_interp_set_target(host->interp, host->target_w, host->target_h);
-    if (!n64c_native_interp_draw(host->interp, alpha))
+    R_FrameInterpSetTarget(host->interp, host->target_w, host->target_h);
+    if (!R_FrameInterpDraw(host->interp, alpha))
         return false;
     host->have_picture = true;
     return true;
 }
 
 bool n64c_native_host_interp_present(N64cNativeHost *host) {
-    return host && n64c_native_interp_present(host->interp) != 0;
+    return host && R_FrameInterpPresent(host->interp) != 0;
 }
 
 int n64c_native_host_interp_read(N64cNativeHost *host, uint32_t *rgba, uint32_t w, uint32_t h) {
-    return host ? n64c_native_interp_read(host->interp, rgba, w, h) : 0;
+    return host ? R_FrameInterpRead(host->interp, rgba, w, h) : 0;
 }
 
 /* Packs a capture of sw by sh bytes red, green, blue into w by h RGBA words, each taken from the nearest source pixel. */

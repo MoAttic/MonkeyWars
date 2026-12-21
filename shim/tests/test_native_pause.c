@@ -6,7 +6,7 @@
  *   an older gliding frame of another colour image is never replayed over it
  * - a gliding picture the game draws after it is shown again from its own two ticks, not from the older frame. */
 #include "gfx/n64c_dl.h"
-#include "render/native_interp.h"
+#include "render/r_frame_interp.h"
 #include "render/native_present.h"
 #include "render/native_render.h"
 #include "renderer/r_interp.h"
@@ -89,19 +89,19 @@ static uint64_t store_draw(R_MaterialHandle material, const R_NativeInterpFactor
 }
 
 /* One group of one task whose list is the one draw. Returns the group's result. */
-static int run_group(N64cNativeInterp *interp, uint64_t id, uint32_t surface) {
+static int run_group(R_FrameInterp *interp, uint64_t id, uint32_t surface) {
     uintptr_t list[4];
     memset(list, 0, sizeof list);
     put(list, 0, N64C_DL_MARKER, (uintptr_t)n64c_dl_draw_marker(n64c_dl_draw_w0(id), n64c_dl_draw_w1(id)));
     put(list, 1, (uintptr_t)OP_ENDDL << 24, 0);
-    n64c_native_interp_group_begin(interp);
-    n64c_native_interp_task(interp, list, surface);
-    return n64c_native_interp_group_end(interp);
+    R_FrameInterpGroupBegin(interp);
+    R_FrameInterpTask(interp, list, surface);
+    return R_FrameInterpGroupEnd(interp);
 }
 
 /* The window's replay of the selected frame at one alpha: true when it drew. */
-static int replay(N64cNativeInterp *interp, uint32_t shown, float alpha) {
-    return n64c_native_interp_select(interp, shown, 0) != 0 && n64c_native_interp_draw(interp, alpha) == 1;
+static int replay(R_FrameInterp *interp, uint32_t shown, float alpha) {
+    return R_FrameInterpSelect(interp, shown, 0) != 0 && R_FrameInterpDraw(interp, alpha) == 1;
 }
 
 int main(void) {
@@ -112,11 +112,11 @@ int main(void) {
     check(present != NULL, "the present opens");
     if (!present)
         return EXIT_FAILURE;
-    N64cNativeInterp *interp = n64c_native_interp_open(present, NULL);
+    R_FrameInterp *interp = R_FrameInterpOpen(present, NULL);
     check(interp != NULL, "the interpolation opens");
     if (!interp)
         return EXIT_FAILURE;
-    n64c_native_interp_set_target(interp, 640, 480);
+    R_FrameInterpSetTarget(interp, 640, 480);
 
     R_MaterialDef def = R_MaterialDefault(R_TEXTURE_NONE);
     def.state.depth_test = def.state.depth_write = false;
@@ -159,7 +159,7 @@ int main(void) {
     for (int i = 0; i < REPLAYS; ++i)
         mismatched += replay(interp, 0x1000, (float)(i % 8) / 8.0f);
     check(mismatched == 0, "an older gameplay frame is not replayed over the pause page");
-    check(n64c_native_interp_select(interp, 0x2000, 0) == 0, "the pause page has no frame to glide");
+    check(R_FrameInterpSelect(interp, 0x2000, 0) == 0, "the pause page has no frame to glide");
 
     /* The page begins to glide (a moving preview): the new frame stands alone and replays from its own ticks. */
     const R_NativeInterpFactor breathe = factor(3.0f, 4.0f);
@@ -169,7 +169,7 @@ int main(void) {
           "the pause page replays from its own two ticks");
     check(!replay(interp, 0x1000, 0.5f), "the gameplay frame is gone for good");
 
-    n64c_native_interp_close(interp);
+    R_FrameInterpClose(interp);
     n64c_native_present_close(present);
     if (failures) {
         fprintf(stderr, "native_pause: %d failures\n", failures);

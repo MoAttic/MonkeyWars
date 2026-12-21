@@ -1493,11 +1493,9 @@
 1 shim/render/native_display.h
 44 shim/render/native_extract.c
 20 shim/render/native_extract.h
-127 shim/render/native_host.c
-64 shim/render/native_host.h
+109 shim/render/native_host.c
+61 shim/render/native_host.h
 5 shim/render/native_host_sys.c
-38 shim/render/native_interp.c
-20 shim/render/native_interp.h
 49 shim/render/native_list.c
 21 shim/render/native_list.h
 80 shim/render/native_markers.c
@@ -1521,6 +1519,8 @@
 6 shim/render/native_ui_text.c
 3 shim/render/native_widescreen.h
 2 shim/render/r_font.c
+15 shim/render/r_frame_interp.c
+2 shim/render/r_frame_interp.h
 1 shim/render/r_glyph.h
 1 shim/render/r_item_place.cpp
 22 shim/render/r_item_place.h
@@ -1534,7 +1534,7 @@
 9 shim/render/r_shadow_atlas.c
 8 shim/render/r_shadow_atlas.h
 1 shim/render/r_sky_data.h
-632 shim/tests/CMakeLists.txt
+628 shim/tests/CMakeLists.txt
 4 shim/tests/actor_list.h
 2 shim/tests/anim_clip_pack.h
 1 shim/tests/data/boot_tlb_miss_800004.txt
@@ -1600,12 +1600,11 @@
 7 shim/tests/test_native_bind_caps.c
 72 shim/tests/test_native_console.c
 117 shim/tests/test_native_extract.c
-94 shim/tests/test_native_host.c
-58 shim/tests/test_native_interp.c
+92 shim/tests/test_native_host.c
 59 shim/tests/test_native_list.c
 144 shim/tests/test_native_markers.c
 19 shim/tests/test_native_overlay_text.c
-16 shim/tests/test_native_pause.c
+6 shim/tests/test_native_pause.c
 63 shim/tests/test_native_present.c
 24 shim/tests/test_native_present_mesh.c
 25 shim/tests/test_native_present_reuse.c
@@ -1628,6 +1627,7 @@
 23 shim/tests/test_pi_relocate.c
 58 shim/tests/test_pi_resources.c
 1 shim/tests/test_pickup_ammo_bundle.sh
+10 shim/tests/test_r_frame_interp.c
 6 shim/tests/test_r_model_capture.c
 34 shim/tests/test_r_queue.c
 10 shim/tests/test_r_shadow.c

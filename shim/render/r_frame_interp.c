@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "native_interp.h"
+#include "r_frame_interp.h"
 #include "native_render.h"
 #include "renderer/r_interp.h"
 
@@ -26,9 +26,9 @@ typedef struct {
     bool used;
 } SampleSlot;
 
-struct N64cNativeInterp {
+struct R_FrameInterp {
     N64cNativePresent *present;
-    N64cInterpDisplay display;
+    R_FrameInterpDisplay display;
     uint32_t target_w, target_h;
     pthread_mutex_t lock;
     SampleSlot *samples;
@@ -59,10 +59,10 @@ static void frame_release(Frame *f) {
     memset(f, 0, sizeof *f);
 }
 
-N64cNativeInterp *n64c_native_interp_open(N64cNativePresent *present, const N64cInterpDisplay *display) {
+R_FrameInterp *R_FrameInterpOpen(N64cNativePresent *present, const R_FrameInterpDisplay *display) {
     if (!present)
         return NULL;
-    N64cNativeInterp *interp = calloc(1, sizeof *interp);
+    R_FrameInterp *interp = calloc(1, sizeof *interp);
     if (!interp)
         return NULL;
     interp->present = present;
@@ -73,7 +73,7 @@ N64cNativeInterp *n64c_native_interp_open(N64cNativePresent *present, const N64c
     return interp;
 }
 
-void n64c_native_interp_close(N64cNativeInterp *interp) {
+void R_FrameInterpClose(R_FrameInterp *interp) {
     if (!interp)
         return;
     n64c_native_present_set_filter(interp->present, NULL, NULL);
@@ -89,7 +89,7 @@ void n64c_native_interp_close(N64cNativeInterp *interp) {
     free(interp);
 }
 
-void n64c_native_interp_set_target(N64cNativeInterp *interp, uint32_t width, uint32_t height) {
+void R_FrameInterpSetTarget(R_FrameInterp *interp, uint32_t width, uint32_t height) {
     if (!interp)
         return;
     interp->target_w = width;
@@ -97,7 +97,7 @@ void n64c_native_interp_set_target(N64cNativeInterp *interp, uint32_t width, uin
 }
 
 /* The tick the list was built on: the low 16 bits the build tag carried, widened to the engine's tick. */
-static uint64_t build_tick(const N64cNativeInterp *interp) {
+static uint64_t build_tick(const R_FrameInterp *interp) {
     const uint64_t now = R_InterpTick(R_InterpGlobal());
     if (!interp->tick_known)
         return now;
@@ -115,7 +115,7 @@ static size_t sample_hash(const void *key, size_t capacity) {
     return (size_t)(v & (capacity - 1));
 }
 
-static bool sample_grow(N64cNativeInterp *interp) {
+static bool sample_grow(R_FrameInterp *interp) {
     const size_t capacity = interp->sample_capacity ? interp->sample_capacity * 2 : 256;
     SampleSlot *fresh = calloc(capacity, sizeof *fresh);
     if (!fresh)
@@ -135,8 +135,8 @@ static bool sample_grow(N64cNativeInterp *interp) {
     return true;
 }
 
-void n64c_native_interp_build_tick(void *user, uint32_t tick16) {
-    N64cNativeInterp *interp = user;
+void R_FrameInterpBuildTick(void *user, uint32_t tick16) {
+    R_FrameInterp *interp = user;
     if (!interp)
         return;
     pthread_mutex_lock(&interp->lock);
@@ -145,8 +145,8 @@ void n64c_native_interp_build_tick(void *user, uint32_t tick16) {
     pthread_mutex_unlock(&interp->lock);
 }
 
-void n64c_native_interp_matrix_bound(void *user, const uintptr_t cmd[2], uintptr_t guest_addr) {
-    N64cNativeInterp *interp = user;
+void R_FrameInterpMatrixBound(void *user, const uintptr_t cmd[2], uintptr_t guest_addr) {
+    R_FrameInterp *interp = user;
     if (!interp || !cmd || !cmd[1] || !guest_addr)
         return;
     pthread_mutex_lock(&interp->lock);
@@ -175,8 +175,8 @@ void n64c_native_interp_matrix_bound(void *user, const uintptr_t cmd[2], uintptr
     pthread_mutex_unlock(&interp->lock);
 }
 
-bool n64c_native_interp_matrix_sample(void *user, const void *matrix, R_NativeInterpFactor *out) {
-    N64cNativeInterp *interp = user;
+bool R_FrameInterpMatrixSample(void *user, const void *matrix, R_NativeInterpFactor *out) {
+    R_FrameInterp *interp = user;
     if (!interp || !matrix || !out)
         return false;
     bool found = false;
@@ -196,7 +196,7 @@ bool n64c_native_interp_matrix_sample(void *user, const void *matrix, R_NativeIn
     return found;
 }
 
-void n64c_native_interp_group_begin(N64cNativeInterp *interp) {
+void R_FrameInterpGroupBegin(R_FrameInterp *interp) {
     if (!interp)
         return;
     frame_release(&interp->pending);
@@ -237,7 +237,7 @@ static void scan_factors(Frame *f, const R_NativeInterpFactor *list, size_t coun
     }
 }
 
-void n64c_native_interp_task(N64cNativeInterp *interp, const uintptr_t *root, uint32_t surface) {
+void R_FrameInterpTask(R_FrameInterp *interp, const uintptr_t *root, uint32_t surface) {
     if (!interp)
         return;
     interp->pending_surface = surface;
@@ -266,7 +266,7 @@ void n64c_native_interp_task(N64cNativeInterp *interp, const uintptr_t *root, ui
     }
 }
 
-int n64c_native_interp_group_end(N64cNativeInterp *interp) {
+int R_FrameInterpGroupEnd(R_FrameInterp *interp) {
     if (!interp || interp->pending_tasks == 0)
         return 0;
     const uint32_t surface = interp->pending_surface;
@@ -314,7 +314,7 @@ int n64c_native_interp_group_end(N64cNativeInterp *interp) {
     return 3;
 }
 
-uint64_t n64c_native_interp_select(N64cNativeInterp *interp, uint32_t physical, int sequence) {
+uint64_t R_FrameInterpSelect(R_FrameInterp *interp, uint32_t physical, int sequence) {
     if (!interp)
         return 0;
     interp->selected = NULL;
@@ -330,7 +330,7 @@ uint64_t n64c_native_interp_select(N64cNativeInterp *interp, uint32_t physical, 
     return 0;
 }
 
-unsigned n64c_native_interp_active_transforms(const N64cNativeInterp *interp) {
+unsigned R_FrameInterpActiveTransforms(const R_FrameInterp *interp) {
     return interp ? interp->active : 0;
 }
 
@@ -364,7 +364,7 @@ static void eval_factors(const R_NativeInterpFactor *list, size_t count, float a
 }
 
 static R_NativeDraw *filter_draw(void *user, const R_NativeDraw *draw) {
-    N64cNativeInterp *interp = user;
+    R_FrameInterp *interp = user;
     if (!draw->model_factor_count && !draw->projection_factor_count)
         return NULL;
     if (interp->pool_used == interp->pool_made) {
@@ -392,14 +392,14 @@ static R_NativeDraw *filter_draw(void *user, const R_NativeDraw *draw) {
     return copy;
 }
 
-void n64c_native_interp_set_late_look(N64cNativeInterp *interp, float yaw, float pitch) {
+void R_FrameInterpSetLateLook(R_FrameInterp *interp, float yaw, float pitch) {
     if (!interp)
         return;
     interp->late_yaw = isfinite(yaw) ? yaw : 0.0f;
     interp->late_pitch = isfinite(pitch) ? pitch : 0.0f;
 }
 
-int n64c_native_interp_draw(N64cNativeInterp *interp, float alpha) {
+int R_FrameInterpDraw(R_FrameInterp *interp, float alpha) {
     if (!interp || !interp->selected || !interp->target_w || !interp->target_h)
         return 0;
     if (!isfinite(alpha))
@@ -419,13 +419,13 @@ int n64c_native_interp_draw(N64cNativeInterp *interp, float alpha) {
     return drawn ? 1 : 0;
 }
 
-int n64c_native_interp_present(N64cNativeInterp *interp) {
+int R_FrameInterpPresent(R_FrameInterp *interp) {
     if (!interp)
         return 0;
     return !interp->display.present || interp->display.present(interp->display.user);
 }
 
-int n64c_native_interp_read(N64cNativeInterp *interp, uint32_t *rgba, uint32_t w, uint32_t h) {
+int R_FrameInterpRead(R_FrameInterp *interp, uint32_t *rgba, uint32_t w, uint32_t h) {
     if (!interp || !rgba || !w || !h || !interp->display.read)
         return 0;
     return interp->display.read(interp->display.user, rgba, w, h) ? 1 : 0;

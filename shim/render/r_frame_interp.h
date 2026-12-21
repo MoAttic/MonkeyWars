@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#ifndef N64C_NATIVE_INTERP_H
-#define N64C_NATIVE_INTERP_H
+#ifndef R_FRAME_INTERP_H
+#define R_FRAME_INTERP_H
 
 #include "native_extract.h"
 #include "native_present.h"
@@ -35,45 +35,45 @@ typedef struct {
     /* Reads the last drawn picture back as w by h RGBA words, row 0 on top. NULL when the platform cannot. */
     bool (*read)(void *user, uint32_t *rgba, uint32_t w, uint32_t h);
     void *user;
-} N64cInterpDisplay;
+} R_FrameInterpDisplay;
 
-typedef struct N64cNativeInterp N64cNativeInterp;
+typedef struct R_FrameInterp R_FrameInterp;
 
 /* NULL when memory ran out or there is no present. The display may be NULL. */
-N64cNativeInterp *n64c_native_interp_open(N64cNativePresent *present, const N64cInterpDisplay *display);
-void n64c_native_interp_close(N64cNativeInterp *interp);
+R_FrameInterp *R_FrameInterpOpen(N64cNativePresent *present, const R_FrameInterpDisplay *display);
+void R_FrameInterpClose(R_FrameInterp *interp);
 
 /* The size of the target a draw lands on, in pixels. Only the placement of the 2D items reads it. */
-void n64c_native_interp_set_target(N64cNativeInterp *interp, uint32_t width, uint32_t height);
+void R_FrameInterpSetTarget(R_FrameInterp *interp, uint32_t width, uint32_t height);
 
 /* The translator's hooks (N64cDlHooks.matrix_bound and build_tick) that tell the interpolation which engine sample each
  * matrix operand of the list holds, and the extractor hook that reads it back. matrix_bound runs while a list is
  * translated, so the user pointer of the translation's hooks is the interpolation. */
-void n64c_native_interp_matrix_bound(void *interp, const uintptr_t cmd[2], uintptr_t guest_addr);
-void n64c_native_interp_build_tick(void *interp, uint32_t tick16);
-bool n64c_native_interp_matrix_sample(void *interp, const void *matrix, R_NativeInterpFactor *out);
+void R_FrameInterpMatrixBound(void *interp, const uintptr_t cmd[2], uintptr_t guest_addr);
+void R_FrameInterpBuildTick(void *interp, uint32_t tick16);
+bool R_FrameInterpMatrixSample(void *interp, const void *matrix, R_NativeInterpFactor *out);
 
 /* Before the tick's tasks run: forgets the matrix samples of the tick before and starts an empty group. */
-void n64c_native_interp_group_begin(N64cNativeInterp *interp);
+void R_FrameInterpGroupBegin(R_FrameInterp *interp);
 /* A task of the group, with the root the extractor returned for it and the physical address of the colour image it drew. */
-void n64c_native_interp_task(N64cNativeInterp *interp, const uintptr_t *root, uint32_t surface);
+void R_FrameInterpTask(R_FrameInterp *interp, const uintptr_t *root, uint32_t surface);
 /* After the tasks: 0 when none ran, else 1, plus 2 when the group is kept for interpolation (one task, moving matrices).
  * A group that is not kept leaves no frame behind, of its image or of any other: the picture the game drew last is the one
  * the window shows, and an older frame must not be replayed over it. */
-int n64c_native_interp_group_end(N64cNativeInterp *interp);
+int R_FrameInterpGroupEnd(R_FrameInterp *interp);
 /* The serial of the frame the colour image at physical shows, or 0 when there is none. sequence nonzero keeps only a frame
  * with a moving 3D camera (a game frame with menus over it stays on the picture the game drew). */
-uint64_t n64c_native_interp_select(N64cNativeInterp *interp, uint32_t physical, int sequence);
+uint64_t R_FrameInterpSelect(R_FrameInterp *interp, uint32_t physical, int sequence);
 /* How many draws of the selected frame moved with the last draw. */
-unsigned n64c_native_interp_active_transforms(const N64cNativeInterp *interp);
+unsigned R_FrameInterpActiveTransforms(const R_FrameInterp *interp);
 /* The late mouse look of the next draw, in radians (yaw right, pitch up), 0 and 0 for none. The camera of that picture turns by
  * it on top of the pose the game tick built, so the mouse shows on this display frame and not on the next tick. It stays until
  * set again. */
-void n64c_native_interp_set_late_look(N64cNativeInterp *interp, float yaw, float pitch);
+void R_FrameInterpSetLateLook(R_FrameInterp *interp, float yaw, float pitch);
 /* Draws the selected frame at alpha from 0 to 1 (NaN and out of range are cut to the ends). 1 on success. */
-int n64c_native_interp_draw(N64cNativeInterp *interp, float alpha);
-int n64c_native_interp_present(N64cNativeInterp *interp);
-int n64c_native_interp_read(N64cNativeInterp *interp, uint32_t *rgba, uint32_t w, uint32_t h);
+int R_FrameInterpDraw(R_FrameInterp *interp, float alpha);
+int R_FrameInterpPresent(R_FrameInterp *interp);
+int R_FrameInterpRead(R_FrameInterp *interp, uint32_t *rgba, uint32_t w, uint32_t h);
 
 #ifdef __cplusplus
 }

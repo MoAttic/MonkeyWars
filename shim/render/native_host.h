@@ -3,7 +3,7 @@
 #define N64C_NATIVE_HOST_H
 
 #include "gfx/n64c_dl.h"
-#include "native_interp.h"
+#include "r_frame_interp.h"
 #include "native_present.h"
 #include "sys/sys_public.h"
 #include <stdbool.h>
@@ -104,7 +104,7 @@ void n64c_native_host_target(N64cNativeHost *host, uint32_t *width, uint32_t *he
 typedef void (*N64cNativeHostLifecycleHook)(void *user, int paused);
 void n64c_native_host_lifecycle_hook(N64cNativeHost *host, N64cNativeHostLifecycleHook hook, void *user);
 
-/* A tick's graphics tasks. group_begin before the tasks and group_end after (the result of n64c_native_interp_group_end:
+/* A tick's graphics tasks. group_begin before the tasks and group_end after (the result of R_FrameInterpGroupEnd:
  * 0 none ran, 1 ran, 3 kept for interpolation). */
 void n64c_native_host_group_begin(N64cNativeHost *host);
 int n64c_native_host_group_end(N64cNativeHost *host);
@@ -128,11 +128,11 @@ bool n64c_native_host_present(N64cNativeHost *host, uint32_t surface);
 /* True once quit was requested or a real presentation failed. False while merely waiting for the first drawn surface. */
 bool n64c_native_host_closed(const N64cNativeHost *host);
 
-/* Frame interpolation of the image at surface (n64c_native_interp_select, draw and present). The serial of the frame, or 0
+/* Frame interpolation of the image at surface (R_FrameInterpSelect, draw and present). The serial of the frame, or 0
  * when none is kept for the image. sequence nonzero keeps only a frame with a moving 3D camera. */
 uint64_t n64c_native_host_interp_select(N64cNativeHost *host, uint32_t surface, int sequence);
 bool n64c_native_host_interp_draw(N64cNativeHost *host, float alpha);
-/* The mouse turn of the next picture (n64c_native_interp_set_late_look): radians, yaw right and pitch up, read from the window
+/* The mouse turn of the next picture (R_FrameInterpSetLateLook): radians, yaw right and pitch up, read from the window
  * thread's newest mouse delta just before the draw. */
 void n64c_native_host_interp_late_look(N64cNativeHost *host, float yaw, float pitch);
 bool n64c_native_host_interp_present(N64cNativeHost *host);

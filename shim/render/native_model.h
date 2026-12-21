@@ -68,7 +68,8 @@ typedef enum {
     N64C_MODEL_NO_MEMORY
 } N64cModelError;
 
-/* A section of a pack ({count, offsets...} in host words, each offset from the pack's start). pack_bytes bounds the pack.
+/* A section of a pack ({count, offsets...} in host words, each offset from the pack's start, then a closing offset).
+ * pack_bytes bounds the pack. A last section with no closing offset (zero or not past its start) runs to pack_bytes.
  * False when the index or the section does not fit. */
 bool n64c_model_pack_section(const uint8_t *pack, size_t pack_bytes, uint32_t index, const uint8_t **data, size_t *bytes);
 

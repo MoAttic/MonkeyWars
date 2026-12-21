@@ -189,6 +189,13 @@ static void test_texture(void) {
           "a paletted frame with no palette is refused");
     check(n64c_model_texture(pack, build_texture(2, rgba32, 8, NULL, 0), 0, 0, &w, &h) == R_TEXTURE_NONE,
           "a frame shorter than its size is refused");
+    /* a rebuilt texture block with no closing offset: its palettes, the last section, run to the end of the pack */
+    const size_t open_bytes = build_texture(1, ci4, sizeof ci4, palette, sizeof palette);
+    int32_t zero = 0;
+    memcpy(pack + 4 + 3 * 4, &zero, 4);
+    t = n64c_model_texture(pack, open_bytes, 0, 0, &w, &h);
+    image = R_TextureFromHandle(t);
+    check(image && image->rgba8[0] == 255 && image->rgba8[4] == 0, "a pack with no closing offset still decodes");
 }
 
 static void test_part_draw(void) {

@@ -21,6 +21,8 @@ bool n64c_model_pack_section(const uint8_t *pack, size_t pack_bytes, uint32_t in
         return false;
     memcpy(&begin, pack + 4 + (size_t)index * 4, 4);
     memcpy(&end, pack + 4 + ((size_t)index + 1) * 4, 4);
+    if (index + 1 == (uint32_t)count && end <= begin) /* no closing offset: the last section runs to the pack's end */
+        end = (int32_t)pack_bytes;
     if (begin < 0 || end < begin || (size_t)end > pack_bytes)
         return false;
     *data = pack + begin;
@@ -379,16 +381,23 @@ bool n64c_model_combine_mode(uint32_t mode, R_DrawState *state) {
     return true;
 }
 
-/* A pack's size from its closing offset, 0 when its count is not a pack's. */
+/* A pack's size from its closing offset, 0 when its count is not a pack's. Some packs carry no closing offset (the
+ * texture blocks Textload_PrepareTextureVariation rebuilds, whose last section the game reads by index): their last
+ * section is bounded at k_open_section bytes past its start, which stays inside the game's memory, and the readers
+ * check every record they take against what the section must hold. */
+enum { k_open_section = 0x10000 };
 static size_t pack_size(const uint8_t *pack) {
-    int32_t count, end;
+    int32_t count, last, end;
     if (!pack)
         return 0;
     memcpy(&count, pack, 4);
     if (count <= 0 || count > 4096)
         return 0;
+    memcpy(&last, pack + 4 + (size_t)(count - 1) * 4, 4);
     memcpy(&end, pack + 4 + (size_t)count * 4, 4);
-    return end > 0 ? (size_t)end : 0;
+    if (last <= 0)
+        return 0;
+    return end > last ? (size_t)end : (size_t)last + k_open_section;
 }
 
 /* The check of an expanded pack: its size and its first bytes (the section table and the start of the vertices). */
@@ -582,8 +591,16 @@ static size_t kept_texture_count, kept_texture_capacity;
 
 static R_TextureHandle capture_texture(uint32_t *width, uint32_t *height) {
     const size_t bytes = pack_size(capture.pack);
-    if (!bytes)
+    if (!bytes) {
+        static unsigned rejected;
+        if (capture.pack && ++rejected <= 10) { /* the first texture packs that read as no pack, with their first words */
+            int32_t w[4];
+            memcpy(w, capture.pack, sizeof w);
+            fprintf(stderr, "native-model: texture pack %p frame %u is no pack: %d %d %d %d\n", capture.pack,
+                    capture.frame, w[0], w[1], w[2], w[3]);
+        }
         return R_TEXTURE_NONE;
+    }
     const uint64_t check = pack_check(capture.pack, bytes), epoch = R_RegistryEpoch();
     for (size_t i = 0; i < kept_texture_count; ++i) {
         KeptTexture *k = &kept_textures[i];

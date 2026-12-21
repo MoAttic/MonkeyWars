@@ -107,11 +107,10 @@ cmake --preset linux-x86_64-release -B "$build" -DRAGE_THIN_LTO=$lto -DRAGE_REQU
 cmake --build "$build" --parallel "$JOBS"
 ctest --test-dir "$build" -L '^(unit|install)$' --no-tests=error --output-on-failure -j "$JOBS"
 # The layers of cmake/test_layers.cmake: whole repository scanners and script self tests (audit), then real runtime
-# work (slice). Both ran in the fast gate before it got its 100 ms bar, so both still run on every pass.
-echo "ci: audit tests"
-ctest --test-dir "$build" -L '^audit$' --no-tests=error --output-on-failure -j "$JOBS"
-echo "ci: slice tests"
-ctest --test-dir "$build" -L '^slice$' -E '^runner_' --no-tests=ignore --output-on-failure -j "$JOBS"
+# work (slice). Both ran in the fast gate before it got its 100 ms bar, so both still run on every pass. One ctest run
+# holds both, so the long slice tests overlap the scanners.
+echo "ci: audit and slice tests"
+ctest --test-dir "$build" -L '^(audit|slice)$' -E '^runner_' --no-tests=error --output-on-failure -j "$JOBS"
 # The runner scenarios of the slice layer (graphics, fps, audio, menus) need RAGE_DECOMP_ROM. They run under --full,
 # and when the change touches render, audio, ABI or layout code: anything under code, shim, cmake, tests or the top
 # CMake file. A run that passed on the same runner program, ROM, frame floors and scenario list is not run again.

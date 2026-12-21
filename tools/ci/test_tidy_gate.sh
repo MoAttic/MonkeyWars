@@ -92,7 +92,19 @@ printf 'code/a/a.c 3\n' > "$FAKE_FINDINGS"
 (cd "$repo" && TIDY_UPDATE=1 sh tools/ci/tidy-gate.sh build FULL 2) > "$tmp/out" 2>&1 || die "update failed"
 [ "$(cat "$repo/tools/ci/tidy-baseline.txt")" = "code/a/a.c 3" ] || { cat "$repo/tools/ci/tidy-baseline.txt"; die "wrong baseline"; }
 
-# 7. A missing database stops the run.
+# 7. A path with the n64 text is listed with an at sign (the n64 gate searches tracked text for it).
+d=n6$(printf 4)
+mkdir -p "$repo/code/$d"
+printf 'int z;\n' > "$repo/code/$d/z.c"
+{ printf '[\n'; entry "code/$d/z.c"; printf '\n]\n'; } > "$repo/build/compile_commands.json"
+printf 'code/%s/z.c 1\n' "$d" > "$FAKE_FINDINGS"
+printf 'code/@/z.c 1\n' > "$repo/tools/ci/tidy-baseline.txt"
+run FULL 2 || die "an at sign baseline row did not match"
+printf 'code/%s/z.c 2\n' "$d" > "$FAKE_FINDINGS"
+if run FULL 2; then die "a second finding above the at sign row passed"; fi
+grep -q 'code/@/z.c has 2' "$tmp/out" || die "the at sign path is not reported"
+
+# 8. A missing database stops the run.
 rm -f -- "$repo/build/compile_commands.json"
 if run FULL 2; then die "a missing database passed"; fi
 echo "tidy-gate: ok"

@@ -466,7 +466,8 @@ if(NOT RAGE_DECOMP_COVERAGE)
         target_link_options(n64c_test_tick_equivalence PRIVATE -m32)
     endif()
     add_test(NAME n64c_tick_equivalence COMMAND n64c_test_tick_equivalence)
-    set_tests_properties(n64c_tick_equivalence PROPERTIES LABELS unit TIMEOUT 30)
+    # A sweep of the tick model: slice work, over the 100 ms bar of the fast layers (cmake/test_layers.cmake).
+    set_tests_properties(n64c_tick_equivalence PROPERTIES LABELS slice TIMEOUT 30)
     # The ring and clock model, compiled once for every audio clock test with the same flags.
     add_library(n64c_test_snd_dma OBJECT ../../code/audio/snd_dma.c)
     target_include_directories(n64c_test_snd_dma PRIVATE .. ../../code)

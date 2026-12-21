@@ -55,8 +55,7 @@ rage_test_layer(slice tests/install install_game install_game2 install_module in
     install_layout install_packs_no_first_run)
 rage_test_layer(slice packaging/native/tests pack_world)
 rage_test_layer(slice tests/menu_pointer_ids menu_pointer_ids)
-rage_test_layer(slice "${N64C_SHIM_DIR}/tests" n64c_frame_capture n64c_frame_pingpong n64c_audio_stall n64c_cpak_share
-    n64c_tick_equivalence)
+rage_test_layer(slice "${N64C_SHIM_DIR}/tests" n64c_frame_capture n64c_frame_pingpong n64c_audio_stall n64c_cpak_share)
 
 rage_test_layer(audit .
     event_tables mixed_storage_reads turret_track_target shim_source port_clean actor_state_code_words

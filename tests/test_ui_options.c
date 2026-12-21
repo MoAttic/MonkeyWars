@@ -1988,6 +1988,15 @@ static void sound_volume_tests(void)
         check(rock && rock->node.kind == KIND_IMAGE && rock->image == MENU_ART_ROCK_IMAGE && rock->node.w >= 280 &&
                   rock->node.h >= 180 && (rock->node.flags & NODE_VISIBLE),
               "a host page keeps the cartridge's rock as its full bleed backdrop under the scene");
+        /* The frame draws a screen only when its root resolves to a rectangle: a root with no alpha or scale resolves to
+         * none, and neither it nor the rock under it is drawn, so the page showed on black. The rock also fills the page
+         * from its left edge, as the Main Menu's rock does. */
+        check(sound && sound->root->node.alpha == 255 && sound->root->node.scale_x == 1.0f &&
+                  sound->root->node.scale_y == 1.0f && (sound->root->node.flags & NODE_VISIBLE) && sound->root->node.w > 0 &&
+                  sound->root->node.h > 0,
+              "a host page's root has full alpha and unit scale, so the frame draws it and its rock");
+        check(rock && rock->node.x == 0 && rock->node.alpha == 255 && rock->node.scale_x == 1.0f && rock->node.scale_y == 1.0f,
+              "a host page's rock starts at the page's left edge at full alpha and unit scale");
     }
     check(host_caption_is(OPT_PAGE_SOUND, OPT_ROW_ID + SOUND_MUSIC, "MUSIC:") &&
               host_caption_is(OPT_PAGE_SOUND, OPT_ROW_ID + SOUND_EFFECTS, "SOUND:") &&

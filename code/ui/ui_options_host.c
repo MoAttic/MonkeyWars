@@ -116,6 +116,8 @@ static void build_host_page(const OptPage *page, OptLive *live)
     root->node.flags = NODE_VISIBLE;
     root->node.w = DESIGN_MENU_W;
     root->node.h = DESIGN_MENU_H;
+    root->node.alpha = 255;
+    root->node.scale_x = root->node.scale_y = 1.0f;
     if (live->compact) {
         root->node.flags |= NODE_OVERLAY;
     } else {
@@ -126,7 +128,7 @@ static void build_host_page(const OptPage *page, OptLive *live)
         rock->node.id = 1;
         rock->node.flags = NODE_VISIBLE;
         rock->node.alpha = 255;
-        rock->node.x = 18;
+        rock->node.x = 0;
         rock->node.y = DESIGN_ROCK_Y;
         rock->node.w = 284;
         rock->node.h = DESIGN_ROCK_H;

@@ -42,29 +42,17 @@ run_ok "plain subject" "fix(options): keep Cheats Back button responsive"
 run_ok "subject with trailing blank lines" "feat(audio): enable stereo balance control
 
 "
-run_ok "subject with Fixes trailer" "fix(fast3d): clear fullscreen depth buffer
-
-Fixes #123"
-run_ok "subject with Closes trailer" "fix(linux): link against GLVND OpenGL
-
-Closes #42"
-run_ok "subject with Resolves trailer" "perf(render): cache static room geometry
-
-Resolves #7"
-run_ok "subject with lowercase colon trailer" "fix(ui): center pause menu cursor
-
-closes: #19"
-run_ok "subject with cross-repo trailer" "fix(ci): enforce release note bullet format
-
-Fixes MoAttic/MonkeyWars#55"
+run_ok "subject with inline Fixes reference" "fix(fast3d): clear fullscreen depth buffer, Fixes #123"
+run_ok "subject with inline Closes reference" "fix(linux): link against GLVND OpenGL, Closes #42"
+run_ok "subject with inline Resolves reference" "perf(render): cache static room geometry, Resolves #7"
 run_ok "subject with git comments and verbose scissor" "fix(input): restore analog deadzone clamp
 # Please enter the commit message for your changes.
 # ------------------------ >8 ------------------------
 diff --git a/foo.c b/foo.c
 +a long diff body that must be ignored after scissor"
 
-# CRLF line endings with valid closing trailer.
-printf 'fix(settings): flush save file atomically\r\n\r\nFixes #88\r\n' > "$tmp/crlf.txt"
+# CRLF line endings with single-line subject.
+printf 'fix(settings): flush save file atomically, Fixes #88\r\n' > "$tmp/crlf.txt"
 env -u GIT_AUTHOR_NAME -u GIT_AUTHOR_EMAIL -u GIT_COMMITTER_NAME -u GIT_COMMITTER_EMAIL \
     sh "$HOOK" "$tmp/crlf.txt"
 
@@ -99,11 +87,16 @@ Second paragraph adding regression test commentary." \
 
 run_fail "wrapped second line with no blank line" "fix(options): unwrap button widget
 and continue on the next line" \
-    "blank line"
+    "multi-line commit bodies are blocked"
+
+run_fail "closing trailer on separate line" "fix(options): unwrap button widget
+
+Fixes #123" \
+    "multi-line commit bodies are blocked"
 
 run_fail "closing trailer without blank line" "fix(options): unwrap button widget
 Fixes #123" \
-    "blank line"
+    "multi-line commit bodies are blocked"
 
 run_fail "two closing trailers" "fix(options): unwrap button widget
 

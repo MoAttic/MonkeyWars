@@ -40,7 +40,15 @@ sh tools/ci/test_release_workflow.sh
 echo "ci: commit messages"
 tmp=$(mktemp)
 trap 'rm -f -- "$tmp"' EXIT
-for sha in ${CI_COMMITS:-$(git rev-parse HEAD)}; do
+msg_commits=${CI_COMMITS:-}
+if [ -z "$msg_commits" ]; then
+    msg_trunk=$(git for-each-ref --format='%(refname)' 'refs/remotes/*/main' 'refs/heads/main' | head -n 1)
+    msg_base=$([ -n "$msg_trunk" ] && git merge-base HEAD "$msg_trunk" 2>/dev/null || true)
+    if [ -n "$msg_base" ]; then
+        msg_commits=$(git rev-list --no-merges "$msg_base..HEAD")
+    fi
+fi
+for sha in ${msg_commits:-$(git rev-parse HEAD)}; do
     git log -1 --format=%B "$sha" > "$tmp"
     sh .githooks/commit-msg "$tmp"
 done

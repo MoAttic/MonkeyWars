@@ -6,6 +6,12 @@
 # tools/ci/ci.sh runs both layers. A test keeps its other labels (crash, for one).
 include_guard(GLOBAL)
 
+# Every test build compiles with Clang: a unit test result from gcc is not a result of the shipped compiler. Windows MSVC and
+# Android builds have their own toolchains and skip this check.
+if(BUILD_TESTING AND NOT MSVC AND NOT ANDROID AND NOT CMAKE_C_COMPILER_ID MATCHES "Clang$")
+    message(FATAL_ERROR "The test layers need Clang, found ${CMAKE_C_COMPILER_ID} (${CMAKE_C_COMPILER}): put LLVM first on PATH")
+endif()
+
 # Every directory this configure processed, so a table row of a directory left out of this build is skipped.
 function(rage_test_layer_dirs out dir)
     set(all "${dir}")
@@ -58,7 +64,7 @@ rage_test_layer(audit .
     shimmy_no_x11 install_package_version release_audit test_labels
     decomp_prepare decomp_native_link decomp_trace decomp_jobs decomp_unit_step decomp_selection decomp_cache
     ci_release_workflow ci_android_signing ci_format_check ci_commit_msg ci_native_module_lint
-    ci_android_apk ci_javadoc_lint ci_tidy_gate ci_unit_duration_gate weapon_action_record
+    ci_android_apk ci_javadoc_lint ci_tidy_gate ci_layer_audit ci_unit_duration_gate weapon_action_record
     particle_graph_overlaps
     # These compile C with Clang or scan the repository in a shell, around 100 ms on a busy host: audit work, not unit work.
     ci_release_scan respawn_prompt float_tables target_facing_data record_layouts)

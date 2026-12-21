@@ -106,9 +106,12 @@ case ${RAGE_DEPS_OFFLINE:-} in
 esac
 cmake --preset linux-x86_64-release -B "$build" -DRAGE_THIN_LTO=$lto -DRAGE_REQUIRE_LLD=ON -DRAGE_INSTALL_TEST=ON -DRAGE_DEBUG_SWITCHES=OFF \
     -DCMAKE_EXPORT_COMPILE_COMMANDS=ON ${ver_arg} "$@"
+sh tools/ci/layer-audit.sh compiler "$build"
 cmake --build "$build" --parallel "$JOBS"
-# The fast layers hold a HARD 100 ms bar per test (tools/ci/unit-duration-gate.sh reads the ctest JUnit XML).
-echo "ci: unit and install tests within 100 ms"
+# The fast layers hold a HARD 100 ms bar per test (tools/ci/unit-duration-gate.sh reads the ctest JUnit XML), and every
+# test of them mocks its ROM, hardware and disk seams (tools/ci/layer-audit.sh).
+echo "ci: unit and install tests within 100 ms, layer and mocking audit"
+sh tools/ci/layer-audit.sh mocking "$build"
 sh tools/ci/unit-duration-gate.sh "$build" "$JOBS"
 # clang-tidy (.clang-tidy: bugprone, clang-analyzer, cert, portability, all errors) over the changed units of code and tests.
 echo "ci: clang-tidy"

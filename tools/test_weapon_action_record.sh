@@ -7,7 +7,7 @@ set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 SOURCE="$ROOT"
 WORK=""
-CC="${CC:-gcc}"
+CC="${CC:-clang}"
 
 while [ $# -gt 0 ]; do
     case "$1" in

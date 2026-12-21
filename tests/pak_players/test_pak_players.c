@@ -24,6 +24,7 @@
 
 extern s32 PAKInterface_ReadRecordsNote(s32 player, s32 channel);
 extern s32 PAKInterface_SavePlayerRecords(s32 channel);
+extern void PAKInterface_ScrollNoteList(s32 player, s32 direction);
 
 #define GUEST_BASE 0x80100000u
 #define NOTE_BYTES 1608
@@ -32,6 +33,8 @@ extern s32 PAKInterface_SavePlayerRecords(s32 channel);
 static struct {
     struct PakMenuController menu;
     char strings[64];
+    struct MenuWidget label_widget[3];
+    struct MenuWidget list_widget;
 } arena;
 
 void *guest_pointer(unsigned int word)
@@ -52,6 +55,8 @@ unsigned int n64c_guest_word(const void *host)
 
 N64cGuestPtr g_pakProfileScreenState;
 N64cGuestPtr g_pakProfileGameNameFixed, g_pakLegacySnapshotGameNameFixed;
+
+static s32 last_widget_id;
 
 /* The note layer: one payload to read, and what the game asked to write or rewrite. */
 static unsigned char note_payload[1792];
@@ -134,8 +139,8 @@ int PAKInterface_GetRecordsNoteSize(void) { return NOTE_BYTES; }
 struct MenuWidget *Node_FindWidgetByResourceId(void *root, s32 identifier)
 {
     (void)root;
-    (void)identifier;
-    return 0;
+    last_widget_id = identifier;
+    return &arena.list_widget;
 }
 
 /* A pak file: the note table, the page chain and the payload of the player note (the one of the cartridge game codes
@@ -333,15 +338,67 @@ static void writes_port_pak(const char *out_path)
     printf("port pak written: %s\n", out_path);
 }
 
+static unsigned int word_in_arena(const void *host)
+{
+    return (unsigned int)((__UINTPTR_TYPE__)host - (__UINTPTR_TYPE__)&arena) + GUEST_BASE;
+}
+
+/* One step of the note list cursor and its window, then the three row labels and the code of the entry under the
+   cursor. The window keeps the cursor in its three rows and starts at 13 at the most. */
+struct note_step {
+    int player, direction, slot, scroll, want_slot, want_scroll;
+};
+
+static void step_note_list(struct note_step step)
+{
+    const int player = step.player, slot = step.slot, scroll = step.scroll;
+    const int want_slot = step.want_slot, want_scroll = step.want_scroll;
+    struct PakProfilePanelState *panel = &menu()->players[player];
+    const PakDisplayName *names = (const PakDisplayName *)(const void *)panel->noteTexts; /* 16 entries, slot 15 reads the last */
+    int row;
+    panel->slot = slot;
+    panel->scroll = scroll;
+    for (row = 0; row < 3; row++) {
+        panel->labels[row].gword = word_in_arena(&arena.label_widget[row]);
+        arena.label_widget[row].alpha = 0;
+    }
+    panel->menuWidget.gword = word_in_arena(&arena.list_widget);
+    last_widget_id = 0;
+    PAKInterface_ScrollNoteList(player, step.direction);
+    assert(panel->slot == want_slot && panel->scroll == want_scroll);
+    for (row = 0; row < 3; row++) {
+        assert(arena.label_widget[row].alpha == 0xFF);
+        assert(arena.label_widget[row].text.gword == word_in_arena(names[want_scroll + row].text));
+    }
+    assert(last_widget_id == 726);
+    assert(arena.list_widget.text.gword == word_in_arena(names[want_slot].code));
+}
+
+static void scrolls_note_list(void)
+{
+    g_pakProfileScreenState.gword = GUEST_BASE;
+    /* player, direction, slot, scroll, then the slot and scroll wanted */
+    step_note_list((struct note_step){1, 1, 0, 0, 1, 0});    /* forward inside the window */
+    step_note_list((struct note_step){1, 1, 2, 0, 3, 1});    /* forward past the window scrolls it */
+    step_note_list((struct note_step){1, 1, 14, 11, 15, 12});
+    step_note_list((struct note_step){1, 1, 15, 12, 15, 12}); /* the last slot stays */
+    step_note_list((struct note_step){2, 1, 14, 12, 15, 13}); /* the window stops at 13 */
+    step_note_list((struct note_step){1, -1, 0, 0, 0, 0});    /* back at the first slot stays */
+    step_note_list((struct note_step){1, -1, 3, 3, 2, 2});    /* back past the window scrolls it */
+    step_note_list((struct note_step){3, -1, 5, 3, 4, 3});    /* back inside the window */
+    step_note_list((struct note_step){3, 0, 1, 1, 0, 0});     /* any direction but 1 is back */
+}
+
 int main(void)
 {
-    static const char *const oracle[] = {"oracle-us-rev1.mpk", "derived-us.mpk", "derived-eu.mpk",
+    static const char *const oracle[] ={"oracle-us-rev1.mpk", "derived-us.mpk", "derived-eu.mpk",
                                          "derived-eu-french.mpk", "derived-eu-x.mpk", "derived-de.mpk"};
     for (size_t i = 0; i < sizeof oracle / sizeof oracle[0]; i++) {
         note_name_is_the_cartridge_name(oracle[i]);
         reads_cartridge_pak(oracle[i]);
         saves_cartridge_bytes(oracle[i]);
     }
+    scrolls_note_list();
     converts_legacy_pak();
     deletes_damaged_note();
     if (getenv("PAK_WRITE_OUT"))

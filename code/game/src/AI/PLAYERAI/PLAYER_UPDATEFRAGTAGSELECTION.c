@@ -885,7 +885,8 @@ s32 Player_CheckScoreLimit(Round *round) {
     ) {
         return 0;
     }
-    RUNNER_SCORE_WIN(gameStatus()->humanWon); if (gameStatus()->teams != 0) {
+    if (gameStatus()->mode != 0) RUNNER_SCORE_WIN(gameStatus()->humanWon);
+    if (gameStatus()->teams != 0) {
 #if defined(VERSION_US)
         if (gameStatus()->mode == 0) {
             return 0;
@@ -1153,6 +1154,13 @@ void Playerai_UpdateRoundLimits(PlayerWorldActorTables *world) {
             }
         }
         game = &g_gameSession.match;
+        /* Boss trials have no score limit. Their win is an elimination. */
+        if (rules->scoreLimit == 0 && rules->locked == 0 && g_gameSession.clockPaused == 0 &&
+            Menu_CountLiveNodes(&game->messages.head) == 0 && Runner_TakeRoundEnd(RUNNER_END_WIN)) {
+            rules->humanWon = 1;
+            Playerai_EndRound(world);
+            return;
+        }
         if (Menu_CountLiveNodes(&game->messages.head) == 0 && Player_CheckScoreLimit(world) != 0) {
             limits = game->rules;
             if (limits->locked == 0 && g_gameSession.clockPaused == 0 && limits->scoreLimit > 0 && limits->sudden == 0) {

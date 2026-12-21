@@ -1745,6 +1745,7 @@
 3 tests/team_wheel_anchor64/test_team_wheel_anchor64.c
 3 tests/test_container.c
 10 tests/test_frontend_palette.c
+3 tests/test_gradient_quad.c
 7 tests/test_hud_text_spacing.c
 13 tests/test_intro_text_subpixel.c
 21 tests/test_mobile_render.c

@@ -1097,4 +1097,16 @@ if(BUILD_TESTING AND NOT WIN32 AND NOT APPLE)
     target_link_options(rage_test_hud_text_spacing PRIVATE ${decomp_unit_test_arch} -Wl,--gc-sections)
     add_test(NAME hud_text_spacing COMMAND rage_test_hud_text_spacing)
     set_tests_properties(hud_text_spacing PROPERTIES LABELS "image;unit" TIMEOUT 10)
+    # The menu gradient quad draws natively in its filled and outline forms and writes no guest triangle or line. The
+    # native path is 64 bit only, so the test is left out where the unit tests build for i386.
+    if(NOT decomp_unit_test_arch)
+        set(gradient_quad_units "${game_source_dir}/src/MENU/GFX/COMBINE/GFX_DRAWCLIPPEDGRADIENTQUAD.c")
+        add_executable(rage_test_gradient_quad "${PROJECT_SOURCE_DIR}/tests/test_gradient_quad.c" ${gradient_quad_units})
+        target_compile_options(rage_test_gradient_quad PRIVATE ${decomp_unit_test_arch} ${decomp_preprocess})
+        set_source_files_properties(${gradient_quad_units} TARGET_DIRECTORY rage_test_gradient_quad PROPERTIES
+            COMPILE_OPTIONS "${decomp_flags};-w")
+        target_link_options(rage_test_gradient_quad PRIVATE ${decomp_unit_test_arch} -Wl,--gc-sections)
+        add_test(NAME gradient_quad COMMAND rage_test_gradient_quad)
+        set_tests_properties(gradient_quad PROPERTIES LABELS unit TIMEOUT 10)
+    endif()
 endif()

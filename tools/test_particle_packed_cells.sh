@@ -1,11 +1,11 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # resource.particle-effects: verify packed s32 cell widths and CROMParticleImpact_t
-# slot layout in code/sys/n64/manifest.json.
+# slot layout in code/sys/manifest.json.
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-MANIFEST="$ROOT/code/sys/n64/manifest.json"
+MANIFEST="$ROOT/code/sys/manifest.json"
 [ -f "$MANIFEST" ] || { echo "missing $MANIFEST" >&2; exit 1; }
 
 jq -e '

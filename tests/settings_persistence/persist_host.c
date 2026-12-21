@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The settings host of the persistence test: code/sys/n64/game_entry.c itself (entry_main, the bound settings host,
+/* The settings host of the persistence test: code/sys/sys_game_entry.c itself (entry_main, the bound settings host,
  * the Controller Pak and mod saves), with binding_menu.c, in_bindings.c, the resolution and frame rate adapters, the
  * native settings store and the real seam (ui_menu.c) linked as the game links them. What is stubbed is what needs
  * a window or devices: the display and audio apply calls, the input adapter's device table (kept by the shim's own
  * assignment rules, in_assign.c) and capture, the crash reporter and the installer. */
 #define main persist_game_entry_main
-#include "../../code/sys/n64/game_entry.c"
+#include "../../code/sys/sys_game_entry.c"
 #define CONSOLE_HOST_STUBS_REAL_MODEL
 #include "../console_host_stubs.h"
 #undef main

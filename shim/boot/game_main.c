@@ -36,7 +36,7 @@
 #include "../core/boot_system.h"
 #include "../core/sys_wake.h"
 #include "os/n64c_host.h"
-#include "sched_glue.h"
+#include "sys_sched_glue.h"
 #include "trace.h"
 #include <SDL3/SDL_filesystem.h>
 #include <SDL3/SDL_hints.h>

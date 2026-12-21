@@ -188,7 +188,7 @@ static void test_source_invariants(const char *repo_root) {
     free(adapter);
 
     /* 2. Desktop/Android game entry applies CPU budget hints early in main before SDL/GL/Mesa init. */
-    char *entry = read_repo_file(repo_root, "code/sys/n64/game_entry.c");
+    char *entry = read_repo_file(repo_root, "code/sys/sys_game_entry.c");
     const char *proc_start = strstr(entry, "n64c_host_process_start(argc, argv)");
     const char *budget_call = strstr(entry, "Sys_ApplyCpuBudgetHints(NULL)");
     const char *entry_call = strstr(entry, "entry_main(rest_argc, rest, &runline)");
@@ -208,7 +208,7 @@ static void test_source_invariants(const char *repo_root) {
     static const char *const checked_files[] = {
         "code/sys/sys_cpu_budget.c",
         "code/sys/sys_core.c",
-        "code/sys/n64/game_entry.c",
+        "code/sys/sys_game_entry.c",
         "code/sys/android/android_game.c",
         "shim/boot/game_main.c",
         "shim/os/os_posix_proc.c",

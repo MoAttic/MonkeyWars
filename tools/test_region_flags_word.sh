@@ -13,7 +13,7 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-MANIFEST="$SOURCE/code/sys/n64/manifest.json"
+MANIFEST="$SOURCE/code/sys/manifest.json"
 CAM_SRC="$SOURCE/code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c"
 
 FIELDS=$(jq -r '

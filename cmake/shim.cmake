@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # RWE owns this fork of the shim. Build its source directly; no sibling repository is fetched.
 set(N64C_SHIM_DIR "${CMAKE_CURRENT_SOURCE_DIR}/shim")
-set(RAGE_PORT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/code/sys/n64")
+set(RAGE_PORT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/code/sys")
 if(RAGE_N64COMPAT_M32)
     set(N64C_M32 ON)
 endif()

@@ -13,7 +13,7 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-MANIFEST="$SOURCE/code/sys/n64/manifest.json"
+MANIFEST="$SOURCE/code/sys/manifest.json"
 [ -f "$MANIFEST" ] || { echo "missing $MANIFEST" >&2; exit 1; }
 
 # Extract cue_sound_records tag and layouts via jq.

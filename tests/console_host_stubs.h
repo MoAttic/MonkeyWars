@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The in game console's seams of code/sys/n64/game_entry.c, faked for the tests that include that file: they run no window
+/* The in game console's seams of code/sys/sys_game_entry.c, faked for the tests that include that file: they run no window
  * and no game, so the console model, the key adapter, the loader request and the shim hooks answer nothing. Include it once,
  * after game_entry.c. */
 #ifndef TESTS_CONSOLE_HOST_STUBS_H

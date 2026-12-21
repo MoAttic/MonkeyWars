@@ -9,7 +9,7 @@
 
 #ifndef MENU_ARCHIVE_TEST
 #define main binding_menu_game_entry
-#include "../../code/sys/n64/game_entry.c"
+#include "../../code/sys/sys_game_entry.c"
 #include "../console_host_stubs.h"
 /* The thread layout and the threading cvars live in rw_simloop, which this seam test does not link: the entry runs
  * with the one thread layout and nothing to join. */

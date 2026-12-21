@@ -33,7 +33,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 com_test(quit rw_common rw_crash rw_cpu_budget SDL3::SDL3-static)
 target_include_directories(com_test_quit PRIVATE "${PROJECT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/shim"
-    "${PROJECT_SOURCE_DIR}/shim/boot" "${PROJECT_SOURCE_DIR}/code/sys/n64")
+    "${PROJECT_SOURCE_DIR}/shim/boot" "${PROJECT_SOURCE_DIR}/code/sys")
 # This unit includes the entry for dispatch; discard its unused game main.
 if(NOT MSVC)
     target_compile_options(com_test_quit PRIVATE -ffunction-sections -fdata-sections)
@@ -45,7 +45,7 @@ add_test(NAME com_test_cpu_budget COMMAND com_test_cpu_budget "${CMAKE_SOURCE_DI
 com_test(runline rw_common)
 add_executable(com_test_update test_update.c "${PROJECT_SOURCE_DIR}/code/client/cl_update_check.c"
     "${PROJECT_SOURCE_DIR}/code/client/cl_update_http.c")
-target_include_directories(com_test_update PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/code/sys/n64"
+target_include_directories(com_test_update PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/code/sys"
     "${PROJECT_SOURCE_DIR}/tests")
 target_link_libraries(com_test_update PRIVATE rw_common SDL3::SDL3-static)
 if(WIN32)
@@ -88,7 +88,7 @@ find_package(Threads REQUIRED)
 add_executable(com_test_matchspec test_matchspec.c "${PROJECT_SOURCE_DIR}/code/client/cl_runner_catalog.c"
     "${PROJECT_SOURCE_DIR}/code/client/cl_match_bridge.c")
 target_link_libraries(com_test_matchspec PRIVATE rw_common Threads::Threads)
-target_include_directories(com_test_matchspec PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/code/sys/n64"
+target_include_directories(com_test_matchspec PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/code/sys"
     "${PROJECT_SOURCE_DIR}/tests")
 rw_warnings(com_test_matchspec)
 add_test(NAME com_test_matchspec COMMAND com_test_matchspec)

@@ -211,7 +211,7 @@ foreach(t audio_game_players audio_sequence_pitch)
     add_executable(s_test_${t} test_audio_game_players.c ../s_game_players.c ../../assets/asset_handle.c)
     target_link_libraries(s_test_${t} PRIVATE rw_mixer)
     s_test_paths(s_test_${t})
-    target_include_directories(s_test_${t} PRIVATE "${PROJECT_SOURCE_DIR}/code/sys/n64")
+    target_include_directories(s_test_${t} PRIVATE "${PROJECT_SOURCE_DIR}/code/sys")
     target_compile_options(s_test_${t} PRIVATE -Wall -Wextra -Werror
         -iquote "${PROJECT_SOURCE_DIR}/code/game/include" -msse2 -mfpmath=sse)
 endforeach()

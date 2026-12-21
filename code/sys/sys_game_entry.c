@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "memory_config.h"
+#include "sys_memory_config.h"
 #include "../../client/cl_resolution.h"
 #include "../../client/cl_framerate.h"
 #include "ui/binding_menu.h"

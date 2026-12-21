@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The Options persistence test (test_settings_persistence.c) is three units, so the page code and the host code keep
  * their own private names: the pages (persist_pages.c includes code/ui/ui_options.c against a mocked game menu),
- * the host (persist_host.c includes code/sys/n64/game_entry.c, the real settings host, with the platform stubbed), and
+ * the host (persist_host.c includes code/sys/sys_game_entry.c, the real settings host, with the platform stubbed), and
  * the scenarios. This header is what they share. */
 #ifndef PERSIST_H
 #define PERSIST_H
@@ -16,7 +16,7 @@ void Persist_Check(bool ok, const char *what);
 int Persist_RunGame(Com_Context *common);
 
 /* ---- the host (persist_host.c) ---- */
-/* entry_main of code/sys/n64/game_entry.c, the program's own start and stop around Sys_GameMain. */
+/* entry_main of code/sys/sys_game_entry.c, the program's own start and stop around Sys_GameMain. */
 int Persist_GameEntryMain(int argc, char **argv);
 /* What the window thread does each tick: the options take, the controls mailboxes, and the work posted to the main
  * thread (a Pak setting save, a mod choice save). */

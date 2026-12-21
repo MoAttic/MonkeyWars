@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 cmake_minimum_required(VERSION 3.28)
 get_filename_component(root "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUTE)
-file(READ "${root}/code/sys/n64/manifest.json" manifest)
+file(READ "${root}/code/sys/manifest.json" manifest)
 string(JSON count LENGTH "${manifest}" dumps)
 math(EXPR last "${count} - 1")
 set(ids)

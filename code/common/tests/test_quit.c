@@ -10,7 +10,7 @@
 #define main quit_test_game_entry
 #define SDL_IsMainThread quit_test_is_main_thread
 #define SDL_PushEvent quit_test_push_event
-#include "sys/n64/game_entry.c"
+#include "sys/sys_game_entry.c"
 #include "console_host_stubs.h"
 #undef SDL_PushEvent
 #undef SDL_IsMainThread

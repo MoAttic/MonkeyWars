@@ -30,7 +30,7 @@ path and no AI output emulation.
 SDL, so every linked library has the same architecture.
 
 Crash handler: the player's one crash handler is the shared crash reporter, wrapped by `code/sys/sys_crash.h` (rw_crash)
-and installed by the program entry (`code/sys/n64/game_entry.c`, or `code/sys/android/android_game.c`). A host crash or abort
+and installed by the program entry (`code/sys/sys_game_entry.c`, or `code/sys/android/android_game.c`). A host crash or abort
 writes one pending record from the signal handler, and the report dialog comes from a healthy process: the reporter's helper
 copy of the binary, or the next start. `boot/game_main.c` adds the hang watchdog, which the frame loop beats through the `frame_done`
 telemetry hook (`boot/frame.h`) and which ends a stalled loop with SIGABRT. The shim holds no crash code of its own.

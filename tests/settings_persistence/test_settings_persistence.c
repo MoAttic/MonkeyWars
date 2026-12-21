@@ -5,7 +5,7 @@
  * CHANGES? on the standard confirmation page: YES writes every staged change to the disk, where a new start reads it
  * back, NO puts every setting back as saved and writes nothing, and B keeps the screen open with its changes.
  *
- * The game's own start (entry_main of code/sys/n64/game_entry.c) runs with a user folder of its own: it registers the
+ * The game's own start (entry_main of code/sys/sys_game_entry.c) runs with a user folder of its own: it registers the
  * cvars, binds the settings host, loads settings.json and calls the game. The game here is this test. It opens each
  * Options page (code/ui/ui_options.c against a mocked game menu), moves every row as a player does, and runs the
  * window thread's take, so each change goes through the real seam, the real host handlers and the real asynchronous

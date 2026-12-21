@@ -633,9 +633,9 @@ if(RAGE_DECOMP_TRACE)
     add_custom_command(OUTPUT "${trace_generated}/trace_table.c"
         COMMAND "${RAGE_IMAGE_SELECT}" trace "${decomp_adapter}/boot-trace.tsv"
             "${effective_manifest}" "${game_source_dir}" "${trace_generated}"
-            "${decomp_port}/sched_glue.c" ${trace_sources}
+            "${decomp_port}/sys_sched_glue.c" ${trace_sources}
         DEPENDS "${effective_manifest}" "${RAGE_IMAGE_SELECT}" "${decomp_adapter}/boot-trace.tsv"
-            "${decomp_port}/sched_glue.c" ${trace_sources}
+            "${decomp_port}/sys_sched_glue.c" ${trace_sources}
             "${game_source_dir}/versions/us-rev1/symbol_addrs.txt"
         VERBATIM)
 endif()
@@ -646,18 +646,18 @@ function(rage_game target install)
     set_source_files_properties("${decomp_adapter}/game_main.c" PROPERTIES COMPILE_DEFINITIONS "main=Sys_GameMain")
     if(ANDROID) # the game is the app's native library: the SDL activity loads it and calls the app's main()
         add_library(${target} SHARED ${boot_objects} "${boot_generated}/autodata.c" "${boot_generated}/bindings.c" "${boot_generated}/image.c"
-            "${boot_generated}/bindings.ld" "${decomp_adapter}/game_main.c" "${decomp_port}/sched_glue.c"
+            "${boot_generated}/bindings.ld" "${decomp_adapter}/game_main.c" "${decomp_port}/sys_sched_glue.c"
             "${decomp_adapter}/frame.c" "${decomp_adapter}/missing.c")
         # The shim's boot main() is the game's entry on desktop; here the app's main() calls it.
-        set_source_files_properties("${decomp_port}/game_entry.c" PROPERTIES COMPILE_DEFINITIONS "main=rage_game_main")
+        set_source_files_properties("${decomp_port}/sys_game_entry.c" PROPERTIES COMPILE_DEFINITIONS "main=rage_game_main")
         # The generated data image is one asm block of incbin/.long lines: longer than the 64 KiB literal ISO C promises.
         set_source_files_properties("${boot_generated}/image.c" PROPERTIES COMPILE_OPTIONS "-Wno-overlength-strings")
     else()
         add_executable(${target} ${boot_objects} "${boot_generated}/autodata.c" "${boot_generated}/bindings.c" "${boot_generated}/image.c"
-            "${boot_generated}/bindings.ld" "${decomp_adapter}/game_main.c" "${decomp_port}/sched_glue.c"
+            "${boot_generated}/bindings.ld" "${decomp_adapter}/game_main.c" "${decomp_port}/sys_sched_glue.c"
             "${decomp_adapter}/frame.c" "${decomp_adapter}/missing.c")
     endif()
-    target_sources(${target} PRIVATE "${decomp_port}/game_entry.c" "${PROJECT_SOURCE_DIR}/code/client/cl_match_bridge.c"
+    target_sources(${target} PRIVATE "${decomp_port}/sys_game_entry.c" "${PROJECT_SOURCE_DIR}/code/client/cl_match_bridge.c"
         "${PROJECT_SOURCE_DIR}/code/client/cl_console_input.c" "${PROJECT_SOURCE_DIR}/code/ui/console.c")
     # Only the shipped game links through ThinLTO. The install test and runner variants link native code.
     if(NOT "RUNNER" IN_LIST ARGN AND NOT install STREQUAL "rage_install_test")
@@ -706,7 +706,7 @@ function(rage_game target install)
         target_sources(${target} PRIVATE "${decomp_adapter}/trace.c" "${decomp_adapter}/runon.c"
             "${trace_generated}/trace_table.c")
         target_compile_definitions(${target} PRIVATE RAGE_DECOMP_TRACE=1)
-        set_source_files_properties("${decomp_port}/sched_glue.c" PROPERTIES
+        set_source_files_properties("${decomp_port}/sys_sched_glue.c" PROPERTIES
             COMPILE_OPTIONS "-finstrument-functions;-fno-omit-frame-pointer")
         target_link_libraries(${target} PRIVATE ${CMAKE_DL_LIBS} pthread)
     endif()

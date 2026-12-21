@@ -468,12 +468,12 @@ static void test_source_invariants(const char *repo_root) {
     check_absent(adapter, "shimmy_crash_collect_modules(", "code/sys/sys_crash.c");
     free(adapter);
 
-    char *entry = read_repo_file(repo_root, "code/sys/n64/game_entry.c");
+    char *entry = read_repo_file(repo_root, "code/sys/sys_game_entry.c");
     const char *uninstall = strstr(entry, "= uninstall_main(argc, argv)");
     const char *helper = strstr(entry, "Sys_CrashHelperMain(argc, argv,");
     CHECK(uninstall && helper && uninstall < helper); /* Shimmy's start order: the uninstaller, then the helper */
     CHECK(strstr(entry, ".build_commit = inst_game.version") != NULL);
-    check_absent(entry, "--crash-dialog", "code/sys/n64/game_entry.c");
+    check_absent(entry, "--crash-dialog", "code/sys/sys_game_entry.c");
     free(entry);
 
     char *android_game = read_repo_file(repo_root, "code/sys/android/android_game.c");

@@ -16,7 +16,7 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-MANIFEST="$SOURCE/code/sys/n64/manifest.json"
+MANIFEST="$SOURCE/code/sys/manifest.json"
 GAME_SRC="$SOURCE/code/game/src"
 
 # 1. Verify shipped vs complete CROMParticleSineWave_t typing and slot 4 damage radius halfword.

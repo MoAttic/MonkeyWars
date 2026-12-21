@@ -17,7 +17,7 @@ make_repo() {
     git -C "$dir" config user.name "mo"
     git -C "$dir" config user.email "me@itsmo.me"
     for rel in \
-        port.json code/sys/n64/keep code/qcommon/keep code/sys/keep \
+        port.json code/qcommon/keep code/sys/keep \
         code/renderer/keep code/client/keep code/ui/keep code/game/g_public.h \
         shim/keep packaging/keep tests/iface/keep tests/install/keep \
         cmake/shim.cmake tools/ci/check.sh; do

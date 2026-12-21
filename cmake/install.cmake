@@ -4,7 +4,7 @@
 set(RAGE_PROJECT_MANIFEST "${RAGE_PORT_DIR}/manifest.json"
     CACHE FILEPATH "Project manifest with the install facts and the dump table")
 if(NOT EXISTS "${RAGE_PROJECT_MANIFEST}")
-    # A build tree configured before the manifest moved to code/sys/n64 keeps the old path in its cache.
+    # A build tree configured before the manifest moved to code/sys keeps the old path in its cache.
     set(RAGE_PROJECT_MANIFEST "${RAGE_PORT_DIR}/manifest.json" CACHE FILEPATH "" FORCE)
 endif()
 set(install_generated "${CMAKE_CURRENT_BINARY_DIR}/generated/install")

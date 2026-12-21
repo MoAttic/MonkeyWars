@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Tests of the port's own boot glue (code/sys/n64), built against the shim.
+# Tests of the port's own boot glue (code/sys), built against the shim.
 # The 9-Slice solver, pure C with nothing to link.
 if(BUILD_TESTING AND NOT TARGET n64c_test_ninepatch)
     add_executable(n64c_test_ninepatch tests/test_ninepatch.c code/ui/ninepatch.c)
@@ -103,7 +103,7 @@ endif()
 if(BUILD_TESTING AND TARGET n64compat AND NOT TARGET n64c_test_ui_options)
     add_executable(n64c_test_ui_options tests/test_ui_options.c code/ui/ui_options_video_adv.c
         code/ui/ui_options_sound.c)
-    target_include_directories(n64c_test_ui_options PRIVATE code code/ui code/sys/n64 tests "${N64C_SHIM_DIR}" "${N64C_SHIM_DIR}/boot")
+    target_include_directories(n64c_test_ui_options PRIVATE code code/ui code/sys tests "${N64C_SHIM_DIR}" "${N64C_SHIM_DIR}/boot")
     target_link_libraries(n64c_test_ui_options PRIVATE n64compat)
     target_compile_options(n64c_test_ui_options PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter)
     add_test(NAME n64c_ui_options COMMAND n64c_test_ui_options)
@@ -131,7 +131,7 @@ if(BUILD_TESTING AND TARGET n64compat AND TARGET rw_com_config AND TARGET shimmy
             # A slow disk on demand: the writer thread's fsync waits while the test says so.
             target_link_options(${target} PRIVATE "LINKER:--wrap=fsync")
         endif()
-        target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}" code code/ui code/sys/n64
+        target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}" code code/ui code/sys
             "${N64C_SHIM_DIR}" "${N64C_SHIM_DIR}/boot" $<TARGET_PROPERTY:shimmy,INTERFACE_INCLUDE_DIRECTORIES>)
         target_compile_definitions(${target} PRIVATE IN_INPUT_SDL3)
         target_link_libraries(${target} PRIVATE rw_com_config n64compat rw_cpu_budget SDL3::SDL3-static
@@ -193,7 +193,7 @@ function(rage_settings_tests)
         add_executable(com_test_quick_match "${PROJECT_SOURCE_DIR}/code/common/tests/test_quick_match.c"
             "${PROJECT_SOURCE_DIR}/code/client/cl_quick_match.c")
         target_include_directories(com_test_quick_match PRIVATE "${PROJECT_SOURCE_DIR}/tests" "${PROJECT_SOURCE_DIR}/code"
-            "${PROJECT_SOURCE_DIR}/code/sys/n64")
+            "${PROJECT_SOURCE_DIR}/code/sys")
         target_link_libraries(com_test_quick_match PRIVATE rw_common)
         rw_warnings(com_test_quick_match)
         add_test(NAME com_test_quick_match COMMAND com_test_quick_match)
@@ -205,7 +205,7 @@ function(rage_settings_tests)
             "${PROJECT_SOURCE_DIR}/code/debug/dbg_host_boot.c" "${PROJECT_SOURCE_DIR}/code/debug/dbg_switches.c")
         target_compile_definitions(com_test_debug_boot PRIVATE RAGE_DEBUG_SWITCHES=1)
         target_include_directories(com_test_debug_boot PRIVATE "${PROJECT_SOURCE_DIR}/tests" "${PROJECT_SOURCE_DIR}/code"
-            "${PROJECT_SOURCE_DIR}/code/sys/n64" "${N64C_SHIM_DIR}")
+            "${PROJECT_SOURCE_DIR}/code/sys" "${N64C_SHIM_DIR}")
         rw_warnings(com_test_debug_boot)
         add_test(NAME com_test_debug_boot COMMAND com_test_debug_boot)
         set_tests_properties(com_test_debug_boot PROPERTIES LABELS unit TIMEOUT 10)

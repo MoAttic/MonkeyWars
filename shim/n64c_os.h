@@ -244,7 +244,7 @@ typedef struct OSTask {
  * done and DP completion was already posted. Returns 0 for that buffer. Any other buffer would need an RDP
  * command interpreter the port does not have: the call exits 78 naming it, never a silent success. */
 s32 osDpSetNextBuffer(void *buffer, u64 size);
-/* Task scheduler (code/sys/n64/sched_glue.c). The layouts below are the offsets the game's own code fixes (queue
+/* Task scheduler (code/sys/sys_sched_glue.c). The layouts below are the offsets the game's own code fixes (queue
  * positions, the pre-NMI message). Message values on the interrupt queue are the ones the game registers: retrace, task
  * done (the RSP and the RDP finish together), pre-NMI, task submitted. */
 #define N64C_SC_RETRACE_MSG 0x29A

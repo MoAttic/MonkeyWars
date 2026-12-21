@@ -6,7 +6,7 @@ set -eu
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 ROOT=$(CDPATH= cd -- "$HERE/.." && pwd -P)
 GAME="$ROOT/code/game"
-MANIFEST="$ROOT/code/sys/n64/manifest.json"
+MANIFEST="$ROOT/code/sys/manifest.json"
 BOOT="$ROOT/shim/boot/game_main.c"
 WIN32="$ROOT/shim/os/os_win32.c"
 

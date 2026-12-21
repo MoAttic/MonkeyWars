@@ -8,7 +8,7 @@ WORK=""
 BUILDER=""
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 ROOT=$(CDPATH= cd -- "$HERE/.." && pwd -P)
-MANIFEST="$ROOT/code/sys/n64/manifest.json"
+MANIFEST="$ROOT/code/sys/manifest.json"
 
 while [ "$#" -gt 0 ]; do
     case "$1" in

@@ -9,7 +9,7 @@
  *   FA60 = Sched_StartSelectedTasks (8028DF6C_7.CPP, task start)     E930 = Sched_RunEventLoop (8028DF6C_3.CPP, the loop)
  *   FBF0 = Sched_HandleTaskCommands (sdk/libultra/sched/sched_handletaskcommands.CPP, the command message)
  * Game symbols are plain externs; the link binds them. Game data is addressed only through its own names. */
-#include "sched_glue.h"
+#include "sys_sched_glue.h"
 #include "core/n64c_guestq.h"
 #include "core/n64c_memory.h"
 #include "ui/ui_menu.h"

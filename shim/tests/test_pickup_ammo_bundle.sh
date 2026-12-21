@@ -7,7 +7,7 @@ HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 ROOT=$(CDPATH= cd -- "$HERE/../.." && pwd -P)
 UNIT="$ROOT/code/game/src/PICKUP/PICKUP_APPLYAMMOBUNDLE.c"
 PINS="$ROOT/code/game/versions/us-rev1/symbol_addrs.txt"
-MANIFEST="$ROOT/code/sys/n64/manifest.json"
+MANIFEST="$ROOT/code/sys/manifest.json"
 
 # 1. Verify pinned addresses in symbol_addrs.txt.
 for pair in \

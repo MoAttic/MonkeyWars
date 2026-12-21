@@ -291,7 +291,7 @@ struct ScreenManager {
 };
 #if __SIZEOF_POINTER__ > 4
 /* manual-region: screen-manager-word */
-/* The guest keeps the screen manager as a 32 bit word that the frame glue reads (code/sys/n64/sched_glue.c). The
+/* The guest keeps the screen manager as a 32 bit word that the frame glue reads (code/sys/sys_sched_glue.c). The
  * symbol is that word, and the pointer is its checked conversion. Set it through g_screenManagerWord. */
 extern u32 g_screenManagerWord __asm__("g_screenManager");
 #define g_screenManager GUEST_PTR(g_screenManagerWord, ScreenManager *)

@@ -9,7 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <errno.h>
-static int checks;
+static int checks __attribute__((unused)); /* the sanitizer builds compile out the checks that read it */
 #define CHECK(value) do { checks++; if (!(value)) {     fprintf(stderr,"FAIL memory:%d: %s\n",__LINE__,#value); exit(1); } } while (0)
 #if defined(__linux__) && (defined(__i386__) || (defined(__x86_64__) && !defined(__SANITIZE_ADDRESS__)))
 #include <signal.h>

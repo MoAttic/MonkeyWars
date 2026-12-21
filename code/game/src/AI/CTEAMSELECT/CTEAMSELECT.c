@@ -363,7 +363,7 @@ void TeamSelect_UpdateDraftPanel(WeaponWheelDraftState *state, DraftPlayer17F4C 
     state->mode = player->config->mode == 1;
 #endif
     const int nativeHeld = ContPad_NativeWeaponWheelHeld(player);
-    if (!nativeHeld)
+    if (!nativeHeld) {
     if (player->type == 14) {
         if (!player->enabled) return;
 #if __SIZEOF_POINTER__ > 4
@@ -386,6 +386,7 @@ void TeamSelect_UpdateDraftPanel(WeaponWheelDraftState *state, DraftPlayer17F4C 
     } else if (player->config->mode != 1 || (player->selection != -1 && state->selection != 8)) {
 #endif
         TeamSelect_UpdateWeaponWheelInput(&state->state, player, unused2);
+    }
     }
     if (player->choice != player->oldChoice) {
 #if __SIZEOF_POINTER__ > 4
@@ -440,7 +441,7 @@ typedef struct CWeapon_t {
     s8 m_nWeaponSlot;
 } CWeapon;
 struct TeamWeaponPlayer {
-    u8 pad0[((char *)&((Shared_ActorView *)0)->actions - (char *)0)];
+    u8 pad0[__builtin_offsetof(Shared_ActorView, actions)];
     CWeapon m_WeaponList[22];
     s16 m_CurrentWeapon;
 };

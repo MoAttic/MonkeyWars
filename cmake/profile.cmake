@@ -33,7 +33,9 @@ if(ANDROID)
 endif()
 enable_language(CXX) # the client is C++ (-m32 through CMAKE_CXX_FLAGS)
 rage_dep(tracy https://github.com/wolfpld/tracy.git v0.13.1 GIT_SHALLOW FALSE)
+set(CMAKE_COMPILE_WARNING_AS_ERROR OFF)
 FetchContent_MakeAvailable(tracy)
+unset(CMAKE_COMPILE_WARNING_AS_ERROR)
 if(WIN32)
     # Instrumentation uses Tracy's C ABI exclusively. Its timer is private to the
     # client; QPC works on virtual CPUs that do not advertise invariant TSC.

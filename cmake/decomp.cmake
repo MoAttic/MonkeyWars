@@ -309,6 +309,8 @@ endif()
 add_library(rage_mods STATIC "${decomp_port}/mods.c")
 add_library(rage_mod_vorbis STATIC "${lus_stb_SOURCE_DIR}/stb_vorbis.c")
 target_compile_definitions(rage_mod_vorbis PRIVATE STB_VORBIS_NO_STDIO)
+# stb_vorbis is a third party file: the strict warning gate (tools/ci/sanitize-gate.sh) leaves its warnings alone.
+set_target_properties(rage_mod_vorbis PROPERTIES COMPILE_WARNING_AS_ERROR OFF)
 set_target_properties(rage_mods PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
 target_link_libraries(rage_mods PRIVATE rw_native_controls rage_vfs rage_mod_vorbis SDL3::SDL3-static)
 if(NOT WIN32)

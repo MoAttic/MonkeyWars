@@ -1,0 +1,14 @@
+# Unit tests that report undefined behavior inside the original game code (code/game) under UBSan: null member access through
+# the guest offset idiom, a left shift into the sign bit, a call through a mismatched function pointer type, an array index
+# past a fixed array. Each one is a real finding, listed until its code is fixed. tools/ci/sanitize-gate.sh fails when a
+# listed test passes, so delete its line when you fix it. Never add a line for new code.
+frontend_text_guest64
+preview_cursor_guest64
+pause_quit_guest64
+contact_effect_abi_guest64
+weapon_viewmodel_guest64
+creatematch_results_guest64
+instcol_sort_guest64
+scene_sort_guest64
+sky_sort_guest64
+pak_name_entry_guest64

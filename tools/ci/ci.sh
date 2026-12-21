@@ -117,6 +117,9 @@ sh tools/ci/unit-duration-gate.sh "$build" "$JOBS"
 echo "ci: clang-tidy"
 if [ "$full" = 1 ]; then tidy_base=FULL; else tidy_base=$abi_base; fi
 sh tools/ci/tidy-gate.sh "$build" "$tidy_base" "$JOBS"
+# The unit layer again under Clang with every warning an error, AddressSanitizer and UndefinedBehaviorSanitizer, in its own tree.
+echo "ci: Clang strict warnings and sanitizers"
+sh tools/ci/sanitize-gate.sh "${CI_SANITIZE_BUILD_DIR:-build/ci-x86_64-san}" "$JOBS" ${ver_arg} "$@"
 # The layers of cmake/test_layers.cmake: whole repository scanners and script self tests (audit), then real runtime
 # work (slice). Both ran in the fast gate before it got its 100 ms bar, so both still run on every pass. One ctest run
 # holds both, so the long slice tests overlap the scanners.

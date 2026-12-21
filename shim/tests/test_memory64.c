@@ -11,7 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static int checks;
+static int checks __attribute__((unused)); /* the sanitizer builds compile out the checks that read it */
 #define CHECK(value) do { checks++; if (!(value)) { fprintf(stderr,"FAIL memory64:%d: %s\n",__LINE__,#value); exit(1); } } while (0)
 
 static int calls[3];

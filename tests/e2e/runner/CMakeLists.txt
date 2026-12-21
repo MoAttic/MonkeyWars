@@ -49,7 +49,7 @@ set(runner_resolution_views fullhd:1920x1080 qhd:2560x1440 uhd4k:3840x2160 uhd8k
 set(runner_view_scenarios menus split-2p-hopeless)
 add_executable(test_runner test_runner.c "${runner_dir}/runner_catalog.c" "${runner_dir}/runner_script.c"
     "${runner_dir}/runner_stats.c" "${PROJECT_SOURCE_DIR}/code/qcommon/com_matchspec.c"
-    "${PROJECT_SOURCE_DIR}/code/sys/n64/match_bridge.c")
+    "${PROJECT_SOURCE_DIR}/code/client/cl_match_bridge.c")
 target_include_directories(test_runner PRIVATE "${runner_dir}" "${PROJECT_SOURCE_DIR}/code/sys/n64")
 find_package(Threads REQUIRED)
 target_link_libraries(test_runner PRIVATE Threads::Threads)

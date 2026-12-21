@@ -1,4 +1,4 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "debug_boot.h"
+#include "dbg_host_boot.h"
 
 void RageDebug_Boot(void) {}

@@ -21,8 +21,8 @@
  * test does not check is a failure, so a new Options row cannot ship without these two proofs. */
 #include "persist.h"
 #include "game/include/PORT/UI_OPTIONS.H"
-#include "in_controls.h"
-#include "com_config.h"
+#include "../../code/input/in_controls.h"
+#include "../../code/qcommon/com_config.h"
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_init.h>
 #include <errno.h>

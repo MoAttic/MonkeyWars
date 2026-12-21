@@ -5,7 +5,7 @@
 #include "../../shim/core/n64c_host_fpu.h"
 #include "COMMON/ALBANK_S.H"
 #include "COMMON/SOUNDVOICEPOOL.H"
-#include "mods.h"
+#include "../qcommon/pack_mods.h"
 extern const AudioPlaybackContextView g_soundElementContext;
 #include "PORT/GUEST_ADDRESS.H"
 #include "assets/asset_handle.h"

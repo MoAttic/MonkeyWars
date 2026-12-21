@@ -126,8 +126,8 @@ if(BUILD_TESTING AND TARGET n64compat AND TARGET rw_com_config AND TARGET shimmy
     add_library(test_settings_host OBJECT "${persist_dir}/persist_host.c"
         "${persist_dir}/persist_pages.c" packaging/native/inst_paths.c code/ui/ui_options_video_adv.c
         code/ui/ui_options_sound.c code/ui/binding_menu.c code/client/in_bindings.c code/client/in_bindcmd.c
-        code/sys/n64/resolution_settings.c code/sys/n64/framerate_settings.c code/sys/n64/update_check.c
-        code/sys/n64/update_http.c code/sys/n64/quick_match.c code/sys/n64/debug_boot_off.c
+        code/client/cl_resolution.c code/client/cl_framerate.c code/client/cl_update_check.c
+        code/client/cl_update_http.c code/client/cl_quick_match.c code/debug/dbg_host_boot_off.c
         code/sys/n64/runner/runner_off.c)
     foreach(target test_settings_host test_settings_persistence test_settings_relaunch)
         if(NOT TARGET ${target})
@@ -195,10 +195,10 @@ function(rage_settings_tests)
             "${PROJECT_SOURCE_DIR}/tests/fixtures/controls-store-v2-settings.json" "${store_golden}")
         set_tests_properties(controls_store_v2 PROPERTIES LABELS unit)
         target_sources(test_bindings PRIVATE
-            "${PROJECT_SOURCE_DIR}/code/sys/n64/resolution_settings.c"
-            "${PROJECT_SOURCE_DIR}/code/sys/n64/framerate_settings.c"
-            "${PROJECT_SOURCE_DIR}/code/sys/n64/update_check.c"
-            "${PROJECT_SOURCE_DIR}/code/sys/n64/update_http.c")
+            "${PROJECT_SOURCE_DIR}/code/client/cl_resolution.c"
+            "${PROJECT_SOURCE_DIR}/code/client/cl_framerate.c"
+            "${PROJECT_SOURCE_DIR}/code/client/cl_update_check.c"
+            "${PROJECT_SOURCE_DIR}/code/client/cl_update_http.c")
         if(WIN32)
             target_link_libraries(test_bindings PRIVATE ws2_32)
         endif()
@@ -208,7 +208,7 @@ function(rage_settings_tests)
     endif()
     if(NOT TARGET n64c_test_quick_match)
         add_executable(n64c_test_quick_match "${PROJECT_SOURCE_DIR}/tests/common/test_quick_match.c"
-            "${PROJECT_SOURCE_DIR}/code/sys/n64/quick_match.c")
+            "${PROJECT_SOURCE_DIR}/code/client/cl_quick_match.c")
         target_include_directories(n64c_test_quick_match PRIVATE "${PROJECT_SOURCE_DIR}/code"
             "${PROJECT_SOURCE_DIR}/code/sys/n64")
         target_link_libraries(n64c_test_quick_match PRIVATE rw_common)
@@ -219,7 +219,7 @@ function(rage_settings_tests)
     if(NOT WIN32 AND NOT TARGET n64c_test_debug_boot)
         # The debug flavour's game layer start (debug_boot.c) with fakes of the two functions it sets and the switch reader.
         add_executable(n64c_test_debug_boot "${PROJECT_SOURCE_DIR}/tests/common/test_debug_boot.c"
-            "${PROJECT_SOURCE_DIR}/code/sys/n64/debug_boot.c" "${PROJECT_SOURCE_DIR}/code/debug/dbg_switches.c")
+            "${PROJECT_SOURCE_DIR}/code/debug/dbg_host_boot.c" "${PROJECT_SOURCE_DIR}/code/debug/dbg_switches.c")
         target_compile_definitions(n64c_test_debug_boot PRIVATE RAGE_DEBUG_SWITCHES=1)
         target_include_directories(n64c_test_debug_boot PRIVATE "${PROJECT_SOURCE_DIR}/code"
             "${PROJECT_SOURCE_DIR}/code/sys/n64" "${N64C_SHIM_DIR}")

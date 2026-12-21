@@ -20,7 +20,7 @@ void Com_ThreadsShutdown(void) {}
 #undef main
 #else
 #include "ui/ui_menu.h"
-#include "sys/n64/in_controls.h"
+#include "../../code/input/in_controls.h"
 #endif
 
 /* Real binding module, commands, cvars and config serializer; only filesystem,

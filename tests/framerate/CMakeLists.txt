@@ -6,7 +6,7 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
 endif()
 get_filename_component(framerate_root "../.." ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 add_executable(test_framerate test_framerate.c
-    "${framerate_root}/code/sys/n64/framerate_settings.c"
+    "${framerate_root}/code/client/cl_framerate.c"
     "${framerate_root}/code/qcommon/com_main.c"
     "${framerate_root}/code/qcommon/com_cmd.c"
     "${framerate_root}/code/qcommon/com_cvar.c")

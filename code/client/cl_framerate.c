@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "framerate_settings.h"
+#include "cl_framerate.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

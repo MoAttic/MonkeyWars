@@ -109,7 +109,7 @@ void Frontend_ResetMainMenuWhoosh(void);    /* clears Main Menu whoosh state on 
 int Frontend_BeginMainMenuTitleFade(void);  /* mode 20 to Title (mode 8) with standard phase 1 fade in */
 void UI_Options_OpenMultiplayer(void);
 void UI_Options_OpenTrials(void);
-/* One Quickmatch match, drawn fresh on every start by code/sys/n64/quick_match.c. The game side only reads it. */
+/* One Quickmatch match, drawn fresh on every start by code/client/cl_quick_match.c. The game side only reads it. */
 enum {
     NATIVE_QUICK_WEAPON_BYTES = 10,
     NATIVE_QUICK_COMBATANTS = 4,

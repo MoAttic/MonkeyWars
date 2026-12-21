@@ -2,7 +2,7 @@
 #define _POSIX_C_SOURCE 200809L
 /* The game layer's part of the debug flavour: the quick match seed and the mods trace come from the diagnostic switches, are
  * set on the product code through its own functions, and a value that is no whole number sets nothing. */
-#include "debug_boot.h"
+#include "../../code/debug/dbg_host_boot.h"
 #include "../test_check.h"
 #include <stdlib.h>
 

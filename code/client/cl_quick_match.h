@@ -5,7 +5,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include "../../game/include/PORT/UI_OPTIONS.H"
+#include "../game/include/PORT/UI_OPTIONS.H"
 
 /* The multiplayer rows' QUICKMATCH starts one player against three of the cartridge's bots in a match drawn at random.
  * The one remembered choice is the bot skill rank, an archived cvar (quick_match_cvars.h). Everything else is drawn

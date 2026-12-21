@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "com_json.h"
+#include "../../code/qcommon/com_json.h"
 #include <ctype.h>
 #include <errno.h>
 #include <regex.h>

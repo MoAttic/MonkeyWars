@@ -2,7 +2,7 @@
 #include "../../code/audio/s_game_players.h"
 #include "COMMON/ALBANK_S.H"
 #include "COMMON/SOUNDVOICEPOOL.H"
-#include "mods.h"
+#include "../../code/qcommon/pack_mods.h"
 
 #undef NDEBUG
 #include <assert.h>

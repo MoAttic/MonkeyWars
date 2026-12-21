@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "sys/n64/quick_match_cvars.h"
+#include "../../code/client/cl_quick_match_cvars.h"
 #include "../test_check.h"
 #include <stdio.h>
 #include <string.h>

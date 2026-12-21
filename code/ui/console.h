@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The Source style in game console: a drop down text console over the game with a command line, history, tab completion
  * and a scrollable output. It is a model with no SDL and no drawing. The host feeds it keys and typed text
- * (code/sys/n64/console_input.h), the frame loop asks it for the overlay text, and the game's own text overlay draws that
+ * (code/client/cl_console_input.h), the frame loop asks it for the overlay text, and the game's own text overlay draws that
  * text in the game's canonical font (capitals, as the menus draw). Every list in it grows as needed: the command line,
  * the history, the output and the queue the commands run from have no fixed size. The output keeps the newest
  * con_scrollback lines (a variable, 4096 by default, 0 keeps everything). Any thread may call it. */

@@ -4,7 +4,7 @@
  * every wait is bounded by one deadline for the whole fetch. Resolving a name can block past the deadline in the C
  * library, so this runs on the update worker thread only and the answer is dropped when it comes late. */
 #define _POSIX_C_SOURCE 200809L
-#include "update_check.h"
+#include "cl_update_check.h"
 #include <SDL3/SDL_timer.h>
 #include <stdio.h>
 #include <string.h>

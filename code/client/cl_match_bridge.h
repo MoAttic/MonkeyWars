@@ -5,8 +5,8 @@
  * Frontend_RunRunnerRequest) and seats the match with the cartridge's own attract or Quickmatch start. Plain C, no SDL. */
 #ifndef RAGE_MATCH_BRIDGE_H
 #define RAGE_MATCH_BRIDGE_H
-#include "../../game/include/PORT/NATIVE_RUNNER.H"
-#include "../../qcommon/com_matchspec.h"
+#include "../game/include/PORT/NATIVE_RUNNER.H"
+#include "../qcommon/com_matchspec.h"
 #include <stdbool.h>
 #include <stddef.h>
 

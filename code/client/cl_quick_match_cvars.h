@@ -2,7 +2,7 @@
 #ifndef RWE_QUICK_MATCH_CVARS_H
 #define RWE_QUICK_MATCH_CVARS_H
 
-#include "quick_match.h"
+#include "cl_quick_match.h"
 #include "qcommon/com_public.h"
 #include <stdio.h>
 

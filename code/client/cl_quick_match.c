@@ -5,7 +5,7 @@
 #elif !defined(_POSIX_C_SOURCE)
 #define _POSIX_C_SOURCE 200809L /* clock_gettime */
 #endif
-#include "quick_match.h"
+#include "cl_quick_match.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

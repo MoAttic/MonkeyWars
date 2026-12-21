@@ -8,7 +8,7 @@
 #include "ui/ui_pointer.h"
 #include "ui/name_entry.h"
 #include "../../code/input/in_look_host.h"
-#include "in_controls.h"
+#include "../../code/input/in_controls.h"
 #include "../../code/input/in_pfs.h"
 #include "ui/prompt.h"
 #include "../../code/input/in_si.h"

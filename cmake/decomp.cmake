@@ -275,7 +275,7 @@ if(RAGE_NATIVE_RELEASE_AUDIO)
     target_link_libraries(rage_release_audio PRIVATE rw_mixer_sdl rw_sthread rw_simloop)
     target_compile_features(rage_release_audio PRIVATE c_std_11)
 endif()
-add_library(rw_com_config STATIC "${decomp_port}/com_config.c"
+add_library(rw_com_config STATIC "${PROJECT_SOURCE_DIR}/code/qcommon/com_config.c"
     "${PROJECT_SOURCE_DIR}/code/qcommon/com_main.c")
 # This is the archive backend of the game executable. Other common config consumers retain their own backend.
 target_compile_definitions(rw_com_config PRIVATE RAGE_NATIVE_CONFIG_IO=1)
@@ -306,7 +306,7 @@ if(NOT TARGET rage_mod_vorbis)
         SOURCE_SUBDIR fetch-only)
     FetchContent_MakeAvailable(lus_stb)
 endif()
-add_library(rage_mods STATIC "${decomp_port}/mods.c")
+add_library(rage_mods STATIC "${PROJECT_SOURCE_DIR}/code/qcommon/pack_mods.c")
 add_library(rage_mod_vorbis STATIC "${lus_stb_SOURCE_DIR}/stb_vorbis.c")
 target_compile_definitions(rage_mod_vorbis PRIVATE STB_VORBIS_NO_STDIO)
 # stb_vorbis is a third party file: the strict warning gate (tools/ci/sanitize-gate.sh) leaves its warnings alone.
@@ -657,8 +657,8 @@ function(rage_game target install)
             "${boot_generated}/bindings.ld" "${decomp_adapter}/game_main.c" "${decomp_port}/sched_glue.c"
             "${decomp_adapter}/frame.c" "${decomp_adapter}/missing.c")
     endif()
-    target_sources(${target} PRIVATE "${decomp_port}/game_entry.c" "${decomp_port}/match_bridge.c"
-        "${decomp_port}/console_input.c" "${PROJECT_SOURCE_DIR}/code/ui/console.c")
+    target_sources(${target} PRIVATE "${decomp_port}/game_entry.c" "${PROJECT_SOURCE_DIR}/code/client/cl_match_bridge.c"
+        "${PROJECT_SOURCE_DIR}/code/client/cl_console_input.c" "${PROJECT_SOURCE_DIR}/code/ui/console.c")
     # Only the shipped game links through ThinLTO. The install test and runner variants link native code.
     if(NOT "RUNNER" IN_LIST ARGN AND NOT install STREQUAL "rage_install_test")
         rage_release_lto(${target})
@@ -683,8 +683,8 @@ function(rage_game target install)
     if(NOT "RUNNER" IN_LIST ARGN)
         target_sources(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code/sys/n64/runner/runner_off.c")
     endif()
-    target_sources(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code/sys/n64/resolution_settings.c"
-        "${PROJECT_SOURCE_DIR}/code/sys/n64/update_check.c" "${PROJECT_SOURCE_DIR}/code/sys/n64/update_http.c")
+    target_sources(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code/client/cl_resolution.c"
+        "${PROJECT_SOURCE_DIR}/code/client/cl_update_check.c" "${PROJECT_SOURCE_DIR}/code/client/cl_update_http.c")
     target_link_libraries(${target} PRIVATE rw_com_config rw_crash rw_cpu_budget rw_simloop rw_imagecache)
     if(WIN32)
         target_link_libraries(${target} PRIVATE ws2_32) # the update check's plain socket HTTP
@@ -718,12 +718,12 @@ function(rage_game target install)
     target_sources(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code/ui/ui_options.c"
         "${PROJECT_SOURCE_DIR}/code/ui/ui_options_rows.h" "${PROJECT_SOURCE_DIR}/code/ui/ui_options_video_adv.c"
         "${PROJECT_SOURCE_DIR}/code/ui/ui_options_sound.c" ${native_page_parts}
-        "${decomp_port}/quick_match.c" "${decomp_port}/quick_match.h")
+        "${PROJECT_SOURCE_DIR}/code/client/cl_quick_match.c" "${PROJECT_SOURCE_DIR}/code/client/cl_quick_match.h")
     # The game layer's part of the debug flavour: the unit that reads the switches, or its empty stand-in.
     if(RAGE_DEBUG_SWITCHES)
-        target_sources(${target} PRIVATE "${decomp_port}/debug_boot.c")
+        target_sources(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code/debug/dbg_host_boot.c")
     else()
-        target_sources(${target} PRIVATE "${decomp_port}/debug_boot_off.c")
+        target_sources(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code/debug/dbg_host_boot_off.c")
     endif()
     if(RAGE_DECOMP_COVERAGE)
         target_sources(${target} PRIVATE "${decomp_adapter}/coverage.c")

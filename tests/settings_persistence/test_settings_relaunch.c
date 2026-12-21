@@ -12,7 +12,7 @@
  * Start 2: a new double click. The program opens Windowed with MUSIC at 125. */
 #include "persist.h"
 #include "game/include/PORT/UI_OPTIONS.H"
-#include "com_config.h"
+#include "../../code/qcommon/com_config.h"
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_init.h>
 #include <errno.h>

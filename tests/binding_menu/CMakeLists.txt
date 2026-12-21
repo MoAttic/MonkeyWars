@@ -24,16 +24,16 @@ set(binding_menu_sources test_binding_menu.c
     "${binding_root}/code/qcommon/com_cvarcmd.c"
     "${binding_root}/code/qcommon/com_settings.c"
     "${binding_root}/code/client/in_bindcmd.c"
-    "${binding_root}/code/sys/n64/com_config_controls.c"
+    "${binding_root}/code/qcommon/com_config_controls.c"
     "${binding_root}/code/qcommon/com_cvar.c"
     "${binding_root}/code/input/in_binds.c"
     "${binding_root}/code/input/in_config.c")
 find_package(Threads REQUIRED)
 add_executable(test_binding_menu ${binding_menu_sources}
-    "${binding_root}/code/sys/n64/resolution_settings.c"
-    "${binding_root}/code/sys/n64/framerate_settings.c"
-    "${binding_root}/code/sys/n64/quick_match.c"
-    "${binding_root}/code/sys/n64/debug_boot_off.c"
+    "${binding_root}/code/client/cl_resolution.c"
+    "${binding_root}/code/client/cl_framerate.c"
+    "${binding_root}/code/client/cl_quick_match.c"
+    "${binding_root}/code/debug/dbg_host_boot_off.c"
     "${binding_root}/code/sys/n64/runner/runner_off.c")
 target_include_directories(test_binding_menu PRIVATE "${binding_root}" "${binding_root}/code" "${binding_root}/shim"
     "${binding_root}/shim/boot")

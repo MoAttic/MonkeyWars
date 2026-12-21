@@ -8,8 +8,8 @@
 #include "input/in_control_labels.h"
 #include "ui/ui_menu.h"
 #include "input/in_look_host.h"
-#include "sys/n64/in_controls.h"
-#include "sys/n64/com_config.h"
+#include "../input/in_controls.h"
+#include "../qcommon/com_config.h"
 #include <pthread.h>
 #include <stdatomic.h>
 

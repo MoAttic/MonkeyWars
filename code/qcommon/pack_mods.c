@@ -2,9 +2,9 @@
 #ifndef _WIN32
 #define _POSIX_C_SOURCE 200809L
 #endif
-#include "mods.h"
+#include "pack_mods.h"
 #include "com_json.h"
-#include "../../game/include/PORT/MUSIC_TRACKS.H"
+#include "../game/include/PORT/MUSIC_TRACKS.H"
 #include "qcommon/com_fs.h"
 #include <SDL3/SDL.h>
 #define STB_VORBIS_HEADER_ONLY

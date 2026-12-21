@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Validate the streaming host's declaration in a Linux package. */
-#include "com_json.h"
+#include "../../code/qcommon/com_json.h"
 #include <stdio.h>
 #include <string.h>
 

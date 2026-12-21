@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "debug_boot.h"
-#include "mods.h"
-#include "quick_match.h"
+#include "dbg_host_boot.h"
+#include "../qcommon/pack_mods.h"
+#include "../client/cl_quick_match.h"
 #include "debug/dbg_switches.h"
 #include <errno.h>
 #include <stdlib.h>

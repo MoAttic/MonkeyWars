@@ -3,7 +3,7 @@
 #ifndef RAGE_NATIVE_CONTROLS_JSON_H
 #define RAGE_NATIVE_CONTROLS_JSON_H
 #include "in_controls.h"
-#include "com_json.h"
+#include "../qcommon/com_json.h"
 
 /* Reads the controls and bindings members of a settings document. Any bad value refuses it, with why naming it. */
 bool IN_ControlsRead(const Com_Json *document, N64cControlSettings *out, char *why, size_t capacity);

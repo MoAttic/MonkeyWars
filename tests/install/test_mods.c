@@ -2,7 +2,7 @@
 #ifndef _WIN32
 #define _POSIX_C_SOURCE 200809L /* setenv */
 #endif
-#include "mods.h"
+#include "../../code/qcommon/pack_mods.h"
 #include "../../code/game/include/PORT/MUSIC_TRACKS.H"
 #include <SDL3/SDL.h>
 #include <stdint.h>

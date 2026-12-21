@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "update_check.h"
+#include "cl_update_check.h"
 #include <SDL3/SDL_thread.h>
 #include <SDL3/SDL_timer.h>
 #include <ctype.h>

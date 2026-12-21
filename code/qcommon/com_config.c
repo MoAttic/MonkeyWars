@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "com_config.h"
-#include "in_controls.h"
+#include "../input/in_controls.h"
 #include "sys/sys_public.h"
 
 #include <stdatomic.h>

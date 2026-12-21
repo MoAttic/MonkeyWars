@@ -91,13 +91,13 @@ include(cmake/warnings.cmake)
 # that store, so every consumer of the shim links it, with or without the game build.
 # It also holds the native JSON reader and writer (com_json.c) that the settings file and the mods read.
 include("${N64C_SHIM_DIR}/cmake/afile.cmake")
-add_library(rw_native_controls STATIC "${RAGE_PORT_DIR}/com_json.c" "${RAGE_PORT_DIR}/in_controls.c")
+add_library(rw_native_controls STATIC "${PROJECT_SOURCE_DIR}/code/qcommon/com_json.c" "${PROJECT_SOURCE_DIR}/code/input/in_controls.c")
 target_include_directories(rw_native_controls PUBLIC "${RAGE_PORT_DIR}" PRIVATE "${N64C_SHIM_DIR}" "${PROJECT_SOURCE_DIR}/code")
 target_link_libraries(rw_native_controls PRIVATE rw_afile Threads::Threads)
 rw_warnings(rw_native_controls)
 set_target_properties(rw_native_controls PROPERTIES C_STANDARD 11)
 # The ctl, padcfg and padbind commands that config.cfg keeps the controls store in.
-add_library(rw_config_controls STATIC "${RAGE_PORT_DIR}/com_config_controls.c")
+add_library(rw_config_controls STATIC "${PROJECT_SOURCE_DIR}/code/qcommon/com_config_controls.c")
 target_include_directories(rw_config_controls PUBLIC "${RAGE_PORT_DIR}" "${PROJECT_SOURCE_DIR}/code")
 target_link_libraries(rw_config_controls PUBLIC rw_native_controls rw_common)
 rw_warnings(rw_config_controls)
@@ -126,7 +126,7 @@ if(BUILD_TESTING OR RAGE_DECOMP_SRC)
     rage_host_tool(RAGE_IMAGE_BUILD image_build shim/boot/image_build.c
         DEPENDS "${N64C_SHIM_DIR}/boot/image_layout.h" "${N64C_SHIM_DIR}/boot/image_object.h" ARGS
         "-I${PROJECT_SOURCE_DIR}/code" "-I${RAGE_PORT_DIR}" "-I${PROJECT_SOURCE_DIR}/code/afile"
-        "${RAGE_PORT_DIR}/com_json.c" "${PROJECT_SOURCE_DIR}/code/afile/fs_async.c"
+        "${PROJECT_SOURCE_DIR}/code/qcommon/com_json.c" "${PROJECT_SOURCE_DIR}/code/afile/fs_async.c"
         "${PROJECT_SOURCE_DIR}/code/qcommon/com_sha256.c" -pthread -lm)
     include(cmake/image_selector.cmake)
     rage_host_tool(RAGE_UNITSTEP unitstep shim/boot/unitstep.c "-I${PROJECT_SOURCE_DIR}/code"
@@ -382,7 +382,7 @@ if(BUILD_TESTING)
     rage_host_tool(RAGE_TEST_LAYOUT test_layout shim/boot/test_layout.c
         DEPENDS "${N64C_SHIM_DIR}/boot/image_layout.h" ARGS
         "-I${PROJECT_SOURCE_DIR}/code" "-I${RAGE_PORT_DIR}" "-I${PROJECT_SOURCE_DIR}/code/afile"
-        "${RAGE_PORT_DIR}/com_json.c" "${PROJECT_SOURCE_DIR}/code/afile/fs_async.c"
+        "${PROJECT_SOURCE_DIR}/code/qcommon/com_json.c" "${PROJECT_SOURCE_DIR}/code/afile/fs_async.c"
         "${PROJECT_SOURCE_DIR}/code/qcommon/com_sha256.c" -pthread -lm)
     add_test(NAME decomp_layout COMMAND "${RAGE_TEST_LAYOUT}" "${PROJECT_SOURCE_DIR}/code/game/layout.json")
     set_tests_properties(decomp_layout PROPERTIES LABELS unit)
@@ -412,7 +412,7 @@ endfunction()
 function(rage_entry_adapters)
     foreach(game main ragewars ragewars_install_test ragewars_runner)
         if(TARGET ${game})
-            target_sources(${game} PRIVATE code/client/in_bindings.c code/client/in_bindcmd.c code/sys/n64/framerate_settings.c code/ui/binding_menu.c)
+            target_sources(${game} PRIVATE code/client/in_bindings.c code/client/in_bindcmd.c code/client/cl_framerate.c code/ui/binding_menu.c)
         endif()
     endforeach()
     include(cmake/port_tests.cmake)
@@ -452,7 +452,7 @@ if(RAGE_N64COMPAT_ONLY)
         target_link_libraries(rw_common PUBLIC rage_vfs m)
         target_compile_features(rw_common PUBLIC c_std_23)
         rw_warnings(rw_common)
-        add_library(rw_n64_platform STATIC code/sys/sys_file.c code/sys/n64/config_platform.c)
+        add_library(rw_n64_platform STATIC code/sys/sys_file.c code/qcommon/com_config_platform.c)
         target_include_directories(rw_n64_platform PUBLIC code)
         target_link_libraries(rw_n64_platform PUBLIC SDL3::SDL3-static)
         target_compile_features(rw_n64_platform PUBLIC c_std_23)

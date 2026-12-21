@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "com_config_controls.h"
-#include "in_controls.h"
+#include "../input/in_controls.h"
 #include <stdio.h>
 
 /* One command: the live store is copied, the command applied to the copy, and the copy kept only when it checks. */

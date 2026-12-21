@@ -4,10 +4,10 @@
 #include "sys/sys_public.h"
 #include "../test_check.h"
 #include "ui/ui_menu.h"
-#include "sys/n64/framerate_settings.h"
-#include "sys/n64/com_config_cvars.h"
-#include "sys/n64/resolution_settings.h"
-#include "sys/n64/update_check.h"
+#include "../../code/client/cl_framerate.h"
+#include "../../code/qcommon/com_config_cvars.h"
+#include "../../code/client/cl_resolution.h"
+#include "../../code/client/cl_update_check.h"
 #include <SDL3/SDL_scancode.h>
 #include <SDL3/SDL_gamepad.h>
 #include <SDL3/SDL_mouse.h>

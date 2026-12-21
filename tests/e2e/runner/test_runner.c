@@ -5,7 +5,7 @@
  * The ids are the ones tests/e2e/runner/CMakeLists.txt runs: they must be exactly the catalog's default set, and the policy
  * must hold a floor for each gated one. */
 #include "runner_catalog.h"
-#include "match_bridge.h"
+#include "../../../code/client/cl_match_bridge.h"
 #include "runner_script.h"
 #include "runner_stats.h"
 #include <stdio.h>

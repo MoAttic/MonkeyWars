@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "resolution_settings.h"
+#include "cl_resolution.h"
 #include "frame.h"
 #include "renderer/r_world_scale.h"
 #include "ui/ui_menu.h"

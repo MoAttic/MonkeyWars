@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "console_input.h"
-#include "../../ui/console.h"
+#include "cl_console_input.h"
+#include "../ui/console.h"
 #include <string.h>
 
 /* Typed text goes through SDL's text input, so the keyboard layout and the shift state make the characters. It is on only

@@ -31,6 +31,9 @@ foreach(unit IN LISTS n64c_debug_units)
 endforeach()
 # The mixer sources of code/audio are rw_mixer's (code/audio/mixer.cmake), never a second copy here.
 list(FILTER n64compat_sources EXCLUDE REGEX "/code/audio/s_(adpcm|audio_[a-z]+|bank|compact|ctl|game_[a-z]+|handles|out[a-z_]*|players|release_assets|reverb|synth|tree)\\.c$")
+# The controls store is rw_native_controls', and the game layer's debug boot is linked by the game target (cmake/decomp.cmake).
+list(REMOVE_ITEM n64compat_sources "${PROJECT_SOURCE_DIR}/code/input/in_controls.c")
+list(FILTER n64compat_sources EXCLUDE REGEX "/code/debug/dbg_host_boot(_off)?\\.c$")
 # s_thread.c is rw_sthread's (cmake/threading.cmake), linked below, never a second copy here.
 list(REMOVE_ITEM n64compat_sources "${PROJECT_SOURCE_DIR}/code/audio/s_thread.c")
 if(NOT TARGET rw_simloop)

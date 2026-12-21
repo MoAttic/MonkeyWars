@@ -6,7 +6,7 @@
 rage_host_tool(RAGE_RELEASE_AUDIT release_audit cmake/tools/release_audit.c)
 rage_host_tool(RAGE_BUNDLE_CHECK bundle_check cmake/tools/bundle_check.c)
 rage_host_tool(RAGE_APP_RECORD app_record cmake/tools/app_record.c
-    "-I${RAGE_PORT_DIR}" "-I${PROJECT_SOURCE_DIR}/code/afile" "${RAGE_PORT_DIR}/com_json.c"
+    "-I${RAGE_PORT_DIR}" "-I${PROJECT_SOURCE_DIR}/code/afile" "${PROJECT_SOURCE_DIR}/code/qcommon/com_json.c"
     "${PROJECT_SOURCE_DIR}/code/afile/fs_async.c" -pthread -lm)
 if(BUILD_TESTING)
     add_test(NAME bundle_check COMMAND sh "${CMAKE_CURRENT_LIST_DIR}/test_bundle_check.sh" "${RAGE_BUNDLE_CHECK}" "${RAGE_HOST_CC}")

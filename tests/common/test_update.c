@@ -3,7 +3,7 @@
  * unreachable, the cvars (off by default), the worker that never blocks its caller, and the platform HTTP against a
  * loopback server on Linux. */
 #define _POSIX_C_SOURCE 200809L
-#include "sys/n64/update_check.h"
+#include "../../code/client/cl_update_check.h"
 #include "../test_check.h"
 #include <SDL3/SDL_mutex.h>
 #include <SDL3/SDL_thread.h>

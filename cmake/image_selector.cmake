@@ -9,7 +9,7 @@ rage_host_tool(RAGE_IMAGE_SELECT image_select "${image_selector_adapter}/image_s
     DEPENDS "${image_selector_adapter}/image_layout.h" "${image_selector_adapter}/trace_table.h"
         "${image_selector_adapter}/linkall.h" "${image_selector_adapter}/link_bindings.h"
         "${image_selector_adapter}/link_layout.h" ARGS
-    "-I${image_selector_port}" "-I${image_selector_root}/code/afile" "${image_selector_port}/com_json.c"
+    "-I${image_selector_port}" "-I${image_selector_root}/code/afile" "${image_selector_root}/code/qcommon/com_json.c"
     "${image_selector_root}/code/afile/fs_async.c" -pthread -lm)
 unset(image_selector_root)
 unset(image_selector_adapter)

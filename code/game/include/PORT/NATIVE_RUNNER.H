@@ -87,7 +87,7 @@ void NativeRunner_NoteWeapon(int seat, int pinned, int selected, const char *nam
 /* The frontend (Tsmos_UpdateFrontend) asks once per frame while the screen owner is one an idle attract demo may start
  * from. Answers 1 once per request with the match to start and fills *match. */
 int NativeRunner_TakeMatch(int owner, NativeRunnerMatch *match);
-/* The console's loader (code/sys/n64/match_bridge.c, in every program): the frontend asks beside NativeRunner_TakeMatch.
+/* The console's loader (code/client/cl_match_bridge.c, in every program): the frontend asks beside NativeRunner_TakeMatch.
  * Answers 1 once per request a console command made (map, demo) when the owner can start it, and fills *match. */
 int NativeConsole_TakeMatch(int owner, NativeRunnerMatch *match);
 /* Answers 1 once per request: the frontend then enters every cartridge cheat code through Encoded_ApplyCheatCode. */

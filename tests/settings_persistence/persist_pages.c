@@ -437,6 +437,11 @@ const char *Persist_ListEntry(int row, int index) { return list_of(row)->widget.
 
 void Persist_SetSlider(int row, int level)
 {
+    OptLive *host = &s_live[open_page() - k_pages];
+    if (host->host && host->sliders[row]) { /* a host page's bar is a level in the page's own storage */
+        *(int *)host->sliders[row] = level;
+        return;
+    }
     for (int i = 0; i < slider_count && i < 4; ++i)
         if (sliders[i].row == OPT_ROW_ID + row) {
             sliders[i].value = level;
@@ -446,16 +451,29 @@ void Persist_SetSlider(int row, int level)
     exit(EXIT_FAILURE);
 }
 
+/* A host page's focus is its scene's: a press of the pad moves it row by row to the id. */
+static void scene_focus(const OptPage *page, int id)
+{
+    if (!s_live[page - k_pages].host) return;
+    MwuiAction moved;
+    for (int guard = 0; native_ui_scene_focus() != id && guard < 16; ++guard)
+        native_ui_scene_input(MWUI_IN_DOWN, 0.0f, 0.0f, &moved);
+    for (int guard = 0; native_ui_scene_focus() != id && guard < 16; ++guard)
+        native_ui_scene_input(MWUI_IN_UP, 0.0f, 0.0f, &moved);
+}
+
 void Persist_Accept(int row)
 {
     const OptPage *page = open_page();
     focused = (s16)(row == PERSIST_GO_BACK_ROW ? resolve_look(page, page->look)->back : OPT_ROW_ID + row);
+    scene_focus(page, focused);
     send(owner, NativeOptions_PageData(owner), EVENT_ACCEPT, 1);
 }
 
 void Persist_Direction(int row, int right)
 {
     focused = (s16)(OPT_ROW_ID + row);
+    scene_focus(open_page(), focused);
     send(owner, NativeOptions_PageData(owner), right ? EVENT_RIGHT : EVENT_LEFT, 1);
 }
 
@@ -502,6 +520,7 @@ const char *Persist_BackCaption(void)
     const OptPage *page = page_of(owner);
     OptRoot *root = NativeOptions_PageData(owner);
     if (!page || !root) return "(no page)";
+    if (s_live[page - k_pages].host) return host_text(&s_live[page - k_pages], "row.back"); /* a host page's words are its scene's */
     return caption_text(find(opt_child(&root->node), resolve_look(page, page->look)->back));
 }
 const char *Persist_CheatsBackCaption(void)
@@ -509,7 +528,14 @@ const char *Persist_CheatsBackCaption(void)
     return cheats_screen ? caption_text(find(opt_child(&cheats_screen->node), 940)) : "(no screen)";
 }
 int Persist_CheatsLeave(void) { return NativeOptions_HoldCheatsLeave(&fade); }
-int Persist_FadeMode(void) { return fade.mode; }
+int Persist_FadeMode(void)
+{
+    const OptPage *page = page_of(owner);
+    const OptLive *live = page ? &s_live[page - k_pages] : NULL;
+    /* A host page has no fade widget: its view is closed (the guest's FADE_CLOSED, 4) or shows. */
+    if (live && live->host && live->uses > 0) return live->view.state == MWUI_CLOSED || s_host.live != live ? 4 : 1;
+    return fade.mode;
+}
 
 /* The Configure page's rows are slots filled with the items of the chosen input. */
 int Persist_ConfigureRow(const char *caption)

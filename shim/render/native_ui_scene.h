@@ -56,6 +56,13 @@ bool native_ui_scene_input(MwuiInput input, float x, float y, MwuiAction *out);
  * target's size in pixels. The scene takes the input at its full size even while it opens. */
 bool native_ui_scene_input_at(MwuiInput input, float window_x, float window_y, MwuiAction *out);
 
+/* The id of the focusable row under a point given as window fractions, 0 for none. Nothing changes: it only looks. */
+int native_ui_scene_hit_at(float window_x, float window_y);
+
+/* Where the track of slider row id lies across the window, as fractions of its width (x0 left, x1 right), for a pointer to
+ * turn into a level. False when no scene is up or it has no such slider. */
+bool native_ui_scene_track(int id, float *x0, float *x1);
+
 /* The id of the focused button or slider of the scene now up, 0 for none. */
 int native_ui_scene_focus(void);
 

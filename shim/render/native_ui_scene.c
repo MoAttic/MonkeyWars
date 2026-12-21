@@ -89,6 +89,43 @@ bool native_ui_scene_input(MwuiInput input, float x, float y, MwuiAction *out) {
     return ok;
 }
 
+int native_ui_scene_hit_at(float window_x, float window_y) {
+    pthread_mutex_lock(&g_lock);
+    MwuiBox boxes[NATIVE_UI_SCENE_MAX_BOXES];
+    int n = 0;
+    float scale = 0.0f;
+    bool words_up = true;
+    int id = 0;
+    if (g_have && g_target_w > 0.0f && solve_scene(&g_scene, g_target_w, g_target_h, boxes, &n, &scale, &words_up, true) == 1)
+        id = mwui_hit(boxes, n, window_x * g_target_w, window_y * g_target_h);
+    pthread_mutex_unlock(&g_lock);
+    return id;
+}
+
+bool native_ui_scene_track(int id, float *x0, float *x1) {
+    pthread_mutex_lock(&g_lock);
+    MwuiBox boxes[NATIVE_UI_SCENE_MAX_BOXES];
+    int n = 0;
+    float scale = 0.0f;
+    bool words_up = true;
+    bool found = false;
+    if (g_have && g_target_w > 0.0f && solve_scene(&g_scene, g_target_w, g_target_h, boxes, &n, &scale, &words_up, true) == 1) {
+        for (int i = 0; i < n && !found; ++i) {
+            if (boxes[i].node->kind != MWUI_SLIDER || boxes[i].node->id != id)
+                continue;
+            const float right = boxes[i].rect.x1 - g_scene.theme->spacing.pad * scale;
+            const float left = right - g_scene.theme->spacing.slider_w * scale;
+            if (x0)
+                *x0 = left / g_target_w;
+            if (x1)
+                *x1 = right / g_target_w;
+            found = true;
+        }
+    }
+    pthread_mutex_unlock(&g_lock);
+    return found;
+}
+
 int native_ui_scene_focus(void) {
     pthread_mutex_lock(&g_lock);
     const int focus = g_have ? g_nav.focus : 0;

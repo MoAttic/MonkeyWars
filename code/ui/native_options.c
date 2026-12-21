@@ -448,7 +448,7 @@ static void video_frame(OptLive *live);
 static void sound_frame(OptLive *live);
 static const OptPageHooks k_video_hooks = {.overlay_child = 1, .sections = &k_video_sections,
     .prepare = video_prepare, .frame = video_frame};
-static const OptPageHooks k_sound_hooks = {.overlay_child = 1};
+static const OptPageHooks k_sound_hooks = {.overlay_child = 1, .host = 1};
 static const OptPageHooks k_sound_output_hooks = {.prepare = options_sound_prepare, .frame = sound_frame};
 static const OptPageHooks k_control_hooks = {.overlay_child = 1, .host = 1};
 static const OptPageHooks k_player_settings_hooks = {.sections = &k_player_settings_sections};
@@ -535,8 +535,11 @@ struct OptLive {
         MwuiNode rows[OPT_ROWS];
         MwuiNode root;
         char key[OPT_ROWS][12];
+        char vkey[OPT_ROWS][12];
         const OptPage *page;
     } hs;
+    OptList host_list[OPT_ROWS]; /* a host page's lists: the page writes their entries as it does a guest list's */
+    int host_level[OPT_ROWS];    /* a host page's sliders */
     OptList *lists[OPT_ROWS];
     int shown[OPT_ROWS]; /* the widget index each list last showed */
     int long_value[OPT_ROWS]; /* current setting index at the center of a long list */
@@ -1804,6 +1807,30 @@ static int slider_clamp(const OptRow *row, int level)
     return level < 0 ? 0 : level > max ? max : level;
 }
 
+/* The widgets of a list and a slider row, as a page asks them. A guest page asks the game's widgets. A host page has the
+ * list record and the level in its own storage and no widget: a move of the player is an input of its scene. */
+static void widget_list_select(const OptLive *live, OptList *list, int entry)
+{
+    if (live->host) list->index = entry;
+    else SmpButton_SelectListEntry(list, entry);
+}
+
+static int widget_list_selection(const OptLive *live, OptList *list)
+{
+    return live->host ? list->index : SmpButton_GetListSelection(list);
+}
+
+static void widget_slider_set(const OptLive *live, void *slider, int level)
+{
+    if (live->host) *(int *)slider = level;
+    else SmpSlider_SetSliderItem(slider, level);
+}
+
+static int widget_slider_get(const OptLive *live, void *slider)
+{
+    return live->host ? *(int *)slider : SmpSlider_GetSliderItem(slider);
+}
+
 /* The bar's level and the percent text over it, shown without asking anyone. */
 static void slider_show(const OptPage *page, OptLive *live, int row, int level)
 {
@@ -1811,7 +1838,7 @@ static void slider_show(const OptPage *page, OptLive *live, int row, int level)
     const int clamped = slider_clamp(spec, level);
     const int max = slider_max(spec);
     live->slider_level[row] = clamped;
-    if (live->sliders[row]) SmpSlider_SetSliderItem(live->sliders[row], clamped);
+    if (live->sliders[row]) widget_slider_set(live, live->sliders[row], clamped);
     OptText *pct = (OptText *)(void *)find(opt_child(&live->root->node), OPT_SLIDER_TEXT_ID + row);
     if (spec->level_label)
         spec->level_label(clamped, live->slider_text[row], sizeof live->slider_text[row]);
@@ -1946,7 +1973,7 @@ static void list_show(const OptRow *row, OptLive *live, int i, const MwuiOptions
         live->shown[i] = row->read(options);
         if (row->other_label) list_show_other(row, live->lists[i], live->shown[i], options);
     }
-    SmpButton_SelectListEntry(live->lists[i], live->shown[i]);
+    widget_list_select(live, live->lists[i], live->shown[i]);
 }
 
 /* The answer to a Pak request, and a Pak setting that changed behind the page. */
@@ -3161,6 +3188,8 @@ static s32 page_create(const OptPage *page, OptLive *live)
             live->launch = NULL;
             live->unseen = 1;
         } else {
+            host_widgets(page, live, &now);
+            if (page->hooks && page->hooks->create) page->hooks->create(page, live);
             host_raise(live);
         }
         return 0;
@@ -3276,6 +3305,21 @@ static void list_moved(void *list, int index, void *context)
     const OptWatch *watch = context;
     (void)list;
     list_changed(watch->page, watch->live, watch->row, index);
+}
+
+/* The player steps list i to its next entry (delta 1) or its last (delta -1), around. The game's list widget reports its
+ * own moves to list_moved. A host list has no widget to report, so the step is asked of the page here. */
+static void list_step(const OptPage *page, OptLive *live, int i, int delta)
+{
+    OptList *list = live->lists[i];
+    if (!list || list->count < 2) return;
+    if (!live->host) {
+        if (delta > 0) SmpButton_SelectNextListEntry(list, NULL, NULL, 1);
+        return;
+    }
+    const int next = (list->index + delta + list->count) % list->count;
+    list->index = next;
+    list_changed(page, live, i, next);
 }
 
 /* A list each frame, for what the widget cannot say: the host's answer to the request this list made (the host answers
@@ -3420,9 +3464,9 @@ static void sound_frame(OptLive *live)
         snprintf(list->entries[count], sizeof list->entries[count], "%s", row->values[count]);
     list->count = count;
     if (live->asked == OPT_SOUND_DEVICE) {
-        if (live->shown[OPT_SOUND_DEVICE] >= count || SmpButton_GetListSelection(list) >= count) {
+        if (live->shown[OPT_SOUND_DEVICE] >= count || widget_list_selection(live, list) >= count) {
             live->shown[OPT_SOUND_DEVICE] = 0;
-            SmpButton_SelectListEntry(list, 0);
+            widget_list_select(live, list, 0);
         }
         return;
     }
@@ -3431,7 +3475,7 @@ static void sound_frame(OptLive *live)
     int selected = row->read(&now);
     if (selected < 0 || selected >= count) selected = 0;
     live->shown[OPT_SOUND_DEVICE] = selected;
-    SmpButton_SelectListEntry(list, selected);
+    widget_list_select(live, list, selected);
 }
 
 /* Nonzero while a change the page made has no answer yet: a list or bar request, a move that waits behind one, a mod
@@ -3502,11 +3546,17 @@ int NativeOptions_HostPointer(float x, float y, int action)
     case POINTER_STEP_DOWN: input = MWUI_IN_DOWN; break;
     case N64C_POINTER_STEP_LEFT: input = MWUI_IN_LEFT; break;
     case POINTER_STEP_RIGHT: input = MWUI_IN_RIGHT; break;
-    default: return 1; /* a press, drag or release of a slider: a confirmation has none */
+    case N64C_POINTER_PRESS:
+    case POINTER_DRAG:
+    case N64C_POINTER_RELEASE: /* a bar's press, drag and release: a confirmation has none */
+        if (!question) host_slide(owner_page, live, action, wx, wy);
+        return 1;
+    default: return 1;
     }
     MwuiAction taken;
     if (!live->closing && native_ui_scene_input_at(input, wx, wy, &taken)) {
         if (taken.kind == MWUI_ACT_FOCUS) SoundElement_PlayFlatSound(3700);
+        if (taken.kind == MWUI_ACT_ADJUST && !question) host_adjust(owner_page, live, taken.id, taken.delta);
         if (taken.kind == MWUI_ACT_ACTIVATE) {
             if (question) confirm_close(live, taken.id == CONFIRM_YES ? CONFIRM_ANSWER_YES : CONFIRM_ANSWER_NO);
             else page_accept(owner_page, live);
@@ -3542,15 +3592,15 @@ static s32 page_frame(const OptPage *page, OptLive *live)
         for (i = 0; !(live->waiting & (1u << i)); i++) {}
         live->waiting &= ~(1u << i);
         if (page->rows[i].kind == ROW_SLIDER && live->sliders[i])
-            slider_changed(page, live, i, SmpSlider_GetSliderItem(live->sliders[i]));
+            slider_changed(page, live, i, widget_slider_get(live, live->sliders[i]));
         else
-            list_changed(page, live, i, SmpButton_GetListSelection(live->lists[i]));
+            list_changed(page, live, i, widget_list_selection(live, live->lists[i]));
     }
     for (i = 0; live->asked < 0 && i < page->row_count; i++)
         if (i != asked && live->lists[i]) list_follow(page, live, i);
     for (i = 0; i < page->row_count; i++) {
         if (!live->sliders[i]) continue;
-        const int level = SmpSlider_GetSliderItem(live->sliders[i]);
+        const int level = widget_slider_get(live, live->sliders[i]);
         if (level != live->slider_level[i]) {
             slider_changed(page, live, i, level);
         } else if (slider_direct(&page->rows[i]) ||
@@ -3613,14 +3663,14 @@ static s32 page_accept(const OptPage *page, OptLive *live)
     if (page->hooks && page->hooks->accept && page->hooks->accept(page, live, i)) return 0;
     if (i >= 0 && !(live->disabled_rows & (1u << i)) && !live->closing) {
         if (live->lists[i]) {
-            if (live->lists[i]->count > 1) SmpButton_SelectNextListEntry(live->lists[i], NULL, NULL, 1);
+            if (live->lists[i]->count > 1) list_step(page, live, i, 1);
             return 0;
         }
         if (page->rows[i].kind == ROW_SLIDER && live->sliders[i]) {
-            const int level = SmpSlider_GetSliderItem(live->sliders[i]);
+            const int level = widget_slider_get(live, live->sliders[i]);
             const int max = slider_max(&page->rows[i]);
             const int step = slider_direct(&page->rows[i]) && max >= 20 ? max / 20 : 1;
-            SmpSlider_SetSliderItem(live->sliders[i], level < max ? (level + step > max ? max : level + step) : 0);
+            widget_slider_set(live, live->sliders[i], level < max ? (level + step > max ? max : level + step) : 0);
             return 0;
         }
     }
@@ -3991,6 +4041,15 @@ void NativeOptions_AcquirePage(s32 id)
             host_suspend(live->hidden_owner);
         }
     }
+    /* A host page that asked has no guest panel to hide: its scene goes down for the question and comes back after it. */
+    if (!page->look && !live->hidden_owner) {
+        const OptPage *asker_page = page_of(parent);
+        OptLive *asker_live = asker_page ? &s_live[asker_page - k_pages] : NULL;
+        if (asker_live && asker_live->host && asker_live->uses > 0) {
+            live->hidden_owner = asker_live;
+            host_suspend(asker_live);
+        }
+    }
     live->covers_preview = covers_options_preview(page, live);
     if (live->covers_preview) Cinema_SuspendViewport();
     page_build(page, live);
@@ -4023,6 +4082,12 @@ void NativeOptions_ReleasePage(s32 id)
         if (!apply_leaving) live->hidden_parent->flags |= NODE_VISIBLE;
         if (!apply_leaving) host_resume(live->hidden_owner); /* a host page's scene comes back with its panel */
         live->hidden_parent = NULL;
+        live->hidden_owner = NULL;
+    } else if (live->hidden_owner && live->hidden_owner->host) {
+        /* The asker was a host page: its scene stays down when the answer sends it away, and comes back for B. */
+        const int apply_leaving = page->id == OPT_PAGE_APPLY_CHANGES &&
+                                  (s_apply_answer == CONFIRM_ANSWER_YES || s_apply_answer == CONFIRM_ANSWER_NO);
+        if (!apply_leaving) host_resume(live->hidden_owner);
         live->hidden_owner = NULL;
     }
     if (live->parent_live) {

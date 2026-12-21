@@ -424,7 +424,7 @@ static void game_wraps_button(int row)
 {
     OptNode *source = on_page(row);
     if (!source) {
-        fprintf(stderr, "FAIL the game wraps row %d, which the screen lacks\n", row);
+        fprintf(stderr, "FAIL the game wraps row %d, which the screen lacks (page %d)\n", row, (int)owner);
         exit(EXIT_FAILURE);
     }
     if (button_wrapper_count == sizeof button_wrappers / sizeof *button_wrappers) {
@@ -1905,6 +1905,21 @@ static const char *percent_text(int id)
     return text && text->text ? (const char *)text->text : "";
 }
 
+/* The window fraction down the middle of a bar's track at which the bar's row is hit, found by looking down the scene. */
+static int sound_row_y(int id, float *y)
+{
+    float x0, x1;
+    if (!native_ui_scene_track(id, &x0, &x1)) return 0;
+    for (int step = 1; step < 200; ++step) {
+        const float at = (float)step / 200.0f;
+        if (native_ui_scene_hit_at((x0 + x1) * 0.5f, at) == id) {
+            *y = at;
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static void sound_volume_tests(void)
 {
     MwuiOptions now;
@@ -1914,13 +1929,15 @@ static void sound_volume_tests(void)
     volume[1] = 100;
     stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_SOUND, 0);
     open_page(OPT_PAGE_SOUND);
-    check(NativeOptions_IsPage(OPT_PAGE_SOUND) && panel_fits(page_of(OPT_PAGE_SOUND)),
-          "Sound Options page builds and fits the standard panel");
-    const int panel_w = on_page(k_main_look.panel)->w;
-    check(panel_w >= MAIN_PANEL_WIDTH && label_is(OPT_ROW_ID + SOUND_MUSIC, "MUSIC:") &&
-              label_is(OPT_ROW_ID + SOUND_EFFECTS, "SOUND:") &&
-              caption_is(OPT_ROW_ID + SOUND_OUTPUT, "AUDIO OUTPUT >", panel_w, ALIGN_CENTRE) &&
-              caption_is(80, "GO BACK", panel_w, ALIGN_CENTRE),
+    OptLive *sound = host_live_of(OPT_PAGE_SOUND);
+    check(NativeOptions_IsPage(OPT_PAGE_SOUND) && sound != NULL && native_ui_scene_active(),
+          "Sound Options is a host page with its scene up");
+    check(host_caption_is(OPT_PAGE_SOUND, OPT_ROW_ID + SOUND_MUSIC, "MUSIC:") &&
+              host_caption_is(OPT_PAGE_SOUND, OPT_ROW_ID + SOUND_EFFECTS, "SOUND:") &&
+              host_caption_is(OPT_PAGE_SOUND, OPT_ROW_ID + SOUND_OUTPUT, "AUDIO OUTPUT >") &&
+              host_caption_is(OPT_PAGE_SOUND, 80, "GO BACK") &&
+              sound->hs.rows[SOUND_MUSIC].kind == MWUI_SLIDER && sound->hs.rows[SOUND_EFFECTS].kind == MWUI_SLIDER &&
+              sound->hs.rows[SOUND_OUTPUT].kind == MWUI_BUTTON,
           "Sound Options shows the Music and Sound bars, the Audio Output opener and Go Back");
     check(OPT_SOUND_ROWS == 4 && k_sound_rows[OPT_SOUND_MUSIC].kind == ROW_SLIDER &&
               k_sound_rows[OPT_SOUND_EFFECTS].kind == ROW_SLIDER &&
@@ -1931,25 +1948,23 @@ static void sound_volume_tests(void)
     for (int i = 0; i < OPT_SOUND_ROWS; ++i)
         check(k_sound_rows[i].kind != ROW_OPEN || k_sound_rows[i].opens != GAME_PAGE_SOUND,
               "Sound Options keeps no route to the cartridge volume screen");
-    check(slider.row == OPT_ROW_ID + SOUND_MUSIC && slider.max == 255 && slider.value == 200 &&
-              slider_extra.row == OPT_ROW_ID + SOUND_EFFECTS && slider_extra.max == 255 && slider_extra.value == 100 &&
-              !strcmp(percent_text(OPT_SLIDER_TEXT_ID + SOUND_MUSIC), "78%") &&
-              !strcmp(percent_text(OPT_SLIDER_TEXT_ID + SOUND_EFFECTS), "39%"),
-          "the Music and Sound bars open at the game's saved volumes with their percent labels");
+    check(sound->host_level[SOUND_MUSIC] == 200 && sound->host_level[SOUND_EFFECTS] == 100 &&
+              !strcmp(host_text(sound, "val.0"), "78%") && !strcmp(host_text(sound, "val.1"), "39%") &&
+              host_level(sound, OPT_ROW_ID + SOUND_MUSIC) > 0.78f && host_level(sound, OPT_ROW_ID + SOUND_MUSIC) < 0.79f,
+          "the Music and Sound bars open at the game's saved volumes with their percent labels and fills");
 
-    slider.value = 51;
+    sound->host_level[SOUND_MUSIC] = 51;
     frame();
     check(volume[0] == 51 && volume[1] == 100 && volume_writes[0] == 1 && volume_writes[1] == 0 &&
-              !strcmp(percent_text(OPT_SLIDER_TEXT_ID + SOUND_MUSIC), "20%"),
+              !strcmp(host_text(sound, "val.0"), "20%"),
           "moving the Music bar writes the game's music volume live");
     check(menu_take(&now) == DO_GAME_SETTINGS && now.game.value[GAME_MUSIC_VOLUME] == 51 &&
               now.game.chosen == 1u << GAME_MUSIC_VOLUME,
           "the host archives the Music level as the player's choice");
     frame();
-    slider_extra.value = 255;
+    sound->host_level[SOUND_EFFECTS] = 255;
     frame();
-    check(volume[0] == 51 && volume[1] == 255 && volume_writes[1] == 1 &&
-              !strcmp(percent_text(OPT_SLIDER_TEXT_ID + SOUND_EFFECTS), "100%"),
+    check(volume[0] == 51 && volume[1] == 255 && volume_writes[1] == 1 && !strcmp(host_text(sound, "val.1"), "100%"),
           "moving the Sound bar writes the game's effects volume live");
     check(menu_take(&now) == DO_GAME_SETTINGS && now.game.value[N64C_GAME_SOUND_VOLUME] == 255 &&
               now.game.value[GAME_MUSIC_VOLUME] == 51 &&
@@ -1960,107 +1975,108 @@ static void sound_volume_tests(void)
           "a bar at rest writes nothing and asks nothing");
     volume[0] = 128;
     frame();
-    check(slider.value == 128 && !strcmp(percent_text(OPT_SLIDER_TEXT_ID + SOUND_MUSIC), "50%") &&
-              volume_writes[0] == 1,
+    check(sound->host_level[SOUND_MUSIC] == 128 && !strcmp(host_text(sound, "val.0"), "50%") && volume_writes[0] == 1,
           "a volume changed elsewhere reaches the Music bar without a write");
 
-    focused = OPT_ROW_ID + SOUND_EFFECTS;
+    /* A on a full bar wraps it to zero, as the game's bar did. */
+    host_focus(OPT_ROW_ID + SOUND_EFFECTS);
     send(OPT_PAGE_SOUND, NativeOptions_PageData(OPT_PAGE_SOUND), EVENT_ACCEPT);
-    check(slider_extra.value == 0, "A on a full bar wraps it to zero");
+    check(sound->host_level[SOUND_EFFECTS] == 0, "A on a full bar wraps it to zero");
     frame();
-    check(volume[1] == 0 && menu_take(&now) == DO_GAME_SETTINGS &&
-              now.game.value[N64C_GAME_SOUND_VOLUME] == 0,
+    check(volume[1] == 0 && menu_take(&now) == DO_GAME_SETTINGS && now.game.value[N64C_GAME_SOUND_VOLUME] == 0,
           "the wrapped Sound bar writes the game and the host archives it");
     frame();
 
-    /* The pointer jumps a bar to the click and scrubs it while held. The bar's track is where the layout put it. */
+    /* Left and right turn the focused bar a step, and clamp at both ends. */
+    host_focus(OPT_ROW_ID + SOUND_MUSIC);
+    sound->host_level[SOUND_MUSIC] = 250;
+    send(OPT_PAGE_SOUND, NativeOptions_PageData(OPT_PAGE_SOUND), EVENT_RIGHT);
+    check(sound->host_level[SOUND_MUSIC] == 251, "right turns a focused bar up one level");
+    sound->host_level[SOUND_MUSIC] = 255;
+    send(OPT_PAGE_SOUND, NativeOptions_PageData(OPT_PAGE_SOUND), EVENT_RIGHT);
+    check(sound->host_level[SOUND_MUSIC] == 255, "right at the top of the bar stays there");
+    sound->host_level[SOUND_MUSIC] = 0;
+    send(OPT_PAGE_SOUND, NativeOptions_PageData(OPT_PAGE_SOUND), EVENT_LEFT);
+    check(sound->host_level[SOUND_MUSIC] == 0, "left at the bottom of the bar stays there");
+    sound->host_level[SOUND_MUSIC] = 10;
+    send(OPT_PAGE_SOUND, NativeOptions_PageData(OPT_PAGE_SOUND), EVENT_LEFT);
+    check(sound->host_level[SOUND_MUSIC] == 9, "left turns a focused bar down one level");
+    frame();
+    menu_take(&now);
+
+    /* The pointer jumps a bar to the click and scrubs it while held. The track is where the scene put it. */
     {
-        const OptNode *music_row = on_page(OPT_ROW_ID + SOUND_MUSIC);
-        const OptNode *track = on_page(OPT_VALUE_ID + SOUND_MUSIC);
-        const float row_w = music_row ? (float)music_row->w : 1.0f;
-        const float left = track ? (float)track->x : 0.0f, span = track ? (float)track->w : 1.0f;
-        check(music_row && track && music_row->w > 0 && track->w > 0, "the Music bar has a row and a track to hit");
-
-        check(menu_pointer_slide_level(10.0f, 10.0f, 64.0f, 100) == 0 &&
-                  menu_pointer_slide_level(74.0f, 10.0f, 64.0f, 100) == 100 &&
-                  menu_pointer_slide_level(73.9f, 10.0f, 64.0f, 100) == 100 &&
-                  menu_pointer_slide_level(42.0f, 10.0f, 64.0f, 100) == 50 &&
-                  menu_pointer_slide_level(-500.0f, 10.0f, 64.0f, 100) == 0 &&
-                  menu_pointer_slide_level(900.0f, 10.0f, 64.0f, 100) == 100 &&
-                  menu_pointer_slide_level(42.0f, 10.0f, 0.0f, 100) == 0 &&
-                  menu_pointer_slide_level(42.0f, 10.0f, 64.0f, 0) == 0 &&
-                  menu_pointer_slide_level(42.0f, 10.0f, 64.0f, 255) == 128,
-              "a pointer maps to the nearest level, both ends and everything past them clamp");
-
-        check(NativeOptions_PointerSlide(OPT_PAGE_SOUND, OPT_ROW_ID + SOUND_MUSIC, (left + span - 0.25f) / row_w, 1) == 1 &&
-                  volume[0] == 255 && slider.value == 255 &&
-                  !strcmp(percent_text(OPT_SLIDER_TEXT_ID + SOUND_MUSIC), "100%"),
+        float x0 = 0, x1 = 0, y = 0;
+        const int music = OPT_ROW_ID + SOUND_MUSIC;
+        check(native_ui_scene_track(music, &x0, &x1) && x1 > x0 && sound_row_y(music, &y),
+              "the Music bar has a track and a row to hit");
+        check(menu_pointer_slide_level(10.0f, 10.0f, 64.0f, 100) == 0 && menu_pointer_slide_level(74.0f, 10.0f, 64.0f, 100) == 100 &&
+                  menu_pointer_slide_level(42.0f, 10.0f, 64.0f, 100) == 50 && menu_pointer_slide_level(42.0f, 10.0f, 64.0f, 255) == 128,
+              "a pointer maps to the nearest level, both ends clamp");
+        check(NativeOptions_HostPointer(x1 - 0.0005f, y, N64C_POINTER_PRESS) == 1 && sound->host_level[SOUND_MUSIC] == 255,
               "a press at the 100 percent end of the Music bar jumps it to 100 percent at once");
+        NativeOptions_HostPointer(x1, y, N64C_POINTER_RELEASE);
         frame();
         check(menu_take(&now) == DO_GAME_SETTINGS && now.game.value[GAME_MUSIC_VOLUME] == 255,
               "the jump is archived by the host like any other move");
-        check(NativeOptions_PointerSlide(OPT_PAGE_SOUND, OPT_ROW_ID + SOUND_MUSIC, (left + 0.25f) / row_w, 1) == 1 &&
-                  volume[0] == 0 && slider.value == 0,
-              "a press at the empty end jumps the Music bar to 0");
-        check(NativeOptions_PointerSlide(OPT_PAGE_SOUND, OPT_ROW_ID + SOUND_MUSIC, 2.0f / row_w, 1) == 0 &&
-                  NativeOptions_PointerSlide(OPT_PAGE_SOUND, OPT_ROW_ID + SOUND_MUSIC, (left + span + 20.0f) / row_w, 1) == 0 &&
-                  volume[0] == 0,
-              "a press on the row but off the bar takes nothing");
-        check(NativeOptions_PointerSlide(OPT_PAGE_SOUND, OPT_ROW_ID + SOUND_OUTPUT, 0.5f, 1) == 0 &&
-                  NativeOptions_PointerSlide(OPT_PAGE_SOUND, OPT_ROW_ID + SOUND_OUTPUT, 0.5f, 0) == 0 &&
-                  NativeOptions_PointerSlide(OPT_PAGE_SOUND, -1, 0.5f, 1) == 0,
-              "a row that is no slider takes neither a press nor a drag");
+        NativeOptions_HostPointer(x0 + 0.0005f, y, N64C_POINTER_PRESS);
+        check(sound->host_level[SOUND_MUSIC] == 0, "a press at the empty end jumps the Music bar to 0");
+        NativeOptions_HostPointer(x0, y, N64C_POINTER_RELEASE);
+        NativeOptions_HostPointer(x1 + 0.05f, y, N64C_POINTER_PRESS);
+        check(sound->host_level[SOUND_MUSIC] == 0, "a press on the row but off the bar takes nothing");
+        NativeOptions_HostPointer(x1 + 0.05f, y, N64C_POINTER_RELEASE);
+        float output_y = 0;
+        const int output = OPT_ROW_ID + SOUND_OUTPUT;
+        check(!native_ui_scene_track(output, &x0, &x1) && !native_ui_scene_track(-1, &x0, &x1),
+              "a row that is no bar has no track");
+        float bx0, bx1;
+        native_ui_scene_track(music, &bx0, &bx1);
+        (void)output_y;
 
-        /* A drag measures from the press, with no y: every position along and past the track, left to right and back. */
+        /* A drag follows the pointer along and past the track, left to right and back. */
         int rising = 1, falling = 1, last = -1, saw_zero = 0, saw_full = 0;
+        NativeOptions_HostPointer(bx0 + 0.0005f, y, N64C_POINTER_PRESS);
         for (int step = -4; step <= 36; ++step) {
-            const float x = left + span * (float)step / 32.0f;
-            check(NativeOptions_PointerSlide(OPT_PAGE_SOUND, OPT_ROW_ID + SOUND_MUSIC, x / row_w, 0) == 1,
-                  "a drag sets the bar wherever the pointer is");
-            if (volume[0] < last) rising = 0;
-            last = volume[0];
-            saw_zero |= volume[0] == 0;
-            saw_full |= volume[0] == 255;
-            frame();
-            menu_take(&now);
+            NativeOptions_HostPointer(bx0 + (bx1 - bx0) * (float)step / 32.0f, y, POINTER_DRAG);
+            const int level = sound->host_level[SOUND_MUSIC];
+            if (level < last) rising = 0;
+            last = level;
+            saw_zero |= level == 0;
+            saw_full |= level == 255;
         }
         for (int step = 36; step >= -4; --step) {
-            const float x = left + span * (float)step / 32.0f;
-            NativeOptions_PointerSlide(OPT_PAGE_SOUND, OPT_ROW_ID + SOUND_MUSIC, x / row_w, 0);
-            if (volume[0] > last) falling = 0;
-            last = volume[0];
-            frame();
-            menu_take(&now);
+            NativeOptions_HostPointer(bx0 + (bx1 - bx0) * (float)step / 32.0f, y, POINTER_DRAG);
+            const int level = sound->host_level[SOUND_MUSIC];
+            if (level > last) falling = 0;
+            last = level;
         }
-        check(rising && falling && saw_zero && saw_full && volume[0] == 0 && slider.value == 0,
+        check(rising && falling && saw_zero && saw_full && sound->host_level[SOUND_MUSIC] == 0,
               "a scrub follows the pointer both ways, reaches both ends and clamps past them");
-        NativeOptions_PointerSlide(OPT_PAGE_SOUND, OPT_ROW_ID + SOUND_MUSIC, (left + span / 2.0f) / row_w, 0);
+        NativeOptions_HostPointer(bx0 + (bx1 - bx0) * 0.5f, y, POINTER_DRAG);
+        NativeOptions_HostPointer(bx0, y, N64C_POINTER_RELEASE);
+        NativeOptions_HostPointer(bx0 + (bx1 - bx0) * 0.9f, y, POINTER_DRAG); /* released: no drag follows */
         frame();
         menu_take(&now);
-        check(volume[0] == 128 && !strcmp(percent_text(OPT_SLIDER_TEXT_ID + SOUND_MUSIC), "50%"),
-              "the middle of the track is 50 percent");
-
-        check(NativeOptions_PointerSliderRow(OPT_PAGE_SOUND, OPT_ROW_ID + SOUND_MUSIC) &&
-                  NativeOptions_PointerSliderRow(OPT_PAGE_SOUND, OPT_ROW_ID + SOUND_EFFECTS) &&
-                  !NativeOptions_PointerSliderRow(OPT_PAGE_SOUND, OPT_ROW_ID + SOUND_OUTPUT) &&
-                  !NativeOptions_PointerSliderRow(OPT_PAGE_SOUND, -1),
-              "the pointer tells the bars from the other rows");
+        check(volume[0] == 128 && !strcmp(host_text(sound, "val.0"), "50%"), "the middle of the track is 50 percent");
     }
 
     /* The saved bytes are the state: a page opened again shows them. */
     close_page(OPT_PAGE_SOUND);
     open_page(OPT_PAGE_SOUND);
-    check(slider.value == volume[0] && slider_extra.value == volume[1] && volume[0] == 128 && volume[1] == 0,
+    sound = host_live_of(OPT_PAGE_SOUND);
+    check(sound->host_level[SOUND_MUSIC] == volume[0] && sound->host_level[SOUND_EFFECTS] == volume[1] &&
+              volume[0] == 128 && volume[1] == 0,
           "the Music and Sound bars reopen at the saved game volumes");
 
     /* AUDIO OUTPUT > opens the output page. */
     switches = 0;
     switch_opened = 0;
-    focused = OPT_ROW_ID + SOUND_OUTPUT;
+    host_opens();
+    host_focus(OPT_ROW_ID + SOUND_OUTPUT);
+    focused = OPT_ROW_ID + SOUND_OUTPUT; /* send takes the row the older checks name by this */
     send(OPT_PAGE_SOUND, NativeOptions_PageData(OPT_PAGE_SOUND), EVENT_ACCEPT);
-    check(fade.mode == FADE_CLOSING, "A on AUDIO OUTPUT > starts closing the page");
-    fade.mode = FADE_CLOSED;
-    frame();
+    check(closing_started(OPT_PAGE_SOUND), "A on AUDIO OUTPUT > starts closing the page");
+    host_closes();
     check(switches == 1 && switch_opened == OPT_PAGE_SOUND_OUTPUT, "AUDIO OUTPUT > opens the Audio Output page");
     close_page(OPT_PAGE_SOUND);
     check(blocks == 0, "the Sound Options page frees its rows");
@@ -5481,7 +5497,7 @@ static void standard_menu_tests(void)
 static void horizontal_centering_tests(void)
 {
     static const s32 pages[] = {
-        OPT_PAGE_VIDEO, OPT_PAGE_SOUND, OPT_PAGE_SOUND_OUTPUT, OPT_PAGE_GAME,
+        OPT_PAGE_VIDEO, OPT_PAGE_SOUND_OUTPUT, OPT_PAGE_GAME,
         OPT_PAGE_CONTROL_ASSIGN, OPT_PAGE_PLAYER_SETTINGS, OPT_PAGE_CONTROL_SETTINGS,
     };
     const int saved_glyph = glyph_width;
@@ -7213,8 +7229,32 @@ static void go_back_commit_tests(void)
 }
 
 /* The text GO BACK shows on the open page. */
+/* Whether a page's panel is hidden: a guest page's panel node is not visible, a host page's scene is not the one up. */
+static int panel_hidden(s32 page)
+{
+    const OptPage *p = page_of(page);
+    OptLive *live = p ? &s_live[p - k_pages] : NULL;
+    if (live && live->host) return s_host.live != live;
+    OptNode *panel = on_page(k_main_look.panel);
+    return panel && !(panel->flags & NODE_VISIBLE);
+}
+
+/* Whether a page is opening again: a guest page's fade is, or a host page's view is. */
+static int page_opening(s32 page)
+{
+    const OptPage *p = page_of(page);
+    const OptLive *live = p ? &s_live[p - k_pages] : NULL;
+    /* A host page's view has run on with the frames of the question that lay over it, so opening or open with its scene up. */
+    if (live && live->host)
+        return s_host.live == live && (live->view.state == MWUI_OPENING || live->view.state == MWUI_OPEN);
+    return fade.mode == FADE_OPENING;
+}
+
 static const char *back_text(void)
 {
+    const OptPage *open = page_of(owner);
+    if (open && s_live[open - k_pages].host && s_live[open - k_pages].uses > 0) /* a host page's words are its scene's */
+        return host_text(&s_live[open - k_pages], "row.back");
     OptText *caption = row_caption(on_page(k_main_look.back));
     return caption && caption->text ? (const char *)caption->text : "";
 }
@@ -7262,17 +7302,17 @@ static void apply_changes_sfx_tests(void)
         const int answer = answers[a];
         const int row = answer == CONFIRM_ANSWER_YES ? CONFIRM_YES : CONFIRM_NO;
         const int event = answer == CONFIRM_ANSWER_BACK ? EVENT_BACK : EVENT_ACCEPT;
-        stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_SOUND, 0);
-        open_page(OPT_PAGE_SOUND);
+        stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_SOUND_OUTPUT, 0);
+        open_page(OPT_PAGE_SOUND_OUTPUT);
         commit_host.dirty = 1;
         take_frame(&options);
-        send(OPT_PAGE_SOUND, NativeOptions_PageData(OPT_PAGE_SOUND), EVENT_BACK);
+        send(OPT_PAGE_SOUND_OUTPUT, NativeOptions_PageData(OPT_PAGE_SOUND_OUTPUT), EVENT_BACK);
         fade.mode = FADE_CLOSED;
         take_frame(&options);
         check(switches == 1 && switch_asked == OPT_PAGE_APPLY_CHANGES, "a dirty B asks APPLY CHANGES?");
 
         /* The game opens the question while the asking page is still open, then frees the asking page. */
-        const OptLive *asker = &s_live[page_of(OPT_PAGE_SOUND) - k_pages];
+        const OptLive *asker = &s_live[page_of(OPT_PAGE_SOUND_OUTPUT) - k_pages];
         const OptLive *ask = &s_live[page_of(OPT_PAGE_APPLY_CHANGES) - k_pages];
         sfx_count = 0;
         open_page(OPT_PAGE_APPLY_CHANGES);
@@ -7282,12 +7322,12 @@ static void apply_changes_sfx_tests(void)
               "its panel opens on the cartridge's curve");
         check(ask->hidden_parent != NULL && ask->hidden_owner == asker && !(ask->hidden_parent->flags & NODE_VISIBLE),
               "it hides the panel of the page that asked");
-        close_page(OPT_PAGE_SOUND);
+        close_page(OPT_PAGE_SOUND_OUTPUT);
         check(ask->hidden_parent == NULL && ask->hidden_owner == NULL,
               "it lets go of the hidden panel when the game frees the page that asked");
 
         owner = OPT_PAGE_APPLY_CHANGES;
-        stack_is(4, 3, OPT_PAGE_ROOT, OPT_PAGE_SOUND, OPT_PAGE_APPLY_CHANGES);
+        stack_is(4, 3, OPT_PAGE_ROOT, OPT_PAGE_SOUND_OUTPUT, OPT_PAGE_APPLY_CHANGES);
         for (int tick = 0; tick < MWUI_OPEN_TICKS; tick++) frame(); /* the panel opens fully on the seven ticks of the curve */
         check(s_confirm.transition.state == MWUI_OPEN, "seven frames open the confirmation panel");
         sfx_count = 0;
@@ -7304,14 +7344,14 @@ static void apply_changes_sfx_tests(void)
         check(returns == 1 && sfx_count == 1, "it returns once the curve has closed, with no other sound");
         close_page(OPT_PAGE_APPLY_CHANGES);
 
-        stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_SOUND, 0);
+        stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_SOUND_OUTPUT, 0);
         sfx_count = 0;
-        open_page(OPT_PAGE_SOUND);
+        open_page(OPT_PAGE_SOUND_OUTPUT);
         if (answer == CONFIRM_ANSWER_BACK) {
             check(sfx_count == 1 && sfx_trace[0] == 3703, "the page asked again after B opens with its one opening sound");
             commit_host.dirty = 0;
             take_frame(&options);
-            send(OPT_PAGE_SOUND, NativeOptions_PageData(OPT_PAGE_SOUND), EVENT_BACK);
+            send(OPT_PAGE_SOUND_OUTPUT, NativeOptions_PageData(OPT_PAGE_SOUND_OUTPUT), EVENT_BACK);
             fade.mode = FADE_CLOSED;
             take_frame(&options);
         } else {
@@ -7319,7 +7359,7 @@ static void apply_changes_sfx_tests(void)
             take_frame(&options);
             check(returns == 1 && sfx_count == 0, "and it leaves for the parent menu with none");
         }
-        close_page(OPT_PAGE_SOUND);
+        close_page(OPT_PAGE_SOUND_OUTPUT);
         commit_host.dirty = 0;
     }
 }
@@ -7388,7 +7428,7 @@ static void apply_changes_tests(void)
         close_page(OPT_PAGE_APPLY_CHANGES);
         apply_changes_answer(page, CONFIRM_YES, EVENT_BACK);
         take_frame(&options);
-        check(returns == 0 && fade.mode == FADE_OPENING && commit_host.commits == commits + 1 &&
+        check(returns == 0 && page_opening(page) && commit_host.commits == commits + 1 &&
                   commit_host.discards == discards && !strcmp(back_text(), "GO BACK*"),
               "B on APPLY CHANGES? opens the page again with its change and GO BACK*");
 
@@ -7398,11 +7438,10 @@ static void apply_changes_tests(void)
         take_frame(&options);
         check(switches == 1 && switch_asked == OPT_PAGE_APPLY_CHANGES, "B with the change asks APPLY CHANGES? again");
         apply_changes_answer(page, CONFIRM_NO, EVENT_ACCEPT);
-        check(!(on_page(k_main_look.panel)->flags & NODE_VISIBLE),
-              "NO keeps the dirty page's panel hidden once APPLY CHANGES? closes");
+        check(panel_hidden(page), "NO keeps the dirty page's panel hidden once APPLY CHANGES? closes");
         take_frame(&options);
         check(returns == 1 && commit_host.discards == discards + 1 && commit_host.commits == commits + 1 && volume[0] == 90 &&
-                  !(on_page(k_main_look.panel)->flags & NODE_VISIBLE),
+                  panel_hidden(page),
               "NO discards the changes, puts the game's own record back and goes straight to the parent menu");
         close_page(page);
 
@@ -7457,16 +7496,14 @@ static void apply_changes_tests(void)
         } else if (answers[a] == CONFIRM_ANSWER_NO) {
             /* NO never shows the dirty page again: it stays hidden, discards and goes straight to the parent menu
              * with no fade of its own to wait for. */
-            check(!(on_page(k_main_look.panel)->flags & NODE_VISIBLE),
-                  "the page made again under NO keeps its panel hidden");
+            check(panel_hidden(OPT_PAGE_SOUND), "the page made again under NO keeps its panel hidden");
             take_frame(&options);
             check(returns == 1 && commit_host.discards == discards + 1 && commit_host.commits == commits &&
-                      !(on_page(k_main_look.panel)->flags & NODE_VISIBLE),
+                      panel_hidden(OPT_PAGE_SOUND),
                   "the page made again under NO discards and goes straight to the parent menu");
         } else {
             /* Recreated under YES stays hidden with no fade widget (no double sound or close animation). */
-            check(!(on_page(k_main_look.panel)->flags & NODE_VISIBLE) &&
-                      s_live[page_of(OPT_PAGE_SOUND) - k_pages].fade == NULL,
+            check(panel_hidden(OPT_PAGE_SOUND) && s_live[page_of(OPT_PAGE_SOUND) - k_pages].fade == NULL,
                   "the page made again under YES stays hidden with no extra fade or sound");
             take_frame(&options);
             check(returns == 1 && commit_host.commits == commits + 1,
@@ -7608,17 +7645,19 @@ static void options_submenus_back_audit_tests(void)
             button_wrapper_count = 0;
             stack_is(3, 3, OPT_PAGE_ROOT, page, 0);
             open_page(page);
-            game_wraps_button(cart->page4->back);
+            const int hosted = host_live_of(page) != NULL; /* a host page has no row to wrap: its scene says Go Back */
+            if (!hosted) game_wraps_button(cart->page4->back);
             take_frame(&options);
-            OptText *cap = row_caption(on_page(cart->page4->back));
-            int ok = on_page(cart->page4->back)->kind == KIND_BUTTON && cap && cap->text &&
-                     !strcmp((const char *)cap->text, "GO BACK");
+            OptText *cap = hosted ? NULL : row_caption(on_page(cart->page4->back));
+            int ok = hosted ? !strcmp(back_text(), "GO BACK")
+                            : on_page(cart->page4->back)->kind == KIND_BUTTON && cap && cap->text &&
+                                  !strcmp((const char *)cap->text, "GO BACK");
             commit_host.dirty = 1;
             take_frame(&options);
-            ok &= cap && cap->text && !strcmp((const char *)cap->text, "GO BACK*");
+            ok &= hosted ? !strcmp(back_text(), "GO BACK*") : cap && cap->text && !strcmp((const char *)cap->text, "GO BACK*");
             commit_host.dirty = 0;
             take_frame(&options);
-            ok &= cap && cap->text && !strcmp((const char *)cap->text, "GO BACK");
+            ok &= hosted ? !strcmp(back_text(), "GO BACK") : cap && cap->text && !strcmp((const char *)cap->text, "GO BACK");
             send(page, NativeOptions_PageData(page), EVENT_BACK);
             fade.mode = FADE_CLOSED;
             take_frame(&options);

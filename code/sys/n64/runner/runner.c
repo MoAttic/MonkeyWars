@@ -11,8 +11,8 @@
 #include "runner_native.h"
 #include "runner_rig.h"
 #include "input/n64c_cont.h"
-#include "ui/n64c_menu.h"
-#include "ui/n64c_screens.h"
+#include "ui/menu.h"
+#include "ui/screens.h"
 #include "os/n64c_host.h"
 #include <SDL3/SDL.h>
 #include <stdatomic.h>
@@ -386,7 +386,7 @@ static void pad_input(int port, OSContPad *pad, void *user)
     (void)user;
     if (port == 0) {
         RunnerView view = {RUNNER_OWNER_NONE, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0};
-        const N64cMenuPresentation shown = n64c_menu_presentation();
+        const MenuPresentation shown = menu_presentation();
         view.owner = shown.owner;
         atomic_store(&run.owner, shown.owner);
         view.match = shown.in_match;
@@ -692,7 +692,7 @@ static void write_report(void)
     runner_json_string(f, run.scenario->covers);
     fprintf(f, ",\n \"screens\": [");
     for (size_t i = 0; i < script->visited_count; ++i) {
-        const N64cScreen *screen = n64c_screen_find(script->visited[i]);
+        const MwuiScreen *screen = screen_find(script->visited[i]);
         fprintf(f, "%s{\"owner\": %d, \"name\": ", i ? ", " : "", script->visited[i]);
         runner_json_string(f, screen ? screen->name : "unregistered");
         fputc('}', f);
@@ -711,7 +711,7 @@ int n64c_frame_rig_speed(u32 *speed)
     return 1;
 }
 
-void n64c_frame_rig_unlock(N64cPresentationSettings *presentation)
+void n64c_frame_rig_unlock(PresentationSettings *presentation)
 {
     if (!run.scenario) return;
     presentation->unlock = 1;

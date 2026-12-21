@@ -13,7 +13,7 @@ float g_frameElapsedTime;
 static int dispatched, dispatch_all;
 static int instance;
 static void *last_object;
-void *n64c_guest_pointer(uint32_t word) { return word == 0x801d0000u ? &instance : NULL; }
+void *guest_pointer(uint32_t word) { return word == 0x801d0000u ? &instance : NULL; }
 void Statinst_DispatchAttachmentEvents(void *object, int32_t all)
 {
     last_object = object;

@@ -3,7 +3,7 @@
  * markers it replays under, the named stops of a broken span leave nothing behind, and the sections are taken once. */
 #include "../gfx/n64c_native_markers.h"
 #include "../render/native_item_place.h"
-#include "ui/n64c_pak_part.h"
+#include "ui/pak_part.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -18,7 +18,7 @@ static int failures;
     } while (0)
 
 static int panel_skip;
-int n64c_native_span_panel_skipped(void) { return panel_skip; }
+int native_span_panel_skipped(void) { return panel_skip; }
 
 static char stop_cause[160];
 static int stops;
@@ -201,7 +201,7 @@ static void test_menu(void)
     n64c_native_menu_section(list, at(4), 1);
     n64c_native_menu_page((const void *)0x10, at(6));          /* [4,6) belongs to no page yet */
     n64c_native_menu_item(at(6), at(8), (const void *)0x20, 3, 0); /* page span [6,6) none, item [6,8) */
-    n64c_native_menu_item(at(8), at(10), (const void *)0x30, 4, N64C_PAK_PANEL);
+    n64c_native_menu_item(at(8), at(10), (const void *)0x30, 4, PAK_PANEL);
     n64c_native_menu_item(at(9), at(11), (const void *)0x40, 5, 0); /* starts before the last end: ignored */
     n64c_native_menu_art(at(10), at(12), N64C_NATIVE_MENU_ART_ROCK_IMAGE, 18, 201, 0, 284, 255);
     n64c_native_menu_art(at(12), at(13), N64C_NATIVE_MENU_ART_INSET_IMAGE, 128, 201, 10, 77, 128);
@@ -223,7 +223,7 @@ static void test_menu(void)
                   s->items[1].widget == 0x30 && s->items[1].part == 4 && s->items[2].begin == 48 && s->items[2].end == 80 &&
                   s->items[2].widget == 0x10 && s->items[2].part == UINT32_MAX,
               "the items by page and widget, the gap before the next one and the tail to the end");
-        CHECK(s->pak_count == 1 && s->pak_spans[0].begin == 32 && s->pak_spans[0].end == 48 && s->pak_spans[0].part == N64C_PAK_PANEL,
+        CHECK(s->pak_count == 1 && s->pak_spans[0].begin == 32 && s->pak_spans[0].end == 48 && s->pak_spans[0].part == PAK_PANEL,
               "a Controller Pak part span");
         CHECK(s->art_count == 2 && s->art[0].rock == 1 && s->art[0].first == 48 && s->art[0].end == 64 && s->art[0].top == 18 &&
                   s->art[0].bottom == 201 && s->art[0].alpha == 1.0f && s->art[1].rock == 0 && s->art[1].left == 10 &&

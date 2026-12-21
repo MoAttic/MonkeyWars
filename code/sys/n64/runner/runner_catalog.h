@@ -44,7 +44,7 @@ enum {
     RUNNER_BOSS_KINDS = 4,
 };
 
-/* Owners of the screen registry (code/ui/n64c_screens.h) the scripts wait on. */
+/* Owners of the screen registry (code/ui/screens.h) the scripts wait on. */
 enum {
     RUNNER_OWNER_NONE = -1,
     RUNNER_OWNER_PAUSE_ROOT = 1,

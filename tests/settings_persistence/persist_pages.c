@@ -329,15 +329,15 @@ void SmXlate_SwitchScreenLiteral(s32 id)
 void Menu_RefreshExtraOptionLocks(void) {}
 
 /* ---- the game behind the pages ---- */
-static int game_bytes[N64C_GAME_SETTINGS] = {200, 160, 1, 0}; /* the cartridge's own record as a start leaves it */
-int NativeOptions_GetVolume(int which) { return game_bytes[which ? N64C_GAME_SOUND_VOLUME : N64C_GAME_MUSIC_VOLUME]; }
+static int game_bytes[GAME_SETTINGS] = {200, 160, 1, 0}; /* the cartridge's own record as a start leaves it */
+int NativeOptions_GetVolume(int which) { return game_bytes[which ? N64C_GAME_SOUND_VOLUME : GAME_MUSIC_VOLUME]; }
 void NativeOptions_SetVolume(int which, int value) { NativeOptions_RestoreVolume(which, value); }
 void NativeOptions_RestoreVolume(int which, int value)
 {
-    game_bytes[which ? N64C_GAME_SOUND_VOLUME : N64C_GAME_MUSIC_VOLUME] = value < 0 ? 0 : value > 255 ? 255 : value;
+    game_bytes[which ? N64C_GAME_SOUND_VOLUME : GAME_MUSIC_VOLUME] = value < 0 ? 0 : value > 255 ? 255 : value;
 }
-int NativeOptions_GetBloodColor(void) { return game_bytes[N64C_GAME_BLOOD_COLOR]; }
-void NativeOptions_SetBloodColor(int value) { game_bytes[N64C_GAME_BLOOD_COLOR] = value; }
+int NativeOptions_GetBloodColor(void) { return game_bytes[GAME_BLOOD_COLOR]; }
+void NativeOptions_SetBloodColor(int value) { game_bytes[GAME_BLOOD_COLOR] = value; }
 int NativeOptions_GetTwoPlayerLayout(void) { return game_bytes[N64C_GAME_TWO_PLAYER_LAYOUT]; }
 void NativeOptions_SetTwoPlayerLayout(int value) { game_bytes[N64C_GAME_TWO_PLAYER_LAYOUT] = value; }
 int NativeOptions_GameMode(void) { return 0; }
@@ -590,8 +590,8 @@ int Persist_BindingFirstRow(void) { return BIND_FIRST; }
 void Persist_ClearFirstBinding(void)
 {
     const float across = ((float)(s_bindings.prim_x + s_bindings.cell_w - 1) + 0.5f) / (float)s_bindings.row_w;
-    n64c_menu_pointer_motion();
-    NativeOptions_PointerCell(OPT_PAGE_BINDINGS, OPT_ROW_ID + BIND_FIRST, across, N64C_POINTER_HOVER);
+    menu_pointer_motion();
+    NativeOptions_PointerCell(OPT_PAGE_BINDINGS, OPT_ROW_ID + BIND_FIRST, across, POINTER_HOVER);
     NativeOptions_PointerCell(OPT_PAGE_BINDINGS, OPT_ROW_ID + BIND_FIRST, across, N64C_POINTER_CONFIRM);
 }
 int Persist_BindingResetRow(void) { return BIND_RESET; }

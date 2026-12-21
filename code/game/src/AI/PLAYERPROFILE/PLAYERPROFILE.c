@@ -323,14 +323,14 @@ extern void Graphu64_MultiplyAffineMatrices(void *, void *, void *);
 
 extern s32 Defs_TestBit(void *bitArray, s32 index);
 extern void Defs_SetBitValue(u8 *, s32, s32);
-extern int n64c_enable_all_unlocks(void);
+extern int mwui_enable_all_unlocks(void);
 void Player_SetAchievementFlag2F(Profile *player, s32 achievementIndex) {
     Defs_SetBitValue(player->unlockFlags, achievementIndex, 1);
 }
 
 s32 Player_HasProfileUnlockFlag(u8 *profileBytes, s32 unlockIndex)
 {
-  if (n64c_enable_all_unlocks())
+  if (mwui_enable_all_unlocks())
   {
     return 1;
   }
@@ -376,7 +376,7 @@ s32 Player_GetProfileAchievementFlag(Profile *profile, s32 achievementIndex) {
     u8 *achievementBits;
     s32 index = achievementIndex;
 
-    if (n64c_enable_all_unlocks()) {
+    if (mwui_enable_all_unlocks()) {
         return 1;
     }
     switch (index) {

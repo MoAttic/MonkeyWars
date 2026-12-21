@@ -42,20 +42,20 @@ typedef struct N64cGuestPtr {
 } N64cGuestPtr;
 static inline unsigned int n64c_gp_word(N64cGuestPtr p) { return p.gword; }
 #endif
-extern void *n64c_guest_pointer(unsigned int word);
+extern void *guest_pointer(unsigned int word);
 extern unsigned int n64c_guest_word(const void *host);
-extern unsigned int n64c_guest_pin(void *host);
+extern unsigned int guest_pin(void *host);
 extern void n64c_guest_unpin(unsigned int token);
 extern void (*n64c_callback_resolve(unsigned int token))(void);
 extern unsigned int n64c_callback_token(void (*function)(void));
 extern unsigned int n64c_callback_register(void (*function)(void));
 static inline void *n64c_guest_postinc(N64cGuestPtr *p, long byte_delta) {
-    void *old = n64c_guest_pointer(p->gword);
+    void *old = guest_pointer(p->gword);
     p->gword = n64c_guest_word((char *)old + byte_delta);
     return old;
 }
 static inline void *n64c_guest_preinc(N64cGuestPtr *p, long byte_delta) {
-    void *next = (char *)n64c_guest_pointer(p->gword) + byte_delta;
+    void *next = (char *)guest_pointer(p->gword) + byte_delta;
     p->gword = n64c_guest_word(next);
     return next;
 }
@@ -67,7 +67,7 @@ static inline void *n64c_guest_set_ret(N64cGuestPtr *p, void *val) {
 #define GUEST_WORD(type, host) ((type)__builtin_choose_expr(__builtin_classify_type(host) == 5, \
     (__UINTPTR_TYPE__)n64c_guest_word((const void *)(__UINTPTR_TYPE__)(host)), (__UINTPTR_TYPE__)(host)))
 #define GUEST_PTR(word, ...) ((__VA_ARGS__)__builtin_choose_expr(__builtin_classify_type(word) == 5, \
-    (__UINTPTR_TYPE__)(word), (__UINTPTR_TYPE__)n64c_guest_pointer((unsigned int)(__UINTPTR_TYPE__)(word))))
+    (__UINTPTR_TYPE__)(word), (__UINTPTR_TYPE__)guest_pointer((unsigned int)(__UINTPTR_TYPE__)(word))))
 #define GUEST_CALLBACK(word, ...) ((__VA_ARGS__)n64c_callback_resolve((unsigned int)(__UINTPTR_TYPE__)(word)))
 #define GUEST_TOKEN(type, function) ((type)n64c_callback_token((void (*)(void))(function)))
 /* A view pads each member up to its recorded offset. A pointer member that is 8 bytes wide leaves no room for that, so
@@ -82,13 +82,13 @@ static inline void *n64c_guest_set_ret(N64cGuestPtr *p, void *val) {
 #ifndef N64C_GUEST_PTR_DEFINED
 #define N64C_GUEST_PTR_DEFINED
 #define GUEST_PTR_FIELD(...) N64cGuestPtr
-#define GUEST_GET(field, ...) ((__VA_ARGS__)n64c_guest_pointer((field).gword))
+#define GUEST_GET(field, ...) ((__VA_ARGS__)guest_pointer((field).gword))
 #define GUEST_SET(field, val) ((field).gword = GUEST_WORD(unsigned int, (val)))
 #define GUEST_GET_WORD(field) ((field).gword)
 #define GUEST_SET_WORD(field, word) ((field).gword = (unsigned int)(word))
 #define GUEST_GET_CB(field, ...) ((__VA_ARGS__)n64c_callback_resolve((field).gword))
 #define GUEST_SET_CB(field, fn) ((field).gword = n64c_callback_register((void (*)(void))(fn)))
-#define GUEST_LOAD_AT(base, offset, ...) ((__VA_ARGS__)n64c_guest_pointer(*(unsigned int *)((char *)(base) + (offset))))
+#define GUEST_LOAD_AT(base, offset, ...) ((__VA_ARGS__)guest_pointer(*(unsigned int *)((char *)(base) + (offset))))
 #define GUEST_STORE_AT(base, offset, val) (*(unsigned int *)((char *)(base) + (offset)) = GUEST_WORD(unsigned int, (val)))
 #endif
 #ifndef N64C_NO_GUEST_OS_REMAP

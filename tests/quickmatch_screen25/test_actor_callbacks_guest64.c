@@ -59,7 +59,7 @@ static int is_callback_symbol(const void *host)
 static const void *guest_table[32];
 static unsigned guest_table_count;
 
-void *n64c_guest_pointer(unsigned int word)
+void *guest_pointer(unsigned int word)
 {
     if (word < 0x80100000u || (word & 3u)) return NULL;
     unsigned idx = (word - 0x80100000u) >> 2;

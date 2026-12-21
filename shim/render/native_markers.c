@@ -6,7 +6,7 @@
 #include "gfx/n64c_native_markers.h"
 #include "native_item_place.h"
 #include "renderer/r_interp.h"
-#include "ui/n64c_pak_part.h"
+#include "ui/pak_part.h"
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdbool.h>
@@ -282,7 +282,7 @@ void n64c_native_panel_begin_player(const void *root, const void *cursor, int vi
     if (viewport_count <= 1)
         return;
     /* A pause page draws one world picture into its door window: that is no split screen panel. */
-    if (n64c_native_span_panel_skipped()) {
+    if (native_span_panel_skipped()) {
         panel_skipped = true;
         return;
     }
@@ -369,8 +369,8 @@ void n64c_native_menu_item(const void *first, const void *last, const void *widg
     if (!menu_build.open || (uintptr_t)first < menu_build.next || (uintptr_t)last <= (uintptr_t)first)
         return;
     menu_span((uintptr_t)first, menu_build.page, UINT32_MAX);
-    const unsigned base_part = pak_part & ~N64C_PAK_PART_BIASED_FLAG;
-    if (base_part != N64C_PAK_NONE && base_part < N64C_PAK_COUNT && ((uintptr_t)last - menu_build.begin) % 8 == 0 &&
+    const unsigned base_part = pak_part & ~PAK_PART_BIASED_FLAG;
+    if (base_part != PAK_NONE && base_part < N64C_PAK_COUNT && ((uintptr_t)last - menu_build.begin) % 8 == 0 &&
         grow((void **)&menu_build.pak_spans, &menu_build.pak_count, &menu_build.pak_capacity, sizeof(N64cMarkerPakSpan))) {
         menu_build.pak_spans[menu_build.pak_count++] = (N64cMarkerPakSpan){
             (size_t)((uintptr_t)first - menu_build.begin), (size_t)((uintptr_t)last - menu_build.begin), (uint8_t)pak_part};

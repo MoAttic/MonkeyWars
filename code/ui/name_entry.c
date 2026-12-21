@@ -1,0 +1,130 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "name_entry.h"
+#include <stdatomic.h>
+
+#define QUEUE 32
+#define PLAYER_MASK ((1u << NAME_ENTRY_PLAYERS) - 1u)
+#define GEN_MASK 0x0FFFFFFFu
+
+typedef struct {
+    NameKey key;
+    int player;
+    unsigned active_gen;
+    unsigned kbm_gen;
+} QueuedKey;
+
+static QueuedKey queue[QUEUE];
+static _Atomic unsigned head;         /* consumer (game thread) */
+static _Atomic unsigned tail;         /* producer (window thread) */
+static _Atomic unsigned active_state; /* (active_gen << 4) | active_mask (game thread) */
+static _Atomic unsigned kbm_state;    /* (kbm_gen << 4) | (kbm_player + 1), 0 = none (window thread) */
+
+static int current_owner(unsigned *out_active_gen, unsigned *out_kbm_gen)
+{
+    const unsigned a = atomic_load_explicit(&active_state, memory_order_acquire);
+    const unsigned k = atomic_load_explicit(&kbm_state, memory_order_acquire);
+    const unsigned mask = a & PLAYER_MASK;
+    const int player = (int)(k & 0xFu) - 1;
+    if (out_active_gen) *out_active_gen = a >> 4;
+    if (out_kbm_gen) *out_kbm_gen = k >> 4;
+    if (player < 0 || player >= NAME_ENTRY_PLAYERS) return -1;
+    return (mask & (1u << player)) != 0 ? player : -1;
+}
+
+int name_entry_char(int ch)
+{
+    if (ch >= 'a' && ch <= 'z') return ch - 'a' + 'A';
+    if ((ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == ' ') return ch;
+    return 0;
+}
+
+void name_entry_set_active(unsigned mask)
+{
+    const unsigned clean = mask & PLAYER_MASK;
+    const unsigned prev = atomic_load_explicit(&active_state, memory_order_relaxed);
+    if ((prev & PLAYER_MASK) != clean) {
+        const unsigned gen = ((prev >> 4) + 1u) & GEN_MASK;
+        atomic_store_explicit(&active_state, (gen << 4) | clean, memory_order_release);
+    }
+}
+
+/* The window thread may tick many times per game frame (at 60Hz, 120Hz, or while paused). Updating only the keyboard
+ * port keeps the active mask and queued keys intact between game frames. */
+void name_entry_tick(int keyboard_player)
+{
+    const unsigned enc = (keyboard_player >= 0 && keyboard_player < NAME_ENTRY_PLAYERS)
+                             ? (unsigned)(keyboard_player + 1)
+                             : 0u;
+    const unsigned prev = atomic_load_explicit(&kbm_state, memory_order_relaxed);
+    if ((prev & 0xFu) != enc) {
+        const unsigned gen = ((prev >> 4) + 1u) & GEN_MASK;
+        atomic_store_explicit(&kbm_state, (gen << 4) | enc, memory_order_release);
+    }
+}
+
+int name_entry_screen_up(void) { return current_owner(0, 0) >= 0; }
+
+int name_entry_offer(int kind, int ch)
+{
+    unsigned a_gen = 0, k_gen = 0;
+    const int owner = current_owner(&a_gen, &k_gen);
+    if (owner < 0) return 0;
+    switch (kind) {
+    case NAME_KEY_CHAR:
+        ch = name_entry_char(ch);
+        if (!ch) return 0;
+        break;
+    case N64C_NAME_KEY_BACKSPACE:
+    case NAME_KEY_CONFIRM:
+    case N64C_NAME_KEY_CANCEL:
+        ch = 0;
+        break;
+    default:
+        return 0;
+    }
+    const unsigned t = atomic_load_explicit(&tail, memory_order_relaxed);
+    const unsigned h = atomic_load_explicit(&head, memory_order_acquire);
+    const unsigned next = (t + 1u) % QUEUE;
+    if (next == h) return 0; /* full: the key stays a bind, never taken and lost */
+    queue[t] = (QueuedKey){{kind, ch}, owner, a_gen, k_gen};
+    atomic_store_explicit(&tail, next, memory_order_release);
+    return 1;
+}
+
+int name_entry_take(int player, NameKey *key)
+{
+    if (player < 0 || player >= NAME_ENTRY_PLAYERS) return 0;
+    const unsigned a = atomic_load_explicit(&active_state, memory_order_relaxed);
+    const unsigned k = atomic_load_explicit(&kbm_state, memory_order_acquire);
+    const unsigned mask = a & PLAYER_MASK;
+    const unsigned a_gen = a >> 4;
+    const unsigned k_gen = k >> 4;
+    const int k_player = (int)(k & 0xFu) - 1;
+    unsigned h = atomic_load_explicit(&head, memory_order_relaxed);
+    const unsigned t = atomic_load_explicit(&tail, memory_order_acquire);
+    while (h != t) {
+        const QueuedKey entry = queue[h];
+        const int valid = entry.player >= 0 && entry.player < NAME_ENTRY_PLAYERS &&
+                          entry.player == k_player && (mask & (1u << entry.player)) != 0 &&
+                          entry.active_gen == a_gen && entry.kbm_gen == k_gen;
+        if (!valid) {
+            h = (h + 1u) % QUEUE;
+            atomic_store_explicit(&head, h, memory_order_release);
+            continue;
+        }
+        if (entry.player != player) return 0;
+        h = (h + 1u) % QUEUE;
+        atomic_store_explicit(&head, h, memory_order_release);
+        *key = entry.key;
+        return 1;
+    }
+    return 0;
+}
+
+void name_entry_reset(void)
+{
+    atomic_store_explicit(&head, 0u, memory_order_relaxed);
+    atomic_store_explicit(&tail, 0u, memory_order_relaxed);
+    atomic_store_explicit(&active_state, 0u, memory_order_relaxed);
+    atomic_store_explicit(&kbm_state, 0u, memory_order_relaxed);
+}

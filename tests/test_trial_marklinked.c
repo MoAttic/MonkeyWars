@@ -30,7 +30,7 @@ unsigned int n64c_guest_word(const void *host)
     if (host == screen_block) return SCREEN_WORD;
     return 0;
 }
-void *n64c_guest_pointer(unsigned int word)
+void *guest_pointer(unsigned int word)
 {
     if (word == SETTINGS_WORD) return settings_block;
     if (word == SCREEN_WORD) return screen_block;

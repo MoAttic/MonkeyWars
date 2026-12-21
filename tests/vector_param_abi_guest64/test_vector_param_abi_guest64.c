@@ -42,7 +42,7 @@ void Playerai_ApplyDamagePacket(Shared_ReactionActor *actor, void *damageState, 
 static const void *guest_table[16];
 static unsigned guest_table_count;
 
-void *n64c_guest_pointer(u32 word) {
+void *guest_pointer(u32 word) {
     unsigned idx;
     if (word < 0x80010000u || (word & 3u)) return 0;
     idx = (word - 0x80010000u) >> 2;

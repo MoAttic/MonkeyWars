@@ -24,12 +24,12 @@ extern s16 Playerai_GetWeaponAmmo(void *actor, s32 weaponId);
 extern s32 Weaponai_NextAvailableWeapon(void *player);
 extern s32 Playerai_IsRoundEndState(void *player);
 extern s32 Cinema_IsSequenceActive(void);
-extern int n64c_control_scheme(void);
-extern unsigned n64c_menu_current(void);
+extern int mwui_control_scheme(void);
+extern unsigned menu_current(void);
 
 static int apply_native_control_scheme(AiProfile *profile, int port) {
     if (port < 0) return 0;
-    if (n64c_control_scheme() >= 0) {
+    if (mwui_control_scheme() >= 0) {
         /* Native builds keep every player in Modern (scheme 2, BIND_PC) with N64 look-spring and button-remap off so
            Player Options (Game Bindings + Input Devices) owns all controls cleanly. */
         profile->controlMode = 2;
@@ -329,7 +329,7 @@ void ContPad_BuildControllerState(ControllerInput *input, Player *player) {
 #endif
 #line 53
     const int nativePort = Port_LocalControllerPort(controller);
-    if (apply_native_control_scheme(profile, nativePort) && n64c_menu_current()) {
+    if (apply_native_control_scheme(profile, nativePort) && menu_current()) {
         /* The menu shares the raw pad. Keep input neutral while preserving
          * the controller and current pitch. */
         *input = (ControllerInput){.pitch = input->pitch, .shapedPitch = input->pitch};

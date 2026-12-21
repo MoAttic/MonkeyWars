@@ -35,7 +35,7 @@ static s32 mode_after_match = -1;
 static s32 last_screen;
 static int mock_enhanced_menus = 0;
 
-int n64c_enhanced_menus(void) { return mock_enhanced_menus; }
+int mwui_enhanced_menus(void) { return mock_enhanced_menus; }
 
 static void note(const char *name)
 {
@@ -72,7 +72,7 @@ void *Scene_FindActorDefinition(Shared_World *world, s32 selection, s32 modelKin
 #if __SIZEOF_POINTER__ > 4
 static const void *guest_table[64];
 static unsigned guest_table_count;
-void *n64c_guest_pointer(u32 word)
+void *guest_pointer(u32 word)
 {
     if (word < 0x80010000u || (word & 3u)) return NULL;
     unsigned idx = (word - 0x80010000u) >> 2;

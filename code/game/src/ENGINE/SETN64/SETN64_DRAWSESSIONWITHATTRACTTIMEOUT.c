@@ -16,10 +16,10 @@
 
 extern s32 Cinema_IsSequenceIdle(void);
 
-extern void n64c_menu_sequence_begin(void); extern void n64c_menu_sequence_end(void);
-extern int n64c_menu_sequence_take(void);
-extern int n64c_menu_sequence_enter_take(void);
-extern void n64c_menu_boot_start(void);
+extern void menu_sequence_begin(void); extern void menu_sequence_end(void);
+extern int menu_sequence_take(void);
+extern int menu_sequence_enter_take(void);
+extern void menu_boot_start(void);
 extern void SetN64_BeginModeTransition(GameSession *session, s32 targetMode);
 #line 19
 void SetN64_HandleSessionTransitionInput(GameSession *session, s32 cancelTarget, s32 target) {
@@ -28,7 +28,7 @@ void SetN64_HandleSessionTransitionInput(GameSession *session, s32 cancelTarget,
 
     if ((session->mode == 11 || session->mode == 12) &&
         !g_attractTimeoutEnabled && !g_gameSettings.counters.transitionActive) {
-        if (n64c_menu_sequence_enter_take()) {
+        if (menu_sequence_enter_take()) {
             SetN64_BeginModeTransition(session, target);
             return;
         }
@@ -70,7 +70,7 @@ extern void Gsky_DrawPlayerListNoOp(void);
 extern void SetN64_DrawSessionFade(struct GameSession *session);
 
 static void SetN64_ReturnFromAttract(GameSession *session) {
-    n64c_menu_sequence_end();
+    menu_sequence_end();
     stopRoundPlatform();
     SmXlate_SwitchScreen(2);
     SetN64_BeginModeTransition(session, 8);
@@ -85,7 +85,7 @@ void SetN64_DrawSessionWithAttractTimeout(void *session) {
     f32 value;
 
     state = session;
-    if (g_attractTimeoutEnabled == 1 && n64c_menu_sequence_take()) {
+    if (g_attractTimeoutEnabled == 1 && menu_sequence_take()) {
         g_attractTimeoutEnabled = 0;
         SetN64_ReturnFromAttract(state);
     }
@@ -95,7 +95,7 @@ void SetN64_DrawSessionWithAttractTimeout(void *session) {
         if (g_attractTimeoutBegin < value) {
             if (g_attractTimeoutFinish < value) {
                 g_attractTimeoutEnabled = 0;
-                n64c_menu_boot_start();
+                menu_boot_start();
 #line 72
 
 #if defined(VERSION_EU)
@@ -178,7 +178,7 @@ extern void SetN64_DrawSessionFade(GameSession *);
 void SetN64_DrawSessionWithRoundTimeout(GameSession *session) {
     CGameStatus *counters = &g_gameSettings.counters;
     f32 time;
-    if (counters->transitionActive == 1 && n64c_menu_sequence_take()) {
+    if (counters->transitionActive == 1 && menu_sequence_take()) {
         counters->transitionActive = 0;
         SetN64_ReturnFromAttract(session);
     }
@@ -188,7 +188,7 @@ void SetN64_DrawSessionWithRoundTimeout(GameSession *session) {
         if (g_roundTimeoutBegin < time) {
             if (g_roundTimeoutFinish < time) {
                 counters->transitionActive = 0;
-                n64c_menu_boot_start();
+                menu_boot_start();
 #line 158
                 stopRoundPlatform();
                 SmXlate_SwitchScreen(2);

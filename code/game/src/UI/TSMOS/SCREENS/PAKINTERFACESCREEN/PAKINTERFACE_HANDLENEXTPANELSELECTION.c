@@ -483,11 +483,11 @@ s32 PAKInterface_HandlePlayerPanelBack(void *unused0, void *unused1, u16 player)
     return 0;
 }
 
-/* Physical keyboard typing on the name entry, player state 12 (shim/n64c_name_entry.h). Each key edits the name record
+/* Physical keyboard typing on the name entry, player state 12 (shim/name_entry.h). Each key edits the name record
    the gamepad picker edits, and moves the cursor through the picker's own steps, so the keyboard and the picker work on
    one buffer at once with no mode switch. Enter confirms through the panel's own action and Escape answers the
    create-profile prompt No. */
-#include "ui/n64c_name_entry.h"
+#include "ui/name_entry.h"
 
 /* The name slots PAKInterface_RefreshPlayerPanel lays out for state 12, and the cap PAKInterface_MoveNameCursorForward
    puts on the cursor. */
@@ -574,15 +574,15 @@ static void PAKInterface_CancelNameEntry(s32 player) {
 }
 
 /* Applies one typed key to a panel in state 12. */
-static void PAKInterface_TypeNameKey(s32 player, const N64cNameKey *key) {
+static void PAKInterface_TypeNameKey(s32 player, const NameKey *key) {
     switch (key->kind) {
-    case N64C_NAME_KEY_CHAR:
+    case NAME_KEY_CHAR:
         PAKInterface_TypeNameCharacter(player, (u8)key->ch);
         break;
     case N64C_NAME_KEY_BACKSPACE:
         PAKInterface_EraseNameCharacter(player);
         break;
-    case N64C_NAME_KEY_CONFIRM:
+    case NAME_KEY_CONFIRM:
         PAKInterface_ActivatePlayerPanelAction(0, 0, player);
         break;
     case N64C_NAME_KEY_CANCEL:
@@ -596,21 +596,21 @@ static void PAKInterface_TypeNameKey(s32 player, const N64cNameKey *key) {
    and repeated window input ticks between game frames keep the active entry intact. */
 void PAKInterface_TypeNameKeys(void) {
     const s32 players = (s32)(sizeof PAKInterface_NameScreen()->players / sizeof PAKInterface_NameScreen()->players[0]);
-    N64cNameKey key;
+    NameKey key;
     unsigned active = 0;
     s32 player;
 
     for (player = 0; player < players; player++) {
-        while (PAKInterface_NameScreen()->players[player].state == 12 && n64c_name_entry_take(player, &key)) {
+        while (PAKInterface_NameScreen()->players[player].state == 12 && name_entry_take(player, &key)) {
             PAKInterface_TypeNameKey(player, &key);
         }
         if (PAKInterface_NameScreen()->players[player].state == 12) {
             active |= 1u << player;
         }
     }
-    n64c_name_entry_set_active(active);
+    name_entry_set_active(active);
 }
 
 void PAKInterface_ClearNameEntry(void) {
-    n64c_name_entry_set_active(0);
+    name_entry_set_active(0);
 }

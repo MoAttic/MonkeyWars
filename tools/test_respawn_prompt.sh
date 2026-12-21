@@ -17,7 +17,7 @@ fi
 if grep -Fq 'PRESS ANY BUTTON' "$SRC" || grep -Eq 'spriteResource[[:space:]]*==' "$SRC"; then
     echo "the prompt is an English literal or picked by its sprite id" >&2; exit 1
 fi
-grep -Fq 'n64c_frontend_any_button_prompt()' "$SRC" || { echo "prompt does not read the menu language's words" >&2; exit 1; }
+grep -Fq 'frontend_any_button_prompt()' "$SRC" || { echo "prompt does not read the menu language's words" >&2; exit 1; }
 grep -Fq 'RESPAWN_PROMPT_STYLE = 5' "$SRC" && grep -Fq '&g_menuFontStyles[styleIndex]' "$SRC" || {
     echo "prompt does not use menu font style 5" >&2; exit 1
 }

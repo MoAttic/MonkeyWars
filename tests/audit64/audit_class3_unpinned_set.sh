@@ -105,7 +105,7 @@ function check_file(    i, text, pos, mstart, mend, macro, depth, in_str, ch, ar
         pos = i
 
         val = (macro == "GUEST_SET" && argn == 2) ? args[2] : ((macro == "GUEST_STORE_AT" && argn == 3) ? args[3] : "")
-        if (val == "" || index(val, "n64c_guest_pin") > 0) continue
+        if (val == "" || index(val, "guest_pin") > 0) continue
 
         # Strip leading casts like (void *)
         v = val
@@ -124,7 +124,7 @@ function check_file(    i, text, pos, mstart, mend, macro, depth, in_str, ch, ar
             if (!amp && !(loc_arr[nm] && !sub_idx && !loc_ptr[nm])) continue
             if (amp && sub_idx && loc_ptr[nm]) continue
             prefix = substr(text, 1, mstart - 1)
-            pat_pin = "n64c_guest_pin[ \t]*\\([ \t]*(\\([^)]*\\)[ \t]*)?&?[ \t]*" nm "([^A-Za-z0-9_]|$)"
+            pat_pin = "guest_pin[ \t]*\\([ \t]*(\\([^)]*\\)[ \t]*)?&?[ \t]*" nm "([^A-Za-z0-9_]|$)"
             if (prefix ~ pat_pin) continue
             high++
             printf "HIGH\t%s\t%s\t%s\taddress of stack or local static %s\n", f_rel, macro, val, nm

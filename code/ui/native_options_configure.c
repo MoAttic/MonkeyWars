@@ -96,11 +96,11 @@ static const OptRow k_configure_rows[CONFIGURE_ROW_COUNT] = {
 
 static struct {
     N64cControlSettings store;
-    N64cAssignRow devices[N64C_ASSIGNVIEW_ROWS];  /* devices assigned to the selected player */
+    AssignRow devices[ASSIGNVIEW_ROWS];  /* devices assigned to the selected player */
     int device_count;                             /* number of devices assigned to the selected player */
     int device_index;                             /* active index in devices[], or 0 when empty */
     int player;                                   /* 0..3 matching PLAYER 1..PLAYER 4 */
-    char chosen_id[N64C_ASSIGNVIEW_ID];           /* selected device id kept across refreshes */
+    char chosen_id[ASSIGNVIEW_ID];           /* selected device id kept across refreshes */
     char pad_id[N64C_CTL_ID_MAX];                 /* selected pad id, or "" when kbm or none */
     char text[CONFIGURE_BACK_ROW][CONFIGURE_TEXT]; /* value text each row shows now */
     int pending;                                  /* 1 while waiting on settings save */
@@ -154,16 +154,16 @@ static void configure_test_activate(void)
  * Returns 1 when the device count, active device id, or pad kind changed. */
 static int configure_refresh_devices(void)
 {
-    N64cAssignView view;
-    N64cAssignRow next[N64C_ASSIGNVIEW_ROWS];
+    AssignView view;
+    AssignRow next[ASSIGNVIEW_ROWS];
     int next_count = 0;
     assign_read(&view);
-    for (int i = 0; i < view.count && next_count < N64C_ASSIGNVIEW_ROWS; ++i) {
+    for (int i = 0; i < view.count && next_count < ASSIGNVIEW_ROWS; ++i) {
         if (view.row[i].player == s_configure.player + 1)
             next[next_count++] = view.row[i];
     }
     const int old_count = s_configure.device_count;
-    char old_id[N64C_ASSIGNVIEW_ID];
+    char old_id[ASSIGNVIEW_ID];
     snprintf(old_id, sizeof old_id, "%s", s_configure.chosen_id);
 
     int next_index = 0;
@@ -179,7 +179,7 @@ static int configure_refresh_devices(void)
     s_configure.device_index = next_index;
     if (next_count > 0) {
         memcpy(s_configure.devices, next, (size_t)next_count * sizeof next[0]);
-        snprintf(s_configure.chosen_id, sizeof s_configure.chosen_id, "%.*s", N64C_ASSIGNVIEW_ID - 1,
+        snprintf(s_configure.chosen_id, sizeof s_configure.chosen_id, "%.*s", ASSIGNVIEW_ID - 1,
                  next[next_index].id);
         if (strcmp(next[next_index].id, "kbm") != 0)
             snprintf(s_configure.pad_id, sizeof s_configure.pad_id, "%.*s", N64C_CTL_ID_MAX - 1, next[next_index].id);
@@ -539,7 +539,7 @@ static int configure_hook_slide(OptLive *live, int row, float x, int mode)
     if (!panel) return 0;
     const int frame_x = panel->w - OPT_MARGIN - OPT_SLIDER_WIDTH;
     if (mode == SLIDE_PRESS && (x < (float)frame_x || x >= (float)(frame_x + OPT_SLIDER_WIDTH))) return 0;
-    const int level = n64c_menu_pointer_slide_level(x, (float)(frame_x + 2), (float)(OPT_SLIDER_WIDTH - 4),
+    const int level = menu_pointer_slide_level(x, (float)(frame_x + 2), (float)(OPT_SLIDER_WIDTH - 4),
                                                     N64C_RANGE_PERCENT_MAX);
     if (s_configure.pending) {
         s_configure.slide_want = 1;

@@ -13,7 +13,7 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/NAME.H"
 #include "FRONTEND/PAKMENU.H"
-#include "ui/n64c_name_entry.h"
+#include "ui/name_entry.h"
 #include "TYPES.H"
 
 extern s32 PAKInterface_HandlePakMenuConfirm(s32 unused0, s32 unused1, s32 packedPlayerEvent, s32 pressState, s32 fifth);
@@ -41,7 +41,7 @@ _Alignas(16) static unsigned char arena[0x6000];
 _Static_assert(sizeof(struct PakMenuController) <= LABELS, "the screen fits below the labels");
 _Static_assert(sizeof(struct WidgetLabelTextView) <= LABEL_SIZE, "a label fits its stride");
 
-void *n64c_guest_pointer(unsigned int word)
+void *guest_pointer(unsigned int word)
 {
     if (word == 0) return 0;
     assert(word >= BASE && word - BASE < sizeof arena);
@@ -85,7 +85,7 @@ static void open_name_entry(int phase)
     memset(arena, 0, sizeof arena);
     g_pakProfileScreenState.gword = BASE;
     pak_stub_reset();
-    n64c_name_entry_reset();
+    name_entry_reset();
     screen()->phase = phase;
     panel()->state = 12;
     panel()->name[0].available = 'A';
@@ -97,17 +97,17 @@ static void open_name_entry(int phase)
 static void frame(void)
 {
     PAKInterface_TypeNameKeys();
-    n64c_name_entry_tick(0);
+    name_entry_tick(0);
 }
 
-static void key(int ch) { assert(n64c_name_entry_offer(N64C_NAME_KEY_CHAR, ch)); }
+static void key(int ch) { assert(name_entry_offer(NAME_KEY_CHAR, ch)); }
 static void type(const char *text)
 {
     while (*text) key(*text++);
 }
-static void backspace(void) { assert(n64c_name_entry_offer(N64C_NAME_KEY_BACKSPACE, 0)); }
-static void enter(void) { assert(n64c_name_entry_offer(N64C_NAME_KEY_CONFIRM, 0)); }
-static void escape(void) { assert(n64c_name_entry_offer(N64C_NAME_KEY_CANCEL, 0)); }
+static void backspace(void) { assert(name_entry_offer(N64C_NAME_KEY_BACKSPACE, 0)); }
+static void enter(void) { assert(name_entry_offer(NAME_KEY_CONFIRM, 0)); }
+static void escape(void) { assert(name_entry_offer(N64C_NAME_KEY_CANCEL, 0)); }
 
 static void pad_up(void) { PAKInterface_HandlePakMenuConfirm(0, 0, 0, 1, 0); }
 static void pad_down(void) { PAKInterface_HandleNextPanelSelection(0, 0, 0, 1, 0); }
@@ -225,7 +225,7 @@ static void test_picker_alone(void)
 {
     open_name_entry(0);
     frame();
-    assert(n64c_name_entry_screen_up());
+    assert(name_entry_screen_up());
     pad_up();
     slots_are("B______", 0);
     pad_right();
@@ -272,7 +272,7 @@ static void test_escape_cancels(void)
     assert(panel()->state == 14);
     assert(pak_stub_refreshes == 1);
     slots_are("ZZ ____", 2);
-    assert(!n64c_name_entry_screen_up());
+    assert(!name_entry_screen_up());
     panel()->state = 12;
     frame();
     frame();
@@ -303,17 +303,17 @@ static void test_pad_b_keeps_its_meaning(void)
 static void test_keys_follow_the_keyboard_player(void)
 {
     open_name_entry(0);
-    assert(!n64c_name_entry_offer(N64C_NAME_KEY_CHAR, 'a'));
+    assert(!name_entry_offer(NAME_KEY_CHAR, 'a'));
     PAKInterface_TypeNameKeys();
-    n64c_name_entry_tick(1);
-    assert(!n64c_name_entry_screen_up());
-    assert(!n64c_name_entry_offer(N64C_NAME_KEY_CHAR, 'a'));
+    name_entry_tick(1);
+    assert(!name_entry_screen_up());
+    assert(!name_entry_offer(NAME_KEY_CHAR, 'a'));
     PAKInterface_TypeNameKeys();
-    n64c_name_entry_tick(-1);
-    assert(!n64c_name_entry_screen_up());
+    name_entry_tick(-1);
+    assert(!name_entry_screen_up());
     frame();
-    assert(n64c_name_entry_screen_up());
-    assert(!n64c_name_entry_offer(N64C_NAME_KEY_CHAR, '!'));
+    assert(name_entry_screen_up());
+    assert(!name_entry_offer(NAME_KEY_CHAR, '!'));
 }
 
 /* Keys queued for a panel that left the entry die with it. */
@@ -349,22 +349,22 @@ static void test_many_input_ticks_between_game_frames(void)
     open_name_entry(0);
     frame();
     for (int i = 0; i < 6; ++i) {
-        n64c_name_entry_tick(0);
-        assert(n64c_name_entry_screen_up());
+        name_entry_tick(0);
+        assert(name_entry_screen_up());
     }
     type("monkey");
     for (int i = 0; i < 6; ++i) {
-        n64c_name_entry_tick(0);
-        assert(n64c_name_entry_screen_up());
+        name_entry_tick(0);
+        assert(name_entry_screen_up());
     }
     frame();
     slots_are("MONKEY ", 6);
     enter();
-    n64c_name_entry_tick(0);
-    n64c_name_entry_tick(0);
+    name_entry_tick(0);
+    name_entry_tick(0);
     frame();
     saved_name_is("MONKEY");
-    assert(!n64c_name_entry_screen_up());
+    assert(!name_entry_screen_up());
 }
 
 /* Closing the Pak screen clears active name entry and drops any queued keys. */
@@ -374,8 +374,8 @@ static void test_clear_name_entry_drops_keys(void)
     frame();
     type("hi");
     PAKInterface_ClearNameEntry();
-    assert(!n64c_name_entry_screen_up());
-    assert(!n64c_name_entry_offer(N64C_NAME_KEY_CHAR, 'z'));
+    assert(!name_entry_screen_up());
+    assert(!name_entry_offer(NAME_KEY_CHAR, 'z'));
     frame();
     slots_are("A______", 0);
 }
@@ -388,8 +388,8 @@ static void test_player_two_keys_survive_player_zero_poll(void)
     screen()->players[1].name[0].available = 'A';
     screen()->players[1].namePhase = 2;
     PAKInterface_TypeNameKeys();
-    n64c_name_entry_tick(1);
-    assert(n64c_name_entry_screen_up());
+    name_entry_tick(1);
+    assert(name_entry_screen_up());
     type("p2");
     PAKInterface_TypeNameKeys();
     slots_are("A______", 0);

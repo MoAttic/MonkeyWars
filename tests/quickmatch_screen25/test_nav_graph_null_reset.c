@@ -26,7 +26,7 @@ static NavigationPoint valid_points[4];
 #if __SIZEOF_POINTER__ > 4
 static const void *guest_table[64];
 static unsigned guest_table_count;
-void *n64c_guest_pointer(u32 word)
+void *guest_pointer(u32 word)
 {
     if (word < 0x80010000u || (word & 3u)) return NULL;
     unsigned idx = (word - 0x80010000u) >> 2;

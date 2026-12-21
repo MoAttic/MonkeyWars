@@ -20,9 +20,9 @@
 #include "MATH/N64_ENG.H"
 #include "MATH/SMOS_INVOKEWIDGETCALLBACK.H"
 #include "FRONTEND/NODE_GETIMAGETEXTURE.H"
-#include "ui/n64c_hud.h"
-#include "ui/n64c_textmeasure.h"
-#include "ui/n64c_menu_pointer.h"
+#include "ui/hud.h"
+#include "ui/textmeasure.h"
+#include "ui/menu_pointer.h"
 #include "COMMON/DISPLAY.H"
 #include "COMMON/GFX.H"
 #if __SIZEOF_POINTER__ > 4
@@ -31,24 +31,24 @@ extern N64cGuestPtr g_displayListCursor;
 #line 26
 extern Gfx *g_displayListCursor;
 #endif
-extern int n64c_menu_pause_root(void);
-extern int n64c_menu_title_rock_backdrop(void);
-extern int n64c_menu_solid_backdrop(void);
-extern int n64c_menu_in_pause(void);
-extern int n64c_menu_rock_backdrop(void);
-extern int n64c_enhanced_menus(void);
-#include "ui/n64c_prompt_marks.h"
-/* The mark of the string the menu serves for a string id (n64c_prompt_marks.h), 0 when it has none. */
-extern int n64c_frontend_mark(int string_id, N64cPromptMark *out);
+extern int menu_pause_root(void);
+extern int menu_title_rock_backdrop(void);
+extern int menu_solid_backdrop(void);
+extern int menu_in_pause(void);
+extern int menu_rock_backdrop(void);
+extern int mwui_enhanced_menus(void);
+#include "ui/prompt_marks.h"
+/* The mark of the string the menu serves for a string id (prompt_marks.h), 0 when it has none. */
+extern int frontend_mark(int string_id, PromptMark *out);
 #include "PORT/NATIVE_OPTIONS.H"
 #include "PORT/NATIVE_SPAN.H"
-#include "ui/n64c_pak_part.h"
-#include "ui/n64c_panel_shadow.h"
-#include "ui/n64c_panel_frame.h"
+#include "ui/pak_part.h"
+#include "ui/panel_shadow.h"
+#include "ui/panel_frame.h"
 static int drawingSelection;
 static const void *textOwner[16]; /* one owner per batch through the glyph sort */
-static u8 textPart[16]; /* the Controller Pak page part of each batch's widget (n64c_pak_part.h), selection included */
-static N64cPakPart choicePakPart; /* inherited Controller Pak part while drawing a Choice widget's template child */
+static u8 textPart[16]; /* the Controller Pak page part of each batch's widget (pak_part.h), selection included */
+static MwuiPakPart choicePakPart; /* inherited Controller Pak part while drawing a Choice widget's template child */
 /* The node flag of the percent text inside a slider's bar (NODE_SLIDER_TEXT of the options screens) and how much of the
  * font's height it takes: the text stays clear of the bar's top and bottom borders. */
 enum { NODE_FLAG_SLIDER_TEXT = 0x2000 };
@@ -71,16 +71,16 @@ static unsigned widgetFrameFadeEdges(int image) {
  * inside the glass and locks rails to the Container solver with zero heuristics. */
 static unsigned widgetImageMenuRole(int image) {
     if (image == N64C_NATIVE_MENU_ART_ROCK_IMAGE) {
-        return 1u; /* N64C_MENU_ROLE_ROCK */
+        return 1u; /* MENU_ROLE_ROCK */
     }
-    if (image == N64C_MENU_FRAME_IMAGE_LEFT) {
-        return 2u; /* N64C_MENU_ROLE_RAIL_LEFT */
+    if (image == MENU_FRAME_IMAGE_LEFT) {
+        return 2u; /* MENU_ROLE_RAIL_LEFT */
     }
-    if (image == N64C_MENU_FRAME_IMAGE_RIGHT_WIDE || image == N64C_MENU_FRAME_IMAGE_RIGHT_NARROW) {
-        return 3u; /* N64C_MENU_ROLE_RAIL_RIGHT */
+    if (image == MENU_FRAME_IMAGE_RIGHT_WIDE || image == MENU_FRAME_IMAGE_RIGHT_NARROW) {
+        return 3u; /* MENU_ROLE_RAIL_RIGHT */
     }
     if (image == 8 || image == 9 || image == 15 || image == 16) {
-        return 4u; /* N64C_MENU_ROLE_GLASS_PANEL: curved/straight scanline glass bezel strips */
+        return 4u; /* MENU_ROLE_GLASS_PANEL: curved/straight scanline glass bezel strips */
     }
     return 0u;
 }
@@ -157,8 +157,8 @@ static inline s32 Widget_OverlapsTextBatchForClear(struct CacheResourceBlockView
 }
 
 #include "FRONTEND/PAKMENU.H"
-#include "ui/n64c_prompt.h"
-#include "ui/n64c_steel_caps.h"
+#include "ui/prompt.h"
+#include "ui/steel_caps.h"
 
 /* True for the idle panel of a quarter whose player has no device plugged in: the panel that asks the player to press a
    button to load, which is that seat's current panel while it is idle. Nothing in it is drawn, so an empty quarter shows
@@ -168,7 +168,7 @@ static inline s32 Widget_OverlapsTextBatchForClear(struct CacheResourceBlockView
    device returns. */
 static s32 pakIdlePanelOfUnpluggedSeat(const void *widget) {
     const struct PakMenuController *page = GUEST_GET(g_pakProfileScreenState, const struct PakMenuController *);
-    N64cSteelCap cap;
+    SteelCap cap;
     s32 seat;
 
     if (page == 0 || widget == 0) {
@@ -176,7 +176,7 @@ static s32 pakIdlePanelOfUnpluggedSeat(const void *widget) {
     }
     for (seat = 0; seat < 4; seat++) {
         if (page->players[seat].state == 0 && GUEST_GET(page->players[seat].menuWidget, const void *) == widget &&
-            !n64c_input_player_prompt_cap(seat, N64C_PROMPT_CONFIRM, &cap, NULL)) {
+            !input_player_prompt_cap(seat, PROMPT_CONFIRM, &cap, NULL)) {
             return 1;
         }
     }
@@ -218,7 +218,7 @@ static s32 pakSeatOfWidget(const void *widget) {
             }
         }
     }
-    if (n64c_pak_part_is_quarter(choicePakPart)) {
+    if (pak_part_is_quarter(choicePakPart)) {
         return (s32)(choicePakPart - N64C_PAK_QUARTER_0);
     }
     return -1;
@@ -244,10 +244,10 @@ static u32 widgetSlot(const WidgetTreeLinks *node, u32 *siblings) {
 
 extern long long n64c_boot_missing(const char *symbol);
 
-/* The part of the Controller Pak page a widget draws (n64c_pak_part.h), or none for a widget outside the page. A quarter's
+/* The part of the Controller Pak page a widget draws (pak_part.h), or none for a widget outside the page. A quarter's
    widgets are the seat's. The frame's widgets have no resource id, so each is named by its slot among the page's
    children, and a strip of the wood by its slot in the strip group. A page with another shape is another screen. */
-static N64cPakPart pakPartOfWidget(const void *widget) {
+static MwuiPakPart pakPartOfWidget(const void *widget) {
     const struct PakMenuController *page = GUEST_GET(g_pakProfileScreenState, const struct PakMenuController *);
     const WidgetTreeLinks *node;
     const WidgetTreeLinks *window;
@@ -259,14 +259,14 @@ static N64cPakPart pakPartOfWidget(const void *widget) {
     s32 seat;
 
     if (page == 0 || widget == 0) {
-        return N64C_PAK_NONE;
+        return PAK_NONE;
     }
-    if (choicePakPart != N64C_PAK_NONE) {
+    if (choicePakPart != PAK_NONE) {
         return choicePakPart;
     }
     seat = pakSeatOfWidget(widget);
     if (seat >= 0) {
-        return n64c_pak_seat_part(seat);
+        return pak_seat_part(seat);
     }
     window = GUEST_GET(page->window, const WidgetTreeLinks *);
     for (node = widget; node != 0 && node != window; node = GUEST_GET(node->parent, const WidgetTreeLinks *)) {
@@ -274,22 +274,22 @@ static N64cPakPart pakPartOfWidget(const void *widget) {
         below = node;
     }
     if (node == 0 || below == 0) {
-        return N64C_PAK_NONE;
+        return PAK_NONE;
     }
     slot = widgetSlot(below, &siblings);
-    if (siblings != N64C_PAK_PAGE_SLOTS) {
+    if (siblings != PAK_PAGE_SLOTS) {
         n64c_boot_missing("Controller Pak page layout");
     }
-    if (slot == N64C_PAK_STRIP_SLOT) {
+    if (slot == PAK_STRIP_SLOT) {
         if (group == 0) {
-            return N64C_PAK_NONE;
+            return PAK_NONE;
         }
         stripSlot = widgetSlot(group, &siblings);
-        if (siblings != N64C_PAK_STRIP_COUNT) {
+        if (siblings != PAK_STRIP_COUNT) {
             n64c_boot_missing("Controller Pak strip group layout");
         }
     }
-    return n64c_pak_page_part(slot, stripSlot);
+    return pak_page_part(slot, stripSlot);
 }
 
 static f32 pakWideSlideExtend(void) {
@@ -298,21 +298,21 @@ static f32 pakWideSlideExtend(void) {
 #else
     const void *page = g_pakProfileScreenState;
 #endif
-    if (!n64c_enhanced_menus() || page == 0) {
+    if (!mwui_enhanced_menus() || page == 0) {
         return 0.0f;
     }
-    return n64c_menu_wide_pak_extend_get();
+    return menu_wide_pak_extend_get();
 }
 
 static s32 pakSlideMarginPx(f32 extend) {
-    const f32 raw = n64c_pak_quarter_slide_margin(extend);
+    const f32 raw = pak_quarter_slide_margin(extend);
     s32 margin;
     if (raw <= 0.0f) {
         return 0;
     }
     margin = (s32)(raw + 0.999f);
-    if (margin > (s32)N64C_PAK_SLIDE_BIAS) {
-        margin = (s32)N64C_PAK_SLIDE_BIAS;
+    if (margin > (s32)PAK_SLIDE_BIAS) {
+        margin = (s32)PAK_SLIDE_BIAS;
     }
     return margin;
 }
@@ -331,11 +331,11 @@ static void pakSlideXBounds(const void *widget, s32 *minXOut, s32 *maxXOut) {
         const void *topCol = page ? (const void *)page->top : 0;
         const void *bottomCol = page ? (const void *)page->bottom : 0;
 #endif
-        const N64cPakPart part = pakPartOfWidget(widget);
+        const MwuiPakPart part = pakPartOfWidget(widget);
         const s32 margin = pakSlideMarginPx(extend);
-        if (n64c_pak_part_is_left_quarter(part) || widget == topCol) {
+        if (pak_part_is_left_quarter(part) || widget == topCol) {
             *minXOut = -margin;
-        } else if (n64c_pak_part_is_right_quarter(part) || widget == bottomCol) {
+        } else if (pak_part_is_right_quarter(part) || widget == bottomCol) {
             *maxXOut = g_frontendViewportWidth + margin;
         }
     }
@@ -353,7 +353,7 @@ static void pakSlideWidenClip(const void *widget, struct CacheResourceBlockView 
     }
 }
 
-static s32 pakSlideBeginDraw(N64cPakPart part, f32 x0, f32 x1, struct CacheResourceBlockView *savedClip, f32 *biasOut,
+static s32 pakSlideBeginDraw(MwuiPakPart part, f32 x0, f32 x1, struct CacheResourceBlockView *savedClip, f32 *biasOut,
                              unsigned *tagOut) {
     const f32 extend = pakWideSlideExtend();
     s32 margin;
@@ -363,20 +363,20 @@ static s32 pakSlideBeginDraw(N64cPakPart part, f32 x0, f32 x1, struct CacheResou
         return 0;
     }
     margin = pakSlideMarginPx(extend);
-    if (n64c_pak_part_is_left_quarter(part) && x0 < 0.0f) {
+    if (pak_part_is_left_quarter(part) && x0 < 0.0f) {
         s32 effLeft;
         N64Eng_GetClipBounds(&savedClip->first, &savedClip->third, &savedClip->second, &savedClip->fourth);
         effLeft = savedClip->first == 0 ? -margin : savedClip->first;
-        if (effLeft < -(s32)N64C_PAK_SLIDE_BIAS) {
-            effLeft = -(s32)N64C_PAK_SLIDE_BIAS;
+        if (effLeft < -(s32)PAK_SLIDE_BIAS) {
+            effLeft = -(s32)PAK_SLIDE_BIAS;
         }
-        N64Eng_SetClipBounds(effLeft + (s32)N64C_PAK_SLIDE_BIAS, savedClip->third,
-                             savedClip->second + (s32)N64C_PAK_SLIDE_BIAS, savedClip->fourth);
-        *biasOut = N64C_PAK_SLIDE_BIAS;
-        *tagOut = (unsigned)part | (unsigned)N64C_PAK_PART_BIASED_FLAG;
+        N64Eng_SetClipBounds(effLeft + (s32)PAK_SLIDE_BIAS, savedClip->third,
+                             savedClip->second + (s32)PAK_SLIDE_BIAS, savedClip->fourth);
+        *biasOut = PAK_SLIDE_BIAS;
+        *tagOut = (unsigned)part | (unsigned)PAK_PART_BIASED_FLAG;
         return 1;
     }
-    if (n64c_pak_part_is_right_quarter(part) && x1 > (f32)g_frontendViewportWidth) {
+    if (pak_part_is_right_quarter(part) && x1 > (f32)g_frontendViewportWidth) {
         s32 effRight;
         N64Eng_GetClipBounds(&savedClip->first, &savedClip->third, &savedClip->second, &savedClip->fourth);
         effRight = (savedClip->second >= g_frontendViewportWidth - 1 && savedClip->second <= g_frontendViewportWidth)
@@ -390,7 +390,7 @@ static s32 pakSlideBeginDraw(N64cPakPart part, f32 x0, f32 x1, struct CacheResou
 
 #if __SIZEOF_POINTER__ > 4
 #include <string.h>
-extern int n64c_native_ui_bind_cap_get(const void *widget, N64cSteelCap *cap);
+extern int n64c_native_ui_bind_cap_get(const void *widget, SteelCap *cap);
 extern int n64c_native_ui_bind_focus_get(const void *widget, int *extend);
 extern int n64c_native_ui_bind_bracket_alpha(double seconds);
 extern void *ESmem_AllocateFrameHeapHigh(s32 size);
@@ -578,7 +578,7 @@ void Widget_FlushTextBatches(void) {
 #line 186
                     Gfx *firstCommand = g_displayListCursor;
 #endif
-                    slideActive = pakSlideBeginDraw((N64cPakPart)textPart[i], sprite->x, sprite->x + sprite->width,
+                    slideActive = pakSlideBeginDraw((MwuiPakPart)textPart[i], sprite->x, sprite->x + sprite->width,
                                                     &slideClip, &slideBias, &slideTag);
                     Rect_DrawRect(sprite->x + slideBias, sprite->y, 10.0f, sprite->width, sprite->height,
                                   sprite->color);
@@ -635,9 +635,9 @@ s32 Widget_PromptCapFormat(void) {
 }
 
 /* The width a steel cap takes when it is drawn h tall: it keeps the aspect of its image. */
-static f32 Widget_SteelCapFitWidth(const N64cSteelCap *cap, f32 h) {
+static f32 Widget_SteelCapFitWidth(const SteelCap *cap, f32 h) {
     int baseW, baseH;
-    n64c_steel_cap_size(cap, &baseW, &baseH);
+    steel_cap_size(cap, &baseW, &baseH);
     return h * (f32)baseW / (f32)baseH;
 }
 
@@ -646,7 +646,7 @@ static f32 Widget_SteelCapFitWidth(const N64cSteelCap *cap, f32 h) {
  * the widget, the whoosh included, covers and moves the icon with the rest of the picture. x, y, w and h are the
  * icon's box in menu coordinates; the cap keeps its aspect and is centred in it. The queued text batches stay queued:
  * the box is where the words were left blank, and a flush here would renumber the batch the caller is building. */
-static void Widget_DrawSteelCap(f32 x, f32 y, f32 w, f32 h, const N64cSteelCap *cap, u8 alpha, const void *owner) {
+static void Widget_DrawSteelCap(f32 x, f32 y, f32 w, f32 h, const SteelCap *cap, u8 alpha, const void *owner) {
     Texture *tex;
     u8 *pixels;
     u8 capPixels[2048 * 2];
@@ -656,7 +656,7 @@ static void Widget_DrawSteelCap(f32 x, f32 y, f32 w, f32 h, const N64cSteelCap *
     s32 format = Widget_PromptCapFormat();
 
     if (format < 0 || w <= 0.0f || h <= 0.0f || alpha == 0) return;
-    texels = n64c_steel_cap_rgba16(cap, capPixels, 2048, &capW, &capH, &capStride);
+    texels = steel_cap_rgba16(cap, capPixels, 2048, &capW, &capH, &capStride);
     if (!texels) return;
     pixels = ESmem_AllocateFrameHeapHigh(texels * 2);
     tex = ESmem_AllocateFrameHeapHigh(sizeof(Texture));
@@ -694,8 +694,8 @@ static void Widget_DrawSteelCap(f32 x, f32 y, f32 w, f32 h, const N64cSteelCap *
 }
 
 static void Widget_DrawPromptCap(f32 x, f32 y, f32 w, f32 h, s32 glyph, u8 alpha, const void *owner) {
-    N64cSteelCap cap;
-    n64c_input_menu_prompt_cap(glyph, &cap, NULL);
+    SteelCap cap;
+    input_menu_prompt_cap(glyph, &cap, NULL);
     Widget_DrawSteelCap(x, y, w, h, &cap, alpha, owner);
 }
 
@@ -742,7 +742,7 @@ static void Widget_DrawBindFocusBrackets(const struct CacheResourceBlockView *ar
 /* Writes the prompt line `text` into `line` with its button word [word_from, word_to) replaced by the language's word
  * for a key, and moves the cap span [*capFrom, *capTo) with the text after the word. Returns the new length, or 0 for a
  * word outside the line or a line longer than the buffer, which is a stop. */
-static s32 Widget_NamePromptKey(const u8 *text, s32 length, const N64cPromptMark *mark, u8 *line, s32 *capFrom,
+static s32 Widget_NamePromptKey(const u8 *text, s32 length, const PromptMark *mark, u8 *line, s32 *capFrom,
                                 s32 *capTo) {
     const s32 key = (s32)strlen(mark->key_word);
     const s32 named = length - (mark->word_to - mark->word_from) + key;
@@ -764,11 +764,11 @@ static s32 Widget_NamePromptKey(const u8 *text, s32 length, const N64cPromptMark
 /* The glyph of the prompt a text widget of the Controller Pak idle panel subtree names without its own button word
  * (such as "PRESS THE 'A' "), or -1 when none does. Bounded depth guards against malformed trees. */
 static s32 pakIdlePanelSplitGlyph(const WidgetTreeLinks *node, s32 depth) {
-    N64cPromptMark prevMark;
+    PromptMark prevMark;
     for (; node != 0; node = GUEST_GET(node->next, const WidgetTreeLinks *)) {
         if (node->type == 4) {
             const TextWidget *tw = (const TextWidget *)node;
-            if (tw->stringId != -1 && n64c_frontend_mark(tw->stringId, &prevMark) && prevMark.glyph >= 0 &&
+            if (tw->stringId != -1 && frontend_mark(tw->stringId, &prevMark) && prevMark.glyph >= 0 &&
                 prevMark.word_to == prevMark.word_from) {
                 return prevMark.glyph;
             }
@@ -786,30 +786,30 @@ static s32 pakIdlePanelSplitGlyph(const WidgetTreeLinks *node, s32 depth) {
 /* The cap a Controller Pak quarter's prompt shows. While the keyboard drives the menu (player 1's device is the keyboard)
    every quarter names the key that confirms, ENTER, as the tabs beside the page name theirs. Otherwise a quarter shows the
    cap of the device that plays its own port. */
-static int pakPromptCap(s32 seat, int glyph, N64cSteelCap *cap, N64cPromptNoun *noun) {
-    if (seat > 0 && n64c_input_player_family(0) == N64C_INPUT_FAMILY_KBM &&
-        n64c_input_player_prompt_cap(0, glyph, cap, noun)) {
+static int pakPromptCap(s32 seat, int glyph, SteelCap *cap, PromptNoun *noun) {
+    if (seat > 0 && input_player_family(0) == INPUT_FAMILY_KBM &&
+        input_player_prompt_cap(0, glyph, cap, noun)) {
         return 1;
     }
-    return n64c_input_player_prompt_cap(seat, glyph, cap, noun);
+    return input_player_prompt_cap(seat, glyph, cap, noun);
 }
 
 /* The Controller Pak idle prompt splits "PRESS THE 'A' " and "BUTTON TO" across separate text widgets inside the idle
- * panel. The line that holds the button word carries a prompt word mark (`mark`, N64C_MARK_PROMPT_WORD). When the panel
+ * panel. The line that holds the button word carries a prompt word mark (`mark`, MARK_PROMPT_WORD). When the panel
  * names the prompt's input on another line and the seat's device reads that input as a key, the word is renamed for a
  * key ("KEY TO"). */
-static s32 pakIdleSplitKeyWord(const TextWidget *widget, const u8 *text, s32 length, const N64cPromptMark *mark,
+static s32 pakIdleSplitKeyWord(const TextWidget *widget, const u8 *text, s32 length, const PromptMark *mark,
                                u8 *line) {
     const struct PakMenuController *page = GUEST_GET(g_pakProfileScreenState, const struct PakMenuController *);
     const WidgetTreeLinks *node;
     const WidgetTreeLinks *panel;
-    N64cSteelCap cap;
-    N64cPromptNoun noun = N64C_PROMPT_NOUN_BUTTON;
+    SteelCap cap;
+    PromptNoun noun = PROMPT_NOUN_BUTTON;
     s32 seat;
     s32 glyph;
     s32 inIdle = 0;
 
-    if (page == 0 || widget == 0 || mark->glyph != N64C_MARK_PROMPT_WORD || !mark->key_word) {
+    if (page == 0 || widget == 0 || mark->glyph != MARK_PROMPT_WORD || !mark->key_word) {
         return 0;
     }
     seat = pakSeatOfWidget(widget);
@@ -830,7 +830,7 @@ static s32 pakIdleSplitKeyWord(const TextWidget *widget, const u8 *text, s32 len
         return 0;
     }
     glyph = pakIdlePanelSplitGlyph(GUEST_GET(panel->child, const WidgetTreeLinks *), 8);
-    if (glyph < 0 || !pakPromptCap(seat, glyph, &cap, &noun) || noun != N64C_PROMPT_NOUN_KEY) {
+    if (glyph < 0 || !pakPromptCap(seat, glyph, &cap, &noun) || noun != PROMPT_NOUN_KEY) {
         return 0;
     }
     {
@@ -840,10 +840,10 @@ static s32 pakIdleSplitKeyWord(const TextWidget *widget, const u8 *text, s32 len
 }
 
 /* Extra trailing gap after an inline prompt cap when proceeding text follows it. */
-static f32 Widget_InlineCapTrailGap(const N64cSteelCap *cap, f32 xScale) {
+static f32 Widget_InlineCapTrailGap(const SteelCap *cap, f32 xScale) {
     int baseW, baseH;
-    n64c_steel_cap_size(cap, &baseW, &baseH);
-    return (f32)n64c_steel_cap_trail_gap_for_width(baseW, g_textGlyphSpacing) * xScale;
+    steel_cap_size(cap, &baseW, &baseH);
+    return (f32)steel_cap_trail_gap_for_width(baseW, g_textGlyphSpacing) * xScale;
 }
 
 /* The width of one line of text whose prompt words [capFrom, capTo) are a steel cap `capW` wide instead. The cap is one
@@ -888,26 +888,26 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
     }
     /* Keep the authentic ROM yellow triangles (100 and 101) inside SKINS and OPTIONS medallions. */
 #if __SIZEOF_POINTER__ > 4
-    if (widget->image == N64C_MENU_FRAME_IMAGE_LEFT) {
-        s32 barTex = Node_GetImageTexture(N64C_MENU_IMAGE_MEDALLION_BAR, 1);
+    if (widget->image == MENU_FRAME_IMAGE_LEFT) {
+        s32 barTex = Node_GetImageTexture(MENU_IMAGE_MEDALLION_BAR, 1);
         if (barTex) Combine_RegisterMedallionBarTexture(GUEST_PTR(barTex, void *));
     }
     /* The N64 A glyph on the Controller Pak profile name entry DONE row (state 12): a keyboard seat always confirms
        with Enter (drawn left-aligned at its cap width), while a controller seat draws its confirm button cap. */
-    if (widget->image == N64C_MENU_IMAGE_PAK_NAME_A) {
-        N64cSteelCap cap;
+    if (widget->image == MENU_IMAGE_PAK_NAME_A) {
+        SteelCap cap;
         const s32 seat = pakSeatOfWidget(widget);
-        const s32 keyboard = seat >= 0 && n64c_input_player_family(seat) == N64C_INPUT_FAMILY_KBM;
+        const s32 keyboard = seat >= 0 && input_player_family(seat) == INPUT_FAMILY_KBM;
         const f32 boxH = (f32)(area.fourth - area.third + 1);
         f32 boxW = (f32)(area.second - area.first + 1);
         s32 ok = 1;
         if (keyboard) {
-            n64c_steel_cap_for_prompt(N64C_INPUT_FAMILY_KBM, N64C_PROMPT_CONFIRM, &cap);
+            steel_cap_for_prompt(INPUT_FAMILY_KBM, PROMPT_CONFIRM, &cap);
             boxW = Widget_SteelCapFitWidth(&cap, boxH);
         } else if (seat >= 0) {
-            ok = n64c_input_player_prompt_cap(seat, N64C_PROMPT_CONFIRM, &cap, NULL);
+            ok = input_player_prompt_cap(seat, PROMPT_CONFIRM, &cap, NULL);
         } else {
-            n64c_input_menu_prompt_cap(N64C_PROMPT_CONFIRM, &cap, NULL);
+            input_menu_prompt_cap(PROMPT_CONFIRM, &cap, NULL);
         }
         if (ok) {
             Widget_DrawSteelCap((f32)area.first, (f32)area.third, boxW, boxH, &cap, (u8)args.alpha, widget);
@@ -927,7 +927,7 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
     {
         s32 drawAlpha = args.alpha;
         /* Keep colored weapon loadout icons (152..179) vivid under Enhanced Menus instead of fading to silhouettes. */
-        if (n64c_enhanced_menus() && drawAlpha == 100 && widget->image >= 152 && widget->image <= 179) {
+        if (mwui_enhanced_menus() && drawAlpha == 100 && widget->image >= 152 && widget->image <= 179) {
             drawAlpha = 220;
         }
         color = (drawAlpha << 24) | 0xFFFFFF;
@@ -942,7 +942,7 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
     }
     if (!drawingSelection && widget->image != N64C_NATIVE_MENU_ART_ROCK_IMAGE &&
         (area.second - area.first + 1) >= 280 && (area.fourth - area.third + 1) >= 180 &&
-        n64c_menu_title_rock_backdrop()) {
+        menu_title_rock_backdrop()) {
         s32 rockTexture = Node_GetImageTexture(N64C_NATIVE_MENU_ART_ROCK_IMAGE, 1);
         if (rockTexture) {
             Gfx *rockCommand;
@@ -1012,9 +1012,9 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
                           area.second + 1, (int)(u8)args.alpha);
 #endif
     }
-    if (widget->image == N64C_MENU_FRAME_IMAGE_LEFT)
+    if (widget->image == MENU_FRAME_IMAGE_LEFT)
         n64c_native_menu_frame_edge(0, area.first > 0 ? area.first : 0, (int)(u8)args.alpha);
-    else if (widget->image == N64C_MENU_FRAME_IMAGE_RIGHT_WIDE || widget->image == N64C_MENU_FRAME_IMAGE_RIGHT_NARROW)
+    else if (widget->image == MENU_FRAME_IMAGE_RIGHT_WIDE || widget->image == MENU_FRAME_IMAGE_RIGHT_NARROW)
         n64c_native_menu_frame_edge(1, area.second + 1 < 282 ? area.second + 1 : 282, (int)(u8)args.alpha);
     if (clipped) {
         N64Eng_SetClipBounds(saved.first, saved.third, saved.second, saved.fourth);
@@ -1040,8 +1040,8 @@ void Widget_DrawGradientWidget(WidgetLayout *widget, sm_dldc args) {
         return;
     }
     panelArea = area;
-    pauseBackdrop = !drawingSelection && (widget->flags & WIDGET_FLAG_FULL_TARGET) && n64c_enhanced_menus();
-    fullBottomBar = !drawingSelection && !pauseBackdrop && n64c_enhanced_menus() && g_frontendViewportHeight > 0 &&
+    pauseBackdrop = !drawingSelection && (widget->flags & WIDGET_FLAG_FULL_TARGET) && mwui_enhanced_menus();
+    fullBottomBar = !drawingSelection && !pauseBackdrop && mwui_enhanced_menus() && g_frontendViewportHeight > 0 &&
                     area.fourth == g_frontendViewportHeight - 1 &&
                     widget->colors[0] == 0xFF000000u && widget->colors[1] == 0xFF000000u &&
                     widget->colors[2] == 0xFF000000u && widget->colors[3] == 0xFF000000u;
@@ -1049,11 +1049,11 @@ void Widget_DrawGradientWidget(WidgetLayout *widget, sm_dldc args) {
        4:3 rock art in native VI overscan. On any Enhanced Menus rock-backdrop page (Arena Select, Character Select,
        Weapon Loadout, Pause Tabbed Options, etc.) the zoomed rock already fills the whole viewport, so these opaque
        black bars would cut stark black strips across the rock backdrop: skip them. */
-    if (!drawingSelection && !pauseBackdrop && n64c_enhanced_menus() && g_frontendViewportHeight > 0 &&
+    if (!drawingSelection && !pauseBackdrop && mwui_enhanced_menus() && g_frontendViewportHeight > 0 &&
         widget->colors[0] == 0xFF000000u && widget->colors[1] == 0xFF000000u &&
         widget->colors[2] == 0xFF000000u && widget->colors[3] == 0xFF000000u &&
         (area.third <= 0 || area.fourth >= g_frontendViewportHeight - 1) &&
-        (n64c_menu_solid_backdrop() || n64c_menu_rock_backdrop())) {
+        (menu_solid_backdrop() || menu_rock_backdrop())) {
         return;
     }
     if (pauseBackdrop) {
@@ -1168,15 +1168,15 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
     TextSprite *sprites, *sprite;
     sm_font_char *glyph;
     u32 color; s16 glyphId;
-    N64cPromptMark mark;
+    PromptMark mark;
     s32 slideMinX;
     s32 slideMaxX;
 #if __SIZEOF_POINTER__ > 4
     s32 capFrom = 0, capTo = 0, capSeat = -1;
-    N64cPromptGlyph capGlyph = N64C_PROMPT_CONFIRM;
-    N64cPromptNoun capNoun = N64C_PROMPT_NOUN_BUTTON;
+    PromptGlyph capGlyph = PROMPT_CONFIRM;
+    PromptNoun capNoun = PROMPT_NOUN_BUTTON;
     f32 capX = 0.0f, capW = 0.0f, capTrailGap = 0.0f;
-    N64cSteelCap promptCap;
+    SteelCap promptCap;
     u8 promptLine[PROMPT_LINE_CAPACITY];
 #endif
 #if __SIZEOF_POINTER__ > 4
@@ -1219,13 +1219,13 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
 #if __SIZEOF_POINTER__ > 4
     /* A Game Bindings cell with a steel cap draws the cap in place of its words. */
     {
-        N64cSteelCap bound;
+        SteelCap bound;
         if (n64c_native_ui_bind_cap_get(widget, &bound)) {
             const f32 cellW = (f32)(area.second - area.first + 1), cellH = (f32)(area.fourth - area.third + 1);
             int capW, capH;
             f32 drawW, drawH;
             f32 capX = (f32)area.first;
-            n64c_steel_cap_size(&bound, &capW, &capH);
+            steel_cap_size(&bound, &capW, &capH);
             drawW = (f32)capW * args.XScale;
             drawH = (f32)capH * args.YScale;
             if ((widget->align & 3) == 1) capX += (cellW - drawW) * 0.5f;
@@ -1238,13 +1238,13 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
     }
 #endif
     length = XPlus_StringLength(text);
-    /* The port marks the text where it comes from (n64c_prompt_marks.h), by the widget's string id. A connector is a
+    /* The port marks the text where it comes from (prompt_marks.h), by the widget's string id. A connector is a
        "=" that joined the words to a glyph the menu draws as a cap, and is left out. A prompt is the words that name an
        input: they are left blank and a steel cap is drawn. A span that does not lie in the text is a stop. */
-    if (widget->stringId != -1 && n64c_frontend_mark(widget->stringId, &mark)) {
-        if (mark.to > length || (mark.glyph == N64C_MARK_CONNECTOR && mark.from != 0 && mark.to != length)) {
+    if (widget->stringId != -1 && frontend_mark(widget->stringId, &mark)) {
+        if (mark.to > length || (mark.glyph == MARK_CONNECTOR && mark.from != 0 && mark.to != length)) {
             n64c_boot_missing("prompt mark outside its string");
-        } else if (mark.glyph == N64C_MARK_CONNECTOR) {
+        } else if (mark.glyph == MARK_CONNECTOR) {
             if (mark.from == 0) {
                 text += mark.to;
                 length -= mark.to;
@@ -1253,7 +1253,7 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
             }
         }
 #if __SIZEOF_POINTER__ > 4
-        else if (mark.glyph == N64C_MARK_PROMPT_WORD) {
+        else if (mark.glyph == MARK_PROMPT_WORD) {
             /* The button word of a prompt another line names: a key's word on the Controller Pak idle panel. */
             const s32 named = pakIdleSplitKeyWord(widget, text, length, &mark, promptLine);
             if (named > 0) {
@@ -1263,18 +1263,18 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
         } else {
             capFrom = mark.from;
             capTo = mark.to;
-            capGlyph = (N64cPromptGlyph)mark.glyph;
+            capGlyph = (PromptGlyph)mark.glyph;
             /* On the Controller Pak page the prompt is that quarter's player's, on that player's device (a quarter with
                no device draws no idle panel at all, Widget_DrawWidget). */
             capSeat = pakSeatOfWidget(widget);
             if (capSeat < 0) {
-                n64c_input_menu_prompt_cap(capGlyph, &promptCap, &capNoun);
+                input_menu_prompt_cap(capGlyph, &promptCap, &capNoun);
             } else if (!pakPromptCap(capSeat, capGlyph, &promptCap, &capNoun)) {
                 capFrom = 0;
                 capTo = 0;
             }
             /* A key is called a key: "PRESS THE ENTER KEY", where a pad keeps "PRESS THE A BUTTON". */
-            if (capTo > capFrom && capNoun == N64C_PROMPT_NOUN_KEY && mark.key_word) {
+            if (capTo > capFrom && capNoun == PROMPT_NOUN_KEY && mark.key_word) {
                 const s32 named = Widget_NamePromptKey(text, length, &mark, promptLine, &capFrom, &capTo);
                 if (named > 0) {
                     text = promptLine;
@@ -1313,16 +1313,16 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
 #endif
         width = (s32)textWidth;
         {
-            N64cPixelBox measured;
+            PixelBox measured;
             measured.first = (int)area.first;
             measured.second = (int)area.second;
             measured.third = (int)area.third;
             measured.fourth = (int)area.fourth;
-            x = (f32)n64c_text_left(&measured, width, (N64cAlign)(widget->align & 3));
+            x = (f32)text_left(&measured, width, (MwuiAlign)(widget->align & 3));
 #if __SIZEOF_POINTER__ > 4
             /* The archive also lays out prompts by placing the first glyph of each line.
              * Keep the original run's midpoint when a cap changes that line's length. */
-            if (capTo > capFrom && (widget->align & 3) == N64C_ALIGN_LEFT) {
+            if (capTo > capFrom && (widget->align & 3) == ALIGN_LEFT) {
                 x += (originalWidth - textWidth) * 0.5f;
             }
 #endif
@@ -1339,7 +1339,7 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
                 y = (f32)area.fourth - sub;
                 break;
         }
-        y = (f32)n64c_text_snap_pixel(y);
+        y = (f32)text_snap_pixel(y);
     }
 #line 358
     batch=&g_textBatches[g_textBatchCount];
@@ -1368,7 +1368,7 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
              * keeps the outline as the edge over both the lit fill and the dark trough, in the row's own state. */
             rgb = 0xFFF2D0u;
         } else if (args.flags & 0x100) {
-            if (n64c_menu_pause_root()) {
+            if (menu_pause_root()) {
                 alpha = (alpha * 160u) / 255u;
             }
             rgb = 0xE8DABCu;
@@ -1504,8 +1504,8 @@ static inline void drawWidgetChoice(DraftWidget *widget, sm_dldc args) {
                 args.x -= (s32)(child->x * args.XScale);
                 args.y -= (s32)(child->y * args.YScale);
                 int wasSelection = drawingSelection;
-                const N64cPakPart savedPakPart = choicePakPart;
-                if (choicePakPart == N64C_PAK_NONE) {
+                const MwuiPakPart savedPakPart = choicePakPart;
+                if (choicePakPart == PAK_NONE) {
                     choicePakPart = pakPartOfWidget(widget);
                 }
 #if __SIZEOF_POINTER__ > 4
@@ -1555,12 +1555,12 @@ static inline void drawWidgetResetGroup(DraftWidget *widget, sm_dldc args) {
    draw rectangle cut to the clip box of a group that clips (box, or 0 for none): the open and close fade draws the
    panel scaled about its centre while the clip box keeps its unscaled rows, and a shadow around the scaled rectangle
    would leave bright gaps and detached cap bands above and below the box. It follows the draw's alpha and scale, and
-   no cell of it lies inside the box (ui/n64c_panel_shadow.h). */
+   no cell of it lies inside the box (ui/panel_shadow.h). */
 static void drawPanelShadow(DraftWidget *widget, const struct CacheResourceBlockView *area,
                             const struct CacheResourceBlockView *box, const sm_dldc *args) {
-    N64cPanelShadowCell cells[N64C_PANEL_SHADOW_CELLS];
+    PanelShadowCell cells[PANEL_SHADOW_CELLS];
     struct CacheResourceBlockView reach;
-    const N64cPanelShadowCell *cell;
+    const PanelShadowCell *cell;
     f32 left = (f32)area->first;
     f32 top = (f32)area->third;
     f32 right = (f32)(area->second + 1);
@@ -1569,12 +1569,12 @@ static void drawPanelShadow(DraftWidget *widget, const struct CacheResourceBlock
     s32 i;
     Gfx *firstCommand;
 
-    if (box != 0 && !n64c_panel_shadow_shown(&left, &top, &right, &bottom, (f32)box->first, (f32)box->third,
+    if (box != 0 && !panel_shadow_shown(&left, &top, &right, &bottom, (f32)box->first, (f32)box->third,
                                              (f32)box->second, (f32)box->fourth)) {
         return;
     }
-    count = n64c_panel_shadow_cells(left, top, right, bottom, args->XScale, args->YScale, args->alpha, cells,
-                                    N64C_PANEL_SHADOW_CELLS);
+    count = panel_shadow_cells(left, top, right, bottom, args->XScale, args->YScale, args->alpha, cells,
+                                    PANEL_SHADOW_CELLS);
     if (count == 0) {
         return;
     }
@@ -1614,11 +1614,11 @@ static void drawPanelShadow(DraftWidget *widget, const struct CacheResourceBlock
 }
 
 /* The lit frame of an Enhanced Menus floating box, laid over its stripes and gradient after its children are drawn: the
-   amber glow under the top edge, the deepening toward the bottom and sides and the two rims (ui/n64c_panel_frame.h).
+   amber glow under the top edge, the deepening toward the bottom and sides and the two rims (ui/panel_frame.h).
    The box shows its draw rectangle cut to the clip box of a group that clips, as the drop shadow does. */
 static void drawPanelFrame(DraftWidget *widget, const struct CacheResourceBlockView *area,
                            const struct CacheResourceBlockView *box, const sm_dldc *args) {
-    N64cPanelFrameCell cells[N64C_PANEL_FRAME_CELLS];
+    PanelFrameCell cells[PANEL_FRAME_CELLS];
     f32 left = (f32)area->first;
     f32 top = (f32)area->third;
     f32 right = (f32)(area->second + 1);
@@ -1627,12 +1627,12 @@ static void drawPanelFrame(DraftWidget *widget, const struct CacheResourceBlockV
     s32 i;
     Gfx *firstCommand;
 
-    if (box != 0 && !n64c_panel_shadow_shown(&left, &top, &right, &bottom, (f32)box->first, (f32)box->third,
+    if (box != 0 && !panel_shadow_shown(&left, &top, &right, &bottom, (f32)box->first, (f32)box->third,
                                              (f32)box->second, (f32)box->fourth)) {
         return;
     }
-    count = n64c_panel_frame_cells(left, top, right, bottom, args->XScale, args->YScale, args->alpha, cells,
-                                   N64C_PANEL_FRAME_CELLS);
+    count = panel_frame_cells(left, top, right, bottom, args->XScale, args->YScale, args->alpha, cells,
+                                   PANEL_FRAME_CELLS);
     if (count == 0) {
         return;
     }
@@ -1667,7 +1667,7 @@ static inline void drawWidgetGroup(DraftWidget *widget, sm_dldc args) {
         s32 clipped;
         clipped = 0;
         if (Widget_ComputeWidgetBounds(&area, &box, widget, &args)) {
-            if ((widget->flags & WIDGET_FLAG_PANEL_SHADOW) && !drawingSelection && n64c_enhanced_menus()) {
+            if ((widget->flags & WIDGET_FLAG_PANEL_SHADOW) && !drawingSelection && mwui_enhanced_menus()) {
                 drawPanelShadow(widget, &area, (widget->flags & 0x200) ? &box : 0, &args);
             }
             if (widget->flags & 0x200) {
@@ -1684,7 +1684,7 @@ static inline void drawWidgetGroup(DraftWidget *widget, sm_dldc args) {
 #line 481
             Widget_DrawVisibleSiblings(widget->child, VALUE_BITS(DrawArgsFrontendDrawVisibleWidgetClipped, args));
 #endif
-            if ((widget->flags & WIDGET_FLAG_PANEL_SHADOW) && !drawingSelection && n64c_enhanced_menus()) {
+            if ((widget->flags & WIDGET_FLAG_PANEL_SHADOW) && !drawingSelection && mwui_enhanced_menus()) {
                 drawPanelFrame(widget, &area, (widget->flags & 0x200) ? &box : 0, &args);
             }
             if (clipped) N64Eng_SetClipBounds(saved.first, saved.third, saved.second, saved.fourth);
@@ -1705,35 +1705,35 @@ static void pointer_draw_widget(DraftWidget *widget, sm_dldc args)
         return;
     s32 left, top, right, bottom;
     N64Eng_GetClipBounds(&left, &top, &right, &bottom);
-    N64cMenuRect bounds = {draw.first, draw.third, draw.second - draw.first + 1, draw.fourth - draw.third + 1};
-    N64cMenuRect clip = {left, top, right - left, bottom - top};
+    MenuRect bounds = {draw.first, draw.third, draw.second - draw.first + 1, draw.fourth - draw.third + 1};
+    MenuRect clip = {left, top, right - left, bottom - top};
     float winW, winH;
     const int surfW = (int)g_frontendViewportWidth, surfH = (int)g_frontendViewportHeight;
-    if (surfW > 0 && surfH > 0 && n64c_menu_pak_window_get(&winW, &winH)) {
+    if (surfW > 0 && surfH > 0 && menu_pak_window_get(&winW, &winH)) {
         /* The nine rect page: the widget sits where the page's map drew it, so the click lands on what is on the screen. */
         float placed[4] = {bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height};
-        if (!n64c_menu_layout_pak_place(winW, winH, (float)surfW, (float)surfH, placed)) return;
+        if (!menu_layout_pak_place(winW, winH, (float)surfW, (float)surfH, placed)) return;
         const float toX = (float)surfW / winW, toY = (float)surfH / winH;
-        bounds = (N64cMenuRect){placed[0] * toX, placed[1] * toY, (placed[2] - placed[0]) * toX,
+        bounds = (MenuRect){placed[0] * toX, placed[1] * toY, (placed[2] - placed[0]) * toX,
                                 (placed[3] - placed[1]) * toY};
-        clip = (N64cMenuRect){0.0f, 0.0f, (float)surfW, (float)surfH};
-        if (n64c_menu_pointer_hit(x, y, bounds, clip, &across))
+        clip = (MenuRect){0.0f, 0.0f, (float)surfW, (float)surfH};
+        if (menu_pointer_hit(x, y, bounds, clip, &across))
             Menu_PointerDrawHit(element, across, bounds.x, bounds.width);
         return;
     }
-    const float pakExtend = n64c_menu_pointer_pak_extend_get();
+    const float pakExtend = menu_pointer_pak_extend_get();
     if (pakExtend > 0.0f) {
-        const N64cPakPart pakPart = pakPartOfWidget(widget);
+        const MwuiPakPart pakPart = pakPartOfWidget(widget);
         float dx = 0.0f, dy = 0.0f;
-        if (n64c_pak_part_shift(pakPart, pakExtend, &dx, &dy)) {
+        if (pak_part_shift(pakPart, pakExtend, &dx, &dy)) {
             bounds.x += dx;
             bounds.y += dy;
             if (left <= 0 && right >= g_frontendViewportWidth) {
                 clip.x = -pakExtend;
                 clip.width = (float)g_frontendViewportWidth + 2.0f * pakExtend;
             } else {
-                const float cLeft = (n64c_pak_part_is_left_quarter(pakPart) && left <= 0) ? -pakExtend : (float)left + dx;
-                const float cRight = (n64c_pak_part_is_right_quarter(pakPart) && right >= g_frontendViewportWidth)
+                const float cLeft = (pak_part_is_left_quarter(pakPart) && left <= 0) ? -pakExtend : (float)left + dx;
+                const float cRight = (pak_part_is_right_quarter(pakPart) && right >= g_frontendViewportWidth)
                                          ? (float)g_frontendViewportWidth + pakExtend
                                          : (float)right + dx;
                 clip.x = cLeft;
@@ -1747,7 +1747,7 @@ static void pointer_draw_widget(DraftWidget *widget, sm_dldc args)
             }
         }
     }
-    if (n64c_menu_pointer_hit(x, y, bounds, clip, &across))
+    if (menu_pointer_hit(x, y, bounds, clip, &across))
         Menu_PointerDrawHit(element, across, bounds.x, bounds.width);
 }
 
@@ -1759,17 +1759,17 @@ void Widget_DrawWidget(DraftWidget *widget, sm_dldc args) {
 #if __SIZEOF_POINTER__ > 4
     {
         const s32 nameSeat = pakNameEntryChildSeat(widget);
-        if (nameSeat >= 0 && n64c_input_player_family(nameSeat) == N64C_INPUT_FAMILY_KBM) {
+        if (nameSeat >= 0 && input_player_family(nameSeat) == INPUT_FAMILY_KBM) {
             if (widget->y >= PAK_NAME_LEGEND_TOP_Y && widget->y < PAK_NAME_DONE_ROW_Y) {
                 return;
             }
             if (widget->y >= PAK_NAME_DONE_ROW_Y) {
                 args.y -= (s32)(PAK_NAME_KB_DONE_LIFT_Y * args.YScale);
                 if (widget->type != 3) {
-                    N64cSteelCap enterCap;
+                    SteelCap enterCap;
                     int capW, capH;
-                    n64c_steel_cap_for_prompt(N64C_INPUT_FAMILY_KBM, N64C_PROMPT_CONFIRM, &enterCap);
-                    n64c_steel_cap_size(&enterCap, &capW, &capH);
+                    steel_cap_for_prompt(INPUT_FAMILY_KBM, PROMPT_CONFIRM, &enterCap);
+                    steel_cap_size(&enterCap, &capW, &capH);
                     if (capW > PAK_NAME_A_ICON_W) {
                         args.x += (s32)((f32)(capW - PAK_NAME_A_ICON_W) * args.XScale);
                     }

@@ -54,7 +54,7 @@ void NativeOptions_CompactOptionsFrame(int choice, int *ready);
 enum { WIDGET_FLAG_FULL_TARGET = 0x4000 };
 /* Widget flag the port sets on the floating box of an Enhanced Menus page, the panel group of the Main Menu and of
    every native options page: the group draws a soft drop shadow on the backdrop around itself before its clip and its
-   children (ui/n64c_panel_shadow.h) while Enhanced Menus are on. Panel layout sets it on every panel with a scanline
+   children (ui/panel_shadow.h) while Enhanced Menus are on. Panel layout sets it on every panel with a scanline
    pattern. The cartridge never sets or reads the bit, and the 1:1 build never includes this file. */
 enum { WIDGET_FLAG_PANEL_SHADOW = 0x8000 };
 /* Tags the gradient of the panel with the given id on a screen as that screen's full target backdrop. */

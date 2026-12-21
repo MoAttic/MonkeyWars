@@ -76,10 +76,10 @@ int main(void) {
         GUEST_SET(widget.text, prompt_text);
         assert(GUEST_GET_WORD(widget.text) == 0);
         assert(GUEST_GET(widget.text, unsigned char *) == 0);
-        GUEST_SET_WORD(widget.text, n64c_guest_pin(prompt_text));
+        GUEST_SET_WORD(widget.text, guest_pin(prompt_text));
         assert(GUEST_GET_WORD(widget.text) != 0);
         assert(GUEST_GET(widget.text, unsigned char *) == prompt_text);
-        GUEST_SET_WORD(widget.text, n64c_guest_pin(prompt_text));
+        GUEST_SET_WORD(widget.text, guest_pin(prompt_text));
         assert(GUEST_GET(widget.text, unsigned char *) == prompt_text);
     }
     n64c_memory_close();

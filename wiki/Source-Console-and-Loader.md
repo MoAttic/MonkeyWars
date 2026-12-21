@@ -41,7 +41,7 @@ command queue and the 8191 byte `exec` file.
 
 ## In game console
 
-- `code/ui/n64c_console.c` is the model: command line with caret editing,
+- `code/ui/console.c` is the model: command line with caret editing,
   unlimited history, tab completion of commands and variables with help,
   page scrolling, wrapping, and the `con_scrollback` variable (default 4096,
   0 keeps everything).

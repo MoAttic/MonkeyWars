@@ -4,7 +4,7 @@
 #include "native_controls_json.h"
 #include "quick_match.h"
 #include "gfx/n64c_world_scale.h"
-#include "ui/n64c_menu.h"
+#include "ui/menu.h"
 #include "core/n64c_ranges.h"
 
 #include <limits.h>
@@ -30,24 +30,24 @@ typedef struct {
 static const Field fields[] = {
     {"r_windowWidth", "video", "window_width", TYPE_INTEGER, 1, INT_MAX},
     {"r_windowHeight", "video", "window_height", TYPE_INTEGER, 1, INT_MAX},
-    {"r_fullscreen", "video", "fullscreen", TYPE_INTEGER, N64C_WIN_WINDOWED, N64C_WIN_FULLSCREEN},
+    {"r_fullscreen", "video", "fullscreen", TYPE_INTEGER, WIN_WINDOWED, WIN_FULLSCREEN},
     {"r_renderScale", "video", "render_scale", TYPE_SCALE, 0, N64C_RANGE_RENDER_SCALE_MAX},
-    {"r_aspectRatio", "video", "aspect_ratio", TYPE_INTEGER, N64C_ASPECT_AUTO, N64C_ASPECT_MAX},
+    {"r_aspectRatio", "video", "aspect_ratio", TYPE_INTEGER, ASPECT_AUTO, ASPECT_MAX},
     {"r_fpsUnlock", "video", "unlock_fps", TYPE_SWITCH, 0, 0},
-    {"r_fpsCap", "video", "fps_cap", TYPE_FPS_CAP, N64C_CAP_HZ_MIN, N64C_CAP_HZ_MAX},
+    {"r_fpsCap", "video", "fps_cap", TYPE_FPS_CAP, N64C_CAP_HZ_MIN, CAP_HZ_MAX},
     {"r_vsync", "video", "vsync", TYPE_SWITCH, 0, 0},
     {"r_brightness", "video", "brightness", TYPE_INTEGER, 0, N64C_RANGE_PERCENT_MAX},
     {COM_CVAR_RENDERER, "video", "renderer", TYPE_TEXT, 0, 0},
     {COM_CVAR_ADAPTER, "video", "adapter", TYPE_TEXT, 0, 0},
-    {COM_CVAR_DISPLAY, "video", "display", TYPE_INTEGER, 0, N64C_TOPOLOGY_MAX - 1},
+    {COM_CVAR_DISPLAY, "video", "display", TYPE_INTEGER, 0, TOPOLOGY_MAX - 1},
     {"volume", "audio", "volume", TYPE_NUMBER, 0, 1},
     {"s_musicSource", "audio", "music_source", TYPE_TEXT, 0, 0},
     {"s_reverb", "audio", "reverb", TYPE_TEXT, 0, 0},
     {COM_CVAR_AUDIO_DEVICE, "audio", "device", TYPE_TEXT, 0, 0},
     {COM_CVAR_AUDIO_CHANNELS, "audio", "channels", TYPE_TEXT, 0, 0},
     {COM_CVAR_AUDIO_SPATIAL, "audio", "spatial", TYPE_TEXT, 0, 0},
-    {"s_musicVolume", "audio", "music_volume", TYPE_CHOSEN, 0, N64C_GAME_VOLUME_MAX},
-    {"s_soundVolume", "audio", "sound_volume", TYPE_CHOSEN, 0, N64C_GAME_VOLUME_MAX},
+    {"s_musicVolume", "audio", "music_volume", TYPE_CHOSEN, 0, GAME_VOLUME_MAX},
+    {"s_soundVolume", "audio", "sound_volume", TYPE_CHOSEN, 0, GAME_VOLUME_MAX},
     {"in_controlScheme", "controls", "scheme", TYPE_INTEGER, 0, N64C_CONTROL_SCHEME_MAX},
     {"in_mouseSensitivity", "controls", "mouse_sensitivity", TYPE_INTEGER, N64C_RANGE_SENSITIVITY_MIN,
      N64C_RANGE_SENSITIVITY_MAX},
@@ -65,10 +65,10 @@ static const Field fields[] = {
     {"g_baseVersion", "game", "base_version", TYPE_TEXT, 0, 0},
     {"g_enableAllCheats", "game", "enable_all_cheats", TYPE_SWITCH, 0, 0},
     {"g_enableAllUnlocks", "game", "enable_all_unlocks", TYPE_SWITCH, 0, 0},
-    {"g_weaponModels", "game", "weapon_models", TYPE_INTEGER, 0, N64C_WEAPON_MODELS_MAX},
-    {"g_threePlayerLayout", "game", "three_player_layout", TYPE_INTEGER, 0, N64C_THREE_PLAYER_MAX},
-    {"g_bloodColor", "game", "blood_color", TYPE_CHOSEN, 0, N64C_BLOOD_COLOR_MAX},
-    {"g_twoPlayerLayout", "game", "two_player_layout", TYPE_CHOSEN, 0, N64C_TWO_PLAYER_LAYOUT_MAX},
+    {"g_weaponModels", "game", "weapon_models", TYPE_INTEGER, 0, WEAPON_MODELS_MAX},
+    {"g_threePlayerLayout", "game", "three_player_layout", TYPE_INTEGER, 0, THREE_PLAYER_MAX},
+    {"g_bloodColor", "game", "blood_color", TYPE_CHOSEN, 0, BLOOD_COLOR_MAX},
+    {"g_twoPlayerLayout", "game", "two_player_layout", TYPE_CHOSEN, 0, TWO_PLAYER_LAYOUT_MAX},
     {"g_quickSkill", "game", "quick_skill", TYPE_INTEGER, QUICK_MATCH_SKILL_MIN, QUICK_MATCH_SKILL_MAX},
     {"fs_game", "game", "mod", TYPE_TEXT, 0, 0},
     {"fs_basepath", "game", "base_path", TYPE_TEXT, 0, 0},
@@ -85,16 +85,16 @@ static const Field fields[] = {
     {COM_CONTROLLER_PAK, "n64", "controller_pak", TYPE_TEXT, 0, 0},
     {"r_textureFilter", "graphics", "texture_filter", TYPE_INTEGER, 0, 2},
     {"r_msaa", "graphics", "msaa", TYPE_SAMPLES, 0, 8},
-    {"r_fov", "graphics", "fov", TYPE_FIELD_OF_VIEW, N64C_FOV_ORIGINAL, N64C_FOV_MAX},
+    {"r_fov", "graphics", "fov", TYPE_FIELD_OF_VIEW, FOV_ORIGINAL, FOV_MAX},
     {"r_renderScaleSmooth", "graphics", "render_scale_smooth", TYPE_SWITCH, 0, 0},
     {"r_dynamicLighting", "graphics", "dynamic_lighting", TYPE_SWITCH, 0, 0},
-    {"r_lightingMode", "graphics", "lighting_mode", TYPE_INTEGER, N64C_LIGHTING_CLASSIC, N64C_LIGHTING_MODES - 1},
-    {"r_shadowQuality", "graphics", "shadow_quality", TYPE_INTEGER, N64C_SHADOW_QUALITY_OFF, N64C_SHADOW_QUALITIES - 1},
+    {"r_lightingMode", "graphics", "lighting_mode", TYPE_INTEGER, LIGHTING_CLASSIC, N64C_LIGHTING_MODES - 1},
+    {"r_shadowQuality", "graphics", "shadow_quality", TYPE_INTEGER, SHADOW_QUALITY_OFF, SHADOW_QUALITIES - 1},
     {"r_screenFilter", "graphics", "screen_filter", TYPE_TEXT, 0, 0},
-    {"r_fov1", "players", "p1_fov", TYPE_FIELD_OF_VIEW, N64C_FOV_ORIGINAL, N64C_FOV_MAX},
-    {"r_fov2", "players", "p2_fov", TYPE_FIELD_OF_VIEW, N64C_FOV_ORIGINAL, N64C_FOV_MAX},
-    {"r_fov3", "players", "p3_fov", TYPE_FIELD_OF_VIEW, N64C_FOV_ORIGINAL, N64C_FOV_MAX},
-    {"r_fov4", "players", "p4_fov", TYPE_FIELD_OF_VIEW, N64C_FOV_ORIGINAL, N64C_FOV_MAX},
+    {"r_fov1", "players", "p1_fov", TYPE_FIELD_OF_VIEW, FOV_ORIGINAL, FOV_MAX},
+    {"r_fov2", "players", "p2_fov", TYPE_FIELD_OF_VIEW, FOV_ORIGINAL, FOV_MAX},
+    {"r_fov3", "players", "p3_fov", TYPE_FIELD_OF_VIEW, FOV_ORIGINAL, FOV_MAX},
+    {"r_fov4", "players", "p4_fov", TYPE_FIELD_OF_VIEW, FOV_ORIGINAL, FOV_MAX},
     {"r_hudCorners1", "players", "p1_hud_corners", TYPE_SWITCH, 0, 0},
     {"r_hudCorners2", "players", "p2_hud_corners", TYPE_SWITCH, 0, 0},
     {"r_hudCorners3", "players", "p3_hud_corners", TYPE_SWITCH, 0, 0},
@@ -159,8 +159,8 @@ static double Bounded(const Field *field, double value)
         return 0;
     }
     case TYPE_FIELD_OF_VIEW: {
-        const double original = N64C_FOV_ORIGINAL, step = N64C_FOV_STEP;
-        return bounded == original ? original : Clamp(round(bounded / step) * step, N64C_FOV_MIN, N64C_FOV_MAX);
+        const double original = FOV_ORIGINAL, step = FOV_STEP;
+        return bounded == original ? original : Clamp(round(bounded / step) * step, FOV_MIN, FOV_MAX);
     }
     default: return bounded;
     }

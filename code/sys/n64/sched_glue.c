@@ -11,14 +11,14 @@
  * Game symbols are plain externs; the link binds them. Game data is addressed only through its own names. */
 #include "sched_glue.h"
 #include "core/n64c_memory.h"
-#include "ui/n64c_menu.h"
+#include "ui/menu.h"
 #include <stddef.h>
 
 union Gfx;
 
 /* Every record and global the glue reads is the game's own, in the guest layout: a field that holds an address is a 32-bit
  * guest word (u32), whatever the host pointer width, so the offsets and sizes below hold on i386, LP64 and LLP64 alike
- * (unconditional asserts). A word becomes a host pointer only through n64c_guest_pointer and back through n64c_guest_word
+ * (unconditional asserts). A word becomes a host pointer only through guest_pointer and back through n64c_guest_word
  * (n64c_memory.h): the identity where a pointer is 32 bits, the checked RDRAM conversion on a 64-bit host. */
 
 /* One of the game's three frame descriptors (g_gameSession): the fields the scheduler reads, at the offsets RW's
@@ -133,10 +133,10 @@ int n64c_game_pre_retrace(void)
         g_schedulerPendingFramebuffer = 0;
     }
     if (g_schedulerQueuedFrameCount != 0) { /* a queued frame is shown once it has been up long enough */
-        GameFrame *frame = n64c_guest_pointer(g_schedulerFramebufferSchedule[g_schedulerFrameQueueReadIndex]);
+        GameFrame *frame = guest_pointer(g_schedulerFramebufferSchedule[g_schedulerFrameQueueReadIndex]);
         if (g_schedulerRetracesSinceSwap + 1 >= frame->duration) {
             g_schedulerPendingFramebuffer = frame->buffer;
-            n64c_vi_swap_buffer(n64c_guest_pointer(frame->buffer));
+            n64c_vi_swap_buffer(guest_pointer(frame->buffer));
             g_schedulerQueuedFrameCount--;
             g_schedulerSwapPending++;
             g_schedulerFrameQueueReadIndex++;
@@ -191,17 +191,17 @@ void n64c_game_scheduler_main(void *arg)
     n64c_sc_main(arg);
 }
 
-/* Which of the game's own menus is up, for the options screen (n64c_menu.h): the pause menu while it exists (in play no screen is
+/* Which of the game's own menus is up, for the options screen (menu.h): the pause menu while it exists (in play no screen is
  * open, so the screen index cannot tell it), else the frontend while a screen is open. Reads the game's data only. */
 unsigned n64c_game_menu_context(void)
 {
 #if __SIZEOF_POINTER__ > 4
     const GameScreens *screens = n64c_guest_to_host(g_screenManager, sizeof *screens);
 #else
-    const GameScreens *screens = n64c_guest_pointer(g_screenManager);
+    const GameScreens *screens = guest_pointer(g_screenManager);
 #endif
-    if (g_pauseMenuState) return N64C_MENU_PAUSE;
-    return screens && screens->current >= 0 ? N64C_MENU_MAIN : 0;
+    if (g_pauseMenuState) return MENU_PAUSE;
+    return screens && screens->current >= 0 ? MENU_MAIN : 0;
 }
 
 /* Whether a match is on: the session runs its gameplay mode, or the pause menu, which only a match opens, is up. Both are
@@ -218,20 +218,20 @@ void n64c_game_sync_menu_context(void)
 #if __SIZEOF_POINTER__ > 4
     const GameScreens *head = n64c_guest_to_host(g_screenManager, sizeof *head);
 #else
-    const GameScreens *head = n64c_guest_pointer(g_screenManager);
+    const GameScreens *head = guest_pointer(g_screenManager);
 #endif
     const int screen = head ? head->current : -1;
     const GameScreenStack *stack = (const GameScreenStack *)head;
-    const GameScreenEntry *entries = screen >= 0 ? n64c_guest_pointer(stack->screens) : NULL;
+    const GameScreenEntry *entries = screen >= 0 ? guest_pointer(stack->screens) : NULL;
     const int owner = entries ? entries[screen].owner : -1;
     const int root_owner = entries ? entries[0].owner : -1;
-    n64c_menu_context_with_owner(n64c_game_menu_context(), screen, owner, root_owner);
+    menu_context_with_owner(n64c_game_menu_context(), screen, owner, root_owner);
     extern s32 g_selectedLevelId;
     const int playing = n64c_game_match_running();
-    n64c_menu_match(playing, playing ? g_selectedLevelId : -1);
+    menu_match(playing, playing ? g_selectedLevelId : -1);
     /* The screen size Frontend_ApplyVideoMode stored for the mode in force (N64Eng_GetScreenSize reads the same pair). */
     extern s32 g_hudReferenceViewportWidth, g_hudReferenceViewportHeight;
-    n64c_menu_game_screen(g_hudReferenceViewportWidth, g_hudReferenceViewportHeight);
+    menu_game_screen(g_hudReferenceViewportWidth, g_hudReferenceViewportHeight);
 }
 
 /* After the scheduler has told its clients about the retrace: EACC's last call, then E930's screen mode check. */
@@ -310,7 +310,7 @@ void n64c_game_task_event(OSSched *sc, OSScTask *t, N64cScTaskEvent event)
         g_lastFrameRetraceCount = g_schedulerRetracesSinceSwap + 1;
         if (g_lastFrameRetraceCount >= frame->duration && g_schedulerQueuedFrameCount == 0 && g_schedulerSwapPending == 0) {
             g_schedulerPendingFramebuffer = frame->buffer; /* long enough already: show it now */
-            n64c_vi_swap_buffer(n64c_guest_pointer(frame->buffer));
+            n64c_vi_swap_buffer(guest_pointer(frame->buffer));
             g_schedulerSwapPending++;
         } else { /* otherwise it waits in the ring for its retrace */
             g_schedulerQueuedFrameCount++;
@@ -337,10 +337,10 @@ void n64c_game_prenmi(OSSched *sc)
     if (is_guest_task(sc)) {
         N64cGuestSched *gsc = (N64cGuestSched *)sc;
         for (u32 cw = gsc->clientList; cw; ) {
-            N64cGuestScClient *gc = (N64cGuestScClient *)n64c_guest_pointer(cw);
+            N64cGuestScClient *gc = (N64cGuestScClient *)guest_pointer(cw);
             if (!gc) break;
             cw = gc->next;
-            OSMesgQueue *q = (OSMesgQueue *)n64c_guest_pointer(gc->msgQ);
+            OSMesgQueue *q = (OSMesgQueue *)guest_pointer(gc->msgQ);
             if (q) osSendMesg(q, (OSMesg){.ptr = &gsc->prenmiMsg}, OS_MESG_NOBLOCK);
         }
         return;

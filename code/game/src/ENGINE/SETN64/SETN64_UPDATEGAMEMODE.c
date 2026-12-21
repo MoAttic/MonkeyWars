@@ -45,9 +45,9 @@ extern s32 Cinema_IsSequenceIdle(void);
 extern s32 Cinema_IsSequenceActive(void);
 extern void Cinema_RequestSequenceFade(void);
 #include "PORT/BOOT_MODES.H"
-extern int n64c_menu_boot_skip(void);
-extern int n64c_menu_sequence_pending(void);
-extern void n64c_menu_sequence_begin(void); extern void n64c_menu_sequence_end(void);
+extern int menu_boot_skip(void);
+extern int menu_sequence_pending(void);
+extern void menu_sequence_begin(void); extern void menu_sequence_end(void);
 extern void Control_DisableAllControllerPaks(void);
 extern void SetN64_ResetMode4Effects(void);
 extern void SmXlate_SwitchScreen(s32 index);
@@ -57,8 +57,8 @@ static int SetN64_SkipBootSequence(GameSession *session) {
     if (g_attractTimeoutEnabled || g_gameSettings.counters.transitionActive ||
         (!Boot_ModeIsIntro(session->mode) && session->mode != BOOT_MODE_TRANSITION))
         return 0;
-    const int skip_intro = n64c_menu_boot_skip();
-    if (!skip_intro && !n64c_menu_sequence_pending()) return 0;
+    const int skip_intro = menu_boot_skip();
+    if (!skip_intro && !menu_sequence_pending()) return 0;
     /* The skipped intro ran the init of mode 4, the last one before the title, and that init clears the texture
        effect the data section starts with (every CI palette drawn through the monochrome recolour). The skip runs
        the same init, so the title never draws in green noise. */
@@ -85,7 +85,7 @@ static void SetN64_UpdateArenaSequence(s32 mode) {
     /* The scene can still be playing its opening track after it enters gameplay mode. */
     if (mode == 13) {
         if (!Cinema_IsSequenceIdle()) {
-            if (!n64c_menu_sequence_pending()) return;
+            if (!menu_sequence_pending()) return;
             CCinema_ProcessPendingTrack();
             if (!Cinema_IsSequenceActive()) return;
             Cinema_RequestSequenceFade();
@@ -94,7 +94,7 @@ static void SetN64_UpdateArenaSequence(s32 mode) {
             return;
         }
     }
-    n64c_menu_sequence_end();
+    menu_sequence_end();
 }
 
 

@@ -56,7 +56,7 @@ static void test_bind_release_twice_and_stale(void)
     CHECK(bytes);
     for (uint32_t i = 0; i < SECTION; i++) CHECK(bytes[i] == (uint8_t)((0x1000u + HEADER + i) * 7u + 3u));
 #if __SIZEOF_POINTER__ != 4
-    CHECK(n64c_guest_pointer(word) == bytes); /* a node's data word resolves through the guest pointer conversion */
+    CHECK(guest_pointer(word) == bytes); /* a node's data word resolves through the guest pointer conversion */
 #endif
     /* another section of the same pack shares the blob and reads only its own bytes */
     uint32_t other = n64c_scene_section_bind(0x1000, table, sizeof table, 1, reader, NULL, &size);

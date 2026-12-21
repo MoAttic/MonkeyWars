@@ -11,7 +11,7 @@
 #include "../console_host_stubs.h"
 #undef main
 #else
-#include "ui/n64c_menu.h"
+#include "ui/menu.h"
 #include "sys/n64/native_controls.h"
 #endif
 
@@ -111,8 +111,8 @@ bool n64c_input_binds_commit(char *error, size_t capacity)
 }
 void n64c_bind_label(const N64cBind *bind, char *out, size_t capacity) { (void)bind; (void)out; (void)capacity; }
 int n64c_look_current_scheme(int player) { (void)player; return 2; }
-unsigned n64c_menu_take(N64cOptions *now) { (void)now; return 0; }
-N64cMenuPresentation n64c_menu_presentation(void) { return (N64cMenuPresentation){.owner = window_owner}; }
+unsigned menu_take(MwuiOptions *now) { (void)now; return 0; }
+MenuPresentation menu_presentation(void) { return (MenuPresentation){.owner = window_owner}; }
 bool SDL_IsMainThread(void) { return true; }
 bool SDL_AddEventWatch(SDL_EventFilter filter, void *context) { (void)filter; (void)context; return true; }
 void SDL_RemoveEventWatch(SDL_EventFilter filter, void *context) { (void)filter; (void)context; }
@@ -142,7 +142,7 @@ static struct {
     bool refuse;
     unsigned context, press;
     int match; /* the game's own report that a match is on */
-    N64cInputDevice device[N64C_ASSIGNVIEW_ROWS];
+    N64cInputDevice device[ASSIGNVIEW_ROWS];
 } shim_assign;
 /* A store holds every value in its range, as the real one does. */
 static N64cControlSettings controls_store = {.mouse = {.sensitivity = 8}, .gamepad_default = {.look_sensitivity = 16}};
@@ -154,8 +154,8 @@ bool n64c_input_assign_bind(void *context, N64cInputAssignLoadFn load, N64cInput
     shim_assign.bound++;
     return true;
 }
-unsigned n64c_menu_current(void) { return shim_assign.context; }
-int n64c_menu_match_running(void) { return shim_assign.match; }
+unsigned menu_current(void) { return shim_assign.context; }
+int menu_match_running(void) { return shim_assign.match; }
 void n64c_input_match_lock(int locked)
 {
     shim_assign.locks++;
@@ -295,11 +295,11 @@ bool NativeSettings_Restore(Com_Context *common)
 }
 bool NativeSettings_Commit(Com_Context *common) { return Com_WriteConfig(common, COM_CONFIG); }
 void NativeSettings_Discard(Com_Context *common) { (void)common; }
-bool n64c_options_reload(void) { return true; }
+bool options_reload(void) { return true; }
 
 static void assign_bridge_test(void)
 {
-    N64cAssignView view;
+    AssignView view;
     char error[96];
     N64cAssignStore store;
     check(shim_assign.bound >= 1 && shim_assign.load && shim_assign.request,
@@ -339,70 +339,70 @@ static void assign_bridge_test(void)
     snprintf(shim_assign.device[1].name, sizeof shim_assign.device[1].name, "Pad A");
     shim_assign.device[1].player = 2;
     shim_assign.press = 7;
-    shim_assign.context = N64C_MENU_MAIN;
-    n64c_native_menu_take(NULL);
+    shim_assign.context = MENU_MAIN;
+    native_menu_take(NULL);
     In_NativeAssignNow(&view);
     check(view.count == 2 && !strcmp(view.row[1].id, "pad:aa:1") && !strcmp(view.row[1].name, "Pad A") &&
               view.row[1].player == 2 && view.automatic && !view.in_match && view.press == 7 &&
               !strcmp(view.focus, "pad:aa:1"),
           "the report lists the inputs, their players, the last pad pressed and that no match runs");
-    check(In_NativeAssignAnswer(error, sizeof error) == N64C_ASK_NONE, "nothing asked, nothing answered");
-    In_NativeAssignAsk(N64C_ASSIGN_ASK_SET, "pad:aa:1", 3);
+    check(In_NativeAssignAnswer(error, sizeof error) == ASK_NONE, "nothing asked, nothing answered");
+    In_NativeAssignAsk(ASSIGN_ASK_SET, "pad:aa:1", 3);
     check(In_NativeAssignAnswer(error, sizeof error) == N64C_ASK_PENDING, "an edit waits for the window thread");
-    n64c_native_menu_take(NULL);
-    check(In_NativeAssignAnswer(error, sizeof error) == N64C_ASK_APPLIED && shim_assign.sets == 1 &&
+    native_menu_take(NULL);
+    check(In_NativeAssignAnswer(error, sizeof error) == ASK_APPLIED && shim_assign.sets == 1 &&
               !strcmp(shim_assign.set_id, "pad:aa:1") && shim_assign.set_player == 3,
           "the window thread applies the edit once");
     shim_assign.refuse = true;
-    In_NativeAssignAsk(N64C_ASSIGN_ASK_SET, "pad:aa:1", 3);
-    n64c_native_menu_take(NULL);
+    In_NativeAssignAsk(ASSIGN_ASK_SET, "pad:aa:1", 3);
+    native_menu_take(NULL);
     check(In_NativeAssignAnswer(error, sizeof error) == N64C_ASK_REFUSED && !strcmp(error, "no such input"),
           "a refusal carries the shim's reason");
     shim_assign.refuse = false;
-    In_NativeAssignAsk(N64C_ASSIGN_ASK_AUTO, "", 0);
-    n64c_native_menu_take(NULL);
+    In_NativeAssignAsk(ASSIGN_ASK_AUTO, "", 0);
+    native_menu_take(NULL);
     In_NativeAssignAsk(N64C_ASSIGN_ASK_IDENTIFY, "pad:aa:1", 0);
-    n64c_native_menu_take(NULL);
+    native_menu_take(NULL);
     check(shim_assign.autos == 1 && shim_assign.buzzes == 1 && !strcmp(shim_assign.buzz_id, "pad:aa:1") &&
-              In_NativeAssignAnswer(error, sizeof error) == N64C_ASK_APPLIED,
+              In_NativeAssignAnswer(error, sizeof error) == ASK_APPLIED,
           "AUTO ASSIGN and a test of the pad reach the shim");
-    In_NativeAssignAsk(N64C_ASSIGN_ASK_PLUG, "pad:aa:1", 1);
-    n64c_native_menu_take(NULL);
+    In_NativeAssignAsk(ASSIGN_ASK_PLUG, "pad:aa:1", 1);
+    native_menu_take(NULL);
     check(shim_assign.plugs == 1 && shim_assign.plug_on == 1 && !strcmp(shim_assign.plug_id, "pad:aa:1") &&
-              In_NativeAssignAnswer(error, sizeof error) == N64C_ASK_APPLIED,
+              In_NativeAssignAnswer(error, sizeof error) == ASK_APPLIED,
           "PLUGGED IN ON reaches the shim");
-    In_NativeAssignAsk(N64C_ASSIGN_ASK_PLUG, "pad:aa:1", 0);
-    n64c_native_menu_take(NULL);
+    In_NativeAssignAsk(ASSIGN_ASK_PLUG, "pad:aa:1", 0);
+    native_menu_take(NULL);
     check(shim_assign.plugs == 2 && shim_assign.plug_on == 0, "PLUGGED IN OFF reaches the shim");
     In_NativeAssignAsk(N64C_ASSIGN_ASK_DEFAULTS, "pad:aa:1", 0);
-    n64c_native_menu_take(NULL);
+    native_menu_take(NULL);
     check(shim_assign.defaults == 1 && !strcmp(shim_assign.defaults_id, "pad:aa:1"),
           "SET DEFAULT BINDINGS reaches the shim");
-    In_NativeAssignAsk(N64C_ASSIGN_ASK_REFRESH, "", 0);
-    n64c_native_menu_take(NULL);
-    check(shim_assign.refreshes == 1 && In_NativeAssignAnswer(error, sizeof error) == N64C_ASK_APPLIED,
+    In_NativeAssignAsk(ASSIGN_ASK_REFRESH, "", 0);
+    native_menu_take(NULL);
+    check(shim_assign.refreshes == 1 && In_NativeAssignAnswer(error, sizeof error) == ASK_APPLIED,
           "REFRESH INPUTS rescans devices through the shim");
     In_NativeAssignPulse("pad:aa:1", 3);
-    n64c_native_menu_take(NULL);
+    native_menu_take(NULL);
     check(!strcmp(shim_assign.heartbeat_id, "pad:aa:1") && shim_heartbeat_player == 3,
           "Select Players forwards the pad and the player whose cadence it beats");
     In_NativeAssignPulse(NULL, 0);
-    n64c_native_menu_take(NULL);
+    native_menu_take(NULL);
     check(!strcmp(shim_assign.heartbeat_id, ""), "Select Players cadence stops when cleared");
 
     /* The player first asks reach the shim at once, unstaged there: the Options session stages them as every Options
      * change, so Go Back keeps them with YES or puts them back with NO (APPLY CHANGES?). */
     In_NativeAssignAsk(N64C_ASSIGN_ASK_PLAYER_ON, "", 3);
-    n64c_native_menu_take(NULL);
+    native_menu_take(NULL);
     check(shim_player_plugs == 1 && shim_player_plug_player == 3 && shim_player_plug_on && !shim_staged &&
-              In_NativeAssignAnswer(error, sizeof error) == N64C_ASK_APPLIED,
+              In_NativeAssignAnswer(error, sizeof error) == ASK_APPLIED,
           "PLUGGED IN ON of PLAYER 3 reaches the shim");
-    In_NativeAssignAsk(N64C_ASSIGN_ASK_PLAYER_OFF, "", 3);
-    n64c_native_menu_take(NULL);
+    In_NativeAssignAsk(ASSIGN_ASK_PLAYER_OFF, "", 3);
+    native_menu_take(NULL);
     check(shim_player_plugs == 2 && shim_player_plug_player == 3 && !shim_player_plug_on && !shim_staged,
           "PLUGGED IN OFF of PLAYER 3 reaches the shim");
     In_NativeAssignAsk(N64C_ASSIGN_ASK_GIVE, "pad:aa:1", 2);
-    n64c_native_menu_take(NULL);
+    native_menu_take(NULL);
     check(shim_gives == 1 && shim_give_player == 2 && !strcmp(shim_give_id, "pad:aa:1") && !shim_staged &&
               shim_stages == 0 && shim_saves == 0,
           "INPUT of PLAYER 2 reaches the shim with no staging of its own");
@@ -411,27 +411,27 @@ static void assign_bridge_test(void)
        is up decides nothing: a screen that leaves the main menu without a match (a quit, the Trials whoosh) changes
        nothing, and a match whose first report is already the pause menu is fixed all the same. */
     const int locks = shim_assign.locks;
-    n64c_native_menu_take(NULL);
+    native_menu_take(NULL);
     check(shim_assign.locks == locks, "an open main menu changes nothing");
     shim_assign.context = 0;
-    n64c_native_menu_take(NULL);
+    native_menu_take(NULL);
     In_NativeAssignNow(&view);
     check(shim_assign.lock_state == 0 && !view.in_match && shim_assign.locks == locks,
           "the main menu going away without a match leaves the roster free");
     shim_assign.match = 1;
-    n64c_native_menu_take(NULL);
+    native_menu_take(NULL);
     In_NativeAssignNow(&view);
     check(shim_assign.lock_state == 1 && view.in_match && shim_assign.locks == locks + 1,
           "the game reporting a match fixes the roster");
-    shim_assign.context = N64C_MENU_PAUSE;
-    n64c_native_menu_take(NULL);
+    shim_assign.context = MENU_PAUSE;
+    native_menu_take(NULL);
     check(shim_assign.lock_state == 1 && shim_assign.locks == locks + 1, "the pause menu is still the same match");
-    shim_assign.context = N64C_MENU_MAIN;
-    n64c_native_menu_take(NULL);
+    shim_assign.context = MENU_MAIN;
+    native_menu_take(NULL);
     check(shim_assign.lock_state == 1 && shim_assign.locks == locks + 1,
           "a menu in front of a running match does not end it");
     shim_assign.match = 0;
-    n64c_native_menu_take(NULL);
+    native_menu_take(NULL);
     In_NativeAssignNow(&view);
     check(shim_assign.lock_state == 0 && !view.in_match && shim_assign.locks == locks + 2,
           "the game reporting the end frees the roster");
@@ -445,8 +445,8 @@ static void assign_bridge_test(void)
     In_NativeControlSettingsAsk(&cfg);
     check(In_NativeControlSettingsAnswer(error, sizeof error) == N64C_ASK_PENDING, "control settings edit waits for window thread");
     In_NativeControlPulse(2);
-    n64c_native_menu_take(NULL);
-    check(In_NativeControlSettingsAnswer(error, sizeof error) == N64C_ASK_APPLIED && shim_pulse_player == 2,
+    native_menu_take(NULL);
+    check(In_NativeControlSettingsAnswer(error, sizeof error) == ASK_APPLIED && shim_pulse_player == 2,
           "control settings edit applies and pulse player forwards to shim");
     N64cControlSettings after;
     In_NativeControlSettingsNow(&after);
@@ -454,14 +454,14 @@ static void assign_bridge_test(void)
               after.gamepad_default.look_invert_x == 1,
           "per stick settings survive through the controls store");
     In_NativeControlPulse(0);
-    n64c_native_menu_take(NULL);
+    native_menu_take(NULL);
     check(shim_pulse_player == 0, "pulse stops when cleared");
 }
 
-static int native_request(N64cControlEdit edit, char error[96])
+static int native_request(ControlEdit edit, char error[96])
 {
-    n64c_native_controls_ask(&edit, N64C_DO_CONTROLS);
-    n64c_native_menu_take(NULL);
+    native_controls_ask(&edit, DO_CONTROLS);
+    native_menu_take(NULL);
     return In_NativeBindingMenuAnswer(error, 96);
 }
 
@@ -510,7 +510,7 @@ int main(void)
     window_menu = &menu;
     window_binds = live;
     In_NativeBindingMenuView(true);
-    n64c_native_menu_take(NULL);
+    native_menu_take(NULL);
     check(window_filter != NULL, "binding editor installs its input filter");
     SDL_Event event = {.key = {.type = SDL_EVENT_KEY_DOWN, .scancode = SDL_SCANCODE_BACKSPACE}};
     check(!window_filter(window_filter_context, &event) && In_NativeBindingMenuTakeClear() &&
@@ -536,7 +536,7 @@ int main(void)
     window_ticks = 1000;
     check(!In_NativeBindingMenuCountdown(), "no countdown without a capture");
     check(In_NativeBindingMenuCapture(0, N64C_ACT_Z, 5), "editor requests mouse capture");
-    n64c_native_menu_take(NULL);
+    native_menu_take(NULL);
     check(capture_kbm_starts > 0 && capture_kbm_motion == 0, "KBM capture disables motion for non-look actions");
     event = (SDL_Event){.gbutton = {.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN, .button = SDL_GAMEPAD_BUTTON_WEST}};
     check(window_filter(window_filter_context, &event) && !In_NativeBindingMenuTakeClear(),
@@ -544,7 +544,7 @@ int main(void)
     event = (SDL_Event){.button = {.type = SDL_EVENT_MOUSE_BUTTON_DOWN, .button = SDL_BUTTON_RIGHT}};
     window_mods = 0;
     check(window_filter(window_filter_context, &event), "a plain right click reaches the keyboard and mouse capture");
-    n64c_native_menu_take(NULL);
+    native_menu_take(NULL);
     N64cBind replacement;
     check(In_NativeBindingMenuPoll(&replacement, error, sizeof error) == 0, "a right click no longer cancels the capture");
     static const struct { unsigned spent; int left; } counts[] = {
@@ -556,48 +556,48 @@ int main(void)
               In_NativeBindingMenuPoll(&replacement, error, sizeof error) == 0,
               "the countdown reads 4, 3, 2 and 1 whole seconds while the capture waits");
     }
-    window_ticks = 1000 + N64C_BINDING_CAPTURE_MS;
-    check(In_NativeBindingMenuPoll(&replacement, error, sizeof error) == N64C_BINDING_CAPTURE_EXPIRED &&
+    window_ticks = 1000 + BINDING_CAPTURE_MS;
+    check(In_NativeBindingMenuPoll(&replacement, error, sizeof error) == BINDING_CAPTURE_EXPIRED &&
           !In_NativeBindingMenuCountdown(), "four seconds without input expire the capture");
     const unsigned cancelled = cancels;
     check(!In_NativeBindingMenuCapture(0, N64C_ACT_Z, 5), "no new capture before the window thread ends the expired one");
-    n64c_native_menu_take(NULL);
+    native_menu_take(NULL);
     check(cancels == cancelled + 1 && In_NativeBindingMenuPoll(&replacement, error, sizeof error) == 0,
           "the window thread ends the expired capture once");
     check(In_NativeBindingMenuCapture(0, N64C_ACT_Z, 5), "editor requests a second capture");
-    n64c_native_menu_take(NULL);
+    native_menu_take(NULL);
     check(In_NativeBindingMenuCountdown() == 4, "the second capture counts from four again");
     event = (SDL_Event){.button = {.type = SDL_EVENT_MOUSE_BUTTON_DOWN, .button = SDL_BUTTON_RIGHT}};
     check(window_filter(window_filter_context, &event), "a right click with no Shift binds the right mouse button");
     captured = (N64cBind){N64C_BIND_MOUSE_BUTTON, 0, SDL_BUTTON_RIGHT};
     capture_result = 1;
-    n64c_native_menu_take(NULL);
-    check(native_request((N64cControlEdit){.kind = N64C_CONTROL_CLEAR, .player = 0, .action = N64C_ACT_B, .slot = 4},
-                         error) == N64C_ASK_APPLIED, "editor clears default right click before rebinding");
+    native_menu_take(NULL);
+    check(native_request((ControlEdit){.kind = N64C_CONTROL_CLEAR, .player = 0, .action = N64C_ACT_B, .slot = 4},
+                         error) == ASK_APPLIED, "editor clears default right click before rebinding");
     check(In_NativeBindingMenuPoll(&replacement, error, sizeof error) == 1 &&
-          native_request((N64cControlEdit){.kind = N64C_CONTROL_BIND, .player = 0, .action = N64C_ACT_Z, .slot = 5, .bind = replacement}, error) == N64C_ASK_APPLIED,
+          native_request((ControlEdit){.kind = CONTROL_BIND, .player = 0, .action = N64C_ACT_Z, .slot = 5, .bind = replacement}, error) == ASK_APPLIED,
           "capture saves a gameplay mouse binding");
     /* Atomic cross-device KBM replacement clears the old keyboard slot while storing a mouse bind. */
-    check(native_request((N64cControlEdit){.kind = N64C_CONTROL_BIND, .player = 0, .action = N64C_ACT_STICK_UP,
+    check(native_request((ControlEdit){.kind = CONTROL_BIND, .player = 0, .action = N64C_ACT_STICK_UP,
                                            .slot = 5, .has_replace = 1, .replace_slot = 0,
                                            .bind = {N64C_BIND_MOUSE_BUTTON, 0, 4}, .scheme = "kbm"},
-                         error) == N64C_ASK_APPLIED &&
+                         error) == ASK_APPLIED &&
           window_binds.player[0].slot[N64C_ACT_STICK_UP][0].kind == N64C_BIND_NONE &&
           window_binds.player[0].slot[N64C_ACT_STICK_UP][5].kind == N64C_BIND_MOUSE_BUTTON &&
           window_binds.player[0].slot[N64C_ACT_STICK_UP][5].code == 4,
           "cross-device KBM replacement atomically clears old keyboard slot and writes mouse slot");
-    check(native_request((N64cControlEdit){.kind = N64C_CONTROL_CLEAR, .player = 0, .action = N64C_ACT_MENU_CONFIRM},
-                         error) == N64C_ASK_APPLIED, "editor clears a menu slot");
-    check(native_request((N64cControlEdit){.kind = N64C_CONTROL_BIND, .player = 1, .action = N64C_ACT_Z, .slot = 3,
-                                           .bind = {N64C_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_TOUCHPAD}}, error) == N64C_ASK_APPLIED,
+    check(native_request((ControlEdit){.kind = N64C_CONTROL_CLEAR, .player = 0, .action = N64C_ACT_MENU_CONFIRM},
+                         error) == ASK_APPLIED, "editor clears a menu slot");
+    check(native_request((ControlEdit){.kind = CONTROL_BIND, .player = 1, .action = N64C_ACT_Z, .slot = 3,
+                                           .bind = {N64C_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_TOUCHPAD}}, error) == ASK_APPLIED,
           "editor saves a second player's controller slot");
     N64cBinds before_reset = window_binds;
-    check(native_request((N64cControlEdit){.kind = N64C_CONTROL_RESET, .player = 0}, error) == N64C_ASK_APPLIED &&
+    check(native_request((ControlEdit){.kind = CONTROL_RESET, .player = 0}, error) == ASK_APPLIED &&
           !memcmp(&defaults.player[0], &window_binds.player[0], sizeof defaults.player[0]) &&
           !memcmp(&before_reset.player[1], &window_binds.player[1], sizeof before_reset.player[1]),
           "reset restores both contexts and preserves another player's slots");
     In_NativeBindingMenuView(false);
-    n64c_native_menu_take(NULL);
+    native_menu_take(NULL);
     check(!window_filter, "closing removes the input filter");
     N64cBinds after_reset = window_binds;
     Com_Shutdown(&common);
@@ -614,7 +614,7 @@ int main(void)
     const N64cBind home = {N64C_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_MISC1};
     N64cBinds pre = window_binds;
     const unsigned staged_writes = writes;
-    check(native_request((N64cControlEdit){.kind = N64C_CONTROL_BIND, .player = 0, .action = N64C_ACT_CUP, .slot = 3, .bind = home}, error) == N64C_ASK_APPLIED,
+    check(native_request((ControlEdit){.kind = CONTROL_BIND, .player = 0, .action = N64C_ACT_CUP, .slot = 3, .bind = home}, error) == ASK_APPLIED,
           "a pad slot edit on the first player is saved");
     check(writes == staged_writes && host.staging && host.unsaved,
           "an edit inside Game Bindings stays in memory and writes nothing to disk");
@@ -629,20 +629,20 @@ int main(void)
     check(shown.player[0].slot[N64C_ACT_CUP][3].code == SDL_GAMEPAD_BUTTON_MISC1 &&
               shown.player[1].slot[N64C_ACT_CUP][3].code != SDL_GAMEPAD_BUTTON_MISC1,
           "the page shows the scheme of the pad on each player");
-    check(native_request((N64cControlEdit){.kind = N64C_CONTROL_BIND, .player = 2, .action = N64C_ACT_CUP, .slot = 3, .bind = home}, error) == N64C_ASK_REFUSED,
+    check(native_request((ControlEdit){.kind = CONTROL_BIND, .player = 2, .action = N64C_ACT_CUP, .slot = 3, .bind = home}, error) == N64C_ASK_REFUSED,
           "a player with no pad has no gamepad scheme to edit");
-    check(native_request((N64cControlEdit){.kind = N64C_CONTROL_BIND, .player = 1, .action = N64C_ACT_CLEFT, .slot = 2,
-                                           .bind = {N64C_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_TOUCHPAD}}, error) == N64C_ASK_APPLIED &&
+    check(native_request((ControlEdit){.kind = CONTROL_BIND, .player = 1, .action = N64C_ACT_CLEFT, .slot = 2,
+                                           .bind = {N64C_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_TOUCHPAD}}, error) == ASK_APPLIED &&
               n64c_binds_pad_find(&window_binds, "pad:bb:1")->map.slot[N64C_ACT_CLEFT][0].code == SDL_GAMEPAD_BUTTON_TOUCHPAD &&
               n64c_binds_pad_find(&window_binds, "pad:bb:1")->map.slot[N64C_ACT_Z][1].kind == N64C_BIND_NONE,
           "rebinding a held pad button inside one pad scheme auto-clears the old slot");
     N64cBinds after_edit = window_binds;
     check(writes == staged_writes, "refused and accepted edits alike leave the disk alone while the page is open");
     In_NativeBindingMenuView(false);
-    n64c_native_menu_take(NULL);
+    native_menu_take(NULL);
     check(writes == staged_writes + 1 && !host.staging && !host.unsaved,
           "Go Back writes the staged edits to disk once");
-    n64c_native_menu_take(NULL);
+    native_menu_take(NULL);
     check(writes == staged_writes + 1, "nothing is written again after the page closed");
     Com_Shutdown(&common);
     check(Com_Init(&common, "user", "user") && In_BindingsInit(&host, &common, &live) &&
@@ -654,12 +654,12 @@ int main(void)
     In_NativeBindingMenuView(true);
     N64cPadMap position;
     n64c_binds_pad_defaults(&position);
-    check(native_request((N64cControlEdit){.kind = N64C_CONTROL_RESET, .player = 0}, error) == N64C_ASK_APPLIED, "reset of the first player is saved");
+    check(native_request((ControlEdit){.kind = CONTROL_RESET, .player = 0}, error) == ASK_APPLIED, "reset of the first player is saved");
     const N64cPadScheme *reset_a = n64c_binds_pad_find(&window_binds, "pad:aa:1");
     check(reset_a && !memcmp(&reset_a->map, &position, sizeof position) && n64c_binds_pad_find(&window_binds, "pad:bb:1"),
           "reset of the first player makes its pad's scheme the position defaults and leaves the other pad");
     In_NativeBindingMenuView(false);
-    n64c_native_menu_take(NULL);
+    native_menu_take(NULL);
     N64cControlSettings kept;
     NativeControls_Get(&kept);
     N64cStoredPad *stored = N64cControls_FindPad(&kept, "pad:aa:1");
@@ -667,64 +667,64 @@ int main(void)
 
     /* Scheme-targeted edits (GAME BINDINGS page): conflicts stay inside the focused scheme and reset touches only it. */
     In_NativeBindingMenuView(true);
-    N64cControlEdit kbm_edit = {.kind = N64C_CONTROL_BIND, .player = 0, .action = N64C_ACT_A, .slot = 1,
+    ControlEdit kbm_edit = {.kind = CONTROL_BIND, .player = 0, .action = N64C_ACT_A, .slot = 1,
                                 .bind = {N64C_BIND_KEY, 0, SDL_SCANCODE_Y}, .scheme = "kbm"};
-    check(native_request(kbm_edit, error) == N64C_ASK_APPLIED &&
+    check(native_request(kbm_edit, error) == ASK_APPLIED &&
               window_binds.player[0].slot[N64C_ACT_A][1].code == SDL_SCANCODE_Y,
           "scheme edit updates keyboard and mouse");
-    N64cControlEdit kbm_dup = {.kind = N64C_CONTROL_BIND, .player = 0, .action = N64C_ACT_B, .slot = 1,
+    ControlEdit kbm_dup = {.kind = CONTROL_BIND, .player = 0, .action = N64C_ACT_B, .slot = 1,
                                .bind = {N64C_BIND_KEY, 0, SDL_SCANCODE_Y}, .scheme = "kbm"};
-    check(native_request(kbm_dup, error) == N64C_ASK_APPLIED &&
+    check(native_request(kbm_dup, error) == ASK_APPLIED &&
               window_binds.player[0].slot[N64C_ACT_B][1].code == SDL_SCANCODE_Y &&
               window_binds.player[0].slot[N64C_ACT_A][1].kind == N64C_BIND_NONE,
           "conflict inside keyboard and mouse scheme auto-clears the prior action");
-    N64cControlEdit kbm_wrong = {.kind = N64C_CONTROL_BIND, .player = 0, .action = N64C_ACT_A, .slot = 2,
+    ControlEdit kbm_wrong = {.kind = CONTROL_BIND, .player = 0, .action = N64C_ACT_A, .slot = 2,
                                  .bind = home, .scheme = "kbm"};
     check(native_request(kbm_wrong, error) == N64C_ASK_REFUSED, "gamepad slot is refused on kbm scheme");
-    N64cControlEdit pad_back_edit = {.kind = N64C_CONTROL_BIND, .player = 0, .action = N64C_ACT_B, .slot = 3,
+    ControlEdit pad_back_edit = {.kind = CONTROL_BIND, .player = 0, .action = N64C_ACT_B, .slot = 3,
                                      .bind = {N64C_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_BACK}, .scheme = "pad:aa:1"};
-    check(native_request(pad_back_edit, error) == N64C_ASK_APPLIED,
+    check(native_request(pad_back_edit, error) == ASK_APPLIED,
           "SDL_GAMEPAD_BUTTON_BACK binds and serializes cleanly without invalid pad control");
-    N64cControlEdit pad_a_edit = {.kind = N64C_CONTROL_BIND, .player = 0, .action = N64C_ACT_Z, .slot = 3,
+    ControlEdit pad_a_edit = {.kind = CONTROL_BIND, .player = 0, .action = N64C_ACT_Z, .slot = 3,
                                   .bind = home, .scheme = "pad:aa:1"};
-    N64cControlEdit pad_b_edit = {.kind = N64C_CONTROL_BIND, .player = 1, .action = N64C_ACT_CDOWN, .slot = 3,
+    ControlEdit pad_b_edit = {.kind = CONTROL_BIND, .player = 1, .action = N64C_ACT_CDOWN, .slot = 3,
                                   .bind = home, .scheme = "pad:bb:1"};
-    N64cControlEdit pad_off_edit = {.kind = N64C_CONTROL_BIND, .player = 0, .action = N64C_ACT_CLEFT, .slot = 3,
+    ControlEdit pad_off_edit = {.kind = CONTROL_BIND, .player = 0, .action = N64C_ACT_CLEFT, .slot = 3,
                                     .bind = home, .scheme = "pad:cc:1"};
-    check(native_request(pad_a_edit, error) == N64C_ASK_APPLIED &&
-              native_request(pad_b_edit, error) == N64C_ASK_APPLIED &&
-              native_request(pad_off_edit, error) == N64C_ASK_APPLIED,
+    check(native_request(pad_a_edit, error) == ASK_APPLIED &&
+              native_request(pad_b_edit, error) == ASK_APPLIED &&
+              native_request(pad_off_edit, error) == ASK_APPLIED,
           "separate pad schemes including an unplugged pad accept the same button without cross scheme conflict");
-    N64cControlEdit pad_a_dup = {.kind = N64C_CONTROL_BIND, .player = 0, .action = N64C_ACT_B, .slot = 3,
+    ControlEdit pad_a_dup = {.kind = CONTROL_BIND, .player = 0, .action = N64C_ACT_B, .slot = 3,
                                  .bind = home, .scheme = "pad:aa:1"};
     const N64cPadScheme *pad_a_after_dup;
-    check(native_request(pad_a_dup, error) == N64C_ASK_APPLIED &&
+    check(native_request(pad_a_dup, error) == ASK_APPLIED &&
               (pad_a_after_dup = n64c_binds_pad_find(&window_binds, "pad:aa:1")) != NULL &&
               pad_a_after_dup->map.slot[N64C_ACT_B][1].code == SDL_GAMEPAD_BUTTON_MISC1 &&
               pad_a_after_dup->map.slot[N64C_ACT_Z][1].kind == N64C_BIND_NONE,
           "duplicate button inside one pad scheme auto-clears the prior action");
-    N64cControlEdit pad_wrong = {.kind = N64C_CONTROL_BIND, .player = 0, .action = N64C_ACT_A, .slot = 0,
+    ControlEdit pad_wrong = {.kind = CONTROL_BIND, .player = 0, .action = N64C_ACT_A, .slot = 0,
                                  .bind = {N64C_BIND_KEY, 0, SDL_SCANCODE_Y}, .scheme = "pad:aa:1"};
     check(native_request(pad_wrong, error) == N64C_ASK_REFUSED, "keyboard slot is refused on pad scheme");
-    N64cControlEdit pad_a_reset = {.kind = N64C_CONTROL_RESET, .scheme = "pad:aa:1"};
-    check(native_request(pad_a_reset, error) == N64C_ASK_APPLIED, "focused pad reset applies");
+    ControlEdit pad_a_reset = {.kind = CONTROL_RESET, .scheme = "pad:aa:1"};
+    check(native_request(pad_a_reset, error) == ASK_APPLIED, "focused pad reset applies");
     const N64cPadScheme *after_pad_reset_a = n64c_binds_pad_find(&window_binds, "pad:aa:1");
     const N64cPadScheme *after_pad_reset_b = n64c_binds_pad_find(&window_binds, "pad:bb:1");
     check(after_pad_reset_a && !memcmp(&after_pad_reset_a->map, &position, sizeof position) &&
               after_pad_reset_b && after_pad_reset_b->map.slot[N64C_ACT_CDOWN][1].code == SDL_GAMEPAD_BUTTON_MISC1 &&
               window_binds.player[0].slot[N64C_ACT_B][1].code == SDL_SCANCODE_Y,
           "resetting pad A restores pad A only and leaves pad B and kbm untouched");
-    N64cControlEdit kbm_reset = {.kind = N64C_CONTROL_RESET, .scheme = "kbm"};
-    check(native_request(kbm_reset, error) == N64C_ASK_APPLIED, "focused kbm reset applies");
+    ControlEdit kbm_reset = {.kind = CONTROL_RESET, .scheme = "kbm"};
+    check(native_request(kbm_reset, error) == ASK_APPLIED, "focused kbm reset applies");
     after_pad_reset_b = n64c_binds_pad_find(&window_binds, "pad:bb:1");
     check(window_binds.player[0].slot[N64C_ACT_B][1].kind == N64C_BIND_NONE &&
               after_pad_reset_b && after_pad_reset_b->map.slot[N64C_ACT_CDOWN][1].code == SDL_GAMEPAD_BUTTON_MISC1,
           "resetting kbm restores kbm only and leaves pad schemes untouched");
 
     /* LOOK is a binding of its own: editing it changes the look slot and never reaches into the C button slots. */
-    N64cControlEdit look_edit = {.kind = N64C_CONTROL_BIND, .player = 0, .action = N64C_ACT_LOOK_UP, .slot = 3,
+    ControlEdit look_edit = {.kind = CONTROL_BIND, .player = 0, .action = N64C_ACT_LOOK_UP, .slot = 3,
                                  .bind = home, .scheme = "pad:aa:1"};
-    check(native_request(look_edit, error) == N64C_ASK_APPLIED, "a LOOK edit applies");
+    check(native_request(look_edit, error) == ASK_APPLIED, "a LOOK edit applies");
     const N64cPadScheme *looked = n64c_binds_pad_find(&window_binds, "pad:aa:1");
     check(looked && n64c_bind_equal(&looked->map.slot[N64C_ACT_LOOK_UP][1], &home) &&
               looked->map.slot[N64C_ACT_LOOK_UP][0].kind == N64C_BIND_PAD_AXIS &&
@@ -753,7 +753,7 @@ int main(void)
           "a dead zone the archive refuses is named");
     free(tuned);
     In_NativeBindingMenuView(false);
-    n64c_native_menu_take(NULL);
+    native_menu_take(NULL);
 
     /* A file with an edited gamepad template of an older build: a pad with no scheme of its own plays it. */
     N64cBinds old;
@@ -846,11 +846,11 @@ bool n64c_input_binds_commit(char *error, size_t capacity) {
 }
 void n64c_bind_label(const N64cBind *bind, char *out, size_t capacity) { (void)bind; (void)out; (void)capacity; }
 int n64c_look_current_scheme(int player) { (void)player; return 2; }
-unsigned n64c_menu_take(N64cOptions *now) { (void)now; return 0; }
-N64cMenuPresentation n64c_menu_presentation(void) { return (N64cMenuPresentation){0}; }
-unsigned n64c_menu_current(void) { return 0; }
-int n64c_menu_match_running(void) { return 0; }
-bool n64c_console_is_open(void) { return false; }
+unsigned menu_take(MwuiOptions *now) { (void)now; return 0; }
+MenuPresentation menu_presentation(void) { return (MenuPresentation){0}; }
+unsigned menu_current(void) { return 0; }
+int menu_match_running(void) { return 0; }
+bool mwui_console_is_open(void) { return false; }
 bool n64c_input_assign_bind(void *context, N64cInputAssignLoadFn load, N64cInputAssignRequestFn request) {
     (void)context; (void)load; (void)request; return true;
 }
@@ -917,27 +917,27 @@ bool NativeSettings_Dirty(Com_Context *common) { (void)common; return false; }
 bool NativeSettings_Restore(Com_Context *common) { (void)common; return false; }
 bool NativeSettings_Commit(Com_Context *common) { (void)common; return true; }
 void NativeSettings_Discard(Com_Context *common) { (void)common; }
-bool n64c_options_reload(void) { return true; }
-size_t n64c_language_count(void) { return 0; }
-const char *n64c_language_code(int index) { (void)index; return NULL; }
-int n64c_language_index(const char *code) { (void)code; return 0; }
-size_t n64c_base_version_count(void) { return 0; }
-const char *n64c_base_version_id(int index) { (void)index; return NULL; }
-int n64c_base_version_index(const char *id) { (void)id; return 0; }
-int n64c_advanced_video_clamp(N64cAdvancedVideoField field, long value) {
+bool options_reload(void) { return true; }
+size_t language_count(void) { return 0; }
+const char *language_code(int index) { (void)index; return NULL; }
+int language_index(const char *code) { (void)code; return 0; }
+size_t base_version_count(void) { return 0; }
+const char *base_version_id(int index) { (void)index; return NULL; }
+int base_version_index(const char *id) { (void)id; return 0; }
+int advanced_video_clamp(AdvancedVideoField field, long value) {
     (void)field; return (int)value;
 }
-int n64c_advanced_video_parse(N64cAdvancedVideoField field, const char *text) {
+int advanced_video_parse(AdvancedVideoField field, const char *text) {
     (void)field; return text ? (int)strtol(text, NULL, 10) : 0;
 }
-bool n64c_advanced_video_validate(const N64cAdvancedVideoSettings *requested, char *error, size_t capacity) {
+bool n64c_advanced_video_validate(const AdvancedVideoSettings *requested, char *error, size_t capacity) {
     (void)requested; (void)error; (void)capacity; return true;
 }
-void n64c_advanced_video_commit(const N64cAdvancedVideoSettings *settings) { (void)settings; }
-void n64c_player_fov_commit(const int fov[N64C_PLAYER_SLOTS]) { (void)fov; }
+void n64c_advanced_video_commit(const AdvancedVideoSettings *settings) { (void)settings; }
+void n64c_player_fov_commit(const int fov[MWUI_PLAYER_SLOTS]) { (void)fov; }
 void n64c_brightness_commit(int brightness) { (void)brightness; }
 void n64c_ui_filter_set(int mode) { (void)mode; }
-bool n64c_output_apply(const N64cOutputSettings *requested, N64cOutputSettings *effective,
+bool n64c_output_apply(const OutputSettings *requested, OutputSettings *effective,
                        char *error, size_t capacity) {
     (void)error; (void)capacity; *effective = *requested; return true;
 }
@@ -945,8 +945,8 @@ void n64c_boot_frame_output(const char *renderer, const char *adapter) { (void)r
 void n64c_boot_frame_audio(const char *device, const char *channels, const char *spatial) {
     (void)device; (void)channels; (void)spatial;
 }
-void n64c_control_scheme_set(int scheme) { (void)scheme; }
-void n64c_settings_video_caps(unsigned available) { (void)available; }
+void control_scheme_set(int scheme) { (void)scheme; }
+void settings_video_caps(unsigned available) { (void)available; }
 bool SDL_GetEventFilter(SDL_EventFilter *filter, void **context) {
     *filter = NULL; *context = NULL; return false;
 }
@@ -1058,14 +1058,14 @@ void SDL_RemoveEventWatch(SDL_EventFilter filter, void *context) {
     (void)context;
     --watches;
 }
-bool n64c_settings_bind(void *context, N64cSettingsLoadFn load,
-                       N64cSettingsRequestFn request, N64cSettingsObserveFn observe) {
+bool settings_bind(void *context, SettingsLoadFn load,
+                       SettingsRequestFn request, SettingsObserveFn observe) {
     check(context && load && request && observe, "settings callbacks present");
     return true;
 }
-void n64c_settings_unbind(void) {}
+void settings_unbind(void) {}
 /* The update check has its own tests (tests/update); the entry only registers and starts it. */
-void n64c_notice_set(const char *line) { (void)line; }
+void notice_set(const char *line) { (void)line; }
 bool Update_Register(Com_Cvars *vars) { return Com_CvarRegister(vars, UPDATE_ENABLE_CVAR, "0", COM_CVAR_ARCHIVE) != NULL; }
 bool Update_Start(const Com_Cvars *vars, const char *local, UpdateFetchFn fetch, void *fetch_context,
                   UpdateNoticeFn notice, void *notice_context) {
@@ -1077,15 +1077,15 @@ bool Update_Start(const Com_Cvars *vars, const char *local, UpdateFetchFn fetch,
     (void)notice_context;
     return false;
 }
-bool n64c_display_apply(const N64cDisplaySettings *requested, N64cDisplaySettings *effective,
+bool n64c_display_apply(const DisplaySettings *requested, DisplaySettings *effective,
                         char *error, size_t capacity) {
     (void)error;
     (void)capacity;
     *effective = *requested;
     return true;
 }
-bool n64c_presentation_apply(const N64cPresentationSettings *requested,
-                             N64cPresentationSettings *effective, char *error, size_t capacity) {
+bool n64c_presentation_apply(const PresentationSettings *requested,
+                             PresentationSettings *effective, char *error, size_t capacity) {
     (void)error;
     (void)capacity;
     *effective = *requested;
@@ -1157,7 +1157,7 @@ static void display_archive_round_trip(void) {
     for (int restarting = 0; restarting < 2; ++restarting) {
         Com_Context common;
         EntrySettings settings = {0};
-        N64cOptions options, effective;
+        MwuiOptions options, effective;
         char error[COM_COMMAND_TEXT];
         check(Com_Init(&common, "user", "user") &&
               CL_ResolutionInit(&settings.resolution, &common, NULL, NULL) &&
@@ -1167,24 +1167,24 @@ static void display_archive_round_trip(void) {
         Com_CommandExecute(&common.commands, COM_COMMAND_QUEUE);
         check(load_settings(&settings, &options), "the entry loads the display archive");
         if (restarting) {
-            check(options.display.aspect_ratio == N64C_ASPECT_4_3 && options.presentation.unlock == 1 &&
-                  options.presentation.cap_policy == N64C_CAP_FIXED && options.presentation.cap_hz == 120 &&
+            check(options.display.aspect_ratio == ASPECT_4_3 && options.presentation.unlock == 1 &&
+                  options.presentation.cap_policy == CAP_FIXED && options.presentation.cap_hz == 120 &&
                   options.presentation.vsync == 1, "fresh entry restores aspect ratio, cap and vsync");
         } else {
-            check(options.display.aspect_ratio == N64C_ASPECT_AUTO && !Com_CvarSet(&common.cvars, CL_ASPECT_RATIO, "5"),
+            check(options.display.aspect_ratio == ASPECT_AUTO && !Com_CvarSet(&common.cvars, CL_ASPECT_RATIO, "5"),
                   "aspect ratio defaults to AUTO and accepts only 0..4");
             observe_settings(&settings, &options);
-            options.display.aspect_ratio = N64C_ASPECT_4_3;
-            options.presentation = (N64cPresentationSettings){.unlock = 1, .vsync = 1,
-                .cap_policy = N64C_CAP_FIXED, .cap_hz = 120};
+            options.display.aspect_ratio = ASPECT_4_3;
+            options.presentation = (PresentationSettings){.unlock = 1, .vsync = 1,
+                .cap_policy = CAP_FIXED, .cap_hz = 120};
             fail_write = true;
             check(!request_settings(&settings, &options, &effective, error, sizeof error) &&
-                  settings.effective.display.aspect_ratio == N64C_ASPECT_AUTO &&
+                  settings.effective.display.aspect_ratio == ASPECT_AUTO &&
                   !strcmp(Com_CvarFind(&common.cvars, CL_ASPECT_RATIO)->value, "0"),
                   "failed archive restores aspect ratio and its cvar");
             fail_write = false;
             check(request_settings(&settings, &options, &effective, error, sizeof error) &&
-                  effective.display.aspect_ratio == N64C_ASPECT_4_3 && strstr(disk, "seta r_aspectRatio \"1\""),
+                  effective.display.aspect_ratio == ASPECT_4_3 && strstr(disk, "seta r_aspectRatio \"1\""),
                   "bound host saves effective aspect ratio 4:3 to monkeywars.cfg");
         }
         Com_Shutdown(&common);

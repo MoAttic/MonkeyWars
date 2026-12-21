@@ -85,7 +85,7 @@ u32 n64c_guest_word(const void *host)
         fail("a guest word for a record that is not a controller profile");
     return GUEST_BASE + (u32)(at - g_controllerProfiles);
 }
-void *n64c_guest_pointer(u32 word)
+void *guest_pointer(u32 word)
 {
     if (word < GUEST_BASE || word - GUEST_BASE >= sizeof g_controllerProfiles) return 0;
     return g_controllerProfiles + (word - GUEST_BASE);

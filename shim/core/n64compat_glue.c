@@ -51,7 +51,7 @@ void osSpTaskStartGo(OSTask *t)
 #if __SIZEOF_POINTER__ > 4
     const int guest = t && !n64c_record_is_host(t); /* the layout the task was tagged with (n64c_host_record) */
     const u32 type = guest ? ((const N64cGuestTask *)t)->type : t->type;
-    u64 *out_buf = guest ? (u64 *)n64c_guest_pointer(((const N64cGuestTask *)t)->output_buff) : t->output_buff;
+    u64 *out_buf = guest ? (u64 *)guest_pointer(((const N64cGuestTask *)t)->output_buff) : t->output_buff;
 #else
     const u32 type = t->type;
     u64 *out_buf = t->output_buff;

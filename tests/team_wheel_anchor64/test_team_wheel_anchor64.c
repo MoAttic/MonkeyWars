@@ -30,7 +30,7 @@ N64cGuestPtr g_displayListCursor;
 static unsigned char arena[sizeof list];
 
 #define LIST_BASE 0x80100000u
-void *n64c_guest_pointer(unsigned int word) { return word ? (void *)((char *)list + (word - LIST_BASE)) : NULL; }
+void *guest_pointer(unsigned int word) { return word ? (void *)((char *)list + (word - LIST_BASE)) : NULL; }
 unsigned int n64c_guest_word(const void *host) { return host ? LIST_BASE + (unsigned)((const char *)host - (const char *)list) : 0u; }
 
 void n64c_native_hud_begin(int side, const void *root, const void *cursor, int views) {
@@ -44,7 +44,7 @@ void n64c_native_hud_end(const void *cursor) {
 }
 /* No native reader runs here, so the span macros write no tags beside the model's spans. */
 _Bool n64c_native_spans_wanted(void) { return 0; }
-int n64c_native_span_panel_skipped(void) { return 0; }
+int native_span_panel_skipped(void) { return 0; }
 
 void Onscrn_SetupSpriteMode(s32 color) { (void)color; sprite_mode_anchor_seen = anchor; }
 void Cteamselect_DrawTeamWheel(s32 menu, s32 unused1, s32 player) {

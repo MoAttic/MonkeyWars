@@ -9,8 +9,8 @@ extern struct Shared_Game g_gameSettings;
 #define g_gameSettings STORAGE_VIEW(g_gameSettings, s32)
 extern unsigned char g_menuOptionAvailabilityFlags[];
 #define g_menuOptionAvailabilityFlags STORAGE_VIEW(g_menuOptionAvailabilityFlags, s32)
-extern int n64c_enable_all_cheats(void);
-#define MENU_OPTION_AVAILABILITY_FLAGS (n64c_enable_all_cheats() ? -1 : g_menuOptionAvailabilityFlags)
+extern int mwui_enable_all_cheats(void);
+#define MENU_OPTION_AVAILABILITY_FLAGS (mwui_enable_all_cheats() ? -1 : g_menuOptionAvailabilityFlags)
 
 /* Updates the option item's flag bit and selects its associated text pointer. */
 s32 Option_UpdateOptionBit0Item(TextBoundsText *optionItem) {

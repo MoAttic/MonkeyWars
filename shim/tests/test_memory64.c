@@ -95,7 +95,7 @@ static void closed(void)
     CHECK(n64c_memory_ram_size()==0 && n64c_memory_ram(0,1)==NULL && n64c_memory_ram(0,0)==NULL);
     CHECK(n64c_guest_to_host(0x80000000u,0)==NULL && n64c_guest_to_host(0xA0000000u,4)==NULL);
     CHECK(!n64c_host_to_guest(&local,0,&guest) && guest==0x1234u);
-    CHECK(n64c_guest_pointer(0x80000100u)==NULL && n64c_guest_word(&local)==0);
+    CHECK(guest_pointer(0x80000100u)==NULL && n64c_guest_word(&local)==0);
     CHECK(n64c_memory_physical(&local)==N64C_PHYSICAL_NONE);
 }
 
@@ -147,7 +147,7 @@ static void arena(u32 bytes)
         CHECK(n64c_host_to_guest(ram+offset,0,&guest) && guest==0x80000000u+offset);
         CHECK(n64c_guest_to_host(guest,0)==ram+offset);
         CHECK(n64c_guest_to_host(0x20000000u+guest,0)==ram+offset);     /* the KSEG1 alias of the same word */
-        CHECK(n64c_guest_pointer(guest)==ram+offset && n64c_guest_word(ram+offset)==guest);
+        CHECK(guest_pointer(guest)==ram+offset && n64c_guest_word(ram+offset)==guest);
         CHECK(n64c_memory_physical(ram+offset)==offset);
     }
     /* the region of an address: RDRAM up to its last byte, nothing past it, and no window on the arena */
@@ -161,7 +161,7 @@ static void arena(u32 bytes)
     CHECK(n64c_record_is_host(ram+0x200)==0 && n64c_guest_memory_contains(ram+0x200) && !n64c_guest_memory_contains(&local));
     /* a record field is the null word for a host object outside RDRAM, and a word outside RDRAM is the null pointer */
     CHECK(n64c_guest_word(&local)==0 && n64c_guest_word(NULL)==0 && n64c_guest_word(ram+bytes+8u)==0);
-    CHECK(n64c_guest_pointer(0)==NULL && n64c_guest_pointer(0x80000000u+bytes+4u)==NULL && n64c_guest_pointer(0x1000u)==NULL);
+    CHECK(guest_pointer(0)==NULL && guest_pointer(0x80000000u+bytes+4u)==NULL && guest_pointer(0x1000u)==NULL);
     CHECK(n64c_memory_physical(&local)==N64C_PHYSICAL_NONE && n64c_memory_physical(NULL)==0);
     CHECK(n64c_memory_physical(ram+bytes)==N64C_PHYSICAL_NONE);
     n64c_memory_close();
@@ -179,13 +179,13 @@ static void pin_until_full(void)
 {
     u32 tokens[PINS];
     for (unsigned i=0;i<PINS;i++) {
-        tokens[i]=n64c_guest_pin(host_objects+i);
+        tokens[i]=guest_pin(host_objects+i);
         if (!tokens[i] || (i && tokens[i]==tokens[i-1])) _exit(1);
     }
-    if (n64c_guest_pin(host_objects+7)!=tokens[7]) _exit(2);   /* a pinned object keeps its token and takes no slot */
+    if (guest_pin(host_objects+7)!=tokens[7]) _exit(2);   /* a pinned object keeps its token and takes no slot */
     n64c_guest_unpin(tokens[9]);
-    if (n64c_guest_pin(host_objects+PINS+1)==0) _exit(3);      /* the freed slot is reused */
-    (void)n64c_guest_pin(host_objects+PINS+2);                 /* the table is full: this stops */
+    if (guest_pin(host_objects+PINS+1)==0) _exit(3);      /* the freed slot is reused */
+    (void)guest_pin(host_objects+PINS+2);                 /* the table is full: this stops */
     _exit(0);
 }
 static void register_until_full(void)

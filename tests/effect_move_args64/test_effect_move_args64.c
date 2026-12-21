@@ -31,7 +31,7 @@ ActorDefinitionHeader g_defaultEffectDefinition;
 static CVector3 received;
 static int moves;
 
-void *n64c_guest_pointer(unsigned int word) {
+void *guest_pointer(unsigned int word) {
     if (word == 0) return 0;
     if (word == 0xFFFF0000u) return &g_defaultEffectDefinition;
     assert(word >= GUEST_BASE && word - GUEST_BASE < sizeof arena);

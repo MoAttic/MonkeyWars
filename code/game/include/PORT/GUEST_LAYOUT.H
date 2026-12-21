@@ -20,7 +20,7 @@ static inline unsigned int n64c_gp_word(N64cGuestPtr p) { return p.gword; }
 #endif
 #ifndef N64C_GUEST_PTR_DEFINED
 #define N64C_GUEST_PTR_DEFINED
-extern void *n64c_guest_pointer(unsigned int word);
+extern void *guest_pointer(unsigned int word);
 extern unsigned int n64c_guest_word(const void *host);
 extern void (*n64c_callback_resolve(unsigned int token))(void);
 extern unsigned int n64c_callback_token(void (*function)(void));
@@ -33,13 +33,13 @@ extern unsigned int n64c_callback_register(void (*function)(void));
 #define GUEST_TOKEN(type, function) ((type)n64c_callback_token((void (*)(void))(function)))
 #endif
 #define GUEST_PTR_FIELD(...) N64cGuestPtr
-#define GUEST_GET(field, ...) ((__VA_ARGS__)n64c_guest_pointer((field).gword))
+#define GUEST_GET(field, ...) ((__VA_ARGS__)guest_pointer((field).gword))
 #define GUEST_SET(field, val) ((field).gword = GUEST_WORD(unsigned int, (val)))
 #define GUEST_GET_WORD(field) ((field).gword)
 #define GUEST_SET_WORD(field, word) ((field).gword = (unsigned int)(word))
 #define GUEST_GET_CB(field, ...) ((__VA_ARGS__)n64c_callback_resolve((field).gword))
 #define GUEST_SET_CB(field, fn) ((field).gword = n64c_callback_register((void (*)(void))(fn)))
-#define GUEST_LOAD_AT(base, offset, ...) ((__VA_ARGS__)n64c_guest_pointer(*(unsigned int *)((char *)(base) + (offset))))
+#define GUEST_LOAD_AT(base, offset, ...) ((__VA_ARGS__)guest_pointer(*(unsigned int *)((char *)(base) + (offset))))
 #define GUEST_STORE_AT(base, offset, val) (*(unsigned int *)((char *)(base) + (offset)) = GUEST_WORD(unsigned int, (val)))
 #endif
 #else

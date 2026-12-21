@@ -34,7 +34,7 @@ static struct {
     char strings[64];
 } arena;
 
-void *n64c_guest_pointer(unsigned int word)
+void *guest_pointer(unsigned int word)
 {
     if (word < GUEST_BASE || word - GUEST_BASE >= sizeof arena)
         return 0;
@@ -67,7 +67,7 @@ s32 Note_ReadNoteData(s32 slot, s32 noteIndex, s32 destination, s32 length)
     (void)noteIndex;
     if (!note_present)
         return -1;
-    memcpy(n64c_guest_pointer((unsigned int)destination), note_payload, (size_t)length);
+    memcpy(guest_pointer((unsigned int)destination), note_payload, (size_t)length);
     return 0;
 }
 s32 Note_DeleteNote(s32 ch, s32 index)

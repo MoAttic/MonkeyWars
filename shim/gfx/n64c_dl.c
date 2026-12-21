@@ -78,7 +78,7 @@ struct N64cDlTexture {
 enum { PALETTE_VIEWS = 64, PALETTE_BYTES = 512 };
 struct N64cDlPalette {
     N64cDlPalette *next;
-    const N64cMenuGrade *grade;
+    const MenuGrade *grade;
     uint32_t physical, bytes;
     int used;
     _Alignas(8) uint8_t graded[PALETTE_BYTES], source[PALETTE_BYTES];
@@ -471,12 +471,12 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth);
  * graded in copies (the palettes in a bounded pool whose addresses stay put while the guest's bytes do). */
 static uint32_t grade_fill_word(const Ctx *c, uint32_t w1)
 {
-    const N64cMenuGrade *g = c->hooks->grade;
+    const MenuGrade *g = c->hooks->grade;
     if (c->cimg_siz == 3)
-        return n64c_menu_grade_rgba(g, w1);
+        return menu_grade_rgba(g, w1);
     if (c->cimg_siz != 2)
         return w1;
-    return (uint32_t)n64c_menu_grade_5551(g, (uint16_t)(w1 >> 16)) << 16 | n64c_menu_grade_5551(g, (uint16_t)w1);
+    return (uint32_t)menu_grade_5551(g, (uint16_t)(w1 >> 16)) << 16 | menu_grade_5551(g, (uint16_t)w1);
 }
 
 /* Unlit vertex colours only: a lit vertex holds a normal in those bytes. */
@@ -492,7 +492,7 @@ static void grade_vertices(Ctx *c, uintptr_t *cmd, uint32_t w0)
     }
     memcpy(copy, (const void *)cmd[1], (size_t)count * 16);
     for (uint32_t v = 0; v < count; v++)
-        n64c_menu_grade_rgb(c->hooks->grade, copy + v * 16 + 12);
+        menu_grade_rgb(c->hooks->grade, copy + v * 16 + 12);
     cmd[1] = (uintptr_t)copy;
 }
 
@@ -536,7 +536,7 @@ static void grade_palette(Ctx *c, uint32_t w1)
         }
         for (uint32_t e = 0; e < bytes; e += 2) {
             /* Palette entries sit in cartridge order in memory: high byte first. */
-            const uint16_t texel = n64c_menu_grade_5551(c->hooks->grade, (uint16_t)(source[e] << 8 | source[e + 1]));
+            const uint16_t texel = menu_grade_5551(c->hooks->grade, (uint16_t)(source[e] << 8 | source[e + 1]));
             graded[e] = (uint8_t)(texel >> 8);
             graded[e + 1] = (uint8_t)texel;
         }
@@ -554,7 +554,7 @@ static void grade_command(Ctx *c, uintptr_t *cmd, uint32_t w0, uint32_t w1)
     switch (w0 >> 24) {
     case OP_SETPRIMCOLOR:
     case OP_SETENVCOLOR:
-        cmd[1] = (uintptr_t)n64c_menu_grade_rgba(c->hooks->grade, w1);
+        cmd[1] = (uintptr_t)menu_grade_rgba(c->hooks->grade, w1);
         break;
     case OP_SETFILLCOLOR: /* a fill of the depth image holds depths, not colours */
         if (!c->cimg_depth)

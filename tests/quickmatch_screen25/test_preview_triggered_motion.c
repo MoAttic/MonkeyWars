@@ -16,7 +16,7 @@ f32 k_triggeredInitialMotionScale = 1.0f;
 static _Alignas(16) unsigned char actor[0x1000];
 static _Alignas(16) unsigned char resource[0x400];
 
-void *n64c_guest_pointer(unsigned int word)
+void *guest_pointer(unsigned int word)
 {
     (void)word;
     return resource;

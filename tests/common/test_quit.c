@@ -71,7 +71,7 @@ int n64c_host_process_start(int argc, char **argv) {
     (void)argv;
     return -1;
 }
-void n64c_control_scheme_set(int scheme) { (void)scheme; }
+void control_scheme_set(int scheme) { (void)scheme; }
 
 /* Real commands, cvars and filesystem; only platform I/O and logging are mocked. */
 static Com_Context common;

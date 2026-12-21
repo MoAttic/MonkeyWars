@@ -7,12 +7,12 @@
 #include "n64c_input_edition.h"
 #include "n64c_press_latch.h"
 #include "n64c_input_rig.h"
-#include "ui/n64c_prompt.h"
+#include "ui/prompt.h"
 #include "../debug/n64c_tas.h"
-#include "ui/n64c_cursor.h"
-#include "ui/n64c_menu.h"
-#include "ui/n64c_menu_pointer.h"
-#include "ui/n64c_name_entry.h"
+#include "ui/cursor.h"
+#include "ui/menu.h"
+#include "ui/menu_pointer.h"
+#include "ui/name_entry.h"
 #include <limits.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -68,13 +68,13 @@ static const char *gamepad_type_label(SDL_GamepadType type)
     default: return "Gamepad";
     }
 }
-static const char *input_family_label(N64cInputFamily family)
+static const char *input_family_label(InputFamily family)
 {
     switch (family) {
-    case N64C_INPUT_FAMILY_KBM: return "KBM";
-    case N64C_INPUT_FAMILY_XBOX: return "Xbox";
-    case N64C_INPUT_FAMILY_PS4: return "PlayStation";
-    case N64C_INPUT_FAMILY_SWITCH: return "Nintendo";
+    case INPUT_FAMILY_KBM: return "KBM";
+    case INPUT_FAMILY_XBOX: return "Xbox";
+    case INPUT_FAMILY_PS4: return "PlayStation";
+    case INPUT_FAMILY_SWITCH: return "Nintendo";
     default: return "N64";
     }
 }
@@ -321,7 +321,7 @@ void n64c_input_assign_unbind(void)
 static void report_kbm_present(void)
 {
     const bool present = keyboard_seen || mouse_seen ||
-                         (!n64c_menu_is_mobile() && (SDL_HasKeyboard() || SDL_HasMouse()));
+                         (!menu_is_mobile() && (SDL_HasKeyboard() || SDL_HasMouse()));
     n64c_assign_set_kbm_present(&n64c_in.assign, present);
 }
 /* The stored choices are in force for the devices that connect after this. */
@@ -412,17 +412,17 @@ const char *n64c_input_pad_name(int port)
 static int sdl_gamepad_type_to_n64c(SDL_GamepadType type)
 {
     switch (type) {
-    case SDL_GAMEPAD_TYPE_STANDARD: return N64C_GPAD_TYPE_STANDARD;
-    case SDL_GAMEPAD_TYPE_XBOX360: return N64C_GPAD_TYPE_XBOX360;
-    case SDL_GAMEPAD_TYPE_XBOXONE: return N64C_GPAD_TYPE_XBOXONE;
-    case SDL_GAMEPAD_TYPE_PS3: return N64C_GPAD_TYPE_PS3;
-    case SDL_GAMEPAD_TYPE_PS4: return N64C_GPAD_TYPE_PS4;
-    case SDL_GAMEPAD_TYPE_PS5: return N64C_GPAD_TYPE_PS5;
-    case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO: return N64C_GPAD_TYPE_NINTENDO_SWITCH_PRO;
-    case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT: return N64C_GPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT;
-    case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT: return N64C_GPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT;
-    case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR: return N64C_GPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR;
-    default: return N64C_GPAD_TYPE_UNKNOWN;
+    case SDL_GAMEPAD_TYPE_STANDARD: return GPAD_TYPE_STANDARD;
+    case SDL_GAMEPAD_TYPE_XBOX360: return GPAD_TYPE_XBOX360;
+    case SDL_GAMEPAD_TYPE_XBOXONE: return GPAD_TYPE_XBOXONE;
+    case SDL_GAMEPAD_TYPE_PS3: return GPAD_TYPE_PS3;
+    case SDL_GAMEPAD_TYPE_PS4: return GPAD_TYPE_PS4;
+    case SDL_GAMEPAD_TYPE_PS5: return GPAD_TYPE_PS5;
+    case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO: return GPAD_TYPE_NINTENDO_SWITCH_PRO;
+    case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT: return GPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT;
+    case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT: return GPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT;
+    case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR: return GPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR;
+    default: return GPAD_TYPE_UNKNOWN;
     }
 }
 /* The port stops reading its pad. The pad itself stays open as a device of the table. */
@@ -444,7 +444,7 @@ static void drop_pad(int port)
     rumble_last_ns[port] = 0;
     pthread_mutex_unlock(&haptic_mutex);
     n64c_in.pads[port] = NULL;
-    n64c_input_set_player_family(port, N64C_INPUT_FAMILY_N64);
+    input_set_player_family(port, INPUT_FAMILY_N64);
 }
 /* Each port reads the pad the table says plays it. A port whose pad changed starts clean. */
 static void bind_ports(void)
@@ -453,9 +453,9 @@ static void bind_ports(void)
     for (int port = 0; port < N64C_PLAYERS; ++port) {
         const int device = n64c_assign_pad_for_port(&n64c_in.assign, port);
         SDL_Gamepad *wanted = device >= 0 ? n64c_in.pad_devices[device].pad : NULL;
-        const N64cInputFamily fam = (device >= 0 && wanted) ? n64c_in.pad_devices[device].family
-                                  : (kbm_port == port)      ? N64C_INPUT_FAMILY_KBM
-                                                            : N64C_INPUT_FAMILY_N64;
+        const InputFamily fam = (device >= 0 && wanted) ? n64c_in.pad_devices[device].family
+                                  : (kbm_port == port)      ? INPUT_FAMILY_KBM
+                                                            : INPUT_FAMILY_N64;
         if (n64c_in.pads[port] != wanted) {
             if (n64c_in.pads[port]) {
                 drop_pad(port);
@@ -474,7 +474,7 @@ static void bind_ports(void)
                 pthread_mutex_unlock(&haptic_mutex);
             }
         }
-        n64c_input_set_player_family(port, fam);
+        input_set_player_family(port, fam);
     }
 }
 /* Keep each port's gamepad slots. Only the keyboard owner's table gets keyboard and mouse slots. */
@@ -549,7 +549,7 @@ static void open_pad(SDL_JoystickID instance)
     PadDevice *d = &n64c_in.pad_devices[device];
     *d = (PadDevice){.instance = instance, .pad = pad, .shown_owner = -1};
     d->nintendo_confirm = SDL_GetGamepadButtonLabel(pad, SDL_GAMEPAD_BUTTON_EAST) == SDL_GAMEPAD_BUTTON_LABEL_A;
-    d->family = n64c_input_family_detect(sdl_gamepad_type_to_n64c(SDL_GetGamepadType(pad)),
+    d->family = input_family_detect(sdl_gamepad_type_to_n64c(SDL_GetGamepadType(pad)),
                                          SDL_GetGamepadVendor(pad), SDL_GetGamepadProduct(pad),
                                          d->nintendo_confirm ? 1 : 0);
     n64c_input_ed_pad_opened(d, id, n64c_in.assign.dev[device].owner);
@@ -1018,17 +1018,17 @@ int n64c_input_cursor_scale_now(void)
 {
     int width = 0, height = 0;
     if (n64c_in.window) SDL_GetWindowSize(n64c_in.window, &width, &height);
-    return n64c_cursor_scale(height);
+    return cursor_scale(height);
 }
 
 SDL_Cursor *n64c_input_cursor_create(int scale)
 {
-    static unsigned char pixels[N64C_CURSOR_MAX_SCALE * N64C_CURSOR_MAX_SCALE * N64C_CURSOR_COLS * N64C_CURSOR_ROWS * 4];
-    n64c_cursor_render(pixels, scale);
-    SDL_Surface *surface = SDL_CreateSurfaceFrom(n64c_cursor_width(scale), n64c_cursor_height(scale),
-                                                  SDL_PIXELFORMAT_RGBA32, pixels, n64c_cursor_width(scale) * 4);
+    static unsigned char pixels[CURSOR_MAX_SCALE * CURSOR_MAX_SCALE * CURSOR_COLS * CURSOR_ROWS * 4];
+    cursor_render(pixels, scale);
+    SDL_Surface *surface = SDL_CreateSurfaceFrom(cursor_width(scale), cursor_height(scale),
+                                                  SDL_PIXELFORMAT_RGBA32, pixels, cursor_width(scale) * 4);
     if (!surface) return NULL;
-    SDL_Cursor *cursor = SDL_CreateColorCursor(surface, n64c_cursor_hot_x(scale), n64c_cursor_hot_y(scale));
+    SDL_Cursor *cursor = SDL_CreateColorCursor(surface, cursor_hot_x(scale), cursor_hot_y(scale));
     SDL_DestroySurface(surface);
     return cursor;
 }
@@ -1043,7 +1043,7 @@ void n64c_input_menu_cursor(int visible)
 void n64c_input_stop(void)
 {
     keyboard_seen = mouse_seen = false;
-    n64c_menu_pointer_pad_input();
+    menu_pointer_pad_input();
     if (!n64c_in.window) return;
     n64c_cont_set_presence(NULL, NULL);
     n64c_cont_set_input(NULL, NULL);
@@ -1058,7 +1058,7 @@ void n64c_input_stop(void)
     n64c_input_wheel_reset();
     n64c_in.focus_lost = false;
     n64c_input_ed_stop_state();
-    n64c_menu_pointer_clear();
+    menu_pointer_clear();
     for (int p = 0; p < N64C_PLAYERS; ++p) {
         drop_pad(p);
         n64c_input_publish(p, (OSContPad){0}, 0, false);
@@ -1110,7 +1110,7 @@ int n64c_input_start(SDL_Window *window, int headless)
     discover();
     n64c_input_ed_start_after_devices();
     n64c_input_refresh_presence(); /* pads already plugged in at launch are present for the game's first n64c_cont_init */
-    n64c_name_entry_tick(n64c_assign_kbm_port(&n64c_in.assign));
+    name_entry_tick(n64c_assign_kbm_port(&n64c_in.assign));
     n64c_cont_set_presence(port_present, NULL);
     n64c_cont_set_input(read_pad, NULL);
     return 1;
@@ -1206,13 +1206,13 @@ int n64c_input_wheel_steps(float delta)
     return steps >= MAX_MENU_WHEEL_STEPS ? MAX_MENU_WHEEL_STEPS : steps < 1 ? 1 : (int)steps;
 }
 
-int n64c_input_send_menu_pointer(enum N64cPointerPage page, N64cMenuPointer pointer, unsigned epoch,
+int n64c_input_send_menu_pointer(enum PointerPage page, MenuPointer pointer, unsigned epoch,
                                  int width, int height, int steps)
 {
-    pointer = n64c_menu_pointer_map(page, pointer, width, height);
+    pointer = menu_pointer_map(page, pointer, width, height);
     int handled = 0;
     for (int step = 0; step < steps; ++step) {
-        if (page == N64C_POINTER_GAME) handled |= n64c_menu_pointer_submit(pointer, epoch);
+        if (page == POINTER_GAME) handled |= menu_pointer_submit(pointer, epoch);
         else {
             n64c_input_ed_send_page_pointer(page, pointer);
             handled = 1;
@@ -1239,7 +1239,7 @@ void n64c_input_menu_pad_input(const SDL_Event *event)
         {
             const int device = n64c_input_device_of_instance(event->gaxis.which);
             if (device > 0 && (unsigned)event->gaxis.axis < SDL_GAMEPAD_AXIS_COUNT &&
-                n64c_menu_pointer_pad_axis(&n64c_in.pad_devices[device].axis_push[event->gaxis.axis], event->gaxis.value,
+                menu_pointer_pad_axis(&n64c_in.pad_devices[device].axis_push[event->gaxis.axis], event->gaxis.value,
                                            n64c_in.binds.button_threshold)) {
                 n64c_input_menu_cursor(0);
                 n64c_input_ed_gesture_cancel();
@@ -1250,7 +1250,7 @@ void n64c_input_menu_pad_input(const SDL_Event *event)
         break;
     }
     if (!pad) return;
-    n64c_menu_pointer_pad_input();
+    menu_pointer_pad_input();
     n64c_input_menu_cursor(0);
     n64c_input_ed_gesture_cancel();
 }
@@ -1272,9 +1272,9 @@ static int name_entry_key_kind(const SDL_Event *event)
     switch (event->key.key) {
     case SDLK_BACKSPACE: return N64C_NAME_KEY_BACKSPACE;
     case SDLK_RETURN:
-    case SDLK_KP_ENTER: return event->key.repeat ? -1 : N64C_NAME_KEY_CONFIRM;
+    case SDLK_KP_ENTER: return event->key.repeat ? -1 : NAME_KEY_CONFIRM;
     case SDLK_ESCAPE: return event->key.repeat ? -1 : N64C_NAME_KEY_CANCEL;
-    default: return name_entry_typed_char(event) ? N64C_NAME_KEY_CHAR : -1;
+    default: return name_entry_typed_char(event) ? NAME_KEY_CHAR : -1;
     }
 }
 
@@ -1283,7 +1283,7 @@ static int name_entry_key_kind(const SDL_Event *event)
  * so the picker works beside the typing. */
 int n64c_input_name_entry_scancode(int code)
 {
-    if (!n64c_name_entry_screen_up()) return 0;
+    if (!name_entry_screen_up()) return 0;
     return (code >= SDL_SCANCODE_A && code <= SDL_SCANCODE_0) || code == SDL_SCANCODE_SPACE ||
            code == SDL_SCANCODE_BACKSPACE || code == SDL_SCANCODE_RETURN || code == SDL_SCANCODE_KP_ENTER ||
            code == SDL_SCANCODE_ESCAPE || code == SDL_SCANCODE_AC_BACK;
@@ -1294,7 +1294,7 @@ int n64c_input_name_entry_offer_key(const SDL_Event *event)
 {
     if (SDL_GetKeyboardFocus() != n64c_in.window || n64c_in.capture.state == 1) return 0;
     const int kind = name_entry_key_kind(event);
-    if (kind < 0 || !n64c_name_entry_offer(kind, kind == N64C_NAME_KEY_CHAR ? (int)event->key.key : 0)) return 0;
+    if (kind < 0 || !name_entry_offer(kind, kind == NAME_KEY_CHAR ? (int)event->key.key : 0)) return 0;
     const SDL_Scancode code = n64c_input_key_scancode(event);
     if ((unsigned)code < SDL_SCANCODE_COUNT) n64c_in.key_pressed[code] = false;
     return 1;
@@ -1387,7 +1387,7 @@ static bool is_real_kbm_event(const SDL_Event *event)
     case SDL_EVENT_KEY_DOWN:
         if (n64c_input_is_system_key(event)) return false;
         /* On a phone or tablet only a typing key proves a physical keyboard (n64c_input_key_is_physical_keyboard). */
-        return !n64c_menu_is_mobile() || n64c_input_key_is_physical_keyboard(event->key.scancode);
+        return !menu_is_mobile() || n64c_input_key_is_physical_keyboard(event->key.scancode);
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
         return event->button.which != SDL_TOUCH_MOUSEID;
     case SDL_EVENT_MOUSE_MOTION:
@@ -1412,7 +1412,7 @@ void n64c_input_note_kbm_event(const SDL_Event *event)
     n64c_input_refresh_presence();
     refresh_standing();
     notify_input_event("Keyboard or mouse detected");
-    n64c_name_entry_tick(n64c_assign_kbm_port(&n64c_in.assign));
+    name_entry_tick(n64c_assign_kbm_port(&n64c_in.assign));
 }
 
 /* The pads, the keyboard and the mouse coming and going, and the last pad pressed. A pad
@@ -1440,7 +1440,7 @@ int n64c_input_event_devices(const SDL_Event *event)
         n64c_input_refresh_presence();
         refresh_standing();
         notify_input_event("Keyboard or mouse changed");
-        n64c_name_entry_tick(n64c_assign_kbm_port(&n64c_in.assign));
+        name_entry_tick(n64c_assign_kbm_port(&n64c_in.assign));
     } else {
         return N64C_EVENT_OPEN;
     }
@@ -1580,7 +1580,7 @@ void n64c_input_devices_tick(void)
     pulse_tick();
     heartbeat_tick();
     refresh_standing();
-    n64c_name_entry_tick(n64c_assign_kbm_port(&n64c_in.assign));
+    name_entry_tick(n64c_assign_kbm_port(&n64c_in.assign));
 }
 
 /* What an update clears when it is done: the presses it took and the motion it counted. */

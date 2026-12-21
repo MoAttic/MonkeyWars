@@ -49,7 +49,7 @@ static void check(int ok, const char *what)
 /* Guest words for the few host blocks the game objects hold through 32 bit pointers. */
 static const void *guest_table[32];
 static unsigned guest_table_count;
-void *n64c_guest_pointer(u32 word)
+void *guest_pointer(u32 word)
 {
     if (word < 0x80010000u || (word & 3u)) return NULL;
     unsigned idx = (word - 0x80010000u) >> 2;

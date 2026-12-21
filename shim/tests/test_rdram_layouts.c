@@ -99,7 +99,7 @@ int main(void) {
         OSMesg got = 0;
         u32 pin;
         stack_q.guard = 0xDEADBEEFu;
-        pin = n64c_guest_pin(&stack_q.q);
+        pin = guest_pin(&stack_q.q);
         assert(pin != 0);
         assert(GUEST_WORD(u32, &stack_q.q) == pin);
         assert(GUEST_PTR(pin, OSMesgQueue *) == &stack_q.q);

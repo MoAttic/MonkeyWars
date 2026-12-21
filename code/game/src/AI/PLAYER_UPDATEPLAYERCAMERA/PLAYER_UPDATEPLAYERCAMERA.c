@@ -13,7 +13,7 @@
 #include "TYPES.H"
 #include "COMMON/KILL_LINE.H"
 #include "PORT/SPLIT_TEXT_SCALE.H"
-extern int n64c_menu_suppress_team_wheels(int clock_paused);
+extern int menu_suppress_team_wheels(int clock_paused);
 #include "COMMON/MATH_HELPERS.H"
 #include "stddef.h"
 #include "COMMON/HOST_LIBC.H"
@@ -80,7 +80,7 @@ extern unsigned char g_actorParticleEffectSystem[];
 #undef g_playerWeaponClassMode
 extern unsigned char g_playerWeaponClassMode[];
 #define g_playerWeaponClassMode STORAGE_VIEW(g_playerWeaponClassMode, s32)
-extern int n64c_use_hd_weapon_models(int player_weapon_class_mode);
+extern int use_hd_weapon_models(int player_weapon_class_mode);
 #if __SIZEOF_POINTER__ > 4
 void TeamSelect_DrawWeaponWheelSprites(void *, void *, void *);
 #else
@@ -162,7 +162,7 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
         if (view->flags == 0) {
             Playerai_DrawAnimatedSprite(player->effect, view);
         }
-        if (!n64c_menu_suppress_team_wheels(g_gameSession.clockPaused)) {
+        if (!menu_suppress_team_wheels(g_gameSession.clockPaused)) {
 #if __SIZEOF_POINTER__ > 4
         TeamSelect_DrawWeaponWheelSprites(player->strokes, view, player);
 #else
@@ -1789,7 +1789,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
   }
   else
   {
-    offset = n64c_use_hd_weapon_models(g_playerWeaponClassMode) ? 0 : 23;
+    offset = use_hd_weapon_models(g_playerWeaponClassMode) ? 0 : 23;
   }
 #if __SIZEOF_POINTER__ > 4
   ((void (*)(void *, void *, s32, s32))Scene_ChangeInstanceModel)(&g_world, &player->views1C.view2E8_37.emitter, ((struct Shared_CharInfo *)GUEST_GET(g_weaponInfoByType[player->views5E8.view62E_17.character], void *))->sound + offset, GUEST_GET(player->views1C.view484_44.voice, struct Shared_Voice *)->bank);

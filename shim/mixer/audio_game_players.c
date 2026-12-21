@@ -10,7 +10,7 @@ extern const AudioPlaybackContextView g_soundElementContext;
 #include "PORT/GUEST_ADDRESS.H"
 #include "assets/asset_handle.h"
 #if __SIZEOF_POINTER__ > 4
-extern void *n64c_guest_pointer(unsigned int word);
+extern void *guest_pointer(unsigned int word);
 #endif
 #include <math.h>
 #include <stdarg.h>
@@ -86,7 +86,7 @@ extern void *Audio_NextDecodedSampleBlock(void);
 static const void *guest_word_ptr(uint32_t word)
 {
 #if __SIZEOF_POINTER__ > 4
-    return n64c_guest_pointer(word);
+    return guest_pointer(word);
 #else
     return (const void *)(uintptr_t)word;
 #endif
@@ -98,7 +98,7 @@ static bool control_offset(const void *ptr, uint32_t *offset)
 {
     uintptr_t address = (uintptr_t)ptr;
 #if __SIZEOF_POINTER__ > 4
-    if (address >> 32 == UINT32_MAX) address = (uintptr_t)n64c_guest_pointer((uint32_t)address);
+    if (address >> 32 == UINT32_MAX) address = (uintptr_t)guest_pointer((uint32_t)address);
 #endif
     if (!tree || address < control || address - control >= extent) return false;
     *offset = (uint32_t)(address - control);
@@ -299,7 +299,7 @@ static void *player_key(void *guest)
 {
 #if __SIZEOF_POINTER__ > 4
     const uintptr_t word = (uintptr_t)guest;
-    if (word <= UINT32_MAX && n64c_asset_handle_is_word((uint32_t)word)) return n64c_guest_pointer((unsigned int)word);
+    if (word <= UINT32_MAX && n64c_asset_handle_is_word((uint32_t)word)) return guest_pointer((unsigned int)word);
 #endif
     return guest;
 }

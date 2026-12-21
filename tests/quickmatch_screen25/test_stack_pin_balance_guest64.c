@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Every stack-local n64c_guest_pin call in GOBJINST_BUILDACTORPOSE.c, GHOT_DISPATCHATTACHMENTEFFECTS_DATA.c,
+/* Every stack-local guest_pin call in GOBJINST_BUILDACTORPOSE.c, GHOT_DISPATCHATTACHMENTEFFECTS_DATA.c,
  * PARTICLE_SPAWNCHILDEFFECT.c, and PLTFMCOL.c must be paired with n64c_guest_unpin on all exit paths so
  * long multi-match sessions never leak slots from the 2048-entry guest pin table. */
 #include <assert.h>
@@ -42,7 +42,7 @@ static unsigned guest_slot_count;
 static void *guest_to_host_answer;
 static int draw_callback_calls;
 
-unsigned int n64c_guest_pin(void *host)
+unsigned int guest_pin(void *host)
 {
     assert(host != NULL);
     for (unsigned i = 0; i < PIN_CAP; ++i)
@@ -80,7 +80,7 @@ unsigned int n64c_guest_word(const void *host)
     return 0x80100000u + (guest_slot_count++ << 3);
 }
 
-void *n64c_guest_pointer(unsigned int word)
+void *guest_pointer(unsigned int word)
 {
     if ((word & 0xFF000000u) == 0xCE000000u) {
         unsigned idx = word & 0x00FFFFFFu;
@@ -297,7 +297,7 @@ s32 Unicol_SweepActorMotion(void *a, CVector3 b, CVector3 c, void *d, f32 e, f32
 
 static void check_balanced(const char *label, int before_total)
 {
-    assert(total_pins > before_total && "expected site to exercise n64c_guest_pin");
+    assert(total_pins > before_total && "expected site to exercise guest_pin");
     if (active_pins != 0) {
         fprintf(stderr, "FAIL %s: active_pins=%d after return\n", label, active_pins);
         assert(active_pins == 0);

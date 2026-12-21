@@ -30,7 +30,7 @@ f32 g_frameElapsedTime = 1.0f;
 f32 g_playerOwnerHeightEffectTuning[2] = {0.9f, 82.94399f};
 f32 g_boundedIntegrationAndEaseConstants[2] = {0.0f, 0.5f};
 
-void *n64c_guest_pointer(unsigned int word) {
+void *guest_pointer(unsigned int word) {
     if (word == 0) return 0;
     assert(word >= GUEST_BASE && word - GUEST_BASE < sizeof arena);
     return (char *)&arena + (word - GUEST_BASE);

@@ -191,7 +191,7 @@ void CPlatformCollision_PushActorFromBox(ActorCPlatformCollisionPushActorFromBox
             saved_collision = g_collisionCurrentActor;
 #endif
 #if __SIZEOF_POINTER__ > 4
-            collision_pin = n64c_guest_pin(collision);
+            collision_pin = guest_pin(collision);
             GUEST_SET_WORD(g_collisionCurrentActor, collision_pin);
 #else
 #line 169
@@ -300,7 +300,7 @@ void CPlatformCollision_PushActorFromCylinder(ActorCPlatformCollisionPushActorFr
             saved_collision = g_collisionCurrentActor;
 #endif
 #if __SIZEOF_POINTER__ > 4
-            collision_pin = n64c_guest_pin(collision);
+            collision_pin = guest_pin(collision);
             GUEST_SET_WORD(g_collisionCurrentActor, collision_pin);
 #else
 #line 246
@@ -579,7 +579,7 @@ void CPlatformCollision_LiftActorToSurface(PlatformSavedCollisionQueryView *acto
     saved_collision = g_collisionCurrentActor;
 #endif
 #if __SIZEOF_POINTER__ > 4
-    collision_pin = n64c_guest_pin(collision);
+    collision_pin = guest_pin(collision);
     GUEST_SET_WORD(g_collisionCurrentActor, collision_pin);
 #else
 #line 429

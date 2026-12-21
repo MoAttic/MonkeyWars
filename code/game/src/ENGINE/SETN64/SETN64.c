@@ -49,7 +49,7 @@ s32 SetN64_GetSizedPackSection(s32 packAddress, s32 sectionIndex, s32 *sectionSi
 
 #if __SIZEOF_POINTER__ > 4
     unsigned int offset, size;
-    n64c_pack_ram_span_words(n64c_guest_pointer((unsigned int)packAddress), sectionIndex, &offset, &size);
+    n64c_pack_ram_span_words(guest_pointer((unsigned int)packAddress), sectionIndex, &offset, &size);
     *sectionSizeOut = (s32)size;
     return packAddress + (s32)offset;
 #else
@@ -115,7 +115,7 @@ s32 SetN64_LocatePackSection(void *directory, s32 bankOffset, s32 sectionIndex, 
 s32 SetN64_GetPackSectionOffsetAndSize(s32 directoryAddress, s32 sectionIndex, s32 *sectionSizeOut) {
 #if __SIZEOF_POINTER__ > 4
     unsigned int offset, size;
-    n64c_pack_ram_span_words(n64c_guest_pointer((unsigned int)directoryAddress), sectionIndex, &offset, &size);
+    n64c_pack_ram_span_words(guest_pointer((unsigned int)directoryAddress), sectionIndex, &offset, &size);
     *sectionSizeOut = (s32)size;
     return (s32)offset;
 #else

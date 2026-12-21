@@ -14,7 +14,7 @@
 #include "COMMON/GFX.H"
 #include "COMMON/DISPLAY.H"
 #include "CAMERA/CAMERA.H"
-#include "ui/n64c_hud.h"
+#include "ui/hud.h"
 
 #if __SIZEOF_POINTER__ <= 4
 #error "this test covers the 64 bit path"
@@ -27,7 +27,7 @@ static Frame frame;
 N64cGuestPtr g_displayListCursor;
 N64cGuestPtr g_currentTaskFrame;
 
-void *n64c_guest_pointer(unsigned int word) {
+void *guest_pointer(unsigned int word) {
     if (!word) return NULL;
     if (word == LIST_BASE + 0x10000u) return &frame;
     return (char *)list + (word - LIST_BASE);
@@ -61,7 +61,7 @@ void n64c_native_border_end(const void *cursor) {
 _Bool n64c_native_spans_wanted(void) { return 0; }
 _Bool n64c_native_ui_active(void) { return 0; }
 _Bool n64c_native_ui_part(const char *name) { (void)name; return 0; }
-int n64c_native_span_panel_skipped(void) { return 0; }
+int native_span_panel_skipped(void) { return 0; }
 _Bool n64c_native_fill_wanted(int left, int top, int right, int bottom) { (void)left; (void)top; (void)right; (void)bottom; return 0; }
 
 static unsigned fill_ulx(const Gfx *g) { return (g->words.w1 >> 14) & 0x3FF; }
@@ -92,10 +92,10 @@ int main(void) {
     assert(open_span < 0);
     /* Two top, two bottom, two left and two right rectangles, each declared on its edge. */
     assert(span_count == 8);
-    assert(spans[0].side == N64C_HUD_TOP && spans[1].side == N64C_HUD_BOTTOM);
-    assert(spans[2].side == N64C_HUD_LEFT && spans[3].side == N64C_HUD_RIGHT);
-    assert(spans[4].side == N64C_HUD_TOP && spans[5].side == N64C_HUD_BOTTOM);
-    assert(spans[6].side == N64C_HUD_LEFT && spans[7].side == N64C_HUD_RIGHT);
+    assert(spans[0].side == HUD_TOP && spans[1].side == HUD_BOTTOM);
+    assert(spans[2].side == HUD_LEFT && spans[3].side == HUD_RIGHT);
+    assert(spans[4].side == HUD_TOP && spans[5].side == HUD_BOTTOM);
+    assert(spans[6].side == HUD_LEFT && spans[7].side == HUD_RIGHT);
     for (i = 0; i < span_count; ++i) {
         const Gfx *at = spans[i].begin;
         /* Each span holds exactly one fill rectangle. */

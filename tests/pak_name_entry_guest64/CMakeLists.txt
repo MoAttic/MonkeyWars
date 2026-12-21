@@ -23,7 +23,7 @@ set_source_files_properties(test_pak_name_entry.c PROPERTIES
     COMPILE_OPTIONS "-Werror;-include;${root}/shim/boot/native.h")
 # The stubs stand for the screen's other parts and take no game header, so their loose signatures meet no prototype.
 set_source_files_properties(pak_name_entry_stubs.c PROPERTIES COMPILE_OPTIONS "-Werror")
-add_executable(test_pak_name_entry test_pak_name_entry.c pak_name_entry_stubs.c "${root}/code/ui/n64c_name_entry.c"
+add_executable(test_pak_name_entry test_pak_name_entry.c pak_name_entry_stubs.c "${root}/code/ui/name_entry.c"
     ${game_files})
 target_include_directories(test_pak_name_entry PRIVATE "${root}/code" "${root}/shim" "${root}/shim/boot")
 target_compile_definitions(test_pak_name_entry PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C F3DEX_GBI_2)

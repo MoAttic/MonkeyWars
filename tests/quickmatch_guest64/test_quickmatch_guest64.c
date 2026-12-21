@@ -31,7 +31,7 @@ extern void TeamSelect_DrawTeamWheelSprites(void *menu, void *unused1, void *pla
 extern s32 Pickup_CanCollect(void *prop, ActorPickupCanCollect *actor);
 
 /* Minimal guest pointer table plus a contiguous display-list range for n64c_guest_postinc.
- * Any truncated 64-bit host pointer passed to n64c_guest_pointer fails immediately. */
+ * Any truncated 64-bit host pointer passed to guest_pointer fails immediately. */
 static Gfx dl_buf[64];
 enum { DL_GUEST_BASE = 0x80010000u, PTR_GUEST_BASE = 0x80020000u };
 
@@ -50,12 +50,12 @@ static u32 register_guest(const void *host) {
     return PTR_GUEST_BASE + (guest_table_count++ << 2);
 }
 
-void *n64c_guest_pointer(u32 word) {
+void *guest_pointer(u32 word) {
     unsigned idx;
     if (word == 0u) return NULL;
     if (word >= DL_GUEST_BASE && word < DL_GUEST_BASE + sizeof dl_buf)
         return (u8 *)dl_buf + (word - DL_GUEST_BASE);
-    assert(word >= PTR_GUEST_BASE && (word & 3u) == 0u && "truncated host pointer passed to n64c_guest_pointer");
+    assert(word >= PTR_GUEST_BASE && (word & 3u) == 0u && "truncated host pointer passed to guest_pointer");
     idx = (word - PTR_GUEST_BASE) >> 2;
     assert(idx < guest_table_count);
     return (void *)guest_table[idx];

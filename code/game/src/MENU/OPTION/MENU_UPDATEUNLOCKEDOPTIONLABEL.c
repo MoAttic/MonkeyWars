@@ -6,9 +6,9 @@ extern struct Shared_Game g_gameSettings;
 #define g_gameSettings STORAGE_VIEW(g_gameSettings, s32)
 extern unsigned char g_menuOptionAvailabilityFlags[];
 #define g_menuOptionAvailabilityFlags STORAGE_VIEW(g_menuOptionAvailabilityFlags, s32)
-extern int n64c_enable_all_cheats(void);
+extern int mwui_enable_all_cheats(void);
 s32 Menu_UpdateUnlockedOptionLabel(struct MenuOptionLabel *label, s32 optionMask, s32 *enabledText, s32 *disabledText) {
-    if ((n64c_enable_all_cheats() ? -1 : g_menuOptionAvailabilityFlags) & optionMask) label->flags |= 0x01000000;
+    if ((mwui_enable_all_cheats() ? -1 : g_menuOptionAvailabilityFlags) & optionMask) label->flags |= 0x01000000;
     else label->flags &= 0xFEFFFFFF;
 #if __SIZEOF_POINTER__ > 4
     if (g_gameSettings & optionMask) GUEST_SET(label->text, enabledText);

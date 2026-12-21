@@ -53,7 +53,7 @@
  * until reset. Cache hits compare source bytes without converting them again.
  * Views referenced in the current task are immutable. Game pixels never change. */
 #include "n64c_dl_tags.h"
-#include "ui/n64c_menu_grade.h"
+#include "ui/menu_grade.h"
 #include <stddef.h>
 #include <stdint.h>
 #ifdef __cplusplus
@@ -130,7 +130,7 @@ typedef struct N64cDlHooks {
      * walk when grade_all is set. Only native memory is graded: the prim, env and fill colours, the colours of
      * unlit vertices and the RGBA16 palettes a draw loads. Palettes are graded in private copies and the guest's
      * bytes never change. */
-    const N64cMenuGrade *grade;
+    const MenuGrade *grade;
     int grade_all;
     /* Adjust a matched menu command in the private interpolated translation. */
     void (*menu_command)(void *user, uint32_t phys, uint32_t *w0, uint32_t *w1);

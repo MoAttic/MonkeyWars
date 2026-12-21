@@ -309,7 +309,7 @@ static NativeJson *game_state(void)
         const char *kept = (var->flags & COM_CVAR_ARCHIVE) ? Com_CvarArchivedValue(&live->cvars, var->name) : NULL;
         if (kept) NativeJson_Set(cvars, var->name, NativeJson_String(kept));
     }
-    for (int i = 0; record && i < N64C_GAME_SETTINGS; ++i) NativeJson_Append(record, NativeJson_Integer(Persist_GameByte(i)));
+    for (int i = 0; record && i < GAME_SETTINGS; ++i) NativeJson_Append(record, NativeJson_Integer(Persist_GameByte(i)));
     if (state) {
         NativeJson_Set(state, "archived", cvars);
         NativeJson_Set(state, "game_record", record);
@@ -361,7 +361,7 @@ static void edit_list(bool change)
 }
 static void edit_slider(bool change)
 {
-    if (change) edit_from = Persist_GameByte(N64C_GAME_MUSIC_VOLUME);
+    if (change) edit_from = Persist_GameByte(GAME_MUSIC_VOLUME);
     Persist_SetSlider(Persist_RowOf(edit_caption), change ? (edit_from + 50) % 256 : edit_from);
 }
 static void edit_direction(bool change) { Persist_Direction(edit_from, change); }
@@ -469,29 +469,29 @@ static void list_session(const char *name, int page, const char *caption)
 /* ---- the pages ---- */
 static void video_page(void)
 {
-    N64cOutputTopology topology = {0};
+    OutputTopology topology = {0};
     topology.monitors = 2;
     topology.monitor_select = 1;
     snprintf(topology.monitor[0], sizeof topology.monitor[0], "Studio Display");
     snprintf(topology.monitor[1], sizeof topology.monitor[1], "Side Display");
-    topology.renderers = (1u << N64C_RENDERER_OPENGL) | (1u << N64C_RENDERER_VULKAN) | (1u << N64C_RENDERER_SOFTWARE);
+    topology.renderers = (1u << N64C_RENDERER_OPENGL) | (1u << RENDERER_VULKAN) | (1u << N64C_RENDERER_SOFTWARE);
     topology.adapters = 2;
     snprintf(topology.adapter[0], sizeof topology.adapter[0], "Integrated GPU");
     snprintf(topology.adapter[1], sizeof topology.adapter[1], "Discrete GPU");
     topology.audio_devices = 2;
     snprintf(topology.audio_device[0], sizeof topology.audio_device[0], "Speakers");
     snprintf(topology.audio_device[1], sizeof topology.audio_device[1], "Headset");
-    n64c_settings_output_topology(&topology);
-    n64c_settings_video_msaa_caps(N64C_VIDEO_MSAA_2X | N64C_VIDEO_MSAA_4X | N64C_VIDEO_MSAA_8X);
+    settings_output_topology(&topology);
+    settings_video_msaa_caps(VIDEO_MSAA_2X | VIDEO_MSAA_4X | VIDEO_MSAA_8X);
 
     list_session("Video Display", OPT_PAGE_VIDEO, "VSYNC:");
     list_session("Graphics", OPT_PAGE_VIDEO, "DYNAMIC LIGHTING:");
     list_session("Interface", OPT_PAGE_VIDEO, "FPS COUNTER:");
     open_page(OPT_PAGE_VIDEO);
     /* The start is fullscreen: a window first, whose size the Resolution row then steps, then a borderless one. */
-    list_row("DISPLAY MODE:", MOVE_TO, N64C_WIN_WINDOWED, (const char *const[]){"r_fullscreen"}, 1);
+    list_row("DISPLAY MODE:", MOVE_TO, WIN_WINDOWED, (const char *const[]){"r_fullscreen"}, 1);
     list_row("RESOLUTION:", MOVE_RIGHT_OF_CENTRE, 0, (const char *const[]){"r_windowWidth", "r_windowHeight"}, 2);
-    list_row("ASPECT RATIO:", MOVE_TO, N64C_ASPECT_16_9, (const char *const[]){"r_aspectRatio"}, 1);
+    list_row("ASPECT RATIO:", MOVE_TO, ASPECT_16_9, (const char *const[]){"r_aspectRatio"}, 1);
     list_row("DISPLAY MODE:", MOVE_TO, N64C_WIN_BORDERLESS, (const char *const[]){"r_fullscreen"}, 1);
     Persist_Frame(); /* the Monitor row follows the mode in force: live in a borderless window */
     list_row("MONITOR:", MOVE_TO, 1, (const char *const[]){COM_CVAR_DISPLAY}, 1);
@@ -501,8 +501,8 @@ static void video_page(void)
     list_row("TEXTURE FILTER:", MOVE_TO, 2, (const char *const[]){"r_textureFilter"}, 1);
     list_row("ANTI-ALIASING:", MOVE_RIGHT_OF_CENTRE, 0, (const char *const[]){"r_msaa"}, 1);
     list_row("DYNAMIC LIGHTING:", MOVE_NEXT, 0, (const char *const[]){"r_dynamicLighting"}, 1);
-    list_row("LIGHTING MODE:", MOVE_TO, N64C_LIGHTING_ENHANCED, (const char *const[]){"r_lightingMode"}, 1);
-    list_row("SHADOW QUALITY:", MOVE_TO, N64C_SHADOW_QUALITY_MEDIUM, (const char *const[]){"r_shadowQuality"}, 1);
+    list_row("LIGHTING MODE:", MOVE_TO, LIGHTING_ENHANCED, (const char *const[]){"r_lightingMode"}, 1);
+    list_row("SHADOW QUALITY:", MOVE_TO, SHADOW_QUALITY_MEDIUM, (const char *const[]){"r_shadowQuality"}, 1);
     list_row("WEAPON DETAIL:", MOVE_TO, 2, (const char *const[]){"g_weaponModels"}, 1);
     list_row("RENDERER:", MOVE_TO, 2, (const char *const[]){COM_CVAR_RENDERER}, 1);
     list_row("GPU ADAPTER:", MOVE_TO, 2, (const char *const[]){COM_CVAR_ADAPTER}, 1);
@@ -541,7 +541,7 @@ static void sound_pages(void)
     open_page(OPT_PAGE_SOUND);
     slider_row("MUSIC:", 77, "s_musicVolume");
     slider_row("SOUND:", 33, "s_soundVolume");
-    Persist_Check(Persist_GameByte(N64C_GAME_MUSIC_VOLUME) == 77 && Persist_GameByte(N64C_GAME_SOUND_VOLUME) == 33,
+    Persist_Check(Persist_GameByte(GAME_MUSIC_VOLUME) == 77 && Persist_GameByte(N64C_GAME_SOUND_VOLUME) == 33,
                   "the Music and Sound bars write the game's own volume bytes live");
     Persist_SetSlider(Persist_RowOf("MUSIC:"), 99);
     Persist_Frame();
@@ -550,9 +550,9 @@ static void sound_pages(void)
 
     open_page(OPT_PAGE_SOUND_OUTPUT);
     list_row("AUDIO DEVICE:", MOVE_TO, 2, (const char *const[]){COM_CVAR_AUDIO_DEVICE}, 1);
-    list_row("SPEAKER LAYOUT:", MOVE_TO, N64C_LAYOUT_STEREO, (const char *const[]){COM_CVAR_AUDIO_CHANNELS}, 1);
+    list_row("SPEAKER LAYOUT:", MOVE_TO, LAYOUT_STEREO, (const char *const[]){COM_CVAR_AUDIO_CHANNELS}, 1);
     list_row("SPATIAL AUDIO:", MOVE_TO, N64C_SPATIAL_HRTF, (const char *const[]){COM_CVAR_AUDIO_SPATIAL}, 1);
-    Persist_MoveList(Persist_RowOf("SPATIAL AUDIO:"), N64C_SPATIAL_SURROUND);
+    Persist_MoveList(Persist_RowOf("SPATIAL AUDIO:"), SPATIAL_SURROUND);
     leave_after("Audio Output", false, "audio", "spatial", "\"surround\"");
 }
 
@@ -635,7 +635,7 @@ static void match_volume_screen(void)
 {
     remember_disk();
     Persist_OpenMatchVolume();
-    Persist_SetGameByte(N64C_GAME_MUSIC_VOLUME, 12);
+    Persist_SetGameByte(GAME_MUSIC_VOLUME, 12);
     Persist_Check(disk_untouched(), "a level the match volume screen changes is staged while it is open");
     Persist_CloseMatchVolume();
     Persist_WindowTick();
@@ -646,9 +646,9 @@ static void match_volume_screen(void)
 
 static void game_page(void)
 {
-    n64c_languages_set((const char *const[]){"en", "fr", "it"}, (const char *const[]){"ENGLISH", "FRANCAIS", "ITALIANO"}, 3);
-    n64c_censored_models_set(N64C_CENSORED_AVAILABLE);
-    n64c_frag_tag_fix_set(1);
+    languages_set((const char *const[]){"en", "fr", "it"}, (const char *const[]){"ENGLISH", "FRANCAIS", "ITALIANO"}, 3);
+    censored_models_set(N64C_CENSORED_AVAILABLE);
+    frag_tag_fix_set(1);
     list_session("Game Options Match", OPT_PAGE_GAME, "BLOOD COLOR:");
     list_session("Game Options General", OPT_PAGE_GAME, "SKIP INTRO MOVIE:");
     list_session("Game Options N64", OPT_PAGE_GAME, "EXPANSION PAK:");
@@ -656,7 +656,7 @@ static void game_page(void)
     list_row("BLOOD COLOR:", MOVE_TO, 2, (const char *const[]){"g_bloodColor"}, 1);
     list_row("2 PLAYER LAYOUT:", MOVE_TO, 1, (const char *const[]){"g_twoPlayerLayout"}, 1);
     list_row("3 PLAYER LAYOUT:", MOVE_NEXT, 0, (const char *const[]){"g_threePlayerLayout"}, 1);
-    Persist_Check(Persist_GameByte(N64C_GAME_BLOOD_COLOR) == 2 && Persist_GameByte(N64C_GAME_TWO_PLAYER_LAYOUT) == 1,
+    Persist_Check(Persist_GameByte(GAME_BLOOD_COLOR) == 2 && Persist_GameByte(N64C_GAME_TWO_PLAYER_LAYOUT) == 1,
                   "Blood Color and 2 Player Layout write the game's own bytes live");
     list_row("SKIP INTRO MOVIE:", MOVE_NEXT, 0, (const char *const[]){"g_skipIntro"}, 1);
     list_row("LANGUAGE:", MOVE_TO, 2, (const char *const[]){"g_language"}, 1);
@@ -699,7 +699,7 @@ static void assign_page(void)
     open_page(OPT_PAGE_CONTROL_ASSIGN);
     Persist_WindowTick();
     Persist_Frame();
-    N64cAssignView before_view, after_view;
+    AssignView before_view, after_view;
     In_NativeAssignNow(&before_view);
     Persist_Direction(ASSIGN_INPUT, 1); /* swap P1 to gamepad, P2 to kbm (staged in the Options session) */
     settle();
@@ -867,35 +867,35 @@ static void fresh_start(void)
     for (size_t i = 0; fresh && i < fresh->cvars.count; ++i) archived += !!(fresh->cvars.entries[i].flags & COM_CVAR_ARCHIVE);
     printf("persistence: %d archived cvars round trip\n", archived);
 
-    N64cOptions options;
+    MwuiOptions options;
     Persist_Check(fresh && Persist_ReadOptions(fresh, &options), "a new start reads its options");
-    const unsigned all = (1u << N64C_GAME_SETTINGS) - 1;
-    Persist_Check(options.game.chosen == all && options.game.value[N64C_GAME_MUSIC_VOLUME] == 12 &&
+    const unsigned all = (1u << GAME_SETTINGS) - 1;
+    Persist_Check(options.game.chosen == all && options.game.value[GAME_MUSIC_VOLUME] == 12 &&
                       options.game.value[N64C_GAME_SOUND_VOLUME] == 33 &&
-                      options.game.value[N64C_GAME_BLOOD_COLOR] == 0 &&
+                      options.game.value[GAME_BLOOD_COLOR] == 0 &&
                       options.game.value[N64C_GAME_TWO_PLAYER_LAYOUT] == 1,
                   "a new start reads Music, Sound, Blood Color and 2 Player Layout as chosen");
-    n64c_menu_configure(&options, 0, &(N64cPresentationCaps){0});
-    const int cart[N64C_GAME_SETTINGS] = {200, 160, 1, 0};
-    for (int i = 0; i < N64C_GAME_SETTINGS; ++i) Persist_SetGameByte(i, cart[i]);
+    menu_configure(&options, 0, &(PresentationCaps){0});
+    const int cart[GAME_SETTINGS] = {200, 160, 1, 0};
+    for (int i = 0; i < GAME_SETTINGS; ++i) Persist_SetGameByte(i, cart[i]);
     NativeOptions_BootGameSettings();
-    Persist_Check(Persist_GameByte(N64C_GAME_MUSIC_VOLUME) == 12 && Persist_GameByte(N64C_GAME_SOUND_VOLUME) == 33 &&
-                      Persist_GameByte(N64C_GAME_BLOOD_COLOR) == 0 && Persist_GameByte(N64C_GAME_TWO_PLAYER_LAYOUT) == 1,
+    Persist_Check(Persist_GameByte(GAME_MUSIC_VOLUME) == 12 && Persist_GameByte(N64C_GAME_SOUND_VOLUME) == 33 &&
+                      Persist_GameByte(GAME_BLOOD_COLOR) == 0 && Persist_GameByte(N64C_GAME_TWO_PLAYER_LAYOUT) == 1,
                   "the first game frame puts the chosen settings into the game's own record");
-    Persist_SetGameByte(N64C_GAME_MUSIC_VOLUME, 5);
+    Persist_SetGameByte(GAME_MUSIC_VOLUME, 5);
     NativeOptions_BootGameSettings();
-    Persist_Check(Persist_GameByte(N64C_GAME_MUSIC_VOLUME) == 5, "the start puts them back once a run");
-    Persist_SetGameByte(N64C_GAME_BLOOD_COLOR, 2);
+    Persist_Check(Persist_GameByte(GAME_MUSIC_VOLUME) == 5, "the start puts them back once a run");
+    Persist_SetGameByte(GAME_BLOOD_COLOR, 2);
     NativeOptions_RestoreGameSettings();
-    Persist_Check(Persist_GameByte(N64C_GAME_MUSIC_VOLUME) == 12 && Persist_GameByte(N64C_GAME_BLOOD_COLOR) == 0,
+    Persist_Check(Persist_GameByte(GAME_MUSIC_VOLUME) == 12 && Persist_GameByte(GAME_BLOOD_COLOR) == 0,
                   "a Controller Pak session load is followed by the player's chosen settings");
-    N64cOptions unchosen = options;
+    MwuiOptions unchosen = options;
     unchosen.game.chosen = 0;
-    n64c_menu_configure(&unchosen, 0, &(N64cPresentationCaps){0});
-    for (int i = 0; i < N64C_GAME_SETTINGS; ++i) Persist_SetGameByte(i, cart[i]);
+    menu_configure(&unchosen, 0, &(PresentationCaps){0});
+    for (int i = 0; i < GAME_SETTINGS; ++i) Persist_SetGameByte(i, cart[i]);
     NativeOptions_RestoreGameSettings();
     bool kept = true;
-    for (int i = 0; i < N64C_GAME_SETTINGS; ++i) kept &= Persist_GameByte(i) == cart[i];
+    for (int i = 0; i < GAME_SETTINGS; ++i) kept &= Persist_GameByte(i) == cart[i];
     Persist_Check(kept, "a setting the player never chose keeps the cartridge's value");
     if (fresh) Com_Shutdown(fresh);
     free(fresh);
@@ -908,8 +908,8 @@ int Persist_RunGame(Com_Context *common)
     if (!common) return 1;
     /* The carts present, as the boot names them: the US cart runs and the EU one can be chosen. */
     static const char *const carts[] = {"us", "eu"};
-    n64c_base_versions_set(carts, carts, 2, 0);
-    N64cOptions options;
+    base_versions_set(carts, carts, 2, 0);
+    MwuiOptions options;
     Persist_OpenWindow(&options);
     Persist_AddDevice("kbm", "KEYBOARD AND MOUSE", 1);
     Persist_AddDevice("pad:aa:1", "TEST PAD", 2);

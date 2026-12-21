@@ -2,7 +2,7 @@
 #include "client/in_bindings.h"
 #include "sys/sys_public.h"
 #include "../test_check.h"
-#include "ui/n64c_menu.h"
+#include "ui/menu.h"
 #include "sys/n64/framerate_settings.h"
 #include "sys/n64/native_settings_cvars.h"
 #include "sys/n64/resolution_settings.h"
@@ -162,7 +162,7 @@ static void persistence(void) {
           "native request round trips through real archive startup and load callback");
     Com_Shutdown(&common);
 }
-bool n64c_display_apply(const N64cDisplaySettings *requested, N64cDisplaySettings *effective,
+bool n64c_display_apply(const DisplaySettings *requested, DisplaySettings *effective,
                         char *error, size_t capacity) {
     (void)requested;
     (void)effective;
@@ -361,16 +361,16 @@ static void binding_pages(void) {
     int most = 0;
     for (int layout = BIND_NORMAL; layout <= BIND_PC; ++layout) {
         int listed = 0, labelled = 0, page[N64C_ALL_ACT_COUNT];
-        for (int action = 0; action < N64C_ALL_ACT_COUNT; ++action) labelled += n64c_binding_action_label(layout, action) != NULL;
+        for (int action = 0; action < N64C_ALL_ACT_COUNT; ++action) labelled += binding_action_label(layout, action) != NULL;
         for (int category = 0; category < BIND_CATEGORY_COUNT; ++category) {
-            const int count = n64c_binding_page(layout, category, page, N64C_ALL_ACT_COUNT);
+            const int count = binding_page(layout, category, page, N64C_ALL_ACT_COUNT);
             check(count >= 0, "a page of a category lists");
             listed += count;
             if (count > most) most = count;
             if (category == BIND_MOVEMENT)
                 check(count > 0 && page[count - 1] == N64C_ACT_R, "jump closes the Movement page");
             if (count > 0)
-                check(n64c_binding_page(layout, category, page, count - 1) == -1, "a page too small for its category refuses");
+                check(binding_page(layout, category, page, count - 1) == -1, "a page too small for its category refuses");
         }
         check(listed == labelled, "every labelled action is on a page");
     }

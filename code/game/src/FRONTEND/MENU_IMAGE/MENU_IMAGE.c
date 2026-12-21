@@ -423,7 +423,7 @@ s32 Frontend_DispatchEquipmentEvent(void *eventTarget, s32 eventId, s32 eventCod
 #include "COMMON/WIDGETRECAT1A.H"
 #include "MATH/N64_ENG.H"
 #include "MENU/GFX/COMBINE_CONFIGUREPRIMITIVERENDERFLAGS.H"
-#include "ui/n64c_hud.h"
+#include "ui/hud.h"
 extern s32 g_frontendViewportHeight;
 extern void Combine_BindImageTexture(void *texture);
 extern void N64Eng_GetClipBounds(s32 *left, s32 *top, s32 *right, s32 *bottom);

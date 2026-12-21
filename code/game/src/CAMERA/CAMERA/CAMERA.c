@@ -1892,15 +1892,15 @@ void Camera_UpdateViewportLayoutAndBounds(RaceViewportState *state) {
             }
             break;
         case 3:
-            /* The 3 PLAYER LAYOUT option (n64c_three_player_centred). CENTRE: the first two views keep the top left
+            /* The 3 PLAYER LAYOUT option (mwui_three_player_centred). CENTRE: the first two views keep the top left
              * and top right panels and the third view is centred horizontally on the bottom half, whichever slots
              * are enabled. CLASSIC: the cartridge's layout, each enabled slot in its own quadrant (slot 0 top left,
              * 1 top right, 2 bottom left, 3 bottom right), or the views in order during a framing transition. */
             layout = &g_gameSettings.counters;
             settings = &g_gameSettings;
             {
-                extern int n64c_three_player_centred(void); /* ui/n64c_menu.h */
-                const s32 centred = n64c_three_player_centred();
+                extern int mwui_three_player_centred(void); /* ui/menu.h */
+                const s32 centred = mwui_three_player_centred();
                 s32 rank = 0;
                 s32 slot;
                 for (slot = 0; (slot < 4) && (view != 0); slot++) {

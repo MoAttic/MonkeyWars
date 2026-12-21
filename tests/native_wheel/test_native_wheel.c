@@ -40,7 +40,7 @@ static struct {
 _Alignas(struct ControllerProfile) unsigned char g_controllerProfiles[sizeof(struct ControllerProfile[4])];
 #define g_controllerProfiles STORAGE_VIEW(g_controllerProfiles, struct ControllerProfile[4])
 
-void *n64c_guest_pointer(unsigned int word) {
+void *guest_pointer(unsigned int word) {
     if (word >= GUEST_BASE && word - GUEST_BASE < sizeof arena)
         return (char *)&arena + (word - GUEST_BASE);
     if (word >= GUEST_BASE + 0x10000u && word - (GUEST_BASE + 0x10000u) < sizeof g_controllerProfiles)
@@ -73,10 +73,10 @@ static N64cWeaponInput fake_weapon_input;
 static N64cModernInput fake_modern_input;
 static int staged_look_calls;
 
-int n64c_control_scheme(void) { return 2; }
+int mwui_control_scheme(void) { return 2; }
 int n64c_look_current_scheme(int port) { (void)port; return 2; }
 int n64c_look_scheme(int port, int scheme) { (void)port; (void)scheme; return 1; }
-unsigned n64c_menu_current(void) { return 0; }
+unsigned menu_current(void) { return 0; }
 N64cModernInput n64c_modern_input_read(int port) { (void)port; return fake_modern_input; }
 void n64c_look_stage(int port, N64cMouseLook look) { (void)port; (void)look; staged_look_calls++; }
 void n64c_look_defer_mouse(int port, N64cMouseLook mouse) { (void)port; (void)mouse; }

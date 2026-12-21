@@ -68,7 +68,7 @@ static unsigned word_of(const void *host) {
     guest_table[guest_table_count] = host;
     return 0x80010000u + (guest_table_count++ << 2);
 }
-void *n64c_guest_pointer(unsigned int word) {
+void *guest_pointer(unsigned int word) {
     unsigned idx;
     if (word < 0x80010000u || (word & 3u)) return NULL;
     idx = (word - 0x80010000u) >> 2;

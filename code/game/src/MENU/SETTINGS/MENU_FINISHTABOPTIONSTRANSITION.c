@@ -22,7 +22,7 @@
 #include "PORT/NATIVE_OPTIONS.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/GAME_SESSION.H"
-#include "ui/n64c_design.h"
+#include "ui/design.h"
 #if __SIZEOF_POINTER__ > 4
 #include "renderer/r_interp.h"
 #endif
@@ -179,8 +179,8 @@ void Menu_DrawPauseBayModel(void) {
         const Matrix gameplayCamera = view->camera;
         const CVector3 gameplayPos = cam->position;
         const s32 savedPaused = g_gameSession.clockPaused;
-        const f32 rad = N64C_DESIGN_MENU_CAMERA_FOV_DEG * 0.017453294f;
-        const f32 vslope = (Gu_Sinf(rad) / Math_Cosf(rad)) * N64C_DESIGN_MENU_CAMERA_SLOPE_SCALE / N64C_DESIGN_ASPECT;
+        const f32 rad = DESIGN_MENU_CAMERA_FOV_DEG * 0.017453294f;
+        const f32 vslope = (Gu_Sinf(rad) / Math_Cosf(rad)) * DESIGN_MENU_CAMERA_SLOPE_SCALE / DESIGN_ASPECT;
         const f32 fovy = Graphu64_ArcCos(Gu_Sqrtf(1.0f / (vslope * vslope + 1.0f))) * 57.295776f;
         f32 proj[4][4];
         int bay[4];
@@ -189,7 +189,7 @@ void Menu_DrawPauseBayModel(void) {
         if (!NativeOptions_PauseBayRect(g_screenDrawWidth, g_screenDrawHeight, bay)) {
             return;
         }
-        guPerspectiveF(proj, 0, fovy, N64C_DESIGN_ASPECT, N64C_DESIGN_MENU_CAMERA_NEAR, N64C_DESIGN_MENU_CAMERA_FAR, 1.0f);
+        guPerspectiveF(proj, 0, fovy, DESIGN_ASPECT, DESIGN_MENU_CAMERA_NEAR, DESIGN_MENU_CAMERA_FAR, 1.0f);
         /* Frontend camera composes with scale(-1, 1, 1): negate column 0 of the projection matrix. */
         for (i = 0; i < 4; i++) {
             proj[i][0] = -proj[i][0];

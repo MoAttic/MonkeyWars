@@ -5,19 +5,19 @@
 #ifndef TESTS_CONSOLE_HOST_STUBS_H
 #define TESTS_CONSOLE_HOST_STUBS_H
 
-bool n64c_console_attach(Com_Context *common, void (*execute)(void *context), void *context) {
+bool console_attach(Com_Context *common, void (*execute)(void *context), void *context) {
     (void)common;
     (void)execute;
     (void)context;
     return true;
 }
-void n64c_console_detach(void) {}
-const char *n64c_console_text(int *selected_line, int *scale) {
+void console_detach(void) {}
+const char *mwui_console_text(int *selected_line, int *scale) {
     (void)selected_line;
     (void)scale;
     return NULL;
 }
-void n64c_console_set_view(int rows, int columns) {
+void console_set_view(int rows, int columns) {
     (void)rows;
     (void)columns;
 }

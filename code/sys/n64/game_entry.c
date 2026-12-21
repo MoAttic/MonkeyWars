@@ -4,13 +4,13 @@
 #include "framerate_settings.h"
 #include "ui/binding_menu.h"
 #include "input/n64c_input.h"
-#include "ui/n64c_menu.h"
+#include "ui/menu.h"
 #include "render/native_ui_filter.h"
-#include "ui/n64c_notice.h"
+#include "ui/notice.h"
 #include "update_check.h"
 #include "sys/sys_cpu_budget.h"
 #include "sys/sys_crash.h"
-#include "ui/n64c_options.h"
+#include "ui/options.h"
 #include "native_settings_cvars.h"
 #include "native_settings.h"
 #include "native_controls_json.h"
@@ -18,7 +18,7 @@
 #include "mods.h"
 #include "debug_boot.h"
 #include "runner/runner.h"
-#include "ui/n64c_console.h"
+#include "ui/console.h"
 #include "match_bridge.h"
 #include "console_input.h"
 #include <stdatomic.h>
@@ -87,7 +87,7 @@ typedef struct {
     In_Bindings bindings;
     In_BindingMenu binding_menu;
     N64cBinds live;
-    N64cOptions effective;
+    MwuiOptions effective;
     bool observed;
 } EntrySettings;
 
@@ -97,51 +97,51 @@ static atomic_int boot_pak_reply;
 
 static void boot_pak_read(const Com_Cvars *vars) {
     const Com_Cvar *card = Com_CvarFind(vars, COM_CONTROLLER_PAK);
-    const unsigned controller = (unsigned)(card && strcmp(card->value, "off") != 0) << N64C_PAK_CONTROLLER;
-    const unsigned expansion = (unsigned)(N64_RdramBytes(vars) == UINT32_C(0x800000)) << N64C_PAK_EXPANSION;
+    const unsigned controller = (unsigned)(card && strcmp(card->value, "off") != 0) << PAK_CONTROLLER;
+    const unsigned expansion = (unsigned)(N64_RdramBytes(vars) == UINT32_C(0x800000)) << PAK_EXPANSION;
     atomic_store(&boot_paks, controller | expansion);
 }
 
 static void SDLCALL boot_pak_save(void *request) {
     const uintptr_t change = (uintptr_t)request;
     const bool enabled = (change & 1u) != 0;
-    const bool controller = (change >> 1) == N64C_PAK_CONTROLLER;
+    const bool controller = (change >> 1) == PAK_CONTROLLER;
     Com_Context *common = boot_pak_common;
     if (!common) return;
     const char *name = controller ? COM_CONTROLLER_PAK : "com_expansionPak";
     const char *value = controller ? (enabled ? "default" : "off") : (enabled ? "1" : "0");
     /* Preserve an explicit card path if the saved setting is already on. */
-    if (n64c_boot_pak_enabled((N64cPak)(change >> 1)) == enabled) {
-        atomic_store(&boot_pak_reply, N64C_ASK_APPLIED);
+    if (boot_pak_enabled((MwuiPak)(change >> 1)) == enabled) {
+        atomic_store(&boot_pak_reply, ASK_APPLIED);
         return;
     }
     if (save_archived(common, name, value)) {
         boot_pak_read(&common->cvars);
-        atomic_store(&boot_pak_reply, N64C_ASK_APPLIED);
+        atomic_store(&boot_pak_reply, ASK_APPLIED);
         return;
     }
     Com_Print(common, "Cannot save N64 Pak setting to " RAGE_SETTINGS_FILE ".");
     atomic_store(&boot_pak_reply, N64C_ASK_REFUSED);
 }
 
-int n64c_boot_pak_enabled(N64cPak pak) {
+int boot_pak_enabled(MwuiPak pak) {
     return (atomic_load(&boot_paks) & (1u << pak)) != 0;
 }
 
-void n64c_boot_pak_ask(N64cPak pak, int enabled) {
+void boot_pak_ask(MwuiPak pak, int enabled) {
     if (atomic_exchange(&boot_pak_reply, N64C_ASK_PENDING) == N64C_ASK_PENDING) return;
     const uintptr_t change = ((uintptr_t)pak << 1) | (enabled != 0);
     if (!SDL_RunOnMainThread(boot_pak_save, (void *)change, false))
         atomic_store(&boot_pak_reply, N64C_ASK_REFUSED);
 }
 
-int n64c_boot_pak_answer(void) {
+int boot_pak_answer(void) {
     return atomic_load(&boot_pak_reply);
 }
 
 static void update_notice(void *context, const char *line) {
     (void)context;
-    n64c_notice_set(line);
+    notice_set(line);
 }
 
 static void record_crash_settings(const Com_Context *common) {
@@ -180,7 +180,7 @@ static bool apply_framerate(void *context, int requested, int *effective, char *
         snprintf(error, capacity, "settings: window not ready");
         return false;
     }
-    N64cPresentationSettings next = settings->effective.presentation, actual;
+    PresentationSettings next = settings->effective.presentation, actual;
     next.unlock = requested;
     if (!n64c_presentation_apply(&next, &actual, error, capacity))
         return false;
@@ -194,27 +194,27 @@ static bool apply_resolution(void *context, const CL_Resolution *requested,
     EntrySettings *settings = context;
     if (!CL_ResolutionNativeApply(NULL, requested, effective, error, capacity))
         return false;
-    settings->effective.display = (N64cDisplaySettings){.width = (u32)effective->width,
+    settings->effective.display = (DisplaySettings){.width = (u32)effective->width,
         .height = (u32)effective->height, .fullscreen = effective->fullscreen,
         .render_scale = effective->render_scale, .aspect_ratio = effective->aspect_ratio};
     return true;
 }
 
 /* Reads every native cvar the menu shows. They are all registered before the load, so one that is missing stops the load by name. */
-static bool read_native_options(const Com_Cvars *vars, N64cOptions *options) {
+static bool read_native_options(const Com_Cvars *vars, MwuiOptions *options) {
     static const struct { const char *name; size_t offset; } flags[] = {
-        {hud_cvar, offsetof(N64cOptions, hud_corners)},
-        {frag_tag_bug_cvar, offsetof(N64cOptions, frag_tag_bug)},
-        {flyover_run_cvar, offsetof(N64cOptions, flyover_run)},
-        {skip_intro_cvar, offsetof(N64cOptions, skip_intro)},
-        {censored_models_cvar, offsetof(N64cOptions, censored_models)},
-        {enhanced_menus_cvar, offsetof(N64cOptions, enhanced_menus)},
-        {remastered_look_cvar, offsetof(N64cOptions, remastered_look)},
-        {show_fps_cvar, offsetof(N64cOptions, show_fps)},
-        {menu_cursor_cvar, offsetof(N64cOptions, menu_cursor)},
-        {ui_smooth_cvar, offsetof(N64cOptions, ui_smooth)},
-        {enable_all_cheats_cvar, offsetof(N64cOptions, enable_all_cheats)},
-        {enable_all_unlocks_cvar, offsetof(N64cOptions, enable_all_unlocks)},
+        {hud_cvar, offsetof(MwuiOptions, hud_corners)},
+        {frag_tag_bug_cvar, offsetof(MwuiOptions, frag_tag_bug)},
+        {flyover_run_cvar, offsetof(MwuiOptions, flyover_run)},
+        {skip_intro_cvar, offsetof(MwuiOptions, skip_intro)},
+        {censored_models_cvar, offsetof(MwuiOptions, censored_models)},
+        {enhanced_menus_cvar, offsetof(MwuiOptions, enhanced_menus)},
+        {remastered_look_cvar, offsetof(MwuiOptions, remastered_look)},
+        {show_fps_cvar, offsetof(MwuiOptions, show_fps)},
+        {menu_cursor_cvar, offsetof(MwuiOptions, menu_cursor)},
+        {ui_smooth_cvar, offsetof(MwuiOptions, ui_smooth)},
+        {enable_all_cheats_cvar, offsetof(MwuiOptions, enable_all_cheats)},
+        {enable_all_unlocks_cvar, offsetof(MwuiOptions, enable_all_unlocks)},
     };
     for (size_t i = 0; i < sizeof flags / sizeof *flags; ++i) {
         const char *text = native_cvar_text(vars, flags[i].name);
@@ -235,33 +235,33 @@ static bool read_native_options(const Com_Cvars *vars, N64cOptions *options) {
     const char *audio_spatial = native_cvar_text(vars, COM_CVAR_AUDIO_SPATIAL);
     if (!renderer || !adapter || !display || !audio_device || !audio_channels || !audio_spatial) return false;
     if (!language || !base_version || !brightness || !weapon_models || !three_player_layout) return false;
-    options->language = n64c_language_index(language);
-    options->base_version = n64c_base_version_index(base_version);
+    options->language = language_index(language);
+    options->base_version = base_version_index(base_version);
     const long brightness_val = strtol(brightness, NULL, 10);
     options->brightness = brightness_val < 0 ? 0
                         : brightness_val > N64C_RANGE_PERCENT_MAX ? N64C_RANGE_PERCENT_MAX
                         : (int)brightness_val;
     const long weapon_models_val = strtol(weapon_models, NULL, 10);
-    options->weapon_models = weapon_models_val < 0 ? N64C_WEAPON_MODELS_HIGH
-                           : weapon_models_val > N64C_WEAPON_MODELS_MAX ? N64C_WEAPON_MODELS_MAX
+    options->weapon_models = weapon_models_val < 0 ? WEAPON_MODELS_HIGH
+                           : weapon_models_val > WEAPON_MODELS_MAX ? WEAPON_MODELS_MAX
                            : (int)weapon_models_val;
     /* The validator keeps the cvar in range: 0 is CENTRE, 1 is CLASSIC. */
-    options->three_player_layout = three_player_layout[0] == '1' ? N64C_THREE_PLAYER_CLASSIC : N64C_THREE_PLAYER_CENTRE;
+    options->three_player_layout = three_player_layout[0] == '1' ? THREE_PLAYER_CLASSIC : THREE_PLAYER_CENTRE;
     for (int i = 0; i < N64C_VIDEO_ADVANCED_FIELDS; ++i) {
         const char *text = native_cvar_text(vars, advanced_names[i]);
         if (!text) return false;
-        options->advanced_video.value[i] = n64c_advanced_video_parse(i, text);
+        options->advanced_video.value[i] = advanced_video_parse(i, text);
     }
-    for (int p = 0; p < N64C_PLAYER_SLOTS; ++p) {
+    for (int p = 0; p < MWUI_PLAYER_SLOTS; ++p) {
         const char *fov_text = native_cvar_text(vars, player_fov_cvars[p]);
         const char *hud_text = native_cvar_text(vars, player_hud_cvars[p]);
         if (!fov_text || !hud_text) return false;
-        options->player_fov[p] = n64c_advanced_video_parse(N64C_FOV, fov_text);
+        options->player_fov[p] = advanced_video_parse(MWUI_FOV, fov_text);
         options->player_hud_corners[p] = hud_text[0] == '1';
     }
-    options->advanced_video.value[N64C_FOV] = options->player_fov[0];
+    options->advanced_video.value[MWUI_FOV] = options->player_fov[0];
     options->hud_corners = options->player_hud_corners[0];
-    options->output.renderer = N64C_RENDERER_AUTO;
+    options->output.renderer = RENDERER_AUTO;
     for (int i = 0; renderer_choices[i]; ++i)
         if (!strcmp(renderer_choices[i], renderer))
             options->output.renderer = i;
@@ -274,17 +274,17 @@ static bool read_native_options(const Com_Cvars *vars, N64cOptions *options) {
     if (strcmp(audio_device, "auto"))
         snprintf(options->output.audio_device, sizeof options->output.audio_device, "%.*s",
                  (int)(sizeof options->output.audio_device - 1), audio_device);
-    options->output.speaker_layout = N64C_LAYOUT_AUTO;
+    options->output.speaker_layout = LAYOUT_AUTO;
     for (int i = 0; audio_channel_choices[i]; ++i)
         if (!strcmp(audio_channel_choices[i], audio_channels))
             options->output.speaker_layout = i;
-    options->output.spatial = N64C_SPATIAL_OFF;
+    options->output.spatial = SPATIAL_OFF;
     for (int i = 0; audio_spatial_choices[i]; ++i)
         if (!strcmp(audio_spatial_choices[i], audio_spatial))
             options->output.spatial = i;
     /* The validator keeps each game setting empty or in its range: empty is a setting the player never chose. */
-    options->game = (N64cGameSettings){0};
-    for (int i = 0; i < N64C_GAME_SETTINGS; ++i) {
+    options->game = (GameSettings){0};
+    for (int i = 0; i < GAME_SETTINGS; ++i) {
         const char *text = native_cvar_text(vars, game_setting_names[i]);
         if (!text) return false;
         if (!text[0]) continue;
@@ -295,10 +295,10 @@ static bool read_native_options(const Com_Cvars *vars, N64cOptions *options) {
 }
 
 /* The game settings of a request as their cvars hold them, refused when a chosen one is out of its range. */
-static bool game_values(const N64cGameSettings *game, char values[N64C_GAME_SETTINGS][COM_VALUE], char *error,
+static bool game_values(const GameSettings *game, char values[GAME_SETTINGS][COM_VALUE], char *error,
                         size_t capacity) {
-    for (int i = 0; i < N64C_GAME_SETTINGS; ++i) {
-        if ((game->chosen & (1u << i)) && (game->value[i] < 0 || game->value[i] > n64c_game_setting_max(i))) {
+    for (int i = 0; i < GAME_SETTINGS; ++i) {
+        if ((game->chosen & (1u << i)) && (game->value[i] < 0 || game->value[i] > game_setting_max(i))) {
             snprintf(error, capacity, "settings: invalid %s", game_setting_names[i]);
             return false;
         }
@@ -307,13 +307,13 @@ static bool game_values(const N64cGameSettings *game, char values[N64C_GAME_SETT
     return true;
 }
 
-static bool load_settings(void *context, N64cOptions *options) {
+static bool load_settings(void *context, MwuiOptions *options) {
     EntrySettings *settings = context;
     CL_Resolution display;
     if (!CL_ResolutionRead(&settings->resolution, &display) ||
         !CL_FramerateReadDisplay(&settings->resolution.common->cvars, &options->presentation))
         return false;
-    options->display = (N64cDisplaySettings){.width = (u32)display.width,
+    options->display = (DisplaySettings){.width = (u32)display.width,
         .height = (u32)display.height, .fullscreen = display.fullscreen,
         .render_scale = display.render_scale, .aspect_ratio = display.aspect_ratio};
     /* The Pak and mod choices the Game Options rows show are read from the same cvars (an Options NO puts them back). */
@@ -322,7 +322,7 @@ static bool load_settings(void *context, N64cOptions *options) {
     return read_native_options(&settings->resolution.common->cvars, options);
 }
 
-static void observe_settings(void *context, const N64cOptions *realized) {
+static void observe_settings(void *context, const MwuiOptions *realized) {
     EntrySettings *settings = context;
     CL_Resolution display = {(int)realized->display.width, (int)realized->display.height,
         realized->display.fullscreen, realized->display.render_scale, realized->display.aspect_ratio};
@@ -343,11 +343,11 @@ static bool put_back(Com_Context *common, const char *name, const char *value) {
     return false;
 }
 
-static bool request_standard(void *context, const N64cOptions *requested,
-                             N64cOptions *effective, char *error, size_t capacity) {
+static bool request_standard(void *context, const MwuiOptions *requested,
+                             MwuiOptions *effective, char *error, size_t capacity) {
     EntrySettings *settings = context;
     Com_Context *common = settings->resolution.common;
-    const N64cOptions prior = settings->effective;
+    const MwuiOptions prior = settings->effective;
     if (!settings->observed || !settings->resolution.working_valid) {
         snprintf(error, capacity, "settings: no confirmed display");
         return false;
@@ -405,14 +405,14 @@ static bool request_standard(void *context, const N64cOptions *requested,
     for (size_t i = HUD; i < FIELDS; ++i) {
         const int wanted = native[i - HUD].wanted;
         const int maximum = i == BRIGHTNESS ? N64C_RANGE_PERCENT_MAX
-                          : i == WEAPON_MODELS ? N64C_WEAPON_MODELS_MAX
-                          : i == THREE_PLAYER_LAYOUT ? N64C_THREE_PLAYER_MAX
+                          : i == WEAPON_MODELS ? WEAPON_MODELS_MAX
+                          : i == THREE_PLAYER_LAYOUT ? THREE_PLAYER_MAX
                           : N64C_RANGE_SWITCH_MAX;
         if (i == BASE_VERSION || i == LANGUAGE_CHOICE) {
             /* The cvar holds the cart id, or the language tag. A change of base is saved now and read by the next start.
              * A language is live: the menu reads the committed choice. */
-            const char *id = i == BASE_VERSION ? n64c_base_version_id(wanted) : n64c_language_code(wanted);
-            if (wanted == native[i - HUD].current || !(i == BASE_VERSION ? n64c_base_version_count() : n64c_language_count())) {
+            const char *id = i == BASE_VERSION ? base_version_id(wanted) : language_code(wanted);
+            if (wanted == native[i - HUD].current || !(i == BASE_VERSION ? base_version_count() : language_count())) {
                 /* No change: keep the saved text, which may name a cart that is not installed now. */
                 const char *saved = native_cvar_text(&common->cvars, names[i]);
                 if (!saved) {
@@ -451,7 +451,7 @@ static bool request_standard(void *context, const N64cOptions *requested,
     }
     bool apply_standard = true;
     char old_advanced[N64C_VIDEO_ADVANCED_FIELDS][COM_VALUE];
-    char old_player_fov[N64C_PLAYER_SLOTS][COM_VALUE];
+    char old_player_fov[MWUI_PLAYER_SLOTS][COM_VALUE];
     const bool advanced_changed = memcmp(&prior.advanced_video, &requested->advanced_video,
                                          sizeof prior.advanced_video) != 0;
     const bool player_fov_changed = memcmp(prior.player_fov, requested->player_fov, sizeof prior.player_fov) != 0;
@@ -461,11 +461,11 @@ static bool request_standard(void *context, const N64cOptions *requested,
                                 prior.output.speaker_layout != requested->output.speaker_layout ||
                                 prior.output.spatial != requested->output.spatial ||
                                 strcmp(prior.output.audio_device, requested->output.audio_device) != 0;
-    char game_new[N64C_GAME_SETTINGS][COM_VALUE], game_old[N64C_GAME_SETTINGS][COM_VALUE];
+    char game_new[GAME_SETTINGS][COM_VALUE], game_old[GAME_SETTINGS][COM_VALUE];
     if (!game_values(&requested->game, game_new, error, capacity))
         return false;
     bool game_changed = false;
-    for (int i = 0; i < N64C_GAME_SETTINGS; ++i) {
+    for (int i = 0; i < GAME_SETTINGS; ++i) {
         const char *saved = native_cvar_text(&common->cvars, game_setting_names[i]);
         if (!saved) {
             snprintf(error, capacity, "settings: %s is not registered", game_setting_names[i]);
@@ -478,8 +478,8 @@ static bool request_standard(void *context, const N64cOptions *requested,
         apply_standard = memcmp(&prior.display, &requested->display, sizeof prior.display) ||
                          memcmp(&prior.presentation, &requested->presentation, sizeof prior.presentation);
     if (player_fov_changed) {
-        for (int p = 0; p < N64C_PLAYER_SLOTS; ++p) {
-            if (requested->player_fov[p] != n64c_advanced_video_clamp(N64C_FOV, requested->player_fov[p])) {
+        for (int p = 0; p < MWUI_PLAYER_SLOTS; ++p) {
+            if (requested->player_fov[p] != advanced_video_clamp(MWUI_FOV, requested->player_fov[p])) {
                 snprintf(error, capacity, "settings: invalid %s", player_fov_cvars[p]);
                 return false;
             }
@@ -503,7 +503,7 @@ static bool request_standard(void *context, const N64cOptions *requested,
             snprintf(old_advanced[i], COM_VALUE, "%s", saved);
         }
     }
-    N64cOptions actual = *requested;
+    MwuiOptions actual = *requested;
     actual.enhanced_menus = 1;
     if (apply_standard && !n64c_display_apply(&requested->display, &actual.display, error, capacity))
         return false;
@@ -539,7 +539,7 @@ static bool request_standard(void *context, const N64cOptions *requested,
             }
         }
         if (player_fov_changed) {
-            for (int p = 0; p < N64C_PLAYER_SLOTS; ++p) {
+            for (int p = 0; p < MWUI_PLAYER_SLOTS; ++p) {
                 if (actual.player_fov[p] == prior.player_fov[p]) continue;
                 char value[COM_VALUE];
                 snprintf(value, sizeof value, "%d", actual.player_fov[p]);
@@ -549,12 +549,12 @@ static bool request_standard(void *context, const N64cOptions *requested,
             if (actual.player_fov[0] != prior.player_fov[0]) {
                 char value[COM_VALUE];
                 snprintf(value, sizeof value, "%d", actual.player_fov[0]);
-                if (!Com_CvarSet(&common->cvars, advanced_names[N64C_FOV], value))
+                if (!Com_CvarSet(&common->cvars, advanced_names[MWUI_FOV], value))
                     staged = false;
             }
         }
         if (game_changed)
-            for (int i = 0; i < N64C_GAME_SETTINGS; ++i)
+            for (int i = 0; i < GAME_SETTINGS; ++i)
                 if (strcmp(game_old[i], game_new[i]) && !Com_CvarSet(&common->cvars, game_setting_names[i], game_new[i]))
                     staged = false;
         if (staged && save_settings(settings, common, error, capacity)) {
@@ -573,13 +573,13 @@ static bool request_standard(void *context, const N64cOptions *requested,
         for (int i = 0; i < N64C_VIDEO_ADVANCED_FIELDS; ++i)
             cvars_restored &= put_back(common, advanced_names[i], old_advanced[i]);
     if (player_fov_changed) {
-        for (int p = 0; p < N64C_PLAYER_SLOTS; ++p)
+        for (int p = 0; p < MWUI_PLAYER_SLOTS; ++p)
             cvars_restored &= put_back(common, player_fov_cvars[p], old_player_fov[p]);
         if (!advanced_changed && requested->player_fov[0] != prior.player_fov[0])
-            cvars_restored &= put_back(common, advanced_names[N64C_FOV], old_player_fov[0]);
+            cvars_restored &= put_back(common, advanced_names[MWUI_FOV], old_player_fov[0]);
     }
     if (game_changed)
-        for (int i = 0; i < N64C_GAME_SETTINGS; ++i)
+        for (int i = 0; i < GAME_SETTINGS; ++i)
             cvars_restored &= put_back(common, game_setting_names[i], game_old[i]);
     if (!apply_standard) {
         for (size_t i = HUD; i < FIELDS; ++i)
@@ -591,7 +591,7 @@ static bool request_standard(void *context, const N64cOptions *requested,
     }
     for (size_t i = 0; i < FIELDS; ++i)
         cvars_restored &= put_back(common, names[i], old[i]);
-    N64cOptions restored = prior;
+    MwuiOptions restored = prior;
     char restore_error[COM_COMMAND_TEXT];
     bool display_restored = n64c_display_apply(&prior.display, &restored.display, restore_error, sizeof restore_error);
     bool presentation_restored = !presented || n64c_presentation_apply(&prior.presentation,
@@ -608,9 +608,9 @@ static bool request_standard(void *context, const N64cOptions *requested,
 }
 
 /* r_renderer, r_adapter, r_display, s_device, s_channels and s_spatial as the cvars hold them for a request. */
-static bool output_values(const N64cOutputSettings *output, char values[6][COM_VALUE], char *error, size_t capacity) {
-    if (output->renderer < 0 || output->renderer >= N64C_RENDERERS || output->monitor < 0 ||
-        output->monitor >= N64C_TOPOLOGY_MAX || output->speaker_layout < 0 ||
+static bool output_values(const OutputSettings *output, char values[6][COM_VALUE], char *error, size_t capacity) {
+    if (output->renderer < 0 || output->renderer >= RENDERERS || output->monitor < 0 ||
+        output->monitor >= TOPOLOGY_MAX || output->speaker_layout < 0 ||
         output->speaker_layout >= N64C_LAYOUTS || output->spatial < 0 || output->spatial >= N64C_SPATIALS) {
         snprintf(error, capacity, "settings: invalid output choice");
         return false;
@@ -626,11 +626,11 @@ static bool output_values(const N64cOutputSettings *output, char values[6][COM_V
 
 /* A change of video or audio output: monitor and audio reopen take at once, cvars are staged and the standard request
  * saves them with the rest. A refusal puts the cvars, monitor and audio output back. */
-static bool request_settings(void *context, const N64cOptions *requested,
-                             N64cOptions *effective, char *error, size_t capacity) {
+static bool request_settings(void *context, const MwuiOptions *requested,
+                             MwuiOptions *effective, char *error, size_t capacity) {
     EntrySettings *settings = context;
     Com_Context *common = settings->resolution.common;
-    const N64cOutputSettings prior = settings->effective.output;
+    const OutputSettings prior = settings->effective.output;
     if (prior.renderer == requested->output.renderer && prior.monitor == requested->output.monitor &&
         !strcmp(prior.adapter, requested->output.adapter) &&
         prior.speaker_layout == requested->output.speaker_layout &&
@@ -643,20 +643,20 @@ static bool request_settings(void *context, const N64cOptions *requested,
     if (!output_values(&requested->output, values, error, capacity) ||
         !output_values(&prior, old, error, capacity))
         return false;
-    N64cOutputSettings actual;
+    OutputSettings actual;
     if (!n64c_output_apply(&requested->output, &actual, error, capacity))
         return false;
     bool staged = true;
     for (int i = 0; i < 6; ++i)
         staged = staged && Com_CvarSet(&common->cvars, names[i], values[i]);
-    N64cOptions merged = *requested;
+    MwuiOptions merged = *requested;
     merged.output = actual;
     if (staged && request_standard(context, &merged, effective, error, capacity))
         return true;
     for (int i = 0; i < 6; ++i)
         put_back(common, names[i], old[i]);
     char restore_error[COM_COMMAND_TEXT];
-    N64cOutputSettings restored;
+    OutputSettings restored;
     n64c_output_apply(&prior, &restored, restore_error, sizeof restore_error);
     if (!staged)
         snprintf(error, capacity, "settings: cannot stage the output choice");
@@ -677,7 +677,7 @@ static void boot_output(const Com_Cvars *vars) {
 static void execute_commands(Com_Context *common) {
     Com_CommandExecute(&common->commands, SIZE_MAX);
     /* Native builds default every player cleanly to Modern (scheme 2, BIND_PC) so Game Bindings and Input Devices own controls. */
-    n64c_control_scheme_set(N64C_CONTROL_SCHEME_MAX);
+    control_scheme_set(N64C_CONTROL_SCHEME_MAX);
 }
 
 /* Event watches may also run on producer threads. Only the window thread owns
@@ -698,7 +698,7 @@ static bool SDLCALL dispatch_commands(void *context, SDL_Event *event) {
     return true;
 }
 
-/* The in game console (code/ui/n64c_console.h) and its match commands. A command line the console queues runs through the
+/* The in game console (code/ui/console.h) and its match commands. A command line the console queues runs through the
  * same dispatch the event watch uses, on the window thread. */
 static Com_MatchConsole match_console;
 static void console_execute(void *context) {
@@ -727,9 +727,9 @@ static bool console_start_match(void *context, const Com_MatchSpec *spec, char *
                                      : "It starts when the game is on the main menu or Press Any Button.");
     return true;
 }
-static int console_is_open(void) { return n64c_console_is_open(); }
+static int console_is_open(void) { return mwui_console_is_open(); }
 static void console_install(Com_Context *common) {
-    if (!n64c_console_attach(common, console_execute, common)) {
+    if (!console_attach(common, console_execute, common)) {
         fprintf(stderr, "console: cannot attach\n");
         return;
     }
@@ -737,8 +737,8 @@ static void console_install(Com_Context *common) {
         fprintf(stderr, "console: cannot register the match commands\n");
     n64c_input_set_console_offer(ConsoleInput_Offer);
     n64c_input_set_console_open(console_is_open);
-    n64c_boot_frame_set_console_text(n64c_console_text);
-    n64c_boot_frame_set_console_view(n64c_console_set_view);
+    n64c_boot_frame_set_console_text(mwui_console_text);
+    n64c_boot_frame_set_console_view(console_set_view);
 }
 static void console_remove(void) {
     n64c_boot_frame_set_console_view(NULL);
@@ -746,7 +746,7 @@ static void console_remove(void) {
     n64c_input_set_console_open(NULL);
     n64c_input_set_console_offer(NULL);
     Com_MatchConsoleShutdown(&match_console);
-    n64c_console_detach();
+    console_detach();
 }
 
 static int entry_main(int argc, char **argv, const Com_RunLine *runline);
@@ -969,10 +969,10 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
     if (ready)
         ready = Update_Register(&common->cvars);
     if (ready) {
-        settings_bound = n64c_settings_bind(&settings, load_settings, request_settings, observe_settings);
+        settings_bound = settings_bind(&settings, load_settings, request_settings, observe_settings);
         if (settings_bound)
-            n64c_settings_video_caps(N64C_VIDEO_FRAME_RATE | N64C_VIDEO_VSYNC | N64C_VIDEO_ASPECT_RATIO |
-                                     N64C_VIDEO_ADVANCED);
+            settings_video_caps(VIDEO_FRAME_RATE | MWUI_VIDEO_VSYNC | VIDEO_ASPECT_RATIO |
+                                     VIDEO_ADVANCED);
         bindings_bound = n64c_input_host_bind(&settings.binding_menu, In_BindingMenuLoad, In_BindingMenuRequest);
         ready = settings_bound && bindings_bound;
     }
@@ -1109,7 +1109,7 @@ cleanup:
     In_BindingMenuSetChangeHook(NULL, NULL);
     In_BindingMenuCancel(&settings.binding_menu);
     if (settings_bound)
-        n64c_settings_unbind();
+        settings_unbind();
     Com_Shutdown(common);
     /* Host settings saves are queued for the writer thread: the last ones reach the disk before the exit. */
     (void)NativeSettings_Flush(); /* a failed save was already said on stderr by the writer */

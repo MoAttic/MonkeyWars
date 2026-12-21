@@ -10,8 +10,8 @@
 #include "FRONTEND/FRONTEND_DISPATCHPROFILERESETEVENT.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
 #include "FRONTEND/TEXT_RENDER.H"
-extern int n64c_menu_title_take(void);
-extern void n64c_menu_sequence_begin(void); extern void n64c_menu_sequence_end(void);
+extern int menu_title_take(void);
+extern void menu_sequence_begin(void); extern void menu_sequence_end(void);
 extern s32 Frontend_HandleProfileResetConfirm(void *, void *, u32, s32);
 #line 17
 
@@ -30,7 +30,7 @@ void Frontend_PrepareProfileResetPrompt(void *widgetNode) {
 #if __SIZEOF_POINTER__ > 4
     /* The array is host data. GUEST_SET of it stores 0 on a 64 bit host and the widget falls back to the ROM string
      * PRESS START, so the word is a pin token. */
-    GUEST_SET_WORD(prompt->text, n64c_guest_pin(press_any_button));
+    GUEST_SET_WORD(prompt->text, guest_pin(press_any_button));
 #else
     prompt->text = press_any_button;
 #endif
@@ -152,7 +152,7 @@ s32 Frontend_PulseProfileResetWidget(s32 unused0, s32 unused1, s32 phaseStep) {
 #line 92
     extern Pulse *g_profileResetScreen;
 #endif
-    if (n64c_menu_title_take()) {
+    if (menu_title_take()) {
         enum { CONTROLLER_INPUT = 3 << 16, START_BUTTON = 13 };
         return Frontend_HandleProfileResetConfirm(0, 0, CONTROLLER_INPUT, START_BUTTON);
     }
@@ -182,7 +182,7 @@ s32 Frontend_HandleProfileResetConfirm(void *first, void *second, u32 event, s32
         if (value != 13) {
             return 0;
         }
-        n64c_menu_sequence_end();
+        menu_sequence_end();
 #line 123
         MarkMenuEventHandled();
         SmXlate_SwitchScreen(3);

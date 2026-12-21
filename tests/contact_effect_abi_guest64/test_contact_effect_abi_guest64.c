@@ -48,7 +48,7 @@ void (*n64c_callback_resolve(unsigned int token))(void) {
     return 0;
 }
 
-void *n64c_guest_pointer(u32 word) { (void)word; return 0; }
+void *guest_pointer(u32 word) { (void)word; return 0; }
 u32 n64c_guest_word(const void *host) { (void)host; return 0; }
 
 /* Captured stub state */

@@ -9,7 +9,7 @@ extern void ScenarioSetup_ResetSelectionIndicators(void);
 
 #if __SIZEOF_POINTER__ > 4
 N64cGuestPtr g_setupScreen;
-void *n64c_guest_pointer(u32 word)
+void *guest_pointer(u32 word)
 {
     (void)word;
     return NULL;

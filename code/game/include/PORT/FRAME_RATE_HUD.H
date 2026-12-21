@@ -24,7 +24,7 @@ void Onscrn_DrawFrameRate(s32 rate, f32 screenWidth, f32 screenHeight, s32 alpha
     do { \
         if (showing) { \
             HUD_SCREEN_ANCHOR_BEGIN(HUD_ANCHOR_LEFT); \
-            Onscrn_DrawFrameRate(n64c_hud_frame_rate(), (f32)g_hudReferenceViewportWidth, \
+            Onscrn_DrawFrameRate(mwui_hud_frame_rate(), (f32)g_hudReferenceViewportWidth, \
                                  (f32)g_hudReferenceViewportHeight, g_gameSettings.hudFade); \
             HUD_ANCHOR_END(); \
         } \

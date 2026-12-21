@@ -8,7 +8,7 @@
 #include "MATH/math_controller_events.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
 #include "RESMGR/resmgr_string_memory.H"
-#include "ui/n64c_screens.h"
+#include "ui/screens.h"
 
 extern s32 Smos_GetControlRepeatLimit(void);
 extern s32 GetMenuScreenOwner(void);
@@ -234,8 +234,8 @@ void Controller_DispatchControllerProfileChanges(char *controllerProfile) {
     s32 stickY = profile->stickY;
     enum { FULL_STICK = 80 };
     enum { DPAD_UP = 0x0800, DPAD_DOWN = 0x0400, DPAD_LEFT = 0x0200, DPAD_RIGHT = 0x0100 };
-    const N64cScreen *screen = n64c_screen_find(GetMenuScreenOwner());
-    if (screen != 0 && (screen->needs & N64C_NEEDS_DPAD_STICK)) {
+    const MwuiScreen *screen = screen_find(GetMenuScreenOwner());
+    if (screen != 0 && (screen->needs & NEEDS_DPAD_STICK)) {
         const s32 directions = DPAD_LEFT | DPAD_RIGHT | DPAD_UP | DPAD_DOWN;
         /* Feed the picker through its stick path while keeping menu taps in the existing button latch. */
         if (stickX == 0)

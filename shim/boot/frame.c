@@ -12,12 +12,12 @@
 #include "trace.h"
 #include "../render/native_host.h"
 #include "../input/n64c_look.h"
-#include "ui/n64c_menu.h"
-#include "ui/n64c_screens.h"
+#include "ui/menu.h"
+#include "ui/screens.h"
 #include "../gfx/n64c_lights.h"
 #include "../render/native_overlay_text.h"
 #include "../render/native_console.h"
-#include "ui/n64c_notice.h"
+#include "ui/notice.h"
 #include "../core/n64c_gu.h"
 #include "../core/n64c_memory.h"
 #include "../core/n64c_trace_hash.h"
@@ -136,7 +136,7 @@ static void task_data(const OSTask *task, u32 *dl_word, void **host_ptr, u32 *si
     if (!n64c_record_is_host(task)) { /* the layout the task was tagged with, not one read off where it lies */
         const N64cGuestTask *gt = (const N64cGuestTask *)task;
         *dl_word = gt->data_ptr;
-        *host_ptr = n64c_guest_pointer(gt->data_ptr);
+        *host_ptr = guest_pointer(gt->data_ptr);
         *size = gt->data_size;
     } else {
         *dl_word = (u32)(uintptr_t)task->data_ptr;
@@ -242,10 +242,10 @@ static long long ns_since(const struct timespec *a,const struct timespec *b)
 {
     return (long long)(b->tv_sec-a->tv_sec)*1000000000ll+(b->tv_nsec-a->tv_nsec);
 }
-/* The presentation settings (n64c_menu.h): present_now is what the frame module has in force; a request that reaches
+/* The presentation settings (menu.h): present_now is what the frame module has in force; a request that reaches
  * the live loop waits in present_next until the loop is between two frames (no picture group open). Nothing here is
  * read by the guest: its clock, the VI, audio and input polls run as without it. */
-static N64cPresentationSettings present_now,present_next;
+static PresentationSettings present_now,present_next;
 static int present_pending,live_running,display_mode,display_aspect_ratio,display_scale;
 static N64cCrashTelemetryHooks telemetry;
 static char telemetry_last_activity[128];
@@ -348,21 +348,21 @@ static N64cFrameConsoleText console_text;
 void n64c_boot_frame_set_console_text(N64cFrameConsoleText source) { console_text=source; }
 static N64cFrameConsoleView console_view;
 void n64c_boot_frame_set_console_view(N64cFrameConsoleView view) { console_view=view; }
-/* The options screen (n64c_menu.h): applies what it changed since the last retrace and hands the renderer its text. */
+/* The options screen (menu.h): applies what it changed since the last retrace and hands the renderer its text. */
 static void menu_update(void)
 {
-    N64cOptions now;
-    const unsigned what=n64c_menu_take(&now);
+    MwuiOptions now;
+    const unsigned what=menu_take(&now);
     static const char *const window_modes[]={"windowed","borderless","fullscreen"};
     /* the host's request already applied the display and the presentation; the applied result is the step's output */
-    if (what&N64C_DO_WINDOW) fprintf(stderr,"boot-options: applied window=%s %ux%u\n",window_modes[now.display.fullscreen%3],now.display.width,now.display.height);
-    if (what&N64C_DO_QUIT) { fprintf(stderr,"boot-frame: quit from the options screen\n");n64c_native_host_quit(frame.host); }
+    if (what&DO_WINDOW) fprintf(stderr,"boot-options: applied window=%s %ux%u\n",window_modes[now.display.fullscreen%3],now.display.width,now.display.height);
+    if (what&DO_QUIT) { fprintf(stderr,"boot-frame: quit from the options screen\n");n64c_native_host_quit(frame.host); }
     char text[640];
     int selected,scale;
-    const size_t n=n64c_menu_text(text,sizeof text,&selected,&scale);
+    const size_t n=menu_text(text,sizeof text,&selected,&scale);
     /* The host's one line of news (an update notice) shows only on the game's main menu with the options screen closed. */
     char notice[160];
-    const int news=n==0 && n64c_menu_current()==N64C_MENU_MAIN && n64c_notice_get(notice,sizeof notice)>0;
+    const int news=n==0 && menu_current()==MENU_MAIN && notice_get(notice,sizeof notice)>0;
     /* An open console covers the news line and yields to the options screen. */
     int console_selected=-1,console_scale=2;
     const char *console=n==0 && console_text ? console_text(&console_selected,&console_scale) : NULL;
@@ -382,7 +382,7 @@ static void menu_update(void)
     }
     static char row_shown[80];
     char row[80]="";
-    if (n!=0 && n64c_menu_is_open() && selected>=0) { /* the highlighted line as drawn: a row's label and its value */
+    if (n!=0 && menu_is_open() && selected>=0) { /* the highlighted line as drawn: a row's label and its value */
         const char *at=text;
         for (int i=0;i<selected && at;i++) { at=strchr(at,'\n'); if (at) at++; }
         if (at) snprintf(row,sizeof row,"%.*s",(int)strcspn(at,"\n"),at);
@@ -392,17 +392,17 @@ static void menu_update(void)
     was_open=n!=0;
     static unsigned shown;
     static int shown_screen=-1;
-    const unsigned context=n64c_menu_current();
-    const int screen=n64c_menu_screen();
+    const unsigned context=menu_current();
+    const int screen=menu_screen();
     if (context!=shown || screen!=shown_screen) { /* every screen change is a line: a driver waits on progress, not on press counts */
-        fprintf(stderr,"boot-options: game menu %s screen %d\n",context==N64C_MENU_PAUSE ? "pause" : context==N64C_MENU_MAIN ? "main" : "none",screen);
+        fprintf(stderr,"boot-options: game menu %s screen %d\n",context==MENU_PAUSE ? "pause" : context==MENU_MAIN ? "main" : "none",screen);
         shown=context;
         shown_screen=screen;
     }
     static int shown_owner=-2;
     static int was_match=-1;
     static int last_tele_context=-1,last_tele_owner=-2,last_tele_match=-1,last_level=-1;
-    const N64cMenuPresentation pres=n64c_menu_presentation();
+    const MenuPresentation pres=menu_presentation();
     const int owner=pres.owner;
     const int in_match=pres.in_match;
     if (owner!=shown_owner) { /* which options page is open, for a driver that checks the pages it visited */
@@ -419,10 +419,10 @@ static void menu_update(void)
         last_tele_context=(int)pres.context;
         last_tele_owner=owner;
         last_tele_match=in_match;
-        const N64cScreen *scr=n64c_screen_find(owner);
+        const MwuiScreen *scr=screen_find(owner);
         char act[128]="",step[128]="";
-        if (pres.context==N64C_MENU_PAUSE) {
-            if (scr && (scr->pause==N64C_PAUSE_ROOT || scr->pause==N64C_PAUSE_UNATTACHED)) {
+        if (pres.context==MENU_PAUSE) {
+            if (scr && (scr->pause==PAUSE_ROOT || scr->pause==PAUSE_UNATTACHED)) {
                 snprintf(act,sizeof act,"in Pause menu");
                 snprintf(step,sizeof step,"Opened Pause menu");
             } else if (scr && scr->name) {
@@ -431,8 +431,8 @@ static void menu_update(void)
             } else {
                 snprintf(act,sizeof act,"in Pause menu");
             }
-        } else if (pres.context==N64C_MENU_MAIN) {
-            if (scr && (scr->pause==N64C_PAUSE_ROOT || (scr->needs & N64C_NEEDS_TITLE_PRESS))) {
+        } else if (pres.context==MENU_MAIN) {
+            if (scr && (scr->pause==PAUSE_ROOT || (scr->needs & NEEDS_TITLE_PRESS))) {
                 snprintf(act,sizeof act,"on Title screen");
                 snprintf(step,sizeof step,"Entered Title screen");
             } else if (scr && scr->name) {
@@ -509,8 +509,8 @@ static void live_stop(const char *symbol)
 static struct {
     const char *shaders,*settings;
     int offscreen;
-    char renderer[16],adapter[N64C_TOPOLOGY_NAME]; /* r_renderer and r_adapter, read once before the window opens */
-    char audio_device[N64C_TOPOLOGY_NAME],audio_channels[16],audio_spatial[16];
+    char renderer[16],adapter[TOPOLOGY_NAME]; /* r_renderer and r_adapter, read once before the window opens */
+    char audio_device[TOPOLOGY_NAME],audio_channels[16],audio_spatial[16];
     int audio_set;
 } host;
 void n64c_boot_frame_host(const char *shaders,const char *settings,int offscreen)
@@ -535,13 +535,13 @@ void n64c_boot_frame_audio(const char *device,const char *channels,const char *s
 /* The topology the options screen lists: monitors, renderers, adapters and live audio playback devices. */
 static void publish_topology(void)
 {
-    N64cOutputTopology topology;
+    OutputTopology topology;
     memset(&topology,0,sizeof topology);
-    Sys_MonitorInfo monitors[N64C_TOPOLOGY_MAX];
+    Sys_MonitorInfo monitors[TOPOLOGY_MAX];
     size_t monitor_count=0;
     char renderer[sizeof renderer_name]="";
-    if (n64c_native_host_topology(frame.host,monitors,N64C_TOPOLOGY_MAX,&monitor_count,renderer,sizeof renderer)) {
-        topology.monitors=monitor_count<N64C_TOPOLOGY_MAX ? (int)monitor_count : N64C_TOPOLOGY_MAX;
+    if (n64c_native_host_topology(frame.host,monitors,TOPOLOGY_MAX,&monitor_count,renderer,sizeof renderer)) {
+        topology.monitors=monitor_count<TOPOLOGY_MAX ? (int)monitor_count : TOPOLOGY_MAX;
         for (int i=0;i<topology.monitors;i++) {
             snprintf(topology.monitor[i],sizeof topology.monitor[i],"%.*s",(int)sizeof topology.monitor[i]-1,monitors[i].name);
             if (monitors[i].primary) topology.primary_monitor=i;
@@ -553,17 +553,17 @@ static void publish_topology(void)
 #else
     topology.monitor_select=1;
 #endif
-    topology.renderers=1u<<N64C_RENDERER_VULKAN;
+    topology.renderers=1u<<RENDERER_VULKAN;
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
-    char devices[N64C_TOPOLOGY_MAX][MIXOUT_DEVICE_NAME];
-    const size_t count=release_audio_devices(devices,N64C_TOPOLOGY_MAX);
+    char devices[TOPOLOGY_MAX][MIXOUT_DEVICE_NAME];
+    const size_t count=release_audio_devices(devices,TOPOLOGY_MAX);
     topology.audio_devices=(int)count;
     for (size_t i=0;i<count;++i)
         snprintf(topology.audio_device[i],sizeof topology.audio_device[i],"%s",devices[i]);
 #endif
-    n64c_settings_output_topology(&topology);
+    settings_output_topology(&topology);
 }
-bool n64c_output_apply(const N64cOutputSettings *requested,N64cOutputSettings *effective,char *error,size_t capacity)
+bool n64c_output_apply(const OutputSettings *requested,OutputSettings *effective,char *error,size_t capacity)
 {
     static const char *const layout_names[N64C_LAYOUTS]={"auto","mono","stereo","5.1","7.1"};
     static const char *const spatial_names[N64C_SPATIALS]={"off","hrtf","surround"};
@@ -696,10 +696,10 @@ int n64c_boot_frame_start(u32 width,u32 height,u32 ram_bytes,u32 window_width,u3
     n64c_set_task_handler(M_AUDTASK,unsupported_task,NULL);
     n64c_set_present(present,NULL);
     unlock.on=0;unlock.live=0;unlock.hz=0;menu_boost=0;
-    present_now=present_next=(N64cPresentationSettings){.cap_policy=N64C_CAP_AUTO};
-    present_pending=live_running=0;display_mode=N64C_WIN_WINDOWED;display_aspect_ratio=N64C_ASPECT_AUTO;display_scale=100;
+    present_now=present_next=(PresentationSettings){.cap_policy=CAP_AUTO};
+    present_pending=live_running=0;display_mode=WIN_WINDOWED;display_aspect_ratio=ASPECT_AUTO;display_scale=100;
 #if defined(__ANDROID__)
-    display_mode=N64C_WIN_FULLSCREEN;
+    display_mode=WIN_FULLSCREEN;
 #endif
     frame.window=live && !host.offscreen;
     if (frame.window) n64c_boot_stop_hook=live_stop;
@@ -707,7 +707,7 @@ int n64c_boot_frame_start(u32 width,u32 height,u32 ram_bytes,u32 window_width,u3
 }
 /* What the window realized: its drawable pixels and the render scale the target really has (the window may differ from
  * what was asked: borderless and fullscreen take the display's size, a window manager may clamp). */
-static void display_realized(N64cDisplaySettings *out,int fallback_scale)
+static void display_realized(DisplaySettings *out,int fallback_scale)
 {
     u32 window_w=0,window_h=0,render_w=0,render_h=0;
     (void)n64c_native_host_sizes(frame.host,&window_w,&window_h,&render_w,&render_h);
@@ -718,17 +718,17 @@ static void display_realized(N64cDisplaySettings *out,int fallback_scale)
 }
 /* The window the display settings last took (what a failed apply goes back to is the window's own, in n64c_native_host_display).
  * *effective is what the window realized afterwards, not what was asked. */
-bool n64c_display_apply(const N64cDisplaySettings *requested,N64cDisplaySettings *effective,char *error,size_t capacity)
+bool n64c_display_apply(const DisplaySettings *requested,DisplaySettings *effective,char *error,size_t capacity)
 {
     if (!frame.host) { snprintf(error,capacity,"the window is not open");return false; }
-    if (requested->aspect_ratio<N64C_ASPECT_AUTO || requested->aspect_ratio>N64C_ASPECT_MAX) {
+    if (requested->aspect_ratio<ASPECT_AUTO || requested->aspect_ratio>ASPECT_MAX) {
         snprintf(error,capacity,"settings: invalid r_aspectRatio");
         return false;
     }
     int scale=requested->render_scale;
-    N64cDisplaySettings current;
+    DisplaySettings current;
     display_realized(&current,scale);
-    const bool resize=requested->fullscreen==N64C_WIN_WINDOWED &&
+    const bool resize=requested->fullscreen==WIN_WINDOWED &&
         (requested->width!=current.width || requested->height!=current.height);
     if (requested->fullscreen!=current.fullscreen || resize || scale!=current.render_scale) {
         /* The platform takes the render scale as a factor and the window mode in the order of the options screen. */
@@ -756,11 +756,11 @@ bool n64c_display_apply(const N64cDisplaySettings *requested,N64cDisplaySettings
     telemetry_refresh_peripherals();
     return true;
 }
-static u32 cap_rate(const N64cPresentationSettings *p)
+static u32 cap_rate(const PresentationSettings *p)
 {
     u32 hz=0;
-    if (p->cap_policy==N64C_CAP_FIXED) return p->cap_hz;
-    if (p->cap_policy==N64C_CAP_AUTO) {
+    if (p->cap_policy==CAP_FIXED) return p->cap_hz;
+    if (p->cap_policy==CAP_AUTO) {
         if (is_software()) return n64c_vi_nominal_hz(1);
         (void)n64c_unlock_rate(NULL,refresh_hz(),&hz);
     }
@@ -769,17 +769,17 @@ static u32 cap_rate(const N64cPresentationSettings *p)
 bool n64c_cap_parse(const char *text,int *policy,u32 *hz)
 {
     *hz=0;
-    if (!text || !*text || !strcmp(text,"1") || !strcmp(text,"auto")) { *policy=N64C_CAP_AUTO;return true; }
+    if (!text || !*text || !strcmp(text,"1") || !strcmp(text,"auto")) { *policy=CAP_AUTO;return true; }
     if (!strcmp(text,"max")) { *policy=N64C_CAP_MAX;return true; }
     char *end;
     const unsigned long v=strtoul(text,&end,10);
-    if (*end || v<N64C_CAP_HZ_MIN || v>N64C_CAP_HZ_MAX) return false;
-    *policy=N64C_CAP_FIXED;*hz=(u32)v;
+    if (*end || v<N64C_CAP_HZ_MIN || v>CAP_HZ_MAX) return false;
+    *policy=CAP_FIXED;*hz=(u32)v;
     return true;
 }
-void n64c_presentation_caps(N64cPresentationCaps *caps)
+void n64c_presentation_caps(PresentationCaps *caps)
 {
-    *caps=(N64cPresentationCaps){0};
+    *caps=(PresentationCaps){0};
     if (!frame.host) return;
     caps->unlock_available=1;
     Sys_DisplayInfo info;
@@ -802,7 +802,7 @@ static void unlock_configure(u32 n)
 {
     const u32 vi_hz=n64c_vi_nominal_hz(1);
     unlock.on=(present_now.unlock || menu_boost) &&
-              (present_now.cap_policy!=N64C_CAP_FIXED || present_now.cap_hz>=vi_hz);
+              (present_now.cap_policy!=CAP_FIXED || present_now.cap_hz>=vi_hz);
     unlock.live=0;unlock.last_n=n-1;
     unlock.replay_serial=0;
     unlock_rate_setup();
@@ -817,11 +817,11 @@ static void present_commit(u32 n)
 /* Native menus and title prompt state queried by the frame loop. */
 static int menu_wants_boost(void)
 {
-    return n64c_enhanced_menus() && n64c_menu_current()!=0;
+    return mwui_enhanced_menus() && menu_current()!=0;
 }
 static int title_prompt_up(void)
 {
-    return n64c_menu_title_active();
+    return menu_title_active();
 }
 /* Between two frames: follow the game menu and the option. A user who already unlocked keeps the settings as they are. */
 static void menu_boost_sync(u32 n)
@@ -845,7 +845,7 @@ static int set_swap(int mode)
         (void)n64c_native_host_present_mode(frame.host,SYS_PRESENT_MAILBOX);
     return 0;
 }
-bool n64c_presentation_apply(const N64cPresentationSettings *requested,N64cPresentationSettings *effective,char *error,size_t capacity)
+bool n64c_presentation_apply(const PresentationSettings *requested,PresentationSettings *effective,char *error,size_t capacity)
 {
     if (!frame.host) { snprintf(error,capacity,"the window is not open");return false; }
     if ((requested->unlock!=0 && requested->unlock!=1) || (requested->vsync!=0 && requested->vsync!=1) ||
@@ -854,13 +854,13 @@ bool n64c_presentation_apply(const N64cPresentationSettings *requested,N64cPrese
                  requested->vrr);
         return false;
     }
-    if (requested->cap_policy<N64C_CAP_AUTO || requested->cap_policy>N64C_CAP_FIXED ||
-        (requested->cap_policy==N64C_CAP_FIXED && (requested->cap_hz<N64C_CAP_HZ_MIN || requested->cap_hz>N64C_CAP_HZ_MAX))) {
+    if (requested->cap_policy<CAP_AUTO || requested->cap_policy>CAP_FIXED ||
+        (requested->cap_policy==CAP_FIXED && (requested->cap_hz<N64C_CAP_HZ_MIN || requested->cap_hz>CAP_HZ_MAX))) {
         snprintf(error,capacity,"frame cap %d/%u is not auto, max or %d..%d",requested->cap_policy,(unsigned)requested->cap_hz,
-                 N64C_CAP_HZ_MIN,N64C_CAP_HZ_MAX);
+                 N64C_CAP_HZ_MIN,CAP_HZ_MAX);
         return false;
     }
-    N64cPresentationSettings out=*requested;
+    PresentationSettings out=*requested;
     /* The swap mode: 0 off, 1 vsync, 2 adaptive. A window without adaptive vsync honours it as plain vsync (the
      * fallback), so the effective vrr reads 0 there and the pictures keep the vsync pacing. */
     const int mode=requested->vsync ? (requested->vrr ? 2 : 1) : 0;
@@ -877,24 +877,24 @@ bool n64c_presentation_apply(const N64cPresentationSettings *requested,N64cPrese
     *effective=out;
     return true;
 }
-void n64c_boot_frame_presentation(const N64cPresentationSettings *start)
+void n64c_boot_frame_presentation(const PresentationSettings *start)
 {
     char error[256];
-    N64cPresentationSettings effective;
+    PresentationSettings effective;
     if (n64c_presentation_apply(start,&effective,error,sizeof error)) return;
     fprintf(stderr,"boot-options: start presentation refused: %s\n",error);
     if (start->vsync==1) {
         /* A saved swap interval can be unavailable on a different context. Still apply the saved cap. */
-        N64cPresentationSettings fallback=*start;
+        PresentationSettings fallback=*start;
         fallback.vsync=0;
         if (!n64c_presentation_apply(&fallback,&effective,error,sizeof error))
             fprintf(stderr,"boot-options: start presentation refused: %s\n",error);
     }
 }
-bool n64c_advanced_video_validate(const N64cAdvancedVideoSettings *requested,char *error,size_t capacity)
+bool n64c_advanced_video_validate(const AdvancedVideoSettings *requested,char *error,size_t capacity)
 {
     for (int i=0;i<N64C_VIDEO_ADVANCED_FIELDS;i++) {
-        if (requested->value[i]!=n64c_advanced_video_clamp(i,requested->value[i])) {
+        if (requested->value[i]!=advanced_video_clamp(i,requested->value[i])) {
             snprintf(error,capacity,"settings: invalid advanced video value");
             return false;
         }
@@ -907,35 +907,35 @@ bool n64c_advanced_video_validate(const N64cAdvancedVideoSettings *requested,cha
     return true;
 }
 
-void n64c_advanced_video_commit(const N64cAdvancedVideoSettings *settings)
+void n64c_advanced_video_commit(const AdvancedVideoSettings *settings)
 {
-    (void)n64c_native_host_texture_filter(frame.host,settings->value[N64C_TEXTURE_FILTER]);
+    (void)n64c_native_host_texture_filter(frame.host,settings->value[TEXTURE_FILTER]);
     (void)n64c_native_host_msaa(frame.host,settings->value[N64C_MSAA]>0 ? (uint32_t)settings->value[N64C_MSAA] : 1u);
     (void)n64c_native_host_world_smooth(frame.host,settings->value[N64C_WORLD_SMOOTH]);
-    n64c_gu_set_player_fov(0,settings->value[N64C_FOV]);
+    n64c_gu_set_player_fov(0,settings->value[MWUI_FOV]);
     n64c_lights_set_mode(settings->value[N64C_LIGHTING_MODE]);
-    n64c_lights_set_shadow_quality(settings->value[N64C_SHADOW_QUALITY]);
-    n64c_lights_set_enabled(n64c_lights_dynamic_active(settings->value[N64C_DYNAMIC_LIGHTING],
+    n64c_lights_set_shadow_quality(settings->value[SHADOW_QUALITY]);
+    n64c_lights_set_enabled(n64c_lights_dynamic_active(settings->value[DYNAMIC_LIGHTING],
                                                        settings->value[N64C_LIGHTING_MODE]));
 }
 
-_Static_assert((int)N64C_LIGHTING_CLASSIC == (int)N64C_LIGHT_MODE_CLASSIC &&
+_Static_assert((int)LIGHTING_CLASSIC == (int)N64C_LIGHT_MODE_CLASSIC &&
                (int)N64C_LIGHTING_HYBRID == (int)N64C_LIGHT_MODE_HYBRID &&
-               (int)N64C_LIGHTING_ENHANCED == (int)N64C_LIGHT_MODE_ENHANCED &&
+               (int)LIGHTING_ENHANCED == (int)N64C_LIGHT_MODE_ENHANCED &&
                (int)N64C_LIGHTING_MODES == (int)N64C_LIGHT_MODES,
                "the menu and the light sidecar number the lighting modes alike");
-_Static_assert((int)N64C_SHADOW_QUALITY_OFF == (int)N64C_SHADOW_OFF &&
+_Static_assert((int)SHADOW_QUALITY_OFF == (int)N64C_SHADOW_OFF &&
                (int)N64C_SHADOW_QUALITY_HIGH == (int)N64C_SHADOW_HIGH &&
-               (int)N64C_SHADOW_QUALITIES == (int)N64C_SHADOW_LEVELS,
+               (int)SHADOW_QUALITIES == (int)N64C_SHADOW_LEVELS,
                "the menu and the light sidecar number the shadow qualities alike");
 
-void n64c_player_fov_commit(const int fov[N64C_PLAYER_SLOTS])
+void n64c_player_fov_commit(const int fov[MWUI_PLAYER_SLOTS])
 {
-    for (int p=0;p<N64C_PLAYER_SLOTS;++p)
+    for (int p=0;p<MWUI_PLAYER_SLOTS;++p)
         n64c_gu_set_player_fov(p,fov[p]);
 }
 
-void n64c_boot_frame_advanced_video(N64cAdvancedVideoSettings *settings)
+void n64c_boot_frame_advanced_video(AdvancedVideoSettings *settings)
 {
     if (settings->value[N64C_MSAA]>0 && is_software()) {
         fprintf(stderr,"boot-options: software renderer detected; starting with MSAA off\n");
@@ -954,7 +954,7 @@ void n64c_brightness_commit(int brightness)
     (void)n64c_native_host_brightness(frame.host,brightness);
 }
 
-void n64c_boot_frame_options(const N64cOptions *now)
+void n64c_boot_frame_options(const MwuiOptions *now)
 {
     bool apply_display=now->display.render_scale!=100;
 #ifdef __ANDROID__
@@ -962,7 +962,7 @@ void n64c_boot_frame_options(const N64cOptions *now)
 #else
     const int mobile=0;
     if (!host.offscreen)
-        apply_display=apply_display || now->display.fullscreen!=N64C_WIN_WINDOWED;
+        apply_display=apply_display || now->display.fullscreen!=WIN_WINDOWED;
 #endif
     static const char *const modes[]={"windowed","borderless","fullscreen"};
     if (!host.offscreen) {
@@ -971,32 +971,32 @@ void n64c_boot_frame_options(const N64cOptions *now)
     }
     if (apply_display) {
         char error[256];
-        N64cDisplaySettings effective;
+        DisplaySettings effective;
         if (!n64c_display_apply(&now->display,&effective,error,sizeof error))
             fprintf(stderr,"boot-options: start display refused: %s\n",error);
     } else {
         display_aspect_ratio=now->display.aspect_ratio;
     }
-    if (n64c_options_video_features() & N64C_VIDEO_ADVANCED) {
+    if (options_video_features() & VIDEO_ADVANCED) {
         unsigned levels=0;
-        if (n64c_native_host_msaa_supported(frame.host,2)) levels|=N64C_VIDEO_MSAA_2X;
-        if (n64c_native_host_msaa_supported(frame.host,4)) levels|=N64C_VIDEO_MSAA_4X;
-        if (n64c_native_host_msaa_supported(frame.host,8)) levels|=N64C_VIDEO_MSAA_8X;
-        n64c_settings_video_msaa_caps(levels);
+        if (n64c_native_host_msaa_supported(frame.host,2)) levels|=VIDEO_MSAA_2X;
+        if (n64c_native_host_msaa_supported(frame.host,4)) levels|=VIDEO_MSAA_4X;
+        if (n64c_native_host_msaa_supported(frame.host,8)) levels|=VIDEO_MSAA_8X;
+        settings_video_msaa_caps(levels);
     }
     n64c_player_fov_commit(now->player_fov);
     /* what the window really is now, whatever was asked, goes to the host and the screen */
-    N64cOptions realized=*now;
+    MwuiOptions realized=*now;
     display_realized(&realized.display,100);
     realized.presentation=present_now;
     fprintf(stderr,"boot-options: start window=%s %ux%u unlock=%d scale=%d%%\n",
             modes[realized.display.fullscreen%3],realized.display.width,realized.display.height,
             realized.presentation.unlock,realized.display.render_scale);
-    N64cPresentationCaps caps;
+    PresentationCaps caps;
     n64c_presentation_caps(&caps);
-    n64c_settings_observe(&realized);
+    settings_observe(&realized);
     publish_topology();
-    n64c_menu_configure(&realized,mobile,&caps);
+    menu_configure(&realized,mobile,&caps);
     telemetry_refresh_peripherals();
 }
 /* The VI shows whichever color image it was given; double buffering presents an earlier rendered surface,
@@ -1250,7 +1250,7 @@ static int present_decoupled(const N64cLoopClock *sim,u32 pace,int ran_sim_tick,
 {
     const uint64_t unit=n64c_sim_clock_unit();
     const uint64_t next_sim_ns=sim->last_ns+n64c_loop_clock_next_ns(sim);
-    const u32 cap_hz=present_now.cap_policy==N64C_CAP_FIXED ? present_now.cap_hz
+    const u32 cap_hz=present_now.cap_policy==CAP_FIXED ? present_now.cap_hz
                     : present_now.cap_policy==N64C_CAP_MAX ? 0u : unlock.hz;
     N64cSlotPlan plan;
     const long long slot_period_ns=(cap_hz && n64c_slot_plan(cap_hz,pace,&plan)) ? plan.period_ns : 0;
@@ -1304,7 +1304,7 @@ static int present_decoupled(const N64cLoopClock *sim,u32 pace,int ran_sim_tick,
     const long long display_ns=n64c_display_period_ns(refresh,pace);
     /* A fixed cap below the display's refresh: the swap alone would show a picture every refresh. Wait so the swap
      * lands on the refresh nearest the cap's slot, half a refresh before the slot's end. */
-    if (present_now.cap_policy==N64C_CAP_FIXED && refresh>cap_hz && slot_period_ns>0 && pacer->last_present_ns>0) {
+    if (present_now.cap_policy==CAP_FIXED && refresh>cap_hz && slot_period_ns>0 && pacer->last_present_ns>0) {
         const long long target=pacer->last_present_ns+slot_period_ns-n64c_vsync_snap_ns(present_now.vrr,display_ns);
         const long long now=wall_ns();
         if (now<target) {
@@ -1324,7 +1324,7 @@ static int present_decoupled(const N64cLoopClock *sim,u32 pace,int ran_sim_tick,
      * rate that estimate counts in bounds how far it can be off (n64c_interp_alpha_snap). */
     long long picture_ns=display_ns;
     u32 lead_hz=refresh ? refresh : n64c_vi_nominal_hz(pace);
-    if (present_now.cap_policy==N64C_CAP_FIXED && slot_period_ns>picture_ns) {
+    if (present_now.cap_policy==CAP_FIXED && slot_period_ns>picture_ns) {
         picture_ns=slot_period_ns;
         lead_hz=cap_hz;
     }
@@ -1449,7 +1449,7 @@ int n64c_boot_frame_live(void)
             unlock.commit_tick=sim.tick.ticks;
             unlock.cost_ns=0;
             render_pacer_reset(&pacer);
-            const int held_now=n64c_menu_is_open();
+            const int held_now=menu_is_open();
             const u32 resume_pace=held_now ? 1 : n64c_tas_gate_seeking() ? 0 : speed;
             n64c_loop_clock_reset(&sim,resume_pace,resume_ns);
             n64c_loop_clock_prime(&sim);
@@ -1470,7 +1470,7 @@ int n64c_boot_frame_live(void)
             unlock.commit_tick=sim.tick.ticks;
             unlock.cost_ns=0;
             render_pacer_reset(&pacer);
-            const int held_now=n64c_menu_is_open();
+            const int held_now=menu_is_open();
             const u32 resume_pace=held_now ? 1 : n64c_tas_gate_seeking() ? 0 : speed;
             n64c_loop_clock_reset(&sim,resume_pace,resume_ns);
             n64c_loop_clock_prime(&sim);
@@ -1491,7 +1491,7 @@ int n64c_boot_frame_live(void)
             gate_seen=n64c_tas_gate_epoch();
             clock_reanchored=1;
         }
-        const int held=n64c_menu_is_open();
+        const int held=menu_is_open();
         if (held!=held_seen) { /* held or resumed: pace from here (real time while held), never catch up on the hold */
             held_seen=held;
             clock_reanchored=1;
@@ -1582,7 +1582,7 @@ int n64c_boot_frame_live(void)
             }
             ran_sim_tick=1;
             /* If Options opened or closed mid-burst, stop stepping so the new hold policy takes effect cleanly. */
-            if (n64c_menu_is_open()!=held) {
+            if (menu_is_open()!=held) {
                 drop_sim_steps(&sim,step.steps-1-s,pace,held);
                 break;
             }
@@ -1645,7 +1645,7 @@ void n64c_boot_frame_close(void)
 #endif
     if (frame.input && input_hooks.stop) input_hooks.stop();
     n64c_native_host_close(frame.host);
-    n64c_gu_set_fov(N64C_FOV_ORIGINAL);
+    n64c_gu_set_fov(FOV_ORIGINAL);
     frame=(typeof(frame)){0};
     live_running=0;
 }
@@ -1675,7 +1675,7 @@ size_t n64c_boot_frame_format_display(const char *gpu_name,char *out,size_t cap)
     int n=0;
     if (win_w && win_h) {
         static const char *const aspects[]={"auto","4:3","16:9","16:10","21:9"};
-        const int aspect_idx = (display_aspect_ratio >= 0 && display_aspect_ratio <= N64C_ASPECT_MAX)
+        const int aspect_idx = (display_aspect_ratio >= 0 && display_aspect_ratio <= ASPECT_MAX)
             ? display_aspect_ratio : 0;
         n=snprintf(out,cap,
                    "  GPU: %s\n"

@@ -6,12 +6,12 @@
  *
  * Pure C, no SDL, no GL, no file reads, no allocation. The caller passes the output array and the layout answers how many
  * boxes it wrote, or -1 when the array was too small, never a cut tree. A box wearing a skin cuts into nine cells through
- * the 9 rect solver (n64c_ninepatch.h) with mwui_box_slices. */
+ * the 9 rect solver (ninepatch.h) with mwui_box_slices. */
 #ifndef MWUI_MENU_H
 #define MWUI_MENU_H
 
 #include "mwui_theme.h"
-#include "n64c_ninepatch.h"
+#include "ninepatch.h"
 #include <stdbool.h>
 #include <stddef.h>
 
@@ -72,7 +72,7 @@ int mwui_layout(const MwuiNode *root, const MwuiTheme *theme, MwuiRect view, flo
 bool mwui_measure(const MwuiNode *root, const MwuiTheme *theme, float scale, float *width, float *height);
 
 /* The nine cells of a box wearing a skin. Returns how many are not empty, 0 for a box with no skin. */
-int mwui_box_slices(const MwuiBox *box, const MwuiTheme *theme, float scale, N64cNineSlice out[N64C_NINE_CELLS]);
+int mwui_box_slices(const MwuiBox *box, const MwuiTheme *theme, float scale, NineSlice out[NINE_CELLS]);
 
 typedef enum { MWUI_DIR_UP, MWUI_DIR_DOWN, MWUI_DIR_LEFT, MWUI_DIR_RIGHT } MwuiDir;
 

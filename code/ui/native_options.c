@@ -8,16 +8,16 @@
  *   layout   archive menu pages (measured from the archive) and menu widget machinery (events, widgets)
  *   mirror   Options_CreateOptionsPage, Frontend_HandleOptionsPageShortcut, Frontend_CloseOptionsPage,
  *            Frontend_UpdateOptionsPageExit: the game's page 4, whose handlers these follow step by step
- *   seam     n64c_menu.h: n64c_options_now / n64c_options_ask / n64c_options_answer (the host applies and stages),
+ *   seam     menu.h: options_now / options_ask / options_answer (the host applies and stages),
  *            In_NativeSettingsStage / In_NativeSettingsDirty / In_NativeSettingsCommit / In_NativeSettingsDiscard (a
  *            page stages its changes, GO BACK shows an asterisk while they differ from the saved settings, and Go Back
  *            asks APPLY CHANGES? before YES saves them or NO puts the saved ones back)
  * Game symbols are plain externs; the link binds them. The game calls in through code/game/include/PORT/NATIVE_OPTIONS.H. */
-#include "ui/n64c_menu.h"
-#include "ui/n64c_options.h"
-#include "ui/n64c_menu_pointer.h"
-#include "ui/n64c_screens.h"
-#include "ui/n64c_design.h"
+#include "ui/menu.h"
+#include "ui/options.h"
+#include "ui/menu_pointer.h"
+#include "ui/screens.h"
+#include "ui/design.h"
 #include "ui/mwui_screen_notice.h"
 #include "ui/mwui_skin.h"
 #include "ui/mwui_transition.h"
@@ -30,7 +30,7 @@
 #include <ctype.h>
 #include "input/n64c_control_labels.h"
 #include "input/n64c_assign.h"
-#include "ui/n64c_steel_caps.h"
+#include "ui/steel_caps.h"
 #include "input/n64c_look_host.h"
 #include "../game/include/PORT/NATIVE_OPTIONS.H"
 #include <stddef.h>
@@ -121,7 +121,7 @@ static void archive_back_show(void *root, s32 screen, const char *text);
  * panel margin (4) and column gap (5) match page 4's label/value spacing (110 + 5 = 115). */
 enum { OPT_LABEL_X = 4, OPT_VALUE_X = 115, OPT_MARGIN = 4,
        OPT_COLUMN_GAP = 5, OPT_SLIDER_WIDTH = 68,
-       OPT_MENU_SURFACE_W = N64C_DESIGN_MENU_W, OPT_MENU_SURFACE_H = N64C_DESIGN_MENU_H /* the menu surface every page is laid out on */ };
+       OPT_MENU_SURFACE_W = DESIGN_MENU_W, OPT_MENU_SURFACE_H = DESIGN_MENU_H /* the menu surface every page is laid out on */ };
 
 /* Go Back (or B) on its way out of the Options session (options_leave_step): BACK_* how far it went, the window
  * thread's take count it waits past, and the end it posted (N64C_SETTINGS_*), 0 for none. */
@@ -399,7 +399,7 @@ static int video_row_shown(const OptSections *sections, int slot, int current)
 {
     if (sections->slots[slot].section != current) return 0;
     if (sections->slots[slot].id == OPT_ROW_ID + OPT_VIDEO_DISPLAY_FIRST &&
-        (n64c_options_video_features() & N64C_VIDEO_NO_DISPLAY_MODE))
+        (options_video_features() & VIDEO_NO_DISPLAY_MODE))
         return 0;
     return 1;
 }
@@ -583,9 +583,9 @@ static const OptRow *quickmatch_rows_now(void)
 
 static const OptRow *game_rows_now(void)
 {
-    const int choice = n64c_base_version_count() > 1;
-    return n64c_language_count() > 0 ? (choice ? k_game_locale_base_rows : k_game_locale_rows) :
-        n64c_censored_models_capability() != N64C_CENSORED_HIDDEN ?
+    const int choice = base_version_count() > 1;
+    return language_count() > 0 ? (choice ? k_game_locale_base_rows : k_game_locale_rows) :
+        mwui_censored_models_capability() != CENSORED_HIDDEN ?
             (choice ? k_game_cart_base_rows : k_game_cart_rows) : k_game_rows;
 }
 
@@ -605,8 +605,8 @@ static int page_menu_sized(const OptPage *page, int compact)
  * Control Options is reached from the pause menu through the game's choice 12. */
 static bool opens_as_overlay(const OptPage *page, s32 parent)
 {
-    const N64cScreen *host = n64c_screen_find(parent);
-    return host && (host->needs & N64C_NEEDS_OVERLAY_CHILDREN) && page->hooks && page->hooks->overlay_child;
+    const MwuiScreen *host = screen_find(parent);
+    return host && (host->needs & NEEDS_OVERLAY_CHILDREN) && page->hooks && page->hooks->overlay_child;
 }
 
 /* A page that cannot be built is a defect of this file or a different archive: stop with its name. */
@@ -1048,7 +1048,7 @@ void NativeOptions_CompactOptionsFrame(s32 choice, s32 *ready)
 enum { PAUSE_BACKING_PAD_X = 6, PAUSE_BACKING_PAD_Y = 5 };
 static void fit_pause_panel_backdrop(OptNode *panel)
 {
-    if (!n64c_enhanced_menus() || !panel) return;
+    if (!mwui_enhanced_menus() || !panel) return;
     OptNode *dim = NULL;
     int have = 0;
     int min_x = 0, max_x = 0, min_y = 0, max_y = 0;
@@ -1400,8 +1400,8 @@ void NativeOptions_LayoutRumbleNotice(void *screen)
                                .open_x = s_rumble_notice.transition.x,
                                .open_y = s_rumble_notice.transition.y,
                                .theme = mwui_theme_shared(),
-                               .design_w = N64C_DESIGN_MENU_W,
-                               .design_h = N64C_DESIGN_MENU_H,
+                               .design_w = DESIGN_MENU_W,
+                               .design_h = DESIGN_MENU_H,
                                .language = (int)g_creditsTextDrawingEnabled,
                                .skin_pixels = notice_skin,
                                .text = notice_text};
@@ -1502,7 +1502,7 @@ static void page_build(const OptPage *page, OptLive *live)
     live->disabled_rows = 0;
     static const OptPageHooks k_plain = {0};
     const OptPageHooks *hooks = page->hooks ? page->hooks : &k_plain;
-    available = n64c_options_video_features(); /* what a row's `requires` asks of */
+    available = options_video_features(); /* what a row's `requires` asks of */
     live->video_features = available;
     OptNode *text_tpl = need(page, root, look->list_value, KIND_TEXT);
     OptNode *slider_frame_tpl = NULL;
@@ -1782,7 +1782,7 @@ static int slider_max(const OptRow *row)
     return slider_direct(row) || slider_options(row) ? row->level_max : BRIGHTNESS_MAX;
 }
 /* The level a bar of the options request shows: its own setting, or the brightness for the host's bar. */
-static int slider_level_of(const OptRow *row, const N64cOptions *options)
+static int slider_level_of(const OptRow *row, const MwuiOptions *options)
 {
     return slider_options(row) ? row->options_read(options) : options->brightness;
 }
@@ -1810,7 +1810,7 @@ static void slider_show(const OptPage *page, OptLive *live, int row, int level)
 
 typedef struct { u32 width, height; } OptResolution;
 
-static OptResolution resolution_neighbor(const N64cDisplaySettings *display, int step)
+static OptResolution resolution_neighbor(const DisplaySettings *display, int step)
 {
     static const OptResolution sizes[] = {
         {640, 480}, {960, 720}, {1280, 720}, {1600, 900},
@@ -1838,10 +1838,10 @@ static void resolution_label(char *label, size_t capacity, OptResolution size, i
     snprintf(label, capacity, "%.19s", dimensions);
 }
 
-static void resolution_show(OptLive *live, int row, const N64cDisplaySettings *display)
+static void resolution_show(OptLive *live, int row, const DisplaySettings *display)
 {
     OptList *list = live->lists[row];
-    const int windowed = display->fullscreen == N64C_WIN_WINDOWED;
+    const int windowed = display->fullscreen == WIN_WINDOWED;
     const int selected = windowed ? RES_CURRENT : 0;
     live->shown_width = display->width;
     live->shown_height = display->height;
@@ -1880,18 +1880,18 @@ static int long_list_choice(const OptRow *row, unsigned features, int current, i
     do {
         current = (current + count + step) % count;
     } while (row->kind == ROW_MSAA && step && current &&
-             !(features & (N64C_VIDEO_MSAA_2X << (current - 1))));
+             !(features & (VIDEO_MSAA_2X << (current - 1))));
     return current;
 }
 
-static int pak_value(N64cPak pak)
+static int pak_value(MwuiPak pak)
 {
-    return n64c_boot_pak_enabled(pak);
+    return boot_pak_enabled(pak);
 }
 
 /* A list whose setting in force is none of its values shows one more entry that names it (OptRow.other_label), and
  * only while it is in force: choosing another value takes the entry away. */
-static void list_show_other(const OptRow *row, OptList *list, int shown, const N64cOptions *options)
+static void list_show_other(const OptRow *row, OptList *list, int shown, const MwuiOptions *options)
 {
     int count = 0;
     while (row->values[count]) count++;
@@ -1901,7 +1901,7 @@ static void list_show_other(const OptRow *row, OptList *list, int shown, const N
     list->count = count + 1;
 }
 
-static void list_show(const OptRow *row, OptLive *live, int i, const N64cOptions *options)
+static void list_show(const OptRow *row, OptLive *live, int i, const MwuiOptions *options)
 {
     if (row->kind == ROW_FS_GAME) {
         const int count = Mods_Count(), current = Mods_Current();
@@ -1940,9 +1940,9 @@ static void list_show(const OptRow *row, OptLive *live, int i, const N64cOptions
 /* The answer to a Pak request, and a Pak setting that changed behind the page. */
 static void pak_follow(const OptRow *row, OptLive *live, int i)
 {
-    const N64cPak pak = row->what;
+    const MwuiPak pak = row->what;
     if (live->asked == i) {
-        const int answer = n64c_boot_pak_answer();
+        const int answer = boot_pak_answer();
         if (answer == N64C_ASK_PENDING) return;
         live->asked = -1;
         if (answer == N64C_ASK_REFUSED)
@@ -1956,7 +1956,7 @@ static void pak_follow(const OptRow *row, OptLive *live, int i)
 /* The player moved a Pak list. */
 static void pak_changed(const OptRow *row, OptLive *live, int i, int chosen)
 {
-    n64c_boot_pak_ask(row->what, chosen);
+    boot_pak_ask(row->what, chosen);
     live->shown[i] = chosen;
     live->asked = i;
 }
@@ -1967,16 +1967,16 @@ static const char *const k_binding_categories[] = {
 
 static struct {
     N64cBinds binds;
-    N64cAssignView view;
+    AssignView view;
     unsigned devices;
     int player, layout, has_kbm, is_pad, slot, category, count, action, capturing, asking;
     int capture_slot, capture_other_slot;
     int actions[BIND_VISIBLE];
     int cell_slot[BIND_VISIBLE][N64C_SLOTS_PER_DEVICE];
-    N64cControlEdit edit;
-    char pad_id[N64C_ASSIGNVIEW_ID];
+    ControlEdit edit;
+    char pad_id[ASSIGNVIEW_ID];
     char labels[BIND_VISIBLE][N64C_SLOTS_PER_DEVICE][32];
-    N64cSteelCap caps[BIND_VISIBLE][N64C_SLOTS_PER_DEVICE]; /* the steel cap each cell draws in place of its words */
+    SteelCap caps[BIND_VISIBLE][N64C_SLOTS_PER_DEVICE]; /* the steel cap each cell draws in place of its words */
     unsigned char cap_ok[BIND_VISIBLE][N64C_SLOTS_PER_DEVICE];
     unsigned char bound[BIND_VISIBLE][N64C_SLOTS_PER_DEVICE]; /* the cell holds an input: it offers the [X] */
     /* The pointer: the row index and column it is over (-1 for none). The layout bindings_draw placed, in the row's
@@ -1988,13 +1988,13 @@ static struct {
 } s_bindings;
 
 #if __SIZEOF_POINTER__ > 4
-void n64c_native_ui_bind_cap_set(const void *widget, const N64cSteelCap *cap);
-void n64c_native_ui_bind_cap_clear(void);
-void n64c_native_ui_bind_focus_set(const void *widget, int focused, int extend);
+void native_ui_bind_cap_set(const void *widget, const SteelCap *cap);
+void native_ui_bind_cap_clear(void);
+void native_ui_bind_focus_set(const void *widget, int focused, int extend);
 #else
-static void n64c_native_ui_bind_cap_set(const void *widget, const N64cSteelCap *cap) { (void)widget; (void)cap; }
-static void n64c_native_ui_bind_cap_clear(void) {}
-static void n64c_native_ui_bind_focus_set(const void *widget, int focused, int extend)
+static void native_ui_bind_cap_set(const void *widget, const SteelCap *cap) { (void)widget; (void)cap; }
+static void native_ui_bind_cap_clear(void) {}
+static void native_ui_bind_focus_set(const void *widget, int focused, int extend)
 {
     (void)widget;
     (void)focused;
@@ -2098,7 +2098,7 @@ static void bindings_error(const char *error)
     bindings_font_text(s_bindings.status, sizeof s_bindings.status, error);
 }
 
-static int bindings_player_plugged_in(const N64cAssignView *view, int player)
+static int bindings_player_plugged_in(const AssignView *view, int player)
 {
     if (!view || player < 0 || player >= N64C_PLAYERS) return 0;
     for (int i = 0; i < view->count; ++i)
@@ -2192,7 +2192,7 @@ static int bindings_category_count(int layout, int category)
     int count = 0;
     for (int action = 0; action < N64C_ALL_ACT_COUNT; ++action)
         if (n64c_binding_category(layout, action) == category &&
-            n64c_binding_action_label(layout, action))
+            binding_action_label(layout, action))
             ++count;
     return count;
 }
@@ -2214,7 +2214,7 @@ static void bindings_category(void)
     }
     if (bindings_category_count(s_bindings.layout, s_bindings.category) == 0)
         s_bindings.category = BIND_MOVEMENT;
-    s_bindings.count = n64c_binding_page(s_bindings.layout, s_bindings.category, s_bindings.actions, BIND_VISIBLE);
+    s_bindings.count = binding_page(s_bindings.layout, s_bindings.category, s_bindings.actions, BIND_VISIBLE);
     if (s_bindings.count < 0) {
         fprintf(stderr, "bindings: category %d of layout %d lists more than the %d rows of a page\n",
                 s_bindings.category, s_bindings.layout, BIND_VISIBLE);
@@ -2228,7 +2228,7 @@ static void bindings_countdown_text(char out[16])
 {
     int left = In_NativeBindingMenuCountdown();
     if (left < 1) left = 1;
-    if (left > N64C_BINDING_CAPTURE_MS / 1000) left = N64C_BINDING_CAPTURE_MS / 1000;
+    if (left > BINDING_CAPTURE_MS / 1000) left = BINDING_CAPTURE_MS / 1000;
     snprintf(out, 16, "WAIT %dS", left);
 }
 
@@ -2237,7 +2237,7 @@ static int bindings_clear_mark_row(void)
 {
     const int i = s_bindings.hover_row, col = s_bindings.hover_col;
     if (i < 0 || i >= s_bindings.count || col < 0 || col >= N64C_SLOTS_PER_DEVICE) return -1;
-    if (s_bindings.capturing || s_bindings.asking || !n64c_menu_pointer_cursor_visible()) return -1;
+    if (s_bindings.capturing || s_bindings.asking || !menu_pointer_cursor_visible()) return -1;
     return s_bindings.bound[i][col] ? i : -1;
 }
 
@@ -2290,13 +2290,13 @@ static void bindings_draw(OptLive *live)
     memset(&effective, 0, sizeof effective);
     if (is_pad) {
         n64c_binds_compose_pad(&s_bindings.binds, s_bindings.pad_id, s_bindings.player, s_bindings.layout, &effective);
-        n64c_binding_hide_inactive(&effective, s_bindings.layout);
+        binding_hide_inactive(&effective, s_bindings.layout);
         for (int a = 0; a < N64C_ALL_ACT_COUNT; ++a)
             for (int s = 0; s < N64C_SLOTS_PER_DEVICE; ++s)
                 pad_map.slot[a][s] = effective.slot[a][pad_primary + s];
     } else if (s_bindings.has_kbm) {
         n64c_binds_player_effective(&s_bindings.binds, 0, s_bindings.layout, &effective);
-        n64c_binding_hide_inactive(&effective, s_bindings.layout);
+        binding_hide_inactive(&effective, s_bindings.layout);
     }
 
     OptText *prim_hdr = bindings_text(live, BIND_PRIMARY_HEADING);
@@ -2317,7 +2317,7 @@ static void bindings_draw(OptLive *live)
         }
         row->flags = (u16)((row->flags | NODE_VISIBLE) & ~NODE_DISABLED);
         const int action = s_bindings.actions[i];
-        const char *act_label = n64c_binding_action_label(s_bindings.layout, action);
+        const char *act_label = binding_action_label(s_bindings.layout, action);
         OptNode *name_row = row->kind == KIND_ELEMENT ? row : opt_child(row);
         OptText *act_cap = caption_of(name_row);
         if (act_cap && act_label) {
@@ -2333,7 +2333,7 @@ static void bindings_draw(OptLive *live)
         for (int col = 0; col < N64C_SLOTS_PER_DEVICE; ++col) {
             const int slot = s_bindings.cell_slot[i][col];
             const N64cBind *bind = &effective.slot[action][slot];
-            if (s_bindings.asking && s_bindings.edit.kind == N64C_CONTROL_BIND &&
+            if (s_bindings.asking && s_bindings.edit.kind == CONTROL_BIND &&
                 s_bindings.edit.action == action && s_bindings.edit.slot == slot)
                 bind = &s_bindings.edit.bind;
             char raw[32];
@@ -2344,8 +2344,8 @@ static void bindings_draw(OptLive *live)
             char *label = s_bindings.labels[i][col];
             if (conflict) snprintf(label, 32, "! %.29s", raw);
             else snprintf(label, 32, "%.31s", raw);
-            s_bindings.cap_ok[i][col] = !conflict && n64c_steel_cap_for_bind(
-                is_pad ? n64c_input_player_family(s_bindings.player) : N64C_INPUT_FAMILY_KBM, bind,
+            s_bindings.cap_ok[i][col] = !conflict && steel_cap_for_bind(
+                is_pad ? input_player_family(s_bindings.player) : INPUT_FAMILY_KBM, bind,
                 &s_bindings.caps[i][col]) >= 0;
             s_bindings.bound[i][col] = effective.slot[action][slot].kind != N64C_BIND_NONE;
             const int is_cap_cell = s_bindings.capturing && action == s_bindings.action && col == focused_col;
@@ -2381,8 +2381,8 @@ static void bindings_draw(OptLive *live)
     const int block = act_w + gap + cell_w + gap + cell_w;
     int left = margin;
     if (block < avail) {
-        const N64cPixelBox area = {margin, panel_w - margin - 1, 0, 0};
-        left = n64c_text_left(&area, block, N64C_ALIGN_CENTER);
+        const PixelBox area = {margin, panel_w - margin - 1, 0, 0};
+        left = text_left(&area, block, ALIGN_CENTER);
     }
     const int act_x = left;
     const int prim_x = act_x + act_w + gap;
@@ -2407,7 +2407,7 @@ static void bindings_draw(OptLive *live)
         const int action = s_bindings.actions[i];
         OptNode *name_row = row->kind == KIND_ELEMENT ? row : opt_child(row);
         s_bindings.row_w = row->w;
-        bindings_cell(caption_of(name_row), n64c_binding_action_label(s_bindings.layout, action), act_x, act_w);
+        bindings_cell(caption_of(name_row), binding_action_label(s_bindings.layout, action), act_x, act_w);
         for (int col = 0; col < N64C_SLOTS_PER_DEVICE; ++col) {
             const int slot = s_bindings.cell_slot[i][col];
             const int device = n64c_bind_slot_device(slot);
@@ -2420,9 +2420,9 @@ static void bindings_draw(OptLive *live)
             /* The hovered bound cell gives its right edge to the [X], and its words or cap keep the rest. */
             const int marked = clear_mark && i == marked_row && col == s_bindings.hover_col;
             bindings_cell(cell, text, cell_x, marked ? cell_w - s_bindings.clear_w : cell_w);
-            n64c_native_ui_bind_cap_set(cell, s_bindings.cap_ok[i][col] && !is_cap_cell
+            native_ui_bind_cap_set(cell, s_bindings.cap_ok[i][col] && !is_cap_cell
                                         ? &s_bindings.caps[i][col] : NULL);
-            n64c_native_ui_bind_focus_set(cell, i == focus_row && col == focused_col, marked ? s_bindings.clear_w : 0);
+            native_ui_bind_focus_set(cell, i == focus_row && col == focused_col, marked ? s_bindings.clear_w : 0);
             if (marked) {
                 int x = 0, y = 0;
                 bindings_offset_in(&cell->node, opt_parent(&clear_mark->node), &x, &y);
@@ -2684,10 +2684,10 @@ static void configure_row_built(const OptPage *page, OptLive *live, OptNode *nod
 /* A game option the build lacks stays listed and cannot be changed. */
 static int game_hook_row_locked(const OptRow *row)
 {
-    if (row->what == N64C_DO_FRAG_TAG_BUG) return !n64c_frag_tag_fix_available();
-    if (row->what == N64C_DO_CENSORED_MODELS) {
-        const int censor = n64c_censored_models_capability();
-        return censor == N64C_CENSORED_NEED_DE || censor == N64C_CENSORED_BASE;
+    if (row->what == DO_FRAG_TAG_BUG) return !mwui_frag_tag_fix_available();
+    if (row->what == DO_CENSORED_MODELS) {
+        const int censor = mwui_censored_models_capability();
+        return censor == CENSORED_NEED_DE || censor == CENSORED_BASE;
     }
     return 0;
 }
@@ -2719,7 +2719,7 @@ static void trial_input_nodes(const OptPage *page, OptLive *live, OptRoot *root,
 
 static void bindings_ask_slot(int kind, int slot, int has_replace, int replace_slot, N64cBind bind)
 {
-    s_bindings.edit = (N64cControlEdit){
+    s_bindings.edit = (ControlEdit){
         .kind = kind, .player = s_bindings.player, .action = s_bindings.action,
         .slot = slot, .has_replace = has_replace, .replace_slot = replace_slot, .bind = bind,
     };
@@ -2727,7 +2727,7 @@ static void bindings_ask_slot(int kind, int slot, int has_replace, int replace_s
         snprintf(s_bindings.edit.scheme, sizeof s_bindings.edit.scheme, "kbm");
     else if (s_bindings.pad_id[0])
         snprintf(s_bindings.edit.scheme, sizeof s_bindings.edit.scheme, "%s", s_bindings.pad_id);
-    n64c_options_ask(&s_bindings.edit, N64C_DO_CONTROLS);
+    options_ask(&s_bindings.edit, DO_CONTROLS);
     s_bindings.asking = 1;
 }
 
@@ -2811,8 +2811,8 @@ static void bindings_frame(OptLive *live)
             if (polled == 1) {
                 int has_replace = 0, replace_slot = 0;
                 const int target_slot = bindings_capture_target_slot(&bind, &has_replace, &replace_slot);
-                bindings_ask_slot(N64C_CONTROL_BIND, target_slot, has_replace, replace_slot, bind);
-            } else if (polled == N64C_BINDING_CAPTURE_EXPIRED) {
+                bindings_ask_slot(CONTROL_BIND, target_slot, has_replace, replace_slot, bind);
+            } else if (polled == BINDING_CAPTURE_EXPIRED) {
                 /* Four seconds with no input clear the cell: any player's way to empty or leave a slot. */
                 bindings_ask_slot(N64C_CONTROL_CLEAR, s_bindings.capture_slot, 0, 0, (N64cBind){0});
             } else if (error[0]) {
@@ -2905,16 +2905,16 @@ static void bindings_direction(OptLive *live, s32 event, s32 press)
  * the player had chosen then. */
 static struct {
     int open;
-    int value[N64C_GAME_SETTINGS];
+    int value[GAME_SETTINGS];
     unsigned chosen;
 } s_session;
 
 static int game_record_read(int setting)
 {
     switch (setting) {
-    case N64C_GAME_MUSIC_VOLUME: return NativeOptions_GetVolume(0);
+    case GAME_MUSIC_VOLUME: return NativeOptions_GetVolume(0);
     case N64C_GAME_SOUND_VOLUME: return NativeOptions_GetVolume(1);
-    case N64C_GAME_BLOOD_COLOR: return NativeOptions_GetBloodColor();
+    case GAME_BLOOD_COLOR: return NativeOptions_GetBloodColor();
     default: return NativeOptions_GetTwoPlayerLayout();
     }
 }
@@ -2922,9 +2922,9 @@ static int game_record_read(int setting)
 static void game_record_write(int setting, int value)
 {
     switch (setting) {
-    case N64C_GAME_MUSIC_VOLUME: NativeOptions_RestoreVolume(0, value); break;
+    case GAME_MUSIC_VOLUME: NativeOptions_RestoreVolume(0, value); break;
     case N64C_GAME_SOUND_VOLUME: NativeOptions_RestoreVolume(1, value); break;
-    case N64C_GAME_BLOOD_COLOR: NativeOptions_SetBloodColor(value); break;
+    case GAME_BLOOD_COLOR: NativeOptions_SetBloodColor(value); break;
     default: NativeOptions_SetTwoPlayerLayout(value); break;
     }
 }
@@ -2933,10 +2933,10 @@ static void game_record_write(int setting, int value)
 static void options_session_stage(void)
 {
     if (!s_session.open) {
-        N64cOptions now;
-        n64c_options_now(&now);
+        MwuiOptions now;
+        options_now(&now);
         s_session.chosen = now.game.chosen;
-        for (int i = 0; i < N64C_GAME_SETTINGS; ++i) s_session.value[i] = game_record_read(i);
+        for (int i = 0; i < GAME_SETTINGS; ++i) s_session.value[i] = game_record_read(i);
         s_session.open = 1;
     }
     In_NativeSettingsStage();
@@ -2945,8 +2945,8 @@ static void options_session_stage(void)
 /* The window thread served the end of the session. A discard puts the game's own record back as the session found it. */
 static void options_session_ended(int end)
 {
-    if (s_session.open && end == N64C_SETTINGS_DISCARD)
-        for (int i = 0; i < N64C_GAME_SETTINGS; ++i) game_record_write(i, s_session.value[i]);
+    if (s_session.open && end == SETTINGS_DISCARD)
+        for (int i = 0; i < GAME_SETTINGS; ++i) game_record_write(i, s_session.value[i]);
     s_session.open = 0;
 }
 
@@ -3004,8 +3004,8 @@ static int options_leave_end(OptLeave *leave, int end, const char *name)
     leave->state = BACK_NONE;
     leave->ending = end;
     fprintf(stderr, "boot-options: %s ends the Options session with a %s\n", name,
-            end == N64C_SETTINGS_DISCARD ? "discard" : "commit");
-    if (end == N64C_SETTINGS_DISCARD) In_NativeSettingsDiscard();
+            end == SETTINGS_DISCARD ? "discard" : "commit");
+    if (end == SETTINGS_DISCARD) In_NativeSettingsDiscard();
     else In_NativeSettingsCommit();
     return options_leave_step(leave, 0, name);
 }
@@ -3036,7 +3036,7 @@ static int options_leave_step(OptLeave *leave, int settling, const char *name)
             leave->state = BACK_NONE;
             return LEAVE_STAY;
         }
-        return options_leave_end(leave, answer == CONFIRM_ANSWER_YES ? N64C_SETTINGS_COMMIT : N64C_SETTINGS_DISCARD,
+        return options_leave_end(leave, answer == CONFIRM_ANSWER_YES ? SETTINGS_COMMIT : SETTINGS_DISCARD,
                                  name);
     }
     if (settling) {
@@ -3049,7 +3049,7 @@ static int options_leave_step(OptLeave *leave, int settling, const char *name)
     }
     const int dirty = In_NativeSettingsDirty(&take);
     if (take == leave->take) return LEAVE_WAIT;
-    if (!dirty) return options_leave_end(leave, N64C_SETTINGS_COMMIT, name);
+    if (!dirty) return options_leave_end(leave, SETTINGS_COMMIT, name);
     leave->state = BACK_ASKING;
     s_apply_answer = APPLY_WAITING;
     s_apply_screen = leave->screen;
@@ -3066,8 +3066,8 @@ static void player_settings_turned(OptLive *live, int player)
     NativeControlOptions_SetSelectedPlayer(player);
     const OptPage *page = page_of(OPT_PAGE_PLAYER_SETTINGS);
     if (!page) return;
-    N64cOptions now;
-    n64c_options_now(&now);
+    MwuiOptions now;
+    options_now(&now);
     for (int i = 0; i < page->row_count; ++i)
         if (live->lists[i]) list_show(&page->rows[i], live, i, &now);
 }
@@ -3075,7 +3075,7 @@ static void player_settings_turned(OptLive *live, int player)
 static s32 page_create(const OptPage *page, OptLive *live)
 {
     const OptLook *look = live->look;
-    N64cOptions now;
+    MwuiOptions now;
     int i;
     live->closing = 0;
     live->unseen = 0;
@@ -3096,7 +3096,7 @@ static s32 page_create(const OptPage *page, OptLive *live)
     if (!apply_leaving) options_session_stage();
     live->leave = (OptLeave){.screen = page->id};
     live->back_dirty = -1;
-    n64c_options_now(&now);
+    options_now(&now);
     /* Recreated only to finish APPLY CHANGES? YES or NO: skip creating a fade widget so no extra open/close
      * sound or transition replays; hide the panel and let page_frame commit/discard and return immediately. */
     live->fade = apply_leaving ? NULL : SmpFade_CreateFadeWidget(look->panel, look->fade_item);
@@ -3154,7 +3154,7 @@ static s32 page_create(const OptPage *page, OptLive *live)
 static void list_changed(const OptPage *page, OptLive *live, int i, int chosen)
 {
     const OptRow *row = &page->rows[i];
-    N64cOptions now;
+    MwuiOptions now;
 
     if (chosen == live->shown[i]) return;
     /* A plain list asks again over its own unanswered request: the last move is the one request. Every other move
@@ -3175,17 +3175,17 @@ static void list_changed(const OptPage *page, OptLive *live, int i, int chosen)
         list_show(row, live, i, NULL);
         return;
     }
-    n64c_options_now(&now);
+    options_now(&now);
     if (live->disabled_rows & (1u << i)) {
         list_show(row, live, i, &now);
         return;
     }
     if (row->kind == ROW_RESOLUTION) {
-        if (now.display.fullscreen != N64C_WIN_WINDOWED) return;
+        if (now.display.fullscreen != WIN_WINDOWED) return;
         const OptResolution next = resolution_neighbor(&now.display, chosen - RES_CURRENT);
         now.display.width = next.width;
         now.display.height = next.height;
-        n64c_options_ask(&now, row->what);
+        options_ask(&now, row->what);
         live->asked = i;
         return;
     }
@@ -3199,7 +3199,7 @@ static void list_changed(const OptPage *page, OptLive *live, int i, int chosen)
         live->shown[i] = chosen;
         return;
     }
-    n64c_options_ask(&now, row->what);
+    options_ask(&now, row->what);
     live->asked = i;
     if (windowed_list(row)) list_show(row, live, i, &now);
     else live->shown[i] = chosen;
@@ -3218,9 +3218,9 @@ static void list_moved(void *list, int index, void *context)
 static void list_follow(const OptPage *page, OptLive *live, int i)
 {
     const OptRow *row = &page->rows[i];
-    N64cOptions now;
+    MwuiOptions now;
     char error[96];
-    int answer = N64C_ASK_NONE;
+    int answer = ASK_NONE;
 
     if (row->kind == ROW_PAK) {
         pak_follow(row, live, i);
@@ -3231,10 +3231,10 @@ static void list_follow(const OptPage *page, OptLive *live, int i)
         return;
     }
     if (live->asked == i) {
-        answer = n64c_options_answer(error, sizeof error);
+        answer = options_answer(error, sizeof error);
         if (answer != N64C_ASK_PENDING) live->asked = -1;
     }
-    n64c_options_now(&now);
+    options_now(&now);
     if (answer == N64C_ASK_REFUSED) {
         fprintf(stderr, "boot-options: page %s row %s refused: %s\n", page->name, row->caption, error);
         list_show(row, live, i, &now);
@@ -3242,15 +3242,15 @@ static void list_follow(const OptPage *page, OptLive *live, int i)
     }
     if (answer == N64C_ASK_PENDING) return;
     if (row->kind == ROW_RESOLUTION) {
-        const int windowed = now.display.fullscreen == N64C_WIN_WINDOWED;
-        if (answer == N64C_ASK_APPLIED || windowed != (live->shown[i] == RES_CURRENT) ||
+        const int windowed = now.display.fullscreen == WIN_WINDOWED;
+        if (answer == ASK_APPLIED || windowed != (live->shown[i] == RES_CURRENT) ||
             now.display.width != live->shown_width || now.display.height != live->shown_height)
             list_show(row, live, i, &now);
         return;
     }
     const int shown_value = windowed_list(row) ? live->long_value[i] : live->shown[i];
     /* A list with an extra entry repaints once its request is applied: the entry is only there while it is in force. */
-    if (shown_value != row->read(&now) || (answer == N64C_ASK_APPLIED && row->other_label))
+    if (shown_value != row->read(&now) || (answer == ASK_APPLIED && row->other_label))
         list_show(row, live, i, &now);
 }
 
@@ -3261,7 +3261,7 @@ static void slider_changed(const OptPage *page, OptLive *live, int row, int leve
 {
     const OptRow *spec = &page->rows[row];
     const int clamped = slider_clamp(spec, level);
-    N64cOptions now;
+    MwuiOptions now;
     slider_show(page, live, row, clamped);
     if (slider_direct(spec)) {
         spec->level_write(clamped);
@@ -3271,22 +3271,22 @@ static void slider_changed(const OptPage *page, OptLive *live, int row, int leve
         live->waiting |= 1u << row;
         return;
     }
-    n64c_options_now(&now);
+    options_now(&now);
     if (slider_direct(spec)) options_game_choose(&now, spec->game, clamped);
     else if (slider_options(spec)) spec->options_write(&now, clamped);
     else now.brightness = clamped;
-    n64c_options_ask(&now, spec->what ? spec->what : N64C_DO_BRIGHTNESS);
+    options_ask(&now, spec->what ? spec->what : DO_BRIGHTNESS);
     live->asked = row;
 }
 
 /* The bar follows its setting: a game bar reads the game's state, the host's reads the answer to its request. */
 static void slider_follow(const OptPage *page, OptLive *live, int row)
 {
-    N64cOptions now;
+    MwuiOptions now;
     char error[96];
-    int answer = N64C_ASK_NONE;
+    int answer = ASK_NONE;
     if (live->asked == row) {
-        answer = n64c_options_answer(error, sizeof error);
+        answer = options_answer(error, sizeof error);
         if (answer != N64C_ASK_PENDING) live->asked = -1;
     }
     if (answer == N64C_ASK_REFUSED)
@@ -3296,7 +3296,7 @@ static void slider_follow(const OptPage *page, OptLive *live, int row)
         if (level != live->slider_level[row]) slider_show(page, live, row, level);
         return;
     }
-    n64c_options_now(&now);
+    options_now(&now);
     const int level = slider_level_of(&page->rows[row], &now);
     if (answer == N64C_ASK_REFUSED) {
         slider_show(page, live, row, level);
@@ -3322,10 +3322,10 @@ static void video_frame(OptLive *live)
 {
     OptNode *node = find(opt_child(&live->root->node), OPT_ROW_ID + OPT_VIDEO_MONITOR);
     if (!node) return;
-    N64cOptions now;
-    N64cOutputTopology topology;
-    n64c_options_now(&now);
-    n64c_options_output_topology(&topology);
+    MwuiOptions now;
+    OutputTopology topology;
+    options_now(&now);
+    options_output_topology(&topology);
     if (!s_monitor_alpha_known) {
         s_monitor_alpha = node->alpha;
         s_monitor_alpha_known = 1;
@@ -3360,8 +3360,8 @@ static void sound_frame(OptLive *live)
         }
         return;
     }
-    N64cOptions now;
-    n64c_options_now(&now);
+    MwuiOptions now;
+    options_now(&now);
     int selected = row->read(&now);
     if (selected < 0 || selected >= count) selected = 0;
     live->shown[OPT_SOUND_DEVICE] = selected;
@@ -3583,7 +3583,7 @@ static int bindings_hook_back(OptLive *live)
 static void bindings_hook_destroy(OptLive *live)
 {
     (void)live;
-    n64c_native_ui_bind_cap_clear(); /* cells are torn down here; keep caps intact through the close animation */
+    native_ui_bind_cap_clear(); /* cells are torn down here; keep caps intact through the close animation */
     if (s_bindings.capturing) In_NativeBindingMenuCancel();
     In_NativeBindingMenuView(false);
     In_NativeControlPulse(0);
@@ -3615,7 +3615,7 @@ static int bindings_pointer_cell(OptLive *live, int row, float across, int actio
     s_bindings.hover_row = s_bindings.hover_col = -1;
     if (s_bindings.capturing || s_bindings.asking || live->closing || !bindings_has_device()) return 0;
     int on_clear = 0;
-    const int col = (action == N64C_POINTER_HOVER || action == N64C_POINTER_CONFIRM)
+    const int col = (action == POINTER_HOVER || action == N64C_POINTER_CONFIRM)
         ? bindings_cell_at(index, (int)(across * (float)s_bindings.row_w), &on_clear) : -1;
     if (col >= 0) {
         s_bindings.hover_row = index;
@@ -3636,7 +3636,7 @@ static int bindings_pointer_cell(OptLive *live, int row, float across, int actio
 /* YES on the reset confirmation: only the bindings page asks it. */
 static void bindings_reset_confirmed(void)
 {
-    if (Menu_GetPreviousScreenOwner(0) == OPT_PAGE_BINDINGS) bindings_ask(N64C_CONTROL_RESET, (N64cBind){0});
+    if (Menu_GetPreviousScreenOwner(0) == OPT_PAGE_BINDINGS) bindings_ask(CONTROL_RESET, (N64cBind){0});
 }
 
 static int assign_hook_accept(const OptPage *page, OptLive *live, int row)
@@ -3755,7 +3755,7 @@ int NativeOptions_PointerSlide(int owner, int row, float across, int press)
     const int frame_w = live->row_value_w[index] > 0 ? live->row_value_w[index] : live->track_w[index] + 4;
     if (press && (x < (float)frame_x || x >= (float)(frame_x + frame_w))) return 0;
     slider_changed(page, live, index,
-                   n64c_menu_pointer_slide_level(x, (float)live->track_x[index], (float)live->track_w[index],
+                   menu_pointer_slide_level(x, (float)live->track_x[index], (float)live->track_w[index],
                                                  slider_max(&page->rows[index])));
     return 1;
 }
@@ -3767,9 +3767,9 @@ int NativeOptions_PointerClick(int owner, int row, float across)
     if ((row == SECTION_ROW || (page && page->hooks && page->hooks->edge_arrows && page->hooks->edge_arrows(row))) &&
         NativeOptions_PointerValueRow(owner, row)) {
         if (across < 0.4f) return N64C_POINTER_STEP_LEFT;
-        return N64C_POINTER_STEP_RIGHT;
+        return POINTER_STEP_RIGHT;
     }
-    return n64c_menu_pointer_value_click(across);
+    return menu_pointer_value_click(across);
 }
 
 int NativeOptions_PointerCell(int owner, int row, float across, int action)
@@ -3921,7 +3921,7 @@ s32 NativeOptions_Gateway(s32 id)
 {
     size_t i;
     s32 back, depth;
-    if (!n64c_enhanced_menus()) return id;
+    if (!mwui_enhanced_menus()) return id;
     for (i = 0; i < sizeof k_gateways / sizeof k_gateways[0]; i++) {
         if (k_gateways[i].game_page != id) continue;
         depth = (s32)Menu_GetScreenStackDepth();
@@ -3959,11 +3959,11 @@ static void cheats_changed(int k, int chosen)
         s_cheats.waiting |= 1u << k;
         return;
     }
-    N64cOptions now;
-    n64c_options_now(&now);
+    MwuiOptions now;
+    options_now(&now);
     if (k == 0) now.enable_all_cheats = chosen;
     else now.enable_all_unlocks = chosen;
-    n64c_options_ask(&now, k == 0 ? N64C_DO_ENABLE_ALL_CHEATS : N64C_DO_ENABLE_ALL_UNLOCKS);
+    options_ask(&now, k == 0 ? DO_ENABLE_ALL_CHEATS : DO_ENABLE_ALL_UNLOCKS);
     s_cheats.asked = k;
     s_cheats.shown[k] = chosen;
     if (k == 0) Menu_RefreshExtraOptionLocks();
@@ -4003,7 +4003,7 @@ enum { CHEATS_MAX_ROWS = 4 + 2 + 2 };
 
 void NativeOptions_AttachCheatsRows(void *window)
 {
-    if (!n64c_enhanced_menus() || !window) return;
+    if (!mwui_enhanced_menus() || !window) return;
     const OptCart *cart = running_cart("cheats screen");
     const OptCheatsIds *ids = cart->cheats;
     OptRoot *root = (OptRoot *)window;
@@ -4027,8 +4027,8 @@ void NativeOptions_AttachCheatsRows(void *window)
     const int row_ids[2] = {CHEATS_ALL_CHEATS_ROW, CHEATS_ALL_UNLOCKS_ROW};
     const int val_ids[2] = {CHEATS_ALL_CHEATS_VAL, CHEATS_ALL_UNLOCKS_VAL};
 
-    N64cOptions now;
-    n64c_options_now(&now);
+    MwuiOptions now;
+    options_now(&now);
     const int initial[2] = {now.enable_all_cheats != 0, now.enable_all_unlocks != 0};
 
     for (int k = 0; k < 2; ++k) {
@@ -4180,7 +4180,7 @@ static int cheats_settling(void)
 {
     char error[96];
     if (s_cheats.asked >= 0) {
-        const int answer = n64c_options_answer(error, sizeof error);
+        const int answer = options_answer(error, sizeof error);
         if (answer != N64C_ASK_PENDING) s_cheats.asked = -1;
     }
     while (s_cheats.asked < 0 && s_cheats.waiting) {
@@ -4224,11 +4224,11 @@ void NativeOptions_UpdateCheatsRows(void *fade)
         SmpSlider_SetTransitionMode(fade, FADE_CLOSING);
         return;
     }
-    N64cOptions now;
+    MwuiOptions now;
     if (!s_cheats.leave.ending && !s_cheats.ended) options_session_stage();
     cheats_back_show();
     (void)cheats_settling(); /* the moves that waited for an answer are asked one request at a time */
-    n64c_options_now(&now);
+    options_now(&now);
     for (int k = 0; k < 2; ++k) { /* a setting that changed behind the page */
         if (!s_cheats.lists[k]) continue;
         const int current = k == 0 ? (now.enable_all_cheats != 0) : (now.enable_all_unlocks != 0);
@@ -4250,15 +4250,15 @@ void NativeOptions_DetachCheatsRows(void)
         /* A screen that asked APPLY CHANGES? keeps its session while the question is open: the game made it go. */
         const int asking = options_apply_open(GAME_PAGE_CHEATS) || s_cheats.leave.state == BACK_ASKING;
         if (!s_cheats.ended && !asking && (s_cheats.asked >= 0 || s_cheats.waiting)) {
-            N64cOptions now;
-            n64c_options_now(&now);
+            MwuiOptions now;
+            options_now(&now);
             if (s_cheats.lists[0]) now.enable_all_cheats = SmpButton_GetListSelection(s_cheats.lists[0]) != 0;
             if (s_cheats.lists[1]) now.enable_all_unlocks = SmpButton_GetListSelection(s_cheats.lists[1]) != 0;
-            n64c_options_ask(&now, N64C_DO_ENABLE_ALL_CHEATS | N64C_DO_ENABLE_ALL_UNLOCKS);
+            options_ask(&now, DO_ENABLE_ALL_CHEATS | DO_ENABLE_ALL_UNLOCKS);
         }
         if (!s_cheats.ended && !asking) {
             In_NativeSettingsCommit();
-            options_session_ended(N64C_SETTINGS_COMMIT);
+            options_session_ended(SETTINGS_COMMIT);
         }
         Cache_FreeMemory(s_cheats.alloc);
         memset(&s_cheats, 0, sizeof s_cheats);
@@ -4284,19 +4284,19 @@ static void match_volume_keep(void)
 {
     if (!s_match_volume.open) return;
     s_match_volume.open = 0;
-    N64cOptions now;
-    n64c_options_now(&now);
+    MwuiOptions now;
+    options_now(&now);
     unsigned what = 0;
     for (int which = 0; which < 2; ++which) {
         const int level = NativeOptions_GetVolume(which);
-        const int setting = which ? N64C_GAME_SOUND_VOLUME : N64C_GAME_MUSIC_VOLUME;
+        const int setting = which ? N64C_GAME_SOUND_VOLUME : GAME_MUSIC_VOLUME;
         if (level == s_match_volume.level[which]) continue;
         options_game_choose(&now, setting, level);
-        what = N64C_DO_GAME_SETTINGS;
+        what = DO_GAME_SETTINGS;
     }
-    if (what) n64c_options_ask(&now, what);
+    if (what) options_ask(&now, what);
     In_NativeSettingsCommit(); /* the screen is left: the window thread saves after it applies the request */
-    options_session_ended(N64C_SETTINGS_COMMIT);
+    options_session_ended(SETTINGS_COMMIT);
 }
 
 void NativeOptions_AttachSoundPercentLabels(int screen_id)
@@ -4305,7 +4305,7 @@ void NativeOptions_AttachSoundPercentLabels(int screen_id)
     s_match_volume.open = 1;
     s_match_volume.level[0] = NativeOptions_GetVolume(0);
     s_match_volume.level[1] = NativeOptions_GetVolume(1);
-    if (!n64c_enhanced_menus()) return;
+    if (!mwui_enhanced_menus()) return;
     const OptCart *cart = running_cart("volume labels");
     const OptSoundIds *ids = &cart->sound;
     if (ids->screen != screen_id) {
@@ -4407,7 +4407,7 @@ void NativeOptions_DetachSoundPercentLabels(void)
  * out again in that order. The rows are named by id, never found by their place on the screen. */
 void NativeOptions_RemovePauseSkipMap(void *root_ptr)
 {
-    if (!n64c_enhanced_menus() || !root_ptr) return;
+    if (!mwui_enhanced_menus() || !root_ptr) return;
     const OptCart *cart = running_cart("pause menu");
     OptRoot *root = (OptRoot *)root_ptr;
     OptNode *rows[OPT_COUNT(cart->pause_rows)];
@@ -4543,7 +4543,7 @@ int options_results_row_plan(int parent_w, int band_top, int band_bottom, int ne
  * this. */
 void NativeOptions_LayoutQuickmatchResults(void *root_ptr, int next_id, int save_id, int quit_id)
 {
-    if (!n64c_enhanced_menus() || !root_ptr) return;
+    if (!mwui_enhanced_menus() || !root_ptr) return;
     OptRoot *root = (OptRoot *)root_ptr;
     OptNode *next = find(opt_child(&root->node), next_id);
     OptNode *save = find(opt_child(&root->node), save_id);

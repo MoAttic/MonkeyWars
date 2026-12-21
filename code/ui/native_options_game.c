@@ -87,7 +87,7 @@ static const char *const k_blood_colors[] = {"OFF", "RED", "GREEN", NULL};
 static const char *const k_two_player_layouts[] = {"HORIZONTAL", "VERTICAL", NULL};
 static const char *const k_three_player_layouts[] = {"CENTRE", "CLASSIC", NULL}; /* N64C_THREE_PLAYER_* order */
 
-static int blood_read(const N64cOptions *options)
+static int blood_read(const MwuiOptions *options)
 {
     (void)options;
     const int value = NativeOptions_GetBloodColor();
@@ -95,20 +95,20 @@ static int blood_read(const N64cOptions *options)
 }
 
 /* Blood Color and 2 Player Layout are the game's own bytes, written live, and archived by the host as g_bloodColor and
- * g_twoPlayerLayout (N64C_DO_GAME_SETTINGS) so a start puts them back. */
-static void blood_write(N64cOptions *options, int value)
+ * g_twoPlayerLayout (DO_GAME_SETTINGS) so a start puts them back. */
+static void blood_write(MwuiOptions *options, int value)
 {
     NativeOptions_SetBloodColor(value);
-    options_game_choose(options, N64C_GAME_BLOOD_COLOR, value);
+    options_game_choose(options, GAME_BLOOD_COLOR, value);
 }
 
-static int layout_read(const N64cOptions *options)
+static int layout_read(const MwuiOptions *options)
 {
     (void)options;
     return NativeOptions_GetTwoPlayerLayout() == 1;
 }
 
-static void layout_write(N64cOptions *options, int value)
+static void layout_write(MwuiOptions *options, int value)
 {
     NativeOptions_SetTwoPlayerLayout(value);
     options_game_choose(options, N64C_GAME_TWO_PLAYER_LAYOUT, value);
@@ -116,15 +116,15 @@ static void layout_write(N64cOptions *options, int value)
 
 void NativeOptions_RestoreGameSettings(void)
 {
-    N64cOptions now;
-    n64c_options_now(&now);
-    const N64cGameSettings *game = &now.game;
-    for (int i = 0; i < N64C_GAME_SETTINGS; ++i) {
-        if (!(game->chosen & (1u << i)) || game->value[i] < 0 || game->value[i] > n64c_game_setting_max(i)) continue;
+    MwuiOptions now;
+    options_now(&now);
+    const GameSettings *game = &now.game;
+    for (int i = 0; i < GAME_SETTINGS; ++i) {
+        if (!(game->chosen & (1u << i)) || game->value[i] < 0 || game->value[i] > game_setting_max(i)) continue;
         switch (i) {
-        case N64C_GAME_MUSIC_VOLUME: NativeOptions_RestoreVolume(0, game->value[i]); break;
+        case GAME_MUSIC_VOLUME: NativeOptions_RestoreVolume(0, game->value[i]); break;
         case N64C_GAME_SOUND_VOLUME: NativeOptions_RestoreVolume(1, game->value[i]); break;
-        case N64C_GAME_BLOOD_COLOR: NativeOptions_SetBloodColor(game->value[i]); break;
+        case GAME_BLOOD_COLOR: NativeOptions_SetBloodColor(game->value[i]); break;
         case N64C_GAME_TWO_PLAYER_LAYOUT: NativeOptions_SetTwoPlayerLayout(game->value[i]); break;
         }
     }
@@ -138,76 +138,76 @@ void NativeOptions_BootGameSettings(void)
     NativeOptions_RestoreGameSettings();
 }
 
-static int frag_tag_bug_read(const N64cOptions *options) {
-    return !n64c_frag_tag_fix_available() || options->frag_tag_bug;
+static int frag_tag_bug_read(const MwuiOptions *options) {
+    return !mwui_frag_tag_fix_available() || options->frag_tag_bug;
 }
-static void frag_tag_bug_write(N64cOptions *options, int value) { options->frag_tag_bug = value; }
-static int flyover_run_read(const N64cOptions *options) { return options->flyover_run; }
-static void flyover_run_write(N64cOptions *options, int value) { options->flyover_run = value; }
-static int skip_intro_read(const N64cOptions *options) { return options->skip_intro; }
-static void skip_intro_write(N64cOptions *options, int value) { options->skip_intro = value; }
-static int language_read(const N64cOptions *options) { return options->language; }
-static void language_write(N64cOptions *options, int value) { options->language = value; }
-static int censored_models_read(const N64cOptions *options) {
-    return n64c_censored_models_capability() == N64C_CENSORED_AVAILABLE ?
-        options->censored_models : n64c_censored_models_active();
+static void frag_tag_bug_write(MwuiOptions *options, int value) { options->frag_tag_bug = value; }
+static int flyover_run_read(const MwuiOptions *options) { return options->flyover_run; }
+static void flyover_run_write(MwuiOptions *options, int value) { options->flyover_run = value; }
+static int skip_intro_read(const MwuiOptions *options) { return options->skip_intro; }
+static void skip_intro_write(MwuiOptions *options, int value) { options->skip_intro = value; }
+static int language_read(const MwuiOptions *options) { return options->language; }
+static void language_write(MwuiOptions *options, int value) { options->language = value; }
+static int censored_models_read(const MwuiOptions *options) {
+    return mwui_censored_models_capability() == N64C_CENSORED_AVAILABLE ?
+        options->censored_models : censored_models_active();
 }
-static void censored_models_write(N64cOptions *options, int value) { options->censored_models = value; }
-static int base_version_read(const N64cOptions *options) { return options->base_version; }
-static void base_version_write(N64cOptions *options, int value) { options->base_version = value; }
-static int three_player_read(const N64cOptions *options)
+static void censored_models_write(MwuiOptions *options, int value) { options->censored_models = value; }
+static int base_version_read(const MwuiOptions *options) { return options->base_version; }
+static void base_version_write(MwuiOptions *options, int value) { options->base_version = value; }
+static int three_player_read(const MwuiOptions *options)
 {
-    return options->three_player_layout == N64C_THREE_PLAYER_CLASSIC ? N64C_THREE_PLAYER_CLASSIC
-                                                                     : N64C_THREE_PLAYER_CENTRE;
+    return options->three_player_layout == THREE_PLAYER_CLASSIC ? THREE_PLAYER_CLASSIC
+                                                                     : THREE_PLAYER_CENTRE;
 }
-static void three_player_write(N64cOptions *options, int value)
+static void three_player_write(MwuiOptions *options, int value)
 {
-    options->three_player_layout = value == N64C_THREE_PLAYER_CLASSIC ? N64C_THREE_PLAYER_CLASSIC
-                                                                      : N64C_THREE_PLAYER_CENTRE;
+    options->three_player_layout = value == THREE_PLAYER_CLASSIC ? THREE_PLAYER_CLASSIC
+                                                                      : THREE_PLAYER_CENTRE;
 }
 
 #define GAME_MATCH_ROWS \
-    {.kind = ROW_LIST, .section = 0, .caption = "BLOOD COLOR:", .values = k_blood_colors, .what = N64C_DO_GAME_SETTINGS, \
-     .read = blood_read, .write = blood_write, .game = N64C_GAME_BLOOD_COLOR}, \
+    {.kind = ROW_LIST, .section = 0, .caption = "BLOOD COLOR:", .values = k_blood_colors, .what = DO_GAME_SETTINGS, \
+     .read = blood_read, .write = blood_write, .game = GAME_BLOOD_COLOR}, \
     {.kind = ROW_LIST, .section = 0, .caption = "2 PLAYER LAYOUT:", .values = k_two_player_layouts, \
-     .what = N64C_DO_GAME_SETTINGS, .read = layout_read, .write = layout_write, .game = N64C_GAME_TWO_PLAYER_LAYOUT}, \
+     .what = DO_GAME_SETTINGS, .read = layout_read, .write = layout_write, .game = N64C_GAME_TWO_PLAYER_LAYOUT}, \
     {.kind = ROW_LIST, .section = 0, .caption = "3 PLAYER LAYOUT:", .values = k_three_player_layouts, \
-     .what = N64C_DO_THREE_PLAYER_LAYOUT, .read = three_player_read, .write = three_player_write}, \
+     .what = DO_THREE_PLAYER_LAYOUT, .read = three_player_read, .write = three_player_write}, \
     {.kind = ROW_OPEN, .section = 0, .caption = "BOT CONFIGURATION", .opens = GAME_PAGE_BOTS}
 
 #define GAME_FRAG_OPTION \
-    {.kind = ROW_LIST, .section = 2, .caption = "FRAG TAG BUG:", .values = k_toggles, .what = N64C_DO_FRAG_TAG_BUG, \
+    {.kind = ROW_LIST, .section = 2, .caption = "FRAG TAG BUG:", .values = k_toggles, .what = DO_FRAG_TAG_BUG, \
      .read = frag_tag_bug_read, .write = frag_tag_bug_write}, \
     GAME_FLYOVER_OPTION
 
 /* ON restores the N64 run in place while the arena intro camera flies over, OFF has the players stand idle. */
 #define GAME_FLYOVER_OPTION \
-    {.kind = ROW_LIST, .section = 2, .caption = "FLYOVER RUNNING:", .values = k_toggles, .what = N64C_DO_FLYOVER_RUN, \
+    {.kind = ROW_LIST, .section = 2, .caption = "FLYOVER RUNNING:", .values = k_toggles, .what = DO_FLYOVER_RUN, \
      .read = flyover_run_read, .write = flyover_run_write}
 
 #define GAME_SKIP_INTRO_OPTION \
-    {.kind = ROW_LIST, .section = 1, .caption = "SKIP INTRO MOVIE:", .values = k_toggles, .what = N64C_DO_SKIP_INTRO, \
+    {.kind = ROW_LIST, .section = 1, .caption = "SKIP INTRO MOVIE:", .values = k_toggles, .what = DO_SKIP_INTRO, \
      .read = skip_intro_read, .write = skip_intro_write}
 
 #define GAME_CENSORED_OPTION \
-    {.kind = ROW_LIST, .section = 2, .caption = "CENSORED MODELS:", .values = k_toggles, .what = N64C_DO_CENSORED_MODELS, \
+    {.kind = ROW_LIST, .section = 2, .caption = "CENSORED MODELS:", .values = k_toggles, .what = DO_CENSORED_MODELS, \
      .read = censored_models_read, .write = censored_models_write}
 
-/* The base version the next start runs, among the carts present (n64c_base_versions_set). */
+/* The base version the next start runs, among the carts present (base_versions_set). */
 #define GAME_BASE_VERSION_OPTION \
-    {.kind = ROW_LIST, .section = 1, .caption = "BASE VERSION:", .values = n64c_base_version_labels, \
-     .what = N64C_DO_BASE_VERSION, .read = base_version_read, .write = base_version_write}
+    {.kind = ROW_LIST, .section = 1, .caption = "BASE VERSION:", .values = base_version_labels, \
+     .what = DO_BASE_VERSION, .read = base_version_read, .write = base_version_write}
 
 #define GAME_LANGUAGE_OPTION \
-    {.kind = ROW_LIST, .section = 1, .caption = "LANGUAGE:", .values = n64c_language_labels, \
-     .what = N64C_DO_LANGUAGE, .read = language_read, .write = language_write}
+    {.kind = ROW_LIST, .section = 1, .caption = "LANGUAGE:", .values = language_labels, \
+     .what = DO_LANGUAGE, .read = language_read, .write = language_write}
 
 #define GAME_MOD_OPTION \
     {.kind = ROW_FS_GAME, .section = 1, .caption = "MOD PACK:"}
 
 #define GAME_N64_ROWS \
-    {.kind = ROW_PAK, .section = 2, .caption = "CONTROLLER PAK:", .values = k_toggles, .what = N64C_PAK_CONTROLLER}, \
-    {.kind = ROW_PAK, .section = 2, .caption = "EXPANSION PAK:", .values = k_toggles, .what = N64C_PAK_EXPANSION}
+    {.kind = ROW_PAK, .section = 2, .caption = "CONTROLLER PAK:", .values = k_toggles, .what = PAK_CONTROLLER}, \
+    {.kind = ROW_PAK, .section = 2, .caption = "EXPANSION PAK:", .values = k_toggles, .what = PAK_EXPANSION}
 
 /* MATCH is section 0, GENERAL section 1, and the N64 tab section 2: Frag Tag Bug, the optional Censored Models, then
  * the two Paks. */
@@ -552,7 +552,7 @@ int NativeOptions_GatewayChoice(int page, int row, int *choice)
 /* QUIT GAME asks the host to close the game once the Main Menu whoosh completes. There is no confirmation page. */
 void NativeOptions_QuitGame(void)
 {
-    n64c_options_ask(NULL, N64C_DO_QUIT);
+    options_ask(NULL, DO_QUIT);
 }
 
 /* Archive page 3 (Main Menu): panel fade gradient id is 36 across all five ROM editions;

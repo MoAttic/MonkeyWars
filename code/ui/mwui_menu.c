@@ -210,17 +210,17 @@ bool mwui_measure(const MwuiNode *root, const MwuiTheme *theme, float scale, flo
     return true;
 }
 
-int mwui_box_slices(const MwuiBox *box, const MwuiTheme *theme, float scale, N64cNineSlice out[N64C_NINE_CELLS])
+int mwui_box_slices(const MwuiBox *box, const MwuiTheme *theme, float scale, NineSlice out[NINE_CELLS])
 {
     const MwuiSkinSpec *spec = box ? mwui_theme_skin(theme, mwui_node_skin(box->node)) : NULL;
     if (!spec) {
-        for (int i = 0; i < N64C_NINE_CELLS; i++)
-            out[i] = (N64cNineSlice){{0, 0, 0, 0}, {0, 0, 0, 0}};
+        for (int i = 0; i < NINE_CELLS; i++)
+            out[i] = (NineSlice){{0, 0, 0, 0}, {0, 0, 0, 0}};
         return 0;
     }
-    const N64cRect dst = {box->rect.x0, box->rect.y0, box->rect.x1, box->rect.y1};
-    const N64cNineInsets insets = {spec->inset_left, spec->inset_right, spec->inset_top, spec->inset_bottom};
-    return n64c_ninepatch_solve(dst, spec->width, spec->height, insets, (double)mwui_skin_texel(spec) * (double)scale, out);
+    const NineRect dst = {box->rect.x0, box->rect.y0, box->rect.x1, box->rect.y1};
+    const NineInsets insets = {spec->inset_left, spec->inset_right, spec->inset_top, spec->inset_bottom};
+    return ninepatch_solve(dst, spec->width, spec->height, insets, (double)mwui_skin_texel(spec) * (double)scale, out);
 }
 
 int mwui_hit(const MwuiBox *boxes, int count, float x, float y)

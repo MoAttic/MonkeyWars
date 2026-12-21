@@ -7,7 +7,7 @@
 #include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
 #include "COMMON/REQUESTRECAT10.H"
 #include "PORT/NATIVE_OPTIONS.H"
-extern int n64c_enhanced_menus(void);
+extern int mwui_enhanced_menus(void);
 
 /* Resource ids of this screen are numbered per version: de -10, eu-x 4 relative to us. */
 static inline s32 tabRes(s32 id) {
@@ -78,7 +78,7 @@ s32 Menu_AnimateTabOptionsMenu(void) {
             Widget_SetWidgetFlag08((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->prompt), 0);
 #endif
 #line 45
-            if (!n64c_enhanced_menus()) {
+            if (!mwui_enhanced_menus()) {
 #if __SIZEOF_POINTER__ > 4
                 Widget_SetWidgetFlag08((GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->footer, SlotSelectionWidget *)), 0);
 #else

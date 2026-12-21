@@ -97,7 +97,7 @@ int main(void)
     n64c_host_record(&local);
     CHECK(n64c_record_is_host(&local)==1);
     /* a pinned host record is still a host record, though the old probe (a nonzero guest word) now answers yes for it */
-    const u32 pin=n64c_guest_pin(&local);
+    const u32 pin=guest_pin(&local);
     CHECK(pin && n64c_guest_word(&local)!=0 && n64c_record_is_host(&local)==1);
     n64c_guest_unpin(pin);
     n64c_host_record_release(&local);

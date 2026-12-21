@@ -7,7 +7,7 @@
 #define N64C_INPUT_EDITION_H
 #ifdef N64C_INPUT_SDL3
 #include "n64c_input.h"
-#include "ui/n64c_menu_pointer.h"
+#include "ui/menu_pointer.h"
 #include <pthread.h>
 
 enum { STICK_MAX = 80, MAX_WHEEL_PENDING = 2, MAX_MENU_WHEEL_STEPS = 8 };
@@ -28,8 +28,8 @@ typedef struct {
     SDL_Haptic *haptic;
     Uint32 aliased_triggers;
     bool nintendo_confirm;
-    N64cAxisPush axis_push[SDL_GAMEPAD_AXIS_COUNT]; /* whether each axis rose from rest, for the menu cursor */
-    N64cInputFamily family;
+    AxisPush axis_push[SDL_GAMEPAD_AXIS_COUNT]; /* whether each axis rose from rest, for the menu cursor */
+    InputFamily family;
     int shown_owner;      /* the player the pad's light shows, -1 when nothing was set yet */
     int identify_frames;  /* input frames left of the identify/pulse light, 0 when idle */
     int identify_half;    /* halfway frame for player-LED-only blink restore */
@@ -84,7 +84,7 @@ SDL_Cursor *n64c_input_cursor_create(int scale);
 int n64c_input_cursor_scale_now(void);
 void n64c_input_menu_pad_input(const SDL_Event *event);
 int n64c_input_wheel_steps(float delta);
-int n64c_input_send_menu_pointer(enum N64cPointerPage page, N64cMenuPointer pointer, unsigned epoch, int width,
+int n64c_input_send_menu_pointer(enum PointerPage page, MenuPointer pointer, unsigned epoch, int width,
                                  int height, int steps);
 int n64c_input_name_entry_scancode(int code);
 int n64c_input_name_entry_offer_key(const SDL_Event *event);
@@ -135,7 +135,7 @@ int n64c_input_ed_snapshot_stale(int port);
 /* Menus and rebinding. */
 void n64c_input_ed_cursor_select(void);
 int n64c_input_ed_menu_uses_pointer(void);
-void n64c_input_ed_send_page_pointer(enum N64cPointerPage page, N64cMenuPointer pointer);
+void n64c_input_ed_send_page_pointer(enum PointerPage page, MenuPointer pointer);
 void n64c_input_ed_capture_begin(void);
 int n64c_input_ed_capture_cancels(int device, SDL_Scancode scancode);
 int n64c_input_ed_capture_wheel(const SDL_Event *event, N64cBind *out);

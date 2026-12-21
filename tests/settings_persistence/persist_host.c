@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The settings host of the persistence test: code/sys/n64/game_entry.c itself (entry_main, the bound settings host,
  * the Controller Pak and mod saves), with binding_menu.c, in_bindings.c, the resolution and frame rate adapters, the
- * native settings store and the real seam (n64c_menu.c) linked as the game links them. What is stubbed is what needs
+ * native settings store and the real seam (menu.c) linked as the game links them. What is stubbed is what needs
  * a window or devices: the display and audio apply calls, the input adapter's device table (kept by the shim's own
  * assignment rules, n64c_assign.c) and capture, the crash reporter and the installer. */
 #define main persist_game_entry_main
@@ -80,7 +80,7 @@ int inst_shimmy_user_dir(const char *option, char *out, size_t capacity, char *e
 
 /* ---- the window and audio device: what the host asks is what they realize ---- */
 static int __attribute__((unused)) display_applies, output_applies, brightness_commits;
-bool n64c_display_apply(const N64cDisplaySettings *requested, N64cDisplaySettings *effective, char *error,
+bool n64c_display_apply(const DisplaySettings *requested, DisplaySettings *effective, char *error,
                         size_t capacity)
 {
     (void)error;
@@ -89,16 +89,16 @@ bool n64c_display_apply(const N64cDisplaySettings *requested, N64cDisplaySetting
     *effective = *requested;
     return true;
 }
-bool n64c_presentation_apply(const N64cPresentationSettings *requested, N64cPresentationSettings *effective,
+bool n64c_presentation_apply(const PresentationSettings *requested, PresentationSettings *effective,
                              char *error, size_t capacity)
 {
     (void)error;
     (void)capacity;
     *effective = *requested;
-    if (effective->cap_policy != N64C_CAP_FIXED) effective->cap_hz = 0;
+    if (effective->cap_policy != CAP_FIXED) effective->cap_hz = 0;
     return true;
 }
-bool n64c_output_apply(const N64cOutputSettings *requested, N64cOutputSettings *effective, char *error,
+bool n64c_output_apply(const OutputSettings *requested, OutputSettings *effective, char *error,
                        size_t capacity)
 {
     (void)error;
@@ -107,17 +107,17 @@ bool n64c_output_apply(const N64cOutputSettings *requested, N64cOutputSettings *
     *effective = *requested;
     return true;
 }
-bool n64c_advanced_video_validate(const N64cAdvancedVideoSettings *requested, char *error, size_t capacity)
+bool n64c_advanced_video_validate(const AdvancedVideoSettings *requested, char *error, size_t capacity)
 {
     for (int i = 0; i < N64C_VIDEO_ADVANCED_FIELDS; ++i)
-        if (n64c_advanced_video_clamp(i, requested->value[i]) != requested->value[i]) {
+        if (advanced_video_clamp(i, requested->value[i]) != requested->value[i]) {
             snprintf(error, capacity, "settings: invalid %s", advanced_names[i]);
             return false;
         }
     return true;
 }
-void n64c_advanced_video_commit(const N64cAdvancedVideoSettings *settings) { (void)settings; }
-void n64c_player_fov_commit(const int fov[N64C_PLAYER_SLOTS]) { (void)fov; }
+void n64c_advanced_video_commit(const AdvancedVideoSettings *settings) { (void)settings; }
+void n64c_player_fov_commit(const int fov[MWUI_PLAYER_SLOTS]) { (void)fov; }
 void n64c_ui_filter_set(int mode) { (void)mode; }
 void n64c_brightness_commit(int brightness)
 {
@@ -371,8 +371,8 @@ void Persist_SlowDisk(bool slow) { atomic_store(&slow_disk, slow ? 1 : 0); }
 /* ---- the window thread ---- */
 void Persist_WindowTick(void)
 {
-    N64cOptions now;
-    (void)n64c_native_menu_take(&now);
+    MwuiOptions now;
+    (void)native_menu_take(&now);
     if (mod_pending >= 0) { /* the mod choice the main thread saves (mods.c save_pending) */
         const int index = mod_pending;
         if (mod_save && mod_save(mod_ids[index])) mod_selected = index;
@@ -382,13 +382,13 @@ void Persist_WindowTick(void)
 
 /* What the frame module does as the window opens (n64c_boot_frame_options): the bound host's options, observed as
  * realized and configured on the menu. */
-void Persist_OpenWindow(N64cOptions *options)
+void Persist_OpenWindow(MwuiOptions *options)
 {
     controls_start();
-    n64c_options_default(options);
-    if (!n64c_settings_load(options)) Persist_Check(false, "the bound host loads the options a window opens with");
-    n64c_settings_observe(options);
-    n64c_menu_configure(options, 0, &(N64cPresentationCaps){.unlock_available = 1, .vsync_available = 1,
+    options_default(options);
+    if (!settings_load(options)) Persist_Check(false, "the bound host loads the options a window opens with");
+    settings_observe(options);
+    menu_configure(options, 0, &(PresentationCaps){.unlock_available = 1, .vsync_available = 1,
                                                            .refresh_hz = 60});
 }
 
@@ -415,9 +415,9 @@ bool Persist_FreshLoad(Com_Context *fresh, const char *user)
     return ready;
 }
 
-bool Persist_ReadOptions(Com_Context *common, N64cOptions *options)
+bool Persist_ReadOptions(Com_Context *common, MwuiOptions *options)
 {
-    n64c_options_default(options);
+    options_default(options);
     return fresh_settings.resolution.common == common && load_settings(&fresh_settings, options);
 }
 

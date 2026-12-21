@@ -100,7 +100,7 @@ static void choose_windowed(void)
         Persist_Close();
         return;
     }
-    Persist_MoveList(mode, N64C_WIN_WINDOWED);
+    Persist_MoveList(mode, WIN_WINDOWED);
     settle();
     apply_and_leave("Video Options");
 
@@ -123,19 +123,19 @@ int Persist_RunGame(Com_Context *common)
     const char *step = getenv(step_name);
     /* The carts present, as the boot names them: the US cart runs. */
     static const char *const carts[] = {"us"};
-    n64c_base_versions_set(carts, carts, 1, 0);
-    N64cOptions options;
+    base_versions_set(carts, carts, 1, 0);
+    MwuiOptions options;
     Persist_OpenWindow(&options);
     settle();
-    const bool music = (options.game.chosen & (1u << N64C_GAME_MUSIC_VOLUME)) &&
-                       options.game.value[N64C_GAME_MUSIC_VOLUME] == MUSIC_LEVEL;
+    const bool music = (options.game.chosen & (1u << GAME_MUSIC_VOLUME)) &&
+                       options.game.value[GAME_MUSIC_VOLUME] == MUSIC_LEVEL;
     if (step && !strcmp(step, "choose")) {
-        Persist_Check(options.display.fullscreen == N64C_WIN_FULLSCREEN, "start 1 opens fullscreen");
+        Persist_Check(options.display.fullscreen == WIN_FULLSCREEN, "start 1 opens fullscreen");
         choose_windowed();
     } else {
-        if (options.display.fullscreen != N64C_WIN_WINDOWED)
+        if (options.display.fullscreen != WIN_WINDOWED)
             fprintf(stderr, "relaunch: start 2 opens with r_fullscreen %d\n", options.display.fullscreen);
-        Persist_Check(options.display.fullscreen == N64C_WIN_WINDOWED, "start 2 opens Windowed");
+        Persist_Check(options.display.fullscreen == WIN_WINDOWED, "start 2 opens Windowed");
         Persist_Check(music, "start 2 opens with MUSIC at 125");
     }
     return fails ? 1 : 0;

@@ -5,10 +5,10 @@
 #include <string.h>
 
 enum { BIND_CAP_MAX = 128 };
-static struct { const void *widget; N64cSteelCap cap; } g_bind_caps[BIND_CAP_MAX];
+static struct { const void *widget; SteelCap cap; } g_bind_caps[BIND_CAP_MAX];
 static pthread_mutex_t g_bind_cap_lock = PTHREAD_MUTEX_INITIALIZER;
 
-void n64c_native_ui_bind_cap_set(const void *widget, const N64cSteelCap *cap) {
+void native_ui_bind_cap_set(const void *widget, const SteelCap *cap) {
     int free_slot = -1;
     pthread_mutex_lock(&g_bind_cap_lock);
     for (int i = 0; i < BIND_CAP_MAX; ++i) {
@@ -33,14 +33,14 @@ void n64c_native_ui_bind_cap_set(const void *widget, const N64cSteelCap *cap) {
 static const void *g_bind_focus;
 static int g_bind_focus_extend;
 
-void n64c_native_ui_bind_cap_clear(void) {
+void native_ui_bind_cap_clear(void) {
     pthread_mutex_lock(&g_bind_cap_lock);
     memset(g_bind_caps, 0, sizeof g_bind_caps);
     g_bind_focus = NULL;
     pthread_mutex_unlock(&g_bind_cap_lock);
 }
 
-void n64c_native_ui_bind_focus_set(const void *widget, int focused, int extend) {
+void native_ui_bind_focus_set(const void *widget, int focused, int extend) {
     pthread_mutex_lock(&g_bind_cap_lock);
     if (focused) {
         g_bind_focus = widget;
@@ -64,7 +64,7 @@ int n64c_native_ui_bind_bracket_alpha(double seconds) {
     return (int)lround(cos(seconds * 1000.0 * 0.0033333334) * 30.0 + 220.0);
 }
 
-int n64c_native_ui_bind_cap_get(const void *widget, N64cSteelCap *cap) {
+int n64c_native_ui_bind_cap_get(const void *widget, SteelCap *cap) {
     int found = 0;
     pthread_mutex_lock(&g_bind_cap_lock);
     for (int i = 0; i < BIND_CAP_MAX && !found; ++i)

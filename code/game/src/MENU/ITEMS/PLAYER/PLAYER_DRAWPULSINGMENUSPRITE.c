@@ -22,7 +22,7 @@ extern s32 g_screenImageResourcesEnabled;
 extern s32 Scene_StartWorldEffect(void *world, s32 id, s32 flags, s32 extra);
 extern void Cache_MarkResourceInUse(s32 unused0, void *resource);
 extern void Cache_UnlockResource(void *cacheContext, void *resource);
-extern const char *n64c_frontend_any_button_prompt(void);
+extern const char *frontend_any_button_prompt(void);
 /* Menu_DrawStyledMenuText draws an entry of style flag 0x400 in menu font style 5, and the selected entry 1.25 times as
    bright as its style's colours. */
 enum { RESPAWN_PROMPT_STYLE = 5 };
@@ -111,11 +111,11 @@ void Player_DrawPulsingMenuSprite(PulsingMenuSpriteView *spriteState, CItemInfo 
     {
         /* Every pulsing menu sprite is the killed by screen's respawn prompt (the respawn entries of the object data
            are its only users): the port draws it as words that take any button, in the menu's language
-           (n64c_frontend_any_button_prompt), centred in the viewport of its player so it clears the HUD icons in 4:3
+           (frontend_any_button_prompt), centred in the viewport of its player so it clears the HUD icons in 4:3
            as well as 16:9. The words take the style and the brightness Menu_DrawStyledMenuText gives the screen's
            selected entry of style flag 0x400, the style of the FRAGGED BY caption above them. The sprite resource is
            still pinned so the cache state stays the same as the sprite draw it replaces. */
-        u8 *prompt = (u8 *)n64c_frontend_any_button_prompt();
+        u8 *prompt = (u8 *)frontend_any_button_prompt();
         s32 styleIndex = RESPAWN_PROMPT_STYLE;
         CMenuFontInfo *fontInfo;
         s16 centerX, textTop;

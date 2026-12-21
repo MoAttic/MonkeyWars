@@ -8,7 +8,7 @@
 #include "frame_rig.h"
 #include "../debug/n64c_debug_switches.h"
 #include "../render/native_host.h"
-#include "ui/n64c_menu.h"
+#include "ui/menu.h"
 #include "../core/n64c_memory.h"
 #include "../debug/n64c_tas.h"
 #include "os/n64c_host.h"
@@ -99,7 +99,7 @@ void n64c_frame_rig_interval(void)
     u32 hz;
     int cap;
     const int on=n64c_frame_unlock(&hz,&cap);
-    if (on && cap!=N64C_CAP_AUTO) {
+    if (on && cap!=CAP_AUTO) {
         view.interval_ns=hz ? 1000000000ll/hz : 0;
     } else {
         const u32 fps=n64c_tas_live_taken() ? 60 : view.requested_fps ? view.requested_fps :
@@ -214,14 +214,14 @@ int n64c_frame_rig_speed(u32 *speed)
     return 0;
 }
 
-void n64c_frame_rig_unlock(N64cPresentationSettings *presentation)
+void n64c_frame_rig_unlock(PresentationSettings *presentation)
 {
     const char *env=n64c_debug_env(N64cDebugFpsUnlock);
     if (!env || !*env || !strcmp(env,"0")) return;
     presentation->unlock=1;
     if (!n64c_cap_parse(env,&presentation->cap_policy,&presentation->cap_hz)) {
         fprintf(stderr,"boot-frame: fps unlock must be a rate, max or 1, got %s; using the default\n",env);
-        presentation->cap_policy=N64C_CAP_AUTO;presentation->cap_hz=0;
+        presentation->cap_policy=CAP_AUTO;presentation->cap_hz=0;
     }
 }
 

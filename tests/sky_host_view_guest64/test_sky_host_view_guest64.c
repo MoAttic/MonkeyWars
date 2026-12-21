@@ -48,7 +48,7 @@ s32 g_skyLayerDescriptorCount;
 f32 g_frameElapsedTime;
 float g_skyRotorSpinScale;
 
-void *n64c_guest_pointer(unsigned int word) {
+void *guest_pointer(unsigned int word) {
     if (word < GUEST_BASE || word - GUEST_BASE >= sizeof arena) return 0;
     return (char *)&arena + (word - GUEST_BASE);
 }

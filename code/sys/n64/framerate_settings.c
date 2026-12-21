@@ -22,7 +22,7 @@ bool CL_FramerateRead(const Com_Cvars *vars, int *unlock) {
     return var && unlock && parse_unlock(var->value, unlock);
 }
 
-static bool read_option(const char *name, const char *value, N64cPresentationSettings *p) {
+static bool read_option(const char *name, const char *value, PresentationSettings *p) {
     if (!strcmp(name, CL_VSYNC))
         return parse_unlock(value, &p->vsync);
     if (!strcmp(name, CL_VRR))
@@ -30,22 +30,22 @@ static bool read_option(const char *name, const char *value, N64cPresentationSet
     if (!value || !*value || strcmp(name, CL_FPS_CAP))
         return false;
     if (!strcmp(value, "auto") || !strcmp(value, "max")) {
-        p->cap_policy = !strcmp(value, "auto") ? N64C_CAP_AUTO : N64C_CAP_MAX;
+        p->cap_policy = !strcmp(value, "auto") ? CAP_AUTO : N64C_CAP_MAX;
         p->cap_hz = 0;
         return true;
     }
     if (value[strspn(value, "0123456789")])
         return false;
     const unsigned long hz = strtoul(value, NULL, 10);
-    if (hz < N64C_CAP_HZ_MIN || hz > N64C_CAP_HZ_MAX)
+    if (hz < N64C_CAP_HZ_MIN || hz > CAP_HZ_MAX)
         return false;
-    p->cap_policy = N64C_CAP_FIXED;
+    p->cap_policy = CAP_FIXED;
     p->cap_hz = (u32)hz;
     return true;
 }
 
 static bool validate_option(void *context, const char *value) {
-    N64cPresentationSettings presentation = {0};
+    PresentationSettings presentation = {0};
     return read_option(context, value, &presentation);
 }
 
@@ -62,11 +62,11 @@ bool CL_FramerateInitDisplay(Com_Cvars *vars) {
     return true;
 }
 
-bool CL_FramerateReadDisplay(const Com_Cvars *vars, N64cPresentationSettings *presentation) {
+bool CL_FramerateReadDisplay(const Com_Cvars *vars, PresentationSettings *presentation) {
     const Com_Cvar *cap = Com_CvarFind(vars, CL_FPS_CAP);
     const Com_Cvar *vsync = Com_CvarFind(vars, CL_VSYNC);
     const Com_Cvar *vrr = Com_CvarFind(vars, CL_VRR);
-    N64cPresentationSettings out = {0};
+    PresentationSettings out = {0};
     if (!cap || !vsync || !vrr || !CL_FramerateRead(vars, &out.unlock) ||
         !read_option(CL_FPS_CAP, cap->value, &out) ||
         !read_option(CL_VSYNC, vsync->value, &out) ||
@@ -76,8 +76,8 @@ bool CL_FramerateReadDisplay(const Com_Cvars *vars, N64cPresentationSettings *pr
     return true;
 }
 
-void CL_FramerateFormatCap(const N64cPresentationSettings *p, char *value, size_t capacity) {
-    if (p->cap_policy == N64C_CAP_FIXED)
+void CL_FramerateFormatCap(const PresentationSettings *p, char *value, size_t capacity) {
+    if (p->cap_policy == CAP_FIXED)
         snprintf(value, capacity, "%u", p->cap_hz);
     else
         snprintf(value, capacity, "%s", p->cap_policy == N64C_CAP_MAX ? "max" : "auto");

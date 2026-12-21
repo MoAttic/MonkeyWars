@@ -62,7 +62,7 @@ u32 n64c_guest_word(const void *host)
     if (a >= b && a < b + sizeof(arena)) return 0x80100000u + (u32)(a - b);
     return (u32)a;
 }
-void *n64c_guest_pointer(u32 word)
+void *guest_pointer(u32 word)
 {
     if (!word) return NULL;
     if (word >= 0x80100000u && word < 0x80100000u + (u32)sizeof(arena))

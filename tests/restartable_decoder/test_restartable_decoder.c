@@ -30,7 +30,7 @@ char g_gameObjectResetAnimInfoText = 'r';
 
 static unsigned char g_arena[ARENA_BYTES];
 
-void *n64c_guest_pointer(unsigned int word)
+void *guest_pointer(unsigned int word)
 {
     if (word < GUEST_BASE || word - GUEST_BASE >= ARENA_BYTES) return NULL;
     return g_arena + (word - GUEST_BASE);

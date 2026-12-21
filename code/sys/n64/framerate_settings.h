@@ -2,7 +2,7 @@
 #ifndef RWE_FRAMERATE_SETTINGS_H
 #define RWE_FRAMERATE_SETTINGS_H
 #include "qcommon/com_public.h"
-#include "ui/n64c_menu.h"
+#include "ui/menu.h"
 
 #define CL_FPS_UNLOCK "r_fpsUnlock"
 #define CL_FPS_CAP "r_fpsCap"
@@ -55,8 +55,8 @@ bool CL_FramerateInit(CL_FramerateSettings *settings, Com_Context *common,
 /* Register the cap, vsync and vrr archives before executing startup configs. r_vrr defaults to 0, so an archive
  * written before it existed reads as plain vsync; the effective value the window honoured is what gets archived. */
 bool CL_FramerateInitDisplay(Com_Cvars *vars);
-bool CL_FramerateReadDisplay(const Com_Cvars *vars, N64cPresentationSettings *presentation);
-void CL_FramerateFormatCap(const N64cPresentationSettings *presentation, char *value, size_t capacity);
+bool CL_FramerateReadDisplay(const Com_Cvars *vars, PresentationSettings *presentation);
+void CL_FramerateFormatCap(const PresentationSettings *presentation, char *value, size_t capacity);
 /* Strict read for startup and the shared menu transaction; no application/save. */
 bool CL_FramerateRead(const Com_Cvars *vars, int *unlock);
 /* Menu passes its 0/1 candidate; NULL commits the staged cvar for fps_apply.

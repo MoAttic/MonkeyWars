@@ -22,13 +22,13 @@ enum { ASSIGN_SELECT_ROW, ASSIGN_PLUG_ROW, ASSIGN_INPUT_ROW, ASSIGN_REFRESH_ROW,
        ASSIGN_ROW_COUNT, ASSIGN_NAME = 64 };
 
 static struct {
-    N64cAssignView view;                  /* the copy the page last read */
+    AssignView view;                  /* the copy the page last read */
     int player;                           /* the player the page shows (1..4), kept for the run */
     char text[ASSIGN_ROW_COUNT][ASSIGN_NAME]; /* the value text each row shows now */
     int pending, asked_kind;              /* an edit the window thread has not answered, and what was asked */
     int alpha;                            /* the alpha of an enabled row */
     unsigned press;
-    char last_focus[N64C_ASSIGNVIEW_ID];  /* pad that drove the last press so single-pad nav never bounces */
+    char last_focus[ASSIGNVIEW_ID];  /* pad that drove the last press so single-pad nav never bounces */
 } s_assign;
 
 static void assign_ask(int kind, const char *id, int player)
@@ -41,7 +41,7 @@ static void assign_ask(int kind, const char *id, int player)
 static void assign_refresh_activate(void)
 {
     if (s_assign.pending) return;
-    assign_ask(N64C_ASSIGN_ASK_REFRESH, "", 0);
+    assign_ask(ASSIGN_ASK_REFRESH, "", 0);
 }
 
 /* The names the INPUT row always can show, which the page measures its value column by as PLUGGED IN measures OFF and
@@ -68,12 +68,12 @@ static const OptRow k_control_rows[] = {
 #else /* ASSIGN_RUNTIME */
 
 /* What the window thread last reported. Zero inputs stays empty; keyboard and mouse is never fabricated. */
-static void assign_read(N64cAssignView *view)
+static void assign_read(AssignView *view)
 {
     In_NativeAssignNow(view);
 }
 
-static int assign_find(const N64cAssignView *view, const char *id)
+static int assign_find(const AssignView *view, const char *id)
 {
     for (int i = 0; i < view->count; ++i)
         if (!strcmp(view->row[i].id, id)) return i;
@@ -82,7 +82,7 @@ static int assign_find(const N64cAssignView *view, const char *id)
 
 /* The players plugged in: Player 1 always, players 2 to 4 while an input plays them, as
  * n64c_assign_plugged_players counts them on the table. */
-static unsigned assign_plugged(const N64cAssignView *view)
+static unsigned assign_plugged(const AssignView *view)
 {
     unsigned plugged = 1u;
     for (int i = 0; i < view->count; ++i)
@@ -91,7 +91,7 @@ static unsigned assign_plugged(const N64cAssignView *view)
 }
 
 /* The index of the input that plays player, or -1 for NONE. */
-static int assign_holder(const N64cAssignView *view, int player)
+static int assign_holder(const AssignView *view, int player)
 {
     for (int i = 0; i < view->count; ++i)
         if (view->row[i].player == player) return i;
@@ -100,7 +100,7 @@ static int assign_holder(const N64cAssignView *view, int player)
 
 /* The player the page shows. A player that can no longer be chosen (the player below it went out) gives way to the
  * highest player below it that can. */
-static int assign_current(const N64cAssignView *view)
+static int assign_current(const AssignView *view)
 {
     if (s_assign.player < 1 || s_assign.player > N64C_PLAYERS) s_assign.player = 1;
     while (s_assign.player > 1 && !n64c_assign_player_selectable(assign_plugged(view), s_assign.player))
@@ -109,7 +109,7 @@ static int assign_current(const N64cAssignView *view)
 }
 
 /* How many players can be chosen now. */
-static int assign_selectable_count(const N64cAssignView *view)
+static int assign_selectable_count(const AssignView *view)
 {
     int count = 0;
     for (int player = 1; player <= N64C_PLAYERS; ++player)
@@ -236,12 +236,12 @@ static void assign_enable(OptLive *live, OptRoot *root, int row, int enabled)
  * and which rows work. */
 static void assign_show(OptLive *live, OptRoot *root)
 {
-    const N64cAssignView *view = &s_assign.view;
+    const AssignView *view = &s_assign.view;
     const int player = assign_current(view);
     const unsigned plugged = assign_plugged(view);
     const int plugged_in = (plugged & (1u << (player - 1))) != 0;
     const int at = assign_holder(view, player);
-    const N64cAssignRow *input = at >= 0 ? &view->row[at] : NULL;
+    const AssignRow *input = at >= 0 ? &view->row[at] : NULL;
     char text[ASSIGN_ROW_COUNT][ASSIGN_NAME] = {{0}};
     OptNode *select_row = find(opt_child(&root->node), OPT_ROW_ID + ASSIGN_SELECT_ROW);
     snprintf(text[ASSIGN_SELECT_ROW], ASSIGN_NAME, "PLAYER %d", player);
@@ -286,7 +286,7 @@ static void assign_direction(OptLive *live, s32 event, s32 press)
     if (press != 1 || (event != EVENT_LEFT && event != EVENT_RIGHT) || live->closing) return;
     const int row = Menu_GetFocusedElementId() - OPT_ROW_ID;
     if (row != ASSIGN_SELECT_ROW && row != ASSIGN_PLUG_ROW && row != ASSIGN_INPUT_ROW) return;
-    const N64cAssignView *view = &s_assign.view;
+    const AssignView *view = &s_assign.view;
     const int step = event == EVENT_LEFT ? -1 : 1;
     const int player = assign_current(view);
     if (row == ASSIGN_SELECT_ROW) {
@@ -307,7 +307,7 @@ static void assign_direction(OptLive *live, s32 event, s32 press)
     MarkMenuEventHandled();
     if (row == ASSIGN_PLUG_ROW) {
         const int plugged_in = (assign_plugged(view) & (1u << (player - 1))) != 0;
-        assign_ask(plugged_in ? N64C_ASSIGN_ASK_PLAYER_OFF : N64C_ASSIGN_ASK_PLAYER_ON, "", player);
+        assign_ask(plugged_in ? ASSIGN_ASK_PLAYER_OFF : N64C_ASSIGN_ASK_PLAYER_ON, "", player);
         return;
     }
     /* INPUT: the next connected input, around the ends */
@@ -346,7 +346,7 @@ static void assign_frame(OptLive *live)
         s_assign.asked_kind = 0;
     }
     assign_read(&s_assign.view);
-    const N64cAssignView *view = &s_assign.view;
+    const AssignView *view = &s_assign.view;
 
     /* Only auto-focus when multiple pads are connected and a DIFFERENT pad pressed than the one driving nav. */
     if (view->press != s_assign.press) {

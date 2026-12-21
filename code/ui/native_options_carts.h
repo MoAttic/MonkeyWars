@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The node ids the Enhanced options code reads from each cartridge's menu archive, one table per cart. The running
- * cart's id (n64c_base_version_id of n64c_base_version_running) selects the table, and no page ever guesses an id from
+ * cart's id (base_version_id of base_version_running) selects the table, and no page ever guesses an id from
  * the shape, order, caption or language of what it finds. Every id below was read from the five cartridge archives
  * (archive header at ROM 0x200000, its screen table, each screen's node tree). US rev A, US and EU share their
  * screens, so they share one table. An id of 0 means the cart has no such node. Included by native_options.c. */
@@ -106,7 +106,7 @@ static const OptCart *cart_of(const char *id)
 /* The table of the cart the game runs. A cart with no table is a stop that names it. */
 static const OptCart *running_cart(const char *what)
 {
-    const char *id = n64c_base_version_id(n64c_base_version_running());
+    const char *id = base_version_id(base_version_running());
     const OptCart *cart = cart_of(id);
     if (!cart) {
         fprintf(stderr, "boot-options: %s refused: no node id table for cart %s\n", what, id ? id : "(none)");

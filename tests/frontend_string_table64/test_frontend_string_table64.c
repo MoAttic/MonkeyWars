@@ -31,7 +31,7 @@ static unsigned int requests;
 
 t_resource g_frontendResourceState;
 
-void *n64c_guest_pointer(unsigned int word) {
+void *guest_pointer(unsigned int word) {
     if (word == 0) return 0;
     assert(word >= GUEST_BASE && word - GUEST_BASE < sizeof arena);
     return (char *)&arena + (word - GUEST_BASE);
@@ -64,7 +64,7 @@ int n64c_ui_language(int language, const char **text, int *length, int *count) {
     return 1;
 }
 
-const char *n64c_frontend_translation(int id) {
+const char *frontend_translation(int id) {
     (void)id;
     return 0;
 }
@@ -78,8 +78,8 @@ int main(void) {
     Node_LoadLanguageStrings(0);
     assert(requests == 2 && "the string buffer and the string table");
     assert(last_request == 3 * 4 && "one 4 byte guest word per string, as the 32 bit build");
-    words = (const unsigned int *)n64c_guest_pointer(n64c_gp_word(g_frontendResourceState.StringTable));
-    assert(words[0] == n64c_guest_word(n64c_guest_pointer(n64c_gp_word(g_frontendResourceState.StringBuffer))));
+    words = (const unsigned int *)guest_pointer(n64c_gp_word(g_frontendResourceState.StringTable));
+    assert(words[0] == n64c_guest_word(guest_pointer(n64c_gp_word(g_frontendResourceState.StringBuffer))));
     assert(strcmp(Node_GetStringByIndex(0), "ab") == 0);
     assert(strcmp(Node_GetStringByIndex(1), "cd") == 0);
     assert(strcmp(Node_GetStringByIndex(2), "efg") == 0);

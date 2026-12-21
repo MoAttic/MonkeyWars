@@ -201,9 +201,9 @@ static void test_global(void)
     CHECK(n64c_assets_resolve(0x80001000u) == NULL);
 #if __SIZEOF_POINTER__ != 4
     /* the guest pointer conversion resolves a live handle word and refuses a stale one, with no RDRAM open */
-    CHECK(n64c_guest_pointer(word) == bytes);
+    CHECK(guest_pointer(word) == bytes);
     CHECK(n64c_asset_handle_unbind(n64c_assets_global(), word));
-    CHECK(n64c_guest_pointer(word) == NULL);
+    CHECK(guest_pointer(word) == NULL);
     word = n64c_asset_handle_bind(n64c_assets_global(), N64C_ASSET_ACTOR, &owner, release_count, bytes, 4);
     CHECK(word);
     g_released = 0;

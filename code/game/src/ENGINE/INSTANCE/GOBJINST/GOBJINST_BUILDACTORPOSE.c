@@ -454,7 +454,7 @@ s32 Gobjinst_BuildActorPose(Shared_PoseActor *actor, void *modelPack, s32 model)
 #line 318
             ctx.handle = actor->handle;
 #if __SIZEOF_POINTER__ > 4
-            mtx_pin = n64c_guest_pin(&mtx[1]);
+            mtx_pin = guest_pin(&mtx[1]);
             GUEST_SET_WORD(ctx.mtx, mtx_pin);
 #else
 #line 319
@@ -1080,7 +1080,7 @@ void Gobjinst_DrawVisibleCachedActor(SceneObject *object, struct RacerViewport *
     context.second = second;
 #endif
 #if __SIZEOF_POINTER__ > 4
-    offset_pin = n64c_guest_pin(offset);
+    offset_pin = guest_pin(offset);
     GUEST_SET_WORD(context.offset, offset_pin);
 #else
 #line 702

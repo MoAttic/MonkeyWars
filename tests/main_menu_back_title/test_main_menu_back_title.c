@@ -65,7 +65,7 @@ static struct {
     _Alignas(8) struct AudioSoundPlayerOwnerView player;
 } arena;
 
-void *n64c_guest_pointer(unsigned int word) {
+void *guest_pointer(unsigned int word) {
     if (word < GUEST_BASE || word - GUEST_BASE >= sizeof arena) return 0;
     return (char *)&arena + (word - GUEST_BASE);
 }

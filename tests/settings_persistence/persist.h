@@ -6,7 +6,7 @@
 #ifndef PERSIST_H
 #define PERSIST_H
 #include "qcommon/com_public.h"
-#include "ui/n64c_menu.h"
+#include "ui/menu.h"
 #include <stdbool.h>
 #include <stddef.h>
 
@@ -22,11 +22,11 @@ int Persist_GameEntryMain(int argc, char **argv);
  * thread (a Pak setting save, a mod choice save). */
 void Persist_WindowTick(void);
 /* The window as the frame module opens it: the bound host's options, observed and configured on the menu. */
-void Persist_OpenWindow(N64cOptions *options);
+void Persist_OpenWindow(MwuiOptions *options);
 /* A fresh program start into a new context: the same cvars entry_main registers, then NativeSettings_Load. */
 bool Persist_FreshLoad(Com_Context *fresh, const char *user);
 /* The options a start reads from a context's cvars (load_settings of game_entry.c). */
-bool Persist_ReadOptions(Com_Context *common, N64cOptions *options);
+bool Persist_ReadOptions(Com_Context *common, MwuiOptions *options);
 /* The shim's assignment table as the test set it: the devices the Assign and Configure pages list. */
 void Persist_AddDevice(const char *id, const char *name, int player);
 /* The window thread delays each fsync while this is set, so a save the writer has not finished stays off the disk. */

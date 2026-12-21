@@ -42,11 +42,11 @@ void test_game_guest_records(unsigned char *ram) {
     rw_audio_heap_init(&heap, ram + 1, 79);
     assert(heap.len == 64);
     u32 first = rw_audio_heap_handle(0, 0, &heap, 1, 24);
-    assert(first && n64c_asset_handle_is_word(first) && n64c_guest_pointer(first) && heap.cur == heap.base + 32 && heap.count == 1);
+    assert(first && n64c_asset_handle_is_word(first) && guest_pointer(first) && heap.cur == heap.base + 32 && heap.count == 1);
     assert(rw_audio_heap_alloc(0, 0, &heap, 1, 16) == ram + 48 && heap.count == 2); /* RDRAM objects follow it */
     assert(rw_audio_heap_handle(0, 0, &heap, 1, 32) == 0 && heap.count == 2);
     rw_audio_heap_init(&heap, ram + 1, 47); /* started again: the object is released, its word is stale */
-    assert(!n64c_guest_pointer(first));
+    assert(!guest_pointer(first));
     audio_game_heap_close();
     n64c_assets_close();
 }

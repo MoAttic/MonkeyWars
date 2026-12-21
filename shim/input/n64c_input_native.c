@@ -5,14 +5,14 @@
 #ifdef N64C_INPUT_SDL3
 #include "n64c_input_edition.h"
 #include "n64c_input_rig.h"
-#include "ui/n64c_prompt.h"
+#include "ui/prompt.h"
 #include "n64c_look_host.h"
 #include "n64c_mouse.h"
 #include "native_controls.h"
 #include "n64c_padproc.h"
-#include "ui/n64c_cursor.h"
-#include "ui/n64c_menu.h"
-#include "ui/n64c_screens.h"
+#include "ui/cursor.h"
+#include "ui/menu.h"
+#include "ui/screens.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -63,7 +63,7 @@ static struct {
     unsigned epoch;
     SDL_MouseID mouse_id;
     Uint8 mouse_button;
-    enum N64cPointerPage page;
+    enum PointerPage page;
     float x, y, step;
 } menu_gesture;
 static double look_pixels_x, look_pixels_y;
@@ -178,7 +178,7 @@ void n64c_input_ed_pad_bound(int port, Uint32 aliased_triggers, bool nintendo_co
 
 void n64c_input_ed_stamp_snapshot(int port) { snapshot_serial[port] = input_context_serial; }
 
-int n64c_input_ed_snapshot_stale(int port) { return snapshot_serial[port] != n64c_menu_input_serial(); }
+int n64c_input_ed_snapshot_stale(int port) { return snapshot_serial[port] != menu_input_serial(); }
 
 N64cWeaponInput n64c_weapon_input_take(int port)
 {
@@ -194,11 +194,11 @@ N64cWeaponInput n64c_weapon_input_take(int port)
 static int current_input_context(void)
 {
     if (n64c_in.capture.state) return INPUT_CAPTURE;
-    if (n64c_menu_is_open()) return INPUT_OPTIONS;
+    if (menu_is_open()) return INPUT_OPTIONS;
     /* The tabbed pause options can share the title screen's stack depth. */
-    if (n64c_menu_presentation().context == N64C_MENU_PAUSE) return INPUT_MENU;
-    if (n64c_menu_title_active()) return INPUT_TITLE;
-    return n64c_menu_current() ? INPUT_MENU : INPUT_GAME;
+    if (menu_presentation().context == MENU_PAUSE) return INPUT_MENU;
+    if (menu_title_active()) return INPUT_TITLE;
+    return menu_current() ? INPUT_MENU : INPUT_GAME;
 }
 
 static void reset_mouse_motion_buffer(void)
@@ -214,7 +214,7 @@ static void reset_mouse_motion_buffer(void)
  * desktop pointer capture, which Android would turn into a captured pointer. */
 static void set_relative_mouse(bool enabled)
 {
-    if (n64c_menu_is_mobile()) enabled = false;
+    if (menu_is_mobile()) enabled = false;
     if (SDL_GetWindowRelativeMouseMode(n64c_in.window) == enabled) return;
     if (!SDL_SetWindowRelativeMouseMode(n64c_in.window, enabled)) {
         if (enabled) fprintf(stderr, "input: mouse capture unavailable: %s\n", SDL_GetError());
@@ -289,24 +289,24 @@ static void resolve_input_binds(N64cBinds *effective, int scheme[N64C_PLAYERS])
 /* The cap of glyph on family's device of port, read from the table that port is sampled from. A keyboard prompt reads
  * the keyboard and mouse scheme, which only its assigned port is sampled with, so it reads that scheme whatever port it
  * names. */
-static int port_prompt_cap(int port, int present, N64cInputFamily family, int glyph, N64cSteelCap *out,
-                           N64cPromptNoun *noun)
+static int port_prompt_cap(int port, int present, InputFamily family, int glyph, SteelCap *out,
+                           PromptNoun *noun)
 {
     N64cPlayerBinds kbm, table;
-    const int kbm_port = family == N64C_INPUT_FAMILY_KBM ? port : kbm_target_port();
+    const int kbm_port = family == INPUT_FAMILY_KBM ? port : kbm_target_port();
     n64c_binds_player_effective(&n64c_in.binds, 0, n64c_look_current_scheme(kbm_port >= 0 ? kbm_port : 0), &kbm);
     resolve_player_binds(port, n64c_look_current_scheme(port), &kbm, kbm_port, &table);
-    return n64c_steel_cap_for_player(present, family, (N64cPromptGlyph)glyph, &table, out, noun);
+    return steel_cap_for_player(present, family, (PromptGlyph)glyph, &table, out, noun);
 }
 
-int n64c_input_player_prompt_cap(int port, int glyph, N64cSteelCap *out, N64cPromptNoun *noun)
+int input_player_prompt_cap(int port, int glyph, SteelCap *out, PromptNoun *noun)
 {
-    return port_prompt_cap(port, n64c_input_port_present(port), n64c_input_player_family(port), glyph, out, noun);
+    return port_prompt_cap(port, n64c_input_port_present(port), input_player_family(port), glyph, out, noun);
 }
 
-int n64c_input_menu_prompt_cap(int glyph, N64cSteelCap *out, N64cPromptNoun *noun)
+int input_menu_prompt_cap(int glyph, SteelCap *out, PromptNoun *noun)
 {
-    return port_prompt_cap(0, 1, n64c_input_menu_family(), glyph, out, noun);
+    return port_prompt_cap(0, 1, input_menu_family(), glyph, out, noun);
 }
 
 static void drain_input(void)
@@ -329,7 +329,7 @@ static void drain_input(void)
     n64c_input_wheel_reset();
     menu_gesture.active = 0;
     n64c_in.menu_activation.at = 0;
-    n64c_menu_pointer_clear();
+    menu_pointer_clear();
     n64c_input_pulse_reset();
     for (int p = 0; p < N64C_PLAYERS; ++p) {
         memset(pad_input[p].axes, 0, sizeof pad_input[p].axes);
@@ -361,7 +361,7 @@ static bool window_focused(int context)
 
 static void sync_input_context(void)
 {
-    const unsigned serial = n64c_menu_input_serial();
+    const unsigned serial = menu_input_serial();
     const int context = current_input_context();
     const bool focused = window_focused(context);
     if (context != (int)input_context || focused != input_focused || serial != input_context_serial) {
@@ -392,7 +392,7 @@ void n64c_input_ed_start_after_devices(void)
 {
     input_context = current_input_context();
     input_focused = window_focused(input_context);
-    input_context_serial = n64c_menu_input_serial();
+    input_context_serial = menu_input_serial();
 }
 
 void n64c_input_ed_stop_mouse(void) { set_relative_mouse(false); }
@@ -468,26 +468,26 @@ void n64c_input_ed_cursor_select(void)
             }
         }
     }
-    SDL_Cursor *cursor = n64c_in.menu_color_cursor && n64c_menu_cursor_stylized() ?
+    SDL_Cursor *cursor = n64c_in.menu_color_cursor && menu_cursor_stylized() ?
         n64c_in.menu_color_cursor : SDL_GetDefaultCursor();
     if (cursor && SDL_GetCursor() != cursor) SDL_SetCursor(cursor);
 }
 
 int n64c_input_ed_menu_uses_pointer(void)
 {
-    if (n64c_menu_current()) return 1;
-    return n64c_menu_is_open();
+    if (menu_current()) return 1;
+    return menu_is_open();
 }
 
-void n64c_input_ed_send_page_pointer(enum N64cPointerPage page, N64cMenuPointer pointer)
+void n64c_input_ed_send_page_pointer(enum PointerPage page, MenuPointer pointer)
 {
     (void)page;
-    n64c_menu_pointer_options(pointer);
+    menu_pointer_options(pointer);
 }
 
-static enum N64cPointerPage menu_pointer_page(void)
+static enum PointerPage menu_pointer_page(void)
 {
-    return n64c_menu_is_open() ? N64C_POINTER_OPTIONS : N64C_POINTER_GAME;
+    return menu_is_open() ? N64C_POINTER_OPTIONS : POINTER_GAME;
 }
 
 static int pointer_action(int code)
@@ -513,20 +513,20 @@ static int menu_pointer_event(const SDL_Event *event)
         return 0;
     }
 
-    const enum N64cPointerPage page = menu_pointer_page();
-    const unsigned epoch = n64c_menu_pointer_epoch();
-    if (input_context_serial != n64c_menu_input_serial()) return 1;
+    const enum PointerPage page = menu_pointer_page();
+    const unsigned epoch = menu_pointer_epoch();
+    if (input_context_serial != menu_input_serial()) return 1;
     if (menu_gesture.active && (menu_gesture.page != page || menu_gesture.epoch != epoch))
         menu_gesture.active = 0;
     int width = 0, height = 0;
-    N64cMenuPointer pointer = {0};
+    MenuPointer pointer = {0};
     int steps = 1;
     int down = 0, up = 0, motion = 0;
     switch (event->type) {
     case SDL_EVENT_MOUSE_MOTION:
         if (event->motion.which == SDL_TOUCH_MOUSEID) return 1;
         if (menu_gesture.active && menu_gesture.mouse_id != event->motion.which) return 1;
-        pointer = (N64cMenuPointer){event->motion.x, event->motion.y, N64C_POINTER_HOVER};
+        pointer = (MenuPointer){event->motion.x, event->motion.y, POINTER_HOVER};
         motion = 1;
         break;
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
@@ -538,7 +538,7 @@ static int menu_pointer_event(const SDL_Event *event)
             down = action == N64C_ACT_MENU_CONFIRM;
         }
         if (menu_gesture.active && down) return 1;
-        pointer = (N64cMenuPointer){event->button.x, event->button.y, down ? N64C_POINTER_HOVER : N64C_POINTER_BACK};
+        pointer = (MenuPointer){event->button.x, event->button.y, down ? POINTER_HOVER : POINTER_BACK};
         if (!down) menu_gesture.active = 0;
         break;
     case SDL_EVENT_MOUSE_BUTTON_UP:
@@ -547,33 +547,33 @@ static int menu_pointer_event(const SDL_Event *event)
         if (menu_gesture.mouse_button != event->button.button) return 1;
         if (!menu_gesture.active || menu_gesture.mouse_id != event->button.which) return 1;
         up = 1;
-        pointer = (N64cMenuPointer){event->button.x, event->button.y, N64C_POINTER_HOVER};
+        pointer = (MenuPointer){event->button.x, event->button.y, POINTER_HOVER};
         break;
     case SDL_EVENT_MOUSE_WHEEL: {
         if (event->wheel.which == SDL_TOUCH_MOUSEID) return 1;
         if (n64c_in.capture.state) return 0;
         if (!event->wheel.y) {
-            if (!event->wheel.x || page != N64C_POINTER_GAME) return 1;
+            if (!event->wheel.x || page != POINTER_GAME) return 1;
             const int right = (event->wheel.x > 0) != (event->wheel.direction == SDL_MOUSEWHEEL_FLIPPED);
-            pointer = (N64cMenuPointer){event->wheel.mouse_x, event->wheel.mouse_y,
-                right ? N64C_POINTER_STEP_RIGHT : N64C_POINTER_STEP_LEFT};
+            pointer = (MenuPointer){event->wheel.mouse_x, event->wheel.mouse_y,
+                right ? POINTER_STEP_RIGHT : N64C_POINTER_STEP_LEFT};
             steps = n64c_input_wheel_steps(event->wheel.x);
             break;
         }
         const int positive = (event->wheel.y > 0) != (event->wheel.direction == SDL_MOUSEWHEEL_FLIPPED);
         steps = n64c_input_wheel_steps(event->wheel.y);
         const int action = pointer_action(positive ? N64C_MOUSE_WHEEL_UP : N64C_MOUSE_WHEEL_DOWN);
-        enum N64cPointerAction direction;
+        enum PointerAction direction;
         switch (action) {
         case N64C_ACT_MENU_UP: direction = N64C_POINTER_WHEEL_UP; break;
-        case N64C_ACT_MENU_DOWN: direction = N64C_POINTER_WHEEL_DOWN; break;
+        case N64C_ACT_MENU_DOWN: direction = POINTER_WHEEL_DOWN; break;
         case N64C_ACT_MENU_LEFT: direction = N64C_POINTER_STEP_LEFT; break;
-        case N64C_ACT_MENU_RIGHT: direction = N64C_POINTER_STEP_RIGHT; break;
+        case N64C_ACT_MENU_RIGHT: direction = POINTER_STEP_RIGHT; break;
         case N64C_ACT_MENU_CONFIRM: direction = N64C_POINTER_CONFIRM; steps = 1; break;
-        case N64C_ACT_MENU_BACK: direction = N64C_POINTER_BACK; steps = 1; break;
+        case N64C_ACT_MENU_BACK: direction = POINTER_BACK; steps = 1; break;
         default: return 0;
         }
-        pointer = (N64cMenuPointer){event->wheel.mouse_x, event->wheel.mouse_y, direction};
+        pointer = (MenuPointer){event->wheel.mouse_x, event->wheel.mouse_y, direction};
         break;
     }
     default:
@@ -581,10 +581,10 @@ static int menu_pointer_event(const SDL_Event *event)
     }
     SDL_GetWindowSize(n64c_in.window, &width, &height);
     if (n64c_in.capture.state) return 0;
-    n64c_input_menu_cursor(n64c_menu_pointer_cursor_visible());
+    n64c_input_menu_cursor(menu_pointer_cursor_visible());
     if (width <= 0 || height <= 0) return 1;
     if (down) {
-        if (!n64c_menu_pointer_armed()) return 1;
+        if (!menu_pointer_armed()) return 1;
         if (menu_gesture.active) return 1;
         menu_gesture.active = 1;
         menu_gesture.drag_axis = 0;
@@ -596,22 +596,22 @@ static int menu_pointer_event(const SDL_Event *event)
         menu_gesture.y = pointer.y;
         /* A slider takes hold at the press, not at the release a click is made of. Only the game's menus have them, and
          * only a pointer resting on one makes this a slider's gesture: every other press waits for its release. */
-        menu_gesture.slide = page == N64C_POINTER_GAME && n64c_menu_pointer_slider_hovered();
+        menu_gesture.slide = page == POINTER_GAME && menu_pointer_slider_hovered();
         if (menu_gesture.slide) {
             pointer.action = N64C_POINTER_PRESS;
             n64c_input_send_menu_pointer(page, pointer, epoch, width, height, 1);
         }
         return 1;
     }
-    const N64cMenuRect view = n64c_menu_pointer_rect(page);
+    const MenuRect view = menu_pointer_rect(page);
     const float step_width = fmaxf(MENU_MIN_DRAG_PIXELS, width * MENU_DRAG_STEP_FRACTION *
-                                   (page == N64C_POINTER_GAME ? view.width : 1.0f));
+                                   (page == POINTER_GAME ? view.width : 1.0f));
     const float step_height = fmaxf(MENU_MIN_DRAG_PIXELS, view.height * height * MENU_DRAG_STEP_FRACTION);
     if (motion && menu_gesture.active) {
         enum { DRAG_X = 1, DRAG_Y };
         /* Every move of a held slider reaches it at the cursor's own place, however far the cursor leaves the bar. */
         if (menu_gesture.slide) {
-            const N64cMenuPointer drag = {pointer.x, pointer.y, N64C_POINTER_DRAG};
+            const MenuPointer drag = {pointer.x, pointer.y, POINTER_DRAG};
             n64c_input_send_menu_pointer(page, drag, epoch, width, height, 1);
             return 1;
         }
@@ -623,21 +623,21 @@ static int menu_pointer_event(const SDL_Event *event)
             menu_gesture.step = dx >= dy ? menu_gesture.x : menu_gesture.y;
         }
         const int horizontal = menu_gesture.drag_axis == DRAG_X;
-        if (!horizontal && page != N64C_POINTER_GAME) return 1;
+        if (!horizontal && page != POINTER_GAME) return 1;
         const float size = horizontal ? step_width : step_height;
         const float delta = ((horizontal ? pointer.x : pointer.y) - menu_gesture.step) / size;
         if (fabsf(delta) < 1) return 1;
         steps = n64c_input_wheel_steps(delta);
         menu_gesture.step += (delta > 0 ? 1 : -1) * steps * size;
-        pointer = (N64cMenuPointer){menu_gesture.x, menu_gesture.y,
-            horizontal ? (delta > 0 ? N64C_POINTER_STEP_RIGHT : N64C_POINTER_STEP_LEFT) :
-                         (delta > 0 ? N64C_POINTER_STEP_DOWN : N64C_POINTER_STEP_UP)};
+        pointer = (MenuPointer){menu_gesture.x, menu_gesture.y,
+            horizontal ? (delta > 0 ? POINTER_STEP_RIGHT : N64C_POINTER_STEP_LEFT) :
+                         (delta > 0 ? POINTER_STEP_DOWN : N64C_POINTER_STEP_UP)};
     }
     if (up) {
         if (!menu_gesture.active) return 1;
         menu_gesture.active = 0;
         if (menu_gesture.slide) {
-            const N64cMenuPointer release = {pointer.x, pointer.y, N64C_POINTER_RELEASE};
+            const MenuPointer release = {pointer.x, pointer.y, N64C_POINTER_RELEASE};
             menu_gesture.slide = 0;
             n64c_input_send_menu_pointer(page, release, epoch, width, height, 1);
             return 1;
@@ -645,9 +645,9 @@ static int menu_pointer_event(const SDL_Event *event)
         if (menu_gesture.drag_axis || fabsf(pointer.x - menu_gesture.x) >= step_width ||
             fabsf(pointer.y - menu_gesture.y) >= step_height)
             return 1;
-        pointer = (N64cMenuPointer){menu_gesture.x, menu_gesture.y, N64C_POINTER_CONFIRM};
+        pointer = (MenuPointer){menu_gesture.x, menu_gesture.y, N64C_POINTER_CONFIRM};
     }
-    if (pointer.action == N64C_POINTER_CONFIRM || pointer.action == N64C_POINTER_BACK) {
+    if (pointer.action == N64C_POINTER_CONFIRM || pointer.action == POINTER_BACK) {
         const Uint64 timestamp = event->common.timestamp ? event->common.timestamp : SDL_GetTicksNS();
         const Uint64 device =
             event->type == SDL_EVENT_MOUSE_WHEEL ? (Uint64)event->wheel.which : (Uint64)event->button.which;
@@ -697,7 +697,7 @@ static void title_press(const SDL_Event *event)
     default:
         return;
     }
-    n64c_menu_title_press(input_context_serial);
+    menu_title_press(input_context_serial);
 }
 
 void n64c_input_background_pause(void)
@@ -709,7 +709,7 @@ void n64c_input_background_pause(void)
     if (!n64c_in.window) return;
     set_relative_mouse(false);
     drain_input();
-    n64c_menu_pointer_pad_input();
+    menu_pointer_pad_input();
     n64c_input_menu_cursor(0);
 }
 
@@ -749,8 +749,8 @@ void n64c_input_event(const SDL_Event *event)
          * swallow every later click. */
         menu_gesture.active = 0;
         menu_gesture.slide = 0;
-        n64c_menu_pointer_clear();
-        n64c_menu_pointer_pad_input();
+        menu_pointer_clear();
+        menu_pointer_pad_input();
         n64c_input_menu_cursor(0);
         return;
     }
@@ -768,7 +768,7 @@ void n64c_input_event(const SDL_Event *event)
      * window may never hold, and a motion with no movement is no motion. */
     if (pointer_menu && event->type == SDL_EVENT_MOUSE_MOTION && event->motion.which != SDL_TOUCH_MOUSEID &&
         (event->motion.xrel != 0 || event->motion.yrel != 0) && !SDL_GetWindowRelativeMouseMode(n64c_in.window))
-        n64c_menu_pointer_motion();
+        menu_pointer_motion();
     const bool game_mouse = input_context == INPUT_GAME && input_focused;
     const bool mouse_click = event->type == SDL_EVENT_MOUSE_BUTTON_DOWN && event->button.which != SDL_TOUCH_MOUSEID;
     if (!game_mouse) {
@@ -779,7 +779,7 @@ void n64c_input_event(const SDL_Event *event)
         resolve_input_binds(&effective, scheme);
         set_relative_mouse(n64c_binds_has_mouse(&effective));
     }
-    n64c_input_menu_cursor(pointer_menu && n64c_menu_pointer_cursor_visible());
+    n64c_input_menu_cursor(pointer_menu && menu_pointer_cursor_visible());
     if (event->type == SDL_EVENT_KEY_UP) {
         const SDL_Scancode key = n64c_input_key_scancode(event);
         if ((unsigned)key < SDL_SCANCODE_COUNT) blocked_keys[key] = false;
@@ -1042,7 +1042,7 @@ static OSContPad sample_menu(const InputSample *sample, const N64cPlayerBinds *p
     }
     if (sample->port == 0 && android_back_down(sample)) pad.button |= N64C_PAD_B;
     /* Frontend menus (Trial Catalog OPTIONS, Character SKIN, Equipment DEFAULT, Arena OPTIONS, Bot RANK) draw
-     * N64C_PROMPT_OPTION (TAB on keyboard, North face button on standard pads, C-Up on N64) and listen for menu
+     * PROMPT_OPTION (TAB on keyboard, North face button on standard pads, C-Up on N64) and listen for menu
      * button event 10 with control 0 (N64C_PAD_CUP). Emit N64C_PAD_CUP when those inputs are not rebound to another
      * menu action. */
     {
@@ -1065,7 +1065,7 @@ static OSContPad sample_menu(const InputSample *sample, const N64cPlayerBinds *p
         if (n64c_input_action_level(sample, slots, N64C_ACT_CUP, STICK_MAX)) pad.button |= N64C_PAD_CUP;
     }
     if (cheat_buttons) {
-        /* The Cheats screen declares it needs raw buttons (n64c_screens.h). It unlocks on DOWN + L + R + CLEFT + CRIGHT (0x433). Emit L, R, CLEFT
+        /* The Cheats screen declares it needs raw buttons (screens.h). It unlocks on DOWN + L + R + CLEFT + CRIGHT (0x433). Emit L, R, CLEFT
          * and CRIGHT on that screen regardless of in-game scheme so gamepad and keyboard match. */
         static const struct {
             int action;
@@ -1182,7 +1182,7 @@ void n64c_input_update(void)
     n64c_input_rig_log_keyboard(n64c_assign_kbm_port(&n64c_in.assign), context, has_focus, scheme[0]);
     prepare_mouse(context == INPUT_GAME);
     set_relative_mouse(context == INPUT_GAME && has_focus && n64c_binds_has_mouse(&effective));
-    n64c_input_menu_cursor(pointer_menu && has_focus && n64c_menu_pointer_cursor_visible());
+    n64c_input_menu_cursor(pointer_menu && has_focus && menu_pointer_cursor_visible());
     refresh_pad_tuning();
     n64c_input_devices_tick();
     InputSample sample = {.has_focus = has_focus, .suppress_backspace = pointer_menu || n64c_in.menu_backspace};
@@ -1213,8 +1213,8 @@ void n64c_input_update(void)
         sample.scheme = scheme[p];
         if (has_focus) sample_gamepad(p, sample.scheme == 2 && context == INPUT_GAME);
         if (has_focus && (context == INPUT_MENU || context == INPUT_OPTIONS)) {
-            const N64cScreen *screen = n64c_screen_find(n64c_menu_presentation().owner);
-            const bool cheat_buttons = context == INPUT_MENU && screen && (screen->needs & N64C_NEEDS_RAW_BUTTONS);
+            const MwuiScreen *screen = screen_find(menu_presentation().owner);
+            const bool cheat_buttons = context == INPUT_MENU && screen && (screen->needs & NEEDS_RAW_BUTTONS);
             pad = sample_menu(&sample, player, cheat_buttons);
         } else if (has_focus && context == INPUT_GAME) {
             int digital = n64c_input_walk_level(&sample, player);

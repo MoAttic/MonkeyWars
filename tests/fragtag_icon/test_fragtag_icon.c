@@ -33,7 +33,7 @@ static unsigned int register_object(const void *host) {
     objects[object_count] = host;
     return 0x80100000u + (unsigned int)(object_count++) * 0x10000u;
 }
-void *n64c_guest_pointer(unsigned int word) {
+void *guest_pointer(unsigned int word) {
     if (word < 0x80100000u || (word - 0x80100000u) / 0x10000u >= (unsigned)object_count) return NULL;
     return (void *)objects[(word - 0x80100000u) / 0x10000u];
 }

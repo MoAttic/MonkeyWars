@@ -48,7 +48,7 @@ Other commands:
 
 - The intro is skipped, every character, arena and cheat option is unlocked, and the presentation is unlocked with no
   cap and no vsync.
-- The script waits on what the game shows, the screen owner of `code/ui/n64c_screens.h` and whether a match runs, and
+- The script waits on what the game shows, the screen owner of `code/ui/screens.h` and whether a match runs, and
   never on a count of frames. A screen that does not come fails the run and names the step.
 - Matches start where the cartridge starts its own idle demo (`Tsmos_UpdateFrontend`), with no idle wait. The attract
   demo seats its bots through `Random_SetupRandomTeams`. A split screen match is a Quickmatch setup with a pinned level,

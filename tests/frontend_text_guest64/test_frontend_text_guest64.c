@@ -16,13 +16,13 @@
 #include "FRONTEND/PAKMENU.H"
 #include "FRONTEND/WIDGET_DRAWTEXTWIDGET.H"
 #include "COMMON/TEXTURE.H"
-#include "ui/n64c_hud.h"
+#include "ui/hud.h"
 #include "PORT/NATIVE_OPTIONS.H"
-#include "ui/n64c_prompt.h"
-#include "ui/n64c_prompt_marks.h"
-#include "ui/n64c_pak_part.h"
-#include "ui/n64c_steel_caps.h"
-#include "ui/n64c_menu_pointer.h"
+#include "ui/prompt.h"
+#include "ui/prompt_marks.h"
+#include "ui/pak_part.h"
+#include "ui/steel_caps.h"
+#include "ui/menu_pointer.h"
 
 #if __SIZEOF_POINTER__ <= 4
 #error "this test covers the 64 bit guest pointer path"
@@ -86,7 +86,7 @@ static struct {
     TestSliderNode quarterGroup, panel;
     TestSliderText prompt, lowerLines[2];
     TestSliderNode window;
-    TestSliderText slot[N64C_PAK_PAGE_SLOTS + 1], strip[N64C_PAK_STRIP_COUNT];
+    TestSliderText slot[PAK_PAGE_SLOTS + 1], strip[PAK_STRIP_COUNT];
     TestSliderText nameHeader, nameLetters, nameNextSlot, nameDone;
     TestSliderImage nameUpDown, nameLeft, nameRight, nameConfirm;
     TestSliderGrad nameDivider, nameDash1, nameDash2, nameDash3;
@@ -102,7 +102,7 @@ static size_t frameHeapHigh = FRAME_HEAP_BYTES;
 
 static void reset_frame_heap(void) { frameHeapHigh = FRAME_HEAP_BYTES; }
 
-void *n64c_guest_pointer(unsigned int word) {
+void *guest_pointer(unsigned int word) {
     if (word == 0) return 0;
     assert(word >= GUEST_BASE && word - GUEST_BASE < sizeof arena);
     return (char *)&arena + (word - GUEST_BASE);
@@ -135,7 +135,7 @@ static s32 gradDrawCount;
 
 static struct { f32 x, y, w, h; u32 color; unsigned part, pak; const Texture *cap; u32 first, last; } draws[MAX_DRAWS];
 static const char *stoppedFor;
-static N64cPakPart lastCapPart;
+static MwuiPakPart lastCapPart;
 static int drawCount;
 static int pageLoads[MAX_DRAWS];
 static int pageLoadCount;
@@ -144,8 +144,8 @@ static int lastStyle;
 static unsigned pendingPart;
 /* Which of the four ports have a device, and what the prompt calls drew. */
 static int portHasDevice[4], promptIcons, seatCaps, lastSeatCap, enterCaps;
-static N64cInputFamily portFamily[4] = {
-    N64C_INPUT_FAMILY_XBOX, N64C_INPUT_FAMILY_XBOX, N64C_INPUT_FAMILY_XBOX, N64C_INPUT_FAMILY_XBOX
+static InputFamily portFamily[4] = {
+    INPUT_FAMILY_XBOX, INPUT_FAMILY_XBOX, INPUT_FAMILY_XBOX, INPUT_FAMILY_XBOX
 };
 static int imageDrawCount;
 static f32 gradXs[8], gradYs[8], gradWs[8], gradHs[8];
@@ -158,12 +158,12 @@ static int pointerActive;
 static float pointerTestX, pointerTestY, pointerTestPakExtend;
 static void *pointerHitElement;
 
-int n64c_menu_pause_root(void) { return pauseRoot; }
-int n64c_menu_title_rock_backdrop(void) { return 0; }
-int n64c_menu_solid_backdrop(void) { return 0; }
-int n64c_menu_in_pause(void) { return 0; }
-int n64c_menu_rock_backdrop(void) { return 0; }
-int n64c_enhanced_menus(void) { return enhancedMenus; }
+int menu_pause_root(void) { return pauseRoot; }
+int menu_title_rock_backdrop(void) { return 0; }
+int menu_solid_backdrop(void) { return 0; }
+int menu_in_pause(void) { return 0; }
+int menu_rock_backdrop(void) { return 0; }
+int mwui_enhanced_menus(void) { return enhancedMenus; }
 
 extern void Widget_DrawWidget(void *widget, sm_dldc args);
 /* Widget_DrawWidget's pointer hover and the draw kinds the test does not reach. */
@@ -173,14 +173,14 @@ s32 Menu_PointerDrawPoint(float *x, float *y) {
     *y = pointerTestY;
     return 1;
 }
-float n64c_menu_pointer_pak_extend_get(void) { return pointerTestPakExtend; }
-float n64c_menu_wide_pak_extend_get(void) { return pointerTestPakExtend; }
-int n64c_menu_pak_window_get(float *width, float *height) { (void)width; (void)height; return 0; }
-int n64c_menu_layout_pak_place(float window_w, float window_h, float ref_w, float ref_h, float rect[4]) {
+float menu_pointer_pak_extend_get(void) { return pointerTestPakExtend; }
+float menu_wide_pak_extend_get(void) { return pointerTestPakExtend; }
+int menu_pak_window_get(float *width, float *height) { (void)width; (void)height; return 0; }
+int menu_layout_pak_place(float window_w, float window_h, float ref_w, float ref_h, float rect[4]) {
     (void)window_w; (void)window_h; (void)ref_w; (void)ref_h; (void)rect;
     return 0;
 }
-int n64c_menu_pointer_hit(float x, float y, N64cMenuRect bounds, N64cMenuRect clip, float *across) {
+int menu_pointer_hit(float x, float y, MenuRect bounds, MenuRect clip, float *across) {
     if (!pointerActive) {
         (void)x; (void)y; (void)bounds; (void)clip; (void)across;
         assert(0);
@@ -327,10 +327,10 @@ void n64c_native_menu_item(const void *first, const void *last, const void *widg
     if (recordItemPaks && itemPakCount < 16) itemPaks[itemPakCount++] = pak;
     if (drawCount == 0) return;
     if (part == 0 || (part == 1 && (first == last || !draws[drawCount - 1].cap))) return;
-    assert(first == n64c_guest_pointer(draws[drawCount - 1].first) && last == n64c_guest_pointer(draws[drawCount - 1].last));
+    assert(first == guest_pointer(draws[drawCount - 1].first) && last == guest_pointer(draws[drawCount - 1].last));
     draws[drawCount - 1].part = part;
     draws[drawCount - 1].pak = pak;
-    if (part == 1 && draws[drawCount - 1].cap) lastCapPart = (N64cPakPart)pak;
+    if (part == 1 && draws[drawCount - 1].cap) lastCapPart = (MwuiPakPart)pak;
 }
 long long n64c_boot_missing(const char *symbol) {
     stoppedFor = symbol;
@@ -349,7 +349,7 @@ void Combine_SetNativeImageRole(unsigned role) {
     if (role) roleLast = role;
 }
 void Combine_RegisterMedallionBarTexture(void *texPtr) { (void)texPtr; }
-int n64c_menu_container_kind(void) { return 0; }
+int menu_container_kind(void) { return 0; }
 void Combine_SetNativeImageUnderlay(void *under, int texelX, int texelY) {
     underlayNow = under != 0;
     underlayEverOn |= underlayNow;
@@ -381,13 +381,13 @@ void n64c_native_menu_frame_edge(int right_side, int native_x, int alpha) {
     edgeX = native_x;
     edgeAlpha = alpha;
 }
-N64cInputFamily n64c_input_menu_family(void) { return N64C_INPUT_FAMILY_KBM; }
-N64cInputFamily n64c_input_player_family(int port) {
-    return (port >= 0 && port < 4) ? portFamily[port] : N64C_INPUT_FAMILY_KBM;
+InputFamily input_menu_family(void) { return INPUT_FAMILY_KBM; }
+InputFamily input_player_family(int port) {
+    return (port >= 0 && port < 4) ? portFamily[port] : INPUT_FAMILY_KBM;
 }
-void n64c_steel_cap_for_prompt(N64cInputFamily family, N64cPromptGlyph glyph, N64cSteelCap *out) {
+void steel_cap_for_prompt(InputFamily family, PromptGlyph glyph, SteelCap *out) {
     memset(out, 0, sizeof *out);
-    if (family == N64C_INPUT_FAMILY_KBM && glyph == N64C_PROMPT_CONFIRM) {
+    if (family == INPUT_FAMILY_KBM && glyph == PROMPT_CONFIRM) {
         strcpy(out->icon, "kb_enter");
     } else {
         out->icon[0] = (char)('a' + glyph);
@@ -399,14 +399,14 @@ void n64c_steel_cap_for_prompt(N64cInputFamily family, N64cPromptGlyph glyph, N6
 static int markId = -1, markGlyph, markFrom, markTo, markWordFrom, markWordTo;
 static const char *markKeyWord;
 static int namedInputs;
-int n64c_frontend_mark(int string_id, N64cPromptMark *out) {
+int frontend_mark(int string_id, PromptMark *out) {
     memset(out, 0, sizeof *out);
     if (namedInputs && string_id == 1) {
-        out->glyph = N64C_PROMPT_CONFIRM; out->from = 10; out->to = 11;
+        out->glyph = PROMPT_CONFIRM; out->from = 10; out->to = 11;
         return 1;
     }
     if (namedInputs && string_id == 2) {
-        out->glyph = N64C_MARK_PROMPT_WORD; out->word_to = 6; out->key_word = "KEY";
+        out->glyph = MARK_PROMPT_WORD; out->word_to = 6; out->key_word = "KEY";
         return 1;
     }
     if (string_id != markId) return 0;
@@ -415,10 +415,10 @@ int n64c_frontend_mark(int string_id, N64cPromptMark *out) {
     return 1;
 }
 /* The noun of the input the menu's device shows: a key while the keyboard drives the menu, else a button. */
-static N64cPromptNoun menuNoun = N64C_PROMPT_NOUN_KEY;
-static N64cPromptNoun portNoun[4] = {N64C_PROMPT_NOUN_BUTTON, N64C_PROMPT_NOUN_BUTTON,
-                                     N64C_PROMPT_NOUN_BUTTON, N64C_PROMPT_NOUN_BUTTON};
-int n64c_input_player_prompt_cap(int port, int glyph, N64cSteelCap *out, N64cPromptNoun *noun) {
+static PromptNoun menuNoun = PROMPT_NOUN_KEY;
+static PromptNoun portNoun[4] = {PROMPT_NOUN_BUTTON, PROMPT_NOUN_BUTTON,
+                                     PROMPT_NOUN_BUTTON, PROMPT_NOUN_BUTTON};
+int input_player_prompt_cap(int port, int glyph, SteelCap *out, PromptNoun *noun) {
     (void)glyph;
     if (port < 0 || port >= 4 || !portHasDevice[port]) return 0;
     memset(out, 0, sizeof *out);
@@ -426,7 +426,7 @@ int n64c_input_player_prompt_cap(int port, int glyph, N64cSteelCap *out, N64cPro
     if (noun) *noun = portNoun[port];
     return 1;
 }
-static N64cSteelCap boundCell;
+static SteelCap boundCell;
 static int cellBound, cellFocused;
 static int cellFocusExtend;
 int n64c_native_ui_bind_focus_get(const void *widget, int *extend) {
@@ -436,28 +436,28 @@ int n64c_native_ui_bind_focus_get(const void *widget, int *extend) {
 }
 int n64c_native_ui_bind_bracket_alpha(double seconds) { (void)seconds; return 220; }
 f64 N64Eng_GetTimeSeconds(void) { return 0.0; }
-int n64c_native_ui_bind_cap_get(const void *widget, N64cSteelCap *cap) {
+int n64c_native_ui_bind_cap_get(const void *widget, SteelCap *cap) {
     (void)widget;
     if (!cellBound) return 0;
     *cap = boundCell;
     return 1;
 }
 static const char *menuCapIcon;
-int n64c_input_menu_prompt_cap(int glyph, N64cSteelCap *out, N64cPromptNoun *noun) {
+int input_menu_prompt_cap(int glyph, SteelCap *out, PromptNoun *noun) {
     memset(out, 0, sizeof *out);
     if (menuCapIcon) strcpy(out->icon, menuCapIcon);
     else out->icon[0] = (char)('a' + glyph);
     if (noun) *noun = menuNoun;
     return 1;
 }
-void n64c_steel_cap_size(const N64cSteelCap *cap, int *w, int *h) {
+void steel_cap_size(const SteelCap *cap, int *w, int *h) {
     if (strcmp(cap->icon, "kb_enter") == 0) *w = 28;
     else if (strcmp(cap->icon, "n64_a") == 0) *w = 13;
     else if (cap->icon[0] >= '0' && cap->icon[0] <= '3') *w = 13;
     else *w = cap->icon[0] == 'b' ? 12 : 20; /* prompt glyph 1 is the 12 wide cap */
     *h = 13;
 }
-int n64c_steel_cap_rgba16(const N64cSteelCap *cap, uint8_t *dst, int max_texels, int *w, int *h, int *stride) {
+int steel_cap_rgba16(const SteelCap *cap, uint8_t *dst, int max_texels, int *w, int *h, int *stride) {
     int cw, ch;
     if (strcmp(cap->icon, "kb_enter") == 0) {
         enterCaps++;
@@ -467,7 +467,7 @@ int n64c_steel_cap_rgba16(const N64cSteelCap *cap, uint8_t *dst, int max_texels,
     } else if (cap->icon[0] >= 'a' && cap->icon[0] <= 'z') {
         promptIcons++;
     }
-    n64c_steel_cap_size(cap, &cw, &ch);
+    steel_cap_size(cap, &cw, &ch);
     assert(max_texels == 2048);
     memset(dst, 0x5A, 8);
     *w = cw * 2; *h = ch * 2; *stride = cw * 2;
@@ -614,7 +614,7 @@ static void test_pak_prompt_per_player(void) {
         for (other = 0; other < 4; other++) portHasDevice[other] = other == seat;
         draw_pak_prompt(seat, 1);
         assert(drawCount > 0 && seatCaps == 1 && lastSeatCap == seat && promptIcons == 0);
-        assert(lastCapPart == n64c_pak_seat_part(seat)); /* the cap moves with its quarter's part */
+        assert(lastCapPart == pak_seat_part(seat)); /* the cap moves with its quarter's part */
     }
     for (other = 0; other < 4; other++) portHasDevice[other] = 0;
     draw_pak_prompt(1, 0);
@@ -626,8 +626,8 @@ static void test_pak_prompt_per_player(void) {
         int rev, k, keys, bees;
         portHasDevice[0] = 1;
         portHasDevice[1] = 1;
-        portNoun[0] = N64C_PROMPT_NOUN_BUTTON;
-        portNoun[1] = N64C_PROMPT_NOUN_KEY;
+        portNoun[0] = PROMPT_NOUN_BUTTON;
+        portNoun[1] = PROMPT_NOUN_KEY;
         for (rev = 0; rev < 2; rev++) {
             draw_pak_prompt_ordered(0, 1, rev);
             for (k = keys = bees = 0; k < drawCount; k++) {
@@ -642,19 +642,19 @@ static void test_pak_prompt_per_player(void) {
             }
             assert(seatCaps == 1 && lastSeatCap == 1 && keys == 1 && bees == 0);
         }
-        portNoun[0] = portNoun[1] = N64C_PROMPT_NOUN_BUTTON;
+        portNoun[0] = portNoun[1] = PROMPT_NOUN_BUTTON;
         portHasDevice[0] = portHasDevice[1] = 0;
     }
 
     /* While the keyboard drives the menu (player 1's device is the keyboard) every quarter's load prompt names player 1's
        confirm key, as the tabs name theirs, and with a pad on player 1 a quarter keeps its own cap. */
     portHasDevice[0] = portHasDevice[1] = 1;
-    portFamily[0] = N64C_INPUT_FAMILY_KBM;
+    portFamily[0] = INPUT_FAMILY_KBM;
     draw_pak_prompt(1, 1);
     assert(seatCaps == 1 && lastSeatCap == 0);
     draw_pak_prompt(0, 1);
     assert(seatCaps == 1 && lastSeatCap == 0);
-    portFamily[0] = N64C_INPUT_FAMILY_XBOX;
+    portFamily[0] = INPUT_FAMILY_XBOX;
     draw_pak_prompt(1, 1);
     assert(seatCaps == 1 && lastSeatCap == 1);
     portHasDevice[0] = portHasDevice[1] = 0;
@@ -681,12 +681,12 @@ static void build_pak_page(int slots) {
         GUEST_SET(arena.slot[i].node.parent, &arena.window);
         if (i + 1 < slots) GUEST_SET(arena.slot[i].node.next, &arena.slot[i + 1]);
     }
-    GUEST_SET(arena.slot[N64C_PAK_STRIP_SLOT].node.child, &arena.strip[0]);
-    for (i = 0; i < N64C_PAK_STRIP_COUNT; i++) {
+    GUEST_SET(arena.slot[PAK_STRIP_SLOT].node.child, &arena.strip[0]);
+    for (i = 0; i < PAK_STRIP_COUNT; i++) {
         arena.strip[i].node = arena.slot[0].node;
         arena.strip[i].stringId = 1;
-        GUEST_SET(arena.strip[i].node.parent, &arena.slot[N64C_PAK_STRIP_SLOT]);
-        GUEST_SET(arena.strip[i].node.next, i + 1 < N64C_PAK_STRIP_COUNT ? (void *)&arena.strip[i + 1] : 0);
+        GUEST_SET(arena.strip[i].node.parent, &arena.slot[PAK_STRIP_SLOT]);
+        GUEST_SET(arena.strip[i].node.next, i + 1 < PAK_STRIP_COUNT ? (void *)&arena.strip[i + 1] : 0);
     }
     GUEST_SET(g_pakProfileScreenState, &arena.pakPage);
 }
@@ -702,30 +702,30 @@ static unsigned draw_pak_widget(TestSliderText *widget) {
     return draws[0].pak;
 }
 
-/* Each widget of the Controller Pak page draws with the part its slot names (n64c_pak_part.h), and a page of another
+/* Each widget of the Controller Pak page draws with the part its slot names (pak_part.h), and a page of another
    shape stops by name instead of guessing. */
 static void test_pak_page_parts(void) {
     int i;
-    build_pak_page(N64C_PAK_PAGE_SLOTS);
-    for (i = 0; i < N64C_PAK_PAGE_SLOTS; i++) {
-        if (i == N64C_PAK_STRIP_SLOT) continue;
-        assert(draw_pak_widget(&arena.slot[i]) == (unsigned)n64c_pak_page_part((unsigned)i, 0));
+    build_pak_page(PAK_PAGE_SLOTS);
+    for (i = 0; i < PAK_PAGE_SLOTS; i++) {
+        if (i == PAK_STRIP_SLOT) continue;
+        assert(draw_pak_widget(&arena.slot[i]) == (unsigned)pak_page_part((unsigned)i, 0));
     }
-    assert(draw_pak_widget(&arena.slot[12]) == N64C_PAK_BAR_LEFT && draw_pak_widget(&arena.slot[13]) == N64C_PAK_BAR_RIGHT);
-    assert(draw_pak_widget(&arena.slot[4]) == N64C_PAK_ROCK && draw_pak_widget(&arena.slot[5]) == N64C_PAK_PANEL);
-    for (i = 0; i < N64C_PAK_STRIP_COUNT; i++)
-        assert(draw_pak_widget(&arena.strip[i]) == (unsigned)n64c_pak_strip_part((unsigned)i));
-    assert(draw_pak_widget(&arena.strip[2]) == N64C_PAK_SCAN_TOP && draw_pak_widget(&arena.strip[24]) == N64C_PAK_SCAN_BOTTOM);
-    assert(draw_pak_widget(&arena.strip[39]) == N64C_PAK_SCAN_LEFT && draw_pak_widget(&arena.strip[7]) == N64C_PAK_SCAN_RIGHT);
+    assert(draw_pak_widget(&arena.slot[12]) == PAK_BAR_LEFT && draw_pak_widget(&arena.slot[13]) == N64C_PAK_BAR_RIGHT);
+    assert(draw_pak_widget(&arena.slot[4]) == N64C_PAK_ROCK && draw_pak_widget(&arena.slot[5]) == PAK_PANEL);
+    for (i = 0; i < PAK_STRIP_COUNT; i++)
+        assert(draw_pak_widget(&arena.strip[i]) == (unsigned)pak_strip_part((unsigned)i));
+    assert(draw_pak_widget(&arena.strip[2]) == PAK_SCAN_TOP && draw_pak_widget(&arena.strip[24]) == N64C_PAK_SCAN_BOTTOM);
+    assert(draw_pak_widget(&arena.strip[39]) == PAK_SCAN_LEFT && draw_pak_widget(&arena.strip[7]) == N64C_PAK_SCAN_RIGHT);
     assert(stoppedFor == 0);
     GUEST_SET(arena.pakPage.window, 0);
-    assert(draw_pak_widget(&arena.slot[4]) == N64C_PAK_NONE); /* a widget outside the page is no part */
-    build_pak_page(N64C_PAK_PAGE_SLOTS + 1);
+    assert(draw_pak_widget(&arena.slot[4]) == PAK_NONE); /* a widget outside the page is no part */
+    build_pak_page(PAK_PAGE_SLOTS + 1);
     draw_pak_widget(&arena.slot[4]);
     assert(stoppedFor != 0 && strcmp(stoppedFor, "Controller Pak page layout") == 0);
     stoppedFor = 0;
-    build_pak_page(N64C_PAK_PAGE_SLOTS);
-    GUEST_SET(arena.strip[N64C_PAK_STRIP_COUNT - 2].node.next, 0); /* one strip short */
+    build_pak_page(PAK_PAGE_SLOTS);
+    GUEST_SET(arena.strip[PAK_STRIP_COUNT - 2].node.next, 0); /* one strip short */
     draw_pak_widget(&arena.strip[0]);
     assert(stoppedFor != 0 && strcmp(stoppedFor, "Controller Pak strip group layout") == 0);
     stoppedFor = 0;
@@ -746,7 +746,7 @@ static void init_name_node(TestSliderNode *n, u16 type, s16 x, s16 y, s16 w, s16
     GUEST_SET(n->next, next);
 }
 
-static void draw_pak_name_entry_panel(int seat, N64cInputFamily family) {
+static void draw_pak_name_entry_panel(int seat, InputFamily family) {
     sm_dldc args = {.alpha = 255, .flags = 0, .XScale = 1, .YScale = 1};
     int i;
     memset(&arena.pakPage, 0, sizeof arena.pakPage);
@@ -779,7 +779,7 @@ static void draw_pak_name_entry_panel(int seat, N64cInputFamily family) {
     init_name_node(&arena.nameNextSlot.node, 4, 21, 54, 44, 9, &arena.panel, &arena.nameConfirm.node);
     arena.nameNextSlot.stringId = 2;
     init_name_node(&arena.nameConfirm.node, 3, 2, 64, 13, 13, &arena.panel, &arena.nameDash3.node);
-    arena.nameConfirm.image = N64C_MENU_IMAGE_PAK_NAME_A;
+    arena.nameConfirm.image = MENU_IMAGE_PAK_NAME_A;
     init_name_node(&arena.nameDash3.node, 6, 16, 71, 2, 1, &arena.panel, &arena.nameDone.node);
     arena.nameDash3.colors[0] = 0xFFFFFFFFu;
     init_name_node(&arena.nameDone.node, 4, 21, 67, 30, 10, &arena.panel, 0);
@@ -802,7 +802,7 @@ static void test_pak_name_entry_indicators(void) {
     int i, caps, ds, hs, ls;
 
     /* Keyboard player: LETTERS and NEXT SLOT hidden; only header + divider + kb_enter (28x13) + shifted dash + DONE. */
-    draw_pak_name_entry_panel(0, N64C_INPUT_FAMILY_KBM);
+    draw_pak_name_entry_panel(0, INPUT_FAMILY_KBM);
     assert(imageDrawCount == 0);          /* images 184, 195, 196 hidden; image 183 replaced by kb_enter */
     assert(enterCaps == 1 && seatCaps == 0 && promptIcons == 0);
     assert(gradDrawCount == 2);           /* divider (y=34) + DONE dash (y=49), no LETTERS/NEXT SLOT dashes */
@@ -829,7 +829,7 @@ static void test_pak_name_entry_indicators(void) {
     assert(caps == 1 && ds == 1 && hs == 1 && ls == 0);
 
     /* Controller player: all 3 rows kept at original positions, image 183 swapped for player's confirm steel cap. */
-    draw_pak_name_entry_panel(1, N64C_INPUT_FAMILY_PS4);
+    draw_pak_name_entry_panel(1, INPUT_FAMILY_PS4);
     assert(imageDrawCount == 3);          /* images 184, 195, 196 stay; image 183 swapped for player confirm cap */
     assert(enterCaps == 0 && seatCaps == 1 && lastSeatCap == 1 && promptIcons == 0);
     assert(gradDrawCount == 4);           /* divider + all 3 row dashes */
@@ -852,7 +852,7 @@ static void test_pak_name_entry_indicators(void) {
         }
     }
     assert(caps == 1 && ds == 1 && hs == 1 && ls == 2);
-    portFamily[0] = portFamily[1] = N64C_INPUT_FAMILY_XBOX;
+    portFamily[0] = portFamily[1] = INPUT_FAMILY_XBOX;
 }
 
 /* A Controller Pak Choice widget (type 8) renders its selecting cursor highlight through cross-screen template
@@ -862,7 +862,7 @@ static void test_pak_choice_cursor_part(void) {
     int seat, i;
 
     for (seat = 0; seat < 4; seat++) {
-        const N64cPakPart expected = n64c_pak_seat_part(seat);
+        const MwuiPakPart expected = pak_seat_part(seat);
         sm_dldc args = {.alpha = 255, .flags = 0x40, .XScale = 1, .YScale = 1};
         memset(&arena.pakPage, 0, sizeof arena.pakPage);
         memset(arena.quarter, 0, sizeof arena.quarter);
@@ -927,22 +927,22 @@ static void test_pak_choice_cursor_part(void) {
         recordItemPaks = 0;
         assert(itemPakCount == 1 && itemPaks[0] == (unsigned)expected);
 
-        /* After drawWidgetChoice finishes, a foreign widget outside pakPage must be untagged (N64C_PAK_NONE). */
+        /* After drawWidgetChoice finishes, a foreign widget outside pakPage must be untagged (PAK_NONE). */
         args.flags = 0;
         itemPakCount = 0;
         recordItemPaks = 1;
         Widget_DrawWidget(&arena.foreignNormImage, args);
         recordItemPaks = 0;
-        assert(itemPakCount == 1 && itemPaks[0] == N64C_PAK_NONE);
+        assert(itemPakCount == 1 && itemPaks[0] == PAK_NONE);
         GUEST_SET(g_pakProfileScreenState, 0);
     }
 }
 
-/* Pointer hit-testing on Controller Pak rows matches 4:3 directly and applies n64c_pak_part_shift on 16:9 so
+/* Pointer hit-testing on Controller Pak rows matches 4:3 directly and applies pak_part_shift on 16:9 so
    hovering/clicking a row never lands off by one or misses rows shifted into the widened pillar. */
 static void test_pak_pointer_hit_4_3_and_16_9(void) {
     sm_dldc args = {.alpha = 255, .flags = 0, .XScale = 1, .YScale = 1};
-    const float wideExtend = n64c_pak_extend(4.0f / 3.0f);
+    const float wideExtend = mwui_pak_extend(4.0f / 3.0f);
     float dx = 0.0f, dy = 0.0f;
     int i;
 
@@ -955,8 +955,8 @@ static void test_pak_pointer_hit_4_3_and_16_9(void) {
     init_name_node(&arena.pakRow[0], 1, 12, 40, 80, 11, &arena.quarterGroup, &arena.pakRow[1]);
     init_name_node(&arena.pakRow[1], 1, 12, 53, 80, 11, &arena.quarterGroup, 0);
     GUEST_SET(g_pakProfileScreenState, &arena.pakPage);
-    g_frontendViewportWidth = (s32)N64C_PAK_FRAME_W;
-    g_frontendViewportHeight = (s32)N64C_PAK_FRAME_H;
+    g_frontendViewportWidth = (s32)PAK_FRAME_W;
+    g_frontendViewportHeight = (s32)PAK_FRAME_H;
     pointerActive = 1;
 
     /* 4:3 (extend == 0): rows hit at their unshifted positions. */
@@ -972,7 +972,7 @@ static void test_pak_pointer_hit_4_3_and_16_9(void) {
     assert(pointerHitElement == &arena.pakRow[1]);
 
     /* 16:9 (extend == 47.33): Quarter 0 shifts left by 23.67 and up by 12.95 (~1 row). */
-    assert(n64c_pak_part_shift(N64C_PAK_QUARTER_0, wideExtend, &dx, &dy) == 1);
+    assert(pak_part_shift(N64C_PAK_QUARTER_0, wideExtend, &dx, &dy) == 1);
     pointerTestPakExtend = wideExtend;
 
     /* Shifted Row 0 (including its left edge inside the widened x < 0 pillar) hits Row 0. */
@@ -1010,9 +1010,9 @@ static void test_pak_pointer_hit_4_3_and_16_9(void) {
     /* Left-edge-reaching clip (clipCurLeft == 0) on a left quarter opens the outer left edge to -pakExtend on 20:9
        so sliding rows in the outer pillar remain clickable instead of clipping at -pakExtend * 0.5. */
     {
-        const float wide209 = n64c_pak_extend((2400.0f / 1080.0f) / (4.0f / 3.0f));
+        const float wide209 = mwui_pak_extend((2400.0f / 1080.0f) / (4.0f / 3.0f));
         float dx209 = 0.0f, dy209 = 0.0f;
-        assert(n64c_pak_part_shift(N64C_PAK_QUARTER_0, wide209, &dx209, &dy209) == 1);
+        assert(pak_part_shift(N64C_PAK_QUARTER_0, wide209, &dx209, &dy209) == 1);
         pointerTestPakExtend = wide209;
         arena.pakRow[0].x = -30;
         clipCurLeft = 0; clipCurTop = 35; clipCurRight = 90; clipCurBottom = 75;
@@ -1026,10 +1026,10 @@ static void test_pak_pointer_hit_4_3_and_16_9(void) {
     }
     clipCustom = 0;
 
-    /* Sliding left-quarter text with x < 0 on 20:9 is NOT culled at x = 0 and emits +N64C_PAK_SLIDE_BIAS with
-       N64C_PAK_PART_BIASED_FLAG; on 4:3 (extend == 0) it stays culled at x = 0 with zero bias. */
+    /* Sliding left-quarter text with x < 0 on 20:9 is NOT culled at x = 0 and emits +PAK_SLIDE_BIAS with
+       PAK_PART_BIASED_FLAG; on 4:3 (extend == 0) it stays culled at x = 0 with zero bias. */
     {
-        const float wide209 = n64c_pak_extend((2400.0f / 1080.0f) / (4.0f / 3.0f));
+        const float wide209 = mwui_pak_extend((2400.0f / 1080.0f) / (4.0f / 3.0f));
         const int savedEnhanced = enhancedMenus;
         enhancedMenus = 1;
         pointerActive = 0;
@@ -1042,15 +1042,15 @@ static void test_pak_pointer_hit_4_3_and_16_9(void) {
         arena.prompt.align = 0;
         strcpy(arena.text, "ACCESS");
 
-        /* 20:9 wide: negative-x glyphs are emitted with +N64C_PAK_SLIDE_BIAS and N64C_PAK_PART_BIASED_FLAG. */
+        /* 20:9 wide: negative-x glyphs are emitted with +PAK_SLIDE_BIAS and PAK_PART_BIASED_FLAG. */
         pointerTestPakExtend = wide209;
         reset_frame_heap();
         drawCount = pageLoadCount = 0;
         Widget_DrawWidget(&arena.prompt, args);
         Widget_FlushTextBatches();
         assert(drawCount == 6);
-        assert(draws[0].pak == (N64C_PAK_QUARTER_0 | N64C_PAK_PART_BIASED_FLAG));
-        assert(draws[0].x == -28.0f + N64C_PAK_SLIDE_BIAS);
+        assert(draws[0].pak == (N64C_PAK_QUARTER_0 | PAK_PART_BIASED_FLAG));
+        assert(draws[0].x == -28.0f + PAK_SLIDE_BIAS);
 
         /* 4:3 (extend == 0): glyphs completely left of x = 0 are culled and none are biased. */
         pointerTestPakExtend = 0.0f;
@@ -1245,15 +1245,15 @@ int main(void) {
         w.img.image = 99;
         Widget_DrawImageWidget(&w.img, args);
         assert(edgeCalls == 0);
-        w.img.image = N64C_MENU_FRAME_IMAGE_LEFT;
+        w.img.image = MENU_FRAME_IMAGE_LEFT;
         Widget_DrawImageWidget(&w.img, args);
         assert(edgeCalls == 1 && edgeSide == 0 && edgeX == 2 && edgeAlpha == 255);
         args.alpha = 128;
-        w.lay.x = 182; w.img.image = N64C_MENU_FRAME_IMAGE_RIGHT_WIDE;
+        w.lay.x = 182; w.img.image = MENU_FRAME_IMAGE_RIGHT_WIDE;
         Widget_DrawImageWidget(&w.img, args);
         assert(edgeCalls == 2 && edgeSide == 1 && edgeX == 282 && edgeAlpha == 128);
         args.alpha = 255;
-        w.lay.x = 264; w.lay.width = 26; w.lay.height = 209; w.img.image = N64C_MENU_FRAME_IMAGE_RIGHT_NARROW;
+        w.lay.x = 264; w.lay.width = 26; w.lay.height = 209; w.img.image = MENU_FRAME_IMAGE_RIGHT_NARROW;
         Widget_DrawImageWidget(&w.img, args);
         assert(edgeCalls == 3 && edgeSide == 1 && edgeX == 282);
         assert(imgRectY == 2 && imgRectH == 209);
@@ -1265,16 +1265,16 @@ int main(void) {
         clipCustom = 1;
         clipCurLeft = 0; clipCurTop = 2; clipCurRight = 283; clipCurBottom = 218;
         w.lay.x = 2; w.lay.y = 2; w.lay.width = 100; w.lay.height = 217;
-        w.img.image = N64C_MENU_FRAME_IMAGE_LEFT;
+        w.img.image = MENU_FRAME_IMAGE_LEFT;
         roleLast = 0;
         Widget_DrawImageWidget(&w.img, args);
         assert(imgRectY == 2 && imgRectH == 217.0f && roleLast == 2u && roleNow == 0u);
         assert(clipCurTop == 2 && clipCurBottom == 218);
-        w.lay.x = 182; w.img.image = N64C_MENU_FRAME_IMAGE_RIGHT_WIDE;
+        w.lay.x = 182; w.img.image = MENU_FRAME_IMAGE_RIGHT_WIDE;
         roleLast = 0;
         Widget_DrawImageWidget(&w.img, args);
         assert(imgRectY == 2 && imgRectH == 217.0f && roleLast == 3u && roleNow == 0u);
-        w.lay.x = 264; w.lay.width = 26; w.lay.height = 209; w.img.image = N64C_MENU_FRAME_IMAGE_RIGHT_NARROW;
+        w.lay.x = 264; w.lay.width = 26; w.lay.height = 209; w.img.image = MENU_FRAME_IMAGE_RIGHT_NARROW;
         roleLast = 0;
         Widget_DrawImageWidget(&w.img, args);
         assert(imgRectY == 2 && imgRectH == 209.0f && roleLast == 3u && roleNow == 0u);
@@ -1315,9 +1315,9 @@ int main(void) {
          * and carry their semantic N64C_MENU_ROLE_* tag. */
         {
             static const struct { int image; unsigned role; } rails[] = {
-                {N64C_MENU_FRAME_IMAGE_LEFT, 2u},
-                {N64C_MENU_FRAME_IMAGE_RIGHT_WIDE, 3u},
-                {N64C_MENU_FRAME_IMAGE_RIGHT_NARROW, 3u},
+                {MENU_FRAME_IMAGE_LEFT, 2u},
+                {MENU_FRAME_IMAGE_RIGHT_WIDE, 3u},
+                {MENU_FRAME_IMAGE_RIGHT_NARROW, 3u},
                 {8, 4u},
                 {99, 0u},
             };
@@ -1342,7 +1342,7 @@ int main(void) {
                     .width = 11, .height = 13, .scaleX = 1, .scaleY = 1}
         };
         sm_dldc args = {.alpha = 255, .XScale = 1, .YScale = 1};
-        int ids[2] = {N64C_MENU_IMAGE_CUP_LEFT, N64C_MENU_IMAGE_CUP_RIGHT};
+        int ids[2] = {MENU_IMAGE_CUP_LEFT, MENU_IMAGE_CUP_RIGHT};
         for (i = 0; i < 2; i++) {
             reset_frame_heap();
             drawCount = 0;
@@ -1368,7 +1368,7 @@ int main(void) {
     assert(draws[0].last > draws[0].first);
     assert(draws[0].cap->format == 5 && draws[0].cap->width == 24 && draws[0].cap->height == 26);
     assert(draws[0].cap->stride == 24 && draws[0].cap->rows == 26 && draws[0].cap->size == 24 * 26 * 2);
-    assert(((const u8 *)n64c_guest_pointer(draws[0].cap->data))[0] == 0x5A);
+    assert(((const u8 *)guest_pointer(draws[0].cap->data))[0] == 0x5A);
     assert(draws[0].color == 0xFFFFFFFFu);
     assert(draws[0].h == 8); /* the cap fits the height of the text line */
     for (i = 1; i < drawCount; i++) assert(draws[i].part >= 2u && !draws[i].cap);
@@ -1398,7 +1398,7 @@ int main(void) {
         assert(capX == lastPreEnd + spacing); /* the cap follows the last glyph by the glyph spacing */
         assert(capRight == right); /* the cap ends the line */
         assert(right - left == preWidth + spacing + capW);
-        /* The line is centred in the widget box x 10..210 (n64c_text_left rounds the room once). */
+        /* The line is centred in the widget box x 10..210 (text_left rounds the room once). */
         assert(left == 10 + (int)(((200 - (int)(preWidth + spacing + capW)) + 1) / 2));
 
         /* A left-positioned prompt uses the original text run as its alignment box. */
@@ -1415,9 +1415,9 @@ int main(void) {
     {
         const char *line = "PRESS THE 'A' BUTTON";
         int k, keys, bees;
-        markId = 1; markGlyph = N64C_PROMPT_CONFIRM; markFrom = 10; markTo = 13;
+        markId = 1; markGlyph = PROMPT_CONFIRM; markFrom = 10; markTo = 13;
         markWordFrom = 14; markWordTo = 20; markKeyWord = "KEY";
-        menuNoun = N64C_PROMPT_NOUN_KEY;
+        menuNoun = PROMPT_NOUN_KEY;
         draw_string(line);
         for (k = keys = bees = 0; k < drawCount; k++) {
             keys += draws[k].part == 2u + (unsigned)('K' - 32);
@@ -1425,7 +1425,7 @@ int main(void) {
         }
         assert(drawCount == 1 + 10 + 4); /* the cap, "PRESS THE " and " KEY" */
         assert(draws[0].cap != 0 && keys == 1 && bees == 0);
-        menuNoun = N64C_PROMPT_NOUN_BUTTON;
+        menuNoun = PROMPT_NOUN_BUTTON;
         draw_string(line);
         for (k = keys = bees = 0; k < drawCount; k++) {
             keys += draws[k].part == 2u + (unsigned)('K' - 32);
@@ -1433,7 +1433,7 @@ int main(void) {
         }
         assert(drawCount == 1 + 10 + 7); /* the cap, "PRESS THE " and " BUTTON" */
         assert(draws[0].cap != 0 && keys == 0 && bees == 1);
-        menuNoun = N64C_PROMPT_NOUN_KEY;
+        menuNoun = PROMPT_NOUN_KEY;
         markKeyWord = NULL;
         draw_string(line);
         assert(drawCount == 1 + 10 + 7); /* no key word: the button word stays */
@@ -1454,7 +1454,7 @@ int main(void) {
         const f32 spaceW = (f32)arena.font.glyphs[' ' - 32].width;
         static const short spacings[] = {1, 0, -1};
         int si;
-        markId = 1; markGlyph = N64C_PROMPT_CONFIRM; markFrom = 10; markTo = 13;
+        markId = 1; markGlyph = PROMPT_CONFIRM; markFrom = 10; markTo = 13;
         markWordFrom = 14; markWordTo = 20; markKeyWord = "KEY";
         for (si = 0; si < 3; si++) {
             const short sp = spacings[si];
@@ -1463,7 +1463,7 @@ int main(void) {
 
             /* Centered Screen 25 with ENTER keycap ("PRESS THE [ENTER] KEY"). */
             menuCapIcon = "kb_enter";
-            menuNoun = N64C_PROMPT_NOUN_KEY;
+            menuNoun = PROMPT_NOUN_KEY;
             centerText = 1;
             draw_string(line);
             {
@@ -1478,7 +1478,7 @@ int main(void) {
                 enterGap = keyX - capRight;
                 assert(draws[0].cap != 0);
                 /* Exact advance from cap right edge to 'K': spacing + trailGap(28, sp) + spaceW + spacing. */
-                assert(enterGap == (f32)sp + (f32)n64c_steel_cap_trail_gap_for_width(28, sp) + spaceW + (f32)sp);
+                assert(enterGap == (f32)sp + (f32)steel_cap_trail_gap_for_width(28, sp) + spaceW + (f32)sp);
                 assert(enterGap >= spaceW + 2.0f);
                 /* Symmetrically centered inside widget box x 10..210 (within 1 px rounding). */
                 assert((left - 10.0f) - (210.0f - right) >= -1.5f && (left - 10.0f) - (210.0f - right) <= 1.5f);
@@ -1501,7 +1501,7 @@ int main(void) {
 
             /* Centered Screen 25 with N64 A cap ("PRESS THE [A] BUTTON"): narrower cap gets smaller trail gap than ENTER. */
             menuCapIcon = "n64_a";
-            menuNoun = N64C_PROMPT_NOUN_BUTTON;
+            menuNoun = PROMPT_NOUN_BUTTON;
             centerText = 1;
             draw_string(line);
             {
@@ -1512,13 +1512,13 @@ int main(void) {
                     else if (draws[k].part == 2u + (unsigned)('B' - 32)) btnX = draws[k].x;
                 }
                 n64Gap = btnX - capRight;
-                assert(n64Gap == (f32)sp + (f32)n64c_steel_cap_trail_gap_for_width(13, sp) + spaceW + (f32)sp);
+                assert(n64Gap == (f32)sp + (f32)steel_cap_trail_gap_for_width(13, sp) + spaceW + (f32)sp);
                 assert(enterGap > n64Gap);
             }
         }
         letterSpacing = 1;
         menuCapIcon = NULL;
-        menuNoun = N64C_PROMPT_NOUN_KEY;
+        menuNoun = PROMPT_NOUN_KEY;
         centerText = 0;
         markWordFrom = markWordTo = 0; markKeyWord = NULL;
     }
@@ -1532,7 +1532,7 @@ int main(void) {
 
     /* A connector the table marks is left out, at the front or at the back of the string, wherever the widget stands.
      * An "=" at the row the old rule looked at, in a string with no mark, is drawn. */
-    markId = 1; markGlyph = N64C_MARK_CONNECTOR; markFrom = 0; markTo = 2;
+    markId = 1; markGlyph = MARK_CONNECTOR; markFrom = 0; markTo = 2;
     draw_string("= SKINS");
     assert(drawCount == 5);
     markFrom = 5; markTo = 7;
@@ -1559,11 +1559,11 @@ int main(void) {
         assert(drawCount == 7);
     }
     /* A mark that does not lie in its text is a stop, and the text is drawn whole. */
-    markId = 1; markGlyph = N64C_MARK_CONNECTOR; markFrom = 5; markTo = 40;
+    markId = 1; markGlyph = MARK_CONNECTOR; markFrom = 5; markTo = 40;
     stoppedFor = 0;
     draw_string("SKINS =");
     assert(stoppedFor && drawCount == 7);
-    markId = 1; markGlyph = N64C_MARK_CONNECTOR; markFrom = 2; markTo = 4;
+    markId = 1; markGlyph = MARK_CONNECTOR; markFrom = 2; markTo = 4;
     stoppedFor = 0;
     draw_string("SKINS =");
     assert(stoppedFor && drawCount == 7);

@@ -12,7 +12,7 @@ namespace N64c::Native {
 constexpr uintptr_t kHudMarker = 0xfd000000u;
 
 // A HUD span names the view edge its element is placed from, a border span the side of a view's border rectangle.
-// The game declares both (n64c_hud.h).
+// The game declares both (hud.h).
 constexpr uintptr_t kHudLeftBegin = 1, kHudEnd = 2;
 constexpr uintptr_t kWorldBegin = 3, kWorldEnd = 4;
 constexpr uintptr_t kWeaponBegin = 7, kWeaponEnd = 8;
@@ -32,7 +32,7 @@ constexpr uintptr_t kHudTopBegin = 27, kHudBottomBegin = 28;
 // The pieces of the menu's stone backdrop, placed together through one aspect cover (native_ui_place.h).
 constexpr uintptr_t kBackdropBegin = 29, kBackdropEnd = 30;
 
-// The Controller Pak part markers (N64C_PAK_PART_MARKER in n64c_pak_part.h) own [kPakPartFirst, kPanelBeginBase).
+// The Controller Pak part markers (PAK_PART_MARKER in pak_part.h) own [kPakPartFirst, kPanelBeginBase).
 // The panel begin markers name a slot of the run's panel table above them.
 constexpr uintptr_t kPakPartFirst = 0x100;
 constexpr uintptr_t kPanelBeginBase = 0x200;

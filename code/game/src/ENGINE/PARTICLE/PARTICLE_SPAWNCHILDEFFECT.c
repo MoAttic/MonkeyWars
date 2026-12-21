@@ -207,7 +207,7 @@ void Particle_SpawnChildEffect(ParticleChildEffectActorView *actor, s32 model, s
         }
         Graphu64_AddVec3(&moved, &carried, &actor->position);
 #if __SIZEOF_POINTER__ > 4
-        scratch_pin = n64c_guest_pin(scratch);
+        scratch_pin = guest_pin(scratch);
         GUEST_SET_WORD(g_collisionCurrentActor, scratch_pin);
 #else
 #line 134

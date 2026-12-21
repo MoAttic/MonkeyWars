@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The host side of the in game console (code/ui/n64c_console.h): turns SDL keyboard events into console keys and typed
+/* The host side of the in game console (code/ui/console.h): turns SDL keyboard events into console keys and typed
  * text. The grave accent key (the key under Escape, the tilde key) opens and closes the console, Escape closes it,
  * and while it is open every key down and typed character goes to it instead of the game. */
 #ifndef RAGE_CONSOLE_INPUT_H

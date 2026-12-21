@@ -24,7 +24,7 @@ int n64c_frame_unlock(u32 *hz,int *cap_policy);
 /* The speed of the run (N64C_SPEED, default 1). 0 with the reason on stderr for a text that is no speed. */
 int n64c_frame_rig_speed(u32 *speed);
 /* The starting presentation of the run (before the loop): N64C_FPS_UNLOCK unlocks it, and its text (a rate, max or 1) is the cap. */
-void n64c_frame_rig_unlock(N64cPresentationSettings *presentation);
+void n64c_frame_rig_unlock(PresentationSettings *presentation);
 /* Once as the live loop starts: the viewer, the audio tap, the alpha 1 check and the frame time trace open. */
 void n64c_frame_rig_live_open(void);
 /* Once as the live loop ends. */

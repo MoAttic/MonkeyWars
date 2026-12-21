@@ -18,7 +18,7 @@ _Alignas(8) static unsigned char screen_block[0xB00];
 #if __SIZEOF_POINTER__ > 4
 struct { unsigned int gword; } g_trialCatalogueScreen = { SCREEN_WORD };
 unsigned int n64c_guest_word(const void *host) { return host == screen_block ? SCREEN_WORD : 0; }
-void *n64c_guest_pointer(unsigned int word) { return word == SCREEN_WORD ? (void *)screen_block : 0; }
+void *guest_pointer(unsigned int word) { return word == SCREEN_WORD ? (void *)screen_block : 0; }
 #else
 void *g_trialCatalogueScreen = screen_block;
 #endif

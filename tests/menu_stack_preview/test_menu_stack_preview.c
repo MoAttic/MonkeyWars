@@ -32,7 +32,7 @@ static unsigned guest_table_count;
 static unsigned long long display_list[64]; /* eight bytes a command, as the preview's scissors write them */
 static void (*callbacks[4])(void);
 static unsigned callback_count;
-void *n64c_guest_pointer(u32 word)
+void *guest_pointer(u32 word)
 {
     if (word >= LIST_WORD && word < LIST_WORD + sizeof display_list) return (char *)display_list + (word - LIST_WORD);
     if (word < WORD_BASE || (word & 3u)) return NULL;

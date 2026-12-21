@@ -707,8 +707,8 @@ void *Vhandler_AllocateVirtualRegion(s32 sourceAddress, s32 unusedArgument, s32 
   evenPageCount = (pageCount + 1) & (~1);
 #if __SIZEOF_POINTER__ > 4
   {
-    u32 qpin = n64c_guest_pin(completionQueueStorage);
-    u32 bpin = n64c_guest_pin(&blk.f28);
+    u32 qpin = guest_pin(completionQueueStorage);
+    u32 bpin = guest_pin(&blk.f28);
     osCreateMesgQueue(completionQueueStorage, (OSMesg *)&completionMessage, 1);
     blk.f28 = 3;
     blk.f2C = sourceAddress;
@@ -762,8 +762,8 @@ void Vhandler_FreeVirtualRegion(s32 regionHandle) {
 
 #if __SIZEOF_POINTER__ > 4
     {
-        u32 qpin = n64c_guest_pin(completionQueueStorage);
-        u32 bpin = n64c_guest_pin(&block);
+        u32 qpin = guest_pin(completionQueueStorage);
+        u32 bpin = guest_pin(&block);
         OSMesg replyMsg;
         osCreateMesgQueue(completionQueueStorage, (OSMesg *)&completionMessage, 1);
         block.type = 2;

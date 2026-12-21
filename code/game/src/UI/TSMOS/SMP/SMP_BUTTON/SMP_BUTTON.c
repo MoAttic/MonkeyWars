@@ -332,11 +332,11 @@ s32 SmpButton_HighlightListItems(struct SmpControlItemListView *menu) {
     return 0;
 }
 
-extern int n64c_menu_focus_tick_audible(void); /* no tick while a screen leaves the stack: the focus did not move */
+extern int menu_focus_tick_audible(void); /* no tick while a screen leaves the stack: the focus did not move */
 s32 SmpButton_DimListItemsWithSound(struct SmpControlItemListView *list) {
     struct SmpControlItemView *p;
 
-    if (n64c_menu_focus_tick_audible()) SoundElement_PlayFlatSound(3700);
+    if (menu_focus_tick_audible()) SoundElement_PlayFlatSound(3700);
 #if __SIZEOF_POINTER__ > 4
     p = GUEST_GET(list->items, struct SmpControlItemView *);
 #else
@@ -577,7 +577,7 @@ s32 SmpButton_HighlightButtonItems(struct SmpControlItemListView *menu) {
 s32 SmpButton_DimButtonItemsWithSound(MenuOverlayOwnerView *button) {
     void *p;
 
-    if (n64c_menu_focus_tick_audible()) SoundElement_PlayFlatSound(3700);
+    if (menu_focus_tick_audible()) SoundElement_PlayFlatSound(3700);
 #if __SIZEOF_POINTER__ > 4
     p = GUEST_GET(button->root, void *);
 #else

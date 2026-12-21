@@ -19,8 +19,8 @@ static const OptLook k_main_look, k_main_look_de, k_main_look_eux;
 enum { GAME_PAGE_SOUND = 6 };
 static const char *test_cart_id;
 static int test_cart_running(void) { return 0; }
-static const char *n64c_base_version_id(int version) { (void)version; return test_cart_id; }
-#define n64c_base_version_running test_cart_running
+static const char *base_version_id(int version) { (void)version; return test_cart_id; }
+#define base_version_running test_cart_running
 #include "../../code/ui/native_options_carts.h"
 
 enum { ARCHIVE_ROM = 0x200000, ROM_BYTES = 0x800000 };

@@ -13,7 +13,7 @@
 extern u32 g_encodedCheatCharacterIndex;
 extern MenuPointerEntry g_encodedCheatLabelTable[];
 extern GUEST_FIELD(unsigned char *) g_unlockedLevelResultLabel;
-extern int n64c_enable_all_cheats(void);
+extern int mwui_enable_all_cheats(void);
 
 s32 Encoded_SetTextEntryResultLabel(MenuLabelPointerView *labelItem) {
     if (g_encodedCheatCharacterIndex < 12) {
@@ -84,7 +84,7 @@ s32 Encoded_FindUnlockedLevel(s32 index, s32 step, s32 mode) {
             break;
         }
         flags = &g_gameSettings.unlockedLevels;
-        if ((*flags & mask) || n64c_enable_all_cheats()) {
+        if ((*flags & mask) || mwui_enable_all_cheats()) {
             return index;
         }
         if (mode != 0) {

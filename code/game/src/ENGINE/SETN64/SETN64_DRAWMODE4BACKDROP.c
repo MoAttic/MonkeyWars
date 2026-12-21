@@ -125,22 +125,22 @@ void SetN64_HandleMode7Transition(struct GameSession *session) {
 #include "PORT/BOOT_MODES.H"
 
 void SetN64_AdvanceBootOnPress(GameSession *session) {
-    extern int n64c_menu_boot_take(int step);
+    extern int menu_boot_take(int step);
     extern u32 Defs_GetMemorySize(void);
     extern void Control_DisableAllControllerPaks(void);
     extern void SetN64_SetTransitionTarget(GameSession *, s32);
     const s32 mode = session->mode;
     const s32 next = Boot_ModeAfter(mode, Defs_GetMemorySize() > 0x400000U && g_expansionMemoryIntroEnabled);
     if (next < 0) {
-        n64c_menu_boot_take(-1);
+        menu_boot_take(-1);
         return;
     }
     /* The retrace callback can run before the Pak screen has opened. */
     if (mode == BOOT_MODE_PAK_PROBE && (!g_screenManager || g_screenManager->current < 0)) {
-        n64c_menu_boot_take(-1);
+        menu_boot_take(-1);
         return;
     }
-    if (!n64c_menu_boot_take(session->phase == 2 ? -1 : mode)) return;
+    if (!menu_boot_take(session->phase == 2 ? -1 : mode)) return;
     if (mode == BOOT_MODE_PAK_PROBE) {
         SmXlate_SwitchScreen(2);
         Control_DisableAllControllerPaks();
@@ -156,9 +156,9 @@ void SetN64_InitializeMode8Scene(void *owner) {
     SetN64_ResetSessionPlayerPools(owner, 0, 0);
     Scene_LoadLevelResources(&g_world, 0, 0);
     g_gameSettings.counters.transitionActive = 0;
-    extern int n64c_menu_boot_skip(void);
-    extern void n64c_menu_sequence_begin(void); extern void n64c_menu_sequence_end(void);
-    if (!n64c_menu_boot_skip()) n64c_menu_sequence_end();
+    extern int menu_boot_skip(void);
+    extern void menu_sequence_begin(void); extern void menu_sequence_end(void);
+    if (!menu_boot_skip()) menu_sequence_end();
 #line 111
     SmXlate_SwitchScreen(24);
     SoundElement_SetMusicPlaybackEnabled(MUSIC_TRACK_MENU);

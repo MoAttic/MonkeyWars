@@ -38,7 +38,7 @@ unsigned int n64c_guest_word(const void *host) {
     guest_slots[guest_slot_count] = host;
     return 0x1000u + guest_slot_count++ * 16u;
 }
-void *n64c_guest_pointer(unsigned int word) {
+void *guest_pointer(unsigned int word) {
     if (word < 0x1000u || ((word - 0x1000u) % 16u) != 0 || (word - 0x1000u) / 16u >= guest_slot_count) return NULL;
     return (void *)guest_slots[(word - 0x1000u) / 16u];
 }

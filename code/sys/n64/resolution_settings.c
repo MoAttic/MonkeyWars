@@ -2,7 +2,7 @@
 #include "resolution_settings.h"
 #include "frame.h"
 #include "gfx/n64c_world_scale.h"
-#include "ui/n64c_menu.h"
+#include "ui/menu.h"
 #include "core/n64c_ranges.h"
 #include <limits.h>
 #include <stdio.h>
@@ -14,12 +14,12 @@ static const char *const names[] = {
 /* The display fields, in the order of names. */
 enum { FIELD_WIDTH, FIELD_HEIGHT, FIELD_FULLSCREEN, FIELD_RENDER_SCALE, FIELD_ASPECT_RATIO, DISPLAY_FIELDS };
 _Static_assert(DISPLAY_FIELDS == sizeof names / sizeof names[0], "a name for each display field");
-static const int minimum[DISPLAY_FIELDS] = {[FIELD_WIDTH] = 1, [FIELD_HEIGHT] = 1, [FIELD_FULLSCREEN] = N64C_WIN_WINDOWED,
-                                            [FIELD_RENDER_SCALE] = 0, [FIELD_ASPECT_RATIO] = N64C_ASPECT_AUTO};
+static const int minimum[DISPLAY_FIELDS] = {[FIELD_WIDTH] = 1, [FIELD_HEIGHT] = 1, [FIELD_FULLSCREEN] = WIN_WINDOWED,
+                                            [FIELD_RENDER_SCALE] = 0, [FIELD_ASPECT_RATIO] = ASPECT_AUTO};
 static const int maximum[DISPLAY_FIELDS] = {[FIELD_WIDTH] = INT_MAX, [FIELD_HEIGHT] = INT_MAX,
-                                            [FIELD_FULLSCREEN] = N64C_WIN_FULLSCREEN,
+                                            [FIELD_FULLSCREEN] = WIN_FULLSCREEN,
                                             [FIELD_RENDER_SCALE] = N64C_RANGE_RENDER_SCALE_MAX,
-                                            [FIELD_ASPECT_RATIO] = N64C_ASPECT_MAX};
+                                            [FIELD_ASPECT_RATIO] = ASPECT_MAX};
 
 /* Decimal integers only: no whitespace, signs, trailing text, NaN or overflow. */
 static bool integer(const char *text, size_t field, int *result) {
@@ -74,7 +74,7 @@ static bool realized(const CL_Resolution *requested, const CL_Resolution *effect
 
 static bool restored_display(const CL_Resolution *prior, const CL_Resolution *actual) {
     return realized(prior, actual) && actual->render_scale == prior->render_scale &&
-           (prior->fullscreen != N64C_WIN_WINDOWED ||
+           (prior->fullscreen != WIN_WINDOWED ||
             (actual->width == prior->width && actual->height == prior->height));
 }
 
@@ -85,10 +85,10 @@ bool CL_ResolutionNativeApply(void *context, const CL_Resolution *requested,
         snprintf(error, capacity, "resolution: invalid native display request");
         return false;
     }
-    const N64cDisplaySettings native = {.width = (u32)requested->width,
+    const DisplaySettings native = {.width = (u32)requested->width,
         .height = (u32)requested->height, .fullscreen = requested->fullscreen,
         .render_scale = requested->render_scale, .aspect_ratio = requested->aspect_ratio};
-    N64cDisplaySettings actual = {0};
+    DisplaySettings actual = {0};
     if (!n64c_display_apply(&native, &actual, error, capacity))
         return false;
     /* A successful host call changed the window. Invalid readback must reach the

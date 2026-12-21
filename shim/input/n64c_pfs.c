@@ -37,7 +37,7 @@ static u32 pfs_queue_token(OSMesgQueue *mq)
 static OSMesgQueue *pfs_queue_get(const OSPfs *pfs)
 {
     if (!pfs || pfs->queue == 0) return NULL;
-    if (pfs->queue >= N64C_GUEST_KSEG0) return n64c_guest_pointer(pfs->queue);
+    if (pfs->queue >= N64C_GUEST_KSEG0) return guest_pointer(pfs->queue);
     if (pfs->queue > (u32)pfs_queue_count) return NULL;
     return pfs_queues[pfs->queue - 1];
 }

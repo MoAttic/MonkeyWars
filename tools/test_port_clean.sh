@@ -48,7 +48,7 @@ menu_hack shim/input/n64c_padproc.h 'percent == 24' I14
 menu_hack shim/input/n64c_padproc.h 'percent == 50' I14
 
 # R21: HUD owns movie frame rate.
-grep -Fq 'n64c_hud_frame_rate_for' "$ROOT/code/ui/n64c_menu_native.c" ||
+grep -Fq 'hud_frame_rate_for' "$ROOT/code/ui/menu_native.c" ||
     bad "R21: HUD no longer owns movie frame rate"
 
 # R14: shim/render contains only the 51 live files (native_console, native_font, native_glyph, native_host, native_interp, native_list, native_markers, native_overlay_text, native_present, native_shadow, native_shadow_atlas, native_ui, native_ui_mesh, native_ui_scene, native_ui_text and native_sprite seams), and retired symbols stay gone.
@@ -75,11 +75,11 @@ for tok in MenuMotion MenuTween MenuDifferences MenuSignature smooth_transitions
     fi
 done
 
-# I9: unified native n64c_input and n64c_menu units (no retired oracle units).
-for gone in shim/input/n64c_input_oracle.c code/ui/n64c_menu_oracle.c; do
+# I9: unified native n64c_input and menu units (no retired oracle units).
+for gone in shim/input/n64c_input_oracle.c code/ui/menu_oracle.c; do
     [ ! -e "$ROOT/$gone" ] || bad "I9: retired oracle unit is back: $gone"
 done
-for pair in "shim/input:n64c_input" "code/ui:n64c_menu"; do
+for pair in "shim/input:n64c_input" "code/ui:menu"; do
     folder=${pair%%:*}
     stem=${pair#*:}
     hooks=$(grep -Eo "${stem}_ed_[A-Za-z0-9_]+\(" "$ROOT/$folder/${stem}_edition.h" | sed 's/($//' | LC_ALL=C sort -u)
@@ -90,7 +90,7 @@ for pair in "shim/input:n64c_input" "code/ui:n64c_menu"; do
     done
 done
 [ -f "$ROOT/shim/input/n64c_input_native.c" ] || bad "I9: missing shim/input/n64c_input_native.c"
-[ -f "$ROOT/code/ui/n64c_menu_native.c" ] || bad "I9: missing code/ui/n64c_menu_native.c"
+[ -f "$ROOT/code/ui/menu_native.c" ] || bad "I9: missing code/ui/menu_native.c"
 
 # B10: single frame pacing in shim/boot/frame.c (and no per-tick GL context unbind ping-pong).
 frame="$ROOT/shim/boot/frame.c"

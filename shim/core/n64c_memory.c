@@ -709,7 +709,7 @@ size_t n64c_memory_region(const void *host,N64cRegion *region)
 #define N64C_PIN_MASK 0x00FFFFFFu
 enum { N64C_PIN_CAP = 2048 };
 static void *pin_slots[N64C_PIN_CAP];
-u32 n64c_guest_pin(void *host)
+u32 guest_pin(void *host)
 {
     if (!host) return 0;
     u32 word;
@@ -726,7 +726,7 @@ void n64c_guest_unpin(u32 token)
     u32 idx=token&N64C_PIN_MASK;
     if (idx>=1u && idx<=N64C_PIN_CAP) pin_slots[idx-1u]=NULL;
 }
-void *n64c_guest_pointer(u32 word)
+void *guest_pointer(u32 word)
 {
     if ((word&~N64C_PIN_MASK)==N64C_PIN_TAG) {
         u32 idx=word&N64C_PIN_MASK;

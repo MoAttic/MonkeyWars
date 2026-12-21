@@ -7,7 +7,7 @@
 #define N64C_INPUT_H
 #include "n64c_binds.h"
 #include "n64c_assign.h"
-#include "ui/n64c_button_icons.h"
+#include "ui/button_icons.h"
 #include "n64c_keyboard.h"
 #include "n64c_cont.h"
 #include <SDL3/SDL.h>
@@ -141,8 +141,8 @@ const char *n64c_input_pad_name(int port);
 int n64c_input_port_present(int port);
 /* Standardized button prompt family for a player port (0..3) from that player's assigned device,
  * and for menus (always follows Player 1's assigned device). Thread-safe. */
-N64cInputFamily n64c_input_player_family(int port);
-N64cInputFamily n64c_input_menu_family(void);
+InputFamily input_player_family(int port);
+InputFamily input_menu_family(void);
 /* Acknowledge the live button levels used by a game input frame. */
 void n64c_input_consume_buttons(int port, u16 buttons);
 /* The game frame number of a port: how many times the game has committed its input there (each consume call). It keys

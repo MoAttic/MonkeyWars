@@ -224,10 +224,10 @@ static void display_archive(void) {
     Native native;
     init(&common, &settings, &native, "seta r_fpsUnlock 1\n");
     Test_Check(CL_FramerateInitDisplay(&common.cvars), "cap and vsync archive registration");
-    N64cPresentationSettings presentation;
+    PresentationSettings presentation;
     const int initial_vsync = 1;
     Test_Check(CL_FramerateReadDisplay(&common.cvars, &presentation) && presentation.unlock == 1 &&
-                   presentation.cap_policy == N64C_CAP_AUTO && presentation.vsync == initial_vsync,
+                   presentation.cap_policy == CAP_AUTO && presentation.vsync == initial_vsync,
                "old config keeps automatic cap and vsync off");
     const char *limits[] = {"60", "120", "max"};
     const u32 rates[] = {60, 120, 0};
@@ -235,7 +235,7 @@ static void display_archive(void) {
         Test_Check(Com_CvarSet(&common.cvars, CL_FPS_CAP, limits[i]) &&
                        Com_CvarSet(&common.cvars, CL_VSYNC, "1") &&
                        CL_FramerateReadDisplay(&common.cvars, &presentation) &&
-                       presentation.cap_policy == (rates[i] ? N64C_CAP_FIXED : N64C_CAP_MAX) &&
+                       presentation.cap_policy == (rates[i] ? CAP_FIXED : N64C_CAP_MAX) &&
                        presentation.cap_hz == rates[i] && presentation.vsync == 1,
                    "60, 120 and unlimited parse with vsync");
         char formatted[16];

@@ -68,7 +68,7 @@ _Alignas(Profile) unsigned char g_localPlayerProfiles[4 * sizeof(Profile)];
 static unsigned int str_used;
 static N64cGuestPtr rank_title_guest;
 
-void *n64c_guest_pointer(unsigned int word) {
+void *guest_pointer(unsigned int word) {
     if (word == 0) return 0;
     if (word >= GUEST_PROFILES_BASE && word - GUEST_PROFILES_BASE < sizeof g_localPlayerProfiles) {
         return (char *)&g_localPlayerProfiles + (word - GUEST_PROFILES_BASE);
@@ -295,7 +295,7 @@ s32 Defs_TestBit(void *bitArray, s32 index) { (void)bitArray; (void)index; retur
 void Defs_SetBitValue(u8 *a, s32 b, s32 c) { (void)a; (void)b; (void)c; }
 s32 Match_ApplyLevelCompletionReward(s32 p) { (void)p; return -1; }
 char *Match_GetResultText(s32 m) { (void)m; return 0; }
-char *Match_UpdateRankText(s32 p) { (void)p; return (char *)n64c_guest_pointer(rank_title_guest.gword); }
+char *Match_UpdateRankText(s32 p) { (void)p; return (char *)guest_pointer(rank_title_guest.gword); }
 void Achieve_UpdateUnlockTiers(s32 p) { (void)p; }
 s32 Achieve_AwardCharacterCompletionUnlock(s32 p) { (void)p; return 0; }
 int NativeQuickMatch_FormatIntroOverlay(char *mode_line, char *desc_line, char *limit_line, int capacity) {

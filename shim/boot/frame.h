@@ -2,7 +2,7 @@
 #ifndef N64C_BOOT_FRAME_H
 #define N64C_BOOT_FRAME_H
 #include "n64c_os.h"
-#include "ui/n64c_menu.h"
+#include "ui/menu.h"
 #include <stdbool.h>
 #include <stdint.h>
 /* window_width/height 0: offscreen software rendering at width x height; otherwise a window of window_width x
@@ -28,31 +28,31 @@ bool n64c_cap_parse(const char *text,int *policy,u32 *hz);
 /* What this window can present: unlock always, vsync only where the context's swap can wait for the display, vrr only
  * where that swap can be adaptive (interval -1). The vrr setting paces pictures on real frame times a few Hz under the
  * display's maximum (pacing.h n64c_vrr_pace_hz) and falls back to plain vsync where adaptive is not offered. */
-void n64c_presentation_caps(N64cPresentationCaps *caps);
+void n64c_presentation_caps(PresentationCaps *caps);
 /* The presentation settings: validates, applies and reports in *effective what the window honours (vsync as the context
  * really has it, the cap resolved to its rate in cap_hz). On false (reason in error) nothing
  * changed. Vsync is the window's own and takes at once; unlock and the cap take at the next frame boundary of the live
  * loop (no picture group open), or at once before the loop runs. It never touches the guest's clock, and it never calls
  * back into the settings seam. */
-bool n64c_presentation_apply(const N64cPresentationSettings *requested,N64cPresentationSettings *effective,char *error,size_t capacity);
+bool n64c_presentation_apply(const PresentationSettings *requested,PresentationSettings *effective,char *error,size_t capacity);
 /* The starting presentation after n64c_boot_frame_start: an unavailable saved vsync is logged and startup retries with vsync off. */
-void n64c_boot_frame_presentation(const N64cPresentationSettings *start);
-/* The options screen's starting state (n64c_menu.h) after n64c_boot_frame_start of a live run: applies the starting window
+void n64c_boot_frame_presentation(const PresentationSettings *start);
+/* The options screen's starting state (menu.h) after n64c_boot_frame_start of a live run: applies the starting window
  * mode, render scale and widescreen, learns the display's sizes, reads back what the window really is and hands that, with the
- * presentation in force, to the settings host (n64c_settings_observe), then configures the screen with it. */
-void n64c_boot_frame_options(const N64cOptions *now);
+ * presentation in force, to the settings host (settings_observe), then configures the screen with it. */
+void n64c_boot_frame_options(const MwuiOptions *now);
 /* Validate before staging the config. Publish to the camera and renderer after a successful save. */
-bool n64c_advanced_video_validate(const N64cAdvancedVideoSettings *requested,char *error,size_t capacity);
-void n64c_advanced_video_commit(const N64cAdvancedVideoSettings *settings);
-void n64c_boot_frame_advanced_video(N64cAdvancedVideoSettings *settings);
+bool n64c_advanced_video_validate(const AdvancedVideoSettings *requested,char *error,size_t capacity);
+void n64c_advanced_video_commit(const AdvancedVideoSettings *settings);
+void n64c_boot_frame_advanced_video(AdvancedVideoSettings *settings);
 void n64c_brightness_commit(int brightness);
 /* r_renderer and r_adapter as the host read them from the config. Applies to the next n64c_boot_frame_start. */
-/* The in game console's overlay text (code/ui/n64c_console.h n64c_console_text): called once per frame, answers the text
+/* The in game console's overlay text (code/ui/console.h mwui_console_text): called once per frame, answers the text
  * of an open console (and fills the highlighted line and the text scale) or NULL while it is closed. The options screen
  * wins when both are open. The text is drawn by the same overlay, in the game's own font. NULL removes the hook. */
 typedef const char *(*N64cFrameConsoleText)(int *selected_line,int *scale);
 void n64c_boot_frame_set_console_text(N64cFrameConsoleText source);
-/* Tells the console how many output rows and columns the drop down panel shows (code/ui/n64c_console.h n64c_console_set_view). */
+/* Tells the console how many output rows and columns the drop down panel shows (code/ui/console.h console_set_view). */
 typedef void (*N64cFrameConsoleView)(int rows,int columns);
 void n64c_boot_frame_set_console_view(N64cFrameConsoleView view);
 void n64c_boot_frame_output(const char *renderer,const char *adapter);
@@ -60,13 +60,13 @@ void n64c_boot_frame_output(const char *renderer,const char *adapter);
 void n64c_boot_frame_audio(const char *device,const char *channels,const char *spatial);
 /* Monitor and audio output choices. Monitor moves Fullscreen and Borderless Window now, and audio changes reopen the
  * SDL3 playback stream live. Renderer and adapter take at the next start. On false (reason in error) output stays as it was. */
-bool n64c_output_apply(const N64cOutputSettings *requested,N64cOutputSettings *effective,char *error,size_t capacity);
+bool n64c_output_apply(const OutputSettings *requested,OutputSettings *effective,char *error,size_t capacity);
 /* Commit per-player gameplay FOV angles (ORIGINAL = 0 or 60..110 step 5) to the live camera seam. */
-void n64c_player_fov_commit(const int fov[N64C_PLAYER_SLOTS]);
+void n64c_player_fov_commit(const int fov[MWUI_PLAYER_SLOTS]);
 /* The real window and render target: mode, size, render scale and widescreen together. On success *effective holds what the window
  * realized (read back: its drawable size and the render scale the target really has, which borderless and fullscreen make
  * differ from the request); on failure false with the reason in error and the window back as it was. */
-bool n64c_display_apply(const N64cDisplaySettings *requested,N64cDisplaySettings *effective,char *error,size_t capacity);
+bool n64c_display_apply(const DisplaySettings *requested,DisplaySettings *effective,char *error,size_t capacity);
 int n64c_boot_frame_start(u32 width,u32 height,u32 ram_bytes,u32 window_width,u32 window_height);
 /* Run the original threads at the VI rate, showing every presentation, until the window closes (1) or
  * no original thread is left (0). Original stops exit the process. */

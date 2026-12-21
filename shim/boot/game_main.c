@@ -27,7 +27,7 @@
 #include "sys/sys_public.h"
 #include "../input/n64c_input.h"
 #include "../core/n64c_internal.h"
-#include "ui/n64c_menu.h"
+#include "ui/menu.h"
 #include "render/native_ui_filter.h"
 #include "../core/n64c_memory.h"
 #include "../core/n64c_pi.h"
@@ -310,25 +310,25 @@ static void crash_watch(const Options *o)
 
 /* The seam's host side for this program when the embedding host bound none: no archive, so no stored options (the flags and
  * environment seed them) and a request that only takes the display to the window. */
-static bool boot_settings_load(void *context,N64cOptions *options)
+static bool boot_settings_load(void *context,MwuiOptions *options)
 {
     (void)context;(void)options;
     return false;
 }
-static bool boot_settings_request(void *context,const N64cOptions *requested,N64cOptions *effective,char *error,size_t capacity)
+static bool boot_settings_request(void *context,const MwuiOptions *requested,MwuiOptions *effective,char *error,size_t capacity)
 {
     (void)context;
-    N64cOptions prior;
-    n64c_options_now(&prior);
+    MwuiOptions prior;
+    options_now(&prior);
     if (!n64c_display_apply(&requested->display,&effective->display,error,capacity)) return false;
     if (n64c_presentation_apply(&requested->presentation,&effective->presentation,error,capacity)) return true;
-    N64cDisplaySettings restored;
+    DisplaySettings restored;
     char restore_error[256];
     if (!n64c_display_apply(&prior.display,&restored,restore_error,sizeof restore_error))
         snprintf(error,capacity,"settings: native restoration failed");
     return false;
 }
-static void boot_settings_observe(void *context,const N64cOptions *realized)
+static void boot_settings_observe(void *context,const MwuiOptions *realized)
 {
     (void)context;(void)realized;
 }
@@ -629,24 +629,24 @@ static void input_event(const void *event) { n64c_input_event((const SDL_Event *
 /* The languages of the locale, as the language row lists them: the codes the g_language setting holds and their names. */
 static void publish_languages(const InstI18nLocale *locale)
 {
-    const char *codes[N64C_LANGUAGES_MAX],*names[N64C_LANGUAGES_MAX];
+    const char *codes[LANGUAGES_MAX],*names[LANGUAGES_MAX];
     size_t count=inst_i18n_locale_count(locale);
-    if (count>N64C_LANGUAGES_MAX) count=N64C_LANGUAGES_MAX;
+    if (count>LANGUAGES_MAX) count=LANGUAGES_MAX;
     for (size_t i=0;i<count;i++) {
         codes[i]=inst_i18n_locale_code(locale,i);
         names[i]=inst_i18n_locale_name(locale,i);
     }
-    n64c_languages_set(codes,names,count);
+    languages_set(codes,names,count);
 }
 
 static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const char *user)
 {
     const InstCartSelection base_cart={.dump=pack ? inst_ragewars_pack_dump(pack) : assets->dump};
-    n64c_frag_tag_fix_set(pack ? o->frag_tag_fix : inst_cart_frag_tag_fix(&base_cart,1));
-    n64c_frontend_cart_set(base_cart.dump->id);
+    frag_tag_fix_set(pack ? o->frag_tag_fix : inst_cart_frag_tag_fix(&base_cart,1));
+    frontend_cart_set(base_cart.dump->id);
     if (pack) {
-        n64c_censored_models_set(!o->has_german ? N64C_CENSORED_NEED_DE :
-            boot_cart(base_cart.dump)->censored ? N64C_CENSORED_BASE : N64C_CENSORED_AVAILABLE);
+        censored_models_set(!o->has_german ? CENSORED_NEED_DE :
+            boot_cart(base_cart.dump)->censored ? CENSORED_BASE : N64C_CENSORED_AVAILABLE);
         const char *ids[16],*labels[16];
         size_t running=0;
         for (size_t i=0;i<o->cart_count;i++) {
@@ -654,12 +654,12 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
             labels[i]=boot_cart(o->carts[i])->label;
             if (o->carts[i]==base_cart.dump) running=i;
         }
-        n64c_base_versions_set(ids,labels,o->cart_count,running);
+        base_versions_set(ids,labels,o->cart_count,running);
         publish_languages(o->locale);
     } else {
         /* One cart straight from a ROM file: it is the only version, and the options pages still name it. */
         const char *id=base_cart.dump->id,*label=boot_cart(base_cart.dump)->label;
-        n64c_base_versions_set(&id,&label,1,0);
+        base_versions_set(&id,&label,1,0);
     }
     if (pack) {
         fprintf(stderr,"boot-base: %s of",inst_ragewars_pack_dump(pack)->id);
@@ -904,10 +904,10 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
     const N64cFrameInputHooks input={.start=input_start,.stop=n64c_input_stop,.event=input_event,.update=n64c_input_update,
                                      .pause=n64c_input_background_pause,.resume=n64c_input_background_resume};
     n64c_boot_frame_set_input(&input);
-    N64cOptions options;
+    MwuiOptions options;
     n64c_boot_load_options(&options,o->out_w,o->out_h,o->window_set || !live);
     if (!live) {
-        options.display.fullscreen=N64C_WIN_WINDOWED;
+        options.display.fullscreen=WIN_WINDOWED;
         options.presentation.unlock=0;
         options.presentation.vsync=0;
         options.presentation.vrr=0;
@@ -1079,8 +1079,8 @@ static int read_pack_set(const char *folder,PackEntry entries[PACK_SET_LIMIT],si
 static bool i18n_find_mark(void *context,const char *cart,int language,int string,InstI18nMark *out)
 {
     (void)context;
-    N64cPromptMark mark;
-    if (!n64c_prompt_mark_find(n64c_prompt_mark_sets,cart,language,string,&mark)) return false;
+    PromptMark mark;
+    if (!prompt_mark_find(prompt_mark_sets,cart,language,string,&mark)) return false;
     out->glyph=mark.glyph;
     out->from=mark.from;
     out->to=mark.to;
@@ -1092,7 +1092,7 @@ static bool i18n_find_mark(void *context,const char *cart,int language,int strin
 
 /* The installer's locale as the menu's translation: the text of the language, English's where it has none. */
 static bool menu_translation(const void *locale,const char *language,int string_id,const char *key,
-                             N64cTranslatedString *out)
+                             TranslatedString *out)
 {
     InstI18nString served;
     if (!(key ? inst_i18n_translate_key(locale,language,key,&served) : inst_i18n_translate(locale,language,string_id,&served)))
@@ -1405,7 +1405,7 @@ static int program(int argc,char **argv)
             rc=install_result;
             goto out;
         }
-        if (st->o.locale) n64c_frontend_translation_set(menu_translation,st->o.locale);
+        if (st->o.locale) frontend_translation_set(menu_translation,st->o.locale);
     } else {
         InstAssetsStatus status=inst_assets_check(&st->assets,&inst_game,st->user,base);
         if (st->assets.repaired) fprintf(stderr,"assets: %s\n",st->assets.message);
@@ -1447,7 +1447,7 @@ static int program(int argc,char **argv)
                 rc=install_result;
                 goto out;
             }
-            if (st->o.locale) n64c_frontend_translation_set(menu_translation,st->o.locale);
+            if (st->o.locale) frontend_translation_set(menu_translation,st->o.locale);
         } else {
             if (st->o.extract_only) {
                 fprintf(stderr,"assets: ok %s %s\n",st->assets.dump->id,st->assets.dir);
@@ -1465,14 +1465,14 @@ static int program(int argc,char **argv)
 #endif
     /* A host bound before n64c_game_main (settings or controls) keeps its binding through the run and after it; only when none
      * is bound does this program bind its flags-only host, for this run, and unbind what it bound. */
-    const bool own_host=n64c_settings_bind(NULL,boot_settings_load,boot_settings_request,boot_settings_observe);
+    const bool own_host=settings_bind(NULL,boot_settings_load,boot_settings_request,boot_settings_observe);
     const bool own_controls=n64c_input_host_bind(NULL,boot_controls_load,boot_controls_request);
     rc=boot(&st->o,&st->assets,pack,st->user);
-    if (st->o.locale) n64c_frontend_translation_set(NULL,NULL);
+    if (st->o.locale) frontend_translation_set(NULL,NULL);
     inst_i18n_locale_free(st->o.locale);
     inst_pack_close(pack);
     if (own_controls) n64c_input_host_unbind();
-    if (own_host) n64c_settings_unbind();
+    if (own_host) settings_unbind();
     n64c_input_set_event_hook(NULL);
     n64c_boot_frame_set_telemetry(NULL);
     Sys_CrashUninstall();

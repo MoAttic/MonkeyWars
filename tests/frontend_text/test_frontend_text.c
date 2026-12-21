@@ -10,13 +10,13 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "FRONTEND/WIDGET_DRAWTEXTWIDGET.H"
 #include "TRIAL_MAP_OPACITY.h"
-#include "ui/n64c_hud.h"
-#include "ui/n64c_prompt_marks.h"
+#include "ui/hud.h"
+#include "ui/prompt_marks.h"
 #include "FRONTEND/PAKMENU.H"
 #include "PORT/NATIVE_OPTIONS.H"
-#include "ui/n64c_menu_pointer.h"
-#include "ui/n64c_pak_part.h"
-#include "ui/n64c_prompt.h"
+#include "ui/menu_pointer.h"
+#include "ui/pak_part.h"
+#include "ui/prompt.h"
 
 enum { VISIBLE = 8, FOCUSED = 0x40, DISABLED = 0x100 };
 
@@ -200,7 +200,7 @@ void n64c_native_menu_font_range(const void *root, const void *begin, const void
     menuFontCount++;
 }
 
-int n64c_input_player_prompt_cap(int port, int glyph, N64cSteelCap *out, N64cPromptNoun *noun) {
+int input_player_prompt_cap(int port, int glyph, SteelCap *out, PromptNoun *noun) {
     (void)port; (void)glyph; (void)out; (void)noun;
     return 0;
 }
@@ -252,13 +252,13 @@ static void verify_map_alpha(u8 localAlpha, u8 pageAlpha, u8 expected) {
 static int enhancedMenus;
 static int pauseRoot;
 static int solidBackdrop;
-int n64c_enhanced_menus(void) { return enhancedMenus; }
-int n64c_menu_pause_root(void) { return pauseRoot; }
-int n64c_menu_title_rock_backdrop(void) { return 0; }
-int n64c_menu_solid_backdrop(void) { return solidBackdrop; }
-int n64c_menu_in_pause(void) { return 0; }int n64c_menu_rock_backdrop(void) { return 0; }
+int mwui_enhanced_menus(void) { return enhancedMenus; }
+int menu_pause_root(void) { return pauseRoot; }
+int menu_title_rock_backdrop(void) { return 0; }
+int menu_solid_backdrop(void) { return solidBackdrop; }
+int menu_in_pause(void) { return 0; }int menu_rock_backdrop(void) { return 0; }
 /* No string of these tests is marked, and none is out of its text. */
-int n64c_frontend_mark(int string_id, N64cPromptMark *out) { (void)string_id; (void)out; return 0; }
+int frontend_mark(int string_id, PromptMark *out) { (void)string_id; (void)out; return 0; }
 long long n64c_boot_missing(const char *symbol) { (void)symbol; return 0; }
 struct Tree *Node_FindWidgetPredecessor(struct Tree *node, s32 id) { (void)node; (void)id; return 0; }
 
@@ -266,15 +266,15 @@ struct Tree *Node_FindWidgetPredecessor(struct Tree *node, s32 id) { (void)node;
 void Widget_DrawVisibleSiblings(void *first, sm_dldc args) { (void)first; (void)args; }
 s32 Menu_GetElementHandlerFlags(s32 type) { (void)type; return 0; }
 s32 Menu_PointerDrawPoint(float *x, float *y) { (void)x; (void)y; return 0; }
-float n64c_menu_pointer_pak_extend_get(void) { return 0.0f; }
-float n64c_menu_wide_pak_extend_get(void) { return 0.0f; }
-int n64c_menu_pak_window_get(float *width, float *height) { (void)width; (void)height; return 0; }
-int n64c_menu_layout_pak_place(float window_w, float window_h, float ref_w, float ref_h, float rect[4]) {
+float menu_pointer_pak_extend_get(void) { return 0.0f; }
+float menu_wide_pak_extend_get(void) { return 0.0f; }
+int menu_pak_window_get(float *width, float *height) { (void)width; (void)height; return 0; }
+int menu_layout_pak_place(float window_w, float window_h, float ref_w, float ref_h, float rect[4]) {
     (void)window_w; (void)window_h; (void)ref_w; (void)ref_h; (void)rect;
     return 0;
 }
 void Menu_PointerDrawHit(void *element, float across, float left, float width) { (void)element; (void)across; (void)left; (void)width; }
-int n64c_menu_pointer_hit(float x, float y, N64cMenuRect widget, N64cMenuRect clip, float *across) {
+int menu_pointer_hit(float x, float y, MenuRect widget, MenuRect clip, float *across) {
     (void)x; (void)y; (void)widget; (void)clip; (void)across;
     return 0;
 }
@@ -315,16 +315,16 @@ static void verify_palette(void) {
             (DISABLED_TEXT_TINT_ENHANCED.blue << 1) | 1));
 }
 
-#include "ui/n64c_panel_shadow.h"
-#include "ui/n64c_panel_frame.h"
+#include "ui/panel_shadow.h"
+#include "ui/panel_frame.h"
 
 /* The Main Menu's floating box: 156 x 104 menu pixels centred in the 284 x 222 frame. */
 enum { BOX_L = 64, BOX_T = 59, BOX_W = 156, BOX_H = 104, BOX_R = BOX_L + BOX_W, BOX_B = BOX_T + BOX_H };
 enum {
-    SHADOW_R = N64C_PANEL_SHADOW_RADIUS,
-    SHADOW_D = N64C_PANEL_SHADOW_DROP,
-    SHADOW_O = N64C_PANEL_SHADOW_OFFSET,
-    SHADOW_PEAK = N64C_PANEL_SHADOW_PEAK
+    SHADOW_R = PANEL_SHADOW_RADIUS,
+    SHADOW_D = PANEL_SHADOW_DROP,
+    SHADOW_O = PANEL_SHADOW_OFFSET,
+    SHADOW_PEAK = PANEL_SHADOW_PEAK
 };
 
 static int overlaps(f32 ax, f32 ay, f32 aw, f32 ah, f32 bx, f32 by, f32 bw, f32 bh) {
@@ -335,7 +335,7 @@ static int near_px(f32 a, f32 b) {
     return a - b < 0.001f && b - a < 0.001f;
 }
 
-static unsigned peak_of(const N64cPanelShadowCell *cells, int count) {
+static unsigned peak_of(const PanelShadowCell *cells, int count) {
     unsigned peak = 0;
     int i, k;
     for (i = 0; i < count; i++)
@@ -347,15 +347,15 @@ static unsigned peak_of(const N64cPanelShadowCell *cells, int count) {
 /* The shadow's cells: outside the box, tiling a ring with no overlap, dropped, mirrored, fading with the draw alpha and
  * growing with the draw scale. */
 static void verify_panel_shadow_geometry(void) {
-    N64cPanelShadowCell cells[N64C_PANEL_SHADOW_CELLS], half[N64C_PANEL_SHADOW_CELLS], twice[N64C_PANEL_SHADOW_CELLS];
-    const int n = n64c_panel_shadow_cells(BOX_L, BOX_T, BOX_R, BOX_B, 1, 1, 255, cells, N64C_PANEL_SHADOW_CELLS);
+    PanelShadowCell cells[PANEL_SHADOW_CELLS], half[PANEL_SHADOW_CELLS], twice[PANEL_SHADOW_CELLS];
+    const int n = panel_shadow_cells(BOX_L, BOX_T, BOX_R, BOX_B, 1, 1, 255, cells, PANEL_SHADOW_CELLS);
     f32 minX = 1e9f, minY = 1e9f, maxX = -1e9f, maxY = -1e9f;
     unsigned topEdge = 0, bottomEdge = 0, leftEdge = 0, rightEdge = 0, cornerAlpha = 0;
     int i, j, k;
 
-    assert(n > 0 && n <= N64C_PANEL_SHADOW_CELLS);
+    assert(n > 0 && n <= PANEL_SHADOW_CELLS);
     for (i = 0; i < n; i++) {
-        const N64cPanelShadowCell *c = &cells[i];
+        const PanelShadowCell *c = &cells[i];
         assert(c->w > 0 && c->h > 0);
         /* The box keeps its own look: no cell reaches inside it. */
         assert(!overlaps(c->x, c->y, c->w, c->h, BOX_L, BOX_T, BOX_W, BOX_H));
@@ -371,7 +371,7 @@ static void verify_panel_shadow_geometry(void) {
         if (c->x == BOX_R && c->y >= BOX_T && c->y + c->h <= BOX_B && c->alpha[0] > rightEdge) rightEdge = c->alpha[0];
     }
     /* The bottom right corner's feather has a shadow in it, softer than the peak. */
-    cornerAlpha = n64c_panel_shadow_alpha_at(BOX_R + SHADOW_O + 2, BOX_B + SHADOW_D + 2, BOX_L + SHADOW_O,
+    cornerAlpha = panel_shadow_alpha_at(BOX_R + SHADOW_O + 2, BOX_B + SHADOW_D + 2, BOX_L + SHADOW_O,
                                              BOX_T + SHADOW_D, BOX_R + SHADOW_O, BOX_B + SHADOW_D, SHADOW_R, SHADOW_R,
                                              255);
     /* The light is upper left: the shadow falls down and right. It sits one radius past the offset box, so nothing
@@ -387,13 +387,13 @@ static void verify_panel_shadow_geometry(void) {
     assert(peak_of(cells, n) == SHADOW_PEAK && bottomEdge == SHADOW_PEAK && rightEdge == SHADOW_PEAK);
     assert(cornerAlpha > 0 && cornerAlpha < SHADOW_PEAK);
     /* The far top right and bottom left corners of the feather fade out to nothing. */
-    assert(n64c_panel_shadow_alpha_at(BOX_L, BOX_T + SHADOW_D - SHADOW_R, BOX_L + SHADOW_O, BOX_T + SHADOW_D,
+    assert(panel_shadow_alpha_at(BOX_L, BOX_T + SHADOW_D - SHADOW_R, BOX_L + SHADOW_O, BOX_T + SHADOW_D,
                                       BOX_R + SHADOW_O, BOX_B + SHADOW_D, SHADOW_R, SHADOW_R, 255) == 0);
-    assert(n64c_panel_shadow_alpha_at(BOX_L, BOX_B + SHADOW_D + SHADOW_R, BOX_L + SHADOW_O, BOX_T + SHADOW_D,
+    assert(panel_shadow_alpha_at(BOX_L, BOX_B + SHADOW_D + SHADOW_R, BOX_L + SHADOW_O, BOX_T + SHADOW_D,
                                       BOX_R + SHADOW_O, BOX_B + SHADOW_D, SHADOW_R, SHADOW_R, 255) == 0);
 
     /* The draw alpha scales every corner: half the page alpha is half the shadow, and none is no cell. */
-    assert(n64c_panel_shadow_cells(BOX_L, BOX_T, BOX_R, BOX_B, 1, 1, 128, half, N64C_PANEL_SHADOW_CELLS) == n);
+    assert(panel_shadow_cells(BOX_L, BOX_T, BOX_R, BOX_B, 1, 1, 128, half, PANEL_SHADOW_CELLS) == n);
     for (i = 0; i < n; i++) {
         assert(half[i].x == cells[i].x && half[i].y == cells[i].y && half[i].w == cells[i].w && half[i].h == cells[i].h);
         for (k = 0; k < 4; k++) {
@@ -403,12 +403,12 @@ static void verify_panel_shadow_geometry(void) {
         }
     }
     assert(peak_of(half, n) == (SHADOW_PEAK * 128 + 127) / 255);
-    assert(n64c_panel_shadow_cells(BOX_L, BOX_T, BOX_R, BOX_B, 1, 1, 0, half, N64C_PANEL_SHADOW_CELLS) == 0);
+    assert(panel_shadow_cells(BOX_L, BOX_T, BOX_R, BOX_B, 1, 1, 0, half, PANEL_SHADOW_CELLS) == 0);
     /* A box with no area casts nothing. */
-    assert(n64c_panel_shadow_cells(BOX_L, BOX_T, BOX_L, BOX_B, 1, 1, 255, half, N64C_PANEL_SHADOW_CELLS) == 0);
+    assert(panel_shadow_cells(BOX_L, BOX_T, BOX_L, BOX_B, 1, 1, 255, half, PANEL_SHADOW_CELLS) == 0);
 
     /* The draw scale (the menu whoosh zoom) scales the radius and the drop. */
-    k = n64c_panel_shadow_cells(BOX_L, BOX_T, BOX_R, BOX_B, 2, 2, 255, twice, N64C_PANEL_SHADOW_CELLS);
+    k = panel_shadow_cells(BOX_L, BOX_T, BOX_R, BOX_B, 2, 2, 255, twice, PANEL_SHADOW_CELLS);
     assert(k == n);
     minX = minY = 1e9f;
     maxY = -1e9f;
@@ -425,20 +425,20 @@ static void verify_panel_shadow_geometry(void) {
      * sheet): the box shows the clip box. At scaleY 0.5 the box shows its draw rectangle. */
     {
         f32 l = BOX_L, t = BOX_T - 10, r = BOX_R + 1, b = BOX_B + 11;
-        assert(n64c_panel_shadow_shown(&l, &t, &r, &b, BOX_L, BOX_T, BOX_R, BOX_B));
+        assert(panel_shadow_shown(&l, &t, &r, &b, BOX_L, BOX_T, BOX_R, BOX_B));
         assert(l == BOX_L && t == BOX_T && r == BOX_R && b == BOX_B);
         l = BOX_L;
         t = BOX_T + 26;
         r = BOX_R;
         b = BOX_B - 26;
-        assert(n64c_panel_shadow_shown(&l, &t, &r, &b, BOX_L, BOX_T, BOX_R, BOX_B));
+        assert(panel_shadow_shown(&l, &t, &r, &b, BOX_L, BOX_T, BOX_R, BOX_B));
         assert(l == BOX_L && t == BOX_T + 26 && r == BOX_R && b == BOX_B - 26);
         /* A draw rectangle wholly outside the clip box shows nothing. */
         l = BOX_R;
         t = BOX_T;
         r = BOX_R + 20;
         b = BOX_B;
-        assert(!n64c_panel_shadow_shown(&l, &t, &r, &b, BOX_L, BOX_T, BOX_R, BOX_B));
+        assert(!panel_shadow_shown(&l, &t, &r, &b, BOX_L, BOX_T, BOX_R, BOX_B));
     }
 }
 
@@ -449,7 +449,7 @@ static void verify_panel_shadow_draw(void) {
     union { WidgetLayout lay; unsigned char raw[64]; } panel = {
         .lay = {.alpha = 255, .flags = VISIBLE | 0x200 | WIDGET_FLAG_PANEL_SHADOW, .x = BOX_L, .y = BOX_T,
                 .width = BOX_W, .height = BOX_H, .scaleX = 1, .scaleY = 1}};
-    N64cPanelShadowCell cells[N64C_PANEL_SHADOW_CELLS];
+    PanelShadowCell cells[PANEL_SHADOW_CELLS];
     sm_dldc args = {.alpha = 255, .XScale = 1, .YScale = 1};
     const unsigned short groupType = 1;
     const s32 savedW = g_frontendViewportWidth, savedH = g_frontendViewportHeight;
@@ -466,8 +466,8 @@ static void verify_panel_shadow_draw(void) {
         clipSet = 0;
         gradDrawCount = 0;
         Widget_DrawWidget(&panel, args);
-        n = n64c_panel_shadow_cells(BOX_L, BOX_T, BOX_R, BOX_B, 1, 1, alpha, cells, N64C_PANEL_SHADOW_CELLS);
-        assert(n > 0 && gradDrawCount == n + N64C_PANEL_FRAME_CELLS && clipSet);
+        n = panel_shadow_cells(BOX_L, BOX_T, BOX_R, BOX_B, 1, 1, alpha, cells, PANEL_SHADOW_CELLS);
+        assert(n > 0 && gradDrawCount == n + PANEL_FRAME_CELLS && clipSet);
         for (i = 0; i < n; i++) {
             assert(gradRectX[i] == cells[i].x && gradRectY[i] == cells[i].y && gradRectW[i] == cells[i].w &&
                    gradRectH[i] == cells[i].h && gradClipWhole[i]);
@@ -475,9 +475,9 @@ static void verify_panel_shadow_draw(void) {
         }
         /* The lit frame follows the shadow, after the box's children, over the box and inside its clip. */
         {
-            N64cPanelFrameCell frame[N64C_PANEL_FRAME_CELLS];
-            const int fn = n64c_panel_frame_cells(BOX_L, BOX_T, BOX_R, BOX_B, 1, 1, alpha, frame, N64C_PANEL_FRAME_CELLS);
-            assert(fn == N64C_PANEL_FRAME_CELLS);
+            PanelFrameCell frame[PANEL_FRAME_CELLS];
+            const int fn = panel_frame_cells(BOX_L, BOX_T, BOX_R, BOX_B, 1, 1, alpha, frame, PANEL_FRAME_CELLS);
+            assert(fn == PANEL_FRAME_CELLS);
             for (i = 0; i < fn; i++) {
                 assert(gradRectX[n + i] == frame[i].x && gradRectY[n + i] == frame[i].y &&
                        gradRectW[n + i] == frame[i].w && gradRectH[n + i] == frame[i].h);
@@ -490,8 +490,8 @@ static void verify_panel_shadow_draw(void) {
     args.alpha = 255;
     gradDrawCount = 0;
     Widget_DrawWidget(&panel, args);
-    n = n64c_panel_shadow_cells(BOX_L, BOX_T, BOX_R, BOX_B, 1, 1, 128, cells, N64C_PANEL_SHADOW_CELLS);
-    assert(gradDrawCount == n + N64C_PANEL_FRAME_CELLS && gradCorners[n - 1][0] == cells[n - 1].alpha[0] << 24);
+    n = panel_shadow_cells(BOX_L, BOX_T, BOX_R, BOX_B, 1, 1, 128, cells, PANEL_SHADOW_CELLS);
+    assert(gradDrawCount == n + PANEL_FRAME_CELLS && gradCorners[n - 1][0] == cells[n - 1].alpha[0] << 24);
     panel.lay.alpha = 255;
 
     /* Mid fade the panel draws at scaleY 1.2 (crop_p9_06) and its group clips its stripes to the unscaled box. The
@@ -506,9 +506,9 @@ static void verify_panel_shadow_draw(void) {
             args.alpha = 255;
             gradDrawCount = 0;
             Widget_DrawWidget(&panel, args);
-            n = n64c_panel_shadow_cells(BOX_L, (f32)top[k], BOX_R, (f32)bottom[k], 1, scales[k], 255, cells,
-                                        N64C_PANEL_SHADOW_CELLS);
-            assert(n > 0 && gradDrawCount == n + N64C_PANEL_FRAME_CELLS);
+            n = panel_shadow_cells(BOX_L, (f32)top[k], BOX_R, (f32)bottom[k], 1, scales[k], 255, cells,
+                                        PANEL_SHADOW_CELLS);
+            assert(n > 0 && gradDrawCount == n + PANEL_FRAME_CELLS);
             for (i = 0; i < n; i++) {
                 /* The -m32 widget path keeps x87 extended precision for the scaled radius, so a cell matches within
                  * a thousandth of a pixel. */
@@ -664,7 +664,7 @@ int main(void) {
         args.flags = FOCUSED;
         Widget_DrawWidget(&choice, args);
         assert(cursorCalls == 1 && cursorX == 5 && cursorY == 7);
-        assert(lastItemPak == N64C_PAK_NONE);
+        assert(lastItemPak == PAK_NONE);
 
         /* Inside a Controller Pak quarter, a Choice widget propagates its quarter part to its cross-screen cursor. */
         {
@@ -676,7 +676,7 @@ int main(void) {
             pakPage.players[0].sprite = quarterPtr;
             memcpy(choice.raw, &quarterPtr, sizeof quarterPtr);
             g_pakProfileScreenState = &pakPage;
-            lastItemPak = N64C_PAK_NONE;
+            lastItemPak = PAK_NONE;
             Widget_DrawWidget(&choice, args);
             assert(lastItemPak == N64C_PAK_QUARTER_0);
             g_pakProfileScreenState = 0;
@@ -695,15 +695,15 @@ int main(void) {
         w.img.image = 99;
         Widget_DrawImageWidget(&w.img, args);
         assert(edgeCalls == 0);
-        w.img.image = N64C_MENU_FRAME_IMAGE_LEFT;
+        w.img.image = MENU_FRAME_IMAGE_LEFT;
         Widget_DrawImageWidget(&w.img, args);
         assert(edgeCalls == 1 && edgeSide == 0 && edgeX == 2 && edgeAlpha == 255);
         args.alpha = 128;
-        w.lay.x = 182; w.img.image = N64C_MENU_FRAME_IMAGE_RIGHT_WIDE;
+        w.lay.x = 182; w.img.image = MENU_FRAME_IMAGE_RIGHT_WIDE;
         Widget_DrawImageWidget(&w.img, args);
         assert(edgeCalls == 2 && edgeSide == 1 && edgeX == 282 && edgeAlpha == 128);
         args.alpha = 255;
-        w.lay.x = 264; w.lay.width = 26; w.lay.height = 209; w.img.image = N64C_MENU_FRAME_IMAGE_RIGHT_NARROW;
+        w.lay.x = 264; w.lay.width = 26; w.lay.height = 209; w.img.image = MENU_FRAME_IMAGE_RIGHT_NARROW;
         Widget_DrawImageWidget(&w.img, args);
         assert(edgeCalls == 3 && edgeSide == 1 && edgeX == 282);
         assert(imgRectY == 2 && imgRectH == 209);
@@ -713,13 +713,13 @@ int main(void) {
         g_frontendViewportWidth = 283;
         g_frontendViewportHeight = 221;
         w.lay.x = 2; w.lay.y = 2; w.lay.width = 100; w.lay.height = 217;
-        w.img.image = N64C_MENU_FRAME_IMAGE_LEFT;
+        w.img.image = MENU_FRAME_IMAGE_LEFT;
         Widget_DrawImageWidget(&w.img, args);
         assert(imgRectY == 2 && imgRectH == 217.0f && artTop == 2 && artBottom == 219);
-        w.lay.x = 182; w.img.image = N64C_MENU_FRAME_IMAGE_RIGHT_WIDE;
+        w.lay.x = 182; w.img.image = MENU_FRAME_IMAGE_RIGHT_WIDE;
         Widget_DrawImageWidget(&w.img, args);
         assert(imgRectY == 2 && imgRectH == 217.0f);
-        w.lay.x = 264; w.lay.width = 26; w.lay.height = 209; w.img.image = N64C_MENU_FRAME_IMAGE_RIGHT_NARROW;
+        w.lay.x = 264; w.lay.width = 26; w.lay.height = 209; w.img.image = MENU_FRAME_IMAGE_RIGHT_NARROW;
         Widget_DrawImageWidget(&w.img, args);
         assert(imgRectY == 2 && imgRectH == 209.0f);
         w.lay.x = 10; w.lay.y = 12; w.lay.width = 40; w.lay.height = 30; w.img.image = 99;

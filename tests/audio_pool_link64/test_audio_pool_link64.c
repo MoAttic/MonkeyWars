@@ -24,7 +24,7 @@ static struct {
     ChannelSet set;
 } arena;
 
-void *n64c_guest_pointer(unsigned int word) {
+void *guest_pointer(unsigned int word) {
     if (word == 0) return 0;
     assert(word >= GUEST_BASE && word - GUEST_BASE < sizeof arena);
     return (char *)&arena + (word - GUEST_BASE);
@@ -50,13 +50,13 @@ int main(void) {
     AudioWorld_InitializePendingSoundPool(set, 5);
     /* forward from the head: the voices in order, then the head again */
     for (count = 0; count < 32; count++) {
-        ListLink *next = n64c_guest_pointer(n64c_gp_word(at->next));
+        ListLink *next = guest_pointer(n64c_gp_word(at->next));
         assert(next == &set->voices[count].link && "each voice follows the previous one");
-        assert(n64c_guest_pointer(n64c_gp_word(next->prev)) == at && "and names it as its prev");
+        assert(guest_pointer(n64c_gp_word(next->prev)) == at && "and names it as its prev");
         at = next;
     }
-    assert(n64c_guest_pointer(n64c_gp_word(at->next)) == head && "the last voice closes the ring");
-    assert(n64c_guest_pointer(n64c_gp_word(head->prev)) == at && "the head's prev names the last voice");
+    assert(guest_pointer(n64c_gp_word(at->next)) == head && "the last voice closes the ring");
+    assert(guest_pointer(n64c_gp_word(head->prev)) == at && "the head's prev names the last voice");
     puts("audio_pool_link64 ok");
     return 0;
 }

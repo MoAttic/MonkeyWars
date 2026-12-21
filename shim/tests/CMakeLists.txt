@@ -311,7 +311,7 @@ if(N64C_M32 AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_executable(n64c_test_profile_picker test_profile_picker.c
         ../../code/game/src/UI/SMOS/CONTROLLER/math_controller_events.c)
     target_compile_definitions(n64c_test_profile_picker PRIVATE VERSION_US_REV1)
-    # The screen registry (ui/n64c_screens.h) names the pages whose pickers the d-pad steers through the stick.
+    # The screen registry (ui/screens.h) names the pages whose pickers the d-pad steers through the stick.
     target_include_directories(n64c_test_profile_picker PRIVATE "${PROJECT_SOURCE_DIR}/code")
     target_compile_options(n64c_test_profile_picker PRIVATE -m32 -Wall -Wextra -Werror
         -Wno-misleading-indentation -ffunction-sections -fdata-sections
@@ -605,11 +605,11 @@ set_tests_properties(n64c_keyboard PROPERTIES LABELS unit TIMEOUT 10)
 
 # Fake SDL at the device boundary: exercise production mapping and SI without a window.
 if(TARGET SDL3::SDL3-static)
-    add_executable(n64c_test_input_sdl test_input_sdl.c ../input/n64c_keyboard.c "${PROJECT_SOURCE_DIR}/code/ui/n64c_name_entry.c" ../input/n64c_input.c ../input/n64c_input_config.c ../input/n64c_binds.c ../input/n64c_assign.c "${PROJECT_SOURCE_DIR}/code/ui/n64c_button_icons.c" "${PROJECT_SOURCE_DIR}/code/ui/n64c_steel_caps.c" "${PROJECT_SOURCE_DIR}/code/ui/n64c_steel_data.c" "${PROJECT_SOURCE_DIR}/code/ui/n64c_menu.c" "${PROJECT_SOURCE_DIR}/code/ui/n64c_prompt_marks.c" "${PROJECT_SOURCE_DIR}/code/ui/n64c_prompt_marks_table.c" ../input/n64c_cont.c ../input/n64c_cpak.c ../input/n64c_pfs.c ../debug/n64c_debug_switches.c ../input/n64c_input_rig.c)
+    add_executable(n64c_test_input_sdl test_input_sdl.c ../input/n64c_keyboard.c "${PROJECT_SOURCE_DIR}/code/ui/name_entry.c" ../input/n64c_input.c ../input/n64c_input_config.c ../input/n64c_binds.c ../input/n64c_assign.c "${PROJECT_SOURCE_DIR}/code/ui/button_icons.c" "${PROJECT_SOURCE_DIR}/code/ui/steel_caps.c" "${PROJECT_SOURCE_DIR}/code/ui/steel_data.c" "${PROJECT_SOURCE_DIR}/code/ui/menu.c" "${PROJECT_SOURCE_DIR}/code/ui/prompt_marks.c" "${PROJECT_SOURCE_DIR}/code/ui/prompt_marks_table.c" ../input/n64c_cont.c ../input/n64c_cpak.c ../input/n64c_pfs.c ../debug/n64c_debug_switches.c ../input/n64c_input_rig.c)
     target_include_directories(n64c_test_input_sdl PRIVATE .. "${PROJECT_SOURCE_DIR}/code"
         $<TARGET_PROPERTY:SDL3::SDL3-static,INTERFACE_INCLUDE_DIRECTORIES>)
     target_compile_definitions(n64c_test_input_sdl PRIVATE N64C_INPUT_SDL3 RAGE_DEBUG_SWITCHES=1)
-    target_sources(n64c_test_input_sdl PRIVATE ../input/n64c_look.c ../input/n64c_mouse.c ../input/n64c_input_native.c "${PROJECT_SOURCE_DIR}/code/ui/n64c_menu_native.c")
+    target_sources(n64c_test_input_sdl PRIVATE ../input/n64c_look.c ../input/n64c_mouse.c ../input/n64c_input_native.c "${PROJECT_SOURCE_DIR}/code/ui/menu_native.c")
     target_include_directories(n64c_test_input_sdl PRIVATE "${PROJECT_SOURCE_DIR}/code/sys/n64")
     target_compile_options(n64c_test_input_sdl PRIVATE -Wall -Wextra -Werror)
     target_link_libraries(n64c_test_input_sdl PRIVATE rw_afile Threads::Threads m)

@@ -23,7 +23,7 @@ static struct {
     _Alignas(8) Gfx commands[64];
 } arena;
 
-void *n64c_guest_pointer(unsigned int word) {
+void *guest_pointer(unsigned int word) {
     if (word < GUEST_BASE || word - GUEST_BASE >= sizeof arena)
         return 0;
     return (char *)&arena + (word - GUEST_BASE);

@@ -32,7 +32,7 @@ t_resource g_frontendResourceState;
 MemoryStreamBuffer g_stdioResourceStream;
 char s_frontendResourceOpenMode;
 
-void *n64c_guest_pointer(unsigned int word) {
+void *guest_pointer(unsigned int word) {
     if (word == 0) return 0;
     assert(word >= GUEST_BASE && word - GUEST_BASE < sizeof arena);
     return (char *)&arena + (word - GUEST_BASE);
@@ -85,14 +85,14 @@ int n64c_ui_language(int language, const char **text, int *length, int *count) {
     return 1;
 }
 
-const char *n64c_frontend_translation(int id) { (void)id; return 0; }
+const char *frontend_translation(int id) { (void)id; return 0; }
 
 int main(void) {
     static u8 name[8] = "x";
     const ArchiveTextIndexEntry *entries;
     Node_OpenResourceArchive(name);
     assert(language_block_seen);
-    entries = (const ArchiveTextIndexEntry *)n64c_guest_pointer(n64c_gp_word(g_frontendResourceState.LangTable));
+    entries = (const ArchiveTextIndexEntry *)guest_pointer(n64c_gp_word(g_frontendResourceState.LangTable));
     assert(entries[0].start == 0 && entries[0].count == 3);
     assert(entries[1].start == (int)sizeof k_text && entries[1].count == 5);
     assert(entries[2].start == 0 && entries[2].count == 0 && "a language the descriptors lack stays empty");

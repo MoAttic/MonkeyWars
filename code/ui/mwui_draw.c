@@ -22,7 +22,7 @@ static MwuiSkin drawn_skin(const MwuiBox *box, const MwuiDraw *draw)
 int mwui_draw_cell_count(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale)
 {
     int cells = 0;
-    N64cNineSlice slices[N64C_NINE_CELLS];
+    NineSlice slices[NINE_CELLS];
     for (int i = 0; boxes && i < count; i++)
         cells += mwui_box_slices(&boxes[i], theme, scale, slices);
     return cells;
@@ -40,15 +40,15 @@ static bool draw_skin(R_UIBuilder *ui, const MwuiBox *box, MwuiSkin skin, const 
     if ((int)image->width != spec->width || (int)image->height != spec->height)
         return false;
     MwuiBox as_drawn = *box;
-    N64cNineSlice cells[N64C_NINE_CELLS];
+    NineSlice cells[NINE_CELLS];
     /* The slices come from the skin the box is drawn in, so a focused button cuts like its focus skin. */
     const MwuiNode node = {.kind = box->node->kind, .skin = skin};
     as_drawn.node = &node;
     mwui_box_slices(&as_drawn, theme, scale, cells);
     const R_UIPaint paint = {.rgba = {1, 1, 1, 1}, .wrap_u = R_WRAP_CLAMP, .wrap_v = R_WRAP_CLAMP,
                              .filter = R_FILTER_NEAREST, .alpha_mode = R_ALPHA_BLEND};
-    for (int c = 0; c < N64C_NINE_CELLS; c++) {
-        if (n64c_rect_empty(cells[c].dst))
+    for (int c = 0; c < NINE_CELLS; c++) {
+        if (rect_empty(cells[c].dst))
             continue;
         const R_UIRect dst = {(float)cells[c].dst.x0, (float)cells[c].dst.y0,
                               (float)(cells[c].dst.x1 - cells[c].dst.x0), (float)(cells[c].dst.y1 - cells[c].dst.y0)};

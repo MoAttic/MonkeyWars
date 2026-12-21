@@ -38,7 +38,7 @@ extern s8 g_profileSlotIndices[];
 
 extern s32 Achieve_CountEarnedAchievements(s32);
 
-extern int n64c_enable_all_cheats(void);
+extern int mwui_enable_all_cheats(void);
 
 extern void Widget_SetWidgetFlag100(MenuWidget *record, int enable);
 
@@ -134,7 +134,7 @@ void Menu_RefreshExtraOptionLocks(void) {
 #endif
         total = 40;
     }
-    if (n64c_enable_all_cheats()) {
+    if (mwui_enable_all_cheats()) {
         total = 40;
     }
 #if __SIZEOF_POINTER__ > 4

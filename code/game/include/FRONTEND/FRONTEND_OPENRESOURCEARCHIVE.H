@@ -13,9 +13,9 @@ extern void Node_SetDisplayClipBounds(s32 width, s32 height);
 extern void Node_SetRecordValueQuad(struct WidgetRecordValueQuadView *record, s32 first, s32 second, s32 third, s32 fourth);
 struct Tree;
 extern void Node_WrapNodeInParent(struct Tree *node, struct Tree *added);
-extern int n64c_enhanced_menus(void);
+extern int mwui_enhanced_menus(void);
 #define NODE_WRAP_PREPARE(node, added) \
-    if ((((WidgetLayout *)(node))->flags & 0x100) && n64c_enhanced_menus()) { \
+    if ((((WidgetLayout *)(node))->flags & 0x100) && mwui_enhanced_menus()) { \
         ((WidgetLayout *)(added))->alpha = 255; \
     }
 #endif

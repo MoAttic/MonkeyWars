@@ -1,16 +1,16 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Real adapter + SI boundary, fake SDL devices. No display or timing dependency. */
 #define _POSIX_C_SOURCE 200809L
-#include "ui/n64c_cursor.h"
+#include "ui/cursor.h"
 #include "../input/n64c_input.h"
 #include "../input/n64c_input_edition.h"
-#include "ui/n64c_menu.h"
-#include "ui/n64c_menu_pointer.h"
-#include "ui/n64c_name_entry.h"
+#include "ui/menu.h"
+#include "ui/menu_pointer.h"
+#include "ui/name_entry.h"
 #include "../input/n64c_look_host.h"
 #include "native_controls.h"
 #include "../input/n64c_pfs.h"
-#include "ui/n64c_prompt.h"
+#include "ui/prompt.h"
 #include "../input/n64c_si.h"
 #include "../core/n64c_internal.h"
 #include "../debug/n64c_tas.h"
@@ -26,7 +26,7 @@ static int failures, checks;
 #if __SIZEOF_POINTER__ > 4
 /* This test links the pak code without the guest memory: no host object lies in guest RAM, so a handle names its queue by index. */
 int n64c_host_to_guest(const void *host, unsigned int bytes, unsigned int *guest) { (void)host; (void)bytes; (void)guest; return 0; }
-void *n64c_guest_pointer(unsigned int word) { (void)word; return NULL; }
+void *guest_pointer(unsigned int word) { (void)word; return NULL; }
 #endif
 #define CHECK(x) do { ++checks; if (!(x)) { \
     printf("FAIL %s:%d: %s\n", __func__, __LINE__, #x); ++failures; } } while (0)
@@ -250,7 +250,7 @@ static SDL_Cursor color_cursor = {1}, default_cursor;
 static SDL_Cursor *current_cursor = &default_cursor;
 static SDL_Surface cursor_surface;
 static int cursor_creates, cursor_sets, cursor_destroys, surface_destroys, hotspot_x, hotspot_y;
-static unsigned char cursor_pixels[N64C_CURSOR_MAX_SCALE * N64C_CURSOR_MAX_SCALE * N64C_CURSOR_COLS * N64C_CURSOR_ROWS * 4];
+static unsigned char cursor_pixels[CURSOR_MAX_SCALE * CURSOR_MAX_SCALE * CURSOR_COLS * CURSOR_ROWS * 4];
 static int cursor_w, cursor_h;
 #define CURSOR_PX(x, y, c) cursor_pixels[((y) * cursor_w + (x)) * 4 + (c)]
 static bool cursor_unavailable;
@@ -264,8 +264,8 @@ SDL_Surface *SDL_CreateSurfaceFrom(int w, int h, SDL_PixelFormat format, void *p
 SDL_Cursor *SDL_CreateColorCursor(SDL_Surface *surface, int x, int y)
 {
     if (cursor_unavailable) return NULL;
-    if (surface->w <= 0 || surface->h <= 0 || surface->w > N64C_CURSOR_COLS * N64C_CURSOR_MAX_SCALE ||
-        surface->h > N64C_CURSOR_ROWS * N64C_CURSOR_MAX_SCALE || surface->pitch != surface->w * 4 ||
+    if (surface->w <= 0 || surface->h <= 0 || surface->w > CURSOR_COLS * CURSOR_MAX_SCALE ||
+        surface->h > CURSOR_ROWS * CURSOR_MAX_SCALE || surface->pitch != surface->w * 4 ||
         surface->format != SDL_PIXELFORMAT_RGBA32)
         return NULL;
     cursor_w = surface->w;
@@ -513,7 +513,7 @@ static void fresh(void)
     relative_scale_sets = 0;
     relative_warp_hint[0] = 0;
     relative_warp_sets = 0;
-    n64c_menu_context(0, -1);
+    menu_context(0, -1);
     n64c_input_host_unbind();
     memset(&controls_host, 0, sizeof controls_host);
     CHECK(n64c_input_host_bind(&controls_host, host_load, host_request));
@@ -621,7 +621,7 @@ static void console_open_blocks_polled_keys(void)
         fresh();
         CHECK(n64c_input_start(window, 0));
         if (menu) {
-            n64c_menu_context(N64C_MENU_PAUSE, 3);
+            menu_context(MENU_PAUSE, 3);
             check_neutral(sample());
         }
         /* The key that acts with the console shut: Return in the game, Escape (back) in the menu. */
@@ -989,10 +989,10 @@ static void relative_mouse_recovery(void)
         CHECK(bind.kind == N64C_BIND_MOUSE_LOOK && bind.dir == (i % 2 ? 1 : -1) && bind.code == (i < 2));
     }
 
-    n64c_menu_context(N64C_MENU_MAIN, 3);
+    menu_context(MENU_MAIN, 3);
     n64c_input_update();
     CHECK(!relative_on);
-    n64c_menu_context(0, -1);
+    menu_context(0, -1);
     relative_allow = false;
     const int failed = relative_calls;
     n64c_input_update();
@@ -1040,11 +1040,11 @@ static void relative_mouse_recovery(void)
     check_neutral(sample());
 
     /* A menu click whose mouse-up is dropped across the menu-to-match transition must also clear once released. */
-    n64c_menu_context(N64C_MENU_MAIN, 3);
+    menu_context(MENU_MAIN, 3);
     mouse_mask = SDL_BUTTON_LMASK;
     n64c_input_event(&click);
     check_neutral(sample());
-    n64c_menu_context(0, -1);
+    menu_context(0, -1);
     check_neutral(sample());
     mouse_mask = 0;
     check_neutral(sample());
@@ -1073,7 +1073,7 @@ static void first_run_mouse_fire(void)
     controls_host.archive.device_override[0] |= 1u << N64C_DEV_MOUSE;
     n64c_look_scheme(0, 2);
     CHECK(n64c_input_start(window, 0));
-    n64c_menu_context(0, -1);
+    menu_context(0, -1);
     SDL_Event click = {.button = {.type = SDL_EVENT_MOUSE_BUTTON_DOWN, .button = SDL_BUTTON_LEFT}};
     mouse_mask = SDL_BUTTON_LMASK;
     n64c_input_event(&click);
@@ -1091,7 +1091,7 @@ static void first_run_key_fire(void)
     n64c_binds_defaults(&controls_host.archive);
     n64c_look_scheme(0, 2);
     CHECK(n64c_input_start(window, 0));
-    n64c_menu_context(0, -1);
+    menu_context(0, -1);
     keyboard[SDL_SCANCODE_LCTRL] = true;
     CHECK((sample().button & N64C_PAD_Z) != 0);
     keyboard[SDL_SCANCODE_LCTRL] = false;
@@ -1107,7 +1107,7 @@ static void first_run_pad_fire(void)
     CHECK(n64c_input_start(window, 0));
     devices[0].connected = true;
     event(SDL_EVENT_GAMEPAD_ADDED, devices[0].id);
-    n64c_menu_context(0, -1);
+    menu_context(0, -1);
     n64c_look_scheme(0, 2); /* the Modern scheme, whose fire key is Left Ctrl */
     n64c_look_scheme(1, 2);
     n64c_input_update(); /* the newly connected axes report neutral first */
@@ -1131,7 +1131,7 @@ static void first_run_pad_fire(void)
     CHECK(n64c_input_start(window, 0));
     devices[0].connected = true;
     event(SDL_EVENT_GAMEPAD_ADDED, devices[0].id);
-    n64c_menu_context(0, -1);
+    menu_context(0, -1);
     n64c_look_scheme(0, 2);
     n64c_input_update();
     CHECK(present_bits() == 0x1);
@@ -1576,7 +1576,7 @@ static void menu_game_contexts(void)
     keyboard[SDL_SCANCODE_F6] = true;
     CHECK(sample().stick_x == -80);
     CHECK(n64c_input_assign_plug(N64C_ASSIGN_KBM, 0, NULL, 0));
-    n64c_menu_context(N64C_MENU_PAUSE, 3);
+    menu_context(MENU_PAUSE, 3);
     check_neutral(read_channel()); /* Context changed before the next SDL sample. */
     check_neutral(sample());
     keyboard[SDL_SCANCODE_F6] = false;
@@ -1632,7 +1632,7 @@ static void menu_game_contexts(void)
     mouse_mask = SDL_BUTTON_MMASK;
     const OSContPad menu = sample();
     CHECK(menu.button == (N64C_PAD_UP | N64C_PAD_A) && !menu.stick_x && !menu.stick_y);
-    n64c_menu_context(0, -1);
+    menu_context(0, -1);
     check_neutral(read_channel());
     check_neutral(sample());
     check_neutral(sample());
@@ -2002,11 +2002,11 @@ static void modern_weapon_input(void)
     CHECK(n64c_input_assign_plug(N64C_ASSIGN_KBM, 1, NULL, 0));
     CHECK(n64c_input_assign_set(N64C_ASSIGN_KBM, 1, NULL, 0));
     check_neutral(sample());
-    n64c_menu_context(N64C_MENU_MAIN, 3);
+    menu_context(MENU_MAIN, 3);
     key_event(SDL_SCANCODE_3, false);
     check_neutral(sample());
     CHECK(!n64c_weapon_input_take(0).active);
-    n64c_menu_context(0, -1);
+    menu_context(0, -1);
     check_neutral(sample());
     input = n64c_weapon_input_take(0);
     CHECK(input.active && !input.held && !input.direct);
@@ -2024,9 +2024,9 @@ static void pause_options_input_at_title_depth(void)
 {
     fresh();
     CHECK(n64c_input_start(window, 0));
-    n64c_menu_context_with_owner(N64C_MENU_PAUSE, 0, 1, 1);
+    menu_context_with_owner(MENU_PAUSE, 0, 1, 1);
     check_neutral(sample());
-    n64c_menu_context_with_owner(N64C_MENU_MAIN, 1, 22, 1);
+    menu_context_with_owner(MENU_MAIN, 1, 22, 1);
     check_neutral(sample());
     keyboard[SDL_SCANCODE_DOWN] = true;
     key_event(SDL_SCANCODE_DOWN, false);
@@ -2036,7 +2036,7 @@ static void pause_options_input_at_title_depth(void)
     keyboard[SDL_SCANCODE_RETURN] = true;
     key_event(SDL_SCANCODE_RETURN, false);
     CHECK(sample().button == N64C_PAD_A);
-    CHECK(!n64c_menu_title_take());
+    CHECK(!menu_title_take());
     n64c_input_stop();
 }
 
@@ -2119,21 +2119,21 @@ static void no_f10_or_back_overlay(void)
     CHECK(sample().button == N64C_PAD_A);
     keyboard[SDL_SCANCODE_X] = false;
     /* Neither F1 nor L+R opens a host options overlay in Main or Pause menus. */
-    const unsigned menus[] = {N64C_MENU_MAIN, N64C_MENU_PAUSE};
+    const unsigned menus[] = {MENU_MAIN, MENU_PAUSE};
     for (size_t i = 0; i < sizeof menus / sizeof *menus; ++i) {
-        n64c_menu_context(menus[i], 3);
+        menu_context(menus[i], 3);
         keyboard[SDL_SCANCODE_F1] = true;
         n64c_input_update();
-        CHECK(!n64c_menu_is_open());
+        CHECK(!menu_is_open());
         keyboard[SDL_SCANCODE_F1] = false;
         devices[0].buttons[SDL_GAMEPAD_BUTTON_LEFT_SHOULDER] = true;
         devices[0].buttons[SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER] = true;
         n64c_input_update();
-        CHECK(!n64c_menu_is_open());
+        CHECK(!menu_is_open());
         devices[0].buttons[SDL_GAMEPAD_BUTTON_LEFT_SHOULDER] = false;
         devices[0].buttons[SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER] = false;
     }
-    n64c_menu_context(0, -1);
+    menu_context(0, -1);
     n64c_input_stop();
 }
 /* The controls seam: bound before the input starts and across stop/start, load refused by the host leaves the table, a
@@ -2306,9 +2306,9 @@ static void virtual_makes(void)
     CHECK(virtual_ids[2][0] == 0x057e && virtual_ids[2][1] == 0x2009);
     CHECK(virtual_ids[3][0] == 0 && virtual_ids[3][1] == 0);
     /* Each named make maps via its SDL gamepad type and USB ids. */
-    CHECK(n64c_input_family_detect(N64C_GPAD_TYPE_XBOX360, virtual_ids[0][0], virtual_ids[0][1], 0) == N64C_INPUT_FAMILY_XBOX);
-    CHECK(n64c_input_family_detect(N64C_GPAD_TYPE_PS5, virtual_ids[1][0], virtual_ids[1][1], 0) == N64C_INPUT_FAMILY_PS4);
-    CHECK(n64c_input_family_detect(N64C_GPAD_TYPE_NINTENDO_SWITCH_PRO, virtual_ids[2][0], virtual_ids[2][1], 0) == N64C_INPUT_FAMILY_SWITCH);
+    CHECK(input_family_detect(GPAD_TYPE_XBOX360, virtual_ids[0][0], virtual_ids[0][1], 0) == INPUT_FAMILY_XBOX);
+    CHECK(input_family_detect(GPAD_TYPE_PS5, virtual_ids[1][0], virtual_ids[1][1], 0) == INPUT_FAMILY_PS4);
+    CHECK(input_family_detect(GPAD_TYPE_NINTENDO_SWITCH_PRO, virtual_ids[2][0], virtual_ids[2][1], 0) == INPUT_FAMILY_SWITCH);
     n64c_input_stop();
     unsetenv("N64C_VPAD_SCRIPT");
     remove(path);
@@ -3017,18 +3017,18 @@ static void guest_route(void *context, int event, int pressed)
 
 static void guest_pointer_step(void)
 {
-    N64cMenuPointer pointer;
-    CHECK(n64c_menu_pointer_take(&pointer));
+    MenuPointer pointer;
+    CHECK(menu_pointer_take(&pointer));
     /* Two rows share a narrow column in the guest picture. */
     const int line = (int)(pointer.y * 4) - 1;
-    int row = n64c_menu_pointer_inside(pointer) && line >= 0 && line < 2 ? line : -1;
+    int row = menu_pointer_inside(pointer) && line >= 0 && line < 2 ? line : -1;
     if (pointer.x < 0.25f || pointer.x >= 0.75f) row = -1;
-    n64c_menu_pointer_dispatch(pointer.action, row, guest_row, row == 1, guest_focus, guest_route, NULL);
+    menu_pointer_dispatch(pointer.action, row, guest_row, row == 1, guest_focus, guest_route, NULL);
 }
 
 static void guest_menu_pointer(void)
 {
-    const struct { int width, height; N64cMenuRect rect; } views[] = {
+    const struct { int width, height; MenuRect rect; } views[] = {
         {640, 480, {0, 0, 1280, 960}},
         {1600, 900, {200, 0, 1200, 900}},
     };
@@ -3038,8 +3038,8 @@ static void guest_menu_pointer(void)
         window_width = views[i].width;
         window_height = views[i].height;
         const int dpi = i == 0 ? 2 : 1;
-        n64c_menu_pointer_view(N64C_POINTER_GAME, views[i].rect, window_width * dpi, window_height * dpi, N64C_RASTER_PICTURE);
-        n64c_menu_context(N64C_MENU_PAUSE, 3);
+        menu_pointer_view(POINTER_GAME, views[i].rect, window_width * dpi, window_height * dpi, RASTER_PICTURE);
+        menu_context(MENU_PAUSE, 3);
         n64c_input_update();
         CHECK(!relative_on && !cursor_visible);
         guest_row = guest_focus_changes = guest_presses = guest_releases = guest_event = 0;
@@ -3051,38 +3051,38 @@ static void guest_menu_pointer(void)
         pointer_motion(0, y); guest_pointer_step();
         CHECK(guest_row == 1 && guest_focus_changes == 1);
         pointer_click(SDL_BUTTON_LEFT, x, window_height * 0.375f); guest_pointer_step();
-        CHECK(guest_row == 0 && guest_focus_changes == 2 && guest_event == N64C_MENU_CONFIRM &&
+        CHECK(guest_row == 0 && guest_focus_changes == 2 && guest_event == MENU_CONFIRM &&
               guest_presses == 1 && guest_releases == 1);
         pointer_click(SDL_BUTTON_LEFT, -1, y); /* outside the menu: nothing happens */
-        N64cMenuPointer outside_click;
-        CHECK(!n64c_menu_pointer_take(&outside_click));
+        MenuPointer outside_click;
+        CHECK(!menu_pointer_take(&outside_click));
         CHECK(guest_row == 0 && guest_presses == 1 && guest_releases == 1 && guest_focus_changes == 2);
         pointer_wheel(x, y, -1, SDL_MOUSEWHEEL_FLIPPED); guest_pointer_step();
-        CHECK(guest_row == 1 && guest_event == N64C_MENU_RIGHT && guest_presses == 2 && guest_releases == 2);
+        CHECK(guest_row == 1 && guest_event == MENU_RIGHT && guest_presses == 2 && guest_releases == 2);
         pointer_wheel(x, window_height * 0.375f, -1, SDL_MOUSEWHEEL_NORMAL); guest_pointer_step();
-        CHECK(guest_event == N64C_MENU_DOWN && guest_presses == 3 && guest_releases == 3);
+        CHECK(guest_event == MENU_DOWN && guest_presses == 3 && guest_releases == 3);
         pointer_click(SDL_BUTTON_RIGHT, x, 1); guest_pointer_step();
-        CHECK(guest_event == N64C_MENU_BACK && guest_presses == 4 && guest_releases == 4 && guest_focus_changes == 3);
+        CHECK(guest_event == MENU_BACK && guest_presses == 4 && guest_releases == 4 && guest_focus_changes == 3);
         pointer_wheel(x, y, 3, SDL_MOUSEWHEEL_NORMAL);
         for (int step = 0; step < 3; ++step) guest_pointer_step();
-        CHECK(guest_event == N64C_MENU_RIGHT && guest_presses == 7 && guest_releases == 7);
+        CHECK(guest_event == MENU_RIGHT && guest_presses == 7 && guest_releases == 7);
         key_event(SDL_SCANCODE_DOWN, false); CHECK(!cursor_visible); /* a key press hides the cursor like a pad press */
         CHECK(sample().button == N64C_PAD_DOWN);
         check_neutral(sample());
         pointer_click(SDL_BUTTON_LEFT, x, window_height * 0.375f); CHECK(!cursor_visible);
-        N64cMenuPointer key_hidden_click;
-        CHECK(!n64c_menu_pointer_take(&key_hidden_click)); /* a click after a key press activates nothing */
+        MenuPointer key_hidden_click;
+        CHECK(!menu_pointer_take(&key_hidden_click)); /* a click after a key press activates nothing */
         const SDL_Event still = {.motion = {.type = SDL_EVENT_MOUSE_MOTION, .x = x, .y = window_height * 0.375f}};
         n64c_input_event(&still); CHECK(!cursor_visible); /* a motion event that does not move is no motion */
         pointer_click(SDL_BUTTON_LEFT, x, window_height * 0.375f); CHECK(!cursor_visible);
-        CHECK(!n64c_menu_pointer_take(&key_hidden_click));
+        CHECK(!menu_pointer_take(&key_hidden_click));
         pointer_motion(x, y); CHECK(cursor_visible);
         guest_pointer_step();
         pointer_click(SDL_BUTTON_LEFT, x, window_height * 0.375f); CHECK(cursor_visible);
         pointer_motion(x, y); CHECK(cursor_visible);
         pad_button_event(SDL_GAMEPAD_BUTTON_DPAD_DOWN); CHECK(!cursor_visible); /* pad input hides the cursor */
         guest_pointer_step();
-        CHECK(guest_event == N64C_MENU_CONFIRM && guest_presses == 8);
+        CHECK(guest_event == MENU_CONFIRM && guest_presses == 8);
         devices[0].connected = true;
         event(SDL_EVENT_GAMEPAD_ADDED, devices[0].id);
         const SDL_Event axis_noise = {.gaxis = {.type = SDL_EVENT_GAMEPAD_AXIS_MOTION, .which = devices[0].id, .value = 20000}};
@@ -3112,8 +3112,8 @@ static void guest_menu_pointer(void)
         CHECK(!cursor_visible);
         pointer_button(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT, x, y);
         pointer_button(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT, x, y);
-        N64cMenuPointer hidden_click;
-        CHECK(!n64c_menu_pointer_take(&hidden_click)); /* a click while hidden activates nothing */
+        MenuPointer hidden_click;
+        CHECK(!menu_pointer_take(&hidden_click)); /* a click while hidden activates nothing */
         pointer_motion(x, y); CHECK(cursor_visible);
         guest_pointer_step();
         guest_presses = 8;
@@ -3122,8 +3122,8 @@ static void guest_menu_pointer(void)
         pointer_button(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT, x, y);
         guest_pointer_step();
         CHECK(guest_event == N64C_MENU_LEFT && guest_presses == 9 && guest_releases == 9);
-        N64cMenuPointer pointer;
-        CHECK(!n64c_menu_pointer_take(&pointer));
+        MenuPointer pointer;
+        CHECK(!menu_pointer_take(&pointer));
         const struct { int scheme; SDL_Scancode key; } taps[] = {
             {0, SDL_SCANCODE_RETURN}, {2, SDL_SCANCODE_SPACE},
         };
@@ -3140,7 +3140,7 @@ static void guest_menu_pointer(void)
             CHECK(poll_port(0).button == N64C_PAD_A);
             n64c_cont_consume_buttons(0, N64C_PAD_A);
             CHECK(read_channel().button == 0);
-            CHECK(!cursor_visible && !n64c_menu_pointer_take(&pointer)); /* the key hid the cursor and dropped its hover */
+            CHECK(!cursor_visible && !menu_pointer_take(&pointer)); /* the key hid the cursor and dropped its hover */
         }
         pointer_motion(x, y);
         clock_ns += SDL_MS_TO_NS(60000);
@@ -3154,7 +3154,7 @@ static void guest_menu_pointer(void)
         CHECK(!cursor_visible && !relative_on); /* a focus change hides it until the mouse moves */
         pointer_motion(x, y);
         CHECK(cursor_visible && !relative_on);
-        n64c_menu_context(0, -1);
+        menu_context(0, -1);
         n64c_input_update();
         CHECK(!cursor_visible && relative_on);
         n64c_input_stop();
@@ -3181,7 +3181,7 @@ static void menu_axis_state_per_pad(void)
     devices[0].connected = devices[1].connected = true;
     devices[1].id = devices[0].id + 64;
     CHECK(n64c_input_start(window, 0));
-    n64c_menu_context(N64C_MENU_PAUSE, 3);
+    menu_context(MENU_PAUSE, 3);
     n64c_input_update();
     float x = window_width / 2.0f, y = window_height * 0.625f;
     pointer_motion(x, y);
@@ -3202,7 +3202,7 @@ static void menu_axis_unknown_pad(void)
 {
     fresh();
     CHECK(n64c_input_start(window, 0));
-    n64c_menu_context(N64C_MENU_PAUSE, 3);
+    menu_context(MENU_PAUSE, 3);
     n64c_input_update();
     pointer_motion(window_width / 2.0f, window_height * 0.625f);
     SDL_Event axis = {.gaxis = {.type = SDL_EVENT_GAMEPAD_AXIS_MOTION, .which = 999, .axis = SDL_GAMEPAD_AXIS_RIGHTX}};
@@ -3216,24 +3216,24 @@ static void guest_menu_single_activation(void)
     fresh();
     CHECK(n64c_input_start(window, 0));
     const int old_page = 0, new_page = 1;
-    n64c_menu_context(N64C_MENU_MAIN, 3);
-    n64c_menu_pointer_target(3, &old_page, 0);
-    n64c_menu_pointer_motion();
-    n64c_menu_pointer_view(N64C_POINTER_GAME, (N64cMenuRect){0, 0, 1600, 900}, 1600, 900, N64C_RASTER_PICTURE);
+    menu_context(MENU_MAIN, 3);
+    menu_pointer_target(3, &old_page, 0);
+    menu_pointer_motion();
+    menu_pointer_view(POINTER_GAME, (MenuRect){0, 0, 1600, 900}, 1600, 900, RASTER_PICTURE);
     guest_row = guest_presses = guest_releases = 0;
     const float x = 800, y = 337.5f;
-    N64cMenuPointer pointer;
+    MenuPointer pointer;
     pointer_button(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT, x, y);
     pointer_motion(x + 3, y + 2);
     pointer_motion(x - 3, y - 2);
     pointer_button(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT, x + 2, y);
-    CHECK(n64c_menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_CONFIRM);
-    n64c_menu_pointer_dispatch(pointer.action, 0, 0, 0, guest_focus, guest_route, NULL);
-    CHECK(guest_presses == 1 && guest_releases == 1 && guest_event == N64C_MENU_CONFIRM);
-    CHECK(!n64c_menu_pointer_take(&pointer));
+    CHECK(menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_CONFIRM);
+    menu_pointer_dispatch(pointer.action, 0, 0, 0, guest_focus, guest_route, NULL);
+    CHECK(guest_presses == 1 && guest_releases == 1 && guest_event == MENU_CONFIRM);
+    CHECK(!menu_pointer_take(&pointer));
     clock_ns += SDL_MS_TO_NS(5);
     stream_click(x, y, 79);
-    CHECK(!n64c_menu_pointer_take(&pointer));
+    CHECK(!menu_pointer_take(&pointer));
 
     /* A fast double click of one mouse is two confirms. Only a click mirrored from another device is dropped. */
     clock_ns += SDL_MS_TO_NS(200);
@@ -3243,26 +3243,26 @@ static void guest_menu_single_activation(void)
     stream_click(x, y, 79);
     guest_pointer_step();
     CHECK(guest_presses == 3 && guest_releases == 3);
-    CHECK(!n64c_menu_pointer_take(&pointer));
+    CHECK(!menu_pointer_take(&pointer));
 
-    n64c_menu_pointer_target(3, &old_page, 1);
+    menu_pointer_target(3, &old_page, 1);
     pointer_click(SDL_BUTTON_LEFT, x, y);
     pointer_click(SDL_BUTTON_RIGHT, x, y);
     key_event(SDL_SCANCODE_BACKSPACE, false);
-    CHECK(!n64c_menu_pointer_take(&pointer));
+    CHECK(!menu_pointer_take(&pointer));
     pointer_button(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT, x, y);
-    n64c_menu_context(N64C_MENU_MAIN, 4);
-    n64c_menu_pointer_target(4, &new_page, 0);
+    menu_context(MENU_MAIN, 4);
+    menu_pointer_target(4, &new_page, 0);
     pointer_button(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT, x, y);
-    CHECK(!n64c_menu_pointer_take(&pointer));
+    CHECK(!menu_pointer_take(&pointer));
     pointer_click(SDL_BUTTON_LEFT, x, y);
-    CHECK(!n64c_menu_pointer_take(&pointer)); /* the key press disarmed clicks until the mouse moves */
+    CHECK(!menu_pointer_take(&pointer)); /* the key press disarmed clicks until the mouse moves */
     pointer_motion(x, y);
     guest_pointer_step();
     pointer_click(SDL_BUTTON_LEFT, x, y);
     guest_pointer_step();
-    CHECK(guest_event == N64C_MENU_CONFIRM && guest_presses == 4 && guest_releases == 4);
-    n64c_menu_context(0, -1);
+    CHECK(guest_event == MENU_CONFIRM && guest_presses == 4 && guest_releases == 4);
+    menu_context(0, -1);
     n64c_input_stop();
 }
 
@@ -3277,21 +3277,21 @@ static void wide_menu_hover(void)
         window_height = windows[i][1];
         const float menu_width = window_height * (4.0f / 3.0f);
         const float left = (window_width - menu_width) / 2;
-        n64c_menu_pointer_view(N64C_POINTER_GAME, (N64cMenuRect){left, 0, menu_width, window_height},
-                               window_width, window_height, N64C_RASTER_PICTURE);
-        n64c_menu_context(N64C_MENU_MAIN, 2);
-        n64c_menu_pointer_target(2, windows, 0);
+        menu_pointer_view(POINTER_GAME, (MenuRect){left, 0, menu_width, window_height},
+                               window_width, window_height, RASTER_PICTURE);
+        menu_context(MENU_MAIN, 2);
+        menu_pointer_target(2, windows, 0);
         guest_row = -1;
         guest_focus_changes = guest_presses = guest_releases = 0;
         for (int row = 0; row < rows; ++row) {
             pointer_motion(left + menu_width * 0.45f,
                            (first_y + (row + 0.5f) * row_height + 0.25f) * window_height / 222.0f);
-            N64cMenuPointer pointer;
-            CHECK(n64c_menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_HOVER);
+            MenuPointer pointer;
+            CHECK(menu_pointer_take(&pointer) && pointer.action == POINTER_HOVER);
             const int native_x = (int)(pointer.x * 284), native_y = (int)(pointer.y * 222);
             CHECK(native_x == 127 && native_y == first_y + row * row_height + row_height / 2);
             const int hit = (native_y - first_y) / row_height;
-            n64c_menu_pointer_dispatch(pointer.action, hit, guest_row, 0, guest_focus, guest_route, NULL);
+            menu_pointer_dispatch(pointer.action, hit, guest_row, 0, guest_focus, guest_route, NULL);
             CHECK(guest_row == row && guest_focus_changes == row + 1 && !guest_presses && !guest_releases);
         }
     }
@@ -3304,20 +3304,20 @@ static void menu_arrangement_gestures(void)
 {
     const struct {
         int owner;
-        N64cMenuRect box;
-        enum N64cPointerAxis axis;
+        MenuRect box;
+        enum PointerAxis axis;
         int wheel, drag;
     } arrangements[] = {
-        {3, {46, 90, 195, 12}, N64C_POINTER_LIST, N64C_MENU_UP, N64C_MENU_DOWN},
-        {20002, {48, 105, 189, 12}, N64C_POINTER_HORIZONTAL, N64C_MENU_RIGHT, N64C_MENU_RIGHT},
-        {21, {93, 58, 180, 12}, N64C_POINTER_HORIZONTAL, N64C_MENU_RIGHT, N64C_MENU_RIGHT},
-        {26, {92, 116, 100, 12}, N64C_POINTER_VERTICAL, N64C_MENU_UP, N64C_MENU_DOWN},
-        {7, {160, 78, 27, 30}, N64C_POINTER_VERTICAL, N64C_MENU_UP, N64C_MENU_DOWN},
-        {20, {164, 23, 21, 31}, N64C_POINTER_VERTICAL, N64C_MENU_UP, N64C_MENU_DOWN},
-        {22, {108, 91, 165, 12}, N64C_POINTER_LIST, N64C_MENU_UP, N64C_MENU_DOWN},
-        {23, {100, 43, 78, 88}, N64C_POINTER_HORIZONTAL, N64C_MENU_RIGHT, N64C_MENU_RIGHT},
+        {3, {46, 90, 195, 12}, POINTER_LIST, MENU_UP, MENU_DOWN},
+        {20002, {48, 105, 189, 12}, N64C_POINTER_HORIZONTAL, MENU_RIGHT, MENU_RIGHT},
+        {21, {93, 58, 180, 12}, N64C_POINTER_HORIZONTAL, MENU_RIGHT, MENU_RIGHT},
+        {26, {92, 116, 100, 12}, POINTER_VERTICAL, MENU_UP, MENU_DOWN},
+        {7, {160, 78, 27, 30}, POINTER_VERTICAL, MENU_UP, MENU_DOWN},
+        {20, {164, 23, 21, 31}, POINTER_VERTICAL, MENU_UP, MENU_DOWN},
+        {22, {108, 91, 165, 12}, POINTER_LIST, MENU_UP, MENU_DOWN},
+        {23, {100, 43, 78, 88}, N64C_POINTER_HORIZONTAL, MENU_RIGHT, MENU_RIGHT},
     };
-    const N64cMenuRect guest = {0, 0, 284, 222};
+    const MenuRect guest = {0, 0, 284, 222};
     const struct { int width, height, dpi; } display[] = {{1280, 720, 1}, {960, 720, 2}};
     fresh();
     CHECK(n64c_input_start(window, 0));
@@ -3327,41 +3327,41 @@ static void menu_arrangement_gestures(void)
         const int dpi = display[view].dpi;
         const float picture_width = window_height * (4.0f / 3.0f);
         const float left = (window_width - picture_width) * 0.5f;
-        n64c_menu_pointer_view(N64C_POINTER_GAME,
-            (N64cMenuRect){left * dpi, 0, picture_width * dpi, (float)window_height * dpi},
-            window_width * dpi, window_height * dpi, N64C_RASTER_PICTURE);
+        menu_pointer_view(POINTER_GAME,
+            (MenuRect){left * dpi, 0, picture_width * dpi, (float)window_height * dpi},
+            window_width * dpi, window_height * dpi, RASTER_PICTURE);
         for (size_t i = 0; i < sizeof arrangements / sizeof *arrangements; ++i) {
-            const N64cMenuRect box = arrangements[i].box;
-            const enum N64cPointerAxis axis = arrangements[i].axis;
+            const MenuRect box = arrangements[i].box;
+            const enum PointerAxis axis = arrangements[i].axis;
             const float x = left + (box.x + box.width / 2) * picture_width / guest.width;
             const float y = (box.y + box.height / 2) * window_height / guest.height;
-            N64cMenuPointer pointer;
+            MenuPointer pointer;
             float across;
-            n64c_menu_context(N64C_MENU_MAIN, arrangements[i].owner);
-            n64c_menu_pointer_target(arrangements[i].owner, &arrangements[i], 0);
+            menu_context(MENU_MAIN, arrangements[i].owner);
+            menu_pointer_target(arrangements[i].owner, &arrangements[i], 0);
             n64c_input_update();
 
             pointer_motion(x, y);
-            CHECK(n64c_menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_HOVER);
-            CHECK(n64c_menu_pointer_hit(pointer.x * guest.width, pointer.y * guest.height, box, guest, &across));
+            CHECK(menu_pointer_take(&pointer) && pointer.action == POINTER_HOVER);
+            CHECK(menu_pointer_hit(pointer.x * guest.width, pointer.y * guest.height, box, guest, &across));
             CHECK(across > 0.49f && across < 0.51f);
-            CHECK(n64c_menu_pointer_value_click(across) == N64C_POINTER_STEP_RIGHT);
-            const N64cMenuRect clipped = {box.x, box.y, box.width / 2, box.height};
-            CHECK(!n64c_menu_pointer_hit(box.x + box.width / 2, box.y, box, clipped, &across));
-            CHECK(!n64c_menu_pointer_hit(box.x + box.width, box.y, box, guest, &across));
-            CHECK(!n64c_menu_pointer_hit(box.x, box.y + box.height, box, guest, &across));
+            CHECK(menu_pointer_value_click(across) == POINTER_STEP_RIGHT);
+            const MenuRect clipped = {box.x, box.y, box.width / 2, box.height};
+            CHECK(!menu_pointer_hit(box.x + box.width / 2, box.y, box, clipped, &across));
+            CHECK(!menu_pointer_hit(box.x + box.width, box.y, box, guest, &across));
+            CHECK(!menu_pointer_hit(box.x, box.y + box.height, box, guest, &across));
 
             pointer_click(SDL_BUTTON_LEFT, x, y);
-            CHECK(n64c_menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_CONFIRM);
-            CHECK(n64c_menu_pointer_hit(pointer.x * guest.width, pointer.y * guest.height, box, guest, &across));
+            CHECK(menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_CONFIRM);
+            CHECK(menu_pointer_hit(pointer.x * guest.width, pointer.y * guest.height, box, guest, &across));
             guest_row = -1;
             guest_presses = guest_releases = 0;
-            n64c_menu_pointer_dispatch(pointer.action, 4, guest_row, axis, guest_focus, guest_route, NULL);
-            CHECK(guest_row == 4 && guest_event == N64C_MENU_CONFIRM && guest_presses == 1 && guest_releases == 1);
+            menu_pointer_dispatch(pointer.action, 4, guest_row, axis, guest_focus, guest_route, NULL);
+            CHECK(guest_row == 4 && guest_event == MENU_CONFIRM && guest_presses == 1 && guest_releases == 1);
             guest_focus_changes = 0;
-            n64c_menu_pointer_dispatch(N64C_POINTER_CONFIRM, -1, guest_row, N64C_POINTER_LIST,
+            menu_pointer_dispatch(N64C_POINTER_CONFIRM, -1, guest_row, POINTER_LIST,
                                        guest_focus, guest_route, NULL);
-            CHECK(guest_row == 4 && guest_focus_changes == 0 && guest_event == N64C_MENU_CONFIRM &&
+            CHECK(guest_row == 4 && guest_focus_changes == 0 && guest_event == MENU_CONFIRM &&
                   guest_presses == 2 && guest_releases == 2);
             guest_presses = guest_releases = 1;
 
@@ -3371,30 +3371,30 @@ static void menu_arrangement_gestures(void)
                     const float click_x = left + (box.x + box.width * clicks[c]) *
                         picture_width / guest.width;
                     pointer_click(SDL_BUTTON_LEFT, click_x, y);
-                    CHECK(n64c_menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_CONFIRM);
-                    CHECK(n64c_menu_pointer_hit(pointer.x * guest.width, pointer.y * guest.height,
+                    CHECK(menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_CONFIRM);
+                    CHECK(menu_pointer_hit(pointer.x * guest.width, pointer.y * guest.height,
                                                 box, guest, &across));
-                    const enum N64cPointerAction step = n64c_menu_pointer_value_click(across);
-                    CHECK(step == N64C_POINTER_STEP_RIGHT);
-                    CHECK(n64c_menu_pointer_direction(step, axis) == N64C_MENU_RIGHT);
+                    const enum PointerAction step = menu_pointer_value_click(across);
+                    CHECK(step == POINTER_STEP_RIGHT);
+                    CHECK(menu_pointer_direction(step, axis) == MENU_RIGHT);
                 }
             }
             pointer_wheel(x, y, 1, SDL_MOUSEWHEEL_NORMAL);
-            CHECK(n64c_menu_pointer_take(&pointer));
-            CHECK(n64c_menu_pointer_direction(pointer.action, axis) == arrangements[i].wheel);
+            CHECK(menu_pointer_take(&pointer));
+            CHECK(menu_pointer_direction(pointer.action, axis) == arrangements[i].wheel);
             pointer_button(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT, x, y);
             pointer_motion(x + (axis == N64C_POINTER_HORIZONTAL ? picture_width * 0.03f : 0),
                            y + (axis != N64C_POINTER_HORIZONTAL ? window_height * 0.03f : 0));
             pointer_button(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT, x, y);
-            CHECK(n64c_menu_pointer_take(&pointer));
-            CHECK(n64c_menu_pointer_direction(pointer.action, axis) == arrangements[i].drag);
-            CHECK(n64c_menu_pointer_hit(pointer.x * guest.width, pointer.y * guest.height, box, guest, &across));
-            CHECK(!n64c_menu_pointer_take(&pointer));
+            CHECK(menu_pointer_take(&pointer));
+            CHECK(menu_pointer_direction(pointer.action, axis) == arrangements[i].drag);
+            CHECK(menu_pointer_hit(pointer.x * guest.width, pointer.y * guest.height, box, guest, &across));
+            CHECK(!menu_pointer_take(&pointer));
 
             pointer_click(SDL_BUTTON_RIGHT, x, y);
-            CHECK(n64c_menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_BACK);
-            n64c_menu_pointer_dispatch(pointer.action, -1, guest_row, axis, guest_focus, guest_route, NULL);
-            CHECK(guest_event == N64C_MENU_BACK && guest_presses == 2 && guest_releases == 2);
+            CHECK(menu_pointer_take(&pointer) && pointer.action == POINTER_BACK);
+            menu_pointer_dispatch(pointer.action, -1, guest_row, axis, guest_focus, guest_route, NULL);
+            CHECK(guest_event == MENU_BACK && guest_presses == 2 && guest_releases == 2);
         }
     }
     window_width = 1600;
@@ -3408,9 +3408,9 @@ static void title_any_button(void)
     const SDL_Event mouse_up = {.button = {.type = SDL_EVENT_MOUSE_BUTTON_UP, .button = SDL_BUTTON_LEFT}};
     fresh();
     CHECK(n64c_input_start(window, 0));
-    n64c_menu_context_with_owner(N64C_MENU_MAIN, 0, 2, 2);
-    n64c_menu_boot_start();
-    CHECK(!n64c_menu_boot_take(1));
+    menu_context_with_owner(MENU_MAIN, 0, 2, 2);
+    menu_boot_start();
+    CHECK(!menu_boot_take(1));
     check_neutral(sample());
     mouse_mask = SDL_BUTTON_LMASK;
     n64c_input_event(&mouse_down);
@@ -3418,17 +3418,17 @@ static void title_any_button(void)
         check_neutral(sample());
         check_neutral(poll_port(1));
     }
-    CHECK(n64c_menu_boot_take(1) && !n64c_menu_boot_take(1));
-    CHECK(!n64c_menu_boot_take(4));
+    CHECK(menu_boot_take(1) && !menu_boot_take(1));
+    CHECK(!menu_boot_take(4));
     n64c_input_event(&mouse_down);
-    CHECK(!n64c_menu_boot_take(4));
-    n64c_menu_sequence_end();
-    n64c_menu_context_with_owner(N64C_MENU_MAIN, 1, 24, 2);
+    CHECK(!menu_boot_take(4));
+    menu_sequence_end();
+    menu_context_with_owner(MENU_MAIN, 1, 24, 2);
     n64c_input_event(&mouse_down);
-    CHECK(!n64c_menu_title_take());
+    CHECK(!menu_title_take());
     mouse_mask = 0;
     n64c_input_event(&mouse_up);
-    CHECK(!n64c_menu_title_take());
+    CHECK(!menu_title_take());
     n64c_input_stop();
 
     fresh();
@@ -3443,20 +3443,20 @@ static void title_any_button(void)
         {.gbutton = {.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN, .which = devices[0].id, .button = SDL_GAMEPAD_BUTTON_SOUTH}},
     };
     for (size_t i = 0; i < sizeof presses / sizeof *presses; ++i) {
-        n64c_menu_context_with_owner(N64C_MENU_MAIN, 1, 24, 2);
+        menu_context_with_owner(MENU_MAIN, 1, 24, 2);
         check_neutral(sample());
         CHECK(!cursor_visible && !relative_on);
         n64c_input_event(&presses[i]);
         check_neutral(sample());
-        CHECK(n64c_menu_title_take());
+        CHECK(menu_title_take());
         n64c_input_event(&presses[i]);
-        CHECK(!n64c_menu_title_take());
+        CHECK(!menu_title_take());
         check_neutral(sample());
         keyboard[SDL_SCANCODE_RETURN] = true;
         mouse_mask = SDL_BUTTON_LMASK;
         devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = true;
         devices[0].buttons[SDL_GAMEPAD_BUTTON_BACK] = true;
-        n64c_menu_context(N64C_MENU_MAIN, 2);
+        menu_context(MENU_MAIN, 2);
         check_neutral(read_channel());
         n64c_input_event(&presses[4]);
         key_event(SDL_SCANCODE_RETURN, true);
@@ -3465,8 +3465,8 @@ static void title_any_button(void)
         n64c_input_event(&mouse_up);
         const SDL_Event middle_up = {.button = {.type = SDL_EVENT_MOUSE_BUTTON_UP, .button = SDL_BUTTON_MIDDLE}};
         n64c_input_event(&middle_up);
-        N64cMenuPointer pointer;
-        CHECK(!n64c_menu_pointer_take(&pointer));
+        MenuPointer pointer;
+        CHECK(!menu_pointer_take(&pointer));
         keyboard[SDL_SCANCODE_RETURN] = false;
         devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = false;
         devices[0].buttons[SDL_GAMEPAD_BUTTON_BACK] = false;
@@ -3476,32 +3476,32 @@ static void title_any_button(void)
     }
     const int main_page = 0, submenu = 1;
     const float x = window_width * 0.5f, y = window_height * 0.5f;
-    N64cMenuPointer pointer;
-    n64c_menu_pointer_view(N64C_POINTER_GAME, (N64cMenuRect){0, 0, window_width, window_height},
-                           window_width, window_height, N64C_RASTER_PICTURE);
-    n64c_menu_pointer_target(2, &main_page, 0);
+    MenuPointer pointer;
+    menu_pointer_view(POINTER_GAME, (MenuRect){0, 0, window_width, window_height},
+                           window_width, window_height, RASTER_PICTURE);
+    menu_pointer_target(2, &main_page, 0);
     check_neutral(sample());
-    n64c_menu_pointer_motion();
+    menu_pointer_motion();
     pointer_motion(x, y);
-    CHECK(n64c_menu_pointer_take(&pointer));
+    CHECK(menu_pointer_take(&pointer));
     pointer_click(SDL_BUTTON_LEFT, x, y);
-    CHECK(n64c_menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_CONFIRM);
+    CHECK(menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_CONFIRM);
     pointer_button(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT, x, y);
-    n64c_menu_context_with_owner(N64C_MENU_MAIN, 3, 20001, 2);
-    n64c_menu_pointer_target(3, &submenu, 0);
+    menu_context_with_owner(MENU_MAIN, 3, 20001, 2);
+    menu_pointer_target(3, &submenu, 0);
     pointer_button(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT, x, y);
-    CHECK(!n64c_menu_pointer_take(&pointer));
+    CHECK(!menu_pointer_take(&pointer));
     check_neutral(sample());
     pointer_click(SDL_BUTTON_LEFT, x, y);
-    CHECK(n64c_menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_CONFIRM);
-    CHECK(!n64c_menu_pointer_take(&pointer));
+    CHECK(menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_CONFIRM);
+    CHECK(!menu_pointer_take(&pointer));
     n64c_input_stop();
 }
 
 /* Activate the menu pointer on the main game menu. */
 static void open_menu_pointer(void)
 {
-    n64c_menu_context(N64C_MENU_MAIN, 3);
+    menu_context(MENU_MAIN, 3);
 }
 
 static void cursor_lifecycle(void)
@@ -3548,23 +3548,23 @@ static void cursor_lifecycle(void)
     CHECK(!cursor_visible);
     pointer_motion(500, 400);
     CHECK(cursor_visible && current_cursor == &color_cursor);
-    N64cOptions options;
-    const N64cPresentationCaps caps = {1, 1, 60, 0};
-    n64c_options_default(&options);
+    MwuiOptions options;
+    const PresentationCaps caps = {1, 1, 60, 0};
+    options_default(&options);
     options.menu_cursor = 0;
-    n64c_menu_configure(&options, 0, &caps);
-    n64c_menu_context(N64C_MENU_MAIN, 3);
+    menu_configure(&options, 0, &caps);
+    menu_context(MENU_MAIN, 3);
     pointer_motion(500, 400);
     CHECK(cursor_visible && current_cursor == &default_cursor);
     options.menu_cursor = 1;
     options.enhanced_menus = 0;
-    n64c_menu_configure(&options, 0, &caps);
-    n64c_menu_context(N64C_MENU_MAIN, 3);
+    menu_configure(&options, 0, &caps);
+    menu_context(MENU_MAIN, 3);
     pointer_motion(500, 400);
     CHECK(cursor_visible && current_cursor == &color_cursor);
     options.enhanced_menus = 1;
-    n64c_menu_configure(&options, 0, &caps);
-    n64c_menu_context(N64C_MENU_MAIN, 3);
+    menu_configure(&options, 0, &caps);
+    menu_context(MENU_MAIN, 3);
     pointer_motion(500, 400);
     CHECK(cursor_visible && current_cursor == &color_cursor);
     n64c_input_stop();
@@ -3583,21 +3583,21 @@ static void cursor_lifecycle(void)
 
 static void cursor_scale_and_hot_spot(void)
 {
-    CHECK(n64c_cursor_scale(0) == 2 && n64c_cursor_scale(300) == 2 && n64c_cursor_scale(540) == 2);
-    CHECK(n64c_cursor_scale(720) == 2 && n64c_cursor_scale(1080) == 3 && n64c_cursor_scale(1440) == 4);
-    CHECK(n64c_cursor_scale(2160) == 6 && n64c_cursor_scale(100000) == N64C_CURSOR_MAX_SCALE);
-    for (int scale = 2; scale <= N64C_CURSOR_MAX_SCALE; ++scale) {
-        CHECK(n64c_cursor_width(scale) == 13 * scale && n64c_cursor_height(scale) == 20 * scale);
-        CHECK(n64c_cursor_hot_x(scale) == scale / 2 && n64c_cursor_hot_y(scale) == 0);
+    CHECK(cursor_scale(0) == 2 && cursor_scale(300) == 2 && cursor_scale(540) == 2);
+    CHECK(cursor_scale(720) == 2 && cursor_scale(1080) == 3 && cursor_scale(1440) == 4);
+    CHECK(cursor_scale(2160) == 6 && cursor_scale(100000) == CURSOR_MAX_SCALE);
+    for (int scale = 2; scale <= CURSOR_MAX_SCALE; ++scale) {
+        CHECK(cursor_width(scale) == 13 * scale && cursor_height(scale) == 20 * scale);
+        CHECK(cursor_hot_x(scale) == scale / 2 && cursor_hot_y(scale) == 0);
         /* The hot spot sits inside the tip texel, the top left one, on its top pixel row. */
-        CHECK(n64c_cursor_hot_x(scale) >= 0 && n64c_cursor_hot_x(scale) < scale);
+        CHECK(cursor_hot_x(scale) >= 0 && cursor_hot_x(scale) < scale);
     }
     /* The tip texel is drawn, every row is as wide as the grid and the left edge runs straight down from the tip. */
-    CHECK(n64c_cursor_art[0][0] == '#' && n64c_cursor_art[0][1] == ' ');
-    for (int row = 0; row < N64C_CURSOR_ROWS; ++row) {
-        CHECK(strlen(n64c_cursor_art[row]) == N64C_CURSOR_COLS);
+    CHECK(cursor_art[0][0] == '#' && cursor_art[0][1] == ' ');
+    for (int row = 0; row < CURSOR_ROWS; ++row) {
+        CHECK(strlen(cursor_art[row]) == CURSOR_COLS);
         if (row < 18) {
-            CHECK(n64c_cursor_art[row][0] == '#');
+            CHECK(cursor_art[row][0] == '#');
         }
     }
     fresh();
@@ -3605,7 +3605,7 @@ static void cursor_scale_and_hot_spot(void)
     CHECK(n64c_input_start(window, 0));
     CHECK(cursor_w == 26 && cursor_h == 40 && hotspot_x == 1 && hotspot_y == 0);
     const int created = cursor_creates;
-    n64c_menu_context(N64C_MENU_MAIN, 3);
+    menu_context(MENU_MAIN, 3);
     pointer_motion(500, 400);
     CHECK(current_cursor == &color_cursor && cursor_creates == created);
     window_height = 1080;
@@ -3626,7 +3626,7 @@ static void menu_back_and_pause_keys(void)
 {
     fresh();
     CHECK(n64c_input_start(window, 0));
-    n64c_menu_context(N64C_MENU_PAUSE, 3);
+    menu_context(MENU_PAUSE, 3);
     check_neutral(sample());
     keyboard[SDL_SCANCODE_ESCAPE] = true;
     CHECK(sample().button == N64C_PAD_B);
@@ -3649,7 +3649,7 @@ static void backspace_navigation(void)
     edit_bind(binds, 0, N64C_ACT_A, 0, (N64cBind){N64C_BIND_KEY, 0, SDL_SCANCODE_BACKSPACE});
     edit_bind(binds, 0, N64C_ACT_Z, 4, (N64cBind){N64C_BIND_MOUSE_BUTTON, 0, SDL_BUTTON_LEFT});
     const SDL_Event release = {.key = {.type = SDL_EVENT_KEY_UP, .scancode = SDL_SCANCODE_BACKSPACE}};
-    n64c_menu_context(0, -1);
+    menu_context(0, -1);
     key_event(SDL_SCANCODE_BACKSPACE, false);
     CHECK(sample().button == N64C_PAD_A);
     n64c_input_event(&release);
@@ -3661,16 +3661,16 @@ static void backspace_navigation(void)
     n64c_cont_consume_buttons(0, N64C_PAD_Z);
     CHECK(sample().button == 0);
 
-    n64c_menu_context(N64C_MENU_MAIN, 3);
+    menu_context(MENU_MAIN, 3);
     const int page = 0;
-    N64cMenuPointer pointer;
-    n64c_menu_pointer_target(3, &page, 0);
+    MenuPointer pointer;
+    menu_pointer_target(3, &page, 0);
     key_event(SDL_SCANCODE_BACKSPACE, true);
-    CHECK(!n64c_menu_pointer_take(&pointer));
+    CHECK(!menu_pointer_take(&pointer));
     key_event(SDL_SCANCODE_BACKSPACE, false);
     keyboard[SDL_SCANCODE_BACKSPACE] = true;
     key_event(SDL_SCANCODE_BACKSPACE, false);
-    CHECK(!n64c_menu_pointer_take(&pointer) && sample().button == N64C_PAD_B);
+    CHECK(!menu_pointer_take(&pointer) && sample().button == N64C_PAD_B);
     CHECK(n64c_input_capture_begin(N64C_DEV_KEYBOARD));
     keyboard[SDL_SCANCODE_BACKSPACE] = false;
     n64c_input_event(&release);
@@ -3678,12 +3678,12 @@ static void backspace_navigation(void)
     N64cBind captured;
     CHECK(n64c_input_capture_poll(&captured) == 1 && captured.kind == N64C_BIND_KEY &&
           captured.code == SDL_SCANCODE_BACKSPACE);
-    CHECK(!n64c_menu_pointer_take(&pointer));
+    CHECK(!menu_pointer_take(&pointer));
 
     pointer_button(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT, 800, 300);
     mouse_mask = SDL_BUTTON_LMASK;
     CHECK(sample().button == 0);
-    n64c_menu_context(0, -1);
+    menu_context(0, -1);
     CHECK(sample().button == 0); /* A press that starts in the menu stays consumed until mouse-up. */
     pointer_button(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT, 800, 300);
     pointer_button(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT, 800, 300);
@@ -3691,7 +3691,7 @@ static void backspace_navigation(void)
     mouse_mask = 0;
     n64c_cont_consume_buttons(0, N64C_PAD_Z);
 
-    n64c_menu_context(0, -1);
+    menu_context(0, -1);
     n64c_input_stop();
 }
 
@@ -3699,52 +3699,52 @@ static void shim_menu_pointer(void)
 {
     fresh();
     CHECK(n64c_input_start(window, 0));
-    N64cOptions options;
-    n64c_options_default(&options);
+    MwuiOptions options;
+    options_default(&options);
     options.display.render_scale = 50;
-    const N64cPresentationCaps caps = {0};
-    n64c_menu_configure(&options, 0, &caps);
-    n64c_menu_context(N64C_MENU_MAIN, 3);
+    const PresentationCaps caps = {0};
+    menu_configure(&options, 0, &caps);
+    menu_context(MENU_MAIN, 3);
     OSContPad pad = {0};
-    n64c_menu_filter(&pad, 1);
-    n64c_menu_filter(&pad, 0);
+    menu_filter(&pad, 1);
+    menu_filter(&pad, 0);
     char text[640];
     int line, scale;
-    CHECK(n64c_menu_text(text, sizeof text, &line, &scale) > 0 && line == 2);
+    CHECK(menu_text(text, sizeof text, &line, &scale) > 0 && line == 2);
     int lines = 1, columns = 0, longest = 0;
     for (const char *at = text; *at; ++at) {
         if (*at == '\n') { ++lines; columns = 0; }
         else if (++columns > longest) longest = columns;
     }
     const int cell_width = 16;
-    n64c_menu_pointer_view(N64C_POINTER_OPTIONS, (N64cMenuRect){200, 100, (longest + 2) * cell_width, lines * 20}, 1600, 900, N64C_RASTER_PICTURE);
-    const int scale_line = 2 + n64c_menu_position(N64C_ROW_SCALE);
+    menu_pointer_view(N64C_POINTER_OPTIONS, (MenuRect){200, 100, (longest + 2) * cell_width, lines * 20}, 1600, 900, RASTER_PICTURE);
+    const int scale_line = 2 + menu_position(N64C_ROW_SCALE);
     const float scale_y = 100 + (scale_line + 0.5f) * 20;
     pointer_motion(500, scale_y);
-    CHECK(n64c_menu_text(text, sizeof text, &line, &scale) > 0 && line == scale_line);
+    CHECK(menu_text(text, sizeof text, &line, &scale) > 0 && line == scale_line);
     const char *row = strstr(text, "RENDER SCALE");
     CHECK(row && strchr(row, '<') && strchr(row, '>'));
     const float left_x = 200 + (strchr(row, '<') - row + 3.5f) * cell_width;
     const float right_x = 200 + (strchr(row, '>') - row + 3.5f) * cell_width;
     pointer_click(SDL_BUTTON_LEFT, right_x, scale_y);
-    CHECK(n64c_menu_text(text, sizeof text, &line, &scale) > 0 && strstr(text, "0.75X"));
+    CHECK(menu_text(text, sizeof text, &line, &scale) > 0 && strstr(text, "0.75X"));
     pointer_click(SDL_BUTTON_LEFT, left_x, scale_y);
-    CHECK(n64c_menu_text(text, sizeof text, &line, &scale) > 0 && strstr(text, "0.5X"));
+    CHECK(menu_text(text, sizeof text, &line, &scale) > 0 && strstr(text, "0.5X"));
     pointer_button(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT, 500, scale_y);
     pointer_motion(541, scale_y);
     pointer_button(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT, 541, scale_y);
-    CHECK(n64c_menu_text(text, sizeof text, &line, &scale) > 0 && strstr(text, "0.75X"));
+    CHECK(menu_text(text, sizeof text, &line, &scale) > 0 && strstr(text, "0.75X"));
     pointer_wheel(500, scale_y, 1, SDL_MOUSEWHEEL_NORMAL);
-    CHECK(n64c_menu_text(text, sizeof text, &line, &scale) > 0 && strstr(text, "1X NATIVE"));
+    CHECK(menu_text(text, sizeof text, &line, &scale) > 0 && strstr(text, "1X NATIVE"));
     pointer_click(SDL_BUTTON_RIGHT, 500, scale_y);
-    CHECK(!n64c_menu_is_open());
-    n64c_menu_filter(&pad, 1);
-    n64c_menu_filter(&pad, 0);
-    CHECK(n64c_menu_text(text, sizeof text, &line, &scale) > 0);
+    CHECK(!menu_is_open());
+    menu_filter(&pad, 1);
+    menu_filter(&pad, 0);
+    CHECK(menu_text(text, sizeof text, &line, &scale) > 0);
     pointer_click(SDL_BUTTON_LEFT, 500, 150);
-    CHECK(!n64c_menu_is_open());
+    CHECK(!menu_is_open());
 
-    n64c_menu_context(0, -1);
+    menu_context(0, -1);
     n64c_input_stop();
 }
 
@@ -3820,7 +3820,7 @@ static void prompt_a_timing(int hold_updates)
     fresh();
     CHECK(n64c_input_start(window, 0));
     n64c_look_scheme(0, 2);
-    n64c_menu_context(N64C_MENU_MAIN, 3);
+    menu_context(MENU_MAIN, 3);
     check_neutral(sample());
     const SDL_Scancode confirm = SDL_SCANCODE_RETURN;
     check_neutral(read_channel());
@@ -3883,7 +3883,7 @@ static void switch_magic_ns_and_aliased_trigger(void)
     /* Top face button (X on Switch / SDL_GAMEPAD_BUTTON_NORTH) never triggers Accept on Title,
      * Main Menu, Options, or Pause; bottom face button (SDL_GAMEPAD_BUTTON_SOUTH) accepts cleanly. */
     n64c_look_scheme(0, 2);
-    n64c_menu_context_with_owner(N64C_MENU_MAIN, 1, 24, 2);
+    menu_context_with_owner(MENU_MAIN, 1, 24, 2);
     check_neutral(sample());
     const SDL_Event north_down = {.gbutton = {.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN, .which = devices[0].id, .button = SDL_GAMEPAD_BUTTON_NORTH}};
     const SDL_Event north_up = {.gbutton = {.type = SDL_EVENT_GAMEPAD_BUTTON_UP, .which = devices[0].id, .button = SDL_GAMEPAD_BUTTON_NORTH}};
@@ -3891,13 +3891,13 @@ static void switch_magic_ns_and_aliased_trigger(void)
     const SDL_Event south_up = {.gbutton = {.type = SDL_EVENT_GAMEPAD_BUTTON_UP, .which = devices[0].id, .button = SDL_GAMEPAD_BUTTON_SOUTH}};
     n64c_input_event(&north_down);
     n64c_input_event(&north_up);
-    CHECK(!n64c_menu_title_take());
+    CHECK(!menu_title_take());
     n64c_input_event(&south_down);
     n64c_input_event(&south_up);
-    CHECK(n64c_menu_title_take());
+    CHECK(menu_title_take());
 
     /* Main Menu: NORTH never asserts N64C_PAD_A; SOUTH asserts N64C_PAD_A. */
-    n64c_menu_context(N64C_MENU_MAIN, 3);
+    menu_context(MENU_MAIN, 3);
     check_neutral(sample());
     devices[0].buttons[SDL_GAMEPAD_BUTTON_NORTH] = true;
     CHECK((sample().button & N64C_PAD_A) == 0);
@@ -3907,7 +3907,7 @@ static void switch_magic_ns_and_aliased_trigger(void)
     devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = false;
 
     /* Pause Menu: NORTH never asserts N64C_PAD_A; SOUTH asserts N64C_PAD_A. */
-    n64c_menu_context(N64C_MENU_PAUSE, 3);
+    menu_context(MENU_PAUSE, 3);
     check_neutral(sample());
     devices[0].buttons[SDL_GAMEPAD_BUTTON_NORTH] = true;
     CHECK((sample().button & N64C_PAD_A) == 0);
@@ -3917,7 +3917,7 @@ static void switch_magic_ns_and_aliased_trigger(void)
     devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = false;
 
     /* Digital trigger in gameplay: fires only while held, stops immediately on release. */
-    n64c_menu_context(0, -1);
+    menu_context(0, -1);
     devices[0].axes[SDL_GAMEPAD_AXIS_RIGHT_TRIGGER] = 0;
     check_neutral(sample());
     devices[0].axes[SDL_GAMEPAD_AXIS_RIGHT_TRIGGER] = 32767;
@@ -3940,7 +3940,7 @@ static void switch_magic_ns_and_aliased_trigger(void)
     CHECK(n64c_input_start(window, 0));
     plug_in_pads();
     n64c_look_scheme(0, 2);
-    n64c_menu_context(0, -1);
+    menu_context(0, -1);
     check_neutral(sample());
     CHECK((sample().button & (N64C_PAD_Z | N64C_PAD_B)) == 0 && !n64c_weapon_input_take(0).held);
     devices[0].axes[SDL_GAMEPAD_AXIS_RIGHT_TRIGGER] = 32767;
@@ -3962,7 +3962,7 @@ static void switch_magic_ns_and_aliased_trigger(void)
     n64c_look_scheme(1, 2);
 
     /* Title screen on Switch pad: North, South, and West never accept; East (Switch A) accepts. */
-    n64c_menu_context_with_owner(N64C_MENU_MAIN, 1, 24, 2);
+    menu_context_with_owner(MENU_MAIN, 1, 24, 2);
     check_neutral(sample());
     const SDL_Event sw_north_down = {.gbutton = {.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN, .which = devices[0].id, .button = SDL_GAMEPAD_BUTTON_NORTH}};
     const SDL_Event sw_north_up = {.gbutton = {.type = SDL_EVENT_GAMEPAD_BUTTON_UP, .which = devices[0].id, .button = SDL_GAMEPAD_BUTTON_NORTH}};
@@ -3973,17 +3973,17 @@ static void switch_magic_ns_and_aliased_trigger(void)
     const SDL_Event sw_east_down = {.gbutton = {.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN, .which = devices[0].id, .button = SDL_GAMEPAD_BUTTON_EAST}};
     const SDL_Event sw_east_up = {.gbutton = {.type = SDL_EVENT_GAMEPAD_BUTTON_UP, .which = devices[0].id, .button = SDL_GAMEPAD_BUTTON_EAST}};
     n64c_input_event(&sw_north_down); n64c_input_event(&sw_north_up);
-    CHECK(!n64c_menu_title_take());
+    CHECK(!menu_title_take());
     n64c_input_event(&sw_south_down); n64c_input_event(&sw_south_up);
-    CHECK(!n64c_menu_title_take());
+    CHECK(!menu_title_take());
     n64c_input_event(&sw_west_down); n64c_input_event(&sw_west_up);
-    CHECK(!n64c_menu_title_take());
+    CHECK(!menu_title_take());
     n64c_input_event(&sw_east_down); n64c_input_event(&sw_east_up);
-    CHECK(n64c_menu_title_take());
+    CHECK(menu_title_take());
 
     /* Main Menu: Switch pad (port 0) uses East=Accept, South=Back, North=unbound;
      * non-Nintendo pad (port 1) keeps South=Accept, East=Back, North=unbound. */
-    n64c_menu_context(N64C_MENU_MAIN, 3);
+    menu_context(MENU_MAIN, 3);
     check_neutral(sample());
     devices[0].buttons[SDL_GAMEPAD_BUTTON_NORTH] = true;
     CHECK((sample().button & (N64C_PAD_A | N64C_PAD_B)) == 0);
@@ -4007,7 +4007,7 @@ static void switch_magic_ns_and_aliased_trigger(void)
     devices[1].buttons[SDL_GAMEPAD_BUTTON_EAST] = false;
 
     /* Pause Menu on Switch pad: East=Accept, South=Back, North=unbound. */
-    n64c_menu_context(N64C_MENU_PAUSE, 3);
+    menu_context(MENU_PAUSE, 3);
     check_neutral(sample());
     devices[0].buttons[SDL_GAMEPAD_BUTTON_NORTH] = true;
     CHECK((sample().button & (N64C_PAD_A | N64C_PAD_B)) == 0);
@@ -4041,7 +4041,7 @@ static void nintendo_swap_is_factory_only(void)
         devices[0].nintendo_face = true;
         CHECK(n64c_input_start(window, 0));
         plug_in_pads();
-        n64c_menu_context(N64C_MENU_MAIN, 3);
+        menu_context(MENU_MAIN, 3);
         check_neutral(sample());
         N64cBinds *b = n64c_input_binds();
         const char *id = n64c_input_port_pad_id(0);
@@ -4117,7 +4117,7 @@ static void cheats_screen_menu_combo(void)
     plug_in_pads();
     for (size_t si = 0; si < sizeof schemes / sizeof *schemes; ++si) {
         n64c_look_scheme(0, schemes[si]);
-        n64c_menu_context_with_owner(N64C_MENU_MAIN, 2, 28, 3);
+        menu_context_with_owner(MENU_MAIN, 2, 28, 3);
         check_neutral(sample());
         check_neutral(sample());
 
@@ -4176,7 +4176,7 @@ static void cheats_screen_menu_combo(void)
         check_neutral(sample());
 
         /* Non-cheat menus (Screen 3) do not emit L, R, CLEFT or CRIGHT. */
-        n64c_menu_context_with_owner(N64C_MENU_MAIN, 1, 3, 3);
+        menu_context_with_owner(MENU_MAIN, 1, 3, 3);
         check_neutral(sample());
         check_neutral(sample());
         devices[0].buttons[SDL_GAMEPAD_BUTTON_DPAD_DOWN] = true;
@@ -4204,11 +4204,11 @@ static void cheats_screen_menu_combo(void)
         keyboard[SDL_SCANCODE_L] = false;
         check_neutral(sample());
     }
-    n64c_menu_context(0, -1);
+    menu_context(0, -1);
     n64c_input_stop();
 }
 
-static int same_cap(const N64cSteelCap *a, const N64cSteelCap *b)
+static int same_cap(const SteelCap *a, const SteelCap *b)
 {
     return !strcmp(a->icon, b->icon) && !strcmp(a->code, b->code);
 }
@@ -4217,25 +4217,25 @@ static int same_cap(const N64cSteelCap *a, const N64cSteelCap *b)
  * a KEY, or the first gamepad bind of Player 1's pad, read as a BUTTON. Rebinding it changes the prompt at once. */
 static void menu_prompt_follows_binds(void)
 {
-    N64cSteelCap cap, want;
-    N64cPromptNoun noun = N64C_PROMPT_NOUN_BUTTON;
+    SteelCap cap, want;
+    PromptNoun noun = PROMPT_NOUN_BUTTON;
     fresh();
     n64c_binds_defaults(n64c_input_binds());
     CHECK(n64c_input_start(window, 0) == 1);
-    CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_KBM);
-    CHECK(n64c_input_menu_prompt_cap(N64C_PROMPT_CONFIRM, &cap, &noun) == 1);
-    n64c_steel_cap_for_key(SDL_SCANCODE_RETURN, &want);
-    CHECK(same_cap(&cap, &want) && noun == N64C_PROMPT_NOUN_KEY);
+    CHECK(input_menu_family() == INPUT_FAMILY_KBM);
+    CHECK(input_menu_prompt_cap(PROMPT_CONFIRM, &cap, &noun) == 1);
+    steel_cap_for_key(SDL_SCANCODE_RETURN, &want);
+    CHECK(same_cap(&cap, &want) && noun == PROMPT_NOUN_KEY);
     CHECK(edit_bind(n64c_input_binds(), 0, N64C_ACT_MENU_CONFIRM, 0, (N64cBind){N64C_BIND_KEY, 0, SDL_SCANCODE_Q}));
-    CHECK(n64c_input_menu_prompt_cap(N64C_PROMPT_CONFIRM, &cap, &noun) == 1);
-    n64c_steel_cap_for_key(SDL_SCANCODE_Q, &want);
-    CHECK(same_cap(&cap, &want) && noun == N64C_PROMPT_NOUN_KEY);
+    CHECK(input_menu_prompt_cap(PROMPT_CONFIRM, &cap, &noun) == 1);
+    steel_cap_for_key(SDL_SCANCODE_Q, &want);
+    CHECK(same_cap(&cap, &want) && noun == PROMPT_NOUN_KEY);
     /* A keyboard whose confirm keys are all cleared shows its mouse button, which is a button. */
     CHECK(edit_bind(n64c_input_binds(), 0, N64C_ACT_MENU_CONFIRM, 0, (N64cBind){0}));
     CHECK(edit_bind(n64c_input_binds(), 0, N64C_ACT_MENU_CONFIRM, 1, (N64cBind){0}));
-    CHECK(n64c_input_menu_prompt_cap(N64C_PROMPT_CONFIRM, &cap, &noun) == 1);
-    n64c_steel_cap_for_mouse_button(SDL_BUTTON_LEFT, &want);
-    CHECK(same_cap(&cap, &want) && noun == N64C_PROMPT_NOUN_BUTTON);
+    CHECK(input_menu_prompt_cap(PROMPT_CONFIRM, &cap, &noun) == 1);
+    steel_cap_for_mouse_button(SDL_BUTTON_LEFT, &want);
+    CHECK(same_cap(&cap, &want) && noun == PROMPT_NOUN_BUTTON);
     n64c_input_stop();
     n64c_binds_defaults(n64c_input_binds());
 
@@ -4245,15 +4245,15 @@ static void menu_prompt_follows_binds(void)
     devices[0].custom_name = "Xbox Wireless Controller";
     CHECK(n64c_input_start(window, 0) == 1);
     plug_in_pads();
-    CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_XBOX);
-    CHECK(n64c_input_menu_prompt_cap(N64C_PROMPT_CONFIRM, &cap, &noun) == 1);
-    n64c_steel_cap_for_pad_button(N64C_INPUT_FAMILY_XBOX, SDL_GAMEPAD_BUTTON_SOUTH, &want);
-    CHECK(same_cap(&cap, &want) && noun == N64C_PROMPT_NOUN_BUTTON);
+    CHECK(input_menu_family() == INPUT_FAMILY_XBOX);
+    CHECK(input_menu_prompt_cap(PROMPT_CONFIRM, &cap, &noun) == 1);
+    steel_cap_for_pad_button(INPUT_FAMILY_XBOX, SDL_GAMEPAD_BUTTON_SOUTH, &want);
+    CHECK(same_cap(&cap, &want) && noun == PROMPT_NOUN_BUTTON);
     CHECK(n64c_binds_pad_set(n64c_input_binds(), n64c_input_port_pad_id(0), 0, N64C_ACT_MENU_CONFIRM, 0,
                              (N64cBind){N64C_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_NORTH}));
-    CHECK(n64c_input_menu_prompt_cap(N64C_PROMPT_CONFIRM, &cap, &noun) == 1);
-    n64c_steel_cap_for_pad_button(N64C_INPUT_FAMILY_XBOX, SDL_GAMEPAD_BUTTON_NORTH, &want);
-    CHECK(same_cap(&cap, &want) && noun == N64C_PROMPT_NOUN_BUTTON);
+    CHECK(input_menu_prompt_cap(PROMPT_CONFIRM, &cap, &noun) == 1);
+    steel_cap_for_pad_button(INPUT_FAMILY_XBOX, SDL_GAMEPAD_BUTTON_NORTH, &want);
+    CHECK(same_cap(&cap, &want) && noun == PROMPT_NOUN_BUTTON);
     n64c_input_stop();
     n64c_binds_defaults(n64c_input_binds());
     guid_byte[0] = 0x11;
@@ -4273,10 +4273,10 @@ static void button_icon_families(void)
     }
     /* No pads connected with KBM present: port 0 and menus are KBM, unassigned ports 1..3 default to N64. */
     CHECK(n64c_input_start(window, 0) == 1);
-    CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_KBM);
-    CHECK(n64c_input_player_family(0) == N64C_INPUT_FAMILY_KBM);
+    CHECK(input_menu_family() == INPUT_FAMILY_KBM);
+    CHECK(input_player_family(0) == INPUT_FAMILY_KBM);
     for (int p = 1; p < N64C_PLAYERS; ++p)
-        CHECK(n64c_input_player_family(p) == N64C_INPUT_FAMILY_N64);
+        CHECK(input_player_family(p) == INPUT_FAMILY_N64);
     n64c_input_stop();
 
     /* Connect four distinct console families: Xbox, PS4, Switch, N64. */
@@ -4292,34 +4292,34 @@ static void button_icon_families(void)
 
     CHECK(n64c_input_start(window, 0) == 1);
     /* Auto peer mode: KBM on Player 1, Xbox on Player 2, PS4 on Player 3, Switch on Player 4, N64 (5th) off. */
-    CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_KBM);
-    CHECK(n64c_input_player_family(0) == N64C_INPUT_FAMILY_KBM);
-    CHECK(n64c_input_player_family(1) == N64C_INPUT_FAMILY_XBOX);
-    CHECK(n64c_input_player_family(2) == N64C_INPUT_FAMILY_PS4);
-    CHECK(n64c_input_player_family(3) == N64C_INPUT_FAMILY_SWITCH);
+    CHECK(input_menu_family() == INPUT_FAMILY_KBM);
+    CHECK(input_player_family(0) == INPUT_FAMILY_KBM);
+    CHECK(input_player_family(1) == INPUT_FAMILY_XBOX);
+    CHECK(input_player_family(2) == INPUT_FAMILY_PS4);
+    CHECK(input_player_family(3) == INPUT_FAMILY_SWITCH);
     plug_in_pads();
     CHECK(n64c_input_assign_set("pad:a1:1", 1, err, sizeof err));
     CHECK(n64c_input_assign_set("pad:a2:1", 2, err, sizeof err));
     CHECK(n64c_input_assign_set("pad:a3:1", 3, err, sizeof err));
     CHECK(n64c_input_assign_set("pad:a4:1", 4, err, sizeof err));
 
-    CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_XBOX);
-    CHECK(n64c_input_player_family(0) == N64C_INPUT_FAMILY_XBOX);
-    CHECK(n64c_input_player_family(1) == N64C_INPUT_FAMILY_PS4);
-    CHECK(n64c_input_player_family(2) == N64C_INPUT_FAMILY_SWITCH);
-    CHECK(n64c_input_player_family(3) == N64C_INPUT_FAMILY_N64);
+    CHECK(input_menu_family() == INPUT_FAMILY_XBOX);
+    CHECK(input_player_family(0) == INPUT_FAMILY_XBOX);
+    CHECK(input_player_family(1) == INPUT_FAMILY_PS4);
+    CHECK(input_player_family(2) == INPUT_FAMILY_SWITCH);
+    CHECK(input_player_family(3) == INPUT_FAMILY_N64);
 
     /* Swap PS4 onto Player 1: menu family immediately follows Player 1 to PS4. */
     CHECK(n64c_input_assign_set("pad:a2:1", 1, err, sizeof err));
-    CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_PS4);
-    CHECK(n64c_input_player_family(0) == N64C_INPUT_FAMILY_PS4);
-    CHECK(n64c_input_player_family(1) == N64C_INPUT_FAMILY_XBOX);
+    CHECK(input_menu_family() == INPUT_FAMILY_PS4);
+    CHECK(input_player_family(0) == INPUT_FAMILY_PS4);
+    CHECK(input_player_family(1) == INPUT_FAMILY_XBOX);
 
     /* Swap Switch onto Player 1, then N64 onto Player 1. */
     CHECK(n64c_input_assign_set("pad:a3:1", 1, err, sizeof err));
-    CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_SWITCH);
+    CHECK(input_menu_family() == INPUT_FAMILY_SWITCH);
     CHECK(n64c_input_assign_set("pad:a4:1", 1, err, sizeof err));
-    CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_N64);
+    CHECK(input_menu_family() == INPUT_FAMILY_N64);
 
     /* Unassigning pads while KBM is OFF never assumes KBM, and Player 1 is never unplugged: the last pad playing stays on
      * Player 1. Plugging KBM ON and then the last pad off moves KBM down to Player 1. */
@@ -4327,12 +4327,12 @@ static void button_icon_families(void)
     CHECK(n64c_input_assign_set("pad:a3:1", 0, err, sizeof err));
     CHECK(n64c_input_assign_set("pad:a2:1", 0, err, sizeof err));
     CHECK(!n64c_input_assign_set("pad:a1:1", 0, err, sizeof err));
-    CHECK(n64c_input_menu_family() != N64C_INPUT_FAMILY_KBM);
-    CHECK(n64c_input_player_family(0) != N64C_INPUT_FAMILY_KBM && !strcmp(n64c_input_port_pad_id(0), "pad:a1:1"));
+    CHECK(input_menu_family() != INPUT_FAMILY_KBM);
+    CHECK(input_player_family(0) != INPUT_FAMILY_KBM && !strcmp(n64c_input_port_pad_id(0), "pad:a1:1"));
     CHECK(n64c_input_assign_plug(N64C_ASSIGN_KBM, 1, err, sizeof err));
     CHECK(n64c_input_assign_set("pad:a1:1", 0, err, sizeof err));
-    CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_KBM);
-    CHECK(n64c_input_player_family(0) == N64C_INPUT_FAMILY_KBM);
+    CHECK(input_menu_family() == INPUT_FAMILY_KBM);
+    CHECK(input_player_family(0) == INPUT_FAMILY_KBM);
 
     n64c_input_stop();
     for (int i = 0; i < 5; ++i) {
@@ -4356,8 +4356,8 @@ static void family_ignores_names(void)
     CHECK(n64c_input_start(window, 0) == 1);
     CHECK(n64c_input_assign_set("pad:c1:1", 1, err, sizeof err));
     CHECK(n64c_input_assign_set("pad:c2:1", 2, err, sizeof err));
-    CHECK(n64c_input_player_family(0) == N64C_INPUT_FAMILY_XBOX);
-    CHECK(n64c_input_player_family(1) == N64C_INPUT_FAMILY_N64);
+    CHECK(input_player_family(0) == INPUT_FAMILY_XBOX);
+    CHECK(input_player_family(1) == INPUT_FAMILY_N64);
     n64c_input_stop();
     devices[0].type = devices[1].type = SDL_GAMEPAD_TYPE_UNKNOWN;
     devices[0].custom_name = devices[1].custom_name = NULL;
@@ -4383,32 +4383,32 @@ static void menu_prompts_follow_player_one(void)
     CHECK(n64c_input_start(window, 0) == 1);
     CHECK(n64c_input_assign_set("pad:b1:1", 1, err, sizeof err));
     CHECK(n64c_input_assign_set("pad:b2:1", 2, err, sizeof err));
-    CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_SWITCH);
-    CHECK(n64c_input_player_family(0) == N64C_INPUT_FAMILY_SWITCH);
-    CHECK(n64c_input_player_family(1) == N64C_INPUT_FAMILY_PS4);
-    CHECK(n64c_input_player_family(2) == N64C_INPUT_FAMILY_KBM);
+    CHECK(input_menu_family() == INPUT_FAMILY_SWITCH);
+    CHECK(input_player_family(0) == INPUT_FAMILY_SWITCH);
+    CHECK(input_player_family(1) == INPUT_FAMILY_PS4);
+    CHECK(input_player_family(2) == INPUT_FAMILY_KBM);
 
     /* Key presses and mouse clicks do not switch menu prompts to KBM when Switch holds Player 1. */
     key_event(SDL_SCANCODE_TAB, false);
     key_event(SDL_SCANCODE_RETURN, false);
     SDL_Event click = {.button = {.type = SDL_EVENT_MOUSE_BUTTON_DOWN, .which = 1, .button = SDL_BUTTON_LEFT}};
     n64c_input_event(&click);
-    CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_SWITCH);
-    CHECK(n64c_input_player_family(0) == N64C_INPUT_FAMILY_SWITCH);
+    CHECK(input_menu_family() == INPUT_FAMILY_SWITCH);
+    CHECK(input_player_family(0) == INPUT_FAMILY_SWITCH);
 
     /* Player 2 pad presses also leave menu prompts on Player 1's assigned pad. */
     SDL_Event other = {0};
     other.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN; other.gbutton.which = devices[1].id; other.gbutton.button = SDL_GAMEPAD_BUTTON_SOUTH;
     n64c_input_event(&other);
-    CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_SWITCH);
+    CHECK(input_menu_family() == INPUT_FAMILY_SWITCH);
 
     /* Swapping PS5 onto Player 1 updates menu prompts to PS4; swapping KBM onto Player 1 updates to KBM. */
     CHECK(n64c_input_assign_set("pad:b2:1", 1, err, sizeof err));
-    CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_PS4);
+    CHECK(input_menu_family() == INPUT_FAMILY_PS4);
     key_event(SDL_SCANCODE_SPACE, false);
-    CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_PS4);
+    CHECK(input_menu_family() == INPUT_FAMILY_PS4);
     CHECK(n64c_input_assign_set(N64C_ASSIGN_KBM, 1, err, sizeof err));
-    CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_KBM);
+    CHECK(input_menu_family() == INPUT_FAMILY_KBM);
     n64c_input_stop();
     for (int i = 0; i < 5; ++i) {
         guid_byte[i] = 0x11;
@@ -4426,10 +4426,10 @@ static void menu_prompts_follow_player_one(void)
  *   (KEY noun), and Return confirms Player 1 on owner 19. */
 static void peer_connect_order_prompts_and_owner19_confirm(void)
 {
-    N64cSteelCap cap, want_pad, want_enter;
-    N64cPromptNoun noun = N64C_PROMPT_NOUN_KEY;
-    n64c_steel_cap_for_pad_button(N64C_INPUT_FAMILY_XBOX, SDL_GAMEPAD_BUTTON_SOUTH, &want_pad);
-    n64c_steel_cap_for_key(SDL_SCANCODE_RETURN, &want_enter);
+    SteelCap cap, want_pad, want_enter;
+    PromptNoun noun = PROMPT_NOUN_KEY;
+    steel_cap_for_pad_button(INPUT_FAMILY_XBOX, SDL_GAMEPAD_BUTTON_SOUTH, &want_pad);
+    steel_cap_for_key(SDL_SCANCODE_RETURN, &want_enter);
 
     /* Case 1: Gamepad connects first on headless Wayland (SDL_HasKeyboard false), then KBM arrives as Player 2. */
     fresh();
@@ -4440,14 +4440,14 @@ static void peer_connect_order_prompts_and_owner19_confirm(void)
     devices[0].type = SDL_GAMEPAD_TYPE_XBOXONE;
     devices[0].custom_name = "Xbox Wireless Controller";
     CHECK(n64c_input_start(window, 0) == 1);
-    n64c_menu_context_with_owner(N64C_MENU_MAIN, 2, 19, 3);
+    menu_context_with_owner(MENU_MAIN, 2, 19, 3);
     check_neutral(sample_port(0));
     check_neutral(sample_port(1));
     CHECK(n64c_in.assign.dev[0].connected == 0);
-    CHECK(n64c_input_player_family(0) == N64C_INPUT_FAMILY_XBOX);
-    CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_XBOX);
-    CHECK(n64c_input_menu_prompt_cap(N64C_PROMPT_CONFIRM, &cap, &noun) == 1);
-    CHECK(same_cap(&cap, &want_pad) && noun == N64C_PROMPT_NOUN_BUTTON);
+    CHECK(input_player_family(0) == INPUT_FAMILY_XBOX);
+    CHECK(input_menu_family() == INPUT_FAMILY_XBOX);
+    CHECK(input_menu_prompt_cap(PROMPT_CONFIRM, &cap, &noun) == 1);
+    CHECK(same_cap(&cap, &want_pad) && noun == PROMPT_NOUN_BUTTON);
 
     /* A keyboard press and mouse click detect KBM as Player 2; Player 1 prompts MUST stay on Xbox gamepad. */
     key_event(SDL_SCANCODE_RETURN, false);
@@ -4455,15 +4455,15 @@ static void peer_connect_order_prompts_and_owner19_confirm(void)
     n64c_input_event(&click);
     CHECK(n64c_in.assign.dev[0].connected == 1);
     CHECK(n64c_assign_kbm_port(&n64c_in.assign) == 1);
-    CHECK(n64c_input_player_family(0) == N64C_INPUT_FAMILY_XBOX);
-    CHECK(n64c_input_player_family(1) == N64C_INPUT_FAMILY_KBM);
-    CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_XBOX);
-    CHECK(n64c_input_menu_prompt_cap(N64C_PROMPT_CONFIRM, &cap, &noun) == 1);
-    CHECK(same_cap(&cap, &want_pad) && noun == N64C_PROMPT_NOUN_BUTTON);
-    CHECK(n64c_input_player_prompt_cap(0, N64C_PROMPT_CONFIRM, &cap, &noun) == 1);
-    CHECK(same_cap(&cap, &want_pad) && noun == N64C_PROMPT_NOUN_BUTTON);
-    CHECK(n64c_input_player_prompt_cap(1, N64C_PROMPT_CONFIRM, &cap, &noun) == 1);
-    CHECK(same_cap(&cap, &want_enter) && noun == N64C_PROMPT_NOUN_KEY);
+    CHECK(input_player_family(0) == INPUT_FAMILY_XBOX);
+    CHECK(input_player_family(1) == INPUT_FAMILY_KBM);
+    CHECK(input_menu_family() == INPUT_FAMILY_XBOX);
+    CHECK(input_menu_prompt_cap(PROMPT_CONFIRM, &cap, &noun) == 1);
+    CHECK(same_cap(&cap, &want_pad) && noun == PROMPT_NOUN_BUTTON);
+    CHECK(input_player_prompt_cap(0, PROMPT_CONFIRM, &cap, &noun) == 1);
+    CHECK(same_cap(&cap, &want_pad) && noun == PROMPT_NOUN_BUTTON);
+    CHECK(input_player_prompt_cap(1, PROMPT_CONFIRM, &cap, &noun) == 1);
+    CHECK(same_cap(&cap, &want_enter) && noun == PROMPT_NOUN_KEY);
 
     /* Clear the detection Return pulse, then confirm on owner 19: Return hits Player 2, gamepad confirms Player 1. */
     (void)sample_port(0);
@@ -4481,7 +4481,7 @@ static void peer_connect_order_prompts_and_owner19_confirm(void)
     CHECK(read_port(0, NULL).button == N64C_PAD_A);
     CHECK(read_port(1, NULL).button == 0);
     devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = false;
-    n64c_menu_context(0, -1);
+    menu_context(0, -1);
     n64c_input_stop();
 
     /* Case 2: KBM connects first (Player 1), then gamepad connects (Player 2) on owner 19. */
@@ -4495,19 +4495,19 @@ static void peer_connect_order_prompts_and_owner19_confirm(void)
     devices[0].type = SDL_GAMEPAD_TYPE_XBOXONE;
     devices[0].custom_name = "Xbox Wireless Controller";
     event(SDL_EVENT_GAMEPAD_ADDED, devices[0].id);
-    n64c_menu_context_with_owner(N64C_MENU_MAIN, 2, 19, 3);
+    menu_context_with_owner(MENU_MAIN, 2, 19, 3);
     check_neutral(sample_port(0));
     check_neutral(sample_port(1));
     CHECK(n64c_assign_kbm_port(&n64c_in.assign) == 0);
-    CHECK(n64c_input_player_family(0) == N64C_INPUT_FAMILY_KBM);
-    CHECK(n64c_input_player_family(1) == N64C_INPUT_FAMILY_XBOX);
-    CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_KBM);
-    CHECK(n64c_input_menu_prompt_cap(N64C_PROMPT_CONFIRM, &cap, &noun) == 1);
-    CHECK(same_cap(&cap, &want_enter) && noun == N64C_PROMPT_NOUN_KEY);
-    CHECK(n64c_input_player_prompt_cap(0, N64C_PROMPT_CONFIRM, &cap, &noun) == 1);
-    CHECK(same_cap(&cap, &want_enter) && noun == N64C_PROMPT_NOUN_KEY);
-    CHECK(n64c_input_player_prompt_cap(1, N64C_PROMPT_CONFIRM, &cap, &noun) == 1);
-    CHECK(same_cap(&cap, &want_pad) && noun == N64C_PROMPT_NOUN_BUTTON);
+    CHECK(input_player_family(0) == INPUT_FAMILY_KBM);
+    CHECK(input_player_family(1) == INPUT_FAMILY_XBOX);
+    CHECK(input_menu_family() == INPUT_FAMILY_KBM);
+    CHECK(input_menu_prompt_cap(PROMPT_CONFIRM, &cap, &noun) == 1);
+    CHECK(same_cap(&cap, &want_enter) && noun == PROMPT_NOUN_KEY);
+    CHECK(input_player_prompt_cap(0, PROMPT_CONFIRM, &cap, &noun) == 1);
+    CHECK(same_cap(&cap, &want_enter) && noun == PROMPT_NOUN_KEY);
+    CHECK(input_player_prompt_cap(1, PROMPT_CONFIRM, &cap, &noun) == 1);
+    CHECK(same_cap(&cap, &want_pad) && noun == PROMPT_NOUN_BUTTON);
 
     /* Pressing Return confirms Player 1 on owner 19; Player 2 gamepad confirms Player 2 only. */
     keyboard[SDL_SCANCODE_RETURN] = true;
@@ -4522,9 +4522,9 @@ static void peer_connect_order_prompts_and_owner19_confirm(void)
     n64c_input_update();
     CHECK(read_port(0, NULL).button == 0);
     CHECK(read_port(1, NULL).button == N64C_PAD_A);
-    CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_KBM);
+    CHECK(input_menu_family() == INPUT_FAMILY_KBM);
     devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = false;
-    n64c_menu_context(0, -1);
+    menu_context(0, -1);
     n64c_input_stop();
 
     guid_byte[0] = 0x11;
@@ -4538,22 +4538,22 @@ static void peer_connect_order_prompts_and_owner19_confirm(void)
  * host changes it, and the same scheme again changes nothing. */
 static void control_scheme_owner(void)
 {
-    n64c_control_scheme_set(-1);
+    control_scheme_set(-1);
     for (int p = 0; p < N64C_PLAYERS; ++p) n64c_look_scheme(p, 0);
-    n64c_control_scheme_set(2);
+    control_scheme_set(2);
     int all = 1;
     for (int p = 0; p < N64C_PLAYERS; ++p) all &= n64c_look_current_scheme(p) == 2;
-    CHECK(all && n64c_control_scheme() == 2); /* a new host scheme is every player's layout */
+    CHECK(all && mwui_control_scheme() == 2); /* a new host scheme is every player's layout */
     n64c_look_scheme(1, 1);
-    n64c_control_scheme_set(2);
+    control_scheme_set(2);
     CHECK(n64c_look_current_scheme(1) == 1 && n64c_look_current_scheme(0) == 2); /* the same scheme again leaves a player's own choice */
-    n64c_control_scheme_set(0);
+    control_scheme_set(0);
     all = 1;
     for (int p = 0; p < N64C_PLAYERS; ++p) all &= n64c_look_current_scheme(p) == 0;
     CHECK(all); /* a changed host scheme is every player's layout again */
-    n64c_control_scheme_set(-1);
+    control_scheme_set(-1);
     n64c_look_scheme(0, 2);
-    n64c_control_scheme_set(-1);
+    control_scheme_set(-1);
     CHECK(n64c_look_current_scheme(0) == 2); /* no host scheme leaves every layout alone */
     for (int p = 0; p < N64C_PLAYERS; ++p) n64c_look_scheme(p, 0);
 }
@@ -4710,10 +4710,10 @@ static void pc_capture_warp_suppression_and_fine_sensitivity(void)
     CHECK(close_to(look.x, 16.0) && close_to(look.y, 24.0));
 
     /* Unpausing from a menu back into gameplay suppresses any first frame warp spike. */
-    n64c_menu_context(N64C_MENU_PAUSE, 3);
+    menu_context(MENU_PAUSE, 3);
     check_neutral(sample());
     CHECK(!relative_on);
-    n64c_menu_context(0, -1);
+    menu_context(0, -1);
     check_neutral(sample());
     CHECK(relative_on);
     mouse_motion(480.0f, 270.0f);
@@ -4802,21 +4802,21 @@ static void rapid_mouse_clicks(void)
 
     /* Dropped mouse up in a menu clears stale state once released so menu clicks never wedge. */
     const int page = 0;
-    N64cMenuPointer pointer;
-    n64c_menu_pointer_view(N64C_POINTER_GAME, (N64cMenuRect){0, 0, window_width, window_height},
-                           window_width, window_height, N64C_RASTER_PICTURE);
-    n64c_menu_context(N64C_MENU_MAIN, 3);
-    n64c_menu_pointer_target(3, &page, 0);
+    MenuPointer pointer;
+    menu_pointer_view(POINTER_GAME, (MenuRect){0, 0, window_width, window_height},
+                           window_width, window_height, RASTER_PICTURE);
+    menu_context(MENU_MAIN, 3);
+    menu_pointer_target(3, &page, 0);
     n64c_input_update();
     pointer_motion(800, 300);
-    CHECK(n64c_menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_HOVER);
+    CHECK(menu_pointer_take(&pointer) && pointer.action == POINTER_HOVER);
     mouse_mask = 0;
     pointer_button(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT, 800, 300);
     check_neutral(sample()); /* Mouse is physically up: stale drag and mouse_down clear. */
     pointer_click(SDL_BUTTON_LEFT, 800, 300);
-    CHECK(n64c_menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_CONFIRM);
+    CHECK(menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_CONFIRM);
 
-    n64c_menu_context(0, -1);
+    menu_context(0, -1);
     n64c_input_stop();
 }
 
@@ -4825,32 +4825,32 @@ static void rapid_mouse_clicks(void)
 static void menu_slider_gesture(void)
 {
     const int page = 0;
-    N64cMenuPointer pointer;
+    MenuPointer pointer;
     fresh();
     CHECK(n64c_input_start(window, 0));
-    n64c_menu_context(N64C_MENU_MAIN, 3);
-    n64c_menu_pointer_target(3, &page, 0);
-    n64c_menu_pointer_motion();
-    n64c_menu_pointer_view(N64C_POINTER_GAME, (N64cMenuRect){0, 0, 1600, 900}, 1600, 900, N64C_RASTER_PICTURE);
+    menu_context(MENU_MAIN, 3);
+    menu_pointer_target(3, &page, 0);
+    menu_pointer_motion();
+    menu_pointer_view(POINTER_GAME, (MenuRect){0, 0, 1600, 900}, 1600, 900, RASTER_PICTURE);
     const float x = 800, y = 337.5f;
     pointer_motion(x, y);
-    CHECK(n64c_menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_HOVER);
+    CHECK(menu_pointer_take(&pointer) && pointer.action == POINTER_HOVER);
 
-    n64c_menu_pointer_slider_hover(0);
+    menu_pointer_slider_hover(0);
     pointer_click(SDL_BUTTON_LEFT, x, y);
-    CHECK(n64c_menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_CONFIRM && !n64c_menu_pointer_take(&pointer));
+    CHECK(menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_CONFIRM && !menu_pointer_take(&pointer));
 
-    n64c_menu_pointer_slider_hover(1);
+    menu_pointer_slider_hover(1);
     pointer_button(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT, x, y);
-    CHECK(n64c_menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_PRESS);
+    CHECK(menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_PRESS);
     pointer_motion(x + 200, y + 300); /* far past the bar, up or down */
-    CHECK(n64c_menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_DRAG && pointer.x > 0.5f);
+    CHECK(menu_pointer_take(&pointer) && pointer.action == POINTER_DRAG && pointer.x > 0.5f);
     pointer_motion(x - 200, y - 300);
-    CHECK(n64c_menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_DRAG && pointer.x < 0.5f);
+    CHECK(menu_pointer_take(&pointer) && pointer.action == POINTER_DRAG && pointer.x < 0.5f);
     pointer_button(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT, x - 200, y - 300);
-    CHECK(n64c_menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_RELEASE && !n64c_menu_pointer_take(&pointer));
-    n64c_menu_pointer_slider_hover(0);
-    n64c_menu_context(0, -1);
+    CHECK(menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_RELEASE && !menu_pointer_take(&pointer));
+    menu_pointer_slider_hover(0);
+    menu_context(0, -1);
     n64c_input_stop();
 }
 
@@ -4860,33 +4860,33 @@ static void menu_click_survives_lost_focus(void)
 {
     const int page = 0;
     const int old_width = window_width, old_height = window_height;
-    N64cMenuPointer pointer;
+    MenuPointer pointer;
     fresh();
     CHECK(n64c_input_start(window, 0));
     window_width = 1920;
     window_height = 1080;
     /* The 4:3 menu picture of a 16:9 screen: 1440 by 1080 with a pillar of 240 pixels each side. */
-    n64c_menu_pointer_view(N64C_POINTER_GAME, (N64cMenuRect){240, 0, 1440, 1080}, 1920, 1080, N64C_RASTER_PICTURE);
-    n64c_menu_context(N64C_MENU_MAIN, 3);
-    n64c_menu_pointer_target(3, &page, 0);
-    n64c_menu_pointer_pad_input(); /* a cold menu: the cursor hidden and no click armed */
-    CHECK(!n64c_menu_pointer_armed());
+    menu_pointer_view(POINTER_GAME, (MenuRect){240, 0, 1440, 1080}, 1920, 1080, RASTER_PICTURE);
+    menu_context(MENU_MAIN, 3);
+    menu_pointer_target(3, &page, 0);
+    menu_pointer_pad_input(); /* a cold menu: the cursor hidden and no click armed */
+    CHECK(!menu_pointer_armed());
 
     /* The mapping: the picture's own corners are 0 and 1, the pillars are outside it. */
-    N64cMenuPointer mapped = n64c_menu_pointer_map(N64C_POINTER_GAME, (N64cMenuPointer){960, 540, N64C_POINTER_HOVER},
+    MenuPointer mapped = menu_pointer_map(POINTER_GAME, (MenuPointer){960, 540, POINTER_HOVER},
                                                    1920, 1080);
     CHECK(fabsf(mapped.x - 0.5f) < 1e-5f && fabsf(mapped.y - 0.5f) < 1e-5f);
-    mapped = n64c_menu_pointer_map(N64C_POINTER_GAME, (N64cMenuPointer){240, 0, N64C_POINTER_HOVER}, 1920, 1080);
+    mapped = menu_pointer_map(POINTER_GAME, (MenuPointer){240, 0, POINTER_HOVER}, 1920, 1080);
     CHECK(fabsf(mapped.x) < 1e-5f && fabsf(mapped.y) < 1e-5f);
-    mapped = n64c_menu_pointer_map(N64C_POINTER_GAME, (N64cMenuPointer){100, 540, N64C_POINTER_HOVER}, 1920, 1080);
-    CHECK(mapped.x < 0.0f && !n64c_menu_pointer_inside(mapped));
+    mapped = menu_pointer_map(POINTER_GAME, (MenuPointer){100, 540, POINTER_HOVER}, 1920, 1080);
+    CHECK(mapped.x < 0.0f && !menu_pointer_inside(mapped));
 
     /* A click with the mouse moved in is the centre of the picture. */
     pointer_motion(960, 540);
-    CHECK(n64c_menu_pointer_armed() && n64c_menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_HOVER);
+    CHECK(menu_pointer_armed() && menu_pointer_take(&pointer) && pointer.action == POINTER_HOVER);
     pointer_click(SDL_BUTTON_LEFT, 960, 540);
-    CHECK(n64c_menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_CONFIRM &&
-          fabsf(pointer.x - 0.5f) < 1e-5f && fabsf(pointer.y - 0.5f) < 1e-5f && !n64c_menu_pointer_take(&pointer));
+    CHECK(menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_CONFIRM &&
+          fabsf(pointer.x - 0.5f) < 1e-5f && fabsf(pointer.y - 0.5f) < 1e-5f && !menu_pointer_take(&pointer));
 
     /* A button held when the window loses focus is released elsewhere: that gesture must not swallow the clicks after it. */
     pointer_button(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT, 960, 540);
@@ -4898,7 +4898,7 @@ static void menu_click_survives_lost_focus(void)
     pointer_motion(960, 540);
     pointer_click(SDL_BUTTON_LEFT, 960, 540);
     bool confirmed = false;
-    while (n64c_menu_pointer_take(&pointer)) confirmed |= pointer.action == N64C_POINTER_CONFIRM;
+    while (menu_pointer_take(&pointer)) confirmed |= pointer.action == N64C_POINTER_CONFIRM;
     CHECK(confirmed);
 
     /* The same through the app being sent to the background. */
@@ -4910,12 +4910,12 @@ static void menu_click_survives_lost_focus(void)
     pointer_motion(960, 540);
     pointer_click(SDL_BUTTON_LEFT, 960, 540);
     confirmed = false;
-    while (n64c_menu_pointer_take(&pointer)) confirmed |= pointer.action == N64C_POINTER_CONFIRM;
+    while (menu_pointer_take(&pointer)) confirmed |= pointer.action == N64C_POINTER_CONFIRM;
     CHECK(confirmed);
 
     window_width = old_width;
     window_height = old_height;
-    n64c_menu_context(0, -1);
+    menu_context(0, -1);
     n64c_input_stop();
 }
 
@@ -4929,7 +4929,7 @@ static void menu_option_cup_shortcut(void)
     for (size_t si = 0; si < sizeof schemes / sizeof *schemes; ++si) {
         n64c_look_scheme(0, schemes[si]);
         /* Screen 10 (Trial Catalog) draws OPTIONS TAB and listens for menu button event 10, control 0 (N64C_PAD_CUP). */
-        n64c_menu_context_with_owner(N64C_MENU_MAIN, 2, 10, 3);
+        menu_context_with_owner(MENU_MAIN, 2, 10, 3);
         check_neutral(sample());
         check_neutral(sample());
 
@@ -4956,18 +4956,18 @@ static void menu_option_cup_shortcut(void)
     devices[0].buttons[SDL_GAMEPAD_BUTTON_NORTH] = false;
     check_neutral(sample());
 
-    n64c_menu_context(0, -1);
+    menu_context(0, -1);
     n64c_input_stop();
 }
 
 static void headless_wayland_kbm_event_connects(void)
 {
     N64cInputDevice rows[N64C_ASSIGN_DEVICES];
-    N64cNameKey taken;
+    NameKey taken;
 
     /* Gamepad-only sessions without real keyboard or mouse events keep keyboard and mouse disconnected. */
     fresh();
-    n64c_name_entry_reset();
+    name_entry_reset();
     fake_keyboard_present = fake_mouse_present = false;
     devices[0].connected = true;
     CHECK(n64c_input_start(window, 0));
@@ -5001,14 +5001,14 @@ static void headless_wayland_kbm_event_connects(void)
     /* Headless Wayland: SDL_HasKeyboard and SDL_HasMouse stay false, while real SDL_EVENT_KEY_DOWN arrives.
      * The first key connects dev[0], updates name entry, accepts typed characters and BackSpace without leaving. */
     fresh();
-    n64c_name_entry_reset();
+    name_entry_reset();
     fake_keyboard_present = fake_mouse_present = false;
     CHECK(n64c_input_start(window, 0));
-    n64c_menu_context(N64C_MENU_MAIN, 2);
-    n64c_name_entry_set_active(1u << 0);
+    menu_context(MENU_MAIN, 2);
+    name_entry_set_active(1u << 0);
     check_neutral(sample());
     CHECK(n64c_in.assign.dev[0].connected == 0);
-    CHECK(!n64c_name_entry_screen_up());
+    CHECK(!name_entry_screen_up());
 
     const SDL_Event key_m = {.key = {.type = SDL_EVENT_KEY_DOWN, .scancode = SDL_SCANCODE_M, .key = SDLK_M}};
     const SDL_Event key_o = {.key = {.type = SDL_EVENT_KEY_DOWN, .scancode = SDL_SCANCODE_O, .key = SDLK_O}};
@@ -5019,7 +5019,7 @@ static void headless_wayland_kbm_event_connects(void)
     CHECK(n64c_in.assign.dev[0].connected == 1);
     CHECK(n64c_input_devices(rows, N64C_ASSIGN_DEVICES) == 1 && !strcmp(rows[0].id, N64C_ASSIGN_KBM) &&
           rows[0].player == 1);
-    CHECK(n64c_name_entry_screen_up());
+    CHECK(name_entry_screen_up());
 
     n64c_input_event(&key_o);
     keyboard[SDL_SCANCODE_BACKSPACE] = true;
@@ -5030,11 +5030,11 @@ static void headless_wayland_kbm_event_connects(void)
     n64c_input_event(&key_ret);
     check_neutral(sample());
 
-    CHECK(n64c_name_entry_take(0, &taken) && taken.kind == N64C_NAME_KEY_CHAR && taken.ch == 'M');
-    CHECK(n64c_name_entry_take(0, &taken) && taken.kind == N64C_NAME_KEY_CHAR && taken.ch == 'O');
-    CHECK(n64c_name_entry_take(0, &taken) && taken.kind == N64C_NAME_KEY_BACKSPACE);
-    CHECK(n64c_name_entry_take(0, &taken) && taken.kind == N64C_NAME_KEY_CONFIRM);
-    CHECK(!n64c_name_entry_take(0, &taken));
+    CHECK(name_entry_take(0, &taken) && taken.kind == NAME_KEY_CHAR && taken.ch == 'M');
+    CHECK(name_entry_take(0, &taken) && taken.kind == NAME_KEY_CHAR && taken.ch == 'O');
+    CHECK(name_entry_take(0, &taken) && taken.kind == N64C_NAME_KEY_BACKSPACE);
+    CHECK(name_entry_take(0, &taken) && taken.kind == NAME_KEY_CONFIRM);
+    CHECK(!name_entry_take(0, &taken));
 
     /* Refreshing devices preserves the event latch while SDL_HasKeyboard and SDL_HasMouse remain false. */
     CHECK(n64c_input_refresh_devices());
@@ -5043,14 +5043,14 @@ static void headless_wayland_kbm_event_connects(void)
     /* Real removal clears the latch; a subsequent real mouse event or BackSpace key down reconnects cleanly. */
     event(SDL_EVENT_KEYBOARD_REMOVED, 0);
     CHECK(n64c_in.assign.dev[0].connected == 0);
-    CHECK(!n64c_name_entry_screen_up());
+    CHECK(!name_entry_screen_up());
 
     keyboard[SDL_SCANCODE_BACKSPACE] = true;
     n64c_input_event(&key_bs);
     CHECK(n64c_in.assign.dev[0].connected == 1);
     check_neutral(sample());
     keyboard[SDL_SCANCODE_BACKSPACE] = false;
-    CHECK(n64c_name_entry_take(0, &taken) && taken.kind == N64C_NAME_KEY_BACKSPACE);
+    CHECK(name_entry_take(0, &taken) && taken.kind == N64C_NAME_KEY_BACKSPACE);
 
     /* Removing one half of the pair keeps the other half on the same port. */
     mouse_motion(4.0f, 0.0f);
@@ -5067,8 +5067,8 @@ static void headless_wayland_kbm_event_connects(void)
     CHECK(n64c_in.assign.dev[0].connected == 0);
 
     fake_keyboard_present = fake_mouse_present = true;
-    n64c_name_entry_reset();
-    n64c_menu_context(0, -1);
+    name_entry_reset();
+    menu_context(0, -1);
     n64c_input_stop();
 }
 
@@ -5084,20 +5084,20 @@ static void name_entry_key_held_past_the_entry(void)
     for (size_t i = 0; i < sizeof ends / sizeof *ends; ++i) {
         const SDL_Event down = {.key = {.type = SDL_EVENT_KEY_DOWN, .scancode = ends[i].code, .key = ends[i].key}};
         const SDL_Event up = {.key = {.type = SDL_EVENT_KEY_UP, .scancode = ends[i].code, .key = ends[i].key}};
-        N64cNameKey taken;
+        NameKey taken;
         fresh();
-        n64c_name_entry_reset();
+        name_entry_reset();
         fake_keyboard_present = true;
         fake_mouse_present = false;
         CHECK(n64c_input_start(window, 0));
-        n64c_menu_context(N64C_MENU_MAIN, 2);
-        n64c_name_entry_set_active(1u << 0);
+        menu_context(MENU_MAIN, 2);
+        name_entry_set_active(1u << 0);
         check_neutral(sample());
         keyboard[ends[i].code] = true;
         n64c_input_event(&down);
         check_neutral(sample());
-        CHECK(n64c_name_entry_take(0, &taken));
-        n64c_name_entry_set_active(0); /* the game frame that took the key leaves the entry */
+        CHECK(name_entry_take(0, &taken));
+        name_entry_set_active(0); /* the game frame that took the key leaves the entry */
         for (int tick = 0; tick < 6; ++tick) check_neutral(sample()); /* still held across the window ticks */
         keyboard[ends[i].code] = false;
         n64c_input_event(&up);
@@ -5107,8 +5107,8 @@ static void name_entry_key_held_past_the_entry(void)
         CHECK(sample().button == ends[i].button);
         keyboard[ends[i].code] = false;
         n64c_input_event(&up);
-        n64c_name_entry_reset();
-        n64c_menu_context(0, -1);
+        name_entry_reset();
+        menu_context(0, -1);
         n64c_input_stop();
     }
     fake_keyboard_present = fake_mouse_present = true;
@@ -5129,7 +5129,7 @@ static void android_back_and_escape_routing(void)
                                                     .scancode = SDL_SCANCODE_UNKNOWN,
                                                     .key = SDLK_AC_BACK}};
     N64cInputDevice rows[N64C_ASSIGN_DEVICES];
-    N64cNameKey taken;
+    NameKey taken;
     N64cBind got = {0};
 
     /* Gamepad-only Android session: SDL_HasKeyboard and SDL_HasMouse are false, pad on Player 1. */
@@ -5140,14 +5140,14 @@ static void android_back_and_escape_routing(void)
     devices[0].custom_name = "Xbox Wireless Controller";
     CHECK(n64c_input_start(window, 0));
     CHECK(n64c_in.assign.dev[0].connected == 0);
-    CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_XBOX);
+    CHECK(input_menu_family() == INPUT_FAMILY_XBOX);
 
     /* Gameplay (both Modern and Classic schemes): Android Back emits N64C_PAD_START without latching KBM
      * or switching menu prompt family away from the gamepad. */
     static const int schemes[] = {2, 0};
     for (size_t i = 0; i < sizeof schemes / sizeof *schemes; ++i) {
         n64c_look_scheme(0, schemes[i]);
-        n64c_menu_context(0, -1);
+        menu_context(0, -1);
         check_neutral(sample());
         n64c_input_event(&back_down);
         n64c_input_event(&back_up);
@@ -5155,7 +5155,7 @@ static void android_back_and_escape_routing(void)
         check_neutral(sample());
         CHECK(n64c_in.assign.dev[0].connected == 0);
         CHECK(n64c_input_devices(rows, N64C_ASSIGN_DEVICES) == 1 && !strcmp(rows[0].id, "pad:11:1"));
-        CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_XBOX);
+        CHECK(input_menu_family() == INPUT_FAMILY_XBOX);
 
         /* Keycode-only SDLK_AC_BACK tap also toggles Pause with zero KBM latch. */
         n64c_input_event(&keycode_only_back_down);
@@ -5163,19 +5163,19 @@ static void android_back_and_escape_routing(void)
         CHECK(sample().button == N64C_PAD_START);
         check_neutral(sample());
         CHECK(n64c_in.assign.dev[0].connected == 0);
-        CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_XBOX);
+        CHECK(input_menu_family() == INPUT_FAMILY_XBOX);
     }
 
     /* Holding Android Back across the gameplay -> Pause Menu transition is drained until released,
      * then a fresh press in Pause Menu, Pause Options, and Main Menu acts as Menu Back (N64C_PAD_B)
      * with zero KBM latch and zero quit. */
     n64c_look_scheme(0, 2);
-    n64c_menu_context(0, -1);
+    menu_context(0, -1);
     check_neutral(sample());
     keyboard[SDL_SCANCODE_AC_BACK] = true;
     n64c_input_event(&back_down);
     CHECK(sample().button == N64C_PAD_START);
-    n64c_menu_context_with_owner(N64C_MENU_PAUSE, 0, 1, 1);
+    menu_context_with_owner(MENU_PAUSE, 0, 1, 1);
     check_neutral(sample()); /* held across context change stays blocked */
     keyboard[SDL_SCANCODE_AC_BACK] = false;
     n64c_input_event(&back_up);
@@ -5186,24 +5186,24 @@ static void android_back_and_escape_routing(void)
     CHECK(sample().button == N64C_PAD_B);
     check_neutral(sample());
     CHECK(n64c_in.assign.dev[0].connected == 0);
-    CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_XBOX);
+    CHECK(input_menu_family() == INPUT_FAMILY_XBOX);
 
     /* Tabbed Pause Options (owner 22, root 1) and Main Menu: Android Back sends N64C_PAD_B. */
-    n64c_menu_context_with_owner(N64C_MENU_MAIN, 1, 22, 1);
+    menu_context_with_owner(MENU_MAIN, 1, 22, 1);
     check_neutral(sample());
     n64c_input_event(&back_down);
     n64c_input_event(&back_up);
     CHECK(sample().button == N64C_PAD_B);
     check_neutral(sample());
 
-    n64c_menu_context(N64C_MENU_MAIN, 2);
+    menu_context(MENU_MAIN, 2);
     check_neutral(sample());
     n64c_input_event(&keycode_only_back_down);
     n64c_input_event(&keycode_only_back_up);
     CHECK(sample().button == N64C_PAD_B);
     check_neutral(sample());
     CHECK(n64c_in.assign.dev[0].connected == 0);
-    CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_XBOX);
+    CHECK(input_menu_family() == INPUT_FAMILY_XBOX);
 
     /* Binding capture cancels on Android Back instead of binding AC_BACK. */
     CHECK(n64c_input_capture_begin(N64C_DEV_GAMEPAD));
@@ -5223,7 +5223,7 @@ static void android_back_and_escape_routing(void)
     /* Keyboard present: Escape pauses cleanly in both Modern and Classic gameplay, acts as Back in
      * Pause Menu and Options, and Android Back cancels keyboard Name Entry cleanly. */
     fresh();
-    n64c_name_entry_reset();
+    name_entry_reset();
     fake_keyboard_present = true;
     fake_mouse_present = false;
     CHECK(n64c_input_start(window, 0));
@@ -5235,33 +5235,33 @@ static void android_back_and_escape_routing(void)
                                       .key = SDLK_ESCAPE}};
     for (size_t i = 0; i < sizeof schemes / sizeof *schemes; ++i) {
         n64c_look_scheme(0, schemes[i]);
-        n64c_menu_context(0, -1);
+        menu_context(0, -1);
         check_neutral(sample());
         n64c_input_event(&esc_down);
         n64c_input_event(&esc_up);
         CHECK(sample().button == N64C_PAD_START);
         check_neutral(sample());
     }
-    n64c_menu_context_with_owner(N64C_MENU_PAUSE, 0, 1, 1);
+    menu_context_with_owner(MENU_PAUSE, 0, 1, 1);
     check_neutral(sample());
     n64c_input_event(&esc_down);
     n64c_input_event(&esc_up);
     CHECK(sample().button == N64C_PAD_B);
     check_neutral(sample());
 
-    n64c_menu_context(N64C_MENU_MAIN, 2);
-    n64c_name_entry_set_active(1u << 0);
+    menu_context(MENU_MAIN, 2);
+    name_entry_set_active(1u << 0);
     check_neutral(sample());
-    CHECK(n64c_name_entry_screen_up());
+    CHECK(name_entry_screen_up());
     n64c_input_event(&back_down);
     n64c_input_event(&back_up);
     check_neutral(sample()); /* consumed by name entry, does not leak B */
-    CHECK(n64c_name_entry_take(0, &taken) && taken.kind == N64C_NAME_KEY_CANCEL);
-    CHECK(!n64c_name_entry_take(0, &taken));
+    CHECK(name_entry_take(0, &taken) && taken.kind == N64C_NAME_KEY_CANCEL);
+    CHECK(!name_entry_take(0, &taken));
 
     fake_keyboard_present = fake_mouse_present = true;
-    n64c_name_entry_reset();
-    n64c_menu_context(0, -1);
+    name_entry_reset();
+    menu_context(0, -1);
     n64c_input_stop();
 }
 
@@ -5274,7 +5274,7 @@ static void background_lifecycle_clears_inputs(void)
     char err[64];
     CHECK(n64c_input_assign_set("pad:11:1", 1, err, sizeof err));
     CHECK(n64c_assign_kbm_port(&n64c_in.assign) == 1);
-    n64c_menu_context(0, -1);
+    menu_context(0, -1);
     n64c_input_update();
 
     /* Hold gamepad button + gamepad stick + keyboard + rumble. */
@@ -5334,24 +5334,24 @@ static void background_lifecycle_clears_inputs(void)
  * switches to KBM, and unplugging KBM or pressing Android system/unknown keys never leaves stale keyboard prompts. */
 static void default_n64_prompts_and_mobile_kbm_policy(void)
 {
-    N64cOptions opts;
-    const N64cPresentationCaps caps = {1, 1, 60, 0};
-    n64c_options_default(&opts);
+    MwuiOptions opts;
+    const PresentationCaps caps = {1, 1, 60, 0};
+    options_default(&opts);
 
     /* Desktop with zero input devices: every port and menu default to N64. */
     fresh();
-    n64c_menu_configure(&opts, 0, &caps);
+    menu_configure(&opts, 0, &caps);
     fake_keyboard_present = fake_mouse_present = false;
     CHECK(n64c_input_start(window, 0));
     CHECK(n64c_in.assign.dev[0].connected == 0);
-    CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_N64);
+    CHECK(input_menu_family() == INPUT_FAMILY_N64);
     for (int p = 0; p < N64C_PLAYERS; ++p)
-        CHECK(n64c_input_player_family(p) == N64C_INPUT_FAMILY_N64);
+        CHECK(input_player_family(p) == INPUT_FAMILY_N64);
     {
-        N64cSteelCap cap;
-        N64cPromptNoun noun = N64C_PROMPT_NOUN_KEY;
-        CHECK(n64c_input_menu_prompt_cap(N64C_PROMPT_CONFIRM, &cap, &noun) == 1);
-        CHECK(!strcmp(cap.icon, "n64_a") && noun == N64C_PROMPT_NOUN_BUTTON);
+        SteelCap cap;
+        PromptNoun noun = PROMPT_NOUN_KEY;
+        CHECK(input_menu_prompt_cap(PROMPT_CONFIRM, &cap, &noun) == 1);
+        CHECK(!strcmp(cap.icon, "n64_a") && noun == PROMPT_NOUN_BUTTON);
     }
     n64c_input_stop();
 
@@ -5361,17 +5361,17 @@ static void default_n64_prompts_and_mobile_kbm_policy(void)
     fake_mouse_present = false;
     CHECK(n64c_input_start(window, 0));
     CHECK(n64c_in.assign.dev[0].connected == 1);
-    CHECK(n64c_input_player_family(0) == N64C_INPUT_FAMILY_KBM);
-    CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_KBM);
+    CHECK(input_player_family(0) == INPUT_FAMILY_KBM);
+    CHECK(input_menu_family() == INPUT_FAMILY_KBM);
     for (int p = 1; p < N64C_PLAYERS; ++p)
-        CHECK(n64c_input_player_family(p) == N64C_INPUT_FAMILY_N64);
+        CHECK(input_player_family(p) == INPUT_FAMILY_N64);
     /* Unplugging keyboard returns port 0 and menu prompts to N64. */
     fake_keyboard_present = false;
     SDL_Event kb_removed = {.type = SDL_EVENT_KEYBOARD_REMOVED};
     n64c_input_event(&kb_removed);
     CHECK(n64c_in.assign.dev[0].connected == 0);
-    CHECK(n64c_input_player_family(0) == N64C_INPUT_FAMILY_N64);
-    CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_N64);
+    CHECK(input_player_family(0) == INPUT_FAMILY_N64);
+    CHECK(input_menu_family() == INPUT_FAMILY_N64);
     n64c_input_stop();
 
     /* Desktop with Xbox pad + keyboard: KBM starts on Player 1 and Xbox on Player 2 as peers; swapping Xbox to
@@ -5383,28 +5383,28 @@ static void default_n64_prompts_and_mobile_kbm_policy(void)
     devices[0].connected = true;
     devices[0].type = SDL_GAMEPAD_TYPE_XBOXONE;
     CHECK(n64c_input_start(window, 0));
-    CHECK(n64c_input_player_family(0) == N64C_INPUT_FAMILY_KBM);
-    CHECK(n64c_input_player_family(1) == N64C_INPUT_FAMILY_XBOX);
+    CHECK(input_player_family(0) == INPUT_FAMILY_KBM);
+    CHECK(input_player_family(1) == INPUT_FAMILY_XBOX);
     CHECK(n64c_input_assign_set("pad:11:1", 1, NULL, 0));
-    CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_XBOX);
+    CHECK(input_menu_family() == INPUT_FAMILY_XBOX);
     key_event(SDL_SCANCODE_RETURN, false);
-    CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_XBOX);
+    CHECK(input_menu_family() == INPUT_FAMILY_XBOX);
     fake_keyboard_present = false;
     n64c_input_event(&kb_removed);
-    CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_XBOX);
+    CHECK(input_menu_family() == INPUT_FAMILY_XBOX);
     devices[0].type = SDL_GAMEPAD_TYPE_UNKNOWN;
     n64c_input_stop();
 
     /* Mobile with no controller, even if SDL_HasKeyboard/SDL_HasMouse return true (IME / virtual keyboard):
      * KBM stays absent and prompts default to N64. System/unknown keys and touch mouse events never latch KBM. */
     fresh();
-    n64c_menu_configure(&opts, 1, &caps);
+    menu_configure(&opts, 1, &caps);
     fake_keyboard_present = fake_mouse_present = true;
     CHECK(n64c_input_start(window, 0));
     CHECK(n64c_in.assign.dev[0].connected == 0);
-    CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_N64);
+    CHECK(input_menu_family() == INPUT_FAMILY_N64);
     for (int p = 0; p < N64C_PLAYERS; ++p)
-        CHECK(n64c_input_player_family(p) == N64C_INPUT_FAMILY_N64);
+        CHECK(input_player_family(p) == INPUT_FAMILY_N64);
 
     static const SDL_Scancode non_kbm[] = {SDL_SCANCODE_AC_BACK, SDL_SCANCODE_VOLUMEUP, SDL_SCANCODE_VOLUMEDOWN,
                                            SDL_SCANCODE_MUTE, SDL_SCANCODE_UNKNOWN};
@@ -5417,20 +5417,20 @@ static void default_n64_prompts_and_mobile_kbm_policy(void)
                                         .button = SDL_BUTTON_LEFT}};
     n64c_input_event(&touch_click);
     CHECK(n64c_in.assign.dev[0].connected == 0);
-    CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_N64);
+    CHECK(input_menu_family() == INPUT_FAMILY_N64);
 
     /* Plugging a PS4 pad on mobile shows PS4 prompts; removing it returns to N64 (never KBM). */
     devices[0].connected = true;
     devices[0].type = SDL_GAMEPAD_TYPE_PS4;
     SDL_Event pad_added = {.type = SDL_EVENT_GAMEPAD_ADDED};
     n64c_input_event(&pad_added);
-    CHECK(n64c_input_player_family(0) == N64C_INPUT_FAMILY_PS4);
-    CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_PS4);
+    CHECK(input_player_family(0) == INPUT_FAMILY_PS4);
+    CHECK(input_menu_family() == INPUT_FAMILY_PS4);
     devices[0].connected = false;
     SDL_Event pad_removed = {.type = SDL_EVENT_GAMEPAD_REMOVED};
     n64c_input_event(&pad_removed);
-    CHECK(n64c_input_player_family(0) == N64C_INPUT_FAMILY_N64);
-    CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_N64);
+    CHECK(input_player_family(0) == INPUT_FAMILY_N64);
+    CHECK(input_menu_family() == INPUT_FAMILY_N64);
     devices[0].type = SDL_GAMEPAD_TYPE_UNKNOWN;
 
     /* A typing key only a physical keyboard has switches to KBM on mobile, and removal returns to N64. Enter alone is
@@ -5439,15 +5439,15 @@ static void default_n64_prompts_and_mobile_kbm_policy(void)
     CHECK(n64c_in.assign.dev[0].connected == 0);
     key_event(SDL_SCANCODE_W, false);
     CHECK(n64c_in.assign.dev[0].connected == 1);
-    CHECK(n64c_input_player_family(0) == N64C_INPUT_FAMILY_KBM);
-    CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_KBM);
+    CHECK(input_player_family(0) == INPUT_FAMILY_KBM);
+    CHECK(input_menu_family() == INPUT_FAMILY_KBM);
     n64c_input_event(&kb_removed);
     CHECK(n64c_in.assign.dev[0].connected == 0);
-    CHECK(n64c_input_player_family(0) == N64C_INPUT_FAMILY_N64);
-    CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_N64);
+    CHECK(input_player_family(0) == INPUT_FAMILY_N64);
+    CHECK(input_menu_family() == INPUT_FAMILY_N64);
 
     n64c_input_stop();
-    n64c_menu_configure(&opts, 0, &caps);
+    menu_configure(&opts, 0, &caps);
     fake_keyboard_present = fake_mouse_present = true;
 }
 
@@ -5458,9 +5458,9 @@ static void default_n64_prompts_and_mobile_kbm_policy(void)
  * way. Only a typing key brings the keyboard and mouse in, and then as the next player. */
 static void android_gamesir_binds_player_one(void)
 {
-    N64cOptions opts;
-    const N64cPresentationCaps caps = {1, 1, 60, 0};
-    n64c_options_default(&opts);
+    MwuiOptions opts;
+    const PresentationCaps caps = {1, 1, 60, 0};
+    options_default(&opts);
 
     /* The hint: Android turns HIDAPI off, a desktop leaves SDL's choice. */
     hidapi_hint[0] = 0;
@@ -5484,7 +5484,7 @@ static void android_gamesir_binds_player_one(void)
         CHECK(n64c_input_key_is_physical_keyboard(typing_keys[i]));
 
     fresh();
-    n64c_menu_configure(&opts, 1, &caps);
+    menu_configure(&opts, 1, &caps);
     fake_keyboard_present = fake_mouse_present = true; /* Android reports a keyboard for the IME and the pad's class */
     devices[0].connected = true;
     devices[0].type = SDL_GAMEPAD_TYPE_XBOXONE;
@@ -5495,7 +5495,7 @@ static void android_gamesir_binds_player_one(void)
     CHECK(n64c_in.assign.dev[0].connected == 0);
     CHECK(n64c_assign_pad_for_port(&n64c_in.assign, 0) >= 1);
     CHECK(device_row(0).player == 1 && !strncmp(device_row(0).id, "pad:", 4));
-    CHECK(n64c_input_player_family(0) == N64C_INPUT_FAMILY_XBOX);
+    CHECK(input_player_family(0) == INPUT_FAMILY_XBOX);
 
     /* The pad's keys arriving through the keyboard path leave it Player 1 and bring no keyboard in. */
     for (size_t i = 0; i < sizeof pad_keys / sizeof *pad_keys; ++i) key_event(pad_keys[i], false);
@@ -5509,25 +5509,25 @@ static void android_gamesir_binds_player_one(void)
     CHECK(n64c_assign_kbm_port(&n64c_in.assign) == -1);
     N64cInputDevice rows[8];
     CHECK(n64c_input_devices(rows, 8) == 0);
-    CHECK(n64c_input_player_family(0) == N64C_INPUT_FAMILY_N64);
+    CHECK(input_player_family(0) == INPUT_FAMILY_N64);
     for (int p = 1; p < N64C_PLAYERS; ++p) CHECK(!n64c_assign_port_present(&n64c_in.assign, p));
 
     /* A Bluetooth pad plugged in next plays Player 1. */
     devices[1].connected = true;
     devices[1].type = SDL_GAMEPAD_TYPE_PS4;
     event(SDL_EVENT_GAMEPAD_ADDED, devices[1].id);
-    CHECK(device_row(0).player == 1 && n64c_input_player_family(0) == N64C_INPUT_FAMILY_PS4);
+    CHECK(device_row(0).player == 1 && input_player_family(0) == INPUT_FAMILY_PS4);
 
     /* A typing key brings the physical keyboard in as Player 2: the pad keeps Player 1. */
     key_event(SDL_SCANCODE_W, false);
     CHECK(n64c_in.assign.dev[0].connected == 1);
     CHECK(n64c_assign_kbm_port(&n64c_in.assign) == 1);
-    CHECK(n64c_input_player_family(0) == N64C_INPUT_FAMILY_PS4);
+    CHECK(input_player_family(0) == INPUT_FAMILY_PS4);
 
     n64c_input_stop();
     devices[0] = (struct SDL_Gamepad){.id = 11};
     devices[1] = (struct SDL_Gamepad){.id = 22};
-    n64c_menu_configure(&opts, 0, &caps);
+    menu_configure(&opts, 0, &caps);
     fake_keyboard_present = fake_mouse_present = true;
 }
 
@@ -5597,13 +5597,13 @@ static void select_players_player_first(void)
  * and keeps physical gamepad navigation clean and unblocked. */
 static void mobile_skips_pointer_capture_and_ignores_fingers(void)
 {
-    N64cOptions opts;
-    const N64cPresentationCaps caps = {1, 1, 60, 0};
-    n64c_options_default(&opts);
+    MwuiOptions opts;
+    const PresentationCaps caps = {1, 1, 60, 0};
+    options_default(&opts);
 
     fresh();
-    n64c_menu_configure(&opts, 1, &caps);
-    CHECK(n64c_menu_is_mobile());
+    menu_configure(&opts, 1, &caps);
+    CHECK(menu_is_mobile());
     fake_keyboard_present = fake_mouse_present = false;
     devices[0].connected = true;
     devices[0].type = SDL_GAMEPAD_TYPE_XBOXONE;
@@ -5618,9 +5618,9 @@ static void mobile_skips_pointer_capture_and_ignores_fingers(void)
 
     /* Mobile never requests desktop pointer capture when entering gameplay, gaining focus, or receiving a mouse click. */
     n64c_look_scheme(0, 2);
-    n64c_menu_context(N64C_MENU_MAIN, 3);
+    menu_context(MENU_MAIN, 3);
     mouse_motion(48, 24);
-    n64c_menu_context(0, -1);
+    menu_context(0, -1);
     const SDL_Event focus_gained = {.window = {.type = SDL_EVENT_WINDOW_FOCUS_GAINED}};
     n64c_input_event(&focus_gained);
     n64c_input_update();
@@ -5641,46 +5641,46 @@ static void mobile_skips_pointer_capture_and_ignores_fingers(void)
     finger(SDL_EVENT_FINGER_UP, 41, 0.85f, 0.72f);
 
     /* Title screen ignores finger taps while gamepad confirm advances Press Any Button. */
-    n64c_menu_context_with_owner(N64C_MENU_MAIN, 1, 24, 2);
+    menu_context_with_owner(MENU_MAIN, 1, 24, 2);
     check_neutral(sample());
     finger(SDL_EVENT_FINGER_DOWN, 43, 0.5f, 0.5f);
     finger(SDL_EVENT_FINGER_UP, 43, 0.5f, 0.5f);
-    CHECK(!n64c_menu_title_take());
+    CHECK(!menu_title_take());
     n64c_input_event(&pad_a_down);
     n64c_input_event(&pad_a_up);
-    CHECK(n64c_menu_title_take());
-    CHECK(!n64c_menu_title_take());
+    CHECK(menu_title_take());
+    CHECK(!menu_title_take());
 
     /* Frontend and pause menus ignore finger taps while gamepad confirm passes through. */
-    n64c_menu_context_with_owner(N64C_MENU_MAIN, 2, 3, 3);
-    n64c_menu_pointer_view(N64C_POINTER_GAME, (N64cMenuRect){0, 0, window_width, window_height},
-                           window_width, window_height, N64C_RASTER_PICTURE);
-    n64c_menu_pointer_pad_input();
-    n64c_menu_pointer_clear();
+    menu_context_with_owner(MENU_MAIN, 2, 3, 3);
+    menu_pointer_view(POINTER_GAME, (MenuRect){0, 0, window_width, window_height},
+                           window_width, window_height, RASTER_PICTURE);
+    menu_pointer_pad_input();
+    menu_pointer_clear();
     check_neutral(sample());
     finger(SDL_EVENT_FINGER_DOWN, 44, 0.5f, 0.375f);
     finger(SDL_EVENT_FINGER_MOTION, 44, 0.51f, 0.375f);
     finger(SDL_EVENT_FINGER_UP, 44, 0.51f, 0.375f);
-    N64cMenuPointer got = {0};
-    CHECK(!n64c_menu_pointer_armed());
-    CHECK(!n64c_menu_pointer_take(&got));
+    MenuPointer got = {0};
+    CHECK(!menu_pointer_armed());
+    CHECK(!menu_pointer_take(&got));
     n64c_input_event(&pad_a_down);
     n64c_input_event(&pad_a_up);
     CHECK(sample().button == N64C_PAD_A);
 
-    n64c_menu_context_with_owner(N64C_MENU_PAUSE, 0, 1, 1);
+    menu_context_with_owner(MENU_PAUSE, 0, 1, 1);
     check_neutral(sample());
     finger(SDL_EVENT_FINGER_DOWN, 45, 0.5f, 0.5f);
     finger(SDL_EVENT_FINGER_UP, 45, 0.5f, 0.5f);
-    CHECK(!n64c_menu_pointer_armed());
-    CHECK(!n64c_menu_pointer_take(&got));
+    CHECK(!menu_pointer_armed());
+    CHECK(!menu_pointer_take(&got));
     n64c_input_event(&pad_a_down);
     n64c_input_event(&pad_a_up);
     CHECK(sample().button == N64C_PAD_A);
 
     devices[0].type = SDL_GAMEPAD_TYPE_UNKNOWN;
-    n64c_menu_context(0, -1);
-    n64c_menu_configure(&opts, 0, &caps);
+    menu_context(0, -1);
+    menu_configure(&opts, 0, &caps);
     fake_keyboard_present = fake_mouse_present = true;
     n64c_input_stop();
 }
@@ -5731,7 +5731,7 @@ static void gamepad_weapon_wheel_and_face_cycle(void)
     CHECK(n64c_input_start(window, 0));
     plug_in_pads();
     for (int p = 0; p < 4; ++p) n64c_look_scheme(p, 2);
-    n64c_menu_context(0, -1);
+    menu_context(0, -1);
     n64c_input_update();
 
     /* Nintendo Switch pad in gameplay: WEST = Prev Weapon, EAST = Next Weapon, SOUTH = Jump, L2 = Wheel. */
@@ -5746,7 +5746,7 @@ static void gamepad_weapon_wheel_and_face_cycle(void)
     devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = false;
 
     /* Nintendo Switch pad in menus: EAST = Confirm, SOUTH = Back (unaffected by gameplay WEST/EAST). */
-    n64c_menu_context(N64C_MENU_MAIN, 3);
+    menu_context(MENU_MAIN, 3);
     check_neutral(sample());
     devices[0].buttons[SDL_GAMEPAD_BUTTON_EAST] = true;
     CHECK(sample_port(0).button == N64C_PAD_A);
@@ -5754,7 +5754,7 @@ static void gamepad_weapon_wheel_and_face_cycle(void)
     devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = true;
     CHECK(sample_port(0).button == N64C_PAD_B);
     devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = false;
-    n64c_menu_context(0, -1);
+    menu_context(0, -1);
     n64c_input_update();
 
     /* Player 2 (port 1) holds L2 and picks all 4 cardinal directions with right stick while camera aim is suppressed;
@@ -5806,10 +5806,10 @@ static void gamepad_weapon_wheel_and_face_cycle(void)
 
     /* Trigger unblocking with move_dead_zone == 0 and slight resting trigger noise (raw == 200 <= trigger threshold). */
     test_controls.gamepad_default.move_dead_zone = 0;
-    n64c_menu_context(N64C_MENU_PAUSE, 3);
+    menu_context(MENU_PAUSE, 3);
     n64c_input_update();
     devices[2].axes[SDL_GAMEPAD_AXIS_LEFT_TRIGGER] = 200;
-    n64c_menu_context(0, -1);
+    menu_context(0, -1);
     n64c_input_update();
     CHECK(!n64c_weapon_input_take(2).held);
     devices[2].axes[SDL_GAMEPAD_AXIS_LEFT_TRIGGER] = 32767;
@@ -5851,15 +5851,15 @@ static void gamepad_weapon_wheel_and_face_cycle(void)
  * - KBM swaps, turns off (compacting higher pads), and turns on (lowest free player) identically to any gamepad. */
 static void kbm_peer_ordering_and_lifecycle(void)
 {
-    N64cOptions opts;
-    const N64cPresentationCaps caps = {1, 1, 60, 0};
+    MwuiOptions opts;
+    const PresentationCaps caps = {1, 1, 60, 0};
     N64cInputDevice rows[N64C_ASSIGN_DEVICES];
     char err[160];
-    n64c_options_default(&opts);
+    options_default(&opts);
 
     /* 1. PC with zero inputs detected: device list is empty, KBM is absent and refuses assignment edits. */
     fresh();
-    n64c_menu_configure(&opts, 0, &caps);
+    menu_configure(&opts, 0, &caps);
     fake_keyboard_present = fake_mouse_present = false;
     CHECK(n64c_input_start(window, 0));
     CHECK(n64c_input_devices(rows, N64C_ASSIGN_DEVICES) == 0);
@@ -5867,11 +5867,11 @@ static void kbm_peer_ordering_and_lifecycle(void)
     CHECK(!n64c_input_assign_plug(N64C_ASSIGN_KBM, 1, err, sizeof err));
     CHECK(!n64c_input_assign_set(N64C_ASSIGN_KBM, 1, err, sizeof err));
     /* Undetected KBM never leaks keyboard input even in menus. */
-    n64c_menu_context(N64C_MENU_MAIN, 2);
+    menu_context(MENU_MAIN, 2);
     keyboard[SDL_SCANCODE_RETURN] = true;
     check_neutral(sample());
     keyboard[SDL_SCANCODE_RETURN] = false;
-    n64c_menu_context(0, -1);
+    menu_context(0, -1);
 
     /* 2. Hotplugging KBM while unfocused and on Title Screen works identically to gamepads. */
     focus = NULL;
@@ -5885,21 +5885,21 @@ static void kbm_peer_ordering_and_lifecycle(void)
     CHECK(n64c_in.assign.dev[0].connected == 0 && n64c_input_devices(rows, N64C_ASSIGN_DEVICES) == 0);
     focus = window;
 
-    n64c_menu_context_with_owner(N64C_MENU_MAIN, 1, 24, 2); /* Title screen */
+    menu_context_with_owner(MENU_MAIN, 1, 24, 2); /* Title screen */
     fake_mouse_present = true;
     event(SDL_EVENT_MOUSE_ADDED, 0);
-    CHECK(n64c_in.assign.dev[0].connected == 1 && !n64c_menu_title_take());
+    CHECK(n64c_in.assign.dev[0].connected == 1 && !menu_title_take());
     fake_mouse_present = false;
     event(SDL_EVENT_MOUSE_REMOVED, 0);
     CHECK(n64c_in.assign.dev[0].connected == 0);
-    n64c_menu_context(0, -1);
+    menu_context(0, -1);
     n64c_input_stop();
 
     /* 3. Mobile with virtual KBM stubs (SDL_HasKeyboard/Mouse true) + 2 gamepads:
      *    KBM stays absent while pads take Players 1 and 2; real key press connects KBM on Player 3
      *    while placing KBM FIRST (index 0) in n64c_input_devices. */
     fresh();
-    n64c_menu_configure(&opts, 1, &caps);
+    menu_configure(&opts, 1, &caps);
     fake_keyboard_present = fake_mouse_present = true;
     devices[0].connected = devices[1].connected = true;
     CHECK(n64c_input_start(window, 0));
@@ -5933,7 +5933,7 @@ static void kbm_peer_ordering_and_lifecycle(void)
     n64c_input_stop();
 
     fresh();
-    n64c_menu_configure(&opts, 0, &caps);
+    menu_configure(&opts, 0, &caps);
     fake_keyboard_present = fake_mouse_present = false;
     for (int i = 0; i < 4; ++i) devices[i].connected = true;
     CHECK(n64c_input_start(window, 0));

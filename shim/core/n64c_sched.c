@@ -442,7 +442,7 @@ static s32 send(OSMesgQueue *mq, OSMesg msg, s32 flag, int jam)
             trace("block-send", cur->os);
             switch_away(cur);
         }
-        u32 *slots = (gw && gw->host_slots) ? gw->host_slots : (u32 *)n64c_guest_pointer(gmq->msg);
+        u32 *slots = (gw && gw->host_slots) ? gw->host_slots : (u32 *)guest_pointer(gmq->msg);
         u32 word = mesg_word(msg.ptr);
         if (slots && gmq->msgCount > 0) {
             if (jam) {
@@ -511,11 +511,11 @@ static s32 recv_mesg_for(HostThread *waiter, OSMesgQueue *mq, OSMesg *host_msg, 
             }
             switch_away(cur);
         }
-        u32 *slots = (gw && gw->host_slots) ? gw->host_slots : (u32 *)n64c_guest_pointer(gmq->msg);
+        u32 *slots = (gw && gw->host_slots) ? gw->host_slots : (u32 *)guest_pointer(gmq->msg);
         u32 word = (slots && gmq->msgCount > 0) ? slots[gmq->first] : 0;
         if (guest_msg) *guest_msg = word;
         if (host_msg) {
-            void *p = n64c_guest_pointer(word);
+            void *p = guest_pointer(word);
             host_msg->ptr = p ? p : (void *)(uintptr_t)word;
         }
         if (gmq->msgCount > 0) gmq->first = (gmq->first + 1) % gmq->msgCount;
@@ -689,7 +689,7 @@ void osCreateThread(OSThread *t, OSId id, void (*entry)(void *), void *arg, void
     memcpy(t->context, &slot, sizeof slot);
 #if __SIZEOF_POINTER__ > 4
     if (n64c_guest_word(t) == 0)
-        h->pin_token = n64c_guest_pin(t);
+        h->pin_token = guest_pin(t);
 #endif
 }
 /* A native task takes the place of a guest thread whose whole body is "wait for a message, handle it, loop". It has the
@@ -721,7 +721,7 @@ void n64c_native_task_create(OSThread *t, OSId id, OSPri pri, OSMesgQueue *mq, v
     memcpy(t->context, &slot, sizeof slot);
 #if __SIZEOF_POINTER__ > 4
     if (n64c_guest_word(t) == 0)
-        h->pin_token = n64c_guest_pin(t);
+        h->pin_token = guest_pin(t);
 #endif
 }
 /* Restartable decoders. A step may opt in with n64c_native_task_async(1). While it is on, a request for a resource the step would

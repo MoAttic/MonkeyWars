@@ -42,7 +42,7 @@ size_t n64c_tas_canon_code(uint32_t *words, size_t count, uintptr_t lo, uintptr_
 /* Replace each of count words that is a callback token (n64c_memory.h) with N64C_TAS_CODE_WORD, the word a 32 bit build's
  * host code address reads as, so the hash and dump of the two builds agree; answers how many were replaced. */
 size_t n64c_tas_canon_tokens(uint32_t *words, size_t count);
-/* The tag of a pin token (n64c_guest_pin in n64c_memory.c): a 64 bit build names a host object a guest record holds by such a
+/* The tag of a pin token (guest_pin in n64c_memory.c): a 64 bit build names a host object a guest record holds by such a
  * word. Replace each of count words with that tag by N64C_TAS_CODE_WORD, as the address of the object reads on a 32 bit build. */
 #define N64C_TAS_PIN_TAG 0xCE000000u
 size_t n64c_tas_canon_pins(uint32_t *words, size_t count);

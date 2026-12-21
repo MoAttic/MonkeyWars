@@ -165,7 +165,7 @@ static void layout_refuses(void)
 static void skins_cut_into_nine(void)
 {
     MwuiBox boxes[16];
-    N64cNineSlice cells[N64C_NINE_CELLS];
+    NineSlice cells[NINE_CELLS];
     const MwuiTheme *t = mwui_theme_shared();
     mwui_layout(&k_screen, t, (MwuiRect){0, 0, 400, 300}, 1.0f, boxes, 16);
     Test_Check(mwui_box_slices(&boxes[0], t, 1.0f, cells) == 9, "a panel cuts into nine cells");
@@ -181,7 +181,7 @@ static void skins_cut_into_nine(void)
         Test_Check(near((float)cells[0].dst.x1, (float)rows / 60.0f), "the frame corner is 12 px at 720 lines and 18 px at 1080");
     }
     Test_Check(mwui_box_slices(&boxes[2], t, 1.0f, cells) == 9, "a button cuts into nine cells");
-    Test_Check(mwui_box_slices(&boxes[4], t, 1.0f, cells) == 0 && n64c_rect_empty(cells[0].dst),
+    Test_Check(mwui_box_slices(&boxes[4], t, 1.0f, cells) == 0 && rect_empty(cells[0].dst),
                "the spacer wears no skin and answers no cells");
     Test_Check(mwui_box_slices(&boxes[1], t, 1.0f, cells) == 0, "a label wears no skin");
     Test_Check(mwui_box_slices(&boxes[5], t, 1.0f, cells) == 3, "a slider track is a 3-Slice");

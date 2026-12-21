@@ -98,7 +98,7 @@ s32 Cache_SubmitResourceLoadAndWait(ResourceLoadWorker *worker, ResourceLoadRequ
     s32 busyPriority;
 
 #if __SIZEOF_POINTER__ > 4
-    u32 qpin = n64c_guest_pin(&completionQueue);
+    u32 qpin = guest_pin(&completionQueue);
 #endif
     osCreateMesgQueue(&completionQueue, &replyMessageStorage, 1);
     busyPriority = g_resourceLoadBusyPriority;

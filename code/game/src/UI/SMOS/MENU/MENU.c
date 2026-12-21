@@ -25,7 +25,7 @@
 #include "COMMON/ANIMATION.H"
 #include "COMMON/LONE/FRONTEND_VIEWPORT_WIDTH.H"
 #include "PORT/NATIVE_OPTIONS.H"
-#include "ui/n64c_menu_pointer.h"
+#include "ui/menu_pointer.h"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "COMMON/SELECTIONSCREENSTATE.H"
@@ -33,7 +33,7 @@
 #include "FRONTEND/PAKMENU.H"
 #include "MENU/CHARACTER_SELECTION_IDS.H"
 #include "MENU/SCROLL.H"
-#include "ui/n64c_hud.h"
+#include "ui/hud.h"
 #include "PORT/NATIVE_SPAN.H"
 
 extern int SmSmngr_DeactivateCurrentScreen(s32 screenOwner);
@@ -118,7 +118,7 @@ s32 SmXlate_SwitchScreen(s32);
 
 void Menu_PopScreen(void) {
     s32 index;
-    n64c_menu_pointer_clear();
+    menu_pointer_clear();
 
 #if __SIZEOF_POINTER__ > 4
     if (GUEST_GET_WORD(GUEST_GET(g_screenManager->screens, ScreenEntry *)[g_screenManager->current].primary)!= 0) {
@@ -214,7 +214,7 @@ extern int Frontend_BotPointerIndex(const Element *element, int *rank);
 extern void Frontend_BotPointerSelect(int index);
 extern void Frontend_PakPointerRefresh(void);
 
-static N64cMenuPointer menuPointer;
+static MenuPointer menuPointer;
 static Element *pointerHit;
 static Element *pointerFocus;
 static s32 pointerHitId;
@@ -422,7 +422,7 @@ static MenuPointerTarget update_pointer_target(void)
 #line 370
         (screen->owner == EQUIPMENT_SELECT && (!g_equipmentAndResultsScreen || g_equipmentAndResultsScreen->state != 3));
 #endif
-    n64c_menu_pointer_target(index, root, blocked);
+    menu_pointer_target(index, root, blocked);
     return (MenuPointerTarget){manager, index, screen ? screen->owner : 0, blocked ? 0 : root};
 }
 
@@ -431,10 +431,10 @@ static void route_pointer(void *context, s32 event, s32 pressed)
     const MenuPointerTarget *target = context;
     if (!pointer_target_current(target)) return;
     s32 control = pressed;
-    s32 magnitude = pressed ? (event == N64C_MENU_LEFT || event == N64C_MENU_DOWN ? -10000 : 10000) : 0;
-    if (event == N64C_MENU_CONFIRM || event == N64C_MENU_BACK) {
+    s32 magnitude = pressed ? (event == N64C_MENU_LEFT || event == MENU_DOWN ? -10000 : 10000) : 0;
+    if (event == MENU_CONFIRM || event == MENU_BACK) {
         enum { CONTROL_A = 11, CONTROL_B = 12, EVENT_BUTTON_RELEASE = 11 };
-        control = event == N64C_MENU_CONFIRM ? CONTROL_A : CONTROL_B;
+        control = event == MENU_CONFIRM ? CONTROL_A : CONTROL_B;
         /* Confirm and Back are already press edges. Event 11 is the raw release. */
         if (!pressed) event = EVENT_BUTTON_RELEASE;
         magnitude = 0;
@@ -454,7 +454,7 @@ static void pointer_shortcut(MenuPointerTarget *target, s32 control)
         Menu_RouteElementEvent(target->owner, 10, 3 << 16, control, 0);
 }
 
-static void character_pointer(MenuPointerTarget *target, enum N64cPointerAction action)
+static void character_pointer(MenuPointerTarget *target, enum PointerAction action)
 {
 #if __SIZEOF_POINTER__ > 4
     SelectionScreenPlayer *player = &GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->players[0];
@@ -471,7 +471,7 @@ static void character_pointer(MenuPointerTarget *target, enum N64cPointerAction 
     if (!shown || overlay->locked[0]) return;
 
     if (pointerRole == POINTER_CHARACTER_VARIANT) {
-        if (action != N64C_POINTER_CONFIRM && !n64c_menu_pointer_delta(action)) return;
+        if (action != N64C_POINTER_CONFIRM && !menu_pointer_delta(action)) return;
         if (player->kind < 0) return;
         if (pointerSlot >= 0) {
             const SlotSelectionLayout *layout = &g_characterSelectionMenuEntries[0];
@@ -491,7 +491,7 @@ static void character_pointer(MenuPointerTarget *target, enum N64cPointerAction 
         return;
     }
     Widget *card = (Widget *)pointerHit;
-    if (n64c_menu_pointer_delta(action)) {
+    if (menu_pointer_delta(action)) {
         /* Row links can lead through locked portraits. Traverse the live sibling list for wheel steps. */
         Widget *node, *first = 0, *last = 0, *previous = 0, *next = 0;
         Widget *parent = GUEST_GET(shown->parent, Widget *);
@@ -503,8 +503,8 @@ static void character_pointer(MenuPointerTarget *target, enum N64cPointerAction 
             if (node == shown) previous = last;
             last = node;
         }
-        const s32 forward = action == N64C_POINTER_WHEEL_DOWN || action == N64C_POINTER_STEP_RIGHT ||
-            action == N64C_POINTER_STEP_DOWN;
+        const s32 forward = action == POINTER_WHEEL_DOWN || action == POINTER_STEP_RIGHT ||
+            action == POINTER_STEP_DOWN;
         card = forward ? (next ? next : first) : (previous ? previous : last);
     } else if (pointerRole != POINTER_CHARACTER_CARD) {
         return;
@@ -513,11 +513,11 @@ static void character_pointer(MenuPointerTarget *target, enum N64cPointerAction 
     if (shown != card) SmpOverlay_ShowSlotNode(overlay, 0, (void *)card);
     if (action == N64C_POINTER_CONFIRM) {
         if (shown != card && card->id == CHARACTER_EMPTY_SLOT) Menu_RandomizeCharacterPreview(0);
-        pointer_press(target, N64C_MENU_CONFIRM);
+        pointer_press(target, MENU_CONFIRM);
     }
 }
 
-static void equipment_pointer(MenuPointerTarget *target, enum N64cPointerAction action)
+static void equipment_pointer(MenuPointerTarget *target, enum PointerAction action)
 {
 #if __SIZEOF_POINTER__ > 4
     const struct ResultsPlayerPanel *player = &GUEST_GET(g_equipmentAndResultsScreen, FourPlayerResultsScreen *)->panels[0];
@@ -528,19 +528,19 @@ static void equipment_pointer(MenuPointerTarget *target, enum N64cPointerAction 
         (player->mode == 1 && pointerSlot >= 3 && pointerSlot != 5)) return;
     if (player->selection != pointerSlot) Equip_SelectEquipmentColumn(0, pointerSlot);
     if (action == N64C_POINTER_CONFIRM) {
-        pointer_press(target, pointerSlot == 5 ? N64C_MENU_CONFIRM :
-                      (pointerHitX < 0.5f ? N64C_MENU_LEFT : N64C_MENU_RIGHT));
+        pointer_press(target, pointerSlot == 5 ? MENU_CONFIRM :
+                      (pointerHitX < 0.5f ? N64C_MENU_LEFT : MENU_RIGHT));
     } else {
-        const s32 direction = n64c_menu_pointer_direction(action, N64C_POINTER_HORIZONTAL);
+        const s32 direction = menu_pointer_direction(action, N64C_POINTER_HORIZONTAL);
         if (direction) pointer_press(target, direction);
     }
 }
 
-static void overlay_pointer(MenuPointerTarget *target, enum N64cPointerAction action)
+static void overlay_pointer(MenuPointerTarget *target, enum PointerAction action)
 {
     sm_dlmultiuser *overlay = pointer_overlay();
     if (!overlay || overlay->locked[0]) return;
-    const s32 direction = n64c_menu_pointer_direction(action, N64C_POINTER_VERTICAL);
+    const s32 direction = menu_pointer_direction(action, POINTER_VERTICAL);
     if (direction) {
         pointer_press(target, direction);
         return;
@@ -549,24 +549,24 @@ static void overlay_pointer(MenuPointerTarget *target, enum N64cPointerAction ac
         SmpOverlay_ShowSlotNode(overlay, 0, (void *)pointerHit);
         if (pointerOwner == CONTROLLER_PAK) Frontend_PakPointerRefresh();
     }
-    if (action == N64C_POINTER_CONFIRM) pointer_press(target, N64C_MENU_CONFIRM);
+    if (action == N64C_POINTER_CONFIRM) pointer_press(target, MENU_CONFIRM);
 }
 
-static void bot_pointer(MenuPointerTarget *target, enum N64cPointerAction action)
+static void bot_pointer(MenuPointerTarget *target, enum PointerAction action)
 {
-    const s32 direction = n64c_menu_pointer_direction(action, N64C_POINTER_VERTICAL);
-    if (action == N64C_POINTER_STEP_UP || action == N64C_POINTER_STEP_DOWN) {
+    const s32 direction = menu_pointer_direction(action, POINTER_VERTICAL);
+    if (action == N64C_POINTER_STEP_UP || action == POINTER_STEP_DOWN) {
         pointer_press(target, direction);
         return;
     }
     Frontend_BotPointerSelect(pointerSlot);
-    if (action == N64C_POINTER_HOVER) return;
+    if (action == POINTER_HOVER) return;
     if (pointerRole == POINTER_BOT_RANK || NativeOptions_IsTabBotParent(Menu_GetPreviousScreenOwner(0))) {
         pointer_shortcut(target, 0);
     } else if (action == N64C_POINTER_CONFIRM) {
-        pointer_press(target, pointerHitX < 0.5f ? N64C_MENU_LEFT : N64C_MENU_RIGHT);
+        pointer_press(target, pointerHitX < 0.5f ? N64C_MENU_LEFT : MENU_RIGHT);
     } else {
-        pointer_press(target, n64c_menu_pointer_delta(action) > 0 ? N64C_MENU_RIGHT : N64C_MENU_LEFT);
+        pointer_press(target, menu_pointer_delta(action) > 0 ? MENU_RIGHT : N64C_MENU_LEFT);
     }
 }
 
@@ -574,7 +574,7 @@ static void bot_pointer(MenuPointerTarget *target, enum N64cPointerAction action
  * by the row's draw-space width taken at the press (the y is never read, so the cursor may leave the bar up or down),
  * and the release lets go. A press that lands off a bar, or on another kind of row, takes nothing and the usual click
  * follows on release. */
-static void slide_pointer(MenuPointerTarget *target, enum N64cPointerAction action, s32 focused)
+static void slide_pointer(MenuPointerTarget *target, enum PointerAction action, s32 focused)
 {
     if (action == N64C_POINTER_RELEASE) {
         scrubRow = -1;
@@ -588,7 +588,7 @@ static void slide_pointer(MenuPointerTarget *target, enum N64cPointerAction acti
         scrubLeft = pointerHitLeft;
         scrubWidth = pointerHitWidth;
         if (hit->id != focused) Menu_SetFocusedElement(hit->id);
-    } else if (action == N64C_POINTER_DRAG && scrubRow >= 0) {
+    } else if (action == POINTER_DRAG && scrubRow >= 0) {
         if (scrubOwner != target->owner) scrubRow = -1;
         else NativeOptions_PointerSlide(target->owner, scrubRow, (pointerX - scrubLeft) / scrubWidth, 0);
     }
@@ -601,26 +601,26 @@ static void finish_pointer(MenuPointerTarget *target)
     const ScreenEntry *screen = &GUEST_GET(target->manager->screens, ScreenEntry *)[target->index];
     Element *focusEl = GUEST_GET(screen->focus, Element *);
     const s32 focused = focusEl ? focusEl->id : -1;
-    enum N64cPointerAction action = menuPointer.action;
-    if (action == N64C_POINTER_HOVER || !n64c_menu_pointer_armed()) scrubRow = -1; /* a gesture is over, or a pad took over */
+    enum PointerAction action = menuPointer.action;
+    if (action == POINTER_HOVER || !menu_pointer_armed()) scrubRow = -1; /* a gesture is over, or a pad took over */
     {
         /* Tell the input side whether a press here is a slider's: its press, drags and release go to the bar in place
          * of the click. A scrub in hold stays one wherever the cursor is. */
         Element *under = pointerRole == POINTER_FOCUS ? FindMenuElement(pointerHitId) : 0;
-        n64c_menu_pointer_slider_hover(scrubRow >= 0 ||
+        menu_pointer_slider_hover(scrubRow >= 0 ||
             (under && under == pointerHit && !(under->flags & 0x100) &&
              NativeOptions_PointerSliderRow(screen->owner, under->id)));
     }
-    if (action == N64C_POINTER_PRESS || action == N64C_POINTER_DRAG || action == N64C_POINTER_RELEASE) {
+    if (action == N64C_POINTER_PRESS || action == POINTER_DRAG || action == N64C_POINTER_RELEASE) {
         /* Never a list's, a card's or a cell's: those read these as the step they last knew. */
-        if (n64c_menu_pointer_armed() || action == N64C_POINTER_RELEASE) slide_pointer(target, action, focused);
-    } else if (!n64c_menu_pointer_armed()) {
+        if (menu_pointer_armed() || action == N64C_POINTER_RELEASE) slide_pointer(target, action, focused);
+    } else if (!menu_pointer_armed()) {
         /* A hidden cursor never activates anything. */
-    } else if (action == N64C_POINTER_BACK) {
-        if (n64c_menu_pointer_inside(menuPointer)) pointer_press(target, N64C_MENU_BACK);
+    } else if (action == POINTER_BACK) {
+        if (menu_pointer_inside(menuPointer)) pointer_press(target, MENU_BACK);
     } else if (screen->owner == MATCH_TRANSITION && action == N64C_POINTER_CONFIRM &&
-               n64c_menu_pointer_inside(menuPointer)) {
-        pointer_press(target, N64C_MENU_CONFIRM);
+               menu_pointer_inside(menuPointer)) {
+        pointer_press(target, MENU_CONFIRM);
     } else if (pointerRole >= POINTER_CHARACTER_CARD && pointerRole <= POINTER_CHARACTER_VARIANT) {
         character_pointer(target, action);
     } else if (pointerRole == POINTER_EQUIPMENT) {
@@ -632,7 +632,7 @@ static void finish_pointer(MenuPointerTarget *target)
     } else if (pointerRole == POINTER_BOT || pointerRole == POINTER_BOT_RANK) {
         bot_pointer(target, action);
     } else if (pointerRole == POINTER_ARENA || pointerRole == POINTER_TRIAL) {
-        const s32 direction = n64c_menu_pointer_direction(action, N64C_POINTER_VERTICAL);
+        const s32 direction = menu_pointer_direction(action, POINTER_VERTICAL);
         if (direction) {
             pointer_press(target, direction);
         } else {
@@ -640,7 +640,7 @@ static void finish_pointer(MenuPointerTarget *target)
             if (pointerRole == POINTER_ARENA) accept = Frontend_ArenaPointerSelect(pointerSlot);
             if (pointerRole == POINTER_TRIAL) accept = Frontend_TrialPointerSelect(pointerSlot);
             if (action == N64C_POINTER_CONFIRM) {
-                if (accept > 0) pointer_press(target, N64C_MENU_CONFIRM);
+                if (accept > 0) pointer_press(target, MENU_CONFIRM);
                 else if (accept == 0) pointer_shortcut(target, 0);
             }
         }
@@ -654,32 +654,32 @@ static void finish_pointer(MenuPointerTarget *target)
             update_pointer_target();
             return;
         }
-        enum N64cPointerAxis axis = N64C_POINTER_LIST;
-        if (hit && screen->owner == PLAYER_COUNT) axis = N64C_POINTER_VERTICAL;
+        enum PointerAxis axis = POINTER_LIST;
+        if (hit && screen->owner == PLAYER_COUNT) axis = POINTER_VERTICAL;
         else if (hit && (hit->kind == MENU_KIND_SLIDER || hit->kind == MENU_KIND_LIST || hit->kind == MENU_KIND_NUMERIC ||
                          NativeOptions_PointerValueRow(screen->owner, row)))
             axis = N64C_POINTER_HORIZONTAL;
 
         if (hit && action == N64C_POINTER_CONFIRM && NativeOptions_PointerSlide(screen->owner, row, pointerHitX, 1))
-            action = N64C_POINTER_HOVER; /* a click that came with no press ahead of it still jumps the bar */
+            action = POINTER_HOVER; /* a click that came with no press ahead of it still jumps the bar */
         else if (hit && (axis == N64C_POINTER_HORIZONTAL || screen->owner == PLAYER_COUNT) &&
             action == N64C_POINTER_CONFIRM)
             action = NativeOptions_PointerClick(screen->owner, row, pointerHitX);
         if (screen->owner == PLAYER_COUNT) {
-            if (action == N64C_POINTER_STEP_LEFT) action = N64C_POINTER_STEP_DOWN;
-            if (action == N64C_POINTER_STEP_RIGHT) action = N64C_POINTER_STEP_UP;
+            if (action == N64C_POINTER_STEP_LEFT) action = POINTER_STEP_DOWN;
+            if (action == POINTER_STEP_RIGHT) action = N64C_POINTER_STEP_UP;
         }
         if (!hit && action == N64C_POINTER_CONFIRM) {
             /* A click on the menu's own empty space confirms the focused row. One outside the menu does nothing. */
-            if (!n64c_menu_pointer_inside(menuPointer) || !focusEl || (focusEl->flags & 0x100)) {
+            if (!menu_pointer_inside(menuPointer) || !focusEl || (focusEl->flags & 0x100)) {
                 update_pointer_target();
                 return;
             }
             row = focused;
-        } else if (!hit && n64c_menu_pointer_inside(menuPointer) &&
-                   (action == N64C_POINTER_WHEEL_UP || action == N64C_POINTER_WHEEL_DOWN))
+        } else if (!hit && menu_pointer_inside(menuPointer) &&
+                   (action == N64C_POINTER_WHEEL_UP || action == POINTER_WHEEL_DOWN))
             row = focused;
-        n64c_menu_pointer_dispatch(action, row, focused, axis, Menu_SetFocusedElement, route_pointer, target);
+        menu_pointer_dispatch(action, row, focused, axis, Menu_SetFocusedElement, route_pointer, target);
     }
     update_pointer_target();
 }
@@ -689,7 +689,7 @@ void Menu_SyncDrawViewportBounds(void) {
      * (480x360 on Pause with Expansion Pak). Screen 22 then switches to 284x222 via
      * Frontend_RequestScreenMode, leaving g_screenDrawWidth/Height and
      * g_frontendViewportWidth/Height stale until synced to the live framebuffer size. */
-    if (n64c_enhanced_menus()) {
+    if (mwui_enhanced_menus()) {
         int width = 0, height = 0;
         N64Eng_GetScreenSize(&width, &height);
         if (width > 0 && height > 0 &&
@@ -734,7 +734,7 @@ void Menu_DrawScreenStack(void) {
 
     index = g_screenManager->lowIndex;
     MenuPointerTarget target = update_pointer_target();
-    const s32 pointerReady = target.root && target.index >= index && n64c_menu_pointer_take(&menuPointer);
+    const s32 pointerReady = target.root && target.index >= index && menu_pointer_take(&menuPointer);
     if (pointerReady) {
         int width, height;
         /* The menu manager cached its clip size before the frontend selected this video mode. */
@@ -750,8 +750,8 @@ void Menu_DrawScreenStack(void) {
 #if __SIZEOF_POINTER__ > 4
     n64c_native_menu_section(GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, const void *), GUEST_GET(g_displayListCursor, Gfx *), 1);
     /* The pause panel's zoom goes into the list with the section, for the native list walker (PORT/NATIVE_SPAN.H). */
-    if (n64c_native_menu_zoom() != 1.0f) {
-        NATIVE_SPAN(N64C_MARK_MENU_ZOOM_BEGIN, Native_SpanFixed(n64c_native_menu_zoom()));
+    if (native_menu_zoom() != 1.0f) {
+        NATIVE_SPAN(N64C_MARK_MENU_ZOOM_BEGIN, Native_SpanFixed(native_menu_zoom()));
     }
 #else
 #line 260
@@ -769,7 +769,7 @@ void Menu_DrawScreenStack(void) {
             n64c_native_menu_page(GUEST_GET(GUEST_GET(g_screenManager->screens, ScreenEntry *)[index - 1].primary, Element *), g_displayListCursor);
 #endif
             pointerTracking = pointerReady && index - 1 == target.index
-                && menuPointer.action != N64C_POINTER_BACK && n64c_menu_pointer_inside(menuPointer);
+                && menuPointer.action != POINTER_BACK && menu_pointer_inside(menuPointer);
 #if __SIZEOF_POINTER__ > 4
             Widget_DrawVisibleWidgetClipped(GUEST_GET(*GUEST_PTR((offset + GUEST_GET_WORD(g_screenManager->screens)), N64cGuestPtr *), void *), VALUE_BITS(DrawArgsFrontendDrawVisibleWidgetClipped, args));
 #else
@@ -792,7 +792,7 @@ void Menu_DrawScreenStack(void) {
         } while (g_screenManager->current >= index);
     }
 #if __SIZEOF_POINTER__ > 4
-    if (n64c_native_menu_zoom() != 1.0f) {
+    if (native_menu_zoom() != 1.0f) {
         NATIVE_SPAN(N64C_MARK_MENU_ZOOM_END, 0);
     }
     n64c_native_menu_section(GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, const void *), GUEST_GET(g_displayListCursor, Gfx *), 0);

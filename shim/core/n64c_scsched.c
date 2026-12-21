@@ -55,28 +55,28 @@ static u32 task_type(const OSScTask *t) { return is_guest_ptr(t) ? ((const N64cG
 static u32 task_flags(const OSScTask *t) { return is_guest_ptr(t) ? ((const N64cGuestScTask *)t)->flags : t->flags; }
 static u32 task_state(const OSScTask *t) { return is_guest_ptr(t) ? ((const N64cGuestScTask *)t)->state : t->state; }
 static void task_set_state(OSScTask *t, u32 st) { if (is_guest_ptr(t)) ((N64cGuestScTask *)t)->state = st; else t->state = st; }
-static void *task_fb(const OSScTask *t) { return is_guest_ptr(t) ? n64c_guest_pointer(((const N64cGuestScTask *)t)->framebuffer) : t->framebuffer; }
+static void *task_fb(const OSScTask *t) { return is_guest_ptr(t) ? guest_pointer(((const N64cGuestScTask *)t)->framebuffer) : t->framebuffer; }
 static OSTask *task_list(OSScTask *t) { return is_guest_ptr(t) ? (OSTask *)&((N64cGuestScTask *)t)->list : &t->list; }
-static OSMesgQueue *task_msgq(const OSScTask *t) { return is_guest_ptr(t) ? (OSMesgQueue *)n64c_guest_pointer(((const N64cGuestScTask *)t)->msgQ) : t->msgQ; }
+static OSMesgQueue *task_msgq(const OSScTask *t) { return is_guest_ptr(t) ? (OSMesgQueue *)guest_pointer(((const N64cGuestScTask *)t)->msgQ) : t->msgQ; }
 static OSMesg task_msg(const OSScTask *t)
 {
     if (is_guest_ptr(t)) {
         u32 w = ((const N64cGuestScTask *)t)->msg;
-        void *p = n64c_guest_pointer(w);
+        void *p = guest_pointer(w);
         return (OSMesg){.ptr = p ? p : (void *)(uintptr_t)w};
     }
     return t->msg;
 }
-static OSScTask *task_next(const OSScTask *t) { return is_guest_ptr(t) ? (OSScTask *)n64c_guest_pointer(((const N64cGuestScTask *)t)->next) : t->next; }
+static OSScTask *task_next(const OSScTask *t) { return is_guest_ptr(t) ? (OSScTask *)guest_pointer(((const N64cGuestScTask *)t)->next) : t->next; }
 static void task_set_next(OSScTask *t, OSScTask *n) { if (is_guest_ptr(t)) ((N64cGuestScTask *)t)->next = n64c_guest_word(n); else t->next = n; }
 static OSMesgQueue *sched_intq(OSSched *sc) { return is_guest_ptr(sc) ? (OSMesgQueue *)((N64cGuestSched *)sc)->interruptQueue : &sc->interruptQueue; }
 static OSMesgQueue *sched_cmdq(OSSched *sc) { return is_guest_ptr(sc) ? (OSMesgQueue *)((N64cGuestSched *)sc)->commandQueue : &sc->commandQueue; }
-static OSScTask *sched_cur_rsp(OSSched *sc) { return is_guest_ptr(sc) ? (OSScTask *)n64c_guest_pointer(((N64cGuestSched *)sc)->curRSPTask) : sc->curRSPTask; }
+static OSScTask *sched_cur_rsp(OSSched *sc) { return is_guest_ptr(sc) ? (OSScTask *)guest_pointer(((N64cGuestSched *)sc)->curRSPTask) : sc->curRSPTask; }
 static void sched_set_cur_rsp(OSSched *sc, OSScTask *t) { if (is_guest_ptr(sc)) ((N64cGuestSched *)sc)->curRSPTask = n64c_guest_word(t); else sc->curRSPTask = t; }
-static OSScTask *sched_cur_rdp(OSSched *sc) { return is_guest_ptr(sc) ? (OSScTask *)n64c_guest_pointer(((N64cGuestSched *)sc)->curRDPTask) : sc->curRDPTask; }
+static OSScTask *sched_cur_rdp(OSSched *sc) { return is_guest_ptr(sc) ? (OSScTask *)guest_pointer(((N64cGuestSched *)sc)->curRDPTask) : sc->curRDPTask; }
 static void sched_set_cur_rdp(OSSched *sc, OSScTask *t) { if (is_guest_ptr(sc)) ((N64cGuestSched *)sc)->curRDPTask = n64c_guest_word(t); else sc->curRDPTask = t; }
-static OSScTask *sched_audio_head(OSSched *sc) { return is_guest_ptr(sc) ? (OSScTask *)n64c_guest_pointer(((N64cGuestSched *)sc)->audioListHead) : sc->audioListHead; }
-static OSScTask *sched_gfx_head(OSSched *sc) { return is_guest_ptr(sc) ? (OSScTask *)n64c_guest_pointer(((N64cGuestSched *)sc)->gfxListHead) : sc->gfxListHead; }
+static OSScTask *sched_audio_head(OSSched *sc) { return is_guest_ptr(sc) ? (OSScTask *)guest_pointer(((N64cGuestSched *)sc)->audioListHead) : sc->audioListHead; }
+static OSScTask *sched_gfx_head(OSSched *sc) { return is_guest_ptr(sc) ? (OSScTask *)guest_pointer(((N64cGuestSched *)sc)->gfxListHead) : sc->gfxListHead; }
 static s32 sched_do_audio(OSSched *sc) { return is_guest_ptr(sc) ? ((N64cGuestSched *)sc)->doAudio : sc->doAudio; }
 static void sched_set_do_audio(OSSched *sc, s32 v) { if (is_guest_ptr(sc)) ((N64cGuestSched *)sc)->doAudio = v; else sc->doAudio = v; }
 #else
@@ -174,7 +174,7 @@ void n64c_sc_append(OSSched *sc, OSScTask *t)
         u32 *tail = kind == M_AUDTASK ? &gsc->audioListTail : &gsc->gfxListTail;
         u32 tw = n64c_guest_word(t);
         if (*tail)
-            task_set_next((OSScTask *)n64c_guest_pointer(*tail), t);
+            task_set_next((OSScTask *)guest_pointer(*tail), t);
         else
             *head = tw;
         *tail = tw;
@@ -217,7 +217,7 @@ static OSScTask *pop_list(OSSched *sc, int audio)
         N64cGuestSched *gsc = (N64cGuestSched *)sc;
         u32 *head = audio ? &gsc->audioListHead : &gsc->gfxListHead;
         u32 *tail = audio ? &gsc->audioListTail : &gsc->gfxListTail;
-        OSScTask *t = (OSScTask *)n64c_guest_pointer(*head);
+        OSScTask *t = (OSScTask *)guest_pointer(*head);
         OSScTask *nxt = task_next(t);
         *head = n64c_guest_word(nxt);
         if (!*head)
@@ -322,10 +322,10 @@ void n64c_sc_retrace(OSSched *sc)
     if (is_guest_ptr(sc)) {
         N64cGuestSched *gsc = (N64cGuestSched *)sc;
         for (u32 cw = gsc->clientList; cw; ) {
-            N64cGuestScClient *gc = (N64cGuestScClient *)n64c_guest_pointer(cw);
+            N64cGuestScClient *gc = (N64cGuestScClient *)guest_pointer(cw);
             if (!gc) break;
             cw = gc->next;
-            OSMesgQueue *q = (OSMesgQueue *)n64c_guest_pointer(gc->msgQ);
+            OSMesgQueue *q = (OSMesgQueue *)guest_pointer(gc->msgQ);
             if (!q) continue;
             s32 vc = n64c_mesg_queue_is_guest(q) ? ((const s32 *)q)[2] : q->validCount;
             if (vc < 2)

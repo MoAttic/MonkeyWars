@@ -32,7 +32,7 @@
 #undef g_playerWeaponClassMode
 extern unsigned char g_playerWeaponClassMode[];
 #define g_playerWeaponClassMode STORAGE_VIEW(g_playerWeaponClassMode, s32)
-extern int n64c_use_hd_weapon_models(int player_weapon_class_mode);
+extern int use_hd_weapon_models(int player_weapon_class_mode);
 
 
 
@@ -120,7 +120,7 @@ void Weaponai_UpdateSpinAndRepeatCue(Shared_Actor *actor, WeaponFireState *attac
     attack->cueTimer -= g_frameElapsedTime;
     if (attack->cueTimer <= 0.0f) {
         attack->cueTimer = g_weaponChargeCueInterval;
-        if (player->computer == 0 && n64c_use_hd_weapon_models(g_playerWeaponClassMode)) {
+        if (player->computer == 0 && use_hd_weapon_models(g_playerWeaponClassMode)) {
 #if __SIZEOF_POINTER__ > 4
             Playerai_DispatchWeaponFireEffect(GUEST_GET(actor->entity, struct AimPlayer *), 1019);
 #else

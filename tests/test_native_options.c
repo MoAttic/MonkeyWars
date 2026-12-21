@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The options pages against mocked game menu code and the real settings seam (n64c_menu.c with a bound test host):
+/* The options pages against mocked game menu code and the real settings seam (menu.c with a bound test host):
  * the nodes a page is built of (rows copied from the look's archive page, placed, captioned and linked), the widgets
  * its create event asks the game for, where A and B lead, a list row's request and the host's answer, and the
  * gateway. The mocked archive page has the main options page's ids and row order. */
@@ -30,12 +30,12 @@ static void check(int ok, const char *name)
 /* The page tests step each switch from off to on and back, so each press is a visible change. They start from the
  * options with framerate unlock, vsync and dynamic lighting off. The launch defaults, which have them on, are asserted
  * in shim/tests/test_menu.c launch_defaults_tests. */
-static void options_all_off(N64cOptions *o)
+static void options_all_off(MwuiOptions *o)
 {
-    n64c_options_default(o);
+    options_default(o);
     o->presentation.unlock = 0;
     o->presentation.vsync = 0;
-    o->advanced_video.value[N64C_DYNAMIC_LIGHTING] = 0;
+    o->advanced_video.value[DYNAMIC_LIGHTING] = 0;
 }
 
 /* The cinema viewport of the options screens' map preview: holds are counted instead of drawn. */
@@ -138,7 +138,7 @@ static int archive_page4_variant = 0;
 /* The one cart the game runs, as the boot names it. The pages take their look from it. */
 static void run_cart(const char *id)
 {
-    n64c_base_versions_set(&id, &id, 1, 0);
+    base_versions_set(&id, &id, 1, 0);
 }
 
 /* The Player Options selector as the cartridge lists it: the caption, the right arrowhead, the left, then the choice.
@@ -306,7 +306,7 @@ void *Node_ReadArchiveEntryCopy(s32 index)
 typedef struct { int mode; } MockFade;
 /* The sounds the game would play, in order: the fade widget plays 3703 as it opens and 3702 as it closes
  * (SmpSlider_SetTransitionMode), and the rest is SoundElement_PlayFlatSound. The tick of a focus that moved (3700) is the
- * button and list widgets' own and is covered where the screen manager runs (n64c_menu_screen_leave). */
+ * button and list widgets' own and is covered where the screen manager runs (menu_screen_leave). */
 static int sfx_trace[256], sfx_count;
 static void sfx_play(s32 sound)
 {
@@ -563,7 +563,7 @@ static void cfg_host_defaults(void)
     cfg_host.current.mouse = (N64cMouseSettings){80, 100, 0, 1, 0, 30, 0};
     cfg_host.current.keyboard = (N64cKeyboardSettings){0, 50, 0, 0, 8, 0, 1};
     cfg_host.current.gamepad_default = (N64cGamepadSettings){16, 100, 0, 0, 0, 24, 16, 0, 0, 24, 0, 0, 50, 0, 1, 100};
-    cfg_host.answer = N64C_ASK_NONE;
+    cfg_host.answer = ASK_NONE;
 }
 void In_NativeControlSettingsNow(N64cControlSettings *out) { *out = cfg_host.current; }
 void In_NativeControlSettingsAsk(const N64cControlSettings *requested)
@@ -580,13 +580,13 @@ int In_NativeControlSettingsAnswer(char *error, size_t capacity)
 }
 /* The assign mailbox of the window thread: the report it makes, and an edit it answers on the next read. */
 static struct {
-    N64cAssignView view;
+    AssignView view;
     int asks, kind, player, answer;
-    char id[N64C_ASSIGNVIEW_ID];
-    char pulse_id[N64C_ASSIGNVIEW_ID];
+    char id[ASSIGNVIEW_ID];
+    char pulse_id[ASSIGNVIEW_ID];
     int pulse_calls, pulse_player, saves;
 } assign_host;
-void In_NativeAssignNow(N64cAssignView *view) { *view = assign_host.view; }
+void In_NativeAssignNow(AssignView *view) { *view = assign_host.view; }
 void In_NativeAssignAsk(int kind, const char *id, int player)
 {
     assign_host.asks++;
@@ -616,13 +616,13 @@ int In_NativeSettingsDirty(unsigned *serial)
 void In_NativeSettingsCommit(void)
 {
     commit_host.commits++;
-    commit_host.answer = commit_host.hold ? N64C_ASK_PENDING : N64C_ASK_APPLIED;
+    commit_host.answer = commit_host.hold ? N64C_ASK_PENDING : ASK_APPLIED;
 }
 void In_NativeSettingsDiscard(void)
 {
     commit_host.discards++;
     commit_host.dirty = 0;
-    commit_host.answer = commit_host.hold ? N64C_ASK_PENDING : N64C_ASK_APPLIED;
+    commit_host.answer = commit_host.hold ? N64C_ASK_PENDING : ASK_APPLIED;
 }
 int In_NativeSettingsAnswer(void) { return commit_host.answer; }
 void In_NativeAssignPulse(const char *id, int player)
@@ -688,20 +688,20 @@ static void stack_is(int count, s32 a, s32 b, s32 c, s32 d)
 
 /* The host behind the seam: applies and records a request unless told to refuse. */
 typedef struct {
-    N64cOptions stored;
+    MwuiOptions stored;
     int applies;
     bool refuse;
     u32 fullscreen_width, fullscreen_height;
 } Host;
 static Host host;
-static bool host_load(void *context, N64cOptions *options)
+static bool host_load(void *context, MwuiOptions *options)
 {
     Host *h = context;
     *options = h->stored;
     return true;
 }
-static void host_observe(void *context, const N64cOptions *realized) {}
-static bool host_request(void *context, const N64cOptions *requested, N64cOptions *effective, char *error, size_t capacity)
+static void host_observe(void *context, const MwuiOptions *realized) {}
+static bool host_request(void *context, const MwuiOptions *requested, MwuiOptions *effective, char *error, size_t capacity)
 {
     Host *h = context;
     h->applies++;
@@ -709,7 +709,7 @@ static bool host_request(void *context, const N64cOptions *requested, N64cOption
         snprintf(error, capacity, "the display refused mode %d", requested->display.fullscreen);
         return false;
     }
-    if (requested->display.fullscreen == N64C_WIN_FULLSCREEN && h->fullscreen_width) {
+    if (requested->display.fullscreen == WIN_FULLSCREEN && h->fullscreen_width) {
         effective->display.width = h->fullscreen_width;
         effective->display.height = h->fullscreen_height;
     }
@@ -726,36 +726,36 @@ static struct {
     int countdown; /* the whole seconds a running capture has left */
     bool view, clear;
     N64cBind result;
-    N64cControlEdit edit;
+    ControlEdit edit;
     const char *error;
 } controls;
 
 static struct {
     Com_Cvars vars;
-    N64cPak pending;
+    MwuiPak pending;
     int enabled, answer;
 } pak_host;
 
 static const char *const pak_cvars[] = {
-    [N64C_PAK_CONTROLLER] = COM_CONTROLLER_PAK,
+    [PAK_CONTROLLER] = COM_CONTROLLER_PAK,
     [N64C_PAK_RUMBLE] = "in_rumble",
-    [N64C_PAK_EXPANSION] = "com_expansionPak",
+    [PAK_EXPANSION] = "com_expansionPak",
 };
 
-int n64c_boot_pak_enabled(N64cPak pak)
+int boot_pak_enabled(MwuiPak pak)
 {
     const Com_Cvar *var = Com_CvarFind(&pak_host.vars, pak_cvars[pak]);
-    return strcmp(var->value, pak == N64C_PAK_CONTROLLER ? "off" : "0") != 0;
+    return strcmp(var->value, pak == PAK_CONTROLLER ? "off" : "0") != 0;
 }
 
-void n64c_boot_pak_ask(N64cPak pak, int enabled)
+void boot_pak_ask(MwuiPak pak, int enabled)
 {
     pak_host.pending = pak;
     pak_host.enabled = enabled;
     pak_host.answer = N64C_ASK_PENDING;
 }
 
-int n64c_boot_pak_answer(void) { return pak_host.answer; }
+int boot_pak_answer(void) { return pak_host.answer; }
 
 unsigned In_NativeBindingMenuNow(N64cBinds *binds)
 {
@@ -791,9 +791,9 @@ bool In_NativeBindingMenuTakeClear(void)
     controls.clear = false;
     return clear;
 }
-void n64c_native_controls_ask(const N64cControlEdit *edit, unsigned what)
+void native_controls_ask(const ControlEdit *edit, unsigned what)
 {
-    check(what == N64C_DO_CONTROLS, "the page sends a controls request through the settings seam");
+    check(what == DO_CONTROLS, "the page sends a controls request through the settings seam");
     controls.edit = *edit;
     controls.requests++;
     controls.answer = N64C_ASK_PENDING;
@@ -814,10 +814,10 @@ void In_NativeBindingMenuLabel(const N64cBind *bind, char *label, size_t capacit
     else
         snprintf(label, capacity, "%s", name);
 }
-unsigned n64c_native_menu_take(N64cOptions *now)
+unsigned native_menu_take(MwuiOptions *now)
 {
     if (controls.answer == N64C_ASK_PENDING) {
-        const N64cControlEdit *edit = &controls.edit;
+        const ControlEdit *edit = &controls.edit;
         N64cBind (*slots)[N64C_SLOT_COUNT] = controls.current.player[edit->player].slot;
         if (controls.error) {
             controls.answer = N64C_ASK_REFUSED;
@@ -826,33 +826,33 @@ unsigned n64c_native_menu_take(N64cOptions *now)
                 check(n64c_binds_tuning_set(&controls.current, edit->action, edit->slot), "mock accepts valid tuning");
             } else if (edit->scheme[0]) {
                 if (!strcmp(edit->scheme, "kbm")) {
-                    if (edit->kind == N64C_CONTROL_RESET) {
+                    if (edit->kind == CONTROL_RESET) {
                         n64c_binds_kbm_reset(&controls.current);
                     } else {
                         controls.current.device_override[0] |= 1u << n64c_bind_slot_device(edit->slot);
-                        if (edit->kind == N64C_CONTROL_BIND && edit->has_replace && edit->replace_slot >= 0 &&
+                        if (edit->kind == CONTROL_BIND && edit->has_replace && edit->replace_slot >= 0 &&
                             edit->replace_slot < N64C_SLOT_COUNT && edit->replace_slot != edit->slot) {
                             controls.current.device_override[0] |= 1u << n64c_bind_slot_device(edit->replace_slot);
                             controls.current.player[0].slot[edit->action][edit->replace_slot] = (N64cBind){0};
                         }
                         controls.current.player[0].slot[edit->action][edit->slot] = edit->bind;
                     }
-                } else if (edit->kind == N64C_CONTROL_RESET) {
+                } else if (edit->kind == CONTROL_RESET) {
                     (void)n64c_binds_pad_reset(&controls.current, edit->scheme);
                 } else {
                     const int first = N64C_DEV_GAMEPAD * N64C_SLOTS_PER_DEVICE;
                     (void)n64c_binds_pad_set(&controls.current, edit->scheme, edit->player, edit->action,
                                              edit->slot - first, edit->bind);
                 }
-            } else if (edit->kind == N64C_CONTROL_RESET) {
+            } else if (edit->kind == CONTROL_RESET) {
                 controls.current.player[edit->player] = controls.defaults.player[edit->player];
             } else {
                 slots[edit->action][edit->slot] = edit->bind;
             }
-            controls.answer = N64C_ASK_APPLIED;
+            controls.answer = ASK_APPLIED;
         }
     }
-    return (n64c_menu_take)(now);
+    return (menu_take)(now);
 }
 
 static s32 send(s32 page, void *actor, s32 event)
@@ -1105,13 +1105,13 @@ static void root_tests(void)
 {
     static const int expect[] = {-1, 78, 79, 3000, 3001, 3002, 3003, 3004, 80};
     static const int own[9] = {87, 88, 89, 85, 81, 83, 90, 86, 82};
-    N64cOptions defaults;
+    MwuiOptions defaults;
     OptRoot *root;
     OptNode *node;
     int i, ok;
 
-    n64c_options_default(&defaults);
-    n64c_menu_configure(&defaults, 0, &(N64cPresentationCaps){1, 1, 60, 0});
+    options_default(&defaults);
+    menu_configure(&defaults, 0, &(PresentationCaps){1, 1, 60, 0});
     check(NativeOptions_IsPage(OPT_PAGE_ROOT) && NativeOptions_IsPage(OPT_PAGE_VIDEO) &&
               NativeOptions_IsPage(OPT_PAGE_SOUND) && NativeOptions_IsPage(OPT_PAGE_SOUND_OUTPUT) &&
               NativeOptions_IsPage(OPT_PAGE_BINDINGS) && (int)OPT_PAGE_SOUND != (int)OPT_PAGE_SOUND_OUTPUT &&
@@ -1224,14 +1224,14 @@ static void root_tests(void)
 
 static void video_tests(void)
 {
-    N64cOptions now, want;
+    MwuiOptions now, want;
     OptElement *row;
     MockList *list = &lists[0];
     int i, linked = 1;
 
     host.applies = 0;
     options_all_off(&now);
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
+    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
     stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_VIDEO, 0);
     open_page(OPT_PAGE_VIDEO);
     row = row_node(3000);
@@ -1249,7 +1249,7 @@ static void video_tests(void)
           "the Display tab rows fit and link both ways with Go Back last");
     check(list_count == 17 && list->row == 3000 && list->value == 3100 && list->widget.count == 3 &&
               !strcmp(list->widget.entries[0], "WINDOWED") && !strcmp(list->widget.entries[1], "BORDERLESS") &&
-              !strcmp(list->widget.entries[2], "FULLSCREEN") && list->selected == N64C_WIN_WINDOWED,
+              !strcmp(list->widget.entries[2], "FULLSCREEN") && list->selected == WIN_WINDOWED,
           "create makes the list with the three modes and selects the one in force");
     check(wrap_count == 2 && wrapped[0] == 80 && wrapped[1] == SECTION_ROW,
           "the selector and GO BACK use button widgets");
@@ -1258,39 +1258,39 @@ static void video_tests(void)
     send(OPT_PAGE_VIDEO, NativeOptions_PageData(OPT_PAGE_VIDEO), EVENT_ACCEPT);
     check(handled == 1 && fade.mode == 3, "A on a list row is taken and does nothing");
 
-    player_moves(list, N64C_WIN_FULLSCREEN); /* the list widget moved on right, right */
-    check(n64c_options_answer(NULL, 0) == N64C_ASK_PENDING, "a moved list asks the host at the move, not at the next frame");
+    player_moves(list, WIN_FULLSCREEN); /* the list widget moved on right, right */
+    check(options_answer(NULL, 0) == N64C_ASK_PENDING, "a moved list asks the host at the move, not at the next frame");
     frame();
-    check(n64c_options_answer(NULL, 0) == N64C_ASK_PENDING && host.applies == 0, "a moved list asks the host for its value");
+    check(options_answer(NULL, 0) == N64C_ASK_PENDING && host.applies == 0, "a moved list asks the host for its value");
     frame();
-    check(list->selected == N64C_WIN_FULLSCREEN && host.applies == 0, "and shows it while the host has not answered");
-    check(n64c_menu_take(&now) == N64C_DO_WINDOW && host.applies == 1 && host.stored.display.fullscreen == N64C_WIN_FULLSCREEN,
+    check(list->selected == WIN_FULLSCREEN && host.applies == 0, "and shows it while the host has not answered");
+    check(menu_take(&now) == DO_WINDOW && host.applies == 1 && host.stored.display.fullscreen == WIN_FULLSCREEN,
           "the host's next take applies and saves it");
     frame();
-    n64c_options_now(&now);
-    check(list->selected == N64C_WIN_FULLSCREEN && now.display.fullscreen == N64C_WIN_FULLSCREEN, "the row then shows the value in force");
+    options_now(&now);
+    check(list->selected == WIN_FULLSCREEN && now.display.fullscreen == WIN_FULLSCREEN, "the row then shows the value in force");
 
     host.refuse = true;
     player_moves(list, N64C_WIN_BORDERLESS);
     frame();
-    check(n64c_menu_take(&now) == 0 && host.applies == 2, "a request the host refuses");
+    check(menu_take(&now) == 0 && host.applies == 2, "a request the host refuses");
     frame();
-    check(list->selected == N64C_WIN_FULLSCREEN && host.stored.display.fullscreen == N64C_WIN_FULLSCREEN, "puts the row back on the value in force");
+    check(list->selected == WIN_FULLSCREEN && host.stored.display.fullscreen == WIN_FULLSCREEN, "puts the row back on the value in force");
     host.refuse = false;
 
     player_moves(list, N64C_WIN_BORDERLESS);
     frame();
-    player_moves(list, N64C_WIN_WINDOWED);
+    player_moves(list, WIN_WINDOWED);
     frame();
-    check(n64c_menu_take(&now) == N64C_DO_WINDOW && host.applies == 3 && now.display.fullscreen == N64C_WIN_WINDOWED,
+    check(menu_take(&now) == DO_WINDOW && host.applies == 3 && now.display.fullscreen == WIN_WINDOWED,
           "two moves before a take are one request: the last");
     frame();
-    check(list->selected == N64C_WIN_WINDOWED, "and the row shows it");
+    check(list->selected == WIN_WINDOWED, "and the row shows it");
 
-    n64c_options_now(&want);
+    options_now(&want);
     want.display.fullscreen = N64C_WIN_BORDERLESS;
-    n64c_options_ask(&want, N64C_DO_WINDOW); /* a change made elsewhere */
-    (void)n64c_menu_take(&now);
+    options_ask(&want, DO_WINDOW); /* a change made elsewhere */
+    (void)menu_take(&now);
     frame();
     check(list->selected == N64C_WIN_BORDERLESS, "a change made elsewhere reaches the row");
 
@@ -1342,16 +1342,16 @@ static void pak_tests(void)
     static const char disabled_config[] = "seta com_controllerPak \"off\"\nseta com_expansionPak \"0\"\n";
     static const char *const values[2][2] = {{"off", "0"}, {"", "1"}};
     static const char *const cvars[2] = {COM_CONTROLLER_PAK, "com_expansionPak"};
-    static const N64cPak paks[2] = {N64C_PAK_CONTROLLER, N64C_PAK_EXPANSION};
-    N64cOptions now;
+    static const MwuiPak paks[2] = {PAK_CONTROLLER, PAK_EXPANSION};
+    MwuiOptions now;
     options_all_off(&now);
-    now.display.aspect_ratio = N64C_ASPECT_AUTO;
+    now.display.aspect_ratio = ASPECT_AUTO;
     now.presentation.unlock = 1;
-    now.presentation.cap_policy = N64C_CAP_FIXED;
+    now.presentation.cap_policy = CAP_FIXED;
     now.presentation.cap_hz = 60;
-    now.advanced_video.value[N64C_TEXTURE_FILTER] = N64C_FILTER_BILINEAR;
+    now.advanced_video.value[TEXTURE_FILTER] = N64C_FILTER_BILINEAR;
     now.advanced_video.value[N64C_MSAA] = 4;
-    now.advanced_video.value[N64C_FOV] = 90;
+    now.advanced_video.value[MWUI_FOV] = 90;
     now.hud_corners = 1;
     now.show_fps = 1;
     now.enhanced_menus = 1;
@@ -1361,9 +1361,9 @@ static void pak_tests(void)
     now.enable_all_cheats = 0;
     now.enable_all_unlocks = 0;
     now.brightness = 80;
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
-    n64c_settings_video_caps(N64C_VIDEO_ASPECT_RATIO);
-    n64c_frag_tag_fix_set(1);
+    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
+    settings_video_caps(VIDEO_ASPECT_RATIO);
+    frag_tag_fix_set(1);
     for (int i = 0; i < 2; ++i)
         check(Com_CvarRegister(&pak_host.vars, cvars[i], values[1][i], COM_CVAR_ARCHIVE) != NULL,
               "fresh profile archives the Pak setting");
@@ -1387,18 +1387,18 @@ static void pak_tests(void)
     {
         MockList *three = list_at(GAME_MATCH_THREE);
         check(three->widget.count == 2 && !strcmp(three->widget.entries[0], "CENTRE") &&
-                  !strcmp(three->widget.entries[1], "CLASSIC") && three->selected == N64C_THREE_PLAYER_CENTRE &&
-                  n64c_three_player_centred(),
+                  !strcmp(three->widget.entries[1], "CLASSIC") && three->selected == THREE_PLAYER_CENTRE &&
+                  mwui_three_player_centred(),
               "3 PLAYER LAYOUT defaults to CENTRE with CENTRE and CLASSIC choices");
         step(three, 1);
-        check((n64c_menu_take(&now) & N64C_DO_THREE_PLAYER_LAYOUT) != 0 &&
-                  now.three_player_layout == N64C_THREE_PLAYER_CLASSIC &&
-                  n64c_three_player_layout() == N64C_THREE_PLAYER_CLASSIC && !n64c_three_player_centred(),
+        check((menu_take(&now) & DO_THREE_PLAYER_LAYOUT) != 0 &&
+                  now.three_player_layout == THREE_PLAYER_CLASSIC &&
+                  mwui_three_player_layout() == THREE_PLAYER_CLASSIC && !mwui_three_player_centred(),
               "stepping 3 PLAYER LAYOUT once selects CLASSIC (player 3 bottom left)");
         frame();
         step(three, 1);
-        check((n64c_menu_take(&now) & N64C_DO_THREE_PLAYER_LAYOUT) != 0 &&
-                  now.three_player_layout == N64C_THREE_PLAYER_CENTRE && n64c_three_player_centred(),
+        check((menu_take(&now) & DO_THREE_PLAYER_LAYOUT) != 0 &&
+                  now.three_player_layout == THREE_PLAYER_CENTRE && mwui_three_player_centred(),
               "stepping 3 PLAYER LAYOUT again wraps back to CENTRE");
         frame();
     }
@@ -1424,7 +1424,7 @@ static void pak_tests(void)
             step(list_at(rows[i]), next ? 1 : -1);
             check(pak_host.answer == N64C_ASK_PENDING && pak_host.pending == paks[i] && pak_host.enabled == next,
                   "a boot Pak queues the chosen value");
-            pak_host.answer = N64C_ASK_APPLIED;
+            pak_host.answer = ASK_APPLIED;
             check(Com_CvarSet(&pak_host.vars, cvars[i], values[next][i]), "the host accepts the Pak value");
             frame();
             check(list_at(rows[i])->selected == next, "the list shows the value committed by the host");
@@ -1438,18 +1438,18 @@ static void pak_tests(void)
     check(list_at(GAME_N64_CPAK)->selected == 1, "a refused Pak write restores the archived selection");
     pak_archive_is(enabled);
     close_page(OPT_PAGE_GAME);
-    n64c_settings_video_caps(0);
+    settings_video_caps(0);
 }
 
 static void resolution_tests(void)
 {
-    N64cOptions now;
+    MwuiOptions now;
     options_all_off(&now);
     now.display.fullscreen = N64C_WIN_BORDERLESS;
     now.display.width = 1920;
     now.display.height = 1080;
     now.display.render_scale = 75;
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
+    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
     stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_VIDEO, 0);
     open_page(OPT_PAGE_VIDEO);
     MockList *list = list_at(VIDEO_RESOLUTION);
@@ -1474,63 +1474,63 @@ static void resolution_tests(void)
     focused = OPT_ROW_ID + VIDEO_RESOLUTION;
     send(OPT_PAGE_VIDEO, NativeOptions_PageData(OPT_PAGE_VIDEO), EVENT_ACCEPT);
     step(list, 1);
-    check(n64c_menu_take(&now) == 0, "the automatic output size cannot be stepped");
+    check(menu_take(&now) == 0, "the automatic output size cannot be stepped");
     step(list_at(VIDEO_MODE), 1);
-    check(n64c_menu_take(&now) == N64C_DO_WINDOW, "Display Mode enters fullscreen");
+    check(menu_take(&now) == DO_WINDOW, "Display Mode enters fullscreen");
     frame();
     check(list->widget.count == 1 && !strcmp(list->widget.entries[list->selected], "AUTO 1920X1080"),
           "fullscreen also shows the automatic output size");
     step(list_at(VIDEO_MODE), 1);
-    check(n64c_menu_take(&now) == N64C_DO_WINDOW, "Display Mode enters windowed");
+    check(menu_take(&now) == DO_WINDOW, "Display Mode enters windowed");
     frame();
     check(list->widget.count == 3 && !strcmp(list->widget.entries[list->selected], "1920X1080"),
           "switching to Windowed enables stepping without reopening Video Options");
-    n64c_menu_drawable_size(1440, 850);
+    menu_drawable_size(1440, 850);
     frame();
     check(!strcmp(list->widget.entries[list->selected], "1440X850"),
           "a manual window resize updates the output size");
     step(list, 1);
-    check(n64c_options_answer(NULL, 0) == N64C_ASK_PENDING && n64c_menu_take(&now) == N64C_DO_WINDOW &&
+    check(options_answer(NULL, 0) == N64C_ASK_PENDING && menu_take(&now) == DO_WINDOW &&
           now.display.width == 1600 && now.display.height == 900 && now.display.render_scale == 75,
           "a right step applies the next output size and preserves the saved renderer setting");
     frame();
     step(list, -1);
-    check(n64c_menu_take(&now) == N64C_DO_WINDOW && now.display.width == 1280 && now.display.height == 720,
+    check(menu_take(&now) == DO_WINDOW && now.display.width == 1280 && now.display.height == 720,
           "a left step applies the previous output size");
     frame();
     host.refuse = true;
     step(list, -1);
-    check(n64c_menu_take(&now) == 0, "a rejected window size stays out of the settings");
+    check(menu_take(&now) == 0, "a rejected window size stays out of the settings");
     frame();
     check(!strcmp(list->widget.entries[list->selected], "1280X720"), "the resolution row shows the applied size after refusal");
     host.refuse = false;
     close_page(OPT_PAGE_VIDEO);
 
     options_all_off(&now);
-    check(n64c_settings_load(&now) && now.display.width == 1280 && now.display.height == 720,
+    check(settings_load(&now) && now.display.width == 1280 && now.display.height == 720,
           "reloading through the settings host returns the accepted resolution");
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
+    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
     stack_is(3, 1, GAME_PAGE_TAB_OPTIONS, OPT_PAGE_VIDEO, 0);
     open_page(OPT_PAGE_VIDEO);
     list = list_at(VIDEO_RESOLUTION);
     check(!strcmp(list->widget.entries[list->selected], "1280X720"), "Pause shows the resolution saved by the frontend");
     step(list, -1);
-    check(n64c_menu_take(&now) == N64C_DO_WINDOW && now.display.width == 960 && now.display.height == 720,
+    check(menu_take(&now) == DO_WINDOW && now.display.width == 960 && now.display.height == 720,
           "the same Resolution row applies a step from Pause");
     frame();
     close_page(OPT_PAGE_VIDEO);
 }
 
-static int video_value_is(int row, int index, const N64cOptions *now)
+static int video_value_is(int row, int index, const MwuiOptions *now)
 {
     switch (row) {
     case VIDEO_ASPECT:
         return now->display.aspect_ratio == index;
     case VIDEO_RATE:
-        if (index == 0) return !now->presentation.unlock && now->presentation.cap_policy == N64C_CAP_AUTO;
+        if (index == 0) return !now->presentation.unlock && now->presentation.cap_policy == CAP_AUTO;
         if (index == 3) return now->presentation.unlock && now->presentation.cap_policy == N64C_CAP_MAX &&
                               now->presentation.cap_hz == 0;
-        return now->presentation.unlock && now->presentation.cap_policy == N64C_CAP_FIXED &&
+        return now->presentation.unlock && now->presentation.cap_policy == CAP_FIXED &&
                now->presentation.cap_hz == (index == 1 ? 60u : 120u);
     case VIDEO_VSYNC:
         return now->presentation.vsync == (index != 0) && now->presentation.vrr == (index == 2);
@@ -1546,15 +1546,15 @@ static void video_value_tests(void)
         int row, initial, count;
         const char *labels[7];
     } rows[] = {
-        {"FRAME RATE", N64C_DO_PRESENTATION, VIDEO_RATE, 0, 4, {"30 FPS (ORIGINAL)", "60 FPS", "120 FPS", "UNLIMITED"}},
-        {"VSYNC", N64C_DO_PRESENTATION, VIDEO_VSYNC, 0, 3, {"OFF", "ON", "ADAPTIVE (VRR)"}},
+        {"FRAME RATE", DO_PRESENTATION, VIDEO_RATE, 0, 4, {"30 FPS (ORIGINAL)", "60 FPS", "120 FPS", "UNLIMITED"}},
+        {"VSYNC", DO_PRESENTATION, VIDEO_VSYNC, 0, 3, {"OFF", "ON", "ADAPTIVE (VRR)"}},
     };
-    const unsigned features = N64C_VIDEO_FRAME_RATE | N64C_VIDEO_VSYNC;
-    N64cOptions now;
+    const unsigned features = VIDEO_FRAME_RATE | MWUI_VIDEO_VSYNC;
+    MwuiOptions now;
     int i, hardware_caps = 1;
 
     options_all_off(&now);
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
+    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
     stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_VIDEO, 0);
     open_page(OPT_PAGE_VIDEO);
     check(!disabled(VIDEO_RESOLUTION), "RESOLUTION is readable without display modes");
@@ -1570,36 +1570,36 @@ static void video_value_tests(void)
               "a disabled video control has a named Unsupported value");
         step(list, 1);
     }
-    check(n64c_options_answer(NULL, 0) == N64C_ASK_NONE && n64c_menu_take(&now) == 0,
+    check(options_answer(NULL, 0) == ASK_NONE && menu_take(&now) == 0,
           "dim rows never send a request");
     {
         MockList *ar = list_at(VIDEO_ASPECT);
         static const char *const ar_labels[] = {"AUTO", "4:3", "16:9", "16:10", "21:9"};
-        int ok = ar->widget.count == 5 && ar->selected == N64C_ASPECT_AUTO;
+        int ok = ar->widget.count == 5 && ar->selected == ASPECT_AUTO;
         for (int a = 0; a < 5; ++a)
             ok &= !strcmp(ar->widget.entries[a], ar_labels[a]);
         check(ok, "ASPECT RATIO lists AUTO, 4:3, 16:9, 16:10, 21:9 with AUTO default");
         step(ar, 1);
-        check(n64c_menu_take(&now) == N64C_DO_ASPECT_RATIO && now.display.aspect_ratio == N64C_ASPECT_4_3,
+        check(menu_take(&now) == DO_ASPECT_RATIO && now.display.aspect_ratio == ASPECT_4_3,
               "stepping ASPECT RATIO selects 4:3");
         frame();
         step(ar, -1);
-        check(n64c_menu_take(&now) == N64C_DO_ASPECT_RATIO && now.display.aspect_ratio == N64C_ASPECT_AUTO,
+        check(menu_take(&now) == DO_ASPECT_RATIO && now.display.aspect_ratio == ASPECT_AUTO,
               "stepping ASPECT RATIO back returns to AUTO");
         frame();
     }
     close_page(OPT_PAGE_VIDEO);
 
-    n64c_settings_video_caps(features);
+    settings_video_caps(features);
     for (i = 0; i <= 1; i++) {
-        n64c_menu_configure(&now, 0, &(N64cPresentationCaps){i, !i, 60, 0});
+        menu_configure(&now, 0, &(PresentationCaps){i, !i, 60, 0});
         open_page(OPT_PAGE_VIDEO);
         hardware_caps &= disabled(VIDEO_RATE) == !i && disabled(VIDEO_VSYNC) == i;
         close_page(OPT_PAGE_VIDEO);
     }
     check(hardware_caps, "window caps can independently veto FRAME RATE and VSYNC");
 
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
+    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
     open_page(OPT_PAGE_VIDEO);
     for (i = 0; i < (int)(sizeof rows / sizeof rows[0]); i++) {
         const int row = rows[i].row;
@@ -1614,7 +1614,7 @@ static void video_value_tests(void)
         for (j = 1; j <= rows[i].count; j++) {
             const int next = (rows[i].initial + j) % rows[i].count;
             step(list, 1);
-            asked &= n64c_menu_take(&now) == rows[i].what;
+            asked &= menu_take(&now) == rows[i].what;
             frame();
             cycled &= list->selected == next && !strcmp(list->widget.entries[next], rows[i].labels[next]) &&
                       video_value_is(row, next, &now);
@@ -1626,7 +1626,7 @@ static void video_value_tests(void)
 
         host.refuse = true;
         step(list, -1);
-        refused = n64c_menu_take(&now) == 0 && n64c_options_answer(error, sizeof error) == N64C_ASK_REFUSED &&
+        refused = menu_take(&now) == 0 && options_answer(error, sizeof error) == N64C_ASK_REFUSED &&
                   !strcmp(error, "the display refused mode 0");
         frame();
         snprintf(name, sizeof name, "%s restores the selection and keeps the host's refusal reason", rows[i].name);
@@ -1635,24 +1635,24 @@ static void video_value_tests(void)
     }
     step(list_at(VIDEO_RATE), 1);
     step(list_at(VIDEO_VSYNC), 1);
-    check(n64c_menu_take(&now) == N64C_DO_PRESENTATION && video_value_is(VIDEO_RATE, 1, &now) &&
+    check(menu_take(&now) == DO_PRESENTATION && video_value_is(VIDEO_RATE, 1, &now) &&
               video_value_is(VIDEO_VSYNC, 0, &now),
           "a pending FRAME RATE request reaches the host first");
     frame();
-    check(n64c_menu_take(&now) == N64C_DO_PRESENTATION && video_value_is(VIDEO_RATE, 1, &now) &&
+    check(menu_take(&now) == DO_PRESENTATION && video_value_is(VIDEO_RATE, 1, &now) &&
               video_value_is(VIDEO_VSYNC, 1, &now),
           "the waiting VSYNC request preserves the applied FRAME RATE");
     frame();
     close_page(OPT_PAGE_VIDEO);
-    /* Android hides DISPLAY MODE: via N64C_VIDEO_NO_DISPLAY_MODE so Display starts at RESOLUTION:. */
-    n64c_settings_video_caps(features | N64C_VIDEO_NO_DISPLAY_MODE);
+    /* Android hides DISPLAY MODE: via VIDEO_NO_DISPLAY_MODE so Display starts at RESOLUTION:. */
+    settings_video_caps(features | VIDEO_NO_DISPLAY_MODE);
     open_page(OPT_PAGE_VIDEO);
     check(!(on_page(OPT_ROW_ID + VIDEO_MODE)->flags & NODE_VISIBLE) &&
               (on_page(OPT_ROW_ID + VIDEO_RESOLUTION)->flags & NODE_VISIBLE) &&
               row_node(SECTION_ROW)->links[1] == on_page(OPT_ROW_ID + VIDEO_RESOLUTION),
-          "N64C_VIDEO_NO_DISPLAY_MODE hides DISPLAY MODE so Android Display starts at RESOLUTION");
+          "VIDEO_NO_DISPLAY_MODE hides DISPLAY MODE so Android Display starts at RESOLUTION");
     close_page(OPT_PAGE_VIDEO);
-    n64c_settings_video_caps(0);
+    settings_video_caps(0);
 }
 
 /* The Monitor row follows the display mode: greyed and inert windowed, with one monitor and where the host cannot move
@@ -1662,59 +1662,59 @@ enum { VIDEO_MONITOR = OPT_VIDEO_MONITOR, VIDEO_RENDERER = OPT_VIDEO_GRAPHICS_FI
 
 static void set_window_mode(int mode)
 {
-    N64cOptions now;
-    n64c_options_now(&now);
+    MwuiOptions now;
+    options_now(&now);
     now.display.fullscreen = mode;
-    n64c_options_ask(&now, N64C_DO_WINDOW);
-    n64c_menu_take(&now);
+    options_ask(&now, DO_WINDOW);
+    menu_take(&now);
     frame();
 }
 
 static void monitor_row_tests(void)
 {
-    N64cOptions now;
-    N64cOutputTopology topology = {0};
+    MwuiOptions now;
+    OutputTopology topology = {0};
     topology.monitors = 2;
     topology.primary_monitor = 1;
     topology.monitor_select = 1;
     snprintf(topology.monitor[0], sizeof topology.monitor[0], "Left Panel");
     snprintf(topology.monitor[1], sizeof topology.monitor[1], "Main Panel");
-    topology.renderers = (1u << N64C_RENDERER_OPENGL) | (1u << N64C_RENDERER_VULKAN) | (1u << N64C_RENDERER_SOFTWARE);
+    topology.renderers = (1u << N64C_RENDERER_OPENGL) | (1u << RENDERER_VULKAN) | (1u << N64C_RENDERER_SOFTWARE);
     topology.adapters = 2;
     snprintf(topology.adapter[0], sizeof topology.adapter[0], "Discrete GPU 9000");
     snprintf(topology.adapter[1], sizeof topology.adapter[1], "Software Rasterizer");
 
     options_all_off(&now);
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
-    n64c_settings_output_topology(&topology);
+    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
+    settings_output_topology(&topology);
     open_page(OPT_PAGE_VIDEO);
     frame();
     check(disabled(VIDEO_MONITOR) && on_page(OPT_ROW_ID + VIDEO_MONITOR)->alpha == 128,
           "MONITOR is greyed while the window mode is windowed");
     step(list_at(VIDEO_MONITOR), 1);
-    check(n64c_menu_take(&now) == 0 && n64c_options_answer(NULL, 0) == N64C_ASK_NONE,
+    check(menu_take(&now) == 0 && options_answer(NULL, 0) == ASK_NONE,
           "a greyed MONITOR row sends no request");
 
     set_window_mode(N64C_WIN_BORDERLESS);
     check(!disabled(VIDEO_MONITOR) && on_page(OPT_ROW_ID + VIDEO_MONITOR)->alpha != 128,
           "MONITOR ungreys in Borderless Window");
-    set_window_mode(N64C_WIN_FULLSCREEN);
+    set_window_mode(WIN_FULLSCREEN);
     check(!disabled(VIDEO_MONITOR), "MONITOR stays live in Fullscreen");
-    set_window_mode(N64C_WIN_WINDOWED);
+    set_window_mode(WIN_WINDOWED);
     check(disabled(VIDEO_MONITOR), "MONITOR greys again when the window mode returns to windowed");
 
-    set_window_mode(N64C_WIN_FULLSCREEN);
+    set_window_mode(WIN_FULLSCREEN);
     topology.monitors = 1;
-    n64c_settings_output_topology(&topology);
+    settings_output_topology(&topology);
     frame();
     check(disabled(VIDEO_MONITOR), "MONITOR is greyed in Fullscreen on a single display");
     topology.monitors = 2;
     topology.monitor_select = 0;
-    n64c_settings_output_topology(&topology);
+    settings_output_topology(&topology);
     frame();
     check(disabled(VIDEO_MONITOR), "MONITOR is greyed where the host cannot move windows (Android)");
     topology.monitor_select = 1;
-    n64c_settings_output_topology(&topology);
+    settings_output_topology(&topology);
     frame();
     check(!disabled(VIDEO_MONITOR), "MONITOR is live again with two displays and a host that selects");
 
@@ -1725,18 +1725,18 @@ static void monitor_row_tests(void)
           "MONITOR lists the connected monitors by number and name");
     check(monitor->selected == 0, "MONITOR shows the saved display");
     step(monitor, 1);
-    check(n64c_menu_take(&now) == N64C_DO_OUTPUT && now.output.monitor == 1, "stepping MONITOR asks the host for the next monitor");
+    check(menu_take(&now) == DO_OUTPUT && now.output.monitor == 1, "stepping MONITOR asks the host for the next monitor");
     frame();
     step(monitor, 1);
-    check(n64c_menu_take(&now) == N64C_DO_OUTPUT && now.output.monitor == 0, "stepping past the last monitor wraps to the first");
+    check(menu_take(&now) == DO_OUTPUT && now.output.monitor == 0, "stepping past the last monitor wraps to the first");
     frame();
     close_page(OPT_PAGE_VIDEO);
 
     /* A saved display that is no longer connected shows the primary. */
-    n64c_options_now(&now);
+    options_now(&now);
     now.output.monitor = 5;
-    n64c_options_ask(&now, N64C_DO_OUTPUT);
-    n64c_menu_take(&now);
+    options_ask(&now, DO_OUTPUT);
+    menu_take(&now);
     open_page(OPT_PAGE_VIDEO);
     frame();
     check(list_at(VIDEO_MONITOR)->selected == 1, "a disconnected saved monitor shows the primary monitor");
@@ -1750,7 +1750,7 @@ static void monitor_row_tests(void)
               !strcmp(renderer->widget.entries[3], "SOFTWARE"),
           "RENDERER lists Auto and the backends the machine offers");
     step(renderer, 3);
-    check(n64c_menu_take(&now) == N64C_DO_OUTPUT && now.output.renderer == N64C_RENDERER_SOFTWARE,
+    check(menu_take(&now) == DO_OUTPUT && now.output.renderer == N64C_RENDERER_SOFTWARE,
           "choosing SOFTWARE writes the renderer");
     frame();
     MockList *adapter = list_at(VIDEO_ADAPTER);
@@ -1759,21 +1759,21 @@ static void monitor_row_tests(void)
               !strcmp(adapter->widget.entries[2], "SOFTWARE RASTERIZER"),
           "GPU ADAPTER lists Auto and the enumerated adapters");
     step(adapter, 1);
-    check(n64c_menu_take(&now) == N64C_DO_OUTPUT && !strcmp(now.output.adapter, "Discrete GPU 9000"),
+    check(menu_take(&now) == DO_OUTPUT && !strcmp(now.output.adapter, "Discrete GPU 9000"),
           "choosing an adapter writes its own name");
     frame();
     step(adapter, -1);
-    check(n64c_menu_take(&now) == N64C_DO_OUTPUT && now.output.adapter[0] == 0, "choosing AUTO clears the adapter");
+    check(menu_take(&now) == DO_OUTPUT && now.output.adapter[0] == 0, "choosing AUTO clears the adapter");
     frame();
     close_page(OPT_PAGE_VIDEO);
 
     topology.renderers = 0;
-    n64c_settings_output_topology(&topology);
+    settings_output_topology(&topology);
     open_page(OPT_PAGE_VIDEO);
     check(list_at(VIDEO_RENDERER)->widget.count == 1, "a machine that offers no backend lists Auto alone");
     close_page(OPT_PAGE_VIDEO);
     memset(&topology, 0, sizeof topology);
-    n64c_settings_output_topology(&topology);
+    settings_output_topology(&topology);
 }
 
 /* Sound Options: the Music and Sound bars on the first level and the way into Audio Output, which holds Audio Device
@@ -1789,9 +1789,9 @@ static const char *percent_text(int id)
 
 static void sound_volume_tests(void)
 {
-    N64cOptions now;
+    MwuiOptions now;
     options_all_off(&now);
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
+    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
     volume[0] = 200;
     volume[1] = 100;
     stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_SOUND, 0);
@@ -1824,8 +1824,8 @@ static void sound_volume_tests(void)
     check(volume[0] == 51 && volume[1] == 100 && volume_writes[0] == 1 && volume_writes[1] == 0 &&
               !strcmp(percent_text(OPT_SLIDER_TEXT_ID + SOUND_MUSIC), "20%"),
           "moving the Music bar writes the game's music volume live");
-    check(n64c_menu_take(&now) == N64C_DO_GAME_SETTINGS && now.game.value[N64C_GAME_MUSIC_VOLUME] == 51 &&
-              now.game.chosen == 1u << N64C_GAME_MUSIC_VOLUME,
+    check(menu_take(&now) == DO_GAME_SETTINGS && now.game.value[GAME_MUSIC_VOLUME] == 51 &&
+              now.game.chosen == 1u << GAME_MUSIC_VOLUME,
           "the host archives the Music level as the player's choice");
     frame();
     slider_extra.value = 255;
@@ -1833,12 +1833,12 @@ static void sound_volume_tests(void)
     check(volume[0] == 51 && volume[1] == 255 && volume_writes[1] == 1 &&
               !strcmp(percent_text(OPT_SLIDER_TEXT_ID + SOUND_EFFECTS), "100%"),
           "moving the Sound bar writes the game's effects volume live");
-    check(n64c_menu_take(&now) == N64C_DO_GAME_SETTINGS && now.game.value[N64C_GAME_SOUND_VOLUME] == 255 &&
-              now.game.value[N64C_GAME_MUSIC_VOLUME] == 51 &&
-              now.game.chosen == ((1u << N64C_GAME_MUSIC_VOLUME) | (1u << N64C_GAME_SOUND_VOLUME)),
+    check(menu_take(&now) == DO_GAME_SETTINGS && now.game.value[N64C_GAME_SOUND_VOLUME] == 255 &&
+              now.game.value[GAME_MUSIC_VOLUME] == 51 &&
+              now.game.chosen == ((1u << GAME_MUSIC_VOLUME) | (1u << N64C_GAME_SOUND_VOLUME)),
           "the host archives the Sound level beside the Music level");
     frame();
-    check(volume_writes[0] == 1 && volume_writes[1] == 1 && n64c_menu_take(&now) == 0,
+    check(volume_writes[0] == 1 && volume_writes[1] == 1 && menu_take(&now) == 0,
           "a bar at rest writes nothing and asks nothing");
     volume[0] = 128;
     frame();
@@ -1850,7 +1850,7 @@ static void sound_volume_tests(void)
     send(OPT_PAGE_SOUND, NativeOptions_PageData(OPT_PAGE_SOUND), EVENT_ACCEPT);
     check(slider_extra.value == 0, "A on a full bar wraps it to zero");
     frame();
-    check(volume[1] == 0 && n64c_menu_take(&now) == N64C_DO_GAME_SETTINGS &&
+    check(volume[1] == 0 && menu_take(&now) == DO_GAME_SETTINGS &&
               now.game.value[N64C_GAME_SOUND_VOLUME] == 0,
           "the wrapped Sound bar writes the game and the host archives it");
     frame();
@@ -1863,15 +1863,15 @@ static void sound_volume_tests(void)
         const float left = track ? (float)track->x : 0.0f, span = track ? (float)track->w : 1.0f;
         check(music_row && track && music_row->w > 0 && track->w > 0, "the Music bar has a row and a track to hit");
 
-        check(n64c_menu_pointer_slide_level(10.0f, 10.0f, 64.0f, 100) == 0 &&
-                  n64c_menu_pointer_slide_level(74.0f, 10.0f, 64.0f, 100) == 100 &&
-                  n64c_menu_pointer_slide_level(73.9f, 10.0f, 64.0f, 100) == 100 &&
-                  n64c_menu_pointer_slide_level(42.0f, 10.0f, 64.0f, 100) == 50 &&
-                  n64c_menu_pointer_slide_level(-500.0f, 10.0f, 64.0f, 100) == 0 &&
-                  n64c_menu_pointer_slide_level(900.0f, 10.0f, 64.0f, 100) == 100 &&
-                  n64c_menu_pointer_slide_level(42.0f, 10.0f, 0.0f, 100) == 0 &&
-                  n64c_menu_pointer_slide_level(42.0f, 10.0f, 64.0f, 0) == 0 &&
-                  n64c_menu_pointer_slide_level(42.0f, 10.0f, 64.0f, 255) == 128,
+        check(menu_pointer_slide_level(10.0f, 10.0f, 64.0f, 100) == 0 &&
+                  menu_pointer_slide_level(74.0f, 10.0f, 64.0f, 100) == 100 &&
+                  menu_pointer_slide_level(73.9f, 10.0f, 64.0f, 100) == 100 &&
+                  menu_pointer_slide_level(42.0f, 10.0f, 64.0f, 100) == 50 &&
+                  menu_pointer_slide_level(-500.0f, 10.0f, 64.0f, 100) == 0 &&
+                  menu_pointer_slide_level(900.0f, 10.0f, 64.0f, 100) == 100 &&
+                  menu_pointer_slide_level(42.0f, 10.0f, 0.0f, 100) == 0 &&
+                  menu_pointer_slide_level(42.0f, 10.0f, 64.0f, 0) == 0 &&
+                  menu_pointer_slide_level(42.0f, 10.0f, 64.0f, 255) == 128,
               "a pointer maps to the nearest level, both ends and everything past them clamp");
 
         check(NativeOptions_PointerSlide(OPT_PAGE_SOUND, OPT_ROW_ID + SOUND_MUSIC, (left + span - 0.25f) / row_w, 1) == 1 &&
@@ -1879,7 +1879,7 @@ static void sound_volume_tests(void)
                   !strcmp(percent_text(OPT_SLIDER_TEXT_ID + SOUND_MUSIC), "100%"),
               "a press at the 100 percent end of the Music bar jumps it to 100 percent at once");
         frame();
-        check(n64c_menu_take(&now) == N64C_DO_GAME_SETTINGS && now.game.value[N64C_GAME_MUSIC_VOLUME] == 255,
+        check(menu_take(&now) == DO_GAME_SETTINGS && now.game.value[GAME_MUSIC_VOLUME] == 255,
               "the jump is archived by the host like any other move");
         check(NativeOptions_PointerSlide(OPT_PAGE_SOUND, OPT_ROW_ID + SOUND_MUSIC, (left + 0.25f) / row_w, 1) == 1 &&
                   volume[0] == 0 && slider.value == 0,
@@ -1904,7 +1904,7 @@ static void sound_volume_tests(void)
             saw_zero |= volume[0] == 0;
             saw_full |= volume[0] == 255;
             frame();
-            n64c_menu_take(&now);
+            menu_take(&now);
         }
         for (int step = 36; step >= -4; --step) {
             const float x = left + span * (float)step / 32.0f;
@@ -1912,13 +1912,13 @@ static void sound_volume_tests(void)
             if (volume[0] > last) falling = 0;
             last = volume[0];
             frame();
-            n64c_menu_take(&now);
+            menu_take(&now);
         }
         check(rising && falling && saw_zero && saw_full && volume[0] == 0 && slider.value == 0,
               "a scrub follows the pointer both ways, reaches both ends and clamps past them");
         NativeOptions_PointerSlide(OPT_PAGE_SOUND, OPT_ROW_ID + SOUND_MUSIC, (left + span / 2.0f) / row_w, 0);
         frame();
-        n64c_menu_take(&now);
+        menu_take(&now);
         check(volume[0] == 128 && !strcmp(percent_text(OPT_SLIDER_TEXT_ID + SOUND_MUSIC), "50%"),
               "the middle of the track is 50 percent");
 
@@ -1950,16 +1950,16 @@ static void sound_volume_tests(void)
 
 static void sound_options_tests(void)
 {
-    N64cOptions now;
-    N64cOutputTopology topology = {0};
+    MwuiOptions now;
+    OutputTopology topology = {0};
     topology.audio_devices = 2;
     snprintf(topology.audio_device[0], sizeof topology.audio_device[0], "Studio Speakers");
     snprintf(topology.audio_device[1], sizeof topology.audio_device[1], "USB Headset");
-    n64c_settings_output_topology(&topology);
+    settings_output_topology(&topology);
     sound_volume_tests();
 
     options_all_off(&now);
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
+    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
     stack_is(3, 3, OPT_PAGE_SOUND, OPT_PAGE_SOUND_OUTPUT, 0);
     open_page(OPT_PAGE_SOUND_OUTPUT);
     check(NativeOptions_IsPage(OPT_PAGE_SOUND_OUTPUT) && panel_fits(page_of(OPT_PAGE_SOUND_OUTPUT)),
@@ -1978,7 +1978,7 @@ static void sound_options_tests(void)
               !strcmp(device->widget.entries[2], "USB HEADSET") && device->selected == 0,
           "AUDIO DEVICE lists Auto and the live playback devices");
     step(device, 2);
-    check(n64c_menu_take(&now) == N64C_DO_OUTPUT && !strcmp(now.output.audio_device, "USB Headset"),
+    check(menu_take(&now) == DO_OUTPUT && !strcmp(now.output.audio_device, "USB Headset"),
           "choosing an audio device writes its exact name");
     frame();
 
@@ -1988,7 +1988,7 @@ static void sound_options_tests(void)
               !strcmp(layout->widget.entries[3], "5.1") && !strcmp(layout->widget.entries[4], "7.1"),
           "SPEAKER LAYOUT lists Auto, Mono, Stereo, 5.1 and 7.1");
     step(layout, 3);
-    check(n64c_menu_take(&now) == N64C_DO_OUTPUT && now.output.speaker_layout == N64C_LAYOUT_5_1,
+    check(menu_take(&now) == DO_OUTPUT && now.output.speaker_layout == N64C_LAYOUT_5_1,
           "choosing 5.1 writes speaker_layout");
     frame();
 
@@ -1997,7 +1997,7 @@ static void sound_options_tests(void)
               !strcmp(spatial->widget.entries[1], "BINAURAL HRTF") && !strcmp(spatial->widget.entries[2], "SURROUND"),
           "SPATIAL AUDIO lists Off, Binaural HRTF and Surround");
     step(spatial, 1);
-    check(n64c_menu_take(&now) == N64C_DO_OUTPUT && now.output.spatial == N64C_SPATIAL_HRTF,
+    check(menu_take(&now) == DO_OUTPUT && now.output.spatial == N64C_SPATIAL_HRTF,
           "choosing Binaural HRTF writes spatial");
     frame();
 
@@ -2011,7 +2011,7 @@ static void sound_options_tests(void)
 
     /* Unplugging the saved audio device falls back to AUTO on next open. */
     topology.audio_devices = 1;
-    n64c_settings_output_topology(&topology);
+    settings_output_topology(&topology);
     open_page(OPT_PAGE_SOUND_OUTPUT);
     check(list_at(SOUND_DEVICE)->widget.count == 2 && list_at(SOUND_DEVICE)->selected == 0,
           "an unplugged saved audio device falls back to AUTO");
@@ -2020,7 +2020,7 @@ static void sound_options_tests(void)
     topology.audio_devices = 2;
     snprintf(topology.audio_device[0], sizeof topology.audio_device[0], "Studio Speakers");
     snprintf(topology.audio_device[1], sizeof topology.audio_device[1], "USB Headset");
-    n64c_settings_output_topology(&topology);
+    settings_output_topology(&topology);
     frame();
     check(list_at(SOUND_DEVICE)->widget.count == 3 && !strcmp(list_at(SOUND_DEVICE)->widget.entries[2], "USB HEADSET") &&
               list_at(SOUND_DEVICE)->selected == 2,
@@ -2028,7 +2028,7 @@ static void sound_options_tests(void)
 
     /* Unplugging the selected device while Sound Options stays open removes it and falls back to AUTO live. */
     topology.audio_devices = 1;
-    n64c_settings_output_topology(&topology);
+    settings_output_topology(&topology);
     frame();
     check(list_at(SOUND_DEVICE)->widget.count == 2 && !strcmp(list_at(SOUND_DEVICE)->widget.entries[0], "AUTO") &&
               !strcmp(list_at(SOUND_DEVICE)->widget.entries[1], "STUDIO SPEAKERS") &&
@@ -2037,7 +2037,7 @@ static void sound_options_tests(void)
 
     /* Unplugging all devices leaves AUTO alone; plugging a new device in while open populates it immediately. */
     topology.audio_devices = 0;
-    n64c_settings_output_topology(&topology);
+    settings_output_topology(&topology);
     frame();
     check(list_at(SOUND_DEVICE)->widget.count == 1 && !strcmp(list_at(SOUND_DEVICE)->widget.entries[0], "AUTO") &&
               list_at(SOUND_DEVICE)->selected == 0,
@@ -2045,14 +2045,14 @@ static void sound_options_tests(void)
 
     topology.audio_devices = 1;
     snprintf(topology.audio_device[0], sizeof topology.audio_device[0], "Bluetooth Earbuds");
-    n64c_settings_output_topology(&topology);
+    settings_output_topology(&topology);
     frame();
     check(list_at(SOUND_DEVICE)->widget.count == 2 &&
               !strcmp(list_at(SOUND_DEVICE)->widget.entries[1], "BLUETOOTH EARBUDS") &&
               list_at(SOUND_DEVICE)->selected == 0,
           "plugging in a new audio device while Sound Options is open makes it selectable without reopening");
     step(list_at(SOUND_DEVICE), 1);
-    check(n64c_menu_take(&now) == N64C_DO_OUTPUT && !strcmp(now.output.audio_device, "Bluetooth Earbuds"),
+    check(menu_take(&now) == DO_OUTPUT && !strcmp(now.output.audio_device, "Bluetooth Earbuds"),
           "selecting a freshly hotplugged audio device sends its exact name");
     frame();
 
@@ -2060,24 +2060,24 @@ static void sound_options_tests(void)
     topology.audio_devices = 12;
     for (int i = 0; i < 12; ++i)
         snprintf(topology.audio_device[i], sizeof topology.audio_device[i], "Audio Endpoint %d Long Name", i + 1);
-    n64c_settings_output_topology(&topology);
+    settings_output_topology(&topology);
     frame();
     check(list_at(SOUND_DEVICE)->widget.count == 10 && !strcmp(list_at(SOUND_DEVICE)->widget.entries[0], "AUTO"),
           "Sound Options clamps large audio device lists safely to widget capacity");
     close_page(OPT_PAGE_SOUND_OUTPUT);
 
     memset(&topology, 0, sizeof topology);
-    n64c_settings_output_topology(&topology);
+    settings_output_topology(&topology);
 }
 
 /* The list widget says when the player moves it, and the page acts on that: no list is read on a frame, and two moves in
  * one frame are both heard. */
 static void list_event_tests(void)
 {
-    N64cOptions now;
+    MwuiOptions now;
     options_all_off(&now);
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
-    n64c_settings_video_caps(N64C_VIDEO_FRAME_RATE | N64C_VIDEO_VSYNC);
+    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
+    settings_video_caps(VIDEO_FRAME_RATE | MWUI_VIDEO_VSYNC);
     stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_VIDEO, 0);
     open_page(OPT_PAGE_VIDEO);
     selection_reads = 0;
@@ -2088,47 +2088,47 @@ static void list_event_tests(void)
     MockList *rate = list_at(VIDEO_RATE), *vsync = list_at(VIDEO_VSYNC);
     player_moves(rate, 1);
     player_moves(vsync, 1); /* inside the same frame */
-    check(n64c_menu_take(&now) == N64C_DO_PRESENTATION && video_value_is(VIDEO_RATE, 1, &now) &&
+    check(menu_take(&now) == DO_PRESENTATION && video_value_is(VIDEO_RATE, 1, &now) &&
               video_value_is(VIDEO_VSYNC, 0, &now),
           "two moves in one frame: the first reaches the host at its move");
     frame();
-    check(n64c_menu_take(&now) == N64C_DO_PRESENTATION && video_value_is(VIDEO_RATE, 1, &now) &&
+    check(menu_take(&now) == DO_PRESENTATION && video_value_is(VIDEO_RATE, 1, &now) &&
               video_value_is(VIDEO_VSYNC, 1, &now),
           "and the second is asked once the first is answered, with the first kept");
     frame();
     close_page(OPT_PAGE_VIDEO);
-    n64c_settings_video_caps(0);
+    settings_video_caps(0);
 }
 
 /* A saved frame cap the menu has no entry for is shown as it is, never rounded to an entry, and stays in force. */
 static void frame_rate_other_tests(void)
 {
-    N64cOptions now;
-    const N64cPresentationCaps caps = {1, 1, 60, 0};
-    n64c_settings_video_caps(N64C_VIDEO_FRAME_RATE | N64C_VIDEO_VSYNC);
+    MwuiOptions now;
+    const PresentationCaps caps = {1, 1, 60, 0};
+    settings_video_caps(VIDEO_FRAME_RATE | MWUI_VIDEO_VSYNC);
     for (int automatic = 0; automatic <= 1; ++automatic) {
         options_all_off(&now);
         now.presentation.unlock = 1;
-        now.presentation.cap_policy = automatic ? N64C_CAP_AUTO : N64C_CAP_FIXED;
+        now.presentation.cap_policy = automatic ? CAP_AUTO : CAP_FIXED;
         now.presentation.cap_hz = automatic ? 0 : 75;
-        n64c_menu_configure(&now, 0, &caps);
+        menu_configure(&now, 0, &caps);
         stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_VIDEO, 0);
         open_page(OPT_PAGE_VIDEO);
         MockList *rate = list_at(VIDEO_RATE);
         check(rate->widget.count == 5 && !strcmp(rate->widget.entries[rate->selected], automatic ? "AUTO" : "75 FPS"),
               "a cap the menu has no entry for is shown as it is");
         frame();
-        check(n64c_menu_take(&now) == 0 && now.presentation.cap_policy == (automatic ? N64C_CAP_AUTO : N64C_CAP_FIXED) &&
+        check(menu_take(&now) == 0 && now.presentation.cap_policy == (automatic ? CAP_AUTO : CAP_FIXED) &&
                   now.presentation.cap_hz == (automatic ? 0u : 75u),
               "and nothing is asked or changed by showing it");
         step(rate, 1); /* from the extra entry to the first */
-        check(n64c_menu_take(&now) == N64C_DO_PRESENTATION && video_value_is(VIDEO_RATE, 0, &now),
+        check(menu_take(&now) == DO_PRESENTATION && video_value_is(VIDEO_RATE, 0, &now),
               "stepping off it chooses a listed rate");
         frame();
         check(rate->widget.count == 4 && rate->selected == 0, "and the extra entry is gone once it is not in force");
         close_page(OPT_PAGE_VIDEO);
     }
-    n64c_settings_video_caps(0);
+    settings_video_caps(0);
 }
 
 /* The VSYNC row is one mode list over two settings: off, on, adaptive (vsync plus vrr). Every mode reads back to
@@ -2136,7 +2136,7 @@ static void frame_rate_other_tests(void)
 static void vsync_mode_tests(void)
 {
     const OptRow *row = NULL;
-    N64cOptions now;
+    MwuiOptions now;
     for (size_t i = 0; i < OPT_VIDEO_ROWS; ++i)
         if (k_video_rows[i].caption && !strcmp(k_video_rows[i].caption, "VSYNC:")) row = &k_video_rows[i];
     check(row != NULL, "the video page has a vsync row");
@@ -2145,7 +2145,7 @@ static void vsync_mode_tests(void)
     check(names == 3 && !strcmp(row->values[0], "OFF") && !strcmp(row->values[1], "ON") &&
               strstr(row->values[2], "ADAPTIVE") != NULL,
           "the vsync row lists off, on and adaptive");
-    n64c_options_default(&now);
+    options_default(&now);
     int round_trip = 1, coupled = 1;
     for (int mode = 0; mode < names; ++mode) {
         row->write(&now, mode);
@@ -2164,7 +2164,7 @@ static void vsync_mode_tests(void)
 static void fov_entry_tests(void)
 {
     const OptRow *row = NULL;
-    N64cOptions now;
+    MwuiOptions now;
     for (size_t i = 0; i < OPT_VIDEO_ROWS; ++i)
         if (k_video_rows[i].caption && !strcmp(k_video_rows[i].caption, "FIELD OF VIEW:")) row = &k_video_rows[i];
     check(row != NULL, "the video page has a field of view row");
@@ -2172,9 +2172,9 @@ static void fov_entry_tests(void)
         check(!k_player_settings_rows[i].caption || strcmp(k_player_settings_rows[i].caption, "FIELD OF VIEW:"),
               "the player settings page keeps no field of view of its own");
     char text[16];
-    const int levels = (N64C_FOV_MAX - N64C_FOV_MIN) / N64C_FOV_STEP + 1;
-    check(row->kind == ROW_SLIDER && row->what == N64C_DO_PLAYER_FOV && row->level_max == levels && row->options_read &&
-              row->options_write && row->level_label && N64C_FOV_STEP == 1,
+    const int levels = (FOV_MAX - FOV_MIN) / FOV_STEP + 1;
+    check(row->kind == ROW_SLIDER && row->what == DO_PLAYER_FOV && row->level_max == levels && row->options_read &&
+              row->options_write && row->level_label && FOV_STEP == 1,
           "the field of view row is a one degree slider of the host setting, ORIGINAL and every angle of the seam's range");
     int labelled = 1, round_trip = 1, grid = 1, alike = 1;
     NativeControlOptions_SetSelectedPlayer(0);
@@ -2186,11 +2186,11 @@ static void fov_entry_tests(void)
         char want[16];
         if (level) snprintf(want, sizeof want, "%d DEG", angle);
         else snprintf(want, sizeof want, "ORIGINAL");
-        labelled &= !strcmp(text, want) && (level ? angle == N64C_FOV_MIN + level - 1 : angle == N64C_FOV_ORIGINAL);
+        labelled &= !strcmp(text, want) && (level ? angle == FOV_MIN + level - 1 : angle == FOV_ORIGINAL);
         round_trip &= row->options_read(&now) == level;
-        grid &= !angle || (angle >= N64C_FOV_MIN && angle <= N64C_FOV_MAX && (angle - N64C_FOV_MIN) % N64C_FOV_STEP == 0);
-        for (int slot = 0; slot < N64C_PLAYER_SLOTS; ++slot) alike &= now.player_fov[slot] == angle;
-        alike &= now.advanced_video.value[N64C_FOV] == angle;
+        grid &= !angle || (angle >= FOV_MIN && angle <= FOV_MAX && (angle - FOV_MIN) % FOV_STEP == 0);
+        for (int slot = 0; slot < MWUI_PLAYER_SLOTS; ++slot) alike &= now.player_fov[slot] == angle;
+        alike &= now.advanced_video.value[MWUI_FOV] == angle;
     }
     check(labelled, "each level's label names the angle it writes, one degree a level");
     check(round_trip, "each angle reads back to its own level");
@@ -2198,16 +2198,16 @@ static void fov_entry_tests(void)
     check(alike, "a level sets every player's angle and the advanced video value alike");
     /* The edges: a level outside the bar is held to its ends, and an angle outside the range reads as its nearest end. */
     row->options_write(&now, -4);
-    check(now.player_fov[0] == N64C_FOV_ORIGINAL && row->options_read(&now) == 0, "a level below the bar writes ORIGINAL");
+    check(now.player_fov[0] == FOV_ORIGINAL && row->options_read(&now) == 0, "a level below the bar writes ORIGINAL");
     row->options_write(&now, levels + 9);
-    check(now.player_fov[0] == N64C_FOV_MAX && row->options_read(&now) == levels, "a level past the bar writes the largest angle");
+    check(now.player_fov[0] == FOV_MAX && row->options_read(&now) == levels, "a level past the bar writes the largest angle");
     row->level_label(-1, text, sizeof text);
     check(!strcmp(text, "ORIGINAL"), "a label below the bar is ORIGINAL");
     row->level_label(levels + 5, text, sizeof text);
     check(!strcmp(text, "110 DEG"), "a label past the bar is the largest angle");
-    now.player_fov[0] = N64C_FOV_MIN - 7;
+    now.player_fov[0] = FOV_MIN - 7;
     check(row->options_read(&now) == 1, "an angle below the range reads as the first angle");
-    now.player_fov[0] = N64C_FOV_MAX + 7;
+    now.player_fov[0] = FOV_MAX + 7;
     check(row->options_read(&now) == levels, "an angle above the range reads as the last angle");
     now.player_fov[0] = 65;
     check(row->options_read(&now) == 6, "a saved angle of 65 reads as its own level");
@@ -2215,11 +2215,11 @@ static void fov_entry_tests(void)
 
 static void brightness_tests(void)
 {
-    N64cOptions now;
+    MwuiOptions now;
     options_all_off(&now);
     check(now.brightness == N64C_BRIGHTNESS_DEFAULT && N64C_BRIGHTNESS_DEFAULT == 50,
           "fresh default brightness is 50 percent neutral picture");
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
+    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
     stack_is(2, 3, GAME_PAGE_TAB_OPTIONS, 0, 0);
     open_page(OPT_PAGE_VIDEO);
     stack_is(3, 3, GAME_PAGE_TAB_OPTIONS, OPT_PAGE_VIDEO, 0);
@@ -2230,38 +2230,38 @@ static void brightness_tests(void)
               label_is(OPT_ROW_ID + VIDEO_BRIGHTNESS, "BRIGHTNESS:"),
           "Video Options creates the brightness slider at 50 percent default with half filled range");
     frame();
-    check(n64c_options_answer(NULL, 0) == N64C_ASK_NONE && n64c_menu_take(&now) == 0,
+    check(options_answer(NULL, 0) == ASK_NONE && menu_take(&now) == 0,
           "opening Video Options at default brightness makes no spurious host request");
 
     slider.value = 25;
     frame();
-    check(pct && !strcmp((const char *)pct->text, "25%") && n64c_options_answer(NULL, 0) == N64C_ASK_PENDING,
+    check(pct && !strcmp((const char *)pct->text, "25%") && options_answer(NULL, 0) == N64C_ASK_PENDING,
           "moving brightness below 50 percent updates the label and asks the host");
-    check((n64c_menu_take(&now) & N64C_DO_BRIGHTNESS) != 0 && now.brightness == 25 && n64c_brightness() == 25,
+    check((menu_take(&now) & DO_BRIGHTNESS) != 0 && now.brightness == 25 && mwui_brightness() == 25,
           "the host commits darker brightness 25 percent");
     frame();
 
     slider.value = 85;
     frame();
     check(pct && !strcmp((const char *)pct->text, "85%") &&
-              (n64c_menu_take(&now) & N64C_DO_BRIGHTNESS) != 0 && now.brightness == 85 && n64c_brightness() == 85,
+              (menu_take(&now) & DO_BRIGHTNESS) != 0 && now.brightness == 85 && mwui_brightness() == 85,
           "moving brightness above 50 percent commits brighter 85 percent");
     frame();
 
     host.refuse = true;
     slider.value = 100;
     frame();
-    check(n64c_menu_take(&now) == 0 && n64c_brightness() == 85, "a refused brightness save leaves 85 percent in force");
+    check(menu_take(&now) == 0 && mwui_brightness() == 85, "a refused brightness save leaves 85 percent in force");
     frame();
     check(slider.value == 85 && pct && !strcmp((const char *)pct->text, "85%"),
           "a refused brightness request restores the slider and percent label");
     host.refuse = false;
 
-    N64cOptions external;
-    n64c_options_now(&external);
+    MwuiOptions external;
+    options_now(&external);
     external.brightness = 40;
-    n64c_options_ask(&external, N64C_DO_BRIGHTNESS);
-    (void)n64c_menu_take(&now);
+    options_ask(&external, DO_BRIGHTNESS);
+    (void)menu_take(&now);
     frame();
     check(slider.value == 40 && pct && !strcmp((const char *)pct->text, "40%"),
           "an external brightness change syncs the slider and percent label");
@@ -2291,14 +2291,14 @@ static void overlay_gateway_tests(s32 gateway)
     const int *ids = compact ? compact_rows : tab_rows;
     OptNode *footer_node;
     OptElement *row, *return_row;
-    N64cOptions now;
+    MwuiOptions now;
     int i;
 
     owner = gateway;
-    n64c_options_now(&now);
+    options_now(&now);
     now.brightness = 68;
-    n64c_options_ask(&now, N64C_DO_BRIGHTNESS);
-    (void)n64c_menu_take(&now);
+    options_ask(&now, DO_BRIGHTNESS);
+    (void)menu_take(&now);
     gateway_root = Node_ReadArchiveEntryCopy(gateway);
     stack_is(2, compact ? 10 : 1, gateway, 0, 0);
     check(NativeOptions_Gateway(gateway) == gateway, "the gateway keeps its game screen");
@@ -2423,12 +2423,12 @@ static void overlay_gateway_tests(s32 gateway)
     i = host.applies;
     player_moves(&lists[0], (lists[0].selected + 1) % 3);
     frame();
-    check((n64c_menu_take(&now) & N64C_DO_WINDOW) && host.applies == i + 1 &&
+    check((menu_take(&now) & DO_WINDOW) && host.applies == i + 1 &&
               now.display.fullscreen == lists[0].selected,
           "the compact window mode reaches the real settings seam");
     slider.value = 23;
     frame();
-    check((n64c_menu_take(&now) & N64C_DO_BRIGHTNESS) != 0 && now.brightness == 23 && n64c_brightness() == 23,
+    check((menu_take(&now) & DO_BRIGHTNESS) != 0 && now.brightness == 23 && mwui_brightness() == 23,
           "Video Options commits brightness through the host settings seam in either pause gateway");
     focused = 80;
     send(OPT_PAGE_VIDEO, NativeOptions_PageData(owner), EVENT_ACCEPT);
@@ -2504,10 +2504,10 @@ static void unsquished_text_tests(void)
 {
     static const s32 pages[] = {OPT_PAGE_VIDEO, OPT_PAGE_GAME, OPT_PAGE_ROOT, OPT_PAGE_MULTIPLAYER, OPT_PAGE_TRIALS};
     int squeezed = 0, outside = 0, values = 0;
-    N64cOptions now;
+    MwuiOptions now;
     options_all_off(&now);
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
-    n64c_settings_video_caps(N64C_VIDEO_ADVANCED | N64C_VIDEO_FRAME_RATE | N64C_VIDEO_VSYNC);
+    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
+    settings_video_caps(VIDEO_ADVANCED | VIDEO_FRAME_RATE | MWUI_VIDEO_VSYNC);
     for (size_t p = 0; p < sizeof pages / sizeof *pages; ++p) {
         const OptPage *page = page_of(pages[p]);
         open_page(pages[p]);
@@ -2534,11 +2534,11 @@ static void unsquished_text_tests(void)
 
 static void advanced_video_tests(void)
 {
-    N64cOptions now;
+    MwuiOptions now;
     options_all_off(&now);
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
-    n64c_settings_video_caps(N64C_VIDEO_ADVANCED);
-    n64c_settings_video_msaa_caps(N64C_VIDEO_MSAA_4X);
+    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
+    settings_video_caps(VIDEO_ADVANCED);
+    settings_video_msaa_caps(VIDEO_MSAA_4X);
 
     stack_is(2, 3, OPT_PAGE_ROOT, 0, 0);
     open_page(OPT_PAGE_VIDEO);
@@ -2564,22 +2564,22 @@ static void advanced_video_tests(void)
           !strcmp(msaa->widget.entries[msaa->selected], "OFF") &&
           wm->widget.count == 3 && !strcmp(wm->widget.entries[0], "HIGH") &&
           !strcmp(wm->widget.entries[1], "ORIGINAL") && !strcmp(wm->widget.entries[2], "LOW") &&
-          wm->selected == N64C_WEAPON_MODELS_HIGH, "advanced video shows original defaults and Weapon Detail");
+          wm->selected == WEAPON_MODELS_HIGH, "advanced video shows original defaults and Weapon Detail");
     step(texture, 1);
-    check(n64c_menu_take(&now) == N64C_DO_ADVANCED_VIDEO && now.advanced_video.value[N64C_TEXTURE_FILTER] == N64C_FILTER_BILINEAR,
+    check(menu_take(&now) == DO_ADVANCED_VIDEO && now.advanced_video.value[TEXTURE_FILTER] == N64C_FILTER_BILINEAR,
           "the filter sends an advanced video request");
     frame();
     step(msaa, 1);
-    check(n64c_menu_take(&now) == N64C_DO_ADVANCED_VIDEO && now.advanced_video.value[N64C_MSAA] == 4 &&
+    check(menu_take(&now) == DO_ADVANCED_VIDEO && now.advanced_video.value[N64C_MSAA] == 4 &&
           !strcmp(msaa->widget.entries[msaa->selected], "4X"), "the MSAA row cycles past unsupported sample counts");
     frame();
     MockList *dyn = list_at(ADV_DYN_LIGHT);
     step(dyn, 1);
-    check(n64c_menu_take(&now) == N64C_DO_ADVANCED_VIDEO && now.advanced_video.value[N64C_DYNAMIC_LIGHTING] == 1 &&
+    check(menu_take(&now) == DO_ADVANCED_VIDEO && now.advanced_video.value[DYNAMIC_LIGHTING] == 1 &&
           !strcmp(dyn->widget.entries[dyn->selected], "ON"), "Dynamic Lighting toggles ON");
     frame();
     step(dyn, 1);
-    check(n64c_menu_take(&now) == N64C_DO_ADVANCED_VIDEO && now.advanced_video.value[N64C_DYNAMIC_LIGHTING] == 0 &&
+    check(menu_take(&now) == DO_ADVANCED_VIDEO && now.advanced_video.value[DYNAMIC_LIGHTING] == 0 &&
           !strcmp(dyn->widget.entries[dyn->selected], "OFF"), "Dynamic Lighting toggles OFF");
     frame();
     /* Lighting Mode (Classic, Hybrid, Enhanced) and Shadow Quality (Off, Low, Medium, High) default to Hybrid and Off and
@@ -2590,37 +2590,37 @@ static void advanced_video_tests(void)
           mode->selected == N64C_LIGHTING_HYBRID, "Lighting Mode lists Classic, Hybrid, Enhanced and starts on Hybrid");
     check(shadow->widget.count == 4 && !strcmp(shadow->widget.entries[0], "OFF") &&
           !strcmp(shadow->widget.entries[1], "LOW") && !strcmp(shadow->widget.entries[2], "MEDIUM") &&
-          !strcmp(shadow->widget.entries[3], "HIGH") && shadow->selected == N64C_SHADOW_QUALITY_OFF,
+          !strcmp(shadow->widget.entries[3], "HIGH") && shadow->selected == SHADOW_QUALITY_OFF,
           "Shadow Quality lists Off, Low, Medium, High and starts on Off");
     step(mode, 1);
-    check(n64c_menu_take(&now) == N64C_DO_ADVANCED_VIDEO &&
-          now.advanced_video.value[N64C_LIGHTING_MODE] == N64C_LIGHTING_ENHANCED, "Lighting Mode steps to Enhanced");
+    check(menu_take(&now) == DO_ADVANCED_VIDEO &&
+          now.advanced_video.value[N64C_LIGHTING_MODE] == LIGHTING_ENHANCED, "Lighting Mode steps to Enhanced");
     frame();
     step(shadow, 1);
-    check(n64c_menu_take(&now) == N64C_DO_ADVANCED_VIDEO &&
-          now.advanced_video.value[N64C_SHADOW_QUALITY] == N64C_SHADOW_QUALITY_LOW, "Shadow Quality steps to Low");
-    check(n64c_advanced_video_clamp(N64C_LIGHTING_MODE, 99) == N64C_LIGHTING_ENHANCED &&
-          n64c_advanced_video_clamp(N64C_LIGHTING_MODE, -3) == N64C_LIGHTING_CLASSIC &&
-          n64c_advanced_video_clamp(N64C_SHADOW_QUALITY, 99) == N64C_SHADOW_QUALITY_HIGH &&
-          n64c_advanced_video_parse(N64C_SHADOW_QUALITY, "2") == N64C_SHADOW_QUALITY_MEDIUM,
+    check(menu_take(&now) == DO_ADVANCED_VIDEO &&
+          now.advanced_video.value[SHADOW_QUALITY] == N64C_SHADOW_QUALITY_LOW, "Shadow Quality steps to Low");
+    check(advanced_video_clamp(N64C_LIGHTING_MODE, 99) == LIGHTING_ENHANCED &&
+          advanced_video_clamp(N64C_LIGHTING_MODE, -3) == LIGHTING_CLASSIC &&
+          advanced_video_clamp(SHADOW_QUALITY, 99) == N64C_SHADOW_QUALITY_HIGH &&
+          advanced_video_parse(SHADOW_QUALITY, "2") == SHADOW_QUALITY_MEDIUM,
           "Lighting Mode and Shadow Quality clamp and parse to their spans");
     frame();
     step(wm, 1);
-    check((n64c_menu_take(&now) & N64C_DO_WEAPON_MODELS) != 0 &&
-              now.weapon_models == N64C_WEAPON_MODELS_ORIGINAL &&
-              n64c_weapon_models() == N64C_WEAPON_MODELS_ORIGINAL,
+    check((menu_take(&now) & DO_WEAPON_MODELS) != 0 &&
+              now.weapon_models == WEAPON_MODELS_ORIGINAL &&
+              mwui_weapon_models() == WEAPON_MODELS_ORIGINAL,
           "stepping WEAPON DETAIL in Video Graphics selects ORIGINAL");
     frame();
     step(wm, 1);
-    check((n64c_menu_take(&now) & N64C_DO_WEAPON_MODELS) != 0 &&
-              now.weapon_models == N64C_WEAPON_MODELS_LOW &&
-              n64c_weapon_models() == N64C_WEAPON_MODELS_LOW,
+    check((menu_take(&now) & DO_WEAPON_MODELS) != 0 &&
+              now.weapon_models == WEAPON_MODELS_LOW &&
+              mwui_weapon_models() == WEAPON_MODELS_LOW,
           "stepping WEAPON DETAIL again selects LOW");
     frame();
     step(wm, 1);
-    check((n64c_menu_take(&now) & N64C_DO_WEAPON_MODELS) != 0 &&
-              now.weapon_models == N64C_WEAPON_MODELS_HIGH &&
-              n64c_weapon_models() == N64C_WEAPON_MODELS_HIGH,
+    check((menu_take(&now) & DO_WEAPON_MODELS) != 0 &&
+              now.weapon_models == WEAPON_MODELS_HIGH &&
+              mwui_weapon_models() == WEAPON_MODELS_HIGH,
           "stepping WEAPON DETAIL wraps back to HIGH");
     frame();
 
@@ -2631,27 +2631,27 @@ static void advanced_video_tests(void)
           "Field of View is a slider that starts at ORIGINAL");
     slider_extra.value = 11;
     frame();
-    int all_fovs = n64c_menu_take(&now) == N64C_DO_PLAYER_FOV && now.advanced_video.value[N64C_FOV] == 70;
-    for (int p = 0; p < N64C_PLAYER_SLOTS; ++p) all_fovs &= now.player_fov[p] == 70;
+    int all_fovs = menu_take(&now) == DO_PLAYER_FOV && now.advanced_video.value[MWUI_FOV] == 70;
+    for (int p = 0; p < MWUI_PLAYER_SLOTS; ++p) all_fovs &= now.player_fov[p] == 70;
     check(all_fovs && !strcmp(percent_text(OPT_SLIDER_TEXT_ID + OPT_VIDEO_FOV), "70 DEG"),
           "moving Field of View to level 11 sets every player to 70 degrees and labels it");
     frame();
     slider_extra.value = 12;
     frame();
-    check(n64c_menu_take(&now) == N64C_DO_PLAYER_FOV && now.player_fov[0] == 71 &&
+    check(menu_take(&now) == DO_PLAYER_FOV && now.player_fov[0] == 71 &&
               !strcmp(percent_text(OPT_SLIDER_TEXT_ID + OPT_VIDEO_FOV), "71 DEG"),
           "one level is one degree");
     frame();
     slider_extra.value = 0;
     frame();
-    check(n64c_menu_take(&now) == N64C_DO_PLAYER_FOV && now.player_fov[0] == 0 && now.player_fov[3] == 0 &&
+    check(menu_take(&now) == DO_PLAYER_FOV && now.player_fov[0] == 0 && now.player_fov[3] == 0 &&
               !strcmp(percent_text(OPT_SLIDER_TEXT_ID + OPT_VIDEO_FOV), "ORIGINAL"),
           "the bottom of the bar is ORIGINAL for every player");
     frame();
     host.refuse = true;
     slider_extra.value = 30;
     frame();
-    check(n64c_menu_take(&now) == 0 && now.player_fov[0] == 0, "a refused FOV request leaves the original in force");
+    check(menu_take(&now) == 0 && now.player_fov[0] == 0, "a refused FOV request leaves the original in force");
     frame();
     check(slider_extra.value == 0 && !strcmp(percent_text(OPT_SLIDER_TEXT_ID + OPT_VIDEO_FOV), "ORIGINAL"),
           "a refused FOV request restores the bar and its label");
@@ -2660,8 +2660,8 @@ static void advanced_video_tests(void)
 
     /* A saved angle of 65 shows on its own level. */
     now.player_fov[0] = 65;
-    now.advanced_video.value[N64C_FOV] = 65;
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
+    now.advanced_video.value[MWUI_FOV] = 65;
+    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
     stack_is(2, 3, OPT_PAGE_ROOT, 0, 0);
     open_page(OPT_PAGE_VIDEO);
     stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_VIDEO, 0);
@@ -2669,12 +2669,12 @@ static void advanced_video_tests(void)
           "Video Options shows a previously saved angle of 65 on its own level");
     close_page(OPT_PAGE_VIDEO);
     options_all_off(&now);
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
+    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
 
     /* Player Settings page: HUD LAYOUT across PLAYER 1..4, and no Field of View of its own. */
     NativeControlOptions_SetSelectedPlayer(0);
     options_all_off(&now);
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
+    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
     stack_is(2, OPT_PAGE_CONTROL, 0, 0, 0);
     open_page(OPT_PAGE_PLAYER_SETTINGS);
     stack_is(3, OPT_PAGE_CONTROL, OPT_PAGE_PLAYER_SETTINGS, 0, 0);
@@ -2689,14 +2689,14 @@ static void advanced_video_tests(void)
     check(NativeControlOptions_SelectedPlayer() == 1 &&
               !strcmp((const char *)((OptText *)on_page(SECTION_LABEL))->text, "PLAYER 2"),
           "Player Settings selector advances to PLAYER 2 and shares SelectedPlayer");
-    step(hud, 1); /* P2 HUD -> CENTRE (was 1 CORNERS from n64c_options_default) */
-    check(n64c_menu_take(&now) == N64C_DO_HUD && n64c_hud_corners_for(1) == 0 && n64c_hud_corners_for(0) == 1,
+    step(hud, 1); /* P2 HUD -> CENTRE (was 1 CORNERS from options_default) */
+    check(menu_take(&now) == DO_HUD && hud_corners_for(1) == 0 && hud_corners_for(0) == 1,
           "Player 2 HUD Layout updates independently of Player 1");
     frame();
     close_page(OPT_PAGE_PLAYER_SETTINGS);
     NativeControlOptions_SetSelectedPlayer(0);
     options_all_off(&now);
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
+    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
 
     stack_is(2, 10, GAME_PAGE_COMPACT_OPTIONS, 0, 0);
     open_page(OPT_PAGE_VIDEO);
@@ -2713,17 +2713,17 @@ static void advanced_video_tests(void)
     check(returns == 1 && return_to == GAME_PAGE_COMPACT_OPTIONS && choice == -1, "GO BACK returns directly to Pause");
     close_page(OPT_PAGE_VIDEO);
     check(!blocks, "both pages release their nodes");
-    n64c_settings_video_caps(0);
+    settings_video_caps(0);
 }
 
 static void interface_video_tests(void)
 {
-    const N64cPresentationCaps caps = {1, 1, 60, 0};
-    N64cOptions now;
+    const PresentationCaps caps = {1, 1, 60, 0};
+    MwuiOptions now;
     options_all_off(&now);
     check(now.show_fps == 0, "FPS counter defaults to OFF");
-    n64c_menu_configure(&now, 0, &caps);
-    check(!n64c_show_fps(), "committed FPS counter starts OFF");
+    menu_configure(&now, 0, &caps);
+    check(!mwui_show_fps(), "committed FPS counter starts OFF");
     for (int pause = 0; pause <= 1; ++pause) {
         if (pause) stack_is(2, 1, GAME_PAGE_TAB_OPTIONS, 0, 0);
         else stack_is(1, 3, 0, 0, 0);
@@ -2752,11 +2752,11 @@ static void interface_video_tests(void)
                   list_at(VIDEO_CURSOR)->selected == !pause,
               "Video Options < INTERFACE > holds FPS counter and Menu cursor in both contexts");
         step(list_at(VIDEO_FPS), 1);
-        check(n64c_menu_take(&now) == N64C_DO_SHOW_FPS && n64c_show_fps() == !pause &&
+        check(menu_take(&now) == DO_SHOW_FPS && mwui_show_fps() == !pause &&
                   host.stored.show_fps == !pause, "FPS counter commits through the host");
         frame();
         step(list_at(VIDEO_CURSOR), 1);
-        check(n64c_menu_take(&now) == N64C_DO_MENU_CURSOR && n64c_menu_cursor_stylized() == pause,
+        check(menu_take(&now) == DO_MENU_CURSOR && menu_cursor_stylized() == pause,
               "Menu cursor commits through the host");
         frame();
         send(owner, NativeOptions_PageData(owner), EVENT_BACK);
@@ -2785,7 +2785,7 @@ static void binding_input(int row, int event)
 }
 
 #include "binding_menu/test_binding_action_names.h"
-#include "ui/n64c_menu_pointer.h"
+#include "ui/menu_pointer.h"
 
 static void binding_pointer_focus(int row)
 {
@@ -2807,9 +2807,9 @@ static void binding_navigation(void *context, int event, int pressed)
     }
 }
 
-static void binding_pointer(enum N64cPointerAction action, int hit)
+static void binding_pointer(enum PointerAction action, int hit)
 {
-    n64c_menu_pointer_dispatch(action, hit, focused, NativeOptions_PointerValueRow(owner, hit),
+    menu_pointer_dispatch(action, hit, focused, NativeOptions_PointerValueRow(owner, hit),
                                binding_pointer_focus, binding_navigation, NULL);
 }
 
@@ -2870,13 +2870,13 @@ static void section_tests(void)
     }
     check(NativeOptions_PointerValueRow(OPT_PAGE_CONTROL_SETTINGS, SECTION_ROW) &&
               NativeOptions_PointerClick(OPT_PAGE_CONTROL_SETTINGS, SECTION_ROW, 0.29f) == N64C_POINTER_STEP_LEFT &&
-              NativeOptions_PointerClick(OPT_PAGE_CONTROL_SETTINGS, SECTION_ROW, 0.82f) == N64C_POINTER_STEP_RIGHT,
+              NativeOptions_PointerClick(OPT_PAGE_CONTROL_SETTINGS, SECTION_ROW, 0.82f) == POINTER_STEP_RIGHT,
           "the same arrow click regions select control tabs");
 }
 
 /* The pointer as MENU.c drives it: the page's cell hit test first, then the menu's own focus and confirm, then the
  * game's next frame. */
-static void binding_pointer_cell(enum N64cPointerAction action, int row, float across)
+static void binding_pointer_cell(enum PointerAction action, int row, float across)
 {
     if (NativeOptions_PointerCell(owner, row, across, action)) {
         if (row >= 0) focused = (s16)row;
@@ -2918,7 +2918,7 @@ static float binding_across(int col, int on_clear)
 static void binding_cell_tests(int page)
 {
     const int first = OPT_ROW_ID + BIND_FIRST;
-    N64cOptions now;
+    MwuiOptions now;
     owner = page;
     frame();
     const int action = s_bindings.actions[0];
@@ -2935,12 +2935,12 @@ static void binding_cell_tests(int page)
               bindings_cell_at(0, s_bindings.sec_x + s_bindings.cell_w, &on_clear) == -1,
           "Primary, Secondary and each bound cell's [X] hit test on their own bounds");
 
-    n64c_menu_pointer_motion(); /* the mouse moves: the cursor shows */
+    menu_pointer_motion(); /* the mouse moves: the cursor shows */
     focused = OPT_ROW_ID + BIND_CATEGORY;
     frame();
     check(!binding_cell_bracketed(0, 0) && !binding_cell_bracketed(0, 1), "no cell wears brackets off the action rows");
 
-    binding_pointer_cell(N64C_POINTER_HOVER, first, binding_across(0, 0));
+    binding_pointer_cell(POINTER_HOVER, first, binding_across(0, 0));
     check(focused == first && s_bindings.slot == 0 && binding_cell_bracketed(0, 0) && !binding_cell_bracketed(0, 1),
           "hovering Primary focuses Primary with the gold corner brackets");
     OptNode *mark = on_page(BIND_CLEAR_MARK_ID);
@@ -2949,24 +2949,24 @@ static void binding_cell_tests(int page)
           "a hovered bound Primary shows a gold [X] at its right edge");
     check(binding_cell_bracketed(0, 0) && binding_bracket_reach == s_bindings.clear_w,
           "the brackets reach past the narrowed words to hold the [X] inside the cell");
-    binding_pointer_cell(N64C_POINTER_HOVER, first, binding_across(1, 0));
+    binding_pointer_cell(POINTER_HOVER, first, binding_across(1, 0));
     check(focused == first && s_bindings.slot == 1 && binding_cell_bracketed(0, 1) && !binding_cell_bracketed(0, 0) &&
               binding_mark_shown() && mark->x >= s_bindings.sec_x,
           "hovering Secondary moves the brackets and the [X] to Secondary");
-    binding_pointer_cell(N64C_POINTER_HOVER, first, 0.5f / (float)s_bindings.row_w);
+    binding_pointer_cell(POINTER_HOVER, first, 0.5f / (float)s_bindings.row_w);
     check(s_bindings.slot == 1 && !binding_mark_shown(), "the action name keeps the cell and shows no [X]");
-    binding_pointer_cell(N64C_POINTER_HOVER, first, binding_across(1, 0));
-    n64c_menu_pointer_pad_input(); /* a pad or key press hides the cursor and with it the [X] */
+    binding_pointer_cell(POINTER_HOVER, first, binding_across(1, 0));
+    menu_pointer_pad_input(); /* a pad or key press hides the cursor and with it the [X] */
     frame();
     check(!binding_mark_shown() && binding_cell_bracketed(0, 1), "a hidden cursor hides the [X] and keeps the brackets");
-    n64c_menu_pointer_motion();
+    menu_pointer_motion();
 
     /* A click on Primary captures into Primary, and the countdown runs in the cell with no footer. */
     const int prim_slot = s_bindings.cell_slot[0][0];
     binding_pointer_cell(N64C_POINTER_CONFIRM, first, binding_across(0, 0));
     check(s_bindings.capturing && controls.slot == prim_slot && s_bindings.slot == 0 && binding_cell_bracketed(0, 0),
           "clicking Primary starts capture for Primary");
-    for (int left = N64C_BINDING_CAPTURE_MS / 1000; left >= 1; --left) {
+    for (int left = BINDING_CAPTURE_MS / 1000; left >= 1; --left) {
         char want[16];
         snprintf(want, sizeof want, "WAIT %dS", left);
         controls.countdown = left;
@@ -2978,18 +2978,18 @@ static void binding_cell_tests(int page)
     {
         controls.countdown = 9; /* a reading past the limit still shows the first step */
         frame();
-        check(N64C_BINDING_CAPTURE_MS == 4000 && !strcmp(binding_text(OPT_VALUE_ID + BIND_FIRST), "WAIT 4S"),
+        check(BINDING_CAPTURE_MS == 4000 && !strcmp(binding_text(OPT_VALUE_ID + BIND_FIRST), "WAIT 4S"),
               "the capture lasts four seconds and opens on WAIT 4S");
         check(binding_text(OPT_VALUE_ID + BIND_FIRST) == s_bindings.countdown,
               "the countdown words live in the page's own storage, which outlasts the draw the widget keeps them from");
     }
     controls.countdown = 0;
-    controls.polling = N64C_BINDING_CAPTURE_EXPIRED;
+    controls.polling = BINDING_CAPTURE_EXPIRED;
     frame();
     check(!s_bindings.capturing && controls.edit.kind == N64C_CONTROL_CLEAR && controls.edit.slot == prim_slot &&
               controls.edit.action == action && !strcmp(controls.edit.scheme, "kbm"),
           "an expired countdown asks to clear exactly the capturing slot");
-    (void)n64c_menu_take(&now);
+    (void)menu_take(&now);
     frame();
     check(kbm[action][prim_slot].kind == N64C_BIND_NONE && !s_bindings.asking,
           "the expired cell is cleared to NONE instead of keeping the old binding");
@@ -3006,29 +3006,29 @@ static void binding_cell_tests(int page)
     controls.result = (N64cBind){N64C_BIND_MOUSE_BUTTON, 0, 3 /* SDL_BUTTON_RIGHT */};
     controls.polling = 1;
     frame();
-    (void)n64c_menu_take(&now);
+    (void)menu_take(&now);
     frame();
     const int right_slot = controls.edit.slot;
-    check(controls.edit.kind == N64C_CONTROL_BIND && kbm[action][right_slot].kind == N64C_BIND_MOUSE_BUTTON &&
+    check(controls.edit.kind == CONTROL_BIND && kbm[action][right_slot].kind == N64C_BIND_MOUSE_BUTTON &&
               kbm[action][right_slot].code == 3,
           "a direct right click binds Mouse Right with no Shift");
 
     /* The [X] on a hovered bound cell clears that slot at once, with no capture. */
     int col = s_bindings.cell_slot[0][0] == right_slot ? 0 : 1;
     check(s_bindings.cell_slot[0][col] == right_slot, "the right button shows in a cell of the row");
-    binding_pointer_cell(N64C_POINTER_HOVER, first, binding_across(col, 1));
+    binding_pointer_cell(POINTER_HOVER, first, binding_across(col, 1));
     const int starts = controls.starts;
     check(binding_mark_shown() && NativeOptions_PointerCell(page, first, binding_across(col, 1), N64C_POINTER_CONFIRM),
           "the page takes a click on the [X]");
     check(controls.starts == starts && !s_bindings.capturing && controls.edit.kind == N64C_CONTROL_CLEAR &&
               controls.edit.slot == right_slot,
           "clicking the [X] clears that slot without entering capture");
-    (void)n64c_menu_take(&now);
+    (void)menu_take(&now);
     frame();
     check(kbm[action][right_slot].kind == N64C_BIND_NONE, "the [X] leaves the slot at NONE");
-    binding_pointer_cell(N64C_POINTER_HOVER, -1, 0.0f);
+    binding_pointer_cell(POINTER_HOVER, -1, 0.0f);
     check(!binding_mark_shown(), "leaving the rows hides the [X]");
-    n64c_menu_pointer_pad_input();
+    menu_pointer_pad_input();
     focused = first;
     frame();
 }
@@ -3039,9 +3039,9 @@ static void binding_pad_cell_tests(int page)
 {
     const int first = OPT_ROW_ID + BIND_FIRST;
     const int pad_primary = N64C_DEV_GAMEPAD * N64C_SLOTS_PER_DEVICE;
-    N64cOptions now;
+    MwuiOptions now;
     owner = page;
-    n64c_menu_pointer_pad_input();
+    menu_pointer_pad_input();
     focused = first;
     frame();
     const int action = s_bindings.actions[0];
@@ -3068,7 +3068,7 @@ static void binding_pad_cell_tests(int page)
     check(controls.edit.kind == N64C_CONTROL_CLEAR && !strcmp(controls.edit.scheme, "pad:p2:1") &&
               controls.edit.action == action && controls.edit.slot == pad_primary + 1,
           "Pad X clears the focused Secondary pad slot");
-    (void)n64c_menu_take(&now);
+    (void)menu_take(&now);
     frame();
     const N64cPadScheme *scheme = n64c_binds_pad_find(&controls.current, "pad:p2:1");
     check(scheme && scheme->map.slot[action][1].kind == N64C_BIND_NONE, "the cleared pad slot reads NONE");
@@ -3081,12 +3081,12 @@ static void binding_pad_cell_tests(int page)
     check(!strcmp(binding_text(OPT_VALUE_ID + BIND_FIRST), "WAIT 3S") && !strcmp(binding_text(BIND_STATUS_ID), ""),
           "the pad capture counts down in its cell with no footer");
     controls.countdown = 0;
-    controls.polling = N64C_BINDING_CAPTURE_EXPIRED;
+    controls.polling = BINDING_CAPTURE_EXPIRED;
     frame();
     check(controls.edit.kind == N64C_CONTROL_CLEAR && controls.edit.slot == pad_primary &&
               !strcmp(controls.edit.scheme, "pad:p2:1"),
           "the pad countdown clears its slot at zero");
-    (void)n64c_menu_take(&now);
+    (void)menu_take(&now);
     frame();
     scheme = n64c_binds_pad_find(&controls.current, "pad:p2:1");
     check(scheme && scheme->map.slot[action][0].kind == N64C_BIND_NONE && !s_bindings.asking,
@@ -3102,7 +3102,7 @@ static void binding_single_device_tests(void)
     const int category = OPT_ROW_ID + BIND_CATEGORY;
     const int first = OPT_ROW_ID + BIND_FIRST;
     const int reset = OPT_ROW_ID + BIND_RESET;
-    N64cOptions now;
+    MwuiOptions now;
     for (int device = 0; device < 3; ++device) {
         const int mouse = device == 1, pad = device == 2;
         const char *name = device == 0 ? "keyboard" : mouse ? "mouse" : "gamepad";
@@ -3112,8 +3112,8 @@ static void binding_single_device_tests(void)
         n64c_look_scheme(selected_player, BIND_PC);
         stack_is(2, OPT_PAGE_CONTROL_SETTINGS, page, 0, 0);
         open_page(page);
-        if (mouse) n64c_menu_pointer_motion();
-        else n64c_menu_pointer_pad_input();
+        if (mouse) menu_pointer_motion();
+        else menu_pointer_pad_input();
         focused = SECTION_ROW;
         frame();
         const char *player = pad ? "PLAYER 2" : "PLAYER 1";
@@ -3142,7 +3142,7 @@ static void binding_single_device_tests(void)
 
         /* Secondary of the first row: focus, capture, bind. */
         if (mouse) {
-            binding_pointer_cell(N64C_POINTER_HOVER, first, binding_across(1, 0));
+            binding_pointer_cell(POINTER_HOVER, first, binding_across(1, 0));
             binding_pointer_cell(N64C_POINTER_CONFIRM, first, binding_across(1, 0));
         } else {
             binding_navigation(NULL, EVENT_DOWN, 1);
@@ -3155,15 +3155,15 @@ static void binding_single_device_tests(void)
                               : mouse ? (N64cBind){N64C_BIND_MOUSE_BUTTON, 0, 3} : (N64cBind){N64C_BIND_KEY, 0, 2};
         controls.polling = 1;
         frame();
-        (void)n64c_menu_take(&now);
+        (void)menu_take(&now);
         frame();
         const int bound_slot = controls.edit.slot;
         snprintf(message, sizeof message, "%s alone rebinds the Secondary cell", name);
-        check(controls.edit.kind == N64C_CONTROL_BIND && controls.edit.action == action && !s_bindings.asking, message);
+        check(controls.edit.kind == CONTROL_BIND && controls.edit.action == action && !s_bindings.asking, message);
 
         /* Primary of the same row: focus and clear. */
         if (mouse) {
-            binding_pointer_cell(N64C_POINTER_HOVER, first, binding_across(0, 1));
+            binding_pointer_cell(POINTER_HOVER, first, binding_across(0, 1));
             binding_pointer_cell(N64C_POINTER_CONFIRM, first, binding_across(0, 1));
         } else {
             binding_input(focused, EVENT_LEFT);
@@ -3173,7 +3173,7 @@ static void binding_single_device_tests(void)
         snprintf(message, sizeof message, "%s alone selects Primary and clears it", name);
         check(s_bindings.slot == 0 && controls.edit.kind == N64C_CONTROL_CLEAR && controls.edit.action == action &&
                   controls.edit.slot != bound_slot && !s_bindings.capturing, message);
-        (void)n64c_menu_take(&now);
+        (void)menu_take(&now);
         frame();
 
         /* RESET DEFAULTS and its YES. */
@@ -3194,17 +3194,17 @@ static void binding_single_device_tests(void)
         }
         confirm_closes();
         snprintf(message, sizeof message, "%s alone answers YES and resets the scheme", name);
-        check(controls.edit.kind == N64C_CONTROL_RESET && !strcmp(controls.edit.scheme, pad ? "pad:p2:1" : "kbm"),
+        check(controls.edit.kind == CONTROL_RESET && !strcmp(controls.edit.scheme, pad ? "pad:p2:1" : "kbm"),
               message);
         close_page(OPT_PAGE_BINDINGS_RESET);
         owner = page;
         stack_is(2, OPT_PAGE_CONTROL_SETTINGS, page, 0, 0);
-        (void)n64c_menu_take(&now);
+        (void)menu_take(&now);
         frame();
 
         /* Go Back: Esc or B anywhere, a right click for the mouse. */
         focused = first;
-        if (mouse) binding_pointer(N64C_POINTER_BACK, -1);
+        if (mouse) binding_pointer(POINTER_BACK, -1);
         else binding_input(first, EVENT_BACK);
         snprintf(message, sizeof message, "%s alone goes back", name);
         check(fade.mode == FADE_CLOSING, message);
@@ -3212,7 +3212,7 @@ static void binding_single_device_tests(void)
         frame();
         close_page(page);
     }
-    n64c_menu_pointer_pad_input();
+    menu_pointer_pad_input();
     selected_player = 0;
     controls.current = controls.defaults;
     n64c_look_scheme(0, BIND_NORMAL);
@@ -3225,7 +3225,7 @@ static void binding_tests(void)
     const int category = OPT_ROW_ID + BIND_CATEGORY;
     const int first = OPT_ROW_ID + BIND_FIRST;
     const int reset = OPT_ROW_ID + BIND_RESET;
-    N64cOptions now;
+    MwuiOptions now;
     controls.devices = (1u << N64C_DEV_COUNT) - 1;
     memset(&controls.defaults, 0, sizeof controls.defaults);
     n64c_binds_defaults(&controls.defaults);
@@ -3241,7 +3241,7 @@ static void binding_tests(void)
     controls.current = controls.defaults;
 
     /* Unplugged player skipping: only PLAYER 1 plugged in hides top arrows and ignores Left/Right on PLAYER 1. */
-    assign_host.view = (N64cAssignView){0};
+    assign_host.view = (AssignView){0};
     assign_host.view.count = 1;
     snprintf(assign_host.view.row[0].id, sizeof assign_host.view.row[0].id, "kbm");
     snprintf(assign_host.view.row[0].name, sizeof assign_host.view.row[0].name, "Keyboard and mouse");
@@ -3347,7 +3347,7 @@ static void binding_tests(void)
             binding_input(category, EVENT_RIGHT);
         }
         for (int action = 0; action < N64C_ALL_ACT_COUNT; ++action)
-            check(!!(visited & (1u << action)) == !!n64c_binding_action_label(layout, action),
+            check(!!(visited & (1u << action)) == !!binding_action_label(layout, action),
                   "every editable action is reachable in this layout");
         binding_input(category, EVENT_LEFT);
         check(binding_value_is(BIND_CATEGORY, "MENU ACTIONS"), "moving left wraps from movement to menu actions");
@@ -3373,7 +3373,7 @@ static void binding_tests(void)
           "bindings text keeps horizontal scale 1.0");
     check(NativeOptions_PointerValueRow(page, category) &&
               NativeOptions_PointerClick(page, category, 0.29f) == N64C_POINTER_STEP_LEFT &&
-              NativeOptions_PointerClick(page, category, 0.82f) == N64C_POINTER_STEP_RIGHT,
+              NativeOptions_PointerClick(page, category, 0.82f) == POINTER_STEP_RIGHT,
           "category < > selector supports pointer left and right arrow clicks");
 
     /* Turning the top PLAYER selector right moves to PLAYER 2 (pad:p2:1) and pulses player 2. */
@@ -3401,7 +3401,7 @@ static void binding_tests(void)
     controls.result = (N64cBind){N64C_BIND_KEY, 0, 2};
     controls.polling = 1;
     frame();
-    (void)n64c_menu_take(&now);
+    (void)menu_take(&now);
     frame();
     check(!strcmp(controls.edit.scheme, "kbm") &&
               controls.current.player[0].slot[N64C_ACT_STICK_UP][1].code == 2,
@@ -3420,14 +3420,14 @@ static void binding_tests(void)
     controls.polling = 1;
     frame();
     controls.error = "bindings: conflict with MOVE BACK";
-    (void)n64c_menu_take(&now);
+    (void)menu_take(&now);
     frame();
     check(!strcmp((const char *)((OptText *)on_page(BIND_STATUS_ID))->text, "BINDINGS: CONFLICT WITH MOVE BACK") &&
               controls.current.player[0].slot[N64C_ACT_STICK_UP][1].code == 2, "conflict identifies the incumbent");
     controls.error = NULL;
     controls.clear = true;
     frame();
-    (void)n64c_menu_take(&now);
+    (void)menu_take(&now);
     frame();
     check(controls.edit.kind == N64C_CONTROL_CLEAR && !strcmp(controls.edit.scheme, "kbm") &&
               !controls.current.player[0].slot[N64C_ACT_STICK_UP][1].kind,
@@ -3438,7 +3438,7 @@ static void binding_tests(void)
     controls.result = (N64cBind){N64C_BIND_MOUSE_BUTTON, 0, 5};
     controls.polling = 1;
     frame();
-    (void)n64c_menu_take(&now);
+    (void)menu_take(&now);
     frame();
     check(!strcmp(controls.edit.scheme, "kbm") && controls.edit.slot == 4 &&
               !strcmp((const char *)bindings_text(&s_live[page_of(page) - k_pages], BIND_SECOND_ID)->text, "MOUSE 5"),
@@ -3463,12 +3463,12 @@ static void binding_tests(void)
     check(((OptRoot *)NativeOptions_PageData(owner))->focus->id == CONFIRM_NO, "confirmation defaults to No");
     binding_input(CONFIRM_YES, EVENT_ACCEPT);
     confirm_closes();
-    check(controls.edit.kind == N64C_CONTROL_RESET && !strcmp(controls.edit.scheme, "kbm"),
+    check(controls.edit.kind == CONTROL_RESET && !strcmp(controls.edit.scheme, "kbm"),
           "reset targets the focused kbm scheme");
     close_page(OPT_PAGE_BINDINGS_RESET);
     owner = page;
     stack_is(2, OPT_PAGE_CONTROL_SETTINGS, page, 0, 0);
-    (void)n64c_menu_take(&now);
+    (void)menu_take(&now);
     frame();
     const N64cPadScheme *p2_after = n64c_binds_pad_find(&controls.current, "pad:p2:1");
     check(p2_after && p2_after->map.slot[N64C_ACT_STICK_UP][0].code == 3,
@@ -3487,12 +3487,12 @@ static void binding_tests(void)
     check(((OptRoot *)NativeOptions_PageData(owner))->focus->id == CONFIRM_NO, "gamepad reset confirmation defaults to No");
     binding_input(CONFIRM_YES, EVENT_ACCEPT);
     confirm_closes();
-    check(controls.edit.kind == N64C_CONTROL_RESET && !strcmp(controls.edit.scheme, "pad:p2:1"),
+    check(controls.edit.kind == CONTROL_RESET && !strcmp(controls.edit.scheme, "pad:p2:1"),
           "reset targets the focused gamepad scheme");
     close_page(OPT_PAGE_BINDINGS_RESET);
     owner = page;
     stack_is(2, OPT_PAGE_CONTROL_SETTINGS, page, 0, 0);
-    (void)n64c_menu_take(&now);
+    (void)menu_take(&now);
     frame();
     N64cPadMap pad_defaults;
     n64c_binds_pad_defaults(&pad_defaults);
@@ -3514,16 +3514,16 @@ static void binding_tests(void)
     bindings_category();
     {
         static const struct {
-            N64cInputFamily family;
+            InputFamily family;
             const char *wheel, *prev, *next;
         } families[] = {
-            {N64C_INPUT_FAMILY_XBOX, "xbox_lt", "xbox_x", "xbox_b"},
-            {N64C_INPUT_FAMILY_PS4, "ps_l2", "ps_square", "ps_circle"},
-            {N64C_INPUT_FAMILY_SWITCH, "switch_zl", "switch_y", "switch_a"},
+            {INPUT_FAMILY_XBOX, "xbox_lt", "xbox_x", "xbox_b"},
+            {INPUT_FAMILY_PS4, "ps_l2", "ps_square", "ps_circle"},
+            {INPUT_FAMILY_SWITCH, "switch_zl", "switch_y", "switch_a"},
         };
-        const N64cInputFamily saved_family = n64c_input_player_family(1);
+        const InputFamily saved_family = input_player_family(1);
         for (size_t fi = 0; fi < sizeof families / sizeof *families; ++fi) {
-            n64c_input_set_player_family(1, families[fi].family);
+            input_set_player_family(1, families[fi].family);
             frame();
             int found_wheel = 0, found_prev = 0, found_next = 0, any_conflict = 0;
             for (int i = 0; i < s_bindings.count; ++i) {
@@ -3542,7 +3542,7 @@ static void binding_tests(void)
             check(found_wheel && found_prev && found_next && !any_conflict,
                   "PC Combat gamepad bindings display L2 wheel, WEST prev weapon, and EAST next weapon with zero conflicts");
         }
-        n64c_input_set_player_family(1, saved_family);
+        input_set_player_family(1, saved_family);
     }
 
     binding_input(80, EVENT_ACCEPT);
@@ -3563,13 +3563,13 @@ static void game_tests(void)
         {0, 0, 0}, {0, 1, 1}, {1, 1, 0}, {2, 1, 0}, {3, 1, 0}, {4, 1, 0},
     };
     enum { GAME_SKIP_INTRO_ROW = 4, GAME_MOD_ROW = 5, GAME_N64_FRAG_ROW = 6, GAME_N64_FLYOVER_ROW = 7 };
-    N64cOptions options;
+    MwuiOptions options;
     size_t i;
     int resume_choice;
 
-    n64c_options_default(&options);
-    const N64cPresentationCaps caps = {0};
-    n64c_menu_configure(&options, 0, &caps);
+    options_default(&options);
+    const PresentationCaps caps = {0};
+    menu_configure(&options, 0, &caps);
     for (i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
         controller_mode = cases[i].mode;
         bot_seats[7] = cases[i].bot;
@@ -3614,21 +3614,21 @@ static void game_tests(void)
     player_moves(list_at(1), 1);
     frame();
     check(blood_color == 2 && two_player_layout == 0 &&
-              n64c_native_menu_take(&options) == N64C_DO_GAME_SETTINGS &&
-              host.stored.game.value[N64C_GAME_BLOOD_COLOR] == 2 &&
-              host.stored.game.chosen == 1u << N64C_GAME_BLOOD_COLOR,
+              native_menu_take(&options) == DO_GAME_SETTINGS &&
+              host.stored.game.value[GAME_BLOOD_COLOR] == 2 &&
+              host.stored.game.chosen == 1u << GAME_BLOOD_COLOR,
           "Blood Color writes the game byte at once and the host archives it, the layout move waits its turn");
     frame();
-    check(two_player_layout == 1 && n64c_native_menu_take(&options) == N64C_DO_GAME_SETTINGS &&
+    check(two_player_layout == 1 && native_menu_take(&options) == DO_GAME_SETTINGS &&
               host.stored.game.value[N64C_GAME_TWO_PLAYER_LAYOUT] == 1 &&
-              host.stored.game.value[N64C_GAME_BLOOD_COLOR] == 2 &&
-              host.stored.game.chosen == ((1u << N64C_GAME_BLOOD_COLOR) | (1u << N64C_GAME_TWO_PLAYER_LAYOUT)),
+              host.stored.game.value[GAME_BLOOD_COLOR] == 2 &&
+              host.stored.game.chosen == ((1u << GAME_BLOOD_COLOR) | (1u << N64C_GAME_TWO_PLAYER_LAYOUT)),
           "the waiting 2 Player Layout move writes the game byte once Blood Color is answered and the host keeps both");
     frame();
     player_moves(list_at(GAME_N64_FRAG_ROW), 1);
     frame();
     check(NativeOptions_FragTagBug() == 0 &&
-              n64c_native_menu_take(&options) == N64C_DO_FRAG_TAG_BUG &&
+              native_menu_take(&options) == DO_FRAG_TAG_BUG &&
               NativeOptions_FragTagBug() == 1, "an accepted Frag Tag request changes the score rule");
     frame();
     check(list_at(GAME_N64_FLYOVER_ROW)->widget.count == 2 && !strcmp(list_at(GAME_N64_FLYOVER_ROW)->widget.entries[0], "OFF") &&
@@ -3637,16 +3637,16 @@ static void game_tests(void)
               !(on_page(OPT_ROW_ID + GAME_N64_FLYOVER_ROW)->flags & NODE_DISABLED),
           "Flyover Running starts off so the players stand idle, and is editable");
     step(list_at(GAME_N64_FLYOVER_ROW), 1);
-    check(n64c_native_menu_take(&options) == N64C_DO_FLYOVER_RUN && options.flyover_run && host.stored.flyover_run &&
+    check(native_menu_take(&options) == DO_FLYOVER_RUN && options.flyover_run && host.stored.flyover_run &&
               NativeOptions_FlyoverRun() == 1, "turning Flyover Running on commits through the host and restores the N64 run");
     step(list_at(GAME_N64_FLYOVER_ROW), 1);
-    check(n64c_native_menu_take(&options) == N64C_DO_FLYOVER_RUN && !options.flyover_run && !host.stored.flyover_run &&
+    check(native_menu_take(&options) == DO_FLYOVER_RUN && !options.flyover_run && !host.stored.flyover_run &&
               NativeOptions_FlyoverRun() == 0, "turning Flyover Running off commits through the host and stands idle again");
     frame();
     check(list_at(GAME_SKIP_INTRO_ROW)->selected == 0 && !strcmp(list_at(GAME_SKIP_INTRO_ROW)->widget.entries[0], "OFF") &&
               !strcmp(list_at(GAME_SKIP_INTRO_ROW)->widget.entries[1], "ON"), "Skip Intro starts off");
     step(list_at(GAME_SKIP_INTRO_ROW), 1);
-    check(n64c_native_menu_take(&options) == N64C_DO_SKIP_INTRO && options.skip_intro &&
+    check(native_menu_take(&options) == DO_SKIP_INTRO && options.skip_intro &&
               host.stored.skip_intro, "Skip Intro commits through the host");
     frame();
     check(!strcmp(list_at(GAME_MOD_ROW)->widget.entries[RES_CURRENT], "VANILLA"), "Mod Pack in General starts at Vanilla");
@@ -3660,9 +3660,9 @@ static void game_tests(void)
     close_page(OPT_PAGE_GAME);
     check(!blocks, "the game page releases its archive and rows");
 
-    n64c_options_default(&options);
-    n64c_menu_configure(&options, 0, &caps);
-    n64c_frag_tag_fix_set(0);
+    options_default(&options);
+    menu_configure(&options, 0, &caps);
+    frag_tag_fix_set(0);
     open_page(OPT_PAGE_GAME);
     check(NativeOptions_FragTagBug() == 1 && list_at(GAME_N64_FRAG_ROW)->selected == 1 &&
               (on_page(OPT_ROW_ID + GAME_N64_FRAG_ROW)->flags & NODE_DISABLED) &&
@@ -3677,10 +3677,10 @@ static void game_tests(void)
     player_moves(list_at(GAME_N64_FRAG_ROW), 0);
     frame();
     check(NativeOptions_FragTagBug() == 1 && list_at(GAME_N64_FRAG_ROW)->selected == 1 &&
-              n64c_native_menu_take(&options) == 0 && options.frag_tag_bug == 0,
+              native_menu_take(&options) == 0 && options.frag_tag_bug == 0,
           "a locked Frag Tag row keeps both the effective rule and the saved choice");
     close_page(OPT_PAGE_GAME);
-    n64c_frag_tag_fix_set(1);
+    frag_tag_fix_set(1);
     open_page(OPT_PAGE_GAME);
     check(!NativeOptions_FragTagBug() && list_at(GAME_N64_FRAG_ROW)->selected == 0,
           "a fix cart restores the editable setting and its saved default");
@@ -3704,10 +3704,10 @@ static void game_tests(void)
 
 static const char *const k_test_codes[] = {"en", "fr", "it"};
 static const char *const k_test_names[] = {"ENGLISH", "FRANCAIS", "ITALIANO"};
-static void test_languages(size_t count) { n64c_languages_set(k_test_codes, k_test_names, count); }
+static void test_languages(size_t count) { languages_set(k_test_codes, k_test_names, count); }
 
 static bool back_translation(const void *context, const char *language, int string_id, const char *key,
-                             N64cTranslatedString *out)
+                             TranslatedString *out)
 {
     (void)context;
     (void)key;
@@ -3720,23 +3720,23 @@ static bool back_translation(const void *context, const char *language, int stri
 
 static void game_layout_tests(void)
 {
-    const N64cPresentationCaps caps = {0};
-    n64c_frontend_translation_set(back_translation, NULL);
+    const PresentationCaps caps = {0};
+    frontend_translation_set(back_translation, NULL);
     test_languages(3);
     for (int language = 0; language < 3; ++language) {
-        N64cOptions options;
-        n64c_options_default(&options);
+        MwuiOptions options;
+        options_default(&options);
         options.language = language;
-        n64c_menu_configure(&options, 0, &caps);
+        menu_configure(&options, 0, &caps);
         /* bit 0: no Frag Tag fix cart. bit 1: no de cart. bit 2: the de cart is the base. bit 3: several carts to
          * choose a base among. */
         for (unsigned missing_carts = 0; missing_carts < 16; ++missing_carts) {
             static const char *const ids[] = {"us-rev1", "eu-x", "de"};
             static const char *const labels[] = {"USA V1.1", "EUROPE MULTI", "GERMANY"};
-            n64c_frag_tag_fix_set(!(missing_carts & 1));
-            n64c_censored_models_set(missing_carts & 2 ? N64C_CENSORED_NEED_DE :
-                                     missing_carts & 4 ? N64C_CENSORED_BASE : N64C_CENSORED_AVAILABLE);
-            n64c_base_versions_set(ids, labels, missing_carts & 8 ? 3 : 1, 0);
+            frag_tag_fix_set(!(missing_carts & 1));
+            censored_models_set(missing_carts & 2 ? CENSORED_NEED_DE :
+                                     missing_carts & 4 ? CENSORED_BASE : N64C_CENSORED_AVAILABLE);
+            base_versions_set(ids, labels, missing_carts & 8 ? 3 : 1, 0);
             stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_GAME, 0);
             open_page(OPT_PAGE_GAME);
             OptNode *panel = on_page(77), *pattern = on_page(79);
@@ -3754,27 +3754,27 @@ static void game_layout_tests(void)
                   "the gradient and repeating stripes fill the centered Game Options panel");
             if (!missing_carts && !language) {
                 step(list_at(5), 1); /* LANGUAGE: in k_game_locale_rows */
-                n64c_menu_take(&options);
+                menu_take(&options);
                 frame();
                 check(caption_is(80, "GO BACK", 195, ALIGN_CENTRE),
                       "changing the language keeps the shared Go Back wording");
-                n64c_options_default(&options);
-                n64c_menu_configure(&options, 0, &caps);
+                options_default(&options);
+                menu_configure(&options, 0, &caps);
             }
             close_page(OPT_PAGE_GAME);
         }
     }
-    n64c_frontend_translation_set(NULL, NULL);
-    n64c_languages_set(NULL, NULL, 0);
-    n64c_censored_models_set(N64C_CENSORED_HIDDEN);
+    frontend_translation_set(NULL, NULL);
+    languages_set(NULL, NULL, 0);
+    censored_models_set(CENSORED_HIDDEN);
     run_cart("us");
-    n64c_frag_tag_fix_set(1);
+    frag_tag_fix_set(1);
 }
 
 /* The US cart's string 28 is served in French from the language file with the mark that came with that text, and the
  * Expansion Pak prompt by its English words. */
 static bool prompt_translation(const void *context, const char *language, int string_id, const char *key,
-                               N64cTranslatedString *out)
+                               TranslatedString *out)
 {
     (void)context;
     if (strcmp(language, "fr")) return false;
@@ -3786,7 +3786,7 @@ static bool prompt_translation(const void *context, const char *language, int st
     if (string_id != 28) return false;
     out->text = "BOUTON A POUR";
     out->has_mark = true;
-    out->mark = (N64cPromptMark){.glyph = N64C_PROMPT_CONFIRM, .from = 7, .to = 8, .word_from = 0, .word_to = 6};
+    out->mark = (PromptMark){.glyph = PROMPT_CONFIRM, .from = 7, .to = 8, .word_from = 0, .word_to = 6};
     return true;
 }
 
@@ -3794,45 +3794,45 @@ static bool prompt_translation(const void *context, const char *language, int st
  * a translation, so a French prompt is marked where French words stand. */
 static void frontend_mark_tests(void)
 {
-    const N64cPresentationCaps caps = {0};
-    N64cPromptMark mark;
+    const PresentationCaps caps = {0};
+    PromptMark mark;
 
-    n64c_frontend_cart_set("us");
-    n64c_frontend_translation_set(prompt_translation, NULL);
+    frontend_cart_set("us");
+    frontend_translation_set(prompt_translation, NULL);
     test_languages(3);
     for (int language = 0; language < 2; ++language) {
-        N64cOptions options;
-        n64c_options_default(&options);
+        MwuiOptions options;
+        options_default(&options);
         options.language = language;
-        n64c_menu_configure(&options, 0, &caps);
-        check(n64c_frontend_mark(28, &mark), "the string a prompt lives in has a mark");
-        check(mark.glyph == N64C_PROMPT_CONFIRM, "the mark is the confirm prompt");
+        menu_configure(&options, 0, &caps);
+        check(frontend_mark(28, &mark), "the string a prompt lives in has a mark");
+        check(mark.glyph == PROMPT_CONFIRM, "the mark is the confirm prompt");
         check(language == 0 ? mark.from == 10 && mark.to == 13 && mark.word_to == mark.word_from
                             : mark.from == 7 && mark.to == 8 && mark.word_from == 0 && mark.word_to == 6,
               "the cap takes the quoted letter in English and the bare letter after BOUTON in French");
-        check(!n64c_frontend_mark(29, &mark), "a string with no mark has none");
-        check(!strcmp(n64c_frontend_any_button_prompt(), language == 0 ? "PRESS ANY BUTTON" : "APPUYEZ SUR UN BOUTON"),
+        check(!frontend_mark(29, &mark), "a string with no mark has none");
+        check(!strcmp(frontend_any_button_prompt(), language == 0 ? "PRESS ANY BUTTON" : "APPUYEZ SUR UN BOUTON"),
               "the any button prompt reads in the menu's language");
     }
-    n64c_frontend_translation_set(NULL, NULL);
-    check(!strcmp(n64c_frontend_any_button_prompt(), "PRESS ANY BUTTON"),
+    frontend_translation_set(NULL, NULL);
+    check(!strcmp(frontend_any_button_prompt(), "PRESS ANY BUTTON"),
           "with no locale cart the any button prompt is the running cart's English");
-    n64c_frontend_cart_set("");
-    check(!n64c_frontend_mark(28, &mark), "no cart named, no mark");
-    n64c_languages_set(NULL, NULL, 0);
+    frontend_cart_set("");
+    check(!frontend_mark(28, &mark), "no cart named, no mark");
+    languages_set(NULL, NULL, 0);
 }
 
 /* The language row lists every language found: the tags given, none at all hides it. */
 static void language_row_tests(void)
 {
-    const N64cPresentationCaps caps = {0};
-    N64cOptions options;
+    const PresentationCaps caps = {0};
+    MwuiOptions options;
 
-    n64c_censored_models_set(N64C_CENSORED_NEED_DE);
+    censored_models_set(CENSORED_NEED_DE);
     for (size_t count = 0; count <= 3; ++count) {
         test_languages(count);
-        n64c_options_default(&options);
-        n64c_menu_configure(&options, 0, &caps);
+        options_default(&options);
+        menu_configure(&options, 0, &caps);
         open_page(OPT_PAGE_GAME);
         const int listed = label_is(OPT_ROW_ID + 5, "LANGUAGE:");
         check(listed == (count > 0), "the language row shows with a language found and only then");
@@ -3845,34 +3845,34 @@ static void language_row_tests(void)
         close_page(OPT_PAGE_GAME);
     }
     test_languages(3);
-    check(n64c_language_count() == 3 && !n64c_language_labels[3], "the language count and its labels agree");
-    check(!strcmp(n64c_language_current(), "en"), "the language is English by default");
-    check(!strcmp(n64c_language_code(1), "fr") && !n64c_language_code(3) && !n64c_language_code(-1),
+    check(language_count() == 3 && !language_labels[3], "the language count and its labels agree");
+    check(!strcmp(language_current(), "en"), "the language is English by default");
+    check(!strcmp(language_code(1), "fr") && !language_code(3) && !language_code(-1),
           "a language index names its tag, and none out of range");
-    check(n64c_language_index("it") == 2 && n64c_language_index("en") == 0 && n64c_language_index("xx") == 0 &&
-              n64c_language_index(NULL) == 0,
+    check(language_index("it") == 2 && language_index("en") == 0 && language_index("xx") == 0 &&
+              language_index(NULL) == 0,
           "a saved tag finds its index and an unknown or empty one is English's");
 
     /* A mod's own language is one more row entry, found with no list of languages held anywhere. */
     static const char *const custom_codes[] = {"en", "fr", "pt-BR", "tlh"};
     static const char *const custom_names[] = {"ENGLISH", "FRANCAIS", "PORTUGUES", "KLINGON"};
-    n64c_languages_set(custom_codes, custom_names, 4);
-    n64c_options_default(&options);
-    n64c_menu_configure(&options, 0, &caps);
+    languages_set(custom_codes, custom_names, 4);
+    options_default(&options);
+    menu_configure(&options, 0, &caps);
     open_page(OPT_PAGE_GAME);
     check(label_is(OPT_ROW_ID + 5, "LANGUAGE:") && list_at(5)->widget.count == 4 &&
               !strcmp(list_at(5)->widget.entries[2], "PORTUGUES") && !strcmp(list_at(5)->widget.entries[3], "KLINGON"),
           "a mod's languages join the language row under their own names");
     close_page(OPT_PAGE_GAME);
-    check(n64c_language_index("pt-BR") == 2 && !strcmp(n64c_language_code(3), "tlh"),
+    check(language_index("pt-BR") == 2 && !strcmp(language_code(3), "tlh"),
           "a mod's tag is a saved choice like any other");
     options.language = 2;
-    n64c_menu_configure(&options, 0, &caps);
-    check(!strcmp(n64c_language_current(), "pt-BR"), "the menu follows the committed language live");
-    n64c_languages_set(NULL, NULL, 0);
-    check(n64c_language_count() == 0 && !strcmp(n64c_language_current(), "en"),
+    menu_configure(&options, 0, &caps);
+    check(!strcmp(language_current(), "pt-BR"), "the menu follows the committed language live");
+    languages_set(NULL, NULL, 0);
+    check(language_count() == 0 && !strcmp(language_current(), "en"),
           "without languages the menu is English");
-    n64c_censored_models_set(N64C_CENSORED_HIDDEN);
+    censored_models_set(CENSORED_HIDDEN);
 }
 
 /* The languages a Europe (Multi) install extracts: English, French and Italian from the archive, Spanish from the
@@ -3881,7 +3881,7 @@ static const char *const k_extracted_codes[] = {"en", "fr", "it", "es"};
 static const char *const k_extracted_names[] = {"ENGLISH", "FRANCAIS", "ITALIANO", "ESPANOL"};
 
 static bool extracted_translation(const void *context, const char *language, int string_id, const char *key,
-                                  N64cTranslatedString *out)
+                                  TranslatedString *out)
 {
     (void)context;
     (void)string_id;
@@ -3899,17 +3899,17 @@ static bool extracted_translation(const void *context, const char *language, int
 static void spanish_language_tests(void)
 {
     enum { LANGUAGE_ROW = 5 };
-    const N64cPresentationCaps caps = {0};
-    N64cOptions options;
+    const PresentationCaps caps = {0};
+    MwuiOptions options;
 
-    n64c_frontend_cart_set("us");
-    n64c_frontend_translation_set(extracted_translation, NULL);
-    n64c_languages_set(k_extracted_codes, k_extracted_names, 4);
-    n64c_options_default(&options);
-    n64c_menu_configure(&options, 0, &caps);
+    frontend_cart_set("us");
+    frontend_translation_set(extracted_translation, NULL);
+    languages_set(k_extracted_codes, k_extracted_names, 4);
+    options_default(&options);
+    menu_configure(&options, 0, &caps);
     open_page(OPT_PAGE_GAME);
-    check(n64c_language_count() == 4 && !n64c_language_labels[4] && !strcmp(n64c_language_code(3), "es") &&
-              n64c_language_index("es") == 3 && n64c_language_index("fr") == 1,
+    check(language_count() == 4 && !language_labels[4] && !strcmp(language_code(3), "es") &&
+              language_index("es") == 3 && language_index("fr") == 1,
           "the four extracted languages are the menu's languages and Spanish is the fourth");
     check(label_is(OPT_ROW_ID + LANGUAGE_ROW, "LANGUAGE:") && list_at(LANGUAGE_ROW)->widget.count == 4 &&
               !strcmp(list_at(LANGUAGE_ROW)->widget.entries[0], "ENGLISH") &&
@@ -3918,7 +3918,7 @@ static void spanish_language_tests(void)
               !strcmp(list_at(LANGUAGE_ROW)->widget.entries[3], "ESPANOL") &&
               list_at(LANGUAGE_ROW)->selected == 0 && !disabled(LANGUAGE_ROW),
           "Game Options General lists ENGLISH, FRANCAIS, ITALIANO and ESPANOL in the Language row");
-    check(!strcmp(n64c_language_current(), "en") && !strcmp(n64c_frontend_any_button_prompt(), "PRESS ANY BUTTON"),
+    check(!strcmp(language_current(), "en") && !strcmp(frontend_any_button_prompt(), "PRESS ANY BUTTON"),
           "the menu starts in English");
 
     static const struct { int choice; const char *code, *prompt; } picks[] = {
@@ -3928,31 +3928,31 @@ static void spanish_language_tests(void)
     for (size_t i = 0; i < sizeof picks / sizeof picks[0]; ++i) {
         player_moves(list_at(LANGUAGE_ROW), picks[i].choice);
         frame();
-        check(n64c_native_menu_take(&options) == N64C_DO_LANGUAGE && options.language == picks[i].choice &&
+        check(native_menu_take(&options) == DO_LANGUAGE && options.language == picks[i].choice &&
                   host.stored.language == picks[i].choice,
               "choosing a language commits through the host");
-        n64c_menu_configure(&options, 0, &caps);
-        check(!strcmp(n64c_language_current(), picks[i].code) &&
-                  !strcmp(n64c_frontend_any_button_prompt(), picks[i].prompt) &&
+        menu_configure(&options, 0, &caps);
+        check(!strcmp(language_current(), picks[i].code) &&
+                  !strcmp(frontend_any_button_prompt(), picks[i].prompt) &&
                   list_at(LANGUAGE_ROW)->selected == picks[i].choice,
               "the menu text follows the chosen language live and the row keeps the choice");
     }
     close_page(OPT_PAGE_GAME);
 
     /* A saved Spanish choice opens the page on ESPANOL, and a Spanish tag a pack lacks is English's. */
-    options.language = n64c_language_index("es");
-    n64c_menu_configure(&options, 0, &caps);
+    options.language = language_index("es");
+    menu_configure(&options, 0, &caps);
     open_page(OPT_PAGE_GAME);
-    check(list_at(LANGUAGE_ROW)->selected == 3 && !strcmp(n64c_language_current(), "es"),
+    check(list_at(LANGUAGE_ROW)->selected == 3 && !strcmp(language_current(), "es"),
           "a saved Spanish choice opens the Language row on ESPANOL");
     close_page(OPT_PAGE_GAME);
-    n64c_languages_set(k_extracted_codes, k_extracted_names, 3);
-    check(n64c_language_index("es") == 0 && n64c_language_count() == 3,
+    languages_set(k_extracted_codes, k_extracted_names, 3);
+    check(language_index("es") == 0 && language_count() == 3,
           "an install without Spanish reads a saved Spanish tag as English");
 
-    n64c_languages_set(NULL, NULL, 0);
-    n64c_frontend_translation_set(NULL, NULL);
-    n64c_frontend_cart_set("");
+    languages_set(NULL, NULL, 0);
+    frontend_translation_set(NULL, NULL);
+    frontend_cart_set("");
 }
 
 /* With every optional row present, each row lives in exactly one tab: the four N64 rows in section 2, MATCH and
@@ -3968,15 +3968,15 @@ static void game_section_membership_tests(void)
     static const int section_of[ROWS] = {0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 2};
     static const char *const ids[] = {"us-rev1", "us", "de"};
     static const char *const labels[] = {"USA V1.1", "USA", "GERMANY"};
-    const N64cPresentationCaps caps = {0};
-    N64cOptions options;
+    const PresentationCaps caps = {0};
+    MwuiOptions options;
 
     test_languages(3);
-    n64c_censored_models_set(N64C_CENSORED_AVAILABLE);
-    n64c_base_versions_set(ids, labels, 3, 1);
-    n64c_frag_tag_fix_set(1);
-    n64c_options_default(&options);
-    n64c_menu_configure(&options, 0, &caps);
+    censored_models_set(N64C_CENSORED_AVAILABLE);
+    base_versions_set(ids, labels, 3, 1);
+    frag_tag_fix_set(1);
+    options_default(&options);
+    menu_configure(&options, 0, &caps);
     bot_seats[7] = 1;
     controller_mode = 0;
     open_page(OPT_PAGE_GAME);
@@ -3994,8 +3994,8 @@ static void game_section_membership_tests(void)
     }
     close_page(OPT_PAGE_GAME);
     bot_seats[7] = 0;
-    n64c_languages_set(NULL, NULL, 0);
-    n64c_censored_models_set(N64C_CENSORED_HIDDEN);
+    languages_set(NULL, NULL, 0);
+    censored_models_set(CENSORED_HIDDEN);
     run_cart("us");
 }
 
@@ -4005,19 +4005,19 @@ static void base_version_tests(void)
     enum { GAME_BASE_VERSION_ROW = 5 };
     static const char *const ids[] = {"us-rev1", "us", "de"};
     static const char *const labels[] = {"USA V1.1", "USA", "GERMANY"};
-    const N64cPresentationCaps caps = {0};
-    N64cOptions options;
+    const PresentationCaps caps = {0};
+    MwuiOptions options;
 
-    n64c_censored_models_set(N64C_CENSORED_AVAILABLE);
-    n64c_base_versions_set(ids, labels, 3, 1); /* the running cart is us: the mock archive page is the US one */
-    check(n64c_base_version_count() == 3 && n64c_base_version_running() == 1 &&
-              !strcmp(n64c_base_version_id(2), "de") && !n64c_base_version_id(3) &&
-              n64c_base_version_index("de") == 2 && n64c_base_version_index("") == 1 &&
-              n64c_base_version_index("eu") == 1 && !n64c_base_version_labels[3],
+    censored_models_set(N64C_CENSORED_AVAILABLE);
+    base_versions_set(ids, labels, 3, 1); /* the running cart is us: the mock archive page is the US one */
+    check(base_version_count() == 3 && base_version_running() == 1 &&
+              !strcmp(base_version_id(2), "de") && !base_version_id(3) &&
+              base_version_index("de") == 2 && base_version_index("") == 1 &&
+              base_version_index("eu") == 1 && !base_version_labels[3],
           "the base versions keep their ids, labels, the running one and a fallback to it");
-    n64c_options_default(&options);
+    options_default(&options);
     options.base_version = 1;
-    n64c_menu_configure(&options, 0, &caps);
+    menu_configure(&options, 0, &caps);
     open_page(OPT_PAGE_GAME);
     check(label_is(OPT_ROW_ID + GAME_BASE_VERSION_ROW, "BASE VERSION:") && list_at(GAME_BASE_VERSION_ROW)->widget.count == 3 &&
               list_at(GAME_BASE_VERSION_ROW)->selected == 1 &&
@@ -4026,28 +4026,28 @@ static void base_version_tests(void)
               !disabled(GAME_BASE_VERSION_ROW),
           "Base Version lists every cart present, starts on the saved one and is editable");
     step(list_at(GAME_BASE_VERSION_ROW), 1);
-    check(n64c_native_menu_take(&options) == N64C_DO_BASE_VERSION && options.base_version == 2 &&
+    check(native_menu_take(&options) == DO_BASE_VERSION && options.base_version == 2 &&
               host.stored.base_version == 2,
           "a Base Version choice commits through the host");
     close_page(OPT_PAGE_GAME);
 
-    n64c_censored_models_set(N64C_CENSORED_BASE);
-    n64c_options_default(&options);
-    n64c_menu_configure(&options, 0, &caps);
+    censored_models_set(CENSORED_BASE);
+    options_default(&options);
+    menu_configure(&options, 0, &caps);
     open_page(OPT_PAGE_GAME);
     check(label_is(OPT_ROW_ID + GAME_BASE_VERSION_ROW + 4, "CENSORED MODELS:") &&
               disabled(GAME_BASE_VERSION_ROW + 4) && list_at(GAME_BASE_VERSION_ROW + 4)->selected == 1,
           "with the de cart as the base the censored models row shows on and locked");
     close_page(OPT_PAGE_GAME);
 
-    n64c_censored_models_set(N64C_CENSORED_AVAILABLE);
-    n64c_base_versions_set(ids, labels, 1, 0);
+    censored_models_set(N64C_CENSORED_AVAILABLE);
+    base_versions_set(ids, labels, 1, 0);
     open_page(OPT_PAGE_GAME);
     check(label_is(OPT_ROW_ID + GAME_BASE_VERSION_ROW + 3, "CENSORED MODELS:") &&
               !disabled(GAME_BASE_VERSION_ROW + 3),
           "one cart offers no Base Version row and the censored models row is editable beside a de cart");
     close_page(OPT_PAGE_GAME);
-    n64c_censored_models_set(N64C_CENSORED_HIDDEN);
+    censored_models_set(CENSORED_HIDDEN);
     run_cart("us");
 }
 
@@ -4091,7 +4091,7 @@ static void main_menu_tests(void)
     static const struct { int rows, y, height; } cases[] = {{6, 60, 104}, {7, 51, 120}, {8, 42, 136}};
     static const int shown_ids[] = {70, 69, 76, 71, MAIN_EXIT_ROW};
     static const char *const shown_captions[] = {"ENTER TRIALS", "ARCADE MODE", "PLAYER STATS", "OPTIONS", "QUIT GAME"};
-    N64cOptions now;
+    MwuiOptions now;
     size_t i;
 
     for (i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
@@ -4143,7 +4143,7 @@ static void main_menu_tests(void)
             OptElement *first;
             int tagged_elsewhere = 0;
             now.enhanced_menus = enhanced[i];
-            n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
+            menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
             OptRoot *root = build_main_menu(6, 60, 104, &panel, &pattern, &first);
             for (OptNode *node = panel->child; node; node = node->next)
                 tagged_elsewhere |= (node->flags & WIDGET_FLAG_PANEL_SHADOW) != 0;
@@ -4160,9 +4160,9 @@ static void main_menu_tests(void)
     /* Quit Game has no confirmation page. It asks the host to quit at once, one time, and opens no screen. */
     stack_is(1, 3, 0, 0, 0);
     switches = switch_asked = returns = 0;
-    check(n64c_native_menu_take(&now) == 0, "no quit is pending before Quit Game is chosen");
+    check(native_menu_take(&now) == 0, "no quit is pending before Quit Game is chosen");
     NativeOptions_QuitGame();
-    check(n64c_native_menu_take(&now) == N64C_DO_QUIT && n64c_native_menu_take(&now) == 0 &&
+    check(native_menu_take(&now) == DO_QUIT && native_menu_take(&now) == 0 &&
               !switches && !returns && !blocks,
           "Quit Game requests one host quit with no confirmation screen");
     check(!NativeOptions_IsPage(20014), "the old exit confirmation page no longer exists");
@@ -4379,9 +4379,9 @@ static void trials_tests(void)
 
 static void gateway_tests(void)
 {
-    N64cOptions now;
+    MwuiOptions now;
     options_all_off(&now);
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
+    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
     stack_is(1, 3, 0, 0, 0);
     check(NativeOptions_Gateway(4) == OPT_PAGE_ROOT, "the main menu's switch to page 4 opens the options page");
     check(NativeOptions_Gateway(6) == 6 && NativeOptions_Gateway(OPT_PAGE_VIDEO) == OPT_PAGE_VIDEO && NativeOptions_Gateway(-1) == -1,
@@ -4393,12 +4393,12 @@ static void gateway_tests(void)
     stack_is(2, 3, OPT_PAGE_ROOT, 0, 0);
     check(NativeOptions_Gateway(4) == OPT_PAGE_ROOT, "a switch to page 4 from the options page that is not its own goes to the options page");
     now.enhanced_menus = 0;
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
+    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
     stack_is(1, 3, 0, 0, 0);
     check(NativeOptions_Gateway(4) == OPT_PAGE_ROOT, "Enhanced Menus stays permanently on for GAME_PAGE_OPTIONS");
     check(NativeOptions_Gateway(GAME_PAGE_CHEATS) == GAME_PAGE_CHEATS, "screen 28 stays intact");
     now.enhanced_menus = 1;
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
+    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
 }
 
 /* GitHub #11: the options screens keep a 3D map preview in the cinema viewport, and a full screen Options page on top
@@ -4617,7 +4617,7 @@ static void assign_tests(void)
     binding_input(plug, EVENT_LEFT);
     frame();
     check(assign_host.asks == 1, "nothing more is asked while the answer is pending");
-    assign_host.answer = N64C_ASK_APPLIED;
+    assign_host.answer = ASK_APPLIED;
     assign_input(2, "pad:bb:1", "Pad B", 3, 0x7);
     frame();
     check(!strcmp(value_text(ASSIGN_PLUG_ROW), "ON") && !strcmp(value_text(ASSIGN_INPUT_ROW), "PAD B") &&
@@ -4637,7 +4637,7 @@ static void assign_tests(void)
     binding_input(input, EVENT_LEFT);
     check(assign_host.asks == 3 && assign_host.kind == N64C_ASSIGN_ASK_GIVE && !strcmp(assign_host.id, "pad:aa:1"),
           "left on INPUT gives PLAYER 3 the input before (a swap the shim makes)");
-    assign_host.answer = N64C_ASK_APPLIED;
+    assign_host.answer = ASK_APPLIED;
     frame();
 
     /* PLAYER 4 can be chosen once PLAYER 3 is plugged in. */
@@ -4648,9 +4648,9 @@ static void assign_tests(void)
 
     /* PLUGGED IN of PLAYER 3 turned off. */
     binding_input(plug, EVENT_LEFT);
-    check(assign_host.asks == 4 && assign_host.kind == N64C_ASSIGN_ASK_PLAYER_OFF && assign_host.player == 3,
+    check(assign_host.asks == 4 && assign_host.kind == ASSIGN_ASK_PLAYER_OFF && assign_host.player == 3,
           "PLUGGED IN turned off asks the shim to unplug PLAYER 3");
-    assign_host.answer = N64C_ASK_APPLIED;
+    assign_host.answer = ASK_APPLIED;
     assign_input(2, "pad:bb:1", "Pad B", 0, 0x4);
     frame();
     check(!strcmp(value_text(ASSIGN_PLUG_ROW), "OFF") && !strcmp(value_text(ASSIGN_INPUT_ROW), "NONE"),
@@ -4671,7 +4671,7 @@ static void assign_tests(void)
     check(!strcmp(value_text(ASSIGN_SELECT_ROW), "PLAYER 1"), "continued presses on the same pad do not bounce player");
     /* Single-pad setup: pressing on the lone pad never overrides manual PLAYER 2 selection. */
     {
-        N64cAssignView saved_view = assign_host.view;
+        AssignView saved_view = assign_host.view;
         assign_host.view.count = 1;
         assign_device(0, "pad:solo:1", "Solo Pad", 1);
         assign_host.view.press = 10;
@@ -4700,11 +4700,11 @@ static void assign_tests(void)
 
     /* REFRESH INPUTS asks the host to rescan connected SDL3 gamepads without closing the page. */
     binding_input(refresh, EVENT_ACCEPT);
-    check(assign_host.asks == 5 && assign_host.kind == N64C_ASSIGN_ASK_REFRESH && fade.mode != FADE_CLOSING,
+    check(assign_host.asks == 5 && assign_host.kind == ASSIGN_ASK_REFRESH && fade.mode != FADE_CLOSING,
           "REFRESH INPUTS asks the host to rescan gamepads and keeps the page open");
     binding_input(refresh, EVENT_ACCEPT);
     check(assign_host.asks == 5, "REFRESH INPUTS does not double-ask while pending");
-    assign_host.answer = N64C_ASK_APPLIED;
+    assign_host.answer = ASK_APPLIED;
     frame();
 
     /* Go Back ends the Options session as every page does and stops the cadence at once, during the close fade too. */
@@ -5007,16 +5007,16 @@ static void assign_peer_and_empty_tests(void)
     check(assign_host.asks == 2 && assign_host.kind == N64C_ASSIGN_ASK_GIVE && !strcmp(assign_host.id, "kbm") &&
               assign_host.player == 2,
           "right on INPUT of PLAYER 2 wraps to the keyboard and mouse");
-    assign_host.answer = N64C_ASK_APPLIED;
+    assign_host.answer = ASK_APPLIED;
     assign_input(0, "kbm", "KEYBOARD AND MOUSE", 2, 0x7);
     assign_input(2, "pad:bb:1", "Pad B", 3, 0x7);
     frame();
     check(!strcmp(value_text(ASSIGN_INPUT_ROW), "KEYBOARD AND MOUSE"), "PLAYER 2 shows the keyboard and mouse");
     binding_input(select, EVENT_RIGHT);
     binding_input(plug, EVENT_LEFT);
-    check(assign_host.asks == 3 && assign_host.kind == N64C_ASSIGN_ASK_PLAYER_OFF && assign_host.player == 3,
+    check(assign_host.asks == 3 && assign_host.kind == ASSIGN_ASK_PLAYER_OFF && assign_host.player == 3,
           "turning PLAYER 3 off asks to unplug that player");
-    assign_host.answer = N64C_ASK_APPLIED;
+    assign_host.answer = ASK_APPLIED;
     assign_input(2, "pad:bb:1", "Pad B", 0, 0x4);
     frame();
     check(!strcmp(value_text(ASSIGN_PLUG_ROW), "OFF") && !strcmp(value_text(ASSIGN_INPUT_ROW), "NONE") &&
@@ -5034,7 +5034,7 @@ static void cfg_host_settle(void)
             cfg_host.answer = N64C_ASK_REFUSED;
         } else {
             cfg_host.current = cfg_host.pending;
-            cfg_host.answer = N64C_ASK_APPLIED;
+            cfg_host.answer = ASK_APPLIED;
         }
     }
     frame();
@@ -5203,7 +5203,7 @@ static void configure_tests(void)
     check(assign_host.asks == 1 && assign_host.kind == N64C_ASSIGN_ASK_IDENTIFY &&
               !strcmp(assign_host.id, "pad:p1:1") && switches == 0 && fade.mode != FADE_CLOSING,
           "TEST VIBRATION rumbles and lights P1 selected pad without closing the page");
-    assign_host.answer = N64C_ASK_APPLIED;
+    assign_host.answer = ASK_APPLIED;
     frame();
 
     /* Gamepad edits target pad:p1:1 without touching gamepad_default. */
@@ -5235,7 +5235,7 @@ static void configure_tests(void)
     check(assign_host.asks == 2 && assign_host.kind == N64C_ASSIGN_ASK_IDENTIFY &&
               !strcmp(assign_host.id, "pad:p2:1"),
           "TEST VIBRATION on P2 targets pad:p2:1");
-    assign_host.answer = N64C_ASK_APPLIED;
+    assign_host.answer = ASK_APPLIED;
     frame();
 
     /* Switch to PLAYER 3 (0 assigned devices): hides arrows, TEST VIBRATION, and option slots. */
@@ -5372,10 +5372,10 @@ static void horizontal_centering_tests(void)
     };
     const int saved_glyph = glyph_width;
     const int test_glyphs[] = {saved_glyph, 7}; /* standard mock width and wide N64 glyph stress */
-    N64cOptions now;
+    MwuiOptions now;
     options_all_off(&now);
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
-    n64c_settings_video_caps(N64C_VIDEO_ADVANCED | N64C_VIDEO_FRAME_RATE | N64C_VIDEO_VSYNC | N64C_VIDEO_ASPECT_RATIO);
+    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
+    settings_video_caps(VIDEO_ADVANCED | VIDEO_FRAME_RATE | MWUI_VIDEO_VSYNC | VIDEO_ASPECT_RATIO);
 
     for (size_t g = 0; g < sizeof test_glyphs / sizeof *test_glyphs; ++g) {
         glyph_width = test_glyphs[g];
@@ -5467,23 +5467,23 @@ static void horizontal_centering_tests(void)
 static void click_accept_wrap_tests(void)
 {
     /* Clicking any value row increments like A or Right and wraps at the upper limit. */
-    check(NativeOptions_PointerClick(OPT_PAGE_VIDEO, OPT_ROW_ID + 0, 0.10f) == N64C_POINTER_STEP_RIGHT &&
-              NativeOptions_PointerClick(OPT_PAGE_VIDEO, OPT_ROW_ID + 0, 0.50f) == N64C_POINTER_STEP_RIGHT &&
-              NativeOptions_PointerClick(OPT_PAGE_VIDEO, OPT_ROW_ID + 0, 0.90f) == N64C_POINTER_STEP_RIGHT,
+    check(NativeOptions_PointerClick(OPT_PAGE_VIDEO, OPT_ROW_ID + 0, 0.10f) == POINTER_STEP_RIGHT &&
+              NativeOptions_PointerClick(OPT_PAGE_VIDEO, OPT_ROW_ID + 0, 0.50f) == POINTER_STEP_RIGHT &&
+              NativeOptions_PointerClick(OPT_PAGE_VIDEO, OPT_ROW_ID + 0, 0.90f) == POINTER_STEP_RIGHT,
           "clicking left, middle, or right of a value row increments");
     check(NativeOptions_PointerClick(OPT_PAGE_VIDEO, SECTION_ROW, 0.25f) == N64C_POINTER_STEP_LEFT &&
-              NativeOptions_PointerClick(OPT_PAGE_VIDEO, SECTION_ROW, 0.50f) == N64C_POINTER_STEP_RIGHT &&
-              NativeOptions_PointerClick(OPT_PAGE_VIDEO, SECTION_ROW, 0.85f) == N64C_POINTER_STEP_RIGHT,
+              NativeOptions_PointerClick(OPT_PAGE_VIDEO, SECTION_ROW, 0.50f) == POINTER_STEP_RIGHT &&
+              NativeOptions_PointerClick(OPT_PAGE_VIDEO, SECTION_ROW, 0.85f) == POINTER_STEP_RIGHT,
           "section header left arrow steps left while middle and right step right");
 
     /* Video Options: SECTION_ROW accept wrap, ROW_LIST accept wrap, ROW_SLIDER brightness wrap 100 -> 0. */
     {
-        N64cOptions now;
+        MwuiOptions now;
         options_all_off(&now);
-        now.display.fullscreen = N64C_WIN_FULLSCREEN;
+        now.display.fullscreen = WIN_FULLSCREEN;
         now.brightness = BRIGHTNESS_MAX;
-        n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
-        n64c_settings_video_caps(N64C_VIDEO_ADVANCED | N64C_VIDEO_FRAME_RATE | N64C_VIDEO_VSYNC | N64C_VIDEO_ASPECT_RATIO);
+        menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
+        settings_video_caps(VIDEO_ADVANCED | VIDEO_FRAME_RATE | MWUI_VIDEO_VSYNC | VIDEO_ASPECT_RATIO);
         open_page(OPT_PAGE_VIDEO);
 
         /* SECTION_ROW accept cycles DISPLAY -> GRAPHICS -> INTERFACE -> DISPLAY. */
@@ -5500,19 +5500,19 @@ static void click_accept_wrap_tests(void)
         send(OPT_PAGE_VIDEO, NativeOptions_PageData(OPT_PAGE_VIDEO), EVENT_ACCEPT);
         check(SmpButton_GetListSelection(s_live[page_of(OPT_PAGE_VIDEO) - k_pages].lists[0]) == 0,
               "A on ROW_LIST at upper limit wraps to first value");
-        (void)n64c_menu_take(&now);
+        (void)menu_take(&now);
         frame();
 
         /* BRIGHTNESS slider at BRIGHTNESS_MAX (100) wraps to 0 on A, then increments to 1. */
         focused = OPT_ROW_ID + OPT_VIDEO_GRAPHICS_FIRST;
         send(OPT_PAGE_VIDEO, NativeOptions_PageData(OPT_PAGE_VIDEO), EVENT_ACCEPT);
         frame();
-        check((n64c_menu_take(&now) & N64C_DO_BRIGHTNESS) != 0 && now.brightness == 0,
+        check((menu_take(&now) & DO_BRIGHTNESS) != 0 && now.brightness == 0,
               "A on ROW_SLIDER at max wraps to 0");
         frame();
         send(OPT_PAGE_VIDEO, NativeOptions_PageData(OPT_PAGE_VIDEO), EVENT_ACCEPT);
         frame();
-        check((n64c_menu_take(&now) & N64C_DO_BRIGHTNESS) != 0 && now.brightness == 1,
+        check((menu_take(&now) & DO_BRIGHTNESS) != 0 && now.brightness == 1,
               "A on ROW_SLIDER at 0 increments to 1");
         close_page(OPT_PAGE_VIDEO);
     }
@@ -5543,16 +5543,16 @@ static void click_accept_wrap_tests(void)
         check(assign_host.asks == 1 && assign_host.kind == N64C_ASSIGN_ASK_GIVE && assign_host.player == 1 &&
                   !strcmp(assign_host.id, "pad:0"),
               "A on INPUT gives PLAYER 1 the next input");
-        assign_host.answer = N64C_ASK_APPLIED;
+        assign_host.answer = ASK_APPLIED;
         frame();
 
         binding_input(OPT_ROW_ID + ASSIGN_PLUG_ROW, EVENT_ACCEPT);
         check(assign_host.asks == 1, "A on PLAYER 1's PLUGGED IN asks nothing");
         binding_input(OPT_ROW_ID + ASSIGN_SELECT_ROW, EVENT_ACCEPT);
         binding_input(OPT_ROW_ID + ASSIGN_PLUG_ROW, EVENT_ACCEPT);
-        check(assign_host.asks == 2 && assign_host.kind == N64C_ASSIGN_ASK_PLAYER_OFF && assign_host.player == 2,
+        check(assign_host.asks == 2 && assign_host.kind == ASSIGN_ASK_PLAYER_OFF && assign_host.player == 2,
               "A on PLAYER 2's PLUGGED IN toggles it off");
-        assign_host.answer = N64C_ASK_APPLIED;
+        assign_host.answer = ASK_APPLIED;
         close_page(OPT_PAGE_CONTROL_ASSIGN);
         s_assign.player = 1;
     }
@@ -5601,7 +5601,7 @@ static void click_accept_wrap_tests(void)
         check(NativeOptions_PointerClick(OPT_PAGE_CONTROL_SETTINGS, OPT_ROW_ID + CONFIGURE_DEVICE_ROW, 0.20f) ==
                   N64C_POINTER_STEP_LEFT &&
               NativeOptions_PointerClick(OPT_PAGE_CONTROL_SETTINGS, OPT_ROW_ID + CONFIGURE_DEVICE_ROW, 0.80f) ==
-                  N64C_POINTER_STEP_RIGHT,
+                  POINTER_STEP_RIGHT,
               "configure device selector left arrow steps left and right arrow steps right");
         binding_input(OPT_ROW_ID + CONFIGURE_DEVICE_ROW, EVENT_ACCEPT);
         check(!strcmp(value_text(CONFIGURE_DEVICE_ROW), "DUALSENSE"), "A on configure device selector advances to pad");
@@ -5712,9 +5712,9 @@ static void dec8_options_polish_tests(void)
 
     /* 3. Brightness slider on Video Options defaults to 50% and carries centered smaller menu font percent text. */
     {
-        N64cOptions bright_now;
-        n64c_options_default(&bright_now);
-        n64c_menu_configure(&bright_now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
+        MwuiOptions bright_now;
+        options_default(&bright_now);
+        menu_configure(&bright_now, 0, &(PresentationCaps){1, 1, 60, 0});
     }
     open_page(OPT_PAGE_VIDEO);
     OptText *bright_pct = (OptText *)(void *)on_page(OPT_SLIDER_TEXT_ID + OPT_VIDEO_GRAPHICS_FIRST);
@@ -5729,10 +5729,10 @@ static void dec8_options_polish_tests(void)
 
     /* 4. Cheats menu (screen 28) hosts ENABLE ALL CHEATS and ENABLE ALL UNLOCKS with live lock refresh. */
     {
-        N64cOptions now;
+        MwuiOptions now;
         options_all_off(&now);
         now.enhanced_menus = 1;
-        n64c_menu_configure(&now, 0, &(N64cPresentationCaps){0});
+        menu_configure(&now, 0, &(PresentationCaps){0});
         OptRoot *cheats_root = Cache_AllocateMemory(16384);
         page_at = (u8 *)cheats_root;
         add(NULL, KIND_ROOT, GAME_PAGE_CHEATS, sizeof(OptRoot), 0, 0, 284, 222);
@@ -5796,13 +5796,13 @@ static void dec8_options_polish_tests(void)
               "Cheats menu attaches ENABLE ALL CHEATS and ENABLE ALL UNLOCKS rows inside container");
         player_moves(&lists[0], 1);
         NativeOptions_UpdateCheatsRows(&fade);
-        check((n64c_menu_take(&now) & N64C_DO_ENABLE_ALL_CHEATS) != 0 && now.enable_all_cheats == 1 &&
+        check((menu_take(&now) & DO_ENABLE_ALL_CHEATS) != 0 && now.enable_all_cheats == 1 &&
                   cheats_lock_refreshes == 1,
               "toggling ENABLE ALL CHEATS in Cheats menu commits and refreshes cheat locks live");
         NativeOptions_UpdateCheatsRows(&fade);
         player_moves(&lists[1], 1);
         NativeOptions_UpdateCheatsRows(&fade);
-        check((n64c_menu_take(&now) & N64C_DO_ENABLE_ALL_UNLOCKS) != 0 && now.enable_all_unlocks == 1,
+        check((menu_take(&now) & DO_ENABLE_ALL_UNLOCKS) != 0 && now.enable_all_unlocks == 1,
               "toggling ENABLE ALL UNLOCKS in Cheats menu commits cleanly");
         NativeOptions_DetachCheatsRows();
         gateway_root = NULL;
@@ -6000,7 +6000,7 @@ static void main_menu_hover_and_click_tests(void)
     open_page(OPT_PAGE_ROOT);
     focused = OPT_ROW_ID; /* VIDEO OPTIONS is visually highlighted */
     switches = switch_asked = returns = 0;
-    n64c_menu_pointer_dispatch(N64C_POINTER_CONFIRM, -1, focused, N64C_POINTER_LIST,
+    menu_pointer_dispatch(N64C_POINTER_CONFIRM, -1, focused, POINTER_LIST,
                                binding_pointer_focus, binding_navigation, NULL);
     fade.mode = FADE_CLOSED;
     frame();
@@ -6014,7 +6014,7 @@ static void main_menu_hover_and_click_tests(void)
     focused = OPT_ROW_ID; /* first video list row */
     OptList *mode_list = s_live[page_of(OPT_PAGE_VIDEO) - k_pages].lists[0];
     const int before = mode_list ? SmpButton_GetListSelection(mode_list) : -1;
-    n64c_menu_pointer_dispatch(N64C_POINTER_CONFIRM, -1, focused, N64C_POINTER_LIST,
+    menu_pointer_dispatch(N64C_POINTER_CONFIRM, -1, focused, POINTER_LIST,
                                binding_pointer_focus, binding_navigation, NULL);
     const int after = mode_list ? SmpButton_GetListSelection(mode_list) : -1;
     check(focused == OPT_ROW_ID && mode_list && after == (before + 1) % mode_list->count,
@@ -6025,14 +6025,14 @@ static void main_menu_hover_and_click_tests(void)
 /* DE (slider 85/86, no 89/90) and EU-X (panel 79..81, back 92, slider 90/91) archive page 4 layouts must build cleanly. */
 static void german_archive_without_blood_row_test(void)
 {
-    const N64cPresentationCaps caps = {0};
-    N64cOptions options;
+    const PresentationCaps caps = {0};
+    MwuiOptions options;
 
     for (int v = 1; v <= 2; ++v) {
         archive_page4_variant = v;
         run_cart(v == 1 ? "de" : "eu-x");
-        n64c_options_default(&options);
-        n64c_menu_configure(&options, 0, &caps);
+        options_default(&options);
+        menu_configure(&options, 0, &caps);
         open_page(OPT_PAGE_TRIALS);
         check(on_page(OPT_ROW_ID) != NULL, "Trials menu builds on DE and EU-X archive page 4");
         close_page(OPT_PAGE_TRIALS);
@@ -6417,10 +6417,10 @@ static void cart_selector_tests(const OptCart *cart)
 /* Every cart's table drives the port's code on a mock of that cart's screens. */
 static void cart_table_tests(void)
 {
-    N64cOptions now;
+    MwuiOptions now;
     options_all_off(&now);
     now.enhanced_menus = 1;
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){0});
+    menu_configure(&now, 0, &(PresentationCaps){0});
     for (size_t i = 0; i < OPT_COUNT(k_carts); ++i) {
         run_cart(k_carts[i].id);
         cart_gateway_tests(&k_carts[i]);
@@ -6480,10 +6480,10 @@ static OptRoot *build_real_screen_28(OptNode **panel_out, OptNode **group_out)
  * tight to the left edge and the values far from the right one. Every margin is measured on the real archive tree. */
 static void cheats_real_screen_28_padding_tests(void)
 {
-    N64cOptions now;
+    MwuiOptions now;
     options_all_off(&now);
     now.enhanced_menus = 1;
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){0});
+    menu_configure(&now, 0, &(PresentationCaps){0});
     OptNode *panel, *group;
     OptRoot *root = build_real_screen_28(&panel, &group);
     gateway_root = root;
@@ -6622,10 +6622,10 @@ static void widescreen_frame_tests(void)
     /* Extreme glyph stress: no list row leaves its panel or draws its label over its value. */
     static const s32 pages[] = {OPT_PAGE_VIDEO, OPT_PAGE_GAME, OPT_PAGE_ROOT, OPT_PAGE_MULTIPLAYER, OPT_PAGE_TRIALS};
     const int saved_glyph = glyph_width;
-    N64cOptions now;
+    MwuiOptions now;
     options_all_off(&now);
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
-    n64c_settings_video_caps(N64C_VIDEO_ADVANCED | N64C_VIDEO_FRAME_RATE | N64C_VIDEO_VSYNC | N64C_VIDEO_ASPECT_RATIO);
+    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
+    settings_video_caps(VIDEO_ADVANCED | VIDEO_FRAME_RATE | MWUI_VIDEO_VSYNC | VIDEO_ASPECT_RATIO);
     for (int glyph = 5; glyph <= 12; glyph += 7) {
         glyph_width = glyph;
         int bad = 0, rows = 0;
@@ -6706,13 +6706,13 @@ static void widescreen_frame_tests(void)
 static void rumble_notice_tests(void)
 {
     const int saved_glyph = glyph_width;
-    const N64cScreen *rumble_screen = n64c_screen_find(GAME_PAGE_RUMBLE_NOTICE);
-    const N64cScreen *pak_menu_screen = n64c_screen_find(19);
-    const N64cScreen *pak_dialog_screen = n64c_screen_find(29);
-    check(rumble_screen && !(rumble_screen->needs & N64C_NEEDS_SOLID_BACKDROP),
+    const MwuiScreen *rumble_screen = screen_find(GAME_PAGE_RUMBLE_NOTICE);
+    const MwuiScreen *pak_menu_screen = screen_find(19);
+    const MwuiScreen *pak_dialog_screen = screen_find(29);
+    check(rumble_screen && !(rumble_screen->needs & NEEDS_SOLID_BACKDROP),
           "Screen 25 leaves underlying Multiplayer and Trials 3D setup previews uncovered");
-    check(pak_menu_screen && !(pak_menu_screen->needs & N64C_NEEDS_SOLID_BACKDROP) &&
-              pak_dialog_screen && !(pak_dialog_screen->needs & N64C_NEEDS_SOLID_BACKDROP),
+    check(pak_menu_screen && !(pak_menu_screen->needs & NEEDS_SOLID_BACKDROP) &&
+              pak_dialog_screen && !(pak_dialog_screen->needs & NEEDS_SOLID_BACKDROP),
           "Controller Pak screens 19 and 29 keep standard UI backdrop flags");
     check(!NativeOptions_IsPage(GAME_PAGE_RUMBLE_NOTICE) && NativeOptions_Gateway(GAME_PAGE_RUMBLE_NOTICE) == GAME_PAGE_RUMBLE_NOTICE &&
               !NativeOptions_IsPage(19) && NativeOptions_Gateway(19) == 19 &&
@@ -6953,12 +6953,12 @@ static int tab_stays_inside(s32 id, int first, int last, const char *what)
 static void long_name_layout_tests(void)
 {
     static const char *const forty_eight = "LLVMpipe (LLVM 17.0.6, 256 bits) Mesa Software 0";
-    N64cOptions now;
-    N64cOutputTopology topology = {0};
+    MwuiOptions now;
+    OutputTopology topology = {0};
     topology.monitors = 2;
     topology.primary_monitor = 0;
     topology.monitor_select = 1;
-    topology.renderers = (1u << N64C_RENDERER_OPENGL) | (1u << N64C_RENDERER_VULKAN);
+    topology.renderers = (1u << N64C_RENDERER_OPENGL) | (1u << RENDERER_VULKAN);
     topology.adapters = 2;
     topology.audio_devices = 2;
     for (int i = 0; i < 2; ++i) {
@@ -6968,9 +6968,9 @@ static void long_name_layout_tests(void)
     }
     check(strlen(forty_eight) == 48, "the stress name is 48 characters");
     options_all_off(&now);
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
-    n64c_settings_video_caps(N64C_VIDEO_ADVANCED | N64C_VIDEO_FRAME_RATE | N64C_VIDEO_VSYNC | N64C_VIDEO_ASPECT_RATIO);
-    n64c_settings_output_topology(&topology);
+    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
+    settings_video_caps(VIDEO_ADVANCED | VIDEO_FRAME_RATE | MWUI_VIDEO_VSYNC | VIDEO_ASPECT_RATIO);
+    settings_output_topology(&topology);
 
     char label[OPT_OUTPUT_LABEL];
     options_output_label(label, sizeof label, "1: ", forty_eight);
@@ -7005,20 +7005,20 @@ static void long_name_layout_tests(void)
     glyph_width = saved_glyph;
 
     /* Leave the topology as Sound Options left it, so the page layout tests after this one see their usual names. */
-    N64cOutputTopology calm = {0};
+    OutputTopology calm = {0};
     calm.audio_devices = 2;
     snprintf(calm.audio_device[0], sizeof calm.audio_device[0], "Studio Speakers");
     snprintf(calm.audio_device[1], sizeof calm.audio_device[1], "USB Headset");
-    n64c_settings_output_topology(&calm);
+    settings_output_topology(&calm);
 }
 
 /* Go Back and B leave a page only once every change it asked is answered, the moves that waited behind one included,
  * and a mod choice is saved. The game's own settings the host archived go back into the game. */
 static void go_back_commit_tests(void)
 {
-    N64cOptions options;
-    n64c_options_default(&options);
-    n64c_menu_configure(&options, 0, &(N64cPresentationCaps){0});
+    MwuiOptions options;
+    options_default(&options);
+    menu_configure(&options, 0, &(PresentationCaps){0});
     controller_mode = bot_seats[7] = 0;
     blood_color = two_player_layout = 0;
     stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_GAME, 0);
@@ -7030,12 +7030,12 @@ static void go_back_commit_tests(void)
     frame();
     check(returns == 0 && blood_color == 1 && two_player_layout == 0,
           "B waits for the Blood Color request the host has not answered");
-    check(n64c_native_menu_take(&options) == N64C_DO_GAME_SETTINGS, "the host answers Blood Color");
+    check(native_menu_take(&options) == DO_GAME_SETTINGS, "the host answers Blood Color");
     frame();
     check(returns == 0 && two_player_layout == 1,
           "the 2 Player Layout move that waited is asked before the page leaves, never dropped");
-    check(n64c_native_menu_take(&options) == N64C_DO_GAME_SETTINGS &&
-              host.stored.game.value[N64C_GAME_BLOOD_COLOR] == 1 &&
+    check(native_menu_take(&options) == DO_GAME_SETTINGS &&
+              host.stored.game.value[GAME_BLOOD_COLOR] == 1 &&
               host.stored.game.value[N64C_GAME_TWO_PLAYER_LAYOUT] == 1,
           "the host keeps both changes the player made before B");
     commit_host.hold = true;
@@ -7046,7 +7046,7 @@ static void go_back_commit_tests(void)
     frame();
     check(returns == 0 && commit_host.commits == commits + 1, "B waits for the save and asks it once");
     commit_host.hold = false;
-    commit_host.answer = N64C_ASK_APPLIED;
+    commit_host.answer = ASK_APPLIED;
     frame();
     check(returns == 1, "B leaves once the staged changes are saved");
     close_page(OPT_PAGE_GAME);
@@ -7078,14 +7078,14 @@ static void go_back_commit_tests(void)
     close_page(OPT_PAGE_GAME);
     check(blocks == 0, "the Game Options page frees its rows after Go Back");
 
-    options.game = (N64cGameSettings){{40, 50, 2, 1}, (1u << N64C_GAME_SETTINGS) - 1};
-    n64c_menu_configure(&options, 0, &(N64cPresentationCaps){0});
+    options.game = (GameSettings){{40, 50, 2, 1}, (1u << GAME_SETTINGS) - 1};
+    menu_configure(&options, 0, &(PresentationCaps){0});
     volume[0] = volume[1] = blood_color = two_player_layout = 0;
     NativeOptions_RestoreGameSettings();
     check(volume[0] == 40 && volume[1] == 50 && blood_color == 2 && two_player_layout == 1,
           "the host's archived Music, Sound, Blood Color and 2 Player Layout go back into the game");
-    options.game.chosen = 1u << N64C_GAME_BLOOD_COLOR;
-    n64c_menu_configure(&options, 0, &(N64cPresentationCaps){0});
+    options.game.chosen = 1u << GAME_BLOOD_COLOR;
+    menu_configure(&options, 0, &(PresentationCaps){0});
     volume[0] = 7;
     blood_color = 0;
     NativeOptions_RestoreGameSettings();
@@ -7100,10 +7100,10 @@ static const char *back_text(void)
 }
 
 /* Takes of the window thread (the host answers what the page asked), each followed by a frame of the page. */
-static void take_frame(N64cOptions *now)
+static void take_frame(MwuiOptions *now)
 {
     for (int i = 0; i < 4; ++i) {
-        (void)n64c_menu_take(now);
+        (void)menu_take(now);
         frame();
     }
 }
@@ -7131,9 +7131,9 @@ static void apply_changes_answer(s32 page, int row, int event)
  * again silent under YES and NO (it leaves at once) and opens with its one sound under B. */
 static void apply_changes_sfx_tests(void)
 {
-    N64cOptions options;
-    n64c_options_default(&options);
-    n64c_menu_configure(&options, 0, &(N64cPresentationCaps){0});
+    MwuiOptions options;
+    options_default(&options);
+    menu_configure(&options, 0, &(PresentationCaps){0});
     s_session.open = 0;
     commit_host.hold = false;
     commit_host.dirty = 0;
@@ -7203,15 +7203,15 @@ static void apply_changes_sfx_tests(void)
     }
 }
 
-/* Every Options page shares one dirty and APPLY CHANGES? flow (the Options session of n64c_menu.h): GO BACK shows an
+/* Every Options page shares one dirty and APPLY CHANGES? flow (the Options session of menu.h): GO BACK shows an
  * asterisk while the settings differ from the saved ones, Go Back with none leaves with a commit that writes nothing,
  * and Go Back with some asks APPLY CHANGES? on the standard confirmation page: B keeps the page, NO discards and puts the
  * game's own record back, and YES commits. */
 static void apply_changes_tests(void)
 {
-    N64cOptions options;
-    n64c_options_default(&options);
-    n64c_menu_configure(&options, 0, &(N64cPresentationCaps){0});
+    MwuiOptions options;
+    options_default(&options);
+    menu_configure(&options, 0, &(PresentationCaps){0});
     s_session.open = 0;
     commit_host.hold = false;
     commit_host.dirty = 0;
@@ -7311,7 +7311,7 @@ static void apply_changes_tests(void)
         take_frame(&options);
         check(returns == 0 && commit_host.commits == commits + 2, "YES commits the changes and waits for the save");
         commit_host.hold = false;
-        commit_host.answer = N64C_ASK_APPLIED;
+        commit_host.answer = ASK_APPLIED;
         commit_host.dirty = 0;
         take_frame(&options);
         check(returns == 1, "YES leaves once the save is on the disk");
@@ -7420,13 +7420,13 @@ static void apply_changes_tests(void)
         take_frame(&options);
         OptText *cap = row_caption(on_page(k_main_look.back));
         const int clean_text_w = Node_MeasureTextPrefix(cap->font, (u8 *)"GO BACK", 7);
-        const N64cPixelBox clean_area = {cap->node.x, cap->node.x + cap->node.w - 1, 0, 10};
-        const int clean_left = n64c_text_left(&clean_area, clean_text_w, N64C_ALIGN_CENTER);
+        const PixelBox clean_area = {cap->node.x, cap->node.x + cap->node.w - 1, 0, 10};
+        const int clean_left = text_left(&clean_area, clean_text_w, ALIGN_CENTER);
         commit_host.dirty = 1;
         take_frame(&options);
         const int dirty_text_w = Node_MeasureTextPrefix(cap->font, (u8 *)"GO BACK*", 8);
-        const N64cPixelBox dirty_area = {cap->node.x, cap->node.x + cap->node.w - 1, 0, 10};
-        const int dirty_left = n64c_text_left(&dirty_area, dirty_text_w, N64C_ALIGN_CENTER);
+        const PixelBox dirty_area = {cap->node.x, cap->node.x + cap->node.w - 1, 0, 10};
+        const int dirty_left = text_left(&dirty_area, dirty_text_w, ALIGN_CENTER);
         check(dirty_left == clean_left, "GO BACK* keeps GO BACK at its exact unstarred x coordinate");
         close_page(OPT_PAGE_VIDEO);
         commit_host.dirty = 0;
@@ -7440,10 +7440,10 @@ static void options_submenus_back_audit_tests(void)
         OPT_PAGE_SOUND_OUTPUT,   OPT_PAGE_CONTROL,     OPT_PAGE_CONTROL_ASSIGN,
         OPT_PAGE_PLAYER_SETTINGS, OPT_PAGE_CONTROL_SETTINGS, OPT_PAGE_BINDINGS,  OPT_PAGE_GAME,
     };
-    N64cOptions options;
-    n64c_options_default(&options);
+    MwuiOptions options;
+    options_default(&options);
     options.enhanced_menus = 1;
-    n64c_menu_configure(&options, 0, &(N64cPresentationCaps){1, 1, 60, 0});
+    menu_configure(&options, 0, &(PresentationCaps){1, 1, 60, 0});
 
     /* 1. Every archive screen's Back rows in k_carts resolve both unwrapped (acquire) and wrapped in KIND_BUTTON. */
     for (size_t c = 0; c < OPT_COUNT(k_carts); ++c) {
@@ -7540,8 +7540,8 @@ int main(void)
 {
     setvbuf(stdout, NULL, _IOLBF, 0); /* a test that stops on a fault keeps every line it printed before it */
     host = (Host){0};
-    n64c_settings_unbind();
-    check(n64c_settings_bind(&host, host_load, host_request, host_observe), "the host binds");
+    settings_unbind();
+    check(settings_bind(&host, host_load, host_request, host_observe), "the host binds");
     run_cart("us");
     page4_look_by_cart_test();
     rumble_notice_tests();
@@ -7599,6 +7599,6 @@ int main(void)
     apply_changes_tests();
     apply_changes_sfx_tests();
     options_submenus_back_audit_tests();
-    n64c_settings_unbind();
+    settings_unbind();
     return fails ? 1 : 0;
 }

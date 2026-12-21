@@ -70,7 +70,7 @@ static void guest_table_init(void)
         guest_table_count = 1;
     }
 }
-void *n64c_guest_pointer(u32 word)
+void *guest_pointer(u32 word)
 {
     guest_table_init();
     if (word < 0x80010000u || (word & 3u)) return NULL;
@@ -89,7 +89,7 @@ u32 n64c_guest_word(const void *host)
     guest_table[idx] = host;
     return 0x80010000u + (idx << 2);
 }
-u32 n64c_guest_pin(void *host) { return n64c_guest_word(host); }
+u32 guest_pin(void *host) { return n64c_guest_word(host); }
 static void (*cb_table[32])(void);
 static unsigned cb_table_count;
 unsigned int n64c_callback_register(void (*fn)(void))
@@ -123,9 +123,9 @@ static MenuWidget pak_icon, header, prompt, footer, rumble_icon;
 static MenuWidget marker, left_tab, right_tab;
 static int enhanced_menus = 1;
 static int cinema_in_window;
-int n64c_enhanced_menus(void) { return enhanced_menus; }
+int mwui_enhanced_menus(void) { return enhanced_menus; }
 /* The screen manager brackets the focus leave of a screen on its way out; no widget here ticks on it. */
-void n64c_menu_screen_leave(int leaving) { (void)leaving; }
+void menu_screen_leave(int leaving) { (void)leaving; }
 static int title_token;
 static int flicker_starts, flicker_restores, flat_sounds, last_flat_sound;
 static int submenu_switches, last_submenu_switch;
@@ -147,7 +147,7 @@ static int applied_screen_mode_calls;
 u32 Defs_GetMemorySize(void) { return 0x800000u; }
 u32 Graphu64_NextRandom(void) { return 0u; }
 void Frontend_ApplyScreenModeValue(s32 mode) { applied_screen_mode = mode; ++applied_screen_mode_calls; }
-int n64c_match_video_mode(int resolution, int human_players, int expansion_pak)
+int match_video_mode(int resolution, int human_players, int expansion_pak)
 {
     if (!expansion_pak) return 0;
     int mode = (resolution == 2 && human_players >= 2) ? 1 : resolution;

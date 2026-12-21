@@ -41,7 +41,7 @@ void (*n64c_callback_resolve(unsigned int token))(void) {
     if (token == NATIVE_TOKEN) return (void (*)(void))native_state_function;
     return 0;
 }
-void *n64c_guest_pointer(u32 word) {
+void *guest_pointer(u32 word) {
     unsigned idx;
     if (word == FIRE_KIND_WORD) return &kind_target;
     if (word < 0x80010000u || (word & 3u)) return NULL;

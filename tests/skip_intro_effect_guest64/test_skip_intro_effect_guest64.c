@@ -43,10 +43,10 @@ void SetN64_ResetMode4Effects(void) {
     effect = 0;
     effect_calls++;
 }
-int n64c_menu_boot_skip(void) { return boot_skip; }
-int n64c_menu_sequence_pending(void) { return sequence_pending; }
-void n64c_menu_sequence_begin(void) {}
-void n64c_menu_sequence_end(void) {}
+int menu_boot_skip(void) { return boot_skip; }
+int menu_sequence_pending(void) { return sequence_pending; }
+void menu_sequence_begin(void) {}
+void menu_sequence_end(void) {}
 void Control_DisableAllControllerPaks(void) {}
 void SmXlate_SwitchScreen(s32 index) { (void)index; }
 void Control_TickSnapshotCountdown(void) {}

@@ -8,7 +8,7 @@ int n64c_frame_rig_speed(u32 *speed)
     *speed = 1;
     return 1;
 }
-void n64c_frame_rig_unlock(N64cPresentationSettings *presentation) { (void)presentation; }
+void n64c_frame_rig_unlock(PresentationSettings *presentation) { (void)presentation; }
 void n64c_frame_rig_live_open(void) {}
 void n64c_frame_rig_live_close(void) {}
 void n64c_frame_rig_first_gfx(void *data_ptr, u32 data_size) { (void)data_ptr; (void)data_size; }

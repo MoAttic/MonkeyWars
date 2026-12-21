@@ -70,7 +70,7 @@ static int track_request_calls;
 static void *track_request_last_owner;
 static void *track_request_last_obj;
 
-void *n64c_guest_pointer(unsigned int word) {
+void *guest_pointer(unsigned int word) {
     if (word < GUEST_BASE || word - GUEST_BASE >= sizeof arena) {
         return 0;
     }

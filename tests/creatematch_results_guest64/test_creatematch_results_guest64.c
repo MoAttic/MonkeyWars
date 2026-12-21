@@ -36,7 +36,7 @@ static struct {
     MatchScoreScreen scoreScreen;
 } g_arena __attribute__((aligned(16)));
 
-void *n64c_guest_pointer(unsigned int word) {
+void *guest_pointer(unsigned int word) {
     if (word == 0) return 0;
     if (word >= GUEST_BASE && word - GUEST_BASE < sizeof g_arena) {
         return (char *)&g_arena + (word - GUEST_BASE);

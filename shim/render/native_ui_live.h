@@ -21,7 +21,7 @@ namespace N64c {
 // reference. False when the placement leaves nothing of the sprite to draw.
 inline bool UiLivePlace(N64cNativeSprite* sprite, uint32_t viewport_width, uint32_t viewport_height)
 {
-    if (g_pak_part != N64C_PAK_NONE || g_pak_biased || g_wide_full_rect)
+    if (g_pak_part != PAK_NONE || g_pak_biased || g_wide_full_rect)
         return true;
     // N64C_NATIVE_UI_SKIP=id drops every draw of one native image, for a parity run to bisect a defect by image.
     static const long skip = [] {

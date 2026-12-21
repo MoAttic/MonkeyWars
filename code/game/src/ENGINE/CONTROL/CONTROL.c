@@ -13,7 +13,7 @@
 #include "COMMON/THREAD_IDENTIFIER_VIEW.H"
 #include "n64c_guest_os.h"
 extern float g_controllerInputScale;
-extern unsigned n64c_menu_input_serial(void);
+extern unsigned menu_input_serial(void);
 extern int n64c_cont_rumble_level(int channel, float level);
 #include "TYPES.H"
 #include "n64c_guest_os.h"
@@ -293,7 +293,7 @@ void Control_CommitControllerInputs(void) {
 
     if (g_controllerInputReady != 0) {
         static unsigned committed_context;
-        const unsigned context = n64c_menu_input_serial();
+        const unsigned context = menu_input_serial();
         const int changed_context = context != committed_context;
         int x = 0, y = 0;
         committed_context = context;

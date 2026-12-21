@@ -17,7 +17,7 @@ extern "C" {
 void NativeMatch_FromSpec(NativeRunnerMatch *match, const Com_MatchSpec *spec);
 void NativeMatch_ToSpec(Com_MatchSpec *spec, const NativeRunnerMatch *match);
 
-/* Screen owners (code/ui/n64c_screens.h numbering) a console request may start from: the cartridge starts its idle demo
+/* Screen owners (code/ui/screens.h numbering) a console request may start from: the cartridge starts its idle demo
  * from the main menu and from Press Any Button, and a Quickmatch match from the main menu. */
 enum { NATIVE_MATCH_OWNER_MAIN_MENU = 3, NATIVE_MATCH_OWNER_PRESS_ANY_BUTTON = 24 };
 

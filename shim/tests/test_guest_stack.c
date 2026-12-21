@@ -42,7 +42,7 @@ enum { SLOT_BYTES = 0x110000, STACK_BYTES = 0x100000, GUARD_BYTES = 0x10000, SLO
 #define TOTAL ((size_t)SLOTS * SLOT_BYTES)
 
 extern unsigned int n64c_guest_word(const void *host);
-extern void *n64c_guest_pointer(unsigned int word);
+extern void *guest_pointer(unsigned int word);
 
 static int checks;
 #define CHECK(value) do { checks++; if (!(value)) { fprintf(stderr, "FAIL guest_stack:%d: %s\n", __LINE__, #value); fflush(stderr); _Exit(1); } } while (0)
@@ -124,7 +124,7 @@ static void local_words(void *arg)
     CHECK(n64c_host_in_guest_stack((uintptr_t)&local[2]));
     const unsigned int word = n64c_guest_word((const void *)&local[2]);
     CHECK(word != 0);
-    CHECK(n64c_guest_pointer(word) == (void *)&local[2]);
+    CHECK(guest_pointer(word) == (void *)&local[2]);
     seen |= (unsigned)(uintptr_t)arg;
 }
 static OSThread first_thread, second_thread;

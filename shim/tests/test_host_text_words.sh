@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Fail if any function-local static array in code/game/src is stored via GUEST_SET/GUEST_WORD/GUEST_STORE_AT without n64c_guest_pin.
+# Fail if any function-local static array in code/game/src is stored via GUEST_SET/GUEST_WORD/GUEST_STORE_AT without guest_pin.
 set -eu
 
 [ "$#" -eq 1 ] || { echo "usage: test_host_text_words.sh SOURCE_ROOT" >&2; exit 2; }
@@ -32,11 +32,11 @@ while IFS= read -r path; do
         for (i = 1; i <= NR; i++) {
             line = lines[i]
             if (line !~ /GUEST_(SET|WORD|STORE_AT)[ \t]*\(/) continue
-            if (index(line, "n64c_guest_pin") > 0) continue
+            if (index(line, "guest_pin") > 0) continue
             for (nm in arrays) {
                 pat = "(^|[^A-Za-z0-9_])" nm "([^A-Za-z0-9_]|$)"
                 if (line ~ pat) {
-                    printf "%s:%d stores the host array %s without n64c_guest_pin\n", path, i, nm
+                    printf "%s:%d stores the host array %s without guest_pin\n", path, i, nm
                     fail = 1
                 }
             }

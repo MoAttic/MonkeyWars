@@ -67,7 +67,7 @@ typedef struct {
 } N64cMarkerMenuSpan;
 typedef struct {
     size_t begin, end; /* bytes from the section's start */
-    uint8_t part;      /* N64cPakPart, with N64C_PAK_PART_BIASED_FLAG when it is biased */
+    uint8_t part;      /* MwuiPakPart, with PAK_PART_BIASED_FLAG when it is biased */
 } N64cMarkerPakSpan;
 typedef struct {
     size_t first, end; /* bytes from the section's start */
@@ -112,9 +112,9 @@ void n64c_native_markers_reset(void);
 typedef void (*N64cMarkersStop)(const char *cause);
 void n64c_native_markers_set_stop(N64cMarkersStop stop);
 
-/* Supplied by the menu (code/ui/n64c_menu_native.c): whether a pause page's window view is open, whose panel no split
+/* Supplied by the menu (code/ui/menu_native.c): whether a pause page's window view is open, whose panel no split
  * screen owns, so its panel span is not recorded. */
-int n64c_native_span_panel_skipped(void);
+int native_span_panel_skipped(void);
 
 #ifdef __cplusplus
 }

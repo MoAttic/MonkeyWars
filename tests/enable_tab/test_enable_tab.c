@@ -25,8 +25,8 @@
 static int g_hostAllCheats = 0;
 static int g_hostAllUnlocks = 0;
 
-int n64c_enable_all_cheats(void) { return g_hostAllCheats; }
-int n64c_enable_all_unlocks(void) { return g_hostAllUnlocks; }
+int mwui_enable_all_cheats(void) { return g_hostAllCheats; }
+int mwui_enable_all_unlocks(void) { return g_hostAllUnlocks; }
 
 /* Game functions under test. */
 extern void Menu_RefreshExtraOptionLocks(void);
@@ -73,7 +73,7 @@ static void *arena_alloc(size_t bytes) {
     return g_arena + aligned;
 }
 
-void *n64c_guest_pointer(unsigned int word) {
+void *guest_pointer(unsigned int word) {
     if (word == 0) return NULL;
     assert(word >= ARENA_BASE && word - ARENA_BASE < sizeof g_arena);
     return g_arena + (word - ARENA_BASE);

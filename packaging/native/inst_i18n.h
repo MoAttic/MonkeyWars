@@ -13,7 +13,7 @@
 
 enum { INST_I18N_CODE = 16 };
 
-/* The span of a string a prompt cap replaces (code/ui/n64c_prompt_marks.h), kept with the text it was found in. */
+/* The span of a string a prompt cap replaces (code/ui/prompt_marks.h), kept with the text it was found in. */
 typedef struct {
     int glyph, from, to, word_from, word_to;
     char key_word[8]; /* empty: the language keeps its word */

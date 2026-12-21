@@ -83,7 +83,7 @@ extern GUEST_PTR_FIELD(void *) g_playModeMenuState;
 
 extern s8 g_profileSlotEnabledFlags[];
 extern u8 g_profileUnlockGroupFlags[];
-extern int n64c_enable_all_unlocks(void);
+extern int mwui_enable_all_unlocks(void);
 extern void ScenarioSetup_SetCupCategory(int);
 extern void Random_SetSelectedStage(s32, s32);
 extern void Tsmos_SetIdleTimer(f32);
@@ -179,7 +179,7 @@ s32 Frontend_InitPlayModeMenu(void *menu) {
         groupC = 1;
         groupB = 1;
     }
-    if (n64c_enable_all_unlocks()) {
+    if (mwui_enable_all_unlocks()) {
         groupA = 1;
         groupB = 1;
         groupC = 1;

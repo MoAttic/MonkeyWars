@@ -367,11 +367,11 @@ signed char Node_GetFontCharacterPhysicalWidth(int entry, int index) {
 #line 238
 }
 
-extern int n64c_enhanced_menus(void);
+extern int mwui_enhanced_menus(void);
 short Node_GetFontBitmapCount(int index) {
     /* Disabled text uses count minus one as its style index. */
     short count = GUEST_GET(GUEST_GET(g_frontendResourceState.Font, _sm_font *)[index].TableEntry, ArchiveFontRecord *)->bitmapCount;
-    return count > 0 && !n64c_enhanced_menus() ? count - 1 : count;
+    return count > 0 && !mwui_enhanced_menus() ? count - 1 : count;
 }
 
 short Node_GetFontLetterSpacing(int index) {
@@ -424,9 +424,9 @@ void Node_ReleaseAllChunkImages(void) {
     }
 }
 
-extern const char *n64c_frontend_translation(int string_id);
+extern const char *frontend_translation(int string_id);
 char *Node_GetStringByIndex(s32 index) {
-    const char *translated = n64c_frontend_translation(index);
+    const char *translated = frontend_translation(index);
     if (translated != 0) return (char *)translated;
 #if __SIZEOF_POINTER__ > 4
     return GUEST_GET(GUEST_GET(g_frontendResourceState.StringTable, N64cGuestPtr *)[index], char *);

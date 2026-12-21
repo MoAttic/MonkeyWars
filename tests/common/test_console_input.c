@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Layer 1: the SDL side of the in game console (code/sys/n64/console_input.h) with built events and no window. */
 #include "sys/n64/console_input.h"
-#include "ui/n64c_console.h"
+#include "ui/console.h"
 #include "sys/sys_public.h"
 #include "../test_check.h"
 #include <stdlib.h>
@@ -64,7 +64,7 @@ static int text(const char *typed) {
 
 int main(void) {
     Test_Check(Com_CommandRegister(&common.commands, "hear", hear_command, NULL), "register hear");
-    Test_Check(n64c_console_attach(&common, execute, &common), "attach");
+    Test_Check(console_attach(&common, execute, &common), "attach");
 
     /* Closed: nothing is taken but the toggle key. */
     Test_Check(!press(SDLK_A, SDL_SCANCODE_A) && !press(SDLK_RETURN, SDL_SCANCODE_RETURN) &&
@@ -73,29 +73,29 @@ int main(void) {
     SDL_Event up = key_event(SDL_EVENT_KEY_UP, SDLK_GRAVE, SDL_SCANCODE_GRAVE, SDL_KMOD_NONE, false);
     Test_Check(!ConsoleInput_Offer(&up), "a key up is never taken");
     SDL_Event ctrl_grave = key_event(SDL_EVENT_KEY_DOWN, SDLK_GRAVE, SDL_SCANCODE_GRAVE, SDL_KMOD_LCTRL, false);
-    Test_Check(!ConsoleInput_Offer(&ctrl_grave) && !n64c_console_is_open(), "Ctrl with the key is not the toggle");
+    Test_Check(!ConsoleInput_Offer(&ctrl_grave) && !mwui_console_is_open(), "Ctrl with the key is not the toggle");
 
-    Test_Check(press(SDLK_GRAVE, SDL_SCANCODE_GRAVE) && n64c_console_is_open(), "the grave key opens it");
+    Test_Check(press(SDLK_GRAVE, SDL_SCANCODE_GRAVE) && mwui_console_is_open(), "the grave key opens it");
     SDL_Event repeat = key_event(SDL_EVENT_KEY_DOWN, SDLK_GRAVE, SDL_SCANCODE_GRAVE, SDL_KMOD_NONE, true);
-    Test_Check(ConsoleInput_Offer(&repeat) && n64c_console_is_open(), "a held toggle key does not flicker it");
-    Test_Check(text("`") && text("~") && !n64c_console_input()[0], "the toggle key's own character is not typed");
-    Test_Check(text("hear ") && text("this") && !strcmp(n64c_console_input(), "hear this"), "typed text reaches the line");
+    Test_Check(ConsoleInput_Offer(&repeat) && mwui_console_is_open(), "a held toggle key does not flicker it");
+    Test_Check(text("`") && text("~") && !mwui_console_input()[0], "the toggle key's own character is not typed");
+    Test_Check(text("hear ") && text("this") && !strcmp(mwui_console_input(), "hear this"), "typed text reaches the line");
     Test_Check(press(SDLK_LEFT, SDL_SCANCODE_LEFT) && press(SDLK_BACKSPACE, SDL_SCANCODE_BACKSPACE) &&
-                   !strcmp(n64c_console_input(), "hear ths") && n64c_console_caret() == 7,
+                   !strcmp(mwui_console_input(), "hear ths") && console_caret() == 7,
                "arrows and backspace edit it");
-    Test_Check(press(SDLK_HOME, SDL_SCANCODE_HOME) && n64c_console_caret() == 0 && press(SDLK_END, SDL_SCANCODE_END) &&
-                   n64c_console_caret() == 8 && press(SDLK_DELETE, SDL_SCANCODE_DELETE),
+    Test_Check(press(SDLK_HOME, SDL_SCANCODE_HOME) && console_caret() == 0 && press(SDLK_END, SDL_SCANCODE_END) &&
+                   console_caret() == 8 && press(SDLK_DELETE, SDL_SCANCODE_DELETE),
                "home, end and delete");
-    Test_Check(press(SDLK_A, SDL_SCANCODE_A) && !strcmp(n64c_console_input(), "hear ths"),
+    Test_Check(press(SDLK_A, SDL_SCANCODE_A) && !strcmp(mwui_console_input(), "hear ths"),
                "a key that is not an edit is taken, and its character arrives as text");
     SDL_Event clear = key_event(SDL_EVENT_KEY_DOWN, SDLK_U, SDL_SCANCODE_U, SDL_KMOD_LCTRL, false);
-    Test_Check(ConsoleInput_Offer(&clear) && !n64c_console_input()[0], "Ctrl+U clears the line");
+    Test_Check(ConsoleInput_Offer(&clear) && !mwui_console_input()[0], "Ctrl+U clears the line");
     Test_Check(text("hear one") && press(SDLK_RETURN, SDL_SCANCODE_RETURN) && !strcmp(heard, "one"), "Enter runs the line");
     Test_Check(text("hear two") && press(SDLK_KP_ENTER, SDL_SCANCODE_KP_ENTER) && !strcmp(heard, "two"), "keypad Enter too");
     Test_Check(text("hear three"), "type a line");
     SDL_Event held_enter = key_event(SDL_EVENT_KEY_DOWN, SDLK_RETURN, SDL_SCANCODE_RETURN, SDL_KMOD_NONE, true);
     Test_Check(ConsoleInput_Offer(&held_enter) && strcmp(heard, "three"), "a held Enter does not run the line again");
-    Test_Check(press(SDLK_UP, SDL_SCANCODE_UP) && !strcmp(n64c_console_input(), "hear two"), "up is the history");
+    Test_Check(press(SDLK_UP, SDL_SCANCODE_UP) && !strcmp(mwui_console_input(), "hear two"), "up is the history");
     Test_Check(press(SDLK_TAB, SDL_SCANCODE_TAB) && press(SDLK_PAGEUP, SDL_SCANCODE_PAGEUP) &&
                    press(SDLK_PAGEDOWN, SDL_SCANCODE_PAGEDOWN) && press(SDLK_DOWN, SDL_SCANCODE_DOWN),
                "tab, the page keys and down are taken");
@@ -104,12 +104,12 @@ int main(void) {
     memset(&motion, 0, sizeof motion);
     motion.type = SDL_EVENT_MOUSE_MOTION;
     Test_Check(!ConsoleInput_Offer(&motion), "the mouse is never taken");
-    Test_Check(press(SDLK_ESCAPE, SDL_SCANCODE_ESCAPE) && !n64c_console_is_open(), "Escape closes it");
+    Test_Check(press(SDLK_ESCAPE, SDL_SCANCODE_ESCAPE) && !mwui_console_is_open(), "Escape closes it");
     Test_Check(!press(SDLK_A, SDL_SCANCODE_A) && !text("a"), "and the game has its keys back");
-    Test_Check(press(SDLK_GRAVE, SDL_SCANCODE_GRAVE) && n64c_console_is_open() &&
-                   press(SDLK_GRAVE, SDL_SCANCODE_GRAVE) && !n64c_console_is_open(),
+    Test_Check(press(SDLK_GRAVE, SDL_SCANCODE_GRAVE) && mwui_console_is_open() &&
+                   press(SDLK_GRAVE, SDL_SCANCODE_GRAVE) && !mwui_console_is_open(),
                "the grave key toggles both ways");
-    n64c_console_detach();
+    console_detach();
     Com_CommandBufferFree(&common.commands);
     return 0;
 }

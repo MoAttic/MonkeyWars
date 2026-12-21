@@ -8,7 +8,7 @@ Loadout. This is its canonical name in code, comments and docs.
 - Asymmetric: Trials Level Select and Gauntlet. The left console holds the portrait or text bay, the OPTIONS strap and
   the 3D preview bay (the arena or the skull). A narrow bar closes the right edge of the screen.
 - Symmetric: Character Select and Weapon Loadout. The right console mirrors the left one about the centre column and
-  the screen sits between them. The screen registry marks these with `N64C_NEEDS_WIDE_RIGHT_BAR`.
+  the screen sits between them. The screen registry marks these with `NEEDS_WIDE_RIGHT_BAR`.
 
 ## Parts
 
@@ -31,7 +31,7 @@ Loadout. This is its canonical name in code, comments and docs.
 
 ## Code and tests
 
-- `code/ui/n64c_console_frame.h` and `code/ui/n64c_console_frame.c` hold the layout.
+- `code/ui/container.h` and `code/ui/container.c` hold the layout.
 - `n64c_console_frame_fit_rect` answers the fit as four floats for native placement code.
 - `tests/test_console_frame.c` runs every part over 4:3, 16:9, 16:10, 20:9, 21:9, 32:9, square, portrait, odd shapes
   and windows up to 100000 pixels. It pins three regressions: a label clipped at the bottom edge, strap wings that ran

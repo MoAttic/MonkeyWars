@@ -207,8 +207,8 @@ int main(void)
     n64c_host_record(&gfx_task);
 
     char error[128] = {0};
-    N64cPresentationSettings req = {.unlock = 1, .vsync = 1, .cap_policy = N64C_CAP_AUTO};
-    N64cPresentationSettings eff = {0};
+    PresentationSettings req = {.unlock = 1, .vsync = 1, .cap_policy = CAP_AUTO};
+    PresentationSettings eff = {0};
     CHECK(n64c_presentation_apply(&req, &eff, error, sizeof error));
 
     osCreateMesgQueue(&vi_q, vi_msgs, 4);

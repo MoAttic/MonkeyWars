@@ -45,7 +45,7 @@ static void *arena_at_word(u32 word) {
     return g_arena + (word - GUEST_BASE);
 }
 
-void *n64c_guest_pointer(unsigned int word) {
+void *guest_pointer(unsigned int word) {
     if (word < GUEST_BASE || word - GUEST_BASE >= ARENA_BYTES) {
         return NULL;
     }

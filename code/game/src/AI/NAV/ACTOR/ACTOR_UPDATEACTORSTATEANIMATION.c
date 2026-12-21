@@ -45,7 +45,7 @@ void Actor_UpdateActorStateAnimation(Source110 *src, Dest *dst) {
             if (callback == 0) {
                 const u32 kind_word = GUEST_GET_WORD(entry->callback);
                 if (kind_word != 0 && Defs_IsAddressInStaticRanges(kind_word) != 0)
-                    callback = (StateCallback)n64c_guest_pointer(kind_word);
+                    callback = (StateCallback)guest_pointer(kind_word);
                 else
                     raw_kind = (s32)kind_word; /* any other nonzero word is the kind itself, as the 32 bit build reads it */
             }

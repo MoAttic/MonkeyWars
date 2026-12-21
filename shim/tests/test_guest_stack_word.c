@@ -22,7 +22,7 @@ static unsigned checks;
 #define CHECK(x) do { checks++; if (!(x)) { fprintf(stderr,"FAIL:%d:%s\n",__LINE__,#x); exit(1); } } while (0)
 
 extern unsigned int n64c_guest_word(const void *host);
-extern void *n64c_guest_pointer(unsigned int word);
+extern void *guest_pointer(unsigned int word);
 
 static OSThread first, second;
 static unsigned seen;
@@ -32,7 +32,7 @@ static void local_words(void *arg)
     volatile int local[4] = {1, 2, 3, 4};
     const unsigned int word = n64c_guest_word((const void *)&local[2]);
     CHECK(word != 0);
-    CHECK(n64c_guest_pointer(word) == (void *)&local[2]);
+    CHECK(guest_pointer(word) == (void *)&local[2]);
     CHECK(n64c_guest_word((const void *)&local[3]) == word + sizeof local[0]);
     seen |= (unsigned)(uintptr_t)arg;
 }

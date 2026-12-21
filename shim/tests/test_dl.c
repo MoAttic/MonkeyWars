@@ -1060,11 +1060,11 @@ static void test_menu_grade_sections(void)
     cmd(0xDF000000u, 0);
     const N64cDlMarker markers[] = {{base + 1 * 8, menu_marker_word(), N64C_DL_MENU_BEGIN},
                                     {base + 3 * 8, menu_marker_word(), N64C_DL_MENU_END}};
-    const N64cDlHooks on = {.markers = markers, .marker_count = 2, .grade = n64c_menu_grade_default()};
+    const N64cDlHooks on = {.markers = markers, .marker_count = 2, .grade = menu_grade_default()};
     N64cDlArena arena = {0};
     N64cDlStats stats;
     const uintptr_t *root = n64c_dl_translate(&mem, 0x80000000u + base, &arena, &stats, &on);
-    const uint32_t graded = n64c_menu_grade_rgba(n64c_menu_grade_default(), BROWN_RGBA);
+    const uint32_t graded = menu_grade_rgba(menu_grade_default(), BROWN_RGBA);
     CHECK(root && stats.bad == 0);
     CHECK(graded != BROWN_RGBA && (graded & 0xFF) == 0xFF);
     if (root) {
@@ -1122,19 +1122,19 @@ static void test_menu_grade_whole_walk(void)
     }
     N64cDlArena arena = {0};
     N64cDlStats stats;
-    const N64cDlHooks hooks = {.grade = n64c_menu_grade_default(), .grade_all = 1};
+    const N64cDlHooks hooks = {.grade = menu_grade_default(), .grade_all = 1};
     const uintptr_t *root = n64c_dl_translate(&mem, 0x80000000u + base, &arena, &stats, &hooks);
     CHECK(root && stats.bad == 0);
     if (root) {
         const uint8_t *unlit = (const uint8_t *)root[3], *lit = (const uint8_t *)root[7];
         uint8_t want[3] = {0x8A, 0x5A, 0x2A};
-        n64c_menu_grade_rgb(n64c_menu_grade_default(), want);
+        menu_grade_rgb(menu_grade_default(), want);
         CHECK(unlit != ram + vertices && memcmp(unlit + 12, want, 3) == 0 && unlit[15] == 0xFF);
         CHECK(lit == ram + vertices + 16 && lit[12] == 0x8A && lit[13] == 0x5A); /* a lit vertex holds a normal */
         const uint8_t *tlut = (const uint8_t *)root[9];
         CHECK(tlut != ram + palette);
         const uint16_t first = (uint16_t)(tlut[0] << 8 | tlut[1]);
-        CHECK(first == n64c_menu_grade_5551(n64c_menu_grade_default(), brown) && first != brown);
+        CHECK(first == menu_grade_5551(menu_grade_default(), brown) && first != brown);
         CHECK((uint16_t)(ram[palette] << 8 | ram[palette + 1]) == brown); /* the guest's bytes never change */
         N64cDlStats again;
         N64cDlArena second = arena;

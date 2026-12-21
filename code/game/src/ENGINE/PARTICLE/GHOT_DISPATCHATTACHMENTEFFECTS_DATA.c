@@ -292,7 +292,7 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
     count = 0;
     resource = sys->resource;
 #if __SIZEOF_POINTER__ > 4
-    target_pin = n64c_guest_pin(&target);
+    target_pin = guest_pin(&target);
     GUEST_SET_WORD(g_collisionCurrentActor, target_pin);
 #else
 #line 191

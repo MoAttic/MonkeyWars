@@ -64,8 +64,8 @@ void Stage_StartConfiguredMatch(void) {
     s32 first;
     CGameStatus *match;
 
-    extern void n64c_menu_sequence_begin(void); extern void n64c_menu_sequence_end(void);
-    n64c_menu_sequence_begin();
+    extern void menu_sequence_begin(void); extern void menu_sequence_end(void);
+    menu_sequence_begin();
 #line 56
     MarkMenuEventHandled();
     SmXlate_SwitchScreen(2);

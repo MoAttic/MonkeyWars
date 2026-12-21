@@ -55,7 +55,7 @@ extern unsigned char g_frontendKeyUnlockEntries[];
 
 
 extern s32 Player_TestAchievementFlag7(void *profile, s32 character);
-extern int n64c_enable_all_unlocks(void);
+extern int mwui_enable_all_unlocks(void);
 
 extern s32 Defs_TestBit(void *bitArray, s32 index);
 
@@ -269,7 +269,7 @@ void Menu_RefreshCharacterUnlocks(void) {
                 found = 1;
             }
         }
-        if (n64c_enable_all_unlocks()) {
+        if (mwui_enable_all_unlocks()) {
             found = 1;
         }
         Defs_SetBitValue(bits, i, found);

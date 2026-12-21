@@ -10,7 +10,7 @@
 extern void Cache_SetResourceActivityState(unsigned int value);
 extern int Cache_GetResourceActivityState(void);
 extern PlayerRecord g_profileUnlockFlagBase[];
-extern int n64c_enable_all_unlocks(void);
+extern int mwui_enable_all_unlocks(void);
 extern s32 Defs_TestBit(void *bitArray, s32 index);
 extern s32 Model_SetPreviewModel(void *, s32);
 
@@ -91,7 +91,7 @@ void Focus_UpdateFocusCaption(void) {
         if (g_focusUnlockEntries[index].id == screen32()->focus->input) {
 #endif
 #line 70
-            if (n64c_enable_all_unlocks() || Defs_TestBit(&g_profileUnlockFlagBase[screen32()->player], index) == 1) {
+            if (mwui_enable_all_unlocks() || Defs_TestBit(&g_profileUnlockFlagBase[screen32()->player], index) == 1) {
                 text = 0;
                 count = 0;
                 switch (index) {
@@ -304,9 +304,9 @@ void Focus_RefreshUnlockedFocusLabel(void) {
 #endif
 #line 150
 #if __SIZEOF_POINTER__ > 4
-            if (n64c_enable_all_unlocks() || Defs_TestBit(&g_profileUnlockFlagBase[((MenuFrontendRefreshUnlockedFocusLabel *) GUEST_GET(g_profileStatisticsScreen, SlotSelectionMenuBlock *))->player], i) == 1) {
+            if (mwui_enable_all_unlocks() || Defs_TestBit(&g_profileUnlockFlagBase[((MenuFrontendRefreshUnlockedFocusLabel *) GUEST_GET(g_profileStatisticsScreen, SlotSelectionMenuBlock *))->player], i) == 1) {
 #else
-            if (n64c_enable_all_unlocks() || Defs_TestBit(&g_profileUnlockFlagBase[((MenuFrontendRefreshUnlockedFocusLabel *) g_profileStatisticsScreen)->player], i) == 1) {
+            if (mwui_enable_all_unlocks() || Defs_TestBit(&g_profileUnlockFlagBase[((MenuFrontendRefreshUnlockedFocusLabel *) g_profileStatisticsScreen)->player], i) == 1) {
 #endif
 #if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
 #if __SIZEOF_POINTER__ > 4
@@ -350,9 +350,9 @@ void Focus_ShowUnlockedEntries(s32 style) {
 #endif
 #line 169
 #if __SIZEOF_POINTER__ > 4
-        if (n64c_enable_all_unlocks() || Defs_TestBit(&g_profileUnlockFlagBase[GUEST_GET(g_profileStatisticsScreen, SlotSelectionMenuBlock *)->activeSlot], i) == 1) {
+        if (mwui_enable_all_unlocks() || Defs_TestBit(&g_profileUnlockFlagBase[GUEST_GET(g_profileStatisticsScreen, SlotSelectionMenuBlock *)->activeSlot], i) == 1) {
 #else
-        if (n64c_enable_all_unlocks() || Defs_TestBit(&g_profileUnlockFlagBase[g_profileStatisticsScreen->activeSlot], i) == 1) {
+        if (mwui_enable_all_unlocks() || Defs_TestBit(&g_profileUnlockFlagBase[g_profileStatisticsScreen->activeSlot], i) == 1) {
 #endif
             Widget_SetWidgetFlag08(node, 1);
             node->alpha = style;

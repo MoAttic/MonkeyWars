@@ -28,7 +28,7 @@ N64cGuestPtr g_setupScreen;
 N64cGuestPtr g_trialCatalogueScreen;
 static const void *guest_table[16];
 static unsigned guest_table_count;
-void *n64c_guest_pointer(u32 word)
+void *guest_pointer(u32 word)
 {
     if (word < 0x80010000u || (word & 3u)) return NULL;
     const unsigned idx = (word - 0x80010000u) >> 2;

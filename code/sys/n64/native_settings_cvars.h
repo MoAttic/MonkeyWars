@@ -2,7 +2,7 @@
 #ifndef RWE_NATIVE_SETTINGS_CVARS_H
 #define RWE_NATIVE_SETTINGS_CVARS_H
 
-#include "ui/n64c_menu.h"
+#include "ui/menu.h"
 #include "core/n64c_ranges.h"
 #include "qcommon/com_public.h"
 #include <stdint.h>
@@ -82,7 +82,7 @@ static inline bool register_video_output(Com_Cvars *vars) {
            Com_CvarRegister(vars, COM_CVAR_ADAPTER, "auto", COM_CVAR_ARCHIVE) &&
            Com_CvarSetValidator(vars, COM_CVAR_ADAPTER, validate_hardware_name, NULL) &&
            Com_CvarRegister(vars, COM_CVAR_DISPLAY, "0", COM_CVAR_ARCHIVE) &&
-           Com_CvarSetValidator(vars, COM_CVAR_DISPLAY, validate_range, range_context(N64C_TOPOLOGY_MAX - 1));
+           Com_CvarSetValidator(vars, COM_CVAR_DISPLAY, validate_range, range_context(TOPOLOGY_MAX - 1));
 }
 
 /* s_device, s_channels and s_spatial: playback device, speaker layout and spatial processing mode. */
@@ -150,12 +150,12 @@ static inline bool validate_language(void *context, const char *value) {
     return length > 0 && length < 16 && group > 0;
 }
 
-/* The cartridge's own settings (N64cGameSettings): empty while the player has not chosen one, so the game keeps the
- * cartridge's value, else a whole number from 0 to the setting's maximum (n64c_game_setting_max). */
-static const char *const game_setting_names[N64C_GAME_SETTINGS] = {
-    [N64C_GAME_MUSIC_VOLUME] = "s_musicVolume",
+/* The cartridge's own settings (GameSettings): empty while the player has not chosen one, so the game keeps the
+ * cartridge's value, else a whole number from 0 to the setting's maximum (game_setting_max). */
+static const char *const game_setting_names[GAME_SETTINGS] = {
+    [GAME_MUSIC_VOLUME] = "s_musicVolume",
     [N64C_GAME_SOUND_VOLUME] = "s_soundVolume",
-    [N64C_GAME_BLOOD_COLOR] = "g_bloodColor",
+    [GAME_BLOOD_COLOR] = "g_bloodColor",
     [N64C_GAME_TWO_PLAYER_LAYOUT] = "g_twoPlayerLayout"
 };
 
@@ -166,16 +166,16 @@ static inline bool validate_game_setting(void *context, const char *value)
 
 static inline bool register_game_settings(Com_Cvars *vars)
 {
-    for (int i = 0; i < N64C_GAME_SETTINGS; ++i)
+    for (int i = 0; i < GAME_SETTINGS; ++i)
         if (!Com_CvarRegister(vars, game_setting_names[i], "", COM_CVAR_ARCHIVE) ||
             !Com_CvarSetValidator(vars, game_setting_names[i], validate_game_setting,
-                                  range_context(n64c_game_setting_max(i))))
+                                  range_context(game_setting_max(i))))
             return false;
     return true;
 }
 
 /* The cvar text of a game setting: empty when the player has not chosen it. */
-static inline void game_setting_text(const N64cGameSettings *game, int setting, char *text, size_t capacity)
+static inline void game_setting_text(const GameSettings *game, int setting, char *text, size_t capacity)
 {
     if (game->chosen & (1u << setting))
         snprintf(text, capacity, "%d", game->value[setting]);
@@ -184,22 +184,22 @@ static inline void game_setting_text(const N64cGameSettings *game, int setting, 
 }
 
 static const char *const advanced_names[N64C_VIDEO_ADVANCED_FIELDS] = {
-    [N64C_TEXTURE_FILTER] = "r_textureFilter",
+    [TEXTURE_FILTER] = "r_textureFilter",
     [N64C_MSAA] = "r_msaa",
-    [N64C_FOV] = "r_fov",
+    [MWUI_FOV] = "r_fov",
     [N64C_WORLD_SMOOTH] = "r_renderScaleSmooth",
-    [N64C_DYNAMIC_LIGHTING] = "r_dynamicLighting",
+    [DYNAMIC_LIGHTING] = "r_dynamicLighting",
     [N64C_LIGHTING_MODE] = "r_lightingMode",
-    [N64C_SHADOW_QUALITY] = "r_shadowQuality"
+    [SHADOW_QUALITY] = "r_shadowQuality"
 };
 /* The text a field reads when settings.json does not name it. */
 static const char *const advanced_defaults[N64C_VIDEO_ADVANCED_FIELDS] = {
-    [N64C_TEXTURE_FILTER] = "0", [N64C_MSAA] = "0", [N64C_FOV] = "0", [N64C_WORLD_SMOOTH] = "0",
-    [N64C_DYNAMIC_LIGHTING] = "1", [N64C_LIGHTING_MODE] = "1", [N64C_SHADOW_QUALITY] = "0"
+    [TEXTURE_FILTER] = "0", [N64C_MSAA] = "0", [MWUI_FOV] = "0", [N64C_WORLD_SMOOTH] = "0",
+    [DYNAMIC_LIGHTING] = "1", [N64C_LIGHTING_MODE] = "1", [SHADOW_QUALITY] = "0"
 };
 
-static const char *const player_fov_cvars[N64C_PLAYER_SLOTS] = {"r_fov1", "r_fov2", "r_fov3", "r_fov4"};
-static const char *const player_hud_cvars[N64C_PLAYER_SLOTS] = {
+static const char *const player_fov_cvars[MWUI_PLAYER_SLOTS] = {"r_fov1", "r_fov2", "r_fov3", "r_fov4"};
+static const char *const player_hud_cvars[MWUI_PLAYER_SLOTS] = {
     "r_hudCorners1", "r_hudCorners2", "r_hudCorners3", "r_hudCorners4"
 };
 
@@ -207,7 +207,7 @@ static inline bool register_native_settings(Com_Cvars *vars) {
     for (int i = 0; i < N64C_VIDEO_ADVANCED_FIELDS; ++i)
         if (!Com_CvarRegister(vars, advanced_names[i], advanced_defaults[i], COM_CVAR_ARCHIVE))
             return false;
-    for (int p = 0; p < N64C_PLAYER_SLOTS; ++p)
+    for (int p = 0; p < MWUI_PLAYER_SLOTS; ++p)
         if (!Com_CvarRegister(vars, player_fov_cvars[p], "0", COM_CVAR_ARCHIVE) ||
             !Com_CvarRegister(vars, player_hud_cvars[p], "1", COM_CVAR_ARCHIVE) ||
             !Com_CvarSetValidator(vars, player_hud_cvars[p], validate_toggle, NULL))
@@ -235,9 +235,9 @@ static inline bool register_native_settings(Com_Cvars *vars) {
         !Com_CvarRegister(vars, brightness_cvar, "50", COM_CVAR_ARCHIVE) ||
         !Com_CvarSetValidator(vars, brightness_cvar, validate_range, range_context(N64C_RANGE_PERCENT_MAX)) ||
         !Com_CvarRegister(vars, weapon_models_cvar, "0", COM_CVAR_ARCHIVE) ||
-        !Com_CvarSetValidator(vars, weapon_models_cvar, validate_range, range_context(N64C_WEAPON_MODELS_MAX)) ||
+        !Com_CvarSetValidator(vars, weapon_models_cvar, validate_range, range_context(WEAPON_MODELS_MAX)) ||
         !Com_CvarRegister(vars, three_player_layout_cvar, "0", COM_CVAR_ARCHIVE) ||
-        !Com_CvarSetValidator(vars, three_player_layout_cvar, validate_range, range_context(N64C_THREE_PLAYER_MAX)))
+        !Com_CvarSetValidator(vars, three_player_layout_cvar, validate_range, range_context(THREE_PLAYER_MAX)))
         return false;
     const char *const default_on_toggles[] = {
         enhanced_menus_cvar, remastered_look_cvar, menu_cursor_cvar, ui_smooth_cvar

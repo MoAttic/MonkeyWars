@@ -29,7 +29,7 @@ static struct {
 } arena;
 
 #if __SIZEOF_POINTER__ > 4
-void *n64c_guest_pointer(unsigned int word) {
+void *guest_pointer(unsigned int word) {
     if (word == 0) return 0;
     assert(word >= GUEST_BASE && word - GUEST_BASE < sizeof arena);
     return (char *)&arena + (word - GUEST_BASE);
@@ -70,9 +70,9 @@ void List_PrependIntrusive(void *list, void *node) { (void)list; (void)node; }
 s32 Cinema_IsSequenceInWindow(void) { return 0; }
 s32 Cinema_IsSequenceActive(void) { return 0; }
 s32 Cinema_GetPlaybackPauseState(void) { return 0; }
-/* The committed 3 PLAYER LAYOUT (ui/n64c_menu.h): the test sets it before each layout. */
+/* The committed 3 PLAYER LAYOUT (ui/menu.h): the test sets it before each layout. */
 static int three_player_centred = 1;
-int n64c_three_player_centred(void) { return three_player_centred; }
+int mwui_three_player_centred(void) { return three_player_centred; }
 
 static int failures;
 #define EXPECT(cond, ...) do { if (!(cond)) { failures++; printf("FAIL line %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)

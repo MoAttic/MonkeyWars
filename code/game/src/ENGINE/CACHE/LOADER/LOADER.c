@@ -108,7 +108,7 @@ void Cartridge_ReadChunksAndWait(struct CartridgeReadWorker *cartridgeReadWorker
     }
 
 #if __SIZEOF_POINTER__ > 4
-    u32 queue_pin = n64c_guest_pin(queue);
+    u32 queue_pin = guest_pin(queue);
     osCreateMesgQueue(queue, (OSMesg *)&queue_init, 1);
 #else
 #line 65

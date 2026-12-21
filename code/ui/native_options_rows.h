@@ -6,7 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "ui/n64c_textmeasure.h"
+#include "ui/textmeasure.h"
 #include "../game/include/PORT/NATIVE_OPTIONS.H"
 extern s32 Node_MeasureTextPrefix(s32 font, u8 *text, s32 length);
 
@@ -14,15 +14,15 @@ extern s32 Node_MeasureTextPrefix(s32 font, u8 *text, s32 length);
 typedef struct OptNode OptNode;
 #if __SIZEOF_POINTER__ > 4 && !defined(N64C_OPT_HOST_PTRS)
 #define OPT_GUEST_PTRS 1
-extern void *n64c_guest_pointer(u32 word);
-extern u32 n64c_guest_pin(void *host);
+extern void *guest_pointer(u32 word);
+extern u32 guest_pin(void *host);
 typedef u32 OptNodePtr;
 typedef u32 OptTextPtr;
 typedef u32 OptVoidPtr;
-static inline OptNode *opt_node_get(OptNodePtr word) { return (OptNode *)n64c_guest_pointer(word); }
-static inline OptNodePtr opt_node_set(const OptNode *ptr) { return n64c_guest_pin((void *)(uintptr_t)ptr); }
-static inline const u8 *opt_text_get(OptTextPtr word) { return (const u8 *)n64c_guest_pointer(word); }
-static inline OptTextPtr opt_text_set(const void *ptr) { return n64c_guest_pin((void *)(uintptr_t)ptr); }
+static inline OptNode *opt_node_get(OptNodePtr word) { return (OptNode *)guest_pointer(word); }
+static inline OptNodePtr opt_node_set(const OptNode *ptr) { return guest_pin((void *)(uintptr_t)ptr); }
+static inline const u8 *opt_text_get(OptTextPtr word) { return (const u8 *)guest_pointer(word); }
+static inline OptTextPtr opt_text_set(const void *ptr) { return guest_pin((void *)(uintptr_t)ptr); }
 #else
 #define OPT_GUEST_PTRS 0
 typedef OptNode *OptNodePtr;
@@ -55,7 +55,7 @@ typedef struct { OptNode node; OptVoidPtr looks[3]; } OptChoice;
 static inline OptNode *opt_choice_look_get(const OptChoice *choice, int index)
 {
 #if OPT_GUEST_PTRS
-    return (OptNode *)n64c_guest_pointer(choice->looks[index]);
+    return (OptNode *)guest_pointer(choice->looks[index]);
 #else
     return (OptNode *)choice->looks[index];
 #endif
@@ -83,7 +83,7 @@ enum {
     OPT_EXTRA_STRIPES = 16
 };
 static const char options_back_caption[] = "GO BACK";
-/* GO BACK while the settings differ from the saved ones (the Options session of n64c_menu.h). */
+/* GO BACK while the settings differ from the saved ones (the Options session of menu.h). */
 static const char options_back_dirty_caption[] = "GO BACK*";
 
 /* Size panel height (and extend its background gradients + scanline stripes) to fit content with padding.
@@ -315,7 +315,7 @@ static inline void options_set_back_caption(OptText *caption, s16 width)
 }
 
 /* Show GO BACK or GO BACK* without shifting "GO BACK" left when the asterisk toggles.
- * Expanding the centred text box width by (dirty_w - clean_w) leaves n64c_text_left at the exact same pixel. */
+ * Expanding the centred text box width by (dirty_w - clean_w) leaves text_left at the exact same pixel. */
 static inline void options_show_back_caption(OptText *caption, s16 button_w, int dirty)
 {
     const char *text = dirty ? options_back_dirty_caption : options_back_caption;
@@ -445,7 +445,7 @@ static inline void options_set_selector_arrows(OptNode *selector, int visible)
     }
 }
 
-#ifdef N64C_MENU_H
+#ifdef MENU_H
 /* The values of every on and off row, named once for the pages and the configure rows. */
 static const char *const k_toggles[] = {"OFF", "ON", NULL};
 
@@ -457,27 +457,27 @@ typedef struct OptRow {
     const char *caption;
     s32 opens;                 /* ROW_OPEN: the screen it opens */
     const char *const *values; /* ROW_LIST: its values in the setting's own order, ended by NULL */
-    unsigned what;            /* N64C_DO_* for settings rows, N64cPak for ROW_PAK */
-    int (*read)(const N64cOptions *options);
-    void (*write)(N64cOptions *options, int value);
+    unsigned what;            /* N64C_DO_* for settings rows, MwuiPak for ROW_PAK */
+    int (*read)(const MwuiOptions *options);
+    void (*write)(MwuiOptions *options, int value);
     unsigned requires;        /* N64C_VIDEO_* capability required, or 0 */
     int cycle_count;          /* If set, later values are readable without being selectable. */
     /* ROW_LIST: when the setting in force is none of the values, read returns the index just past the last one and this
      * names that setting for the one extra entry the list then shows. It is the setting as it is, never the nearest value. */
-    void (*other_label)(const N64cOptions *options, char *text, size_t capacity);
+    void (*other_label)(const MwuiOptions *options, char *text, size_t capacity);
     void (*activate)(void);   /* ROW_OPEN: optional action before a switch, or the entire action if opens is 0 */
     s32 (*choose_opens)(void); /* ROW_OPEN: dynamic target screen chosen at accept time */
     void (*launch)(void);      /* ROW_OPEN: runs once the closing fade has ended, in place of a switch */
     /* ROW_SLIDER with level_write: a bar of the game's own state, from 0 to level_max, read and written directly and live.
-     * With `what` N64C_DO_GAME_SETTINGS the host also archives the level as the game setting `game` (N64C_GAME_*). */
+     * With `what` DO_GAME_SETTINGS the host also archives the level as the game setting `game` (N64C_GAME_*). */
     int level_max;
     int (*level_read)(void);
     void (*level_write)(int level);
     int game;
     /* ROW_SLIDER of a host setting held in the options request (not the brightness): its level, 0 to level_max, is read
      * from and written into the request, and asked of the host as `what`. */
-    int (*options_read)(const N64cOptions *options);
-    void (*options_write)(N64cOptions *options, int level);
+    int (*options_read)(const MwuiOptions *options);
+    void (*options_write)(MwuiOptions *options, int level);
     /* The text on the bar for a level, in place of its percent. NULL keeps the percent. */
     void (*level_label)(int level, char *text, size_t capacity);
 } OptRow;
@@ -486,7 +486,7 @@ typedef struct OptRow {
 int options_session_unchosen(int setting, int value);
 /* A game setting the player chose on a row: its value in the request, with its chosen bit. Going back to the value of a
  * setting that was not chosen when the session started clears the bit again, so the settings are the saved ones. */
-static inline void options_game_choose(N64cOptions *options, int setting, int value)
+static inline void options_game_choose(MwuiOptions *options, int setting, int value)
 {
     options->game.value[setting] = value;
     if (options_session_unchosen(setting, value)) options->game.chosen &= ~(1u << setting);
@@ -505,14 +505,14 @@ enum { OPT_SOUND_DEVICE = 0, OPT_SOUND_OUTPUT_ROWS = 4 };
 extern const OptRow k_sound_rows[OPT_SOUND_ROWS];
 extern const OptRow k_sound_output_rows[OPT_SOUND_OUTPUT_ROWS];
 /* The capitals a list row shows for a name the machine gave: a number and the name, cut to this many characters. */
-enum { OPT_OUTPUT_LABEL = N64C_TOPOLOGY_NAME + 8, OPT_OUTPUT_SHOWN = 28 };
+enum { OPT_OUTPUT_LABEL = TOPOLOGY_NAME + 8, OPT_OUTPUT_SHOWN = 28 };
 /* The renderer, adapter and monitor lists, filled from the host's topology each time the page opens. */
 void options_output_prepare(void);
 /* The playback device list, filled from the host's topology when Sound Options opens and refreshed live on hotplug. */
 void options_sound_prepare(void);
 int options_sound_refresh(void);
 /* True while the Monitor row is greyed: windowed, one monitor, or a host that cannot move windows. */
-int options_output_monitor_greyed(const N64cOptions *options, const N64cOutputTopology *topology);
+int options_output_monitor_greyed(const MwuiOptions *options, const OutputTopology *topology);
 void options_output_label(char *out, size_t capacity, const char *prefix, const char *name);
 #endif
 

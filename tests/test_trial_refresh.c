@@ -31,7 +31,7 @@ unsigned int n64c_guest_word(const void *host)
     if (a >= stack_low && a < stack_high) return STACK_WORD + (unsigned int)(a - stack_low);
     return 0;
 }
-void *n64c_guest_pointer(unsigned int word)
+void *guest_pointer(unsigned int word)
 {
     if (word >= SCREEN_WORD && word < SCREEN_WORD + sizeof screen_block) return screen_block + (word - SCREEN_WORD);
     if (word >= STACK_WORD) return (void *)(stack_low + (word - STACK_WORD));

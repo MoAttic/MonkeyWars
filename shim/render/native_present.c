@@ -7,14 +7,14 @@
 #include "native_render.h"
 #include "native_ui.h"
 #include "gfx/n64c_lights.h"
-#include "ui/n64c_design.h"
-#include "ui/n64c_menu.h"
-#include "ui/n64c_menu_layout.h"
-#include "ui/n64c_prompt.h"
-#include "ui/n64c_rail_plate.h"
+#include "ui/design.h"
+#include "ui/menu.h"
+#include "ui/menu_layout.h"
+#include "ui/prompt.h"
+#include "ui/rail_plate.h"
 
-extern __attribute__((weak)) int n64c_input_menu_prompt_cap(int glyph, N64cSteelCap *out, N64cPromptNoun *noun);
-#include "ui/n64c_shade.h"
+extern __attribute__((weak)) int input_menu_prompt_cap(int glyph, SteelCap *out, PromptNoun *noun);
+#include "ui/shade.h"
 
 #include <math.h>
 #include <stdatomic.h>
@@ -55,7 +55,7 @@ static bool place_rect(const N64cListPlace *place, bool fill, float target_w, fl
 /* The console art the frame drew, for the Container map: the uncut rects of the left and right rail art and the rows of
  * the healed rock, as fractions of the 320 by 240 page. A rail that slides in is cut at the screen edge, so its rect is
  * taken back to the whole art from its start texel and step. The last of each in the list is the one that stands. */
-static void layout_sources_from_list(N64cMenuLayout *layout, const N64cList *list) {
+static void layout_sources_from_list(MenuLayout *layout, const N64cList *list) {
     float left[4], right[4], rows[2];
     bool have_left = false, have_right = false, have_rows = false;
     const float ref_w = (float)N64C_NATIVE_REF_WIDTH, ref_h = (float)N64C_NATIVE_REF_HEIGHT;
@@ -64,30 +64,30 @@ static void layout_sources_from_list(N64cMenuLayout *layout, const N64cList *lis
         if (it->kind != N64C_LIST_TEXRECT)
             continue;
         const int role = (int)n64c_dl_texrect_role(it->rect.flags);
-        if (role != N64C_MENU_ROLE_RAIL_LEFT && role != N64C_MENU_ROLE_RAIL_RIGHT && role != N64C_MENU_ROLE_ROCK)
+        if (role != MENU_ROLE_RAIL_LEFT && role != MENU_ROLE_RAIL_RIGHT && role != MENU_ROLE_ROCK)
             continue;
         R_Texture texture;
         if (!n64c_native_texture_get(it->rect.texture, &texture))
             continue;
         float rect[4] = {(float)it->rect.left / N64C_PRESENT_QUARTERS, (float)it->rect.top / N64C_PRESENT_QUARTERS,
                          (float)it->rect.right / N64C_PRESENT_QUARTERS, (float)it->rect.bottom / N64C_PRESENT_QUARTERS};
-        if (!n64c_menu_layout_uncut_rect(rect, (float)it->rect.s / N64C_PRESENT_TEXEL_UNITS,
+        if (!menu_layout_uncut_rect(rect, (float)it->rect.s / N64C_PRESENT_TEXEL_UNITS,
                                          (float)it->rect.t / N64C_PRESENT_TEXEL_UNITS,
                                          (float)it->rect.dsdx / N64C_PRESENT_STEP_UNITS,
                                          (float)it->rect.dtdy / N64C_PRESENT_STEP_UNITS, (float)texture.width,
                                          (float)texture.height))
             continue;
         const float page[4] = {rect[0] / ref_w, rect[1] / ref_h, rect[2] / ref_w, rect[3] / ref_h};
-        if (role == N64C_MENU_ROLE_ROCK) {
+        if (role == MENU_ROLE_ROCK) {
             rows[0] = page[1];
             rows[1] = page[3];
             have_rows = true;
         } else {
-            memcpy(role == N64C_MENU_ROLE_RAIL_LEFT ? left : right, page, sizeof page);
-            *(role == N64C_MENU_ROLE_RAIL_LEFT ? &have_left : &have_right) = true;
+            memcpy(role == MENU_ROLE_RAIL_LEFT ? left : right, page, sizeof page);
+            *(role == MENU_ROLE_RAIL_LEFT ? &have_left : &have_right) = true;
         }
     }
-    n64c_menu_layout_set_sources(layout, have_left ? left : NULL, have_right ? right : NULL, have_rows ? rows : NULL);
+    menu_layout_set_sources(layout, have_left ? left : NULL, have_right ? right : NULL, have_rows ? rows : NULL);
 }
 
 typedef struct {
@@ -148,7 +148,7 @@ static void *frame_alloc(FrameDraws *f, size_t bytes) {
  * right, bottom right, bottom left, no depth, in the design space of the draw). Returns a copy in the frame's arena laid
  * out in target pixels, or NULL when the draw is not such a quad draw or nothing of it is left. */
 static R_NativeDraw *place_quad_draw(FrameDraws *frame, const R_NativeDraw *draw, const N64cListPlace *place,
-                                     const N64cMenuLayout *menu_layout, float target_w, float target_h) {
+                                     const MenuLayout *menu_layout, float target_w, float target_h) {
     R_MaterialDef def;
     const bool use_container = menu_layout && menu_layout->active;
     if ((!use_container && !atomic_load(&g_item_place)) || draw->use_guest_matrices || draw->lit || draw->scissor.enabled ||
@@ -178,7 +178,7 @@ static R_NativeDraw *place_quad_draw(FrameDraws *frame, const R_NativeDraw *draw
         rect[3] *= to_ref_y;
         float uv[4] = {v[0].uv[0], v[0].uv[1], v[2].uv[0], v[2].uv[1]};
         const bool ok = use_container
-                            ? n64c_menu_layout_place_2d(menu_layout, N64C_MENU_ROLE_NONE, false,
+                            ? menu_layout_place_2d(menu_layout, MENU_ROLE_NONE, false,
                                                         (float)N64C_NATIVE_REF_WIDTH, (float)N64C_NATIVE_REF_HEIGHT,
                                                         rect, uv)
                             : place_rect(place, false, target_w, target_h, rect, uv);
@@ -281,19 +281,19 @@ static void menu_shade_sync(MenuShadeCache *cache, double glass_h) {
         cache->plate = cache->disc = cache->socket_cap = R_MATERIAL_NONE;
     }
     if (cache->disc == R_MATERIAL_NONE) {
-        uint8_t *buf = malloc((size_t)N64C_RAIL_PLATE_TEX * N64C_RAIL_PLATE_TEX * 4u);
+        uint8_t *buf = malloc((size_t)RAIL_PLATE_TEX * RAIL_PLATE_TEX * 4u);
         if (buf) {
-            n64c_rail_plate_disc_rgba(buf, N64C_RAIL_PLATE_TEX);
-            cache->disc = register_procedural_material(N64C_RAIL_PLATE_TEX, N64C_RAIL_PLATE_TEX, buf, R_BLEND_ALPHA,
+            rail_plate_disc_rgba(buf, RAIL_PLATE_TEX);
+            cache->disc = register_procedural_material(RAIL_PLATE_TEX, RAIL_PLATE_TEX, buf, R_BLEND_ALPHA,
                                                        R_WRAP_CLAMP);
             free(buf);
         }
     }
     if (cache->plate == R_MATERIAL_NONE) {
-        uint8_t *buf = malloc((size_t)N64C_RAIL_PLATE_TEX * N64C_RAIL_PLATE_TEX * 4u);
+        uint8_t *buf = malloc((size_t)RAIL_PLATE_TEX * RAIL_PLATE_TEX * 4u);
         if (buf) {
-            n64c_rail_plate_rgba(buf, N64C_RAIL_PLATE_TEX);
-            cache->plate = register_procedural_material(N64C_RAIL_PLATE_TEX, N64C_RAIL_PLATE_TEX, buf, R_BLEND_NONE,
+            rail_plate_rgba(buf, RAIL_PLATE_TEX);
+            cache->plate = register_procedural_material(RAIL_PLATE_TEX, RAIL_PLATE_TEX, buf, R_BLEND_NONE,
                                                         R_WRAP_CLAMP);
             free(buf);
         }
@@ -302,9 +302,9 @@ static void menu_shade_sync(MenuShadeCache *cache, double glass_h) {
         enum { kBandH = 64 };
         uint8_t *buf = malloc((size_t)kBandH * 4u);
         if (buf) {
-            n64c_menu_layout_band_rgba(buf, kBandH, false);
+            menu_layout_band_rgba(buf, kBandH, false);
             cache->band_title = register_procedural_material(1, kBandH, buf, R_BLEND_ALPHA, R_WRAP_CLAMP);
-            n64c_menu_layout_band_rgba(buf, kBandH, true);
+            menu_layout_band_rgba(buf, kBandH, true);
             cache->band_footer = register_procedural_material(1, kBandH, buf, R_BLEND_ALPHA, R_WRAP_CLAMP);
             free(buf);
         }
@@ -313,7 +313,7 @@ static void menu_shade_sync(MenuShadeCache *cache, double glass_h) {
         enum { kBg = 128 };
         uint8_t *buf = malloc((size_t)kBg * kBg * 4u);
         if (buf) {
-            n64c_menu_layout_backdrop_rgba(buf, kBg, kBg);
+            menu_layout_backdrop_rgba(buf, kBg, kBg);
             cache->backdrop = register_procedural_material(kBg, kBg, buf, R_BLEND_NONE, R_WRAP_CLAMP);
             free(buf);
         }
@@ -322,7 +322,7 @@ static void menu_shade_sync(MenuShadeCache *cache, double glass_h) {
         enum { kSh = 64 };
         uint8_t *buf = malloc((size_t)kSh * kSh * 4u);
         if (buf) {
-            n64c_menu_layout_sheen_rgba(buf, kSh, kSh, 0.5);
+            menu_layout_sheen_rgba(buf, kSh, kSh, 0.5);
             cache->sheen = register_procedural_material(kSh, kSh, buf, R_BLEND_ADDITIVE, R_WRAP_CLAMP);
             free(buf);
         }
@@ -331,7 +331,7 @@ static void menu_shade_sync(MenuShadeCache *cache, double glass_h) {
         enum { kMed = 64 };
         uint8_t *buf = malloc((size_t)kMed * kMed * 4u);
         if (buf) {
-            n64c_menu_layout_medallion_rgba(buf, kMed);
+            menu_layout_medallion_rgba(buf, kMed);
             cache->medallion = register_procedural_material(kMed, kMed, buf, R_BLEND_ADDITIVE, R_WRAP_CLAMP);
             free(buf);
         }
@@ -342,14 +342,14 @@ static void menu_shade_sync(MenuShadeCache *cache, double glass_h) {
         const int tex_h = bucket_h < 64 ? 64 : (bucket_h > 1024 ? 1024 : bucket_h);
         uint8_t *mul_buf = malloc((size_t)tex_h * 4u);
         if (mul_buf) {
-            n64c_menu_layout_scan_mul_rgba(mul_buf, tex_h, (double)bucket_h);
+            menu_layout_scan_mul_rgba(mul_buf, tex_h, (double)bucket_h);
             cache->scan_mul = register_procedural_material(1, (uint32_t)tex_h, mul_buf, R_BLEND_MULTIPLY, R_WRAP_CLAMP);
             free(mul_buf);
         }
         enum { kAmberW = 32 };
         uint8_t *add_buf = malloc((size_t)kAmberW * (size_t)tex_h * 4u);
         if (add_buf) {
-            n64c_menu_layout_amber_add_rgba(add_buf, kAmberW, tex_h, (double)bucket_h);
+            menu_layout_amber_add_rgba(add_buf, kAmberW, tex_h, (double)bucket_h);
             cache->amber_add =
                 register_procedural_material(kAmberW, (uint32_t)tex_h, add_buf, R_BLEND_ADDITIVE, R_WRAP_CLAMP);
             free(add_buf);
@@ -674,12 +674,12 @@ static bool emit_obsidian_backdrop(N64cNativePresent *present, FrameDraws *frame
     return add_draw(frame, bg);
 }
 
-static bool emit_glass_fx(N64cNativePresent *present, FrameDraws *frame, const N64cMenuLayout *layout, bool *emitted) {
+static bool emit_glass_fx(N64cNativePresent *present, FrameDraws *frame, const MenuLayout *layout, bool *emitted) {
     if (*emitted)
         return true;
     *emitted = true;
     /* The nine rect page has no glass of its own: its stone is the page, with no scanline glass over it. */
-    if (layout->screen_kind == N64C_SCREEN_CONTAINER_NINE_PAGE)
+    if (layout->screen_kind == SCREEN_CONTAINER_NINE_PAGE)
         return true;
     const float *g = layout->glass_fill;
     const float tw = layout->target_w, th = layout->target_h;
@@ -713,13 +713,13 @@ static bool emit_glass_fx(N64cNativePresent *present, FrameDraws *frame, const N
     return true;
 }
 
-static bool emit_rail_fx(N64cNativePresent *present, FrameDraws *frame, const N64cMenuLayout *layout) {
-    if (layout->screen_kind != N64C_SCREEN_CONTAINER_SPLIT_RAIL &&
-        layout->screen_kind != N64C_SCREEN_CONTAINER_THREE_COLUMN)
+static bool emit_rail_fx(N64cNativePresent *present, FrameDraws *frame, const MenuLayout *layout) {
+    if (layout->screen_kind != SCREEN_CONTAINER_SPLIT_RAIL &&
+        layout->screen_kind != SCREEN_CONTAINER_THREE_COLUMN)
         return true;
     const float tw = layout->target_w, th = layout->target_h;
     const double t_sec = wall_seconds();
-    const float pulse = (float)n64c_shade_pulse(t_sec);
+    const float pulse = (float)shade_pulse(t_sec);
     if (layout->container.portrait) {
         const float *bar = layout->medallion_bar;
         if (bar[2] > bar[0] && bar[3] > bar[1]) {
@@ -758,7 +758,7 @@ static bool emit_rail_fx(N64cNativePresent *present, FrameDraws *frame, const N6
             }
             if (present->shade.medallion != R_MATERIAL_NONE) {
                 const float r = (bar[3] - bar[1]) * 0.42f;
-                const float cx = drew_rom_bar ? (bar[0] + (bar[2] - bar[0]) * N64C_DESIGN_BAR_SOCKET_X)
+                const float cx = drew_rom_bar ? (bar[0] + (bar[2] - bar[0]) * DESIGN_BAR_SOCKET_X)
                                               : (bar[0] + bar[2]) * 0.5f;
                 const float cy = (bar[1] + bar[3]) * 0.5f;
                 const float glow[4] = {pulse * 0.50f, pulse * 0.50f, pulse * 0.50f, 1.0f};
@@ -775,7 +775,7 @@ static bool emit_rail_fx(N64cNativePresent *present, FrameDraws *frame, const N6
     const float sheen_color[4] = {0.32f, 0.34f, 0.38f, 1.0f};
     if (present->shade.sheen != R_MATERIAL_NONE) {
         const float *rails[2] = {layout->left_rail,
-                                 layout->screen_kind == N64C_SCREEN_CONTAINER_THREE_COLUMN ? layout->right_rail : NULL};
+                                 layout->screen_kind == SCREEN_CONTAINER_THREE_COLUMN ? layout->right_rail : NULL};
         for (int i = 0; i < 2; ++i) {
             const float *r = rails[i];
             if (!r || !(r[2] > r[0] && r[3] > r[1]))
@@ -787,7 +787,7 @@ static bool emit_rail_fx(N64cNativePresent *present, FrameDraws *frame, const N6
         }
     }
     if (present->shade.medallion != R_MATERIAL_NONE) {
-        const N64cContainerMedallion meds[2] = {layout->container.medallion, layout->container.right_medallion};
+        const ContainerMedallion meds[2] = {layout->container.medallion, layout->container.right_medallion};
         const float glow[4] = {pulse * 0.42f, pulse * 0.42f, pulse * 0.42f, 1.0f};
         for (int i = 0; i < 2; ++i) {
             if (!(meds[i].r > 0.0))
@@ -804,7 +804,7 @@ static bool emit_rail_fx(N64cNativePresent *present, FrameDraws *frame, const N6
     return true;
 }
 
-static bool preview_apply_container_box(R_NativeDraw *draw, const N64cMenuLayout *layout) {
+static bool preview_apply_container_box(R_NativeDraw *draw, const MenuLayout *layout) {
     if (!draw || !layout || !layout->active || !(draw->ref_width > 0.0f) || !(draw->ref_height > 0.0f))
         return false;
     float clip[4];
@@ -822,15 +822,15 @@ static bool preview_apply_container_box(R_NativeDraw *draw, const N64cMenuLayout
         return false;
     }
     float fb[4];
-    if (!n64c_menu_layout_preview_frame_box(layout, draw->ref_width, draw->ref_height, clip, fb))
+    if (!menu_layout_preview_frame_box(layout, draw->ref_width, draw->ref_height, clip, fb))
         return false;
     draw->has_frame_box = true;
     memcpy(draw->frame_box, fb, sizeof fb);
     /* The Trial Catalog's bust is held strictly inside its bay's inner bezel: the scissor takes the bezel's rect in. */
-    if (n64c_menu_presentation().owner == N64C_RAIL_OWNER_TRIAL_CATALOG && !layout->container.portrait &&
+    if (menu_presentation().owner == RAIL_OWNER_TRIAL_CATALOG && !layout->container.portrait &&
         (clip[0] + clip[2] * 0.5f) / draw->ref_width < layout->src_left[2]) {
         draw->has_scissor_limit = true;
-        n64c_rail_plate_bust_limit(layout->left_rail, draw->scissor_limit);
+        rail_plate_bust_limit(layout->left_rail, draw->scissor_limit);
     }
     return true;
 }
@@ -850,9 +850,9 @@ static void move_last_to(FrameDraws *f, size_t at, size_t count) {
 /* The Controller Pak page's centre well: one dark scanline panel over the whole inner rect of the silver frame, laid down
  * just after the page's rock and so under the strips, the frame and the words. The cartridge's own strips leave two seams
  * of bare stone there. */
-static bool emit_pak_well(N64cNativePresent *present, FrameDraws *frame, const N64cMenuLayout *layout, size_t at) {
+static bool emit_pak_well(N64cNativePresent *present, FrameDraws *frame, const MenuLayout *layout, size_t at) {
     float well[4];
-    if (!n64c_menu_layout_pak_well(layout, well) || !(well[2] > well[0]) || !(well[3] > well[1]))
+    if (!menu_layout_pak_well(layout, well) || !(well[2] > well[0]) || !(well[3] > well[1]))
         return true;
     const size_t before = frame->count;
     static const float wood[4] = {0.22f, 0.175f, 0.10f, 1.0f};
@@ -872,26 +872,26 @@ static bool emit_pak_well(N64cNativePresent *present, FrameDraws *frame, const N
     return true;
 }
 
-/* The metal plate over what the cartridge baked into the left rail art (n64c_rail_plate.h) and the prompt cap of the active
+/* The metal plate over what the cartridge baked into the left rail art (rail_plate.h) and the prompt cap of the active
  * input device in the socket. A patch is taken out to whole pixels so no edge of the baked art shows past it. */
-static bool emit_rail_plates(N64cNativePresent *present, FrameDraws *frame, const N64cMenuLayout *layout) {
-    N64cRailPatch patches[N64C_RAIL_PLATE_PATCH_MAX];
+static bool emit_rail_plates(N64cNativePresent *present, FrameDraws *frame, const MenuLayout *layout) {
+    RailPatch patches[RAIL_PLATE_PATCH_MAX];
     static const float white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
-    if ((layout->screen_kind != N64C_SCREEN_CONTAINER_SPLIT_RAIL &&
-         layout->screen_kind != N64C_SCREEN_CONTAINER_THREE_COLUMN) ||
+    if ((layout->screen_kind != SCREEN_CONTAINER_SPLIT_RAIL &&
+         layout->screen_kind != SCREEN_CONTAINER_THREE_COLUMN) ||
         layout->container.portrait || present->shade.plate == R_MATERIAL_NONE || present->shade.disc == R_MATERIAL_NONE)
         return true;
-    const int count = n64c_rail_plate_patches(n64c_menu_presentation().owner, patches, N64C_RAIL_PLATE_PATCH_MAX);
+    const int count = rail_plate_patches(menu_presentation().owner, patches, RAIL_PLATE_PATCH_MAX);
     for (int i = 0; i < count; ++i) {
-        N64cRailPlateQuad tiles[N64C_RAIL_PLATE_TILE_MAX];
-        const float *rail = patches[i].rail == N64C_RAIL_RIGHT ? layout->right_rail : layout->left_rail;
+        RailPlateQuad tiles[RAIL_PLATE_TILE_MAX];
+        const float *rail = patches[i].rail == MWUI_RAIL_RIGHT ? layout->right_rail : layout->left_rail;
         float whole[4];
         if (!(rail[2] > rail[0]) || !(rail[3] > rail[1]))
             continue;
-        if (patches[i].kind == N64C_RAIL_PATCH_SOCKET) {
+        if (patches[i].kind == RAIL_PATCH_SOCKET) {
             /* The socket is a chrome disc over the baked ring and its yellow face, the cap goes on it below. */
             float px[4];
-            n64c_rail_plate_to_pixels(rail, patches[i].rect, px);
+            rail_plate_to_pixels(rail, patches[i].rect, px);
             R_NativeDraw *disc = make_rect_quad(frame, present->shade.disc, px[0], px[1], px[2], px[3], 0.0f, 0.0f, 1.0f,
                                                 1.0f, white, layout->target_w, layout->target_h);
             if (disc && !add_draw(frame, disc))
@@ -899,13 +899,13 @@ static bool emit_rail_plates(N64cNativePresent *present, FrameDraws *frame, cons
             continue;
         }
         uint32_t fill_rgb;
-        if (n64c_rail_plate_fill_rgb(patches[i].kind, &fill_rgb)) {
+        if (rail_plate_fill_rgb(patches[i].kind, &fill_rgb)) {
             /* The empty space under the weapon slots is the dark recessed bay, one flat fill. */
             float px[4];
             const float color[4] = {(float)(fill_rgb >> 16 & 0xffu) / 255.0f, (float)(fill_rgb >> 8 & 0xffu) / 255.0f,
                                     (float)(fill_rgb & 0xffu) / 255.0f, 1.0f};
             const R_MaterialHandle flat = ensure_flat_material(present);
-            n64c_rail_plate_to_pixels(rail, patches[i].rect, px);
+            rail_plate_to_pixels(rail, patches[i].rect, px);
             px[0] = floorf(px[0]);
             px[1] = floorf(px[1]);
             px[2] = ceilf(px[2]);
@@ -916,19 +916,19 @@ static bool emit_rail_plates(N64cNativePresent *present, FrameDraws *frame, cons
                 return false;
             continue;
         }
-        n64c_rail_plate_to_pixels(rail, patches[i].rect, whole);
+        rail_plate_to_pixels(rail, patches[i].rect, whole);
         whole[0] = floorf(whole[0]);
         whole[1] = floorf(whole[1]);
         whole[2] = ceilf(whole[2]);
         whole[3] = ceilf(whole[3]);
         /* The tiles are cut in art units, so the whole pixel rect is taken back to art units for them. */
-        const float w = (rail[2] - rail[0]) / (float)N64C_RAIL_ART_W, h = (rail[3] - rail[1]) / (float)N64C_RAIL_ART_H;
+        const float w = (rail[2] - rail[0]) / (float)RAIL_ART_W, h = (rail[3] - rail[1]) / (float)RAIL_ART_H;
         const float cover[4] = {(whole[0] - rail[0]) / w, (whole[1] - rail[1]) / h, (whole[2] - rail[0]) / w,
                                 (whole[3] - rail[1]) / h};
-        const int n = n64c_rail_plate_tiles(cover, tiles, N64C_RAIL_PLATE_TILE_MAX);
+        const int n = rail_plate_tiles(cover, tiles, RAIL_PLATE_TILE_MAX);
         for (int t = 0; t < n; ++t) {
             float px[4];
-            n64c_rail_plate_to_pixels(rail, tiles[t].rect, px);
+            rail_plate_to_pixels(rail, tiles[t].rect, px);
             R_NativeDraw *quad = make_rect_quad(frame, present->shade.plate, px[0], px[1], px[2], px[3],
                                                 tiles[t].uv[0], tiles[t].uv[1], tiles[t].uv[2], tiles[t].uv[3], white,
                                                 layout->target_w, layout->target_h);
@@ -936,43 +936,43 @@ static bool emit_rail_plates(N64cNativePresent *present, FrameDraws *frame, cons
                 return false;
         }
     }
-    if (count > 0 && patches[0].kind == N64C_RAIL_PATCH_SOCKET) {
-        N64cSteelCap cap;
+    if (count > 0 && patches[0].kind == RAIL_PATCH_SOCKET) {
+        SteelCap cap;
         char key[48];
         int cap_w, cap_h;
         /* The input layer is linked into the game and not into every renderer test: weak, so the presenter pulls none of it
          * in, and a binary without it shows the cap of the menu's device family. */
-        if (n64c_input_menu_prompt_cap)
-            n64c_input_menu_prompt_cap(N64C_RAIL_SOCKET_GLYPH, &cap, NULL);
+        if (input_menu_prompt_cap)
+            input_menu_prompt_cap(RAIL_SOCKET_GLYPH, &cap, NULL);
         else
-            n64c_rail_plate_socket_cap(n64c_input_menu_family(), &cap);
+            rail_plate_socket_cap(input_menu_family(), &cap);
         snprintf(key, sizeof key, "%s|%s", cap.icon, cap.code);
         if (present->shade.socket_cap == R_MATERIAL_NONE || strcmp(present->shade.socket_key, key) != 0) {
             enum { kScale = 4 };
             int cw, ch;
-            n64c_steel_cap_size(&cap, &cw, &ch);
-            if (cw > N64C_STEEL_CAP_MAX_W)
-                cw = N64C_STEEL_CAP_MAX_W;
+            steel_cap_size(&cap, &cw, &ch);
+            if (cw > STEEL_CAP_MAX_W)
+                cw = STEEL_CAP_MAX_W;
             uint8_t *buf = calloc((size_t)cw * kScale * (size_t)ch * kScale, 4u);
             present->shade.socket_cap = R_MATERIAL_NONE;
             if (buf) {
-                n64c_steel_cap_render(&cap, buf, cw * kScale, kScale);
+                steel_cap_render(&cap, buf, cw * kScale, kScale);
                 present->shade.socket_cap = register_procedural_material((uint32_t)(cw * kScale), (uint32_t)(ch * kScale),
                                                                          buf, R_BLEND_ALPHA, R_WRAP_CLAMP);
                 free(buf);
             }
             snprintf(present->shade.socket_key, sizeof present->shade.socket_key, "%s", key);
         }
-        n64c_steel_cap_size(&cap, &cap_w, &cap_h);
+        steel_cap_size(&cap, &cap_w, &cap_h);
         for (int i = 0; i < count && present->shade.socket_cap != R_MATERIAL_NONE; ++i) {
-            if (patches[i].kind != N64C_RAIL_PATCH_SOCKET)
+            if (patches[i].kind != RAIL_PATCH_SOCKET)
                 continue;
-            const float *rail = patches[i].rail == N64C_RAIL_RIGHT ? layout->right_rail : layout->left_rail;
+            const float *rail = patches[i].rail == MWUI_RAIL_RIGHT ? layout->right_rail : layout->left_rail;
             float art[4], px[4];
             if (!(rail[2] > rail[0]) || !(rail[3] > rail[1]))
                 continue;
-            n64c_rail_plate_cap_rect(patches[i].rail, cap_w, cap_h, art);
-            n64c_rail_plate_to_pixels(rail, art, px);
+            rail_plate_cap_rect(patches[i].rail, cap_w, cap_h, art);
+            rail_plate_to_pixels(rail, art, px);
             R_NativeDraw *quad = make_rect_quad(frame, present->shade.socket_cap, px[0], px[1], px[2], px[3], 0.0f, 0.0f,
                                                 1.0f, 1.0f, white, layout->target_w, layout->target_h);
             if (quad && !add_draw(frame, quad))
@@ -993,10 +993,10 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
     /* The registry may have been cleared since the last frame, so the fill material is looked up again (it is shared by
      * content, so this costs one lookup). */
     present->flat = R_MATERIAL_NONE;
-    N64cMenuLayout menu_layout;
-    const bool use_container = n64c_menu_layout_solve(&menu_layout, n64c_menu_container_kind(),
+    MenuLayout menu_layout;
+    const bool use_container = menu_layout_solve(&menu_layout, menu_container_kind(),
                                                       (float)target_width, (float)target_height);
-    if (use_container && menu_layout.screen_kind != N64C_SCREEN_CONTAINER_NINE_PAGE)
+    if (use_container && menu_layout.screen_kind != SCREEN_CONTAINER_NINE_PAGE)
         layout_sources_from_list(&menu_layout, list_in);
     if (use_container)
         menu_shade_sync(&present->shade, (double)(menu_layout.glass[3] - menu_layout.glass[1]));
@@ -1107,7 +1107,7 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
             quad.color[3] = (float)item->a / 255.0f;
             float rect[4] = {quad.x, quad.y, quad.x + quad.width, quad.y + quad.height};
             const bool placed = use_container
-                                    ? n64c_menu_layout_place_2d(&menu_layout, N64C_MENU_ROLE_NONE, false,
+                                    ? menu_layout_place_2d(&menu_layout, MENU_ROLE_NONE, false,
                                                                 n64c_place_fill_ref_width(&item->place),
                                                                 n64c_place_fill_ref_height(&item->place), rect, NULL)
                                     : place_rect(&item->place, true, (float)target_width, (float)target_height, rect, NULL);
@@ -1163,9 +1163,9 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
             float rect[4] = {quad.x, quad.y, quad.x + quad.width, quad.y + quad.height};
             float uv[4] = {quad.src_x, quad.src_y, quad.src_x + quad.src_width, quad.src_y + quad.src_height};
             const int role = (int)n64c_dl_texrect_role(item->rect.flags);
-            const bool is_rock = use_container && (role == N64C_MENU_ROLE_ROCK || item->place.backdrop);
+            const bool is_rock = use_container && (role == MENU_ROLE_ROCK || item->place.backdrop);
             const bool placed = use_container
-                                    ? n64c_menu_layout_place_2d(&menu_layout, role, is_rock,
+                                    ? menu_layout_place_2d(&menu_layout, role, is_rock,
                                                                 (float)N64C_NATIVE_REF_WIDTH,
                                                                 (float)N64C_NATIVE_REF_HEIGHT, rect, uv)
                                     : place_rect(&item->place, false, (float)target_width, (float)target_height, rect, uv);
@@ -1180,8 +1180,8 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
                 if (backdrop_end == 0)
                     backdrop_end = frame.count;
             }
-            if (is_rock && menu_layout.screen_kind != N64C_SCREEN_CONTAINER_NINE_PAGE) {
-                /* Rev 4 amber CRT glass base tint (n64c_shade_amber_glass): exact rock * (0.52, 0.40, 0.22). */
+            if (is_rock && menu_layout.screen_kind != SCREEN_CONTAINER_NINE_PAGE) {
+                /* Rev 4 amber CRT glass base tint (shade_amber_glass): exact rock * (0.52, 0.40, 0.22). */
                 quad.color[0] *= 0.52f;
                 quad.color[1] *= 0.40f;
                 quad.color[2] *= 0.22f;
@@ -1215,8 +1215,8 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
             }
         }
     }
-    if (ok && use_container && menu_layout.screen_kind == N64C_SCREEN_CONTAINER_NINE_PAGE &&
-        n64c_menu_presentation().owner == N64C_PAK_PAGE_OWNER)
+    if (ok && use_container && menu_layout.screen_kind == SCREEN_CONTAINER_NINE_PAGE &&
+        menu_presentation().owner == PAK_PAGE_OWNER)
         ok = emit_pak_well(present, &frame, &menu_layout, backdrop_end);
     if (ok && use_container)
         ok = emit_rail_plates(present, &frame, &menu_layout);

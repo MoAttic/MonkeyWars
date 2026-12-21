@@ -72,7 +72,7 @@ unsigned int n64c_guest_word(const void *host)
 }
 static unsigned int touched[32];
 static unsigned touched_count;
-void *n64c_guest_pointer(unsigned int word)
+void *guest_pointer(unsigned int word)
 {
     if (touched_count < 32) touched[touched_count++] = word;
     if (word == 0xCA010001u) return handle_target;

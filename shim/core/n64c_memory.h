@@ -52,9 +52,9 @@ size_t n64c_memory_region(const void *host,N64cRegion *region);
  * bits wide the word is the pointer. On a 64-bit host they are the checked conversions: a word outside RDRAM gives NULL,
  * and a host object outside RDRAM gives the null word 0. */
 #if __SIZEOF_POINTER__ == 4
-static inline void *n64c_guest_pointer(u32 word) { return (void *)(uintptr_t)word; }
+static inline void *guest_pointer(u32 word) { return (void *)(uintptr_t)word; }
 static inline u32 n64c_guest_word(const void *host) { return (u32)(uintptr_t)host; }
-static inline u32 n64c_guest_pin(void *host) { return (u32)(uintptr_t)host; }
+static inline u32 guest_pin(void *host) { return (u32)(uintptr_t)host; }
 static inline void n64c_guest_unpin(u32 token) { (void)token; }
 static inline void n64c_host_record(const void *record) { (void)record; }
 static inline void n64c_host_record_release(const void *record) { (void)record; }
@@ -70,9 +70,9 @@ int n64c_record_is_host(const void *record);
 /* 1 when host lies in guest memory: RDRAM, the guest virtual window, a guest thread stack (the native host) or KSEG1. A
  * pinned object and a function are not in guest memory. */
 int n64c_guest_memory_contains(const void *host);
-void *n64c_guest_pointer(u32 word);
+void *guest_pointer(u32 word);
 u32 n64c_guest_word(const void *host);
-u32 n64c_guest_pin(void *host);
+u32 guest_pin(void *host);
 void n64c_guest_unpin(u32 token);
 #endif
 /* ---- The typed callback map ----

@@ -392,7 +392,7 @@ s32 Player_RefreshControlLookSpring(void) {
     void *b = g_playerSettingsScreen->b;
     void *e = g_playerSettingsScreen->e;
 #endif
-    s32 native_modern = n64c_control_scheme() >= 0;
+    s32 native_modern = mwui_control_scheme() >= 0;
     s32 pc = native_modern || SmpButton_GetListSelection(a) == 2;
     if (native_modern && SmpButton_GetListSelection(a) != 2) {
         SmpButton_SelectListEntry(a, 2);
@@ -512,7 +512,7 @@ void Player_StorePlayerSettingsEntry(s32 entryIndex) {
 #endif
 #line 144
     } while (0);
-    if (n64c_control_scheme() >= 0) {
+    if (mwui_control_scheme() >= 0) {
         g_profileSlotSettingsByte7B[entryIndex * 400] = PC_CONTROL_SCHEME;
         g_profileSlotSettingsByte7D[entryIndex * 400] = 0;
         g_profileSlotSettingsByte82[entryIndex * 400] = 0;

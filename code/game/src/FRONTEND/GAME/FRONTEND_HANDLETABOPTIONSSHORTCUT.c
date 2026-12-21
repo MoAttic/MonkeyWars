@@ -11,7 +11,7 @@ extern Shared_MenuReply g_selectionMessageReply;
 extern s32 g_frontendActiveVideoModeIndex;
 extern s32 g_selectionMessageStage;
 extern u32 Defs_GetMemorySize(void);
-extern int n64c_match_video_mode(int resolution, int human_players, int expansion_pak);
+extern int match_video_mode(int resolution, int human_players, int expansion_pak);
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/SCREEN.H"
 #include "include_asm.h"
@@ -405,7 +405,7 @@ s32 Frontend_ConsumeTabOptionsEvent(void) {
                 humans++;
             }
         }
-        mode = n64c_match_video_mode(g_gameSettings.resolution, humans, Defs_GetMemorySize() != 0x400000);
+        mode = match_video_mode(g_gameSettings.resolution, humans, Defs_GetMemorySize() != 0x400000);
         g_selectionMessageStage = 0;
         Frontend_ApplyScreenModeValue(mode);
         g_frontendActiveVideoModeIndex = mode;

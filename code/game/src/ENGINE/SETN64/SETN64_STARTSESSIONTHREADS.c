@@ -5,8 +5,8 @@
 s32 SetN64_StartBootstrapThread(void);
 #include "COMMON/GAME_SESSION.H"
 void SetN64_StartSessionThreads(void) {
-    extern void n64c_menu_sequence_begin(void); extern void n64c_menu_sequence_end(void);
-    n64c_menu_sequence_begin();
+    extern void menu_sequence_begin(void); extern void menu_sequence_end(void);
+    menu_sequence_begin();
 #line 8
     SetN64_StartBootstrapThread();
 }

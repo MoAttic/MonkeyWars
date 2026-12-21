@@ -400,7 +400,7 @@ int n64c_sched_on_guest(void) { return 0; }
 void n64c_sched_halt(void) { abort(); }
 void n64c_sched_run_on_host(void (*fn)(void *), void *arg) { if (fn) fn(arg); }
 #if __SIZEOF_POINTER__ > 4
-void *n64c_guest_pointer(unsigned int word) { return (void *)(uintptr_t)word; }
+void *guest_pointer(unsigned int word) { return (void *)(uintptr_t)word; }
 unsigned int n64c_guest_word(const void *host) { (void)host; return 0; }
 #if __SIZEOF_POINTER__ != 4
 int n64c_record_is_host(const void *record) { (void)record; return 1; } /* every task here is a host layout OSTask the test built */
@@ -436,12 +436,12 @@ int n64c_frame(void)
     }
     if (scenario==15 && retraces==1) { /* the player opens the options screen inside a game menu */
         OSContPad pad={0};
-        n64c_menu_context(N64C_MENU_PAUSE,0);
-        n64c_menu_filter(&pad,0);n64c_menu_filter(&pad,1);
+        menu_context(MENU_PAUSE,0);
+        menu_filter(&pad,0);menu_filter(&pad,1);
     }
     if (scenario==18) {
         const u32 physical=ownership_vi[retraces-1];
-        if (retraces==5) n64c_menu_sequence_begin();
+        if (retraces==5) menu_sequence_begin();
         presenter(physical ? (void *)(uintptr_t)(0xa0000000u|physical) : NULL,NULL);
         return 1;
     }
@@ -456,7 +456,7 @@ int n64c_frame_held(void)
 {
     held_frames++;
     OSContPad pad={0};
-    n64c_menu_filter(&pad,0);n64c_menu_filter(&pad,1);
+    menu_filter(&pad,0);menu_filter(&pad,1);
     presenter((void *)(uintptr_t)0xa0000300,NULL);
     return 1;
 }
@@ -464,38 +464,38 @@ static void start(int mode)
 {
     scenario=mode;retraces=0;presents=0;shown=0;render_progress=0;polls=0;
     CHECK(n64c_boot_frame_start(2,2,sizeof ram,window_mode ? 4 : 0,window_mode ? 3 : 0));
-    n64c_menu_sequence_end();
+    menu_sequence_end();
 }
 /* Observed state handed to the settings host at startup. */
-static struct { unsigned loads,requests,observes;N64cOptions observed; } host;
-static bool host_load(void *c,N64cOptions *o)
+static struct { unsigned loads,requests,observes;MwuiOptions observed; } host;
+static bool host_load(void *c,MwuiOptions *o)
 {
     (void)c;
     host.loads++;
-    o->display.fullscreen=N64C_WIN_FULLSCREEN;
+    o->display.fullscreen=WIN_FULLSCREEN;
     o->display.width=1920;
     o->display.height=1080;
     return true;
 }
-static bool host_request(void *c,const N64cOptions *r,N64cOptions *e,char *error,size_t capacity)
+static bool host_request(void *c,const MwuiOptions *r,MwuiOptions *e,char *error,size_t capacity)
 {
     (void)c;(void)r;(void)e;(void)error;(void)capacity;
     host.requests++;
     return true;
 }
-static void host_observe(void *c,const N64cOptions *o) { (void)c;host.observes++;host.observed=*o; }
+static void host_observe(void *c,const MwuiOptions *o) { (void)c;host.observes++;host.observed=*o; }
 /* The options screen applies from inside n64c_frame(), with the picture group open. */
 static int inside_unlocked_at_apply=-1,inside_ok;
 static void apply_inside_group(void)
 {
     char error[256];
-    N64cPresentationSettings want={.unlock=0,.cap_policy=N64C_CAP_MAX},got;
+    PresentationSettings want={.unlock=0,.cap_policy=N64C_CAP_MAX},got;
     inside_ok=n64c_presentation_apply(&want,&got,error,sizeof error) && got.unlock==0 && got.cap_hz==0;
     inside_unlocked_at_apply=(int)unlocked; /* still the old state: the group is open */
 }
 static void advanced_video_test(void)
 {
-    N64cAdvancedVideoSettings video={{N64C_FILTER_BILINEAR,8,100}};
+    AdvancedVideoSettings video={{N64C_FILTER_BILINEAR,8,100}};
     char error[96];
     start(0);
     CHECK(!n64c_advanced_video_validate(&video,error,sizeof error) && strstr(error,"8X MSAA unavailable"));
@@ -521,18 +521,18 @@ static void advanced_video_test(void)
 static void presentation_tests(void)
 {
     char error[256];
-    N64cPresentationSettings want={0},got;
+    PresentationSettings want={0},got;
     int policy;u32 hz;
     /* the cap text: auto/1/empty, max, a rate 2..100000 */
-    CHECK(n64c_cap_parse(NULL,&policy,&hz) && policy==N64C_CAP_AUTO && hz==0);
-    CHECK(n64c_cap_parse("auto",&policy,&hz) && policy==N64C_CAP_AUTO && n64c_cap_parse("1",&policy,&hz) && policy==N64C_CAP_AUTO);
+    CHECK(n64c_cap_parse(NULL,&policy,&hz) && policy==CAP_AUTO && hz==0);
+    CHECK(n64c_cap_parse("auto",&policy,&hz) && policy==CAP_AUTO && n64c_cap_parse("1",&policy,&hz) && policy==CAP_AUTO);
     CHECK(n64c_cap_parse("max",&policy,&hz) && policy==N64C_CAP_MAX && hz==0);
-    CHECK(n64c_cap_parse("2",&policy,&hz) && policy==N64C_CAP_FIXED && hz==2);
-    CHECK(n64c_cap_parse("100000",&policy,&hz) && policy==N64C_CAP_FIXED && hz==100000);
+    CHECK(n64c_cap_parse("2",&policy,&hz) && policy==CAP_FIXED && hz==2);
+    CHECK(n64c_cap_parse("100000",&policy,&hz) && policy==CAP_FIXED && hz==100000);
     CHECK(!n64c_cap_parse("0",&policy,&hz) && !n64c_cap_parse("100001",&policy,&hz) && !n64c_cap_parse("fast",&policy,&hz) && !n64c_cap_parse("90x",&policy,&hz));
     /* caps: unlock is always there, vsync only when the window's swap can wait, and the display's rate rides along */
     start(0);
-    N64cPresentationCaps caps;
+    PresentationCaps caps;
     n64c_presentation_caps(&caps);
     CHECK(caps.unlock_available==1 && caps.vsync_available==1 && caps.refresh_hz==144);
     vsync_can=0;vsync_now=0;n64c_presentation_caps(&caps);CHECK(caps.vsync_available==0);
@@ -544,24 +544,24 @@ static void presentation_tests(void)
         vsync_now=0;n64c_presentation_caps(&caps);CHECK(caps.vsync_available==1 && vsync_calls==calls && vsync_now==0);
     }
     /* a refused request changes nothing and says why */
-    want=(N64cPresentationSettings){.unlock=2};
+    want=(PresentationSettings){.unlock=2};
     CHECK(!n64c_presentation_apply(&want,&got,error,sizeof error) && *error);
-    want=(N64cPresentationSettings){.cap_policy=N64C_CAP_FIXED,.cap_hz=1};
+    want=(PresentationSettings){.cap_policy=CAP_FIXED,.cap_hz=1};
     CHECK(!n64c_presentation_apply(&want,&got,error,sizeof error) && *error);
-    want=(N64cPresentationSettings){.cap_policy=N64C_CAP_FIXED,.cap_hz=100001};
+    want=(PresentationSettings){.cap_policy=CAP_FIXED,.cap_hz=100001};
     CHECK(!n64c_presentation_apply(&want,&got,error,sizeof error) && *error);
-    want=(N64cPresentationSettings){.cap_policy=7};
+    want=(PresentationSettings){.cap_policy=7};
     CHECK(!n64c_presentation_apply(&want,&got,error,sizeof error) && unlocked==0);
     /* Original stays locked. Fixed and unlimited carry their effective rates, with both swap intervals. */
-    want=(N64cPresentationSettings){0};
+    want=(PresentationSettings){0};
     CHECK(n64c_presentation_apply(&want,&got,error,sizeof error) && got.unlock==0 && unlocked==0);
-    want=(N64cPresentationSettings){.unlock=1,.vsync=1,.cap_policy=N64C_CAP_FIXED,.cap_hz=60};
+    want=(PresentationSettings){.unlock=1,.vsync=1,.cap_policy=CAP_FIXED,.cap_hz=60};
     CHECK(n64c_presentation_apply(&want,&got,error,sizeof error) && got.unlock==1 && got.vsync==1 && got.cap_hz==60 && vsync_now==1);
     want.cap_hz=120;want.vsync=0;
     CHECK(n64c_presentation_apply(&want,&got,error,sizeof error) && got.cap_hz==120 && got.vsync==0 && vsync_now==0);
     want.cap_policy=N64C_CAP_MAX;want.cap_hz=9;
     CHECK(n64c_presentation_apply(&want,&got,error,sizeof error) && got.cap_policy==N64C_CAP_MAX && got.cap_hz==0);
-    want.cap_policy=N64C_CAP_AUTO;
+    want.cap_policy=CAP_AUTO;
     CHECK(n64c_presentation_apply(&want,&got,error,sizeof error) && got.cap_hz==144);
     software_now=1;
     CHECK(n64c_presentation_apply(&want,&got,error,sizeof error) && got.cap_hz==60);
@@ -577,7 +577,7 @@ static void presentation_tests(void)
     /* adaptive: a window that offers it honours vrr; one that does not falls back to plain vsync and says so in the
      * effective result; vrr without vsync is nothing; a bad vrr value is refused */
     vrr_can=1;
-    want=(N64cPresentationSettings){.unlock=1,.vsync=1,.vrr=1,.cap_policy=N64C_CAP_AUTO};
+    want=(PresentationSettings){.unlock=1,.vsync=1,.vrr=1,.cap_policy=CAP_AUTO};
     CHECK(n64c_presentation_apply(&want,&got,error,sizeof error) && got.vsync==1 && got.vrr==1 &&
           present_mode_now==SYS_PRESENT_IMMEDIATE);
     n64c_presentation_caps(&caps);CHECK(caps.vrr_available==1);
@@ -595,7 +595,7 @@ static void presentation_tests(void)
      * first picture group it changes nothing until the next frame, and the guest's retraces are those of a locked run */
     start(0);
     group_begins=0;
-    want=(N64cPresentationSettings){.unlock=1,.cap_policy=N64C_CAP_AUTO};
+    want=(PresentationSettings){.unlock=1,.cap_policy=CAP_AUTO};
     CHECK(n64c_presentation_apply(&want,&got,error,sizeof error) && unlocked==1);
     in_first_group=apply_inside_group;
     CHECK(n64c_boot_frame_live()==1 && retraces==3);
@@ -605,43 +605,43 @@ static void presentation_tests(void)
     CHECK(n64c_boot_frame_live()==1 && retraces==3 && group_begins==0 && unlocked==0); /* off stays off: three retraces as ever */
     /* display: the size reported is what the window realized, not what was asked */
     start(0);
-    N64cDisplaySettings ask={.fullscreen=N64C_WIN_BORDERLESS,.width=800,.height=600,.render_scale=50,.aspect_ratio=N64C_ASPECT_AUTO},real;
+    DisplaySettings ask={.fullscreen=N64C_WIN_BORDERLESS,.width=800,.height=600,.render_scale=50,.aspect_ratio=ASPECT_AUTO},real;
     realized_w=1920;realized_h=1080;realized_render_w=960;realized_render_h=540;
     CHECK(n64c_display_apply(&ask,&real,error,sizeof error));
     CHECK(real.fullscreen==N64C_WIN_BORDERLESS && real.width==1920 && real.height==1080 && real.render_scale==50 && display_mode==N64C_WIN_BORDERLESS);
     const int before_resize=display_calls;
     realized_h=936;realized_render_h=468;
-    ask=real;ask.aspect_ratio=N64C_ASPECT_4_3;
+    ask=real;ask.aspect_ratio=ASPECT_4_3;
     CHECK(n64c_display_apply(&ask,&real,error,sizeof error) && real.width==1920 && real.height==936 &&
-          real.render_scale==50 && real.aspect_ratio==N64C_ASPECT_4_3 && display_calls==before_resize);
+          real.render_scale==50 && real.aspect_ratio==ASPECT_4_3 && display_calls==before_resize);
     realized_w=1000;realized_h=700;realized_render_w=250;realized_render_h=175; /* the window manager clamped it */
-    ask=(N64cDisplaySettings){.fullscreen=N64C_WIN_WINDOWED,.width=4000,.height=3000,.render_scale=100};
+    ask=(DisplaySettings){.fullscreen=WIN_WINDOWED,.width=4000,.height=3000,.render_scale=100};
     CHECK(n64c_display_apply(&ask,&real,error,sizeof error) && real.width==1000 && real.height==700);
     CHECK(real.render_scale==100);
     display_refuse=1;
     CHECK(!n64c_display_apply(&ask,&real,error,sizeof error) && strstr(error,"4000x3000"));
     display_refuse=0;
-    ask=real;ask.aspect_ratio=N64C_ASPECT_21_9;
+    ask=real;ask.aspect_ratio=ASPECT_21_9;
     int prior_display_calls=display_calls;
-    CHECK(n64c_display_apply(&ask,&real,error,sizeof error) && real.aspect_ratio==N64C_ASPECT_21_9);
-    ask.aspect_ratio=N64C_ASPECT_4_3;
-    CHECK(n64c_display_apply(&ask,&real,error,sizeof error) && real.aspect_ratio==N64C_ASPECT_4_3 &&
+    CHECK(n64c_display_apply(&ask,&real,error,sizeof error) && real.aspect_ratio==ASPECT_21_9);
+    ask.aspect_ratio=ASPECT_4_3;
+    CHECK(n64c_display_apply(&ask,&real,error,sizeof error) && real.aspect_ratio==ASPECT_4_3 &&
           display_calls==prior_display_calls);
-    ask.aspect_ratio=N64C_ASPECT_MAX+1;
+    ask.aspect_ratio=ASPECT_MAX+1;
     CHECK(!n64c_display_apply(&ask,&real,error,sizeof error) && strstr(error,"r_aspectRatio"));
     /* startup: the options as the window realized them reach the bound host, display and presentation, never the defaults */
-    N64cOptions now;
+    MwuiOptions now;
     /* a load that fails is reported to the caller and the command line size stands in for the saved one */
-    n64c_settings_unbind();
+    settings_unbind();
     CHECK(!n64c_boot_load_options(&now,800,600,0));
     CHECK(now.display.width==800 && now.display.height==600);
-    CHECK(n64c_settings_bind(&host,host_load,host_request,host_observe));
+    CHECK(settings_bind(&host,host_load,host_request,host_observe));
     memset(&host,0,sizeof host);
     realized_w=1280;realized_h=720;realized_render_w=1280;realized_render_h=720;
     CHECK(n64c_boot_load_options(&now,640,480,0));
-    CHECK(now.display.width==1920 && now.display.height==1080 && now.display.fullscreen==N64C_WIN_FULLSCREEN);
+    CHECK(now.display.width==1920 && now.display.height==1080 && now.display.fullscreen==WIN_FULLSCREEN);
     CHECK(n64c_boot_load_options(&now,640,480,1));
-    CHECK(now.display.width==640 && now.display.height==480 && now.display.fullscreen==N64C_WIN_FULLSCREEN);
+    CHECK(now.display.width==640 && now.display.height==480 && now.display.fullscreen==WIN_FULLSCREEN);
     FILE *log=tmpfile();
     CHECK(log!=NULL);
     CHECK(fflush(stderr)==0);
@@ -661,24 +661,24 @@ static void presentation_tests(void)
           "boot-options: start display refused: no such mode 640x480\n"
           "boot-options: start window=windowed 1280x720 unlock=0 scale=100%\n"
           "boot-options: start window=fullscreen 1280x720 unlock=0 scale=100%\n")==0);
-    CHECK(host.observes==2 && host.observed.display.fullscreen==N64C_WIN_FULLSCREEN &&
+    CHECK(host.observes==2 && host.observed.display.fullscreen==WIN_FULLSCREEN &&
           host.observed.display.width==1280 && host.observed.display.height==720 &&
-          host.observed.display.render_scale==100 && host.observed.display.aspect_ratio==N64C_ASPECT_AUTO);
-    CHECK(now.hud_corners==1 && n64c_hud_corners()==1);
+          host.observed.display.render_scale==100 && host.observed.display.aspect_ratio==ASPECT_AUTO);
+    CHECK(now.hud_corners==1 && mwui_hud_corners()==1);
     /* offscreen startup skips fullscreen display switches while still wiring aspect ratio and HUD corners */
     const int offscreen_display_calls=display_calls;
     n64c_boot_frame_host(NULL,NULL,1);
     now.hud_corners=0;
-    now.display.aspect_ratio=N64C_ASPECT_4_3;
+    now.display.aspect_ratio=ASPECT_4_3;
     n64c_boot_frame_options(&now);
-    CHECK(display_calls==offscreen_display_calls && n64c_hud_corners()==0);
+    CHECK(display_calls==offscreen_display_calls && mwui_hud_corners()==0);
     now.hud_corners=1;
-    now.display.aspect_ratio=N64C_ASPECT_AUTO;
+    now.display.aspect_ratio=ASPECT_AUTO;
     n64c_boot_frame_options(&now);
-    CHECK(display_calls==offscreen_display_calls && n64c_hud_corners()==1);
+    CHECK(display_calls==offscreen_display_calls && mwui_hud_corners()==1);
     n64c_boot_frame_host(NULL,NULL,0);
     CHECK(host.requests==0 && host.loads==2);
-    n64c_settings_unbind();
+    settings_unbind();
     const unsigned observes_before_unbind=host.observes;
     n64c_boot_frame_options(&now);
     CHECK(host.observes==observes_before_unbind);
@@ -705,9 +705,9 @@ static long long vsync_display_run(long long num,long long den,uint32_t hz,unsig
     const long long wall_start=virtual_ns();
     first_ns=wall_start-phase_offset_ns;
     rate_retraces=vis;
-    N64cPresentationSettings want={
+    PresentationSettings want={
         .unlock=1,
-        .cap_policy=cap_hz ? N64C_CAP_FIXED : N64C_CAP_AUTO,
+        .cap_policy=cap_hz ? CAP_FIXED : CAP_AUTO,
         .cap_hz=cap_hz,
         .vsync=1,
     },got;
@@ -847,7 +847,7 @@ static void vsync_pacing_tests(void)
         interval_min=interval_max=0;
         first_ns=virtual_ns();
         rate_retraces=TEN_SECONDS;
-        N64cPresentationSettings want={.unlock=0,.cap_policy=N64C_CAP_AUTO,.cap_hz=0,.vsync=1},got;
+        PresentationSettings want={.unlock=0,.cap_policy=CAP_AUTO,.cap_hz=0,.vsync=1},got;
         CHECK(n64c_presentation_apply(&want,&got,error,sizeof error) && got.vsync==1 && got.unlock==0);
         interp_draws=interp_presents=0;
         CHECK(n64c_boot_frame_live()==1 && retraces==TEN_SECONDS && presents==TEN_SECONDS && interp_presents==0);
@@ -995,7 +995,7 @@ int main(int argc,char **argv)
     test_clock_active=1;
 #endif
     start(0);
-    N64cPresentationSettings unlock_want={.unlock=1,.cap_policy=N64C_CAP_AUTO},unlock_got;
+    PresentationSettings unlock_want={.unlock=1,.cap_policy=CAP_AUTO},unlock_got;
     char unlock_error[256];
     CHECK(n64c_presentation_apply(&unlock_want,&unlock_got,unlock_error,sizeof unlock_error) && unlock_got.unlock==1 && unlock_got.cap_hz==144); /* AUTO: max(refresh 144, 120) */
     CHECK(unlocked==1);
@@ -1049,7 +1049,7 @@ int main(int argc,char **argv)
             capture_pacing=1;
             previous_ns=0;intervals=0;first_ns=virtual_ns();
             rate_retraces=120;
-            N64cPresentationSettings want={.unlock=cap!=30,.cap_policy=N64C_CAP_FIXED,.cap_hz=cap,.vsync=fifo},got;
+            PresentationSettings want={.unlock=cap!=30,.cap_policy=CAP_FIXED,.cap_hz=cap,.vsync=fifo},got;
             CHECK(n64c_presentation_apply(&want,&got,unlock_error,sizeof unlock_error));
             CHECK(n64c_boot_frame_live()==1 && retraces==rate_retraces && polls==retraces+1);
             printf("paced cap=%u fifo=%d intervals=%u range_ns=%lld..%lld\n",cap,fifo,intervals,interval_min,interval_max);
@@ -1064,7 +1064,7 @@ int main(int argc,char **argv)
         const unsigned seconds=2,cap=caps[c];
         start(17);
         rate_retraces=60*seconds;
-        N64cPresentationSettings fixed={.unlock=1,.cap_policy=N64C_CAP_FIXED,.cap_hz=cap},fixed_got;
+        PresentationSettings fixed={.unlock=1,.cap_policy=CAP_FIXED,.cap_hz=cap},fixed_got;
         CHECK(n64c_presentation_apply(&fixed,&fixed_got,unlock_error,sizeof unlock_error) && fixed_got.cap_hz==cap);
         interp_draws=interp_presents=group_begins=group_ends=0;
         CHECK(n64c_boot_frame_live()==1);
@@ -1083,7 +1083,7 @@ int main(int argc,char **argv)
     present_cost_ns=30000000;
     start(17);
     rate_retraces=60;
-    N64cPresentationSettings slow={.unlock=1,.cap_policy=N64C_CAP_FIXED,.cap_hz=120},slow_got;
+    PresentationSettings slow={.unlock=1,.cap_policy=CAP_FIXED,.cap_hz=120},slow_got;
     CHECK(n64c_presentation_apply(&slow,&slow_got,unlock_error,sizeof unlock_error));
     interp_draws=interp_presents=0;
     const long long slow_start_ns=virtual_ns();
@@ -1103,7 +1103,7 @@ int main(int argc,char **argv)
     test_clock=(struct timespec){.tv_sec=10,.tv_nsec=0};
     test_clock_active=1;
     capture_pacing=0;
-    N64cPresentationSettings bg_cfg={.unlock=0,.cap_policy=N64C_CAP_AUTO,.vsync=0},bg_got;
+    PresentationSettings bg_cfg={.unlock=0,.cap_policy=CAP_AUTO,.vsync=0},bg_got;
     CHECK(n64c_presentation_apply(&bg_cfg,&bg_got,unlock_error,sizeof unlock_error));
     const long long bg_start_ns=virtual_ns();
     CHECK(n64c_boot_frame_live()==1);
@@ -1126,24 +1126,24 @@ int main(int argc,char **argv)
      * clock), so a run with the screen opened mid-way reaches the same guest state at the same retrace. */
     { /* Enhanced Menus stays permanently ON even if legacy options carry 0; fix cap at 30 Hz here to exercise the
        * direct-present held-frame path cleanly. */
-        N64cOptions off;
-        n64c_options_default(&off);
+        MwuiOptions off;
+        options_default(&off);
         off.enhanced_menus=0;
-        n64c_menu_configure(&off,0,&(N64cPresentationCaps){1,1,60,0});
-        CHECK(n64c_enhanced_menus()==1);
+        menu_configure(&off,0,&(PresentationCaps){1,1,60,0});
+        CHECK(mwui_enhanced_menus()==1);
     }
     held_frames=0;
     n64c_boot_frame_set_telemetry(&(N64cCrashTelemetryHooks){.set_activity=record_activity});
     start(15);
     {
         char cap_err[128];
-        N64cPresentationSettings cap30={.unlock=0,.cap_policy=N64C_CAP_FIXED,.cap_hz=30,.vsync=0},cap_got;
+        PresentationSettings cap30={.unlock=0,.cap_policy=CAP_FIXED,.cap_hz=30,.vsync=0},cap_got;
         CHECK(n64c_presentation_apply(&cap30,&cap_got,cap_err,sizeof cap_err));
     }
-    CHECK(n64c_boot_frame_live()==1 && held_frames==1 && retraces==2 && presents==3 && !n64c_menu_is_open());
+    CHECK(n64c_boot_frame_live()==1 && held_frames==1 && retraces==2 && presents==3 && !menu_is_open());
     CHECK(!strcmp(activity,"in Pause menu"));
     n64c_boot_frame_set_telemetry(NULL);
-    n64c_menu_context(0,0);
+    menu_context(0,0);
     n64c_boot_frame_close();
     CHECK(!n64c_boot_stop_hook);
     /* A live stop hands its text to the host, then ends in the debugger hold point. */

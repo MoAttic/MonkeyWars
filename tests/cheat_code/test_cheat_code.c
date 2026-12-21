@@ -45,7 +45,7 @@ size_t Libc_StringLength(const char *text) { return strlen(text); }
 #if __SIZEOF_POINTER__ > 4
 /* Guest memory is one arena so a 4 byte guest word maps to a host pointer and back. */
 static unsigned char arena[BLOB_SIZE];
-void *n64c_guest_pointer(unsigned int word) {
+void *guest_pointer(unsigned int word) {
     if (word == 0) return 0;
     assert(word >= BLOB_GUEST && word - BLOB_GUEST < sizeof arena);
     return arena + (word - BLOB_GUEST);
@@ -108,7 +108,7 @@ static void install(void) {
 
 static const u8 *text_of(int i) {
 #if __SIZEOF_POINTER__ > 4
-    return (const u8 *)n64c_guest_pointer(rows[i][0]);
+    return (const u8 *)guest_pointer(rows[i][0]);
 #else
     return (const u8 *)g_encodedCheatDefinitions[i].code;
 #endif

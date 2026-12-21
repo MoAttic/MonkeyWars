@@ -641,8 +641,9 @@ if(RAGE_DECOMP_TRACE)
     # so --gc-sections still drops code the boot never reaches).
     set(trace_generated "${CMAKE_CURRENT_BINARY_DIR}/decomp-trace")
     file(GLOB_RECURSE trace_sources CONFIGURE_DEPENDS
-        "${N64C_SHIM_DIR}/n64c_*.c" "${N64C_SHIM_DIR}/n64c_*.h"
-        "${PROJECT_SOURCE_DIR}/code/ui/n64c_*.c" "${PROJECT_SOURCE_DIR}/code/ui/n64c_*.h")
+        "${N64C_SHIM_DIR}/n64c_*.c" "${N64C_SHIM_DIR}/n64c_*.h")
+    include("${PROJECT_SOURCE_DIR}/code/ui/ui_sources.cmake")
+    list(APPEND trace_sources ${MWUI_PORT_C} ${MWUI_PORT_H})
     add_custom_command(OUTPUT "${trace_generated}/trace_table.c"
         COMMAND "${RAGE_IMAGE_SELECT}" trace "${decomp_adapter}/boot-trace.tsv"
             "${effective_manifest}" "${game_source_dir}" "${trace_generated}"
@@ -671,7 +672,7 @@ function(rage_game target install)
             "${decomp_adapter}/frame.c" "${decomp_adapter}/missing.c")
     endif()
     target_sources(${target} PRIVATE "${decomp_port}/game_entry.c" "${decomp_port}/match_bridge.c"
-        "${decomp_port}/console_input.c" "${PROJECT_SOURCE_DIR}/code/ui/n64c_console.c")
+        "${decomp_port}/console_input.c" "${PROJECT_SOURCE_DIR}/code/ui/console.c")
     # Only the shipped game links through ThinLTO. The install test and runner variants link native code.
     if(NOT "RUNNER" IN_LIST ARGN AND NOT install STREQUAL "rage_install_test")
         rage_release_lto(${target})

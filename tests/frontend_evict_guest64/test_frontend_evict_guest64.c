@@ -29,7 +29,7 @@ int g_n64UiFrameCounterValue = 10;
 static int released[8];
 static int released_count;
 
-void *n64c_guest_pointer(unsigned int word) {
+void *guest_pointer(unsigned int word) {
     if (word == 0) return 0;
     assert(word >= GUEST_BASE && word - GUEST_BASE < sizeof arena);
     return (char *)&arena + (word - GUEST_BASE);

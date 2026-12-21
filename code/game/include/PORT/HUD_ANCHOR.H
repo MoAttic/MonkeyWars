@@ -1,7 +1,7 @@
 #ifndef PORT_HUD_ANCHOR_H
 #define PORT_HUD_ANCHOR_H
 /* A HUD element declares the view edge it is placed from, and a view border rectangle declares its side, around the
-   display list it writes (shim/n64c_hud.h). The widescreen renderer then moves the element into the pillar beside that
+   display list it writes (shim/hud.h). The widescreen renderer then moves the element into the pillar beside that
    edge. It reads nothing from where or how wide a draw is.
 
    The anchor is the base the element's own code measures from: an x that starts at view->x is HUD_ANCHOR_LEFT, an x
@@ -9,7 +9,7 @@
 
    Including files need Frame, TimingWorld,
    g_currentTaskFrame, g_displayListCursor and g_gameSession. */
-#include "ui/n64c_hud.h"
+#include "ui/hud.h"
 #include "PORT/NATIVE_SPAN.H"
 
 #if __SIZEOF_POINTER__ > 4
@@ -20,15 +20,15 @@
 #define HUD_LIST_CURSOR() g_displayListCursor
 #endif
 
-#define HUD_ANCHOR_LEFT N64C_HUD_LEFT
-#define HUD_ANCHOR_RIGHT N64C_HUD_RIGHT
-#define HUD_ANCHOR_TOP N64C_HUD_TOP
-#define HUD_ANCHOR_BOTTOM N64C_HUD_BOTTOM
+#define HUD_ANCHOR_LEFT HUD_LEFT
+#define HUD_ANCHOR_RIGHT HUD_RIGHT
+#define HUD_ANCHOR_TOP HUD_TOP
+#define HUD_ANCHOR_BOTTOM HUD_BOTTOM
 
 /* The damage, toxic, and frozen flash corners (sprite 520), measured from the view's centre by a signed x offset:
    each corner anchors to the edge on its offset's side without horizontal stretching, keeping the 4:3 inset on
    HUD LAYOUT CENTRE and moving to the screen or split panel corners on HUD LAYOUT CORNERS. */
-#define HUD_ANCHOR_FLASH_FROM_CENTRE(offset) ((offset) < 0.0f ? N64C_HUD_LEFT : N64C_HUD_RIGHT)
+#define HUD_ANCHOR_FLASH_FROM_CENTRE(offset) ((offset) < 0.0f ? HUD_LEFT : HUD_RIGHT)
 
 /* An element of one player's view: a split screen keeps it in its panel. */
 /* Each also writes the same span as a no-op tag of the game's own list (NATIVE_SPAN.H) while a native reader wants it, so
@@ -75,7 +75,7 @@
 #define HUD_PANEL_BEGIN_PLAYER(views, player, left, width)                                                            \
     do {                                                                                                              \
         n64c_native_panel_begin_player(HUD_LIST_ROOT(), HUD_LIST_CURSOR(), (views), (player), (left), (left) + (width)); \
-        if ((views) > 1 && !n64c_native_span_panel_skipped()) {                                                       \
+        if ((views) > 1 && !native_span_panel_skipped()) {                                                       \
             NATIVE_SPAN_PANEL_BEGIN((left), (left) + (width));                                                        \
         }                                                                                                             \
     } while (0)

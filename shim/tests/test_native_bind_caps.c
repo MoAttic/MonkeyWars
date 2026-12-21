@@ -8,9 +8,9 @@
 enum { CELLS = 200 };
 static char widgets[CELLS];
 
-static N64cSteelCap cap_named(const char *code)
+static SteelCap cap_named(const char *code)
 {
-    N64cSteelCap cap;
+    SteelCap cap;
     memset(&cap, 0, sizeof cap);
     strncpy(cap.code, code, sizeof cap.code - 1);
     return cap;
@@ -18,23 +18,23 @@ static N64cSteelCap cap_named(const char *code)
 
 int main(void)
 {
-    N64cSteelCap got;
-    const N64cSteelCap first = cap_named("A");
-    n64c_native_ui_bind_cap_clear();
+    SteelCap got;
+    const SteelCap first = cap_named("A");
+    native_ui_bind_cap_clear();
     Test_Check(!n64c_native_ui_bind_cap_get(&widgets[0], &got), "an unbound widget has no cap");
 
-    n64c_native_ui_bind_cap_set(&widgets[0], &first);
+    native_ui_bind_cap_set(&widgets[0], &first);
     Test_Check(n64c_native_ui_bind_cap_get(&widgets[0], &got) && !strcmp(got.code, "A"), "a bound widget reads its cap");
-    const N64cSteelCap second = cap_named("B");
-    n64c_native_ui_bind_cap_set(&widgets[0], &second);
+    const SteelCap second = cap_named("B");
+    native_ui_bind_cap_set(&widgets[0], &second);
     Test_Check(n64c_native_ui_bind_cap_get(&widgets[0], &got) && !strcmp(got.code, "B"), "binding again replaces the cap");
 
-    n64c_native_ui_bind_cap_set(&widgets[0], NULL);
+    native_ui_bind_cap_set(&widgets[0], NULL);
     Test_Check(!n64c_native_ui_bind_cap_get(&widgets[0], &got), "a null cap unbinds the widget");
 
     for (int i = 0; i < CELLS; ++i) {
-        const N64cSteelCap cap = cap_named("X");
-        n64c_native_ui_bind_cap_set(&widgets[i], &cap);
+        const SteelCap cap = cap_named("X");
+        native_ui_bind_cap_set(&widgets[i], &cap);
     }
     int bound = 0;
     for (int i = 0; i < CELLS; ++i)
@@ -42,7 +42,7 @@ int main(void)
     Test_Check(bound == 128 && n64c_native_ui_bind_cap_get(&widgets[0], &got),
                "a full table keeps its 128 widgets and refuses the rest");
 
-    n64c_native_ui_bind_cap_clear();
+    native_ui_bind_cap_clear();
     Test_Check(!n64c_native_ui_bind_cap_get(&widgets[0], &got), "clear unbinds every widget");
     return 0;
 }

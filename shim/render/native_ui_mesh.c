@@ -33,13 +33,13 @@ bool n64c_native_ui_mesh_emit(const MwuiBox *boxes, int count, const MwuiTheme *
         const MwuiNode worn = {.kind = boxes[i].node->kind, .skin = skin};
         MwuiBox as_drawn = boxes[i];
         as_drawn.node = &worn;
-        N64cNineSlice cells[N64C_NINE_CELLS];
+        NineSlice cells[NINE_CELLS];
         if (mwui_box_slices(&as_drawn, theme, scale, cells) == 0)
             continue;
-        R_Quad quads[N64C_NINE_CELLS];
+        R_Quad quads[NINE_CELLS];
         size_t n = 0;
-        for (int c = 0; c < N64C_NINE_CELLS; ++c) {
-            if (n64c_rect_empty(cells[c].dst))
+        for (int c = 0; c < NINE_CELLS; ++c) {
+            if (rect_empty(cells[c].dst))
                 continue;
             R_Quad *q = &quads[n++];
             memset(q, 0, sizeof *q);

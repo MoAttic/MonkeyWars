@@ -69,7 +69,7 @@
 #include "ACHIEVE/MODELPREVIEWSCREEN.H"
 #include "COMMON/CONTROL.H"
 #include "COMMON/INTEGERSTATE530.H"
-#include "ui/n64c_menu_pointer.h"
+#include "ui/menu_pointer.h"
 enum { ARENA_CATEGORY_COUNT = 4, ARENA_CATALOGUE_SIZE = 40,
        ARENA_CONFIRM = ARENA_CATEGORY_COUNT * ARENA_CATALOGUE_SIZE, ARENA_COMPACT_OPTIONS };
 static s32 *const arena_pointer_categories[] = {
@@ -107,7 +107,7 @@ int Frontend_ArenaPointerIndex(const Element *element)
 int Frontend_ArenaPointerSelect(int index)
 {
     if (index == ARENA_COMPACT_OPTIONS) return 0;
-    if (index == ARENA_CONFIRM) return N64C_MENU_CONFIRM;
+    if (index == ARENA_CONFIRM) return MENU_CONFIRM;
 #if __SIZEOF_POINTER__ > 4
     SetupScreen *screen = GUEST_GET(g_setupScreen, SetupScreen *);
 #else
@@ -133,7 +133,7 @@ int Frontend_ArenaPointerSelect(int index)
         }
         SoundElement_PlayFlatSound(3709);
     }
-    return N64C_MENU_CONFIRM;
+    return MENU_CONFIRM;
 }
 
 s32 CScenarioSetup_OpenScenarioSetupScreen(void *window) {

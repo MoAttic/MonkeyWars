@@ -16,7 +16,7 @@
 #include "FRONTEND/RESULTS_REFRESHTRIALCATALOGUEWIDGETS.H"
 #include "FRONTEND/RESULTS_LOADTRIALCOMPLETIONFLAGS.H"
 #include "FRONTEND/RESULTS.H"
-#include "ui/n64c_preview_ready.h"
+#include "ui/preview_ready.h"
 #if __SIZEOF_POINTER__ > 4
 extern N64cGuestPtr g_trialCatalogueScreen;
 #else
@@ -73,7 +73,7 @@ extern unsigned char g_localPlayerProfiles[];
 extern void Defs_SetBitValue(u8 *, s32, s32);
 
 extern s32 Defs_TestBit(void *bitArray, s32 index);
-extern int n64c_enable_all_unlocks(void);
+extern int mwui_enable_all_unlocks(void);
 
 s32 Results_RenderResultsOptionsPreview(void *unused0, void *unused1, s32 event) {
     s32 views;
@@ -83,10 +83,10 @@ s32 Results_RenderResultsOptionsPreview(void *unused0, void *unused1, s32 event)
 
 #if __SIZEOF_POINTER__ > 4
     /* The bust and the arena bay are alive in every state the page has its panels in, not only the settled ones. */
-    if (event == 1 && Menu_IsDispatchingTopScreen() && n64c_trial_preview_drawn(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->state)) {
+    if (event == 1 && Menu_IsDispatchingTopScreen() && trial_preview_drawn(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->state)) {
 #else
 #line 71
-    if (event == 1 && Menu_IsDispatchingTopScreen() && n64c_trial_preview_drawn(g_trialCatalogueScreen->state)) {
+    if (event == 1 && Menu_IsDispatchingTopScreen() && trial_preview_drawn(g_trialCatalogueScreen->state)) {
 #endif
         g_menuModelFillEnabled = 0;
         g_menuModelFillColor[0] = 255.0f;
@@ -128,11 +128,11 @@ s32 Results_RenderResultsOptionsPreview(void *unused0, void *unused1, s32 event)
                  * waited so its slide in and sound could finish first, which left the arena bay black for a third of a
                  * second after the page showed. The banner and its sound keep the twentieth frame. */
 #if __SIZEOF_POINTER__ > 4
-                if (n64c_trial_preview_arena_due(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->state, GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->frames)) {
+                if (trial_preview_arena_due(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->state, GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->frames)) {
                     Menu_SetOptionsSceneSelection(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->selection + 601);
                 }
 #else
-                if (n64c_trial_preview_arena_due(g_trialCatalogueScreen->state, g_trialCatalogueScreen->frames)) {
+                if (trial_preview_arena_due(g_trialCatalogueScreen->state, g_trialCatalogueScreen->frames)) {
                     Menu_SetOptionsSceneSelection(g_trialCatalogueScreen->selection + 601);
                 }
 #endif
@@ -302,7 +302,7 @@ void Results_LoadTrialCompletionFlags(void) {
         } while (i < 36);
         break;
     }
-    if (n64c_enable_all_unlocks()) {
+    if (mwui_enable_all_unlocks()) {
         for (i = 0; i < 36; i++) {
 #if __SIZEOF_POINTER__ > 4
             Defs_SetBitValue(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->owned, i, 1);

@@ -15,6 +15,13 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "AI/PLAYER/PLAYER_MODEL_AND_HELD_WEAPON_RENDERING.H"
 #include "renderer/r_interp.h"
+#if __SIZEOF_POINTER__ > 4
+/* The vertex triangles drawn natively (render/r_model_capture.h, render/r_queue.h). */
+extern void R_CaptureMaterialUntextured(void);
+extern unsigned long long R_CaptureModelSubmitVertices(const void *records, unsigned int count,
+                                                       const unsigned short *indices, unsigned int index_count);
+extern void R_QueueDraw(const void *at, unsigned long long id);
+#endif
 
 /* Draws the marker over a player that is alive at 0x5E4: loads the player's matrix from its table at
    0x1640 (the first entry while Tsmos_IsFrontendActive reports a shared view, otherwise the entry for the current
@@ -355,25 +362,22 @@ void Playerai_DrawAimMarker(Player16C0 *player) {
 #endif
 #line 292
 #if __SIZEOF_POINTER__ > 4
-        gSP1Triangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 1, 2, 0);
+        { static const unsigned short tris_[12] = {0, 1, 2, 0, 1, 4, 0, 2, 3, 0, 3, 4}; unsigned long long drawId_; R_CaptureMaterialUntextured(); drawId_ = R_CaptureModelSubmitVertices(GUEST_PTR(GUEST_WORD(u32, g_playerAimMarkerVertices), const void *), 5, tris_, 12); if (drawId_ != 0) { R_QueueDraw(GUEST_GET(g_displayListCursor, Gfx *), drawId_); } else { gSP1Triangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 1, 2, 0); gSP1Triangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 1, 4, 0); gSP1Triangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 2, 3, 0); gSP1Triangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 3, 4, 0); } }
 #else
 #line 292
         gSP1Triangle(g_displayListCursor++, 0, 1, 2, 0);
 #endif
 #if __SIZEOF_POINTER__ > 4
-        gSP1Triangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 1, 4, 0);
 #else
 #line 293
         gSP1Triangle(g_displayListCursor++, 0, 1, 4, 0);
 #endif
 #if __SIZEOF_POINTER__ > 4
-        gSP1Triangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 2, 3, 0);
 #else
 #line 294
         gSP1Triangle(g_displayListCursor++, 0, 2, 3, 0);
 #endif
 #if __SIZEOF_POINTER__ > 4
-        gSP1Triangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 3, 4, 0);
 #else
 #line 295
         gSP1Triangle(g_displayListCursor++, 0, 3, 4, 0);

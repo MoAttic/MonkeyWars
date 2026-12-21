@@ -1,3 +1,0 @@
-# rom	reason: cartridge code words no native code reads through (codewords.py check --exempt)
-0x3414	k_MaincodeEncodedWords is the switch jump table of the original libgultra exception code (it follows jr $v0 at ROM 0x340C; its entries are case labels, 0x00202838 only coincides with Libgultra_ReturnFromDebugException); the port runs that code natively and never reads the table
-0x717f18+0x33ac	texture.resource.us-rev1.470 is an RNC1 texture metadata/image/palette bundle: the word 0x00400000 sits among its image bytes, is page aligned and only the blob rule's pointer-beside test (a neighbouring KSEG0-shaped byte run) makes it a code alias of Track_SolveSplineSecondDerivatives; the texture loader never calls through it

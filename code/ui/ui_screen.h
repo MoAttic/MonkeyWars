@@ -1,0 +1,112 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module Declarative UI screen registry bridging UI_Scene trees and G_MenuAction.
+ */
+#ifndef UI_SCREEN_H
+#define UI_SCREEN_H
+
+#include <stddef.h>
+
+#include "motech/status.h"
+#include "ui/mwui_input.h"
+#include "ui/mwui_menu.h"
+#include "ui/ui_scene.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/**
+ * Declarative screen descriptor registered once per screen owner ID.
+ */
+typedef struct UI_ScreenDef {
+    int owner;
+    int backdrop;
+    int layer;
+    const char *name;
+    const MwuiNode *(*build)(void *state, int *focus_id);
+    const char *(*text)(void *state, const char *key);
+    float (*level)(void *state, int id);
+    void *state;
+} UI_ScreenDef;
+
+/**
+ * Registers one declarative screen definition by owner ID.
+ * @param def Screen descriptor with unique owner ID and non-null build and text callbacks.
+ * @return MOTECH_OK, MOTECH_ERR_EXISTS on duplicate owner, or MOTECH_ERR_INVALID.
+ */
+int UI_ScreenRegister(const UI_ScreenDef *def);
+
+/**
+ * Opens a registered screen by owner ID and builds its UI_Scene.
+ * @param owner Screen owner identifier from screens.h.
+ * @return MOTECH_OK or MOTECH_ERR_NOT_FOUND when unregistered.
+ */
+int UI_ScreenOpen(int owner);
+
+/**
+ * Closes an open screen by owner ID.
+ * @param owner Screen owner identifier.
+ * @return MOTECH_OK or MOTECH_ERR_NOT_FOUND when not open.
+ */
+int UI_ScreenClose(int owner);
+
+/**
+ * Rebuilds the active scene tree for an open screen.
+ * @param owner Screen owner identifier.
+ * @return MOTECH_OK or MOTECH_ERR_NOT_FOUND when not open.
+ */
+int UI_ScreenRefresh(int owner);
+
+/**
+ * Returns the topmost open screen owner ID on a given layer.
+ * @param layer Layer identifier (UI_LAYER_HUD, UI_LAYER_MENU, or UI_LAYER_NOTICE).
+ * @return Topmost owner ID or -1 when the layer is empty.
+ */
+int UI_ScreenTop(int layer);
+
+/**
+ * Routes one pad or pointer input through the active screen and dispatches G_MenuAction.
+ * @param input Logical menu input event.
+ * @param window_x Normalized window X coordinate for pointer events.
+ * @param window_y Normalized window Y coordinate for pointer events.
+ * @return MOTECH_OK on dispatch or a negative MoTechStatus code.
+ */
+int UI_ScreenInput(MwuiInput input, float window_x, float window_y);
+
+/**
+ * Validates a screen descriptor for completeness and contract compliance.
+ * @param def Screen descriptor to inspect.
+ * @param why Optional error message buffer receiving the refusal reason.
+ * @param capacity Byte capacity of the why buffer.
+ * @return MOTECH_OK when valid or MOTECH_ERR_INVALID.
+ */
+int UI_ScreenCheck(const UI_ScreenDef *def, char *why, size_t capacity);
+
+/** Registers all built-in declarative UI screens from every slice. */
+void UI_ScreensRegisterAll(void);
+
+/** Registers title, boot, legal, and main menu screens. */
+void UI_ScreensTitle(void);
+/** Registers pause, TAB console, and match confirmation screens. */
+void UI_ScreensPause(void);
+/** Registers options, video, sound, game, cheats, and credits screens. */
+void UI_ScreensOptions(void);
+/** Registers player, bindings, input devices, and assignment screens. */
+void UI_ScreensPlayers(void);
+/** Registers character and equipment select screens. */
+void UI_ScreensSelect(void);
+/** Registers scenario, arena, multiplayer, and quickmatch setup screens. */
+void UI_ScreensMatch(void);
+/** Registers trials catalog, map, stats, and reset screens. */
+void UI_ScreensTrials(void);
+/** Registers match results and model preview screens. */
+void UI_ScreensResults(void);
+/** Registers Controller Pak management screens. */
+void UI_ScreensPak(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

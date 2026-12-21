@@ -5,7 +5,7 @@ set(game_source_dir "${PROJECT_SOURCE_DIR}/code/game")
 target_include_directories(rw_game PUBLIC "${game_source_dir}/include" "${game_source_dir}")
 # The game units are older C than the strict slices: pointer and integer conversions are warnings here, never errors.
 target_compile_options(rw_game PRIVATE -w -Werror=unsequenced ${RAGE_ORIGINAL_C_WARNING_FLAGS})
-target_compile_definitions(rw_game PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C F3DEX_GBI_2)
+target_compile_definitions(rw_game PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
 
 # rage_game(<target> <install library> [RUNNER]): Windows links statically as a GUI program.
 function(rage_game target install)

@@ -1,0 +1,57 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module Game side menu action router seam called by UI_ScreenInput and screen lifecycle.
+ */
+#ifndef PORT_MENU_SEAM_H
+#define PORT_MENU_SEAM_H
+
+#include "ui/mwui_input.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/**
+ * Dispatches one declarative UI action to the owning screen slice handler.
+ * @param owner Screen owner identifier from screens.h.
+ * @param action Solved menu action from UI_ScreenInput.
+ * @return MOTECH_OK on handling or a negative MoTechStatus error code.
+ */
+int G_MenuAction(int owner, const MwuiAction *action);
+
+/** Handles title, boot, legal, and main menu actions. */
+int G_MenuTitleAction(int owner, const MwuiAction *action);
+/** Handles pause, TAB, and confirmation actions. */
+int G_MenuPauseAction(int owner, const MwuiAction *action);
+/** Handles options, video, sound, game, cheats, and credits actions. */
+int G_MenuOptionsAction(int owner, const MwuiAction *action);
+/** Handles player, bindings, and input device actions. */
+int G_MenuPlayersAction(int owner, const MwuiAction *action);
+/** Handles character and equipment select actions. */
+int G_MenuSelectAction(int owner, const MwuiAction *action);
+/** Handles scenario, arena, multiplayer, and quickmatch setup actions. */
+int G_MenuMatchAction(int owner, const MwuiAction *action);
+/** Handles trials catalog, map, stats, and reset actions. */
+int G_MenuTrialsAction(int owner, const MwuiAction *action);
+/** Handles match results and model preview actions. */
+int G_MenuResultsAction(int owner, const MwuiAction *action);
+/** Handles Controller Pak management actions. */
+int G_MenuPakAction(int owner, const MwuiAction *action);
+
+/**
+ * Notifies game state that a declarative screen opened.
+ * @param owner Screen owner identifier.
+ */
+void G_MenuOpened(int owner);
+
+/**
+ * Notifies game state that a declarative screen closed.
+ * @param owner Screen owner identifier.
+ */
+void G_MenuClosed(int owner);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

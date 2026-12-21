@@ -95,24 +95,8 @@ option(RAGE_INSTALL_TEST "Also build the installer test variants (fixture dump r
 include(cmake/motech.cmake)
 include(cmake/install.cmake)
 
-# The mesh shaders and the world seal's, compiled to SPIR-V and embedded as C arrays (sys_world_seal.h).
-find_program(GLSLANG_VALIDATOR glslangValidator REQUIRED)
-set(shader_headers)
-foreach(stage vert frag)
-    foreach(shader triangle seal)
-        set(output "${CMAKE_CURRENT_BINARY_DIR}/generated/${shader}_${stage}.h")
-        add_custom_command(OUTPUT "${output}"
-            COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/generated"
-            COMMAND ${GLSLANG_VALIDATOR} -V "${CMAKE_CURRENT_SOURCE_DIR}/code/sys/shaders/${shader}.${stage}"
-                -o "${CMAKE_CURRENT_BINARY_DIR}/generated/${shader}.${stage}.spv"
-            COMMAND ${CMAKE_COMMAND} "-DINPUT=${CMAKE_CURRENT_BINARY_DIR}/generated/${shader}.${stage}.spv"
-                "-DOUTPUT=${output}" "-DSYMBOL=${shader}_${stage}" -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake"
-            DEPENDS "code/sys/shaders/${shader}.${stage}" cmake/embed.cmake VERBATIM)
-        list(APPEND shader_headers "${output}")
-    endforeach()
-endforeach()
-# Targets of other directories depend on the generated headers through this target.
-add_custom_target(rage_shaders DEPENDS ${shader_headers})
+# The mesh shaders and the world seal's, compiled from shared bodies via cmake/shaders.cmake.
+include(cmake/shaders.cmake)
 
 add_library(rage_options INTERFACE)
 target_compile_features(rage_options INTERFACE c_std_23)
@@ -153,16 +137,6 @@ include(cmake/game.cmake)
 if(RAGE_ANDROID)
     include(packaging/android/android.cmake)
     return()
-endif()
-
-# The Android GLES3 backend is compiled on the host too where the GLES3 headers exist, so a change to the shared Sys seam
-# cannot break it unseen. It is not linked into anything here.
-find_path(RAGE_GLES3_INCLUDE GLES3/gl3.h)
-if(RAGE_GLES3_INCLUDE)
-    add_library(rw_gles_check OBJECT code/sys/android/sys_video_gles.c code/sys/sys_world_seal.c)
-    target_include_directories(rw_gles_check PRIVATE code "${RAGE_GLES3_INCLUDE}")
-    target_link_libraries(rw_gles_check PRIVATE rage_options rw_renderer ${RAGE_SDL_TARGET})
-    rw_warnings(rw_gles_check)
 endif()
 
 if(BUILD_TESTING)

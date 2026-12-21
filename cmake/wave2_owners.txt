@@ -1,0 +1,200 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Disjoint file ownership rules for Wave 2 parallel slices (first match wins).
+ui-title code/ui/screens/title_*
+ui-title code/game/src/FRONTEND/MENU/*
+ui-title code/game/src/FRONTEND/MENU_CHOICE/*
+ui-title code/game/src/FRONTEND/MENU_IMAGE/*
+ui-title code/game/src/FRONTEND/MENUIMAGE/*
+ui-title code/game/src/FRONTEND/IMAGE/*
+ui-title code/game/src/FRONTEND/SCREEN/*
+ui-title code/game/src/FRONTEND/SCREEN.c
+ui-title code/game/src/MENU/TITLE/*
+ui-title code/game/src/MENU/CHOICE/*
+ui-title code/game/src/MENU/MISC/*
+ui-title code/game/src/MENU/MENU_DISPATCHTITLEBUTTONEVENT*
+ui-title tests/main_menu_back_title/*
+ui-title tests/menu_stack_preview/*
+
+ui-pause code/ui/screens/pause_*
+ui-pause code/game/src/FRONTEND/PAUSE/*
+ui-pause code/game/src/FRONTEND/TIMED/*
+ui-pause code/game/src/FRONTEND/TIMED_TRANSITION/*
+ui-pause code/game/src/FRONTEND/GAME/*
+ui-pause code/game/src/FRONTEND/MATCH_OPTIONS/*
+ui-pause code/game/src/MENU/SETTINGS/*
+ui-pause code/game/src/MENU/OPTIONTRANSITION/*
+ui-pause code/game/src/MENU/OPTIONSCENE/*
+ui-pause code/game/src/MENU/SESSIONOPTIONS/*
+ui-pause code/game/src/MENU/EXTRAOPTIONS/*
+ui-pause code/game/src/MENU/MENU_DISPATCHEXTRAOPTIONSEVENT*
+ui-pause tests/pause_options/*
+
+ui-options code/ui/screens/options_*
+ui-options code/game/src/MENU/OPTIONS/*
+ui-options code/game/src/MENU/OPTION/*
+ui-options code/game/src/MENU/SOUND/*
+ui-options code/game/src/MENU/MENU_DISPATCHSOUNDSLIDEREVENT*
+ui-options code/game/src/FRONTEND/SLIDER/*
+ui-options code/game/src/FRONTEND/FRONTEND_UPDATESLIDERGEOMETRY*
+ui-options tests/test_ui_options.c
+
+ui-players code/ui/screens/players_*
+ui-players code/ui/binding_menu.*
+ui-players code/game/src/MENU/PLAYER/*
+ui-players code/game/src/FRONTEND/PLAYER/*
+ui-players tests/binding_menu/*
+
+ui-select code/ui/screens/select_*
+ui-select code/game/src/FRONTEND/EQUIP/*
+ui-select code/game/src/FRONTEND/MODEL/*
+ui-select code/game/src/FRONTEND/JOIN/*
+ui-select code/game/src/MENU/CHARACTER/*
+ui-select code/game/src/MENU/CHARACTER_UNLOCKS/*
+ui-select code/game/src/MENU/JOIN/*
+ui-select code/game/src/MENU/PLAYER_PREVIEW/*
+ui-select code/game/src/MENU/SELECTION/*
+ui-select code/game/src/MENU/ITEMS/*
+ui-select code/game/src/MENU/UNLOCKLIST/*
+
+ui-match code/ui/screens/match_*
+ui-match code/game/src/FRONTEND/PLAYERCOUNT/*
+ui-match code/game/src/FRONTEND/SETUP/*
+ui-match code/game/src/FRONTEND/MATCH/*
+ui-match code/game/src/FRONTEND/RANDOM/*
+ui-match code/client/cl_quick_match*
+ui-match tests/quickmatch_stops/*
+
+ui-trials code/ui/screens/trials_*
+ui-trials code/game/src/FRONTEND/STAGE/*
+ui-trials code/game/src/FRONTEND/STATS/*
+ui-trials code/game/src/FRONTEND/ACHIEVEMENT/*
+ui-trials code/game/src/FRONTEND/PROFILERESET/*
+ui-trials code/game/src/ACHIEVE/*
+ui-trials code/game/src/MENU/LEVEL/*
+ui-trials tests/trials_whoosh/*
+
+ui-results code/ui/screens/results_*
+ui-results code/game/src/FRONTEND/RESULTS/*
+ui-results code/game/src/FRONTEND/SETUPRESULTS/*
+ui-results code/game/src/FRONTEND/MATCH_REASON/*
+ui-results code/game/src/FRONTEND/MATCH_RESULT_PREVIEW_CONSTANTS/*
+ui-results code/game/src/FRONTEND/PREVIEW/*
+ui-results code/game/src/FRONTEND/RESIDENT/*
+ui-results code/game/src/FRONTEND/FRONTEND_DISPATCHRESIDENTACTOREVENT*
+
+ui-pak code/ui/screens/pak_*
+ui-pak code/ui/name_entry.*
+ui-pak code/ui/pak_part.h
+ui-pak code/game/src/FRONTEND/PAK/*
+ui-pak code/game/src/FRONTEND/PAKPROFILE/*
+ui-pak code/game/src/FRONTEND/FRONTEND_DISPATCHPAKPROFILEEVENT*
+ui-pak code/game/src/FRONTEND/FRONTEND_SELECTPAKACTIONLABEL*
+ui-pak code/game/src/MENU/PAK/*
+ui-pak code/game/src/MENU/PAKTEXT/*
+ui-pak code/game/src/MENU/MENU_SELECTEUROPEANPAKACTIONLABEL*
+ui-pak tests/pak_*/*
+
+ui-core code/ui/*
+ui-core code/ui/tests/*
+ui-core tests/test_mwui_*.c
+ui-core tests/test_panel_frame.c
+ui-core tests/test_preview_*.c
+ui-core tests/widget_click/*
+ui-core tests/menu_pointer_ids/*
+
+importer packaging/native/*
+importer packaging/native/tests/*
+importer tests/install/*
+
+audio-events code/assets/particle_sounds.*
+audio-events code/audio/*
+audio-events code/audio/tests/*
+audio-events code/game/src/AUDIO/*
+audio-events code/game/src/ENGINE/FADE/*
+audio-events code/game/include/SOUND/*
+audio-events code/game/include/T2SOUNDELEMENT/*
+audio-events code/game/include/VOICE/*
+
+assets code/assets/*
+assets code/assets/tests/*
+assets code/qcommon/pack_mods*
+
+video code/sys/sys_video*
+video code/sys/sys_gpu*
+video code/sys/sys_world_seal*
+video code/sys/shaders/*
+video code/sys/android/*
+video cmake/shaders.cmake
+video code/renderer/r_smp.*
+video code/renderer/r_host_sys.c
+video packaging/android/*
+video tests/camera_split/*
+video tests/framerate/*
+
+renderer-hud code/renderer/r_hud.c
+renderer-hud code/renderer/r_console.*
+renderer-hud code/renderer/r_font.*
+renderer-hud code/renderer/r_glyph.*
+renderer-hud code/renderer/tests/test_r_console*
+renderer-hud code/renderer/tests/test_r_font*
+renderer-hud code/renderer/tests/test_r_glyph*
+renderer-hud code/renderer/tests/test_hud*
+renderer-hud tests/hud_reference/*
+renderer-hud tests/kill_line/*
+renderer-hud tests/split_text_scale/*
+
+renderer-model code/renderer/*
+renderer-model code/renderer/tests/*
+
+game-models code/game/src/ENGINE/GEOMETRY/*
+game-models code/game/src/ENGINE/ANIM/*
+game-models code/game/src/ENGINE/ANIMPOOL*/*
+game-models code/game/src/ENGINE/INSTANCE/*
+game-models code/game/src/ENGINE/PARTICLE/*
+game-models code/game/src/ENGINE/TEXTLOAD/*
+game-models code/game/src/ENGINE/PPDECOM/*
+game-models code/game/src/ENGINE/MATTABLE/*
+game-models code/game/src/ENGINE/RECYCLEEFFECTNODE/*
+game-models code/game/src/ENGINE/SIMPPOOL/*
+game-models code/game/src/FX/*
+game-models code/game/src/AI/*
+game-models code/game/src/WEAPONS/*
+game-models code/game/src/PICKUP/*
+game-models code/game/src/ITEMMENU/*
+game-models code/game/include/RENDER/*
+game-models code/game/include/TEXTURE/*
+game-models code/game/include/ANIM/*
+
+game-levels code/game/src/ENGINE/SCENE/*
+game-levels code/game/src/ENGINE/CACHE/*
+game-levels code/game/src/ENGINE/VISDATA/*
+game-levels code/game/src/ENGINE/UNICOL/*
+game-levels code/game/src/ENGINE/GREGION/*
+game-levels code/game/src/ENGINE/MAP/*
+game-levels code/game/src/ENGINE/LIGHTING/*
+game-levels code/game/src/ENGINE/GDYNLIGHT/*
+game-levels code/game/src/ENGINE/LINK/*
+game-levels code/game/src/ENGINE/LISTS/*
+game-levels code/game/src/ENGINE/ONWORLDVIEWDRAW/*
+game-levels code/game/src/ENGINE/DEFS/*
+game-levels code/game/src/CAMERA/*
+game-levels code/game/src/OVLGAME/*
+game-levels code/game/src/GAMECORE/*
+game-levels code/game/src/MULTI/*
+game-levels code/game/include/SCENE/*
+game-levels code/game/include/LEVEL/*
+game-levels code/game/include/WORLD/*
+game-levels code/game/include/CAMERA/*
+game-levels code/game/include/GSKY/*
+
+game-hud code/game/src/ONSCRN/*
+game-hud code/game/src/ENGINE/GAMEFLOW*
+game-hud code/game/src/ENGINE/GAMEFLOW/*
+game-hud code/game/src/MENU/TRACK/*
+game-hud code/game/src/MENU/TRACK_ANGLES/*
+game-hud code/game/src/MENU/GFX/*
+game-hud code/game/include/ONSCRN/*
+game-hud code/game/include/GAMEFLOW/*
+game-hud code/game/include/PORT/HUD_ANCHOR.H
+game-hud tests/weapon_wheel/*
+game-hud tests/censored_effects/*

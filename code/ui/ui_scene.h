@@ -38,7 +38,21 @@ typedef struct UI_Scene {
 } UI_Scene;
 
 /** What a scene lays behind its tree, edge to edge of the target. */
-enum { UI_BACKDROP_NONE = 0, UI_BACKDROP_SCANLINES, UI_BACKDROP_LOADOUT };
+enum {
+    UI_BACKDROP_NONE = 0,
+    UI_BACKDROP_SCANLINES,
+    UI_BACKDROP_LOADOUT,
+    UI_BACKDROP_ROCK,
+    UI_BACKDROP_OBSIDIAN,
+    UI_BACKDROP_GLASS
+};
+
+/** Layer stack order for declarative UI screens. */
+enum {
+    UI_LAYER_HUD = 0,
+    UI_LAYER_MENU,
+    UI_LAYER_NOTICE
+};
 
 /** Most boxes of one scene. */
 constexpr int UI_SCENE_MAX_BOXES = 64;

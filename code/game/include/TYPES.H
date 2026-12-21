@@ -285,8 +285,6 @@ struct __OSContRamReadFormat {
 
 struct __OSContRamReadFormat;
 
-#include "../../input/in_pfs_handle.h"
-
 struct Triple;
 
 extern u32 IN_MotorStop(struct Triple *);

@@ -73,18 +73,16 @@ function(rage_define_slices sdl_target)
         GLOB code/assets/*.c code/qcommon/pack_mods*.c code/qcommon/com_fs*.c code/qcommon/com_file.c
             code/qcommon/com_json*.c
         LINK rage_sha256 ${sdl_target})
-    # Android draws through OpenGL ES 3.0 (code/sys/android/sys_video_gles.c) where the desktop uses SDL_GPU.
-    set(video_glob code/sys/sys_video*.c)
-    set(video_exclude)
+    # One sys_video.c body over one Sys_GpuDevice backend per platform (sys_gpu_sdl.c desktop, sys_gpu_gles3.c Android).
     if(ANDROID)
-        list(APPEND video_glob code/sys/android/sys_video_gles.c)
-        set(video_exclude "code/sys/sys_video\\.c$")
+        set(gpu_backend code/sys/sys_gpu_gles3.c)
+    else()
+        set(gpu_backend code/sys/sys_gpu_sdl.c)
     endif()
     rage_slice_library(rw_renderer
-        GLOB code/renderer/*.c ${video_glob} code/sys/sys_world_seal*.c
-        EXCLUDE ${video_exclude}
+        GLOB code/renderer/*.c code/sys/sys_video*.c ${gpu_backend} code/sys/sys_world_seal*.c
         LINK ${sdl_target} Threads::Threads)
-    rage_slice_library(rw_ui GLOB code/ui/*.c)
+    rage_slice_library(rw_ui GLOB code/ui/*.c code/ui/screens/*.c)
     rage_slice_library(rw_input
         GLOB code/input/*.c code/client/*.c code/sys/sys_input.c
         EXCLUDE "code/client/cl_runner[^/]*\\.c$"

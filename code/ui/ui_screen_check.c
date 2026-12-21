@@ -1,0 +1,52 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module Contract validator for declarative UI_ScreenDef descriptors.
+ */
+#include "ui/ui_screen.h"
+
+#include <stdio.h>
+
+static void ui_screen_why(char *why, size_t capacity, const char *message) {
+    if (why && capacity > 0) {
+        (void)snprintf(why, capacity, "%s", message);
+    }
+}
+
+/**
+ * Validates one declarative UI_ScreenDef before registration or screen open.
+ * @param def Screen descriptor to validate.
+ * @param why Optional error string output buffer.
+ * @param capacity Capacity of why in bytes.
+ * @return MOTECH_OK when valid or MOTECH_ERR_INVALID.
+ */
+int UI_ScreenCheck(const UI_ScreenDef *def, char *why, size_t capacity) {
+    if (!def) {
+        ui_screen_why(why, capacity, "screen definition is null");
+        return MOTECH_ERR_INVALID;
+    }
+    if (def->owner < 0) {
+        ui_screen_why(why, capacity, "screen owner must be non-negative");
+        return MOTECH_ERR_INVALID;
+    }
+    if (!def->name || def->name[0] == '\0') {
+        ui_screen_why(why, capacity, "screen name must be non-empty");
+        return MOTECH_ERR_INVALID;
+    }
+    if (def->backdrop < UI_BACKDROP_NONE || def->backdrop > UI_BACKDROP_GLASS) {
+        ui_screen_why(why, capacity, "screen backdrop out of range");
+        return MOTECH_ERR_INVALID;
+    }
+    if (def->layer < UI_LAYER_HUD || def->layer > UI_LAYER_NOTICE) {
+        ui_screen_why(why, capacity, "screen layer out of range");
+        return MOTECH_ERR_INVALID;
+    }
+    if (!def->build) {
+        ui_screen_why(why, capacity, "screen build callback is null");
+        return MOTECH_ERR_INVALID;
+    }
+    if (!def->text) {
+        ui_screen_why(why, capacity, "screen text callback is null");
+        return MOTECH_ERR_INVALID;
+    }
+    return MOTECH_OK;
+}

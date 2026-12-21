@@ -457,7 +457,7 @@ typedef struct OptRow {
     const char *caption;
     s32 opens;                 /* ROW_OPEN: the screen it opens */
     const char *const *values; /* ROW_LIST: its values in the setting's own order, ended by NULL */
-    unsigned what;            /* N64C_DO_* for settings rows, MwuiPak for ROW_PAK */
+    unsigned what;            /* DO_* for settings rows, MwuiPak for ROW_PAK */
     int (*read)(const MwuiOptions *options);
     void (*write)(MwuiOptions *options, int value);
     unsigned requires;        /* N64C_VIDEO_* capability required, or 0 */

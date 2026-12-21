@@ -28,7 +28,7 @@ typedef struct {
 } Host;
 static Host host;                /* the bound host; request == NULL: none */
 static char menu_error[ERROR_CAP];   /* why the last change was refused, shown until the next one */
-static unsigned changes;             /* N64C_DO_* bits of changes waiting for apply */
+static unsigned changes;             /* DO_* bits of changes waiting for apply */
 static PresentationCaps caps;     /* what the window can present */
 static int mobile, is_open, selected, quit_armed;
 unsigned menu_menus;
@@ -48,7 +48,7 @@ static int pointer_option_columns;
 static struct { MenuRect row, left, right; } pointer_option_widget[9];
 static unsigned held, suppress;   /* buttons down at the previous sample; buttons the game must not see until released */
 static int suppress_stick, hotkey_was, repeat_count;
-static int ask_state;             /* N64C_ASK_*: how the last options_ask ended */
+static int ask_state;             /* IN_ASK_*: how the last options_ask ended */
 static unsigned ask_serial;       /* counts options_ask calls: a take answers only the request it applied */
 
 void options_default(MwuiOptions *o)
@@ -205,7 +205,7 @@ void (options_ask)(const MwuiOptions *wanted, unsigned what)
     pthread_mutex_unlock(&menu_lock);
 }
 
-/* Every N64C_DO_* bit but the two that name no setting of the options (quit, and the controls the bindings mailbox owns):
+/* Every DO_* bit but the two that name no setting of the options (quit, and the controls the bindings mailbox owns):
  * a reload asks them all and the host applies what differs. */
 static const unsigned SETTINGS_ALL = ~(unsigned)(DO_QUIT | DO_CONTROLS);
 

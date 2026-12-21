@@ -16,7 +16,7 @@
 extern "C" {
 #endif
 
-enum { BACKDROP_NONE, N64C_BACKDROP_ORIGINAL, BACKDROP_ROCK };
+enum { BACKDROP_NONE, BACKDROP_ORIGINAL, BACKDROP_ROCK };
 
 /* Container layout kind (container.h) for the Enhanced Menus console screens. A rock page with no console (the
  * Main Menu and every options page) is NONE: its stone covers the whole window behind the cartridge's own amber panel,
@@ -32,7 +32,7 @@ enum {
 
 /* ROOT is the pause menu itself, CONFIRM its Quit and Restart confirmations (both laid out in the pause panel),
  * UNATTACHED the pause root before the archive page attaches, PAGE every other screen a pause session opens. */
-enum { PAUSE_NONE, N64C_PAUSE_PAGE, PAUSE_ROOT, N64C_PAUSE_CONFIRM, PAUSE_UNATTACHED };
+enum { PAUSE_NONE, PAUSE_PAGE, PAUSE_ROOT, PAUSE_CONFIRM, PAUSE_UNATTACHED };
 
 enum {
     NEEDS_TITLE_PRESS = 1,    /* waits for the press that leaves the title (the Press Any Button page) */
@@ -65,8 +65,8 @@ static inline int screen_pause_bay_container(const MwuiScreen *screen, int kind,
     if (kind != SCREEN_CONTAINER_NONE || !pause_active || !bay_open || !screen ||
         screen->backdrop != BACKDROP_ROCK)
         return kind;
-    if (screen->pause == N64C_PAUSE_CONFIRM ||
-        (screen->pause == N64C_PAUSE_PAGE && !(screen->needs & NEEDS_SOLID_BACKDROP)))
+    if (screen->pause == PAUSE_CONFIRM ||
+        (screen->pause == PAUSE_PAGE && !(screen->needs & NEEDS_SOLID_BACKDROP)))
         return SCREEN_CONTAINER_SPLIT_RAIL;
     return kind;
 }
@@ -83,21 +83,21 @@ static inline const MwuiScreen *screen_find(int owner)
 #define CP SCREEN_CONTAINER_NINE_PAGE
     static const MwuiScreen screens[] = {
         {-1, "Pause root before its page attaches", BACKDROP_NONE, PAUSE_UNATTACHED, 0, MWUI_CN, ZOOM},
-        {0, "Intro and legal", N64C_BACKDROP_ORIGINAL, PAUSE_NONE, 0, MWUI_CN, 0},
-        {1, "Title and pause root", N64C_BACKDROP_ORIGINAL, PAUSE_ROOT, NEEDS_BORDER_CROP, MWUI_CN, ZOOM},
-        {2, "Title backdrop and logos", N64C_BACKDROP_ORIGINAL, PAUSE_NONE, 0, MWUI_CN, 0},
+        {0, "Intro and legal", BACKDROP_ORIGINAL, PAUSE_NONE, 0, MWUI_CN, 0},
+        {1, "Title and pause root", BACKDROP_ORIGINAL, PAUSE_ROOT, NEEDS_BORDER_CROP, MWUI_CN, ZOOM},
+        {2, "Title backdrop and logos", BACKDROP_ORIGINAL, PAUSE_NONE, 0, MWUI_CN, 0},
         {3, "Main menu", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
-        {4, "Archive options", BACKDROP_ROCK, N64C_PAUSE_PAGE, 0, MWUI_CN, 0},
-        {5, "Player settings", BACKDROP_ROCK, N64C_PAUSE_PAGE, 0, MWUI_CN, 0},
-        {6, "Volume options", BACKDROP_ROCK, N64C_PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
+        {4, "Archive options", BACKDROP_ROCK, PAUSE_PAGE, 0, MWUI_CN, 0},
+        {5, "Player settings", BACKDROP_ROCK, PAUSE_PAGE, 0, MWUI_CN, 0},
+        {6, "Volume options", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
         {7, "Character select", BACKDROP_ROCK, PAUSE_NONE, NEEDS_WIDE_RIGHT_BAR, CT, 0},
         {8, "Equipment and weapon select", BACKDROP_ROCK, PAUSE_NONE, NEEDS_WIDE_RIGHT_BAR, CT, 0},
         {9, "Scrolling choice", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
         {10, "Trial catalog", BACKDROP_ROCK, PAUSE_NONE, 0, CS, 0},
-        {11, "Compact options", BACKDROP_ROCK, N64C_PAUSE_PAGE, NEEDS_OVERLAY_CHILDREN, MWUI_CN, 0},
-        {12, "Alternate player setup", BACKDROP_ROCK, N64C_PAUSE_PAGE, 0, MWUI_CN, 0},
-        {13, "Volume sliders", BACKDROP_ROCK, N64C_PAUSE_PAGE, 0, MWUI_CN, 0},
-        {14, "Match menu", BACKDROP_ROCK, N64C_PAUSE_PAGE, 0, MWUI_CN, 0},
+        {11, "Compact options", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_OVERLAY_CHILDREN, MWUI_CN, 0},
+        {12, "Alternate player setup", BACKDROP_ROCK, PAUSE_PAGE, 0, MWUI_CN, 0},
+        {13, "Volume sliders", BACKDROP_ROCK, PAUSE_PAGE, 0, MWUI_CN, 0},
+        {14, "Match menu", BACKDROP_ROCK, PAUSE_PAGE, 0, MWUI_CN, 0},
         {15, "Trial map and options", BACKDROP_ROCK, PAUSE_NONE, 0, CS, 0},
         {16, "Player stats and selection", BACKDROP_ROCK, PAUSE_NONE, 0, CS, 0},
         {17, "Post match results", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
@@ -106,37 +106,37 @@ static inline const MwuiScreen *screen_find(int owner)
          NEEDS_DPAD_STICK | NEEDS_PAK_QUARTERS, CP, 0},
         {20, "Scenario and arena setup", BACKDROP_ROCK, PAUSE_NONE, 0, CS, 0},
         {21, "Match options", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
-        {22, "Tabbed options", BACKDROP_ROCK, N64C_PAUSE_PAGE,
+        {22, "Tabbed options", BACKDROP_ROCK, PAUSE_PAGE,
          NEEDS_OVERLAY_CHILDREN | NEEDS_SOLID_BACKDROP, CS, 0},
-        {23, "Team setup and bot config", BACKDROP_ROCK, N64C_PAUSE_PAGE, 0, MWUI_CN, 0},
-        {24, "Press any button", N64C_BACKDROP_ORIGINAL, PAUSE_NONE,
+        {23, "Team setup and bot config", BACKDROP_ROCK, PAUSE_PAGE, 0, MWUI_CN, 0},
+        {24, "Press any button", BACKDROP_ORIGINAL, PAUSE_NONE,
          NEEDS_TITLE_PRESS | NEEDS_BORDER_CROP, MWUI_CN, 0},
         {25, "Options transition", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
         {26, "Multiplayer player count", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
         {27, "Six choice menu", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
-        {28, "Extra options and cheats", BACKDROP_ROCK, N64C_PAUSE_PAGE, NEEDS_RAW_BUTTONS, MWUI_CN, 0},
-        {29, "Controller Pak dialog", BACKDROP_ROCK, N64C_PAUSE_PAGE, NEEDS_PAK_QUARTERS, CP, 0},
+        {28, "Extra options and cheats", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_RAW_BUTTONS, MWUI_CN, 0},
+        {29, "Controller Pak dialog", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_PAK_QUARTERS, CP, 0},
         {30, "Trial reset confirmation", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
-        {31, "Confirmation", BACKDROP_ROCK, N64C_PAUSE_CONFIRM, 0, MWUI_CN, ZOOM},
-        {32, "Resident actor preview", BACKDROP_ROCK, N64C_PAUSE_CONFIRM, 0, MWUI_CN, ZOOM},
+        {31, "Confirmation", BACKDROP_ROCK, PAUSE_CONFIRM, 0, MWUI_CN, ZOOM},
+        {32, "Resident actor preview", BACKDROP_ROCK, PAUSE_CONFIRM, 0, MWUI_CN, ZOOM},
         {33, "Paired choices", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
-        {20001, "Options", BACKDROP_ROCK, N64C_PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
-        {20002, "Video options", BACKDROP_ROCK, N64C_PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
-        {20003, "Bindings", BACKDROP_ROCK, N64C_PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
-        {20004, "Player options", BACKDROP_ROCK, N64C_PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
-        {20005, "Game options", BACKDROP_ROCK, N64C_PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
-        {20007, "Advanced video", BACKDROP_ROCK, N64C_PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
-        {20013, "Reset bindings confirmation", BACKDROP_ROCK, N64C_PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
-        {20017, "Menu bindings", BACKDROP_ROCK, N64C_PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
+        {20001, "Options", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
+        {20002, "Video options", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
+        {20003, "Bindings", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
+        {20004, "Player options", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
+        {20005, "Game options", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
+        {20007, "Advanced video", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
+        {20013, "Reset bindings confirmation", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
+        {20017, "Menu bindings", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
         {20018, "Multiplayer", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
-        {20020, "Trials", BACKDROP_ROCK, N64C_PAUSE_PAGE, 0, MWUI_CN, 0},
+        {20020, "Trials", BACKDROP_ROCK, PAUSE_PAGE, 0, MWUI_CN, 0},
         {20021, "Trials input notice", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
-        {20022, "Assign input devices", BACKDROP_ROCK, N64C_PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
-        {20023, "Input devices", BACKDROP_ROCK, N64C_PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
+        {20022, "Assign input devices", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
+        {20023, "Input devices", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
         {20027, "Quickmatch player count", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
-        {20028, "Sound options", BACKDROP_ROCK, N64C_PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
-        {20030, "Apply changes confirmation", BACKDROP_ROCK, N64C_PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
-        {20031, "Player settings", BACKDROP_ROCK, N64C_PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
+        {20028, "Sound options", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
+        {20030, "Apply changes confirmation", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
+        {20031, "Player settings", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
     };
     unsigned i; /* declared apart: the decomp's C89 units read the registry too */
 #undef CP

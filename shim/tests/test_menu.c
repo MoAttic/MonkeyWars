@@ -74,8 +74,8 @@ static void screen_registry_declares_kinds_and_needs(void)
     }
     Test_Check(raw == 1 && press == 1 && wide == 2 && crop == 2 && dpad == 1 && pak == 2,
                "each need is declared by exactly its screens");
-    Test_Check(screen_find(1)->pause == PAUSE_ROOT && screen_find(31)->pause == N64C_PAUSE_CONFIRM &&
-                   screen_find(32)->pause == N64C_PAUSE_CONFIRM &&
+    Test_Check(screen_find(1)->pause == PAUSE_ROOT && screen_find(31)->pause == PAUSE_CONFIRM &&
+                   screen_find(32)->pause == PAUSE_CONFIRM &&
                    screen_find(-1)->pause == PAUSE_UNATTACHED && screen_find(3)->pause == PAUSE_NONE,
                "the pause parts are declared once");
     Test_Check(screen_find(1)->pause_zoom == PAUSE_PANEL_ZOOM && screen_find(4)->pause_zoom == 0,
@@ -863,7 +863,7 @@ static void pause_tab_pointer_frame(void)
         UI_PointerView(POINTER_GAME, pause, width, height, RASTER_PICTURE);
         UI_MenuContextWithOwner(MENU_MAIN, 1, 22, 1);
         UI_PointerView(POINTER_GAME, (MenuRect){0}, width, height, RASTER_PICTURE);
-        UI_PointerView(POINTER_GAME, displays[i].tab, width, height, N64C_RASTER_FRONTEND);
+        UI_PointerView(POINTER_GAME, displays[i].tab, width, height, RASTER_FRONTEND);
         const MenuPointer click = {
             pause.x + pause.width * 183 / 284, pause.y + pause.height * 110 / 222, POINTER_CONFIRM
         };
@@ -875,7 +875,7 @@ static void pause_tab_pointer_frame(void)
                    across > 0.49f && across < 0.51f, "Pause Tab Options maps the drawn row");
 
         UI_MenuContextWithOwner(MENU_MAIN, 2, 20002, 1);
-        UI_PointerView(POINTER_GAME, displays[i].tab, width + 240, height, N64C_RASTER_FRONTEND);
+        UI_PointerView(POINTER_GAME, displays[i].tab, width + 240, height, RASTER_FRONTEND);
         MenuPointer resized = click;
         resized.x += 120;
         mapped = UI_PointerMap(POINTER_GAME, resized, width + 240, height);

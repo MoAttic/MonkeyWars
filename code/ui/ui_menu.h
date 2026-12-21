@@ -311,14 +311,14 @@ int UI_MenuScreen(void);
 /* The text the renderer draws (lines split by newlines) and the highlighted line, or 0 when nothing is shown; maximum
  * letter scale for the panel in *scale. A closed screen inside a game menu shows a one-line hint. */
 size_t UI_MenuText(char *buf, size_t cap, int *selected_line, int *scale);
-/* What the screen changed since the last call (N64C_DO_*), with the options in force. A change is applied here (the host's
+/* What the screen changed since the last call (DO_*), with the options in force. A change is applied here (the host's
  * request) and only once that succeeds is it in force; a failed one is dropped from the result and its message
  * is shown on the screen. */
 unsigned UI_MenuTake(MwuiOptions *now);
 /* A game that draws its own options pages changes the options without this screen. options_now gives the options
- * in force. options_ask posts a complete request (what: the N64C_DO_* bits of what it changes); the next
+ * in force. options_ask posts a complete request (what: the DO_* bits of what it changes); the next
  * UI_MenuTake applies and saves it through the bound host exactly as a change made on the screen, so a request is
- * in force only once that take succeeded. options_answer says how the last request ended (N64C_ASK_*) and, for a
+ * in force only once that take succeeded. options_answer says how the last request ended (IN_ASK_*) and, for a
  * refused one, writes the host's message into error (capacity bytes; may be NULL with capacity 0). A request posted
  * while another is pending replaces it. In the native build a quit-only ask can pass NULL and queues quit independently. */
 enum { ASK_NONE, IN_ASK_PENDING, ASK_APPLIED, IN_ASK_REFUSED };
@@ -488,7 +488,7 @@ void In_NativeAssignPulse(const char *id, int player);
  * counts itself (serial), so a reader knows a take has passed since the changes it waited for. The page ends the session
  * when it is left: a commit (YES, or Go Back with nothing changed) queues the one save of the changes when there are
  * any, and a discard (NO) puts the saved settings back in force and writes nothing. The end is served at the next take,
- * after the requests posted before it, and answers N64C_ASK_* (NONE, PENDING, APPLIED or REFUSED). */
+ * after the requests posted before it, and answers IN_ASK_* (NONE, PENDING, APPLIED or REFUSED). */
 enum { SETTINGS_COMMIT = 1, SETTINGS_DISCARD = 2 };
 void In_ConfigStage(void);
 int In_ConfigDirty(unsigned *serial);

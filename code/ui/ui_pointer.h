@@ -33,7 +33,7 @@ enum PointerPage { POINTER_GAME, POINTER_OPTIONS, POINTER_PAGES };
 
 /* What the rectangle of a page is the picture of. The renderer knows which raster it presented. A pause tab presents a
  * frontend raster, and the pause picture then stays where the live pause frame was drawn. */
-enum PointerRaster { RASTER_PICTURE, N64C_RASTER_FRONTEND };
+enum PointerRaster { RASTER_PICTURE, RASTER_FRONTEND };
 
 /* The renderer supplies drawable pixels. The input adapter supplies logical window coordinates. */
 void UI_PointerView(enum PointerPage page, MenuRect rect, int width, int height,

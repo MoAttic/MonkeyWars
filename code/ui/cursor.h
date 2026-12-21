@@ -35,7 +35,7 @@ static const char cursor_art[CURSOR_ROWS][CURSOR_COLS + 1] = {
     "        ###  ",
 };
 
-static const struct { char symbol; unsigned char rgba[4]; } n64c_cursor_palette[] = {
+static const struct { char symbol; unsigned char rgba[4]; } cursor_palette[] = {
     {'#', { 29,  17,   9, 255}},
     {'H', {255, 246, 181, 255}},
     {'L', {255, 212,  85, 255}},
@@ -66,9 +66,9 @@ static inline void cursor_render(unsigned char *rgba, int scale)
     for (int y = 0; y < height; ++y)
         for (int x = 0; x < width; ++x) {
             const char symbol = cursor_art[y / scale][x / scale];
-            for (size_t i = 0; i < sizeof n64c_cursor_palette / sizeof n64c_cursor_palette[0]; ++i)
-                if (symbol == n64c_cursor_palette[i].symbol) {
-                    memcpy(rgba + ((size_t)y * (size_t)width + (size_t)x) * 4, n64c_cursor_palette[i].rgba, 4);
+            for (size_t i = 0; i < sizeof cursor_palette / sizeof cursor_palette[0]; ++i)
+                if (symbol == cursor_palette[i].symbol) {
+                    memcpy(rgba + ((size_t)y * (size_t)width + (size_t)x) * 4, cursor_palette[i].rgba, 4);
                     break;
                 }
         }

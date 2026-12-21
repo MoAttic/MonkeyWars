@@ -122,7 +122,7 @@ static int pause_has_role(int owner, int role)
 /* The pause menu or one of its confirmations: the screens a pause session starts from. */
 static int is_pause_session_root(int owner)
 {
-    return pause_has_role(owner, PAUSE_ROOT) || pause_has_role(owner, N64C_PAUSE_CONFIRM);
+    return pause_has_role(owner, PAUSE_ROOT) || pause_has_role(owner, PAUSE_CONFIRM);
 }
 
 /* Any screen a pause session opens, the archive options pages and the native ones alike. */
@@ -690,7 +690,7 @@ static MenuRect pause_pointer_view(MenuRect rect, int width, int height, enum Po
     if (menu_menus == MENU_PAUSE && raster == RASTER_PICTURE) {
         pointer_pause_frame = (MenuRect){(rect.x - left) / fit_width, (rect.y - top) / fit_height,
                                            rect.width / fit_width, rect.height / fit_height};
-    } else if (render_menu_context == MENU_PAUSE && menu_menus == MENU_MAIN && raster == N64C_RASTER_FRONTEND) {
+    } else if (render_menu_context == MENU_PAUSE && menu_menus == MENU_MAIN && raster == RASTER_FRONTEND) {
         /* The tab switches the guest to a frontend raster while the paused
          * output keeps its live VI frame. The renderer says it presented the
          * frontend raster, which cannot locate the pause picture. */
@@ -945,7 +945,7 @@ int UI_SpanPanelSkipped(void)
 {
     const MenuPresentation menu = UI_MenuPresentation();
     const MwuiScreen *page = screen_find(menu.owner);
-    return menu.context == MENU_PAUSE && page && page->pause == N64C_PAUSE_PAGE;
+    return menu.context == MENU_PAUSE && page && page->pause == PAUSE_PAGE;
 }
 
 void UI_MenuGameScreen(int width, int height)
@@ -987,7 +987,7 @@ int UI_TitleRockBackdrop(void)
     pthread_mutex_lock(&menu_lock);
     const MwuiScreen *screen = screen_find(screen_owner);
     const int on = render_menu_context == MENU_MAIN && screen &&
-                   screen->backdrop == N64C_BACKDROP_ORIGINAL && (screen->needs & NEEDS_BORDER_CROP);
+                   screen->backdrop == BACKDROP_ORIGINAL && (screen->needs & NEEDS_BORDER_CROP);
     pthread_mutex_unlock(&menu_lock);
     return on;
 }

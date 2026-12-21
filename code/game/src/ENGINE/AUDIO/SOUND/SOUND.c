@@ -273,12 +273,6 @@ void Sound_InitializeContext(GameAudioContext *ctx) {
     g_audioSampleRomBase = Defs_ReadResourceWord(8);
     size = Defs_ReadResourceWord(4) - Defs_ReadResourceWord(0);
     loaded = Sound_LoadBank(size, Defs_ReadResourceWord(0));
-#ifdef RAGE_NATIVE_RELEASE_AUDIO
-    {
-        extern void S_AudioRegisterControl(const void *, int);
-        S_AudioRegisterControl(loaded, size);
-    }
-#endif
     ctx->panel.sequenceTable = (void *)rw_audio_control_file(1);
     ((ctx->resource) = (void *)(rw_audio_control_file(3)));
 #line 252

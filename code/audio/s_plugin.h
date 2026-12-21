@@ -8,6 +8,7 @@
 #include <stdbool.h>
 
 #include "motech/audio.h"
+#include "motech/engine.h"
 #include "motech/plugin.h"
 
 #ifdef __cplusplus
@@ -25,6 +26,34 @@ MoTechPluginInfo S_Plugin(void);
  * @return Pointer to the static MoTechAudioApi table.
  */
 const MoTechAudioApi *S_AudioApi(void);
+
+/**
+ * Opens the audio plugin on a host: registers the archived cvars s_volume and s_musicvolume and the commands
+ * music, stopmusic and playsound, builds the mixer and starts the SDL playback device.
+ * Call it once after the engine exists and before motech_engine_boot. There is no silent mode: a missing
+ * device fails.
+ * @param host The engine host table.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID, MOTECH_ERR_EXISTS when already open, MOTECH_ERR_CONTRACT for an
+ * incomplete host, or MOTECH_ERR_IO when the playback device cannot start.
+ */
+[[nodiscard]] int S_Open(const MoTechHost *host);
+
+/**
+ * Closes the audio plugin: stops the device, then frees the mixer and every cached sound.
+ * Every voice id is invalid afterwards.
+ */
+void S_Close(void);
+
+/**
+ * Plays a WAV from the mounted VFS as a sound effect voice. The decoded PCM is cached for the life of the plugin.
+ * @param wav_path Virtual pack path such as audio/hit.wav.
+ * @param gain Linear gain, 0 to 1.
+ * @param pan Pan from -1 left to 1 right.
+ * @param loop True to loop.
+ * @return A positive voice id, or a negative MoTechStatus: MOTECH_ERR_NOT_FOUND for a missing file,
+ * MOTECH_ERR_FORMAT for a bad WAV, MOTECH_ERR_FULL when no voice or cache slot is free.
+ */
+int S_PlayFile(const char *wav_path, float gain, float pan, bool loop);
 
 /**
  * Starts streaming a MIDI music track from the mounted VFS.

@@ -1,0 +1,390 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "audio/s_plugin.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "audio/s_midi.h"
+#include "audio/s_mixer.h"
+#include "audio/s_out_sdl.h"
+#include "motech/status.h"
+
+constexpr uint32_t OUTPUT_RATE = 48000;
+constexpr size_t CACHE_MAX = 256;
+constexpr size_t CACHE_PATH = 128;
+
+typedef struct CachedSound {
+    char path[CACHE_PATH];
+    MoTechPcm pcm;
+} CachedSound;
+
+typedef struct AudioState {
+    const MoTechHost *host;
+    S_Mixer *mixer;
+    S_OutSdl *device;
+    size_t cached;
+    CachedSound cache[CACHE_MAX];
+} AudioState;
+
+static AudioState state;
+
+/**
+ * Sends a message to the host log.
+ *
+ * @param level The MoTechLogLevel.
+ * @param text The message.
+ */
+static void log_line(int level, const char *text)
+{
+    if (state.host && state.host->log)
+        state.host->log(state.host, level, text);
+}
+
+/**
+ * Resolves the mixer of a table call.
+ *
+ * @param self The table self pointer.
+ * @return The mixer, or null while the plugin is closed.
+ */
+static S_Mixer *mixer_of(void *self)
+{
+    AudioState *s = self;
+    return s ? s->mixer : nullptr;
+}
+
+/**
+ * MoTechAudioApi play_pcm.
+ *
+ * @param self The plugin state.
+ * @param desc The voice description.
+ * @return A voice id or a negative MoTechStatus.
+ */
+static int api_play_pcm(void *self, const MoTechPlayDesc *desc)
+{
+    S_Mixer *m = mixer_of(self);
+    return m ? S_MixerPlay(m, desc) : MOTECH_ERR_CONTRACT;
+}
+
+/**
+ * MoTechAudioApi stop_voice.
+ *
+ * @param self The plugin state.
+ * @param voice The voice id.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+static int api_stop_voice(void *self, int voice)
+{
+    S_Mixer *m = mixer_of(self);
+    return m ? S_MixerStop(m, voice) : MOTECH_ERR_CONTRACT;
+}
+
+/**
+ * MoTechAudioApi set_gain.
+ *
+ * @param self The plugin state.
+ * @param voice The voice id.
+ * @param gain The linear gain.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+static int api_set_gain(void *self, int voice, float gain)
+{
+    S_Mixer *m = mixer_of(self);
+    return m ? S_MixerSetGain(m, voice, gain) : MOTECH_ERR_CONTRACT;
+}
+
+/**
+ * MoTechAudioApi mix_frames, pulled by the SDL callback on the audio thread.
+ *
+ * @param self The plugin state.
+ * @param out Receives 2 * frames samples.
+ * @param frames The frame count.
+ * @return The frame count or a negative MoTechStatus.
+ */
+static int api_mix_frames(void *self, int16_t *out, size_t frames)
+{
+    S_Mixer *m = mixer_of(self);
+    return m ? S_MixerMix(m, out, frames) : MOTECH_ERR_CONTRACT;
+}
+
+static const MoTechAudioApi audio_api = {&state, api_play_pcm, api_stop_voice, api_set_gain, api_mix_frames};
+
+/**
+ * Builds the plugin descriptor.
+ *
+ * @return The descriptor for motech_engine_register_plugin.
+ */
+MoTechPluginInfo S_Plugin(void)
+{
+    return (MoTechPluginInfo){.kind = MOTECH_PLUGIN_AUDIO,
+                              .abi_version = MOTECH_ABI_VERSION,
+                              .name = "monkeywars.audio",
+                              .api = &audio_api};
+}
+
+/**
+ * Returns the audio table.
+ *
+ * @return The static MoTechAudioApi.
+ */
+const MoTechAudioApi *S_AudioApi(void)
+{
+    return &audio_api;
+}
+
+/**
+ * Looks up or loads a WAV into the cache.
+ *
+ * @param path The virtual pack path.
+ * @param out Receives the cached PCM.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+static int cache_wav(const char *path, const MoTechPcm **out)
+{
+    for (size_t i = 0; i < state.cached; i++) {
+        if (strcmp(state.cache[i].path, path) == 0) {
+            *out = &state.cache[i].pcm;
+            return MOTECH_OK;
+        }
+    }
+    if (strlen(path) >= CACHE_PATH)
+        return MOTECH_ERR_INVALID;
+    if (state.cached == CACHE_MAX)
+        return MOTECH_ERR_FULL;
+    void *data = nullptr;
+    size_t size = 0;
+    const int rc = state.host->pack_read(state.host, path, &data, &size);
+    if (rc != MOTECH_OK)
+        return rc;
+    CachedSound *slot = &state.cache[state.cached];
+    const int decoded = motech_audio_wav_load(data, size, &slot->pcm);
+    state.host->pack_free(state.host, data);
+    if (decoded != MOTECH_OK)
+        return decoded;
+    (void)snprintf(slot->path, sizeof slot->path, "%s", path);
+    state.cached++;
+    *out = &slot->pcm;
+    return MOTECH_OK;
+}
+
+/**
+ * Plays a WAV from the pack.
+ *
+ * @param wav_path The virtual path.
+ * @param gain The linear gain.
+ * @param pan The pan.
+ * @param loop True to loop.
+ * @return A voice id or a negative MoTechStatus.
+ */
+int S_PlayFile(const char *wav_path, float gain, float pan, bool loop)
+{
+    if (!state.mixer)
+        return MOTECH_ERR_CONTRACT;
+    if (!wav_path || !wav_path[0])
+        return MOTECH_ERR_INVALID;
+    const MoTechPcm *pcm = nullptr;
+    const int rc = cache_wav(wav_path, &pcm);
+    if (rc != MOTECH_OK)
+        return rc;
+    const MoTechPlayDesc desc = {.pcm = pcm, .audio_class = MOTECH_AUDIO_SFX, .gain = gain, .pan = pan, .loop = loop};
+    return S_MixerPlay(state.mixer, &desc);
+}
+
+/**
+ * Starts a MIDI song from the pack.
+ *
+ * @param midi_path The virtual path, for example music/title.mid.
+ * @param gain The linear gain.
+ * @param loop True to loop.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+int S_MusicPlay(const char *midi_path, float gain, bool loop)
+{
+    if (!state.mixer)
+        return MOTECH_ERR_CONTRACT;
+    if (!midi_path || !midi_path[0])
+        return MOTECH_ERR_INVALID;
+    void *data = nullptr;
+    size_t size = 0;
+    int rc = state.host->pack_read(state.host, midi_path, &data, &size);
+    if (rc != MOTECH_OK)
+        return rc;
+    S_MidiSong *song = nullptr;
+    rc = S_MidiParse(data, size, &song);
+    state.host->pack_free(state.host, data);
+    if (rc != MOTECH_OK)
+        return rc;
+    rc = S_MixerMusicPlay(state.mixer, song, gain, loop);
+    if (rc != MOTECH_OK)
+        S_MidiFree(song);
+    return rc;
+}
+
+/**
+ * Stops the song.
+ *
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+int S_MusicStop(void)
+{
+    return state.mixer ? S_MixerMusicStop(state.mixer) : MOTECH_ERR_CONTRACT;
+}
+
+/**
+ * Prints a failure of a console command.
+ *
+ * @param console The console.
+ * @param name The command name.
+ * @param status The failing status.
+ */
+static void print_failure(MoTechConsole *console, const char *name, int status)
+{
+    char line[96];
+    (void)snprintf(line, sizeof line, "%s: %s", name, motech_status_name(status));
+    motech_console_print(console, line);
+}
+
+/**
+ * Parses a float argument.
+ *
+ * @param text The argument.
+ * @param out Receives the value.
+ * @return True when the whole text is a number.
+ */
+static bool parse_float(const char *text, float *out)
+{
+    char *end = nullptr;
+    const float v = strtof(text, &end);
+    if (end == text || *end != '\0')
+        return false;
+    *out = v;
+    return true;
+}
+
+/**
+ * The music command: music path [gain] [loop].
+ *
+ * @param console The console.
+ * @param user Unused.
+ * @param argc The argument count.
+ * @param argv The arguments.
+ */
+static void cmd_music(MoTechConsole *console, void *user, int argc, const char *const *argv)
+{
+    (void)user;
+    float gain = 1.0f;
+    if (argc < 2 || argc > 4 || (argc >= 3 && !parse_float(argv[2], &gain))) {
+        motech_console_print(console, "usage: music <path.mid> [gain] [loop]");
+        return;
+    }
+    const bool loop = argc == 4 && strcmp(argv[3], "loop") == 0;
+    if (argc == 4 && !loop) {
+        motech_console_print(console, "usage: music <path.mid> [gain] [loop]");
+        return;
+    }
+    const int rc = S_MusicPlay(argv[1], gain, loop);
+    if (rc != MOTECH_OK)
+        print_failure(console, argv[0], rc);
+}
+
+/**
+ * The stopmusic command.
+ *
+ * @param console The console.
+ * @param user Unused.
+ * @param argc Unused.
+ * @param argv The arguments.
+ */
+static void cmd_stopmusic(MoTechConsole *console, void *user, int argc, const char *const *argv)
+{
+    (void)user;
+    (void)argc;
+    const int rc = S_MusicStop();
+    if (rc != MOTECH_OK)
+        print_failure(console, argv[0], rc);
+}
+
+/**
+ * The playsound command: playsound path [gain] [pan].
+ *
+ * @param console The console.
+ * @param user Unused.
+ * @param argc The argument count.
+ * @param argv The arguments.
+ */
+static void cmd_playsound(MoTechConsole *console, void *user, int argc, const char *const *argv)
+{
+    (void)user;
+    float gain = 1.0f;
+    float pan = 0.0f;
+    if (argc < 2 || argc > 4 || (argc >= 3 && !parse_float(argv[2], &gain)) ||
+        (argc == 4 && !parse_float(argv[3], &pan))) {
+        motech_console_print(console, "usage: playsound <path.wav> [gain] [pan]");
+        return;
+    }
+    const int rc = S_PlayFile(argv[1], gain, pan, false);
+    if (rc < 0)
+        print_failure(console, argv[0], rc);
+}
+
+/**
+ * Opens the plugin.
+ *
+ * @param host The engine host table.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+int S_Open(const MoTechHost *host)
+{
+    if (!host)
+        return MOTECH_ERR_INVALID;
+    if (state.mixer)
+        return MOTECH_ERR_EXISTS;
+    if (!host->log || !host->cvar_register || !host->cmd_register || !host->pack_read || !host->pack_free)
+        return MOTECH_ERR_CONTRACT;
+    state.host = host;
+    const MoTechCvar *volume = host->cvar_register(host, MOTECH_CVAR_S_VOLUME, "0.8", MOTECH_CVAR_ARCHIVE);
+    const MoTechCvar *music = host->cvar_register(host, MOTECH_CVAR_S_MUSICVOLUME, "0.25", MOTECH_CVAR_ARCHIVE);
+    if (!volume || !music) {
+        state.host = nullptr;
+        return MOTECH_ERR_CONTRACT;
+    }
+    state.mixer = S_MixerCreate(OUTPUT_RATE, volume, music);
+    if (!state.mixer) {
+        state.host = nullptr;
+        return MOTECH_ERR_NOMEM;
+    }
+    int rc = S_OutSdlOpen(&state.device, OUTPUT_RATE, api_mix_frames, &state);
+    if (rc != MOTECH_OK) {
+        char line[320];
+        (void)snprintf(line, sizeof line, "audio: playback device failed: %s", S_OutSdlError());
+        log_line(MOTECH_LOG_ERROR, line);
+        S_Close();
+        return rc;
+    }
+    rc = host->cmd_register(host, "music", cmd_music, nullptr, "music <path.mid> [gain] [loop]: play a song");
+    if (rc == MOTECH_OK)
+        rc = host->cmd_register(host, "stopmusic", cmd_stopmusic, nullptr, "stopmusic: stop the song");
+    if (rc == MOTECH_OK)
+        rc = host->cmd_register(host, "playsound", cmd_playsound, nullptr,
+                                "playsound <path.wav> [gain] [pan]: play a sound");
+    if (rc != MOTECH_OK) {
+        S_Close();
+        return rc;
+    }
+    return MOTECH_OK;
+}
+
+/**
+ * Closes the plugin.
+ */
+void S_Close(void)
+{
+    S_OutSdlClose(state.device);
+    state.device = nullptr;
+    S_MixerDestroy(state.mixer);
+    state.mixer = nullptr;
+    for (size_t i = 0; i < state.cached; i++)
+        motech_pcm_release(&state.cache[i].pcm);
+    state.cached = 0;
+    state.host = nullptr;
+}

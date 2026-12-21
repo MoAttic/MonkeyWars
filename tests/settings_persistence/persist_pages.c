@@ -201,13 +201,6 @@ void Cheat_Set(int i, int on)
     if (i >= 0 && i < 4) s_cheat_on[i] = on != 0;
 }
 int Cheat_Locked(int i) { return i < 0 || i >= 4; }
-int Cheat_Need(int i) { (void)i; return 0; }
-int Cheat_Total(void) { return 0; }
-void Cheat_UnlockAll(void) {}
-/* The award console's calls into the game: no profile in use. */
-int Award_Present(int profile) { (void)profile; return 0; }
-int Award_Get(int profile, int bank, int index) { (void)profile; (void)bank; (void)index; return 0; }
-void Award_Set(int profile, int bank, int index, int on) { (void)profile; (void)bank; (void)index; (void)on; }
 int Cheat_Poll(void) { return 0; }
 void Cheat_Reset(void) {}
 const char *Credits_Line(int i) { (void)i; return NULL; }

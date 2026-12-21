@@ -5,7 +5,7 @@
 #ifndef TESTS_CONSOLE_HOST_STUBS_H
 #define TESTS_CONSOLE_HOST_STUBS_H
 
-/* A unit that links the real console model (libn64compat.a holds code/ui/console.c) defines
+/* A unit that links the real console model (the compat archive holds code/ui/console.c) defines
  * CONSOLE_HOST_STUBS_REAL_MODEL before this header and keeps the model's own calls. */
 #ifndef CONSOLE_HOST_STUBS_REAL_MODEL
 bool console_attach(Com_Context *common, void (*execute)(void *context), void *context) {

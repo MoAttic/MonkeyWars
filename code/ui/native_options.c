@@ -332,6 +332,7 @@ typedef struct OptPageHooks {
     void (*answered)(int answer);                               /* a confirmation page's answer: CONFIRM_ANSWER_* */
     const char *prompt;                                         /* a confirmation page's question */
     int pulses_controls;                                        /* leaving the page stops the controller pulse */
+    int host;                                                   /* the page's rows only open a screen or go back: a host scene draws it */
 } OptPageHooks;
 static void bindings_frame(OptLive *live);
 static void bindings_direction(OptLive *live, s32 event, s32 press);
@@ -441,7 +442,7 @@ static const SectionSpec k_bindings_sections = {.count = 4, .names = {"PLAYER 1"
 static const OptPageHooks k_main_menu_hooks = {.panel = PANEL_MAIN_MENU};
 static const OptPageHooks k_quickmatch_hooks = {.panel = PANEL_MAIN_MENU, .rows_now = quickmatch_rows_now};
 static const OptPageHooks k_trial_input_hooks = {.page_room = trial_input_room, .add_nodes = trial_input_nodes};
-static const OptPageHooks k_root_hooks = {.overlay_child = 1, .panel = PANEL_MAIN_MENU_UNLESS_OVERLAY};
+static const OptPageHooks k_root_hooks = {.overlay_child = 1, .panel = PANEL_MAIN_MENU_UNLESS_OVERLAY, .host = 1};
 static void video_prepare(void);
 static void video_frame(OptLive *live);
 static void sound_frame(OptLive *live);
@@ -526,6 +527,9 @@ struct OptLive {
     int closing;  /* close requested on a page */
     int unseen;   /* made again under APPLY CHANGES? NO: it stays hidden and leaves with no fade of its own */
     void *fade;    /* set from create to destroy */
+    bool host;     /* a host page: its rows are a scene the host draws and there are no nodes of its own (native_options_host.c) */
+    MwuiTransition view; /* a host page's panel, opening and closing on the cartridge's fade curve */
+    int host_focus;      /* where the focus stood when the page's scene went down under another page or a question */
     OptList *lists[OPT_ROWS];
     int shown[OPT_ROWS]; /* the widget index each list last showed */
     int long_value[OPT_ROWS]; /* current setting index at the center of a long list */
@@ -1462,6 +1466,9 @@ static void attach_assign_arrows(OptLive *live, OptNode *select_row)
     live->sections.archive = archive;
 }
 
+static bool page_is_host(const OptPage *page);
+static void build_host_page(const OptPage *page, OptLive *live);
+
 /* Builds the page's nodes. Everything is placed and linked on the plain rows here, before the create event wraps
  * them: a wrapper copies its row's header and links, and every link to the row is rewritten to the wrapper. */
 static void page_build(const OptPage *page, OptLive *live)
@@ -1470,6 +1477,11 @@ static void page_build(const OptPage *page, OptLive *live)
     const OptLook *look = live->look;
     if (!look) {
         build_confirm(page, live);
+        return;
+    }
+    if (page_is_host(page)) {
+        live->look = resolve_look(page, look);
+        build_host_page(page, live);
         return;
     }
     OptRoot *root = Node_ReadArchiveEntryCopy(look->archive_page);
@@ -2952,6 +2964,10 @@ int options_session_unchosen(int setting, int value)
 static void back_show(OptLive *live, int dirty)
 {
     if (!live->root || live->back_dirty == dirty) return;
+    if (live->host) { /* the scene's Go Back reads the flag for its words */
+        live->back_dirty = dirty;
+        return;
+    }
     OptNode *back = find(opt_child(&live->root->node), live->look->back);
     if (back && back->kind == KIND_BUTTON) back = opt_child(back); /* the game's button wrapper holds the row */
     OptText *caption = back ? caption_of(back) : NULL;
@@ -3053,6 +3069,46 @@ static int options_leave_step(OptLeave *leave, int settling, const char *name)
     return LEAVE_WAIT;
 }
 
+/* The seam of a page's view. A page is drawn and driven by guest nodes and widgets today, and a page can instead be a host
+ * scene (render/native_ui_scene.h), so the shared page code asks the page, never the game's widgets, for the three things
+ * a view answers: whether it has a fade (the panel's opening and closing), what the fade is doing, and which row has the
+ * focus. Today every page answers from the guest. */
+#include "native_options_host.c"
+
+/* The cartridge's fade modes as a host page's lifecycle states: 1 opening, 2 closing, 3 open, 4 closed. */
+static MwuiLifecycle fade_state_of(int mode)
+{
+    return mode == FADE_OPENING ? MWUI_OPENING : mode == FADE_CLOSING ? MWUI_CLOSING : mode == FADE_CLOSED ? MWUI_CLOSED : MWUI_OPEN;
+}
+
+static bool page_fade_present(const OptLive *live)
+{
+    return live->host || live->fade != NULL;
+}
+
+static bool page_fade_is(const OptLive *live, int mode)
+{
+    if (live->host) return live->view.state == fade_state_of(mode);
+    return live->fade && SmpSlider_GetTransitionMode(live->fade) == mode;
+}
+
+static void page_fade_start(OptLive *live, int mode)
+{
+    if (live->host) {
+        const int event = mode == FADE_OPENING ? mwui_transition_open(&live->view) : mwui_transition_close(&live->view);
+        if (event & MWUI_EVENT_OPEN_SOUND) SoundElement_PlayFlatSound(MWUI_SOUND_OPEN);
+        if (event & MWUI_EVENT_CLOSE_SOUND) SoundElement_PlayFlatSound(MWUI_SOUND_CLOSE);
+        return;
+    }
+    if (live->fade) SmpSlider_SetTransitionMode(live->fade, mode);
+}
+
+static int page_focused_id(const OptLive *live)
+{
+    if (live->host) return n64c_native_ui_scene_focus();
+    return Menu_GetFocusedElementId();
+}
+
 /* The create event (the game's Options_CreateOptionsPage): the fade, a widget per row in order, the title. */
 static void player_settings_turned(OptLive *live, int player)
 {
@@ -3088,6 +3144,20 @@ static s32 page_create(const OptPage *page, OptLive *live)
     options_now(&now);
     /* Recreated only to finish APPLY CHANGES? YES or NO: skip creating a fade widget so no extra open/close
      * sound or transition replays; hide the panel and let page_frame commit/discard and return immediately. */
+    if (live->host) {
+        /* A host page has no widgets to wrap: its scene goes up, opening on the cartridge's curve with its sound. */
+        live->asked = -1;
+        live->leaves_to = -1;
+        if (apply_leaving) { /* made again under APPLY CHANGES?: YES or NO leaves cleanly without a scene or a fade */
+            live->leave.state = BACK_ASKING;
+            live->closing = 1;
+            live->launch = NULL;
+            live->unseen = 1;
+        } else {
+            host_raise(live);
+        }
+        return 0;
+    }
     live->fade = apply_leaving ? NULL : SmpFade_CreateFadeWidget(look->panel, look->fade_item);
     for (i = 0; i < page->row_count; i++) {
         const OptRow *row = &page->rows[i];
@@ -3407,8 +3477,10 @@ static void confirm_input(OptLive *live, MwuiInput input, float x, float y)
  * the window. */
 int NativeOptions_HostPointer(float x, float y, int action)
 {
-    OptLive *live = s_confirm.live;
+    OptLive *live = s_confirm.live ? s_confirm.live : (s_host.live && !s_host.suspended ? s_host.live : NULL);
     if (!live || live->uses <= 0) return 0;
+    const bool question = live == s_confirm.live;
+    const OptPage *owner_page = &k_pages[live - s_live];
     const MenuRect page = menu_pointer_rect(POINTER_GAME);
     const float wx = page.width > 0.0f ? page.x + x * page.width : x;
     const float wy = page.height > 0.0f ? page.y + y * page.height : y;
@@ -3428,8 +3500,14 @@ int NativeOptions_HostPointer(float x, float y, int action)
     MwuiAction taken;
     if (!live->closing && n64c_native_ui_scene_input_at(input, wx, wy, &taken)) {
         if (taken.kind == MWUI_ACT_FOCUS) SoundElement_PlayFlatSound(3700);
-        if (taken.kind == MWUI_ACT_ACTIVATE) confirm_close(live, taken.id == CONFIRM_YES ? CONFIRM_ANSWER_YES : CONFIRM_ANSWER_NO);
-        if (taken.kind == MWUI_ACT_BACK) confirm_close(live, CONFIRM_ANSWER_BACK);
+        if (taken.kind == MWUI_ACT_ACTIVATE) {
+            if (question) confirm_close(live, taken.id == CONFIRM_YES ? CONFIRM_ANSWER_YES : CONFIRM_ANSWER_NO);
+            else page_accept(owner_page, live);
+        }
+        if (taken.kind == MWUI_ACT_BACK) {
+            if (question) confirm_close(live, CONFIRM_ANSWER_BACK);
+            else page_back(owner_page, live);
+        }
     }
     return 1;
 }
@@ -3441,6 +3519,7 @@ static s32 page_frame(const OptPage *page, OptLive *live)
     const int asked = live->asked;
     int i;
     if (!live->look) return confirm_frame(page, live);
+    if (live->host) host_tick(live); /* one menu tick of the page's panel */
     if (page->hooks && page->hooks->gate && !page->hooks->gate(live)) return 0;
     /* An open page keeps the session going: a page under one that ended it (YES or NO) starts the next one. */
     if (!live->leave.ending && live->leave.state != BACK_GONE) {
@@ -3472,7 +3551,7 @@ static s32 page_frame(const OptPage *page, OptLive *live)
             slider_follow(page, live, i);
         }
     }
-    if (live->closing && (live->unseen || !live->fade || SmpSlider_GetTransitionMode(live->fade) == FADE_CLOSED)) {
+    if (live->closing && (live->unseen || !page_fade_present(live) || page_fade_is(live, FADE_CLOSED))) {
         /* Going back, the panel has faded out and the rows are not part of it: they would stay on screen, over the screen
          * the page returns to, for as long as the page waits below. They are out of sight until it leaves or opens
          * again. A page that opens another leaves its root as it is: the page it opens hides it and restores it. */
@@ -3486,7 +3565,7 @@ static s32 page_frame(const OptPage *page, OptLive *live)
             if (step == LEAVE_STAY) { /* the question was put away: the page opens again with its changes */
                 live->closing = 0;
                 live->root->node.flags |= NODE_VISIBLE;
-                if (live->fade) SmpSlider_SetTransitionMode(live->fade, FADE_OPENING);
+                page_fade_start(live, FADE_OPENING);
                 return 0;
             }
         }
@@ -3519,11 +3598,11 @@ static s32 page_accept(const OptPage *page, OptLive *live)
         confirm_close(live, n64c_native_ui_scene_focus() == CONFIRM_YES ? CONFIRM_ANSWER_YES : CONFIRM_ANSWER_NO);
         return 0;
     }
-    if (Menu_GetFocusedElementId() == SECTION_ROW && live->sections.spec) {
+    if (page_focused_id(live) == SECTION_ROW && live->sections.spec) {
         turn_section(live, EVENT_RIGHT, 1);
         return 0;
     }
-    i = row_at(page, live->look, Menu_GetFocusedElementId());
+    i = row_at(page, live->look, page_focused_id(live));
     if (page->hooks && page->hooks->accept && page->hooks->accept(page, live, i)) return 0;
     if (i >= 0 && !(live->disabled_rows & (1u << i)) && !live->closing) {
         if (live->lists[i]) {
@@ -3562,7 +3641,7 @@ static s32 page_accept(const OptPage *page, OptLive *live)
         In_NativeControlPulse(0);
         In_NativeAssignPulse(NULL, 0);
     }
-    if (live->fade) SmpSlider_SetTransitionMode(live->fade, FADE_CLOSING);
+    page_fade_start(live, FADE_CLOSING);
     return 0;
 }
 
@@ -3582,7 +3661,7 @@ static s32 page_back(const OptPage *page, OptLive *live)
         In_NativeControlPulse(0);
         In_NativeAssignPulse(NULL, 0);
     }
-    if (live->fade) SmpSlider_SetTransitionMode(live->fade, FADE_CLOSING);
+    page_fade_start(live, FADE_CLOSING);
     return 0;
 }
 
@@ -3591,7 +3670,10 @@ static s32 page_destroy(const OptPage *page, OptLive *live)
 {
     if (page->hooks && page->hooks->destroy) page->hooks->destroy(live);
     confirm_lower(live);
+    host_lower(live);
     live->fade = NULL;
+    live->host = false;
+    memset(&live->view, 0, sizeof live->view);
     memset(live->sliders, 0, sizeof live->sliders);
     live->closing = 0;
     live->unseen = 0;
@@ -3749,6 +3831,12 @@ static s32 page_dispatch(void *actor, s32 event, s32 a, s32 b, s32 c)
                                        : event == EVENT_LEFT ? MWUI_IN_LEFT : MWUI_IN_RIGHT, 0.0f, 0.0f);
             return 0;
         }
+        if (live->host) {
+            /* A host page's focus is its scene's: a press moves it. */
+            if (b) host_input(page, live, event == EVENT_UP ? MWUI_IN_UP : event == EVENT_DOWN ? MWUI_IN_DOWN
+                                      : event == EVENT_LEFT ? MWUI_IN_LEFT : MWUI_IN_RIGHT, 0.0f, 0.0f);
+            return 0;
+        }
         if (turn_section(live, event, b)) return 0;
         if (page->hooks && page->hooks->direction) page->hooks->direction(live, event, b);
         return 0;
@@ -3874,6 +3962,7 @@ void NativeOptions_AcquirePage(s32 id)
             live->hidden_owner = above;
             live->parent_live = above;
             above->root->node.flags &= (u16)~NODE_VISIBLE;
+            host_suspend(above);
         }
     }
     /* A confirmation shows only its own prompt: hide the asking page's panel (keeping its root visible so the rock
@@ -3892,6 +3981,7 @@ void NativeOptions_AcquirePage(s32 id)
             live->hidden_parent = target;
             live->hidden_owner = asker_page ? &s_live[asker_page - k_pages] : NULL;
             target->flags &= (u16)~NODE_VISIBLE;
+            host_suspend(live->hidden_owner);
         }
     }
     live->covers_preview = covers_options_preview(page, live);
@@ -3912,6 +4002,8 @@ void NativeOptions_ReleasePage(s32 id)
     if (!page) return;
     live = &s_live[page - k_pages];
     if (live->uses == 0 || --live->uses > 0) return;
+    confirm_lower(live);
+    host_lower(live);
     if (live->covers_preview) {
         live->covers_preview = false;
         Cinema_ResumeViewport();
@@ -3922,6 +4014,7 @@ void NativeOptions_ReleasePage(s32 id)
         const int apply_leaving = page->id == OPT_PAGE_APPLY_CHANGES &&
                                   (s_apply_answer == CONFIRM_ANSWER_YES || s_apply_answer == CONFIRM_ANSWER_NO);
         if (!apply_leaving) live->hidden_parent->flags |= NODE_VISIBLE;
+        if (!apply_leaving) host_resume(live->hidden_owner); /* a host page's scene comes back with its panel */
         live->hidden_parent = NULL;
         live->hidden_owner = NULL;
     }
@@ -3931,8 +4024,8 @@ void NativeOptions_ReleasePage(s32 id)
         /* APPLY CHANGES? leaves parent_live->fade at FADE_CLOSED so parent_live's page_frame enters options_leave_step
          * (clearing closing and opening once on B, or committing/discarding and leaving on YES/NO) with zero stuck state. */
         if (page->id != OPT_PAGE_APPLY_CHANGES && parent_live->uses > 0 && !parent_live->closing &&
-            parent_live->fade && SmpSlider_GetTransitionMode(parent_live->fade) == FADE_CLOSED) {
-            SmpSlider_SetTransitionMode(parent_live->fade, FADE_OPENING);
+            page_fade_is(parent_live, FADE_CLOSED)) {
+            page_fade_start(parent_live, FADE_OPENING);
         }
     }
     /* The game releases the asking page after the question opened, so a question that hid its panel must not touch it

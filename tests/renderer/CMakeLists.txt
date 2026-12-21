@@ -6,6 +6,15 @@ foreach(module renderer ui_draw interp_camera state)
     rw_warnings(test_${module})
     add_test(NAME ${module} COMMAND test_${module})
 endforeach()
+# The immutable frame packet queue between the simulation and present threads. The stress test runs two threads for
+# twenty thousand frames per mode, so cmake/test_layers.cmake moves it to the slice layer.
+foreach(module framequeue framequeue_stress)
+    add_executable(test_${module} test_${module}.c)
+    target_link_libraries(test_${module} PRIVATE rw_framequeue)
+    rw_warnings(test_${module})
+    add_test(NAME ${module} COMMAND test_${module})
+endforeach()
+set_tests_properties(framequeue_stress PROPERTIES TIMEOUT 120)
 # Missing displays fail this separate device target; they never silently skip it.
 add_executable(test_gpu test_gpu.c)
 target_link_libraries(test_gpu PRIVATE rw_renderer rw_platform)

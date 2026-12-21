@@ -40,8 +40,21 @@ void n64c_native_present_set_place(N64cItemPlaceFn place) { atomic_store(&g_item
 static bool place_rect(const N64cListPlace *place, bool fill, float target_w, float target_h, float rect[4],
                        float uv[4]) {
     N64cItemPlaceFn fn = atomic_load(&g_item_place);
-    if (fn)
-        return fn(place, fill, target_w, target_h, rect, uv);
+    if (fn) {
+        const float in[4] = {rect[0], rect[1], rect[2], rect[3]};
+        const bool placed = fn(place, fill, target_w, target_h, rect, uv);
+        static unsigned long logged;
+        if (fill && place && place->border != N64C_PLACE_NONE && logged < 96) { /* card xcNMc5gz-DPj, the 4P divider */
+            logged++;
+            fprintf(stderr,
+                    "native-place: border %u panel %d known %d %.2f..%.2f image %u rect %.1f %.1f %.1f %.1f -> %.2f %.2f "
+                    "%.2f %.2f on %.0fx%.0f\n",
+                    (unsigned)place->border, (int)place->panel_slot, (int)place->panel_known, place->panel_left,
+                    place->panel_right, (unsigned)place->image_width, in[0], in[1], in[2], in[3], rect[0], rect[1], rect[2],
+                    rect[3], target_w, target_h);
+        }
+        return placed;
+    }
     /* A fill's edges are in the colour image it was drawn on, every other item's in the 320 by 240 screen. */
     const float sx = target_w / (fill ? n64c_place_fill_ref_width(place) : (float)N64C_NATIVE_REF_WIDTH);
     const float sy = target_h / (fill ? n64c_place_fill_ref_height(place) : (float)N64C_NATIVE_REF_HEIGHT);
@@ -144,8 +157,6 @@ static void *frame_alloc(FrameDraws *f, size_t bytes) {
     return base;
 }
 
-/* Lets go of a stored draw the frame read (render/native_render.h). */
-static void let_go(uint64_t id) { n64c_native_render_draw_put(id); }
 
 /* Places a 3D draw of a HUD element (the skull, hourglass and pickup icons the game draws as models inside its HUD spans)
  * where the HUD rules put the element: its picture is projected to a box on the reference screen, the placement hook
@@ -1106,7 +1117,7 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
             /* The sky fan needs the guest's own matrices, which the pass builder refuses, so it waits for its own
              * extraction. A lit draw reads the frame's lights, which are set before the passes are built. */
             if (draw->use_guest_matrices) {
-                let_go(item->draw);
+                n64c_native_render_draw_put(item->draw);
                 stats->skipped_unsupported++;
                 continue;
             }
@@ -1120,7 +1131,7 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
                     if (ok && backdrop_end == 0)
                         backdrop_end = frame.count;
                 }
-                let_go(item->draw);
+                n64c_native_render_draw_put(item->draw);
                 stats->draws++;
                 if (ok)
                     ok = add_draw(&frame, placed);
@@ -1138,14 +1149,14 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
                 const size_t framed_bytes = R_NativeDrawCloneBytes(draw);
                 R_NativeDraw *framed = framed_bytes ? R_NativeDrawCloneInto(frame_alloc(&frame, framed_bytes), draw) : NULL;
                 if (!framed) {
-                    let_go(item->draw);
+                    n64c_native_render_draw_put(item->draw);
                     ok = false;
                     break;
                 }
                 framed->fit_frame = true;
                 if (use_container)
                     preview_apply_container_box(framed, &menu_layout);
-                let_go(item->draw);
+                n64c_native_render_draw_put(item->draw);
                 stats->draws++;
                 ok = add_draw(&frame, framed);
                 continue;
@@ -1153,7 +1164,7 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
             R_NativeDraw *hud = place_hud_mesh(&frame, standin ? standin : draw, &item->place, (float)target_width,
                                                (float)target_height);
             if (hud) { /* a copy of its own: the stored draw is let go */
-                let_go(item->draw);
+                n64c_native_render_draw_put(item->draw);
                 stats->draws++;
                 ok = add_draw(&frame, hud);
                 continue;
@@ -1163,7 +1174,7 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
                 if (preview && use_container)
                     preview_apply_container_box(standin, &menu_layout);
                 if (!grow((void **)&frame.held, &frame.held_capacity, frame.held_count, sizeof *frame.held)) {
-                    let_go(item->draw);
+                    n64c_native_render_draw_put(item->draw);
                     ok = false;
                     break;
                 }
@@ -1173,7 +1184,7 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
                 continue;
             }
             if (!add_held(&frame, item->draw, draw)) {
-                let_go(item->draw);
+                n64c_native_render_draw_put(item->draw);
                 ok = false;
                 break;
             }

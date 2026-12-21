@@ -1508,12 +1508,12 @@
 22 shim/render/native_list.h
 80 shim/render/native_markers.c
 5 shim/render/native_markers.h
-2 shim/render/native_model.c
+3 shim/render/native_model.c
 5 shim/render/native_model.h
 3 shim/render/native_overlay_text.c
 5 shim/render/native_overlay_text.h
 4 shim/render/native_place.h
-108 shim/render/native_present.c
+115 shim/render/native_present.c
 21 shim/render/native_present.h
 19 shim/render/native_queue.c
 7 shim/render/native_queue.h
@@ -1620,7 +1620,7 @@
 48 shim/tests/test_native_sky.c
 33 shim/tests/test_native_task.c
 59 shim/tests/test_native_ui.c
-76 shim/tests/test_native_ui_place.cpp
+82 shim/tests/test_native_ui_place.cpp
 1 shim/tests/test_native_ui_scene.c
 101 shim/tests/test_pacing.c
 27 shim/tests/test_pacing_sweep.c

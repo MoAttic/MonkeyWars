@@ -292,6 +292,12 @@ void n64c_native_panel_begin_player(const void *root, const void *cursor, int vi
     }
     panel_open = true;
     panel_point(root, cursor, N64C_MARKER_PANEL_BEGIN, left, right, player);
+    static unsigned long logged;
+    if (viewport_count > 2 && logged < 64) { /* card xcNMc5gz-DPj: the 4P panels, each player's span as declared */
+        logged++;
+        fprintf(stderr, "native-panel: views %d player %d span %.2f..%.2f at %td\n", viewport_count, player, left, right,
+                (const char *)cursor - (const char *)root);
+    }
 }
 
 void n64c_native_panel_begin(const void *root, const void *cursor, int viewport_count, float left, float right)

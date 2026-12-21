@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "render/native_render.h"
-#include "render/native_glyph.h"
+#include "render/r_glyph.h"
 #include "render/r_sky_data.h"
 #include "gfx/n64c_dl.h"
 #include "gfx/n64c_dl_tags.h"
@@ -415,25 +415,25 @@ int main(void) {
     {
         const uint8_t i4[2] = {0x1F, 0xA0}; /* the high nibble is the first texel */
         uint8_t rgba[4 * 4];
-        check(n64c_glyph_expand_i4(i4, 4, 1, rgba) == 1, "an I4 row expands");
+        check(R_GlyphExpandI4(i4, 4, 1, rgba) == 1, "an I4 row expands");
         check(rgba[0] == 17 && rgba[3] == 17 && rgba[4] == 255 && rgba[8] == 170 && rgba[12] == 0 && rgba[15] == 0,
               "each texel is its level times 17 in all four channels");
-        check(n64c_glyph_expand_i4(i4, 3, 1, rgba) == 1 && rgba[0] == 17 && rgba[4] == 255 && rgba[8] == 170,
+        check(R_GlyphExpandI4(i4, 3, 1, rgba) == 1 && rgba[0] == 17 && rgba[4] == 255 && rgba[8] == 170,
               "an odd width expands as packed texels");
-        check(n64c_glyph_expand_i4(i4, 0, 1, rgba) == 0 && n64c_glyph_expand_i4(NULL, 4, 1, rgba) == 0,
+        check(R_GlyphExpandI4(i4, 0, 1, rgba) == 0 && R_GlyphExpandI4(NULL, 4, 1, rgba) == 0,
               "an empty or missing image is refused");
         const uint8_t black[3] = {0, 0, 0}, white[3] = {255, 255, 255}, grey[3] = {40, 40, 40};
-        check(n64c_glyph_shadow_strength(black, black, 255) == 0.0f, "the black shadow pass has no shadow");
-        check(fabsf(n64c_glyph_shadow_strength(white, white, 255) - 0.28f) < 1e-6f, "the sprite strength is 0.28");
-        check(fabsf(n64c_glyph_shadow_strength(white, grey, 128) - 0.28f * 128.0f / 255.0f) < 1e-6f,
+        check(R_GlyphShadowStrength(black, black, 255) == 0.0f, "the black shadow pass has no shadow");
+        check(fabsf(R_GlyphShadowStrength(white, white, 255) - 0.28f) < 1e-6f, "the sprite strength is 0.28");
+        check(fabsf(R_GlyphShadowStrength(white, grey, 128) - 0.28f * 128.0f / 255.0f) < 1e-6f,
               "the strength follows the fade");
-        check(n64c_glyph_shadow_strength(white, white, 2) == 0.0f, "a fully faded glyph has no shadow");
-        check(n64c_glyph_shadow_strength(black, grey, 255) > 0.0f, "a black primitive with another environment keeps its shadow");
+        check(R_GlyphShadowStrength(white, white, 2) == 0.0f, "a fully faded glyph has no shadow");
+        check(R_GlyphShadowStrength(black, grey, 255) > 0.0f, "a black primitive with another environment keeps its shadow");
 
         /* A 16 by 2 image on a rectangle 16 by 8 pixels at (100, 80) that steps one texel across and a quarter down. */
         uint8_t texels[16];
         memset(texels, 0x1F, sizeof texels);
-        N64cGlyphSubmit glyph;
+        R_GlyphSubmitFn glyph;
         memset(&glyph, 0, sizeof glyph);
         glyph.texels = texels;
         glyph.width = 16;
@@ -448,8 +448,8 @@ int main(void) {
         glyph.prim[1] = 160;
         glyph.prim[2] = 40;
         glyph.env_alpha = 128;
-        check(n64c_glyph_native_submit != NULL, "the renderer installs the glyph submit");
-        const uint64_t id = n64c_glyph_native_submit(&glyph);
+        check(R_GlyphSubmit != NULL, "the renderer installs the glyph submit");
+        const uint64_t id = R_GlyphSubmit(&glyph);
         check(id != 0, "a glyph is stored as a draw");
         const R_NativeDraw *stored = n64c_native_render_draw_acquire(id);
         check(stored != NULL && stored->vertex_count == 4 && stored->index_count == 6, "one quad is four vertices");
@@ -467,21 +467,21 @@ int main(void) {
         n64c_native_render_draw_put(id);
         /* Any width draws natively: the image is read as the packed texels it is, not at the guest's 8 byte row stride. */
         glyph.width = 8;
-        const uint64_t narrow = n64c_glyph_native_submit(&glyph);
+        const uint64_t narrow = R_GlyphSubmit(&glyph);
         check(narrow != 0, "a width that is not a multiple of 16 is drawn");
         n64c_native_render_draw_put(narrow);
         glyph.width = 5;
-        const uint64_t odd = n64c_glyph_native_submit(&glyph);
+        const uint64_t odd = R_GlyphSubmit(&glyph);
         check(odd != 0, "an odd width is drawn");
         n64c_native_render_draw_put(odd);
         glyph.width = 16;
         glyph.xh = glyph.xl;
-        check(n64c_glyph_native_submit(&glyph) == 0, "an empty rectangle is declined");
+        check(R_GlyphSubmit(&glyph) == 0, "an empty rectangle is declined");
         glyph.xh = 464;
         n64c_native_render_set_widescreen(true);
-        check(n64c_glyph_native_submit(&glyph) == 0, "a widescreen picture is declined");
+        check(R_GlyphSubmit(&glyph) == 0, "a widescreen picture is declined");
         n64c_native_render_set_widescreen(false);
-        check(n64c_glyph_native_submit(&glyph) != 0, "the glyph draws again on the normal picture");
+        check(R_GlyphSubmit(&glyph) != 0, "the glyph draws again on the normal picture");
         /* The right half of a centred line on the 480 by 360 match picture: edges past 1023 quarter pixels (256 pixels)
          * are drawn natively like any other, as the guest no longer draws a glyph the native path declines. */
         enum { MATCH_W = 480, MATCH_H = 360, QUARTERS = 4, PAST_TEN_BITS = 1024 };
@@ -489,10 +489,10 @@ int main(void) {
         glyph.ref_height = MATCH_H;
         glyph.xl = PAST_TEN_BITS + glyph.xl;
         glyph.xh = PAST_TEN_BITS + 464;
-        check(n64c_glyph_rect_drawable(glyph.xl, glyph.yl, glyph.xh, glyph.yh), "a glyph past 256 pixels is drawable");
-        check(glyph.xh < MATCH_W * QUARTERS && n64c_glyph_native_submit(&glyph) != 0,
+        check(R_GlyphRectDrawable(glyph.xl, glyph.yl, glyph.xh, glyph.yh), "a glyph past 256 pixels is drawable");
+        check(glyph.xh < MATCH_W * QUARTERS && R_GlyphSubmit(&glyph) != 0,
               "a glyph past 256 pixels of the match picture is drawn natively");
-        check(!n64c_glyph_rect_drawable(10, 10, 10, 20) && !n64c_glyph_rect_drawable(10, 20, 30, 20),
+        check(!R_GlyphRectDrawable(10, 10, 10, 20) && !R_GlyphRectDrawable(10, 20, 30, 20),
               "an empty rectangle is not drawable");
         n64c_native_render_release_before(n64c_native_render_next_draw_id());
     }

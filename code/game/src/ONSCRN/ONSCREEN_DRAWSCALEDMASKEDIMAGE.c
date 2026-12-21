@@ -10,9 +10,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include "render/r_item_place.h"
-#include "render/native_glyph.h"
+#include "render/r_glyph.h"
 #include "render/native_ui.h"
-#include "render/native_font.h"
+#include "render/r_font.h"
 extern size_t n64c_native_console_missing_glyphs(int language, char *out, size_t cap); /* render/native_console.h */
 #include "render/r_queue.h"
 #endif
@@ -616,7 +616,7 @@ void OnScreen_ClearNativeGlyphColors(void) {
 }
 
 /* The character the next glyph tile belongs to: the first tile OnScreen_DrawScaledIntensityTexture draws after this is kept
-   in the host's font cache (render/native_font.h) as that character's glyph. */
+   in the host's font cache (render/r_font.h) as that character's glyph. */
 static int onscrn_glyphKeyValid;
 static int onscrn_glyphKeyLanguage;
 static int onscrn_glyphKeyCode;
@@ -648,11 +648,11 @@ void OnScreen_DrawScaledIntensityTexture(void *pTexture, f32 XPos, f32 YPos, int
     uint64_t nativeId = 0;
     /* r_nativeGlyph asks for the mode. With the native menu switch on and no mode asked, a glyph is drawn natively in
        place of the guest's commands (mode 2), so the text of the frame is native like the rest of its UI. */
-    int glyphMode = n64c_native_glyph_mode != 0 ? n64c_native_glyph_mode : (n64c_native_ui_part("glyph") ? 2 : 0);
+    int glyphMode = R_GlyphMode != 0 ? R_GlyphMode : (n64c_native_ui_part("glyph") ? 2 : 0);
 
     if (onscrn_glyphKeyValid) {
         onscrn_glyphKeyValid = 0;
-        n64c_native_font_remember(onscrn_glyphKeyLanguage, (unsigned)onscrn_glyphKeyCode, (const uint8_t *)pTexture,
+        R_FontRemember(onscrn_glyphKeyLanguage, (unsigned)onscrn_glyphKeyCode, (const uint8_t *)pTexture,
                                   TextureWidth, TextureHeight);
     }
 #endif
@@ -667,17 +667,17 @@ void OnScreen_DrawScaledIntensityTexture(void *pTexture, f32 XPos, f32 YPos, int
     /* r_nativeGlyph 1 or 2: the same glyph as one native quad on the guest's rectangle, placed here in the list. Mode 2
      * writes only the tag. Mode 1 writes the guest's commands too and the tag after them. The native draw takes any
      * width (the guest reads one that is not a multiple of 16 at an 8 byte row stride, an old N64 quirk that is erased
-     * natively). Every rectangle the colour image holds draws natively (n64c_glyph_rect_drawable): no guest path draws a
+     * natively). Every rectangle the colour image holds draws natively (R_GlyphRectDrawable): no guest path draws a
      * declined glyph, so a bound on the edges cut a centred line at the middle of a 480 by 360 match picture.
      * The guest's second texel unit has no tile set here, so its texel is 0 and the colour is the primitive colour alone
      * (another old N64 quirk, not reproduced). The drop shadow and its strength are authentic feel and are kept. */
     /* A glyph whose rectangle has no width or no height (a far away name tag scaled to nothing) covers no pixel, in the
        guest and here, so no commands are written for it. */
-    if (glyphMode == 2 && !n64c_glyph_rect_drawable(xl, yl, xh, yh)) {
+    if (glyphMode == 2 && !R_GlyphRectDrawable(xl, yl, xh, yh)) {
         return;
     }
-    if (glyphMode != 0 && n64c_glyph_native_submit && onscrn_glyphColorsSet) {
-        N64cGlyphSubmit glyph;
+    if (glyphMode != 0 && R_GlyphSubmit && onscrn_glyphColorsSet) {
+        R_GlyphSubmitFn glyph;
         glyph.texels = (const u8 *)pTexture;
         glyph.width = TextureWidth;
         glyph.height = TextureHeight;
@@ -697,7 +697,7 @@ void OnScreen_DrawScaledIntensityTexture(void *pTexture, f32 XPos, f32 YPos, int
         glyph.env[1] = onscrn_glyphEnv[1];
         glyph.env[2] = onscrn_glyphEnv[2];
         glyph.env_alpha = onscrn_glyphEnvAlpha;
-        nativeId = n64c_glyph_native_submit(&glyph);
+        nativeId = R_GlyphSubmit(&glyph);
         if (nativeId != 0 && glyphMode == 2) {
             R_QueueDraw(GUEST_GET(g_displayListCursor, Gfx *), nativeId);
             return;

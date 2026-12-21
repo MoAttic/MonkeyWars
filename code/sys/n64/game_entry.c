@@ -28,7 +28,7 @@ static Com_Context *mod_context;
 
 static void record_crash_settings(const Com_Context *common);
 extern int R_WorldMode; /* shim/render/r_sky_data.h: the r_nativeWorld setting */
-extern int n64c_native_glyph_mode; /* shim/render/native_glyph.h: the r_nativeGlyph setting */
+extern int R_GlyphMode; /* shim/render/r_glyph.h: the r_nativeGlyph setting */
 
 /* Makes a cvar the player's choice and writes the config. A failed write puts the cvar back as it was. */
 static bool save_archived(Com_Context *common, const char *name, const char *value) {
@@ -1072,10 +1072,10 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
                 fprintf(stderr, "boot-config: r_nativeWorld=%d\n", R_WorldMode);
         }
         {
-            const float native_glyph = Com_CvarNumber(&common->cvars, "r_nativeGlyph");
-            n64c_native_glyph_mode = native_glyph >= 1.0f && native_glyph < 2.0f ? 1 : 2;
-            if (n64c_native_glyph_mode)
-                fprintf(stderr, "boot-config: r_nativeGlyph=%d\n", n64c_native_glyph_mode);
+            const float r_glyph = Com_CvarNumber(&common->cvars, "r_nativeGlyph");
+            R_GlyphMode = r_glyph >= 1.0f && r_glyph < 2.0f ? 1 : 2;
+            if (R_GlyphMode)
+                fprintf(stderr, "boot-config: r_nativeGlyph=%d\n", R_GlyphMode);
         }
         console_install(common);
         result = native_game_main(args_count, args);

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "native_console.h"
-#include "native_font.h"
+#include "r_font.h"
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdlib.h>
@@ -194,7 +194,7 @@ size_t native_font_missing_glyphs(int language, char *out, size_t cap) {
     if (!out || cap == 0)
         return 0;
     for (unsigned code = GLYPH_FIRST; code <= GLYPH_LAST && n + 1 < cap; ++code)
-        if (n64c_native_console_glyph_from_rom(code) && !n64c_native_font_glyph(language, code, NULL))
+        if (n64c_native_console_glyph_from_rom(code) && !R_FontLookup(language, code, NULL))
             out[n++] = (char)code;
     out[n] = '\0';
     return n;
@@ -339,8 +339,8 @@ static bool emit_skin(N64cNativeConsole *con, const N64cConsoleLayout *lay, floa
 
 /* One glyph as white texels whose alpha is its 4 bit intensity, two texels a byte, the high nibble first. */
 static bool build_glyph(N64cNativeConsole *con, int language, unsigned code) {
-    N64cFontGlyph glyph;
-    if (!n64c_native_font_glyph(language, code, &glyph) || glyph.width <= 0 || glyph.height <= 0)
+    R_FontGlyph glyph;
+    if (!R_FontLookup(language, code, &glyph) || glyph.width <= 0 || glyph.height <= 0)
         return false;
     uint8_t *rgba = malloc((size_t)glyph.width * (size_t)glyph.height * 4u);
     if (!rgba)
@@ -387,8 +387,8 @@ static bool emit_text(N64cNativeConsole *con, const N64cConsoleLayout *lay, floa
     }
     int cell_w = 0, cell_h = 0;
     for (unsigned code = GLYPH_FIRST; code <= GLYPH_LAST; ++code) {
-        N64cFontGlyph glyph;
-        if (n64c_native_console_glyph_from_rom(code) && n64c_native_font_glyph(language, code, &glyph)) {
+        R_FontGlyph glyph;
+        if (n64c_native_console_glyph_from_rom(code) && R_FontLookup(language, code, &glyph)) {
             if (glyph.width > cell_w)
                 cell_w = glyph.width;
             if (glyph.height > cell_h)
@@ -436,8 +436,8 @@ static bool emit_text(N64cNativeConsole *con, const N64cConsoleLayout *lay, floa
                 float dw = dh * (float)N64C_CONSOLE_STROKE_COLS / (float)N64C_CONSOLE_STROKE_ROWS;
                 float src_w = (float)STROKE_W, src_h = (float)STROKE_H;
                 if (rom) {
-                    N64cFontGlyph glyph;
-                    if (!n64c_native_font_glyph(language, code, &glyph))
+                    R_FontGlyph glyph;
+                    if (!R_FontLookup(language, code, &glyph))
                         break;
                     src_w = (float)glyph.width;
                     src_h = (float)glyph.height;

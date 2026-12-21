@@ -65,14 +65,14 @@ s32 g_playerWeaponClassMode = 1;
 float g_playerMatchCountdownSpriteScale = 0.8f;
 f32 g_maskedImageRectangleCoordinateScale = 4.0f;
 f32 g_maskedImageTextureCoordinateScale = 4.0f;
-/* The native glyph draw (render/native_glyph.h) is the renderer's: the game units under test only read these two. */
-int n64c_native_glyph_mode;
-uint64_t (*n64c_glyph_native_submit)(const void *glyph);
+/* The native glyph draw (render/r_glyph.h) is the renderer's: the game units under test only read these two. */
+int R_GlyphMode;
+uint64_t (*R_GlyphSubmit)(const void *glyph);
 /* The native menu switch is off here and the host draws no overlay text in the list (shim/render/native_ui.h,
  * native_overlay_text.h). */
 _Bool n64c_native_ui_active(void) { return 0; }
 _Bool n64c_native_ui_part(const char *name) { (void)name; return 0; }
-void n64c_native_font_remember(int language, unsigned code, const u8 *texels, int width, int height) { (void)language; (void)code; (void)texels; (void)width; (void)height; }
+void R_FontRemember(int language, unsigned code, const u8 *texels, int width, int height) { (void)language; (void)code; (void)texels; (void)width; (void)height; }
 u8 *n64c_native_ui_compose_masked(const u8 *colors, const u8 *opacity, int width, int height) { (void)colors; (void)opacity; (void)width; (void)height; return 0; }
 _Bool n64c_native_ui_image_packet(const void *image, unsigned int words[8]) { (void)image; (void)words; return 0; }
 void R_QueueDraw(const void *at, uint64_t id) { (void)at; (void)id; }

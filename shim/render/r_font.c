@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "native_font.h"
+#include "r_font.h"
 
 #include <pthread.h>
 #include <stdio.h>
@@ -49,7 +49,7 @@ static int grow(void) {
     return 1;
 }
 
-void n64c_native_font_remember(int language, unsigned code, const uint8_t *texels, int width, int height) {
+void R_FontRemember(int language, unsigned code, const uint8_t *texels, int width, int height) {
     if (!texels || width <= 0 || height <= 0 || (size_t)width > SIZE_MAX / (size_t)height / 2u - 1u)
         return;
     const size_t bytes = ((size_t)width * (size_t)height + 1u) / 2u;
@@ -78,7 +78,7 @@ void n64c_native_font_remember(int language, unsigned code, const uint8_t *texel
     pthread_mutex_unlock(&g_lock);
 }
 
-int n64c_native_font_glyph(int language, unsigned code, N64cFontGlyph *out) {
+int R_FontLookup(int language, unsigned code, R_FontGlyph *out) {
     int found = 0;
     pthread_mutex_lock(&g_lock);
     Slot *slot = find(language, code);
@@ -94,14 +94,14 @@ int n64c_native_font_glyph(int language, unsigned code, N64cFontGlyph *out) {
     return found;
 }
 
-size_t n64c_native_font_count(void) {
+size_t R_FontCount(void) {
     pthread_mutex_lock(&g_lock);
     const size_t count = g_count;
     pthread_mutex_unlock(&g_lock);
     return count;
 }
 
-void n64c_native_font_clear(void) {
+void R_FontClear(void) {
     pthread_mutex_lock(&g_lock);
     for (size_t i = 0; i < g_capacity; ++i)
         if (g_slots[i].used)

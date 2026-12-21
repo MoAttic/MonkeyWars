@@ -11,7 +11,7 @@ extern "C" {
 #endif
 
 /* Host text for a declarative menu: a line of text laid out in a box and drawn from the game's own font glyphs (the font
- * cache of native_font.h), one cell wide for every character as the console does. The digits and capitals come from the
+ * cache of r_font.h), one cell wide for every character as the console does. The digits and capitals come from the
  * ROM font and the punctuation from the console's strokes, so a line reads in the language the font cache holds. Lower case
  * letters are drawn as capitals, as the menu font has no other letters. Any other character leaves a blank cell. */
 

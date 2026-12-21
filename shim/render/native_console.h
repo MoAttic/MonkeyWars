@@ -14,7 +14,7 @@ extern "C" {
  * the metallic 9 rect spec with no top edge: the panel is flush at the top, a translucent obsidian fill sits between two
  * smooth gunmetal side edges 14 px wide at 720p, and a gunmetal lip 15 px tall at 720p closes the bottom with an amber
  * hairline and a small amber grip bar centred in it. Its text is the game's own font glyphs from the font cache
- * (native_font.h), one cell wide for every character. Every size comes from the target height, so the shape holds on any
+ * (r_font.h), one cell wide for every character. Every size comes from the target height, so the shape holds on any
  * aspect. Any thread may call the setters. */
 
 /* Output rows above the prompt row. The panel holds these and the prompt above the bottom lip. */

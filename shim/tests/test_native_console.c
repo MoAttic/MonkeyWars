@@ -2,7 +2,7 @@
 /* The drop down console overlay (render/native_console.h): the half screen 9 slice on 4:3, 16:9 and 21:9, the slide open and
  * closed, and the draws it hands the present. */
 #include "render/native_console.h"
-#include "render/native_font.h"
+#include "render/r_font.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -232,7 +232,7 @@ int main(void) {
           "an empty font cache lacks the digits and capitals, the only ROM glyphs the console reads");
     const uint8_t texels[8] = {0xf0, 0x0f, 0xf0, 0x0f, 0xf0, 0x0f, 0xf0, 0x0f};
     for (unsigned code = 0x21; code <= 0x5f; ++code)
-        n64c_native_font_remember(0, code, texels, 4, 4);
+        R_FontRemember(0, code, texels, 4, 4);
     check(n64c_native_console_missing_glyphs(0, missing, sizeof missing) == 0 &&
               native_font_missing_glyphs(0, missing, sizeof missing) == 0 &&
               native_font_missing_glyphs(1, missing, sizeof missing) == lacking,

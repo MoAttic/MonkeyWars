@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The host text of a declarative menu (render/native_ui_text.h), the scene the game mod hands the engine
  * (render/native_ui_scene.h) and the pixels of the theme's skins (ui/mwui_skin.h). */
-#include "render/native_font.h"
+#include "render/r_font.h"
 #include "render/native_ui_scene.h"
 #include "ui/mwui_screen_notice.h"
 #include "ui/mwui_skin.h"
@@ -25,7 +25,7 @@ enum { LANGUAGE = 3, CELL = 8 };
 
 /* The game hands a glyph it drew to the font cache. */
 static void remember(int language, unsigned code, const uint8_t *texels, int width, int height) {
-    n64c_native_font_remember(language, code, texels, width, height);
+    R_FontRemember(language, code, texels, width, height);
 }
 
 /* The game's font cache as the game fills it: every digit and capital but Q, each CELL by CELL texels. */

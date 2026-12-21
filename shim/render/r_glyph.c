@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "render/native_glyph.h"
+#include "render/r_glyph.h"
 
-int n64c_native_glyph_mode;
-uint64_t (*n64c_glyph_native_submit)(const N64cGlyphSubmit *glyph);
+int R_GlyphMode;
+uint64_t (*R_GlyphSubmit)(const R_GlyphSubmitFn *glyph);
 
-int n64c_glyph_expand_i4(const uint8_t *texels, int32_t width, int32_t height, uint8_t *out) {
+int R_GlyphExpandI4(const uint8_t *texels, int32_t width, int32_t height, uint8_t *out) {
     if (!texels || !out || width <= 0 || height <= 0)
         return 0;
     for (int32_t y = 0; y < height; ++y)
@@ -19,7 +19,7 @@ int n64c_glyph_expand_i4(const uint8_t *texels, int32_t width, int32_t height, u
     return 1;
 }
 
-float n64c_glyph_shadow_strength(const uint8_t prim[3], const uint8_t env[3], uint8_t env_alpha) {
+float R_GlyphShadowStrength(const uint8_t prim[3], const uint8_t env[3], uint8_t env_alpha) {
     const int black = !prim[0] && !prim[1] && !prim[2] && !env[0] && !env[1] && !env[2];
     const float fade = (float)env_alpha / 255.0f;
     if (black || fade <= 0.01f)

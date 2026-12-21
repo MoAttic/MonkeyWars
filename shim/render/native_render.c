@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "native_render.h"
 #include "native_ui_filter.h"
-#include "native_glyph.h"
+#include "r_glyph.h"
 #include "native_report.h"
 #include "r_sky.h"
 #include "gfx/n64c_dl.h"
@@ -1216,7 +1216,7 @@ __attribute__((constructor)) static void install_root_observer(void) {
 /* A text glyph as one native quad under R_COMBINER_GLYPH (the clean sampling and drop shadow of the guest's 2D enhance
  * pass, in the standalone backend's shader). The quad is the guest's texture rectangle: its edges in quarter pixels of the
  * 320 by 240 screen, and the texture span it covers from the guest's step per pixel. */
-static uint64_t glyph_submit(const N64cGlyphSubmit *glyph) {
+static uint64_t glyph_submit(const R_GlyphSubmitFn *glyph) {
     if (!glyph || !glyph->texels || glyph->width <= 0 || glyph->height <= 0 || glyph->xh <= glyph->xl ||
         glyph->yh <= glyph->yl || glyph->dsdx <= 0 || glyph->dtdy <= 0)
         return 0;
@@ -1243,7 +1243,7 @@ static uint64_t glyph_submit(const N64cGlyphSubmit *glyph) {
     uint8_t *rgba = malloc((size_t)glyph->width * (size_t)glyph->height * 4u);
     if (!rgba)
         return 0;
-    if (!n64c_glyph_expand_i4(glyph->texels, glyph->width, glyph->height, rgba)) {
+    if (!R_GlyphExpandI4(glyph->texels, glyph->width, glyph->height, rgba)) {
         free(rgba);
         return 0;
     }
@@ -1256,7 +1256,7 @@ static uint64_t glyph_submit(const N64cGlyphSubmit *glyph) {
     def.state.depth_write = false;
     def.state.blend_mode = R_BLEND_PREMULTIPLIED;
     def.state.combiner_mode = R_COMBINER_GLYPH;
-    def.state.glyph_shadow_strength = n64c_glyph_shadow_strength(glyph->prim, glyph->env, glyph->env_alpha);
+    def.state.glyph_shadow_strength = R_GlyphShadowStrength(glyph->prim, glyph->env, glyph->env_alpha);
     def.state.sampler.wrap_u = R_WRAP_CLAMP;
     def.state.sampler.wrap_v = R_WRAP_CLAMP;
     const R_MaterialHandle material = R_RegisterMaterial(&def);
@@ -1292,7 +1292,7 @@ static uint64_t glyph_submit(const N64cGlyphSubmit *glyph) {
 }
 
 __attribute__((constructor)) static void install_glyph_submit(void) {
-    n64c_glyph_native_submit = glyph_submit;
+    R_GlyphSubmit = glyph_submit;
 }
 
 bool n64c_native_render_last_stats(R_RenderStats *out_stats) {

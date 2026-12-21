@@ -2,7 +2,7 @@
 /* Host text for a declarative menu. See native_ui_text.h. */
 #include "native_ui_text.h"
 #include "native_console.h"
-#include "native_font.h"
+#include "r_font.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -56,8 +56,8 @@ static bool rom_code(unsigned code) {
 }
 
 static bool rom_glyph(int language, unsigned code, UiGlyph *out) {
-    N64cFontGlyph raw;
-    if (!rom_code(code) || !n64c_native_font_glyph(language, code, &raw) || raw.width <= 0 || raw.height <= 0)
+    R_FontGlyph raw;
+    if (!rom_code(code) || !R_FontLookup(language, code, &raw) || raw.width <= 0 || raw.height <= 0)
         return false;
     *out = (UiGlyph){raw.width, raw.height, raw.texels};
     return true;

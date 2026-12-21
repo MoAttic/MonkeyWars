@@ -236,6 +236,8 @@ void n64c_host_run_on_stack(void *stack,size_t bytes,void (*fn)(void *),void *ar
     fn(arg);
 }
 #endif
+/* One stack on Windows: the host's turn runs where the game stands. */
+void n64c_host_call_on_caller(void (*fn)(void *),void *arg) { fn(arg); }
 /* Windows writes stderr to the log file itself: the program is a GUI process with no console to copy to, and a
  * file written by the process is complete even when it ends in a crash (a copying thread could lose the tail). */
 void n64c_host_tee_stderr(const char *path)

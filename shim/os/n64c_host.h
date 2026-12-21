@@ -169,6 +169,9 @@ int n64c_host_guest_stack_range(uintptr_t *lo, uintptr_t *hi);
 /* Run fn(arg) to its end on stack (bytes long, from n64c_host_guest_stack) and return to the caller's stack. A NULL stack,
  * or a host whose stack addresses are guest words already, runs it where it stands. Not reentrant. */
 void n64c_host_run_on_stack(void *stack, size_t bytes, void (*fn)(void *), void *arg);
+/* From inside n64c_host_run_on_stack: run fn(arg) on the caller's stack, then go on where the call stands. Where there is
+ * one stack, fn runs in place. */
+void n64c_host_call_on_caller(void (*fn)(void *), void *arg);
 
 /* ---- boot (boot/game_main.c) ---- */
 /* stderr also goes to path: the OS copies the stream to both so nothing is lost when the process dies. */

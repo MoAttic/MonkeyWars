@@ -132,6 +132,7 @@ void osCreateThread(OSThread *t, OSId id, void (*entry)(void *), void *arg, void
 void Sys_OsSetTick(OSMesgQueue *queue, void (*tick)(void));
 void Sys_OsStartGame(void);
 void Sys_OsSetDrain(void (*fn)(void)); /* runs between two rounds, on the host's own stack */
+void Sys_OsSetWaitHook(void (*fn)(void)); /* runs on the host's stack at each retrace that passes inside a blocking wait */
 s32 n64c_sched_recv(OSMesgQueue *mq, OSMesg *host_msg, u32 *guest_msg); /* a receive that never waits */
 /* A thread that only waits on mq, handles each message with step and loops, as a task with no host thread and no stack.
  * osStartThread and osSetThreadPri work on it as on a thread. step must not block. */

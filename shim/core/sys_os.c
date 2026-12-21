@@ -312,7 +312,14 @@ static void on_game_stack(void (*job)(void))
                            N64C_GUEST_STACK_BYTES, stack_entry, NULL);
     on_stack = 0;
 }
+static void (*wait_hook)(void);
+static int retrace_seen; /* a VI retrace fired since the last look */
 static int tasks_ran;
+static void wait_job(void *unused)
+{
+    (void)unused;
+    wait_hook();
+}
 static void run_tasks_job(void) { tasks_ran = run_native_tasks(); }
 /* One round of waiting: the native tasks run, else the clock moves to the next thing due. 0 when nothing can happen. */
 static int pump_once(void)
@@ -322,6 +329,15 @@ static int pump_once(void)
     OSTime at;
     if (!next_due(&at)) return 0;
     n64c_clock_advance_to(at > clock_now ? at : clock_now);
+    if (retrace_seen) {
+        /* A retrace passed while the game waits. The host owes the window and the sound a turn at every one, as it had them
+         * when the game was a thread that blocked and the host went on. */
+        retrace_seen = 0;
+        if (wait_hook) {
+            if (on_stack) n64c_host_call_on_caller(wait_job, NULL);
+            else wait_hook();
+        }
+    }
     return 1;
 }
 static _Noreturn void leave_run(void)
@@ -771,6 +787,7 @@ void n64c_clock_advance_to(OSTime t)
             (!due || devs[best].at < due->value || (devs[best].at == due->value && devs[best].seq < due->seq))) {
             DevEvent e = devs[best];
             devs[best].armed = 0;
+            if (best == DEV_VI) retrace_seen = 1;
             clock_jump_ns(e.at, e.at_ns);
             if (e.due) e.due(); else e.due_arg(e.arg);
             continue;
@@ -856,6 +873,7 @@ static void round_job(void)
     round_progress = progress;
 }
 static void (*drain_fn)(void);
+void Sys_OsSetWaitHook(void (*fn)(void)) { wait_hook = fn; }
 /* What the game started that must run on the host's own stack (the graphics and audio tasks) runs through fn, between two
  * rounds. */
 void Sys_OsSetDrain(void (*fn)(void)) { drain_fn = fn; }
@@ -865,6 +883,7 @@ void n64c_sched_run_idle(void)
     if (halted || Sys_WakeRequested()) return;
     clock_polls = 0;
     clock_spinning = 0;
+    retrace_seen = 0;
     for (;;) {
         round_progress = 0;
         on_game_stack(round_job);
@@ -909,6 +928,8 @@ void n64c_sched_reset(void)
     tick_fn = NULL;
     tick_forced = 0;
     drain_fn = NULL;
+    wait_hook = NULL;
+    retrace_seen = 0;
     game_depth = 0;
     halted = 0;
     escape_armed = 0;

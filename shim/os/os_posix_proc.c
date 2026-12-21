@@ -154,6 +154,9 @@ static ucontext_t run_caller, run_guest;
 static void (*run_fn)(void *);
 static void *run_arg;
 static void run_entry(void) { run_fn(run_arg); }
+static void (*yield_fn)(void *);
+static void *yield_arg;
+static int yield_pending;
 void n64c_host_run_on_stack(void *stack,size_t bytes,void (*fn)(void *),void *arg)
 {
     if (!stack) {
@@ -167,7 +170,19 @@ void n64c_host_run_on_stack(void *stack,size_t bytes,void (*fn)(void *),void *ar
     run_guest.uc_stack.ss_size=bytes;
     run_guest.uc_link=&run_caller;
     makecontext(&run_guest,run_entry,0);
-    if (swapcontext(&run_caller,&run_guest)!=0) abort();
+    for (;;) {
+        if (swapcontext(&run_caller,&run_guest)!=0) abort();
+        if (!yield_pending) break; /* the call ended */
+        yield_pending=0;
+        yield_fn(yield_arg); /* the game asked for a turn of the host: it goes on when the turn ends */
+    }
+}
+void n64c_host_call_on_caller(void (*fn)(void *),void *arg)
+{
+    yield_fn=fn;
+    yield_arg=arg;
+    yield_pending=1;
+    if (swapcontext(&run_guest,&run_caller)!=0) abort();
 }
 
 static pid_t tee_child;

@@ -203,6 +203,14 @@ static void graphics_on_host(void *arg)
     for (int op=0;op<256;op++) __atomic_fetch_add(&frame.ops[op],stats.by_op[op],__ATOMIC_RELAXED);
     __atomic_fetch_add(&frame.generated,stats.generated,__ATOMIC_RELAXED);
 }
+/* A retrace passed while the game waited (a load): the sound is fed and the window shows the picture it holds. */
+static void wait_service(void)
+{
+#ifdef RAGE_NATIVE_RELEASE_AUDIO
+    (void)S_AudioService();
+#endif
+    (void)n64c_frame_held();
+}
 static void graphics(OSTask *task,void *user)
 {
     (void)user;
@@ -691,6 +699,7 @@ int n64c_boot_frame_start(u32 width,u32 height,u32 ram_bytes,u32 window_width,u3
     n64c_set_task_handler(M_GFXTASK,graphics,NULL);
     n64c_set_task_handler(M_AUDTASK,unsupported_task,NULL);
     n64c_set_present(present,NULL);
+    Sys_OsSetWaitHook(wait_service);
     unlock.on=0;unlock.live=0;unlock.hz=0;menu_boost=0;
     present_now=present_next=(PresentationSettings){.cap_policy=CAP_AUTO};
     present_pending=live_running=0;display_mode=WIN_WINDOWED;display_aspect_ratio=ASPECT_AUTO;display_scale=100;

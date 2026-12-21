@@ -44,7 +44,9 @@ static bool place_rect(const R_ListPlace *place, bool fill, float target_w, floa
         const float in[4] = {rect[0], rect[1], rect[2], rect[3]};
         const bool placed = fn(place, fill, target_w, target_h, rect, uv);
         static unsigned long logged;
-        if (fill && place && place->border != R_PLACE_NONE && logged < 96) { /* card xcNMc5gz-DPj, the 4P divider */
+        /* card xcNMc5gz-DPj, the 4P divider: the borders of split screen panels only, so whole screen views spend none */
+        if (fill && place && place->border != R_PLACE_NONE && (place->panel_known || place->panel_slot >= 0) &&
+            logged < 96) {
             logged++;
             fprintf(stderr,
                     "native-place: border %u panel %d known %d %.2f..%.2f image %u rect %.1f %.1f %.1f %.1f -> %.2f %.2f "

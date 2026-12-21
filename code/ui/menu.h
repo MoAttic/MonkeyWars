@@ -300,7 +300,7 @@ void menu_screen_leave(int leaving);
 int menu_focus_tick_audible(void);
 /* One input sample (the window owner's cadence): pad as read from the devices, hotkey the keyboard's open key held.
  * Opens on hotkey or L+R inside a game menu; while open the pad is cleared and the keys steer the screen. */
-void menu_filter(OSContPad *pad, int hotkey);
+void menu_filter(IN_PadState *pad, int hotkey);
 int menu_is_open(void);
 /* True on mobile targets (always 1 on Android, else the phone flag passed to menu_configure). */
 int menu_is_mobile(void);

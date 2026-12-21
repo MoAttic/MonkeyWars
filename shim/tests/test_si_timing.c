@@ -19,7 +19,7 @@ static OSTime reset_call, reset_ret, read_call;
 static OSTime sample_at[8], call_at[READS], ret_at[READS], done_at[READS];
 static int samples;
 static OSTime T0;
-static void pad_source(int port, OSContPad *p, void *user)
+static void pad_source(int port, IN_PadState *p, void *user)
 {
     (void)port; (void)p; (void)user;
     sample_at[samples++] = osGetTime();

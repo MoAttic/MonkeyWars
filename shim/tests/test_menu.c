@@ -14,9 +14,9 @@
 enum { A = 0x8000, B = 0x4000, START = 0x1000, UP = 0x0800, DOWN = 0x0400, LEFT = 0x0200, RIGHT = 0x0100, L = 0x0020, R = 0x0010 };
 
 /* One input sample with the given buttons; returns the pad the game would read. */
-static OSContPad sample(unsigned buttons, int hotkey)
+static IN_PadState sample(unsigned buttons, int hotkey)
 {
-    OSContPad pad = {.button = (u16)buttons};
+    IN_PadState pad = {.button = (u16)buttons};
     menu_filter(&pad, hotkey);
     return pad;
 }
@@ -1225,7 +1225,7 @@ int main(void)
                    menu_position(N64C_ROW_WINDOW) == -1, "phone: unlock row 2, quit row 5, no window row");
     /* the screen opens only inside a game menu */
     start(0);
-    OSContPad pad = sample(L | R, 0);
+    IN_PadState pad = sample(L | R, 0);
     Test_Check(!menu_is_open() && pad.button == (L | R), "L+R outside a game menu belongs to the game");
     (void)sample(0, 0);
     menu_context(MENU_PAUSE, -1);

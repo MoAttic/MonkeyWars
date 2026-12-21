@@ -205,7 +205,7 @@ typedef struct {
     NativeInputAssignRequestFn request;
 } AssignHost;
 static AssignHost assign_host; /* request == NULL: none */
-static OSContPad snapshot[NATIVE_PLAYERS];
+static IN_PadState snapshot[NATIVE_PLAYERS];
 static NativePressLatch press[NATIVE_PLAYERS]; /* presses kept until the game commits them (native_press_latch.h) */
 static NativeKeyboardSourceFn keyboard_source;
 
@@ -343,7 +343,7 @@ static void load_assign(void)
         report_kbm_present();
     }
 }
-void native_input_publish(int port, OSContPad pad, int is_present, bool accept_presses)
+void native_input_publish(int port, IN_PadState pad, int is_present, bool accept_presses)
 {
     pthread_mutex_lock(&native_in.snapshot_mutex);
     /* Preserve a press until the game commits a sample containing it. */
@@ -374,10 +374,10 @@ static int port_present(int channel, void *user)
     (void)user;
     return native_input_port_present(channel);
 }
-static void read_pad(int channel, OSContPad *pad, void *user)
+static void read_pad(int channel, IN_PadState *pad, void *user)
 {
     (void)user;
-    *pad = (OSContPad){0};
+    *pad = (IN_PadState){0};
     if (channel < 0 || channel >= NATIVE_PLAYERS) { pad->errno_ = CONT_ERR_NO_CONTROLLER; return; }
     pthread_mutex_lock(&native_in.snapshot_mutex);
     if (native_input_ed_snapshot_stale(channel)) {
@@ -461,7 +461,7 @@ static void bind_ports(void)
             if (native_in.pads[port]) {
                 drop_pad(port);
                 memset(native_in.pad_pressed[port], 0, sizeof native_in.pad_pressed[port]);
-                native_input_publish(port, (OSContPad){0}, -1, false);
+                native_input_publish(port, (IN_PadState){0}, -1, false);
             }
             if (wanted) {
                 native_in.pads[port] = wanted;
@@ -504,7 +504,7 @@ static void close_device(int device)
             if (native_in.pads[port] == d->pad) {
                 drop_pad(port);
                 memset(native_in.pad_pressed[port], 0, sizeof native_in.pad_pressed[port]);
-                native_input_publish(port, (OSContPad){0}, -1, false);
+                native_input_publish(port, (IN_PadState){0}, -1, false);
             }
         SDL_CloseGamepad(d->pad);
     }
@@ -1062,7 +1062,7 @@ void native_input_stop(void)
     menu_pointer_clear();
     for (int p = 0; p < NATIVE_PLAYERS; ++p) {
         drop_pad(p);
-        native_input_publish(p, (OSContPad){0}, 0, false);
+        native_input_publish(p, (IN_PadState){0}, 0, false);
     }
     for (int i = 1; i < NATIVE_ASSIGN_DEVICES; ++i) close_device(i);
     if (assign_ready) native_assign_export(&native_in.assign, &assign_kept);
@@ -1105,7 +1105,7 @@ int native_input_start(SDL_Window *window, int headless)
     native_in.mouse_dx = native_in.mouse_dy = 0;
     native_input_wheel_reset();
     native_in.capture.state = 0;
-    for (int p = 0; p < NATIVE_PLAYERS; ++p) native_input_publish(p, (OSContPad){0}, p == 0, false);
+    for (int p = 0; p < NATIVE_PLAYERS; ++p) native_input_publish(p, (IN_PadState){0}, p == 0, false);
     native_input_rig_start();
     native_input_ed_start_before_devices();
     discover();

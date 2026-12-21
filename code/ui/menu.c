@@ -589,7 +589,7 @@ void menu_pointer_options(MenuPointer pointer)
     pthread_mutex_unlock(&menu_lock);
 }
 
-void menu_filter(OSContPad *pad, int hotkey)
+void menu_filter(IN_PadState *pad, int hotkey)
 {
     pthread_mutex_lock(&menu_lock);
     const unsigned raw = pad->button;
@@ -634,7 +634,7 @@ void menu_filter(OSContPad *pad, int hotkey)
         } else repeat_count = 0;
         for (size_t i = 0; i < sizeof nav / sizeof nav[0] && is_open; i++)
             if ((fresh & nav[i]) || (repeat && (now & nav[i]) && (nav[i] & moves))) press(nav[i]);
-        *pad = (OSContPad){.errno_ = pad->errno_};
+        *pad = (IN_PadState){.errno_ = pad->errno_};
     } else {
         pad->button = 0;
         pad->stick_x = pad->stick_y = 0;

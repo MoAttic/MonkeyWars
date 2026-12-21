@@ -31,7 +31,7 @@ static OSMesgQueue events;
 static OSMesg slots[8];
 static unsigned input_reads,order;
 
-static void input(int port,OSContPad *pad,void *user)
+static void input(int port,IN_PadState *pad,void *user)
 {
     (void)user;
     CHECK(port==0);

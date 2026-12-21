@@ -167,7 +167,7 @@ void SDL_UpdateGamepads(void) { ++gamepad_updates; }
 void SDL_free(void *p) { free(p); }
 int native_tas_pads(void) { return 1; }
 int native_tas_playing(void) { return 0; }
-void native_tas_poll(OSContPad *pad) { (void)pad; } /* no movie: the live device is the only source */
+void native_tas_poll(IN_PadState *pad) { (void)pad; } /* no movie: the live device is the only source */
 long native_tas_poll_count(void) { return 0; }
 SDL_Gamepad *SDL_OpenGamepad(SDL_JoystickID id)
 {
@@ -399,29 +399,29 @@ static int edit_bind(NativeBinds *b, int player, int action, int slot, NativeBin
     if (ok) b->device_override[player] |= 1u << native_bind_slot_device(slot);
     return ok;
 }
-static OSContPad poll_port(int port)
+static IN_PadState poll_port(int port)
 {
-    OSContPad pads[MAXCONTROLLERS];
+    IN_PadState pads[MAXCONTROLLERS];
     OSMesgQueue mq = {0};
     CHECK(n64c_cont_start_read_data(&mq) == 0);
     n64c_cont_get_read_data(pads);
     return pads[port];
 }
-static OSContPad read_port(int port, int *errno_out)
+static IN_PadState read_port(int port, int *errno_out)
 {
-    const OSContPad pad = poll_port(port);
+    const IN_PadState pad = poll_port(port);
     if (errno_out) *errno_out = pad.errno_;
     native_cont_consume_buttons(port, pad.button);
     return pad;
 }
-static OSContPad read_channel(void)
+static IN_PadState read_channel(void)
 {
-    int e; OSContPad p = read_port(0, &e);
+    int e; IN_PadState p = read_port(0, &e);
     CHECK(e == 0);
     return p;
 }
-static OSContPad sample(void) { native_input_update(); return read_channel(); }
-static OSContPad sample_port(int port) { native_input_update(); return read_port(port, NULL); }
+static IN_PadState sample(void) { native_input_update(); return read_channel(); }
+static IN_PadState sample_port(int port) { native_input_update(); return read_port(port, NULL); }
 static int port_errno(int port) { int e; read_port(port, &e); return e; }
 static u8 present_bits(void)
 {
@@ -447,7 +447,7 @@ static void mouse_motion(float dx, float dy)
     SDL_Event e = {0}; e.type = SDL_EVENT_MOUSE_MOTION; e.motion.xrel = dx; e.motion.yrel = dy; native_input_event(&e);
 }
 
-static void check_neutral(OSContPad p) { CHECK(p.button == 0 && p.stick_x == 0 && p.stick_y == 0); }
+static void check_neutral(IN_PadState p) { CHECK(p.button == 0 && p.stick_x == 0 && p.stick_y == 0); }
 static void clear_devices(void)
 {
     memset(keyboard, 0, sizeof keyboard);
@@ -700,7 +700,7 @@ static void pad_defaults(void)
     }
     devices[0].axes[SDL_GAMEPAD_AXIS_LEFTX] = -32768;
     devices[0].axes[SDL_GAMEPAD_AXIS_LEFTY] = -32768;
-    OSContPad p = sample(); CHECK(p.stick_x == -80 && p.stick_y == 80);
+    IN_PadState p = sample(); CHECK(p.stick_x == -80 && p.stick_y == 80);
     devices[0].axes[SDL_GAMEPAD_AXIS_LEFTY] = 32767; CHECK(sample().stick_y == -80);
     /* Peer isolation: KBM plays player 2 (port 1) while Pad Eleven plays player 1 (port 0). */
     keyboard[SDL_SCANCODE_LEFT] = true;
@@ -851,7 +851,7 @@ static void mouse(void)
     int calls = relative_calls;
     native_input_update(); CHECK(relative_on && relative_calls == calls + 1); /* look bound: the pointer is grabbed */
     native_input_update(); CHECK(relative_calls == calls + 1);
-    mouse_motion(-3, 0); OSContPad p = sample(); CHECK(p.stick_x == -24 && p.stick_y == 0);
+    mouse_motion(-3, 0); IN_PadState p = sample(); CHECK(p.stick_x == -24 && p.stick_y == 0);
     CHECK(sample().stick_x == 0); /* motion is consumed once per frame */
     mouse_motion(100, 0); CHECK(sample().stick_x == 80);
     mouse_motion(0, -2); CHECK(sample().button == 8);
@@ -1013,7 +1013,7 @@ static void relative_mouse_recovery(void)
     CHECK(relative_on && relative_calls == failed + 3);
     /* Synthetic warp motion on the capture frame is suppressed; the next frame's motion passes 1:1. */
     mouse_motion(300.0f, -200.0f);
-    OSContPad pad = sample();
+    IN_PadState pad = sample();
     CHECK(pad.stick_x == 0 && pad.stick_y == 0 && pad.button == NATIVE_PAD_Z);
     motion = native_modern_input_read(0).mouse;
     CHECK(motion.x == 0 && motion.y == 0);
@@ -1309,7 +1309,7 @@ static void pc_button_defaults(void)
     };
     for (size_t i = 0; i < sizeof move / sizeof *move; ++i) {
         keyboard[move[i].key] = true;
-        const OSContPad pad = sample();
+        const IN_PadState pad = sample();
         CHECK(pad.stick_x == move[i].x && pad.stick_y == move[i].y && pad.button == 0);
         keyboard[move[i].key] = false;
     }
@@ -1631,7 +1631,7 @@ static void menu_game_contexts(void)
     devices[0].axes[SDL_GAMEPAD_AXIS_RIGHT_TRIGGER] = 32767;
     devices[0].axes[SDL_GAMEPAD_AXIS_RIGHTX] = 32767;
     mouse_mask = SDL_BUTTON_MMASK;
-    const OSContPad menu = sample();
+    const IN_PadState menu = sample();
     CHECK(menu.button == (NATIVE_PAD_UP | NATIVE_PAD_A) && !menu.stick_x && !menu.stick_y);
     menu_context(0, -1);
     check_neutral(read_channel());
@@ -2632,7 +2632,7 @@ static void four_streams_input(const char *const expect_id[4])
     }
     native_input_update();
     for (int p = 0; p < 4; ++p) {
-        OSContPad pad = read_port(p, NULL);
+        IN_PadState pad = read_port(p, NULL);
         CHECK(pad.button == NATIVE_PAD_R && (p % 2 ? pad.stick_x < 0 : pad.stick_x > 0));
     }
     for (int i = 0; i < 4; ++i) { hold_south(i, false); devices[i].axes[SDL_GAMEPAD_AXIS_LEFTX] = 0; }
@@ -3706,7 +3706,7 @@ static void shim_menu_pointer(void)
     const PresentationCaps caps = {0};
     menu_configure(&options, 0, &caps);
     menu_context(MENU_MAIN, 3);
-    OSContPad pad = {0};
+    IN_PadState pad = {0};
     menu_filter(&pad, 1);
     menu_filter(&pad, 0);
     char text[640];
@@ -5283,7 +5283,7 @@ static void background_lifecycle_clears_inputs(void)
     devices[0].axes[SDL_GAMEPAD_AXIS_LEFTX] = 30000;
     keyboard[SDL_SCANCODE_SPACE] = true;
     CHECK(native_input_rumble(0, 1));
-    OSContPad active = sample();
+    IN_PadState active = sample();
     CHECK(active.button != 0);
     CHECK(active.stick_x > 40);
 
@@ -5293,7 +5293,7 @@ static void background_lifecycle_clears_inputs(void)
             devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = true;
             devices[0].axes[SDL_GAMEPAD_AXIS_LEFTX] = 30000;
             CHECK(native_input_rumble(0, 1));
-            OSContPad held = sample();
+            IN_PadState held = sample();
             CHECK(held.button != 0 && held.stick_x > 40);
         }
 

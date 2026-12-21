@@ -11,7 +11,7 @@
 static int fails;
 #define CHECK(c) do { if (!(c)) { printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); fails++; } } while (0)
 
-static void pad_source(int port, OSContPad *p, void *user)
+static void pad_source(int port, IN_PadState *p, void *user)
 {
     (void)user;
     p->button = 0x8000 | (u16)port; /* A button; port in the low bits to prove the call */
@@ -72,7 +72,7 @@ int main(void)
     native_cont_set_input(pad_source, NULL);
     u8 bits = 0;
     OSContStatus st[MAXCONTROLLERS];
-    OSContPad pad[MAXCONTROLLERS];
+    IN_PadState pad[MAXCONTROLLERS];
     CHECK(n64c_cont_init(&mq, &bits, st) == 0 && bits == 1 && st[0].errno_ == 0 && st[1].errno_ == CONT_ERR_NO_CONTROLLER);
     CHECK(st[0].status == CONT_CARD_PULL); /* no Pak: the oracle's status packet answers 2 (pp-1p-match poll 1 g_controllerQueryStatus 00050200) */
     while (osRecvMesg(&mq, &m, OS_MESG_NOBLOCK) == 0) {} /* the DMA completions above were not collected */

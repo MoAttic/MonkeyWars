@@ -344,7 +344,7 @@ static void drain_input(void)
         native_in.walk[p].latch.down = 0;
         native_look_clear(p);
         reset_weapon_input(p);
-        native_input_publish(p, (OSContPad){0}, -1, false);
+        native_input_publish(p, (IN_PadState){0}, -1, false);
     }
 }
 
@@ -1026,11 +1026,11 @@ static bool android_back_down(const InputSample *sample)
             native_in.key_pressed[SDL_SCANCODE_AC_BACK]);
 }
 
-static OSContPad sample_menu(const InputSample *sample, const NativePlayerBinds *player, bool cheat_buttons)
+static IN_PadState sample_menu(const InputSample *sample, const NativePlayerBinds *player, bool cheat_buttons)
 {
     NativePlayerBinds menu_binds = *player;
     native_binds_back_takes_pause(&menu_binds);
-    OSContPad pad = {0};
+    IN_PadState pad = {0};
     for (int action = NATIVE_ACT_MENU_UP; action < NATIVE_ALL_ACT_COUNT; ++action) {
         NativeBind slots[NATIVE_SLOT_COUNT];
         memcpy(slots, menu_binds.slot[action], sizeof slots);
@@ -1109,7 +1109,7 @@ static WheelSource wheel_source(const InputSample *sample, const NativePlayerBin
                          native_input_action_level(sample, gamepad, NATIVE_ACT_A, STICK_MAX) != 0};
 }
 
-static bool sample_weapon_input(int port, OSContPad *pad, NativeModernInput *modern, NativeStick aim, NativeMouseLook pixels,
+static bool sample_weapon_input(int port, IN_PadState *pad, NativeModernInput *modern, NativeStick aim, NativeMouseLook pixels,
                                 WheelSource source, bool click, bool cancel)
 {
     const NativeKeyboardTuning *tuning = &native_in.keyboard_tuning;
@@ -1165,7 +1165,7 @@ void native_input_update(void)
         for (int p = 0; p < NATIVE_PLAYERS; ++p) {
             if (weapon_input[p].active) reset_weapon_input(p);
             native_modern_input_sample(p, (NativeStick){0}, (NativeStick){0}, (NativeMouseLook){0});
-            native_input_publish(p, (OSContPad){0}, -1, false);
+            native_input_publish(p, (IN_PadState){0}, -1, false);
         }
         native_input_frame_end();
         return;
@@ -1204,7 +1204,7 @@ void native_input_update(void)
     sample.mouse_mask = (sample.mouse_mask | mouse_pressed) & ~blocked_mouse;
     native_input_wheel_update(has_focus && context != INPUT_CAPTURE);
     for (int p = 0; p < NATIVE_PLAYERS; ++p) {
-        OSContPad pad = {0};
+        IN_PadState pad = {0};
         NativeModernInput modern = {0};
         NativeStick wheel_stick = {0};
         NativeMouseLook wheel_pixels = {0};
@@ -1273,7 +1273,7 @@ void native_input_update(void)
             reset_weapon_input(p);
         }
         const bool guest = has_focus && (context == INPUT_GAME || context == INPUT_MENU);
-        native_input_publish(p, guest ? pad : (OSContPad){0}, -1, guest);
+        native_input_publish(p, guest ? pad : (IN_PadState){0}, -1, guest);
     }
     sync_input_context();
     if (was_suppressed) mouse_capture_suppress = false;

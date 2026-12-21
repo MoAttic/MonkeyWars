@@ -72,7 +72,7 @@ extern NativeInputCore native_in;
 enum { NATIVE_EVENT_OPEN, NATIVE_EVENT_TAKEN };
 
 /* ---- the core's services to an edition ---- */
-void native_input_publish(int port, OSContPad pad, int is_present, bool accept_presses);
+void native_input_publish(int port, IN_PadState pad, int is_present, bool accept_presses);
 void native_input_refresh_presence(void);
 void native_input_route_kbm(NativePlayerBinds *out, const NativePlayerBinds *kbm);
 void native_input_refresh_keyboard_tuning(void);

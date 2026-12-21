@@ -381,7 +381,7 @@ static void push_console_line(const char *line)
     fprintf(stderr, "runner: console line typed at poll %ld: %s\n", run.script.poll, line);
 }
 
-static void pad_input(int port, OSContPad *pad, void *user)
+static void pad_input(int port, IN_PadState *pad, void *user)
 {
     (void)user;
     if (port == 0) {

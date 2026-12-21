@@ -434,7 +434,7 @@ int n64c_frame(void)
         if (scenario==14) n64c_boot_missing("func_host");
     }
     if (scenario==15 && retraces==1) { /* the player opens the options screen inside a game menu */
-        OSContPad pad={0};
+        IN_PadState pad={0};
         menu_context(MENU_PAUSE,0);
         menu_filter(&pad,0);menu_filter(&pad,1);
     }
@@ -454,7 +454,7 @@ void n64c_sched_trace(void (*sink)(const char *line, void *user), void *user) { 
 int n64c_frame_held(void)
 {
     held_frames++;
-    OSContPad pad={0};
+    IN_PadState pad={0};
     menu_filter(&pad,0);menu_filter(&pad,1);
     presenter((void *)(uintptr_t)0xa0000300,NULL);
     return 1;

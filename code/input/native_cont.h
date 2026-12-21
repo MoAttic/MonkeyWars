@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 /* Controller source supplied by the port: a live device or a recorded input script. Fill *pad for the port. */
-typedef void (*NativeInputFn)(int port, OSContPad *pad, void *user);
+typedef void (*NativeInputFn)(int port, IN_PadState *pad, void *user);
 void native_cont_set_input(NativeInputFn fn, void *user);
 /* Live button levels committed by the game for a specific controller. */
 void native_cont_consume_buttons(int port, uint16_t buttons);

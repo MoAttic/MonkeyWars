@@ -85,7 +85,7 @@ static bool is_n64_name(const char *s)
         return true;
     if (is_sized_int(s) || !strcmp(s, "f32") || !strcmp(s, "f64"))
         return true;
-    static const char *const exact[] = {"OSThread", "Gfx", "Mtx", "Vp", "Acmd", "OSContPad"};
+    static const char *const exact[] = {"OSThread", "Gfx", "Mtx", "Vp", "Acmd"};
     for (size_t i = 0; i < sizeof exact / sizeof exact[0]; i++)
         if (!strcmp(s, exact[i]))
             return true;

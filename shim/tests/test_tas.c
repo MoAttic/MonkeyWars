@@ -24,7 +24,7 @@ void n64c_cont_close(void); /* n64c_internal.h: what n64c_shutdown calls, and it
 static int fails;
 #define CHECK(c) do { if (!(c)) { printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); fails++; } } while (0)
 
-static void live(int port, OSContPad *pad, void *user)
+static void live(int port, IN_PadState *pad, void *user)
 {
     (void)port; (void)user;
     pad->button = 0x0020; /* L held on the live device; the movie must win */
@@ -59,7 +59,7 @@ static void live_input(void)
         setenv("NATIVE_INPUT", sock, 1);
         setenv("NATIVE_TAS_RECORD", log, 1);
         native_cont_set_input(NULL, NULL);
-        OSContPad pads[MAXCONTROLLERS];
+        IN_PadState pads[MAXCONTROLLERS];
         char c;
         int code = 0;
         for (int i = 0; i < 4 && !code; i++) {
@@ -112,7 +112,7 @@ static void take_over(const char *movie)
         setenv("NATIVE_INPUT", sock, 1);
         setenv("NATIVE_TAS_RECORD", log, 1);
         native_cont_set_input(NULL, NULL);
-        OSContPad pads[MAXCONTROLLERS];
+        IN_PadState pads[MAXCONTROLLERS];
         char c;
         int code = 0;
         for (int i = 0; i < 6 && !code; i++) {
@@ -162,7 +162,7 @@ static void release_after_take(const char *movie)
         setenv("NATIVE_INPUT", sock, 1);
         setenv("NATIVE_TAS_RECORD", log, 1);
         native_cont_set_input(NULL, NULL);
-        OSContPad pads[MAXCONTROLLERS];
+        IN_PadState pads[MAXCONTROLLERS];
         char c;
         int code = 0;
         for (int i = 0; i < 7 && !code; i++) {
@@ -216,7 +216,7 @@ static void take_at(const char *movie)
         setenv("NATIVE_INPUT", sock, 1);
         setenv("NATIVE_TAS_RECORD", log, 1);
         native_cont_set_input(NULL, NULL);
-        OSContPad pads[MAXCONTROLLERS];
+        IN_PadState pads[MAXCONTROLLERS];
         char c;
         int code = 0;
         for (int i = 0; i < 5 && !code; i++) {
@@ -270,7 +270,7 @@ static void two_pads(void)
         native_cont_set_input(NULL, NULL);
         OSContStatus status[MAXCONTROLLERS];
         u8 pattern = 0;
-        OSContPad pads[MAXCONTROLLERS];
+        IN_PadState pads[MAXCONTROLLERS];
         char c;
         int code = 0;
         if (n64c_cont_init(NULL, &pattern, status) || pattern != 3 || status[1].errno_ || !status[2].errno_) code = 4;
@@ -355,7 +355,7 @@ static void take_holds(const char *movie)
         if (dup2(errp[1], 2) < 0) _Exit(7);
         close(errp[0]); close(errp[1]);
         native_cont_set_input(NULL, NULL);
-        OSContPad pads[MAXCONTROLLERS];
+        IN_PadState pads[MAXCONTROLLERS];
         char c;
         int code = 0;
         for (int i = 0; i < 4 && !code; i++) {
@@ -414,7 +414,7 @@ static void gate(void)
         if (dup2(errp[1], 2) < 0) _Exit(7);
         close(errp[0]); close(errp[1]);
         native_cont_set_input(NULL, NULL);
-        OSContPad pads[MAXCONTROLLERS];
+        IN_PadState pads[MAXCONTROLLERS];
         char c;
         for (int i = 0; i < 9; i++) {
             n64c_cont_start_read_data(NULL);
@@ -480,7 +480,7 @@ static void take_at_gate(const char *movie)
         if (dup2(errp[1], 2) < 0) _Exit(7);
         close(errp[0]); close(errp[1]);
         native_cont_set_input(NULL, NULL);
-        OSContPad pads[MAXCONTROLLERS];
+        IN_PadState pads[MAXCONTROLLERS];
         char c;
         for (int i = 0; i < 4; i++) {
             n64c_cont_start_read_data(NULL);
@@ -547,7 +547,7 @@ static void quit_while_held(const char *movie)
         if (n64c_wake_install()) _Exit(6);
         alarm(30);
         native_cont_set_input(NULL, NULL);
-        OSContPad pads[MAXCONTROLLERS];
+        IN_PadState pads[MAXCONTROLLERS];
         char c;
         for (int i = 0; i < 3; i++) {
             n64c_cont_start_read_data(NULL);
@@ -837,7 +837,7 @@ int main(void)
     native_cont_set_input(live, NULL);
     pid_t child = fork();
     if (child == 0) {
-        OSContPad pads[MAXCONTROLLERS];
+        IN_PadState pads[MAXCONTROLLERS];
         for (int i = 0; i < 10; i++) {
             n64c_cont_start_read_data(NULL);
             n64c_cont_get_read_data(pads);

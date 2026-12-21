@@ -75,7 +75,7 @@ static FILE *state_hash;
 static const char *state_dir;
 static int live = -1;
 static int pads = 1; /* NATIVE_PADS: controllers the guest sees (1..MAXCONTROLLERS); a movie line holds that many pads */
-static OSContPad live_pad[MAXCONTROLLERS];
+static IN_PadState live_pad[MAXCONTROLLERS];
 static unsigned live_held[MAXCONTROLLERS];
 static int live_fresh[MAXCONTROLLERS];
 static atomic_int taken, released;
@@ -197,7 +197,7 @@ static void live_drain(void)
         }
         if (!atomic_load(&taken)) continue;
         if (live_fresh[who]) live_held[who] |= live_pad[who].button;
-        live_pad[who] = (OSContPad){.button = (uint16_t)buttons, .stick_x = (int8_t)x, .stick_y = (int8_t)y};
+        live_pad[who] = (IN_PadState){.button = (uint16_t)buttons, .stick_x = (int8_t)x, .stick_y = (int8_t)y};
         atomic_store(&live_seq, seq);
         live_fresh[who] = 1;
         take_waiting = 0;
@@ -303,7 +303,7 @@ static void start(void)
 }
 
 /* Reads the next movie line into the pads (one "BUTTONS X Y" triple per pad); returns 0 at the end of the movie. */
-static int next(OSContPad *pad)
+static int next(IN_PadState *pad)
 {
     char line[256];
     while (fgets(line, sizeof line, play)) {
@@ -318,7 +318,7 @@ static int next(OSContPad *pad)
                 _Exit(2);
             }
             at += used;
-            pad[i] = (OSContPad){0};
+            pad[i] = (IN_PadState){0};
             pad[i].button = (uint16_t)buttons;
             pad[i].stick_x = (int8_t)x;
             pad[i].stick_y = (int8_t)y;
@@ -686,7 +686,7 @@ static void take_hold(void)
     fflush(stderr);
 }
 
-void native_tas_poll(OSContPad *pad)
+void native_tas_poll(IN_PadState *pad)
 {
     if (!started) start();
     if (take_at >= 0 && polls >= take_at && !atomic_exchange(&taken, 1)) {
@@ -727,7 +727,7 @@ void native_tas_poll(OSContPad *pad)
         }
     }
     if (atomic_load(&released))
-        for (int i = 0; i < pads; i++) pad[i] = (OSContPad){0}; /* let go: neutral input, the run and its recording go on */
+        for (int i = 0; i < pads; i++) pad[i] = (IN_PadState){0}; /* let go: neutral input, the run and its recording go on */
     else if (atomic_load(&taken))
         for (int i = 0; i < pads; i++) {
             pad[i] = live_pad[i];

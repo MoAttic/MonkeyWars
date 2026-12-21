@@ -31,7 +31,7 @@ static NativeInputFn input_fn;
 static void *input_user;
 static NativePortFn presence_fn;
 static void *presence_user;
-static OSContPad latched[MAXCONTROLLERS];
+static IN_PadState latched[MAXCONTROLLERS];
 static uint8_t serial_packet[64];
 static char eeprom_path[512], pak_path[512];
 static int eeprom_present, eeprom_16k;
@@ -426,7 +426,7 @@ int32_t n64c_cont_start_read_data(OSMesgQueue *mq)
     __osSiRelAccess();
     return ret;
 }
-void n64c_cont_get_read_data(OSContPad *pad) { memcpy(pad, latched, sizeof latched); }
+void n64c_cont_get_read_data(IN_PadState *pad) { memcpy(pad, latched, sizeof latched); }
 void native_cont_consume_buttons(int port, uint16_t buttons)
 {
 #ifdef NATIVE_INPUT_SDL3
@@ -546,7 +546,7 @@ static int serial_execute(void)
     size_t cursor=0;
     unsigned channel=0;
     OSContStatus status[MAXCONTROLLERS];
-    OSContPad pads[MAXCONTROLLERS];
+    IN_PadState pads[MAXCONTROLLERS];
     query(status);
     if (!(serial_packet[63]&1)) return 0;
     while (cursor<63) {

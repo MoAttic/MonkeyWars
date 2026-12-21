@@ -10,7 +10,7 @@ extern "C" {
 #endif
 /* Called once per guest controller poll with the pads (an array of native_tas_pads() entries) after the live
  * input source; replays or records them per NATIVE_TAS_PLAY / NATIVE_TAS_RECORD. */
-void native_tas_poll(OSContPad *pad);
+void native_tas_poll(IN_PadState *pad);
 /* Controllers the guest sees: NATIVE_PADS (1..4, default 1). A movie line and a recorded line hold that many
  * "BUTTONS X Y" triples; live datagrams may end in a pad index ("SEQ BUTTONS X Y [PAD]"). */
 int native_tas_pads(void);

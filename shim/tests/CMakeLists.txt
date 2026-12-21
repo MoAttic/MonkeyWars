@@ -776,6 +776,15 @@ endif()
 add_test(NAME n64c_release_audio_runtime COMMAND n64c_test_release_audio_runtime)
 set_tests_properties(n64c_release_audio_runtime PROPERTIES LABELS unit)
 
+# r_smp: the host's render thread on a fake platform (render/r_smp.c).
+if(TARGET rw_simloop)
+    add_executable(n64c_test_r_smp test_r_smp.c)
+    target_link_libraries(n64c_test_r_smp PRIVATE n64compat)
+    target_compile_options(n64c_test_r_smp PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+    add_test(NAME n64c_r_smp COMMAND n64c_test_r_smp)
+    set_tests_properties(n64c_r_smp PROPERTIES LABELS unit)
+endif()
+
 if(TARGET n64c_mixout_sdl AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT CMAKE_CROSSCOMPILING)
     add_executable(n64c_test_audio_hotplug test_audio_hotplug.c ../mixer/release_audio_runtime.c)
     target_link_libraries(n64c_test_audio_hotplug PRIVATE n64c_native_mixer n64c_mixout_sdl n64compat SDL3::SDL3-static Threads::Threads)

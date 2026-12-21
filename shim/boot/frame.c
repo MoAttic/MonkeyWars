@@ -11,6 +11,8 @@
 #include "stop.h"
 #include "trace.h"
 #include "../render/r_host.h"
+#include "../render/r_smp.h"
+#include "qcommon/com_threads.h"
 #include "../../code/input/in_look.h"
 #include "ui/ui_menu.h"
 #include "ui/screens.h"
@@ -658,7 +660,9 @@ int n64c_boot_frame_start(u32 width,u32 height,u32 ram_bytes,u32 window_width,u3
     const R_HostConfig config={.application_id="monkeywars",.window_title="MonkeyWars",
                                        .width=(int)(live ? window_width : width),
                                        .height=(int)(live ? window_height : height),.headless=headless};
-    if (!(frame.host=R_HostOpen(host_sys ? host_sys : R_HostGetSys(),&config))) {
+    /* r_smp 1 draws on the render thread (render/r_smp.h); r_smp 0 hands the platform table through unchanged. */
+    const R_HostSys *sys=R_SmpSys(host_sys ? host_sys : R_HostGetSys(),Com_ThreadsSettings().smp);
+    if (!(frame.host=R_HostOpen(sys,&config))) {
         n64c_boot_frame_close();
         return 0;
     }

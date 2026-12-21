@@ -10,6 +10,7 @@
 #include "COMMON/WORLD.H"
 #include "GFX/TEXTURE_TILE_TYPES.H"
 #include "PORT/SPLIT_TEXT_SCALE.H"
+#include "ui/ui_submit.h"
 #include <stdint.h>
 static int near(float a, float b) { return a - b < 0.0001f && b - a < 0.0001f; }
 #include <stdio.h>
@@ -95,6 +96,14 @@ typedef struct TexRect {
 static TexRect tiles[64];
 static int tile_count;
 static u32 last_color;
+
+void UI_DrawFlashTile(const u8 *coverage, int width, int height, float x, float y,
+                      const HudCorner *corner, u32 tint, float ref_w, float ref_h) {
+    (void)coverage; (void)width; (void)height; (void)x; (void)y;
+    (void)corner; (void)tint; (void)ref_w; (void)ref_h;
+    fprintf(stderr, "FAIL: text entered the flash drawing path\n");
+    __builtin_trap();
+}
 
 void UI_DrawTile(const u8 *pixels, const u8 *opacity, int width, int height, float x, float y,
                  float w, float h, u32 rgba, float view_w, float view_h) {

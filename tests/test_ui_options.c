@@ -968,15 +968,15 @@ static void host_focus(int row)
 {
     MwuiAction moved;
     /* Down the column, trying a step across at each stop: a row of two sockets is reached from the side. */
-    for (int guard = 0; native_ui_scene_focus() != row && guard < 24; ++guard) {
-        const int here = native_ui_scene_focus();
-        native_ui_scene_input(MWUI_IN_RIGHT, 0.0f, 0.0f, &moved);
-        if (native_ui_scene_focus() == row) break;
-        if (native_ui_scene_focus() != here) native_ui_scene_input(MWUI_IN_LEFT, 0.0f, 0.0f, &moved);
-        native_ui_scene_input(MWUI_IN_DOWN, 0.0f, 0.0f, &moved);
+    for (int guard = 0; UI_SceneFocus() != row && guard < 24; ++guard) {
+        const int here = UI_SceneFocus();
+        UI_SceneInput(MWUI_IN_RIGHT, 0.0f, 0.0f, &moved);
+        if (UI_SceneFocus() == row) break;
+        if (UI_SceneFocus() != here) UI_SceneInput(MWUI_IN_LEFT, 0.0f, 0.0f, &moved);
+        UI_SceneInput(MWUI_IN_DOWN, 0.0f, 0.0f, &moved);
     }
-    for (int guard = 0; native_ui_scene_focus() != row && guard < 24; ++guard)
-        native_ui_scene_input(MWUI_IN_UP, 0.0f, 0.0f, &moved);
+    for (int guard = 0; UI_SceneFocus() != row && guard < 24; ++guard)
+        UI_SceneInput(MWUI_IN_UP, 0.0f, 0.0f, &moved);
 }
 /* Whether a host page's row with this id says these words. */
 static int host_caption_is(s32 page, int id, const char *text)
@@ -1198,7 +1198,7 @@ static void root_tests(void)
           "the root page is a host page: a bare root under its own id and no archive page read");
     check(!on_page(77) && !on_page(3000) && !on_page(80) && wrap_count == 0 && fade_frame == 0 && flicker_group == 0,
           "it has no guest nodes, no wrapped row and no guest fade or flicker");
-    check(native_ui_scene_active() && s_host.live == root_live && root_live->hs.root.child_count == 6 &&
+    check(UI_SceneActive() && s_host.live == root_live && root_live->hs.root.child_count == 6 &&
               root_live->hs.rows[0].id == 3000 && root_live->hs.rows[4].id == 3004 && root_live->hs.rows[5].id == 80,
           "its scene holds five leaf options followed by Go Back under the guest's row ids");
     check(!strcmp(host_text(root_live, "row.0"), "VIDEO OPTIONS") && !strcmp(host_text(root_live, "row.1"), "SOUND OPTIONS") &&
@@ -1206,31 +1206,31 @@ static void root_tests(void)
               !strcmp(host_text(root_live, "row.4"), "CHEATS") && !strcmp(host_text(root_live, "row.back"), "GO BACK") &&
               host_text(root_live, "row.5") == NULL && host_text(root_live, "other") == NULL,
           "its words are the rows' captions and GO BACK");
-    check(native_ui_scene_focus() == 3000 && root_live->view.state == MWUI_OPENING &&
+    check(UI_SceneFocus() == 3000 && root_live->view.state == MWUI_OPENING &&
               root_live->hs.root.min_w == MAIN_PANEL_WIDTH && root_live->hs.rows[0].kind == MWUI_BUTTON,
           "the focus starts on the first row and the panel starts opening at the Main Menu's width");
     {
         MwuiAction moved;
-        native_ui_scene_input(MWUI_IN_UP, 0, 0, &moved);
-        check(moved.kind == MWUI_ACT_NONE && native_ui_scene_focus() == 3000, "up from the first row stays on it");
+        UI_SceneInput(MWUI_IN_UP, 0, 0, &moved);
+        check(moved.kind == MWUI_ACT_NONE && UI_SceneFocus() == 3000, "up from the first row stays on it");
         for (i = 1, ok = 1; i < 6; i++) {
-            native_ui_scene_input(MWUI_IN_DOWN, 0, 0, &moved);
+            UI_SceneInput(MWUI_IN_DOWN, 0, 0, &moved);
             ok &= moved.kind == MWUI_ACT_FOCUS && moved.id == expect[3 + i];
         }
-        check(ok && native_ui_scene_focus() == 80, "down goes through the rows in order to Go Back");
-        native_ui_scene_input(MWUI_IN_UP, 0, 0, &moved);
-        native_ui_scene_input(MWUI_IN_UP, 0, 0, &moved);
-        native_ui_scene_input(MWUI_IN_UP, 0, 0, &moved);
-        native_ui_scene_input(MWUI_IN_UP, 0, 0, &moved);
-        native_ui_scene_input(MWUI_IN_UP, 0, 0, &moved);
-        check(native_ui_scene_focus() == 3000, "and up goes back through them");
+        check(ok && UI_SceneFocus() == 80, "down goes through the rows in order to Go Back");
+        UI_SceneInput(MWUI_IN_UP, 0, 0, &moved);
+        UI_SceneInput(MWUI_IN_UP, 0, 0, &moved);
+        UI_SceneInput(MWUI_IN_UP, 0, 0, &moved);
+        UI_SceneInput(MWUI_IN_UP, 0, 0, &moved);
+        UI_SceneInput(MWUI_IN_UP, 0, 0, &moved);
+        check(UI_SceneFocus() == 3000, "and up goes back through them");
     }
     sfx_count = 0;
     send(OPT_PAGE_ROOT, root, EVENT_DOWN);
-    check(native_ui_scene_focus() == 3001 && sfx_count == 1 && sfx_trace[0] == 3700,
+    check(UI_SceneFocus() == 3001 && sfx_count == 1 && sfx_trace[0] == 3700,
           "a down press moves the scene's focus with the focus tick");
     send(OPT_PAGE_ROOT, root, EVENT_UP);
-    check(native_ui_scene_focus() == 3000, "and an up press moves it back");
+    check(UI_SceneFocus() == 3000, "and an up press moves it back");
 
     check(send(OPT_PAGE_ROOT, NULL, 0xE0A) == 0 && handled == 0, "an event the page has no row for is not the page's");
     host_opens();
@@ -1306,7 +1306,7 @@ static void root_tests(void)
     for (int step = 1, hit = 0; step < 100 && !hit; ++step) {
         const float y = (float)step / 100.0f;
         UI_Options_HostPointer(0.5f, y, POINTER_HOVER);
-        if (native_ui_scene_focus() == 3002) {
+        if (UI_SceneFocus() == 3002) {
             switches = switch_asked = 0;
             UI_Options_HostPointer(0.5f, y, POINTER_CONFIRM);
             hit = 1;
@@ -1326,7 +1326,7 @@ static void root_tests(void)
     host_focus(3003);
     open_page(OPT_PAGE_APPLY_CHANGES); /* the asking page is still the open screen, as the game's switch has it */
     stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_APPLY_CHANGES, 0);
-    check(root_live->host_down && s_host.live == NULL && s_confirm.live != NULL && native_ui_scene_focus() == CONFIRM_NO,
+    check(root_live->host_down && s_host.live == NULL && s_confirm.live != NULL && UI_SceneFocus() == CONFIRM_NO,
           "a question over a host page puts the page's scene down and its own up");
     check(UI_Options_HostPointer(0.5f, 0.5f, POINTER_HOVER) == 1 && root_live->host_down,
           "the question takes the pointer and the page still holds its place");
@@ -1335,12 +1335,12 @@ static void root_tests(void)
     binding_input(CONFIRM_NO, EVENT_BACK); /* B keeps the asking page: YES and NO send it on its way out */
     confirm_closes();
     close_page(OPT_PAGE_APPLY_CHANGES);
-    check(!root_live->host_down && s_host.live == root_live && native_ui_scene_active() && native_ui_scene_focus() == 3003 &&
+    check(!root_live->host_down && s_host.live == root_live && UI_SceneActive() && UI_SceneFocus() == 3003 &&
               s_confirm.live == NULL,
           "when the question goes the page's scene comes back with the focus where it stood");
     owner = OPT_PAGE_ROOT;
     close_page(OPT_PAGE_ROOT);
-    check(!native_ui_scene_active() && s_host.live == NULL, "closing the page takes its scene down");
+    check(!UI_SceneActive() && s_host.live == NULL, "closing the page takes its scene down");
 
     /* Go Back shows its star while a change waits, with no node to write it on. */
     open_page(OPT_PAGE_ROOT);
@@ -1365,14 +1365,14 @@ static void video_tests(void)
     open_page(OPT_PAGE_VIDEO);
     OptLive *vl = host_live_of(OPT_PAGE_VIDEO);
     const MwuiNode *view = vl ? vl->hs.vrows[vl->hs.vactive] : NULL;
-    check(vl != NULL && native_ui_scene_active() && label_is(3000, "DISPLAY MODE:") && vl->hs.rows[0].kind == MWUI_CHOICE &&
+    check(vl != NULL && UI_SceneActive() && label_is(3000, "DISPLAY MODE:") && vl->hs.rows[0].kind == MWUI_CHOICE &&
               vl->hs.rows[0].value_key != NULL,
           "the list row is a choice row of the host scene with its caption and value");
     /* The Display tab shows the tab selector, the display rows in order and Go Back last. */
     const int ids[] = {SECTION_ROW, 3000, 3001, 3002, 3003, 3004, 3005, 80};
     int linked = vl && vl->hs.vroot[vl->hs.vactive].child_count == 8;
     for (int i = 0; linked && i < 8; i++) linked &= view[i].id == ids[i];
-    check(linked && view[0].kind == MWUI_TABS && native_ui_scene_focus() == SECTION_ROW,
+    check(linked && view[0].kind == MWUI_TABS && UI_SceneFocus() == SECTION_ROW,
           "the Display tab shows the selector, its rows in order and Go Back last, focused on the selector");
     MockList *list = list_at(0);
     check(list->widget.count == 3 && !strcmp(list->widget.entries[0], "WINDOWED") &&
@@ -1955,10 +1955,10 @@ static const char *percent_text(int id)
 static int sound_row_y(int id, float *y)
 {
     float x0, x1;
-    if (!native_ui_scene_track(id, &x0, &x1)) return 0;
+    if (!UI_SceneTrack(id, &x0, &x1)) return 0;
     for (int step = 1; step < 200; ++step) {
         const float at = (float)step / 200.0f;
-        if (native_ui_scene_hit_at((x0 + x1) * 0.5f, at) == id) {
+        if (UI_SceneHitAt((x0 + x1) * 0.5f, at) == id) {
             *y = at;
             return 1;
         }
@@ -1976,7 +1976,7 @@ static void sound_volume_tests(void)
     stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_SOUND, 0);
     open_page(OPT_PAGE_SOUND);
     OptLive *sound = host_live_of(OPT_PAGE_SOUND);
-    check(UI_Options_IsPage(OPT_PAGE_SOUND) && sound != NULL && native_ui_scene_active(),
+    check(UI_Options_IsPage(OPT_PAGE_SOUND) && sound != NULL && UI_SceneActive(),
           "Sound Options is a host page with its scene up");
     {
         const OptImage *rock = sound ? (const OptImage *)(const void *)opt_child(&sound->root->node) : NULL;
@@ -2060,7 +2060,7 @@ static void sound_volume_tests(void)
     {
         float x0 = 0, x1 = 0, y = 0;
         const int music = OPT_ROW_ID + SOUND_MUSIC;
-        check(native_ui_scene_track(music, &x0, &x1) && x1 > x0 && sound_row_y(music, &y),
+        check(UI_SceneTrack(music, &x0, &x1) && x1 > x0 && sound_row_y(music, &y),
               "the Music bar has a track and a row to hit");
         check(menu_pointer_slide_level(10.0f, 10.0f, 64.0f, 100) == 0 && menu_pointer_slide_level(74.0f, 10.0f, 64.0f, 100) == 100 &&
                   menu_pointer_slide_level(42.0f, 10.0f, 64.0f, 100) == 50 && menu_pointer_slide_level(42.0f, 10.0f, 64.0f, 255) == 128,
@@ -2079,10 +2079,10 @@ static void sound_volume_tests(void)
         UI_Options_HostPointer(x1 + 0.05f, y, POINTER_RELEASE);
         float output_y = 0;
         const int output = OPT_ROW_ID + SOUND_OUTPUT;
-        check(!native_ui_scene_track(output, &x0, &x1) && !native_ui_scene_track(-1, &x0, &x1),
+        check(!UI_SceneTrack(output, &x0, &x1) && !UI_SceneTrack(-1, &x0, &x1),
               "a row that is no bar has no track");
         float bx0, bx1;
-        native_ui_scene_track(music, &bx0, &bx1);
+        UI_SceneTrack(music, &bx0, &bx1);
         (void)output_y;
 
         /* A drag follows the pointer along and past the track, left to right and back. */
@@ -2167,7 +2167,7 @@ static void sound_options_tests(void)
     stack_is(3, 3, OPT_PAGE_SOUND, OPT_PAGE_SOUND_OUTPUT, 0);
     open_page(OPT_PAGE_SOUND_OUTPUT);
     OptLive *out = host_live_of(OPT_PAGE_SOUND_OUTPUT);
-    check(UI_Options_IsPage(OPT_PAGE_SOUND_OUTPUT) && out != NULL && native_ui_scene_active() &&
+    check(UI_Options_IsPage(OPT_PAGE_SOUND_OUTPUT) && out != NULL && UI_SceneActive() &&
               out->hs.root.min_w >= MAIN_PANEL_WIDTH,
           "Audio Output is a host page on the standard panel with its scene up");
     check(host_caption_is(OPT_PAGE_SOUND_OUTPUT, OPT_ROW_ID + SOUND_DEVICE, "AUDIO DEVICE:") &&
@@ -2608,7 +2608,7 @@ static void overlay_gateway_tests(s32 gateway)
     open_page(switch_opened); /* acquire happens before the screen manager pushes the owner */
     stack_is(3, compact ? 10 : 1, gateway, OPT_PAGE_VIDEO, 0);
     OptLive *over = host_live_of(OPT_PAGE_VIDEO);
-    check(over != NULL && (over->root->node.flags & NODE_OVERLAY) && native_ui_scene_active() &&
+    check(over != NULL && (over->root->node.flags & NODE_OVERLAY) && UI_SceneActive() &&
               over->hs.vroot[over->hs.vactive].child_count == 8 &&
               over->hs.vrows[over->hs.vactive][0].kind == MWUI_TABS &&
               over->hs.vrows[over->hs.vactive][7].id == 80 && slider.max == N64C_RANGE_PERCENT_MAX &&
@@ -2951,11 +2951,11 @@ static void binding_input(int row, int event)
             if (host->hs.rows[i].id == row) host_focus(row);
         if (host_in_view(owner, row)) host_focus(row); /* a row a page lays out itself is found in the scene */
     }
-    if ((row == CONFIRM_YES || row == CONFIRM_NO) && native_ui_scene_active()) {
+    if ((row == CONFIRM_YES || row == CONFIRM_NO) && UI_SceneActive()) {
         /* A confirmation's focus is its scene's: move it to the row the way the pad would. */
         MwuiAction moved;
-        for (int guard = 0; native_ui_scene_focus() != row && guard < 3; ++guard)
-            native_ui_scene_input(row == CONFIRM_YES ? MWUI_IN_UP : MWUI_IN_DOWN, 0.0f, 0.0f, &moved);
+        for (int guard = 0; UI_SceneFocus() != row && guard < 3; ++guard)
+            UI_SceneInput(row == CONFIRM_YES ? MWUI_IN_UP : MWUI_IN_DOWN, 0.0f, 0.0f, &moved);
     }
     dispatch(UI_Options_PageData(owner), event, 0, 1, 0);
 }
@@ -3006,7 +3006,7 @@ static void section_tests(void)
         OptLive *hosted = host_live_of(cases[i].page);
         if (hosted) { /* a host page's tabs: the selector is the first row of its scene and turns its rows */
             const MwuiNode *view = hosted->hs.vrows[hosted->hs.vactive];
-            check(view[0].kind == MWUI_TABS && native_ui_scene_focus() == SECTION_ROW &&
+            check(view[0].kind == MWUI_TABS && UI_SceneFocus() == SECTION_ROW &&
                       UI_Options_PointerValueRow(owner, SECTION_ROW),
                   "the tab selector starts focused and accepts horizontal input");
             const int steps[] = {EVENT_RIGHT, EVENT_RIGHT, EVENT_RIGHT, EVENT_LEFT, EVENT_LEFT, EVENT_LEFT};
@@ -3018,7 +3018,7 @@ static void section_tests(void)
                 const int shows_first = view[1].id == cases[i].first[expected];
                 check(!strcmp(host_text(hosted, "tab"), cases[i].names[expected]) && shows_first &&
                           view[0].kind == MWUI_TABS && view[hosted->hs.vroot[hosted->hs.vactive].child_count - 1].id == cases[i].back &&
-                          native_ui_scene_focus() == SECTION_ROW && !switches && !returns,
+                          UI_SceneFocus() == SECTION_ROW && !switches && !returns,
                       "turning loops cleanly across all tabs in both directions and the selector keeps the focus");
             }
             close_page(owner);
@@ -3178,23 +3178,23 @@ static void binding_pad_cell_tests(int page)
     host_focus(first);
     frame();
     const int action = s_bindings.actions[0];
-    check(s_bindings.is_pad && s_bindings.slot == 0 && native_ui_scene_focus() == first,
+    check(s_bindings.is_pad && s_bindings.slot == 0 && UI_SceneFocus() == first,
           "a gamepad starts on the Primary cell");
     MwuiAction moved;
-    native_ui_scene_input(MWUI_IN_RIGHT, 0.0f, 0.0f, &moved);
+    UI_SceneInput(MWUI_IN_RIGHT, 0.0f, 0.0f, &moved);
     frame();
-    check(s_bindings.slot == 1 && native_ui_scene_focus() == BIND_SECOND_ID, "gamepad Right moves the focus to Secondary");
-    native_ui_scene_input(MWUI_IN_LEFT, 0.0f, 0.0f, &moved);
+    check(s_bindings.slot == 1 && UI_SceneFocus() == BIND_SECOND_ID, "gamepad Right moves the focus to Secondary");
+    UI_SceneInput(MWUI_IN_LEFT, 0.0f, 0.0f, &moved);
     frame();
-    check(s_bindings.slot == 0 && native_ui_scene_focus() == first, "gamepad Left moves the focus back to Primary");
-    native_ui_scene_input(MWUI_IN_RIGHT, 0.0f, 0.0f, &moved);
-    native_ui_scene_input(MWUI_IN_DOWN, 0.0f, 0.0f, &moved);
+    check(s_bindings.slot == 0 && UI_SceneFocus() == first, "gamepad Left moves the focus back to Primary");
+    UI_SceneInput(MWUI_IN_RIGHT, 0.0f, 0.0f, &moved);
+    UI_SceneInput(MWUI_IN_DOWN, 0.0f, 0.0f, &moved);
     frame();
-    check(native_ui_scene_focus() == BIND_SECOND_ID + 1 && s_bindings.slot == 1,
+    check(UI_SceneFocus() == BIND_SECOND_ID + 1 && s_bindings.slot == 1,
           "gamepad Down moves to the next row and keeps the Secondary column");
-    native_ui_scene_input(MWUI_IN_UP, 0.0f, 0.0f, &moved);
+    UI_SceneInput(MWUI_IN_UP, 0.0f, 0.0f, &moved);
     frame();
-    check(native_ui_scene_focus() == BIND_SECOND_ID, "gamepad Up comes back to the first row");
+    check(UI_SceneFocus() == BIND_SECOND_ID, "gamepad Up comes back to the first row");
 
     controls.clear = true; /* Pad X, through the adapter's clear (test_binding_menu proves the button) */
     frame();
@@ -3268,7 +3268,7 @@ static void binding_single_device_tests(void)
         binding_input(first, EVENT_RIGHT);
         binding_input(BIND_SECOND_ID, EVENT_ACCEPT);
         snprintf(message, sizeof message, "%s alone selects Secondary and starts its capture", name);
-        check(native_ui_scene_focus() == BIND_SECOND_ID && s_bindings.slot == 1 && s_bindings.capturing, message);
+        check(UI_SceneFocus() == BIND_SECOND_ID && s_bindings.slot == 1 && s_bindings.capturing, message);
         controls.result = pad ? (NativeBind){NATIVE_BIND_PAD_BUTTON, 0, 9} : (NativeBind){NATIVE_BIND_KEY, 0, 2};
         controls.polling = 1;
         frame();
@@ -3420,13 +3420,13 @@ static void binding_tests(void)
                 visited |= 1u << action;
                 if (i + 1 < s_bindings.count) {
                     MwuiAction moved;
-                    native_ui_scene_input(MWUI_IN_DOWN, 0.0f, 0.0f, &moved);
+                    UI_SceneInput(MWUI_IN_DOWN, 0.0f, 0.0f, &moved);
                     frame();
                 }
             }
             for (int i = s_bindings.count - 1; i > 0; --i) {
                 MwuiAction moved;
-                native_ui_scene_input(MWUI_IN_UP, 0.0f, 0.0f, &moved);
+                UI_SceneInput(MWUI_IN_UP, 0.0f, 0.0f, &moved);
                 frame();
                 check(s_bindings.action == s_bindings.actions[i - 1], "moving up reaches each preceding action");
             }
@@ -3527,7 +3527,7 @@ static void binding_tests(void)
     check(switch_opened == OPT_PAGE_BINDINGS_RESET, "reset has a confirmation");
     stack_is(3, OPT_PAGE_CONTROL_SETTINGS, page, OPT_PAGE_BINDINGS_RESET, 0);
     open_page(OPT_PAGE_BINDINGS_RESET);
-    check(native_ui_scene_focus() == CONFIRM_NO, "confirmation defaults to No");
+    check(UI_SceneFocus() == CONFIRM_NO, "confirmation defaults to No");
     binding_input(CONFIRM_YES, EVENT_ACCEPT);
     confirm_closes();
     check(controls.edit.kind == CONTROL_RESET && !strcmp(controls.edit.scheme, "kbm"),
@@ -3550,7 +3550,7 @@ static void binding_tests(void)
     check(switch_opened == OPT_PAGE_BINDINGS_RESET, "gamepad RESET DEFAULTS opens confirmation");
     stack_is(3, OPT_PAGE_CONTROL_SETTINGS, page, OPT_PAGE_BINDINGS_RESET, 0);
     open_page(OPT_PAGE_BINDINGS_RESET);
-    check(native_ui_scene_focus() == CONFIRM_NO, "gamepad reset confirmation defaults to No");
+    check(UI_SceneFocus() == CONFIRM_NO, "gamepad reset confirmation defaults to No");
     binding_input(CONFIRM_YES, EVENT_ACCEPT);
     confirm_closes();
     check(controls.edit.kind == CONTROL_RESET && !strcmp(controls.edit.scheme, "pad:p2:1"),
@@ -4231,7 +4231,7 @@ static void multiplayer_tests(void)
     open_page(OPT_PAGE_MULTIPLAYER);
     stack_is(2, 3, OPT_PAGE_MULTIPLAYER, 0, 0);
     OptRoot *root = UI_Options_PageData(owner);
-    check(native_ui_scene_focus() == OPT_ROW_ID && host_caption_is(owner, OPT_ROW_ID, "QUICKMATCH") &&
+    check(UI_SceneFocus() == OPT_ROW_ID && host_caption_is(owner, OPT_ROW_ID, "QUICKMATCH") &&
               host_caption_is(owner, OPT_ROW_ID + 1, "CREATE MATCH") && host_caption_is(owner, 80, "GO BACK"),
           "Multiplayer shows Quickmatch, Create Match and Back in order");
     focused = 80;
@@ -4271,7 +4271,7 @@ static void multiplayer_tests(void)
     stack_is(3, 3, OPT_PAGE_MULTIPLAYER, OPT_PAGE_QUICKMATCH_PLAYERS, 0);
     open_page(OPT_PAGE_QUICKMATCH_PLAYERS);
     root = UI_Options_PageData(owner);
-    check(native_ui_scene_focus() == OPT_ROW_ID && host_caption_is(owner, OPT_ROW_ID, "1 PLAYER") &&
+    check(UI_SceneFocus() == OPT_ROW_ID && host_caption_is(owner, OPT_ROW_ID, "1 PLAYER") &&
               host_caption_is(owner, OPT_ROW_ID + 1, "2 PLAYERS") && host_caption_is(owner, 80, "GO BACK"),
           "Quickmatch player count menu with 2 inputs shows 1 PLAYER, 2 PLAYERS and GO BACK");
     focused = OPT_ROW_ID + 1;
@@ -4342,7 +4342,7 @@ static void trials_tests(void)
 
     stack_is(2, 3, OPT_PAGE_TRIALS, 0, 0);
     open_page(OPT_PAGE_TRIALS);
-    check(native_ui_scene_focus() == OPT_ROW_ID && wrap_count == 0 &&
+    check(UI_SceneFocus() == OPT_ROW_ID && wrap_count == 0 &&
               host_caption_is(owner, OPT_ROW_ID, "1 PLAYER TRIALS") && host_caption_is(owner, OPT_ROW_ID + 1, "2 PLAYER TRIALS") &&
               host_caption_is(owner, 80, "GO BACK"),
           "Trials has three usable rows in order");
@@ -4484,7 +4484,7 @@ static void control_root_tests(void)
     OptRoot *root = UI_Options_PageData(owner);
     OptLive *control_live = &s_live[page_of(owner) - k_pages];
     check(root && root->node.id == OPT_PAGE_CONTROL && control_live->host && wrap_count == 0 &&
-              native_ui_scene_focus() == OPT_ROW_ID && control_live->hs.root.child_count == 5 &&
+              UI_SceneFocus() == OPT_ROW_ID && control_live->hs.root.child_count == 5 &&
               control_live->hs.rows[4].id == 80,
           "Player Options is a host page of its own with four entries and Go Back, focused on the first");
     for (int i = 0; i < 4; ++i) {
@@ -4527,7 +4527,7 @@ static void control_root_tests(void)
     open_page(OPT_PAGE_CONTROL);
     stack_is(2, GAME_PAGE_COMPACT_OPTIONS, OPT_PAGE_CONTROL, 0, 0);
     root = UI_Options_PageData(owner);
-    check((root->node.flags & NODE_OVERLAY) && native_ui_scene_active() && s_live[page_of(owner) - k_pages].host,
+    check((root->node.flags & NODE_OVERLAY) && UI_SceneActive() && s_live[page_of(owner) - k_pages].host,
           "a parent that hosts overlays opens Control Options as an overlay with its panel opening");
     close_page(owner);
     stack_is(2, 10, 3, 0, 0);
@@ -4633,10 +4633,10 @@ static void assign_tests(void)
     /* The focus skips a dimmed row: down from the selector lands on PLUGGED IN, and from there on REFRESH INPUTS. */
     host_focus(select);
     MwuiAction moved;
-    native_ui_scene_input(MWUI_IN_DOWN, 0.0f, 0.0f, &moved);
-    check(native_ui_scene_focus() == plug, "down from the selector lands on PLUGGED IN");
-    native_ui_scene_input(MWUI_IN_DOWN, 0.0f, 0.0f, &moved);
-    check(native_ui_scene_focus() == refresh, "the dimmed INPUT is skipped by the focus");
+    UI_SceneInput(MWUI_IN_DOWN, 0.0f, 0.0f, &moved);
+    check(UI_SceneFocus() == plug, "down from the selector lands on PLUGGED IN");
+    UI_SceneInput(MWUI_IN_DOWN, 0.0f, 0.0f, &moved);
+    check(UI_SceneFocus() == refresh, "the dimmed INPUT is skipped by the focus");
 
     /* PLUGGED IN of PLAYER 3 asks once and keeps the row while the answer is pending. */
     binding_input(plug, EVENT_RIGHT);
@@ -4784,8 +4784,8 @@ static void assign_tests(void)
     check(disabled(ASSIGN_PLUG_ROW) && disabled(ASSIGN_INPUT_ROW) && !disabled(ASSIGN_SELECT_ROW),
           "inside a match PLUGGED IN and INPUT are dimmed");
     host_focus(select);
-    native_ui_scene_input(MWUI_IN_DOWN, 0.0f, 0.0f, &moved);
-    check(native_ui_scene_focus() == refresh, "inside a match the focus goes from the selector straight to REFRESH INPUTS");
+    UI_SceneInput(MWUI_IN_DOWN, 0.0f, 0.0f, &moved);
+    check(UI_SceneFocus() == refresh, "inside a match the focus goes from the selector straight to REFRESH INPUTS");
     binding_input(plug, EVENT_RIGHT);
     binding_input(input, EVENT_RIGHT);
     check(assign_host.asks == 0, "inside a match no edit is asked");
@@ -5080,7 +5080,7 @@ static void configure_tests(void)
     stack_is(2, OPT_PAGE_CONTROL, page, 0, 0);
     open_page(page);
     OptLive *cl = host_live_of(page);
-    check(cl != NULL && native_ui_scene_focus() == SECTION_ROW && !strcmp(host_text(cl, "tab"), "PLAYER 1") &&
+    check(cl != NULL && UI_SceneFocus() == SECTION_ROW && !strcmp(host_text(cl, "tab"), "PLAYER 1") &&
               pulse_player == 1 && UI_Options_PointerValueRow(page, SECTION_ROW) &&
               UI_Options_PointerValueRow(page, dev_row) && !UI_Options_PointerValueRow(page, test_row),
           "configure opens on PLAYER 1 with the top selector and Test Vibration not a value row");
@@ -5173,7 +5173,7 @@ static void configure_tests(void)
     {
         float x0 = 0, x1 = 0, y = 0;
         const int bar = OPT_ROW_ID + CONFIGURE_SLOT_FIRST + 7; /* RUMBLE POWER */
-        check(native_ui_scene_track(bar, &x0, &x1) && sound_row_y(bar, &y),
+        check(UI_SceneTrack(bar, &x0, &x1) && sound_row_y(bar, &y),
               "a percent option has a track a pointer can hit");
         UI_Options_HostPointer(x0 + (x1 - x0) * 0.5f, y, POINTER_PRESS);
         UI_Options_HostPointer(x0 + (x1 - x0) * 0.5f, y, POINTER_RELEASE);
@@ -5763,7 +5763,7 @@ static void german_archive_without_blood_row_test(void)
         check(host_live_of(OPT_PAGE_VIDEO) != NULL, "Video menu (with slider) builds on DE and EU-X archive page 4");
         close_page(OPT_PAGE_VIDEO);
         open_page(OPT_PAGE_BINDINGS_RESET);
-        check(native_ui_scene_active() && s_confirm.live != NULL, "Confirm page raises its scene on every cart");
+        check(UI_SceneActive() && s_confirm.live != NULL, "Confirm page raises its scene on every cart");
         close_page(OPT_PAGE_BINDINGS_RESET);
     }
     archive_page4_variant = 0;
@@ -6267,10 +6267,10 @@ static void rumble_notice_tests(void)
               !UI_Options_IsPage(29) && UI_Options_Gateway(29) == 29,
           "Rumble Pak notice and Controller Pak screens stay native game screens without gateway rerouting");
     /* With no notice up, a tick and a release are no-ops and touch no scene. */
-    native_ui_scene_clear();
+    UI_SceneClear();
     UI_Options_StepRumbleNotice();
     UI_Options_ReleaseRumbleNotice();
-    check(!native_ui_scene_active(), "a tick and a release with no notice up do nothing");
+    check(!UI_SceneActive(), "a tick and a release with no notice up do nothing");
     /* Screen 25 in any flow (Quickmatch, Trials, Multiplayer) is a declarative scene the host draws: it reads no archive
      * page, builds no panel, fade or flicker widget, takes the cartridge's lines out of the guest's draw and hands their
      * words to the engine. */
@@ -6282,7 +6282,7 @@ static void rumble_notice_tests(void)
         gateway_root = root;
         fade_frame = fade_item = flicker_group = flicker_alpha = 0;
         fade.mode = 0;
-        native_ui_scene_clear();
+        UI_SceneClear();
         const int sounds_before = sfx_count;
         UI_Options_LayoutRumbleNotice(root);
         check(sfx_count == sounds_before + 1 && sfx_trace[sfx_count - 1] == 3703, "the notice opens with the cartridge's open sound 3703");
@@ -6301,7 +6301,7 @@ static void rumble_notice_tests(void)
             gradients += child->kind == KIND_GRADIENT;
         }
         check(groups == 0 && gradients == 0, "the cartridge's lines left the guest's draw and no backdrop node came");
-        check(native_ui_scene_active(), "the engine holds the notice scene");
+        check(UI_SceneActive(), "the engine holds the notice scene");
         check(s_rumble_notice.root.child_count == 7 && s_rumble_notice.root.id == MWUI_NOTICE_SCREEN,
               "the notice is Screen 25 with the cartridge's seven lines");
         check(notice_text(NULL, "notice.line0") != NULL && notice_text(NULL, "notice.line6") != NULL &&
@@ -6310,9 +6310,9 @@ static void rumble_notice_tests(void)
         OptNode *confirm = find(root->node.child, 318);
         check(confirm && confirm->parent == &root->node, "the confirm element stays Screen 25's");
         UI_Options_ReleaseRumbleNotice();
-        check(!native_ui_scene_active() && blocks == before, "the release takes the scene down and frees nothing");
+        check(!UI_SceneActive() && blocks == before, "the release takes the scene down and frees nothing");
         UI_Options_ReleaseRumbleNotice();
-        check(!native_ui_scene_active(), "a second release is a no-op");
+        check(!UI_SceneActive(), "a second release is a no-op");
         gateway_root = NULL;
         Cache_FreeMemory(root);
     }
@@ -6326,10 +6326,10 @@ static void rumble_notice_tests(void)
             gateway_root = root;
             reads = 0;
             UI_Options_LayoutRumbleNotice(root);
-            check(reads == 0 && native_ui_scene_active() && s_rumble_notice.root.child_count == 7,
+            check(reads == 0 && UI_SceneActive() && s_rumble_notice.root.child_count == 7,
                   "Screen 25 lays out the same on each cart and reads no archive page");
             UI_Options_ReleaseRumbleNotice();
-            check(!native_ui_scene_active(), "each cart's Screen 25 release takes the scene down");
+            check(!UI_SceneActive(), "each cart's Screen 25 release takes the scene down");
             gateway_root = NULL;
             Cache_FreeMemory(root);
         }
@@ -6349,7 +6349,7 @@ static void options_submenu_transition_tests(void)
     open_page(OPT_PAGE_CONTROL);
     OptRoot *ctrl_root = UI_Options_PageData(OPT_PAGE_CONTROL);
     OptLive *ctrl_live = &s_live[page_of(OPT_PAGE_CONTROL) - k_pages];
-    check((ctrl_root->node.flags & NODE_OVERLAY) && ctrl_live->host && native_ui_scene_active() &&
+    check((ctrl_root->node.flags & NODE_OVERLAY) && ctrl_live->host && UI_SceneActive() &&
               ctrl_live->view.state == MWUI_OPENING,
           "pause Control Options is a host scene that starts opening");
     host_opens();
@@ -6371,7 +6371,7 @@ static void options_submenu_transition_tests(void)
     ctrl_live->view.x = ctrl_live->view.y = 1.0f;
     stack_is(3, 1, GAME_PAGE_TAB_OPTIONS, OPT_PAGE_CONTROL, 0); /* the asking page is the open screen as the question opens */
     open_page(OPT_PAGE_BINDINGS_RESET);
-    check(native_ui_scene_active() && s_confirm.live != NULL && ctrl_live->host_down,
+    check(UI_SceneActive() && s_confirm.live != NULL && ctrl_live->host_down,
           "compact confirm dialog is a host scene over the parent's scene");
     close_page(OPT_PAGE_BINDINGS_RESET);
     check(s_confirm.live == NULL && !ctrl_live->host_down && s_host.live == ctrl_live &&
@@ -6685,7 +6685,7 @@ static void apply_changes_sfx_tests(void)
         open_page(OPT_PAGE_APPLY_CHANGES);
         check(sfx_count == 1 && sfx_trace[0] == 3703 && s_confirm.live == ask,
               "APPLY CHANGES? opens with its panel and the one opening sound of every page");
-        check(native_ui_scene_active() && s_confirm.transition.state == MWUI_OPENING,
+        check(UI_SceneActive() && s_confirm.transition.state == MWUI_OPENING,
               "its panel opens on the cartridge's curve");
         check(ask->hidden_owner == asker && asker->host_down && s_host.live != asker,
               "it hides the panel of the page that asked");
@@ -6784,7 +6784,7 @@ static void apply_changes_tests(void)
              * opening on the cartridge's curve with its sound, and no guest node of its own to draw. */
             check(s_confirm.live != NULL && !strcmp(confirm_text(NULL, "confirm.prompt"), "APPLY CHANGES?") &&
                       !strcmp(confirm_text(NULL, "confirm.yes"), "YES") && !strcmp(confirm_text(NULL, "confirm.no"), "NO") &&
-                      confirm_text(NULL, "other") == NULL && native_ui_scene_focus() == CONFIRM_NO,
+                      confirm_text(NULL, "other") == NULL && UI_SceneFocus() == CONFIRM_NO,
                   "APPLY CHANGES? is the host confirmation panel with YES and NO, focused on NO");
             check(s_confirm.root.kind == MWUI_PANEL && s_confirm.root.min_w == MAIN_PANEL_WIDTH &&
                       s_confirm.root.child_count == 3 && s_confirm.rows[1].id == CONFIRM_YES &&

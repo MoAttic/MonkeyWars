@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Host text for a declarative menu. See native_ui_text.h. */
-#include "native_ui_text.h"
+/* Host text for a declarative menu. See ui_text.h. */
+#include "ui_text.h"
 #include "r_console.h"
 #include "r_font.h"
 #include <math.h>
@@ -10,7 +10,7 @@
 enum { GLYPH_FIRST = 0x21, GLYPH_LAST = 0x5f, GLYPH_COUNT = 128, STROKE_BLOCK = 4 };
 enum { STROKE_W = R_CONSOLE_STROKE_COLS * STROKE_BLOCK, STROKE_H = R_CONSOLE_STROKE_ROWS * STROKE_BLOCK };
 
-struct NativeUiText {
+struct UI_Text {
     R_MaterialHandle glyph[GLYPH_COUNT];
     bool built[GLYPH_COUNT];
     uint64_t epoch;
@@ -18,15 +18,15 @@ struct NativeUiText {
     int language;
 };
 
-bool native_ui_text_layout(size_t length, NativeUiTextBox box, int cell_w, int cell_h, int align,
-                                NativeUiTextRun *run) {
+bool UI_TextLayout(size_t length, UI_TextBox box, int cell_w, int cell_h, int align,
+                                UI_TextRun *run) {
     if (!run || length == 0 || cell_w <= 0 || cell_h <= 0 || !isfinite(box.x0) || !isfinite(box.y0) ||
         !isfinite(box.x1) || !isfinite(box.y1) || !(box.x1 > box.x0) || !(box.y1 > box.y0))
         return false;
     const float box_w = box.x1 - box.x0, box_h = box.y1 - box.y0;
-    const float scale = box_h * NATIVE_UI_TEXT_CAPITAL / (float)cell_h;
-    float aspect = NATIVE_UI_TEXT_ASPECT;
-    float advance = (float)cell_w * scale * aspect * NATIVE_UI_TEXT_PITCH;
+    const float scale = box_h * UI_TEXT_CAPITAL / (float)cell_h;
+    float aspect = UI_TEXT_ASPECT;
+    float advance = (float)cell_w * scale * aspect * UI_TEXT_PITCH;
     const float total = advance * (float)length;
     if (total > box_w) {
         const float shrink = box_w / total;
@@ -38,8 +38,8 @@ bool native_ui_text_layout(size_t length, NativeUiTextBox box, int cell_w, int c
     run->aspect = aspect;
     run->advance = advance;
     run->glyph_h = scale * (float)cell_h;
-    run->x0 = align == NATIVE_UI_TEXT_RIGHT ? box.x1 - width
-              : align == NATIVE_UI_TEXT_CENTRE ? box.x0 + (box_w - width) * 0.5f
+    run->x0 = align == UI_TEXT_RIGHT ? box.x1 - width
+              : align == UI_TEXT_CENTRE ? box.x0 + (box_w - width) * 0.5f
                                              : box.x0;
     run->y0 = box.y0 + (box_h - run->glyph_h) * 0.5f;
     return true;
@@ -63,7 +63,7 @@ static bool rom_glyph(int language, unsigned code, UiGlyph *out) {
     return true;
 }
 
-bool native_ui_text_cell(int language, int *cell_w, int *cell_h) {
+bool UI_TextCell(int language, int *cell_w, int *cell_h) {
     int w = 0, h = 0;
     for (unsigned code = GLYPH_FIRST; code <= GLYPH_LAST; ++code) {
         UiGlyph glyph;
@@ -83,11 +83,11 @@ bool native_ui_text_cell(int language, int *cell_w, int *cell_h) {
     return true;
 }
 
-NativeUiText *native_ui_text_open(void) {
-    return calloc(1, sizeof(NativeUiText));
+UI_Text *UI_TextOpen(void) {
+    return calloc(1, sizeof(UI_Text));
 }
 
-void native_ui_text_close(NativeUiText *text) {
+void UI_TextClose(UI_Text *text) {
     free(text);
 }
 
@@ -106,7 +106,7 @@ static R_MaterialHandle material_of(uint32_t w, uint32_t h, const uint8_t *rgba)
 }
 
 /* One ROM glyph as white texels whose alpha is its 4 bit intensity, two texels a byte, the high nibble first. */
-static bool build_rom(NativeUiText *text, int language, unsigned code) {
+static bool build_rom(UI_Text *text, int language, unsigned code) {
     UiGlyph glyph;
     if (!rom_glyph(language, code, &glyph))
         return false;
@@ -125,7 +125,7 @@ static bool build_rom(NativeUiText *text, int language, unsigned code) {
 }
 
 /* A stroke glyph: each of the 5 by 7 dots a solid block of texels, so the filter leaves a clean edge. */
-static bool build_stroke(NativeUiText *text, unsigned code) {
+static bool build_stroke(UI_Text *text, unsigned code) {
     const uint8_t *rows = R_ConsoleStrokeRows(code);
     if (!rows)
         return false;
@@ -140,8 +140,8 @@ static bool build_stroke(NativeUiText *text, unsigned code) {
     return text->glyph[code] != R_MATERIAL_NONE;
 }
 
-bool native_ui_text_emit(NativeUiText *text, const char *line, NativeUiTextBox box, int align, const float color[4],
-                              int language, float target_w, float target_h, NativeUiSink sink, void *user,
+bool UI_TextEmit(UI_Text *text, const char *line, UI_TextBox box, int align, const float color[4],
+                              int language, float target_w, float target_h, UI_Sink sink, void *user,
                               int *missing) {
     if (missing)
         *missing = 0;
@@ -156,10 +156,10 @@ bool native_ui_text_emit(NativeUiText *text, const char *line, NativeUiTextBox b
     }
     const size_t length = strlen(line);
     int cell_w, cell_h;
-    NativeUiTextRun run;
-    if (length == 0 || !native_ui_text_cell(language, &cell_w, &cell_h))
+    UI_TextRun run;
+    if (length == 0 || !UI_TextCell(language, &cell_w, &cell_h))
         return true; /* nothing to say, or the font cache is still cold and the text follows */
-    if (!native_ui_text_layout(length, box, cell_w, cell_h, align, &run))
+    if (!UI_TextLayout(length, box, cell_w, cell_h, align, &run))
         return true;
     /* A letter is as wide as its own glyph is at the capital height, so a narrow letter takes less room than a wide one
      * and no glyph is stretched to a common cell. The line is squeezed across when it is wider than its box. */
@@ -171,7 +171,7 @@ bool native_ui_text_emit(NativeUiText *text, const char *line, NativeUiTextBox b
         return false;
     }
     float *left = advance + length;
-    const float gap = run.glyph_h * NATIVE_UI_TEXT_GAP;
+    const float gap = run.glyph_h * UI_TEXT_GAP;
     float total = 0.0f;
     for (size_t i = 0; i < length; ++i) {
         unsigned char c = (unsigned char)line[i];
@@ -179,17 +179,17 @@ bool native_ui_text_emit(NativeUiText *text, const char *line, NativeUiTextBox b
         if (c >= 'a' && c <= 'z')
             c = (unsigned char)(c - 'a' + 'A');
         if (rom_glyph(language, c, &glyph))
-            advance[i] = (float)glyph.width / (float)glyph.height * run.glyph_h * NATIVE_UI_TEXT_ASPECT;
+            advance[i] = (float)glyph.width / (float)glyph.height * run.glyph_h * UI_TEXT_ASPECT;
         else if (!rom_code(c) && R_ConsoleStrokeRows(c))
             advance[i] = run.glyph_h * (float)STROKE_W / (float)STROKE_H;
         else
-            advance[i] = run.glyph_h * NATIVE_UI_TEXT_SPACE;
+            advance[i] = run.glyph_h * UI_TEXT_SPACE;
         total += advance[i] + (i + 1 < length ? gap : 0.0f);
     }
     const float box_w = box.x1 - box.x0;
     const float squeeze = total > box_w ? box_w / total : 1.0f;
-    float x = align == NATIVE_UI_TEXT_RIGHT    ? box.x1 - total * squeeze
-              : align == NATIVE_UI_TEXT_CENTRE ? box.x0 + (box_w - total * squeeze) * 0.5f
+    float x = align == UI_TEXT_RIGHT    ? box.x1 - total * squeeze
+              : align == UI_TEXT_CENTRE ? box.x0 + (box_w - total * squeeze) * 0.5f
                                                : box.x0;
     for (size_t i = 0; i < length; ++i) {
         left[i] = x;

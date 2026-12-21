@@ -500,10 +500,10 @@ static void scene_focus(const OptPage *page, int id)
 {
     if (!s_live[page - k_pages].host) return;
     MwuiAction moved;
-    for (int guard = 0; native_ui_scene_focus() != id && guard < 16; ++guard)
-        native_ui_scene_input(MWUI_IN_DOWN, 0.0f, 0.0f, &moved);
-    for (int guard = 0; native_ui_scene_focus() != id && guard < 16; ++guard)
-        native_ui_scene_input(MWUI_IN_UP, 0.0f, 0.0f, &moved);
+    for (int guard = 0; UI_SceneFocus() != id && guard < 16; ++guard)
+        UI_SceneInput(MWUI_IN_DOWN, 0.0f, 0.0f, &moved);
+    for (int guard = 0; UI_SceneFocus() != id && guard < 16; ++guard)
+        UI_SceneInput(MWUI_IN_UP, 0.0f, 0.0f, &moved);
 }
 
 void Persist_Accept(int row)
@@ -538,7 +538,7 @@ void Persist_Confirm(int page, int answer)
     focused = answer == PERSIST_YES ? CONFIRM_YES : CONFIRM_NO;
     if (answer == PERSIST_YES) { /* the question's focus is its scene's: it opens on NO, and up reaches YES */
         MwuiAction moved;
-        native_ui_scene_input(MWUI_IN_UP, 0.0f, 0.0f, &moved);
+        UI_SceneInput(MWUI_IN_UP, 0.0f, 0.0f, &moved);
     }
     send(page, UI_Options_PageData(page), answer == PERSIST_B ? EVENT_BACK : EVENT_ACCEPT, 1);
     /* the confirmation answers once its panel has closed, on the seven ticks of the cartridge's curve */

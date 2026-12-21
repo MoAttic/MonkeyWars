@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The engine's submission of a declarative menu. See native_ui_mesh.h. */
-#include "native_ui_mesh.h"
+/* The engine's submission of a declarative menu. See ui_mesh.h. */
+#include "ui_mesh.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -80,9 +80,9 @@ static size_t append_cell(R_Quad *out, const Tiling *t, const NineSlice *c, int 
     return n;
 }
 
-bool native_ui_mesh_emit(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, int focus_id,
-                              float target_w, float target_h, NativeUiSkinMaterial skin_material, void *skin_user,
-                              NativeUiSink sink, void *sink_user, int *skipped) {
+bool UI_MeshEmit(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, int focus_id,
+                              float target_w, float target_h, UI_SkinMaterial skin_material, void *skin_user,
+                              UI_Sink sink, void *sink_user, int *skipped) {
     if (skipped)
         *skipped = 0;
     if (!boxes || count < 0 || !theme || !skin_material || !sink || !(target_w > 0.0f) || !(target_h > 0.0f))

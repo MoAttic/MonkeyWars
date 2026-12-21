@@ -2,7 +2,7 @@
 #include "r_present.h"
 #include "native_ui_filter.h"
 #include "r_console.h"
-#include "native_ui_scene.h"
+#include "ui_scene.h"
 #include "r_list.h"
 #include "r_render.h"
 #include "native_ui.h"
@@ -328,8 +328,8 @@ struct R_Present {
     R_PresentDrawFilter filter;
     void *filter_user;
     R_Console *console; /* the drop down console, drawn over every frame (r_console.h) */
-    NativeUiSceneDraw *ui_layers; /* the layers a game screen wears from the mod's theme (native_ui_scene.h) */
-    NativeUiSceneDraw *ui_scene;  /* the declarative menu the game mod has up, under the console (native_ui_scene.h) */
+    UI_SceneDraw *ui_layers; /* the layers a game screen wears from the mod's theme (ui_scene.h) */
+    UI_SceneDraw *ui_scene;  /* the declarative menu the game mod has up, under the console (ui_scene.h) */
     FrameDraws frame;           /* the frame's arrays and draw memory, kept from frame to frame */
     R_CommandList commands;     /* the frame's passes, kept so a frame reuses the pass array */
     TextureSlot *textures;      /* a native texture id's handle and material, so a rectangle does not hash its texels */
@@ -553,8 +553,8 @@ void R_PresentClose(R_Present *present) {
     R_Free(&present->commands);
     free(present->textures);
     R_ConsoleClose(present->console);
-    native_ui_scene_close(present->ui_scene);
-    native_ui_scene_close(present->ui_layers);
+    UI_SceneClose(present->ui_scene);
+    UI_SceneClose(present->ui_layers);
     free(present);
 }
 
@@ -942,30 +942,30 @@ static bool emit_pak_well(R_Present *present, FrameDraws *frame, const MenuLayou
 enum { OWNER_CHARACTER_SELECT = 7, OWNER_PAUSE_BAY = 22 };
 static int screen_layer_backdrop(int owner) {
     if (owner == OWNER_CHARACTER_SELECT)
-        return NATIVE_UI_BACKDROP_SCANLINES;
+        return UI_BACKDROP_SCANLINES;
     if (owner == RAIL_OWNER_TRIAL_CATALOG || owner == OWNER_PAUSE_BAY)
-        return NATIVE_UI_BACKDROP_LOADOUT;
-    return NATIVE_UI_BACKDROP_NONE;
+        return UI_BACKDROP_LOADOUT;
+    return UI_BACKDROP_NONE;
 }
 
-static bool emit_screen_layers(NativeUiSceneDraw **cache, FrameDraws *frame, const MenuLayout *layout, int part,
+static bool emit_screen_layers(UI_SceneDraw **cache, FrameDraws *frame, const MenuLayout *layout, int part,
                                size_t *inserted) {
     const int owner = menu_presentation().owner;
-    NativeUiLayers layers = {screen_layer_backdrop(owner), part, {0.0f, 0.0f, 0.0f, 0.0f}};
+    UI_Layers layers = {screen_layer_backdrop(owner), part, {0.0f, 0.0f, 0.0f, 0.0f}};
     if (inserted)
         *inserted = 0;
-    if (layers.backdrop == NATIVE_UI_BACKDROP_NONE || layout->container.portrait)
+    if (layers.backdrop == UI_BACKDROP_NONE || layout->container.portrait)
         return true;
     if (owner == RAIL_OWNER_TRIAL_CATALOG && layout->left_rail[2] > layout->left_rail[0]) {
         memcpy(layers.sidebar, layout->left_rail, sizeof layers.sidebar);
     }
     if (!*cache)
-        *cache = native_ui_scene_open();
+        *cache = UI_SceneOpen();
     if (!*cache)
         return true;
     const size_t before = frame->count;
     int skipped = 0;
-    const bool ok = native_ui_layers_emit(*cache, &layers, layout->target_w, layout->target_h, console_sink,
+    const bool ok = UI_LayersEmit(*cache, &layers, layout->target_w, layout->target_h, console_sink,
                                           frame, &skipped);
     if (inserted)
         *inserted = frame->count - before;
@@ -1325,7 +1325,7 @@ bool R_PresentList(R_Present *present, const R_List *list_in, bool list_ok, uint
     }
     if (ok && use_container) { /* the loadout backdrop lies over the rock and its glass and under the rails */
         size_t under = 0;
-        ok = emit_screen_layers(&present->ui_layers, &frame, &menu_layout, NATIVE_UI_LAYER_UNDER, &under);
+        ok = emit_screen_layers(&present->ui_layers, &frame, &menu_layout, UI_LAYER_UNDER, &under);
         if (ok && under > 0) {
             move_last_to(&frame, backdrop_end, under);
             backdrop_end += under;
@@ -1339,13 +1339,13 @@ bool R_PresentList(R_Present *present, const R_List *list_in, bool list_ok, uint
     if (ok && use_container)
         ok = emit_rail_fx(present, &frame, &menu_layout);
     if (ok && use_container)
-        ok = emit_screen_layers(&present->ui_layers, &frame, &menu_layout, NATIVE_UI_LAYER_OVER, NULL);
-    if (ok && native_ui_scene_active()) {
+        ok = emit_screen_layers(&present->ui_layers, &frame, &menu_layout, UI_LAYER_OVER, NULL);
+    if (ok && UI_SceneActive()) {
         if (!present->ui_scene)
-            present->ui_scene = native_ui_scene_open();
+            present->ui_scene = UI_SceneOpen();
         if (present->ui_scene) {
             int skipped = 0;
-            ok = native_ui_scene_emit(present->ui_scene, (float)target_width, (float)target_height, console_sink,
+            ok = UI_SceneEmit(present->ui_scene, (float)target_width, (float)target_height, console_sink,
                                            &frame, &skipped);
         }
     }

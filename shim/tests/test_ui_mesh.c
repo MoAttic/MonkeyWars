@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The engine's submission of a declarative menu (render/native_ui_mesh.h) driven by Screen 25 of the game mod
+/* The engine's submission of a declarative menu (render/ui_mesh.h) driven by Screen 25 of the game mod
  * (ui/mwui_screen_notice.h): the draws it hands the sink, the focus skin, a skin with no image and the refusals. */
 #define _GNU_SOURCE
-#include "render/native_ui_mesh.h"
+#include "render/ui_mesh.h"
 #include "ui/mwui_screen_notice.h"
 #include <fenv.h>
 #include <math.h>
@@ -94,7 +94,7 @@ static void notice_panel_is_one_draw(float tw, float th, const char *name) {
     Taken t = fresh();
     int skipped = -1;
     snprintf(what, sizeof what, "%s: the notice is emitted", name);
-    check(native_ui_mesh_emit(boxes, n, theme, scale, 0, tw, th, material_of, (void *)theme, take, &t, &skipped), what);
+    check(UI_MeshEmit(boxes, n, theme, scale, 0, tw, th, material_of, (void *)theme, take, &t, &skipped), what);
     snprintf(what, sizeof what, "%s: the panel is one draw of its nine cells with the edge strips tiled and the lines draw no skin", name);
     check(t.draws == 1 && t.vertices >= 36 && t.vertices % 4 == 0 && skipped == 0, what);
     snprintf(what, sizeof what, "%s: the panel is centred in the target", name);
@@ -133,12 +133,12 @@ static void focus_and_missing_skins(void) {
     const int n = mwui_layout(&root, theme, (MwuiRect){0, 0, 200, 100}, 1.0f, boxes, 4);
     Taken t = fresh();
     int skipped = 0;
-    check(n == 3 && native_ui_mesh_emit(boxes, n, theme, 1.0f, 2, 200, 100, material_of, (void *)theme, take, &t, &skipped) &&
+    check(n == 3 && UI_MeshEmit(boxes, n, theme, 1.0f, 2, 200, 100, material_of, (void *)theme, take, &t, &skipped) &&
               t.draws == 2 && skipped == 0,
           "two buttons are two draws");
     g_missing_skin = MWUI_SKIN_BUTTON_FOCUS;
     t = fresh();
-    check(native_ui_mesh_emit(boxes, n, theme, 1.0f, 2, 200, 100, material_of, (void *)theme, take, &t, &skipped) &&
+    check(UI_MeshEmit(boxes, n, theme, 1.0f, 2, 200, 100, material_of, (void *)theme, take, &t, &skipped) &&
               t.draws == 1 && skipped == 1,
           "a focused button whose focus skin has no image is left out and counted, not drawn from the plain skin");
     g_missing_skin = MWUI_SKIN_NONE;
@@ -150,15 +150,15 @@ static void refusals(void) {
     float scale;
     const int n = notice_boxes(1, 320, 240, boxes, 8, &scale);
     Taken t = fresh();
-    check(!native_ui_mesh_emit(NULL, n, theme, scale, 0, 320, 240, material_of, (void *)theme, take, &t, NULL), "no boxes is a refusal");
-    check(!native_ui_mesh_emit(boxes, n, NULL, scale, 0, 320, 240, material_of, (void *)theme, take, &t, NULL), "no theme is a refusal");
-    check(!native_ui_mesh_emit(boxes, n, theme, scale, 0, 320, 240, NULL, (void *)theme, take, &t, NULL), "no skin source is a refusal");
-    check(!native_ui_mesh_emit(boxes, n, theme, scale, 0, 320, 240, material_of, (void *)theme, NULL, &t, NULL), "no sink is a refusal");
-    check(!native_ui_mesh_emit(boxes, n, theme, scale, 0, 0, 240, material_of, (void *)theme, take, &t, NULL), "a target with no width is a refusal");
-    check(!native_ui_mesh_emit(boxes, -1, theme, scale, 0, 320, 240, material_of, (void *)theme, take, &t, NULL), "a negative count is a refusal");
+    check(!UI_MeshEmit(NULL, n, theme, scale, 0, 320, 240, material_of, (void *)theme, take, &t, NULL), "no boxes is a refusal");
+    check(!UI_MeshEmit(boxes, n, NULL, scale, 0, 320, 240, material_of, (void *)theme, take, &t, NULL), "no theme is a refusal");
+    check(!UI_MeshEmit(boxes, n, theme, scale, 0, 320, 240, NULL, (void *)theme, take, &t, NULL), "no skin source is a refusal");
+    check(!UI_MeshEmit(boxes, n, theme, scale, 0, 320, 240, material_of, (void *)theme, NULL, &t, NULL), "no sink is a refusal");
+    check(!UI_MeshEmit(boxes, n, theme, scale, 0, 0, 240, material_of, (void *)theme, take, &t, NULL), "a target with no width is a refusal");
+    check(!UI_MeshEmit(boxes, -1, theme, scale, 0, 320, 240, material_of, (void *)theme, take, &t, NULL), "a negative count is a refusal");
     t = fresh();
     t.refuse_after = 0;
-    check(!native_ui_mesh_emit(boxes, n, theme, scale, 0, 320, 240, material_of, (void *)theme, take, &t, NULL), "a sink that refuses a draw ends the emit");
+    check(!UI_MeshEmit(boxes, n, theme, scale, 0, 320, 240, material_of, (void *)theme, take, &t, NULL), "a sink that refuses a draw ends the emit");
 }
 
 /* One box of a skin over a rect of w by h pixels at scale 1: the vertices its draw takes. */
@@ -169,7 +169,7 @@ static int vertices_of(MwuiSkin skin, float w, float h, float scale) {
     const MwuiTheme *theme = mwui_theme_shared();
     Taken t = fresh();
     int skipped = 0;
-    if (!native_ui_mesh_emit(&box, 1, theme, scale, 0, w, h, material_of, (void *)theme, take, &t, &skipped) || skipped)
+    if (!UI_MeshEmit(&box, 1, theme, scale, 0, w, h, material_of, (void *)theme, take, &t, &skipped) || skipped)
         return -1;
     return t.vertices;
 }
@@ -229,7 +229,7 @@ static void trapped_video_page(void) {
                 continue;
             Taken t = fresh();
             int skipped = 0;
-            check(native_ui_mesh_emit(boxes, n, theme, scales[s], 1, tw, th, material_of, (void *)theme, take, &t, &skipped),
+            check(UI_MeshEmit(boxes, n, theme, scales[s], 1, tw, th, material_of, (void *)theme, take, &t, &skipped),
                   "a Video Options page emits under the traps at every window shape");
             drawn += t.draws;
         }

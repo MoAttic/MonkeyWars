@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#ifndef NATIVE_UI_MESH_H
-#define NATIVE_UI_MESH_H
+#ifndef UI_MESH_H
+#define UI_MESH_H
 
 #include "renderer/r_native.h"
 #include "ui/mwui_menu.h"
@@ -16,17 +16,17 @@ extern "C" {
 
 /* The material of a skin and the pixel size of its image, or R_MATERIAL_NONE when the skin has none to draw. The host
  * registers the skin's pixels with the renderer behind this call. */
-typedef R_MaterialHandle (*NativeUiSkinMaterial)(void *user, MwuiSkin skin, int *width, int *height);
+typedef R_MaterialHandle (*UI_SkinMaterial)(void *user, MwuiSkin skin, int *width, int *height);
 
 /* Hands the sink each owned draw (it takes ownership, true when it did). The cells are in the target's pixels. */
-typedef bool (*NativeUiSink)(void *user, R_NativeDraw *draw);
+typedef bool (*UI_Sink)(void *user, R_NativeDraw *draw);
 
 /* Emits every skinned box of the tree in tree order. A skin whose material is none is left out and counted in
  * *skipped when that is not NULL, never drawn from another skin. The focused button wears the focus skin. Returns false
  * for a missing argument, a target with no size or a sink that refused a draw. */
-bool native_ui_mesh_emit(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, int focus_id,
-                              float target_w, float target_h, NativeUiSkinMaterial skin_material, void *skin_user,
-                              NativeUiSink sink, void *sink_user, int *skipped);
+bool UI_MeshEmit(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, int focus_id,
+                              float target_w, float target_h, UI_SkinMaterial skin_material, void *skin_user,
+                              UI_Sink sink, void *sink_user, int *skipped);
 
 #ifdef __cplusplus
 }

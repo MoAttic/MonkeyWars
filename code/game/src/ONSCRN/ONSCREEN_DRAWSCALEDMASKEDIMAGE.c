@@ -206,7 +206,7 @@ void Onscrn_DrawFrameRate(s32 rate, f32 screenWidth, f32 screenHeight, s32 alpha
 #if __SIZEOF_POINTER__ > 4
 #include "render/r_overlay_text.h"
 extern void *ESmem_AllocateFrameHeapHigh(s32 size);
-extern bool native_ui_scene_active(void);                                       /* render/native_ui_scene.h */
+extern bool UI_SceneActive(void);                                       /* render/ui_scene.h */
 extern size_t R_FontMissingGlyphs(int language, char *out, size_t cap); /* render/r_console.h */
 extern void SetN64_DrawColorRectangle(void *unused, u8 *color, s32 left, s32 top, s32 right, s32 bottom);
 
@@ -241,7 +241,7 @@ void Onscrn_DrawHostOverlay(f32 screenWidth, f32 screenHeight) {
     FontStyle savedStyle;
     s32 savedLang;
 
-    if (native_ui_scene_active()) {
+    if (UI_SceneActive()) {
         /* A declarative page draws its words from the font cache, which holds only what the game has drawn. A page that
            opens before any text has (a start that skips the intro) finds it empty, so the digits and capitals it lacks
            are drawn here once at no opacity and the cache learns them. */

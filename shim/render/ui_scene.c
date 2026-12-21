@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The one declarative menu the game mod has up. See native_ui_scene.h. */
-#include "native_ui_scene.h"
+/* The one declarative menu the game mod has up. See ui_scene.h. */
+#include "ui_scene.h"
 #include "ui/mwui_skin.h"
 #include <math.h>
 #include <pthread.h>
@@ -10,14 +10,14 @@
 
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static long long g_whoosh_until; /* while the clock is before this the game's whoosh sweep is on screen: the scene waits */
-static NativeUiScene g_scene;
+static UI_Scene g_scene;
 static bool g_have;
-static MwuiNav g_nav;            /* the focus of the scene, moved by native_ui_scene_input */
+static MwuiNav g_nav;            /* the focus of the scene, moved by UI_SceneInput */
 static float g_target_w, g_target_h; /* the target of the last emit, which the input solves the tree for */
 
 /* Solves the scene for a target: centred at the one scale that fits its design size, at the open fractions an animated
  * scene has. Answers 1 for a solved tree, 0 for an animated scene with no extent and -1 for a tree that does not solve. */
-static int solve_scene(const NativeUiScene *scene, float target_w, float target_h, MwuiBox *boxes, int *count,
+static int solve_scene(const UI_Scene *scene, float target_w, float target_h, MwuiBox *boxes, int *count,
                        float *scale_out, bool *words_up, bool at_full_size) {
     const float scale = fminf(target_w / scene->design_w, target_h / scene->design_h);
     float w, h;
@@ -41,7 +41,7 @@ static int solve_scene(const NativeUiScene *scene, float target_w, float target_
     return 1;
 }
 
-bool native_ui_scene_set(const NativeUiScene *scene) {
+bool UI_SceneSet(const UI_Scene *scene) {
     if (!scene || !scene->root || !scene->theme || !scene->skin_pixels || !scene->text || !(scene->design_w > 0.0f) ||
         !(scene->design_h > 0.0f))
         return false;
@@ -55,7 +55,7 @@ bool native_ui_scene_set(const NativeUiScene *scene) {
     return true;
 }
 
-void native_ui_scene_clear(void) {
+void UI_SceneClear(void) {
     pthread_mutex_lock(&g_lock);
     g_have = false;
     memset(&g_scene, 0, sizeof g_scene);
@@ -63,14 +63,14 @@ void native_ui_scene_clear(void) {
     pthread_mutex_unlock(&g_lock);
 }
 
-bool native_ui_scene_input_at(MwuiInput input, float window_x, float window_y, MwuiAction *out) {
+bool UI_SceneInputAt(MwuiInput input, float window_x, float window_y, MwuiAction *out) {
     pthread_mutex_lock(&g_lock);
     const float x = window_x * g_target_w, y = window_y * g_target_h;
     pthread_mutex_unlock(&g_lock);
-    return native_ui_scene_input(input, x, y, out);
+    return UI_SceneInput(input, x, y, out);
 }
 
-bool native_ui_scene_input(MwuiInput input, float x, float y, MwuiAction *out) {
+bool UI_SceneInput(MwuiInput input, float x, float y, MwuiAction *out) {
     MwuiAction none = {MWUI_ACT_NONE, 0, 0};
     if (out)
         *out = none;
@@ -98,19 +98,19 @@ static long long now_ms(void) {
     return (long long)ts.tv_sec * 1000ll + ts.tv_nsec / 1000000ll;
 }
 
-void native_ui_scene_whoosh_note(void) {
+void UI_SceneWhooshNote(void) {
     pthread_mutex_lock(&g_lock);
     g_whoosh_until = now_ms() + NATIVE_UI_WHOOSH_HOLD_MS;
     pthread_mutex_unlock(&g_lock);
 }
 
-void native_ui_scene_whoosh_clear(void) {
+void UI_SceneWhooshClear(void) {
     pthread_mutex_lock(&g_lock);
     g_whoosh_until = 0;
     pthread_mutex_unlock(&g_lock);
 }
 
-int native_ui_scene_hit_at(float window_x, float window_y) {
+int UI_SceneHitAt(float window_x, float window_y) {
     pthread_mutex_lock(&g_lock);
     MwuiBox boxes[NATIVE_UI_SCENE_MAX_BOXES];
     int n = 0;
@@ -123,7 +123,7 @@ int native_ui_scene_hit_at(float window_x, float window_y) {
     return id;
 }
 
-bool native_ui_scene_track(int id, float *x0, float *x1) {
+bool UI_SceneTrack(int id, float *x0, float *x1) {
     pthread_mutex_lock(&g_lock);
     MwuiBox boxes[NATIVE_UI_SCENE_MAX_BOXES];
     int n = 0;
@@ -147,14 +147,14 @@ bool native_ui_scene_track(int id, float *x0, float *x1) {
     return found;
 }
 
-int native_ui_scene_focus(void) {
+int UI_SceneFocus(void) {
     pthread_mutex_lock(&g_lock);
     const int focus = g_have ? g_nav.focus : 0;
     pthread_mutex_unlock(&g_lock);
     return focus;
 }
 
-void native_ui_scene_set_open(float open_x, float open_y) {
+void UI_SceneSetOpen(float open_x, float open_y) {
     pthread_mutex_lock(&g_lock);
     if (g_have && g_scene.animated) {
         g_scene.open_x = open_x;
@@ -163,26 +163,26 @@ void native_ui_scene_set_open(float open_x, float open_y) {
     pthread_mutex_unlock(&g_lock);
 }
 
-bool native_ui_scene_active(void) {
+bool UI_SceneActive(void) {
     pthread_mutex_lock(&g_lock);
     const bool have = g_have;
     pthread_mutex_unlock(&g_lock);
     return have;
 }
 
-struct NativeUiSceneDraw {
+struct UI_SceneDraw {
     R_MaterialHandle skin[MWUI_SKIN_COUNT];
     bool built[MWUI_SKIN_COUNT];
     uint64_t epoch;
     bool have_epoch;
-    NativeUiText *text;
-    const NativeUiScene *scene; /* the copy under emit */
+    UI_Text *text;
+    const UI_Scene *scene; /* the copy under emit */
 };
 
-NativeUiSceneDraw *native_ui_scene_open(void) {
-    NativeUiSceneDraw *draw = calloc(1, sizeof *draw);
+UI_SceneDraw *UI_SceneOpen(void) {
+    UI_SceneDraw *draw = calloc(1, sizeof *draw);
     if (draw) {
-        draw->text = native_ui_text_open();
+        draw->text = UI_TextOpen();
         if (!draw->text) {
             free(draw);
             return NULL;
@@ -191,13 +191,13 @@ NativeUiSceneDraw *native_ui_scene_open(void) {
     return draw;
 }
 
-void native_ui_scene_close(NativeUiSceneDraw *draw) {
+void UI_SceneClose(UI_SceneDraw *draw) {
     if (draw)
-        native_ui_text_close(draw->text);
+        UI_TextClose(draw->text);
     free(draw);
 }
 
-static R_MaterialHandle skin_of(NativeUiSceneDraw *draw, MwuiSkin skin, int *w, int *h) {
+static R_MaterialHandle skin_of(UI_SceneDraw *draw, MwuiSkin skin, int *w, int *h) {
     const MwuiSkinSpec *spec = mwui_theme_skin(draw->scene->theme, skin);
     if (!spec)
         return R_MATERIAL_NONE;
@@ -238,13 +238,13 @@ static void argb_to_rgba(uint32_t argb, float rgba[4]) {
     rgba[3] = (float)(argb >> 24) / 255.0f;
 }
 
-bool native_ui_scene_emit(NativeUiSceneDraw *draw, float target_w, float target_h, NativeUiSink sink, void *user,
+bool UI_SceneEmit(UI_SceneDraw *draw, float target_w, float target_h, UI_Sink sink, void *user,
                                int *skipped) {
     if (skipped)
         *skipped = 0;
     if (!draw || !sink || !(target_w > 0.0f) || !(target_h > 0.0f))
         return false;
-    NativeUiScene scene;
+    UI_Scene scene;
     pthread_mutex_lock(&g_lock);
     const bool have = g_have;
     scene = g_scene;
@@ -273,7 +273,7 @@ bool native_ui_scene_emit(NativeUiSceneDraw *draw, float target_w, float target_
         return true; /* the panel has no extent yet or any more: nothing to draw */
     int skins_skipped = 0;
     bool ok = true;
-    if (scene.backdrop != NATIVE_UI_BACKDROP_NONE) {
+    if (scene.backdrop != UI_BACKDROP_NONE) {
         /* The whole target, not the 4:3 design: the backdrop and the scanlines are full bleed on a 16 by 9 window. */
         static const MwuiNode k_back = {.kind = MWUI_SPACER, .skin = MWUI_SKIN_BACKDROP};
         static const MwuiNode k_lines = {.kind = MWUI_SPACER, .skin = MWUI_SKIN_SCANLINES};
@@ -281,18 +281,18 @@ bool native_ui_scene_emit(NativeUiSceneDraw *draw, float target_w, float target_
         const MwuiRect whole = {0.0f, 0.0f, target_w, target_h};
         MwuiBox layers[3];
         int l = 0;
-        if (scene.backdrop == NATIVE_UI_BACKDROP_LOADOUT)
+        if (scene.backdrop == UI_BACKDROP_LOADOUT)
             layers[l++] = (MwuiBox){&k_back, whole, 0, 0};
         layers[l++] = (MwuiBox){&k_lines, whole, 0, 0};
-        if (scene.backdrop == NATIVE_UI_BACKDROP_LOADOUT)
+        if (scene.backdrop == UI_BACKDROP_LOADOUT)
             layers[l++] = (MwuiBox){&k_inset, whole, 0, 0};
         int layers_skipped = 0;
-        ok = native_ui_mesh_emit(layers, l, scene.theme, scale, 0, target_w, target_h, skin_callback, draw, sink, user,
+        ok = UI_MeshEmit(layers, l, scene.theme, scale, 0, target_w, target_h, skin_callback, draw, sink, user,
                                  &layers_skipped);
         skins_skipped += layers_skipped;
     }
     int tree_skipped = 0;
-    ok = ok && native_ui_mesh_emit(boxes, n, scene.theme, scale, scene.focus_id, target_w, target_h, skin_callback,
+    ok = ok && UI_MeshEmit(boxes, n, scene.theme, scale, scene.focus_id, target_w, target_h, skin_callback,
                                    draw, sink, user, &tree_skipped);
     skins_skipped += tree_skipped;
     const float pad = scene.theme->spacing.pad * scale;
@@ -318,7 +318,7 @@ bool native_ui_scene_emit(NativeUiSceneDraw *draw, float target_w, float target_
                 bars[m++] = (MwuiBox){&k_fill, {x0, y0, x0 + track_w * level, y0 + bar_h}, boxes[i].depth + 1, 0};
         }
         int bars_skipped = 0;
-        ok = native_ui_mesh_emit(bars, m, scene.theme, scale, 0, target_w, target_h, skin_callback, draw, sink,
+        ok = UI_MeshEmit(bars, m, scene.theme, scale, 0, target_w, target_h, skin_callback, draw, sink,
                                       user, &bars_skipped);
         skins_skipped += bars_skipped;
     }
@@ -343,20 +343,20 @@ bool native_ui_scene_emit(NativeUiSceneDraw *draw, float target_w, float target_
                 ++words_skipped;
                 continue;
             }
-            NativeUiTextBox box;
+            UI_TextBox box;
             int align;
             if (part == 0) { /* the caption: centred on a label or a button, left on a row that holds a value */
-                box = (NativeUiTextBox){x_left, rect[1], row ? mid : x_right, rect[3]};
+                box = (UI_TextBox){x_left, rect[1], row ? mid : x_right, rect[3]};
                 align = !row && (node->kind == MWUI_LABEL || node->kind == MWUI_BUTTON || node->kind == MWUI_TABS)
-                            ? NATIVE_UI_TEXT_CENTRE
-                                                                                           : NATIVE_UI_TEXT_LEFT;
+                            ? UI_TEXT_CENTRE
+                                                                                           : UI_TEXT_LEFT;
             } else { /* the value: ends at the right edge of the row, before the track of a slider */
                 const float end = node->kind == MWUI_SLIDER ? x_right - track_w - pad : x_right;
-                box = (NativeUiTextBox){mid, rect[1], end, rect[3]};
-                align = NATIVE_UI_TEXT_RIGHT;
+                box = (UI_TextBox){mid, rect[1], end, rect[3]};
+                align = UI_TEXT_RIGHT;
             }
             int missing = 0;
-            ok = ok && native_ui_text_emit(draw->text, line, box, align, color, scene.language, target_w,
+            ok = ok && UI_TextEmit(draw->text, line, box, align, color, scene.language, target_w,
                                                 target_h, sink, user, &missing);
             words_skipped += missing;
         }
@@ -372,13 +372,13 @@ static size_t layer_pixels(void *user, MwuiSkin skin, uint8_t *rgba, size_t capa
     return mwui_skin_pixels(mwui_theme_shared(), skin, rgba, capacity);
 }
 
-bool native_ui_layers_emit(NativeUiSceneDraw *draw, const NativeUiLayers *layers, float target_w, float target_h,
-                           NativeUiSink sink, void *user, int *skipped) {
+bool UI_LayersEmit(UI_SceneDraw *draw, const UI_Layers *layers, float target_w, float target_h,
+                           UI_Sink sink, void *user, int *skipped) {
     if (skipped)
         *skipped = 0;
     if (!draw || !layers || !sink || !(target_w > 0.0f) || !(target_h > 0.0f))
         return false;
-    const NativeUiScene local = {.theme = mwui_theme_shared(), .skin_pixels = layer_pixels};
+    const UI_Scene local = {.theme = mwui_theme_shared(), .skin_pixels = layer_pixels};
     draw->scene = &local;
     const uint64_t epoch = R_RegistryEpoch();
     if (!draw->have_epoch || draw->epoch != epoch) {
@@ -395,18 +395,18 @@ bool native_ui_layers_emit(NativeUiSceneDraw *draw, const NativeUiLayers *layers
     const MwuiRect whole = {0.0f, 0.0f, target_w, target_h};
     MwuiBox boxes[4];
     int n = 0;
-    if (layers->backdrop == NATIVE_UI_BACKDROP_LOADOUT && layers->part == NATIVE_UI_LAYER_UNDER)
+    if (layers->backdrop == UI_BACKDROP_LOADOUT && layers->part == UI_LAYER_UNDER)
         boxes[n++] = (MwuiBox){&k_back, whole, 0, 0};
-    if (layers->part == NATIVE_UI_LAYER_OVER) {
-        if (layers->backdrop != NATIVE_UI_BACKDROP_NONE)
+    if (layers->part == UI_LAYER_OVER) {
+        if (layers->backdrop != UI_BACKDROP_NONE)
             boxes[n++] = (MwuiBox){&k_lines, whole, 0, 0};
-        if (layers->backdrop == NATIVE_UI_BACKDROP_LOADOUT)
+        if (layers->backdrop == UI_BACKDROP_LOADOUT)
             boxes[n++] = (MwuiBox){&k_inset, whole, 0, 0};
         if (layers->sidebar[2] > layers->sidebar[0] && layers->sidebar[3] > layers->sidebar[1])
             boxes[n++] = (MwuiBox){&k_side, {layers->sidebar[0], layers->sidebar[1], layers->sidebar[2], layers->sidebar[3]}, 0, 0};
     }
     int layer_skipped = 0;
-    const bool ok = n == 0 || native_ui_mesh_emit(boxes, n, local.theme, scale, 0, target_w, target_h, skin_callback, draw,
+    const bool ok = n == 0 || UI_MeshEmit(boxes, n, local.theme, scale, 0, target_w, target_h, skin_callback, draw,
                                                   sink, user, &layer_skipped);
     draw->scene = NULL;
     if (skipped)

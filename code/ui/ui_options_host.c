@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The host pages of the Enhanced options: a page whose rows only open another screen or go back (its hooks name it host)
- * is a declarative scene the host draws (render/native_ui_scene.h) and not a copy of an archive page. The page keeps a bare
+ * is a declarative scene the host draws (render/ui_scene.h) and not a copy of an archive page. The page keeps a bare
  * root so the screen manager has a screen to hold. Its rows are the scene's buttons under the same ids the guest rows had,
  * so the shared page code reads a row the same way. Its panel opens and closes on the cartridge's fade curve
  * (mwui_transition.h), which the page's seam (page_fade_*) answers in the place of the game's fade widget. Included by
@@ -234,7 +234,7 @@ static void host_view_build(const OptPage *page, OptLive *live)
 
 static void host_scene_up(OptLive *live, int focus)
 {
-    const NativeUiScene scene = {.root = &live->hs.vroot[live->hs.vactive],
+    const UI_Scene scene = {.root = &live->hs.vroot[live->hs.vactive],
                                .theme = mwui_theme_shared(),
                                .design_w = DESIGN_MENU_W,
                                .design_h = DESIGN_MENU_H,
@@ -247,7 +247,7 @@ static void host_scene_up(OptLive *live, int focus)
                                .text = host_text,
                                .level = host_level,
                                .user = live};
-    if (!native_ui_scene_set(&scene)) UI_Options_Stop("the engine refused a page scene");
+    if (!UI_SceneSet(&scene)) UI_Options_Stop("the engine refused a page scene");
 }
 
 /* The page's scene goes up as the page is created: the panel starts opening and plays the open sound. */
@@ -269,8 +269,8 @@ static void host_suspend(OptLive *owner)
 {
     if (!owner || !owner->host || owner->host_down) return;
     if (s_host.live == owner) {
-        owner->host_focus = native_ui_scene_focus();
-        native_ui_scene_clear();
+        owner->host_focus = UI_SceneFocus();
+        UI_SceneClear();
         s_host.live = NULL;
     }
     owner->host_down = true;
@@ -289,7 +289,7 @@ static void host_resume(OptLive *owner)
 static void host_lower(OptLive *live)
 {
     if (s_host.live == live) {
-        native_ui_scene_clear();
+        UI_SceneClear();
         s_host.live = NULL;
     }
     live->host_down = false;
@@ -300,7 +300,7 @@ static void host_lower(OptLive *live)
 static void host_refresh(OptLive *live)
 {
     if (!live->host || !live->hs.page) return;
-    const int focus = native_ui_scene_focus();
+    const int focus = UI_SceneFocus();
     host_view_build(live->hs.page, live);
     host_disabled_sync(live);
     if (s_host.live == live) host_scene_up(live, focus ? focus : SECTION_ROW);
@@ -321,7 +321,7 @@ static void host_tick(OptLive *live)
 {
     host_disabled_sync(live);
     mwui_transition_step(&live->view);
-    if (s_host.live == live) native_ui_scene_set_open(live->view.x, live->view.y);
+    if (s_host.live == live) UI_SceneSetOpen(live->view.x, live->view.y);
 }
 
 /* The list and bar records a host page's rows read and write, in the page's own storage: the page fills a list's entries
@@ -424,19 +424,19 @@ static void host_slide(const OptPage *page, OptLive *live, int action, float wx,
     if (live->closing) return;
     if (action == POINTER_PRESS) {
         s_drag = 0;
-        const int id = native_ui_scene_hit_at(wx, wy);
+        const int id = UI_SceneHitAt(wx, wy);
         const int i = id ? row_at(page, live->look, id) : -1;
         float x0, x1;
         const int own = i >= 0 && page->hooks && page->hooks->host_slide && page->rows[i].kind == ROW_ASSIGN;
         if (i < 0 || !(page->rows[i].kind == ROW_SLIDER || own) || (page->rows[i].kind == ROW_SLIDER && !live->sliders[i]) ||
-            (live->disabled_rows & (1u << i)) || !native_ui_scene_track(id, &x0, &x1) || wx < x0 || wx > x1)
+            (live->disabled_rows & (1u << i)) || !UI_SceneTrack(id, &x0, &x1) || wx < x0 || wx > x1)
             return;
         s_drag = id;
     }
     if (!s_drag) return;
     const int i = row_at(page, live->look, s_drag);
     float x0, x1;
-    if (i < 0 || !native_ui_scene_track(s_drag, &x0, &x1)) return;
+    if (i < 0 || !UI_SceneTrack(s_drag, &x0, &x1)) return;
     if (page->rows[i].kind == ROW_ASSIGN) { /* a bar of the page's own: it is told the level, 0 to 100 */
         if (page->hooks && page->hooks->host_slide) page->hooks->host_slide(live, i, slide_level(wx, x0, x1, 100));
         return;
@@ -451,7 +451,7 @@ static void host_input(const OptPage *page, OptLive *live, MwuiInput input, floa
 {
     MwuiAction action;
     if (s_host.live != live || live->closing) return;
-    if (!native_ui_scene_input(input, x, y, &action)) return;
+    if (!UI_SceneInput(input, x, y, &action)) return;
     if (action.kind == MWUI_ACT_ADJUST) host_adjust(page, live, action.id, action.delta);
     if (action.kind == MWUI_ACT_FOCUS) SoundElement_PlayFlatSound(3700);
     if (action.kind == MWUI_ACT_ACTIVATE) page_accept(page, live);

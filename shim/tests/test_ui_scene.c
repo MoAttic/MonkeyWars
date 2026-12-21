@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The host text of a declarative menu (render/native_ui_text.h), the scene the game mod hands the engine
- * (render/native_ui_scene.h) and the pixels of the theme's skins (ui/mwui_skin.h). */
+/* The host text of a declarative menu (render/ui_text.h), the scene the game mod hands the engine
+ * (render/ui_scene.h) and the pixels of the theme's skins (ui/mwui_skin.h). */
 #include "render/r_font.h"
-#include "render/native_ui_scene.h"
+#include "render/ui_scene.h"
 #include "ui/mwui_screen_notice.h"
 #include "ui/mwui_skin.h"
 #include <math.h>
@@ -63,58 +63,58 @@ static bool take(void *user, R_NativeDraw *draw) {
 static Taken fresh(void) { return (Taken){0, 0, 1e9f, -1e9f, 1e9f, -1e9f}; }
 
 static void layout(void) {
-    NativeUiTextRun run;
-    const NativeUiTextBox box = {100, 50, 300, 62};
-    check(native_ui_text_layout(5, box, CELL, CELL, true, &run), "a line lays out in a box");
-    check(near(run.glyph_h, 12.0f * NATIVE_UI_TEXT_CAPITAL), "a capital takes its share of the box height");
+    UI_TextRun run;
+    const UI_TextBox box = {100, 50, 300, 62};
+    check(UI_TextLayout(5, box, CELL, CELL, true, &run), "a line lays out in a box");
+    check(near(run.glyph_h, 12.0f * UI_TEXT_CAPITAL), "a capital takes its share of the box height");
     check(near(run.y0 + run.glyph_h * 0.5f, 56.0f), "the capital is centred in the box height");
     const float width = run.advance * 5.0f;
     check(near(run.x0, 100.0f + (200.0f - width) * 0.5f), "a centred line is centred across the box");
-    NativeUiTextRun left;
-    native_ui_text_layout(5, box, CELL, CELL, false, &left);
+    UI_TextRun left;
+    UI_TextLayout(5, box, CELL, CELL, false, &left);
     check(near(left.x0, 100.0f), "a left line starts at the box's left edge");
-    NativeUiTextRun right;
-    native_ui_text_layout(5, box, CELL, CELL, NATIVE_UI_TEXT_RIGHT, &right);
+    UI_TextRun right;
+    UI_TextLayout(5, box, CELL, CELL, UI_TEXT_RIGHT, &right);
     check(near(right.x0 + right.advance * 5.0f, 300.0f), "a right line ends at the box's right edge");
-    NativeUiTextRun wide;
-    check(native_ui_text_layout(500, box, CELL, CELL, true, &wide), "a long line lays out");
+    UI_TextRun wide;
+    check(UI_TextLayout(500, box, CELL, CELL, true, &wide), "a long line lays out");
     check(near(wide.advance * 500.0f, 200.0f) && near(wide.x0, 100.0f) && wide.aspect < run.aspect &&
               near(wide.glyph_h, run.glyph_h),
           "a line wider than the box is squeezed across to fit it and keeps its height");
-    check(!native_ui_text_layout(0, box, CELL, CELL, true, &run), "no characters is a refusal");
-    check(!native_ui_text_layout(3, box, 0, CELL, true, &run) && !native_ui_text_layout(3, box, CELL, -1, true, &run),
+    check(!UI_TextLayout(0, box, CELL, CELL, true, &run), "no characters is a refusal");
+    check(!UI_TextLayout(3, box, 0, CELL, true, &run) && !UI_TextLayout(3, box, CELL, -1, true, &run),
           "a cell with no size is a refusal");
-    check(!native_ui_text_layout(3, (NativeUiTextBox){10, 10, 10, 20}, CELL, CELL, true, &run) &&
-              !native_ui_text_layout(3, box, CELL, CELL, true, NULL),
+    check(!UI_TextLayout(3, (UI_TextBox){10, 10, 10, 20}, CELL, CELL, true, &run) &&
+              !UI_TextLayout(3, box, CELL, CELL, true, NULL),
           "an empty box and no output are refusals");
 }
 
 static void text_from_the_cache(void) {
     int w = 0, h = 0, missing = 0;
     const float white[4] = {1, 1, 1, 1};
-    const NativeUiTextBox box = {0, 0, 200, 12};
+    const UI_TextBox box = {0, 0, 200, 12};
     Taken t = fresh();
-    NativeUiText *text = native_ui_text_open();
+    UI_Text *text = UI_TextOpen();
     check(text != NULL, "the text cache opens");
-    check(!native_ui_text_cell(LANGUAGE, &w, &h), "a cold font cache has no cell");
-    check(native_ui_text_emit(text, "READY", box, true, white, LANGUAGE, 320, 240, take, &t, &missing) && t.draws == 0,
+    check(!UI_TextCell(LANGUAGE, &w, &h), "a cold font cache has no cell");
+    check(UI_TextEmit(text, "READY", box, true, white, LANGUAGE, 320, 240, take, &t, &missing) && t.draws == 0,
           "a cold font cache draws nothing and is no failure");
     warm_font_cache();
-    check(native_ui_text_cell(LANGUAGE, &w, &h) && w == CELL && h == CELL, "a warm font cache gives its cell");
+    check(UI_TextCell(LANGUAGE, &w, &h) && w == CELL && h == CELL, "a warm font cache gives its cell");
     t = fresh();
-    check(native_ui_text_emit(text, "AB 12", box, true, white, LANGUAGE, 320, 240, take, &t, &missing), "a line is emitted");
+    check(UI_TextEmit(text, "AB 12", box, true, white, LANGUAGE, 320, 240, take, &t, &missing), "a line is emitted");
     check(t.draws == 4 && t.vertices == 16 && missing == 0, "each distinct character is one draw and a space is blank");
     check(t.min_x >= 0.0f && t.max_x <= 200.0f && t.min_y >= 0.0f && t.max_y <= 12.0f, "the line stays inside its box");
     check(near((t.min_x + t.max_x) * 0.5f, 100.0f), "the line is centred in its box");
     t = fresh();
-    check(native_ui_text_emit(text, "aab", box, true, white, LANGUAGE, 320, 240, take, &t, &missing) &&
+    check(UI_TextEmit(text, "aab", box, true, white, LANGUAGE, 320, 240, take, &t, &missing) &&
               t.draws == 2 && t.vertices == 12,
           "lower case is drawn as capitals and a repeated letter shares one draw");
     t = fresh();
-    check(native_ui_text_emit(text, "Q QUIT", box, true, white, LANGUAGE, 320, 240, take, &t, &missing) && missing == 2,
+    check(UI_TextEmit(text, "Q QUIT", box, true, white, LANGUAGE, 320, 240, take, &t, &missing) && missing == 2,
           "the letter the cache lacks is counted as missing for each place it stands");
     t = fresh();
-    check(native_ui_text_emit(text, "A.", box, false, white, LANGUAGE, 320, 240, take, &t, &missing) && t.draws == 2 &&
+    check(UI_TextEmit(text, "A.", box, false, white, LANGUAGE, 320, 240, take, &t, &missing) && t.draws == 2 &&
               missing == 0,
           "punctuation is drawn from the console's strokes");
     /* The game drew its letters at different sizes (a narrow I, a wide W, a G from a larger font). Each keeps its own
@@ -126,35 +126,35 @@ static void text_from_the_cache(void) {
         remember(LANGUAGE + 1, 'W', texels, 12, 8);
         remember(LANGUAGE + 1, 'G', texels, 16, 16);
         Taken narrow = fresh(), wide = fresh(), big = fresh();
-        const NativeUiTextBox tall = {0, 0, 400, 20};
-        check(native_ui_text_emit(text, "I", tall, false, white, LANGUAGE + 1, 640, 480, take, &narrow, &missing) &&
-                  native_ui_text_emit(text, "W", tall, false, white, LANGUAGE + 1, 640, 480, take, &wide, &missing) &&
-                  native_ui_text_emit(text, "G", tall, false, white, LANGUAGE + 1, 640, 480, take, &big, &missing),
+        const UI_TextBox tall = {0, 0, 400, 20};
+        check(UI_TextEmit(text, "I", tall, false, white, LANGUAGE + 1, 640, 480, take, &narrow, &missing) &&
+                  UI_TextEmit(text, "W", tall, false, white, LANGUAGE + 1, 640, 480, take, &wide, &missing) &&
+                  UI_TextEmit(text, "G", tall, false, white, LANGUAGE + 1, 640, 480, take, &big, &missing),
               "letters of different cached sizes are emitted");
         check(near(narrow.max_y - narrow.min_y, wide.max_y - wide.min_y) &&
                   near(wide.max_y - wide.min_y, big.max_y - big.min_y),
               "every letter stands at the one capital height");
         check(near((wide.max_x - wide.min_x) / (narrow.max_x - narrow.min_x), 3.0f),
               "a wide letter is three times a narrow one, not the same cell");
-        check(near((big.max_x - big.min_x) / (big.max_y - big.min_y), NATIVE_UI_TEXT_ASPECT),
+        check(near((big.max_x - big.min_x) / (big.max_y - big.min_y), UI_TEXT_ASPECT),
               "a square glyph keeps its proportion at the menu font's narrowing");
         Taken pair = fresh();
-        check(native_ui_text_emit(text, "IW", tall, true, white, LANGUAGE + 1, 640, 480, take, &pair, &missing) &&
+        check(UI_TextEmit(text, "IW", tall, true, white, LANGUAGE + 1, 640, 480, take, &pair, &missing) &&
                   pair.max_x - pair.min_x < (wide.max_x - wide.min_x) + (narrow.max_x - narrow.min_x) + 20.0f * 0.2f &&
                   near((pair.min_x + pair.max_x) * 0.5f, 200.0f),
               "a line is as wide as its letters and a small gap, and is centred");
     }
     t = fresh();
-    check(native_ui_text_emit(text, "", box, true, white, LANGUAGE, 320, 240, take, &t, &missing) && t.draws == 0,
+    check(UI_TextEmit(text, "", box, true, white, LANGUAGE, 320, 240, take, &t, &missing) && t.draws == 0,
           "an empty line draws nothing");
-    check(!native_ui_text_emit(NULL, "A", box, true, white, LANGUAGE, 320, 240, take, &t, NULL) &&
-              !native_ui_text_emit(text, NULL, box, true, white, LANGUAGE, 320, 240, take, &t, NULL) &&
-              !native_ui_text_emit(text, "A", box, true, NULL, LANGUAGE, 320, 240, take, &t, NULL) &&
-              !native_ui_text_emit(text, "A", box, true, white, LANGUAGE, 320, 240, NULL, &t, NULL) &&
-              !native_ui_text_emit(text, "A", box, true, white, LANGUAGE, 0, 240, take, &t, NULL),
+    check(!UI_TextEmit(NULL, "A", box, true, white, LANGUAGE, 320, 240, take, &t, NULL) &&
+              !UI_TextEmit(text, NULL, box, true, white, LANGUAGE, 320, 240, take, &t, NULL) &&
+              !UI_TextEmit(text, "A", box, true, NULL, LANGUAGE, 320, 240, take, &t, NULL) &&
+              !UI_TextEmit(text, "A", box, true, white, LANGUAGE, 320, 240, NULL, &t, NULL) &&
+              !UI_TextEmit(text, "A", box, true, white, LANGUAGE, 0, 240, take, &t, NULL),
           "missing arguments are refusals");
-    native_ui_text_close(text);
-    native_ui_text_close(NULL);
+    UI_TextClose(text);
+    UI_TextClose(NULL);
 }
 
 static size_t skin_source(void *user, MwuiSkin skin, uint8_t *rgba, size_t capacity) {
@@ -305,134 +305,134 @@ static void skin_pixels(void) {
 static void scene(void) {
     static MwuiNode root;
     root = mwui_screen_notice(2);
-    const NativeUiScene good = {.root = &root, .theme = mwui_theme_shared(), .design_w = 320, .design_h = 240,
+    const UI_Scene good = {.root = &root, .theme = mwui_theme_shared(), .design_w = 320, .design_h = 240,
                               .language = LANGUAGE, .skin_pixels = skin_source, .text = words};
-    NativeUiScene bad = good;
-    native_ui_scene_clear();
-    check(!native_ui_scene_active(), "no scene is up at the start");
+    UI_Scene bad = good;
+    UI_SceneClear();
+    check(!UI_SceneActive(), "no scene is up at the start");
     bad.root = NULL;
-    check(!native_ui_scene_set(&bad), "a scene with no tree is a refusal");
+    check(!UI_SceneSet(&bad), "a scene with no tree is a refusal");
     bad = good;
     bad.theme = NULL;
-    check(!native_ui_scene_set(&bad), "a scene with no theme is a refusal");
+    check(!UI_SceneSet(&bad), "a scene with no theme is a refusal");
     bad = good;
     bad.skin_pixels = NULL;
-    check(!native_ui_scene_set(&bad), "a scene with no skin source is a refusal");
+    check(!UI_SceneSet(&bad), "a scene with no skin source is a refusal");
     bad = good;
     bad.text = NULL;
-    check(!native_ui_scene_set(&bad), "a scene with no words is a refusal");
+    check(!UI_SceneSet(&bad), "a scene with no words is a refusal");
     bad = good;
     bad.design_h = 0;
-    check(!native_ui_scene_set(&bad) && !native_ui_scene_set(NULL) && !native_ui_scene_active(),
+    check(!UI_SceneSet(&bad) && !UI_SceneSet(NULL) && !UI_SceneActive(),
           "a scene with no design size and no scene are refusals");
 
-    NativeUiSceneDraw *draw = native_ui_scene_open();
+    UI_SceneDraw *draw = UI_SceneOpen();
     check(draw != NULL, "the scene draw opens");
     Taken t = fresh();
     int skipped = -1;
-    check(native_ui_scene_emit(draw, 320, 240, take, &t, &skipped) && t.draws == 0 && skipped == 0,
+    check(UI_SceneEmit(draw, 320, 240, take, &t, &skipped) && t.draws == 0 && skipped == 0,
           "no scene draws nothing");
-    check(native_ui_scene_set(&good) && native_ui_scene_active(), "a good scene is set");
+    check(UI_SceneSet(&good) && UI_SceneActive(), "a good scene is set");
     t = fresh();
-    check(native_ui_scene_emit(draw, 1920, 1080, take, &t, &skipped), "the scene is emitted");
+    check(UI_SceneEmit(draw, 1920, 1080, take, &t, &skipped), "the scene is emitted");
     /* The panel's one draw, the glyph draws of "READY 1" (R E A D Y 1) and "GO" (G O), one line with no words. */
     check(t.draws == 1 + 6 + 2 && skipped == 0, "the panel and the glyphs of the first two lines are drawn");
     check(near((t.min_x + t.max_x) * 0.5f, 960.0f) && near((t.min_y + t.max_y) * 0.5f, 540.0f),
           "the scene is centred in the target");
     /* The game's whoosh sweep is in its own list, which this scene is drawn after: while it sweeps the scene draws nothing. */
-    native_ui_scene_whoosh_note();
+    UI_SceneWhooshNote();
     t = fresh();
-    check(native_ui_scene_emit(draw, 1920, 1080, take, &t, &skipped) && t.draws == 0,
+    check(UI_SceneEmit(draw, 1920, 1080, take, &t, &skipped) && t.draws == 0,
           "while the whoosh sweep is on screen the scene waits so the sweep covers the old page");
-    native_ui_scene_whoosh_clear();
+    UI_SceneWhooshClear();
     t = fresh();
-    check(native_ui_scene_emit(draw, 1920, 1080, take, &t, &skipped) && t.draws == 1 + 6 + 2,
+    check(UI_SceneEmit(draw, 1920, 1080, take, &t, &skipped) && t.draws == 1 + 6 + 2,
           "the scene draws again once the sweep is gone");
     check(t.min_x >= 0.0f && t.max_x <= 1920.0f && t.min_y >= 0.0f && t.max_y <= 1080.0f, "the scene stays in the target");
     root = mwui_screen_notice(3);
     t = fresh();
-    check(native_ui_scene_emit(draw, 450, 1600, take, &t, &skipped) && skipped == 1,
+    check(UI_SceneEmit(draw, 450, 1600, take, &t, &skipped) && skipped == 1,
           "a line with no words is counted as skipped and not drawn");
     check(t.min_x >= 0.0f && t.max_x <= 450.0f, "a tall narrow target keeps the scene inside it");
-    check(!native_ui_scene_emit(NULL, 320, 240, take, &t, NULL) && !native_ui_scene_emit(draw, 320, 240, NULL, &t, NULL) &&
-              !native_ui_scene_emit(draw, 0, 240, take, &t, NULL),
+    check(!UI_SceneEmit(NULL, 320, 240, take, &t, NULL) && !UI_SceneEmit(draw, 320, 240, NULL, &t, NULL) &&
+              !UI_SceneEmit(draw, 0, 240, take, &t, NULL),
           "missing arguments are refusals");
     /* An animated scene: no extent draws nothing, a part open draws the frame alone, full size draws its words as well. */
     root = mwui_screen_notice(2);
-    NativeUiScene moving = good;
+    UI_Scene moving = good;
     moving.animated = true;
     moving.open_x = 0.0f;
     moving.open_y = 0.05f;
-    check(native_ui_scene_set(&moving), "an animated scene is set");
+    check(UI_SceneSet(&moving), "an animated scene is set");
     t = fresh();
-    check(native_ui_scene_emit(draw, 1920, 1080, take, &t, &skipped) && t.draws == 0, "a panel with no width draws nothing");
-    native_ui_scene_set_open(0.5f, 0.5f);
+    check(UI_SceneEmit(draw, 1920, 1080, take, &t, &skipped) && t.draws == 0, "a panel with no width draws nothing");
+    UI_SceneSetOpen(0.5f, 0.5f);
     t = fresh();
-    check(native_ui_scene_emit(draw, 1920, 1080, take, &t, &skipped) && t.draws == 1 && skipped == 0,
+    check(UI_SceneEmit(draw, 1920, 1080, take, &t, &skipped) && t.draws == 1 && skipped == 0,
           "a half open panel draws its frame and no words");
     const float half_w = t.max_x - t.min_x;
-    native_ui_scene_set_open(1.0f, 1.0f);
+    UI_SceneSetOpen(1.0f, 1.0f);
     t = fresh();
-    check(native_ui_scene_emit(draw, 1920, 1080, take, &t, &skipped) && t.draws == 1 + 6 + 2, "a panel at full size draws its words too");
+    check(UI_SceneEmit(draw, 1920, 1080, take, &t, &skipped) && t.draws == 1 + 6 + 2, "a panel at full size draws its words too");
     check(near((t.max_x - t.min_x), 2.0f * half_w), "the open fractions scale the panel about its centre");
-    native_ui_scene_set_open(1.0f, 1.2f);
+    UI_SceneSetOpen(1.0f, 1.2f);
     t = fresh();
-    check(native_ui_scene_emit(draw, 1920, 1080, take, &t, &skipped) && t.draws == 1 + 6 + 2, "the overshoot tick keeps the words up");
-    native_ui_scene_clear();
-    native_ui_scene_set_open(0.5f, 0.5f);
-    check(!native_ui_scene_active(), "setting the open fractions of no scene does nothing");
-    native_ui_scene_set(&good);
-    native_ui_scene_set_open(0.1f, 0.1f);
+    check(UI_SceneEmit(draw, 1920, 1080, take, &t, &skipped) && t.draws == 1 + 6 + 2, "the overshoot tick keeps the words up");
+    UI_SceneClear();
+    UI_SceneSetOpen(0.5f, 0.5f);
+    check(!UI_SceneActive(), "setting the open fractions of no scene does nothing");
+    UI_SceneSet(&good);
+    UI_SceneSetOpen(0.1f, 0.1f);
     t = fresh();
-    check(native_ui_scene_emit(draw, 1920, 1080, take, &t, &skipped) && t.draws == 1 + 6 + 2,
+    check(UI_SceneEmit(draw, 1920, 1080, take, &t, &skipped) && t.draws == 1 + 6 + 2,
           "a scene that is not animated ignores the open fractions");
     /* The input bridge: a two button question driven by directions, accept, back and the pointer. */
     static const MwuiNode answers[] = {{.kind = MWUI_BUTTON, .id = 986, .text_key = "notice.line0"},
                                        {.kind = MWUI_BUTTON, .id = 987, .text_key = "notice.line1"}};
     static const MwuiNode question = {.kind = MWUI_PANEL, .min_w = 120.0f, MWUI_CHILDREN(answers)};
     MwuiAction action;
-    native_ui_scene_clear();
-    check(!native_ui_scene_input(MWUI_IN_DOWN, 0, 0, &action) && action.kind == MWUI_ACT_NONE &&
-              native_ui_scene_focus() == 0,
+    UI_SceneClear();
+    check(!UI_SceneInput(MWUI_IN_DOWN, 0, 0, &action) && action.kind == MWUI_ACT_NONE &&
+              UI_SceneFocus() == 0,
           "with no scene up an input is refused and nothing has focus");
-    NativeUiScene ask = good;
+    UI_Scene ask = good;
     ask.root = &question;
-    check(native_ui_scene_set(&ask), "a question scene is set");
-    check(native_ui_scene_input(MWUI_IN_ACCEPT, 0, 0, &action) && action.kind == MWUI_ACT_ACTIVATE && action.id == 986 &&
-              native_ui_scene_focus() == 986,
+    check(UI_SceneSet(&ask), "a question scene is set");
+    check(UI_SceneInput(MWUI_IN_ACCEPT, 0, 0, &action) && action.kind == MWUI_ACT_ACTIVATE && action.id == 986 &&
+              UI_SceneFocus() == 986,
           "the first input finds the first button focused");
-    check(native_ui_scene_input(MWUI_IN_DOWN, 0, 0, &action) && action.kind == MWUI_ACT_FOCUS && action.id == 987 &&
-              native_ui_scene_focus() == 987,
+    check(UI_SceneInput(MWUI_IN_DOWN, 0, 0, &action) && action.kind == MWUI_ACT_FOCUS && action.id == 987 &&
+              UI_SceneFocus() == 987,
           "down moves the engine's focus to the second button");
     t = fresh();
-    const bool emitted = native_ui_scene_emit(draw, 1920, 1080, take, &t, &skipped);
+    const bool emitted = UI_SceneEmit(draw, 1920, 1080, take, &t, &skipped);
     check(emitted && t.draws >= 3,
           "the next frame draws the panel, the focused button's skin and the words");
-    check(native_ui_scene_input(MWUI_IN_BACK, 0, 0, &action) && action.kind == MWUI_ACT_BACK, "back is answered");
+    check(UI_SceneInput(MWUI_IN_BACK, 0, 0, &action) && action.kind == MWUI_ACT_BACK, "back is answered");
     float px = 1.0f, py = 1.0f;
-    check(native_ui_scene_input(MWUI_IN_POINTER_PRESS, px, py, &action) && action.kind == MWUI_ACT_NONE,
+    check(UI_SceneInput(MWUI_IN_POINTER_PRESS, px, py, &action) && action.kind == MWUI_ACT_NONE,
           "a press away from every button does nothing");
-    NativeUiScene hidden = ask;
+    UI_Scene hidden = ask;
     hidden.animated = true;
     hidden.open_x = 0.0f;
     hidden.open_y = 0.05f;
-    native_ui_scene_set(&hidden);
-    check(native_ui_scene_input(MWUI_IN_ACCEPT, 0, 0, &action) && action.kind == MWUI_ACT_ACTIVATE && action.id == 986,
+    UI_SceneSet(&hidden);
+    check(UI_SceneInput(MWUI_IN_ACCEPT, 0, 0, &action) && action.kind == MWUI_ACT_ACTIVATE && action.id == 986,
           "a panel still opening takes input as one at full size does");
     /* The pointer as window fractions: the middle of the first button, found by a press at fractions that hit it. */
-    native_ui_scene_set(&ask);
+    UI_SceneSet(&ask);
     bool pressed = false;
     for (int step = 1; step < 100 && !pressed; ++step)
-        pressed = native_ui_scene_input_at(MWUI_IN_POINTER_PRESS, 0.5f, (float)step / 100.0f, &action) &&
+        pressed = UI_SceneInputAt(MWUI_IN_POINTER_PRESS, 0.5f, (float)step / 100.0f, &action) &&
                   action.kind == MWUI_ACT_ACTIVATE;
     check(pressed && (action.id == 986 || action.id == 987), "a press at window fractions finds a button down the middle");
-    native_ui_scene_input_at(MWUI_IN_POINTER_MOVE, 0.5f, 0.5f, NULL); /* a missing output is allowed */
-    native_ui_scene_clear();
+    UI_SceneInputAt(MWUI_IN_POINTER_MOVE, 0.5f, 0.5f, NULL); /* a missing output is allowed */
+    UI_SceneClear();
     t = fresh();
-    check(native_ui_scene_emit(draw, 320, 240, take, &t, &skipped) && t.draws == 0 && !native_ui_scene_active(),
+    check(UI_SceneEmit(draw, 320, 240, take, &t, &skipped) && t.draws == 0 && !UI_SceneActive(),
           "a cleared scene draws nothing");
-    native_ui_scene_close(draw);
-    native_ui_scene_close(NULL);
+    UI_SceneClose(draw);
+    UI_SceneClose(NULL);
 }
 
 static float g_level = 0.5f;
@@ -456,29 +456,29 @@ static void rows_with_values(void) {
         {.kind = MWUI_BUTTON, .id = 23, .text_key = "back"},
     };
     static const MwuiNode page = {.kind = MWUI_PANEL, .min_w = 200.0f, MWUI_CHILDREN(rows)};
-    NativeUiScene scene = {.root = &page, .theme = mwui_theme_shared(), .design_w = 320, .design_h = 240,
+    UI_Scene scene = {.root = &page, .theme = mwui_theme_shared(), .design_w = 320, .design_h = 240,
                          .language = LANGUAGE, .skin_pixels = skin_source, .text = row_words, .level = level_of};
-    NativeUiSceneDraw *draw = native_ui_scene_open();
+    UI_SceneDraw *draw = UI_SceneOpen();
     int skipped = -1;
     Taken half = fresh(), none = fresh(), plain = fresh();
-    native_ui_scene_clear();
-    check(native_ui_scene_set(&scene), "a page of value rows is set");
+    UI_SceneClear();
+    check(UI_SceneSet(&scene), "a page of value rows is set");
     g_level = 0.5f;
-    check(native_ui_scene_emit(draw, 1920, 1080, take, &half, &skipped) && skipped == 0,
+    check(UI_SceneEmit(draw, 1920, 1080, take, &half, &skipped) && skipped == 0,
           "the page is emitted with every word found");
     /* the panel, three rows, the track and the fill of the slider, and the glyphs of five words */
     check(half.draws >= 1 + 3 + 2 + 1, "the panel, the three rows, the slider's track and fill and the words are drawn");
     g_level = 0.0f;
-    check(native_ui_scene_emit(draw, 1920, 1080, take, &none, &skipped), "a slider at level zero is emitted");
+    check(UI_SceneEmit(draw, 1920, 1080, take, &none, &skipped), "a slider at level zero is emitted");
     check(none.draws == half.draws - 1, "a slider at level zero draws no fill");
     scene.level = NULL;
-    native_ui_scene_set(&scene);
-    check(native_ui_scene_emit(draw, 1920, 1080, take, &plain, &skipped) && plain.draws == none.draws - 1,
+    UI_SceneSet(&scene);
+    check(UI_SceneEmit(draw, 1920, 1080, take, &plain, &skipped) && plain.draws == none.draws - 1,
           "a scene with no level callback draws no track either");
     check(half.min_x >= 0.0f && half.max_x <= 1920.0f && half.min_y >= 0.0f && half.max_y <= 1080.0f,
           "the value rows stay inside the target");
-    native_ui_scene_clear();
-    native_ui_scene_close(draw);
+    UI_SceneClear();
+    UI_SceneClose(draw);
 }
 
 int main(void) {

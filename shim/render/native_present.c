@@ -935,7 +935,7 @@ static int screen_layer_backdrop(int owner) {
     return NATIVE_UI_BACKDROP_NONE;
 }
 
-static bool emit_screen_layers(N64cNativePresent *present, FrameDraws *frame, const MenuLayout *layout, int part,
+static bool emit_screen_layers(NativeUiSceneDraw **cache, FrameDraws *frame, const MenuLayout *layout, int part,
                                size_t *inserted) {
     const int owner = menu_presentation().owner;
     NativeUiLayers layers = {screen_layer_backdrop(owner), part, {0.0f, 0.0f, 0.0f, 0.0f}};
@@ -946,13 +946,13 @@ static bool emit_screen_layers(N64cNativePresent *present, FrameDraws *frame, co
     if (owner == RAIL_OWNER_TRIAL_CATALOG && layout->left_rail[2] > layout->left_rail[0]) {
         memcpy(layers.sidebar, layout->left_rail, sizeof layers.sidebar);
     }
-    if (!present->ui_layers)
-        present->ui_layers = native_ui_scene_open();
-    if (!present->ui_layers)
+    if (!*cache)
+        *cache = native_ui_scene_open();
+    if (!*cache)
         return true;
     const size_t before = frame->count;
     int skipped = 0;
-    const bool ok = native_ui_layers_emit(present->ui_layers, &layers, layout->target_w, layout->target_h, console_sink,
+    const bool ok = native_ui_layers_emit(*cache, &layers, layout->target_w, layout->target_h, console_sink,
                                           frame, &skipped);
     if (inserted)
         *inserted = frame->count - before;
@@ -1312,7 +1312,7 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
     }
     if (ok && use_container) { /* the loadout backdrop lies over the rock and its glass and under the rails */
         size_t under = 0;
-        ok = emit_screen_layers(present, &frame, &menu_layout, NATIVE_UI_LAYER_UNDER, &under);
+        ok = emit_screen_layers(&present->ui_layers, &frame, &menu_layout, NATIVE_UI_LAYER_UNDER, &under);
         if (ok && under > 0) {
             move_last_to(&frame, backdrop_end, under);
             backdrop_end += under;
@@ -1326,7 +1326,7 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
     if (ok && use_container)
         ok = emit_rail_fx(present, &frame, &menu_layout);
     if (ok && use_container)
-        ok = emit_screen_layers(present, &frame, &menu_layout, NATIVE_UI_LAYER_OVER, NULL);
+        ok = emit_screen_layers(&present->ui_layers, &frame, &menu_layout, NATIVE_UI_LAYER_OVER, NULL);
     if (ok && native_ui_scene_active()) {
         if (!present->ui_scene)
             present->ui_scene = native_ui_scene_open();

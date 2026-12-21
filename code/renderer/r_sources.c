@@ -36,9 +36,10 @@ static uint32_t resolve_word(uint32_t target, const uint32_t segments[16]) {
 static unsigned long scan(const unsigned char *list, const uint32_t segments[16], R_SourceResolve resolve, void *user,
                           size_t *budget, unsigned depth) {
     unsigned long triangles = 0;
-    for (; list && *budget; list += 8) {
+    while (list && *budget) {
         --*budget;
         const uint32_t w0 = word_at(list), w1 = word_at(list + 4);
+        list += 8;
         switch (w0 >> 24) {
         case OP_TRI1: triangles += 1; break;
         case OP_TRI2:
@@ -51,7 +52,7 @@ static unsigned long scan(const unsigned char *list, const uint32_t segments[16]
             if (branch) { /* the list goes on there and does not come back */
                 if (depth >= MAX_DEPTH)
                     return triangles;
-                list = target ? target - 8 : NULL;
+                list = target;
                 ++depth;
             } else if (target && depth < MAX_DEPTH) {
                 triangles += scan(target, segments, resolve, user, budget, depth + 1);

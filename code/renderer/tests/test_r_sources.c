@@ -52,6 +52,8 @@ int main(void) {
     put(3, 2, 0x06000000u, 0);
     put(3, 3, 0xDF000000u, 0);
     check(R_SourceListTriangles(lists[3], segments, resolve, NULL, 1000) == 6, "a branch goes on in its target");
+    put(3, 1, 0xDE010000u, 0x07000000u);
+    check(R_SourceListTriangles(lists[3], segments, resolve, NULL, 1000) == 1, "an unloaded branch ends the scan");
     check(R_SourceListTriangles(lists[1], segments, resolve, NULL, 2) == 3, "the scan stops at its command budget");
     /* list 4 calls itself: the depth bound stops it */
     put(4, 0, 0x05000000u, 0);

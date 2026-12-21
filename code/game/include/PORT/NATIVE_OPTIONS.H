@@ -84,13 +84,15 @@ static inline int NativeOptions_IsPauseOptionsChoice(int choice)
 void NativeOptions_ConfigureMainRows(void *root, int panel, int pattern, int trials, int arcade, int stats,
                                      int options);
 void NativeOptions_QuitGame(void);
-/* Quickmatch's Rumble Pak notice (Screen 25): a declarative screen the host draws, for Quickmatch alone, when Quickmatch
- * opens Screen 25 from the main menu with no setup frame under it. Multiplayer, Trials, and every other flow keep
- * Screen 25's standard cartridge UI over their setup scene. On confirm, Screen 25 stays visible and whooshes away
- * directly via the canonical menu image transition without closing the panel first. Release takes the host scene down
- * when Screen 25's archive buffer is released (or does nothing for a Screen 25 that kept its standard cartridge UI). */
-void NativeOptions_LayoutQuickmatchNotice(void *screen);
-void NativeOptions_ReleaseQuickmatchNotice(void);
+/* The Rumble Pak notice (Screen 25): a declarative screen the host draws in every flow that opens Screen 25 (Quickmatch,
+ * Trials and Multiplayer), over whatever setup scene lies under it. Layout reads the cartridge's lines, takes them out of
+ * the guest's draw, raises the host scene and starts its open on the cartridge's fade curve. Step runs one menu tick of
+ * that open and is a no-op when no notice is up. On confirm, Screen 25 stays visible and whooshes away directly via the
+ * canonical menu image transition without closing the panel first. Release takes the host scene down when Screen 25's
+ * archive buffer is released. */
+void NativeOptions_LayoutRumbleNotice(void *screen);
+void NativeOptions_StepRumbleNotice(void);
+void NativeOptions_ReleaseRumbleNotice(void);
 int Frontend_RequestMainMenuBack(void);     /* Escape, B or Back on the Main Menu: whoosh out, then Title fade in */
 int Frontend_RequestMainMenuQuit(void);     /* Quit Game on the Main Menu: whoosh out, then close the game */
 int Frontend_MainMenuWhooshActive(void);    /* 1 while a Main Menu whoosh (Quit Game or Back to Title) is active */

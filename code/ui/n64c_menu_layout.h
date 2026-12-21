@@ -96,7 +96,16 @@ typedef struct {
     float src_left[4];
     float src_right[4];
     float src_glass_rows[2];
+    /* How far each rail art is from its settled place in window pixels [x, y], while the cartridge slides it in or out. The
+     * rails and their bays are already moved by it: the layout keeps the cartridge's own slide instead of pinning every
+     * rail to its final position. Zero when the rails stand. */
+    float slide_left[2];
+    float slide_right[2];
 } N64cMenuLayout;
+
+/* A rail art within this fraction of its page of its settled place counts as standing, so a rail at rest never drifts by
+ * the rounding of the cartridge's art. */
+#define N64C_MENU_SLIDE_DEADZONE 0.02f
 
 /* Solves a menu layout for a screen container kind and target size, with the cartridge's settled art positions
  * (n64c_design.h) as the sources. Returns false and zeroes out for NONE or bad size. */

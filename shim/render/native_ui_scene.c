@@ -28,6 +28,15 @@ void n64c_native_ui_scene_clear(void) {
     pthread_mutex_unlock(&g_lock);
 }
 
+void n64c_native_ui_scene_set_open(float open_x, float open_y) {
+    pthread_mutex_lock(&g_lock);
+    if (g_have && g_scene.animated) {
+        g_scene.open_x = open_x;
+        g_scene.open_y = open_y;
+    }
+    pthread_mutex_unlock(&g_lock);
+}
+
 bool n64c_native_ui_scene_active(void) {
     pthread_mutex_lock(&g_lock);
     const bool have = g_have;
@@ -128,6 +137,14 @@ bool n64c_native_ui_scene_emit(N64cUiSceneDraw *draw, float target_w, float targ
     MwuiBox boxes[N64C_UI_SCENE_MAX_BOXES];
     if (!mwui_measure(scene.root, scene.theme, scale, &w, &h))
         return false;
+    bool words_up = true;
+    if (scene.animated) {
+        if (!(scene.open_x > 0.0f) || !(scene.open_y > 0.0f))
+            return true; /* the panel has no extent yet or any more: nothing to draw */
+        w *= scene.open_x;
+        h *= scene.open_y;
+        words_up = scene.open_x >= 1.0f && scene.open_y >= 1.0f;
+    }
     const float x = (target_w - w) * 0.5f, y = (target_h - h) * 0.5f;
     const int n = mwui_layout(scene.root, scene.theme, (MwuiRect){x, y, x + w, y + h}, scale, boxes,
                               N64C_UI_SCENE_MAX_BOXES);
@@ -137,7 +154,7 @@ bool n64c_native_ui_scene_emit(N64cUiSceneDraw *draw, float target_w, float targ
     bool ok = n64c_native_ui_mesh_emit(boxes, n, scene.theme, scale, scene.focus_id, target_w, target_h, skin_callback,
                                        draw, sink, user, &skins_skipped);
     int words_skipped = 0;
-    for (int i = 0; ok && i < n; ++i) {
+    for (int i = 0; ok && words_up && i < n; ++i) {
         const MwuiNode *node = boxes[i].node;
         if (!node->text_key)
             continue;

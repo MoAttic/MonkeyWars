@@ -15,7 +15,7 @@ static const MwuiNode k_rows[] = {
 };
 static const MwuiNode k_screen = {.kind = MWUI_PANEL, MWUI_CHILDREN(k_rows)};
 
-static uint8_t g_pixels[68 * 64 * 4];
+static uint8_t g_pixels[72 * 72 * 4];
 static R_Texture g_images[MWUI_SKIN_COUNT]; /* the skin images, then the font atlas */
 static R_Vertex g_vertices[MAX_VERTS];
 static uint32_t g_indices[MAX_INDICES];

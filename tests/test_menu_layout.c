@@ -163,6 +163,67 @@ static void test_sources_from_the_frame(void)
     Test_Check(l.src_glass_rows[1] == 0.9f, "empty glass rows are refused");
 }
 
+/* A rail the cartridge slides in keeps its slide: the rails and their bays move with the art, and a rail that stands (or
+ * sits within the dead zone of its place) does not move at all. The glass stays where it is. */
+static void test_rails_keep_the_cartridge_slide(void)
+{
+    const int kinds[] = {N64C_SCREEN_CONTAINER_SPLIT_RAIL, N64C_SCREEN_CONTAINER_THREE_COLUMN};
+    for (size_t k = 0; k < sizeof kinds / sizeof kinds[0]; ++k) {
+        N64cMenuLayout l, settled;
+        Test_Check(n64c_menu_layout_solve(&l, kinds[k], 1920.0f, 1080.0f), "solves");
+        settled = l;
+        /* Standing art, as the frame reports it: the same sources, so nothing moves. */
+        n64c_menu_layout_set_sources(&l, l.src_left, l.src_right, NULL);
+        Test_Check(l.slide_left[0] == 0.0f && memcmp(l.left_rail, settled.left_rail, sizeof l.left_rail) == 0,
+                   "a rail that stands is not moved");
+        /* The left rail a third of the page out to the left, the right rail a fifth out to the right. */
+        float left[4], right[4];
+        memcpy(left, settled.src_left, sizeof left);
+        memcpy(right, settled.src_right, sizeof right);
+        left[0] -= 0.33f;
+        left[2] -= 0.33f;
+        right[0] += 0.2f;
+        right[2] += 0.2f;
+        n64c_menu_layout_set_sources(&l, left, right, NULL);
+        const float rail_w = settled.left_rail[2] - settled.left_rail[0];
+        const float art_w = settled.src_left[2] - settled.src_left[0];
+        const float expect = -0.33f * rail_w / art_w;
+        Test_Check(near_f(l.left_rail[0] - settled.left_rail[0], expect, 0.5f) &&
+                       near_f(l.left_rail[2] - l.left_rail[0], rail_w, 0.01f),
+                   "the left rail keeps the cartridge's slide and its size");
+        Test_Check(near_f(l.upper_bay[0] - settled.upper_bay[0], expect, 0.5f) &&
+                       near_f(l.lower_bay[0] - settled.lower_bay[0], expect, 0.5f),
+                   "the bays slide with the rail");
+        Test_Check(l.right_rail[0] > settled.right_rail[0] + 1.0f, "the right rail keeps its slide too");
+        Test_Check(memcmp(l.glass, settled.glass, sizeof l.glass) == 0, "the glass does not slide");
+        /* The same frame again adds nothing up. */
+        const float once = l.left_rail[0];
+        n64c_menu_layout_set_sources(&l, left, right, NULL);
+        Test_Check(near_f(l.left_rail[0], once, 0.001f), "setting the same sources again does not add the slide up");
+        /* Part way in, then settled: the rail comes home. */
+        left[0] = settled.src_left[0] - 0.1f;
+        left[2] = settled.src_left[2] - 0.1f;
+        n64c_menu_layout_set_sources(&l, left, right, NULL);
+        Test_Check(near_f(l.left_rail[0] - settled.left_rail[0], -0.1f * rail_w / art_w, 0.5f), "a slide part way in is part way in");
+        n64c_menu_layout_set_sources(&l, settled.src_left, settled.src_right, NULL);
+        Test_Check(near_f(l.left_rail[0], settled.left_rail[0], 0.001f) && near_f(l.right_rail[0], settled.right_rail[0], 0.001f) &&
+                       l.slide_left[0] == 0.0f && l.slide_right[0] == 0.0f,
+                   "a rail that has slid home is back at its settled place");
+        /* A rail within the dead zone stands. */
+        left[0] = settled.src_left[0] + N64C_MENU_SLIDE_DEADZONE * 0.5f;
+        left[2] = settled.src_left[2] + N64C_MENU_SLIDE_DEADZONE * 0.5f;
+        n64c_menu_layout_set_sources(&l, left, settled.src_right, NULL);
+        Test_Check(near_f(l.left_rail[0], settled.left_rail[0], 0.001f), "a rail within the dead zone of its place stands");
+    }
+    /* A portrait stack has no rails to slide. */
+    N64cMenuLayout port, port_settled;
+    Test_Check(n64c_menu_layout_solve(&port, N64C_SCREEN_CONTAINER_SPLIT_RAIL, 400.0f, 1422.0f), "9:32 solves");
+    port_settled = port;
+    const float far_left[4] = {-0.5f, 0.01f, -0.2f, 0.99f}, far_right[4] = {0.9f, 0.02f, 1.0f, 0.97f};
+    n64c_menu_layout_set_sources(&port, far_left, far_right, NULL);
+    Test_Check(memcmp(port.left_rail, port_settled.left_rail, sizeof port.left_rail) == 0, "a portrait stack does not slide");
+}
+
 /* The scanline rows span the cartridge's glass: stretched they fill the window's glass top to bottom and edge to edge, so
  * no bar of rock without scanlines is left above or below them. */
 static void test_glass_rows_fill_the_glass(void)
@@ -532,6 +593,7 @@ int main(void)
     test_rail_items_follow_the_rail_art();
     test_uncut_rect();
     test_sources_from_the_frame();
+    test_rails_keep_the_cartridge_slide();
     test_glass_rows_fill_the_glass();
     test_glass_strip_straddles_the_rail_edge();
     test_glass_tucks_under_the_rails();

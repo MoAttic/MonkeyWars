@@ -6698,10 +6698,9 @@ static void widescreen_frame_tests(void)
     }
 }
 
-/* Rumble Pak notice (Screen 25): only Quickmatch lays Screen 25 out on archive page 4's basic menu frame and animated
- * panel. Multiplayer, Trials, Main Menu Controller Pak, and every other flow keep the standard UI layout and never
- * force a solid backdrop over underlying setup scenes. */
-static void quickmatch_notice_tests(void)
+/* Rumble Pak notice (Screen 25): every flow that opens it raises the one host drawn notice, and none of them forces a
+ * solid backdrop over underlying setup scenes. */
+static void rumble_notice_tests(void)
 {
     const int saved_glyph = glyph_width;
     const N64cScreen *rumble_screen = n64c_screen_find(GAME_PAGE_RUMBLE_NOTICE);
@@ -6716,29 +6715,14 @@ static void quickmatch_notice_tests(void)
               !NativeOptions_IsPage(19) && NativeOptions_Gateway(19) == 19 &&
               !NativeOptions_IsPage(29) && NativeOptions_Gateway(29) == 29,
           "Rumble Pak notice and Controller Pak screens stay native game screens without gateway rerouting");
-    /* Non-Quickmatch Screen 25 (Multiplayer, Trials): never laid out on the basic menu panel; keeps standard UI
-     * overlay lines, completes close immediately with no panel fade, and destroys/releases cleanly as no-ops. */
-    {
-        OptRoot *root = Node_ReadArchiveEntryCopy(GAME_PAGE_RUMBLE_NOTICE);
-        const int before = blocks;
-        reads = 0;
-        owner = GAME_PAGE_RUMBLE_NOTICE;
-        gateway_root = root;
-        fade_frame = fade_item = flicker_group = flicker_alpha = 0;
-        fade.mode = 0;
-        OptNode *lines = only_child(&k_quickmatch_notice, root, KIND_GROUP);
-        check((root->node.flags & NODE_OVERLAY) && lines && lines->x == 108 && lines->y == 65 &&
-                  !find(root->node.child, k_main_look.panel) &&
-                  fade_frame == 0 && flicker_group == 0,
-              "standard UI Screen 25 keeps cartridge overlay position without basic menu panel or widgets");
-        NativeOptions_ReleaseQuickmatchNotice();
-        check(reads == 0 && blocks == before && fade.mode == 0,
-              "standard UI Screen 25 allocates, fades and frees no basic menu block");
-        gateway_root = NULL;
-        Cache_FreeMemory(root);
-    }
-    /* Quickmatch's Screen 25 is a declarative scene the host draws: it reads no archive page, builds no panel, fade or
-     * flicker widget, takes the cartridge's lines out of the guest's draw and hands their words to the engine. */
+    /* With no notice up, a tick and a release are no-ops and touch no scene. */
+    n64c_native_ui_scene_clear();
+    NativeOptions_StepRumbleNotice();
+    NativeOptions_ReleaseRumbleNotice();
+    check(!n64c_native_ui_scene_active(), "a tick and a release with no notice up do nothing");
+    /* Screen 25 in any flow (Quickmatch, Trials, Multiplayer) is a declarative scene the host draws: it reads no archive
+     * page, builds no panel, fade or flicker widget, takes the cartridge's lines out of the guest's draw and hands their
+     * words to the engine. */
     {
         OptRoot *root = Node_ReadArchiveEntryCopy(GAME_PAGE_RUMBLE_NOTICE);
         const int before = blocks;
@@ -6748,7 +6732,15 @@ static void quickmatch_notice_tests(void)
         fade_frame = fade_item = flicker_group = flicker_alpha = 0;
         fade.mode = 0;
         n64c_native_ui_scene_clear();
-        NativeOptions_LayoutQuickmatchNotice(root);
+        const int sounds_before = sfx_count;
+        NativeOptions_LayoutRumbleNotice(root);
+        check(sfx_count == sounds_before + 1 && sfx_trace[sfx_count - 1] == 3703, "the notice opens with the cartridge's open sound 3703");
+        check(s_rumble_notice.transition.state == MWUI_OPENING && s_rumble_notice.transition.x == 0.0f,
+              "the notice panel starts opening from no width");
+        for (int tick = 0; tick < MWUI_OPEN_TICKS; tick++) NativeOptions_StepRumbleNotice();
+        check(s_rumble_notice.transition.state == MWUI_OPEN && s_rumble_notice.transition.x == 1.0f &&
+                  s_rumble_notice.transition.y == 1.0f,
+              "seven menu ticks open the notice panel on the cartridge's curve");
         check(reads == 0 && blocks == before, "the notice reads no archive page and keeps no block");
         check(root->node.id == GAME_PAGE_RUMBLE_NOTICE, "the screen stays Screen 25");
         check(fade_frame == 0 && flicker_group == 0 && fade.mode == 0, "the notice creates no fade or flicker widget");
@@ -6759,16 +6751,16 @@ static void quickmatch_notice_tests(void)
         }
         check(groups == 0 && gradients == 0, "the cartridge's lines left the guest's draw and no backdrop node came");
         check(n64c_native_ui_scene_active(), "the engine holds the notice scene");
-        check(s_quickmatch_notice.root.child_count == 7 && s_quickmatch_notice.root.id == MWUI_NOTICE_SCREEN,
+        check(s_rumble_notice.root.child_count == 7 && s_rumble_notice.root.id == MWUI_NOTICE_SCREEN,
               "the notice is Screen 25 with the cartridge's seven lines");
         check(notice_text(NULL, "notice.line0") != NULL && notice_text(NULL, "notice.line6") != NULL &&
                   notice_text(NULL, "notice.line7") == NULL && notice_text(NULL, "other") == NULL,
               "the notice answers the words of its seven lines and no other key");
         OptNode *confirm = find(root->node.child, 318);
         check(confirm && confirm->parent == &root->node, "the confirm element stays Screen 25's");
-        NativeOptions_ReleaseQuickmatchNotice();
+        NativeOptions_ReleaseRumbleNotice();
         check(!n64c_native_ui_scene_active() && blocks == before, "the release takes the scene down and frees nothing");
-        NativeOptions_ReleaseQuickmatchNotice();
+        NativeOptions_ReleaseRumbleNotice();
         check(!n64c_native_ui_scene_active(), "a second release is a no-op");
         gateway_root = NULL;
         Cache_FreeMemory(root);
@@ -6782,10 +6774,10 @@ static void quickmatch_notice_tests(void)
             owner = GAME_PAGE_RUMBLE_NOTICE;
             gateway_root = root;
             reads = 0;
-            NativeOptions_LayoutQuickmatchNotice(root);
-            check(reads == 0 && n64c_native_ui_scene_active() && s_quickmatch_notice.root.child_count == 7,
+            NativeOptions_LayoutRumbleNotice(root);
+            check(reads == 0 && n64c_native_ui_scene_active() && s_rumble_notice.root.child_count == 7,
                   "Screen 25 lays out the same on each cart and reads no archive page");
-            NativeOptions_ReleaseQuickmatchNotice();
+            NativeOptions_ReleaseRumbleNotice();
             check(!n64c_native_ui_scene_active(), "each cart's Screen 25 release takes the scene down");
             gateway_root = NULL;
             Cache_FreeMemory(root);
@@ -7549,7 +7541,7 @@ int main(void)
     check(n64c_settings_bind(&host, host_load, host_request, host_observe), "the host binds");
     run_cart("us");
     page4_look_by_cart_test();
-    quickmatch_notice_tests();
+    rumble_notice_tests();
     archive_back_captions_test();
     root_tests();
     pak_tests();

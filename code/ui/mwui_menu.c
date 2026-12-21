@@ -45,10 +45,11 @@ static Border border_of(const MwuiNode *n, const MwuiTheme *theme, float scale)
     if (!spec)
         return b;
     const float pad = theme->spacing.pad * scale;
-    b.l = (float)spec->inset_left * scale + pad;
-    b.r = (float)spec->inset_right * scale + pad;
-    b.t = (float)spec->inset_top * scale + pad;
-    b.b = (float)spec->inset_bottom * scale + pad;
+    const float cell = mwui_skin_texel(spec) * scale; /* window pixels a source texel covers */
+    b.l = (float)spec->inset_left * cell + pad;
+    b.r = (float)spec->inset_right * cell + pad;
+    b.t = (float)spec->inset_top * cell + pad;
+    b.b = (float)spec->inset_bottom * cell + pad;
     return b;
 }
 
@@ -219,7 +220,7 @@ int mwui_box_slices(const MwuiBox *box, const MwuiTheme *theme, float scale, N64
     }
     const N64cRect dst = {box->rect.x0, box->rect.y0, box->rect.x1, box->rect.y1};
     const N64cNineInsets insets = {spec->inset_left, spec->inset_right, spec->inset_top, spec->inset_bottom};
-    return n64c_ninepatch_solve(dst, spec->width, spec->height, insets, scale, out);
+    return n64c_ninepatch_solve(dst, spec->width, spec->height, insets, (double)mwui_skin_texel(spec) * (double)scale, out);
 }
 
 int mwui_hit(const MwuiBox *boxes, int count, float x, float y)

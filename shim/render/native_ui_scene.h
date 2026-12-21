@@ -19,6 +19,11 @@ typedef struct {
     float design_w, design_h;  /* the surface the theme's numbers are laid for, such as 320 by 240 */
     int language;              /* the font cache language the text is read under */
     int focus_id;              /* the focused button, 0 for none */
+    /* An animated scene is drawn at open_x and open_y of its measured size, centred (the mod's lifecycle,
+     * mwui_transition.h, steps them with n64c_native_ui_scene_set_open). Its words show once it stands at full size. A
+     * scene that is not animated is simply there at full size. */
+    bool animated;
+    float open_x, open_y;
     /* Fills rgba with the skin's texels at the theme's size and returns the byte count, 0 for a skin it has none of. */
     size_t (*skin_pixels)(void *user, MwuiSkin skin, uint8_t *rgba, size_t capacity);
     /* The words of a text key, or NULL when there are none. */
@@ -32,6 +37,9 @@ enum { N64C_UI_SCENE_MAX_BOXES = 64 };
 /* Sets the scene, replacing any. False for a scene with no tree, theme, skin source or words, or a design size of zero. */
 bool n64c_native_ui_scene_set(const N64cUiScene *scene);
 void n64c_native_ui_scene_clear(void);
+
+/* Sets the open fractions of the animated scene now up. Nothing when no scene is up or it is not animated. */
+void n64c_native_ui_scene_set_open(float open_x, float open_y);
 bool n64c_native_ui_scene_active(void);
 
 typedef struct N64cUiSceneDraw N64cUiSceneDraw;

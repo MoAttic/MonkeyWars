@@ -123,6 +123,34 @@ bool n64c_menu_layout_solve(N64cMenuLayout *out, int screen_container_kind, floa
     return true;
 }
 
+static void shift_rect(float r[4], float dx, float dy)
+{
+    if (!rect_px_valid(r)) return; /* a bay this layout does not have stays empty */
+    r[0] += dx;
+    r[2] += dx;
+    r[1] += dy;
+    r[3] += dy;
+}
+
+/* Moves one rail and its bays to where the cartridge has its art, by how far the art is from its settled place. The shift
+ * already applied (slide) is taken back first, so a frame that sets the sources again never adds up. */
+static void slide_rail(const float art[4], const float settled[4], float slide[2], float rail[4], float bay_a[4],
+                       float bay_b[4])
+{
+    if (!rect_px_valid(rail) || !(art[2] > art[0]) || !(art[3] > art[1])) return;
+    float dx = art[0] - settled[0], dy = art[1] - settled[1];
+    if (fabsf(dx) <= N64C_MENU_SLIDE_DEADZONE) dx = 0.0f;
+    if (fabsf(dy) <= N64C_MENU_SLIDE_DEADZONE) dy = 0.0f;
+    const float x = dx * (rail[2] - rail[0]) / (art[2] - art[0]);
+    const float y = dy * (rail[3] - rail[1]) / (art[3] - art[1]);
+    const float mx = x - slide[0], my = y - slide[1];
+    shift_rect(rail, mx, my);
+    shift_rect(bay_a, mx, my);
+    shift_rect(bay_b, mx, my);
+    slide[0] = x;
+    slide[1] = y;
+}
+
 void n64c_menu_layout_set_sources(N64cMenuLayout *layout, const float left[4], const float right[4],
                                   const float glass_rows[2])
 {
@@ -134,6 +162,14 @@ void n64c_menu_layout_set_sources(N64cMenuLayout *layout, const float left[4], c
     if (l[2] < r[0]) {
         memcpy(layout->src_left, l, sizeof l);
         memcpy(layout->src_right, r, sizeof r);
+        if (!layout->container.portrait) {
+            float settled_left[4], settled_right[4], rows[2];
+            design_sources(layout->screen_kind, settled_left, settled_right, rows);
+            slide_rail(layout->src_left, settled_left, layout->slide_left, layout->left_rail, layout->upper_bay,
+                       layout->lower_bay);
+            slide_rail(layout->src_right, settled_right, layout->slide_right, layout->right_rail,
+                       layout->right_upper_bay, layout->right_lower_bay);
+        }
     }
     if (glass_rows && rect_finite(glass_rows, 2) && glass_rows[1] > glass_rows[0]) {
         layout->src_glass_rows[0] = glass_rows[0];

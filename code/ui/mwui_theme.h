@@ -25,6 +25,8 @@ typedef enum {
     MWUI_SKIN_SLIDER_FILL,
     MWUI_SKIN_SCROLL_TRACK,
     MWUI_SKIN_TAB,
+    MWUI_SKIN_CONSOLE,      /* the console drawer: side edges and a bottom lip, flush with the top of the window */
+    MWUI_SKIN_CONSOLE_GRIP, /* the grip bar centred in the console's bottom lip, drawn at its own size */
     MWUI_SKIN_COUNT
 } MwuiSkin;
 
@@ -38,12 +40,25 @@ typedef enum {
     MWUI_COLOR_COUNT
 } MwuiColor;
 
-/* One 9 rect texture: where the pack keeps it, its size in source pixels and the four insets that cut it. */
+/* One 9 rect texture: where the pack keeps it, its size in source texels and the four insets that cut it. texel is the
+ * design units one source texel covers, 0 for one: a skin cut finer than the design grid has a texel below one, so the
+ * layout keeps its corners at a fixed share of the window at every resolution. */
 typedef struct {
     const char *pack_path;
     int width, height;
     int inset_left, inset_right, inset_top, inset_bottom;
+    float texel;
 } MwuiSkinSpec;
+
+/* The design units of the metallic frame's texel. A corner is 18 texels, so on a 240 row design it is 4 rows: 12 px at 720
+ * lines and 18 px at 1080 lines, 1/60 of the window height at every size. */
+#define MWUI_FRAME_TEXEL (4.0f / 18.0f)
+
+/* The design units one source texel of a skin covers. */
+static inline float mwui_skin_texel(const MwuiSkinSpec *spec)
+{
+    return spec->texel > 0.0f ? spec->texel : 1.0f;
+}
 
 /* Spacing in design units. The layout multiplies each by the one uniform scale of the window. */
 typedef struct {

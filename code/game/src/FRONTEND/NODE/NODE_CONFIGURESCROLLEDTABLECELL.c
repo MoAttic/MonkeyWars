@@ -489,7 +489,7 @@ void Node_ReleaseReferencedBuffer(s32 i) {
         g_frontendResourceScreenCount.refs[i] == 0
 #endif
     ) {
-        NativeOptions_ReleaseQuickmatchNotice();
+        NativeOptions_ReleaseRumbleNotice();
     }
 #line 337
 #if __SIZEOF_POINTER__ > 4

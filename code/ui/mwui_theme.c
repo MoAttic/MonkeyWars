@@ -8,7 +8,11 @@ static const MwuiTheme k_shared = {
     .name = "monkeywars",
     .skin =
         {
-            [MWUI_SKIN_PANEL] = {"ui/panel.png", 64, 64, 12, 12, 12, 12},
+            /* The metallic frame every menu screen wears: 18 texel corners and edges, a 72 texel square. */
+            [MWUI_SKIN_PANEL] = {"ui/frame.png", 72, 72, 18, 18, 18, 18, MWUI_FRAME_TEXEL},
+            /* The console drawer: 14 texel side edges, a 15 texel lip, no top edge. */
+            [MWUI_SKIN_CONSOLE] = {"ui/console.png", 36, 40, 14, 14, 0, 15, MWUI_FRAME_TEXEL},
+            [MWUI_SKIN_CONSOLE_GRIP] = {"ui/console_grip.png", 40, 3, 0, 0, 0, 0, MWUI_FRAME_TEXEL},
             [MWUI_SKIN_BUTTON] = {"ui/button.png", 48, 24, 8, 8, 4, 4},
             [MWUI_SKIN_BUTTON_FOCUS] = {"ui/button_focus.png", 48, 24, 8, 8, 4, 4},
             [MWUI_SKIN_SLIDER_TRACK] = {"ui/slider_track.png", 68, 12, 2, 2, 0, 0},
@@ -60,7 +64,8 @@ static void defect(Report *r, const char *fmt, const char *a, const char *b)
 }
 
 static const char *const k_skin_names[MWUI_SKIN_COUNT] = {"none",         "panel",        "button", "button_focus",
-                                                          "slider_track", "slider_fill", "scroll_track", "tab"};
+                                                          "slider_track", "slider_fill", "scroll_track", "tab",
+                                                          "console",      "console_grip"};
 static const char *const k_color_names[MWUI_COLOR_COUNT] = {"text", "text_focus", "text_disabled", "text_shadow",
                                                             "backdrop_dim", "rim"};
 
@@ -86,6 +91,8 @@ int mwui_theme_audit(const MwuiTheme *theme, char *report, int capacity)
             defect(&r, "skin %s: no source size%s\n", name, "");
         if (s->inset_left < 0 || s->inset_right < 0 || s->inset_top < 0 || s->inset_bottom < 0)
             defect(&r, "skin %s: negative inset%s\n", name, "");
+        if (!(s->texel >= 0.0f))
+            defect(&r, "skin %s: negative texel%s\n", name, "");
         if (s->inset_left + s->inset_right >= s->width || s->inset_top + s->inset_bottom >= s->height)
             defect(&r, "skin %s: insets leave no centre%s\n", name, "");
         for (int j = MWUI_SKIN_PANEL; j < i; j++)

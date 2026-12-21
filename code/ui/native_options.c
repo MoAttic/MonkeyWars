@@ -20,6 +20,7 @@
 #include "ui/n64c_design.h"
 #include "ui/mwui_screen_notice.h"
 #include "ui/mwui_skin.h"
+#include "ui/mwui_transition.h"
 #include "render/native_ui_scene.h"
 #include "sys/n64/native_controls.h"
 #include "core/n64c_ranges.h"
@@ -1316,29 +1317,30 @@ static OptNode *only_child(const OptPage *page, OptRoot *root, int kind)
     return found;
 }
 
-/* Quickmatch's Rumble Pak notice (Screen 25): a declarative screen of the game mod (mwui_screen_notice.h), drawn by the
- * engine's host menu (render/native_ui_scene.h) for Quickmatch alone, because Quickmatch opens Screen 25 from the main
- * menu with no setup frame under it. Multiplayer, Trials, and every other flow keep Screen 25's standard cartridge UI
- * over their setup scene. The cartridge's lines are read once, by their string ids, into the notice's own text, and the
- * cartridge's lines group is taken out so the guest draws none of it: the host draws the panel and the words, in the
- * language of the cartridge's string table. On confirm, Screen 25 stays visible and whooshes away directly via the
+/* The Rumble Pak notice (Screen 25): a declarative screen of the game mod (mwui_screen_notice.h), drawn by the engine's
+ * host menu (render/native_ui_scene.h) in every flow that opens Screen 25: Quickmatch, Trials and Multiplayer alike, over
+ * whatever setup scene lies under it. The cartridge's lines are read once, by their string ids, into the notice's own
+ * text, and the cartridge's lines group is taken out so the guest draws none of it: the host draws the panel and the
+ * words, in the language of the cartridge's string table. The panel opens on the cartridge's own fade curve and timing
+ * (mwui_transition.h) and plays its open sound. On confirm, Screen 25 stays visible and whooshes away directly via the
  * canonical menu image transition without closing the panel first. The screen stays Screen 25: its owner and its event
- * table are the cartridge's. NativeOptions_ReleaseQuickmatchNotice takes the scene down when Screen 25's buffer is
+ * table are the cartridge's. NativeOptions_ReleaseRumbleNotice takes the scene down when Screen 25's buffer is
  * released. */
 extern s32 g_creditsTextDrawingEnabled; /* the game's text language, which keys the font cache the host text reads */
-static const OptPage k_quickmatch_notice = {GAME_PAGE_RUMBLE_NOTICE, "quickmatch notice", &k_main_look, NULL, 0, NULL};
+static const OptPage k_rumble_notice = {GAME_PAGE_RUMBLE_NOTICE, "rumble notice", &k_main_look, NULL, 0, NULL};
 enum { NOTICE_LINE_BYTES = 160 };
 static struct {
     MwuiNode root; /* the scene's tree, in storage that lasts until the release */
+    MwuiTransition transition; /* the panel's open and close */
     char line[MWUI_NOTICE_MAX_LINES][NOTICE_LINE_BYTES];
     int up;
-} s_quickmatch_notice;
+} s_rumble_notice;
 
 static const char *notice_text(void *user, const char *key)
 {
     (void)user;
-    for (int i = 0; i < s_quickmatch_notice.root.child_count; i++)
-        if (strcmp(key, s_quickmatch_notice.root.children[i].text_key) == 0) return s_quickmatch_notice.line[i];
+    for (int i = 0; i < s_rumble_notice.root.child_count; i++)
+        if (strcmp(key, s_rumble_notice.root.children[i].text_key) == 0) return s_rumble_notice.line[i];
     return NULL;
 }
 
@@ -1348,11 +1350,11 @@ static size_t notice_skin(void *user, MwuiSkin skin, uint8_t *rgba, size_t capac
     return mwui_skin_pixels(mwui_theme_shared(), skin, rgba, capacity);
 }
 
-void NativeOptions_LayoutQuickmatchNotice(void *screen)
+void NativeOptions_LayoutRumbleNotice(void *screen)
 {
-    const OptPage *page = &k_quickmatch_notice;
+    const OptPage *page = &k_rumble_notice;
     OptRoot *root = screen;
-    if (!root || root->node.id != GAME_PAGE_RUMBLE_NOTICE || s_quickmatch_notice.up)
+    if (!root || root->node.id != GAME_PAGE_RUMBLE_NOTICE || s_rumble_notice.up)
         NativeOptions_Stop("the quickmatch notice lays out one open Screen 25");
     OptNode *lines = only_child(page, root, KIND_GROUP);
     int count = 0;
@@ -1362,12 +1364,17 @@ void NativeOptions_LayoutQuickmatchNotice(void *screen)
         const OptText *words = (const OptText *)(void *)line;
         const char *spoken = Node_GetStringByIndex(words->string_id);
         if (!spoken) refuse(page, "the notice line has no string, id", words->string_id);
-        snprintf(s_quickmatch_notice.line[count], NOTICE_LINE_BYTES, "%s", spoken);
+        snprintf(s_rumble_notice.line[count], NOTICE_LINE_BYTES, "%s", spoken);
     }
     if (count == 0) refuse(page, "the notice holds no line", 0);
     take_out(lines); /* the guest draws no line: the host draws them */
-    s_quickmatch_notice.root = mwui_screen_notice(count);
-    const N64cUiScene scene = {.root = &s_quickmatch_notice.root,
+    s_rumble_notice.root = mwui_screen_notice(count);
+    mwui_transition_init(&s_rumble_notice.transition);
+    const int started = mwui_transition_open(&s_rumble_notice.transition);
+    const N64cUiScene scene = {.root = &s_rumble_notice.root,
+                               .animated = true,
+                               .open_x = s_rumble_notice.transition.x,
+                               .open_y = s_rumble_notice.transition.y,
                                .theme = mwui_theme_shared(),
                                .design_w = N64C_DESIGN_MENU_W,
                                .design_h = N64C_DESIGN_MENU_H,
@@ -1375,14 +1382,24 @@ void NativeOptions_LayoutQuickmatchNotice(void *screen)
                                .skin_pixels = notice_skin,
                                .text = notice_text};
     if (!n64c_native_ui_scene_set(&scene)) refuse(page, "the engine refused the notice scene", count);
-    s_quickmatch_notice.up = 1;
+    s_rumble_notice.up = 1;
+    if (started & MWUI_EVENT_OPEN_SOUND) SoundElement_PlayFlatSound(MWUI_SOUND_OPEN);
 }
 
-void NativeOptions_ReleaseQuickmatchNotice(void)
+/* One menu tick of the notice's panel, on the draw event of the screen's transition (the retrace the cartridge's fade
+ * widget steps on). Nothing when no notice is up. */
+void NativeOptions_StepRumbleNotice(void)
 {
-    if (!s_quickmatch_notice.up) return; /* this Screen 25 kept its cartridge layout */
+    if (!s_rumble_notice.up) return;
+    mwui_transition_step(&s_rumble_notice.transition);
+    n64c_native_ui_scene_set_open(s_rumble_notice.transition.x, s_rumble_notice.transition.y);
+}
+
+void NativeOptions_ReleaseRumbleNotice(void)
+{
+    if (!s_rumble_notice.up) return; /* this Screen 25 kept its cartridge layout */
     n64c_native_ui_scene_clear();
-    s_quickmatch_notice.up = 0;
+    s_rumble_notice.up = 0;
 }
 
 static OptText *make_slider_text(const OptPage *page, const OptNode *text_tpl, OptNode *parent, int id,

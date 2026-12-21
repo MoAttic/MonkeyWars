@@ -17,7 +17,7 @@ static void check(int ok, const char *what) {
     }
 }
 
-static uint8_t g_pixels[68 * 64 * 4];
+static uint8_t g_pixels[72 * 72 * 4];
 static R_MaterialHandle g_material[MWUI_SKIN_COUNT];
 
 static void register_skins(const MwuiTheme *theme) {

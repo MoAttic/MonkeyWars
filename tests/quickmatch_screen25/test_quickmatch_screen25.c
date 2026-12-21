@@ -2,11 +2,10 @@
 /* Quickmatch through screen 25 to the match start. The real Frontend_StartQuickmatch and the real options image transition
  * run. Everything around them is a stub that writes its name to a log, so the test reads the order the game takes:
  * Quickmatch opens no scenario setup: it commits the rolled arena itself and opens Screen 25, which lays itself out as
- * the host's declarative notice for Quickmatch alone, stays visible on confirm and starts the canonical whoosh
- * transition immediately without closing the panel first, and keeps the notice up until archive buffer release.
- * Quickmatch releases no options scene and no selection indicators, which a setup built
- * match does. Multiplayer, Trials, and every other non-Quickmatch entry into Screen 25 keep the standard cartridge UI
- * and never invoke the Quickmatch notice layout or release hooks.
+ * the host's declarative notice, stays visible on confirm and starts the canonical whoosh transition immediately
+ * without closing the panel first, and keeps the notice up until archive buffer release. Quickmatch releases no options
+ * scene and no selection indicators, which a setup built match does. Multiplayer, Trials, and every other entry into
+ * Screen 25 raise the same notice, but only Quickmatch sounds and sweeps its entry.
  * Only Quickmatch keeps its intro overlay and returns to the main menu on exit. */
 #include <assert.h>
 #include <stdio.h>
@@ -185,12 +184,14 @@ void *Node_GetScreenData(s32 id)
     assert(id == 25);
     return &screen25_page;
 }
-void NativeOptions_LayoutQuickmatchNotice(void *screen)
+void NativeOptions_LayoutRumbleNotice(void *screen)
 {
     assert(screen == &screen25_page);
     note("notice-layout");
 }
-void NativeOptions_ReleaseQuickmatchNotice(void) { note("notice-release"); }
+static int notice_steps;
+void NativeOptions_StepRumbleNotice(void) { ++notice_steps; }
+void NativeOptions_ReleaseRumbleNotice(void) { note("notice-release"); }
 void Frontend_ResetMainMenuWhoosh(void) {}
 void ScenarioSetup_ResetSelectionIndicators(void) { note("indicators"); }
 void Cinema_ReleaseSequenceContext(void) { note("cinema-release"); }
@@ -282,6 +283,7 @@ static void quickmatch_entry_whoosh(void)
     }
     Menu_DrawOptionsImageTransition(0, 0, 1); /* the sweep is over: a pass draws nothing while no confirm runs */
     assert(last_draw_frame == 0);
+    assert(notice_steps == SWEEP_FRAMES + 1); /* the notice panel takes one menu tick on every draw event */
     sounds = 0;
     for (const char *at = call_log; (at = strstr(at, "sound")) != NULL; ++at) ++sounds;
     assert(sounds == 1);
@@ -373,8 +375,8 @@ int main(void)
     Menu_DestroyOptionsImageTransition();
     assert(!strcmp(call_log, ""));
 
-    /* 2. Normal multiplayer setup path after Quickmatch: keeps standard UI (no basic menu notice layout or release),
-     * tears down cinema/indicators, and clears the Quickmatch intro. */
+    /* 2. Normal multiplayer setup path after Quickmatch: raises the same host notice, tears down cinema/indicators, and
+     * clears the Quickmatch intro. */
     call_log[0] = '\0';
     match_started = 0;
     mode_after_match = -1;
@@ -388,7 +390,7 @@ int main(void)
     Menu_DrawOptionsImageTransition(0, 0, 1);
     assert(match_started && mode_after_match == 1);
     assert(!strcmp(call_log,
-                   "handled,activate,deactivate,cinema-release,indicators,image-start,"
+                   "notice-layout,handled,activate,deactivate,cinema-release,indicators,image-start,"
                    "image-draw,image-advance,clear-quick-intro,scene-release,match-start,mode"));
     call_log[0] = '\0';
     Menu_DestroyOptionsImageTransition();
@@ -462,9 +464,8 @@ int main(void)
     Menu_DestroyOptionsImageTransition();
     assert(!strcmp(call_log, "seat,stage,switch-25,notice-layout,sound"));
 
-    /* 5. Enhanced Edition (enhanced=1, live play): canonical multiplayer setup keeps standard UI (no basic menu notice
-     * layout or release), waits for screen 25 confirm, then runs the canonical whoosh transition and releases the
-     * options scene. */
+    /* 5. Enhanced Edition (enhanced=1, live play): canonical multiplayer setup raises the host notice, waits for screen
+     * 25 confirm, then runs the canonical whoosh transition and releases the options scene. */
     call_log[0] = '\0';
     image_state = 0;
     match_started = 0;
@@ -481,14 +482,14 @@ int main(void)
     assert(match_started && mode_after_match == 1);
     assert(image_state == 2);
     assert(!strcmp(call_log,
-                   "activate,handled,activate,deactivate,cinema-release,indicators,image-start,"
+                   "notice-layout,activate,handled,activate,deactivate,cinema-release,indicators,image-start,"
                    "image-draw,image-advance,clear-quick-intro,scene-release,match-start,mode"));
     call_log[0] = '\0';
     Menu_DestroyOptionsImageTransition();
     assert(!strcmp(call_log, ""));
 
-    /* 6. Trials (controllerMode 1 and 2): keeps standard UI (no basic menu notice layout or release), skips
-     * multiplayer cinema/indicator teardown, and starts the match through the canonical whoosh transition. */
+    /* 6. Trials (controllerMode 1 and 2): raises the same host notice, skips multiplayer cinema/indicator teardown, and
+     * starts the match through the canonical whoosh transition. */
     for (int trial_mode = 1; trial_mode <= 2; ++trial_mode) {
         call_log[0] = '\0';
         image_state = 0;
@@ -503,7 +504,7 @@ int main(void)
         Menu_DrawOptionsImageTransition(0, 0, 1);
         assert(match_started && mode_after_match == 1 && image_state == 2);
         assert(!strcmp(call_log,
-                       "handled,activate,deactivate,image-start,image-draw,image-advance,"
+                       "notice-layout,handled,activate,deactivate,image-start,image-draw,image-advance,"
                        "clear-quick-intro,scene-release,match-start,mode"));
         call_log[0] = '\0';
         Menu_DestroyOptionsImageTransition();

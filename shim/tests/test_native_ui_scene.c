@@ -133,15 +133,57 @@ static const char *words(void *user, const char *key) {
     return NULL;
 }
 
+/* Whether the texel at (x, y) of a w wide RGBA image is the color, within one step of rounding. */
+static int texel(const uint8_t *img, int w, int x, int y, int r, int g, int b, int a) {
+    const uint8_t *p = &img[((size_t)y * (size_t)w + (size_t)x) * 4u];
+    return abs(p[0] - r) <= 1 && abs(p[1] - g) <= 1 && abs(p[2] - b) <= 1 && abs(p[3] - a) <= 1;
+}
+
 static void skin_pixels(void) {
     const MwuiTheme *theme = mwui_theme_shared();
-    static uint8_t rgba[68 * 64 * 4];
+    static uint8_t rgba[72 * 72 * 4];
     const MwuiSkinSpec *panel = mwui_theme_skin(theme, MWUI_SKIN_PANEL);
     const size_t bytes = (size_t)panel->width * (size_t)panel->height * 4u;
     check(mwui_skin_pixels(theme, MWUI_SKIN_PANEL, rgba, sizeof rgba) == bytes, "a skin writes its theme sized texels");
-    check(rgba[3] > 0 && rgba[(size_t)(panel->width / 2) * 4u + (size_t)(panel->height / 2) * (size_t)panel->width * 4u + 3u] > 0,
-          "the rim and the body of a panel have opacity");
-    check(rgba[0] == (uint8_t)((theme->color[MWUI_COLOR_RIM] >> 16) & 0xFF), "the rim takes the theme's rim color");
+    /* The metallic frame, rule by rule (the Artist's MonkeyWars 1.1 spec). */
+    check(texel(rgba, 72, 0, 36, 110, 114, 120, 255), "rule 1: the outer bevel's left is the highlight 6E7278");
+    check(texel(rgba, 72, 71, 36, 27, 29, 32, 255), "rule 1: the outer bevel's right is the shadow 1B1D20");
+    check(texel(rgba, 72, 36, 0, 110, 114, 120, 255) && texel(rgba, 72, 36, 71, 27, 29, 32, 255),
+          "rule 1: the top is the highlight and the bottom the shadow");
+    check(texel(rgba, 72, 0, 0, 0, 0, 0, 0) && texel(rgba, 72, 1, 1, 0, 0, 0, 0) && texel(rgba, 72, 71, 71, 0, 0, 0, 0),
+          "rule 2: a corner is chamfered at its outer point");
+    check(texel(rgba, 72, 5, 5, 74, 77, 82, 255) && texel(rgba, 72, 66, 66, 74, 77, 82, 255), "rule 2: a corner is brushed gunmetal 4A4D52");
+    check(texel(rgba, 72, 16, 17, 137, 119, 78, 255), "rule 2: a corner holds the amber notch C8A24A at 50 percent");
+    check(texel(rgba, 72, 8, 8, 35, 38, 42, 255) && texel(rgba, 72, 9, 9, 35, 38, 42, 255) && texel(rgba, 72, 62, 62, 35, 38, 42, 255),
+          "rule 2: a corner holds a 2 texel rivet 23262A");
+    check(texel(rgba, 72, 6, 36, 68, 72, 77, 255), "rule 3: an edge is a smooth gradient from 5C6066 toward 27292D");
+    check(texel(rgba, 72, 36, 6, 68, 72, 77, 255), "rule 3: the top edge takes the same gradient and no rib");
+    int ribs = 0;
+    for (int d = 3; d < 16; ++d) {
+        const uint8_t *a = &rgba[((size_t)36 * 72 + (size_t)d) * 4u], *b = &rgba[((size_t)36 * 72 + (size_t)d + 1u) * 4u];
+        ribs += a[0] < b[0] || a[1] < b[1] || a[2] < b[2];
+    }
+    check(ribs == 0, "rule 3: the edge only darkens inward, so stretching it shows no rib");
+    check(texel(rgba, 72, 17, 36, 177, 137, 56, 255), "rule 4: the hairline D4A13B at 80 percent lies between frame and bay");
+    check(texel(rgba, 72, 36, 36, 14, 16, 21, 230), "rule 5: the glass is 0E1015 at 90 percent");
+    check(texel(rgba, 72, 36, 38, 11, 13, 17, 230), "rule 5: a scanline darkens the glass by 18 percent");
+    /* The console drawer. */
+    static uint8_t console[36 * 40 * 4];
+    check(mwui_skin_pixels(theme, MWUI_SKIN_CONSOLE, console, sizeof console) == sizeof console, "the console skin has its theme size");
+    check(texel(console, 36, 0, 10, 110, 114, 120, 255) && texel(console, 36, 35, 10, 27, 29, 32, 255),
+          "rule 6: the console's side edges carry the bevel");
+    check(texel(console, 36, 18, 10, 11, 12, 16, 235) && texel(console, 36, 18, 2, 11, 12, 16, 235),
+          "rule 6: the console glass is 0B0C10 at 92 percent and open to the top of the window");
+    check(texel(console, 36, 18, 25, 177, 137, 56, 255), "rule 6: the lip carries the 1 texel hairline D4A13B");
+    check(texel(console, 36, 18, 39, 27, 29, 32, 255), "rule 6: the lip's bottom is the shadow");
+    check(texel(console, 36, 7, 10, 57, 60, 65, 255), "rule 6: the side edge is the gradient");
+    static uint8_t grip[40 * 3 * 4];
+    check(mwui_skin_pixels(theme, MWUI_SKIN_CONSOLE_GRIP, grip, sizeof grip) == sizeof grip && texel(grip, 40, 0, 0, 200, 162, 74, 153) &&
+              texel(grip, 40, 39, 2, 200, 162, 74, 153),
+          "rule 6: the grip bar is 40 by 3 C8A24A at 60 percent");
+    check(mwui_theme_skin(theme, MWUI_SKIN_CONSOLE)->inset_top == 0 && mwui_theme_skin(theme, MWUI_SKIN_CONSOLE)->inset_left == 14 &&
+              mwui_theme_skin(theme, MWUI_SKIN_CONSOLE)->inset_bottom == 15,
+          "rule 6: the console has no top edge, 14 texel sides and a 15 texel lip");
     check(mwui_skin_pixels(theme, MWUI_SKIN_PANEL, rgba, bytes - 1) == 0, "a buffer too small writes nothing");
     check(mwui_skin_pixels(theme, MWUI_SKIN_NONE, rgba, sizeof rgba) == 0 && mwui_skin_pixels(NULL, MWUI_SKIN_PANEL, rgba, sizeof rgba) == 0 &&
               mwui_skin_pixels(theme, MWUI_SKIN_PANEL, NULL, sizeof rgba) == 0,
@@ -199,6 +241,35 @@ static void scene(void) {
     check(!n64c_native_ui_scene_emit(NULL, 320, 240, take, &t, NULL) && !n64c_native_ui_scene_emit(draw, 320, 240, NULL, &t, NULL) &&
               !n64c_native_ui_scene_emit(draw, 0, 240, take, &t, NULL),
           "missing arguments are refusals");
+    /* An animated scene: no extent draws nothing, a part open draws the frame alone, full size draws its words as well. */
+    root = mwui_screen_notice(2);
+    N64cUiScene moving = good;
+    moving.animated = true;
+    moving.open_x = 0.0f;
+    moving.open_y = 0.05f;
+    check(n64c_native_ui_scene_set(&moving), "an animated scene is set");
+    t = fresh();
+    check(n64c_native_ui_scene_emit(draw, 1920, 1080, take, &t, &skipped) && t.draws == 0, "a panel with no width draws nothing");
+    n64c_native_ui_scene_set_open(0.5f, 0.5f);
+    t = fresh();
+    check(n64c_native_ui_scene_emit(draw, 1920, 1080, take, &t, &skipped) && t.draws == 1 && skipped == 0,
+          "a half open panel draws its frame and no words");
+    const float half_w = t.max_x - t.min_x;
+    n64c_native_ui_scene_set_open(1.0f, 1.0f);
+    t = fresh();
+    check(n64c_native_ui_scene_emit(draw, 1920, 1080, take, &t, &skipped) && t.draws == 1 + 6 + 2, "a panel at full size draws its words too");
+    check(near((t.max_x - t.min_x), 2.0f * half_w), "the open fractions scale the panel about its centre");
+    n64c_native_ui_scene_set_open(1.0f, 1.2f);
+    t = fresh();
+    check(n64c_native_ui_scene_emit(draw, 1920, 1080, take, &t, &skipped) && t.draws == 1 + 6 + 2, "the overshoot tick keeps the words up");
+    n64c_native_ui_scene_clear();
+    n64c_native_ui_scene_set_open(0.5f, 0.5f);
+    check(!n64c_native_ui_scene_active(), "setting the open fractions of no scene does nothing");
+    n64c_native_ui_scene_set(&good);
+    n64c_native_ui_scene_set_open(0.1f, 0.1f);
+    t = fresh();
+    check(n64c_native_ui_scene_emit(draw, 1920, 1080, take, &t, &skipped) && t.draws == 1 + 6 + 2,
+          "a scene that is not animated ignores the open fractions");
     n64c_native_ui_scene_clear();
     t = fresh();
     check(n64c_native_ui_scene_emit(draw, 320, 240, take, &t, &skipped) && t.draws == 0 && !n64c_native_ui_scene_active(),

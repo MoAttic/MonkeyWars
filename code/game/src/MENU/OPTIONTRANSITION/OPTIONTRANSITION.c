@@ -74,10 +74,10 @@ s32 Menu_CreateOptionsImageTransition(void) {
     record[7] = 0;
     record[8] = 0;
     Frontend_InitMenuImage(record, 103, 0, 0, 0);
-    /* Quickmatch opens Screen 25 from the main menu, where no setup frame lies under it. Multiplayer, Trials, and
-     * every other entry path keep the cartridge's standard UI over their setup scene. */
+    /* Every entry path to Screen 25 (Quickmatch, Trials and Multiplayer) shows the one host drawn notice. */
+    NativeOptions_LayoutRumbleNotice(Node_GetScreenData(SCREEN_MATCH_START));
+    /* Quickmatch opens Screen 25 from the main menu, where no setup frame lies under it. */
     if (s_quickmatchOptionsTransition) {
-        NativeOptions_LayoutQuickmatchNotice(Node_GetScreenData(SCREEN_MATCH_START));
         /* The row that opened the notice is a menu transition: the whoosh sounds once and image 103 sweeps away from
          * the notice, solid frame 12 back to frame 0. The press on the notice has its own whoosh. */
         s_entryFramesLeft = ENTRY_SWEEP_FRAMES;
@@ -164,6 +164,9 @@ s32 Menu_DestroyOptionsImageTransition(void) {
 }
 
 s32 Menu_DrawOptionsImageTransition(s32 unused0, s32 unused1, s32 event) {
+    if (event == 1) {
+        NativeOptions_StepRumbleNotice(); /* one tick of the notice panel's open, on the screen's own draw event */
+    }
     if (event == 1 && s_entryFramesLeft > 0) {
         MenuImageState shown = {ENTRY_SWEEP_IMAGE, {0, 0, 0}, 0, 0, 1};
         shown.frame = --s_entryFramesLeft;

@@ -134,8 +134,9 @@ void Frontend_ResetMainMenuWhoosh(void) {}
 void NativeOptions_QuitGame(void) {}
 void NativeOptions_ConfigureAcquiredScreen(int screen, void *data) { (void)screen; (void)data; }
 static int notice_layouts;
-void NativeOptions_LayoutQuickmatchNotice(void *screen) { (void)screen; ++notice_layouts; }
-void NativeOptions_ReleaseQuickmatchNotice(void) {}
+void NativeOptions_LayoutRumbleNotice(void *screen) { (void)screen; ++notice_layouts; }
+void NativeOptions_StepRumbleNotice(void) {}
+void NativeOptions_ReleaseRumbleNotice(void) {}
 void Player_InitializeProfileSlot(s32 slot) { (void)slot; }
 void Player_InitializeProfile(char *profile) { (void)profile; }
 void Player_SetAchievementFlag7(char *profile, s32 flag) { (void)profile; (void)flag; }
@@ -296,8 +297,8 @@ static void trial_match_start_whooshes_once(int mode, const char *what)
     notice_layouts = 0;
     check(switches_without_whoosh(CATALOGUE, MATCH_START, mode), "the switch into screen 25 adds no whoosh");
     Menu_CreateOptionsImageTransition();
-    snprintf(line, sizeof line, "%s: screen 25 keeps standard UI without Quickmatch basic menu panel", what);
-    check(notice_layouts == 0, line);
+    snprintf(line, sizeof line, "%s: screen 25 raises the one host notice, as Quickmatch does", what);
+    check(notice_layouts == 1, line);
     Menu_RequestOptionsImageTransition();
     matches_started = 0;
     mode_after_match = -1;
@@ -310,7 +311,7 @@ static void trial_match_start_whooshes_once(int mode, const char *what)
     }
     Menu_DestroyOptionsImageTransition();
     snprintf(line, sizeof line, "%s: the match starts once the 13 frame image is done, after one whoosh only", what);
-    check(matches_started == 1 && frames == 13 && sounds == 1 && mode_after_match == 1 && notice_layouts == 0, line);
+    check(matches_started == 1 && frames == 13 && sounds == 1 && mode_after_match == 1 && notice_layouts == 1, line);
 }
 
 int main(void)

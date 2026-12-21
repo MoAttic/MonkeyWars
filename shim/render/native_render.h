@@ -149,6 +149,9 @@ void n64c_native_render_set_matrix_sample(bool (*sample)(void *user, const void 
                                           void *user);
 /* The user pointer the matrix sample lookup was set with, NULL when none is set. */
 void *n64c_native_render_matrix_sample_user(void);
+/* The sample the frame interpolation published for a guest matrix record (the previous and current tick and its kind),
+ * as a native draw keeps it among its factors. False when none was published or the matrix did not move. */
+bool native_render_sample(const void *matrix, R_NativeInterpFactor *out);
 /* The id the next submitted draw gets. A caller keeps it as a release mark. */
 uint64_t n64c_native_render_next_draw_id(void);
 /* Frees every stored draw with an id below the given one. A draw being drawn is freed when its draw ends. */

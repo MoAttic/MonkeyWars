@@ -1106,6 +1106,8 @@ static bool matrix_sample_hook(void *unused, const void *matrix, R_NativeInterpF
     return sample && sample(atomic_load(&g_matrix_sample_user), matrix, out);
 }
 
+bool native_render_sample(const void *matrix, R_NativeInterpFactor *out) { return matrix_sample_hook(NULL, matrix, out); }
+
 static atomic_ullong g_rw_roots, g_rw_rewritten, g_rw_draws, g_rw_covered, g_rw_kept, g_rw_poisoned;
 static atomic_ullong g_rw_poison_op[256], g_rw_refused_op[256], g_rw_kept_why[3], g_rw_kept_detail[16];
 

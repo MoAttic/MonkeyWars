@@ -48,7 +48,6 @@ extern int Geometry_SetModePreset(int);
 #if __SIZEOF_POINTER__ > 4
 /* The view the native part draws use (shim/render/native_model.h), captured where the camera loads it. */
 extern void native_view_projection(const void *record);
-extern void native_view_viewport(const void *record, unsigned int screen_width, unsigned int screen_height);
 #endif
 #include "PORT/FRAME_RATE_HUD.H"
 #include "PORT/MOUSE_LOOK.H"
@@ -1353,7 +1352,6 @@ void Camera_SetupViewportAndFog(RacerViewport *view) {
     view->viewports[frame].vscale[1] = vy;
     view->viewports[frame].vtrans[0] = (vx * 0.25f + view->viewportX) * 4.0f;
     view->viewports[frame].vtrans[1] = (vy * 0.25f + view->viewportY) * 4.0f;
-    native_view_viewport(&view->viewports[frame], SCREEN_WD, SCREEN_HT);
     gSPViewport(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), &view->viewports[frame]);
     gDPSetScissor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_SC_NON_INTERLACE, ulx, uly, lrx, lry);
     gSPLookAtX(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), &view->lights[frame][0]);

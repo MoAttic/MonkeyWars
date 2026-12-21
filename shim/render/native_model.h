@@ -166,11 +166,16 @@ typedef struct {
 bool native_material_build(NativeModelMaterial *out);
 
 /* ---- the view the game loaded for the draws that follow, captured where it loads it.
- * The projection is the 64 byte fixed point record the camera loads. The viewport is the 16 byte record (scale then
- * translate, s16 x4 each, quarter pixels) on a colour image of screen_width by screen_height pixels. A new projection
- * load replaces the old one, and native_view_reset forgets both (the start of a frame). */
+ * The gbi.h command macros report every load as the game writes it: a matrix (64 byte fixed point record, projection or
+ * modelview, loaded or multiplied), a viewport (16 byte record, scale then translate, s16 x4 each, quarter pixels), a
+ * scissor (quarter pixels) and the width of the colour image they are measured on (the menu surface 284 by 222, any
+ * other 4:3). native_view_projection loads a projection record directly, and native_view_reset forgets the view (the
+ * start of a frame). */
+void native_gbi_matrix(const void *record, unsigned int param);
+void native_gbi_viewport(const void *record);
+void native_gbi_scissor(unsigned int ulx, unsigned int uly, unsigned int lrx, unsigned int lry);
+void native_gbi_color_image(unsigned int width);
 void native_view_projection(const void *record);
-void native_view_viewport(const void *record, uint32_t screen_width, uint32_t screen_height);
 void native_view_reset(void);
 /* The modelview record (64 byte fixed point) the game loaded for the loose triangles that follow, such as a particle's
  * quad. */

@@ -309,7 +309,6 @@ extern s32 g_lightingBufferIndex;
 #include "COMMON/VIDEO_DIMENSIONS.H"
 #if __SIZEOF_POINTER__ > 4
 #include "render/native_queue.h"
-extern void native_view_viewport(const void *record, unsigned int screen_width, unsigned int screen_height);
 extern void native_view_reset(void);
 #endif
 /* Starts the frame display list in the current ring buffer: segment 0, the two setup lists, the depth image, a
@@ -360,7 +359,6 @@ void SetN64_BeginFrameDisplayList(void *world) {
     viewport->vtrans[2] = 0;
     viewport->vtrans[3] = 0;
 #if __SIZEOF_POINTER__ > 4
-    native_view_viewport(viewport, SCREEN_WD, SCREEN_HT);
     gSPViewport(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), viewport);
 #else
 #line 274

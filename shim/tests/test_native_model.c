@@ -385,7 +385,8 @@ static void test_submit_part(void) {
     check(draw.found && draw.draw.vertex_count == 3 && draw.draw.index_count == 3 && draw.draw.override_colors &&
               fabsf(draw.draw.prim_color[1] - 20.0f / 255.0f) < 1e-6f,
           "the stored draw holds the part and the captured colours");
-    check(draw.found && draw.v[2].position[0] == 25.0f && draw.v[2].position[1] == 40.0f,
+    check(draw.found && fabsf(draw.v[2].position[0] + draw.draw.model[12] - 25.0f) < 1e-3f && draw.v[2].position[1] == 40.0f &&
+              draw.draw.model[12] == 5.0f,
           "the vertices are posed by the bone record");
     check(draw.found && draw.draw.projection[0] == 1.0f && draw.draw.projection[15] == 1.0f,
           "the projection is the captured one");
@@ -406,8 +407,8 @@ static void test_submit_part(void) {
         record(base + 8 + r * 16, (int16_t)(r == 2 ? 100 : r * 10), (int16_t)(r * 20), (int16_t)(r * 30), 0, 0,
                (uint8_t)(r == 2 ? 7 : r * 50));
     const Stored moved = take_stored(native_model_submit_part(expanded, 0, bone, 1, false, base));
-    check(moved.found && moved.v[2].position[0] == 105.0f && fabsf(moved.v[2].color[0] - 7.0f / 255.0f) < 1e-6f &&
-              moved.v[1].position[0] == 15.0f,
+    check(moved.found && fabsf(moved.v[2].position[0] + moved.draw.model[12] - 105.0f) < 1e-3f && fabsf(moved.v[2].color[0] - 7.0f / 255.0f) < 1e-6f &&
+              fabsf(moved.v[1].position[0] + moved.draw.model[12] - 15.0f) < 1e-3f,
           "another vertex buffer gives the positions and colours of its records");
     /* a batched mesh names its part by the part's expanded display list */
     const NativeModel *kept_model = native_model_find(expanded);
@@ -420,7 +421,7 @@ static void test_submit_part(void) {
     check(native_model_submit_vertices(base + 8, 3, tri, 3) == 0, "no modelview loaded draws no loose triangles");
     native_view_modelview(bone);
     const Stored loose = take_stored(native_model_submit_vertices(base + 8, 3, tri, 3));
-    check(loose.found && loose.draw.vertex_count == 3 && loose.v[2].position[0] == 105.0f,
+    check(loose.found && loose.draw.vertex_count == 3 && fabsf(loose.v[2].position[0] + loose.draw.model[12] - 105.0f) < 1e-3f,
           "loose vertex records are posed by the captured modelview");
     check(native_model_submit_vertices(base + 8, 3, bad, 3) == 0, "an index past the records draws nothing");
     /* two rows under two matrices, as a ribbon segment: the second row's records follow the first row's indices */
@@ -429,8 +430,8 @@ static void test_submit_part(void) {
     const NativeVertexRun rows[2] = {{base + 8, 3, bone}, {base + 8, 3, far_bone}};
     const uint16_t strip[6] = {0, 3, 4, 0, 4, 1};
     const Stored ribbon = take_stored(native_model_submit_runs(rows, 2, strip, 6));
-    check(ribbon.found && ribbon.draw.vertex_count == 6 && ribbon.v[0].position[0] == 5.0f &&
-              ribbon.v[3].position[0] == 1000.0f,
+    check(ribbon.found && ribbon.draw.vertex_count == 6 && fabsf(ribbon.v[0].position[0] + ribbon.draw.model[12] - 5.0f) < 1e-3f &&
+              fabsf(ribbon.v[3].position[0] + ribbon.draw.model[12] - 1000.0f) < 1e-2f,
           "each run is posed by its own matrix");
     /* a kept list: recorded once with its display list calls, then drawn natively every frame */
     static const char scene_key[1] = {0};

@@ -1370,6 +1370,25 @@
 #endif
 /* Single evaluation of pkt, as in traditional GBI command builders. */
 #define _GBI_CMD(pkt, a, b) { Gfx *_gbi = (Gfx *)(pkt); _gbi->words.w0 = (a); _gbi->words.w1 = (b); }
+#if __SIZEOF_POINTER__ > 4
+/* The native view capture (shim/render/native_model.h): each matrix, viewport, scissor and colour image command also
+ * reports what it loads, so a native draw takes the view the list loaded at its place. Weak, so a unit test that links a
+ * game unit alone has none and captures nothing. */
+extern void native_gbi_matrix(const void *record, unsigned int param) __attribute__((weak));
+extern void native_gbi_viewport(const void *record) __attribute__((weak));
+extern void native_gbi_scissor(unsigned int ulx, unsigned int uly, unsigned int lrx, unsigned int lry) __attribute__((weak));
+extern void native_gbi_color_image(unsigned int width) __attribute__((weak));
+#define NATIVE_GBI_MATRIX(m, p) (native_gbi_matrix ? native_gbi_matrix(GUEST_PTR(m, const void *), (unsigned int)(p)) : (void)0)
+#define NATIVE_GBI_VIEWPORT(v) (native_gbi_viewport ? native_gbi_viewport(GUEST_PTR(v, const void *)) : (void)0)
+#define NATIVE_GBI_SCISSOR(a, b, c, d) \
+    (native_gbi_scissor ? native_gbi_scissor((unsigned int)(a), (unsigned int)(b), (unsigned int)(c), (unsigned int)(d)) : (void)0)
+#define NATIVE_GBI_COLOR_IMAGE(w) (native_gbi_color_image ? native_gbi_color_image((unsigned int)(w)) : (void)0)
+#else
+#define NATIVE_GBI_MATRIX(m, p) ((void)0)
+#define NATIVE_GBI_VIEWPORT(v) ((void)0)
+#define NATIVE_GBI_SCISSOR(a, b, c, d) ((void)0)
+#define NATIVE_GBI_COLOR_IMAGE(w) ((void)0)
+#endif
 
 #if defined(F3DEX_GBI_2)
 #define gSPSetOtherMode(pkt, cmd, sft, len, data) \
@@ -1377,7 +1396,7 @@
 #define gsSPSetOtherMode(cmd, sft, len, data) \
     { { _SHIFTL(cmd, 24, 8) | _SHIFTL(32 - (sft) - (len), 8, 8) | _SHIFTL((len) - 1, 0, 8), (unsigned int)(data) } }
 #define gSPMatrix(pkt, mtx, param) \
-    _GBI_CMD(pkt, _SHIFTL(G_MTX, 24, 8) | _SHIFTL(7, 19, 5) | _SHIFTL((param) ^ G_MTX_PUSH, 0, 8), GUEST_WORD_DL(unsigned int, mtx))
+    { NATIVE_GBI_MATRIX(mtx, param); _GBI_CMD(pkt, _SHIFTL(G_MTX, 24, 8) | _SHIFTL(7, 19, 5) | _SHIFTL((param) ^ G_MTX_PUSH, 0, 8), GUEST_WORD_DL(unsigned int, mtx)) }
 #define gsSPMatrix(mtx, param) \
     { { _SHIFTL(G_MTX, 24, 8) | _SHIFTL(7, 19, 5) | _SHIFTL((param) ^ G_MTX_PUSH, 0, 8), (unsigned int)(mtx) } }
 #define gSPPopMatrixN(pkt, param, n) \
@@ -1392,7 +1411,7 @@
     _GBI_CMD(pkt, _SHIFTL(G_MOVEMEM, 24, 8) | _SHIFTL(((size) - 1) / 8, 19, 5) | _SHIFTL((offset) / 8, 8, 8) | _SHIFTL(index, 0, 8), GUEST_WORD_DL(unsigned int, data))
 #define gsSPMoveMem(index, offset, size, data) \
     { { _SHIFTL(G_MOVEMEM, 24, 8) | _SHIFTL(((size) - 1) / 8, 19, 5) | _SHIFTL((offset) / 8, 8, 8) | _SHIFTL(index, 0, 8), (unsigned int)(data) } }
-#define gSPViewport(pkt, v) gSPMoveMem(pkt, G_MV_VIEWPORT, 0, 16, v)
+#define gSPViewport(pkt, v) { NATIVE_GBI_VIEWPORT(v); gSPMoveMem(pkt, G_MV_VIEWPORT, 0, 16, v) }
 #define gSPPerspNormalize(pkt, s) gSPMoveWord(pkt, G_MW_PERSPNORM, 0, (s))
 #define gSPLookAtX(pkt, l) gSPMoveMem(pkt, G_MV_LIGHT, G_MVO_LOOKATX, 16, l)
 #define gSPLookAtY(pkt, l) gSPMoveMem(pkt, G_MV_LIGHT, G_MVO_LOOKATY, 16, l)
@@ -1526,7 +1545,7 @@
 #define gsDPSetBlendColor(r, g, b, a) \
     { { _SHIFTL(G_SETBLENDCOLOR, 24, 8), _SHIFTL(r, 24, 8) | _SHIFTL(g, 16, 8) | _SHIFTL(b, 8, 8) | _SHIFTL(a, 0, 8) } }
 #define gDPSetColorImage(pkt, fmt, siz, width, img) \
-    _GBI_CMD(pkt, _SHIFTL(G_SETCIMG, 24, 8) | _SHIFTL(fmt, 21, 3) | _SHIFTL(siz, 19, 2) | _SHIFTL((width) - 1, 0, 12), GUEST_WORD_DL(unsigned int, img))
+    { NATIVE_GBI_COLOR_IMAGE(width); _GBI_CMD(pkt, _SHIFTL(G_SETCIMG, 24, 8) | _SHIFTL(fmt, 21, 3) | _SHIFTL(siz, 19, 2) | _SHIFTL((width) - 1, 0, 12), GUEST_WORD_DL(unsigned int, img)) }
 #define gsDPSetColorImage(fmt, siz, width, img) \
     { { _SHIFTL(G_SETCIMG, 24, 8) | _SHIFTL(fmt, 21, 3) | _SHIFTL(siz, 19, 2) | _SHIFTL((width) - 1, 0, 12), (unsigned int)(img) } }
 #define gDPSetTextureImage(pkt, fmt, siz, width, img) \
@@ -1538,7 +1557,7 @@
 #define gsDPFillRectangle(ulx, uly, lrx, lry) \
     { { _SHIFTL(G_FILLRECT, 24, 8) | _SHIFTL(lrx, 14, 10) | _SHIFTL(lry, 2, 10), _SHIFTL(ulx, 14, 10) | _SHIFTL(uly, 2, 10) } }
 #define gDPSetScissorFrac(pkt, mode, ulx, uly, lrx, lry) \
-    _GBI_CMD(pkt, _SHIFTL(G_SETSCISSOR, 24, 8) | _SHIFTL(ulx, 12, 12) | _SHIFTL(uly, 0, 12), _SHIFTL(mode, 24, 2) | _SHIFTL(lrx, 12, 12) | _SHIFTL(lry, 0, 12))
+    { NATIVE_GBI_SCISSOR(ulx, uly, lrx, lry); _GBI_CMD(pkt, _SHIFTL(G_SETSCISSOR, 24, 8) | _SHIFTL(ulx, 12, 12) | _SHIFTL(uly, 0, 12), _SHIFTL(mode, 24, 2) | _SHIFTL(lrx, 12, 12) | _SHIFTL(lry, 0, 12)) }
 #define gsDPSetScissorFrac(mode, ulx, uly, lrx, lry) \
     { { _SHIFTL(G_SETSCISSOR, 24, 8) | _SHIFTL(ulx, 12, 12) | _SHIFTL(uly, 0, 12), _SHIFTL(mode, 24, 2) | _SHIFTL(lrx, 12, 12) | _SHIFTL(lry, 0, 12) } }
 #define gDPSetTile(pkt, fmt, siz, line, tmem, tile, palette, cmt, maskt, shiftt, cms, masks, shifts) \

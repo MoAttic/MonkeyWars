@@ -731,35 +731,157 @@ bool native_material_build(NativeModelMaterial *out) {
 }
 
 typedef struct {
-    bool projection_set, viewport_set, modelview_set;
+    bool projection_set, viewport_set, modelview_set, scissor_set;
     float projection[16]; /* guest row major, row vectors: the same memory is the column major matrix of column vectors */
     float modelview[16];  /* the same layout */
     R_Viewport viewport;
+    R_Scissor scissor;    /* quarter pixels of the colour image */
     float ref_width, ref_height;
+    uint32_t image_width; /* the colour image the list draws into, 0 before one is named */
+    /* the records the projection and the modelview were loaded from, NULL after a multiply: the frame interpolation's
+     * samples are keyed by them */
+    const void *projection_record, *modelview_record;
 } ViewCapture;
 static ViewCapture view;
+
+/* The inverse of a row major 4x4 matrix by Gauss-Jordan elimination. False for a singular one. */
+static bool invert_rows(const float in[16], float out[16]) {
+    float a[4][8];
+    for (int r = 0; r < 4; ++r)
+        for (int c = 0; c < 8; ++c)
+            a[r][c] = c < 4 ? in[r * 4 + c] : (c - 4 == r ? 1.0f : 0.0f);
+    for (int c = 0; c < 4; ++c) {
+        int pivot = c;
+        for (int r = c + 1; r < 4; ++r)
+            if (fabsf(a[r][c]) > fabsf(a[pivot][c]))
+                pivot = r;
+        if (fabsf(a[pivot][c]) < 1e-12f)
+            return false;
+        for (int k = 0; k < 8; ++k) {
+            const float t = a[c][k];
+            a[c][k] = a[pivot][k];
+            a[pivot][k] = t;
+        }
+        const float scale = 1.0f / a[c][c];
+        for (int k = 0; k < 8; ++k)
+            a[c][k] *= scale;
+        for (int r = 0; r < 4; ++r)
+            if (r != c && a[r][c] != 0.0f) {
+                const float f = a[r][c];
+                for (int k = 0; k < 8; ++k)
+                    a[r][k] -= f * a[c][k];
+            }
+    }
+    for (int r = 0; r < 4; ++r)
+        for (int c = 0; c < 4; ++c)
+            out[r * 4 + c] = a[r][4 + c];
+    return true;
+}
+
+/* Sets the frame of a draw whose positions were posed in eye space by the matrices of a tick: they are taken back into
+ * the space of the reference matrix ref (the record ref_record), which becomes the draw's model matrix, so the frame
+ * interpolation can move the draw between ticks by that record's sample, and the projection by the loaded projection
+ * record's sample, which also carries the late mouse look. factors holds two and must live as long as the draw is built. */
+static void attach_frame(R_NativeDraw *draw, R_Vertex *vertices, size_t count, const float ref[16], const void *ref_record,
+                         R_NativeInterpFactor factors[2]) {
+    float inv[16];
+    if (!invert_rows(ref, inv))
+        return; /* the eye space positions stay, with identity matrices: no interpolation */
+    for (size_t i = 0; i < count; ++i) {
+        const float x = vertices[i].position[0], y = vertices[i].position[1], z = vertices[i].position[2];
+        for (int k = 0; k < 3; ++k)
+            vertices[i].position[k] = x * inv[k] + y * inv[4 + k] + z * inv[8 + k] + inv[12 + k];
+    }
+    memcpy(draw->model, ref, sizeof draw->model); /* row major rows: the column major matrix of the same memory */
+    if (ref_record && native_render_sample(ref_record, &factors[0])) {
+        draw->model_factors = &factors[0];
+        draw->model_factor_count = 1;
+    }
+    if (view.projection_record && native_render_sample(view.projection_record, &factors[1])) {
+        draw->projection_factors = &factors[1];
+        draw->projection_factor_count = 1;
+    }
+}
+
+/* The design space a viewport or scissor of the current colour image is measured on: its quarter pixels. The menu
+ * surface is 284 by 222, every other image 4:3, and 320 wide when none was named. */
+static void view_reference(float *width, float *height) {
+    const float w = view.image_width >= 64 ? (float)view.image_width : 320.0f;
+    *width = w * 4.0f;
+    *height = (w == 284.0f ? 222.0f : w * 0.75f) * 4.0f;
+}
+
+/* The loaded viewport and scissor of a native draw, in the design space they were loaded on. */
+static void apply_view(R_NativeDraw *draw) {
+    if (!view.viewport_set && !view.scissor_set)
+        return;
+    view_reference(&draw->ref_width, &draw->ref_height);
+    if (view.viewport_set)
+        draw->viewport = view.viewport;
+    if (view.scissor_set)
+        draw->scissor = view.scissor;
+}
+
+static void multiply_rows(float out[16], const float a[16], const float b[16]) {
+    for (int r = 0; r < 4; ++r)
+        for (int c = 0; c < 4; ++c)
+            out[r * 4 + c] = a[r * 4] * b[c] + a[r * 4 + 1] * b[4 + c] + a[r * 4 + 2] * b[8 + c] + a[r * 4 + 3] * b[12 + c];
+}
+
+void native_gbi_matrix(const void *record, unsigned int param) {
+    enum { MTX_PROJECTION = 4, MTX_LOAD = 2 };
+    float m[16], product[16];
+    if (!record)
+        return;
+    native_model_matrix_from_fixed(record, m);
+    float *target = (param & MTX_PROJECTION) ? view.projection : view.modelview;
+    bool *set = (param & MTX_PROJECTION) ? &view.projection_set : &view.modelview_set;
+    const void **source = (param & MTX_PROJECTION) ? &view.projection_record : &view.modelview_record;
+    if ((param & MTX_LOAD) || !*set) {
+        memcpy(target, m, sizeof m);
+        *source = record;
+    } else { /* a multiply: the new matrix applies before the one loaded, as row vectors take them */
+        multiply_rows(product, m, target);
+        memcpy(target, product, sizeof product);
+        *source = NULL; /* a product of records: no one sample moves it */
+    }
+    *set = true;
+}
+
+void native_gbi_color_image(unsigned int width) { view.image_width = width; }
+
+void native_gbi_viewport(const void *record) {
+    int16_t vp[8];
+    if (!record)
+        return;
+    memcpy(vp, record, sizeof vp);
+    float ref_w, ref_h;
+    view_reference(&ref_w, &ref_h);
+    const float sx = vp[0], sy = vp[1], tx = vp[4], ty = vp[5];
+    const float x = tx - sx, y = ty - sy, w = 2.0f * sx, h = 2.0f * sy;
+    view.viewport = (R_Viewport){x, y, w, h, 0.0f, 1.0f, true};
+    /* a viewport that covers the whole colour image is no viewport */
+    if (x <= 0.0f && y <= 0.0f && x + w >= ref_w && y + h >= ref_h)
+        view.viewport.enabled = false;
+    view.viewport_set = true;
+}
+
+void native_gbi_scissor(unsigned int ulx, unsigned int uly, unsigned int lrx, unsigned int lry) {
+    float ref_w, ref_h;
+    view_reference(&ref_w, &ref_h);
+    view.scissor = (R_Scissor){(int32_t)ulx, (int32_t)uly, lrx > ulx ? lrx - ulx : 0u, lry > uly ? lry - uly : 0u, true};
+    /* a scissor that covers the whole colour image is none */
+    if (ulx == 0 && uly == 0 && (float)lrx >= ref_w && (float)lry >= ref_h)
+        view.scissor.enabled = false;
+    view.scissor_set = true;
+}
 
 void native_view_projection(const void *record) {
     if (!record)
         return;
     native_model_matrix_from_fixed(record, view.projection);
     view.projection_set = true;
-}
-
-void native_view_viewport(const void *record, uint32_t screen_width, uint32_t screen_height) {
-    int16_t vp[8];
-    if (!record || !screen_width || !screen_height)
-        return;
-    memcpy(vp, record, sizeof vp);
-    const float sx = vp[0], sy = vp[1], tx = vp[4], ty = vp[5];
-    view.ref_width = (float)screen_width * 4.0f;
-    view.ref_height = (float)screen_height * 4.0f;
-    const float x = tx - sx, y = ty - sy, w = 2.0f * sx, h = 2.0f * sy;
-    view.viewport = (R_Viewport){x, y, w, h, 0.0f, 1.0f, true};
-    /* a viewport that covers the whole colour image is no viewport */
-    if (x <= 0.0f && y <= 0.0f && x + w >= view.ref_width && y + h >= view.ref_height)
-        view.viewport.enabled = false;
-    view.viewport_set = true;
+    view.projection_record = record;
 }
 
 void native_view_reset(void) { memset(&view, 0, sizeof view); }
@@ -772,6 +894,7 @@ void native_view_modelview(const void *record) {
         return;
     native_model_matrix_from_fixed(record, view.modelview);
     view.modelview_set = true;
+    view.modelview_record = record;
 }
 
 static int recording;
@@ -843,14 +966,21 @@ uint64_t native_model_submit_runs(const NativeVertexRun *runs, uint32_t run_coun
         draw.index_count = index_count;
         draw.material = material.material;
         memcpy(draw.projection, view.projection, sizeof draw.projection);
-        if (view.viewport_set) {
-            draw.ref_width = view.ref_width;
-            draw.ref_height = view.ref_height;
-            draw.viewport = view.viewport;
-        }
+        apply_view(&draw);
         draw.override_colors = true;
         memcpy(draw.prim_color, material.prim, sizeof draw.prim_color);
         memcpy(draw.env_color, material.env, sizeof draw.env_color);
+        /* the first run's matrix is the frame the interpolation moves the draw by */
+        float first[16];
+        const float *ref = view.modelview;
+        const void *ref_record = view.modelview_record;
+        if (runs[0].matrix) {
+            native_model_matrix_from_fixed(runs[0].matrix, first);
+            ref = first;
+            ref_record = runs[0].matrix;
+        }
+        R_NativeInterpFactor factors[2];
+        attach_frame(&draw, vertices, count, ref, ref_record, factors);
         id = store_draw(&draw);
     }
     free(vertices);
@@ -1062,14 +1192,16 @@ static uint64_t submit_part(const NativeModel *model, uint32_t part, const void 
                 }
             }
             memcpy(draw.projection, view.projection, sizeof draw.projection);
-            if (view.viewport_set) {
-                draw.ref_width = view.ref_width;
-                draw.ref_height = view.ref_height;
-                draw.viewport = view.viewport;
-            }
+            apply_view(&draw);
             draw.override_colors = true;
             memcpy(draw.prim_color, material.prim, sizeof draw.prim_color);
             memcpy(draw.env_color, material.env, sizeof draw.env_color);
+            /* the bone of the part's first triangle is the frame the interpolation moves it by */
+            const uint32_t first_bone = bone_count > 1 ? model->vertices[indices[0]].bone : 0;
+            const uint32_t ref = first_bone < bone_count ? first_bone : 0;
+            R_NativeInterpFactor factors[2];
+            attach_frame(&draw, vertices, model->vertex_count, matrices[ref], (const uint8_t *)bones + (size_t)ref * 64,
+                         factors);
             id = store_draw(&draw);
         }
     }

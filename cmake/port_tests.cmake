@@ -179,7 +179,7 @@ function(rage_settings_tests)
         target_compile_definitions(com_test_bindings PRIVATE IN_INPUT_SDL3)
         target_include_directories(com_test_bindings PRIVATE "${N64C_SHIM_DIR}" "${PROJECT_SOURCE_DIR}/code")
         target_link_libraries(com_test_bindings PRIVATE rw_common SDL3::SDL3-static)
-        rw_warnings(test_bindings)
+        rw_warnings(com_test_bindings)
         add_test(NAME com_test_bindings COMMAND com_test_bindings)
         set_tests_properties(com_test_bindings PROPERTIES LABELS unit)
         # A real schema version 2 store kept from before the controls version existed must play the same controls (code/common/tests/test_controls_store_v2.c).

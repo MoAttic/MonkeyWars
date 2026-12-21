@@ -159,15 +159,6 @@ endif()
 
 # Unit seams use real parsers and archives without creating a native window.
 function(rage_settings_tests)
-    if(TARGET test_quit)
-        target_include_directories(test_quit PRIVATE "${N64C_SHIM_DIR}" "${PROJECT_SOURCE_DIR}/code" "${N64C_SHIM_DIR}/boot"
-            "${PROJECT_SOURCE_DIR}/code/sys/n64")
-        # This unit includes the entry for dispatch; discard its unused game main.
-        if(NOT MSVC)
-            target_compile_options(test_quit PRIVATE -ffunction-sections -fdata-sections)
-            target_link_options(test_quit PRIVATE -Wl,--gc-sections)
-        endif()
-    endif()
     if(NOT BUILD_TESTING)
         return()
     endif()

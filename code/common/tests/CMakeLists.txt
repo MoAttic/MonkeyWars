@@ -33,7 +33,12 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 com_test(quit rw_common rw_crash rw_cpu_budget SDL3::SDL3-static)
 target_include_directories(com_test_quit PRIVATE "${PROJECT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/shim"
-    "${PROJECT_SOURCE_DIR}/shim/boot")
+    "${PROJECT_SOURCE_DIR}/shim/boot" "${PROJECT_SOURCE_DIR}/code/sys/n64")
+# This unit includes the entry for dispatch; discard its unused game main.
+if(NOT MSVC)
+    target_compile_options(com_test_quit PRIVATE -ffunction-sections -fdata-sections)
+    target_link_options(com_test_quit PRIVATE -Wl,--gc-sections)
+endif()
 com_test_exe(cpu_budget rw_cpu_budget)
 # The budget test reads the repository's sources, so it takes the repository root.
 add_test(NAME com_test_cpu_budget COMMAND com_test_cpu_budget "${CMAKE_SOURCE_DIR}")

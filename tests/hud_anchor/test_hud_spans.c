@@ -62,12 +62,12 @@ int main(void) {
     Test_Check(count_in(AMMO_FILE, "HUD_ANCHOR_BEGIN(HUD_ANCHOR_LEFT)") == 1 && count_in(AMMO_FILE, "HUD_ANCHOR_END()") == 1,
                "the ammo counters are one left anchored element");
 
-    /* The border rectangles are declared on all four edges on both pointer size paths, four per edge. */
-    Test_Check(count_in(CAMERA_FILE, "HUD_BORDER_BEGIN(HUD_ANCHOR_TOP)") == 4 &&
-                   count_in(CAMERA_FILE, "HUD_BORDER_BEGIN(HUD_ANCHOR_BOTTOM)") == 4 &&
-                   count_in(CAMERA_FILE, "HUD_BORDER_BEGIN(HUD_ANCHOR_LEFT)") == 4 &&
-                   count_in(CAMERA_FILE, "HUD_BORDER_BEGIN(HUD_ANCHOR_RIGHT)") == 4 &&
-                   count_in(CAMERA_FILE, "HUD_BORDER_END()") == 16,
+    /* The border rectangles are declared on all four edges on the unified native path, one per edge. */
+    Test_Check(count_in(CAMERA_FILE, "HUD_BORDER_BEGIN(HUD_ANCHOR_TOP)") == 1 &&
+                   count_in(CAMERA_FILE, "HUD_BORDER_BEGIN(HUD_ANCHOR_BOTTOM)") == 1 &&
+                   count_in(CAMERA_FILE, "HUD_BORDER_BEGIN(HUD_ANCHOR_LEFT)") == 1 &&
+                   count_in(CAMERA_FILE, "HUD_BORDER_BEGIN(HUD_ANCHOR_RIGHT)") == 1 &&
+                   count_in(CAMERA_FILE, "HUD_BORDER_END()") == 4,
                "the view border declares all four edge rectangles");
 
     /* The frame counter is drawn once per frame from the frame's HUD pass, not once per view guessed by a corner. */

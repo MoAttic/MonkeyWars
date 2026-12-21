@@ -5,7 +5,7 @@ set -eu
 test "$#" -ge 2
 validator=$1
 shift
-apps=$(printf '%s' "${RAGE_STREAMING_APPS_DIR:-mo-streaming/apps.d}" | sed 's|^[[:space:]/]*||;s|[[:space:]/]*$||')
+apps=$(printf '%s' "${RAGE_STREAMING_APPS_DIR:-games/apps.d}" | sed 's|^[[:space:]/]*||;s|[[:space:]/]*$||')
 here=$(dirname "$0")
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT

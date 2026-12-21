@@ -1716,7 +1716,7 @@
 2 tests/guest_list_unlink64/CMakeLists.txt
 14 tests/guest_list_unlink64/test_guest_list_unlink64.c
 1 tests/hud_anchor/CMakeLists.txt
-10 tests/hud_anchor/test_camera_border.c
+11 tests/hud_anchor/test_camera_border.c
 3 tests/hud_anchor/test_hud_spans.c
 1 tests/hud_reference/CMakeLists.txt
 2 tests/hud_reference/test_hud_reference.c

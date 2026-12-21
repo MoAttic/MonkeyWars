@@ -7,6 +7,7 @@
 #ifndef RWE_UPDATE_CHECK_H
 #define RWE_UPDATE_CHECK_H
 #include "qcommon/com_public.h"
+#include <SDL3/SDL_stdinc.h>
 #include <stdbool.h>
 #include <stddef.h>
 
@@ -48,6 +49,12 @@ void Update_FormatNotice(char *line, size_t capacity, const char *version, const
  * waiting. fetch NULL means the platform HTTP (update_http.c). Returns false when nothing was started. */
 bool Update_Start(const Com_Cvars *vars, const char *local, UpdateFetchFn fetch, void *fetch_context,
                   UpdateNoticeFn notice, void *notice_context);
+/* The clock seam: milliseconds the cap of Update_Check is measured with. NULL restores SDL_GetTicks. */
+typedef Uint64 (*UpdateClockFn)(void);
+void Update_SetClock(UpdateClockFn clock);
+/* The end seam: called on the worker thread as the last step of every check Update_Start began. NULL: none. */
+typedef void (*UpdateFinishedFn)(void *context);
+void Update_SetFinished(UpdateFinishedFn finished, void *context);
 /* The platform HTTP seam: plain http:// only, no redirects, no TLS. */
 bool Update_HttpFetch(void *context, const char *url, unsigned timeout_ms, char *body, size_t capacity,
                       size_t *length);

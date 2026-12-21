@@ -9,6 +9,18 @@
 
 enum { VERSION_TEXT = 64 };
 
+/* Set before a check starts. Thread creation orders the write before the worker's read. */
+static UpdateClockFn update_clock;
+static UpdateFinishedFn update_finished;
+static void *update_finished_context;
+
+void Update_SetClock(UpdateClockFn clock) { update_clock = clock; }
+
+void Update_SetFinished(UpdateFinishedFn finished, void *context) {
+    update_finished = finished;
+    update_finished_context = context;
+}
+
 static bool validate_toggle(void *context, const char *value) {
     (void)context;
     return !strcmp(value, "0") || !strcmp(value, "1");
@@ -187,9 +199,10 @@ UpdateResult Update_Check(const char *local, const char *url, UpdateFetchFn fetc
         return UPDATE_INVALID;
     char body[UPDATE_BODY];
     size_t length = 0;
-    const Uint64 start = SDL_GetTicks();
+    const UpdateClockFn clock = update_clock ? update_clock : SDL_GetTicks;
+    const Uint64 start = clock();
     const bool got = fetch(fetch_context, url, UPDATE_TIMEOUT_MS, body, sizeof body, &length);
-    if (!got || SDL_GetTicks() - start >= UPDATE_TIMEOUT_MS)
+    if (!got || clock() - start >= UPDATE_TIMEOUT_MS)
         return UPDATE_UNREACHABLE;
     body[length < sizeof body ? length : sizeof body - 1] = 0;
     char package[VERSION_TEXT], version[VERSION_TEXT];
@@ -241,6 +254,8 @@ static int SDLCALL update_worker(void *data) {
         job->notice(job->notice_context, line);
     }
     free(job);
+    if (update_finished)
+        update_finished(update_finished_context);
     return 0;
 }
 

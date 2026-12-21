@@ -15,7 +15,21 @@ if [ "${1:-}" = --full ]; then
     full=1
     shift
 fi
-build=${CI_BUILD_DIR:-build/ci-x86_64}
+# Release ThinLTO runs only under --full, in its own build tree, so a switch between the two never recompiles either one.
+if [ "$full" = 1 ]; then
+    lto=ON
+    build=${CI_BUILD_DIR:-build/ci-x86_64-lto}
+else
+    lto=OFF
+    build=${CI_BUILD_DIR:-build/ci-x86_64}
+fi
+# One compiler cache for every worktree: CCACHE_DIR stays the caller's, paths are relative to this repository root.
+if command -v ccache >/dev/null 2>&1; then
+    CCACHE_BASEDIR=$(pwd -P)
+    CCACHE_NOHASHDIR=1
+    CCACHE_SLOPPINESS=${CCACHE_SLOPPINESS:+$CCACHE_SLOPPINESS,}time_macros,file_macro
+    export CCACHE_BASEDIR CCACHE_NOHASHDIR CCACHE_SLOPPINESS
+fi
 
 echo "ci: repository layout"
 sh tools/ci/format-check.sh --strict
@@ -74,14 +88,33 @@ if ! git describe --tags --long --abbrev=7 --match "v[0-9]*" HEAD >/dev/null 2>&
     sha=$(git rev-parse --short=7 HEAD)
     ver_arg="-DRAGE_PACKAGE_VERSION=${base}+${cnt}.g${sha}"
 fi
-# The preset builds the game with the pinned Clang 23 and links it with lld. CI adds Release ThinLTO here, local preset
-# builds stay without it so relinks are fast. Guest FPU trap units keep vectorization and LTO off (RAGE_GUEST_TRAP_FLAGS). clang, ld.lld and llvm-ar must be on PATH.
+# The preset builds the game with the pinned Clang 23 and links it with lld. --full adds Release ThinLTO to the shipped
+# programs only (test programs link native code), other runs stay without it so relinks are fast. Guest FPU trap units
+# keep vectorization and LTO off (RAGE_GUEST_TRAP_FLAGS). clang, ld.lld and llvm-ar must be on PATH.
+# From the environment: RAGE_DEPS_DIR (pinned dependency sources, read in place) and RAGE_DEPS_OFFLINE, RAGE_DECOMP_ROM
+# (a USA v1.1 ROM) and RAGE_INSTALL_ROM_DIR (baserom.<id>.z64 files) for the real ROM tests, which skip without them.
 . tools/ci/require-llvm.sh
-cmake --preset linux-x86_64-release -B "$build" -DRAGE_THIN_LTO=ON -DRAGE_REQUIRE_LLD=ON -DRAGE_INSTALL_TEST=ON -DRAGE_DEBUG_SWITCHES=OFF ${ver_arg} "$@"
+set -- -DRAGE_DECOMP_ROM="${RAGE_DECOMP_ROM:-}" -DRAGE_INSTALL_ROM_DIR="${RAGE_INSTALL_ROM_DIR:-}" "$@"
+if [ -n "${RAGE_DEPS_DIR:-}" ]; then
+    set -- -DRAGE_DEPS_DIR="$RAGE_DEPS_DIR" "$@"
+fi
+case ${RAGE_DEPS_OFFLINE:-} in
+    '') ;;
+    0|OFF|off|false|FALSE) set -- -DRAGE_DEPS_OFFLINE=OFF -DFETCHCONTENT_FULLY_DISCONNECTED=OFF "$@" ;;
+    *) set -- -DRAGE_DEPS_OFFLINE=ON -DFETCHCONTENT_FULLY_DISCONNECTED=ON "$@" ;;
+esac
+cmake --preset linux-x86_64-release -B "$build" -DRAGE_THIN_LTO=$lto -DRAGE_REQUIRE_LLD=ON -DRAGE_INSTALL_TEST=ON -DRAGE_DEBUG_SWITCHES=OFF ${ver_arg} "$@"
 cmake --build "$build" --parallel "$JOBS"
 ctest --test-dir "$build" -L '^(unit|install)$' --no-tests=error --output-on-failure -j "$JOBS"
-# Layer 2 slice tests (graphics, fps, audio, menus) leave the unit label. They run under --full, and when the
-# change touches render, audio, ABI or layout code: anything under code, shim, cmake, tests or the top CMake file.
+# The layers of cmake/test_layers.cmake: whole repository scanners and script self tests (audit), then real runtime
+# work (slice). Both ran in the fast gate before it got its 100 ms bar, so both still run on every pass.
+echo "ci: audit tests"
+ctest --test-dir "$build" -L '^audit$' --no-tests=error --output-on-failure -j "$JOBS"
+echo "ci: slice tests"
+ctest --test-dir "$build" -L '^slice$' -E '^runner_' --no-tests=ignore --output-on-failure -j "$JOBS"
+# The runner scenarios of the slice layer (graphics, fps, audio, menus) need RAGE_DECOMP_ROM. They run under --full,
+# and when the change touches render, audio, ABI or layout code: anything under code, shim, cmake, tests or the top
+# CMake file. A run that passed on the same runner program, ROM, frame floors and scenario list is not run again.
 slice=$full
 if [ "$slice" != 1 ]; then
     if [ "$abi_base" = FULL ]; then
@@ -91,10 +124,19 @@ if [ "$slice" != 1 ]; then
     fi
 fi
 if [ "$slice" = 1 ]; then
-    echo "ci: slice tests"
-    ctest --test-dir "$build" -L '^slice$' --no-tests=ignore --output-on-failure -j "$JOBS"
+    stamp="$build/runner-slice-passed.cksum"
+    key=$(cat "$build/ragewars_runner" "${RAGE_DECOMP_ROM:-/dev/null}" tests/e2e/runner/fps-floors.txt \
+        "$build/tests/e2e/runner/CTestTestfile.cmake" 2>/dev/null | cksum)
+    if [ -f "$build/ragewars_runner" ] && [ -f "$stamp" ] && [ "$(cat "$stamp")" = "$key" ]; then
+        echo "ci: runner slice up to date, the runner program, ROM and scenario list match the last pass"
+    else
+        echo "ci: runner slice"
+        rm -f -- "$stamp"
+        ctest --test-dir "$build" -L '^slice$' -R '^runner_' --no-tests=ignore --output-on-failure -j "$JOBS"
+        printf '%s\n' "$key" > "$stamp"
+    fi
 else
-    echo "ci: slice tests skipped, no render, audio, ABI or layout file changed"
+    echo "ci: runner slice skipped, no render, audio, ABI or layout file changed"
 fi
 # Layer 3 permutation sweeps run only under --full.
 if [ "$full" = 1 ]; then

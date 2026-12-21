@@ -1,17 +1,17 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Verify every CTest declared across CMake files carries a label run by tools/ci/check.sh, or one of the layer labels
-# slice and permutation, which the default gate does not run (tests/e2e/runner/CMakeLists.txt).
+# audit, slice and permutation (cmake/test_layers.cmake and tests/e2e/runner/CMakeLists.txt).
 set -eu
 
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 ROOT=$(CDPATH= cd -- "$HERE/.." && pwd -P)
 
-# 1. Gate labels in tools/ci/check.sh must be {unit, iface, install, image}.
+# 1. Gate labels in tools/ci/check.sh must be {unit, iface, install, image, e2e} and the layers audit and slice.
 gate_labels=$(awk '/^ctest[[:space:]]/ && /-L[[:space:]]+/ {
     for (i = 1; i < NF; i++) if ($i == "-L") print $(i + 1)
 }' "$ROOT/tools/ci/check.sh" | LC_ALL=C sort -u | tr '\n' ' ')
-[ "$gate_labels" = "e2e iface image install unit " ] || {
+[ "$gate_labels" = "audit e2e iface image install slice unit " ] || {
     echo "FAIL: unexpected gate labels in tools/ci/check.sh: '$gate_labels'" >&2
     exit 1
 }
@@ -70,7 +70,7 @@ for rel in $(git -C "$ROOT" ls-files '*CMakeLists.txt' '*.cmake'); do
             ok = 0
             nl = split(lstr, la, ";")
             for (j = 1; j <= nl; j++) {
-                if (la[j] == "unit" || la[j] == "iface" || la[j] == "install" || la[j] == "image" || la[j] == "slice" || la[j] == "permutation") ok = 1
+                if (la[j] == "unit" || la[j] == "iface" || la[j] == "install" || la[j] == "image" || la[j] == "slice" || la[j] == "audit" || la[j] == "permutation") ok = 1
             }
             if (!ok) continue
             nt = split(targets, ta, /[[:space:]]+/)

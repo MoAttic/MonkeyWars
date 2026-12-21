@@ -2,7 +2,9 @@
 #include "sim_arena.h"
 #include "../test_check.h"
 #include <inttypes.h>
+#include <stdbool.h>
 #include <stdio.h>
+#include <string.h>
 
 enum { PLAYERS = 32, TICKS = 3600, TRACE_SEED = 7, ARENA_SEED = 11, BUDGET = 32 };
 
@@ -54,7 +56,10 @@ static uint64_t Jitter(uint64_t *seed) {
     return *seed;
 }
 
-int main(void) {
+/* The unit run checks the reference trace and one paced run: 60000/1001 Hz at 144 fps, jittered with stalls. --sweep
+ * paces every rate, frame rate and mode (slice). */
+int main(int argc, char **argv) {
+    const bool sweep = argc > 1 && !strcmp(argv[1], "--sweep");
     Match match = {.players = PLAYERS, .trace_seed = TRACE_SEED};
     static uint64_t reference[TICKS + BUDGET + 1]; /* [n] is the state hash after n ticks */
     Com_Sim sim;
@@ -80,6 +85,8 @@ int main(void) {
     for (size_t r = 0; r < sizeof rates / sizeof *rates; ++r) {
         for (size_t f = 0; f < sizeof fps / sizeof *fps; ++f) {
             for (int mode = 0; mode < 3; ++mode) { /* even, jittered, jittered with 400 ms stalls */
+                if (!sweep && !(r == 1 && fps[f] == 144 && mode == 2))
+                    continue;
                 Test_Check(MatchOpen(&sim, &match, rates[r].num, rates[r].den, &initial_hash), "open a paced run");
                 match.bad = 0;
                 uint64_t seed =((uint64_t)fps[f] << 8) | (uint64_t)mode;

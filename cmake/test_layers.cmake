@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The test layers after every add_test. A unit or install test finishes within 100 ms, so the fast gate
+# (ctest -L '^(unit|install)$') stays quick on every build. Tests that need longer leave it here for a layer:
+#   slice: real runtime work, such as SDL or GPU frames, crashes, whole installs and long simulated sweeps
+#   audit: scanners of the whole repository and the self tests of the build and CI scripts
+# tools/ci/ci.sh runs both layers. A test keeps its other labels (crash, for one).
+include_guard(GLOBAL)
+
+# Every directory this configure processed, so a table row of a directory left out of this build is skipped.
+function(rage_test_layer_dirs out dir)
+    set(all "${dir}")
+    get_property(subdirs DIRECTORY "${dir}" PROPERTY SUBDIRECTORIES)
+    foreach(sub IN LISTS subdirs)
+        rage_test_layer_dirs(found "${sub}")
+        list(APPEND all ${found})
+    endforeach()
+    set(${out} "${all}" PARENT_SCOPE)
+endfunction()
+rage_test_layer_dirs(rage_test_layer_known "${CMAKE_SOURCE_DIR}")
+
+# rage_test_layer(<layer> <source dir> <test>...): the tests of that directory trade unit and install for the layer.
+function(rage_test_layer layer dir)
+    cmake_path(ABSOLUTE_PATH dir BASE_DIRECTORY "${CMAKE_SOURCE_DIR}" NORMALIZE)
+    string(REGEX REPLACE "/$" "" dir "${dir}")
+    if(NOT dir IN_LIST rage_test_layer_known)
+        return()
+    endif()
+    get_property(present DIRECTORY "${dir}" PROPERTY TESTS)
+    foreach(name IN LISTS ARGN)
+        if(NOT name IN_LIST present)
+            continue()
+        endif()
+        get_property(labels TEST "${name}" DIRECTORY "${dir}" PROPERTY LABELS)
+        list(REMOVE_ITEM labels unit install slice audit)
+        list(PREPEND labels ${layer})
+        set_property(TEST "${name}" DIRECTORY "${dir}" PROPERTY LABELS "${labels}")
+    endforeach()
+endfunction()
+
+rage_test_layer(slice .
+    sys_pipeline_prewarm sys_audio_exit settings_persistence install_x11_dialogs)
+rage_test_layer(slice tests/common crash_report)
+rage_test_layer(slice tests/install install_game install_game2 install_module)
+rage_test_layer(slice "${N64C_SHIM_DIR}/tests" n64c_frame_capture n64c_audio_stall n64c_cpak_share)
+
+rage_test_layer(audit .
+    event_tables mixed_storage_reads turret_track_target shim_source port_clean actor_state_code_words
+    packed_word_readers be_word_halves frame_heap_width widget_idle_panel_width debug_flavour bundle_check
+    shimmy_no_x11 install_package_version
+    decomp_prepare decomp_native_link decomp_trace decomp_jobs decomp_unit_step decomp_selection decomp_cache
+    ci_release_workflow ci_android_signing ci_format_check ci_commit_msg ci_native_module_lint)
+rage_test_layer(audit tests/audit64
+    audit64_class1_guest_globals audit64_class3_unpinned_set audit64_class6_float_abi)
+rage_test_layer(audit "${N64C_SHIM_DIR}/tests"
+    n64c_all_rdram_layouts n64c_host_text_words n64c_pose_prototypes n64c_boot_image_elf64)

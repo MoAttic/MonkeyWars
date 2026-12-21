@@ -40,7 +40,7 @@ nice cmake --build "$b" --parallel "$JOBS" --target ragewars
 readelf -h "$b/ragewars" | grep -q "Class:[[:space:]]*ELF64" || { echo "linux-x86_64: ragewars is not ELF64" >&2; exit 1; }
 audit_release_link "$b" ragewars linux
 nice cmake --build "$b" --parallel "$JOBS"
-ctest --test-dir "$b" -L '^(unit|install)$' --no-tests=error --output-on-failure -j "$JOBS"
+ctest --test-dir "$b" -L '^(unit|install|audit|slice)$' --no-tests=error --output-on-failure -j "$JOBS"
 package_dir="$b/packages"
 if [ -n "$offline_deps" ]; then
     package_dir="$CI_OUT/cpack"

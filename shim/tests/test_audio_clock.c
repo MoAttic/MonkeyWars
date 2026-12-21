@@ -9,6 +9,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 static int fails;
 #define CHECK(c) do { if (!(c)) { fprintf(stderr, "FAIL %s:%d %s\n", __FILE__, __LINE__, #c); fails++; } } while (0)
@@ -202,9 +203,15 @@ static void test_stall_and_burst_counters(void)
     CHECK(ring.overflows == 1 && ring.underruns == 1);
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
     test_derived_budget();
+    test_stall_and_burst_counters();
+    if (argc < 2 || strcmp(argv[1], "--sweep") != 0) {
+        /* The unit run stops here. --sweep simulates the drift runs below (slice, n64c_audio_clock_sweep). */
+        printf("audio_clock: %s\n", fails ? "FAIL" : "ok");
+        return fails ? 1 : 0;
+    }
     /* Full simulated hour at both 48 kHz S16 and 22.05 kHz F32, plus 10-minute sweeps across +-100/200 ppm. */
     simulate_drift(48000, S_PCM_S16, +200.0, 3600);
     simulate_drift(22050, S_PCM_F32, -200.0, 3600);
@@ -214,7 +221,6 @@ int main(void)
     simulate_drift(48000, S_PCM_F32, -200.0, 600);
     simulate_drift(22050, S_PCM_F32, 0.0, 600);
     simulate_drift(22050, S_PCM_F32, +200.0, 600);
-    test_stall_and_burst_counters();
     printf("audio_clock: %s\n", fails ? "FAIL" : "ok");
     return fails ? 1 : 0;
 }

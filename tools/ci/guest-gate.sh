@@ -29,7 +29,7 @@ if [ "$only" = 0 ]; then
     for arch in x86_64 i386; do
         proof_build "$arch" "$JOBS"
         case $arch in x86_64) dir=$B64 ;; i386) dir=$B32 ;; esac
-        ctest --test-dir "$dir" -L unit --parallel "$JOBS" --output-on-failure
+        ctest --test-dir "$dir" -L '^(unit|audit|slice)$' --parallel "$JOBS" --output-on-failure
     done
 fi
 

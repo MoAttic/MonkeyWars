@@ -166,10 +166,16 @@ static uint64_t RunLive(uint32_t fps, int mode, uint64_t *hashes) {
     return final;
 }
 
-static void TestLiveRunsReplay(void) {
+/* The unit run replays one live run: 144 fps, jittered with stalls. --sweep replays every rate and mode (slice). */
+static void TestLiveRunsReplay(bool sweep) {
     static const uint32_t fps[] = {24, 30, 60, 144, 240, 1000};
     static uint64_t hashes[TICKS + SLACK];
     uint64_t first = 0, differ = 0, runs = 0;
+    if (!sweep) {
+        (void)RunLive(144, 2, hashes);
+        printf("inputlatch: one live run replayed exactly (--sweep replays every rate and mode)\n");
+        return;
+    }
     for (size_t f = 0; f < sizeof fps / sizeof *fps; ++f)
         for (int mode = 0; mode < 3; ++mode) {
             const uint64_t final = RunLive(fps[f], mode, hashes);
@@ -220,8 +226,8 @@ static void TestEdges(void) {
     Com_InputLatchClose(&latch);
 }
 
-int main(void) {
+int main(int argc, char **argv) {
     TestEdges();
-    TestLiveRunsReplay();
+    TestLiveRunsReplay(argc > 1 && !strcmp(argv[1], "--sweep"));
     return 0;
 }

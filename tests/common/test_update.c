@@ -19,10 +19,15 @@
 
 #define LOCAL "monkeywars 1.0.0-beta.1 abc1234"
 
+/* The fake clock of Update_SetClock: only a fetch moves it, by its delay_ms. */
+static Uint64 fake_now;
+static Uint64 fake_clock(void) { return fake_now; }
+
 typedef struct {
     const char *body; /* what the fake server serves */
     bool reachable;
-    unsigned delay_ms;
+    unsigned delay_ms;      /* how far the fake clock moves during the fetch */
+    SDL_Semaphore *gate;    /* when set, the fetch waits here until the test opens it */
     int calls;
     unsigned timeout_seen;
     char url_seen[COM_VALUE];
@@ -35,8 +40,9 @@ static bool fake_fetch(void *context, const char *url, unsigned timeout_ms, char
     ++fake->calls;
     fake->timeout_seen = timeout_ms;
     snprintf(fake->url_seen, sizeof fake->url_seen, "%s", url);
-    if (fake->delay_ms)
-        SDL_Delay(fake->delay_ms);
+    if (fake->gate)
+        SDL_WaitSemaphore(fake->gate);
+    fake_now += fake->delay_ms;
     bool ok = fake->reachable;
     if (ok) {
         snprintf(body, capacity, "%s", fake->body);
@@ -102,9 +108,15 @@ static void checks(void) {
     Test_Check(Update_Check("garbage", "http://h/VERSION", fake_fetch, &fake, newer, sizeof newer) == UPDATE_INVALID,
                "a local version that does not parse");
     fake.body = "monkeywars 2.0.0 x y\n";
-    fake.delay_ms = UPDATE_TIMEOUT_MS + 50;
+    Update_SetClock(fake_clock);
+    fake.delay_ms = UPDATE_TIMEOUT_MS - 1;
+    Test_Check(Update_Check(LOCAL, "http://h/VERSION", fake_fetch, &fake, newer, sizeof newer) == UPDATE_NEWER,
+               "an answer just inside the 2 s cap counts");
+    fake.delay_ms = UPDATE_TIMEOUT_MS;
     Test_Check(Update_Check(LOCAL, "http://h/VERSION", fake_fetch, &fake, newer, sizeof newer) == UPDATE_UNREACHABLE,
-               "an answer that comes after the 2 s cap is dropped");
+               "an answer that comes at the 2 s cap is dropped");
+    fake.delay_ms = 0;
+    Update_SetClock(NULL);
     char line[UPDATE_NOTICE];
     Update_FormatNotice(line, sizeof line, "1.0.1-beta.2", "http://updates.example.org:8080/monkeywars/VERSION");
     Test_Check(!strcmp(line, "NEWER RELEASE 1.0.1-BETA.2 AT UPDATES.EXAMPLE.ORG:8080"), "the menu line is capitals only");
@@ -126,16 +138,17 @@ static void cvars(void) {
 
 static int notices;
 static char notice_line[UPDATE_NOTICE];
-static SDL_Semaphore *noticed;
+static SDL_Semaphore *finished;
 static void on_notice(void *context, const char *line) {
     (void)context;
     ++notices;
     snprintf(notice_line, sizeof notice_line, "%s", line);
-    SDL_SignalSemaphore(noticed);
 }
+static void on_finished(void *context) { SDL_SignalSemaphore(context); }
 
-/* Runs one start with the cvars as given and waits for the fake fetch, then for a notice for a short while. */
-static bool started(const char *enabled, const char *url, Fake *fake, Sint32 wait_for_notice_ms) {
+/* Runs one start with the cvars as given. A gated fetch opens only once Update_Start returned. Then it waits for the
+ * worker's end, which comes after any notice. */
+static bool started(const char *enabled, const char *url, Fake *fake) {
     Com_Cvars vars = {0};
     Test_Check(Update_Register(&vars), "register for a start");
     if (enabled)
@@ -147,31 +160,38 @@ static bool started(const char *enabled, const char *url, Fake *fake, Sint32 wai
     const Uint64 begin = SDL_GetTicks();
     const bool ran = Update_Start(&vars, LOCAL, fake_fetch, fake, on_notice, NULL);
     Test_Check(SDL_GetTicks() - begin < 200, "start returns at once, whatever the fetch does");
+    if (fake->gate)
+        SDL_SignalSemaphore(fake->gate);
     if (ran) {
         Test_Check(SDL_WaitSemaphoreTimeout(fake->fetched, 5000), "the worker ran the fetch");
-        (void)SDL_WaitSemaphoreTimeout(noticed, wait_for_notice_ms);
+        Test_Check(SDL_WaitSemaphoreTimeout(finished, 5000), "the worker ended");
+    } else if (fake->gate) {
+        SDL_WaitSemaphore(fake->gate); /* nothing ran: close the gate again */
     }
     return ran;
 }
 
 static void start(void) {
     Fake fake = {.reachable = true, .body = "monkeywars 1.0.0 d e\n", .fetched = SDL_CreateSemaphore(0)};
-    noticed = SDL_CreateSemaphore(0);
-    Test_Check(fake.fetched && noticed, "semaphores");
-    Test_Check(!started(NULL, "http://h/VERSION", &fake, 50) && fake.calls == 0 && !notices,
+    finished = SDL_CreateSemaphore(0);
+    Test_Check(fake.fetched && finished, "semaphores");
+    Update_SetFinished(on_finished, finished);
+    Test_Check(!started(NULL, "http://h/VERSION", &fake) && fake.calls == 0 && !notices,
                "default: off, nothing fetched, nothing shown");
-    Test_Check(!started("0", "http://h/VERSION", &fake, 50) && fake.calls == 0, "explicitly off: nothing fetched");
-    Test_Check(!started("1", NULL, &fake, 50) && fake.calls == 0, "on without a url: nothing fetched");
-    fake.delay_ms = 300; /* a slow server never holds the caller */
-    Test_Check(started("1", "http://h/VERSION", &fake, 3000) && fake.calls == 1 && notices == 1 &&
+    Test_Check(!started("0", "http://h/VERSION", &fake) && fake.calls == 0, "explicitly off: nothing fetched");
+    Test_Check(!started("1", NULL, &fake) && fake.calls == 0, "on without a url: nothing fetched");
+    fake.gate = SDL_CreateSemaphore(0); /* a server that has not answered never holds the caller */
+    Test_Check(fake.gate != NULL, "gate");
+    Test_Check(started("1", "http://h/VERSION", &fake) && fake.calls == 1 && notices == 1 &&
                !strcmp(notice_line, "NEWER RELEASE 1.0.0 AT H"), "on with a newer version: the menu line is sent once");
-    fake.delay_ms = 0;
+    SDL_DestroySemaphore(fake.gate);
+    fake.gate = NULL;
     fake.body = "monkeywars 1.0.0-beta.1 x y\n";
-    Test_Check(started("1", "http://h/VERSION", &fake, 300) && fake.calls == 2 && !notices, "same: no line");
+    Test_Check(started("1", "http://h/VERSION", &fake) && fake.calls == 2 && !notices, "same: no line");
     fake.body = "monkeywars 0.1.0 x y\n";
-    Test_Check(started("1", "http://h/VERSION", &fake, 300) && fake.calls == 3 && !notices, "older: no line");
+    Test_Check(started("1", "http://h/VERSION", &fake) && fake.calls == 3 && !notices, "older: no line");
     fake.reachable = false;
-    Test_Check(started("1", "http://h/VERSION", &fake, 300) && fake.calls == 4 && !notices, "unreachable: no line");
+    Test_Check(started("1", "http://h/VERSION", &fake) && fake.calls == 4 && !notices, "unreachable: no line");
     {
         const char *prev = getenv("RECOMPLAUNCHER");
         char saved[64] = "";
@@ -184,14 +204,14 @@ static void start(void) {
 #else
         setenv("RECOMPLAUNCHER", "1", 1);
 #endif
-        Test_Check(!started("1", "http://h/VERSION", &fake, 50) && fake.calls == 4 && !notices,
+        Test_Check(!started("1", "http://h/VERSION", &fake) && fake.calls == 4 && !notices,
                    "RECOMPLAUNCHER=1 suppresses update checks completely");
 #ifdef _WIN32
         _putenv_s("RECOMPLAUNCHER", "0");
 #else
         setenv("RECOMPLAUNCHER", "0", 1);
 #endif
-        Test_Check(started("1", "http://h/VERSION", &fake, 3000) && fake.calls == 5 && notices == 1,
+        Test_Check(started("1", "http://h/VERSION", &fake) && fake.calls == 5 && notices == 1,
                    "RECOMPLAUNCHER=0 allows opt-in update checks");
 #ifdef _WIN32
         _putenv_s("RECOMPLAUNCHER", prev ? saved : "");
@@ -202,8 +222,9 @@ static void start(void) {
             unsetenv("RECOMPLAUNCHER");
 #endif
     }
+    Update_SetFinished(NULL, NULL);
     SDL_DestroySemaphore(fake.fetched);
-    SDL_DestroySemaphore(noticed);
+    SDL_DestroySemaphore(finished);
 }
 
 #ifndef _WIN32
@@ -282,7 +303,7 @@ static void http(void) {
     Test_Check(!fetch_from("HTTP/1.1 302 Found\r\nLocation: http://elsewhere/\r\n\r\n", UPDATE_TIMEOUT_MS, body, sizeof body,
                            &took, NULL), "a redirect is not followed");
     Test_Check(!fetch_from("garbage", UPDATE_TIMEOUT_MS, body, sizeof body, &took, NULL), "a non HTTP answer");
-    Test_Check(!fetch_from(NULL, 300, body, sizeof body, &took, NULL) && took >= 250 && took < 1500,
+    Test_Check(!fetch_from(NULL, 40, body, sizeof body, &took, NULL) && took >= 30 && took < 1500,
                "a server that never answers is cut at the timeout");
     unsigned short port = 0;
     const int closed = listen_local(&port);

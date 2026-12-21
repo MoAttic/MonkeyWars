@@ -26,6 +26,7 @@ if(TARGET main)
     target_sources(main PRIVATE code/sys/android/android_game.c)
 else()
     add_library(main SHARED)
+    rage_release_lto(main)
 endif()
 target_sources(main PRIVATE
     code/sys/android/android_main.c code/sys/android/rom_pick.c
@@ -56,6 +57,7 @@ add_library(mwinstaller SHARED
     code/sys/android/android_installer_jni.c)
 target_include_directories(mwinstaller PRIVATE code code/sys)
 target_link_libraries(mwinstaller PRIVATE rage_options rage_install log)
+rage_release_lto(mwinstaller)
 # monkeywars_glow_icon.png beside the library: apk.cmake gives it to Shimmy as the header logo and game icon.
 add_dependencies(mwinstaller rage_glow_icon)
 rw_warnings(mwinstaller)

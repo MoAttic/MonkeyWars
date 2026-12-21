@@ -14,6 +14,8 @@ b=${CI_BUILD_DIR:-build/ci}
 cmake --preset linux-clang-debug -B "$b/unit" "-DRAGE_DEPS_DIR=$RAGE_DEPS_DIR" >/dev/null
 nice cmake --build "$b/unit" -j"$JOBS"
 ctest --test-dir "$b/unit" -L unit --parallel "$JOBS" --output-on-failure
+ctest --test-dir "$b/unit" -L audit --parallel "$JOBS" --output-on-failure
+ctest --test-dir "$b/unit" -L slice --parallel "$JOBS" --output-on-failure
 cmake --preset linux-clang-release -B "$b/rel" "-DRAGE_DEPS_DIR=$RAGE_DEPS_DIR" >/dev/null
 nice cmake --build "$b/rel" -j"$JOBS"
 ctest --test-dir "$b/rel" -L iface --parallel "$JOBS" --output-on-failure
@@ -21,6 +23,8 @@ cmake --preset linux-i386-release -B "$b/game" -DRAGE_INSTALL_TEST=ON "-DRAGE_DE
 nice cmake --build "$b/game" -j"$JOBS"
 # The shim and Fast3D unit tests exist only in the game preset.
 ctest --test-dir "$b/game" -L unit --parallel "$JOBS" --output-on-failure
+ctest --test-dir "$b/game" -L audit --parallel "$JOBS" --output-on-failure
+ctest --test-dir "$b/game" -L slice --parallel "$JOBS" --output-on-failure
 ctest --test-dir "$b/game" -L e2e --parallel "$JOBS" --output-on-failure
 ctest --test-dir "$b/game" -L install --parallel "$JOBS" --output-on-failure
 ctest --test-dir "$b/game" -L image --parallel "$JOBS" --output-on-failure

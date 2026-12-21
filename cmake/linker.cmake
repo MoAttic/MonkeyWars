@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Linker choice for ELF, mingw and Android hosts. RAGE_LINKER names the linker the compiler driver passes as
 # -fuse-ld=NAME (lld, mold, gold, bfd). Empty keeps the toolchain default. RAGE_THIN_LTO adds Clang ThinLTO to Release
-# builds and needs lld. Neither touches Debug builds, so incremental debug links keep the default linker and no LTO pass.
+# builds and needs lld. On ELF only the shipped programs link through it (rage_release_lto), tests link the native half
+# of the fat objects. Neither touches Debug builds, so incremental debug links keep the default linker and no LTO pass.
 # A box without ld.lld falls back to the default linker and no LTO. RAGE_REQUIRE_LLD=ON (CI) makes a missing ld.lld an error.
 # Included after project(): the compiler identity is known and the flags reach every target made later.
 # Sets RAGE_LINKER_LLD when the link goes through lld (the game image base flag differs between GNU ld and lld) and
@@ -16,6 +17,7 @@ set(RAGE_THINLTO_JOBS "" CACHE STRING "Optional --thinlto-jobs limit passed to l
 set(RAGE_LINKER_LLD FALSE)
 set(RAGE_IMAGE_BASE_LINK_FLAG -Wl,-Ttext-segment=0x08048000) # GNU ld, the default linker
 set(RAGE_GUEST_TRAP_FLAGS)
+set(RAGE_RELEASE_LTO_LINK_OPTIONS)
 # The guest runs with invalid-operation traps on (osSetFpcCsr). Clang vectorizes loops and adjacent scalar ops with
 # divides over lanes the scalar code never reaches (0/0 there), which traps. These units keep vectorization off and stay
 # out of ThinLTO, whose link time backend would otherwise vectorize them again.
@@ -50,17 +52,24 @@ if(NOT MSVC AND NOT APPLE)
     if(rage_thin_lto)
         if(CMAKE_C_COMPILER_ID STREQUAL "Clang" AND CMAKE_BUILD_TYPE STREQUAL "Release")
             set(rage_linker lld)
-            add_compile_options(-flto=thin)
-            add_link_options(-flto=thin)
-            if(NOT WIN32 AND NOT MINGW)
+            if(WIN32 OR MINGW)
+                # COFF has no fat LTO objects: every target links through ThinLTO.
+                add_compile_options(-flto=thin)
+                add_link_options(-flto=thin)
+            else()
+                # ELF objects carry ThinLTO bitcode and native code (-ffat-lto-objects). Only the shipped programs
+                # (rage_release_lto) link the bitcode. Test programs and test game variants link the native code, so
+                # each of the hundreds of test links skips the ThinLTO backend.
+                add_compile_options(-flto=thin -ffat-lto-objects)
+                set(RAGE_RELEASE_LTO_LINK_OPTIONS -flto=thin -ffat-lto-objects)
                 if(RAGE_THINLTO_CACHE_DIR)
                     file(MAKE_DIRECTORY "${RAGE_THINLTO_CACHE_DIR}")
-                    add_link_options(
+                    list(APPEND RAGE_RELEASE_LTO_LINK_OPTIONS
                         "-Wl,--thinlto-cache-dir=${RAGE_THINLTO_CACHE_DIR}"
                         "-Wl,--thinlto-cache-policy=cache_size_bytes=2g")
                 endif()
                 if(RAGE_THINLTO_JOBS)
-                    add_link_options("-Wl,--thinlto-jobs=${RAGE_THINLTO_JOBS}")
+                    list(APPEND RAGE_RELEASE_LTO_LINK_OPTIONS "-Wl,--thinlto-jobs=${RAGE_THINLTO_JOBS}")
                 endif()
             endif()
             if(NOT ANDROID AND NOT RAGE_ANDROID)
@@ -85,3 +94,10 @@ if(NOT MSVC AND NOT APPLE)
         endforeach()
     endif()
 endif()
+# The ThinLTO link of a shipped program (the game and the setup program). It adds nothing without RAGE_THIN_LTO, and
+# nothing on COFF, where every target already links through ThinLTO.
+function(rage_release_lto target)
+    if(RAGE_RELEASE_LTO_LINK_OPTIONS)
+        target_link_options(${target} PRIVATE ${RAGE_RELEASE_LTO_LINK_OPTIONS})
+    endif()
+endfunction()

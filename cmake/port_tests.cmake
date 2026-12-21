@@ -112,31 +112,36 @@ endif()
 if(BUILD_TESTING AND TARGET n64compat AND TARGET rw_native_settings AND TARGET shimmy
    AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT TARGET test_settings_persistence)
     set(persist_dir "${PROJECT_SOURCE_DIR}/tests/settings_persistence")
-    # The host and the pages each scenario runs on; the scenario unit names the target.
-    foreach(scenario settings_persistence settings_relaunch)
-        add_executable(test_${scenario} "${persist_dir}/test_${scenario}.c" "${persist_dir}/persist_host.c"
-            "${persist_dir}/persist_pages.c" packaging/native/inst_paths.c code/ui/native_options_video_adv.c
-            code/ui/native_options_sound.c code/ui/binding_menu.c code/client/in_bindings.c
-            code/sys/n64/resolution_settings.c code/sys/n64/framerate_settings.c code/sys/n64/update_check.c
-            code/sys/n64/update_http.c code/sys/n64/quick_match.c code/sys/n64/debug_boot_off.c
-            code/sys/n64/runner/runner_off.c)
-        target_include_directories(test_${scenario} PRIVATE "${PROJECT_SOURCE_DIR}" code code/ui code/sys/n64
+    # The host and the pages both scenarios run on, compiled once. The scenario unit names the target.
+    add_library(test_settings_host OBJECT "${persist_dir}/persist_host.c"
+        "${persist_dir}/persist_pages.c" packaging/native/inst_paths.c code/ui/native_options_video_adv.c
+        code/ui/native_options_sound.c code/ui/binding_menu.c code/client/in_bindings.c
+        code/sys/n64/resolution_settings.c code/sys/n64/framerate_settings.c code/sys/n64/update_check.c
+        code/sys/n64/update_http.c code/sys/n64/quick_match.c code/sys/n64/debug_boot_off.c
+        code/sys/n64/runner/runner_off.c)
+    foreach(target test_settings_host test_settings_persistence test_settings_relaunch)
+        if(NOT TARGET ${target})
+            string(REGEX REPLACE "^test_" "" scenario "${target}")
+            add_executable(${target} "${persist_dir}/test_${scenario}.c")
+            target_link_libraries(${target} PRIVATE test_settings_host)
+            add_test(NAME ${scenario} COMMAND ${target} "${CMAKE_CURRENT_BINARY_DIR}/${scenario}-unit")
+            set_tests_properties(${scenario} PROPERTIES TIMEOUT 120 LABELS unit)
+            # A slow disk on demand: the writer thread's fsync waits while the test says so.
+            target_link_options(${target} PRIVATE "LINKER:--wrap=fsync")
+        endif()
+        target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}" code code/ui code/sys/n64
             "${N64C_SHIM_DIR}" "${N64C_SHIM_DIR}/boot" $<TARGET_PROPERTY:shimmy,INTERFACE_INCLUDE_DIRECTORIES>)
-        target_compile_definitions(test_${scenario} PRIVATE N64C_INPUT_SDL3)
-        target_link_libraries(test_${scenario} PRIVATE rw_native_settings n64compat rw_cpu_budget SDL3::SDL3-static
+        target_compile_definitions(${target} PRIVATE N64C_INPUT_SDL3)
+        target_link_libraries(${target} PRIVATE rw_native_settings n64compat rw_cpu_budget SDL3::SDL3-static
             Threads::Threads)
         if(TARGET rw_n64_platform)
-            target_link_libraries(test_${scenario} PRIVATE rw_n64_platform)
+            target_link_libraries(${target} PRIVATE rw_n64_platform)
         else()
-            target_link_libraries(test_${scenario} PRIVATE rw_platform)
+            target_link_libraries(${target} PRIVATE rw_platform)
         endif()
-        # A slow disk on demand: the writer thread's fsync waits while the test says so.
-        target_link_options(test_${scenario} PRIVATE "LINKER:--wrap=fsync")
         # game_entry.c copies device names into the shim's shorter fields on purpose (it is built without -Werror).
-        target_compile_options(test_${scenario} PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter
+        target_compile_options(${target} PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter
             -Wno-format-truncation)
-        add_test(NAME ${scenario} COMMAND test_${scenario} "${CMAKE_CURRENT_BINARY_DIR}/${scenario}-unit")
-        set_tests_properties(${scenario} PROPERTIES TIMEOUT 120 LABELS unit)
     endforeach()
     # The Windows launcher on this host: the program starts itself again as a second process (test_settings_relaunch.c).
     target_link_options(test_settings_relaunch PRIVATE "LINKER:--wrap=n64c_host_process_start")

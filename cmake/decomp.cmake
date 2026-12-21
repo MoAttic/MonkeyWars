@@ -672,6 +672,10 @@ function(rage_game target install)
     endif()
     target_sources(${target} PRIVATE "${decomp_port}/game_entry.c" "${decomp_port}/match_bridge.c"
         "${decomp_port}/console_input.c" "${PROJECT_SOURCE_DIR}/code/ui/n64c_console.c")
+    # Only the shipped game links through ThinLTO. The install test and runner variants link native code.
+    if(NOT "RUNNER" IN_LIST ARGN AND NOT install STREQUAL "rage_install_test")
+        rage_release_lto(${target})
+    endif()
     # The frame loop's test rig and the function replay of the debug flavour (n64c_debug.h), or their empty stand-ins. The
     # runner variant's rig is the scenario runner itself (code/sys/n64/runner/runner.h), with no function replay.
     if("RUNNER" IN_LIST ARGN)
@@ -954,6 +958,7 @@ if(CMAKE_SYSTEM_NAME MATCHES "^(Linux|Windows)$")
         VERBATIM)
     add_executable(MonkeyWarsInstaller "${PROJECT_SOURCE_DIR}/packaging/native/inst_setup.c" "${setup_payload}")
     target_link_libraries(MonkeyWarsInstaller PRIVATE rage_install)
+    rage_release_lto(MonkeyWarsInstaller)
     if(setup_software_files)
         target_compile_definitions(MonkeyWarsInstaller PRIVATE RAGE_SETUP_SOFTWARE_GL=1)
     endif()

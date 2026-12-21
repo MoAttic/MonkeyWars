@@ -163,9 +163,9 @@ static void first_graphics(const OSTask *task)
     if (Dbg_TraceEvent) Dbg_TraceEvent("first graphics submission");
     n64c_frame_rig_first_gfx(data_ptr,data_size);
 }
-static void graphics_on_host(void *arg)
+static void graphics(OSTask *task,void *user)
 {
-    OSTask *task = arg;
+    (void)user;
     frame.submitted++;
     if (!frame.gfx_submitted++) first_graphics(task);
     u32 dl_word = 0, data_size = 0;
@@ -210,12 +210,6 @@ static void wait_service(void)
     (void)S_AudioService();
 #endif
     (void)n64c_frame_held();
-}
-static void graphics(OSTask *task,void *user)
-{
-    (void)user;
-    /* Keep all GL rendering and presentation on the host thread to avoid per-tick MakeCurrent ping-pong. */
-    n64c_sched_run_on_host(graphics_on_host,task);
 }
 static void unsupported_task(OSTask *task,void *user)
 {

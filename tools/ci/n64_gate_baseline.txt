@@ -1354,7 +1354,7 @@
 9 shim/boot/codewords.c
 1 shim/boot/fixtures/names-boot-idle.jsonl
 1 shim/boot/fixtures/shim-bindings.txt
-163 shim/boot/frame.c
+162 shim/boot/frame.c
 56 shim/boot/frame.h
 37 shim/boot/frame_rig.c
 29 shim/boot/frame_rig.h
@@ -1401,14 +1401,14 @@
 165 shim/core/n64c_memory.c
 56 shim/core/n64c_memory.h
 12 shim/core/n64c_trace_hash.h
-36 shim/core/n64compat_glue.c
+34 shim/core/n64compat_glue.c
 66 shim/core/pack_cart.c
 9 shim/core/pack_cart.h
 1 shim/core/pack_rnc.h
 4 shim/core/sys_display.c
 3 shim/core/sys_fpcr.c
 3 shim/core/sys_fpcr.h
-71 shim/core/sys_os.c
+72 shim/core/sys_os.c
 57 shim/n64c_os.h
 72 shim/os/n64c_host.h
 4 shim/os/os_crash_hang.c
@@ -1442,7 +1442,7 @@
 26 shim/tests/test_fpu.c
 6 shim/tests/test_fpu_native.c
 61 shim/tests/test_fpu_soft_traps.c
-200 shim/tests/test_frame.c
+199 shim/tests/test_frame.c
 3 shim/tests/test_game_guest_records.c
 72 shim/tests/test_gu.c
 2 shim/tests/test_guest_imports.c
@@ -1461,7 +1461,7 @@
 13 shim/tests/test_physics_sacred.c
 5 shim/tests/test_pi_anim_event.c
 9 shim/tests/test_pi_cinema_track.c
-25 shim/tests/test_pi_cont.c
+27 shim/tests/test_pi_cont.c
 6 shim/tests/test_pi_event_slots.c
 50 shim/tests/test_pi_packed.c
 20 shim/tests/test_pi_relocate.c

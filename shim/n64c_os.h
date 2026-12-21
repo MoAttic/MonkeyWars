@@ -131,7 +131,6 @@ void osCreateThread(OSThread *t, OSId id, void (*entry)(void *), void *arg, void
  * Sys_OsStartGame. A receive on an empty queue runs the native tasks and moves the clock to the next event. */
 void Sys_OsSetTick(OSMesgQueue *queue, void (*tick)(void));
 void Sys_OsStartGame(void);
-void Sys_OsSetDrain(void (*fn)(void)); /* runs between two rounds, on the host's own stack */
 void Sys_OsSetWaitHook(void (*fn)(void)); /* runs on the host's stack at each retrace that passes inside a blocking wait */
 s32 n64c_sched_recv(OSMesgQueue *mq, OSMesg *host_msg, u32 *guest_msg); /* a receive that never waits */
 /* A thread that only waits on mq, handles each message with step and loops, as a task with no host thread and no stack.
@@ -385,7 +384,7 @@ int n64c_thread_count(void);
 __attribute__((noreturn)) void n64c_sched_halt(void);
 int n64c_sched_halted(void);
 int n64c_sched_on_guest(void);
-/* Execute fn(arg) now: the game and the host driver are one stack. */
+/* Execute fn(arg) now: the handler runs on the host stack before the game resumes. */
 void n64c_sched_run_on_host(void (*fn)(void *), void *arg);
 /* A TLB miss of the game (the libultra fault path): its context records cause and badvaddr, OS_EVENT_FAULT is posted,
  * and the pager's tasks run until osStartThread resumes it. Returns 0 (nothing changed) outside the game or when no queue

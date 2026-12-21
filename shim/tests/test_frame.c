@@ -398,7 +398,6 @@ int n64c_sched_halted(void) { return halted; }
 int n64c_sched_on_guest(void) { return 0; }
 void n64c_sched_halt(void) { abort(); }
 void Sys_OsSetWaitHook(void (*fn)(void)) { (void)fn; }
-void n64c_sched_run_on_host(void (*fn)(void *), void *arg) { if (fn) fn(arg); }
 #if __SIZEOF_POINTER__ > 4
 void *guest_pointer(unsigned int word) { return (void *)(uintptr_t)word; }
 unsigned int n64c_guest_word(const void *host) { (void)host; return 0; }

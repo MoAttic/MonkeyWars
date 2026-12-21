@@ -395,6 +395,16 @@ static s32 send(OSMesgQueue *mq, OSMesg msg, s32 flag, int jam)
         if (wait_for(mq, 1) != 0) return -1;
     }
     put(mq, msg, jam);
+    /* A blocking handoff from the game releases the consumer before the producer can reuse its data.
+     * A task posting to another task is already in the dispatch loop and must not recurse. */
+    if (flag == OS_MESG_BLOCK && game_depth && !native_active) {
+        for (int i = 0; i < task_count; ++i) {
+            if (tasks[i].started && tasks[i].queue == mq) {
+                run_native_tasks();
+                break;
+            }
+        }
+    }
     return 0;
 }
 s32 osSendMesg(OSMesgQueue *mq, OSMesg msg, s32 flag) { return send(mq, msg, flag, 0); }
@@ -872,11 +882,7 @@ static void round_job(void)
     escape_armed = 0;
     round_progress = progress;
 }
-static void (*drain_fn)(void);
 void Sys_OsSetWaitHook(void (*fn)(void)) { wait_hook = fn; }
-/* What the game started that must run on the host's own stack (the graphics and audio tasks) runs through fn, between two
- * rounds. */
-void Sys_OsSetDrain(void (*fn)(void)) { drain_fn = fn; }
 /* Host driver: run the game and the native tasks until none has anything waiting. */
 void n64c_sched_run_idle(void)
 {
@@ -887,14 +893,13 @@ void n64c_sched_run_idle(void)
     for (;;) {
         round_progress = 0;
         on_game_stack(round_job);
-        if (drain_fn) drain_fn();
         if (!round_progress || halted || Sys_WakeRequested()) break;
     }
 }
-/* A graphics or audio task the game started runs where the game stands: the host driver and the game are one stack. */
 void n64c_sched_run_on_host(void (*fn)(void *), void *arg)
 {
-    if (fn) fn(arg);
+    if (on_stack) n64c_host_call_on_caller(fn, arg);
+    else fn(arg);
 }
 /* The game ends the run where it stands: control leaves the tick for good, nothing runs again until n64c_sched_reset. */
 void n64c_sched_halt(void)
@@ -927,7 +932,6 @@ void n64c_sched_reset(void)
     tick_queue = NULL;
     tick_fn = NULL;
     tick_forced = 0;
-    drain_fn = NULL;
     wait_hook = NULL;
     retrace_seen = 0;
     game_depth = 0;

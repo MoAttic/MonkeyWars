@@ -31,18 +31,13 @@ void n64c_set_present(R_PresentFn fn, void *user)
     present_user = user;
 }
 void osSpTaskLoad(OSTask *t) { (void)t; }
-/* A task the game starts while it runs is handled after its round, on the host's own stack: the handlers draw and play, and
- * the game's stack is a small one. */
-enum { MAX_PENDING_TASKS = 8 };
-static struct { OSTask *task; N64cTaskFn fn; void *user; } pending[MAX_PENDING_TASKS];
-static unsigned pending_count;
-static void drain_tasks(void)
+/* Task data can point into the scene the game releases immediately after submitting the frame. */
+typedef struct { OSTask *task; N64cTaskFn fn; void *user; } TaskCall;
+static void run_task(void *arg)
 {
-    for (unsigned i = 0; i < pending_count; i++) {
-        N64C_HOST_FPU_SCOPE();
-        pending[i].fn(pending[i].task, pending[i].user);
-    }
-    pending_count = 0;
+    const TaskCall *call = arg;
+    N64C_HOST_FPU_SCOPE();
+    call->fn(call->task, call->user);
 }
 /* The RSP work runs inside the call, where guest time stands still; the game sees the SP (and DP, for graphics)
  * events after the oracle's exact virtual task durations (ultramodern/reference: 8 ms graphics, 2 ms other RSP)
@@ -70,16 +65,8 @@ void osSpTaskStartGo(OSTask *t)
     u64 *out_buf = t->output_buff;
 #endif
     if (type < 3 && handlers[type].fn) {
-        if (n64c_sched_on_guest()) {
-            if (pending_count == MAX_PENDING_TASKS) n64c_memory_stop("rsp-task-queue-full");
-            pending[pending_count].task = t;
-            pending[pending_count].fn = handlers[type].fn;
-            pending[pending_count].user = handlers[type].user;
-            pending_count++;
-        } else {
-            N64C_HOST_FPU_SCOPE();
-            handlers[type].fn(t, handlers[type].user);
-        }
+        TaskCall call = {t, handlers[type].fn, handlers[type].user};
+        n64c_sched_run_on_host(run_task, &call);
     }
     if (type == M_GFXTASK) rendered_output = out_buf;
     n64c_clock_schedule(n64c_clock_now() + (type == M_GFXTASK ? GFX_TASK_TICKS : RSP_TASK_TICKS), rsp_task_done,
@@ -100,8 +87,6 @@ s32 osDpSetNextBuffer(void *buffer, u64 size)
 void n64c_init(const IN_Config *cfg)
 {
     n64c_sched_reset();
-    pending_count = 0;
-    Sys_OsSetDrain(drain_tasks);
     Boot_SystemReset();
     n64c_memory_close();
     Boot_DisplayReset();
@@ -116,7 +101,6 @@ void n64c_init(const IN_Config *cfg)
 void n64c_shutdown(void)
 {
     n64c_sched_reset();
-    pending_count = 0;
     Boot_SystemReset();
     n64c_memory_close();
     Pack_Close();

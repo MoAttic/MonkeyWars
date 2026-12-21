@@ -22,6 +22,21 @@ static int gfx_seen, aud_seen;
 static void gfx_task(OSTask *t, void *u) { (void)t; gfx_seen += *(int *)u; }
 static void aud_task(OSTask *t, void *u) { (void)t; aud_seen += *(int *)u; }
 
+static OSMesgQueue submissions;
+static OSTask submitted;
+static void submit_tick(void)
+{
+    int before = gfx_seen;
+    CHECK(osSendMesg(&submissions, (OSMesg){.ptr = &submitted}, OS_MESG_BLOCK) == 0);
+    CHECK(gfx_seen == before + 1);
+}
+static void start_task(void *task, unsigned word, void *user)
+{
+    (void)word;
+    (void)user;
+    osSpTaskStartGo(task);
+}
+
 int main(void)
 {
     const char *rom = "n64c_test_rom.z64", *ee = "n64c_test_eeprom.bin", *pak = "n64c_test_pak.bin";
@@ -139,6 +154,18 @@ int main(void)
     CHECK(Boot_DisplayCurrent() == fb1 && Boot_DisplayNext() == fb2);
     n64c_frame();
     CHECK(Boot_DisplayCurrent() == fb2);
+    /* A tick may replace scene data as soon as the scheduler takes its graphics task. */
+    OSThread consumer;
+    OSMesg slot;
+    submitted.type = M_GFXTASK;
+    n64c_host_record(&submitted);
+    osCreateMesgQueue(&submissions, &slot, 1);
+    Sys_TaskCreate(&consumer, 2, 10, &submissions, start_task, NULL);
+    osStartThread(&consumer);
+    Sys_OsSetTick(NULL, submit_tick);
+    Sys_OsStartGame();
+    n64c_run_idle();
+    CHECK(gfx_seen == 2);
     n64c_shutdown();
     remove(rom); remove(ee); remove(pak);
     printf(fails ? "FAILED %d\n" : "all passed\n", fails);

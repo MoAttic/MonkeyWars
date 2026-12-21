@@ -17,6 +17,7 @@
 #include "packaging/native/inst_cart_plan.h"
 #include "packaging/native/inst_shimmy.h"
 #include "packaging/native/inst_portable.h"
+#include "packaging/native/inst_texture_pack.h"
 #include "mods.h"
 #include "native_settings.h"
 #include "qcommon/com_fs.h"
@@ -26,6 +27,7 @@
 #include "../../code/input/native_input.h"
 #include "../core/n64c_internal.h"
 #include "ui/menu.h"
+#include "render/native_model.h"
 #include "render/native_ui_filter.h"
 #include "../core/n64c_memory.h"
 #include "../core/n64c_pi.h"
@@ -635,8 +637,36 @@ static void publish_languages(const InstI18nLocale *locale)
     languages_set(codes,names,count);
 }
 
+/* The world textures the installer wrote as PNG files, which the native material capture looks a texture up in. */
+static InstTexturePack *world_textures;
+
+static bool world_texture_lookup(void *user,const uint8_t info[4],const uint8_t *frame,size_t frame_size,
+                                 const uint8_t *palette,size_t palette_size,uint32_t *width,uint32_t *height,uint8_t **rgba)
+{
+    InstWorldImage image;
+    if (inst_texture_pack_image(user,info,frame,frame_size,palette,palette_size,&image)) return false;
+    *width=image.width;
+    *height=image.height;
+    *rgba=image.rgba;
+    return true;
+}
+
+static void open_world_textures(const char *dir)
+{
+    inst_texture_pack_close(world_textures);
+    world_textures=dir ? inst_texture_pack_open(dir) : NULL;
+    native_model_set_texture_lookup(world_textures ? world_texture_lookup : NULL,world_textures);
+    if (world_textures)
+        fprintf(stderr,"world-textures: %zu frames and %zu palettes from %s\n",inst_texture_pack_frames(world_textures),
+                inst_texture_pack_palettes(world_textures),dir);
+    else
+        fprintf(stderr,"world-textures: no world texture files under %s, textured native draws keep their lists\n",
+                dir ? dir : "(none)");
+}
+
 static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const char *user)
 {
+    open_world_textures(assets->dir);
     const InstCartSelection base_cart={.dump=pack ? inst_ragewars_pack_dump(pack) : assets->dump};
     frag_tag_fix_set(pack ? o->frag_tag_fix : inst_cart_frag_tag_fix(&base_cart,1));
     frontend_cart_set(base_cart.dump->id);

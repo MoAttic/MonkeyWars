@@ -93,13 +93,15 @@ void native_model_matrix_from_fixed(const uint8_t record[64], float out[16]);
  * position. Returns the count written, the model's vertex count. */
 size_t native_model_skin(const NativeModel *model, const float (*bones)[16], size_t bone_count, float (*out)[3]);
 
-/* Decodes one frame of a texture pack, as Textload_LoadTextureFrame reads it (section 0 the info bytes: format, unused,
- * log2 width, log2 height; section 1 the frames; section 2 the palettes, a pack of count 0 when the format has none), and
- * registers it (R_RegisterTexture). The formats are the game's six: 0 CI8 and 1 CI4 on RGBA16 colours, 2 RGBA32, 3 CI4
- * on IA16 colours (intensity, then alpha), 4 RGBA16 and 5 I8 (the intensity in all four channels). Another format, a
- * missing frame or palette, or a short section give R_TEXTURE_NONE. width and height, when not NULL, get the image size. */
-R_TextureHandle native_model_texture(const uint8_t *pack, size_t pack_bytes, uint32_t frame, uint32_t palette,
-                                   uint32_t *width, uint32_t *height);
+/* The picture of a texture frame the game holds: the four info bytes (format, a byte, log2 width, log2 height), the
+ * frame's bytes and the palette's bytes (NULL when the pack holds no such palette), as Textload_LoadTextureFrame finds
+ * them. True with a malloc'd RGBA picture of width by height, rows top to bottom, that the caller frees. The boot sets
+ * the installer's PNG files (packaging/native/inst_texture_pack.h): no texture format is decoded at run time. */
+typedef bool (*NativeTextureLookup)(void *user, const uint8_t info[4], const uint8_t *frame, size_t frame_size,
+                                    const uint8_t *palette, size_t palette_size, uint32_t *width, uint32_t *height,
+                                    uint8_t **rgba);
+/* Sets the lookup the material capture asks for a texture's picture. NULL clears it: then no textured material builds. */
+void native_model_set_texture_lookup(NativeTextureLookup lookup, void *user);
 
 /* The texture coordinate frame of a part's draw: the image size the coordinates are measured on and the G_TEXTURE scale
  * (0.16 fixed point, 65536 is one) the loads are made under. */

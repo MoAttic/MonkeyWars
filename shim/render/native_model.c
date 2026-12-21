@@ -228,88 +228,37 @@ void native_model_matrix_from_fixed(const uint8_t record[64], float out[16]) {
     }
 }
 
-R_TextureHandle native_model_texture(const uint8_t *pack, size_t pack_bytes, uint32_t frame, uint32_t palette,
-                                   uint32_t *width, uint32_t *height) {
-    const uint8_t *info, *frames, *texels, *palettes, *colors = NULL;
-    size_t info_bytes, frames_bytes, texel_bytes, palettes_bytes, color_bytes = 0;
-    if (!native_model_pack_section(pack, pack_bytes, 0, &info, &info_bytes) || info_bytes < 4 ||
+static NativeTextureLookup texture_lookup;
+static void *texture_lookup_user;
+
+void native_model_set_texture_lookup(NativeTextureLookup lookup, void *user) {
+    texture_lookup = lookup;
+    texture_lookup_user = user;
+}
+
+/* The picture of one frame of a texture pack in one palette, from the lookup, registered (R_RegisterTexture). The pack
+ * is read only for its sections: section 0 the info bytes, section 1 the frames, section 2 the palettes (a pack of count
+ * 0 when the format has none). */
+static R_TextureHandle lookup_texture(const uint8_t *pack, size_t pack_bytes, uint32_t frame, uint32_t palette,
+                                      uint32_t *width, uint32_t *height) {
+    const uint8_t *info, *frames, *texels, *palettes, *colours = NULL;
+    size_t info_bytes, frames_bytes, texel_bytes, palettes_bytes, colour_bytes = 0;
+    if (!texture_lookup || !native_model_pack_section(pack, pack_bytes, 0, &info, &info_bytes) || info_bytes < 4 ||
         !native_model_pack_section(pack, pack_bytes, 1, &frames, &frames_bytes) ||
-        !native_model_pack_section(frames, frames_bytes, frame, &texels, &texel_bytes) ||
-        !native_model_pack_section(pack, pack_bytes, 2, &palettes, &palettes_bytes))
+        !native_model_pack_section(frames, frames_bytes, frame, &texels, &texel_bytes))
         return R_TEXTURE_NONE;
-    const int format = info[0];
-    /* Formats 4 and 5 load a mip chain through fixed tile lists (g_enemyConstantWordsBlock1 to 5): level 0 is RGBA16
-     * 32 by 32 or I4 64 by 64 whatever the info says, stored as TMEM holds it (the load sets no line step), so every
-     * odd row has the two 32 bit halves of each 64 bit word swapped. */
-    const bool fixed = format == 4 || format == 5;
-    const int log2_w = format == 4 ? 5 : format == 5 ? 6 : info[2];
-    const int log2_h = format == 4 ? 5 : format == 5 ? 6 : info[3];
-    if (format > 5 || log2_w > 10 || log2_h > 10)
+    if (native_model_pack_section(pack, pack_bytes, 2, &palettes, &palettes_bytes) &&
+        !native_model_pack_section(palettes, palettes_bytes, palette, &colours, &colour_bytes))
+        colours = NULL;
+    uint8_t *rgba = NULL;
+    uint32_t w = 0, h = 0;
+    if (!texture_lookup(texture_lookup_user, info, texels, texel_bytes, colours, colour_bytes, &w, &h, &rgba))
         return R_TEXTURE_NONE;
-    const size_t texels_n = (size_t)1 << (log2_w + log2_h);
-    /* bits a texel takes and palette entries a frame reads: CI8, CI4, RGBA32, CI4 on IA16 colours, RGBA16, I4 */
-    static const uint8_t eighths[6] = {8, 4, 32, 4, 16, 4};
-    static const uint16_t palette_entries[6] = {256, 16, 0, 16, 0, 0};
-    const size_t need = (texels_n * eighths[format] + 7) / 8, entries = palette_entries[format];
-    if (texel_bytes < need)
-        return R_TEXTURE_NONE;
-    if (entries && (!native_model_pack_section(palettes, palettes_bytes, palette, &colors, &color_bytes) ||
-                    color_bytes < entries * 2))
-        return R_TEXTURE_NONE;
-    const uint32_t w = 1u << log2_w, h = 1u << log2_h;
-    uint8_t *rgba = malloc(texels_n * 4);
-    if (!rgba)
-        return R_TEXTURE_NONE;
-    const size_t row_bytes = ((size_t)eighths[format] << log2_w) / 8;
-    for (size_t i = 0; i < texels_n; ++i) {
-        uint8_t *o = rgba + i * 4;
-        const size_t x = i & (w - 1), y = i >> log2_w;
-        const size_t swap = fixed && (y & 1) ? 4 : 0;
-        unsigned index = 0, v;
-        switch (format) {
-        case 2: /* RGBA32 */
-            memcpy(o, texels + i * 4, 4);
-            continue;
-        case 4: { /* RGBA16 5551, big endian */
-            const size_t at = (y * row_bytes + x * 2) ^ swap;
-            v = (unsigned)texels[at] << 8 | texels[at + 1];
-            o[0] = (uint8_t)((v >> 11 & 31) << 3 | (v >> 11 & 31) >> 2);
-            o[1] = (uint8_t)((v >> 6 & 31) << 3 | (v >> 6 & 31) >> 2);
-            o[2] = (uint8_t)((v >> 1 & 31) << 3 | (v >> 1 & 31) >> 2);
-            o[3] = (v & 1) ? 255 : 0;
-            continue;
-        }
-        case 5: { /* I4, the high nibble first: the intensity in every channel, alpha too, as the RDP reads it */
-            const uint8_t b = texels[(y * row_bytes + x / 2) ^ swap];
-            const uint8_t n = (x & 1) ? (b & 15u) : (b >> 4);
-            o[0] = o[1] = o[2] = o[3] = (uint8_t)(n << 4 | n);
-            continue;
-        }
-        case 0: /* CI8 */
-            index = texels[i];
-            break;
-        default: /* CI4, the high nibble first */
-            index = (i & 1) ? (texels[i >> 1] & 15u) : (texels[i >> 1] >> 4);
-            break;
-        }
-        v = (unsigned)colors[index * 2] << 8 | colors[index * 2 + 1];
-        if (format == 3) { /* IA16 colours: intensity then alpha */
-            o[0] = o[1] = o[2] = colors[index * 2];
-            o[3] = colors[index * 2 + 1];
-        } else { /* RGBA16 colours */
-            o[0] = (uint8_t)((v >> 11 & 31) << 3 | (v >> 11 & 31) >> 2);
-            o[1] = (uint8_t)((v >> 6 & 31) << 3 | (v >> 6 & 31) >> 2);
-            o[2] = (uint8_t)((v >> 1 & 31) << 3 | (v >> 1 & 31) >> 2);
-            o[3] = (v & 1) ? 255 : 0;
-        }
-    }
     const R_TextureHandle handle = R_RegisterTexture(w, h, rgba);
     free(rgba);
     if (handle != R_TEXTURE_NONE) {
-        if (width)
-            *width = w;
-        if (height)
-            *height = h;
+        *width = w;
+        *height = h;
     }
     return handle;
 }
@@ -704,9 +653,9 @@ static R_TextureHandle capture_texture(uint32_t *width, uint32_t *height) {
             return k->handle;
         }
     }
-    const R_TextureHandle handle = native_model_texture(capture.pack, bytes, capture.frame, capture.palette, width, height);
+    const R_TextureHandle handle = lookup_texture(capture.pack, bytes, capture.frame, capture.palette, width, height);
     static unsigned long decoded;
-    if (++decoded <= 20 || decoded % 500 == 0) /* the first frames decoded and then a count, to read what a run loads */
+    if (++decoded <= 20 || decoded % 500 == 0) /* the first frames looked up and then a count, to read what a run loads */
         fprintf(stderr, "native-model: texture %lu pack %p frame %u palette %u -> %u (%ux%u), kept %zu\n", decoded,
                 capture.pack, capture.frame, capture.palette, handle, handle != R_TEXTURE_NONE ? *width : 0u,
                 handle != R_TEXTURE_NONE ? *height : 0u, kept_texture_count);
@@ -718,20 +667,6 @@ static R_TextureHandle capture_texture(uint32_t *width, uint32_t *height) {
 }
 
 static uint32_t wrap_of(uint32_t g_tx) { return (g_tx & 2u) ? R_WRAP_CLAMP : (g_tx & 1u) ? R_WRAP_MIRROR : R_WRAP_REPEAT; }
-
-/* The wrap the tile lists of formats 4 and 5 set in place of the loader's: RGBA16 repeats, or mirrors both ways when the
- * loader asks to mirror s, and I4 always repeats. Other formats keep the loader's wrap. */
-static void fixed_wrap(uint32_t *wrap_s, uint32_t *wrap_t) {
-    const uint8_t *info;
-    size_t info_bytes;
-    const size_t bytes = pack_size(capture.pack);
-    if (!bytes || !native_model_pack_section(capture.pack, bytes, 0, &info, &info_bytes) || info_bytes < 1)
-        return;
-    if (info[0] == 4)
-        *wrap_s = *wrap_t = (capture.wrap_s & 1u) ? 1u : 0u;
-    else if (info[0] == 5)
-        *wrap_s = *wrap_t = 0u;
-}
 
 /* Materials the native path could not build, by reason: no combine mode chosen, texture not decoded, combine mode not
  * modelled. */
@@ -759,11 +694,8 @@ bool native_material_build(NativeModelMaterial *out) {
     }
     if (capture.render_set)
         native_model_render_mode(capture.render, !capture.no_zbuffer, &def.state);
-    uint32_t wrap_s = capture.wrap_s, wrap_t = capture.wrap_t;
-    if (capture.direct == R_TEXTURE_NONE && capture.textured)
-        fixed_wrap(&wrap_s, &wrap_t);
-    def.state.sampler.wrap_u = wrap_of(wrap_s);
-    def.state.sampler.wrap_v = wrap_of(wrap_t);
+    def.state.sampler.wrap_u = wrap_of(capture.wrap_s);
+    def.state.sampler.wrap_v = wrap_of(capture.wrap_t);
     out->material = R_RegisterMaterial(&def);
     if (out->material == R_MATERIAL_NONE)
         return false;
@@ -931,8 +863,6 @@ void native_view_projection(const void *record) {
 
 void native_view_reset(void) { memset(&view, 0, sizeof view); }
 
-/* Stores a native draw in the renderer's draw store and returns its id (render/native_render.h). */
-static uint64_t store_draw(const R_NativeDraw *draw) { return n64c_native_render_submit_draw(draw); }
 
 void native_view_modelview(const void *record) {
     if (!record)
@@ -1026,7 +956,7 @@ uint64_t native_model_submit_runs(const NativeVertexRun *runs, uint32_t run_coun
         }
         R_NativeInterpFactor factors[2];
         attach_frame(&draw, vertices, count, ref, ref_record, factors);
-        id = store_draw(&draw);
+        id = n64c_native_render_submit_draw(&draw);
     }
     free(vertices);
     free(wide);
@@ -1247,7 +1177,7 @@ static uint64_t submit_part(const NativeModel *model, uint32_t part, const void 
             R_NativeInterpFactor factors[2];
             attach_frame(&draw, vertices, model->vertex_count, matrices[ref], (const uint8_t *)bones + (size_t)ref * 64,
                          factors);
-            id = store_draw(&draw);
+            id = n64c_native_render_submit_draw(&draw);
         }
     }
     free(matrices);

@@ -6,6 +6,7 @@
 #include "render/native_render.h"
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static int failures;
@@ -166,64 +167,81 @@ static size_t build_texture(uint8_t format, const uint8_t *texels, size_t texel_
     return lay_pack(0, sections, sizes, 3);
 }
 
-static void test_texture(void) {
+/* The faked texture lookup (native_model_set_texture_lookup): it keeps what it was handed and gives a 2 by 2 picture. */
+static struct {
+    unsigned calls;
+    uint8_t info[4];
+    uint8_t frame[64], palette[64];
+    size_t frame_size, palette_size;
+    bool had_palette;
+} looked;
+
+static bool fake_lookup(void *user, const uint8_t info[4], const uint8_t *frame, size_t frame_size, const uint8_t *palette,
+                        size_t palette_size, uint32_t *width, uint32_t *height, uint8_t **rgba) {
+    looked.calls++;
+    memcpy(looked.info, info, 4);
+    looked.frame_size = frame_size;
+    memcpy(looked.frame, frame, frame_size < sizeof looked.frame ? frame_size : sizeof looked.frame);
+    looked.had_palette = palette != NULL;
+    looked.palette_size = palette ? palette_size : 0;
+    if (palette)
+        memcpy(looked.palette, palette, palette_size < sizeof looked.palette ? palette_size : sizeof looked.palette);
+    if (user)
+        return false; /* a lookup that has no picture for the frame */
+    static const uint8_t picture[16] = {255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 9, 9, 9, 9};
+    *rgba = malloc(sizeof picture);
+    if (!*rgba)
+        return false;
+    memcpy(*rgba, picture, sizeof picture);
+    *width = *height = 2;
+    return true;
+}
+
+/* The material capture decodes no texture format: it hands the lookup the info, the frame and the palette the game holds
+ * and registers the picture it gets back. */
+static void test_texture_lookup(void) {
     uint8_t palette[32] = {0};
-    palette[2] = 0xF8; /* entry 1: red, opaque */
-    palette[3] = 0x01;
-    palette[4] = 0x07; /* entry 2: green, opaque (bits 6 to 10) */
-    palette[5] = 0xC1;
+    palette[2] = 0xF8, palette[3] = 0x01;
     const uint8_t ci4[2] = {0x12, 0x21};
-    uint32_t w = 0, h = 0;
-    R_TextureHandle t = native_model_texture(pack, build_texture(1, ci4, sizeof ci4, palette, sizeof palette), 0, 0, &w, &h);
-    const R_Texture *image = R_TextureFromHandle(t);
-    check(t != R_TEXTURE_NONE && w == 2 && h == 2 && image && image->width == 2, "a CI4 frame decodes and registers");
-    check(image && image->rgba8[0] == 255 && image->rgba8[1] == 0 && image->rgba8[3] == 255 && image->rgba8[4] == 0 &&
-              image->rgba8[5] == 255,
-          "CI4 reads the high nibble first through the palette");
+    static uint8_t texture[256];
+    size_t bytes = build_texture(1, ci4, sizeof ci4, palette, sizeof palette);
+    memcpy(texture, pack, bytes);
+    NativeModelMaterial m;
+    native_model_set_texture_lookup(NULL, NULL);
+    native_material_combine(13);
+    native_material_texture(texture, 0, 0, 0u, 0u);
+    check(!native_material_build(&m), "with no lookup a textured material does not build");
+    native_model_set_texture_lookup(fake_lookup, (void *)1);
+    check(!native_material_build(&m) && looked.calls == 1, "a lookup with no picture builds no material");
+    native_model_set_texture_lookup(fake_lookup, NULL);
+    check(native_material_build(&m) && looked.calls == 2, "the lookup's picture builds the material");
+    /* lay_pack pads a section to a word: the lookup gets the section as the pack holds it */
+    check(looked.info[0] == 1 && looked.info[2] == 1 && looked.info[3] == 1 && looked.frame_size >= sizeof ci4 &&
+              !memcmp(looked.frame, ci4, sizeof ci4) && looked.had_palette && looked.palette_size >= sizeof palette &&
+              !memcmp(looked.palette, palette, sizeof palette),
+          "the lookup is handed the info, the frame and the palette as the game holds them");
+    R_MaterialDef def;
+    const R_Texture *image = R_MaterialFromHandle(m.material, &def) ? R_TextureFromHandle(def.texture) : NULL;
+    check(image && image->width == 2 && image->rgba8[0] == 255 && image->rgba8[5] == 255 && m.tex.width == 2.0f,
+          "the registered texture is the lookup's picture, as it gave it");
+    check(native_material_build(&m) && looked.calls == 2, "a kept texture is not looked up again");
+    /* a frame with no palette pack: the lookup gets none */
     const uint8_t rgba32[16] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
-    t = native_model_texture(pack, build_texture(2, rgba32, sizeof rgba32, NULL, 0), 0, 0, &w, &h);
-    image = R_TextureFromHandle(t);
-    check(image && memcmp(image->rgba8, rgba32, sizeof rgba32) == 0, "an RGBA32 frame keeps its bytes");
-    check(native_model_texture(pack, build_texture(6, rgba32, sizeof rgba32, NULL, 0), 0, 0, &w, &h) == R_TEXTURE_NONE,
-          "a format the game does not have is refused");
-    /* format 4 is RGBA16 32 by 32 as TMEM holds it: texel (0, 1) sits at byte 64 ^ 4 */
-    static uint8_t rgba16[2048];
-    rgba16[0] = 0xF8, rgba16[1] = 0x01; /* opaque red, then green with alpha clear */
-    rgba16[2] = 0x07, rgba16[3] = 0xC0;
-    rgba16[68] = 0x07, rgba16[69] = 0xC1; /* opaque green */
-    image = R_TextureFromHandle(native_model_texture(pack, build_texture(4, rgba16, sizeof rgba16, NULL, 0), 0, 0, &w, &h));
-    check(image && w == 32 && h == 32 && image->rgba8[0] == 255 && image->rgba8[3] == 255 && image->rgba8[5] == 255 &&
-              image->rgba8[7] == 0,
-          "an RGBA16 frame reads its 5551 texels at 32 by 32");
-    check(image && image->rgba8[32 * 4 + 1] == 255 && image->rgba8[32 * 4 + 3] == 255,
-          "an RGBA16 odd row reads its words swapped");
-    /* format 5 is I4 64 by 64 as TMEM holds it: texel (0, 1) sits at byte 32 ^ 4 */
-    static uint8_t i4[2048];
-    i4[0] = 0x1F;
-    i4[36] = 0xA0;
-    image = R_TextureFromHandle(native_model_texture(pack, build_texture(5, i4, sizeof i4, NULL, 0), 0, 0, &w, &h));
-    check(image && w == 64 && h == 64 && image->rgba8[0] == 0x11 && image->rgba8[3] == 0x11 && image->rgba8[4] == 0xFF &&
-              image->rgba8[7] == 0xFF,
-          "an I4 frame puts the intensity in every channel, the high nibble first");
-    check(image && image->rgba8[64 * 4] == 0xAA, "an I4 odd row reads its words swapped");
-    uint8_t ia[32] = {0};
-    ia[2] = 200; /* entry 1: intensity 200, alpha 50 */
-    ia[3] = 50;
-    const uint8_t ci4_ia[2] = {0x11, 0x11};
-    image = R_TextureFromHandle(native_model_texture(pack, build_texture(3, ci4_ia, sizeof ci4_ia, ia, sizeof ia), 0, 0, &w, &h));
-    check(image && image->rgba8[0] == 200 && image->rgba8[2] == 200 && image->rgba8[3] == 50,
-          "format 3 reads its palette as intensity and alpha");
-    check(native_model_texture(pack, build_texture(1, ci4, sizeof ci4, NULL, 0), 0, 0, &w, &h) == R_TEXTURE_NONE,
-          "a paletted frame with no palette is refused");
-    check(native_model_texture(pack, build_texture(2, rgba32, 8, NULL, 0), 0, 0, &w, &h) == R_TEXTURE_NONE,
-          "a frame shorter than its size is refused");
+    static uint8_t direct[256];
+    bytes = build_texture(2, rgba32, sizeof rgba32, NULL, 0);
+    memcpy(direct, pack, bytes);
+    native_material_texture(direct, 0, 0, 0u, 0u);
+    check(native_material_build(&m) && looked.calls == 3 && !looked.had_palette && looked.info[0] == 2,
+          "a format with no palette is looked up with none");
     /* a rebuilt texture block with no closing offset: its palettes, the last section, run to the end of the pack */
-    const size_t open_bytes = build_texture(1, ci4, sizeof ci4, palette, sizeof palette);
+    static uint8_t open[0x11000]; /* the open section is read up to 64 KiB past its start */
+    bytes = build_texture(1, ci4, sizeof ci4, palette, sizeof palette);
+    memcpy(open, pack, bytes);
     int32_t zero = 0;
-    memcpy(pack + 4 + 3 * 4, &zero, 4);
-    t = native_model_texture(pack, open_bytes, 0, 0, &w, &h);
-    image = R_TextureFromHandle(t);
-    check(image && image->rgba8[0] == 255 && image->rgba8[4] == 0, "a pack with no closing offset still decodes");
+    memcpy(open + 4 + 3 * 4, &zero, 4);
+    native_material_texture(open, 0, 0, 0u, 0u);
+    check(native_material_build(&m) && looked.calls == 4 && looked.had_palette && looked.palette_size >= sizeof palette,
+          "a pack with no closing offset still hands its frame and palette");
 }
 
 static void test_part_draw(void) {
@@ -484,10 +502,10 @@ static void test_submit_part(void) {
 int main(void) {
     test_submit_part();
     test_render_mode();
+    test_texture_lookup();
     test_material_capture();
     test_combine();
     test_kept();
-    test_texture();
     test_part_draw();
     test_decode();
     test_refusals();

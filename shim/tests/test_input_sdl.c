@@ -8,7 +8,7 @@
 #include "ui/ui_pointer.h"
 #include "ui/name_entry.h"
 #include "../../code/input/in_look_host.h"
-#include "native_controls.h"
+#include "in_controls.h"
 #include "../../code/input/in_pfs.h"
 #include "ui/prompt.h"
 #include "../../code/input/in_si.h"
@@ -213,7 +213,7 @@ bool SDL_SetHint(const char *name, const char *value)
 }
 /* The settings store as the input shim reads it. Tests edit this struct the way a menu page would. */
 static N64cControlSettings test_controls;
-void NativeControls_Get(N64cControlSettings *out) { *out = test_controls; }
+void IN_ControlsGet(N64cControlSettings *out) { *out = test_controls; }
 N64cStoredPad *N64cControls_FindPad(N64cControlSettings *settings, const char *id)
 {
     for (int i = 0; i < settings->pad_count && i < N64C_CTL_PADS_MAX; ++i)

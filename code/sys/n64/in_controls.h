@@ -98,17 +98,17 @@ N64cStoredPad *N64cControls_TouchPad(N64cControlSettings *settings, const char *
 /* The live store, one copy for the process. Both are safe from any thread. Get copies it out. Set checks the copy,
  * and on a bad value changes nothing and returns false with why filled. A Set is written with the next settings
  * save. exec config.cfg replaces the store. */
-void NativeControls_Get(N64cControlSettings *out);
-bool NativeControls_Set(const N64cControlSettings *settings, char *why, size_t capacity);
+void IN_ControlsGet(N64cControlSettings *out);
+bool IN_ControlsSet(const N64cControlSettings *settings, char *why, size_t capacity);
 
 /* The store as console command lines, the form config.cfg keeps it in so that exec restores it (Quake III keeps bindings
  * the same way). ctl sets one value (ctl mouse sensitivity 80, ctl assign kbm 1, ctl bindings keyboard <text>), padcfg sets
  * one stored pad (padcfg "<id>" <player> then its sixteen settings) and padbind its binding text. Pads come oldest
  * first. Returns the length written, 0 when it does not fit. */
-size_t NativeControls_FormatCommands(const N64cControlSettings *settings, char *out, size_t capacity);
+size_t IN_ControlsFormatCommands(const N64cControlSettings *settings, char *out, size_t capacity);
 /* Applies one such command (argv[0] is ctl, padcfg or padbind) to a store. False, with why filled, for a command or a
  * value that does not fit, and the store must then be dropped: it may hold the half applied command. */
-bool NativeControls_ApplyCommand(N64cControlSettings *settings, int argc, char *const *argv, char *why, size_t capacity);
+bool IN_ControlsApplyCommand(N64cControlSettings *settings, int argc, char *const *argv, char *why, size_t capacity);
 
 /* Mailbox between native options pages (guest thread) and binding_menu.c (window thread). */
 void In_NativeControlSettingsNow(N64cControlSettings *out);

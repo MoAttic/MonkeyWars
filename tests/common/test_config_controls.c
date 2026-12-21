@@ -2,7 +2,7 @@
 /* Layer 1: the controls store as the command lines config.cfg keeps it in. A store written as text and run back through
  * the console commands comes back whole, with the pads in the order of their use, and a line that does not check changes
  * nothing. The platform I/O under Com_Print is stubbed. */
-#include "native_controls.h"
+#include "in_controls.h"
 #include "com_config_controls.h"
 #include "sys/sys_public.h"
 #include "../test_check.h"
@@ -72,7 +72,7 @@ static N64cControlSettings sample(void) {
 int main(void) {
     N64cControlSettings store = sample();
     char text[8192];
-    const size_t length = NativeControls_FormatCommands(&store, text, sizeof text);
+    const size_t length = IN_ControlsFormatCommands(&store, text, sizeof text);
     Test_Check(length > 0 && length < sizeof text && text[length] == '\0', "the store formats");
     Test_Check(strstr(text, "ctl assign auto_assign 0\n") && strstr(text, "ctl assign kbm 2\n") &&
                    strstr(text, "ctl mouse sensitivity 123\n") && strstr(text, "ctl bindings keyboard v0Ab-_\n") &&
@@ -82,7 +82,7 @@ int main(void) {
                    strstr(text, "pad:0300aaaa:0") < strstr(text, "pad:0300cccc:2"),
                "pads come oldest first");
     char tiny[16];
-    Test_Check(NativeControls_FormatCommands(&store, tiny, sizeof tiny) == 0 && NativeControls_FormatCommands(&store, tiny, 0) == 0,
+    Test_Check(IN_ControlsFormatCommands(&store, tiny, sizeof tiny) == 0 && IN_ControlsFormatCommands(&store, tiny, 0) == 0,
                "a buffer that is too small gives nothing");
 
     Com_Context common = {0};
@@ -92,11 +92,11 @@ int main(void) {
         N64cControlSettings defaults;
         char why[128];
         N64cControls_Defaults(&defaults);
-        Test_Check(NativeControls_Set(&defaults, why, sizeof why), "the live store starts from the factory values");
+        Test_Check(IN_ControlsSet(&defaults, why, sizeof why), "the live store starts from the factory values");
     }
     run(&common, text);
     N64cControlSettings back;
-    NativeControls_Get(&back);
+    IN_ControlsGet(&back);
     Test_Check(back.auto_assign == 0 && back.kbm_player == 2 && back.mouse.sensitivity == 123 && back.mouse.invert_y == 1 &&
                    back.keyboard.walk_speed == 70 && back.gamepad_default.look_sensitivity == 21 &&
                    !strcmp(back.kbm_keyboard, "v0Ab-_") && !strcmp(back.pad_template, "wTemplate") && !back.kbm_mouse[0],
@@ -108,7 +108,7 @@ int main(void) {
                    !back.pads[1].bindings[0] && back.pads[0].seen < back.pads[1].seen && back.pads[1].seen < back.pads[2].seen,
                "the pads come back in the order of their use");
     char again[8192];
-    Test_Check(NativeControls_FormatCommands(&back, again, sizeof again) == length && !strcmp(again, text),
+    Test_Check(IN_ControlsFormatCommands(&back, again, sizeof again) == length && !strcmp(again, text),
                "the same text writes again");
 
     /* A line that does not check changes nothing and says why. */
@@ -128,14 +128,14 @@ int main(void) {
     Test_Check(strstr(last_line(&common), "padcfg:"), "a pad id has the pad: form");
     run(&common, "padcfg \"pad:0300eeee:4\" 1");
     Test_Check(strstr(last_line(&common), "usage: ctl"), "padcfg needs every setting");
-    NativeControls_Get(&back);
+    IN_ControlsGet(&back);
     Test_Check(back.mouse.sensitivity == 123 && back.pad_count == 3 && back.kbm_player == 2,
                "nothing of that changed the store");
 
     /* A pad id the command parser could not read back is left out of the text. */
     N64cControlSettings odd = sample();
     snprintf(odd.pads[1].id, sizeof odd.pads[1].id, "pad:semi;colon");
-    Test_Check(NativeControls_FormatCommands(&odd, text, sizeof text) > 0 && !strstr(text, "semi;colon") &&
+    Test_Check(IN_ControlsFormatCommands(&odd, text, sizeof text) > 0 && !strstr(text, "semi;colon") &&
                    strstr(text, "pad:0300bbbb:1") && strstr(text, "pad:0300cccc:2"),
                "an id that cannot round trip is not written, the others are");
 

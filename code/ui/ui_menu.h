@@ -191,7 +191,7 @@ void options_default(MwuiOptions *o); /* windowed 640x480 at 100%; aspect AUTO, 
  *   observe: once at startup, when the window exists (n64c_boot_frame_options): the options as the window and the frame
  *            module realized them, display and presentation, never defaults. The host keeps them as observed state.
  * The context is borrowed: the host keeps it alive from bind until settings_unbind.
- * The registration is the host's and outlives native_game_main: the host binds before calling it, the game's boot binds its
+ * The registration is the host's and outlives Sys_GameMain: the host binds before calling it, the game's boot binds its
  * own flags-only host only when none is bound, and only settings_unbind removes a binding (the one who bound it
  * unbinds it). There is one public name for it, this one; no other store is consulted. */
 typedef bool (*SettingsLoadFn)(void *context, MwuiOptions *options);

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "native_controls_json.h"
+#include "in_controls_json.h"
 #include "core/n64c_ranges.h"
 
 #include <pthread.h>
@@ -163,18 +163,18 @@ static void Ready(void)
 }
 
 /* ---- settings.json: any bad value refuses the file ---- */
-static bool ReadInt(const NativeJson *value, const Item *item, int *out)
+static bool ReadInt(const Com_Json *value, const Item *item, int *out)
 {
     if (item->flag) {
-        if (!NativeJson_IsBool(value))
+        if (!Com_JsonIsBool(value))
             return false;
-        *out = NativeJson_GetBool(value) ? 1 : 0;
+        *out = Com_JsonGetBool(value) ? 1 : 0;
         return true;
     }
     if (item->scale > 1) {
-        if (!NativeJson_IsNumber(value))
+        if (!Com_JsonIsNumber(value))
             return false;
-        const double number = NativeJson_GetNumber(value);
+        const double number = Com_JsonGetNumber(value);
         const double low = (double)item->min / (double)item->scale - 1.0;
         const double high = (double)item->max / (double)item->scale + 1.0;
         if (!(number >= low && number <= high))
@@ -187,20 +187,20 @@ static bool ReadInt(const NativeJson *value, const Item *item, int *out)
         *out = (int)rounded;
         return true;
     }
-    if (!NativeJson_IsInteger(value))
+    if (!Com_JsonIsInteger(value))
         return false;
-    const long long number = NativeJson_GetInteger(value);
+    const long long number = Com_JsonGetInteger(value);
     if (number < item->min || number > item->max)
         return false;
     *out = (int)number;
     return true;
 }
 
-static bool ReadGroup(const NativeJson *object, const Item *items, size_t count, void *group, const char *path,
+static bool ReadGroup(const Com_Json *object, const Item *items, size_t count, void *group, const char *path,
                       char *why, size_t capacity)
 {
     for (size_t i = 0; i < count; ++i) {
-        const NativeJson *found = NativeJson_Member(object, items[i].key);
+        const Com_Json *found = Com_JsonMember(object, items[i].key);
         if (!found)
             continue;
         if (!ReadInt(found, &items[i], At(group, &items[i]))) {
@@ -212,11 +212,11 @@ static bool ReadGroup(const NativeJson *object, const Item *items, size_t count,
     return true;
 }
 
-static bool ReadText(const NativeJson *value, char out[N64C_CTL_BIND_MAX], const char *path, char *why,
+static bool ReadText(const Com_Json *value, char out[N64C_CTL_BIND_MAX], const char *path, char *why,
                      size_t capacity)
 {
     size_t length;
-    const char *text = NativeJson_GetString(value, &length);
+    const char *text = Com_JsonGetString(value, &length);
     if (!text || !BindText(text) || length >= N64C_CTL_BIND_MAX) {
         Say(why, capacity, "%s is not a binding text", path);
         return false;
@@ -225,13 +225,13 @@ static bool ReadText(const NativeJson *value, char out[N64C_CTL_BIND_MAX], const
     return true;
 }
 
-static bool ReadPlayer(const NativeJson *value, int *out, const char *path, char *why, size_t capacity)
+static bool ReadPlayer(const Com_Json *value, int *out, const char *path, char *why, size_t capacity)
 {
-    if (!NativeJson_IsInteger(value) || NativeJson_GetInteger(value) < 0 || NativeJson_GetInteger(value) > 4) {
+    if (!Com_JsonIsInteger(value) || Com_JsonGetInteger(value) < 0 || Com_JsonGetInteger(value) > 4) {
         Say(why, capacity, "%s is not a player 0 to 4", path);
         return false;
     }
-    *out = (int)NativeJson_GetInteger(value);
+    *out = (int)Com_JsonGetInteger(value);
     return true;
 }
 
@@ -271,14 +271,14 @@ static N64cStoredPad *KeyEntry(N64cControlSettings *out, const char *key, char *
     return pad;
 }
 
-static bool ReadControls(const NativeJson *controls, N64cControlSettings *out, char *why, size_t capacity)
+static bool ReadControls(const Com_Json *controls, N64cControlSettings *out, char *why, size_t capacity)
 {
     char path[N64C_CTL_ID_MAX + 64];
-    const NativeJson *automatic = NativeJson_Member(controls, "auto_assign");
-    if (!NativeJson_IsNull(automatic)) {
-        if (!NativeJson_IsBool(automatic))
+    const Com_Json *automatic = Com_JsonMember(controls, "auto_assign");
+    if (!Com_JsonIsNull(automatic)) {
+        if (!Com_JsonIsBool(automatic))
             return Fail(why, capacity, "controls.auto_assign is not true or false");
-        out->auto_assign = NativeJson_GetBool(automatic) ? 1 : 0;
+        out->auto_assign = Com_JsonGetBool(automatic) ? 1 : 0;
     }
     const struct {
         const char *key;
@@ -289,24 +289,24 @@ static bool ReadControls(const NativeJson *controls, N64cControlSettings *out, c
                   {"keyboard", &out->keyboard, keyboard_items, COUNT(keyboard_items)},
                   {"gamepad_default", &out->gamepad_default, gamepad_items, COUNT(gamepad_items)}};
     for (size_t i = 0; i < COUNT(groups); ++i) {
-        const NativeJson *object = NativeJson_Member(controls, groups[i].key);
-        if (NativeJson_IsNull(object))
+        const Com_Json *object = Com_JsonMember(controls, groups[i].key);
+        if (Com_JsonIsNull(object))
             continue;
         snprintf(path, sizeof path, "controls.%s", groups[i].key);
-        if (!NativeJson_IsObject(object)) {
+        if (!Com_JsonIsObject(object)) {
             Say(why, capacity, "%s is not an object", path);
             return false;
         }
         if (!ReadGroup(object, groups[i].items, groups[i].count, groups[i].group, path, why, capacity))
             return false;
     }
-    const NativeJson *assign = NativeJson_Member(controls, "assign");
-    if (!NativeJson_IsNull(assign) && !NativeJson_IsObject(assign))
+    const Com_Json *assign = Com_JsonMember(controls, "assign");
+    if (!Com_JsonIsNull(assign) && !Com_JsonIsObject(assign))
         return Fail(why, capacity, "controls.assign is not an object");
-    for (size_t i = 0; i < NativeJson_Size(assign); ++i) {
+    for (size_t i = 0; i < Com_JsonSize(assign); ++i) {
         size_t length;
-        const char *key = NativeJson_KeyAt(assign, i, &length);
-        const NativeJson *entry = NativeJson_At(assign, i);
+        const char *key = Com_JsonKeyAt(assign, i, &length);
+        const Com_Json *entry = Com_JsonAt(assign, i);
         if (length == 3 && !memcmp(key, "kbm", 3)) {
             if (!ReadPlayer(entry, &out->kbm_player, "controls.assign.kbm", why, capacity))
                 return false;
@@ -321,60 +321,60 @@ static bool ReadControls(const NativeJson *controls, N64cControlSettings *out, c
                 return false;
         }
     }
-    const NativeJson *gamepads = NativeJson_Member(controls, "gamepads");
-    if (!NativeJson_IsNull(gamepads) && !NativeJson_IsObject(gamepads))
+    const Com_Json *gamepads = Com_JsonMember(controls, "gamepads");
+    if (!Com_JsonIsNull(gamepads) && !Com_JsonIsObject(gamepads))
         return Fail(why, capacity, "controls.gamepads is not an object");
-    for (size_t i = 0; i < NativeJson_Size(gamepads); ++i) {
+    for (size_t i = 0; i < Com_JsonSize(gamepads); ++i) {
         size_t length;
-        const char *key = NativeJson_KeyAt(gamepads, i, &length);
-        const NativeJson *entry = NativeJson_At(gamepads, i);
+        const char *key = Com_JsonKeyAt(gamepads, i, &length);
+        const Com_Json *entry = Com_JsonAt(gamepads, i);
         if (!PadKey(key, length))
             continue;
         if (!CheckPadKey(key, "controls.gamepads", why, capacity))
             return false;
         snprintf(path, sizeof path, "controls.gamepads.%s", key);
-        if (!NativeJson_IsObject(entry)) {
+        if (!Com_JsonIsObject(entry)) {
             Say(why, capacity, "%s is not an object", path);
             return false;
         }
         N64cStoredPad *pad = KeyEntry(out, key, why, capacity);
         if (!pad || !ReadGroup(entry, gamepad_items, COUNT(gamepad_items), &pad->settings, path, why, capacity))
             return false;
-        const NativeJson *seen = NativeJson_Member(entry, "seen");
-        if (!NativeJson_IsNull(seen)) {
-            if (!NativeJson_IsInteger(seen) || NativeJson_GetInteger(seen) < 0 ||
-                NativeJson_GetInteger(seen) > 1000000000) {
+        const Com_Json *seen = Com_JsonMember(entry, "seen");
+        if (!Com_JsonIsNull(seen)) {
+            if (!Com_JsonIsInteger(seen) || Com_JsonGetInteger(seen) < 0 ||
+                Com_JsonGetInteger(seen) > 1000000000) {
                 Say(why, capacity, "%s.seen is not a count", path);
                 return false;
             }
-            pad->seen = (int)NativeJson_GetInteger(seen);
+            pad->seen = (int)Com_JsonGetInteger(seen);
         }
     }
     return true;
 }
 
-static bool ReadBindings(const NativeJson *bindings, N64cControlSettings *out, char *why, size_t capacity)
+static bool ReadBindings(const Com_Json *bindings, N64cControlSettings *out, char *why, size_t capacity)
 {
-    const NativeJson *kbm = NativeJson_Member(bindings, "kbm");
-    if (!NativeJson_IsNull(kbm) && !NativeJson_IsObject(kbm))
+    const Com_Json *kbm = Com_JsonMember(bindings, "kbm");
+    if (!Com_JsonIsNull(kbm) && !Com_JsonIsObject(kbm))
         return Fail(why, capacity, "bindings.kbm is not an object");
-    if (NativeJson_IsObject(kbm)) {
-        const NativeJson *keyboard = NativeJson_Member(kbm, "keyboard");
-        if (!NativeJson_IsNull(keyboard) && !ReadText(keyboard, out->kbm_keyboard, "bindings.kbm.keyboard", why, capacity))
+    if (Com_JsonIsObject(kbm)) {
+        const Com_Json *keyboard = Com_JsonMember(kbm, "keyboard");
+        if (!Com_JsonIsNull(keyboard) && !ReadText(keyboard, out->kbm_keyboard, "bindings.kbm.keyboard", why, capacity))
             return false;
-        const NativeJson *mouse = NativeJson_Member(kbm, "mouse");
-        if (!NativeJson_IsNull(mouse) && !ReadText(mouse, out->kbm_mouse, "bindings.kbm.mouse", why, capacity))
+        const Com_Json *mouse = Com_JsonMember(kbm, "mouse");
+        if (!Com_JsonIsNull(mouse) && !ReadText(mouse, out->kbm_mouse, "bindings.kbm.mouse", why, capacity))
             return false;
     }
-    const NativeJson *templated = NativeJson_Member(bindings, "pad_template");
-    if (!NativeJson_IsNull(templated) && !ReadText(templated, out->pad_template, "bindings.pad_template", why, capacity))
+    const Com_Json *templated = Com_JsonMember(bindings, "pad_template");
+    if (!Com_JsonIsNull(templated) && !ReadText(templated, out->pad_template, "bindings.pad_template", why, capacity))
         return false;
-    const NativeJson *pads = NativeJson_Member(bindings, "pads");
-    if (!NativeJson_IsNull(pads) && !NativeJson_IsObject(pads))
+    const Com_Json *pads = Com_JsonMember(bindings, "pads");
+    if (!Com_JsonIsNull(pads) && !Com_JsonIsObject(pads))
         return Fail(why, capacity, "bindings.pads is not an object");
-    for (size_t i = 0; i < NativeJson_Size(pads); ++i) {
+    for (size_t i = 0; i < Com_JsonSize(pads); ++i) {
         size_t length;
-        const char *key = NativeJson_KeyAt(pads, i, &length);
+        const char *key = Com_JsonKeyAt(pads, i, &length);
         if (!PadKey(key, length))
             continue;
         if (!CheckPadKey(key, "bindings.pads", why, capacity))
@@ -384,24 +384,24 @@ static bool ReadBindings(const NativeJson *bindings, N64cControlSettings *out, c
             return false;
         char path[N64C_CTL_ID_MAX + 64];
         snprintf(path, sizeof path, "bindings.pads.%s", key);
-        if (!ReadText(NativeJson_At(pads, i), pad->bindings, path, why, capacity))
+        if (!ReadText(Com_JsonAt(pads, i), pad->bindings, path, why, capacity))
             return false;
     }
     return true;
 }
 
-static bool ReadStore(const NativeJson *document, N64cControlSettings *out, char *why, size_t capacity)
+static bool ReadStore(const Com_Json *document, N64cControlSettings *out, char *why, size_t capacity)
 {
-    const NativeJson *controls = NativeJson_Member(document, "controls");
-    if (!NativeJson_IsObject(controls) && !NativeJson_IsNull(controls))
+    const Com_Json *controls = Com_JsonMember(document, "controls");
+    if (!Com_JsonIsObject(controls) && !Com_JsonIsNull(controls))
         return Fail(why, capacity, "controls is not an object");
-    if (NativeJson_IsObject(controls) && !ReadControls(controls, out, why, capacity))
+    if (Com_JsonIsObject(controls) && !ReadControls(controls, out, why, capacity))
         return false;
-    const NativeJson *bindings = NativeJson_Member(document, "bindings");
-    if (NativeJson_IsObject(bindings)) {
+    const Com_Json *bindings = Com_JsonMember(document, "bindings");
+    if (Com_JsonIsObject(bindings)) {
         if (!ReadBindings(bindings, out, why, capacity))
             return false;
-    } else if (!NativeJson_IsNull(bindings)) {
+    } else if (!Com_JsonIsNull(bindings)) {
         return Fail(why, capacity, "bindings is not an object");
     }
     for (int i = 0; i < out->pad_count; ++i)
@@ -411,35 +411,35 @@ static bool ReadStore(const NativeJson *document, N64cControlSettings *out, char
 }
 
 /* ---- writing ---- */
-static bool WriteGroup(NativeJson *object, const void *group, const Item *items, size_t count, const void *base)
+static bool WriteGroup(Com_Json *object, const void *group, const Item *items, size_t count, const void *base)
 {
     bool ok = object != NULL;
     for (size_t i = 0; ok && i < count; ++i) {
         const int value = Get(group, &items[i]);
         if (base && value == Get(base, &items[i])) {
-            NativeJson_Erase(object, items[i].key);
+            Com_JsonErase(object, items[i].key);
             continue;
         }
-        NativeJson *encoded = NULL;
+        Com_Json *encoded = NULL;
         if (items[i].flag)
-            encoded = NativeJson_Bool(value != 0);
+            encoded = Com_JsonBool(value != 0);
         else if (items[i].scale > 1)
-            encoded = (value % items[i].scale == 0) ? NativeJson_Integer(value / items[i].scale)
-                                                    : NativeJson_Float((double)value / (double)items[i].scale);
+            encoded = (value % items[i].scale == 0) ? Com_JsonInteger(value / items[i].scale)
+                                                    : Com_JsonFloat((double)value / (double)items[i].scale);
         else
-            encoded = NativeJson_Integer(value);
-        ok = NativeJson_Set(object, items[i].key, encoded);
+            encoded = Com_JsonInteger(value);
+        ok = Com_JsonSet(object, items[i].key, encoded);
     }
     return ok;
 }
 
-static bool WriteText(NativeJson *object, const char *key, const char *text)
+static bool WriteText(Com_Json *object, const char *key, const char *text)
 {
     if (!*text) {
-        NativeJson_Erase(object, key);
+        Com_JsonErase(object, key);
         return true;
     }
-    return NativeJson_Set(object, key, NativeJson_String(text));
+    return Com_JsonSet(object, key, Com_JsonString(text));
 }
 
 static const N64cStoredPad *FindStored(const N64cControlSettings *settings, const char *id)
@@ -451,13 +451,13 @@ static const N64cStoredPad *FindStored(const N64cControlSettings *settings, cons
 }
 
 /* Drops the pad members of pads the store no longer holds. */
-static void Prune(NativeJson *object, const N64cControlSettings *settings)
+static void Prune(Com_Json *object, const N64cControlSettings *settings)
 {
-    for (size_t i = 0; i < NativeJson_Size(object);) {
+    for (size_t i = 0; i < Com_JsonSize(object);) {
         size_t length;
-        const char *key = NativeJson_KeyAt(object, i, &length);
+        const char *key = Com_JsonKeyAt(object, i, &length);
         if (PadKey(key, length) && !FindStored(settings, key))
-            NativeJson_EraseAt(object, i);
+            Com_JsonEraseAt(object, i);
         else
             ++i;
     }
@@ -568,7 +568,7 @@ N64cStoredPad *N64cControls_TouchPad(N64cControlSettings *settings, const char *
     return pad;
 }
 
-void NativeControls_Get(N64cControlSettings *out)
+void IN_ControlsGet(N64cControlSettings *out)
 {
     pthread_mutex_lock(&lock);
     Ready();
@@ -576,68 +576,68 @@ void NativeControls_Get(N64cControlSettings *out)
     pthread_mutex_unlock(&lock);
 }
 
-bool NativeControls_Set(const N64cControlSettings *settings, char *why, size_t capacity)
+bool IN_ControlsSet(const N64cControlSettings *settings, char *why, size_t capacity)
 {
     if (why && capacity)
         why[0] = '\0';
     if (!N64cControls_Check(settings, why, capacity))
         return false;
-    NativeControls_Replace(settings);
+    IN_ControlsReplace(settings);
     return true;
 }
 
-bool NativeControls_Read(const NativeJson *document, N64cControlSettings *out, char *why, size_t capacity)
+bool IN_ControlsRead(const Com_Json *document, N64cControlSettings *out, char *why, size_t capacity)
 {
     N64cControls_Defaults(out);
     return ReadStore(document, out, why, capacity);
 }
 
-bool NativeControls_Write(NativeJson *document, const N64cControlSettings *settings)
+bool IN_ControlsWrite(Com_Json *document, const N64cControlSettings *settings)
 {
-    NativeJson *controls = NativeJson_Section(document, "controls");
-    if (!controls || !NativeJson_Set(controls, "auto_assign", NativeJson_Bool(settings->auto_assign != 0)) ||
-        !WriteGroup(NativeJson_Section(controls, "mouse"), &settings->mouse, mouse_items, COUNT(mouse_items), NULL) ||
-        !WriteGroup(NativeJson_Section(controls, "keyboard"), &settings->keyboard, keyboard_items,
+    Com_Json *controls = Com_JsonSection(document, "controls");
+    if (!controls || !Com_JsonSet(controls, "auto_assign", Com_JsonBool(settings->auto_assign != 0)) ||
+        !WriteGroup(Com_JsonSection(controls, "mouse"), &settings->mouse, mouse_items, COUNT(mouse_items), NULL) ||
+        !WriteGroup(Com_JsonSection(controls, "keyboard"), &settings->keyboard, keyboard_items,
                     COUNT(keyboard_items), NULL) ||
-        !WriteGroup(NativeJson_Section(controls, "gamepad_default"), &settings->gamepad_default, gamepad_items,
+        !WriteGroup(Com_JsonSection(controls, "gamepad_default"), &settings->gamepad_default, gamepad_items,
                     COUNT(gamepad_items), NULL))
         return false;
-    NativeJson *assign = NativeJson_Section(controls, "assign");
+    Com_Json *assign = Com_JsonSection(controls, "assign");
     if (!assign)
         return false;
     Prune(assign, settings);
     if (settings->kbm_player == N64C_CTL_UNSET)
-        NativeJson_Erase(assign, "kbm");
-    else if (!NativeJson_Set(assign, "kbm", NativeJson_Integer(settings->kbm_player)))
+        Com_JsonErase(assign, "kbm");
+    else if (!Com_JsonSet(assign, "kbm", Com_JsonInteger(settings->kbm_player)))
         return false;
-    NativeJson *gamepads = NativeJson_Section(controls, "gamepads");
-    NativeJson *bindings = NativeJson_Section(document, "bindings");
-    NativeJson *kbm = NativeJson_Section(bindings, "kbm");
+    Com_Json *gamepads = Com_JsonSection(controls, "gamepads");
+    Com_Json *bindings = Com_JsonSection(document, "bindings");
+    Com_Json *kbm = Com_JsonSection(bindings, "kbm");
     if (!gamepads || !kbm)
         return false;
     Prune(gamepads, settings);
     if (!WriteText(kbm, "keyboard", settings->kbm_keyboard) || !WriteText(kbm, "mouse", settings->kbm_mouse) ||
         !WriteText(bindings, "pad_template", settings->pad_template))
         return false;
-    NativeJson *pads = NativeJson_Section(bindings, "pads");
+    Com_Json *pads = Com_JsonSection(bindings, "pads");
     if (!pads)
         return false;
     Prune(pads, settings);
     for (int i = 0; i < settings->pad_count; ++i) {
         const N64cStoredPad *pad = &settings->pads[i];
         if (pad->player == N64C_CTL_UNSET)
-            NativeJson_Erase(assign, pad->id);
-        else if (!NativeJson_Set(assign, pad->id, NativeJson_Integer(pad->player)))
+            Com_JsonErase(assign, pad->id);
+        else if (!Com_JsonSet(assign, pad->id, Com_JsonInteger(pad->player)))
             return false;
-        NativeJson *entry = NativeJson_Section(gamepads, pad->id);
+        Com_Json *entry = Com_JsonSection(gamepads, pad->id);
         if (!WriteGroup(entry, &pad->settings, gamepad_items, COUNT(gamepad_items), &settings->gamepad_default) ||
-            !NativeJson_Set(entry, "seen", NativeJson_Integer(pad->seen)) || !WriteText(pads, pad->id, pad->bindings))
+            !Com_JsonSet(entry, "seen", Com_JsonInteger(pad->seen)) || !WriteText(pads, pad->id, pad->bindings))
             return false;
     }
     return true;
 }
 
-void NativeControls_Replace(const N64cControlSettings *settings)
+void IN_ControlsReplace(const N64cControlSettings *settings)
 {
     pthread_mutex_lock(&lock);
     live = *settings;
@@ -645,11 +645,11 @@ void NativeControls_Replace(const N64cControlSettings *settings)
     pthread_mutex_unlock(&lock);
 }
 
-void NativeControls_Reset(void)
+void IN_ControlsReset(void)
 {
     N64cControlSettings defaults;
     N64cControls_Defaults(&defaults);
-    NativeControls_Replace(&defaults);
+    IN_ControlsReplace(&defaults);
 }
 
 /* ---- config.cfg: the store as console command lines ---- */
@@ -688,7 +688,7 @@ static bool CommandSafe(const char *text)
     return !strpbrk(text, "\";\\") && !strstr(text, "//");
 }
 
-size_t NativeControls_FormatCommands(const N64cControlSettings *settings, char *out, size_t capacity)
+size_t IN_ControlsFormatCommands(const N64cControlSettings *settings, char *out, size_t capacity)
 {
     Lines lines = {out, capacity, 0, false};
     if (!capacity)
@@ -745,7 +745,7 @@ static bool CopyBinding(char *to, const char *text, char *why, size_t capacity)
     return true;
 }
 
-bool NativeControls_ApplyCommand(N64cControlSettings *settings, int argc, char *const *argv, char *why, size_t capacity)
+bool IN_ControlsApplyCommand(N64cControlSettings *settings, int argc, char *const *argv, char *why, size_t capacity)
 {
     int value;
     if (why && capacity)

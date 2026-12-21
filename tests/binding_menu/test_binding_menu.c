@@ -14,7 +14,7 @@
 #undef main
 #else
 #include "ui/ui_menu.h"
-#include "sys/n64/native_controls.h"
+#include "sys/n64/in_controls.h"
 #endif
 
 /* Real binding module, commands, cvars and config serializer; only filesystem,
@@ -265,9 +265,9 @@ bool IN_AssignDefaults(const char *id, char *error, size_t capacity)
     snprintf(shim_assign.defaults_id, sizeof shim_assign.defaults_id, "%s", id);
     return true;
 }
-void NativeControls_Get(N64cControlSettings *out) { *out = controls_store; }
+void IN_ControlsGet(N64cControlSettings *out) { *out = controls_store; }
 /* The ctl commands never run here: the entry registers them and no test line executes one. */
-bool NativeControls_ApplyCommand(N64cControlSettings *settings, int argc, char *const *argv, char *why, size_t capacity)
+bool IN_ControlsApplyCommand(N64cControlSettings *settings, int argc, char *const *argv, char *why, size_t capacity)
 {
     (void)settings;
     (void)argc;
@@ -276,7 +276,7 @@ bool NativeControls_ApplyCommand(N64cControlSettings *settings, int argc, char *
         why[0] = '\0';
     return false;
 }
-bool NativeControls_Set(const N64cControlSettings *settings, char *why, size_t capacity)
+bool IN_ControlsSet(const N64cControlSettings *settings, char *why, size_t capacity)
 {
     (void)why;
     (void)capacity;
@@ -679,7 +679,7 @@ int main(void)
     In_NativeBindingMenuView(false);
     UI_BindingTake(NULL);
     N64cControlSettings kept;
-    NativeControls_Get(&kept);
+    IN_ControlsGet(&kept);
     N64cStoredPad *stored = N64cControls_FindPad(&kept, "pad:aa:1");
     check(stored && stored->bindings[0], "the store keeps the reset scheme");
 
@@ -782,7 +782,7 @@ int main(void)
     N64cControlSettings file;
     memset(&file, 0, sizeof file);
     snprintf(file.pad_template, sizeof file.pad_template, "%s", field);
-    NativeControls_Set(&file, NULL, 0);
+    IN_ControlsSet(&file, NULL, 0);
     NativeBinds from_file;
     check(In_BindingMenuLoad(&menu, &from_file) && from_file.has_template && !from_file.pad_count, "an edited template loads");
     NativePadMap played;
@@ -792,12 +792,12 @@ int main(void)
     /* A file with nothing edited gives the position default. */
     In_BindingsFieldText(&defaults, 0, NATIVE_DEV_GAMEPAD, field);
     snprintf(file.pad_template, sizeof file.pad_template, "%s", field);
-    NativeControls_Set(&file, NULL, 0);
+    IN_ControlsSet(&file, NULL, 0);
     check(In_BindingMenuLoad(&menu, &from_file) && !from_file.has_template, "a template that matches the factory is no edit");
     IN_BindsPadMap(&from_file, "pad:zz:1", 3, &played);
     check(!memcmp(&played, &position, sizeof played), "a pad with nothing stored plays the position defaults");
     memset(&file, 0, sizeof file);
-    NativeControls_Set(&file, NULL, 0);
+    IN_ControlsSet(&file, NULL, 0);
     check(In_BindingMenuLoad(&menu, &from_file) && !from_file.has_template, "no template loads as none");
 
     /* A stored pad scheme matching the prior release's unedited factory defaults migrates to the current defaults,
@@ -820,7 +820,7 @@ int main(void)
     check(old_pad && edited_pad && In_BindingsPadText(&prior, old_pad->bindings, sizeof old_pad->bindings) &&
               In_BindingsPadText(&custom, edited_pad->bindings, sizeof edited_pad->bindings),
           "prior default and edited pad schemes serialize into the controls store");
-    NativeControls_Set(&file, NULL, 0);
+    IN_ControlsSet(&file, NULL, 0);
     check(In_BindingMenuLoad(&menu, &from_file) && !IN_BindsPadFind(&from_file, "pad:old:1") &&
               IN_BindsPadFind(&from_file, "pad:edit:1"),
           "unedited prior defaults migrate off the store while edited pad schemes stay");
@@ -829,7 +829,7 @@ int main(void)
     IN_BindsPadMap(&from_file, "pad:edit:1", 0, &played);
     check(played.slot[NATIVE_ACT_Z][0].code == SDL_GAMEPAD_BUTTON_MISC1, "edited pad keeps its custom binding");
     memset(&file, 0, sizeof file);
-    NativeControls_Set(&file, NULL, 0);
+    IN_ControlsSet(&file, NULL, 0);
 
     assign_bridge_test();
     Com_Shutdown(&common);
@@ -899,8 +899,8 @@ bool IN_InputAssignPlug(const char *id, int on, char *error, size_t capacity) {
 bool IN_AssignDefaults(const char *id, char *error, size_t capacity) {
     (void)id; (void)error; (void)capacity; return true;
 }
-void NativeControls_Get(N64cControlSettings *out) { *out = controls_store; }
-bool NativeControls_ApplyCommand(N64cControlSettings *settings, int argc, char *const *argv, char *why, size_t capacity)
+void IN_ControlsGet(N64cControlSettings *out) { *out = controls_store; }
+bool IN_ControlsApplyCommand(N64cControlSettings *settings, int argc, char *const *argv, char *why, size_t capacity)
 {
     (void)settings;
     (void)argc;
@@ -909,10 +909,10 @@ bool NativeControls_ApplyCommand(N64cControlSettings *settings, int argc, char *
         why[0] = '\0';
     return false;
 }
-bool NativeControls_Set(const N64cControlSettings *settings, char *why, size_t capacity) {
+bool IN_ControlsSet(const N64cControlSettings *settings, char *why, size_t capacity) {
     (void)why; (void)capacity; controls_store = *settings; return true;
 }
-bool NativeControls_Write(NativeJson *document, const N64cControlSettings *settings) {
+bool IN_ControlsWrite(Com_Json *document, const N64cControlSettings *settings) {
     (void)document; (void)settings; return false;
 }
 N64cStoredPad *N64cControls_FindPad(N64cControlSettings *settings, const char *id) {
@@ -928,11 +928,11 @@ N64cStoredPad *N64cControls_TouchPad(N64cControlSettings *settings, const char *
     pad->player = N64C_CTL_UNSET;
     return pad;
 }
-NativeJson *NativeJson_Object(void) { return NULL; }
-char *NativeJson_Dump(const NativeJson *value, int indent, size_t *length) {
+Com_Json *Com_JsonObject(void) { return NULL; }
+char *Com_JsonDump(const Com_Json *value, int indent, size_t *length) {
     (void)value; (void)indent; (void)length; return NULL;
 }
-void NativeJson_Free(NativeJson *value) { (void)value; }
+void Com_JsonFree(Com_Json *value) { (void)value; }
 void Mods_Open(const char *user, const char *fs_game, ModSave save) { (void)user; (void)fs_game; (void)save; }
 void Mods_Close(void) {}
 void Mods_Follow(const char *fs_game) { (void)fs_game; }
@@ -1146,7 +1146,7 @@ int n64c_host_process_start(int argc, char **argv) {
 /* game_entry.c sets the r_nativeWorld mode the game reads. The renderer owns it in the game, so this test stubs it. */
 int R_WorldMode;
 int R_GlyphMode; /* the r_nativeGlyph mode, set by game_entry.c in the game */
-int native_game_main(int argc, char **argv) {
+int Sys_GameMain(int argc, char **argv) {
     (void)argc;
     (void)argv;
     ++games;

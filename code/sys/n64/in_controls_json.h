@@ -2,15 +2,15 @@
 /* The settings.json side of the controls store. Used by com_config.c only. */
 #ifndef RAGE_NATIVE_CONTROLS_JSON_H
 #define RAGE_NATIVE_CONTROLS_JSON_H
-#include "native_controls.h"
-#include "native_json.h"
+#include "in_controls.h"
+#include "com_json.h"
 
 /* Reads the controls and bindings members of a settings document. Any bad value refuses it, with why naming it. */
-bool NativeControls_Read(const NativeJson *document, N64cControlSettings *out, char *why, size_t capacity);
+bool IN_ControlsRead(const Com_Json *document, N64cControlSettings *out, char *why, size_t capacity);
 /* Writes the store into the controls and bindings members and leaves members it does not know in place. False when
  * memory is gone. */
-bool NativeControls_Write(NativeJson *document, const N64cControlSettings *settings);
-/* The live store behind NativeControls_Get and Set. */
-void NativeControls_Replace(const N64cControlSettings *settings);
-void NativeControls_Reset(void);
+bool IN_ControlsWrite(Com_Json *document, const N64cControlSettings *settings);
+/* The live store behind IN_ControlsGet and Set. */
+void IN_ControlsReplace(const N64cControlSettings *settings);
+void IN_ControlsReset(void);
 #endif

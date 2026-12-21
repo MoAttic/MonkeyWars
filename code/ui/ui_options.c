@@ -23,11 +23,11 @@
 #include "ui/mwui_skin.h"
 #include "ui/mwui_transition.h"
 #include "render/ui_scene.h"
-#include "sys/n64/native_controls.h"
+#include "sys/n64/in_controls.h"
 #include "core/n64c_ranges.h"
 #include "ui_options_rows.h"
 #include "sys/n64/mods.h"
-#include "sys/n64/native_json.h"
+#include "sys/n64/com_json.h"
 #include <ctype.h>
 #include "input/in_control_labels.h"
 #include "input/in_assign.h"
@@ -2485,7 +2485,7 @@ static int options_leave_step(OptLeave *leave, int settling, const char *name)
         if (answer == N64C_ASK_REFUSED) fprintf(stderr, "boot-options: %s could not save settings.json\n", name);
         options_session_ended(leave->ending);
         leave->ending = 0;
-        if (!NativeJson_Flush()) fprintf(stderr, "boot-options: %s left with a settings.json save that failed\n", name);
+        if (!Com_JsonFlush()) fprintf(stderr, "boot-options: %s left with a settings.json save that failed\n", name);
         return LEAVE_GO;
     }
     if (leave->state == BACK_ASKING) {

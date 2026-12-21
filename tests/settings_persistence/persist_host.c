@@ -424,9 +424,9 @@ bool Persist_ReadOptions(Com_Context *common, MwuiOptions *options)
     return fresh_settings.resolution.common == common && load_settings(&fresh_settings, options);
 }
 
-/* The game's main (shim/boot/game_main.c, built as native_game_main) starts with the process start: a program that ran in
+/* The game's main (shim/boot/game_main.c, built as Sys_GameMain) starts with the process start: a program that ran in
  * another process returns that status at once. */
-int native_game_main(int argc, char **argv)
+int Sys_GameMain(int argc, char **argv)
 {
     const int elsewhere = n64c_host_process_start(argc, argv);
     if (elsewhere >= 0) return elsewhere;

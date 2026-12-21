@@ -9,7 +9,7 @@
 #include "ui/prompt.h"
 #include "in_look_host.h"
 #include "in_mouse.h"
-#include "native_controls.h"
+#include "in_controls.h"
 #include "in_padproc.h"
 #include "ui/cursor.h"
 #include "ui/ui_menu.h"
@@ -27,7 +27,7 @@ static int trigger_raw(int port) { return IN_PadprocTriggerRaw(pad_tuning[port].
 static void refresh_pad_tuning(void)
 {
     N64cControlSettings store;
-    NativeControls_Get(&store);
+    IN_ControlsGet(&store);
     for (int p = 0; p < NATIVE_PLAYERS; ++p) {
         const char *id = IN_PortPadId(p);
         const N64cStoredPad *stored = *id ? N64cControls_FindPad(&store, id) : NULL;
@@ -234,7 +234,7 @@ static void set_relative_mouse(bool enabled)
 static void prepare_mouse(bool game)
 {
     N64cControlSettings controls;
-    NativeControls_Get(&controls);
+    IN_ControlsGet(&controls);
     mouse_cfg = controls.mouse;
     if (mouse_raw_applied != mouse_cfg.raw_input) {
         /* ON takes SDL's unscaled motion, OFF lets the OS pointer speed apply. */
@@ -430,7 +430,7 @@ int IN_EdKeyboardDefault(NativeKeyboardTuning *out)
 {
     /* No host override: the settings store is the source. */
     N64cControlSettings controls;
-    NativeControls_Get(&controls);
+    IN_ControlsGet(&controls);
     *out = (NativeKeyboardTuning){controls.keyboard.walk_mode, controls.keyboard.walk_speed,
                                 controls.keyboard.wheel_key, controls.keyboard.wheel_pick,
                                 controls.keyboard.wheel_cursor_speed, controls.keyboard.wheel_select,

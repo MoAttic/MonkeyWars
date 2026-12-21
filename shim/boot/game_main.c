@@ -1004,7 +1004,7 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
         Sys_CrashSetActivity("loading game");
     }
     n64c_game_scheduler_attach();
-    if (native_trace_init) native_trace_init();
+    if (Dbg_TraceInit) Dbg_TraceInit();
     if (native_runon_init) native_runon_init();
     fprintf(stderr,"boot-entry: original C\n");
     if (live) fprintf(stderr,"boot-step: original C\n");
@@ -1527,7 +1527,7 @@ static int program(int argc,char **argv)
     SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS,"1");
     if (Sys_WakeInstall()) fprintf(stderr,"%s: no quit signal handler, SIGTERM ends the run without saving\n",inst_game.game);
 #endif
-    /* A host bound before native_game_main (settings or controls) keeps its binding through the run and after it; only when none
+    /* A host bound before Sys_GameMain (settings or controls) keeps its binding through the run and after it; only when none
      * is bound does this program bind its flags-only host, for this run, and unbind what it bound. */
     const bool own_host=settings_bind(NULL,boot_settings_load,boot_settings_request,boot_settings_observe);
     const bool own_controls=IN_HostBind(NULL,boot_controls_load,boot_controls_request);

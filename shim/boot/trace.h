@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include "../../code/debug/dbg_hook.h"
 /* Boot hit census. The oracle's boot-to-menu trace (boot-trace.tsv, in first-hit order) is compiled
- * into native_trace_entries by trace_table.h. With RAGE_DECOMP_TRACE the original units are built with
+ * into Dbg_TraceEntries by trace_table.h. With RAGE_DECOMP_TRACE the original units are built with
  * -finstrument-functions and the first entry of each trace function prints
  *     boot-step: <n>/<total> <function>
  * so the supervisor's console follows the boot and n is measured, not inferred from a stop. */
@@ -14,8 +14,8 @@ typedef struct {
     int shim_bound;       /* bound to a clean shim: no original body to instrument */
     const char *names[5]; /* symbols that may name the function in this source pin, 0-terminated */
 } NativeTraceEntry;
-extern const NativeTraceEntry native_trace_entries[];
-extern const unsigned native_trace_count;
+extern const NativeTraceEntry Dbg_TraceEntries[];
+extern const unsigned Dbg_TraceCount;
 /* Effective link bindings grouped by native entry point. The hook logs the first
  * actual entry, independently of the original-code census. */
 typedef struct {
@@ -26,16 +26,16 @@ extern const NativeShimEntry native_shim_entries[];
 extern const unsigned native_shim_count;
 /* The game's other original functions (symbol_addrs.txt, neither in the trace nor bound to a native): with N64C_CALLS
  * their calls are recorded and named as the trace's are. */
-extern const char *const native_trace_functions[];
-extern const unsigned native_trace_function_count;
+extern const char *const Dbg_TraceFunctions[];
+extern const unsigned Dbg_TraceFunctionCount;
 /* Resolve the entries and arm the hook. Call before the original entry runs. */
 #ifdef _WIN32
-#define native_trace_init NATIVE_ABSENT(void (*)(void)) /* dbg_hook.h: the Windows build has no census */
+#define Dbg_TraceInit NATIVE_ABSENT(void (*)(void)) /* dbg_hook.h: the Windows build has no census */
 #else
-void native_trace_init(void) __attribute__((weak));
+void Dbg_TraceInit(void) __attribute__((weak));
 #endif
-/* First occurrence of a runtime milestone (thread start, PI DMA, gfx task, audio task): native_trace_event, in dbg_hook.h. */
-/* Where the census stands; prints once (the stop that ends the run calls it): native_trace_summary, in dbg_hook.h. */
+/* First occurrence of a runtime milestone (thread start, PI DMA, gfx task, audio task): Dbg_TraceEvent, in dbg_hook.h. */
+/* Where the census stands; prints once (the stop that ends the run calls it): Dbg_TraceSummary, in dbg_hook.h. */
 
 /* Call frames for the run-on diagnostics (runon.c). The entry hook also keeps, per thread, the instrumented frames
  * that are live: the function, its frame pointer (the units are built with -fno-omit-frame-pointer), its return
@@ -52,14 +52,14 @@ typedef struct NativeTraceStack {
     NativeTraceFrame frame[NATIVE_TRACE_DEPTH];
 } NativeTraceStack;
 /* The calling thread's stack (NULL before its first instrumented call). */
-NativeTraceStack *native_trace_stack(void);
+NativeTraceStack *Dbg_TraceStack(void);
 /* The stack of the thread that entered an instrumented function last (the baton holder), and all stacks. */
-NativeTraceStack *native_trace_last_stack(void);
-NativeTraceStack *native_trace_stacks(void);
+NativeTraceStack *Dbg_TraceLastStack(void);
+NativeTraceStack *Dbg_TraceStacks(void);
 /* The function symbol containing address (offset into it), or NULL. */
-const char *native_trace_symbol(const void *address, unsigned *offset);
+const char *Dbg_TraceSymbol(const void *address, unsigned *offset);
 /* Census position: first hits so far, the trace size, and the last function hit (NULL before the first). */
-unsigned native_trace_position(unsigned *total, const char **last);
+unsigned Dbg_TracePosition(unsigned *total, const char **last);
 /* Run-on diagnostics (runon.c, built with the census): init arms them when NATIVE_RUN_ON=1 (returns 1 then); end prints
  * the run's failure list and returns the exit code (78 when anything failed, else rc). */
 #ifdef _WIN32
@@ -72,6 +72,6 @@ int native_runon_requested(void) __attribute__((weak));
 int native_runon_init(void) __attribute__((weak));
 int native_runon_end(int rc) __attribute__((weak));
 #endif
-/* The reach stream (boot/reach.h): once per poll native_trace_reach_tick (dbg_hook.h) sends the run's newly entered functions
+/* The reach stream (boot/reach.h): once per poll Dbg_TraceReachTick (dbg_hook.h) sends the run's newly entered functions
  * on the datagram socket NATIVE_INPUT + ".reach", for the rows named by the file N64C_REACH_ROWS. */
 #endif

@@ -12,11 +12,11 @@
 
 /* ---- the scenarios (test_settings_persistence.c) ---- */
 void Persist_Check(bool ok, const char *what);
-/* The body of the game run: called by the host's native_game_main once entry_main has loaded the settings. */
+/* The body of the game run: called by the host's Sys_GameMain once entry_main has loaded the settings. */
 int Persist_RunGame(Com_Context *common);
 
 /* ---- the host (persist_host.c) ---- */
-/* entry_main of code/sys/n64/game_entry.c, the program's own start and stop around native_game_main. */
+/* entry_main of code/sys/n64/game_entry.c, the program's own start and stop around Sys_GameMain. */
 int Persist_GameEntryMain(int argc, char **argv);
 /* What the window thread does each tick: the options take, the controls mailboxes, and the work posted to the main
  * thread (a Pak setting save, a mod choice save). */

@@ -61,7 +61,7 @@ static size_t read_trace(char *text, TraceRow **rows) {
         fail("empty trace", "trace");
     return n;
 }
-static void trace_pins(char *text, TraceRow *rows, size_t count, NativeJson *functions) {
+static void trace_pins(char *text, TraceRow *rows, size_t count, Com_Json *functions) {
     for (char *line = strtok(text, "\n"); line; line = strtok(NULL, "\n")) {
         char *name = line + strspn(line, " \t"), *end = name;
         while (isalnum((unsigned char)*end) || *end == '_')
@@ -77,14 +77,14 @@ static void trace_pins(char *text, TraceRow *rows, size_t count, NativeJson *fun
             continue;
         *end = 0;
         if (strstr(after, "type:func") && identifier(name))
-            set(functions, name, NativeJson_Bool(true));
+            set(functions, name, Com_JsonBool(true));
         for (size_t i = 0; i < count; i++)
             if (rows[i].address == addr)
                 add_name(rows + i, name);
     }
 }
-static NativeJson *native_functions(Policy *p, char **files) {
-    NativeJson *names = NativeJson_Object();
+static Com_Json *native_functions(Policy *p, char **files) {
+    Com_Json *names = Com_JsonObject();
     for (; *files; files++) {
         char *text = read_text(*files, false);
         strip_comments(text);
@@ -95,7 +95,7 @@ static NativeJson *native_functions(Policy *p, char **files) {
                 regmatch_t name = m[i ? 1 : 2];
                 char saved = cursor[name.rm_eo];
                 cursor[name.rm_eo] = 0;
-                set(names, cursor + name.rm_so, NativeJson_Bool(true));
+                set(names, cursor + name.rm_so, Com_JsonBool(true));
                 cursor[name.rm_eo] = saved;
                 cursor += m[0].rm_eo;
             }
@@ -104,24 +104,24 @@ static NativeJson *native_functions(Policy *p, char **files) {
     }
     return names;
 }
-static void bind_trace(NativeJson *native, NativeJson *bound, const char *name,
+static void bind_trace(Com_Json *native, Com_Json *bound, const char *name,
                        const char *target) {
     if (!identifier(name) || !identifier(target))
         fail("invalid trace binding", name);
-    NativeJson *group = NativeJson_Section(native, target);
-    set(group, name, NativeJson_Bool(true));
-    set(group, target, NativeJson_Bool(true));
-    set(bound, name, NativeJson_Bool(true));
-    set(bound, target, NativeJson_Bool(true));
+    Com_Json *group = Com_JsonSection(native, target);
+    set(group, name, Com_JsonBool(true));
+    set(group, target, Com_JsonBool(true));
+    set(bound, name, Com_JsonBool(true));
+    set(bound, target, Com_JsonBool(true));
 }
 static int trace_table(char **args) {
     TraceRow *rows = NULL;
     size_t count = read_trace(read_text(args[0], false), &rows);
-    NativeJson *project = document(args[1]), *bindings = NativeJson_Member(project, "bindings");
-    const char *version = str(NativeJson_Member(project, "version"));
+    Com_Json *project = document(args[1]), *bindings = Com_JsonMember(project, "bindings");
+    const char *version = str(Com_JsonMember(project, "version"));
     Policy policy = {0};
     function_patterns(&policy);
-    NativeJson *natives = native_functions(&policy, args + 4), *functions = NativeJson_Object();
+    Com_Json *natives = native_functions(&policy, args + 4), *functions = Com_JsonObject();
     if (mkdir(args[3], 0777) && errno != EEXIST)
         fail("cannot create", args[3]);
     int output = open(args[3], O_RDONLY | O_DIRECTORY);
@@ -132,18 +132,18 @@ static int trace_table(char **args) {
         fail("allocation failed", "pins");
     sprintf(path, "versions/%s/symbol_addrs.txt", version);
     trace_pins(read_text(path, false), rows, count, functions);
-    NativeJson *native = NativeJson_Object(), *bound = NativeJson_Object();
-    for (size_t i = 0; i < NativeJson_Size(bindings); i++) {
-        const char *symbol = NativeJson_KeyAt(bindings, i, NULL),
-                   *target = str(NativeJson_At(bindings, i));
-        if (NativeJson_Contains(natives, target))
+    Com_Json *native = Com_JsonObject(), *bound = Com_JsonObject();
+    for (size_t i = 0; i < Com_JsonSize(bindings); i++) {
+        const char *symbol = Com_JsonKeyAt(bindings, i, NULL),
+                   *target = str(Com_JsonAt(bindings, i));
+        if (Com_JsonContains(natives, target))
             bind_trace(native, bound, symbol, target);
     }
     for (size_t i = 0; i < count; i++)
         for (size_t j = 0; j < rows[i].count; j++) {
             const char *name = rows[i].names[j];
-            NativeJson_Erase(functions, name);
-            if (NativeJson_Contains(natives, name) && !NativeJson_Contains(bound, name))
+            Com_JsonErase(functions, name);
+            if (Com_JsonContains(natives, name) && !Com_JsonContains(bound, name))
                 bind_trace(native, bound, name, name);
         }
     if (fchdir(output))
@@ -153,45 +153,45 @@ static int trace_table(char **args) {
     if (!f)
         fail("cannot write", "trace_table.c.tmp");
     fprintf(f, "/* Generated boot trace table; addresses and names only. */\n#include "
-               "\"trace.h\"\nconst NativeTraceEntry native_trace_entries[] = {\n");
+               "\"trace.h\"\nconst NativeTraceEntry Dbg_TraceEntries[] = {\n");
     for (size_t i = 0; i < count; i++) {
         TraceRow *r = rows + i;
         bool shim = false;
         for (size_t j = 0; j < r->count; j++)
-            shim |= NativeJson_Contains(bound, r->names[j]);
+            shim |= Com_JsonContains(bound, r->names[j]);
         fprintf(f, "    {%zu, 0x%08xu, %d, {", i + 1, r->address, shim);
         for (size_t j = 0; j < r->count; j++)
             fprintf(f, "%s\"%s\"", j ? ", " : "", r->names[j]);
         fprintf(f, "}},\n");
     }
     fprintf(f,
-            "};\nconst unsigned native_trace_count = %zu;\n\nconst NativeShimEntry native_shim_entries[] "
+            "};\nconst unsigned Dbg_TraceCount = %zu;\n\nconst NativeShimEntry native_shim_entries[] "
             "= {\n",
             count);
-    for (size_t i = 0; i < NativeJson_Size(native); i++) {
-        NativeJson *group = NativeJson_At(native, i);
-        fprintf(f, "    {\"%s\", \"", NativeJson_KeyAt(native, i, NULL));
-        for (size_t j = 0; j < NativeJson_Size(group); j++)
-            fprintf(f, "%s%s", j ? " " : "", NativeJson_KeyAt(group, j, NULL));
+    for (size_t i = 0; i < Com_JsonSize(native); i++) {
+        Com_Json *group = Com_JsonAt(native, i);
+        fprintf(f, "    {\"%s\", \"", Com_JsonKeyAt(native, i, NULL));
+        for (size_t j = 0; j < Com_JsonSize(group); j++)
+            fprintf(f, "%s%s", j ? " " : "", Com_JsonKeyAt(group, j, NULL));
         fprintf(f, "\"},\n");
     }
-    if (!NativeJson_Size(native))
+    if (!Com_JsonSize(native))
         fprintf(f, "    {0, 0},\n");
     fprintf(f,
-            "};\nconst unsigned native_shim_count = %zu;\n\nconst char *const native_trace_functions[] "
+            "};\nconst unsigned native_shim_count = %zu;\n\nconst char *const Dbg_TraceFunctions[]"
             "= {\n",
-            NativeJson_Size(native));
+            Com_JsonSize(native));
     size_t untraced = 0;
-    for (size_t i = 0; i < NativeJson_Size(functions); i++) {
-        const char *name = NativeJson_KeyAt(functions, i, NULL);
-        if (NativeJson_Contains(natives, name) || NativeJson_Contains(bound, name))
+    for (size_t i = 0; i < Com_JsonSize(functions); i++) {
+        const char *name = Com_JsonKeyAt(functions, i, NULL);
+        if (Com_JsonContains(natives, name) || Com_JsonContains(bound, name))
             continue;
         fprintf(f, "    \"%s\",\n", name);
         untraced++;
     }
     if (!untraced)
         fprintf(f, "    0,\n");
-    fprintf(f, "};\nconst unsigned native_trace_function_count = %zu;\n", untraced);
+    fprintf(f, "};\nconst unsigned Dbg_TraceFunctionCount = %zu;\n", untraced);
     if (ferror(f) || fclose(f) || rename("trace_table.c.tmp", "trace_table.c"))
         fail("cannot write", "trace_table.c");
     return 0;

@@ -1019,7 +1019,7 @@ s32 osPiStartDma(OSIoMesg *io, s32 pri, s32 dir, u32 devAddr, void *dram, size_t
     if (dir != OS_READ || !dram)
         return -1;
     if (n>UINT32_MAX || Pack_Dma(devAddr,dram,(u32)n)!=0) return -1;
-    if (native_trace_event) native_trace_event("first PI DMA");
+    if (Dbg_TraceEvent) Dbg_TraceEvent("first PI DMA");
     if (io)
         io->status = 0;
     OSMesg m;

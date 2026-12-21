@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Every range a setting may take, and every count of choices, named once. The tuning cvars (in_binds.c), the controls
- * store (native_controls.c), the settings file (com_config.c), the entry's request check (game_entry.c) and
+ * store (in_controls.c), the settings file (com_config.c), the entry's request check (game_entry.c) and
  * the cvar validators (com_config_cvars.h) all take their limits from here, and the menu rows take theirs from
  * the controls store (N64cControls_Range), so a range changes in one place and every reader follows it. */
 #ifndef N64C_RANGES_H

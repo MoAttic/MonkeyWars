@@ -838,7 +838,7 @@ unsigned Sys_TaskSteps(void)
 /* The boot census (boot/trace.c) notes the first thread start; absent when it is not linked. */
 void osStartThread(OSThread *t)
 {
-    if (native_trace_event) native_trace_event("first thread start");
+    if (Dbg_TraceEvent) Dbg_TraceEvent("first thread start");
     HostThread *h = hostof(t);
     pthread_mutex_lock(&big);
     if (h->native && (t->flags & FLAG_FAULT)) {

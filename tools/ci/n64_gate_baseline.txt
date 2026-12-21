@@ -18,7 +18,7 @@
 2 cmake/toolchains/mingw-w64-i686.cmake
 2 cmake/toolchains/mingw-w64-x86_64.cmake
 1 cmake/tools/release_audit.c
-1 code/afile/native_afile.c
+1 code/afile/fs_async.c
 8 code/assets/anim_clip_guest.c
 2 code/assets/anim_clip_guest.h
 21 code/assets/asset_handle.c
@@ -1293,9 +1293,9 @@
 56 code/sys/n64/manifest.json
 1 code/sys/n64/memory_config.h
 23 code/sys/n64/mods.c
-106 code/sys/n64/native_controls.c
-33 code/sys/n64/native_controls.h
-3 code/sys/n64/native_controls_json.h
+106 code/sys/n64/in_controls.c
+33 code/sys/n64/in_controls.h
+3 code/sys/n64/in_controls_json.h
 3 code/sys/n64/release-image.json
 7 code/sys/n64/resolution_settings.c
 2 code/sys/n64/resolution_settings.h

@@ -161,7 +161,7 @@ static void first_graphics(const OSTask *task)
     task_data(task, &dl_word, &data_ptr, &data_size);
     fprintf(stderr,"boot-gfx: first submit seq=%u retrace=%u data=0x%08x bytes=%u audio_before=%u\n",
             frame.submitted,n64c_vi_retrace_count(),dl_word,data_size,audio_count());
-    if (native_trace_event) native_trace_event("first graphics submission");
+    if (Dbg_TraceEvent) Dbg_TraceEvent("first graphics submission");
     n64c_frame_rig_first_gfx(data_ptr,data_size);
 }
 static void graphics_on_host(void *arg)
@@ -198,7 +198,7 @@ static void graphics_on_host(void *arg)
         task_stop(subject,message);
         return;
     }
-    if (!frame.tasks && native_trace_event) native_trace_event("first graphics task");
+    if (!frame.tasks && Dbg_TraceEvent) Dbg_TraceEvent("first graphics task");
     frame.tasks++;
     frame.commands+=(u32)commands;
     for (int op=0;op<256;op++) __atomic_fetch_add(&frame.ops[op],stats.by_op[op],__ATOMIC_RELAXED);
@@ -491,7 +491,7 @@ static void show_stop(const char *symbol)
     n64c_frame_rig_view(1);
     R_HostStopText(frame.host,text);
     fprintf(stderr,"boot-step: stop shown: %s\n",symbol ? symbol : "?");
-    if (native_trace_summary) native_trace_summary();
+    if (Dbg_TraceSummary) Dbg_TraceSummary();
     fflush(stderr);
 }
 /* Live stop hook. The window belongs to the host thread: a stop on a guest thread parks that thread and the

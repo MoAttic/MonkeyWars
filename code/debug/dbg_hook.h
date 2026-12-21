@@ -11,15 +11,15 @@
 #define NATIVE_ABSENT(type) ((type)0)
 #define NATIVE_LINKED(function) 1
 /* boot/trace.c census, used by the shim and the boot driver */
-#define native_trace_event NATIVE_ABSENT(void (*)(const char *))
-#define native_trace_summary NATIVE_ABSENT(void (*)(void))
-#define native_trace_reach_tick NATIVE_ABSENT(void (*)(long))
+#define Dbg_TraceEvent NATIVE_ABSENT(void (*)(const char *))
+#define Dbg_TraceSummary NATIVE_ABSENT(void (*)(void))
+#define Dbg_TraceReachTick NATIVE_ABSENT(void (*)(long))
 #define __lsan_do_leak_check NATIVE_ABSENT(void (*)(void))
 #else
 #define NATIVE_LINKED(function) ((function) != 0)
-void native_trace_event(const char *kind) __attribute__((weak));
-void native_trace_summary(void) __attribute__((weak));
-void native_trace_reach_tick(long poll) __attribute__((weak));
+void Dbg_TraceEvent(const char *kind) __attribute__((weak));
+void Dbg_TraceSummary(void) __attribute__((weak));
+void Dbg_TraceReachTick(long poll) __attribute__((weak));
 /* LeakSanitizer's check (linked only in the RAGE_DECOMP_SANITIZE flavour): a run that ends through _Exit skips LSan's
  * own atexit check, so the shim runs it first; it exits 23 when a leak is found. */
 void __lsan_do_leak_check(void) __attribute__((weak));

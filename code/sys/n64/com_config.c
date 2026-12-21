@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "com_config.h"
-#include "native_controls.h"
+#include "in_controls.h"
 #include "sys/sys_public.h"
 
 #include <stdatomic.h>
@@ -9,7 +9,7 @@
 #include <string.h>
 
 /* What a save writes: the archived variables as seta lines, then the controls store as the console commands that put it
- * back (native_controls.h). One text, so the settings as saved and the settings in memory compare by their bytes. */
+ * back (in_controls.h). One text, so the settings as saved and the settings in memory compare by their bytes. */
 enum { CONFIG_BYTES = 1 << 16 };
 
 /* The text of the settings in memory, malloc'd. NULL when memory is gone or the settings do not fit. */
@@ -20,8 +20,8 @@ static char *Capture(const Com_Context *common)
         return NULL;
     const size_t size = Com_CvarWriteArchive(&common->cvars, text, CONFIG_BYTES);
     N64cControlSettings controls;
-    NativeControls_Get(&controls);
-    const size_t more = size ? NativeControls_FormatCommands(&controls, text + size, CONFIG_BYTES - size) : 0;
+    IN_ControlsGet(&controls);
+    const size_t more = size ? IN_ControlsFormatCommands(&controls, text + size, CONFIG_BYTES - size) : 0;
     if (!size || !more) {
         free(text);
         return NULL;
@@ -83,7 +83,7 @@ void Com_ConfigKeep(Com_Context *common)
         return;
     }
     *kept.cvars = common->cvars;
-    NativeControls_Get(&kept.controls);
+    IN_ControlsGet(&kept.controls);
 }
 
 bool Com_ConfigDirty(Com_Context *common)
@@ -113,7 +113,7 @@ bool Com_ConfigRestore(Com_Context *common)
             }
     }
     char why[128];
-    (void)NativeControls_Set(&kept.controls, why, sizeof why);
+    (void)IN_ControlsSet(&kept.controls, why, sizeof why);
     return true;
 }
 

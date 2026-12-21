@@ -16,9 +16,9 @@ static bool function_free(const char *path) {
     free(text);
     return !code;
 }
-static bool linked(NativeJson *sources, const char *name) {
-    for (size_t i = 0; i < NativeJson_Size(sources); i++)
-        if (!strcmp(str(NativeJson_At(sources, i)), name))
+static bool linked(Com_Json *sources, const char *name) {
+    for (size_t i = 0; i < Com_JsonSize(sources); i++)
+        if (!strcmp(str(Com_JsonAt(sources, i)), name))
             return true;
     return false;
 }
@@ -38,18 +38,18 @@ typedef struct {
 typedef struct {
     Pin *pins;
     size_t count;
-    NativeJson *game, *library;
+    Com_Json *game, *library;
     regex_t body, assembly;
 } Policy;
 static int by_name(const void *a, const void *b) {
     return strcmp(((const Pin *)a)->name, ((const Pin *)b)->name);
 }
 static void function_patterns(Policy *p);
-static void load_policy(Policy *p, NativeJson *project, const char *version) {
-    p->game = NativeJson_Member(project, "game_in_sdk_range");
-    NativeJson *library = NativeJson_Member(project, "sdk_library");
-    if (NativeJson_Size(library)) {
-        const char *evidence = str(NativeJson_Member(library, "evidence"));
+static void load_policy(Policy *p, Com_Json *project, const char *version) {
+    p->game = Com_JsonMember(project, "game_in_sdk_range");
+    Com_Json *library = Com_JsonMember(project, "sdk_library");
+    if (Com_JsonSize(library)) {
+        const char *evidence = str(Com_JsonMember(library, "evidence"));
         if (!evidence[strspn(evidence, " \n\t\r")])
             fail("missing evidence", "sdk_library");
         p->library = array(library, "functions");
@@ -57,7 +57,7 @@ static void load_policy(Policy *p, NativeJson *project, const char *version) {
     char *path = malloc(strlen(version) + sizeof("versions//symbol_addrs.txt"));
     if (!path)
         fail("allocation failed", "pins");
-    NativeJson *functions = NativeJson_Object();
+    Com_Json *functions = Com_JsonObject();
     for (int alias = 0; alias <= 1; alias++) {
         sprintf(path, "versions/%s/%s", version, alias ? "aliases.txt" : "symbol_addrs.txt");
         FILE *file = fopen(path, "r");
@@ -86,11 +86,11 @@ static void load_policy(Policy *p, NativeJson *project, const char *version) {
             char key[32];
             snprintf(key, sizeof(key), "%lx", value);
             if (!alias && strstr(after, "type:func") &&
-                !NativeJson_Set(functions, key, NativeJson_Bool(true)))
+                !Com_JsonSet(functions, key, Com_JsonBool(true)))
                 fail("cannot record function", name);
             if (alias && strncmp(name, "D_", 2) &&
                 ((value >= 0x802ae000UL && value < 0x802c8000UL) ||
-                 NativeJson_Contains(functions, key)))
+                 Com_JsonContains(functions, key)))
                 continue;
             if (p->count % 256 == 0) {
                 p->pins = realloc(p->pins, (p->count + 256) * sizeof(*p->pins));
@@ -107,7 +107,7 @@ static void load_policy(Policy *p, NativeJson *project, const char *version) {
             fail("cannot read", path);
         free(line);
     }
-    NativeJson_Free(functions);
+    Com_JsonFree(functions);
     free(path);
     if (p->count)
         qsort(p->pins, p->count, sizeof(*p->pins), by_name);
@@ -170,7 +170,7 @@ static bool sdk_unit(Policy *p, const char *path) {
             regmatch_t name = m[pass ? 1 : 2];
             char *symbol = cursor + name.rm_so;
             cursor[name.rm_eo] = 0;
-            if (NativeJson_Member(p->game, symbol) || linked(p->library, symbol))
+            if (Com_JsonMember(p->game, symbol) || linked(p->library, symbol))
                 game = true;
             else {
                 other = true;
@@ -203,9 +203,9 @@ static void free_policy(Policy *policy) {
 static int compare(const void *a, const void *b) {
     return strcmp(((const Placement *)a)->name, ((const Placement *)b)->name);
 }
-static void archive_plan(Policy *policy, NativeJson *project, Placement *rows, size_t n,
+static void archive_plan(Policy *policy, Com_Json *project, Placement *rows, size_t n,
                          FILE *inputs, FILE *out, bool no_audio) {
-    NativeJson *sources = array(project, "sources");
+    Com_Json *sources = array(project, "sources");
     char *line = NULL;
     size_t cap = 0;
     while (getline(&line, &cap, inputs) >= 0) {
@@ -224,30 +224,30 @@ static void archive_plan(Policy *policy, NativeJson *project, Placement *rows, s
         fail("cannot process", "archive plan");
 }
 
-static void release_loads(NativeJson *project, NativeJson *facts) {
-    NativeJson *data = NativeJson_Member(project, "data"), *loads = array(project, "loads");
-    NativeJson *objects = array(facts, "objects");
+static void release_loads(Com_Json *project, Com_Json *facts) {
+    Com_Json *data = Com_JsonMember(project, "data"), *loads = array(project, "loads");
+    Com_Json *objects = array(facts, "objects");
     set(project, "release_image_sha256",
-        NativeJson_String(str(NativeJson_Member(facts, "release_image_sha256"))));
-    for (size_t i = 0; i < NativeJson_Size(objects); i++) {
-        NativeJson *row = NativeJson_Copy(NativeJson_At(objects, i));
-        const char *name = str(NativeJson_Member(row, "symbol"));
-        const char *guest = str(NativeJson_Member(row, "guest"));
-        bool overlay = NativeJson_GetBool(NativeJson_Member(row, "overlay"));
-        bool typed = NativeJson_Contains(row, "typed_sha256");
-        bool recipe = NativeJson_Contains(row, "recipe");
+        Com_JsonString(str(Com_JsonMember(facts, "release_image_sha256"))));
+    for (size_t i = 0; i < Com_JsonSize(objects); i++) {
+        Com_Json *row = Com_JsonCopy(Com_JsonAt(objects, i));
+        const char *name = str(Com_JsonMember(row, "symbol"));
+        const char *guest = str(Com_JsonMember(row, "guest"));
+        bool overlay = Com_JsonGetBool(Com_JsonMember(row, "overlay"));
+        bool typed = Com_JsonContains(row, "typed_sha256");
+        bool recipe = Com_JsonContains(row, "recipe");
         if (!overlay) {
-            if (typed && NativeJson_Contains(data, name))
+            if (typed && Com_JsonContains(data, name))
                 fail("typed image replacement already bound", name);
-            set(data, name, NativeJson_String(guest));
-            NativeJson_Erase(row, "guest");
+            set(data, name, Com_JsonString(guest));
+            Com_JsonErase(row, "guest");
         }
-        NativeJson_Erase(row, "overlay");
-        if (!NativeJson_Contains(row, "kind"))
-            set(row, "kind", NativeJson_String("raw"));
+        Com_JsonErase(row, "overlay");
+        if (!Com_JsonContains(row, "kind"))
+            set(row, "kind", Com_JsonString("raw"));
         if (!recipe)
-            set(row, "verified_cart", NativeJson_Bool(true));
-        if (!NativeJson_Contains(row, "evidence")) {
+            set(row, "verified_cart", Com_JsonBool(true));
+        if (!Com_JsonContains(row, "evidence")) {
             const char *evidence;
             if (recipe)
                 evidence = "US rev 1 byte pattern specified by the named startup recipe";
@@ -260,18 +260,18 @@ static void release_loads(NativeJson *project, NativeJson *facts) {
                     overlay
                         ? "US rev 1 overlay byte object matches its complete cartridge range"
                         : "US rev 1 image extent equals the cartridge over the whole byte object";
-            set(row, "replaces_image", NativeJson_Bool(true));
-            set(row, "evidence", NativeJson_String(evidence));
+            set(row, "replaces_image", Com_JsonBool(true));
+            set(row, "evidence", Com_JsonString(evidence));
         }
         append(loads, row);
     }
 }
-static void exclude_names(NativeJson *exclude, NativeJson *names) {
-    for (size_t i = 0; i < NativeJson_Size(names); i++)
-        set(exclude, str(NativeJson_At(names, i)), NativeJson_Bool(true));
+static void exclude_names(Com_Json *exclude, Com_Json *names) {
+    for (size_t i = 0; i < Com_JsonSize(names); i++)
+        set(exclude, str(Com_JsonAt(names, i)), Com_JsonBool(true));
 }
-static void release_bindings(NativeJson *project, NativeJson *facts, Policy *policy, char *rules) {
-    NativeJson *exclude = NativeJson_Object(), *bindings = NativeJson_Object();
+static void release_bindings(Com_Json *project, Com_Json *facts, Policy *policy, char *rules) {
+    Com_Json *exclude = Com_JsonObject(), *bindings = Com_JsonObject();
     exclude_names(exclude, array(facts, "exclude"));
     exclude_names(exclude, policy->library);
     for (char *line = strtok(rules, "\r\n"); line; line = strtok(NULL, "\r\n")) {
@@ -279,66 +279,66 @@ static void release_bindings(NativeJson *project, NativeJson *facts, Policy *pol
         if (!eq || eq == line || !eq[1])
             fail("invalid binding", line);
         *eq = 0;
-        set(bindings, line, NativeJson_String(eq + 1));
-        set(exclude, line, NativeJson_Bool(true));
+        set(bindings, line, Com_JsonString(eq + 1));
+        set(exclude, line, Com_JsonBool(true));
     }
     // Retire every virtual and physical spelling of an excluded function.
-    NativeJson *addresses = NativeJson_Object();
+    Com_Json *addresses = Com_JsonObject();
     char key[32];
     for (size_t i = 0; i < policy->count; i++) {
         Pin pin = policy->pins[i];
-        if (NativeJson_Contains(exclude, pin.name)) {
+        if (Com_JsonContains(exclude, pin.name)) {
             snprintf(key, sizeof(key), "%lx", pin.value);
-            set(addresses, key, NativeJson_Bool(true));
+            set(addresses, key, Com_JsonBool(true));
         }
     }
     for (size_t i = 0; i < policy->count; i++) {
         Pin pin = policy->pins[i];
         snprintf(key, sizeof(key), "%lx", pin.value | 0x80000000UL);
-        if (NativeJson_Contains(addresses, key))
-            set(exclude, pin.name, NativeJson_Bool(true));
+        if (Com_JsonContains(addresses, key))
+            set(exclude, pin.name, Com_JsonBool(true));
     }
-    NativeJson_Free(addresses);
-    NativeJson *names = NativeJson_Array();
-    for (size_t i = 0; i < NativeJson_Size(exclude); i++) {
-        const char *name = NativeJson_KeyAt(exclude, i, NULL);
-        append(names, NativeJson_String(name));
-        NativeJson_Erase(NativeJson_Member(project, "bindings"), name);
-        NativeJson_Erase(NativeJson_Member(project, "stops"), name);
+    Com_JsonFree(addresses);
+    Com_Json *names = Com_JsonArray();
+    for (size_t i = 0; i < Com_JsonSize(exclude); i++) {
+        const char *name = Com_JsonKeyAt(exclude, i, NULL);
+        append(names, Com_JsonString(name));
+        Com_JsonErase(Com_JsonMember(project, "bindings"), name);
+        Com_JsonErase(Com_JsonMember(project, "stops"), name);
     }
-    NativeJson_Free(exclude);
+    Com_JsonFree(exclude);
     set(project, "audio_release_replacements", bindings);
     set(project, "audio_release_excluded", names);
 }
 static int release_project(char **args) {
-    NativeJson *project = document(args[1]), *facts = document(args[2]);
-    const char *version = str(NativeJson_Member(project, "version"));
-    if (strcmp(version, str(NativeJson_Member(facts, "version"))))
+    Com_Json *project = document(args[1]), *facts = document(args[2]);
+    const char *version = str(Com_JsonMember(project, "version"));
+    if (strcmp(version, str(Com_JsonMember(facts, "version"))))
         fail("unsupported release version", version);
     char *rules = read_text(args[3], false);
     if (chdir(args[0]))
         fail("cannot enter", args[0]);
     Policy policy = {0};
     load_policy(&policy, project, version);
-    NativeJson *sources = array(project, "sources"), *selected = NativeJson_Array();
-    for (size_t i = 0; i < NativeJson_Size(sources); i++) {
-        const char *unit = str(NativeJson_At(sources, i));
+    Com_Json *sources = array(project, "sources"), *selected = Com_JsonArray();
+    for (size_t i = 0; i < Com_JsonSize(sources); i++) {
+        const char *unit = str(Com_JsonAt(sources, i));
         if (!legacy_audio(unit))
-            append(selected, NativeJson_String(unit));
+            append(selected, Com_JsonString(unit));
     }
     set(project, "sources", selected);
     release_loads(project, facts);
     release_bindings(project, facts, &policy, rules);
     free_policy(&policy);
     free(rules);
-    NativeJson_Erase(project, "sdk_library");
-    NativeJson_Erase(project, "audio_abi");
-    char *text = NativeJson_Dump(project, 2, NULL);
+    Com_JsonErase(project, "sdk_library");
+    Com_JsonErase(project, "audio_abi");
+    char *text = Com_JsonDump(project, 2, NULL);
     if (!text || puts(text) < 0 || fflush(stdout))
         fail("cannot write", "release manifest");
     free(text);
-    NativeJson_Free(project);
-    NativeJson_Free(facts);
+    Com_JsonFree(project);
+    Com_JsonFree(facts);
     return 0;
 }
 // The three host commands share the selector's source policy, pins and JSON reader.
@@ -358,13 +358,13 @@ int main(int argc, char **argv) {
         return release_project(argv + 2);
     if (argc < 7 || argc > 8 || (argc == 8 && strcmp(argv[7], "--no-sdk-audio")))
         fail("expected source manifest data-list inputs plan boot", "optional --no-sdk-audio");
-    NativeJson *project = document(argv[2]);
-    NativeJson *sources = array(project, "sources");
-    const char *version = str(NativeJson_Member(project, "version"));
+    Com_Json *project = document(argv[2]);
+    Com_Json *sources = array(project, "sources");
+    const char *version = str(Com_JsonMember(project, "version"));
     bool no_audio = argc == 8;
     if (no_audio)
-        for (size_t i = 0; i < NativeJson_Size(sources); i++) {
-            const char *source = str(NativeJson_At(sources, i));
+        for (size_t i = 0; i < Com_JsonSize(sources); i++) {
+            const char *source = str(Com_JsonAt(sources, i));
             if (legacy_audio(source))
                 fail("legacy audio unit in explicit boot closure", source);
         }
@@ -381,17 +381,17 @@ int main(int argc, char **argv) {
         fail("cannot enter", argv[1]);
     Policy policy = {0};
     load_policy(&policy, project, version);
-    NativeJson *selected = NativeJson_Array();
-    for (size_t i = 0; i < NativeJson_Size(sources); i++) {
-        const char *name = str(NativeJson_At(sources, i));
+    Com_Json *selected = Com_JsonArray();
+    for (size_t i = 0; i < Com_JsonSize(sources); i++) {
+        const char *name = str(Com_JsonAt(sources, i));
         if (sdk_unit(&policy, name))
             continue;
         fprintf(boot, "%s\n", name);
-        append(selected, NativeJson_String(name));
+        append(selected, Com_JsonString(name));
     }
     if (ferror(boot) || fclose(boot))
         fail("cannot write", argv[6]);
-    NativeJson *layout = document("layout.json");
+    Com_Json *layout = document("layout.json");
     Placement *rows;
     size_t n = placements(layout, version, &rows);
     bool first = true;
@@ -413,10 +413,10 @@ int main(int argc, char **argv) {
         }
     archive_plan(&policy, project, rows, n, inputs, plan, no_audio);
     free_policy(&policy);
-    NativeJson_Free(selected);
+    Com_JsonFree(selected);
     free(rows);
-    NativeJson_Free(project);
-    NativeJson_Free(layout);
+    Com_JsonFree(project);
+    Com_JsonFree(layout);
     if (ferror(data) || fclose(data) || fflush(stdout) || ferror(stdout))
         fail("cannot write", "image lists");
     return 0;

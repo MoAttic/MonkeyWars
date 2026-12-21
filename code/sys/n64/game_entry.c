@@ -14,7 +14,7 @@
 #include "com_config_cvars.h"
 #include "com_config_controls.h"
 #include "com_config.h"
-#include "native_controls_json.h"
+#include "in_controls_json.h"
 #include "quick_match_cvars.h"
 #include "mods.h"
 #include "debug_boot.h"
@@ -84,7 +84,7 @@ static void open_mods(Com_Context *common, const char *user) {
 #include <stdlib.h>
 #include <string.h>
 
-int native_game_main(int argc, char **argv);
+int Sys_GameMain(int argc, char **argv);
 #include "packaging/native/inst_shimmy.h"
 #if !defined(__ANDROID__)
 #include "shimmy/uninstall.h"
@@ -158,15 +158,15 @@ static void record_crash_settings(const Com_Context *common) {
         return;
     Sys_CrashRecordCvars(&common->cvars);
     N64cControlSettings ctl;
-    NativeControls_Get(&ctl);
+    IN_ControlsGet(&ctl);
     /* Reuse the settings writer so per-pad overrides and bindings stay complete. */
-    NativeJson *document = NativeJson_Object();
-    char *extra = document && NativeControls_Write(document, &ctl)
-                      ? NativeJson_Dump(document, 2, NULL)
+    Com_Json *document = Com_JsonObject();
+    char *extra = document && IN_ControlsWrite(document, &ctl)
+                      ? Com_JsonDump(document, 2, NULL)
                       : NULL;
     Sys_CrashSetConfigExtra(extra ? extra : "(controls snapshot unavailable)");
     free(extra);
-    NativeJson_Free(document);
+    Com_JsonFree(document);
 }
 
 static void on_binding_settings_changed(void *context) {
@@ -924,7 +924,7 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
     bool no_dialog = false, offscreen = false, retrace = false;
     for (int i = 1; i < argc; ++i) {
         if (!strcmp(argv[i], "--help") || !strcmp(argv[i], "--version"))
-            return native_game_main(argc, argv);
+            return Sys_GameMain(argc, argv);
         if (!strcmp(argv[i], "--extract-only")) {
             extract_only = true;
             continue;
@@ -984,7 +984,7 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
     install_crash_reporter(override, crash_headless);
 #endif
     if (extract_only) {
-        int rc = native_game_main(argc, argv);
+        int rc = Sys_GameMain(argc, argv);
         Sys_CrashUninstall();
         return rc;
     }
@@ -1117,7 +1117,7 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
         console_install(common);
         if (!In_BindCommandsInit(&bind_commands, common, &settings.bindings))
             fprintf(stderr, "console: cannot register the binding commands\n");
-        result = native_game_main(args_count, args);
+        result = Sys_GameMain(args_count, args);
         In_BindCommandsShutdown(&bind_commands);
         console_remove();
         free(args);

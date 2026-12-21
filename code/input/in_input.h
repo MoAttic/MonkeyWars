@@ -44,7 +44,7 @@ NativeBinds *IN_Binds(void);
  *            On false it has changed nothing and writes the reason into error (capacity bytes, supplied by the shim); the
  *            shim then puts the table back to the last one the host accepted and reports the reason.
  * The context is borrowed: the host keeps it alive from bind until IN_HostUnbind. The registration is the host's
- * and outlives native_game_main and every IN_Start/stop: the host binds before calling it, the game's boot binds its
+ * and outlives Sys_GameMain and every IN_Start/stop: the host binds before calling it, the game's boot binds its
  * flags-only host only when none is bound, and only IN_HostUnbind removes a binding. With none bound the Controls
  * page refuses every change. There is no file fallback. */
 typedef bool (*NativeInputLoadFn)(void *context, NativeBinds *binds);

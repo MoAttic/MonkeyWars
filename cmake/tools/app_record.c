@@ -1,18 +1,18 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Validate the streaming host's declaration in a Linux package. */
-#include "native_json.h"
+#include "com_json.h"
 #include <stdio.h>
 #include <string.h>
 
-static bool equal(NativeJson *value, const char *want) {
+static bool equal(Com_Json *value, const char *want) {
     size_t n;
-    const char *text = NativeJson_GetString(value, &n);
+    const char *text = Com_JsonGetString(value, &n);
     return text && n == strlen(want) && !memcmp(text, want, n);
 }
 
-static bool valid_summary(NativeJson *value) {
+static bool valid_summary(Com_Json *value) {
     size_t n, chars = 0;
-    const char *s = NativeJson_GetString(value, &n);
+    const char *s = Com_JsonGetString(value, &n);
     if (!s) return false;
     for (size_t i = 0; i < n; ++i)
         if (((unsigned char)s[i] & 0xc0) != 0x80) ++chars;
@@ -20,23 +20,23 @@ static bool valid_summary(NativeJson *value) {
 }
 
 int main(void) {
-    static char text[NATIVE_JSON_MAX_DOCUMENT_BYTES + 1];
+    static char text[COM_JSON_MAX_DOCUMENT_BYTES + 1];
     size_t n = fread(text, 1, sizeof text, stdin);
     if (ferror(stdin) || n == sizeof text) return 2;
-    NativeJson *app = NativeJson_Parse(text, n);
-    NativeJson *command = NativeJson_Member(app, "Command");
-    NativeJson *art = NativeJson_Member(app, "Art");
-    NativeJson *pads = NativeJson_Member(app, "HostGamepads");
-    bool ok = equal(NativeJson_Member(app, "Name"), "MonkeyWars") &&
-              equal(NativeJson_Member(app, "Kind"), "Program") &&
-              equal(NativeJson_Member(app, "Instances"), "Shared") &&
-              NativeJson_Type(command) == NATIVE_JSON_ARRAY && NativeJson_Size(command) == 1 &&
-              equal(NativeJson_At(command, 0), "/usr/lib/games/monkeywars/launch") &&
-              NativeJson_IsBool(pads) && NativeJson_GetBool(pads) &&
-              !NativeJson_Member(app, "Owner") && valid_summary(NativeJson_Member(app, "Summary")) &&
-              NativeJson_Size(art) == 1 &&
-              equal(NativeJson_Member(art, "Portrait"), "/usr/share/pixmaps/monkeywars-cover.png");
-    NativeJson_Free(app);
+    Com_Json *app = Com_JsonParse(text, n);
+    Com_Json *command = Com_JsonMember(app, "Command");
+    Com_Json *art = Com_JsonMember(app, "Art");
+    Com_Json *pads = Com_JsonMember(app, "HostGamepads");
+    bool ok = equal(Com_JsonMember(app, "Name"), "MonkeyWars") &&
+              equal(Com_JsonMember(app, "Kind"), "Program") &&
+              equal(Com_JsonMember(app, "Instances"), "Shared") &&
+              Com_JsonType(command) == COM_JSON_ARRAY && Com_JsonSize(command) == 1 &&
+              equal(Com_JsonAt(command, 0), "/usr/lib/games/monkeywars/launch") &&
+              Com_JsonIsBool(pads) && Com_JsonGetBool(pads) &&
+              !Com_JsonMember(app, "Owner") && valid_summary(Com_JsonMember(app, "Summary")) &&
+              Com_JsonSize(art) == 1 &&
+              equal(Com_JsonMember(art, "Portrait"), "/usr/share/pixmaps/monkeywars-cover.png");
+    Com_JsonFree(app);
     if (!ok) fputs("Invalid MonkeyWars streaming declaration\n", stderr);
     return !ok;
 }

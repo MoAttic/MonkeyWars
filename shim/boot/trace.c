@@ -118,12 +118,12 @@ NOINST static Slot *slot_find(const void *fn)
 }
 NOINST static const char *entry_name(unsigned i)
 {
-    return found[i] ? found[i] : native_trace_entries[i].names[0];
+    return found[i] ? found[i] : Dbg_TraceEntries[i].names[0];
 }
 /* The first entry no body has reached yet; entries with no instrumented body cannot be reached. */
 NOINST static int expected_entry(void)
 {
-    for (unsigned i = 0; i < native_trace_count; i++)
+    for (unsigned i = 0; i < Dbg_TraceCount; i++)
         if (resolved[i] && !hit[i])
             return (int)i;
     return -1;
@@ -174,7 +174,7 @@ NOINST static long trace_tid(void)
 /* The trace order of a slot's function: 0 for one outside the trace. */
 NOINST static unsigned slot_order(const Slot *slot)
 {
-    return slot->index ? native_trace_entries[slot->index - 1].order : 0;
+    return slot->index ? Dbg_TraceEntries[slot->index - 1].order : 0;
 }
 NOINST static int ca_write(int fd, const void *data, size_t size)
 {
@@ -355,7 +355,7 @@ NOINST static void ca_init(void)
     }
 #endif
     dprintf(ca_log, "{\"k\":\"meta\",\"side\":\"port\",\"mode\":\"calls\",\"first\":%u,\"trace\":%u,"
-            "\"ring\":\"pow2\",\"window\":%d,\"ordinal\":\"thread\",\"totals\":\"poll\"}\n", ca_limit, native_trace_count, CA_WINDOW);
+            "\"ring\":\"pow2\",\"window\":%d,\"ordinal\":\"thread\",\"totals\":\"poll\"}\n", ca_limit, Dbg_TraceCount, CA_WINDOW);
     ca_on = 1;
     fprintf(stderr, "boot-calls: on, first %u calls of each function, file %s\n", ca_limit, path);
 }
@@ -479,7 +479,7 @@ NOINST static void ca_call(Slot *slot, void *call_site, const unsigned long *reg
                      (reach_poll >= ca_window_from && reach_poll <= ca_window_to);
     if (keep) {
         unsigned off;
-        if (parent && (caller = native_trace_symbol(parent, &off)) == NULL)
+        if (parent && (caller = Dbg_TraceSymbol(parent, &off)) == NULL)
             caller = "?";
     }
     if (ordinal == 0 && pair != UINT_MAX) {
@@ -512,7 +512,7 @@ NOINST static void ca_call(Slot *slot, void *call_site, const unsigned long *reg
 }
 /* Reach stream (GAME-RUNNER 10a). N64C_REACH_ROWS names the bake's fnrows.txt, one function name per fns.json row: every
  * function of the image's own symbol table with such a name gets its row. The entry hook counts entries per row, and
- * native_trace_reach_tick (once per poll, at most 30 a second) turns the counts into records for the datagram socket
+ * Dbg_TraceReachTick (once per poll, at most 30 a second) turns the counts into records for the datagram socket
  * NATIVE_INPUT + ".reach", which the run's server reads. A name the image does not link, or a build without both
  * variables, simply has no rows or no stream. */
 typedef struct {
@@ -672,7 +672,7 @@ out:
 }
 /* Once per poll: at most 30 records a second, each a datagram that is dropped when nothing listens or its queue is full
  * (the next full record heals the receiver). The first one is the full set so far. */
-NOINST void native_trace_reach_tick(long poll)
+NOINST void Dbg_TraceReachTick(long poll)
 {
     ca_totals(poll);
     reach_poll = poll;
@@ -727,20 +727,20 @@ NOINST static int hooks_build(void)
                 hook_slot(row_slots[s].fn)->row = row_slots[s].row + 1;
     return 1;
 }
-/* Whether name is one of native_trace_functions, through by_name (mask + 1 slots of index + 1, 0 free). */
+/* Whether name is one of Dbg_TraceFunctions, through by_name (mask + 1 slots of index + 1, 0 free). */
 NOINST static int untraced_function(const unsigned *by_name, unsigned mask, const char *name)
 {
     for (unsigned s = row_hash(name) & mask; by_name[s]; s = (s + 1) & mask)
-        if (!strcmp(native_trace_functions[by_name[s] - 1], name))
+        if (!strcmp(Dbg_TraceFunctions[by_name[s] - 1], name))
             return 1;
     return 0;
 }
-/* N64C_CALLS records the calls of every original function, not only the trace's: each of native_trace_functions the image
+/* N64C_CALLS records the calls of every original function, not only the trace's: each of Dbg_TraceFunctions the image
  * links takes a slot of its own (index 0, named by its symbol), in a table grown to hold them. The native shim code is
  * instrumented too, but ordinarily has no slot and writes no call line. */
 NOINST static void slots_all(void)
 {
-    const unsigned count = native_trace_function_count;
+    const unsigned count = Dbg_TraceFunctionCount;
     unsigned names = 1024, size = slot_mask + 1;
     while (names < count * 2)
         names <<= 1;
@@ -755,7 +755,7 @@ NOINST static void slots_all(void)
         return;
     }
     for (unsigned i = 0; i < count; i++) {
-        unsigned s = row_hash(native_trace_functions[i]) & (names - 1);
+        unsigned s = row_hash(Dbg_TraceFunctions[i]) & (names - 1);
         while (by_name[s])
             s = (s + 1) & (names - 1);
         by_name[s] = i + 1;
@@ -780,9 +780,9 @@ NOINST static void slots_all(void)
     }
     free(by_name);
 }
-NOINST void native_trace_init(void)
+NOINST void Dbg_TraceInit(void)
 {
-    const unsigned total = native_trace_count;
+    const unsigned total = Dbg_TraceCount;
     unsigned size = 1024;
     while (size < total * 4)
         size <<= 1;
@@ -814,7 +814,7 @@ NOINST void native_trace_init(void)
         shim_slots[s].index = i + 1;
     }
     for (unsigned i = 0; i < total; i++) {
-        const NativeTraceEntry *e = &native_trace_entries[i];
+        const NativeTraceEntry *e = &Dbg_TraceEntries[i];
         if (e->shim_bound) {
             shim_bound++;
             continue;
@@ -869,13 +869,13 @@ NOINST static void first_hit(unsigned i)
         const int expected = expected_entry();
         hit[i] = 1;
         hits++;
-        last_order = native_trace_entries[i].order;
+        last_order = Dbg_TraceEntries[i].order;
         last_name = entry_name(i);
-        fprintf(stderr, "boot-step: %u/%u %s\n", hits, native_trace_count, last_name);
+        fprintf(stderr, "boot-step: %u/%u %s\n", hits, Dbg_TraceCount, last_name);
         if (expected >= 0 && (unsigned)expected != i && (unsigned)expected + 1 != expected_noted) {
             expected_noted = (unsigned)expected + 1;
             fprintf(stderr, "boot-step: out of oracle order: %s (order %u) before %s (order %u)\n", last_name,
-                    last_order, entry_name((unsigned)expected), native_trace_entries[expected].order);
+                    last_order, entry_name((unsigned)expected), Dbg_TraceEntries[expected].order);
         }
         fflush(stderr);
     }
@@ -888,7 +888,7 @@ NOINST static void frame_overflow(void *fn, unsigned depth)
 {
     own_overflowed = 1;
     unsigned offset = 0;
-    const char *name = native_trace_symbol(fn, &offset);
+    const char *name = Dbg_TraceSymbol(fn, &offset);
     char line[320];
     const int n = snprintf(line, sizeof line,
                            "{\"k\":\"overflow\",\"thr\":%ld,\"poll\":%ld,\"depth\":%u,\"fn\":\"%.200s\"}\n", trace_tid(),
@@ -966,7 +966,7 @@ NOINST RAWSTACK static void trace_enter(void *fn, void *call_site, const unsigne
 #if defined(__i386__)
 /* The entry hook keeps the callee-saved registers as the instrumented function's caller left them: ebx, esi and
  * edi are not touched by a function before it saves them, and ebp is the function's own frame. */
-NOINST RAWSTACK __attribute__((used, force_align_arg_pointer)) void native_trace_enter_i386(const unsigned long *regs)
+NOINST RAWSTACK __attribute__((used, force_align_arg_pointer)) void Dbg_TraceEnterI386(const unsigned long *regs)
 {
     trace_enter((void *)regs[5], (void *)regs[6], regs);
 }
@@ -981,7 +981,7 @@ __asm__(".text\n"
         "    movl %esp, %eax\n"
         "    subl $8, %esp\n"
         "    pushl %eax\n"
-        "    call native_trace_enter_i386\n"
+        "    call Dbg_TraceEnterI386\n"
         "    addl $12, %esp\n"
         "    popl %ebx\n"
         "    popl %esi\n"
@@ -1016,22 +1016,22 @@ NOINST void __cyg_profile_func_exit(void *fn, void *call_site)
             return;
         }
 }
-NOINST NativeTraceStack *native_trace_stack(void)
+NOINST NativeTraceStack *Dbg_TraceStack(void)
 {
     return own;
 }
-NOINST NativeTraceStack *native_trace_last_stack(void)
+NOINST NativeTraceStack *Dbg_TraceLastStack(void)
 {
     return last_stack;
 }
-NOINST NativeTraceStack *native_trace_stacks(void)
+NOINST NativeTraceStack *Dbg_TraceStacks(void)
 {
     pthread_mutex_lock(&lock);
     NativeTraceStack *first = stacks;
     pthread_mutex_unlock(&lock);
     return first;
 }
-NOINST const char *native_trace_symbol(const void *address, unsigned *offset)
+NOINST const char *Dbg_TraceSymbol(const void *address, unsigned *offset)
 {
     const uintptr_t at = (uintptr_t)address;
     for (unsigned i = 0; i < sym_count; i++)
@@ -1043,7 +1043,7 @@ NOINST const char *native_trace_symbol(const void *address, unsigned *offset)
         }
     return NULL;
 }
-NOINST unsigned native_trace_position(unsigned *total, const char **last)
+NOINST unsigned Dbg_TracePosition(unsigned *total, const char **last)
 {
     pthread_mutex_lock(&lock);
     const unsigned n = hits;
@@ -1051,10 +1051,10 @@ NOINST unsigned native_trace_position(unsigned *total, const char **last)
         *last = last_name;
     pthread_mutex_unlock(&lock);
     if (total)
-        *total = native_trace_count;
+        *total = Dbg_TraceCount;
     return n;
 }
-NOINST void native_trace_event(const char *kind)
+NOINST void Dbg_TraceEvent(const char *kind)
 {
     pthread_mutex_lock(&lock);
     unsigned i = 0;
@@ -1062,12 +1062,12 @@ NOINST void native_trace_event(const char *kind)
         i++;
     if (i == event_count && event_count < sizeof events / sizeof *events) {
         events[event_count++] = kind;
-        fprintf(stderr, "boot-step: %s (after %u/%u)\n", kind, hits, native_trace_count);
+        fprintf(stderr, "boot-step: %s (after %u/%u)\n", kind, hits, Dbg_TraceCount);
         fflush(stderr);
     }
     pthread_mutex_unlock(&lock);
 }
-NOINST void native_trace_summary(void)
+NOINST void Dbg_TraceSummary(void)
 {
     reach_final();
     ca_totals(reach_poll + 1); /* the run's end: the calls of its last poll */
@@ -1075,11 +1075,11 @@ NOINST void native_trace_summary(void)
     if (armed && !summarised) {
         summarised = 1;
         const int expected = expected_entry();
-        fprintf(stderr, "boot-step: census %u/%u hit, %u watched, last %s (order %u)", hits, native_trace_count,
+        fprintf(stderr, "boot-step: census %u/%u hit, %u watched, last %s (order %u)", hits, Dbg_TraceCount,
                 eligible, last_name ? last_name : "none", last_order);
         if (expected >= 0)
             fprintf(stderr, ", next in oracle order %s (order %u)", entry_name((unsigned)expected),
-                    native_trace_entries[expected].order);
+                    Dbg_TraceEntries[expected].order);
         fputc('\n', stderr);
         fflush(stderr);
     }

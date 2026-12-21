@@ -3,7 +3,7 @@
 #define _POSIX_C_SOURCE 200809L
 #endif
 #include "mods.h"
-#include "native_json.h"
+#include "com_json.h"
 #include "../../game/include/PORT/MUSIC_TRACKS.H"
 #include "qcommon/com_fs.h"
 #include <SDL3/SDL.h>
@@ -93,7 +93,7 @@ static atomic_int selected, pending = -1;
 static atomic_bool tracing;
 static ModSave save_choice;
 static Com_FsSearch search;
-static NativeJson *active_manifest;
+static Com_Json *active_manifest;
 static Ranges cart_assets, model_overrides, cart_model_ranges;
 static unsigned char *reticle;
 static ModCrosshair crosshair;
@@ -246,20 +246,20 @@ static bool safe_relpath(const char *path, size_t size)
 }
 
 /* A string member a mod's metadata names as a resource path, or NULL. */
-static const char *SafeString(const NativeJson *value)
+static const char *SafeString(const Com_Json *value)
 {
     size_t length;
-    const char *text = NativeJson_GetString(value, &length);
+    const char *text = Com_JsonGetString(value, &length);
     return text && safe_relpath(text, length) ? text : NULL;
 }
 
-static NativeJson *metadata(const Com_FsSearch *mounts, const char *name)
+static Com_Json *metadata(const Com_FsSearch *mounts, const char *name)
 {
     size_t size;
     void *bytes = Com_FsReadAll(mounts, name, 65536, &size);
     if (!bytes)
         return NULL;
-    NativeJson *parsed = NativeJson_Parse(bytes, size);
+    Com_Json *parsed = Com_JsonParse(bytes, size);
     free(bytes);
     return parsed;
 }
@@ -269,24 +269,24 @@ static char *display_name(const char *dir, const char *id)
     Com_FsSearch local = {0};
     if (!Com_FsAppendDirectory(&local, dir))
         return Copy(id);
-    NativeJson *info = metadata(&local, "mod.json");
+    Com_Json *info = metadata(&local, "mod.json");
     Com_FsSearchFree(&local);
     size_t length;
-    const char *name = NativeJson_GetString(NativeJson_Member(info, "name"), &length);
+    const char *name = Com_JsonGetString(Com_JsonMember(info, "name"), &length);
     bool printable = name && length;
     for (size_t i = 0; printable && i < length; ++i)
         printable = (unsigned char)name[i] >= 32 && (unsigned char)name[i] < 127;
     char *chosen = Copy(printable ? name : id);
-    NativeJson_Free(info);
+    Com_JsonFree(info);
     return chosen;
 }
 
 static void load_crosshair(void)
 {
-    NativeJson *info = metadata(&search, "Crosshairs/default.json");
-    const char *tex = SafeString(NativeJson_Member(info, "texture"));
+    Com_Json *info = metadata(&search, "Crosshairs/default.json");
+    const char *tex = SafeString(Com_JsonMember(info, "texture"));
     char *name = tex ? Concat("Textures/", tex, (const char *)NULL) : NULL;
-    NativeJson_Free(info);
+    Com_JsonFree(info);
     if (!name)
         return;
     size_t size;
@@ -594,23 +594,23 @@ static float MinF(float a, float b) { return b < a ? b : a; }
 static float MaxF(float a, float b) { return a < b ? b : a; }
 
 /* A number as a float, converted straight from its stored kind. */
-static float JsonFloat(const NativeJson *value)
+static float JsonFloat(const Com_Json *value)
 {
-    switch (NativeJson_Type(value)) {
-    case NATIVE_JSON_INTEGER: return (float)NativeJson_GetInteger(value);
-    case NATIVE_JSON_UNSIGNED: return (float)(unsigned long long)NativeJson_GetInteger(value);
-    default: return (float)NativeJson_GetNumber(value);
+    switch (Com_JsonType(value)) {
+    case COM_JSON_INTEGER: return (float)Com_JsonGetInteger(value);
+    case COM_JSON_UNSIGNED: return (float)(unsigned long long)Com_JsonGetInteger(value);
+    default: return (float)Com_JsonGetNumber(value);
     }
 }
 
-static bool parse_vec3_json(const NativeJson *j, Vec3 *out)
+static bool parse_vec3_json(const Com_Json *j, Vec3 *out)
 {
-    if (!NativeJson_IsArray(j) || NativeJson_Size(j) != 3)
+    if (!Com_JsonIsArray(j) || Com_JsonSize(j) != 3)
         return false;
     for (size_t i = 0; i < 3; ++i)
-        if (!NativeJson_IsNumber(NativeJson_At(j, i)))
+        if (!Com_JsonIsNumber(Com_JsonAt(j, i)))
             return false;
-    const Vec3 v = {JsonFloat(NativeJson_At(j, 0)), JsonFloat(NativeJson_At(j, 1)), JsonFloat(NativeJson_At(j, 2))};
+    const Vec3 v = {JsonFloat(Com_JsonAt(j, 0)), JsonFloat(Com_JsonAt(j, 1)), JsonFloat(Com_JsonAt(j, 2))};
     if (!isfinite(v.x) || !isfinite(v.y) || !isfinite(v.z))
         return false;
     *out = v;
@@ -776,19 +776,19 @@ static bool read_model_json(const char *dir, ModModel *model, uint8_t *default_b
         free(json_path);
         return false;
     }
-    NativeJson *info = NativeJson_Parse(jbytes, jsize);
+    Com_Json *info = Com_JsonParse(jbytes, jsize);
     free(jbytes);
-    if (!NativeJson_IsObject(info)) {
+    if (!Com_JsonIsObject(info)) {
         fprintf(stderr, "mods: invalid JSON in %s\n", json_path);
-        NativeJson_Free(info);
+        Com_JsonFree(info);
         free(json_path);
         return false;
     }
     free(json_path);
     bool ok = true;
-    const NativeJson *scale = NativeJson_Member(info, "scale");
+    const Com_Json *scale = Com_JsonMember(info, "scale");
     if (scale) {
-        if (NativeJson_IsNumber(scale)) {
+        if (Com_JsonIsNumber(scale)) {
             const float s = JsonFloat(scale);
             ok = isfinite(s) && s > 0.f;
             if (ok)
@@ -799,53 +799,53 @@ static bool read_model_json(const char *dir, ModModel *model, uint8_t *default_b
             ok = false;
         }
     }
-    const NativeJson *offset = NativeJson_Member(info, "offset");
+    const Com_Json *offset = Com_JsonMember(info, "offset");
     if (ok && offset && !parse_vec3_json(offset, &model->offset))
         ok = false;
-    const NativeJson *rotation = NativeJson_Member(info, "rotation");
+    const Com_Json *rotation = Com_JsonMember(info, "rotation");
     if (ok && rotation && !parse_vec3_json(rotation, &model->rotation))
         ok = false;
-    const NativeJson *fit = NativeJson_Member(info, "fit_bounds");
+    const Com_Json *fit = Com_JsonMember(info, "fit_bounds");
     if (ok && fit) {
-        ok = NativeJson_IsBool(fit);
-        model->fit_bounds = NativeJson_GetBool(fit);
+        ok = Com_JsonIsBool(fit);
+        model->fit_bounds = Com_JsonGetBool(fit);
     }
-    const NativeJson *sided = NativeJson_Member(info, "double_sided");
+    const Com_Json *sided = Com_JsonMember(info, "double_sided");
     if (ok && sided) {
-        ok = NativeJson_IsBool(sided);
-        model->double_sided = NativeJson_GetBool(sided);
+        ok = Com_JsonIsBool(sided);
+        model->double_sided = Com_JsonGetBool(sided);
     }
-    const NativeJson *bone = NativeJson_Member(info, "bone");
+    const Com_Json *bone = Com_JsonMember(info, "bone");
     if (ok && bone) {
-        const int b = (int)NativeJson_GetInteger(bone);
-        ok = NativeJson_IsInteger(bone) && b >= 0 && b <= 255;
+        const int b = (int)Com_JsonGetInteger(bone);
+        ok = Com_JsonIsInteger(bone) && b >= 0 && b <= 255;
         if (ok)
             *default_bone = (uint8_t)b;
     }
-    const NativeJson *c = NativeJson_Member(info, "color");
+    const Com_Json *c = Com_JsonMember(info, "color");
     if (ok && c) {
-        ok = NativeJson_IsArray(c) && (NativeJson_Size(c) == 3 || NativeJson_Size(c) == 4);
-        for (size_t i = 0; ok && i < NativeJson_Size(c); ++i) {
-            const NativeJson *channel = NativeJson_At(c, i);
-            const int v = (int)NativeJson_GetInteger(channel);
-            ok = NativeJson_IsInteger(channel) && v >= 0 && v <= 255;
+        ok = Com_JsonIsArray(c) && (Com_JsonSize(c) == 3 || Com_JsonSize(c) == 4);
+        for (size_t i = 0; ok && i < Com_JsonSize(c); ++i) {
+            const Com_Json *channel = Com_JsonAt(c, i);
+            const int v = (int)Com_JsonGetInteger(channel);
+            ok = Com_JsonIsInteger(channel) && v >= 0 && v <= 255;
             if (ok)
                 model->color[i] = (uint8_t)v;
         }
-        if (ok && NativeJson_Size(c) == 3)
+        if (ok && Com_JsonSize(c) == 3)
             model->color[3] = 255;
     }
-    const NativeJson *texture = NativeJson_Member(info, "texture");
+    const Com_Json *texture = Com_JsonMember(info, "texture");
     if (ok && texture) {
         size_t length;
-        const char *text = NativeJson_GetString(texture, &length);
+        const char *text = Com_JsonGetString(texture, &length);
         ok = text && safe_relpath(text, length);
         if (ok) {
             *explicit_texture = Copy(text);
             ok = *explicit_texture != NULL;
         }
     }
-    NativeJson_Free(info);
+    Com_JsonFree(info);
     return ok;
 }
 
@@ -1173,15 +1173,15 @@ static uint32_t cc_w1(uint32_t b0, uint32_t b1, uint32_t aa1, uint32_t ac1, uint
 /* The folder mod.json maps a model id to, or NULL. */
 static const char *manifest_model_dir(const char *id)
 {
-    const NativeJson *models = NativeJson_Member(active_manifest, "models");
-    if (!NativeJson_IsObject(models))
+    const Com_Json *models = Com_JsonMember(active_manifest, "models");
+    if (!Com_JsonIsObject(models))
         return NULL;
     static const char *const categories[] = {"weapons", "characters"};
     for (size_t i = 0; i < COUNT(categories); ++i) {
-        const NativeJson *cat = NativeJson_Member(models, categories[i]);
-        if (!NativeJson_IsObject(cat))
+        const Com_Json *cat = Com_JsonMember(models, categories[i]);
+        if (!Com_JsonIsObject(cat))
             continue;
-        const char *dir = SafeString(NativeJson_Member(cat, id));
+        const char *dir = SafeString(Com_JsonMember(cat, id));
         if (dir)
             return dir; /* an unsafe weapons entry falls through to the characters entry */
     }
@@ -1238,7 +1238,7 @@ static void ClearMount(void)
     ClearRanges(&cart_assets);
     ClearRanges(&model_overrides);
     ClearRanges(&cart_model_ranges);
-    NativeJson_Free(active_manifest);
+    Com_JsonFree(active_manifest);
     active_manifest = NULL;
     crosshair = (ModCrosshair){0};
     free(reticle);
@@ -1275,13 +1275,13 @@ void Mods_Open(const char *user, const char *fs_game, ModSave save)
     user_dir = Copy(user);
     save_choice = save;
     AddChoice(Copy(""), Copy("Vanilla"));
-    char *mods = user_dir ? NativeJson_Join(user_dir, COM_FS_MODS) : NULL;
+    char *mods = user_dir ? Com_JsonJoin(user_dir, COM_FS_MODS) : NULL;
     DIR *listing = mods ? opendir(mods) : NULL;
     for (struct dirent *entry; listing && (entry = readdir(listing)) != NULL;) {
         const char *id = entry->d_name;
         if (!strcmp(id, ".") || !strcmp(id, "..") || !Com_FsValidGame(id))
             continue;
-        char *path = NativeJson_Join(mods, id);
+        char *path = Com_JsonJoin(mods, id);
         struct stat status;
         if (path && stat(path, &status) == 0 && S_ISDIR(status.st_mode))
             AddChoice(Copy(id), display_name(path, id));
@@ -1474,12 +1474,12 @@ const char *Mods_MusicAlias(unsigned id)
 }
 
 /* The mod.json "music" entry for key, decoded, or NULL. */
-static float *try_music_key(const NativeJson *music, const char *key, unsigned rate, size_t *frames)
+static float *try_music_key(const Com_Json *music, const char *key, unsigned rate, size_t *frames)
 {
     if (!key)
         return NULL;
-    const NativeJson *entry = NativeJson_Member(music, key);
-    if (!NativeJson_IsString(entry))
+    const Com_Json *entry = Com_JsonMember(music, key);
+    if (!Com_JsonIsString(entry))
         return NULL;
     const char *rel = SafeString(entry);
     if (!rel)
@@ -1504,8 +1504,8 @@ float *Mods_LoadMusic(unsigned id, unsigned rate, size_t *frames)
     float *samples;
 
     /* 1. Optional mod.json "music" mapping (exact ID first, then named alias). */
-    const NativeJson *music = NativeJson_Member(active_manifest, "music");
-    if (NativeJson_IsObject(music)) {
+    const Com_Json *music = Com_JsonMember(active_manifest, "music");
+    if (Com_JsonIsObject(music)) {
         if ((samples = try_music_key(music, id_str, rate, frames)) != NULL ||
             (samples = try_music_key(music, alias, rate, frames)) != NULL ||
             (samples = try_music_key(music, fallback, rate, frames)) != NULL)

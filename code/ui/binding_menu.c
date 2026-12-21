@@ -8,7 +8,7 @@
 #include "input/in_control_labels.h"
 #include "ui/ui_menu.h"
 #include "input/in_look_host.h"
-#include "sys/n64/native_controls.h"
+#include "sys/n64/in_controls.h"
 #include "sys/n64/com_config.h"
 #include <pthread.h>
 #include <stdatomic.h>
@@ -165,7 +165,7 @@ _Static_assert((int)NATIVE_BIND_PADS == (int)N64C_CTL_PADS_MAX, "the shim pad sc
 static bool schemes_to_store(const NativeBinds *binds, char *error, size_t capacity)
 {
     N64cControlSettings store;
-    NativeControls_Get(&store);
+    IN_ControlsGet(&store);
     for (int i = 0; i < store.pad_count; ++i)
         if (!IN_BindsPadFind(binds, store.pads[i].id)) store.pads[i].bindings[0] = 0;
     for (int i = 0; i < binds->pad_count; ++i) {
@@ -185,7 +185,7 @@ static bool schemes_to_store(const NativeBinds *binds, char *error, size_t capac
     In_BindingsFieldText(binds, 0, NATIVE_DEV_MOUSE, field);
     if (strlen(field) >= sizeof store.kbm_mouse) return refuse(error, capacity, "bindings: the mouse field does not fit the store");
     snprintf(store.kbm_mouse, sizeof store.kbm_mouse, "%s", field);
-    return NativeControls_Set(&store, error, capacity);
+    return IN_ControlsSet(&store, error, capacity);
 }
 
 /* The pad schemes the store keeps, onto a table loaded from the archive. A field that does not parse is a pad on the
@@ -193,7 +193,7 @@ static bool schemes_to_store(const NativeBinds *binds, char *error, size_t capac
 static void schemes_from_store(NativeBinds *binds)
 {
     N64cControlSettings store;
-    NativeControls_Get(&store);
+    IN_ControlsGet(&store);
     binds->pad_count = 0;
     memset(binds->pad, 0, sizeof binds->pad);
     /* A template an older build kept is what a pad with no field of its own starts from, when it was edited. */
@@ -240,14 +240,14 @@ static bool archive_menu(In_BindingMenu *menu, const NativeBinds *requested)
     /* The pad schemes and the keyboard and mouse text go to the controls store the config write captures. A refused
      * write puts the store back. */
     N64cControlSettings before;
-    NativeControls_Get(&before);
+    IN_ControlsGet(&before);
     if (!schemes_to_store(requested, menu->error, sizeof(menu->error))) return false;
     NativeBinds live;
     In_Bindings host = *bindings;
     host.common = &staged;
     host.live = &live;
     if (!In_BindingsRequest(&host, requested, menu->error, sizeof(menu->error))) {
-        (void)NativeControls_Set(&before, NULL, 0);
+        (void)IN_ControlsSet(&before, NULL, 0);
         return false;
     }
     bindings->common->cvars = staged.cvars;
@@ -915,7 +915,7 @@ static bool assign_load(void *context, NativeAssignStore *store)
 {
     (void)context;
     N64cControlSettings settings;
-    NativeControls_Get(&settings);
+    IN_ControlsGet(&settings);
     store->auto_assign = settings.auto_assign;
     store->kbm_player = settings.kbm_player;
     store->pad_count = settings.pad_count;
@@ -930,7 +930,7 @@ static bool assign_request(void *context, const NativeAssignStore *store, char *
 {
     (void)context;
     N64cControlSettings settings;
-    NativeControls_Get(&settings);
+    IN_ControlsGet(&settings);
     settings.auto_assign = store->auto_assign;
     settings.kbm_player = store->kbm_player;
     for (int i = 0; i < settings.pad_count; ++i) settings.pads[i].player = N64C_CTL_UNSET;
@@ -938,14 +938,14 @@ static bool assign_request(void *context, const NativeAssignStore *store, char *
         N64cStoredPad *pad = N64cControls_TouchPad(&settings, store->pad[i].id);
         if (pad) pad->player = store->pad[i].player;
     }
-    const bool ok = NativeControls_Set(&settings, error, capacity);
+    const bool ok = IN_ControlsSet(&settings, error, capacity);
     if (ok) notify_change_hook();
     return ok;
 }
 
 void In_NativeControlSettingsNow(N64cControlSettings *out)
 {
-    if (out) NativeControls_Get(out);
+    if (out) IN_ControlsGet(out);
 }
 
 void In_NativeControlSettingsAsk(const N64cControlSettings *requested)
@@ -1020,10 +1020,10 @@ static bool controls_settings_apply(In_BindingMenu *menu, const N64cControlSetti
         if (!fits) return false;
     }
     N64cControlSettings before;
-    NativeControls_Get(&before);
-    if (!NativeControls_Set(requested, error, capacity)) return false;
+    IN_ControlsGet(&before);
+    if (!IN_ControlsSet(requested, error, capacity)) return false;
     if (active(menu) && !Com_WriteConfig(menu->bindings->common, COM_CONFIG)) {
-        (void)NativeControls_Set(&before, NULL, 0);
+        (void)IN_ControlsSet(&before, NULL, 0);
         return refuse(error, capacity, "settings: cannot save config.cfg");
     }
     const bool ok = !live || In_BindingsTuningFromStore(live, requested, error, capacity);
@@ -1208,7 +1208,7 @@ static bool settings_discard(In_BindingMenu *menu)
         return true;
     }
     N64cControlSettings store;
-    NativeControls_Get(&store);
+    IN_ControlsGet(&store);
     bool ok = options_reload();
     NativeBinds *loaded = malloc(sizeof *loaded);
     char error[96];

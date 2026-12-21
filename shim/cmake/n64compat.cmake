@@ -51,7 +51,7 @@ endif()
 if(TARGET rw_simloop)
     target_link_libraries(n64compat PUBLIC rw_sthread rw_simloop)
 endif()
-# The shim reads the controls store through native_controls.h: the port's rw_native_controls provides it, headers and
+# The shim reads the controls store through in_controls.h: the port's rw_native_controls provides it, headers and
 # symbols, so a consumer links the shim without the game build.
 if(TARGET rw_native_controls)
     target_link_libraries(n64compat PRIVATE rw_native_controls)

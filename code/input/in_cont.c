@@ -10,7 +10,7 @@
 #include "in_cpak.h"
 #include "in_si.h"
 #include "../debug/dbg_tas.h"
-#include "../afile/native_afile.h"
+#include "../afile/fs_async.h"
 #ifdef NATIVE_INPUT_SDL3
 #include "in_input.h"
 #endif
@@ -49,10 +49,10 @@ static int pak_on(int channel);
 static int pak_dirty;       /* the card in memory is newer than the file */
 static unsigned pak_gen;    /* counts the changes to the card in memory */
 static unsigned pak_sent;   /* the change the save in flight carries */
-static NativeAFileJob *pak_job; /* the save the writer thread is making, if any */
+static FS_AsyncJob *pak_job; /* the save the writer thread is making, if any */
 static int pak_failing;     /* the last save failed and was reported */
 static unsigned pak_failed; /* the change the failed save carried: the poll saves again only once the card moves past it */
-/* The file is only ever replaced whole (native_afile_replace): the card is written to PATH.tmp in the same folder, flushed
+/* The file is only ever replaced whole (FS_AsyncReplace): the card is written to PATH.tmp in the same folder, flushed
  * to the disk (or the share), then renamed over PATH, and the folder is flushed. A save that stops anywhere leaves the
  * old file as it was. The poll never waits for that: the card is copied to the writer thread, which makes the save. */
 /* Collect the save in flight. With wait it blocks until the save is done (the reset and the shutdown). Returns 1 while
@@ -65,13 +65,13 @@ static int pak_settle(int wait)
     int error = 0;
     int state;
     if (wait) {
-        state = native_afile_wait(pak_job) == 0 ? 0 : -1;
+        state = FS_AsyncWait(pak_job) == 0 ? 0 : -1;
         error = errno;
     } else
-        state = native_afile_poll(pak_job, &error);
+        state = FS_AsyncPoll(pak_job, &error);
     if (state > 0)
         return 1;
-    native_afile_release(pak_job);
+    FS_AsyncRelease(pak_job);
     pak_job = NULL;
     if (state == 0) {
         if (pak_sent == pak_gen)
@@ -111,9 +111,9 @@ int IN_ContPakFlush(int force)
         static uint8_t joined[NATIVE_CPAK_DEX_BYTES];
         memcpy(joined, pak_dex_header, NATIVE_CPAK_DEX_HEADER);
         memcpy(joined + NATIVE_CPAK_DEX_HEADER, pak_ram, sizeof pak_ram);
-        pak_job = native_afile_submit(pak_path, joined, sizeof joined, NULL, 0, NATIVE_AFILE_UNCHECKED, native_afile_replace);
+        pak_job = FS_AsyncSubmit(pak_path, joined, sizeof joined, NULL, 0, FS_ASYNC_UNCHECKED, FS_AsyncReplace);
     } else
-        pak_job = native_afile_submit(pak_path, pak_ram, sizeof pak_ram, NULL, 0, NATIVE_AFILE_UNCHECKED, native_afile_replace);
+        pak_job = FS_AsyncSubmit(pak_path, pak_ram, sizeof pak_ram, NULL, 0, FS_ASYNC_UNCHECKED, FS_AsyncReplace);
     pak_sent = pak_gen;
     if (!pak_job) /* no memory for the copy: the card stays dirty and the next poll tries again */
         return -1;
@@ -161,7 +161,7 @@ static void pak_open(void)
         return;
     }
     IN_CpakFormat(pak_ram);
-    if (native_afile_replace(pak_path, pak_ram, sizeof pak_ram, NULL, 0, NATIVE_AFILE_UNCHECKED) != 0) {
+    if (FS_AsyncReplace(pak_path, pak_ram, sizeof pak_ram, NULL, 0, FS_ASYNC_UNCHECKED) != 0) {
         fprintf(stderr, "n64c: cannot create the Controller Pak %s: %s; the slot stays empty\n", pak_path, strerror(errno));
         pak_path[0] = 0;
         return;

@@ -53,7 +53,7 @@ static void resource(FILE *c, const char *name, Span span, Descriptor d) {
     fputs(", false, NULL, NATIVE_BOOT_NO_RECIPE, 0u},\n", c);
 }
 static bool yes(Json *row, const char *key) {
-    return NativeJson_GetBool(member(row, key));
+    return Com_JsonGetBool(member(row, key));
 }
 static unsigned raw_prefix(Json *row, const char *name, unsigned addr) {
     static const struct {
@@ -69,7 +69,7 @@ static unsigned raw_prefix(Json *row, const char *name, unsigned addr) {
         if (!strcmp(name, specs[i].name) && (prefix_bytes || yes(row, "replaces_image"))) {
             if (integer(prefix_bytes) != 16 || !yes(row, "replaces_image") ||
                 !yes(row, "verified_cart") || member(row, "guest") ||
-                !NativeJson_IsNull(member(row, "recipe")) ||
+                !Com_JsonIsNull(member(row, "recipe")) ||
                 strcmp(str(member(row, "kind")), "u32") || addr != specs[i].addr ||
                 strcmp(str(member(row, "rom")), specs[i].rom) ||
                 integer(member(row, "bytes")) != specs[i].size ||
@@ -89,7 +89,7 @@ static const char *recipe_name(Json *row, unsigned size) {
     static const unsigned lengths[] = {44, 33, 32, 17, 17};
     static const char *constants[] = {"MENU_DIGITS", "FORMAT_PADDING", "PAK_SENTINEL", "HEX_LOWER",
                                       "HEX_UPPER"};
-    if (NativeJson_IsNull(member(row, "recipe")))
+    if (Com_JsonIsNull(member(row, "recipe")))
         return "NO_RECIPE";
     const char *s = str(member(row, "recipe"));
     for (int i = 0; i < 5; i++)
@@ -302,8 +302,8 @@ static void transport(FILE *c) {
         } else
             fail("invalid byte stream", "expected format or range");
     }
-    NativeJson_Free(names);
-    NativeJson_Free(formats);
+    Com_JsonFree(names);
+    Com_JsonFree(formats);
 }
 static bool covered(Span span) {
     for (size_t i = 0; i < opaque.n; i++)
@@ -466,9 +466,9 @@ static void sanitize_sources(void) {
             while (!regexec(pass ? &policy.assembly : &policy.body, cursor, 3, m, 0)) {
                 regmatch_t match = m[pass ? 1 : 2];
                 char *sym = strndup(cursor + match.rm_so, match.rm_eo - match.rm_so);
-                const char *target = NativeJson_GetString(member(shim_map, sym), NULL);
+                const char *target = Com_JsonGetString(member(shim_map, sym), NULL);
                 if (target && member(shim_calls, target)) {
-                    NativeJson_Erase(stops, sym);
+                    Com_JsonErase(stops, sym);
                     putstr(bindings, sym, target);
                 } else if (!member(bindings, sym)) {
                     char *reason = format_text(
@@ -495,7 +495,7 @@ static void addresses(FILE *ld) {
     const char *groups[] = {"data", "rom_offsets", "bindings", "stops"};
     for (int g = 0; g < 4; g++) {
         Json *rows = member(project, groups[g]);
-        if ((g != 1 || rows) && !NativeJson_IsObject(rows))
+        if ((g != 1 || rows) && !Com_JsonIsObject(rows))
             fail("missing binding group", groups[g]);
         each(i, rows) {
             const char *sym = keyof(rows, i);
@@ -528,7 +528,7 @@ static void addresses(FILE *ld) {
     if (!countof(owners))
         fputc('\n', ld);
     fputs("SECTIONS {} INSERT AFTER .text;\n", ld);
-    NativeJson_Free(owners);
+    Com_JsonFree(owners);
 }
 static bool hex_string(const char *s, size_t n) {
     return strlen(s) == n && strspn(s, "abcdef0123456789") == n;
@@ -538,7 +538,7 @@ static void validate_dump(const char *version) {
     size_t found = 0;
     each(i, dumps) {
         Json *row = at(dumps, i);
-        const char *id = NativeJson_GetString(member(row, "id"), NULL);
+        const char *id = Com_JsonGetString(member(row, "id"), NULL);
         if (!id || strcmp(id, version))
             continue;
         found++;
@@ -612,9 +612,9 @@ static int generate_bindings(char **args) {
     free(occupied.rows);
     free(physical.rows);
     free(opaque.rows);
-    NativeJson_Free(project);
-    NativeJson_Free(shim_map);
-    NativeJson_Free(shim_calls);
-    NativeJson_Free(evidence);
+    Com_JsonFree(project);
+    Com_JsonFree(shim_map);
+    Com_JsonFree(shim_calls);
+    Com_JsonFree(evidence);
     return 0;
 }

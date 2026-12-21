@@ -641,7 +641,7 @@ endif()
 set(RAGE_WIN_IMAGE_BASE 0x10000000 CACHE STRING "Windows: image base of the game executable (above the guest's TLB pages)")
 function(rage_game target install)
     # Keep the pinned shim read-only; its existing main is called after common config startup.
-    set_source_files_properties("${decomp_adapter}/game_main.c" PROPERTIES COMPILE_DEFINITIONS "main=native_game_main")
+    set_source_files_properties("${decomp_adapter}/game_main.c" PROPERTIES COMPILE_DEFINITIONS "main=Sys_GameMain")
     if(ANDROID) # the game is the app's native library: the SDL activity loads it and calls the app's main()
         add_library(${target} SHARED ${boot_objects} "${boot_generated}/autodata.c" "${boot_generated}/bindings.c" "${boot_generated}/image.c"
             "${boot_generated}/bindings.ld" "${decomp_adapter}/game_main.c" "${decomp_port}/sched_glue.c"

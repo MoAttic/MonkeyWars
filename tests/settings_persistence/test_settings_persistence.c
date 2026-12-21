@@ -21,7 +21,7 @@
  * test does not check is a failure, so a new Options row cannot ship without these two proofs. */
 #include "persist.h"
 #include "game/include/PORT/UI_OPTIONS.H"
-#include "native_controls.h"
+#include "in_controls.h"
 #include "com_config.h"
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_init.h>
@@ -82,9 +82,9 @@ static void settle(void)
 static char *controls_text(void)
 {
     N64cControlSettings controls;
-    NativeControls_Get(&controls);
+    IN_ControlsGet(&controls);
     char *text = malloc(1 << 16);
-    if (text && !NativeControls_FormatCommands(&controls, text, 1 << 16)) {
+    if (text && !IN_ControlsFormatCommands(&controls, text, 1 << 16)) {
         free(text);
         text = NULL;
     }

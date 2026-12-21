@@ -383,7 +383,7 @@ static void seam_tests(void)
     (void)settings_bind(&host, host_load, host_request, host_observe);
 }
 
-/* The registration's lifetime. The embedding host binds before native_game_main; boot's call is the same bind with its own
+/* The registration's lifetime. The embedding host binds before Sys_GameMain; boot's call is the same bind with its own
  * flags-only host, kept only when it returned true (the boot's own unbind at its exit is then its to make). A binding is
  * never replaced: a bind while bound is refused and changes nothing; only an explicit unbind removes it. */
 static void presentation_tests(void)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "native_json.h"
+#include "com_json.h"
 #include <ctype.h>
 #include <errno.h>
 #include <regex.h>
@@ -42,27 +42,27 @@ static char *read_text(const char *path, bool optional) {
     data[size] = 0;
     return data;
 }
-static NativeJson *document(const char *path) {
+static Com_Json *document(const char *path) {
     char *data = read_text(path, false);
-    NativeJson *doc = NativeJson_Parse(data, strlen(data));
+    Com_Json *doc = Com_JsonParse(data, strlen(data));
     free(data);
-    if (!NativeJson_IsObject(doc))
+    if (!Com_JsonIsObject(doc))
         fail("invalid JSON object", path);
     return doc;
 }
-static NativeJson *array(NativeJson *obj, const char *name) {
-    NativeJson *a = NativeJson_Member(obj, name);
-    if (!NativeJson_IsArray(a))
+static Com_Json *array(Com_Json *obj, const char *name) {
+    Com_Json *a = Com_JsonMember(obj, name);
+    if (!Com_JsonIsArray(a))
         fail("expected array", name);
     return a;
 }
-static const char *str(NativeJson *node) {
-    const char *s = NativeJson_GetString(node, NULL);
+static const char *str(Com_Json *node) {
+    const char *s = Com_JsonGetString(node, NULL);
     if (!s || !*s)
         fail("expected string", "layout or manifest");
     return s;
 }
-static unsigned long address(NativeJson *node) {
+static unsigned long address(Com_Json *node) {
     const char *s = str(node);
     char *end;
     errno = 0;
@@ -84,10 +84,10 @@ static bool initialized(const char *spec) {
     }
     return false;
 }
-static bool overlay_key(NativeJson *overlays, const char *section, unsigned long vma) {
-    for (size_t i = 0; i < NativeJson_Size(overlays); i++) {
-        NativeJson *key = NativeJson_At(overlays, i);
-        if (!strcmp(str(NativeJson_At(key, 0)), section) && address(NativeJson_At(key, 1)) == vma)
+static bool overlay_key(Com_Json *overlays, const char *section, unsigned long vma) {
+    for (size_t i = 0; i < Com_JsonSize(overlays); i++) {
+        Com_Json *key = Com_JsonAt(overlays, i);
+        if (!strcmp(str(Com_JsonAt(key, 0)), section) && address(Com_JsonAt(key, 1)) == vma)
             return true;
     }
     return false;
@@ -97,32 +97,32 @@ static int compare_layout(const void *a, const void *b) {
     int order = strcmp(x->name, y->name);
     return order ? order : (x->ordinal > y->ordinal) - (x->ordinal < y->ordinal);
 }
-static size_t placements(NativeJson *layout, const char *version, Placement **out) {
-    NativeJson *versions = NativeJson_Member(layout, "versions"),
+static size_t placements(Com_Json *layout, const char *version, Placement **out) {
+    Com_Json *versions = Com_JsonMember(layout, "versions"),
                *overlays = array(layout, "overlays");
-    if (!NativeJson_IsArray(NativeJson_Member(versions, version)))
+    if (!Com_JsonIsArray(Com_JsonMember(versions, version)))
         fail("unknown version", version);
     size_t count = 0, cap = 0;
     Placement *rows = NULL;
-    for (size_t v = 0; v < NativeJson_Size(versions); v++) {
-        const char *name = NativeJson_KeyAt(versions, v, NULL);
-        NativeJson *sections = array(versions, name);
+    for (size_t v = 0; v < Com_JsonSize(versions); v++) {
+        const char *name = Com_JsonKeyAt(versions, v, NULL);
+        Com_Json *sections = array(versions, name);
         bool current = !strcmp(name, version);
-        for (size_t i = 0; i < NativeJson_Size(sections); i++) {
-            NativeJson *section = NativeJson_At(sections, i), *units = array(section, "units");
-            unsigned long vma = address(NativeJson_Member(section, "vma")),
-                          lma = address(NativeJson_Member(section, "lma"));
-            bool overlay = overlay_key(overlays, str(NativeJson_Member(section, "section")), vma);
-            for (size_t j = 0; j < NativeJson_Size(units); j++) {
-                NativeJson *pair = NativeJson_At(units, j);
+        for (size_t i = 0; i < Com_JsonSize(sections); i++) {
+            Com_Json *section = Com_JsonAt(sections, i), *units = array(section, "units");
+            unsigned long vma = address(Com_JsonMember(section, "vma")),
+                          lma = address(Com_JsonMember(section, "lma"));
+            bool overlay = overlay_key(overlays, str(Com_JsonMember(section, "section")), vma);
+            for (size_t j = 0; j < Com_JsonSize(units); j++) {
+                Com_Json *pair = Com_JsonAt(units, j);
                 if (count == cap) {
                     cap = cap ? cap * 2 : 256;
                     rows = realloc(rows, cap * sizeof(*rows));
                     if (!rows)
                         fail("allocation failed", "layout");
                 }
-                bool holds = current && initialized(str(NativeJson_At(pair, 1)));
-                rows[count] = (Placement){str(NativeJson_At(pair, 0)),
+                bool holds = current && initialized(str(Com_JsonAt(pair, 1)));
+                rows[count] = (Placement){str(Com_JsonAt(pair, 0)),
                                           current,
                                           overlay,
                                           holds,
@@ -171,11 +171,11 @@ static size_t placements(NativeJson *layout, const char *version, Placement **ou
     *out = rows;
     return n;
 }
-static inline void set(NativeJson *obj, const char *key, NativeJson *value) {
-    if (!value || !NativeJson_Set(obj, key, value))
+static inline void set(Com_Json *obj, const char *key, Com_Json *value) {
+    if (!value || !Com_JsonSet(obj, key, value))
         fail("cannot set", key);
 }
-static inline void append(NativeJson *arr, NativeJson *value) {
-    if (!value || !NativeJson_Append(arr, value))
+static inline void append(Com_Json *arr, Com_Json *value) {
+    if (!value || !Com_JsonAppend(arr, value))
         fail("cannot append", "release manifest");
 }

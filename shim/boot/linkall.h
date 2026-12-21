@@ -4,26 +4,26 @@
 #include <ftw.h>
 #include <stdarg.h>
 #include <sys/wait.h>
-typedef NativeJson Json;
-#define member NativeJson_Member
-#define countof NativeJson_Size
-#define at NativeJson_At
+typedef Com_Json Json;
+#define member Com_JsonMember
+#define countof Com_JsonSize
+#define at Com_JsonAt
 #define each(i, a) for (size_t i = 0; i < countof(a); i++)
 static const char *keyof(Json *obj, size_t i) {
-    return NativeJson_KeyAt(obj, i, NULL);
+    return Com_JsonKeyAt(obj, i, NULL);
 }
 static Json *object(void) {
-    Json *v = NativeJson_Object();
+    Json *v = Com_JsonObject();
     if (!v)
         fail("cannot allocate", "object");
     return v;
 }
 static void mark(Json *setof, const char *name) {
     if (!member(setof, name))
-        set(setof, name, NativeJson_Bool(true));
+        set(setof, name, Com_JsonBool(true));
 }
 static void putstr(Json *obj, const char *name, const char *value) {
-    set(obj, name, NativeJson_String(value));
+    set(obj, name, Com_JsonString(value));
 }
 static char *format_text(const char *fmt, ...) {
     va_list ap, copy;
@@ -39,18 +39,18 @@ static char *format_text(const char *fmt, ...) {
     return s;
 }
 static void write_doc(const char *path, Json *doc, int indent) {
-    char *text = NativeJson_Dump(doc, indent, NULL);
+    char *text = Com_JsonDump(doc, indent, NULL);
     FILE *f = fopen(path, "w");
     if (!f || !text || fprintf(f, "%s\n", text) < 0 || fclose(f))
         fail("cannot write", path);
     free(text);
 }
 static Json *lines_of(const char *file) {
-    Json *list = NativeJson_Array();
+    Json *list = Com_JsonArray();
     char *text = read_text(file, false), *save;
     for (char *s = strtok_r(text, "\r\n", &save); s; s = strtok_r(NULL, "\r\n", &save))
         if (s[strspn(s, " \t")])
-            append(list, NativeJson_String(s));
+            append(list, Com_JsonString(s));
     free(text);
     return list;
 }
@@ -98,7 +98,7 @@ static void scan_symbols(char **args, enum Listing mode, Json *paths) {
             Json *index = member(paths, line);
             if (!index)
                 continue;
-            Unit *u = units + NativeJson_GetInteger(index);
+            Unit *u = units + Com_JsonGetInteger(index);
             char *sym = sep + 2, *type = strchr(sym, ' ');
             if (!type || !type[1])
                 continue;
@@ -136,7 +136,7 @@ static void read_units(Json *boot, Json *members) {
     for (size_t i = 0; i < n; i++) {
         units[i] = (Unit){object(), object(), false};
         const char *path = str(i < countof(boot) ? at(boot, i) : at(members, i - countof(boot)));
-        set(paths, path, NativeJson_Integer(i));
+        set(paths, path, Com_JsonInteger(i));
     }
     for (size_t i = 0; i < countof(paths);) {
         char *args[405] = {(char *)nm, "-g", "-A", "-P"};
@@ -145,7 +145,7 @@ static void read_units(Json *boot, Json *members) {
             args[k++] = (char *)keyof(paths, i++);
         scan_symbols(args, OBJECTS, paths);
     }
-    NativeJson_Free(paths);
+    Com_JsonFree(paths);
     for (size_t i = 0; i < n; i++) {
         Unit *u = units + i;
         each(j, u->defs) {
@@ -154,7 +154,7 @@ static void read_units(Json *boot, Json *members) {
                 mark(have, s);
                 mark(defined, s);
             } else if (!member(archive, s))
-                set(archive, s, NativeJson_Integer(i));
+                set(archive, s, Com_JsonInteger(i));
         }
         if (i < countof(boot)) {
             each(j, u->refs) mark(seed, keyof(u->refs, j));
@@ -170,7 +170,7 @@ static void pull_symbol(const char *name) {
         mark(unresolved, name);
         return;
     }
-    Unit *u = units + NativeJson_GetInteger(index);
+    Unit *u = units + Com_JsonGetInteger(index);
     if (u->pulled)
         return;
     u->pulled = true;
@@ -198,13 +198,13 @@ static void image_symbols(const char *boot) {
             *e = c;
         }
     }
-    NativeJson_Free(lines);
+    Com_JsonFree(lines);
     path = format_text("%s/image.json", boot);
     Json *image = document(path);
     free(path);
     Json *stops = member(image, "function_stops");
-    each(i, stops) mark(have, NativeJson_IsObject(stops) ? keyof(stops, i) : str(at(stops, i)));
-    NativeJson_Free(image);
+    each(i, stops) mark(have, Com_JsonIsObject(stops) ? keyof(stops, i) : str(at(stops, i)));
+    Com_JsonFree(image);
     path = format_text("%s/image.c", boot);
     char *text = read_text(path, true);
     free(path);
@@ -409,7 +409,7 @@ static char *route_name(const char *sym, const char **added) {
     const char *pin = str(member(project, "source_pin"));
     Pin *fact = lookup(sym);
     unsigned long value = fact ? fact->value : 0;
-    const char *target = NativeJson_GetString(member(shim_map, sym), NULL);
+    const char *target = Com_JsonGetString(member(shim_map, sym), NULL);
     if (target && member(shim_calls, target)) {
         bind_name(sym, target);
         return format_text("binding %s (declared shim row)", target);
@@ -418,7 +418,7 @@ static char *route_name(const char *sym, const char **added) {
         if (!fact)
             sscanf(strstr(sym, "func_8") + 5, "%8lx", &value);
         char *why = target ? format_text(" = %s (%s); shim lacks %s", target,
-                                         NativeJson_GetString(member(evidence, sym), NULL), target)
+                                         Com_JsonGetString(member(evidence, sym), NULL), target)
                            : strdup("; not identified for the shim");
         char *reason =
             format_text("libultra 0x%08lX%s at %.7s (SDK: shim binding decision)", value, why, pin);
@@ -437,7 +437,7 @@ static char *route_name(const char *sym, const char **added) {
                 sym, strdup("original SDK unit; clean shim required (SDK: shim binding decision)"));
         char *note = format_text(
             "%s | original SDK data needs a clean provider; refusing its code unit", sym);
-        append(needs, NativeJson_String(note));
+        append(needs, Com_JsonString(note));
         free(note);
         return NULL;
     }
@@ -458,7 +458,7 @@ static char *route_name(const char *sym, const char **added) {
     }
     if (fact && !d.first && value < 0x4000000 && !strncmp(sym, "D_", 2) && strlen(sym) >= 5 &&
         strlen(sym) <= 8 && strspn(sym + 2, "0123456789ABCDEF") == strlen(sym + 2)) {
-        putstr(NativeJson_Section(project, "rom_offsets"), sym, fact->address);
+        putstr(Com_JsonSection(project, "rom_offsets"), sym, fact->address);
         return format_text("rom %s", fact->address);
     }
     if (!d.outside && !fact && !strncmp(sym, "D_auto_8", 8) && strlen(sym) == 15 &&
@@ -484,7 +484,7 @@ static char *route_name(const char *sym, const char **added) {
         char *note =
             format_text("%s | data with no pinned address at %.7s; %s%s", sym, pin,
                         d.first ? "defined in " : "no C definition", d.first ? d.first : "");
-        append(needs, NativeJson_String(note));
+        append(needs, Com_JsonString(note));
         free(note);
         return NULL;
     }
@@ -529,13 +529,13 @@ static void route_unresolved(void) {
         }
         each(i, targets) pull_symbol(keyof(targets, i));
     }
-    NativeJson_Free(done);
+    Com_JsonFree(done);
     Json *stops = member(project, "stops");
     for (size_t i = countof(stops); i; i--) {
         const char *s = keyof(stops, i - 1);
         if (member(defined, s)) {
-            NativeJson_Erase(routed, s);
-            NativeJson_EraseAt(stops, i - 1);
+            Com_JsonErase(routed, s);
+            Com_JsonEraseAt(stops, i - 1);
         }
     }
 }
@@ -565,14 +565,14 @@ static void emit_manifest(const char *output, size_t n) {
     if (ferror(out) || fclose(out))
         fail("cannot write", file);
     free(file);
-    NativeJson_Free(names);
+    Com_JsonFree(names);
     Json *report = object();
     set(report, "routed", routed);
     set(report, "skipped", skipped);
     set(report, "needs", needs);
     set(report, "refused", object());
-    set(report, "members", NativeJson_Integer(n));
-    set(report, "pulled", NativeJson_Integer(pulled));
+    set(report, "members", Com_JsonInteger(n));
+    set(report, "pulled", Com_JsonInteger(pulled));
     char *path = format_text("%s.report.json", output);
     const char *dot = strrchr(output, '.');
     if (dot && !strchr(dot, '/'))
@@ -583,7 +583,7 @@ static void emit_manifest(const char *output, size_t n) {
         "link-all: %u/%zu archive units pulled, %zu names routed, %zu data needs, %zu unrouted\n",
         pulled, n, countof(routed), countof(needs), countof(skipped));
     free(path);
-    NativeJson_Free(report);
+    Com_JsonFree(report);
 }
 static int autogen(char **args) {
     const char *boot = option(args, "--boot", true), *source = option(args, "--source", true),
@@ -606,7 +606,7 @@ static int autogen(char **args) {
     fresh = object();
     routed = object();
     skipped = object();
-    needs = NativeJson_Array();
+    needs = Com_JsonArray();
     targets = object();
     no_audio = countof(member(project, "audio_release_excluded")) > 0;
     char *path = format_text("%s/linked-objects.txt", boot);
@@ -643,7 +643,7 @@ static int autogen(char **args) {
         each(i, part) {
             const char *name = keyof(part, i);
             if (j == 1 && member(archive, name))
-                NativeJson_Erase(have, name);
+                Com_JsonErase(have, name);
             else
                 mark(have, name);
             if (!j)
@@ -658,7 +658,7 @@ static int autogen(char **args) {
     if (!access(path, F_OK)) {
         list = lines_of(path);
         each(i, list) mark(sources, str(at(list, i)));
-        NativeJson_Free(list);
+        Com_JsonFree(list);
     }
     free(path);
     read_shim(option(args, "--shim", true));
@@ -681,14 +681,14 @@ static int autogen(char **args) {
     free(files);
     free_policy(&policy);
     for (size_t i = 0; i < countof(members) + countof(roots); i++) {
-        NativeJson_Free(units[i].defs);
-        NativeJson_Free(units[i].refs);
+        Com_JsonFree(units[i].defs);
+        Com_JsonFree(units[i].refs);
     }
     free(units);
     Json *cleanup[] = {roots,      members,  project,    have,    defined, archive,
                        seed,       visited,  unresolved, sources, fresh,   targets,
                        shim_calls, shim_map, evidence,   NULL};
     for (int i = 0; cleanup[i]; i++)
-        NativeJson_Free(cleanup[i]);
+        Com_JsonFree(cleanup[i]);
     return 0;
 }

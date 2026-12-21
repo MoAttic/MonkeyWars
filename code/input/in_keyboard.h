@@ -2,7 +2,7 @@
 /* Keyboard behavior of the Control Options design, section 6: walk mode and speed, and the weapon wheel key
  * (hold, toggle or off, select on release or click). Pure C, no SDL, so the state machines are unit tested on
  * their own. in_input.c feeds them one sample per update and acts on what they return. The tuning struct has
- * the same fields and ranges as NativeKeyboardSettings in the settings store (native_controls.h), which the host
+ * the same fields and ranges as NativeKeyboardSettings in the settings store (in_controls.h), which the host
  * copies in through IN_KeyboardSource. */
 #ifndef NATIVE_KEYBOARD_H
 #define NATIVE_KEYBOARD_H

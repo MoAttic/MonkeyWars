@@ -55,21 +55,21 @@ static void check(Series *s, const char *version, size_t count, const char *expe
         exit(1);
     }
 }
-static void check_version(NativeJson *layout, const Version *v) {
+static void check_version(Com_Json *layout, const Version *v) {
     Series all = {0}, overlay = {0}, resident = {0};
     begin(&all);
     begin(&overlay);
     begin(&resident);
-    NativeJson *sections = array(NativeJson_Member(layout, "versions"), v->name);
-    for (size_t i = 0; i < NativeJson_Size(sections); i++) {
-        NativeJson *section = NativeJson_At(sections, i), *units = array(section, "units");
-        unsigned long vma = address(NativeJson_Member(section, "vma")),
-                      lma = address(NativeJson_Member(section, "lma"));
-        const char *name = str(NativeJson_Member(section, "section"));
-        for (size_t j = 0; j < NativeJson_Size(units); j++) {
-            NativeJson *pair = NativeJson_At(units, j);
+    Com_Json *sections = array(Com_JsonMember(layout, "versions"), v->name);
+    for (size_t i = 0; i < Com_JsonSize(sections); i++) {
+        Com_Json *section = Com_JsonAt(sections, i), *units = array(section, "units");
+        unsigned long vma = address(Com_JsonMember(section, "vma")),
+                      lma = address(Com_JsonMember(section, "lma"));
+        const char *name = str(Com_JsonMember(section, "section"));
+        for (size_t j = 0; j < Com_JsonSize(units); j++) {
+            Com_Json *pair = Com_JsonAt(units, j);
             fprintf(all.stream, "%s[\"%s\", [\"%s\", %lu], %lu, \"%s\"]", all.count++ ? ", " : "",
-                    str(NativeJson_At(pair, 0)), name, vma, lma, str(NativeJson_At(pair, 1)));
+                    str(Com_JsonAt(pair, 0)), name, vma, lma, str(Com_JsonAt(pair, 1)));
         }
     }
     Placement *rows;
@@ -93,14 +93,14 @@ static void check_version(NativeJson *layout, const Version *v) {
 int main(int argc, char **argv) {
     if (argc != 2)
         fail("expected", "layout.json");
-    NativeJson *layout = document(argv[1]), *keys = array(layout, "overlays");
-    if (NativeJson_Size(keys) != 1 || !overlay_key(keys, ".ovl_frontendMenu", 0x80400000))
+    Com_Json *layout = document(argv[1]), *keys = array(layout, "overlays");
+    if (Com_JsonSize(keys) != 1 || !overlay_key(keys, ".ovl_frontendMenu", 0x80400000))
         fail("unexpected overlay", argv[1]);
     size_t count = sizeof versions / sizeof versions[0];
-    if (NativeJson_Size(NativeJson_Member(layout, "versions")) != count)
+    if (Com_JsonSize(Com_JsonMember(layout, "versions")) != count)
         fail("unexpected version count", argv[1]);
     for (size_t i = 0; i < count; i++)
         check_version(layout, versions + i);
-    NativeJson_Free(layout);
+    Com_JsonFree(layout);
     return 0;
 }

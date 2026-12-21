@@ -8,12 +8,12 @@
 #include <stdarg.h>
 #include <sys/stat.h>
 
-typedef NativeJson Json;
-#define member NativeJson_Member
-#define item NativeJson_At
-#define length NativeJson_Size
-#define string NativeJson_String
-#define integer NativeJson_Integer
+typedef Com_Json Json;
+#define member Com_JsonMember
+#define item Com_JsonAt
+#define length Com_JsonSize
+#define string Com_JsonString
+#define integer Com_JsonInteger
 #define each(i, array) for (size_t i = 0; i < length(array); i++)
 #define push(list, count, value)                                                                   \
     do {                                                                                           \
@@ -133,7 +133,7 @@ static void facts(const char *source, const char *version) {
     for (size_t k = 0; k < 3; k++) {
         Json *group = member(project, groups[k]);
         each(i, group) {
-            Name *n = lookup(NativeJson_KeyAt(group, i, NULL));
+            Name *n = lookup(Com_JsonKeyAt(group, i, NULL));
             n->claimed = true;
             if (k)
                 n->resolved = true;
@@ -143,7 +143,7 @@ static void facts(const char *source, const char *version) {
          *repl = member(project, "audio_release_replacements");
     each(i, removed) lookup(str(item(removed, i)))->removed = true;
     each(i, repl) {
-        Name *n = lookup(NativeJson_KeyAt(repl, i, NULL));
+        Name *n = lookup(Com_JsonKeyAt(repl, i, NULL));
         n->replacement = lookup(str(item(repl, i)));
         n->replacement->resolved = true;
     }
@@ -268,7 +268,7 @@ static void read_loads(const char *version) {
     bool typed = false;
     each(i, rows) {
         Json *r = item(rows, i);
-        if (!NativeJson_GetBool(member(r, "replaces_image")))
+        if (!Com_JsonGetBool(member(r, "replaces_image")))
             continue;
         const char *key = str(member(r, "symbol"));
         Name *n = lookup(key);
@@ -276,9 +276,9 @@ static void read_loads(const char *version) {
         unsigned guest =
                      address(overlay ? member(r, "guest") : member(member(project, "data"), key)),
                  rom = address(member(r, "rom"));
-        long long size = NativeJson_GetInteger(member(r, "bytes"));
+        long long size = Com_JsonGetInteger(member(r, "bytes"));
         bool raw = !strcmp(str(member(r, "kind")), "raw");
-        if ((raw && !NativeJson_GetBool(member(r, "verified_cart")) && !member(r, "recipe")) ||
+        if ((raw && !Com_JsonGetBool(member(r, "verified_cart")) && !member(r, "recipe")) ||
             size <= 0 || size > UINT32_MAX || !n->pinned || n->function || n->address != guest ||
             (n->rom != UNKNOWN && n->rom != rom) || n->defined)
             fail("invalid cartridge image replacement", key);
@@ -312,9 +312,9 @@ static void check_replacement(Load *l, Byte *data) {
     bool five = !strcmp(name, "g_huffmanFiveZeroRuns"),
          nine = !strcmp(name, "g_huffmanNineZeroRuns");
     if (member(r, "raw_prefix_bytes") || five || nine) {
-        if (!(five || nine) || NativeJson_GetInteger(member(r, "raw_prefix_bytes")) != 16 ||
+        if (!(five || nine) || Com_JsonGetInteger(member(r, "raw_prefix_bytes")) != 16 ||
             strcmp(kind, "u32") || member(r, "fields") ||
-            !NativeJson_GetBool(member(r, "verified_cart")) || member(r, "recipe") ||
+            !Com_JsonGetBool(member(r, "verified_cart")) || member(r, "recipe") ||
             strcmp(str(member(project, "version")), "us-rev1") ||
             !length(member(project, "audio_release_replacements")) ||
             l->guest != (five ? 0x800d9fa8 : 0x800db06c) || l->rom != (five ? 0xdaba8 : 0xdbc6c) ||
@@ -331,7 +331,7 @@ static void check_replacement(Load *l, Byte *data) {
         fail("cartridge image replacement changed", name);
     if (l->raw)
         return;
-    if (!NativeJson_GetBool(member(r, "verified_cart")) || member(r, "recipe"))
+    if (!Com_JsonGetBool(member(r, "verified_cart")) || member(r, "recipe"))
         fail("invalid typed cartridge replacement", name);
     const char *fields = !strcmp(kind, "u16")      ? "2"
                          : !strcmp(kind, "u32")    ? "4"
@@ -636,7 +636,7 @@ static void raw_code(Data *obj, Byte *data, Byte *taken) {
         n->stop = !n->resolved;
         Patch p = {blob.size + off, 4, n, 0};
         push(patches, npatches, p);
-        Json *row = NativeJson_Object();
+        Json *row = Com_JsonObject();
         set(row, "symbol", string(obj->name->text));
         set(row, "address", string(format("0x%08lx", (unsigned long)(obj->start + off))));
         set(row, "rom", string(format("0x%zx", at)));
@@ -814,9 +814,9 @@ static void emit(const char *directory) {
         if (!wide)
             fprintf(c, "#endif\n");
     }
-    Json *overlay = NativeJson_Array(), *rom = NativeJson_Array(), *stops = NativeJson_Array(),
-         *bound = NativeJson_Array(), *refused = NativeJson_Object(), *weak = NativeJson_Array(),
-         *tokens = NativeJson_Object();
+    Json *overlay = Com_JsonArray(), *rom = Com_JsonArray(), *stops = Com_JsonArray(),
+         *bound = Com_JsonArray(), *refused = Com_JsonObject(), *weak = Com_JsonArray(),
+         *tokens = Com_JsonObject();
     for (size_t i = 0; i < nnames; i++) {
         Name *n = names[i];
         if (n->refused)
@@ -860,7 +860,7 @@ static void emit(const char *directory) {
     for (size_t i = 0; i < rom_runs.count; i++) {
         Extent e = rom_runs.rows[i];
         fprintf(c, "    {0x%lxu, %zuu, %zuu},\n", (unsigned long)e.start, e.offset, e.size);
-        Json *row = NativeJson_Array();
+        Json *row = Com_JsonArray();
         append(row, string(format("0x%lx", (unsigned long)e.start)));
         append(row, integer(e.size));
         append(rom, row);
@@ -898,11 +898,11 @@ static void emit(const char *directory) {
     set(report, "function_stops", stops);
     set(report, "bound", bound);
     set(report, "refused", refused);
-    set(report, "rom_checked", NativeJson_Bool(cart.data != NULL));
+    set(report, "rom_checked", Com_JsonBool(cart.data != NULL));
     set(report, "code_words", code_words);
     set(report, "weak_stops", weak);
     FILE *out = output("image.json");
-    char *text = NativeJson_Dump(report, 1, NULL);
+    char *text = Com_JsonDump(report, 1, NULL);
     if (!text)
         fail("cannot serialize", "image.json");
     fprintf(out, "%s\n", text);
@@ -941,10 +941,10 @@ int main(int argc, char **argv) {
                 REG_EXTENDED | REG_NOSUB))
         fail("cannot compile", "placeholder pattern");
     project = document(manifest);
-    report = NativeJson_Object();
-    failed = NativeJson_Array();
-    mixed = NativeJson_Array();
-    code_words = NativeJson_Array();
+    report = Com_JsonObject();
+    failed = Com_JsonArray();
+    mixed = Com_JsonArray();
+    code_words = Com_JsonArray();
     ram = address(member(project, "rdram_bytes"));
     const char *version = str(member(project, "version"));
     nlayout = placements(document(format("%s/layout.json", source)), version, &layout);

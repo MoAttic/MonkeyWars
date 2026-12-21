@@ -7,13 +7,13 @@ static const char *symbol_name(const char *s) {
     return s;
 }
 static unsigned integer(Json *v) {
-    long long n = NativeJson_GetInteger(v);
-    if (!NativeJson_IsInteger(v) || n < 0 || n > UINT32_MAX)
+    long long n = Com_JsonGetInteger(v);
+    if (!Com_JsonIsInteger(v) || n < 0 || n > UINT32_MAX)
         fail("invalid 32-bit integer", "manifest");
     return (unsigned)n;
 }
 static unsigned number(Json *v) {
-    if (!NativeJson_IsString(v))
+    if (!Com_JsonIsString(v))
         return integer(v);
     const char *s = str(v);
     char *e;
@@ -96,7 +96,7 @@ static void graph_expr(FILE *f, Json *expr, const char *header) {
     fprintf(f, ":%u/%u:", mul, divisor);
     each(i, fields) {
         Json *field = at(fields, i);
-        if (!NativeJson_IsArray(field) || countof(field) != 2)
+        if (!Com_JsonIsArray(field) || countof(field) != 2)
             fail("invalid count field", header);
         unsigned offset = integer(at(field, 0)), width = scalar_width(at(field, 1)), pos = 0;
         bool match = false;
@@ -119,7 +119,7 @@ static void graph_expr(FILE *f, Json *expr, const char *header) {
 }
 static void graph_selection(FILE *f, Graph g, Json *v, bool slots, bool variants) {
     Json *layouts = member(v, "layouts");
-    if (!NativeJson_IsObject(layouts) || !countof(layouts))
+    if (!Com_JsonIsObject(layouts) || !countof(layouts))
         fail("empty layouts", g.root);
     Json *tag = member(v, slots ? "select" : "tag");
     unsigned off = integer(member(tag, "offset")), width = scalar_width(member(tag, "width")),
@@ -150,12 +150,12 @@ static void graph_selection(FILE *f, Graph g, Json *v, bool slots, bool variants
 }
 static void graph_program(FILE *f, Json *item) {
     Graph g = {member(item, "types"), str(member(item, "root"))};
-    if (!member(g.types, g.root) || !NativeJson_IsNull(member(item, "fields")))
+    if (!member(g.types, g.root) || !Com_JsonIsNull(member(item, "fields")))
         fail("invalid graph", g.root);
     each(i, g.types) {
         const char *name = type_name(g, i);
         Json *body = member(g.types, name);
-        if (!NativeJson_IsObject(body) || countof(body) != 1)
+        if (!Com_JsonIsObject(body) || countof(body) != 1)
             fail("invalid graph body", name);
         const char *shape = keyof(body, 0);
         Json *v = at(body, 0);
@@ -184,12 +184,12 @@ static void graph_program(FILE *f, Json *item) {
             else if (!member(member(g.types, elem), "variants"))
                 record_fields(g, elem);
         } else if (!strcmp(shape, "packed")) {
-            if (NativeJson_IsNull(v))
+            if (Com_JsonIsNull(v))
                 fputs("P:-", f);
             else
                 fprintf(f, "P:%zu", reference(g, str(v)));
         } else if (!strcmp(shape, "head_then")) {
-            if (!NativeJson_IsArray(v) || countof(v) != 2)
+            if (!Com_JsonIsArray(v) || countof(v) != 2)
                 fail("invalid record pair", name);
             each(j, v) record_fields(g, str(at(v, j)));
             fprintf(f, "R:%zu,%zu", reference(g, str(at(v, 0))), reference(g, str(at(v, 1))));
@@ -197,12 +197,12 @@ static void graph_program(FILE *f, Json *item) {
             fputs(*shape == 's' ? "S:" : "T:", f);
             graph_selection(f, g, v, *shape == 's', *shape == 'v');
         } else if (!strcmp(shape, "directory")) {
-            if (NativeJson_IsArray(v) && countof(v)) {
+            if (Com_JsonIsArray(v) && countof(v)) {
                 fputs("D:", f);
                 each(j, v) {
                     if (j)
                         fputc(',', f);
-                    if (NativeJson_IsNull(at(v, j)))
+                    if (Com_JsonIsNull(at(v, j)))
                         fputc('-', f);
                     else
                         fprintf(f, "%zu", reference(g, str(at(v, j))));
@@ -239,10 +239,10 @@ static Descriptor descriptor(Json *row, bool unpacked, bool boot) {
             fail("cannot generate", kind);
         return (Descriptor){"GRAPH", text, 1};
     }
-    if (!NativeJson_IsNull(member(row, "root")) || !NativeJson_IsNull(member(row, "types")))
+    if (!Com_JsonIsNull(member(row, "root")) || !Com_JsonIsNull(member(row, "types")))
         fail("unexpected graph", kind);
     if (!strcmp(kind, "tagged")) {
-        if (!NativeJson_IsNull(fields) || countof(tag) != 2 || !NativeJson_IsObject(layouts) ||
+        if (!Com_JsonIsNull(fields) || countof(tag) != 2 || !Com_JsonIsObject(layouts) ||
             !countof(layouts) || countof(layouts) > 16)
             fail("invalid tagged layout", kind);
         unsigned off = integer(member(tag, "offset")), width = scalar_width(member(tag, "width"));
@@ -257,11 +257,11 @@ static Descriptor descriptor(Json *row, bool unpacked, bool boot) {
         }
         return (Descriptor){"TAGGED", text, 1};
     }
-    if (!NativeJson_IsNull(tag) || !NativeJson_IsNull(layouts))
+    if (!Com_JsonIsNull(tag) || !Com_JsonIsNull(layouts))
         fail("unexpected tag", kind);
     if (!strcmp(kind, "fields"))
         return (Descriptor){"STRUCT", strdup(str(fields)), field_size(str(fields), true)};
-    if (!NativeJson_IsNull(fields))
+    if (!Com_JsonIsNull(fields))
         fail("unexpected fields", kind);
     if (!strcmp(kind, "raw"))
         return (Descriptor){"RAW", NULL, 1};

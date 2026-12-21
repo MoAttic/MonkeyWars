@@ -739,7 +739,7 @@ void Dbg_TasPoll(IN_PadState *pad)
     if (hash || dump_at >= 0) ram_state();
     if (state.nruns) state_poll();
     if (trace) { fprintf(trace, "%ld %u\n", polls, (unsigned)n64c_vi_retrace_count()); fflush(trace); }
-    if (native_trace_reach_tick) native_trace_reach_tick(polls); /* the reach stream (boot/trace.c), if this build has one */
+    if (Dbg_TraceReachTick) Dbg_TraceReachTick(polls); /* the reach stream (boot/trace.c), if this build has one */
     if (record) {
         for (int i = 0; i < pads; i++)
             fprintf(record, "%s%04x %d %d", i ? " " : "", pad[i].button, pad[i].stick_x, pad[i].stick_y);

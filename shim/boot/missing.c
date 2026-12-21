@@ -24,7 +24,7 @@ long long n64c_boot_missing(const char *symbol)
         return 0; /* run-on: recorded in boot order; the call returns 0 and the boot goes on */
     fprintf(stderr, "boot-missing: %s\n", symbol);
     fflush(stderr);
-    if (native_trace_summary) native_trace_summary();
+    if (Dbg_TraceSummary) Dbg_TraceSummary();
     /* A stub may be called on a shim worker. The run ends instead of returning an invented value
      * or stranding the scheduler's baton. */
     n64c_boot_stop_symbol = symbol;

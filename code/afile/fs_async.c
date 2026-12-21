@@ -2,7 +2,7 @@
 #ifndef _WIN32
 #define _POSIX_C_SOURCE 200809L
 #endif
-#include "native_afile.h"
+#include "fs_async.h"
 #include <errno.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -17,13 +17,13 @@
 #include <unistd.h>
 #endif
 
-struct NativeAFileJob {
-    struct NativeAFileJob *next;
+struct FS_AsyncJob {
+    struct FS_AsyncJob *next;
     char *path;
     unsigned char *data, *base;
     size_t length, base_length;
     int has_base;
-    NativeAFileCommit commit;
+    FS_AsyncCommit commit;
     int state, error; /* 1 queued or running, 0 committed, -1 failed */
     int refs;
 };
@@ -38,10 +38,10 @@ typedef struct {
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t work = PTHREAD_COND_INITIALIZER; /* the writer waits here for a save */
 static pthread_cond_t idle = PTHREAD_COND_INITIALIZER; /* a save finished */
-static NativeAFileJob *head, *tail, *running;
+static FS_AsyncJob *head, *tail, *running;
 static pthread_t writer;
 static int started, stopping, failed_since_flush, exit_hooked;
-static NativeAFileStats stats;
+static FS_AsyncStats stats;
 static char last_failed[4096];
 static int last_failed_error;
 static FailedBase last_failed_base;
@@ -58,7 +58,7 @@ static void clear_failed_base(void) /* lock held */
     memset(&last_failed_base, 0, sizeof last_failed_base);
 }
 
-static void job_unref(NativeAFileJob *job) /* lock held */
+static void job_unref(FS_AsyncJob *job) /* lock held */
 {
     if (--job->refs > 0)
         return;
@@ -74,7 +74,7 @@ static unsigned char *copy_bytes(const void *bytes, size_t length)
         memcpy(copy, bytes, length);
     return copy;
 }
-static void record_failed_base(const NativeAFileJob *job) /* lock held */
+static void record_failed_base(const FS_AsyncJob *job) /* lock held */
 {
     clear_failed_base();
     if (job->has_base < 0)
@@ -97,11 +97,11 @@ static void record_failed_base(const NativeAFileJob *job) /* lock held */
 }
 /* A queued save whose base came from peeking a job that then failed must check against what the failed job expected on
  * disk, not the failed job's uncommitted bytes. */
-static void rollback_queued_base(const NativeAFileJob *failed) /* lock held */
+static void rollback_queued_base(const FS_AsyncJob *failed) /* lock held */
 {
     if (failed->has_base < 0)
         return;
-    for (NativeAFileJob *j = head; j; j = j->next) {
+    for (FS_AsyncJob *j = head; j; j = j->next) {
         if (strcmp(j->path, failed->path) || j->has_base <= 0)
             continue;
         if (!bytes_equal(j->base, j->base_length, failed->data, failed->length))
@@ -116,7 +116,7 @@ static void rollback_queued_base(const NativeAFileJob *failed) /* lock held */
     }
 }
 /* Commit a save and record how it went. The lock is not held on entry. */
-static void commit_job(NativeAFileJob *job)
+static void commit_job(FS_AsyncJob *job)
 {
     errno = 0;
     int result = job->commit(job->path, job->data, job->length, job->base, job->base_length, job->has_base);
@@ -156,7 +156,7 @@ static void *writer_main(void *arg)
             pthread_cond_wait(&work, &lock);
         if (!head)
             break; /* stopping, and the queue is empty */
-        NativeAFileJob *job = head;
+        FS_AsyncJob *job = head;
         head = job->next;
         if (!head)
             tail = NULL;
@@ -179,14 +179,14 @@ static int start_writer(void) /* lock held */
     started = 1;
     if (!exit_hooked) {
         exit_hooked = 1;
-        atexit(native_afile_shutdown);
+        atexit(FS_AsyncShutdown);
     }
     return 0;
 }
-static NativeAFileJob *job_new(const char *path, const void *data, size_t length, const void *base, size_t base_length,
-                             int has_base, NativeAFileCommit commit)
+static FS_AsyncJob *job_new(const char *path, const void *data, size_t length, const void *base, size_t base_length,
+                             int has_base, FS_AsyncCommit commit)
 {
-    NativeAFileJob *job = calloc(1, sizeof *job);
+    FS_AsyncJob *job = calloc(1, sizeof *job);
     if (!job)
         return NULL;
     job->path = (char *)copy_bytes(path, strlen(path) + 1);
@@ -207,12 +207,12 @@ static NativeAFileJob *job_new(const char *path, const void *data, size_t length
     job->refs = 2; /* the caller's handle and the queue's */
     return job;
 }
-NativeAFileJob *native_afile_submit(const char *path, const void *data, size_t length, const void *base,
-                                size_t base_length, int has_base, NativeAFileCommit commit)
+FS_AsyncJob *FS_AsyncSubmit(const char *path, const void *data, size_t length, const void *base,
+                                size_t base_length, int has_base, FS_AsyncCommit commit)
 {
     pthread_mutex_lock(&lock);
     stats.submitted++;
-    for (NativeAFileJob *j = head; j; j = j->next) { /* the running save has begun: only a waiting one takes new bytes */
+    for (FS_AsyncJob *j = head; j; j = j->next) { /* the running save has begun: only a waiting one takes new bytes */
         if (strcmp(j->path, path))
             continue;
         unsigned char *fresh = copy_bytes(data, length);
@@ -235,7 +235,7 @@ NativeAFileJob *native_afile_submit(const char *path, const void *data, size_t l
         base_length = last_failed_base.base_length;
         has_base = last_failed_base.has_base;
     }
-    NativeAFileJob *job = job_new(path, data, length, base, base_length, has_base, commit);
+    FS_AsyncJob *job = job_new(path, data, length, base, base_length, has_base, commit);
     if (!job) {
         pthread_mutex_unlock(&lock);
         return NULL;
@@ -254,7 +254,7 @@ NativeAFileJob *native_afile_submit(const char *path, const void *data, size_t l
     pthread_mutex_unlock(&lock);
     return job;
 }
-int native_afile_poll(NativeAFileJob *job, int *errno_out)
+int FS_AsyncPoll(FS_AsyncJob *job, int *errno_out)
 {
     pthread_mutex_lock(&lock);
     int state = job->state;
@@ -263,7 +263,7 @@ int native_afile_poll(NativeAFileJob *job, int *errno_out)
     pthread_mutex_unlock(&lock);
     return state;
 }
-int native_afile_wait(NativeAFileJob *job)
+int FS_AsyncWait(FS_AsyncJob *job)
 {
     pthread_mutex_lock(&lock);
     while (job->state > 0)
@@ -273,7 +273,7 @@ int native_afile_wait(NativeAFileJob *job)
     errno = error;
     return state == 0 ? 0 : -1;
 }
-void native_afile_release(NativeAFileJob *job)
+void FS_AsyncRelease(FS_AsyncJob *job)
 {
     if (!job)
         return;
@@ -281,12 +281,12 @@ void native_afile_release(NativeAFileJob *job)
     job_unref(job);
     pthread_mutex_unlock(&lock);
 }
-int native_afile_peek(const char *path, void **data, size_t *length)
+int FS_AsyncPeek(const char *path, void **data, size_t *length)
 {
     int found = 0;
     pthread_mutex_lock(&lock);
-    NativeAFileJob *newest = running && !strcmp(running->path, path) ? running : NULL;
-    for (NativeAFileJob *j = head; j; j = j->next)
+    FS_AsyncJob *newest = running && !strcmp(running->path, path) ? running : NULL;
+    for (FS_AsyncJob *j = head; j; j = j->next)
         if (!strcmp(j->path, path))
             newest = j;
     if (newest) {
@@ -300,7 +300,7 @@ int native_afile_peek(const char *path, void **data, size_t *length)
     pthread_mutex_unlock(&lock);
     return found;
 }
-int native_afile_flush(void)
+int FS_AsyncFlush(void)
 {
     pthread_mutex_lock(&lock);
     while (head || running)
@@ -310,7 +310,7 @@ int native_afile_flush(void)
     pthread_mutex_unlock(&lock);
     return failed ? -1 : 0;
 }
-void native_afile_shutdown(void)
+void FS_AsyncShutdown(void)
 {
     pthread_mutex_lock(&lock);
     if (!started) {
@@ -326,10 +326,10 @@ void native_afile_shutdown(void)
     started = 0;
     stopping = 0;
     if (head && start_writer() != 0) { /* a save that arrived while the writer was leaving */
-        NativeAFileJob *job = head;
+        FS_AsyncJob *job = head;
         head = tail = NULL;
         while (job) {
-            NativeAFileJob *next = job->next;
+            FS_AsyncJob *next = job->next;
             job->next = NULL;
             pthread_mutex_unlock(&lock);
             commit_job(job);
@@ -341,7 +341,7 @@ void native_afile_shutdown(void)
         clear_failed_base();
     pthread_mutex_unlock(&lock);
 }
-void native_afile_stats(NativeAFileStats *out)
+void FS_AsyncGetStats(FS_AsyncStats *out)
 {
     pthread_mutex_lock(&lock);
     *out = stats;
@@ -362,7 +362,7 @@ static void folder_of(const char *path, char *folder, size_t size)
         *slash = 0;
 }
 #endif
-int native_afile_replace(const char *path, const void *data, size_t length, const void *base, size_t base_length,
+int FS_AsyncReplace(const char *path, const void *data, size_t length, const void *base, size_t base_length,
                        int has_base)
 {
     (void)base;

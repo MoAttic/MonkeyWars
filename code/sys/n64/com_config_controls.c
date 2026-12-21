@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "com_config_controls.h"
-#include "native_controls.h"
+#include "in_controls.h"
 #include <stdio.h>
 
 /* One command: the live store is copied, the command applied to the copy, and the copy kept only when it checks. */
@@ -9,9 +9,9 @@ static void control_command(void *context, const Com_Command *command)
     Com_Context *common = context;
     N64cControlSettings work;
     char why[128], line[COM_COMMAND_TEXT];
-    NativeControls_Get(&work);
-    if (!NativeControls_ApplyCommand(&work, (int)command->argc, command->argv, why, sizeof why) ||
-        !NativeControls_Set(&work, why, sizeof why)) {
+    IN_ControlsGet(&work);
+    if (!IN_ControlsApplyCommand(&work, (int)command->argc, command->argv, why, sizeof why) ||
+        !IN_ControlsSet(&work, why, sizeof why)) {
         snprintf(line, sizeof line, "%s: %s", command->argv[0], why);
         Com_Print(common, line);
     }

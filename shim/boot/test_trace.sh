@@ -65,13 +65,13 @@ EOF
 table="$tmp/out/trace_table.c"
 grep -Fq '{2, 0x80000020u, 0, {"beta_old", "beta"}}' "$table"
 grep -Fq '{5, 0x80000050u, 1, {"shimmed"}}' "$table"
-grep -Fq 'native_trace_count = 8;' "$table"
+grep -Fq 'Dbg_TraceCount = 8;' "$table"
 host_line=$(grep -F '{"host_shim",' "$table")
 printf '%s\n' "$host_line" | grep -Fq 'host_shim'
 printf '%s\n' "$host_line" | grep -Fq 'shimmed'
 printf '%s\n' "$host_line" | grep -Fq 'shimmed_alias'
 grep -Fq 'native_shim_count = 3;' "$table"
-grep -Fq 'native_trace_function_count = 1;' "$table"
+grep -Fq 'Dbg_TraceFunctionCount = 1;' "$table"
 ! grep -Fq '"game_alias"' "$table"
 
 # 2. Malformed trace TSV is refused.
@@ -83,7 +83,7 @@ fi
 
 # 3. Compile instrumented fixture and verify hit census runs cleanly.
 cat > "$tmp/game.c" <<'EOF'
-extern void native_trace_event(const char *) __attribute__((weak));
+extern void Dbg_TraceEvent(const char *) __attribute__((weak));
 void alpha(void) {}
 void beta(void) { alpha(); }
 void gamma_fn(void) {}
@@ -94,7 +94,7 @@ void native_api(void) {}
 void never_shim(void) {}
 volatile int take_shim;
 int real_main(void) {
-    native_trace_event("first thread start");
+    Dbg_TraceEvent("first thread start");
     host_shim();
     host_shim();
     native_api();
@@ -107,13 +107,13 @@ int real_main(void) {
 EOF
 
 cat > "$tmp/driver.c" <<'EOF'
-extern void native_trace_init(void);
-extern void native_trace_summary(void);
+extern void Dbg_TraceInit(void);
+extern void Dbg_TraceSummary(void);
 extern int real_main(void);
 int main(void) {
-    native_trace_init();
+    Dbg_TraceInit();
     int r = real_main();
-    native_trace_summary();
+    Dbg_TraceSummary();
     return r;
 }
 EOF

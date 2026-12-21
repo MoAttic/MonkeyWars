@@ -5,7 +5,7 @@
  * game starts. Each case runs on its own folder under the sandbox the test is given. */
 #include "com_config.h"
 #include "com_config_controls.h"
-#include "native_controls.h"
+#include "in_controls.h"
 #include "../test_check.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -79,7 +79,7 @@ static void Defaults(void)
     N64cControlSettings store;
     char why[128];
     N64cControls_Defaults(&store);
-    Test_Check(NativeControls_Set(&store, why, sizeof why), "the live store takes the factory values");
+    Test_Check(IN_ControlsSet(&store, why, sizeof why), "the live store takes the factory values");
 }
 
 static void Saving(void)
@@ -93,14 +93,14 @@ static void Saving(void)
                    Com_CvarSet(&common.cvars, "unlisted", "a \"quoted\" word"),
                "change settings");
     N64cControlSettings store;
-    NativeControls_Get(&store);
+    IN_ControlsGet(&store);
     store.mouse.sensitivity = 150;
     N64cStoredPad *pad = N64cControls_TouchPad(&store, "pad:0300abcd:1");
     Test_Check(pad != NULL, "a stored pad");
     pad->player = 2;
     snprintf(pad->bindings, sizeof pad->bindings, "vPad");
     char why[128];
-    Test_Check(NativeControls_Set(&store, why, sizeof why), "change the controls");
+    Test_Check(IN_ControlsSet(&store, why, sizeof why), "change the controls");
 
     Test_Check(Com_WriteConfig(&common, COM_CONFIG), "save through the common layer");
     const char *text = Get(Path("save", COM_CONFIG));
@@ -114,7 +114,7 @@ static void Saving(void)
     /* The next start runs the file: the values come back, including a variable no table names. */
     Defaults();
     Start(&common, "save");
-    NativeControls_Get(&store);
+    IN_ControlsGet(&store);
     Test_Check(!strcmp(Value(&common, "r_brightness"), "70") && !strcmp(Value(&common, "g_baseVersion"), "us-rev1") &&
                    !strcmp(Value(&common, "unlisted"), "a \"quoted\" word") && store.mouse.sensitivity == 150 &&
                    store.pad_count == 1 && store.pads[0].player == 2 && !strcmp(store.pads[0].bindings, "vPad"),
@@ -149,7 +149,7 @@ static void Damaged(void)
     Put(Path("damaged", COM_CONFIG), "seta r_brightness \"900\"\nseta r_showFps \"1\"\nctl mouse sensitivity 99999\nctl mouse invert_y 1\n");
     Start(&common, "damaged");
     N64cControlSettings store;
-    NativeControls_Get(&store);
+    IN_ControlsGet(&store);
     Test_Check(!strcmp(Value(&common, "r_brightness"), "50") && !strcmp(Value(&common, "r_showFps"), "1"),
                "a value the variable refuses is dropped and the rest are kept");
     Test_Check(store.mouse.sensitivity == 80 && store.mouse.invert_y == 1, "a control line out of range is dropped and the rest are kept");

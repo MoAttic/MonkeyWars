@@ -20,6 +20,9 @@
 #include "RENDER/SETN64_GETPACKSECTION.H"
 #if __SIZEOF_POINTER__ > 4
 extern _Bool n64c_native_model_remember(const void *packed, const void *expanded); /* render/native_model.h */
+extern unsigned long long n64c_native_model_submit_part(const void *expanded, unsigned int part, const void *bones,
+                                                        unsigned int bone_count, _Bool lit);
+extern void n64c_native_queue_draw(const void *at, unsigned long long id); /* render/native_queue.h */
 #endif
 
 #if __SIZEOF_POINTER__ > 4
@@ -578,6 +581,24 @@ extern s32 Geometry_SetupMaterial(void *material, s32 pass);
 /* Draws an actor model's parts, choosing each part by the 0x38 bits of its material byte 6: on the special
  * character 0x12 the part must equal the bits for its variant (or be a fade/bonus part whose flag is set),
  * otherwise the 0x38/0x30/0x10 groups are drawn only when the matching flag (fade, bonus, glow) is set. */
+#if __SIZEOF_POINTER__ > 4
+/* Draws one part of an actor model natively at its place in the list (render/native_model.h), posed by the segment's
+ * matrix array or the one loaded matrix, or writes the part's display list call when the native path cannot draw it:
+ * vertices from another buffer (textures), a lit part, a material or view it does not model. */
+static void Geometry_DrawActorPart(struct Pack *header, s32 part, void *matrix, s32 segment, void *lights,
+                                   void *textures, void *list) {
+    unsigned long long id = 0;
+    if (textures == 0) {
+        id = n64c_native_model_submit_part(header, (unsigned int)part, matrix, segment != 0 ? 0u : 1u, lights != 0);
+    }
+    if (id != 0) {
+        n64c_native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), id);
+        return;
+    }
+    gSPDisplayList(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), list);
+}
+#endif
+
 void Geometry_DrawActorModelParts(void **resource, struct Player *owner, void *matrix, s32 segment, Shared_ParticleLighting *lights, void *textures, s32 pass) {
     struct Pack *header;
     void *base;
@@ -692,7 +713,7 @@ void Geometry_DrawActorModelParts(void **resource, struct Player *owner, void *m
                 if (Geometry_SetupMaterial(material, pass) != 0) {
                     void *list = SetN64_GetPackSection(part, 1);
 #if __SIZEOF_POINTER__ > 4
-                    gSPDisplayList(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), list);
+                    Geometry_DrawActorPart(header, i, matrix, segment, lights, textures, list);
 #else
 #line 417
                     gSPDisplayList(g_displayListCursor++, list);
@@ -707,7 +728,7 @@ void Geometry_DrawActorModelParts(void **resource, struct Player *owner, void *m
             if (Geometry_SetupMaterial(material, pass) != 0) {
                 void *list = SetN64_GetPackSection(part, 1);
 #if __SIZEOF_POINTER__ > 4
-                gSPDisplayList(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), list);
+                Geometry_DrawActorPart(header, i, matrix, segment, lights, textures, list);
 #else
 #line 427
                 gSPDisplayList(g_displayListCursor++, list);

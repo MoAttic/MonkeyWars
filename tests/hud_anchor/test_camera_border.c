@@ -70,6 +70,8 @@ void n64c_native_queue_fill(const void *at, unsigned int r, unsigned int g, unsi
     (void)at; (void)r; (void)g; (void)b; (void)a; (void)left; (void)top; (void)right; (void)bottom;
 }
 void n64c_native_queue_weapon(const void *at, _Bool begin) { (void)at; (void)begin; }
+void n64c_native_view_projection(const void *record) { (void)record; }
+void n64c_native_view_viewport(const void *record, unsigned int w, unsigned int h) { (void)record; (void)w; (void)h; }
 
 static unsigned fill_ulx(const Gfx *g) { return (g->words.w1 >> 14) & 0x3FF; }
 static unsigned fill_uly(const Gfx *g) { return (g->words.w1 >> 2) & 0x3FF; }

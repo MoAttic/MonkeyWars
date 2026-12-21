@@ -309,6 +309,8 @@ extern s32 g_lightingBufferIndex;
 #include "COMMON/VIDEO_DIMENSIONS.H"
 #if __SIZEOF_POINTER__ > 4
 #include "render/native_queue.h"
+extern void n64c_native_view_viewport(const void *record, unsigned int screen_width, unsigned int screen_height);
+extern void n64c_native_view_reset(void);
 #endif
 /* Starts the frame display list in the current ring buffer: segment 0, the two setup lists, the depth image, a
  * full-screen viewport (SCREEN_WD x SCREEN_HT) in g_fullScreenViewports_Setn64[g_lightingBufferIndex] and a full-screen scissor. */
@@ -316,8 +318,9 @@ void SetN64_BeginFrameDisplayList(void *world) {
     UnitVp *viewport;
 #if __SIZEOF_POINTER__ > 4
     GUEST_SET(g_displayListCursor, GUEST_PTR(GUEST_GET(g_gameSession.ring.current, Frame *)->commands, Gfx *));
-    /* The native submissions of this frame belong to its list (render/native_queue.h). */
+    /* The native submissions of this frame belong to its list (render/native_queue.h), on no view loaded yet. */
     n64c_native_queue_begin(GUEST_PTR(GUEST_GET(g_gameSession.ring.current, Frame *)->commands, const void *));
+    n64c_native_view_reset();
 #else
 #line 260
     g_displayListCursor = g_gameSession.ring.current->commands;
@@ -357,6 +360,7 @@ void SetN64_BeginFrameDisplayList(void *world) {
     viewport->vtrans[2] = 0;
     viewport->vtrans[3] = 0;
 #if __SIZEOF_POINTER__ > 4
+    n64c_native_view_viewport(viewport, SCREEN_WD, SCREEN_HT);
     gSPViewport(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), viewport);
 #else
 #line 274

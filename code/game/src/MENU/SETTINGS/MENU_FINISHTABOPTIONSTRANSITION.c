@@ -1,4 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
+#include <stddef.h>
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "RSP/RANDOM_DIRECTION_AND_AFFINE_MATH.H"
 #include "COMMON/MENU_UI_PROVIDERS.H"
@@ -368,7 +369,7 @@ s32 Menu_FinishTabOptionsTransition(void *item, s32 unused1, s32 event) {
 #endif
                 humans = 0;
                 i = 0;
-                player = (u8 *)pause - (((char *)&((Shared_MenuData *)0)->pause - (char *)0) - ((char *)&((Shared_MenuData *)0)->game - (char *)0));
+                player = (u8 *)pause - (((ptrdiff_t)offsetof(Shared_MenuData, pause)) - ((ptrdiff_t)offsetof(Shared_MenuData, game)));
                 do {
                     if (((Shared_Game *)player)->playerSettings[i].locked == 0 && ((Shared_Game *)player)->playerSettings[i].enabled == 1) {
                         humans++;
@@ -384,8 +385,8 @@ s32 Menu_FinishTabOptionsTransition(void *item, s32 unused1, s32 event) {
                 Tsmos_RequestFrontendShutdown();
                 return 0;
             }
-            Pools_ResetActorPools((u8 *)pause - (((char *)&((Shared_MenuData *)0)->pause - (char *)0) - ((char *)&((Shared_MenuData *)0)->object - (char *)0)), 0);
-            Player_InitializePlayerPool((u8 *)pause - ((char *)&((Shared_MenuData *)0)->pause - (char *)0), 0, 0);
+            Pools_ResetActorPools((u8 *)pause - (((ptrdiff_t)offsetof(Shared_MenuData, pause)) - ((ptrdiff_t)offsetof(Shared_MenuData, object))), 0);
+            Player_InitializePlayerPool((u8 *)pause - ((ptrdiff_t)offsetof(Shared_MenuData, pause)), 0, 0);
             Scene_LoadLevelResources(&g_world, 0, 0);
             Stage_StartConfiguredMatch();
         }

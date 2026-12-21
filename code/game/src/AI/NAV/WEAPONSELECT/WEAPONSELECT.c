@@ -1,4 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
+#include <stddef.h>
 #include "COMMON/NAVIGATION_ACTOR_SEARCH_VIEWS.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -293,7 +294,7 @@ int Nav_SelectWeaponFromFirstAmmoGroup(void *controller) {
     char *ammo = brain->player->views18.view18_1.track;
 #endif
 #line 107
-    Nav_SelectAvailableWeapon(brain, ammo + ((char *)&((WeaponSelectionDefinition *)0)->ammoGroups[0] - (char *)0));
+    Nav_SelectAvailableWeapon(brain, ammo + ((ptrdiff_t)offsetof(WeaponSelectionDefinition, ammoGroups[0])));
     return 1;
 }
 
@@ -306,7 +307,7 @@ int Nav_SelectWeaponFromSecondAmmoGroup(void *controller) {
     char *ammo = brain->player->views18.view18_1.track;
 #endif
 #line 114
-    Nav_SelectAvailableWeapon(brain, ammo + ((char *)&((WeaponSelectionDefinition *)0)->ammoGroups[1] - (char *)0));
+    Nav_SelectAvailableWeapon(brain, ammo + ((ptrdiff_t)offsetof(WeaponSelectionDefinition, ammoGroups[1])));
     return 1;
 }
 
@@ -319,7 +320,7 @@ int Nav_SelectWeaponFromThirdAmmoGroup(void *controller) {
     char *ammo = brain->player->views18.view18_1.track;
 #endif
 #line 121
-    Nav_SelectAvailableWeapon(brain, ammo + ((char *)&((WeaponSelectionDefinition *)0)->ammoGroups[2] - (char *)0));
+    Nav_SelectAvailableWeapon(brain, ammo + ((ptrdiff_t)offsetof(WeaponSelectionDefinition, ammoGroups[2])));
     return 1;
 }
 
@@ -332,7 +333,7 @@ int Nav_SelectSecondAmmoGroupVariantOne(void *controller) {
     char *ammo = brain->player->views18.view18_1.track;
 #endif
 #line 128
-    Nav_SelectAvailableWeapon(brain, ammo + ((char *)&((WeaponSelectionDefinition *)0)->ammoGroups[1] - (char *)0));
+    Nav_SelectAvailableWeapon(brain, ammo + ((ptrdiff_t)offsetof(WeaponSelectionDefinition, ammoGroups[1])));
     return 1;
 }
 
@@ -345,6 +346,6 @@ int Nav_SelectSecondAmmoGroupVariantTwo(void *controller) {
     char *ammo = brain->player->views18.view18_1.track;
 #endif
 #line 135
-    Nav_SelectAvailableWeapon(brain, ammo + ((char *)&((WeaponSelectionDefinition *)0)->ammoGroups[1] - (char *)0));
+    Nav_SelectAvailableWeapon(brain, ammo + ((ptrdiff_t)offsetof(WeaponSelectionDefinition, ammoGroups[1])));
     return 1;
 }

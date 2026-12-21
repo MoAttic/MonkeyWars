@@ -1,4 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
+#include <stddef.h>
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/ANIMATIONTRIGGERDEFINITION.H"
 #include "COMMON/LONE/g_currentStagePreset.H"
@@ -340,7 +341,7 @@ void SpawnAI_DispatchSpawnChoice(SpawnDispatchObject *object, SpawnDispatchOwner
             }
         } else {
             /* Configuration lies 0x1288 bytes into the shared runtime block. */
-            context = Playerai_GetFirstPlayer((u8 *)&g_gameSettings - ((char *)&((Shared_MenuData *)0)->game - (char *)0));
+            context = Playerai_GetFirstPlayer((u8 *)&g_gameSettings - ((ptrdiff_t)offsetof(Shared_MenuData, game)));
             if (!context) {
                 return;
             }

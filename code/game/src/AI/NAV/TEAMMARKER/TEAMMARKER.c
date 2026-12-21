@@ -1,4 +1,5 @@
 #include "COMMON/RENDERCOUNTERS.H"
+#include <stddef.h>
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/GAMEPLAY_REACTION_RULES.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
@@ -35,7 +36,7 @@ s32 Nav_ShouldSeekUnclaimedTeamMarker(void **controller) {
 #line 30
         return 0;
     }
-    if (Playerai_FindPlayerWithMarker(base - ((char *)&((Shared_MenuData *)0)->game.counters - (char *)0)) != 0) {
+    if (Playerai_FindPlayerWithMarker(base - ((ptrdiff_t)offsetof(Shared_MenuData, game.counters))) != 0) {
         return 0;
     }
     seekThreshold = Scaled_GetScaledAggression(controller) * g_teamMarkerAggressionScale + g_teamMarkerSeekBaseThreshold;

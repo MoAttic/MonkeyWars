@@ -1,4 +1,5 @@
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
+#include <stddef.h>
 #include "COMMON/RESERVED_SHARED_DECLARATIONS.H"
 #include "TYPES.H"
 #include "COMMON/SCREEN.H"
@@ -67,8 +68,8 @@ s32 Frontend_UpdatePage67Exit(s32 unused0, s32 unused1, s32 event) {
         MarkMenuEventHandled();
         pause = &g_frontendScreenStatus.status[7];
         *pause = 0;
-        Pools_ResetActorPools((char *)pause - (((char *)&((Shared_MenuData *)0)->pause - (char *)0) - ((char *)&((Shared_MenuData *)0)->object - (char *)0)), 0);
-        Player_InitializePlayerPool((char *)pause - ((char *)&((Shared_MenuData *)0)->pause - (char *)0), 0, 0);
+        Pools_ResetActorPools((char *)pause - (((ptrdiff_t)offsetof(Shared_MenuData, pause)) - ((ptrdiff_t)offsetof(Shared_MenuData, object))), 0);
+        Player_InitializePlayerPool((char *)pause - ((ptrdiff_t)offsetof(Shared_MenuData, pause)), 0, 0);
         Scene_LoadLevelResources(&g_world, 36, 0);
         if (Cache_GetResourceActivityState() == 0) {
             Cache_SetResourceActivityState(1);

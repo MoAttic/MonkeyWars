@@ -1,4 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
+#include <stddef.h>
 #include "FRONTEND/NODE_FINDWIDGETBYRESOURCEID.H"
 #include "include_asm.h"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -156,7 +157,7 @@ s32 Frontend_InitPlayModeMenu(void *menu) {
             g_localPlayerProfiles[i].player = -1;
             g_profileSlotEnabledFlags[i * sizeof(Profile)] = 0;
         }
-        XPlus_FillMemory((char *)&g_localPlayerProfiles[i] + ((char *)&((Profile *)0)->levelFlags[1] - (char *)0), 0, 5);
+        XPlus_FillMemory((char *)&g_localPlayerProfiles[i] + ((ptrdiff_t)offsetof(Profile, levelFlags[1])), 0, 5);
     }
 #if __SIZEOF_POINTER__ > 4
     GUEST_SET(g_playModeMenuState, Cache_AllocateMemory(28));

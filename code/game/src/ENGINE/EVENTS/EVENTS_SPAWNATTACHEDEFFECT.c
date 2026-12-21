@@ -1,4 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
+#include "COMMON/BOX_CONTACT.H"
 #include "include_asm.h"
 #include "RENDER/RANGENODE.H"
 #include "TYPES.H"
@@ -44,7 +45,12 @@ extern void *SetN64_SpawnModelEffect(void *, void *, s32, CVector3, CVector3, s3
 extern int censored_models_active(void);
 
 #if __SIZEOF_POINTER__ > 4
-void Events_SpawnAttachedEffect(EffectSpawnSourceView *source, Shared_ParticleOwner *host, s32 unused, CVector3 position, Extra spawnParams) {
+_Static_assert(sizeof(Extra) == sizeof(ContactEffectStyle), "Events_SpawnAttachedEffect payload has the size of the handler payload");
+void Events_SpawnAttachedEffect(void *sourceArg, void *hostArg, s32 unused, CVector3 position, ContactEffectStyle spawnParamsBits) {
+    EffectSpawnSourceView * source = sourceArg;
+    Shared_ParticleOwner * host = hostArg;
+    Extra spawnParams;
+    __builtin_memcpy(&spawnParams, &spawnParamsBits, sizeof spawnParams);
     Spawn spawn;
 #else
 void Events_SpawnAttachedEffect(EffectSpawnSourceView *source, Shared_ParticleOwner *host, s32 unused, Spawn spawn) {
@@ -142,7 +148,11 @@ void Events_SpawnAttachedEffect(EffectSpawnSourceView *source, Shared_ParticleOw
 }
 
 #if __SIZEOF_POINTER__ > 4
-s32 Events_SpawnPositionedEffect(void *unused0, BarrelTrackActorView *targetActor, s32 unused2, CVector3 unused3, Extra effectParams) {
+_Static_assert(sizeof(Extra) == sizeof(ContactEffectStyle), "Events_SpawnPositionedEffect payload has the size of the handler payload");
+void Events_SpawnPositionedEffect(void *unused0, void *targetActorArg, s32 unused2, CVector3 unused3, ContactEffectStyle effectParamsBits) {
+    BarrelTrackActorView *targetActor = targetActorArg;
+    Extra effectParams;
+    __builtin_memcpy(&effectParams, &effectParamsBits, sizeof effectParams);
 #else
 s32 Events_SpawnPositionedEffect(s32 unused0, BarrelTrackActorView *targetActor, s32 unused2, Triple unused3, Extra effectParams) {
 #endif
@@ -156,7 +166,7 @@ s32 Events_SpawnPositionedEffect(s32 unused0, BarrelTrackActorView *targetActor,
     scale.y = effectParams.scale;
     scale.z = effectParams.scale;
 #if __SIZEOF_POINTER__ > 4
-    return GUEST_WORD(int, SetN64_SpawnModelEffect(&g_modelEffectPool, 0, effectParams.id, zero, targetActor->vec, 0, 0.0f));
+    (void)GUEST_WORD(int, SetN64_SpawnModelEffect(&g_modelEffectPool, 0, effectParams.id, zero, targetActor->vec, 0, 0.0f));
 #else
 #line 103
     return GUEST_WORD(int, SetN64_SpawnModelEffect(&g_modelEffectPool, 0, effectParams.id, zero, targetActor->vec, 0, 0.0f));

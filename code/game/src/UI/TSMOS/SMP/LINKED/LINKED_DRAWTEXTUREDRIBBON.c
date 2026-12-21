@@ -1051,7 +1051,7 @@ void Linked_DrawTexturedRibbon(VertexArena *pool, RibbonActor *actor, GameplayCa
 #line 637
             Gfx *cmd = g_displayListCursor++;
 #endif
-            cmd->words.w0 = (((i * 2 & 255) << 16) | (((count + i) * 2 & 255) << 8) | ((count + i + 1) * 2 & 255)) | (G_TRI2 << 24);
+            cmd->words.w0 = (((i * 2 & 255) << 16) | (((count + i) * 2 & 255) << 8) | ((count + i + 1) * 2 & 255)) | ((u32)G_TRI2 << 24);
             cmd->words.w1 = ((i * 2 & 255) << 16) | (((count + i + 1) * 2 & 255) << 8) | ((i + 1) * 2 & 255);
         }
 #if __SIZEOF_POINTER__ > 4
@@ -1067,7 +1067,7 @@ void Linked_DrawTexturedRibbon(VertexArena *pool, RibbonActor *actor, GameplayCa
 #line 642
             Gfx *cmd = g_displayListCursor++;
 #endif
-            cmd->words.w0 = (((i * 2 & 255) << 16) | (((count + i) * 2 & 255) << 8) | (count * 2 & 255)) | (G_TRI2 << 24);
+            cmd->words.w0 = (((i * 2 & 255) << 16) | (((count + i) * 2 & 255) << 8) | (count * 2 & 255)) | ((u32)G_TRI2 << 24);
             cmd->words.w1 = ((i * 2 & 255) << 16) | ((count * 2 & 255) << 8);
         }
         }

@@ -1,6 +1,7 @@
 extern int TeamSelect_TryCloseWeaponWheel(void *, void *);
 extern int Weapon_PickRandomArmedWeapon(void *);
 #include "COMMON/GAMEPLAY_TRANSITION.H"
+#include <stddef.h>
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "include_asm.h"
 #include "MENU/TEAMMENU.H"
@@ -308,7 +309,7 @@ void TeamSelect_UpdateWeaponWheelInput(s32 *menu, void *player, s32 unused2) {
 #line 259
             alternate = ((WeaponInfo *)(g_weaponInfoByType[weapon]))->alternate;
 #endif
-            if (alternate != category && (ammo = (char *) player + alternate * 2)[((char *)&((Shared_ActorView *)0)->actions - (char *)0)] != 0) {
+            if (alternate != category && (ammo = (char *) player + alternate * 2)[((ptrdiff_t)offsetof(Shared_ActorView, actions))] != 0) {
                 entry->weapon = alternate;
             }
         }

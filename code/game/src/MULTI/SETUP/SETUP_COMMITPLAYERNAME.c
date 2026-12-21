@@ -1,4 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
+#include <stddef.h>
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "include_asm.h"
@@ -82,7 +83,7 @@ s32 Setup_CommitPlayerName(s32 first, NameEditMenuContext *second, s32 third) {
 #line 69
     playerIndexResult = Player_GetPlayerIndex(g_playerViewRenderContext, player);
     sourceName = (playerIndexResult * sizeof(SavedPlayerName)) + g_multiplayerSavedPlayerNames;
-    destinationName = (playerIndexResult * sizeof(Shared_PlayerSettingsRecord)) + (g_playerViewRenderContext + ((char *)&((Shared_MenuData *)0)->game.playerSettings[0].name - (char *)0));
+    destinationName = (playerIndexResult * sizeof(Shared_PlayerSettingsRecord)) + (g_playerViewRenderContext + ((ptrdiff_t)offsetof(Shared_MenuData, game.playerSettings[0].name)));
     nonemptyCharacters = 0;
     characterIndex = 0;
     do {

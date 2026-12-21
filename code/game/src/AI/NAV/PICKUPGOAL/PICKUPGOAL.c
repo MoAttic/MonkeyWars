@@ -1,4 +1,5 @@
 #include "COMMON/LEVEL_ACTOR.H"
+#include <stddef.h>
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/NAVIGATION_GRAPH.H"
 #include "include_asm.h"
@@ -95,10 +96,10 @@ void Nav_SetPickupGoalWeights(void *arg) {
     }
     for (i = 0; i < 3; i++) {
 #if __SIZEOF_POINTER__ > 4
-        for (node = GUEST_GET(((IntrusiveList *)(tbl + ((char *)&((struct EffectSystem *)0)->lists - (char *)0) + i * sizeof(IntrusiveList)))->head, u8 *); node != 0; node = GUEST_GET(((struct ParticleEffect *)node)->next, u8 *)) {
+        for (node = GUEST_GET(((IntrusiveList *)(tbl + ((ptrdiff_t)offsetof(struct EffectSystem, lists)) + i * sizeof(IntrusiveList)))->head, u8 *); node != 0; node = GUEST_GET(((struct ParticleEffect *)node)->next, u8 *)) {
 #else
 #line 97
-        for (node = (u8 *)((IntrusiveList *)(tbl + ((char *)&((struct EffectSystem *)0)->lists - (char *)0) + i * sizeof(IntrusiveList)))->head; node != 0; node = (u8 *)((struct ParticleEffect *)node)->next) {
+        for (node = (u8 *)((IntrusiveList *)(tbl + ((ptrdiff_t)offsetof(struct EffectSystem, lists)) + i * sizeof(IntrusiveList)))->head; node != 0; node = (u8 *)((struct ParticleEffect *)node)->next) {
 #endif
 #line 98
             switch (*(u16 *)(node + 4)) {

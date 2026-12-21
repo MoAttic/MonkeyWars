@@ -1,4 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
+#include <stddef.h>
 #include "MENU/GFX/IMAGE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "MATH/N64_ENG.H"
@@ -284,7 +285,7 @@ void Node_CloseResourceArchive(void) {
         if (GUEST_GET_WORD(tables64[7])) Cache_FreeMemory(GUEST_GET(tables64[7], void *));
         if (GUEST_GET_WORD(first64[5])) Cache_FreeMemory(GUEST_GET(first64[5], void *));
         if (GUEST_GET_WORD(second64[3])) Cache_FreeMemory(GUEST_GET(second64[3], void *));
-        XPlus_FillBytes((char *)tables64 - ((char *)&((FileState *)0)->pad26C - (char *)0), 0, 680);
+        XPlus_FillBytes((char *)tables64 - ((ptrdiff_t)offsetof(FileState, pad26C)), 0, 680);
     }
 #else
 #line 179
@@ -303,7 +304,7 @@ void Node_CloseResourceArchive(void) {
     if (tables[7]) Cache_FreeMemory(tables[7]);
     if (first[5]) Cache_FreeMemory(first[5]);
     if (second[3]) Cache_FreeMemory(second[3]);
-    XPlus_FillBytes((char *)tables - ((char *)&((FileState *)0)->pad26C - (char *)0), 0, 680);
+    XPlus_FillBytes((char *)tables - ((ptrdiff_t)offsetof(FileState, pad26C)), 0, 680);
 #endif
 }
 

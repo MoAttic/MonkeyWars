@@ -1,4 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
+#include <stddef.h>
 #include "COMMON/SHAREDCALLBACK5.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -87,10 +88,10 @@ void Portal_DispatchActorBehavior(void *controller)
         }
     }
 case_0:
-        Portal_UpdateTimedActionBurst(state, (char *)&((AiConfig *)&g_actorBehaviorActionConfigs)[type] + mode * ((char *)&((AiConfig *)0)->alternateDelayBase - (char *)0));
+        Portal_UpdateTimedActionBurst(state, (char *)&((AiConfig *)&g_actorBehaviorActionConfigs)[type] + mode * ((ptrdiff_t)offsetof(AiConfig, alternateDelayBase)));
         goto dispatched;
 case_1:
-        Portal_UpdateHeldActionBurst(state, (char *)&((AiConfig *)&g_actorBehaviorActionConfigs)[type] + mode * ((char *)&((AiConfig *)0)->alternateDelayBase - (char *)0));
+        Portal_UpdateHeldActionBurst(state, (char *)&((AiConfig *)&g_actorBehaviorActionConfigs)[type] + mode * ((ptrdiff_t)offsetof(AiConfig, alternateDelayBase)));
         goto dispatched;
 case_2:
         ((CountedEffectActionState *)state)->actionFlagFrames = 1;

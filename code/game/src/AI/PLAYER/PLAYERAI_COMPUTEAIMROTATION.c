@@ -160,10 +160,10 @@ CQuatern Playerai_ComputeAimRotation(DraftAimPlayer *player, DraftAimPlayer **ta
         enable = &g_frontendScreenStatus.settings.local;
         if (*enable) {
 #if __SIZEOF_POINTER__ > 4
-            other = GUEST_GET(((AimGlobals *)(enable - ((char *)&((AimGlobals *)0)->enabled - (char *)0)))->head, DraftAimPlayer *);
+            other = GUEST_GET(((AimGlobals *)(enable - ((ptrdiff_t)offsetof(AimGlobals, enabled))))->head, DraftAimPlayer *);
 #else
 #line 127
-            other = ((AimGlobals *)(enable - ((char *)&((AimGlobals *)0)->enabled - (char *)0)))->head;
+            other = ((AimGlobals *)(enable - ((ptrdiff_t)offsetof(AimGlobals, enabled))))->head;
 #endif
 #line 128
             if (other) {

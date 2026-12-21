@@ -1,4 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
+#include <stddef.h>
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "FRONTEND/NODE_FINDWIDGETBYRESOURCEID.H"
 #include "include_asm.h"
@@ -543,7 +544,7 @@ s32 Frontend_UpdateMatchResultsTransition(void *window, void *unused1, s32 event
             Widget_SetWidgetFlag08(window, 1);
             object = &g_frontendScreenStatus;
             Pools_ResetActorPools(object, 0);
-            Player_InitializePlayerPool(object - ((char *)&((Shared_MenuData *)0)->object - (char *)0), 0, 0);
+            Player_InitializePlayerPool(object - ((ptrdiff_t)offsetof(Shared_MenuData, object)), 0, 0);
             Scene_LoadLevelResources(&g_world, 0, 0);
             ((MatchMenuObjects *)(object))->transition = 8;
         } else {

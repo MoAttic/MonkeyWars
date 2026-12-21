@@ -628,7 +628,7 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
                         layer = 1;
                     }
                 }
-                *bits |= layer << 30;
+                *bits |= (u32)layer << 30;
                 effect->releaseRequested = 0;
 #if __SIZEOF_POINTER__ > 4
                 spread = GUEST_GET(entry->params, struct EffectParams *)->emitSpread;

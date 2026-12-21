@@ -160,9 +160,9 @@ void Link_ApplyPackedVertexDeltas(s32 table, s32 count, CVector3 *vtx) {
         if (count > zero) {
             do {
                 w = d[i];
-                dx = ((w & 0xFF0000) << 8) >> 23;
-                dy = ((w << 16) >> 24) * 2;
-                dz = (w << 24) >> 23;
+                dx = (s32)((u32)(w & 0xFF0000) << 8) >> 23;
+                dy = ((s32)((u32)w << 16) >> 24) * 2;
+                dz = (s32)((u32)w << 24) >> 23;
                 vtx[i].x += (f32)dx;
                 vtx[i].y += (f32)dy;
                 vtx[i].z += (f32)dz;

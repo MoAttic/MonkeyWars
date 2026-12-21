@@ -1,4 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
+#include <stddef.h>
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "PORT/UI_OPTIONS.H"
 #include "PORT/RUNNER_MATCH.H"
@@ -1051,7 +1052,7 @@ s32 Player_CheckTotalScoreWin(Root *root) {
  node=root->players; state=initial;
 #endif
 #line 755
- if(node) { settings=(unsigned char *)state - ((char *)&((Shared_Game *)0)->counters - (char *)0); }
+ if(node) { settings=(unsigned char *)state - ((ptrdiff_t)offsetof(Shared_Game, counters)); }
 #if __SIZEOF_POINTER__ > 4
  for(;node;node=GUEST_GET(node->next, FragTagPlayerListNode *)) {
 #else

@@ -1,4 +1,5 @@
 #include "COMMON/LEVEL_ACTOR.H"
+#include <stddef.h>
 #include "COMMON/SHAREDCALLBACK5.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/ACTORREC.H"
@@ -39,10 +40,10 @@ s32 UpdateCloseAttack(void *brainAddress) {
 void Attack_SelectWeightedAttackBehavior(void *brainAddress) {
     s32 selectedBehavior;
 #if __SIZEOF_POINTER__ > 4
-    selectedBehavior = Reselect_ChooseWeightedAttackBehavior(GUEST_PTR((((struct AttackBehaviorDefinitionView *) (GUEST_GET(((struct WeightedAttackSelectionBrainView *) ((s8 *) brainAddress))->actor, s8 *)))->attackDefinitionAddress) + ((char *)&((ActorDefinitionHeader *)0)->flags - (char *)0), void *));
+    selectedBehavior = Reselect_ChooseWeightedAttackBehavior(GUEST_PTR((((struct AttackBehaviorDefinitionView *) (GUEST_GET(((struct WeightedAttackSelectionBrainView *) ((s8 *) brainAddress))->actor, s8 *)))->attackDefinitionAddress) + ((ptrdiff_t)offsetof(ActorDefinitionHeader, flags)), void *));
 #else
 #line 35
-    selectedBehavior = Reselect_ChooseWeightedAttackBehavior(GUEST_PTR((((struct AttackBehaviorDefinitionView *) ((s8 *) ((struct WeightedAttackSelectionBrainView *) ((s8 *) brainAddress))->actor))->attackDefinitionAddress) + ((char *)&((ActorDefinitionHeader *)0)->flags - (char *)0), void *));
+    selectedBehavior = Reselect_ChooseWeightedAttackBehavior(GUEST_PTR((((struct AttackBehaviorDefinitionView *) ((s8 *) ((struct WeightedAttackSelectionBrainView *) ((s8 *) brainAddress))->actor))->attackDefinitionAddress) + ((ptrdiff_t)offsetof(ActorDefinitionHeader, flags)), void *));
 #endif
 #line 36
     (((struct WeightedAttackSelectionBrainView *) ((s8 *) brainAddress))->selectedBehavior) = selectedBehavior;

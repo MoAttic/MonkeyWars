@@ -1,4 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
+#include <stddef.h>
 extern void Cache_UnlockResource(void *, void *);
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
@@ -151,7 +152,7 @@ void Preview_DrawModelPreview(ModelPreview *self) {
                 address = GUEST_WORD(u32, s_preview_proj_override);
             } else {
                 address = (u32)(g_lightingBufferIndex << 6);
-                address += ((char *)&((GameplayCamera *)0)->projection - (char *)0);
+                address += ((ptrdiff_t)offsetof(GameplayCamera, projection));
                 address += GUEST_WORD(u32, view);
             }
 #else
@@ -162,7 +163,7 @@ void Preview_DrawModelPreview(ModelPreview *self) {
                 address = (u32)s_preview_proj_override;
             } else {
                 address = (u32)(g_lightingBufferIndex << 6);
-                address += ((char *)&((GameplayCamera *)0)->projection - (char *)0);
+                address += ((ptrdiff_t)offsetof(GameplayCamera, projection));
                 address += (u32)view;
             }
 #endif

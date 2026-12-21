@@ -1,4 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
+#include <stddef.h>
 #include "COMMON/RESOURCE_CACHE.H"
 #include "include_asm.h"
 #include "TYPES.H"
@@ -37,7 +38,7 @@ void Cache_RunCompactionPasses(s32 unused) {
     pendingPasses = g_resourceHeapLockUsers + 1;
     g_resourceHeapLockUsers = pendingPasses;
     if (pendingPasses != 1) {
-        queueAddress = (char *)resourceManager - (((char *)&((struct ResMgr *)0)->reservedWordC1C - (char *)0) - ((char *)&((struct ResMgr *)0)->heapLockQueue - (char *)0));
+        queueAddress = (char *)resourceManager - (((ptrdiff_t)offsetof(struct ResMgr, reservedWordC1C)) - ((ptrdiff_t)offsetof(struct ResMgr, heapLockQueue)));
         receive = queueAddress;
         osRecvMesg(receive, 0, 1);
 #else
@@ -47,7 +48,7 @@ void Cache_RunCompactionPasses(s32 unused) {
     pendingPasses = g_resourceHeapLockUsers + passIndex;
     g_resourceHeapLockUsers = pendingPasses;
     if (pendingPasses != passIndex) {
-        queueAddress = (char *)resourceManager - (((char *)&((struct ResMgr *)0)->reservedWordC1C - (char *)0) - ((char *)&((struct ResMgr *)0)->heapLockQueue - (char *)0));
+        queueAddress = (char *)resourceManager - (((ptrdiff_t)offsetof(struct ResMgr, reservedWordC1C)) - ((ptrdiff_t)offsetof(struct ResMgr, heapLockQueue)));
         receive = queueAddress;
         osRecvMesg(receive, 0, passIndex);
 #endif

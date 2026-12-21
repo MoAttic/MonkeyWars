@@ -1,4 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
+#include "COMMON/BOX_CONTACT.H"
 #include "PORT/VALUE_BITS.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/TARGET.H"
@@ -248,17 +249,27 @@ void Events_SpawnRiderImpactEffect(SharedPlayer *target, ActorEventsSpawnRiderIm
 #line 189
 }
 
-void Events_ApplyDirectDamage(unsigned char *source, void *target, s32 kind, CVector3 position, struct IntPair params) {
+_Static_assert(sizeof(struct IntPair) == sizeof(ContactEffectStyle), "Events_ApplyDirectDamage payload has the size of the handler payload");
+void Events_ApplyDirectDamage(void *sourceArg, void *target, s32 kind, CVector3 position, ContactEffectStyle paramsBits) {
+    unsigned char * source = sourceArg;
+    struct IntPair params;
+    __builtin_memcpy(&params, &paramsBits, sizeof params);
     if (*source == 1) {
         Events_ApplyDamageEvent(source, target, kind, position, VALUE_BITS(Shared_DamageParameters, params), 0, 0, 128);
     }
 }
 
-void Events_ApplyRadialDamage(void *source, void *target, s32 kind, CVector3 position, struct IntPair params) {
+_Static_assert(sizeof(struct IntPair) == sizeof(ContactEffectStyle), "Events_ApplyRadialDamage payload has the size of the handler payload");
+void Events_ApplyRadialDamage(void *source, void *target, s32 kind, CVector3 position, ContactEffectStyle paramsBits) {
+    struct IntPair params;
+    __builtin_memcpy(&params, &paramsBits, sizeof params);
     Events_ApplyDamageEvent(source, target, kind, position, VALUE_BITS(Shared_DamageParameters, params), 1, 0, 128);
 }
 
-void Events_ApplyRadialDamageWithKnockback(void *source, void *target, s32 kind, CVector3 position, struct IntPair params) {
+_Static_assert(sizeof(struct IntPair) == sizeof(ContactEffectStyle), "Events_ApplyRadialDamageWithKnockback payload has the size of the handler payload");
+void Events_ApplyRadialDamageWithKnockback(void *source, void *target, s32 kind, CVector3 position, ContactEffectStyle paramsBits) {
+    struct IntPair params;
+    __builtin_memcpy(&params, &paramsBits, sizeof params);
     Events_ApplyDamageEvent(source, target, kind, position, VALUE_BITS(Shared_DamageParameters, params), 1, 1, 128);
 }
 
@@ -267,18 +278,21 @@ void Events_PreserveEventArgument(int unused0, int unused1, int unused2, int eve
     *p = eventArgument;
 }
 
-void Events_RunFirstNodeOperation(void *actor, void *unusedTarget, s32 unusedKind, CVector3 input, struct IntPair unusedParams)
-{
+_Static_assert(sizeof(struct IntPair) == sizeof(ContactEffectStyle), "Events_RunFirstNodeOperation payload has the size of the handler payload");
+void Events_RunFirstNodeOperation(void *actor, void *unusedTarget, s32 unusedKind, CVector3 input, ContactEffectStyle unusedParamsBits) {
   Events_UpdateNodeAtPosition(actor, input, 1);
 }
 
-void Events_RunSecondNodeOperation(void *actor, void *unusedTarget, s32 unusedKind, CVector3 input, struct IntPair unusedParams)
-{
+_Static_assert(sizeof(struct IntPair) == sizeof(ContactEffectStyle), "Events_RunSecondNodeOperation payload has the size of the handler payload");
+void Events_RunSecondNodeOperation(void *actor, void *unusedTarget, s32 unusedKind, CVector3 input, ContactEffectStyle unusedParamsBits) {
   Events_UpdateNodeAtPosition(actor, input, 0);
 }
 
 #if __SIZEOF_POINTER__ > 4
-void Events_StartCameraFadeAtPoint(void *unused0, void *unused1, s32 unused2, CVector3 testPoint, CEventValueFormat7a fadeParams) {
+_Static_assert(sizeof(CEventValueFormat7a) == sizeof(ContactEffectStyle), "Events_StartCameraFadeAtPoint payload has the size of the handler payload");
+void Events_StartCameraFadeAtPoint(void *unused0, void *unused1, s32 unused2, CVector3 testPoint, ContactEffectStyle fadeParamsBits) {
+    CEventValueFormat7a fadeParams;
+    __builtin_memcpy(&fadeParams, &fadeParamsBits, sizeof fadeParams);
 #else
 void Events_StartCameraFadeAtPoint(s32 unused0, s32 unused1, s32 unused2, Triple testPoint, CEventValueFormat7a fadeParams) {
 #endif
@@ -315,7 +329,10 @@ void Events_ConsumeEventArgument(int unused0, int unused1, int unused2, int even
 }
 
 /* Moves the target actor's linked player to the requested position, then raises the event on the actor. */
-void Events_RequestActorPosition(s32 source, void *target, s32 kind, CVector3 position, struct IntPair positionParams) {
+_Static_assert(sizeof(struct IntPair) == sizeof(ContactEffectStyle), "Events_RequestActorPosition payload has the size of the handler payload");
+void Events_RequestActorPosition(void *source, void *target, s32 kind, CVector3 position, ContactEffectStyle positionParamsBits) {
+    struct IntPair positionParams;
+    __builtin_memcpy(&positionParams, &positionParamsBits, sizeof positionParams);
     s32 mode = positionParams.first;
     LevelActor *actor = (LevelActor *)target;
 #if __SIZEOF_POINTER__ > 4

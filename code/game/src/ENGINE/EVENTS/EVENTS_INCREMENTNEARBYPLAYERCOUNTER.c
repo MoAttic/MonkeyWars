@@ -66,7 +66,12 @@ extern void Graphu64_SubtractVectors(CVector3 *, CVector3 *, CVector3 *);
 extern void Playerai_AddCappedEventCounter(EventCounterPlayerView *, s32);
 
 #if __SIZEOF_POINTER__ > 4
-void Events_IncrementNearbyPlayerCounter(EventCounterActorView *sourceActor, Player *player, s32 unusedKind, CVector3 unusedPosition, struct IntPair blastParams) {
+_Static_assert(sizeof(struct IntPair) == sizeof(ContactEffectStyle), "Events_IncrementNearbyPlayerCounter payload has the size of the handler payload");
+void Events_IncrementNearbyPlayerCounter(void *sourceActorArg, void *playerArg, s32 unusedKind, CVector3 unusedPosition, ContactEffectStyle blastParamsBits) {
+    EventCounterActorView * sourceActor = sourceActorArg;
+    Player * player = playerArg;
+    struct IntPair blastParams;
+    __builtin_memcpy(&blastParams, &blastParamsBits, sizeof blastParams);
     CVector3 delta;
     EventCounterPlayerView *owner;
     f32 range;

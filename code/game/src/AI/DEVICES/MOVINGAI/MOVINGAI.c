@@ -1,4 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
+#include <stddef.h>
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/ANIMATIONTRIGGERDEFINITION.H"
@@ -52,7 +53,7 @@ void MovingAI_ChooseTriggerDelay(void *levelActor, void *actorMotionState) {
     motion->speed = result;
     ctx = (char *) &g_gameSettings;
     if (((GameModeEnableView *)(ctx))->local != 0) {
-        count = *(s32 *) (ctx - (((char *)&((Shared_MenuData *)0)->game - (char *)0) - ((char *)&((Shared_MenuData *)0)->sessionOptionResetMode - (char *)0)));
+        count = *(s32 *) (ctx - (((ptrdiff_t)offsetof(Shared_MenuData, game)) - ((ptrdiff_t)offsetof(Shared_MenuData, sessionOptionResetMode))));
         if ((u32) count >= 3) {
             count -= 2;
             scaled = result * k_triggerDelayPercentScale;

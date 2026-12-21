@@ -282,5 +282,5 @@ void Particle_EncodeRenderLayer(void *actor, s32 *renderFlags) {
             result = 1;
         }
     }
-    *renderFlags |= result << 30;
+    *renderFlags |= (s32)((u32)result << 30);
 }

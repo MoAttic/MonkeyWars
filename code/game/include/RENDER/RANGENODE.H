@@ -64,7 +64,7 @@ struct Blast {
 };
 
 #if __SIZEOF_POINTER__ > 4
-extern void Events_IncrementNearbyPlayerCounter(EventCounterActorView *actor, Player *player, s32 event, CVector3 unusedPosition, struct IntPair blastParams);
+extern void Events_IncrementNearbyPlayerCounter(void *actor, void *player, s32 event, CVector3 unusedPosition, ContactEffectStyle blastParamsBits);
 #else
 extern void Events_IncrementNearbyPlayerCounter(EventCounterActorView *actor, Player *player, s32 event, Blast blast);
 #endif

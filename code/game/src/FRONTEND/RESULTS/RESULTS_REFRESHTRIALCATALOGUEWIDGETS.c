@@ -1,4 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
+#include <stddef.h>
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/WORLD.H"
 #include "include_asm.h"
@@ -142,10 +143,10 @@ void Results_RefreshTrialCatalogueWidgets(void) {
         playerSettings = settings;
         for (entryIndex = 0; entryIndex < 36; entryIndex++) {
 #if __SIZEOF_POINTER__ > 4
-            unlockedPreset = Achieve_CopyPreset(entryIndex, 0, *(s8 *)((char *)playerSettings + GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->player * sizeof(Shared_PlayerSettingsRecord) + ((char *)&((Shared_Game *)0)->playerSettings[0].character - (char *)0)));
+            unlockedPreset = Achieve_CopyPreset(entryIndex, 0, *(s8 *)((char *)playerSettings + GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->player * sizeof(Shared_PlayerSettingsRecord) + ((ptrdiff_t)offsetof(Shared_Game, playerSettings[0].character))));
 #else
 #line 116
-            unlockedPreset = Achieve_CopyPreset(entryIndex, 0, *(s8 *)((char *)playerSettings + g_trialCatalogueScreen->player * sizeof(Shared_PlayerSettingsRecord) + ((char *)&((Shared_Game *)0)->playerSettings[0].character - (char *)0)));
+            unlockedPreset = Achieve_CopyPreset(entryIndex, 0, *(s8 *)((char *)playerSettings + g_trialCatalogueScreen->player * sizeof(Shared_PlayerSettingsRecord) + ((ptrdiff_t)offsetof(Shared_Game, playerSettings[0].character))));
 #endif
             unlockValue = unlockedPreset->bytes[1];
             if (unlockValue > 0) Defs_SetBitValue(availableFlags, unlockValue - 1, 1);

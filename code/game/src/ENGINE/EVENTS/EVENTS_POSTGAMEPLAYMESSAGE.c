@@ -20,7 +20,10 @@ void Events_StartEnabledCameraEmitter(void *unused0, void *unused1, s32 unused2,
     Gsky_StartEmitter(&g_frontendScreenStatus, (f32) v.x, (f32) v.y, (f32) v.z, (f32) v.w * k_playerEventClipScale[1], 1, t);
 }
 
-void Events_StartDisabledCameraEmitter(void *unused0, void *unused1, s32 unused2, CVector3 t, Vec4s v) {
+_Static_assert(sizeof(Vec4s) == sizeof(ContactEffectStyle), "Events_StartDisabledCameraEmitter payload has the size of the handler payload");
+void Events_StartDisabledCameraEmitter(void *unused0, void *unused1, s32 unused2, CVector3 t, ContactEffectStyle vBits) {
+    Vec4s v;
+    __builtin_memcpy(&v, &vBits, sizeof v);
     Gsky_StartEmitter(&g_frontendScreenStatus, (f32) v.x, (f32) v.y, (f32) v.z, (f32) v.w * k_eventEmitterAngleConstants[0], 0, t);
 }
 
@@ -29,7 +32,11 @@ void Events_StartDisabledCameraEmitter(void *unused0, void *unused1, s32 unused2
 #include "COMMON/CHANNEL.H"
 
 #if __SIZEOF_POINTER__ > 4
-void Events_PostGameplayMessage(void *owner, LevelActor *actor, s32 event, CVector3 position, ResourceManagerState params) {
+_Static_assert(sizeof(ResourceManagerState) == sizeof(ContactEffectStyle), "Events_PostGameplayMessage payload has the size of the handler payload");
+void Events_PostGameplayMessage(void *owner, void *actorArg, s32 event, CVector3 position, ContactEffectStyle paramsBits) {
+    LevelActor * actor = actorArg;
+    ResourceManagerState params;
+    __builtin_memcpy(&params, &paramsBits, sizeof params);
 #else
 void Events_PostGameplayMessage(void *owner, LevelActor *actor, s32 event, Triple position, ResourceManagerState params) {
 #endif

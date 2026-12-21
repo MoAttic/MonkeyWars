@@ -1,4 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
+#include <stddef.h>
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 #include "COMMON/VECTOR4F.H"
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
@@ -65,7 +66,7 @@ void Playerai_ToggleActionFlagMode(Player *player) {
     if (*ptr != 0) {
         return;
     }
-    if (((MenuMatchGlobals *)(ptr - ((char *)&((MenuMatchGlobals *)0)->settings.local - (char *)0)))->unk1208 != 0) {
+    if (((MenuMatchGlobals *)(ptr - ((ptrdiff_t)offsetof(MenuMatchGlobals, settings.local))))->unk1208 != 0) {
         if (player->inputFlags & 0x20) {
             return;
         }
@@ -95,7 +96,7 @@ void Playerai_SelectAlternateWeapon(Player *player) {
             return;
         }
     }
-    if (((MenuMatchGlobals *)(ptr - ((char *)&((MenuMatchGlobals *)0)->settings.local - (char *)0)))->unk1208 != 0) {
+    if (((MenuMatchGlobals *)(ptr - ((ptrdiff_t)offsetof(MenuMatchGlobals, settings.local))))->unk1208 != 0) {
         if (player->inputFlags & 0x20) {
             return;
         }

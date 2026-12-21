@@ -1,5 +1,6 @@
 extern void Scene_SetSelection(void *, int, int);
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
+#include <stddef.h>
 #include "include_asm.h"
 #include "COMMON/NUMBERPADSCREEN.H"
 #include "TYPES.H"
@@ -16,7 +17,7 @@ void Menu_ReleaseOptionsScene(void) {
     Cinema_ReleaseSequenceContext();
     object = &g_frontendScreenStatus;
     Pools_ResetActorPools(object, 0);
-    Player_InitializePlayerPool(object - ((char *)&((Shared_MenuData *)0)->object - (char *)0), 0, 0);
+    Player_InitializePlayerPool(object - ((ptrdiff_t)offsetof(Shared_MenuData, object)), 0, 0);
     Scene_LoadLevelResources(&g_world, 36, 0);
     if (Cache_GetResourceActivityState() == 0) {
         Cache_SetResourceActivityState(1);

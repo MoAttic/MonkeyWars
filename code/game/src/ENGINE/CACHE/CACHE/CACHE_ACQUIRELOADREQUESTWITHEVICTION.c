@@ -90,10 +90,10 @@ void Cache_TouchResource(void *unused0, void *resource) {
     s32 *p = g_resourceCacheFrameStamp;
     animationResource->resourceHandle = *p;
 #if __SIZEOF_POINTER__ > 4
-    List_MoveIntrusiveToHead((char *)p - (((char *)&((struct ResMgr *)0)->stamp - (char *)0) - ((char *)&((struct ResMgr *)0)->entries - (char *)0)), GUEST_WORD(s32, resource));
+    List_MoveIntrusiveToHead((char *)p - (((ptrdiff_t)offsetof(struct ResMgr, stamp)) - ((ptrdiff_t)offsetof(struct ResMgr, entries))), GUEST_WORD(s32, resource));
 #else
 #line 77
-    List_MoveIntrusiveToHead((char *)p - (((char *)&((struct ResMgr *)0)->stamp - (char *)0) - ((char *)&((struct ResMgr *)0)->entries - (char *)0)), (s32)resource);
+    List_MoveIntrusiveToHead((char *)p - (((ptrdiff_t)offsetof(struct ResMgr, stamp)) - ((ptrdiff_t)offsetof(struct ResMgr, entries))), (s32)resource);
 #endif
 #line 78
 }
@@ -141,7 +141,7 @@ void *Cache_AcquireLoadRequest(void) {
 void Cache_RecycleLoadRequest(s32 unused0, void *request) {
     List_RemoveIntrusive(&g_resourcePendingRequests, request);
     ((RequestCacheRunResourceCompletionWorker *)request)->flags = 0;
-    List_PrependIntrusive((char *)&g_resourcePendingRequests - (((char *)&((struct ResMgr *)0)->listBAC - (char *)0) - ((char *)&((struct ResMgr *)0)->freeLinks - (char *)0)), request);
+    List_PrependIntrusive((char *)&g_resourcePendingRequests - (((ptrdiff_t)offsetof(struct ResMgr, listBAC)) - ((ptrdiff_t)offsetof(struct ResMgr, freeLinks))), request);
 }
 
 void *Cache_AcquireLoadRequestWithEviction(s32 unused,s32 flags) {

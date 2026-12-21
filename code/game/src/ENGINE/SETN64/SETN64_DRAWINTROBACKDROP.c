@@ -1,4 +1,5 @@
 #include "COMMON/RENDERCOUNTERS.H"
+#include <stddef.h>
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/INTEGERSTATEB0.H"
 #include "RENDER/SETN64_DRAWINTROBACKDROP.H"
@@ -89,7 +90,7 @@ void SetN64_ResetSceneForIntro(void *owner) {
     p1[30] = 1;
     SetN64_ResetSessionPlayerPools(owner, 0, 0);
     Scene_LoadLevelResources(&g_world, 0, 0);
-    p2 = ((s8 *)(&g_matchRoundCounters)) - (((char *)&((Shared_MenuData *)0)->game.counters - (char *)0) - ((char *)&((Shared_MenuData *)0)->object - (char *)0));
+    p2 = ((s8 *)(&g_matchRoundCounters)) - (((ptrdiff_t)offsetof(Shared_MenuData, game.counters)) - ((ptrdiff_t)offsetof(Shared_MenuData, object)));
     Pools_ResetActorPools(p2, 1);
     ((IntroBackdropStateView *)(p2))->poolClearedWord = 0;
     Textload_SetTextureEffect(0);

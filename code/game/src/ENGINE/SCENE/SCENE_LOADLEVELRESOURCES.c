@@ -1,4 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
+#include <stddef.h>
 extern void Scene_SampleVolumeLighting(void *, int, void *, void *);
 #include "COMMON/NAVIGATION_GRAPH.H"
 #include "COMMON/MENU_MATCH_GLOBALS.H"
@@ -1623,14 +1624,14 @@ void Scene_UpdateActorVisibility(Shared_World *world) {
     world->registeredCount = 0;
     world->kind1Count = 0;
     world->flaggedCount = 0;
-    Playerai_UpdatePlayerRenderResources((u8 *)settings - ((char *)&((Shared_MenuData *)0)->game.sceneMask - (char *)0), world);
+    Playerai_UpdatePlayerRenderResources((u8 *)settings - ((ptrdiff_t)offsetof(Shared_MenuData, game.sceneMask)), world);
     camera = 0;
     if (settings->local == 0) {
 #if __SIZEOF_POINTER__ > 4
-        camera = GUEST_GET(*(N64cGuestPtr *)((u8 *)settings - (((char *)&((Shared_MenuData *)0)->game.sceneMask - (char *)0) - ((char *)&((Shared_MenuData *)0)->object - (char *)0) - ((char *)&((MenuMatchGlobals *)0)->cameras - (char *)0))), GameplayCamera *);
+        camera = GUEST_GET(*(N64cGuestPtr *)((u8 *)settings - (((ptrdiff_t)offsetof(Shared_MenuData, game.sceneMask)) - ((ptrdiff_t)offsetof(Shared_MenuData, object)) - ((ptrdiff_t)offsetof(MenuMatchGlobals, cameras)))), GameplayCamera *);
 #else
 #line 1016
-        camera = *(GameplayCamera **)((u8 *)settings - (((char *)&((Shared_MenuData *)0)->game.sceneMask - (char *)0) - ((char *)&((Shared_MenuData *)0)->object - (char *)0) - ((char *)&((MenuMatchGlobals *)0)->cameras - (char *)0)));
+        camera = *(GameplayCamera **)((u8 *)settings - (((ptrdiff_t)offsetof(Shared_MenuData, game.sceneMask)) - ((ptrdiff_t)offsetof(Shared_MenuData, object)) - ((ptrdiff_t)offsetof(MenuMatchGlobals, cameras))));
 #endif
     }
     cull = 0;

@@ -1,4 +1,5 @@
 #include "PORT/VALUE_BITS.H"
+#include <stddef.h>
 #include "COMMON/ACTORRESOURCEHEADER.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/WORLD.H"
@@ -254,7 +255,7 @@ void Gobjinst_DispatchAnimationIntervalEvents(char *obj, void *anim, f32 from, f
                         table = SetN64_GetPackSection(GUEST_PTR(*resource, void *), 5);
 #line 241
                     }
-                    fire = ((struct AnimationEventMaskView *) (((char *) table) + ((events[i].bone * table->entrySize) + ((char *)&((struct ActorAnimationEventTable *)0)->records - (char *)0) + ((char *)&((ModelBoneRecord *)0)->eventMask - (char *)0))))->value & ((struct RootMotionActorView *) obj)->boneMask;
+                    fire = ((struct AnimationEventMaskView *) (((char *) table) + ((events[i].bone * table->entrySize) + ((ptrdiff_t)offsetof(struct ActorAnimationEventTable, records)) + ((ptrdiff_t)offsetof(ModelBoneRecord, eventMask)))))->value & ((struct RootMotionActorView *) obj)->boneMask;
                 }
             masked:
                 if (fire == 0) {
@@ -494,7 +495,7 @@ void Gobjinst_ApplyImpactBoneTwist(char *actor, char *twistState, char *boneMatr
         }
         chainSlot = 0;
         do {
-            *(twistState + chainSlot + ((char *)&((ActorBoneTwistState *)0)->ancestorBones - (char *)0)) = ancestorBoneIndex;
+            *(twistState + chainSlot + ((ptrdiff_t)offsetof(ActorBoneTwistState, ancestorBones))) = ancestorBoneIndex;
             ancestorBoneIndex = boneEntry[100];
             chainSlot++;
             if (ancestorBoneIndex != -1) {

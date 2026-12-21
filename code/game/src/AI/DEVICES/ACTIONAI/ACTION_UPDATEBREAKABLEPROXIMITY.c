@@ -1,4 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
+#include <stddef.h>
 extern int SoundElement_PlayFlatSound(int);
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/OBJ.H"
@@ -153,8 +154,8 @@ void Action_UpdateBreakableProximity(u8 *self, u8 *hit) {
             node = *(u8 **)list;
 #endif
             if (node != 0) {
-                status = list + (((char *)&((Shared_MenuData *)0)->object - (char *)0) - ((char *)&((Shared_MenuData *)0)->transientPlayers - (char *)0));
-                settings = list + (((char *)&((Shared_MenuData *)0)->game - (char *)0) - ((char *)&((Shared_MenuData *)0)->transientPlayers - (char *)0));
+                status = list + (((ptrdiff_t)offsetof(Shared_MenuData, object)) - ((ptrdiff_t)offsetof(Shared_MenuData, transientPlayers)));
+                settings = list + (((ptrdiff_t)offsetof(Shared_MenuData, game)) - ((ptrdiff_t)offsetof(Shared_MenuData, transientPlayers)));
                 for (; node != 0; node = LV_FIELD(node, u8 *, 5856)) {
                     if (LV_FIELD(node, void *, 1500) != 0) {
                         Camera_PostScreenMessage(status, LV_FIELD(node, void *, 1500), g_breakableNotificationText[LV_FIELD(settings, u8, 1409)]);

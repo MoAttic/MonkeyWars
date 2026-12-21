@@ -1,4 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
+#include <stddef.h>
 extern void Control_SetProfileMode(void *, int);
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
@@ -342,13 +343,13 @@ void Player_ResetPlayerForRound(void *actor, s32 character) {
     i = 5;
     counterAddress = (unsigned long)actor + i;
     do {
-        *(u8 *)(counterAddress + ((char *)&((Shared_ActorView *)0)->eventCounters[0] - (char *)0)) = 0;
+        *(u8 *)(counterAddress + ((ptrdiff_t)offsetof(Shared_ActorView, eventCounters[0]))) = 0;
         counterAddress--;
     } while (--i >= 0);
     i = 5;
     counterAddress2 = (unsigned long)actor + i;
     do {
-        *(u8 *)(counterAddress2 + ((char *)&((Shared_ActorView *)0)->eventCounters[1] - (char *)0)) = 0;
+        *(u8 *)(counterAddress2 + ((ptrdiff_t)offsetof(Shared_ActorView, eventCounters[1]))) = 0;
         counterAddress2--;
     } while (--i >= 0);
     if (g_frontendScreenStatus.settings.local != 0) {

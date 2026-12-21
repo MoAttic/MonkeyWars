@@ -1,4 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
+#include <stddef.h>
 #include "n64c_guest_os.h"
 #include "include_asm.h"
 #include "COMMON/MANAGER.H"
@@ -149,7 +150,7 @@ void Cache_InitializeResourceCache(s32 unused, s32 count) {
     }
     /* thread block g_resourceCompletionWorkerStack - 0x348 followed by its 0x800-byte stack at g_resourceCompletionWorkerStack */
     XPlus_FillMemory(&g_resourceCompletionWorkerStack, count, 0x800);
-    thread = (char *)&g_resourceCompletionWorkerStack - (((char *)&((struct ResMgr *)0)->completionWorkerStack - (char *)0) - ((char *)&((struct ResMgr *)0)->completionWorker - (char *)0));
+    thread = (char *)&g_resourceCompletionWorkerStack - (((ptrdiff_t)offsetof(struct ResMgr, completionWorkerStack)) - ((ptrdiff_t)offsetof(struct ResMgr, completionWorker)));
     Sys_TaskCreate(thread, count, g_resourceCompletionWorkerPriority, &g_resourceRequestManager, Cache_ResourceCompletionStep, 0);
     osStartThread(thread);
 }
@@ -231,7 +232,7 @@ static inline void *pool_alloc(s32 byteCount) {
     cacheEntry->pending = 0;
     cacheEntry->owner = 0;
     cacheEntry->lastUsed = g_resourceCacheManager.stamp;
-    List_PrependIntrusive((char *)&g_resourceFreeNodeCount - (((char *)&((struct ResMgr *)0)->count - (char *)0) - ((char *)&((struct ResMgr *)0)->entries - (char *)0)), cacheEntry);
+    List_PrependIntrusive((char *)&g_resourceFreeNodeCount - (((ptrdiff_t)offsetof(struct ResMgr, count)) - ((ptrdiff_t)offsetof(struct ResMgr, entries))), cacheEntry);
     cacheEntry->flags |= (byteCount & 0xC);
     return cacheEntry;
 }

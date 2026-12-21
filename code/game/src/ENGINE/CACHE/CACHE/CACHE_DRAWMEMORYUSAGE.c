@@ -1,4 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
+#include <stddef.h>
 #include "COMMON/RESOURCE_CACHE.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/LONE/RUNTIME_HEAP.H"
@@ -119,7 +120,7 @@ ResourceLoadRequest *Cache_FinalizeResourceLoad(s32 unused, ResourceLoadRequest 
     CachedResource *node;
 
     List_RemoveIntrusive(&g_resourceCompletionRequests, request);
-    List_PrependIntrusive((char *)&g_resourceCompletionRequests - (((char *)&((struct ResMgr *)0)->listBC0 - (char *)0) - ((char *)&((struct ResMgr *)0)->listBAC - (char *)0)), request);
+    List_PrependIntrusive((char *)&g_resourceCompletionRequests - (((ptrdiff_t)offsetof(struct ResMgr, listBC0)) - ((ptrdiff_t)offsetof(struct ResMgr, listBAC))), request);
 #if __SIZEOF_POINTER__ > 4
     if (GUEST_GET_WORD(request->node)!= 0) {
 #else

@@ -1,4 +1,5 @@
 #include "COMMON/WORLD.H"
+#include <stddef.h>
 #include "include_asm.h"
 #include "COMMON/EFFECTCONTRIBUTION.H"
 #include "RENDER/ANIMATION_FRAME_AND_RIBBON_VIEWS.H"
@@ -141,7 +142,7 @@ void Fx_DrawColoredRibbon(VertexArena *pool, RibbonActor *actor, GameplayCamera 
 #line 51
             { Gfx *cmd = g_displayListCursor++;
 #endif
-              cmd->words.w0 = (((i * 2 & 255) << 16) | (((count + i) * 2 & 255) << 8) | ((count + i + 1) * 2 & 255)) | (G_TRI2 << 24);
+              cmd->words.w0 = (((i * 2 & 255) << 16) | (((count + i) * 2 & 255) << 8) | ((count + i + 1) * 2 & 255)) | ((u32)G_TRI2 << 24);
               cmd->words.w1 = ((i * 2 & 255) << 16) | (((count + i + 1) * 2 & 255) << 8) | ((i + 1) * 2 & 255);
             }
             i++;
@@ -159,7 +160,7 @@ void Fx_DrawColoredRibbon(VertexArena *pool, RibbonActor *actor, GameplayCamera 
 #line 58
             { Gfx *cmd = g_displayListCursor++;
 #endif
-              cmd->words.w0 = (((i * 2 & 255) << 16) | (((count + i) * 2 & 255) << 8) | (count * 2 & 255)) | (G_TRI2 << 24);
+              cmd->words.w0 = (((i * 2 & 255) << 16) | (((count + i) * 2 & 255) << 8) | (count * 2 & 255)) | ((u32)G_TRI2 << 24);
               cmd->words.w1 = ((i * 2 & 255) << 16) | ((count * 2 & 255) << 8);
             }
         }
@@ -350,7 +351,7 @@ loop_4:
                     matrix += (unsigned int)detachedEntity;
 #endif
 #line 183
-                    matrix += ((char *)&((struct EffectActor *)0)->u60 - (char *)0);
+                    matrix += ((ptrdiff_t)offsetof(struct EffectActor, u60));
                     if (ribbon->lifetime > 0.0f) {
                     Graphu64_ConvertMatrixToFloat(&localMatrix, matrix);
                     entityScale = g_detachedRibbonEntityScale;

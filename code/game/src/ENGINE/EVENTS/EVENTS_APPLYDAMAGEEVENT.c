@@ -789,8 +789,12 @@ f32 Events_GetActorSizeScale(u8 *other) {
     }
 }
 
-void Events_PlayClipEvent(s32 unusedSource, ClipEventTargetView *targetActor, s32 unusedEventKind, CVector3 soundPosition,
-                   Clip clipParams) {
+_Static_assert(sizeof(Clip) == sizeof(ContactEffectStyle), "Events_PlayClipEvent payload has the size of the handler payload");
+void Events_PlayClipEvent(void *unusedSource, void *targetActorArg, s32 unusedEventKind, CVector3 soundPosition,
+                   ContactEffectStyle clipParamsBits) {
+    ClipEventTargetView *targetActor = targetActorArg;
+    Clip clipParams;
+    __builtin_memcpy(&clipParams, &clipParamsBits, sizeof clipParams);
     s32 *global = &g_gameSession.clockPaused;
     s32 selected;
     f32 scale;

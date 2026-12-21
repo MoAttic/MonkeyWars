@@ -54,11 +54,19 @@ static inline void fire(char *sourceActor, void *target, s32 kind, CVector3 posi
     Events_ApplyDamageEvent((void *)sourceActor, target, kind, position, VALUE_BITS(Shared_DamageParameters, params), 1, 0, 0x200);
 }
 
-void Events_ApplyFlag400RadialKnockback(void *source, void *target, s32 kind, CVector3 position, struct IntPair params) {
+_Static_assert(sizeof(struct IntPair) == sizeof(ContactEffectStyle), "Events_ApplyFlag400RadialKnockback payload has the size of the handler payload");
+void Events_ApplyFlag400RadialKnockback(void *source, void *target, s32 kind, CVector3 position, ContactEffectStyle paramsBits) {
+    struct IntPair params;
+    __builtin_memcpy(&params, &paramsBits, sizeof params);
     Events_ApplyDamageEvent(source, target, kind, position, VALUE_BITS(Shared_DamageParameters, params), 1, 1, 0x400);
 }
 
-void Events_StartActorEmitter(ActorEmitterSource *sourceActor, ContextEventsStartActorEmitter *targetContext, s32 unused2, CVector3 emitterPosition, ParamsEventsStartActorEmitter emitterParams) {
+_Static_assert(sizeof(ParamsEventsStartActorEmitter) == sizeof(ContactEffectStyle), "Events_StartActorEmitter payload has the size of the handler payload");
+void Events_StartActorEmitter(void *sourceActorArg, void *targetContextArg, s32 unused2, CVector3 emitterPosition, ContactEffectStyle emitterParamsBits) {
+    ActorEmitterSource * sourceActor = sourceActorArg;
+    ContextEventsStartActorEmitter * targetContext = targetContextArg;
+    ParamsEventsStartActorEmitter emitterParams;
+    __builtin_memcpy(&emitterParams, &emitterParamsBits, sizeof emitterParams);
     void *resource;
 
     if ((sourceActor->actorKind == 1) && (sourceActor->flags & 0x300000)) {
@@ -85,8 +93,13 @@ void Events_IgnoreEvent(int unusedSource, int unusedTarget, int unusedKind, int 
   }
 }
 
-void Events_PlayTeamClip(EventMaskActorView *sourceActor, EventMaskActorView *targetActor, s32 unusedEventKind, CVector3 soundPosition,
-                   EventCounterParameters clipParams) {
+_Static_assert(sizeof(EventCounterParameters) == sizeof(ContactEffectStyle), "Events_PlayTeamClip payload has the size of the handler payload");
+void Events_PlayTeamClip(void *sourceActorArg, void *targetActorArg, s32 unusedEventKind, CVector3 soundPosition,
+                   ContactEffectStyle clipParamsBits) {
+    EventMaskActorView *sourceActor = sourceActorArg;
+    EventMaskActorView *targetActor = targetActorArg;
+    EventCounterParameters clipParams;
+    __builtin_memcpy(&clipParams, &clipParamsBits, sizeof clipParams);
     s32 *global = &g_gameSession.clockPaused;
     s32 selected;
     f32 scale;
@@ -156,8 +169,11 @@ void Events_SpawnFilteredActorEffect(void *actor, void *filterArg, s32 unusedEve
     Barrel_SpawnActorEffect(actor, effectParams.first, packedPosition, 0);
 }
 
-void Events_FireWithinHeightRange(char *sourceActor, void *target, s32 kind, CVector3 eventPosition, struct IntPair params)
-{
+_Static_assert(sizeof(struct IntPair) == sizeof(ContactEffectStyle), "Events_FireWithinHeightRange payload has the size of the handler payload");
+void Events_FireWithinHeightRange(void *sourceActorArg, void *target, s32 kind, CVector3 eventPosition, ContactEffectStyle paramsBits) {
+    char * sourceActor = sourceActorArg;
+    struct IntPair params;
+    __builtin_memcpy(&params, &paramsBits, sizeof params);
     LevelActor *actor = (LevelActor *)sourceActor;
     f32 d = actor->position0.y - eventPosition.y;
 

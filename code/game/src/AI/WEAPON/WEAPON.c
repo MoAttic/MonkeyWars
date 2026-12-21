@@ -1,4 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
+#include <stddef.h>
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "include_asm.h"
@@ -223,13 +224,13 @@ int Weapon_CheckSinglePlayerFirePermission(WeaponPlayerPermissionView *player) {
 #endif
 #line 184
 #if __SIZEOF_POINTER__ > 4
-            Gsky_PostTargetedScreenMessage((char *)rules - (((char *)&((Shared_MenuData *)0)->game - (char *)0) - ((char *)&((Shared_MenuData *)0)->object - (char *)0)), GUEST_GET(player->hud, void *), GUEST_PTR(g_weaponLockedNoticeText, void *),
+            Gsky_PostTargetedScreenMessage((char *)rules - (((ptrdiff_t)offsetof(Shared_MenuData, game)) - ((ptrdiff_t)offsetof(Shared_MenuData, object))), GUEST_GET(player->hud, void *), GUEST_PTR(g_weaponLockedNoticeText, void *),
 #else
 #line 184
-            Gsky_PostTargetedScreenMessage((char *)rules - (((char *)&((Shared_MenuData *)0)->game - (char *)0) - ((char *)&((Shared_MenuData *)0)->object - (char *)0)), player->hud, GUEST_PTR(g_weaponLockedNoticeText, void *),
+            Gsky_PostTargetedScreenMessage((char *)rules - (((ptrdiff_t)offsetof(Shared_MenuData, game)) - ((ptrdiff_t)offsetof(Shared_MenuData, object))), player->hud, GUEST_PTR(g_weaponLockedNoticeText, void *),
 #endif
 #line 185
-                          Player_GetPlayerIndex((char *)rules - ((char *)&((Shared_MenuData *)0)->game - (char *)0), player), g_weaponPermissionNoticeDuration);
+                          Player_GetPlayerIndex((char *)rules - ((ptrdiff_t)offsetof(Shared_MenuData, game)), player), g_weaponPermissionNoticeDuration);
         }
     }
     return result;

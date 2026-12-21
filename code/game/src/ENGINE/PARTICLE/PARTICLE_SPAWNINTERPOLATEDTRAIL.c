@@ -1,4 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
+#include <stddef.h>
 #include "include_asm.h"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -317,7 +318,7 @@ void Particle_ReleaseFirstHandle(char *obj, unsigned char count) {
     int i;
 
     for (i = 0; i <= count; i++) {
-        ParticleResourceHandleEntry *e = (ParticleResourceHandleEntry *)((obj + i * sizeof(ParticleResourceHandleEntry) + ((char *)&((struct EffectSystem *)0)->lists - (char *)0)));
+        ParticleResourceHandleEntry *e = (ParticleResourceHandleEntry *)((obj + i * sizeof(ParticleResourceHandleEntry) + ((ptrdiff_t)offsetof(struct EffectSystem, lists))));
 #if __SIZEOF_POINTER__ > 4
         if (GUEST_GET_WORD(e->handle)!= 0) {
 #else

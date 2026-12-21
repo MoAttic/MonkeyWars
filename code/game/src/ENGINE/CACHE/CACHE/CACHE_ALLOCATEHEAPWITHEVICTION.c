@@ -1,4 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
+#include <stddef.h>
 #include "COMMON/RESOURCE_CACHE.H"
 #include "COMMON/MANAGER.H"
 #include "COMMON/LONE/RUNTIME_HEAP.H"
@@ -96,7 +97,7 @@ void *Cache_AcquirePendingResourceEntry(s32 unused0, s32 requestFlags) {
     cacheEntry->pending = 0;
     cacheEntry->owner = 0;
     cacheEntry->lastUsed = pool->useCounter;
-    List_PrependIntrusive((char *)pool - (((char *)&((struct ResMgr *)0)->count - (char *)0) - ((char *)&((struct ResMgr *)0)->entries - (char *)0)), cacheEntry);
+    List_PrependIntrusive((char *)pool - (((ptrdiff_t)offsetof(struct ResMgr, count)) - ((ptrdiff_t)offsetof(struct ResMgr, entries))), cacheEntry);
     cacheEntry->flags |= (requestFlags & 0xC);
 #if __SIZEOF_POINTER__ > 4
     {

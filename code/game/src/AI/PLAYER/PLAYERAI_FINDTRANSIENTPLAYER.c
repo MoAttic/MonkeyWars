@@ -1,4 +1,5 @@
 #include "COMMON/OBJRECV5.H"
+#include <stddef.h>
 #include "abi.h"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -477,10 +478,10 @@ void Playerai_CreditDamageSource(TransientDamagePlayerView *damagedPlayer, Trans
         }
         { CGameStatus *state=(&g_gameSettings.counters);
 #if __SIZEOF_POINTER__ > 4
-        if ((state->teams != 0) && (((Shared_Game *)((u8 *)state - ((char *)&((Shared_Game *)0)->counters - (char *)0)))->multiplayerRuleBytes[0] == 0) && ((creditedPlayer->computerControlled == 0) || (damagedPlayer->computerControlled == 0)) && (GUEST_GET(damagedPlayer->profile, struct PlayerProfileView *)->reservedByte == GUEST_GET(creditedPlayer->profile, struct PlayerProfileView *)->reservedByte)) {
+        if ((state->teams != 0) && (((Shared_Game *)((u8 *)state - ((ptrdiff_t)offsetof(Shared_Game, counters))))->multiplayerRuleBytes[0] == 0) && ((creditedPlayer->computerControlled == 0) || (damagedPlayer->computerControlled == 0)) && (GUEST_GET(damagedPlayer->profile, struct PlayerProfileView *)->reservedByte == GUEST_GET(creditedPlayer->profile, struct PlayerProfileView *)->reservedByte)) {
 #else
 #line 354
-        if ((state->teams != 0) && (((Shared_Game *)((u8 *)state - ((char *)&((Shared_Game *)0)->counters - (char *)0)))->multiplayerRuleBytes[0] == 0) && ((creditedPlayer->computerControlled == 0) || (damagedPlayer->computerControlled == 0)) && (damagedPlayer->profile->reservedByte == creditedPlayer->profile->reservedByte)) {
+        if ((state->teams != 0) && (((Shared_Game *)((u8 *)state - ((ptrdiff_t)offsetof(Shared_Game, counters))))->multiplayerRuleBytes[0] == 0) && ((creditedPlayer->computerControlled == 0) || (damagedPlayer->computerControlled == 0)) && (damagedPlayer->profile->reservedByte == creditedPlayer->profile->reservedByte)) {
 #endif
 #line 355
             damagePacket->amount = 0;

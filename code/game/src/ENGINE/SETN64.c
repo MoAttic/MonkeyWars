@@ -104,7 +104,6 @@ void SetN64_InitFrameRing(RenderState *state) {
 #include "COMMON/BOOT_TV_TYPE.H"
 #include "SYSTEM/VIMGR.H"
 #if defined(VERSION_EU)
-extern void System_CreateVideoManagerEu(s32 pri);
 #endif
 #include "COMMON/RECORDRECAT1C.H"
 extern struct RenderBufferResources g_renderResourceRecord; /* the render buffer record */
@@ -124,7 +123,7 @@ extern s32 g_schedulerPendingFramebuffer;
 extern char addrLow_Tengine_QueryArtsendOverride[];
 extern void Libultra_SetDebugLinkCallback(void *segment);
 #endif
-extern void n64c_vi_black(s32 active);
+extern void Boot_DisplayBlack(s32 active);
 extern void Pools_ResetPlayers(void *players);
 extern void Player_ResetMenuPool(void *menu);
 extern void CCollision_Initialize(void);
@@ -151,22 +150,17 @@ void SetN64_RunGameLoop(GameSession *session) {
     if (!ready) {
     ready = 1;
     Audiomgr_InitHeap();
-#if defined(VERSION_EU)
-    System_CreateVideoManagerEu(254);
-#else
-    System_CreateVideoManager(254);
-#endif
-    n64c_vi_black(1);
+    Boot_DisplayBlack(1);
     Note_ClearRenderRecord(&g_renderResourceRecord);
     Note_AllocateRenderBuffers(&g_renderResourceRecord);
 #if __SIZEOF_POINTER__ > 4
-    n64c_vi_swap_buffer(GUEST_WORD(s32, GUEST_GET(g_colorImageBuffers[0], void *)));
+    Boot_DisplaySwap(GUEST_WORD(s32, GUEST_GET(g_colorImageBuffers[0], void *)));
 #else
 #line 148
-    n64c_vi_swap_buffer((s32)g_colorImageBuffers[0]);
+    Boot_DisplaySwap((s32)g_colorImageBuffers[0]);
 #endif
 #line 149
-    n64c_vi_black(0);
+    Boot_DisplayBlack(0);
     if (CONSOLE_TV_TYPE == 0) {
         g_displayedFramebufferAndRefreshRate[1] = 50.0f;
     } else {

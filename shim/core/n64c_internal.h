@@ -19,12 +19,12 @@ OSTime n64c_clock_now_ns(void);                      /* the virtual clock in nan
 int n64c_clock_si_armed(void);                       /* a serial interface DMA is running (its completion not yet delivered) */
 u32 n64c_int_disable(void);                          /* clear the global interrupt enable bit and return its prior state */
 void n64c_int_restore(u32 mask);                     /* set the bit from a prior state, then deliver what came due while it was clear */
-/* n64c_vi.c */
-void n64c_vi_reset(void);
-OSTime n64c_vi_next_retrace_time(void);
-void n64c_vi_interrupt(void);                 /* deliver the pending VI manager notification */
-void n64c_vi_retrace(void);                   /* count, deliver VI message, swap buffer; the clock fires it */
-void *n64c_vi_current_fb(void);
+/* sys_display.c */
+void Boot_DisplayReset(void);
+OSTime Boot_DisplayNextRetrace(void);
+void Boot_DisplayNotify(void);                 /* deliver the pending VI manager notification */
+void Boot_DisplayRetrace(void);                   /* count, deliver VI message, swap buffer; the clock fires it */
+void *Boot_DisplayShown(void);
 /* pack_cart.c */
 int Pack_Open(const char *rom_path);
 typedef int (*N64cPiReader)(void *context, u32 offset, void *out, u32 bytes);

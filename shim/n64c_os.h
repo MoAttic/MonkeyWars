@@ -172,55 +172,16 @@ u32 osVirtualToPhysical(void *p);
 u32 n64c_probe_tlb(const void *pointer);
 /* Packed 4x4 signed 16.16 matrix, in host word order (64 bytes). */
 void guMtxIdent(void *matrix);
-/* VI (n64c_vi.c) */
+/* The display: retraces and the buffer handoff (sys_display.c) */
 #include "vi_rate.h" /* OS_VI_GUEST_HZ: the guest clock's retraces per guest second */
 #define OS_VI_NTSC_HZ_NUM 60000u /* 60000/1001 retraces per second */
 #define OS_VI_NTSC_HZ_DEN 1001u
-void n64c_vi_create_manager(OSPri priority);
-void n64c_vi_set_event(OSMesgQueue *mq, OSMesg msg, u32 retraceCount);
-void n64c_vi_swap_buffer(void *frameBuf);
-void n64c_vi_black(u8 active);
-void n64c_vi_set_y_scale(f32 y);
-void *n64c_vi_current_framebuffer(void);
-void *n64c_vi_next_framebuffer(void);
-u32 n64c_vi_retrace_count(void);
-/* VI mode: the public register-set layout (one common set, one per field). */
-typedef struct {
-    u32 ctrl, width, burst, vSync, hSync, leap, hStart, xScale, vCurrent;
-} OSViCommonRegs;
-typedef struct {
-    u32 origin, yScale, vStart, vBurst, vIntr;
-} OSViFieldRegs;
-typedef struct {
-    u8 type;
-    OSViCommonRegs comRegs;
-    OSViFieldRegs fldRegs[2];
-} OSViMode;
-void n64c_vi_set_mode(OSViMode *mode);
-/* Special features: each ON/OFF pair sets/clears one VI control bit. */
-#define OS_VI_GAMMA_ON 0x0001u
-#define OS_VI_GAMMA_OFF 0x0002u
-#define OS_VI_GAMMA_DITHER_ON 0x0004u
-#define OS_VI_GAMMA_DITHER_OFF 0x0008u
-#define OS_VI_DIVOT_ON 0x0010u
-#define OS_VI_DIVOT_OFF 0x0020u
-#define OS_VI_DITHER_FILTER_ON 0x0040u
-#define OS_VI_DITHER_FILTER_OFF 0x0080u
-/* VI control register bits the features drive. */
-#define VI_CTRL_GAMMA_DITHER_ON 0x00004u
-#define VI_CTRL_GAMMA_ON 0x00008u
-#define VI_CTRL_DIVOT_ON 0x00010u
-#define VI_CTRL_DITHER_FILTER_ON 0x10000u
-#define VI_CTRL_ANTIALIAS_MASK 0x00300u
-void n64c_vi_set_special_features(u32 func);
-/* Native extensions for presentation: the mode last set (NULL before any) and the VI control word. */
-const OSViMode *n64c_vi_mode(void);
-u32 n64c_vi_control(void);
-/* The live factor applied to the mode's vertical sample step. */
-f32 n64c_vi_y_scale(void);
-/* Rows of the colour image the VI shows: field 0's line window (vStart: first and last half-line) times its y
- * scale (2.10, times n64c_vi_set_y_scale), rounded up; 0 before any mode. */
-u32 n64c_vi_rows(void);
+void Boot_DisplaySetEvent(OSMesgQueue *mq, OSMesg msg, u32 retraceCount);
+void Boot_DisplaySwap(void *frameBuf);
+void Boot_DisplayBlack(u8 active);
+void *Boot_DisplayCurrent(void);
+void *Boot_DisplayNext(void);
+u32 Boot_DisplayRetraces(void);
 /* PI DMA from the ROM file (pack_cart.c) */
 typedef struct OSIoMesg {
     u16 type;

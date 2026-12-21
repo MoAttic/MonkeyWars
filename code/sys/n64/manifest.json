@@ -440,7 +440,6 @@
     "g_stdioResourceEndRomEntry": "XStdio_IsMemoryStreamAtEnd",
     "N64Eng_DispatchNumericWidgetEvent_Address": "N64Eng_DispatchNumericWidgetEvent",
     "N64Eng_DrawNumericWidgetChildren_Address": "N64Eng_DrawNumericWidgetChildren",
-    "System_VideoManagerThreadEntry": "System_RunVideoManager",
     "addrLow_Track_SolveSplineSecondDerivatives": "Track_SolveSplineSecondDerivatives",
     "g_SmpFrameAnim_DispatchEventAddress": "SmpFrameAnim_DispatchEvent",
     "g_SmpFrameAnim_IgnoreEventAddress": "SmpFrameAnim_IgnoreEvent",
@@ -477,7 +476,6 @@
     "osSetIntMask": "osSetIntMask",
     "System_TranslateTlbVirtualAddress": "n64c_probe_tlb",
     "guMtxIdent": "guMtxIdent",
-    "System_CreateVideoManager": "n64c_vi_create_manager",
     "Libc_FormatString": "n64c_sprintf",
     "g_Cache_RunResourceCompletionWorkerPackedAddress24": "Cache_RunResourceCompletionWorker",
     "func_802B74B0_de": "in_cont_start_query",
@@ -507,7 +505,6 @@
     "g_scene_UnpackImagesWithLowBoostEntry": "Scene_UnpackImagesWithLowBoost",
     "g_scene_UnpackImagesWithHighBoostEntry": "Scene_UnpackImagesWithHighBoost",
     "osGetThreadId": "osGetThreadId",
-    "func_802BA6B0_de": "n64c_vi_set_mode",
     "g_sound_GetSampleDmaWindowAddressEntry": "Sound_GetSampleDmaWindowAddress",
     "osVirtualToPhysical": "osVirtualToPhysical",
     "Math_Cosf": "n64c_cosf",
@@ -524,7 +521,6 @@
     "func_802BD974_de": "n64c_printf",
     "_Litob": "n64c_printf",
     "func_802BE0C0_de": "n64c_printf",
-    "System_RunVideoManager": "n64c_vi_retrace",
     "g_spawnCallbackRomEntry": "SpawnAI_InvokeActiveActorCallback"
   },
   "stops": {

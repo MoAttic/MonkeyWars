@@ -468,7 +468,7 @@ static void deliver_pending(void)
         OSMesgQueue *mq = events[event].mq;
         OSMesg msg = events[event].msg;
         OSTime now = clock_now;
-        if (event == OS_EVENT_VI) n64c_vi_interrupt();
+        if (event == OS_EVENT_VI) Boot_DisplayNotify();
         if (event == OS_EVENT_COUNTER) n64c_clock_advance_to(now);
         if (mq) osSendMesg(mq, msg, OS_MESG_NOBLOCK);
     }

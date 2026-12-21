@@ -179,14 +179,14 @@ int main(void)
     expect("last_gfx_task_runs", "g");
     check("last_gfx_done_message", drain_done() == 101);
     check("task_owes_nothing", g.state == 0 && !sc.curRSPTask && !sc.curRDPTask);
-    check("swap_requested", n64c_vi_next_framebuffer() == fba);
+    check("swap_requested", Boot_DisplayNext() == fba);
 
     OSScTask first = task(M_GFXTASK, OS_SC_NEEDS_RSP | OS_SC_NEEDS_RDP, fbb);
     n64c_host_record(&first); n64c_host_record(&first.list);
     submit(&first);
     settle();
     expect("first_of_two_runs", "g");
-    check("first_of_two_silent", drain_done() == 0 && n64c_vi_next_framebuffer() == fba);
+    check("first_of_two_silent", drain_done() == 0 && Boot_DisplayNext() == fba);
 
     /* both queued behind one command: audio goes first, then graphics once the RSP frees */
     OSScTask g2 = task(M_GFXTASK, GFX_LAST, fbb), a = task(M_AUDTASK, OS_SC_NEEDS_RSP, 0);
@@ -237,7 +237,7 @@ int main(void)
     /* The original's admission query excludes current, not next, VI ownership.
      * A game's pending ring ownership is enforced by its task-ready hook. */
     char fbc[4];
-    n64c_vi_swap_buffer(fbb);
+    Boot_DisplaySwap(fbb);
     OSScTask pending = task(M_GFXTASK, OS_SC_NEEDS_RSP | OS_SC_NEEDS_RDP | OS_SC_LAST_TASK, fbb);
     n64c_host_record(&pending); n64c_host_record(&pending.list);
     submit(&pending);
@@ -254,7 +254,7 @@ int main(void)
     settle();
     expect("audio_bypasses_displayed_framebuffer", "a");
     check("displayed_buffer_keeps_task_queued", sc.gfxListHead == &displayed && drain_done() == 200);
-    n64c_vi_swap_buffer(fbc);
+    Boot_DisplaySwap(fbc);
     frame_pumped();
     expect("retrace_releases_waiting_graphics", "g");
     settle();

@@ -40,7 +40,6 @@ static inline void set_mode(s32 *videoMode) {
 }
 void Frontend_ApplyVideoMode(void) {
     char *unusedPointer;
-    s32 featureCommands;
     s32 unusedValue;
     s32 unusedValue1;
     struct FrontendVideoModeParameters *videoMode;
@@ -62,13 +61,6 @@ void Frontend_ApplyVideoMode(void) {
         RecGobjinstSampleBoneTranslation config=g_frontendVideoModeRenderConfigs[g_frontendCurrentVideoModeIndex];
         set_config(config.x,config.y,config.z,config.pad0,config.pad1);
         set_mode((s32 *)videoMode);
-        featureCommands = 128;
-        if (g_frontendViDitherFilterEnabled != 0) {
-            featureCommands = 64;
-        }
-        n64c_vi_set_special_features(featureCommands);
-        n64c_vi_set_special_features(32);
-        n64c_vi_set_special_features(2);
     }
 }
 
@@ -76,7 +68,6 @@ extern unsigned short g_frontendVideoModeId;
 extern Modep g_frontendVideoMode;
 extern Modep g_videoModeLabels[];
 
-extern void n64c_vi_set_mode(void *);
 /* VI start registers (hStart, vStart) hold the first pixel/line in the high half and the last in the low half. */
 /* Resizes the selected VI mode (table g_videoModeLabels[g_frontendVideoModeId], copied to g_frontendVideoMode) to width x height around its
  * horizontal and field centres moved by (x, y), shrinks the active area by the borders, rescales X and Y, clamps the
@@ -129,7 +120,6 @@ void Frontend_SetVideoViewport(s32 width, s32 height, s32 x, s32 y, s32 borderX,
     mode->comRegs.hStart = ((u32)hFirst << 16) | hLast;
     mode->fldRegs[0].vStart = ((u32)vFirst[0] << 16) | vLast[0];
     mode->fldRegs[1].vStart = ((u32)vFirst[1] << 16) | vLast[1];
-    n64c_vi_set_mode(mode);
 }
 
 /* 8040B45C_22.CPP */

@@ -159,7 +159,7 @@ static void first_graphics(const OSTask *task)
     void *data_ptr = NULL;
     task_data(task, &dl_word, &data_ptr, &data_size);
     fprintf(stderr,"boot-gfx: first submit seq=%u retrace=%u data=0x%08x bytes=%u audio_before=%u\n",
-            frame.submitted,n64c_vi_retrace_count(),dl_word,data_size,audio_count());
+            frame.submitted,Boot_DisplayRetraces(),dl_word,data_size,audio_count());
     if (Dbg_TraceEvent) Dbg_TraceEvent("first graphics submission");
     n64c_frame_rig_first_gfx(data_ptr,data_size);
 }
@@ -485,7 +485,7 @@ static void present(void *fb,void *user)
     }
     if (fb && frame.tasks && !frame.shown++)
         fprintf(stderr,"boot-step: first presentation retrace=%u surface=0x%08x tasks=%u\n",
-                n64c_vi_retrace_count(),physical,frame.tasks);
+                Boot_DisplayRetraces(),physical,frame.tasks);
 }
 /* What the window shows once the run has stopped: the last picture drawn, in both buffers of the double-buffered window,
  * so it stays on screen while a debugger holds the process. The status text goes to the log and to the overlay text the
@@ -494,7 +494,7 @@ static void show_stop(const char *symbol)
 {
     char text[256];
     snprintf(text,sizeof text,"BOOT STOP\n%s\nRETRACE %u TASKS %u",symbol ? symbol : "?",
-             n64c_vi_retrace_count(),frame.tasks);
+             Boot_DisplayRetraces(),frame.tasks);
     n64c_frame_rig_view(1);
     R_HostStopText(frame.host,text);
     fprintf(stderr,"boot-step: stop shown: %s\n",symbol ? symbol : "?");
@@ -1038,7 +1038,7 @@ static int run_guest_tick(int held)
 static void frame_oracle_tick(N64cTraceHash *oracle)
 {
     char line[128];
-    snprintf(line,sizeof line,"tick %u tasks %u commands %llu audio %u",n64c_vi_retrace_count(),frame.tasks,
+    snprintf(line,sizeof line,"tick %u tasks %u commands %llu audio %u",Boot_DisplayRetraces(),frame.tasks,
              (unsigned long long)frame.commands,audio_count());
     n64c_trace_hash_line(oracle,line);
 }
@@ -1065,7 +1065,7 @@ int n64c_boot_frame_retrace(u32 retrace,u32 width,u32 height)
     /* The frame hash from here to the last retrace: the pacing oracle. */
     N64cTraceHash oracle;
     n64c_trace_hash_reset(&oracle);
-    while (n64c_vi_retrace_count()<retrace && !Sys_WakeRequested()) {
+    while (Boot_DisplayRetraces()<retrace && !Sys_WakeRequested()) {
         const int alive=run_guest_tick(0);
         if (alive<0) return 0;
         if (!alive) {
@@ -1077,7 +1077,7 @@ int n64c_boot_frame_retrace(u32 retrace,u32 width,u32 height)
     }
     fprintf(stderr,"boot-frame: frame hash retrace=%u hash=%016llx lines=%llu\n",retrace,
             (unsigned long long)oracle.value,(unsigned long long)oracle.lines);
-    if (n64c_vi_retrace_count()!=retrace || !frame.tasks || !frame.presented) {
+    if (Boot_DisplayRetraces()!=retrace || !frame.tasks || !frame.presented) {
         fprintf(stderr,"boot-frame: no accepted presentation at retrace %u\n",retrace);
         return 0;
     }
@@ -1366,7 +1366,7 @@ static void fps_report(const char *why,u32 speed)
     if (wall<=0) return;
     n64c_frame_rig_report();
     fprintf(stderr,"boot-fps: %s unlock=%d speed=%u retrace=%u wall=%.2f presented=%llu (%.1f/s) game=%llu (%.1f/s) interpolated=%llu underruns=%llu\n",
-            why,unlock.on,speed,n64c_vi_retrace_count(),wall,unlock.flips,unlock.flips/wall,
+            why,unlock.on,speed,Boot_DisplayRetraces(),wall,unlock.flips,unlock.flips/wall,
             (unsigned long long)frame.tasks,frame.tasks/wall,unlock.interpolated,audio_underruns());
 }
 void Boot_RunEnded(void)
@@ -1470,12 +1470,12 @@ int n64c_boot_frame_live(void)
 
         int clock_reanchored=0;
         if (speed!=1 && Dbg_TasLiveTaken()) {
-            fprintf(stderr,"boot-frame: live input: real time from retrace %u\n",n64c_vi_retrace_count());
+            fprintf(stderr,"boot-frame: live input: real time from retrace %u\n",Boot_DisplayRetraces());
             speed=live_speed=1;
             clock_reanchored=1;
         }
         if (speed!=run_speed && Dbg_TasLiveReleased()) {
-            fprintf(stderr,"boot-frame: live input released: speed %u from retrace %u\n",run_speed,n64c_vi_retrace_count());
+            fprintf(stderr,"boot-frame: live input released: speed %u from retrace %u\n",run_speed,Boot_DisplayRetraces());
             speed=live_speed=run_speed;
             clock_reanchored=1;
         }
@@ -1556,7 +1556,7 @@ int n64c_boot_frame_live(void)
                 n64c_boot_stopped();
             }
             if (!alive) {
-                fprintf(stderr,"boot-frame: the game is not running at retrace %u\n",n64c_vi_retrace_count());
+                fprintf(stderr,"boot-frame: the game is not running at retrace %u\n",Boot_DisplayRetraces());
                 return 0;
             }
             NATIVE_ZONE(zv,"view-write");
@@ -1564,7 +1564,7 @@ int n64c_boot_frame_live(void)
             NATIVE_ZONE_END(zv);
             if (sim_n%600==0) {
                 fps_report("running",speed);
-                fprintf(stderr,"boot-step: retrace=%u tasks=%u audio=%u commands=%llu\n",n64c_vi_retrace_count(),
+                fprintf(stderr,"boot-step: retrace=%u tasks=%u audio=%u commands=%llu\n",Boot_DisplayRetraces(),
                         frame.tasks,audio_count(),(unsigned long long)frame.commands);
             }
             ran_sim_tick=1;
@@ -1616,12 +1616,12 @@ int n64c_boot_frame_live(void)
      * sees differs from run to run. What the game reached by the window close does not: the retrace and the tasks drawn. */
     {
         char end[64];
-        snprintf(end,sizeof end,"end retrace %u tasks %u",n64c_vi_retrace_count(),frame.tasks);
+        snprintf(end,sizeof end,"end retrace %u tasks %u",Boot_DisplayRetraces(),frame.tasks);
         n64c_trace_hash_line(&live_oracle,end);
     }
     fprintf(stderr,"boot-frame: frame hash live retrace=%u hash=%016llx lines=%llu\n",
-            n64c_vi_retrace_count(),(unsigned long long)live_oracle.value,(unsigned long long)live_oracle.lines);
-    fprintf(stderr,"boot-frame: window closed at retrace %u\n",n64c_vi_retrace_count());
+            Boot_DisplayRetraces(),(unsigned long long)live_oracle.value,(unsigned long long)live_oracle.lines);
+    fprintf(stderr,"boot-frame: window closed at retrace %u\n",Boot_DisplayRetraces());
     return 1;
 }
 void n64c_boot_frame_close(void)

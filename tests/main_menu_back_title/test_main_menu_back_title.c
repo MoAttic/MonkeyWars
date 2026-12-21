@@ -164,9 +164,6 @@ s32 g_frontendCurrentVideoModeIndex;
 char g_videoModeDefaultLabel[4], g_videoModeLabels;
 f32 g_Setn64Initializemode17creditsWords1;
 void *g_Setn64ConfigurevideoandentermodeusPointerWords1[3 * 32];
-void n64c_vi_set_mode(void *mode) { (void)mode; }
-void n64c_vi_set_y_scale(f32 scale) { (void)scale; }
-void n64c_vi_set_special_features(s32 features) { (void)features; }
 void Cinema_EndSequence(void) {}
 void Control_SetControllerMode(s32 mode) { (void)mode; }
 

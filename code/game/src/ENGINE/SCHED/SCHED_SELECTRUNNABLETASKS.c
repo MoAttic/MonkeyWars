@@ -32,7 +32,7 @@ extern float g_displayedFramebufferAndRefreshRate[2];
 
 extern void osSetEventMesg(s32 slot, char *row, s32 text);
 
-extern void n64c_vi_set_event(char *row, s32 text, s32 style);
+extern void Boot_DisplaySetEvent(char *row, s32 text, s32 style);
 
 extern void Sys_TaskCreate(void *thread, int id, int priority, void *queue,
                                void (*step)(void *message, unsigned guest_word, void *arg), void *arg);
@@ -102,7 +102,7 @@ s32 Sched_SelectRunnableTasks(OSSched *scheduler, OSScTask_s **rspTaskOut, OSScT
             runnableGraphicsTask = 0;
         } else if ((s32)gfxListHead->framebuffer == g_displayedFramebufferAndRefreshRate) {
             runnableGraphicsTask = 0;
-        } else if (gfxListHead->framebuffer == n64c_vi_current_framebuffer()) {
+        } else if (gfxListHead->framebuffer == Boot_DisplayCurrent()) {
             runnableGraphicsTask = 0;
         } else if ((s32)gfxListHead->framebuffer == g_schedulerPendingFramebuffer) {
             runnableGraphicsTask = 0;
@@ -238,7 +238,7 @@ void Sched_InitializeSchedulerThread(Panel *panel, s32 threadStack, s32 priority
     osSetEventMesg(4, panel->row0, 667);
     osSetEventMesg(9, panel->row0, 668);
     osSetEventMesg(14, panel->row0, 669);
-    n64c_vi_set_event(panel->row0, 666, style);
+    Boot_DisplaySetEvent(panel->row0, 666, style);
     (void)threadStack; /* the scheduler is a native task: no thread and no stack */
     Sys_TaskCreate(panel->elements, 7, priority, panel->row0, Sched_TaskStep, panel);
     osStartThread(panel->elements);

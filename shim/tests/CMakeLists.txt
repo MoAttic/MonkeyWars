@@ -5,7 +5,7 @@
 if(NOT RAGE_IMAGE_BASE_LINK_FLAG)
     set(RAGE_IMAGE_BASE_LINK_FLAG -Wl,-Ttext-segment=0x08048000)
 endif()
-foreach(t scsched gu pi_cont cpak cpak_share pakfmt vi_dp rnc memory memory_win kseg_win memory64 guest_layout pi_relocate pi_resources pi_packed pi_cinema_track pi_anim_event pi_event_slots system fpu fpu_native fpcr host_fpu alctl reach fov_projection physics_sacred int_pair)
+foreach(t scsched gu pi_cont cpak cpak_share pakfmt rnc memory memory_win kseg_win memory64 guest_layout pi_relocate pi_resources pi_packed pi_cinema_track pi_anim_event pi_event_slots system fpu fpu_native fpcr host_fpu alctl reach fov_projection physics_sacred int_pair)
     add_executable(n64c_test_${t} test_${t}.c)
     target_link_libraries(n64c_test_${t} PRIVATE n64compat)
     target_compile_options(n64c_test_${t} PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter)

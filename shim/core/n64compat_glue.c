@@ -104,7 +104,7 @@ void n64c_init(const IN_Config *cfg)
     Sys_OsSetDrain(drain_tasks);
     Boot_SystemReset();
     n64c_memory_close();
-    n64c_vi_reset();
+    Boot_DisplayReset();
     Pack_Close();
     IN_ContReset(cfg);
     memset(handlers, 0, sizeof handlers);
@@ -131,7 +131,7 @@ int n64c_frame_held(void)
 {
     if (present_fn) {
         N64C_HOST_FPU_SCOPE();
-        present_fn(n64c_vi_current_fb(), present_user);
+        present_fn(Boot_DisplayShown(), present_user);
     }
     return n64c_sched_alive();
 }
@@ -141,14 +141,14 @@ int n64c_frame(void)
     n64c_sched_run_idle();
     NATIVE_ZONE_END(zr1);
     NATIVE_ZONE(zvi,"vi-retrace");
-    n64c_clock_advance_to(n64c_vi_next_retrace_time()); /* the retrace is a device event on the clock */
+    n64c_clock_advance_to(Boot_DisplayNextRetrace()); /* the retrace is a device event on the clock */
     NATIVE_ZONE_END(zvi);
     NATIVE_ZONE(zr2,"game-run");
     n64c_sched_run_idle();
     NATIVE_ZONE_END(zr2);
     if (present_fn) {
         N64C_HOST_FPU_SCOPE();
-        present_fn(n64c_vi_current_fb(), present_user);
+        present_fn(Boot_DisplayShown(), present_user);
     }
     return n64c_sched_alive();
 }

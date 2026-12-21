@@ -133,14 +133,14 @@ int main(void)
     CHECK(spq.validCount == 2 && dpq.validCount == 1);
     /* VI swap latches at the next retrace */
     char fb1[1], fb2[1];
-    n64c_vi_swap_buffer(fb1);
-    CHECK(n64c_vi_current_framebuffer() == NULL);
+    Boot_DisplaySwap(fb1);
+    CHECK(Boot_DisplayCurrent() == NULL);
     n64c_frame();
-    CHECK(n64c_vi_current_framebuffer() == fb1);
-    n64c_vi_swap_buffer(fb2);
-    CHECK(n64c_vi_current_framebuffer() == fb1 && n64c_vi_next_framebuffer() == fb2);
+    CHECK(Boot_DisplayCurrent() == fb1);
+    Boot_DisplaySwap(fb2);
+    CHECK(Boot_DisplayCurrent() == fb1 && Boot_DisplayNext() == fb2);
     n64c_frame();
-    CHECK(n64c_vi_current_framebuffer() == fb2);
+    CHECK(Boot_DisplayCurrent() == fb2);
     n64c_shutdown();
     remove(rom); remove(ee); remove(pak);
     printf(fails ? "FAILED %d\n" : "all passed\n", fails);

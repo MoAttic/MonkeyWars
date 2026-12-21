@@ -4593,9 +4593,9 @@ static void trials_tests(void)
 
     stack_is(3, 3, OPT_PAGE_TRIALS, OPT_PAGE_TRIAL_INPUT, 0);
     open_page(OPT_PAGE_TRIAL_INPUT);
-    check(panel_fits(page_of(owner)) && wrap_count == 1 && caption_is(80, "GO BACK", 195, ALIGN_CENTRE) &&
-              !strcmp((const char *)((OptText *)(void *)on_page(TRIAL_CONNECT_PAD_ID))->text, "CONNECT A SECOND GAMEPAD") &&
-              !strcmp((const char *)((OptText *)(void *)on_page(TRIAL_BIND_INPUT_ID))->text, "OR BIND PLAYER 2 INPUT"),
+    check(host_live_of(OPT_PAGE_TRIAL_INPUT) != NULL && caption_is(80, "GO BACK", 195, ALIGN_CENTRE) &&
+              !strcmp(host_text(host_live_of(OPT_PAGE_TRIAL_INPUT), "note.0"), "CONNECT A SECOND GAMEPAD") &&
+              !strcmp(host_text(host_live_of(OPT_PAGE_TRIAL_INPUT), "note.1"), "OR BIND PLAYER 2 INPUT"),
           "The input guidance gives concrete choices with one Go Back button");
     binding_input(80, EVENT_ACCEPT);
     fade.mode = FADE_CLOSED;

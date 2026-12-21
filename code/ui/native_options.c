@@ -151,7 +151,6 @@ enum { BIND_CATEGORY, BIND_FIRST,
 enum { BIND_STATUS_ID = 3200, CONFIRM_YES = 986, CONFIRM_NO = 987, CONFIRM_ARCHIVE = 33 };
 /* What a confirmation page answered: YES, NO, or B (the question is put away and nothing is chosen). */
 enum { CONFIRM_ANSWER_BACK = -1, CONFIRM_ANSWER_NO = 0, CONFIRM_ANSWER_YES = 1 };
-enum { TRIAL_CONNECT_PAD_ID = 3206, TRIAL_BIND_INPUT_ID = 3207 };
 enum { BIND_SECOND_ID = 3140, BIND_PRIMARY_HEADING = 3210, BIND_SECONDARY_HEADING = 3211, BIND_CLEAR_MARK_ID = 3212 };
 static const OptRow k_bindings_rows[] = {
     {.kind = ROW_BINDING_VALUE, .caption = ""},
@@ -243,10 +242,6 @@ static const OptRow k_root_rows[] = {
     {.kind = ROW_BACK},
 };
 
-static const struct { int id; const char *caption; } k_trial_input_notes[] = {
-    {TRIAL_CONNECT_PAD_ID, "CONNECT A SECOND GAMEPAD"},
-    {TRIAL_BIND_INPUT_ID, "OR BIND PLAYER 2 INPUT"},
-};
 enum { OPT_MAX_SECTIONS = 4 };
 typedef struct OptSections OptSections;
 typedef struct OptLive OptLive;
@@ -301,6 +296,7 @@ enum { PANEL_FROM_ROWS, PANEL_FROM_PAGE, PANEL_MAIN_MENU, PANEL_MAIN_MENU_UNLESS
 typedef struct OptPageHooks {
     void (*prepare)(void);                                      /* runs before the page's nodes are built: fills the lists a row shows */
     const SectionSpec *sections;                                /* the page is tabs: see SectionSpec */
+    const char *const *notes;                                   /* a host page: lines of plain text before Go Back, ended by NULL */
     const OptRow *(*rows_now)(void);                            /* the page has several row lists under one id: the one in use now */
     int overlay_child;                                          /* a screen that hosts overlays opens this page as one */
     int panel;                                                  /* PANEL_FROM_ROWS: the widest row, PANEL_FROM_PAGE: measure alone */
@@ -395,9 +391,6 @@ static int configure_row_shown(const OptSections *sections, int slot, int curren
 static int configure_max_rows(const OptSections *sections);
 static void configure_player_changed(OptLive *live, int player);
 static void configure_selector_placed(const OptPage *page, OptNode *panel, OptNode *selector, u8 **room);
-static size_t trial_input_room(const OptPage *page, const OptTemplates *templates);
-static void trial_input_nodes(const OptPage *page, OptLive *live, OptRoot *root, OptNode *panel, OptNode **layout,
-                              size_t *slots, u8 **room);
 
 static int video_row_shown(const OptSections *sections, int slot, int current)
 {
@@ -444,7 +437,8 @@ static const SectionSpec k_bindings_sections = {.count = 4, .names = {"PLAYER 1"
 
 static const OptPageHooks k_main_menu_hooks = {.panel = PANEL_MAIN_MENU, .host = 1};
 static const OptPageHooks k_quickmatch_hooks = {.panel = PANEL_MAIN_MENU, .rows_now = quickmatch_rows_now, .host = 1};
-static const OptPageHooks k_trial_input_hooks = {.page_room = trial_input_room, .add_nodes = trial_input_nodes};
+static const char *const k_trial_input_lines[] = {"CONNECT A SECOND GAMEPAD", "OR BIND PLAYER 2 INPUT", NULL};
+static const OptPageHooks k_trial_input_hooks = {.notes = k_trial_input_lines, .host = 1};
 static const OptPageHooks k_root_hooks = {.overlay_child = 1, .panel = PANEL_MAIN_MENU_UNLESS_OVERLAY, .host = 1};
 static void video_prepare(void);
 static void video_frame(OptLive *live);
@@ -539,10 +533,11 @@ struct OptLive {
         MwuiNode root;
         char key[OPT_ROWS][12];
         char vkey[OPT_ROWS][12];
+        char nkey[4][8];
         const OptPage *page;
         /* What the engine draws: the rows of the tab shown, in two buffers so a turn of the tabs never writes the tree a
          * frame in flight is reading. */
-        MwuiNode vrows[2][OPT_ROWS + 1];
+        MwuiNode vrows[2][OPT_ROWS + 5];
         MwuiNode vroot[2];
         int vactive;
         bool vbuilt;
@@ -2756,22 +2751,6 @@ static int game_row_shown(const OptSections *sections, int slot, int current)
     return sections->slots[slot].section == current;
 }
 
-static size_t trial_input_room(const OptPage *page, const OptTemplates *templates)
-{
-    return sizeof k_trial_input_notes / sizeof *k_trial_input_notes * node_size(page, templates->text);
-}
-
-static void trial_input_nodes(const OptPage *page, OptLive *live, OptRoot *root, OptNode *panel, OptNode **layout,
-                              size_t *slots, u8 **room)
-{
-    for (size_t note = 0; note < sizeof k_trial_input_notes / sizeof *k_trial_input_notes; ++note) {
-        OptNode *hint = copy_tree(page, need(page, root, live->look->list_value, KIND_TEXT), NULL, room);
-        hint->id = (s16)k_trial_input_notes[note].id;
-        set_button_caption((OptText *)(void *)hint, k_trial_input_notes[note].caption, panel->w);
-        put_last(panel, hint);
-        layout[(*slots)++] = hint;
-    }
-}
 
 static void bindings_ask_slot(int kind, int slot, int has_replace, int replace_slot, NativeBind bind)
 {

@@ -58,6 +58,10 @@ static const char *host_text(void *user, const char *key)
     const OptPage *page = live ? live->hs.page : NULL;
     if (!page) return NULL;
     if (strcmp(key, "row.back") == 0) return live->back_dirty > 0 ? options_back_dirty_caption : options_back_caption;
+    if (strncmp(key, "note.", 5) == 0) {
+        const int line = atoi(key + 5);
+        return page->hooks && page->hooks->notes && line >= 0 && line < 4 ? page->hooks->notes[line] : NULL;
+    }
     if (strcmp(key, "tab") == 0) {
         const SectionSpec *spec = live->sections.spec;
         const int tab = live->sections.current;
@@ -181,8 +185,15 @@ static void host_view_build(const OptPage *page, OptLive *live)
     int n = 0;
     if (live->sections.spec)
         out[n++] = (MwuiNode){.kind = MWUI_TABS, .id = SECTION_ROW, .text_key = "tab"};
-    for (int i = 0; i < page->row_count; i++)
+    for (int i = 0; i < page->row_count; i++) {
+        if (page->rows[i].kind == ROW_BACK && page->hooks && page->hooks->notes) { /* plain lines before Go Back */
+            for (int line = 0; page->hooks->notes[line] && line < 4; line++) {
+                snprintf(live->hs.nkey[line], sizeof live->hs.nkey[line], "note.%d", line);
+                out[n++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = live->hs.nkey[line]};
+            }
+        }
         if (host_row_shown(page, live, i)) out[n++] = live->hs.rows[i];
+    }
     live->hs.vroot[at] = live->hs.root;
     live->hs.vroot[at].children = out;
     live->hs.vroot[at].child_count = n;

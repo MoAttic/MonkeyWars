@@ -4,8 +4,8 @@
  * into the hole, and animations of one actor family have the same size), and a refusal of bytes that were not yet, or no
  * longer, a valid pack stood for every later call, so the actor posed as the identity for as long as the node lived. Both
  * must follow the bytes of the block. Runs on the 64 bit arena only. */
-#include "../core/n64c_memory.h"
-#include "../../code/assets/anim_clip_guest.h"
+#include "core/n64c_memory.h"
+#include "assets/anim_clip_guest.h"
 
 #include <stdio.h>
 #include <stdlib.h>

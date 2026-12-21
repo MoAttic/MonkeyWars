@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* code/assets/pack_loader: good packs decode to the right spans, and corrupt, truncated and impossible input is refused with
  * nothing left allocated (run under ASan and UBSan, where a leak or an overread fails the test). */
-#include "../../code/assets/pack_loader.h"
-#include "../core/n64c_internal.h"
-#include "../core/n64c_memory.h"
-#include "../core/pack_rnc.h"
+#include "assets/pack_loader.h"
+#include "core/n64c_internal.h"
+#include "core/n64c_memory.h"
+#include "core/pack_rnc.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -374,7 +374,7 @@ static void test_table_entries(void)
 }
 
 #if __SIZEOF_POINTER__ > 4 && !defined(_WIN32)
-#include "../../code/debug/dbg_diag.h"
+#include "debug/dbg_diag.h"
 static int stops;
 int Dbg_DiagStop(const char *subject, int can_continue)
 {

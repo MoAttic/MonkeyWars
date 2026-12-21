@@ -3,7 +3,7 @@
  * layout Polytrak2_RebuildExpandedAnimationResource and Polytrak2_ExpandAnimationTracks write. */
 #ifndef N64C_TESTS_ANIM_CLIP_PACK_H
 #define N64C_TESTS_ANIM_CLIP_PACK_H
-#include "../../code/assets/anim_clip.h"
+#include "assets/anim_clip.h"
 
 #include <stdio.h>
 #include <stdlib.h>

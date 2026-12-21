@@ -2,14 +2,14 @@
 /* code/assets/scene_assets: a cache node's data word holds a handle of a native scene section. Releasing a node releases the
  * binding once, a second release or a stale word releases nothing, a corrupt pack binds nothing and leaks nothing. Run under
  * ASan and UBSan, where a leak or an overread fails the test. */
-#include "../../code/assets/asset_handle.h"
-#include "../../code/assets/pack_loader.h"
-#include "../../code/assets/scene_assets.h"
-#include "../core/n64c_memory.h"
-#include "../n64c_os.h"
-#include "../core/n64c_internal.h"
-#include "../core/pack_cart.h"
-#include "../core/pack_rnc.h"
+#include "assets/asset_handle.h"
+#include "assets/pack_loader.h"
+#include "assets/scene_assets.h"
+#include "core/n64c_memory.h"
+#include "n64c_os.h"
+#include "core/n64c_internal.h"
+#include "core/pack_cart.h"
+#include "core/pack_rnc.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

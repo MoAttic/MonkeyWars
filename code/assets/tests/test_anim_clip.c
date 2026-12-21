@@ -3,7 +3,7 @@
  * Polytrak2_RebuildExpandedAnimationResource writes), decodes it in both byte orders, proves the frame selection equals
  * Gastate_PrepareAnimationFrames' arithmetic, and feeds it truncated, corrupt and impossible packs. A decode that fails
  * must leave no block behind, which pack_anim_live_blocks proves and ASan proves for the reads. */
-#include "../../code/assets/anim_clip.h"
+#include "assets/anim_clip.h"
 
 #include "anim_clip_pack.h"
 

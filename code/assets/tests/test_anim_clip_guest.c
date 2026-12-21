@@ -2,8 +2,8 @@
 /* Slice 2C, the guest side of the native animation clip: a pack placed in the checked RDRAM arena decodes once per cache
  * node, a node given another block decodes again, a dropped clip answers no old token, and a pack that leaves RDRAM or
  * is cut short fails closed. Runs on the 64 bit arena only. */
-#include "../core/n64c_memory.h"
-#include "../../code/assets/anim_clip_guest.h"
+#include "core/n64c_memory.h"
+#include "assets/anim_clip_guest.h"
 
 #include <stdio.h>
 #include <stdlib.h>

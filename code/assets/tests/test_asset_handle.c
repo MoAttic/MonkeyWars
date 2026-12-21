@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* code/assets/asset_handle: a handle names one section of a native asset, and a stale, forged, wrong kind or out of range
  * word fails closed. Run under ASan and UBSan, where a leak or an overread fails the test. */
-#include "../../code/assets/asset_handle.h"
-#include "../core/n64c_memory.h"
+#include "assets/asset_handle.h"
+#include "core/n64c_memory.h"
 #include <stdio.h>
 #include <stdlib.h>
 

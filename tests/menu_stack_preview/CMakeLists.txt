@@ -1,18 +1,20 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# A screen under an overlay draws no 3D preview over it: the real range dispatch and the real Trials catalogue preview
-# draw run, and only what surrounds them is faked.
-if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
+# The title screens are plain trees: each one registers, solves in every window shape, holds no 3D viewport node that could
+# draw a preview over a screen opened above it, and finds the words of every text row. The real trees, the real layout and
+# the real screen check run, and only the registry is faked.
+if(NOT TARGET motech_core)
     return()
 endif()
-set(game_units
-    "${PROJECT_SOURCE_DIR}/code/game/src/UI/SMOS/SM_SMNGR/SM_SMNGR.c"
-    "${PROJECT_SOURCE_DIR}/code/game/src/FRONTEND/RESULTS/RESULTS_RENDERRESULTSOPTIONSPREVIEW.c")
-set_source_files_properties(${game_units} PROPERTIES COMPILE_OPTIONS "-w")
-add_executable(test_menu_stack_preview test_menu_stack_preview.c ${game_units})
+add_executable(test_menu_stack_preview
+    test_menu_stack_preview.c
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/title_screens.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/title_whoosh.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/ui_screen_check.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/mwui_menu.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/mwui_theme.c")
+target_compile_features(test_menu_stack_preview PRIVATE c_std_23)
 target_include_directories(test_menu_stack_preview PRIVATE "${PROJECT_SOURCE_DIR}/code")
-target_compile_definitions(test_menu_stack_preview PRIVATE NON_MATCHING VERSION_US _LANGUAGE_C F3DEX_GBI_2)
-target_compile_options(test_menu_stack_preview PRIVATE -Wall -Wextra -Werror -UNDEBUG -ffunction-sections -fdata-sections
-    -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
-target_link_options(test_menu_stack_preview PRIVATE "LINKER:--gc-sections")
+target_link_libraries(test_menu_stack_preview PRIVATE motech_core m)
+target_compile_options(test_menu_stack_preview PRIVATE -Wall -Wextra -Werror -UNDEBUG)
 add_test(NAME menu_stack_preview COMMAND test_menu_stack_preview)
-set_tests_properties(menu_stack_preview PROPERTIES LABELS unit)
+set_tests_properties(menu_stack_preview PROPERTIES LABELS unit TIMEOUT 10)

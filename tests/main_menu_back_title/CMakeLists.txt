@@ -1,54 +1,18 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Main Menu (Screen 3) Quit Game and Back-to-Title transitions: both run the canonical 13-frame menu image whoosh
-# (image 103, sound 3715) without closing the panel first. Quit Game requests host shutdown once the whoosh ends;
-# Back enters mode 20 targeting Title (mode 8) with standard phase 1 fade-in (zero fade-to-black). The whoosh steps one
-# image frame a game tick at every picture rate, and the mode entry's voice stop keeps the whoosh sounding.
-cmake_minimum_required(VERSION 3.28)
-if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
-    project(RageMainMenuBackTitleTests LANGUAGES C)
-    enable_testing()
+# Main menu Back and Quit: both run the 13 frame whoosh sweep as a UI_Scene tree. Back enters the title fade when the sweep
+# ends and Quit asks the frame loop to stop once the whoosh cue has ended. The real whoosh state machine and the real
+# G_MenuTitleAction run, and only the screen registry, the audio events and the frame loop are faked.
+if(NOT TARGET motech_core)
+    return()
 endif()
-
-get_filename_component(root "../.." ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
-set(game_sources
-    "${root}/code/game/src/FRONTEND/MENU_CHOICE/FRONTEND_DISPATCHPLAYMODEEVENT.c"
-    "${root}/code/game/src/FRONTEND/MENU_CHOICE/MENU_CHOICE.c"
-    "${root}/code/game/src/FRONTEND/MENUIMAGE/MENUIMAGE.c"
-    "${root}/code/game/src/ENGINE/GAMEFLOW/UPDATEGAMEMODE.c"
-    "${root}/code/game/src/ENGINE/GAMEFLOW/UPDATEFADETRANSITION.c"
-    "${root}/code/game/src/ENGINE/GAMEFLOW/CONFIGUREVIDEOANDENTERMODEUS.c"
-    "${root}/code/game/src/ENGINE/AUDIO/VOICE/VOICE.c")
-set_source_files_properties(${game_sources} PROPERTIES
-    INCLUDE_DIRECTORIES "${root}/code/game/include"
-    COMPILE_OPTIONS "-w")
-set(target test_main_menu_back_title)
-add_executable(${target} test_main_menu_back_title.c whoosh_pacing.c ${game_sources} "${root}/code/renderer/r_interp.c")
-target_include_directories(${target} PRIVATE "${root}/code")
-target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US _LANGUAGE_C F3DEX_GBI_2)
-target_compile_options(${target} PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections
-    -Werror -UNDEBUG -idirafter "${root}/code/game/include")
-if(RAGE_SANITIZERS)
-    target_compile_options(${target} PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
-    target_link_options(${target} PRIVATE -fsanitize=address,undefined)
-endif()
-target_link_options(${target} PRIVATE -Wl,--gc-sections)
-target_link_libraries(${target} PRIVATE m)
-add_test(NAME main_menu_back_title COMMAND ${target})
-set_tests_properties(main_menu_back_title PROPERTIES LABELS unit)
-
-set(hold_game_source "${root}/code/game/src/FRONTEND/MENU_IMAGE/MENU_IMAGE.c")
-set_source_files_properties(${hold_game_source} PROPERTIES
-    INCLUDE_DIRECTORIES "${root}/code/game/include"
-    COMPILE_OPTIONS "-w")
-add_executable(test_menu_image_hold test_menu_image_hold.c ${hold_game_source})
-target_include_directories(test_menu_image_hold PRIVATE "${root}/code")
-target_compile_definitions(test_menu_image_hold PRIVATE NON_MATCHING VERSION_US _LANGUAGE_C F3DEX_GBI_2)
-target_compile_options(test_menu_image_hold PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections
-    -Werror -UNDEBUG -idirafter "${root}/code/game/include")
-if(RAGE_SANITIZERS)
-    target_compile_options(test_menu_image_hold PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
-    target_link_options(test_menu_image_hold PRIVATE -fsanitize=address,undefined)
-endif()
-target_link_options(test_menu_image_hold PRIVATE -Wl,--gc-sections)
-add_test(NAME menu_image_hold COMMAND test_menu_image_hold)
-set_tests_properties(menu_image_hold PROPERTIES LABELS unit)
+add_executable(test_main_menu_back_title
+    test_main_menu_back_title.c
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/title_whoosh.c"
+    "${PROJECT_SOURCE_DIR}/code/game/src/MENU/TITLE/MENU_TITLEACTION.c")
+target_compile_features(test_main_menu_back_title PRIVATE c_std_23)
+target_include_directories(test_main_menu_back_title PRIVATE "${PROJECT_SOURCE_DIR}/code"
+                           "${PROJECT_SOURCE_DIR}/code/game/include")
+target_link_libraries(test_main_menu_back_title PRIVATE motech_core)
+target_compile_options(test_main_menu_back_title PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+add_test(NAME main_menu_back_title COMMAND test_main_menu_back_title)
+set_tests_properties(main_menu_back_title PROPERTIES LABELS unit TIMEOUT 10)

@@ -1,155 +1,126 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The 3D preview a screen draws after the stack's widgets (Results_RenderResultsOptionsPreview) must not draw over a
- * screen opened above it. OPTIONS on the Trials catalogue opens the port's Options page over the catalogue: the
- * catalogue stays in the stack and keeps getting the draw event, and its model portrait drew on top of the page.
- *
- * The real range dispatch (DispatchScreenRangeEvent) and the real preview draw run. Only the screen archive, the
- * model draw and the display list the preview scissors are faked. The stack is walked as the menu draw walks it:
- * catalogue under the Options page, then the catalogue alone. */
+/* The title screens are trees that stack without a preview drawn over a screen above them. The real trees, the real layout
+   and the real screen check run. Only the screen registry is faked: it keeps each descriptor it is given.
+   1. UI_ScreensTitle registers the seven owners 0, 2, 3, 9, 24, 27 and 33 once each.
+   2. Every descriptor passes UI_ScreenCheck and sits on a known layer.
+   3. Every tree solves in a wide, a square and a narrow window and its first focusable row is the focus it names.
+   4. No tree holds a viewport node: a screen under an overlay draws no 3D preview of its own.
+   5. Every row with words finds them and every image row names a picture.
+   6. The main menu shows the whoosh frame while the sweep runs and takes no focus. */
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
 
-#include "COMMON/INTEGERSTATE530.H"
-#include "COMMON/SHARED_GAMESLOT.H"
+#include "ui/screens/title_state.h"
+#include "ui/ui_screen.h"
 
-enum { CATALOGUE = 10, OPTIONS = 20001, DRAW_EVENT = 3594, DRAW_AFTER = 1 };
+enum { DEF_MAX = 16, BOX_MAX = 64 };
 
-extern s32 DispatchScreenRangeEvent(s32 recurse, s32 event, s32 value, void *argument, s32 context);
-extern s32 Results_RenderResultsOptionsPreview(void *unused0, void *unused1, s32 event);
+static UI_ScreenDef defs[DEF_MAX];
+static int def_count;
 
-static int failures;
-static void check(int ok, const char *what)
-{
-    printf("%s: %s\n", ok ? "ok" : "FAIL", what);
-    if (!ok) ++failures;
+int UI_ScreenRegister(const UI_ScreenDef *def) {
+    assert(def_count < DEF_MAX);
+    for (int i = 0; i < def_count; ++i) {
+        if (defs[i].owner == def->owner) {
+            return MOTECH_ERR_EXISTS;
+        }
+    }
+    defs[def_count++] = *def;
+    return MOTECH_OK;
 }
 
-/* Guest words: the host blocks the objects hold through them, and the display list the preview scissors. */
-enum { WORD_BASE = 0x80010000u, LIST_WORD = 0x80100000u };
-static const void *guest_table[32];
-static unsigned guest_table_count;
-static unsigned long long display_list[64]; /* eight bytes a command, as the preview's scissors write them */
-static void (*callbacks[4])(void);
-static unsigned callback_count;
-void *guest_pointer(u32 word)
-{
-    if (word >= LIST_WORD && word < LIST_WORD + sizeof display_list) return (char *)display_list + (word - LIST_WORD);
-    if (word < WORD_BASE || (word & 3u)) return NULL;
-    unsigned idx = (word - WORD_BASE) >> 2u;
-    return idx < guest_table_count ? (void *)guest_table[idx] : NULL;
-}
-u32 n64c_guest_word(const void *host)
-{
-    if (!host) return 0u;
-    if ((const char *)host >= (const char *)display_list && (const char *)host <= (const char *)display_list + sizeof display_list)
-        return LIST_WORD + (u32)((const char *)host - (const char *)display_list);
-    for (unsigned i = 0; i < guest_table_count; ++i)
-        if (guest_table[i] == host) return WORD_BASE + (i << 2u);
-    assert(guest_table_count < sizeof guest_table / sizeof guest_table[0]);
-    guest_table[guest_table_count] = host;
-    return WORD_BASE + (guest_table_count++ << 2u);
-}
-void (*n64c_callback_resolve(unsigned int token))(void)
-{
-    return token >= 1 && token <= callback_count ? callbacks[token - 1] : NULL;
-}
-unsigned int n64c_callback_register(void (*function)(void))
-{
-    assert(callback_count < sizeof callbacks / sizeof callbacks[0]);
-    callbacks[callback_count] = function;
-    return ++callback_count;
+static const UI_ScreenDef *find(int owner) {
+    for (int i = 0; i < def_count; ++i) {
+        if (defs[i].owner == owner) {
+            return &defs[i];
+        }
+    }
+    return NULL;
 }
 
-/* The game data the preview reads. */
-Shared_Game g_gameSettings;
-u32 g_screenManagerWord; /* the header names its symbol g_screenManager */
-int g_dispatchingScreenOwner = -1;
-s32 g_menuModelFillEnabled;
-float g_menuModelFillColor[4];
-unsigned int g_menuPlayerScissorRects[16];
-N64cGuestPtr g_displayListCursor;
-static unsigned scissors, surfaces;
-void R_CaptureSurface(unsigned width, unsigned height) {
-    (void)width; (void)height;
-    ++surfaces;
-}
-void R_CaptureScissor(unsigned x, unsigned y, unsigned right, unsigned bottom) {
-    (void)x; (void)y; (void)right; (void)bottom;
-    ++scissors;
-}
-N64cGuestPtr g_trialCatalogueScreen;
-s32 g_hudReferenceViewportWidth = 320;
-s32 g_hudReferenceViewportHeight = 240;
-
-/* The catalogue's screen record: the state byte the draw reads sits where struct ResultsOptionsScreen puts it. */
-static unsigned char catalogue_screen[0xB00];
-enum { STATE_OFFSET = 0x988, DRAWING_STATE = 3 };
-
-static ScreenManager manager;
-static ScreenEntry stack[2];
-static Element elements[2];
-
-static int model_draws;
-void Preview_DrawModelPreview(char *panel) { (void)panel; ++model_draws; }
-s32 GetMenuScreenOwner(void) { return manager.current >= 0 ? stack[manager.current].owner : -1; }
-void Menu_SetOptionsSceneSelection(s32 key) { (void)key; }
-void Widget_SetWidgetFlag08(void *widget, s32 on) { (void)widget; (void)on; }
-void Widget_SetWidgetFlag40(void *widget, s32 on) { (void)widget; (void)on; }
-void MarkMenuEventHandled(void) {}
-/* The range event walks no child trees here (recurse is zero), so this is never reached. */
-void Smos_DispatchDescendantScreenEvent(void *node, s32 a, s32 b, s32 c, s32 d, s32 e)
-{
-    (void)node, (void)a, (void)b, (void)c, (void)d, (void)e;
-}
-void Menu_SetFocusedElement(s32 id) { (void)id; }
-void Menu_ReturnToPreviousScreen(void) {}
-s32 SmXlate_SwitchScreen(s32 index) { (void)index; return 0; }
-__attribute__((no_instrument_function)) void __cyg_profile_func_enter(void *fn, void *site) { (void)fn, (void)site; }
-__attribute__((no_instrument_function)) void __cyg_profile_func_exit(void *fn, void *site) { (void)fn, (void)site; }
-
-/* The catalogue draws as it does in the game: its handler is the preview draw, the Options page has none. The menu
- * draw hands the post draw event to every screen from the lowest drawn one to the top. */
-static void build_stack(int depth)
-{
-    memset(&manager, 0, sizeof manager);
-    memset(stack, 0, sizeof stack);
-    memset(elements, 0, sizeof elements);
-    memset(catalogue_screen, 0, sizeof catalogue_screen);
-    *(int *)(catalogue_screen + STATE_OFFSET) = DRAWING_STATE;
-    g_trialCatalogueScreen.gword = n64c_guest_word(catalogue_screen);
-    g_gameSettings.controllerMode = 2; /* two views: the banner timers the one player screen runs stay out of the way */
-    g_displayListCursor.gword = n64c_guest_word(display_list);
-    elements[0].handler.gword = n64c_callback_register((void (*)(void))Results_RenderResultsOptionsPreview);
-    stack[0].primary.gword = n64c_guest_word(&elements[0]);
-    stack[0].owner = CATALOGUE;
-    stack[1].primary.gword = n64c_guest_word(&elements[1]);
-    stack[1].owner = OPTIONS;
-    manager.screens.gword = n64c_guest_word(stack);
-    manager.lowIndex = 0;
-    manager.current = depth - 1;
-    g_screenManagerWord = n64c_guest_word(&manager);
-    model_draws = 0;
+/* Walks a tree and checks its rows against the descriptor. */
+static void walk(const UI_ScreenDef *def, const MwuiNode *node) {
+    assert(node->kind != MWUI_VIEWPORT);
+    if (node->kind == MWUI_IMAGE) {
+        assert(node->text_key && node->text_key[0]);
+    } else if (node->text_key) {
+        assert(def->text(def->state, node->text_key) != NULL);
+    }
+    for (int i = 0; i < node->child_count; ++i) {
+        walk(def, &node->children[i]);
+    }
 }
 
-int main(void)
-{
-    build_stack(1);
-    DispatchScreenRangeEvent(0, DRAW_EVENT, DRAW_AFTER, NULL, 0);
-    check(model_draws == 2 && scissors >= 2 && surfaces >= 1, "the catalogue on top draws its portrait panels");
+/* Solves a tree in a window of the given pixel size. */
+static int solve(const MwuiNode *root, float width, float height, MwuiBox *boxes) {
+    const MwuiRect view = {0.0f, 0.0f, width, height};
+    return mwui_layout(root, mwui_theme_shared(), view, 1.0f, boxes, BOX_MAX);
+}
 
-    build_stack(2);
-    DispatchScreenRangeEvent(0, DRAW_EVENT, DRAW_AFTER, NULL, 0);
-    check(model_draws == 0, "the catalogue under the Options page draws no portrait over it");
+static void test_registration(void) {
+    UI_ScreensTitle();
+    static const int owners[] = {TITLE_OWNER_BOOT,  TITLE_OWNER_BACKDROP, TITLE_OWNER_MAIN, TITLE_OWNER_SCROLL,
+                                 TITLE_OWNER_PRESS, TITLE_OWNER_SIX,      TITLE_OWNER_PAIR};
+    assert(def_count == (int)(sizeof owners / sizeof owners[0]));
+    for (size_t i = 0; i < sizeof owners / sizeof owners[0]; ++i) {
+        assert(find(owners[i]) != NULL);
+    }
+    assert(find(TITLE_OWNER_MAIN)->layer == UI_LAYER_MENU);
+    puts("ok: seven title screens register once each");
+}
 
-    build_stack(2);
-    manager.current = 0;
-    DispatchScreenRangeEvent(0, DRAW_EVENT, DRAW_AFTER, NULL, 0);
-    check(model_draws == 2, "the portrait draws again once the Options page is gone");
+static void test_descriptors(void) {
+    for (int i = 0; i < def_count; ++i) {
+        char why[96];
+        assert(UI_ScreenCheck(&defs[i], why, sizeof why) == MOTECH_OK);
+    }
+    puts("ok: every descriptor passes the screen check");
+}
 
-    /* Outside a range event nothing is being dispatched, so a draw made directly is the top screen's. */
-    build_stack(2);
-    check(Results_RenderResultsOptionsPreview(NULL, NULL, DRAW_AFTER) == 0 && model_draws == 2,
-          "a draw outside a range dispatch is the top screen's own");
-    return failures ? 1 : 0;
+static void test_trees(void) {
+    static const float windows[][2] = {{1280.0f, 720.0f}, {900.0f, 900.0f}, {2560.0f, 720.0f}};
+    for (int i = 0; i < def_count; ++i) {
+        int focus = -1;
+        const MwuiNode *root = defs[i].build(defs[i].state, &focus);
+        assert(root && focus >= 0);
+        walk(&defs[i], root);
+        for (size_t w = 0; w < sizeof windows / sizeof windows[0]; ++w) {
+            MwuiBox boxes[BOX_MAX];
+            const int count = solve(root, windows[w][0], windows[w][1], boxes);
+            assert(count > 0);
+            assert(mwui_focus_first(boxes, count) == (focus == TITLE_ID_NONE ? 0 : focus));
+            for (int b = 0; b < count; ++b) {
+                assert(boxes[b].rect.x0 >= 0.0f && boxes[b].rect.x1 <= windows[w][0]);
+                assert(boxes[b].rect.y0 >= 0.0f && boxes[b].rect.y1 <= windows[w][1]);
+            }
+        }
+    }
+    puts("ok: every tree solves in every window shape");
+}
+
+static void test_whoosh_cover(void) {
+    const UI_ScreenDef *main_def = find(TITLE_OWNER_MAIN);
+    char want[16];
+    int focus = -1;
+    assert(TitleWhoosh_Start(TITLE_EXIT_TITLE) == 1);
+    for (int tick = 0; tick < 5; ++tick) {
+        (void)TitleWhoosh_Step(0);
+    }
+    const MwuiNode *root = main_def->build(main_def->state, &focus);
+    assert(focus == TITLE_ID_NONE && root->child_count == 1 && root->children[0].kind == MWUI_IMAGE);
+    (void)snprintf(want, sizeof want, "whoosh_%02d", TitleWhoosh_Frame());
+    assert(strcmp(root->children[0].text_key, want) == 0);
+    TitleWhoosh_Reset();
+    root = main_def->build(main_def->state, &focus);
+    assert(focus == TITLE_ID_MAIN_ONE_PLAYER && root->child_count > 1);
+    puts("ok: the main menu shows the whoosh frame in the sweep");
+}
+
+int main(void) {
+    test_registration();
+    test_descriptors();
+    test_trees();
+    test_whoosh_cover();
+    return 0;
 }

@@ -13,7 +13,6 @@ extern int Geometry_SetModePreset(int);
 #include "COMMON/WORLD.H"
 #include "FRONTEND/EQUIP_LOADEQUIPMENTSELECTIONS.H"
 #include "FRONTEND/MENU_IMAGE.H"
-#include "PORT/UI_OPTIONS.H"
 #include "FRONTEND/EQUIP_ACTIVATEEQUIPMENTPANEL.H"
 #include "FRONTEND/WIDGET_FINDWIDGETATPOINT.H"
 #include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
@@ -306,100 +305,6 @@ s32 Frontend_DispatchEquipmentEvent(void *eventTarget, s32 eventId, s32 eventCod
     return 0;
 }
 
-#include "COMMON/SESSIONHANDLERROW.H"
-#include "COMMON/TRIPLE.H"
-#include "COMMON/RUNTIME_DECLARATIONS.H"
-#include "GFX/TEXT/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
-#include "COMMON/GAME_SESSION.H"
-#include "COMMON/LONE/FRONTEND_VIEWPORT_WIDTH.H"
-#include "COMMON/WIDGETRECAT1A.H"
-#include "MATH/CORE_ENG.H"
-#include "MENU/GFX/COMBINE_CONFIGUREPRIMITIVERENDERFLAGS.H"
-#include "ui/hud.h"
-extern s32 g_frontendViewportHeight;
-extern void Combine_BindImageTexture(void *texture);
-extern void ENG_GetClipBounds(s32 *left, s32 *top, s32 *right, s32 *bottom);
-extern void Rect_DrawGradientRectangle(f32 x, f32 y, s32 unused, f32 width, f32 height, s32 c0, s32 c1, s32 c2, s32 c3);
-#undef g_fallbackScreenMessageEmitter
-extern unsigned char g_fallbackScreenMessageEmitter[];
-#define g_fallbackScreenMessageEmitter STORAGE_VIEW(g_fallbackScreenMessageEmitter, float [])
-/* A menu's title image: image id, RGB tint words, animation frame and a shown flag. */
-typedef struct MenuImage {
-    s32 image;
-    s32 red;
-    s32 green;
-    s32 blue;
-    s32 reservedWord;
-    s32 frame;
-    s32 shown;
-} MenuImage;
-void Frontend_DrawMenuImage(MenuImage *menu) {
-    s32 frame;
-    float b, a;
-    float *screen;
-    if (menu->shown == 1) {
-        frame = menu->frame;
-        if (menu->image == 103) UI_Options_NoteWhoosh(); /* a declarative scene waits while the sweep is on screen */
-        /* Sprite 103 has 12 frames (0..11). Frame 12 (the final whoosh tick and the Quit/Back hold frame) would wrap
-         * via 12 % 12 in OnScreen_GetImageEntry back to the nearly transparent frame 0, flashing the menu before exit.
-         * Cover the entire viewport in solid opaque color stretched edge-to-edge instead. */
-        if (menu->image == 103 && frame >= 12) {
-            const s32 width = g_frontendViewportWidth > 0 ? g_frontendViewportWidth : 320;
-            const s32 height = g_frontendViewportHeight > 0 ? g_frontendViewportHeight : 240;
-            const u32 solid = 0xFF000000u | (((u32)(u8)menu->red) << 16u) | (((u32)(u8)menu->green) << 8u) |
-                              (u32)(u8)menu->blue;
-            s32 clipLeft = 0, clipTop = 0, clipRight = width - 1, clipBottom = height - 1;
-            const void *wideBegin = ((const void *)(g_displayListCursor));
-            ENG_GetClipBounds(&clipLeft, &clipTop, &clipRight, &clipBottom);
-            ENG_SetClipBounds(0, 0, (u32)(width - 1), (u32)(height - 1));
-            if (g_widgetTextBatchMode != 0x53533 || g_frontendRenderStateInitialized == 0) {
-                g_widgetTextBatchMode = 0x53533;
-                Combine_ConfigurePrimitiveRenderFlags(0x53533);
-                g_frontendRenderStateInitialized = 1;
-            }
-            Combine_BindImageTexture(0);
-            Rect_DrawGradientRectangle(0.0f, 0.0f, 0, (f32)width, (f32)height, (s32)solid, (s32)solid, (s32)solid,
-                                       (s32)solid);
-            ENG_SetClipBounds((u32)clipLeft, (u32)clipTop, (u32)clipRight, (u32)clipBottom);
-            if (((uintptr_t)(g_currentTaskFrame))) {
-                R_MarkFullWideRange(((Frame *)(g_currentTaskFrame)),
-                                         wideBegin, ((const void *)(g_displayListCursor)));
-            }
-            return;
-        }
-        screen = g_fallbackScreenMessageEmitter;
-        OnScreen_SetupTextRendering();
-        Geometry_SetModePreset(21);
-        b = 1.0f;
-        a = b;
-        switch (g_frontendCurrentVideoModeIndex) {
-        case 0:
-            a = b;
-            break;
-        case 1:
-            a = 1.6901408f;
-            b = 1.6216216f;
-            break;
-        case 2:
-            a = 1.6901408f;
-            b = 1.0810812f;
-            break;
-        default:
-            break;
-        }
-        const u32 tint =
-            ((u32)(u8)menu->red << 24u) | ((u32)(u8)menu->green << 16u) | ((u32)(u8)menu->blue << 8u) | 255u;
-        {
-            const void *wideBegin = ((const void *)(g_displayListCursor));
-            OnScreen_DrawSpriteResource(menu->image, frame, (s16)(s32)screen[169], (s16)(s32)screen[170],
-                             a * 9.0f, b * 4.0f, 1, tint);
-            if (((uintptr_t)(g_currentTaskFrame))) {
-                R_MarkFullWideRange(((Frame *)(g_currentTaskFrame)),
-                                         wideBegin, ((const void *)(g_displayListCursor)));
-            }
-        }
-    }
-}
 
 #if defined(VERSION_EU_X)
 unsigned int k_MenuImageEncodedWordsBlock1[3] = {

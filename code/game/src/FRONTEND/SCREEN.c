@@ -261,9 +261,11 @@ void Frontend_SetVideoModeAndViewports(unsigned width, int viewportHeight, int o
     case 1: break;
     case 2: region = 2; break;
     }
-    if (width > 320) flags |= 4;
+    /* A mode is wide when its width passes the 4:3 width of the view height it is laid for. */
+    const int wide = width > (unsigned)g_hudReferenceViewportHeight * 4u / 3u;
+    if (wide) flags |= 4;
     if (g_frontendVideoModeVariantBit) flags |= 2;
-    if (width > 320) flags |= 1;
+    if (wide) flags |= 1;
     g_frontendVideoModeId = VideoModeIds[region][flags];
     Frontend_SetVideoViewport(width, viewportHeight, offsetX, offsetY, borderX, borderY);
     node = &g_gameplayCameraList.defaultView;

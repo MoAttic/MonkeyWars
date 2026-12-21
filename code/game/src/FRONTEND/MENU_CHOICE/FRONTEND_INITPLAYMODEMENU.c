@@ -13,11 +13,12 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/ALAUXBUS_S.H"
-#include "FRONTEND/SCREEN.H"
-#include "PORT/UI_OPTIONS.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/MENU_INITIALIZEOPTIONSSCENE.H"
-extern void SmXlate_SwitchScreen(s32);
+#include "COMMON/GAME_SESSION.H"
+extern void BeginModeTransition(GameSession *, s32);
+extern int UI_ScreenOpen(int owner);
+extern void TitleWhoosh_Reset(void);
 extern void Join_ResetJoinRequestEntries(void);
 extern void Join_RandomizeJoinRequestEntries(s32 count, s32 level);
 extern void Join_SeatJoinRequests(void);
@@ -46,24 +47,6 @@ extern void PAKInterface_SetScreenPhase(s32);
 
 extern void Player_SetAchievementFlag7(char *, s32);
 
-extern void SmpSlider_SetTransitionMode(void *, s32);
-
-/* Applies the play mode picked on the front-end menu: sets the next screen, the controller mode and which players
- * join, then hands the screen record on. */
-/* The options screen record g_playModeMenuState (Frontend_InitPlayModeMenu allocates its 0x1C bytes): the menu music handle, the
- * prompt and title widgets, the controller mode, the screen state and the screen Frontend_ApplyModeChoice goes to. */
-typedef struct OptionsScreen {
-    void *music;
-    void *prompt;
-    void *title;
-    s32 mode;
-    s32 pad10;
-    s32 state;
-    s32 nextScreen;
-} OptionsScreen;
-extern void *g_playModeMenuState;
-
-
 #include "COMMON/PROFILE_FIELDS.H"
 #define g_profileSlotEnabledFlags ((s8 *)(ProfileStorage() + 0xe))
 
@@ -76,57 +59,16 @@ extern void ScenarioSetup_SetCupCategory(int);
 extern void Random_SetSelectedStage(s32, s32);
 extern void Tsmos_SetIdleTimer(f32);
 extern void Tsmos_ActivateControllerState(void);
-extern void *Cache_AllocateMemory(s32 size);
 extern s32 Defs_TestBit(void *bitArray, s32 index);
-extern void Widget_SetWidgetFlag100(void *, s32);
-extern void Widget_SetWidgetFlag08(void *, s32);
-extern void SmpButton_WrapButtonWidget(s32);
 extern void Focus_AdvanceActiveSlot(int *);
 extern s32 Control_IsControllerConnected(s32);
-extern void *SmpFade_CreateFadeWidget(s32, s32);
-extern void SmpSlider_DisableTransition(void *);
-extern MenuWidget *SmpFlicker_CreateFlickerWidget(s32, s32);
-extern u32 Menu_GetBlockedScreenOwner(void);
-#if defined(VERSION_EU_X)
-#define WID_42 68
-#define WID_43 69
-#define WID_44 70
-#define WID_45 71
-#define WID_46 72
-#define WID_47 75
-#define WID_48 77
-#define WID_4A 78
-#define WID_4B 73
-#define WID_4C 74
-#define WID_49 76
-#else
-#define WID_4A 74
-#define WID_4B 75
-#define WID_4C 76
-#define WID_42 66
-#define WID_43 67
-#define WID_44 68
-#define WID_45 69
-#define WID_46 70
-#define WID_47 71
-#define WID_48 72
-#define WID_49 73
-#endif
-/* Builds the options screen: clears the per-player settings, retires bots that are no longer wanted, allocates
- * the screen record in g_playModeMenuState and picks the button layout. The layout is 3 when any human is on a pad
- * that Defs_TestBit reports in group 0 (or the game flag 0x20000000 is set), 2 for group 1, else the
- * default; it positions the first widget and shows or hides the sibling widgets. */
-s32 Frontend_InitPlayModeMenu(void *menu) {
-    CGameStatus *counters = &g_gameSettings.counters;
-    MenuWidget *title;
-    MenuWidget *widget;
-    s32 i;
-    s32 layout;
-    s32 groupA;
-    s32 groupB;
-    s32 groupC;
 
-    Frontend_ResetMainMenuWhoosh();
+/* Clears the match the previous main menu left: the cup category, the stage draw, every seat and every profile that a
+ * seat enabled. The main menu calls it each time it opens, through G_MenuTitleEnter. */
+void G_MenuTitleEnter(void) {
+    CGameStatus *counters = &g_gameSettings.counters;
+    s32 i;
+
     ScenarioSetup_SetCupCategory(-1);
     Random_SetSelectedStage(0, 0);
     counters->humanWon = 0;
@@ -146,78 +88,6 @@ s32 Frontend_InitPlayModeMenu(void *menu) {
         }
         XPlus_FillMemory((char *)&g_localPlayerProfiles[i] + ((ptrdiff_t)offsetof(Profile, levelFlags[1])), 0, 5);
     }
-    ((g_playModeMenuState) = (Cache_AllocateMemory(sizeof(OptionsScreen))));
-    Tsmos_ActivateControllerState();
-    groupA = 0;
-    groupB = 0;
-    groupC = 0;
-    for (i = 0; i < 4; i++) {
-        if (g_localPlayerProfiles[i].player >= 0) {
-            groupA = groupA || Defs_TestBit(&g_profileUnlockGroupFlags[i * sizeof(Profile)], 0);
-            groupB = groupB || Defs_TestBit(&g_profileUnlockGroupFlags[i * sizeof(Profile)], 1);
-            groupC = groupC || Defs_TestBit(&g_profileUnlockGroupFlags[i * sizeof(Profile)], 2);
-        }
-    }
-    if (g_gameSettings.flags & 0x20000000) {
-        groupC = 1;
-        groupB = 1;
-    }
-    if (mwui_enable_all_unlocks()) {
-        groupA = 1;
-        groupB = 1;
-        groupC = 1;
-    }
-    layout = 0;
-    if (groupC == 1) {
-        layout = 3;
-    } else if (groupB == 1) {
-        layout = 2;
-    }
-    title = Node_FindWidgetByResourceId(menu, WID_42);
-    switch (layout) {
-    case 2:
-        SmpButton_WrapButtonWidget(WID_48);
-        widget = Node_FindWidgetByResourceId(menu, WID_4A);
-        Widget_SetWidgetFlag100(widget, 1);
-        Widget_SetWidgetFlag08(widget, 0);
-        title->y = 51;
-        title->height = 120;
-        break;
-    case 3:
-        SmpButton_WrapButtonWidget(WID_4A);
-        SmpButton_WrapButtonWidget(WID_48);
-        title->y = 42;
-        title->height = 136;
-        break;
-    default:
-        widget = Node_FindWidgetByResourceId(menu, WID_48);
-        Widget_SetWidgetFlag100(widget, 1);
-        Widget_SetWidgetFlag08(widget, 0);
-        widget = Node_FindWidgetByResourceId(menu, WID_4A);
-        Widget_SetWidgetFlag100(widget, 1);
-        Widget_SetWidgetFlag08(widget, 0);
-        title->y = 60;
-        title->height = 104;
-        break;
-    }
-    UI_Options_ConfigureMainRows(menu, WID_42, WID_44, WID_46, WID_45, WID_4C, WID_47);
-    ((((OptionsScreen *)(g_playModeMenuState))->music) = (SmpFade_CreateFadeWidget(WID_42, 36)));
-    SmpSlider_DisableTransition(((void *)(((OptionsScreen *)(g_playModeMenuState))->music)));
-    SmpButton_WrapButtonWidget(WID_45);
-    SmpButton_WrapButtonWidget(WID_46);
-    SmpButton_WrapButtonWidget(WID_4C);
-    SmpButton_WrapButtonWidget(WID_47);
-    ((((OptionsScreen *)(g_playModeMenuState))->title) = (Node_FindWidgetByResourceId(menu, WID_43)));
-    ((MenuWidget *)(((OptionsScreen *)(g_playModeMenuState))->title))->alpha = 15;
-    ((((OptionsScreen *)(g_playModeMenuState))->prompt) = (SmpFlicker_CreateFlickerWidget(WID_44, 110)));
-    if (Menu_GetBlockedScreenOwner() == 2) {
-        ((OptionsScreen *)(g_playModeMenuState))->mode = 9;
-    } else {
-        ((OptionsScreen *)(g_playModeMenuState))->mode = 1;
-    }
-    ((OptionsScreen *)(g_playModeMenuState))->state = 3;
-    Frontend_RequestScreenMode(0);
-    return 0;
 }
 
 #include "PORT/QUICKMATCH.H"
@@ -337,7 +207,7 @@ static int quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int l
     for (i = 0; i < 9; i++) {
         g_gameSettings.menuToggles[i] = setup.weapons[i + 1];
     }
-    Frontend_ResetMainMenuWhoosh();
+    TitleWhoosh_Reset();
     ScenarioSetup_SetCupCategory(-1);
     Random_SetSelectedStage(setup.kind,
                             level >= 0 ? level : ScenarioSetup_ResolveArenaFromSelection(setup.kind, setup.arena));
@@ -353,7 +223,7 @@ void Frontend_StartQuickmatchSetup(int humans, CL_QuickMatchSetup *setup_in, int
         return;
     }
     Menu_SetQuickmatchOptionsTransition(1);
-    SmXlate_SwitchScreen(25);
+    UI_ScreenOpen(25);
 }
 
 void Frontend_StartQuickmatch(void) {
@@ -465,95 +335,52 @@ void Frontend_PrepareTwoPlayerTrials(void) {
     }
 }
 
-s32 Frontend_ApplyModeChoice(void) {
-    Shared_PlayerSettingsRecord *status;
-
+/* Seats the first player for the One Player row of the main menu: controller mode 3, a fresh profile slot 0 that has every
+ * achievement flag set on its first creation. */
+void Frontend_SeatOnePlayer(void) {
+    Shared_PlayerSettingsRecord *status = g_gameSettings.playerSettings;
     s32 i;
 
-    MarkMenuEventHandled();
-    if (Frontend_MainMenuWhooshActive() ||
-        SmpSlider_GetTransitionMode(((void *)(((OptionsScreen *)(g_playModeMenuState))->music))) == 2 ||
-        SmpSlider_GetTransitionMode(((void *)(((OptionsScreen *)(g_playModeMenuState))->music))) == 4) {
-        return 0;
-    }
-    if (Menu_GetFocusedElementId() == WID_4C) {
-        Frontend_EnsureStatsProfile();
-    }
-    switch (Menu_GetFocusedElementId()) {
-    case WID_45:
-        ((OptionsScreen *)(g_playModeMenuState))->nextScreen = OPT_PAGE_MULTIPLAYER;
-        break;
-    case WID_46:
-        ((OptionsScreen *)(g_playModeMenuState))->nextScreen = OPT_PAGE_TRIALS;
-        break;
-    case MAIN_EXIT_ROW:
-        Frontend_RequestMainMenuQuit();
-        return 0;
-    #if defined(VERSION_EU_X)
-    case 73:
-#else
-    case 75:
-#endif
-        ((OptionsScreen *)(g_playModeMenuState))->nextScreen = 27;
-        break;
-    #if defined(VERSION_EU_X)
-    case 75:
-#else
-    case 71:
-#endif
-        ((OptionsScreen *)(g_playModeMenuState))->nextScreen = 4;
-        break;
-    #if defined(VERSION_EU_X)
-    case 74:
-#else
-    case 76:
-#endif
-        ((OptionsScreen *)(g_playModeMenuState))->nextScreen = 16;
-        break;
-    #if defined(VERSION_EU_X)
-    case 77:
-#else
-    case 72:
-#endif
-        status = g_gameSettings.playerSettings;
-        ((OptionsScreen *)(g_playModeMenuState))->nextScreen = 7;
-        status->enabled = 1;
-        status[0].slot = 0;
-        if (g_localPlayerProfiles[0].player < 0) {
-            Player_InitializeProfileSlot(0);
-            for (i = 0; i < 20; i++) {
-                Player_SetAchievementFlag7((char *)g_localPlayerProfiles, i);
-            }
+    status->enabled = 1;
+    status[0].slot = 0;
+    if (g_localPlayerProfiles[0].player < 0) {
+        Player_InitializeProfileSlot(0);
+        for (i = 0; i < 20; i++) {
+            Player_SetAchievementFlag7((char *)g_localPlayerProfiles, i);
         }
-        g_gameSettings.controllerMode = 3;
-        break;
-    #if defined(VERSION_EU_X)
-    case 78:
-#else
-    case 74:
-#endif
-        status = g_gameSettings.playerSettings;
-        ((OptionsScreen *)(g_playModeMenuState))->nextScreen = 10;
-        status->enabled = 1;
-        status[0].slot = 0;
-        if (g_localPlayerProfiles[0].player < 0) {
-            Player_InitializeProfileSlot(0);
-        }
-        g_gameSettings.controllerMode = 4;
-        g_currentStagePreset = 0;
-        break;
-    default:
-        return 0;
     }
-    SmpSlider_SetTransitionMode(((void *)(((OptionsScreen *)(g_playModeMenuState))->music)), 2);
-    return 0;
+    g_gameSettings.controllerMode = 3;
 }
 
-s32 Frontend_DestroyPlayModeMenu(void) {
-    Frontend_ResetMainMenuWhoosh();
-    Cache_FreeMemory(((OptionsScreen *)(g_playModeMenuState)));
-    ((g_playModeMenuState) = (0));
-    return 0;
+/* Seats the first player for the Trial Catalog row of the main menu: controller mode 4 and no stage preset. */
+void Frontend_SeatCatalogPlayer(void) {
+    Shared_PlayerSettingsRecord *status = g_gameSettings.playerSettings;
+
+    status->enabled = 1;
+    status[0].slot = 0;
+    if (g_localPlayerProfiles[0].player < 0) {
+        Player_InitializeProfileSlot(0);
+    }
+    g_gameSettings.controllerMode = 4;
+    g_currentStagePreset = 0;
+}
+
+/* Enters mode 20 aimed at the title (mode 8) with phase 1 (timer 0.0f): the standard return to the title fades in with no
+ * fade to black first. Returns 1 when the transition started, 0 when a fade or a mode change is already in flight. */
+int Frontend_BeginTitleFade(void) {
+    enum { TITLE_MODE = 8, TRANSITION_MODE = 20 };
+
+    if (g_gameSession.phase == 2 || g_gameSession.mode == TRANSITION_MODE) {
+        return 0;
+    }
+    BeginModeTransition(&g_gameSession, TITLE_MODE);
+    g_gameSession.transitionTime = 0;
+    return 1;
+}
+
+/* Clears the five played level flags of the first profile, as the Reset row of the paired choices does. */
+void Frontend_ResetPlayedLevels(void) {
+    XPlus_FillMemory((char *)(ProfileStorage() + 0x7e), 0, 5);
 }
 
 void Frontend_PrepareCustomGame(void) {

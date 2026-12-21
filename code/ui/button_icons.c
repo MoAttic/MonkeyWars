@@ -169,39 +169,16 @@ void button_icon_size(InputFamily family, PromptGlyph glyph, int scale, int *w,
         *h = ch * scale;
 }
 
-int button_icon_blit_atlas(InputFamily family, PromptGlyph glyph, uint8_t *atlas_rgba,
-                                int atlas_w, int atlas_h, int dst_x, int dst_y, int scale) {
+/**
+ * The image node of the steel cap a prompt draws for an input family.
+ * @param family the input family
+ * @param glyph the prompt glyph
+ * @param node the node to fill
+ * @param key the key storage of STEEL_CAP_KEY_MAX bytes the node points at
+ * @return 0 on success, -1 for a missing argument
+ */
+int button_icon_node(InputFamily family, PromptGlyph glyph, MwuiNode *node, char key[STEEL_CAP_KEY_MAX]) {
     SteelCap cap;
-    int w, h;
-    if (!atlas_rgba || atlas_w <= 0 || atlas_h <= 0)
-        return 0;
-    if (scale < 1)
-        scale = 1;
-    if (scale > BTN_ICON_MAX_SCALE)
-        scale = BTN_ICON_MAX_SCALE;
     steel_cap_for_prompt(family, glyph, &cap);
-    steel_cap_size(&cap, &w, &h);
-    w *= scale;
-    h *= scale;
-    const int ox = dst_x + (BTN_ICON_COLS * scale - w) / 2;
-    const int oy = dst_y + (BTN_ICON_ROWS * scale - h) / 2;
-    if (ox < 0 || oy < 0 || ox + w > atlas_w || oy + h > atlas_h)
-        return 0;
-    steel_cap_render(&cap, atlas_rgba + ((size_t)oy * (size_t)atlas_w + (size_t)ox) * 4u,
-                          atlas_w, scale);
-    return 1;
-}
-
-void button_icon_render(InputFamily family, PromptGlyph glyph, uint8_t *rgba,
-                             int scale) {
-    if (!rgba)
-        return;
-    if (scale < 1)
-        scale = 1;
-    if (scale > BTN_ICON_MAX_SCALE)
-        scale = BTN_ICON_MAX_SCALE;
-    const int width = BTN_ICON_COLS * scale;
-    const int height = BTN_ICON_ROWS * scale;
-    memset(rgba, 0, (size_t)width * (size_t)height * 4u);
-    button_icon_blit_atlas(family, glyph, rgba, width, height, 0, 0, scale);
+    return steel_cap_node(&cap, node, key);
 }

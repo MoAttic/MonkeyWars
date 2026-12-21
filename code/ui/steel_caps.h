@@ -8,6 +8,7 @@
 
 #include "input/in_binds.h"
 #include "button_icons.h"
+#include "mwui_menu.h"
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -88,14 +89,24 @@ static inline int steel_cap_trail_gap_for_width(int cap_w, int glyph_spacing) {
 /* Trailing gap in menu pixels for cap given the font's letter spacing. */
 int steel_cap_inline_trail_gap(const SteelCap *cap, int glyph_spacing);
 
-/* Draws the cap at an integer scale into RGBA8 pixels at dst, rows dst_stride_px apart. Clear pixels stay untouched. */
+/* Composes the cap at an integer scale into RGBA8 pixels at dst, rows dst_stride_px apart. Clear pixels stay untouched.
+ * The one reader is the asset store, which turns a "cap/" image key into the picture an MWUI_IMAGE node shows. */
 void steel_cap_render(const SteelCap *cap, uint8_t *dst, int dst_stride_px, int scale);
 
-/* The cap as a display list texture for the display list: RGBA16 texels (big-endian 5551 words, alpha set from the cap's alpha
- * at 128), drawn at scale 2 when that fits the 2048 texels one load block holds, else at scale 1. Rows are *stride
- * texels apart (a multiple of 4, the padding is clear). dst holds max_texels words. Returns the texel count the
- * rows take (stride * h), or 0 when even scale 1 does not fit. */
-int steel_cap_rgba16(const SteelCap *cap, uint8_t *dst, int max_texels, int *w, int *h, int *stride);
+/* The longest image key steel_cap_key writes, with its NUL. */
+enum { STEEL_CAP_KEY_MAX = STEEL_NAME_MAX + 8 };
+
+/* Writes the image key of a cap: "cap/<icon>" for a pack icon, "cap/=<CODE>" for a blank cap. Returns 0, or -1 for a
+ * missing argument or a blank cap with no code. */
+int steel_cap_key(const SteelCap *cap, char key[STEEL_CAP_KEY_MAX]);
+
+/* Reads a key written by steel_cap_key back into a cap. Returns 0, or -1 when the key is not a cap key or names an icon
+ * the pack lacks. */
+int steel_cap_from_key(const char *key, SteelCap *out);
+
+/* Fills an MWUI_IMAGE node that shows the cap: its image key lives in key, which the caller keeps as long as the node,
+ * and its minimum size is the cap's own on the design grid. Returns 0, or -1 for a missing argument. */
+int steel_cap_node(const SteelCap *cap, MwuiNode *node, char key[STEEL_CAP_KEY_MAX]);
 
 
 #ifdef __cplusplus

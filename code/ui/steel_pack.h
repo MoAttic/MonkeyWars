@@ -16,7 +16,7 @@
  * @behavior Reads and decodes the five PNG files and parses atlas.json through motech_vfs_read.
  * @invariant A missing or malformed file is the error of the call and the previous pack stays. Nothing is substituted.
  */
-int SteelPack_Load(const MoTechVfs *vfs);
+int SteelPack_Load(MoTechVfs *vfs);
 
 /**
  * Releases the loaded pack.

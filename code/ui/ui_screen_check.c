@@ -6,6 +6,12 @@
 
 #include <stdio.h>
 
+/**
+ * Writes a refusal reason into the caller's buffer when one was given.
+ * @param why Optional output buffer.
+ * @param capacity Capacity of why in bytes.
+ * @param message Reason text to copy.
+ */
 static void ui_screen_why(char *why, size_t capacity, const char *message) {
     if (why && capacity > 0) {
         (void)snprintf(why, capacity, "%s", message);

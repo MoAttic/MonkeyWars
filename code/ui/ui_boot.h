@@ -16,7 +16,7 @@
  * @invariant Returns MOTECH_ERR_NOT_FOUND or MOTECH_ERR_FORMAT for a missing or wrong picture and leaves the UI unloaded.
  *            There is no default picture.
  */
-int UI_Boot(const MoTechVfs *vfs);
+int UI_Boot(MoTechVfs *vfs);
 
 /**
  * Releases the menu pictures.

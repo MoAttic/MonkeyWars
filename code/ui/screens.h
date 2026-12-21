@@ -19,8 +19,8 @@ extern "C" {
 enum { BACKDROP_NONE, BACKDROP_ORIGINAL, BACKDROP_ROCK };
 
 /* Layout kind for the Enhanced Menus console screens. A rock page with no console (the
- * Main Menu and every options page) is NONE: its stone covers the whole window behind the cartridge's own amber panel,
- * placed by the widescreen item rules (ui_place.h), as the cartridge draws it. */
+ * Main Menu and every options page) is NONE: its stone covers the whole window behind its panel,
+ * which the solved tree of its screen places. */
 enum {
     SCREEN_CONTAINER_NONE = 0,
     SCREEN_CONTAINER_SPLIT_RAIL = 1,
@@ -133,6 +133,7 @@ static inline const MwuiScreen *screen_find(int owner)
         {20023, "Input devices", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
         {20027, "Quickmatch player count", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
         {20028, "Sound options", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
+        {20029, "Options detail", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
         {20030, "Apply changes confirmation", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
         {20031, "Player settings", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
         {20032, "Cheats", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP | NEEDS_RAW_BUTTONS, MWUI_CN, 0},

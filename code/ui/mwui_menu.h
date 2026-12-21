@@ -28,11 +28,11 @@ typedef enum {
     MWUI_SPACER,    /* empty room that takes a share of the free space */
     MWUI_CHOICE,    /* a focusable row: its caption left and the value of the choice it holds right, turned by left and right */
     MWUI_TABS,      /* a focusable tab selector: the name of the tab centred between two chevrons, turned by left and right */
-    MWUI_IMAGE,     /* draws images/ui/<key>.png inside its solved box */
-    MWUI_GRID,      /* stacks its children into a grid inside its solved box */
-    MWUI_TEXT_ENTRY,/* a focusable text entry row */
-    MWUI_VIEWPORT,  /* reserves a 3D viewport box the game renders into */
-    MWUI_BAR        /* a horizontal meter bar whose level comes from the scene level callback */
+    MWUI_IMAGE,     /* draws images/ui/<text_key>.png, or a steel cap for a "cap/" key, fitted inside its solved box */
+    MWUI_GRID,      /* a container that fills equal cells row by row, columns cells to a row */
+    MWUI_TEXT_ENTRY,/* a focusable row: its caption left and the text typed so far right, accepted to start typing */
+    MWUI_VIEWPORT,  /* reserves a box the game renders into: it draws only its skin, if any */
+    MWUI_BAR        /* a meter row: its caption left, a track filled to the scene level of its id and its value right */
 } MwuiKind;
 
 typedef struct MwuiNode MwuiNode;
@@ -47,7 +47,12 @@ struct MwuiNode {
     const MwuiNode *children;
     int child_count;
     int disabled;         /* a row the screen greys: it keeps its place, its words take the disabled color and focus skips it */
+    int columns;          /* a grid: the cells in a row, above zero. Any other kind keeps 0 */
 };
+
+/* A text key that begins with '=' is literal text: the words after the '=' are drawn as they are and the scene's text
+ * callback is not asked. */
+#define MWUI_LITERAL_PREFIX '='
 
 /* Declares the children of a node from a constant array in one place. */
 #define MWUI_CHILDREN(array) .children = (array), .child_count = (int)(sizeof(array) / sizeof((array)[0]))

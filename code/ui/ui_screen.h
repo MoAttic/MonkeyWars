@@ -10,6 +10,7 @@
 #include "motech/status.h"
 #include "ui/mwui_input.h"
 #include "ui/mwui_menu.h"
+#include "ui/ui_assets.h"
 #include "ui/ui_scene.h"
 
 #ifdef __cplusplus
@@ -82,6 +83,17 @@ int UI_ScreenInput(MwuiInput input, float window_x, float window_y);
  * @return MOTECH_OK when valid or MOTECH_ERR_INVALID.
  */
 int UI_ScreenCheck(const UI_ScreenDef *def, char *why, size_t capacity);
+
+/**
+ * Binds the pictures and the VFS the screens load their images from.
+ * @param assets Loaded asset set, or nullptr to unbind.
+ * @param vfs Mounted VFS the assets read through, nullptr exactly when assets is nullptr.
+ * @return MOTECH_OK or MOTECH_ERR_INVALID for a half bound pair.
+ */
+int UI_ScreenBind(UI_Assets *assets, MoTechVfs *vfs);
+
+/** Closes every open screen, newest first, and leaves every layer empty. The registry keeps its definitions. */
+void UI_ScreenReset(void);
 
 /** Registers all built-in declarative UI screens from every slice. */
 void UI_ScreensRegisterAll(void);

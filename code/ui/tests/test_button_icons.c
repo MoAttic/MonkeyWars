@@ -76,6 +76,20 @@ static void test_family_detection(void) {
     check(strcmp(input_family_name(INPUT_FAMILY_LEGACY), "LEGACY") == 0, "LEGACY name");
 }
 
+/* Composes the cap a prompt names, centred in an icon cell, the way the asset store composes a "cap/" image. */
+static void render_icon(InputFamily family, PromptGlyph glyph, uint8_t *rgba, int scale) {
+    SteelCap cap;
+    int w, h;
+    memset(rgba, 0, (size_t)BTN_ICON_COLS * scale * BTN_ICON_ROWS * scale * 4u);
+    steel_cap_for_prompt(family, glyph, &cap);
+    steel_cap_size(&cap, &w, &h);
+    const int ox = (BTN_ICON_COLS * scale - w * scale) / 2;
+    const int oy = (BTN_ICON_ROWS * scale - h * scale) / 2;
+    check(ox >= 0 && oy >= 0, "a cap fits its icon cell");
+    steel_cap_render(&cap, rgba + ((size_t)oy * (size_t)(BTN_ICON_COLS * scale) + (size_t)ox) * 4u, BTN_ICON_COLS * scale,
+                     scale);
+}
+
 static void test_glyph_rendering_and_distinctness(void) {
     uint8_t buf[BTN_ICON_COLS * 2 * BTN_ICON_ROWS * 2 * 4];
     uint64_t hashes[INPUT_FAMILY_COUNT][PROMPT_COUNT];
@@ -84,7 +98,7 @@ static void test_glyph_rendering_and_distinctness(void) {
         for (int g = 0; g < PROMPT_COUNT; ++g) {
             const int w = button_icon_width(2);
             const int h = button_icon_height(2);
-            button_icon_render((InputFamily)f, (PromptGlyph)g, buf, 2);
+            render_icon((InputFamily)f, (PromptGlyph)g, buf, 2);
             int opaque = 0;
             for (int i = 0; i < w * h; ++i) {
                 if (buf[i * 4 + 3] == 255)
@@ -159,48 +173,43 @@ static void test_virtual_pad_family_selection(void) {
     check(input_player_family(7) == INPUT_FAMILY_LEGACY, "a port out of range reads legacy");
 }
 
-/* The menu draws a cap through its display list as a legacy texture: RGBA16 words, big-endian, at the largest scale one
- * load block holds, rows padded to 4 texels. */
-static void test_cap_as_display_list_texture(void) {
-    static uint8_t texels[2048 * 2];
-    SteelCap cap;
-    int w = 0, h = 0, stride = 0, cw, ch;
+/* A cap is drawn only as an MWUI_IMAGE node: its key names the pack icon or the blank cap's code and reads back whole. */
+static void test_cap_as_image_node(void) {
+    SteelCap cap, back;
+    MwuiNode node;
+    char key[STEEL_CAP_KEY_MAX];
+    int cw, ch;
     steel_cap_for_prompt(INPUT_FAMILY_KBM, PROMPT_CONFIRM, &cap);
     steel_cap_size(&cap, &cw, &ch);
-    const int count = steel_cap_rgba16(&cap, texels, 2048, &w, &h, &stride);
-    check(count > 0 && count <= 2048, "cap texture fits one load block");
-    check(w == cw * 2 && h == ch * 2, "cap texture is drawn at scale 2 when it fits");
-    check(stride >= w && stride % 4 == 0 && count == stride * h, "cap texture rows are padded to 4 texels");
-    int opaque = 0, clear_padding = 1;
-    for (int y = 0; y < h; ++y)
-        for (int x = 0; x < stride; ++x) {
-            const uint8_t *t = texels + ((size_t)y * stride + x) * 2u;
-            const unsigned word = (unsigned)t[0] << 8 | t[1];
-            if (x < w)
-                opaque += (int)(word & 1u);
-            else if (word)
-                clear_padding = 0;
-        }
-    check(opaque > w * h / 4, "cap texture holds the cap's pixels with alpha set");
-    check(clear_padding, "cap texture padding is clear");
-    uint8_t rgba[48 * 2 * 13 * 2 * 4] = {0};
-    steel_cap_render(&cap, rgba, w, 2);
-    int mismatched = 0;
-    for (int y = 0; y < h; ++y)
-        for (int x = 0; x < w; ++x) {
-            const uint8_t *src = rgba + ((size_t)y * w + x) * 4u;
-            const uint8_t *t = texels + ((size_t)y * stride + x) * 2u;
-            const unsigned word = (unsigned)t[0] << 8 | t[1];
-            if (((word >> 11) & 31u) != (unsigned)(src[0] >> 3) || (word & 1u) != (src[3] >= 128u ? 1u : 0u))
-                ++mismatched;
-        }
-    check(mismatched == 0, "cap texture words are the cap's red and alpha, in legacy byte order");
-    /* The widest blank cap does not fit at scale 2 and falls back to scale 1. */
-    SteelCap wide;
-    steel_cap_blank("LEFT", &wide);
-    steel_cap_size(&wide, &cw, &ch);
-    const int wide_count = steel_cap_rgba16(&wide, texels, 2048, &w, &h, &stride);
-    check(wide_count > 0 && wide_count <= 2048 && (w == cw * 2 || w == cw), "wide cap texture fits");
+    check(steel_cap_node(&cap, &node, key) == 0 && node.kind == MWUI_IMAGE && node.text_key == key &&
+              node.min_w == (float)cw && node.min_h == (float)ch,
+          "an icon cap is an image node of the cap's own size");
+    check(!strcmp(key, "cap/kb_enter") && steel_cap_from_key(key, &back) == 0 && !strcmp(back.icon, cap.icon),
+          "an icon cap key reads back to the icon");
+    SteelCap blank;
+    steel_cap_blank("left", &blank);
+    check(steel_cap_key(&blank, key) == 0 && !strcmp(key, "cap/=LEFT") && steel_cap_from_key(key, &back) == 0 &&
+              !back.icon[0] && !strcmp(back.code, "LEFT"),
+          "a blank cap key carries its code behind the literal mark");
+    check(steel_cap_from_key("cap/no_such_icon", &back) == -1 && steel_cap_from_key("portrait", &back) == -1 &&
+              steel_cap_from_key("cap/=TOOLONG", &back) == -1,
+          "a key that names no icon, no cap or too long a code is refused");
+    memset(&blank, 0, sizeof blank);
+    check(steel_cap_key(&blank, key) == -1 && steel_cap_node(&blank, &node, key) == -1,
+          "a cap with neither icon nor code has no key");
+    for (int f = 0; f < INPUT_FAMILY_COUNT; ++f) {
+        check(button_icon_node((InputFamily)f, PROMPT_CONFIRM, &node, key) == 0 && node.kind == MWUI_IMAGE &&
+                  steel_cap_from_key(node.text_key, &back) == 0,
+              "a prompt of every family is an image node over a cap the pack holds");
+    }
+    uint8_t rgba[48 * 4 * 13 * 4 * 4] = {0};
+    steel_cap_for_prompt(INPUT_FAMILY_KBM, PROMPT_CONFIRM, &cap);
+    steel_cap_size(&cap, &cw, &ch);
+    steel_cap_render(&cap, rgba, cw * 4, 4);
+    int opaque = 0;
+    for (int i = 0; i < cw * 4 * ch * 4; ++i)
+        opaque += rgba[i * 4 + 3] != 0;
+    check(opaque > cw * ch, "the cap composes into pixels at the scale the asset store uses");
 }
 
 /* The prompt of one player's device: nothing without a device, else the primary bind of the glyph's menu action on that
@@ -260,26 +269,6 @@ static void test_player_prompt_caps(void) {
           "another action keeps its own key");
 }
 
-static void test_blit_reports_an_icon_that_does_not_fit(void) {
-    const int scale = 1;
-    const int cell_w = button_icon_width(scale);
-    const int cell_h = button_icon_height(scale);
-    uint8_t *cell = calloc((size_t)cell_w * (size_t)cell_h, 4);
-    check(cell != NULL, "cell allocation");
-    if (!cell)
-        return;
-    check(button_icon_blit_atlas(INPUT_FAMILY_XBOX, (PromptGlyph)0, cell, cell_w, cell_h, 0, 0,
-                                      scale) == 1,
-          "an icon blits into a cell sized for it");
-    check(button_icon_blit_atlas(INPUT_FAMILY_XBOX, (PromptGlyph)0, cell, cell_w, cell_h, cell_w, 0,
-                                      scale) == 0,
-          "an icon placed past the atlas edge is reported, not dropped");
-    check(button_icon_blit_atlas(INPUT_FAMILY_XBOX, (PromptGlyph)0, cell, cell_w / 2, cell_h / 2, 0,
-                                      0, scale) == 0,
-          "an atlas smaller than the icon is reported");
-    free(cell);
-}
-
 /* A prompt's label and its cap come from one row: the cap the steel caps draw is the cap that row names, with that row's
  * label as its text when the art is missing. The keyboard family shows pad inputs the way the Xbox family does. */
 static void test_one_prompt_table(void) {
@@ -319,9 +308,8 @@ static void test_one_prompt_table(void) {
 int main(void) {
     ui_test_pack_load();
     test_initial_defaults_are_legacy();
-    test_blit_reports_an_icon_that_does_not_fit();
     test_one_prompt_table();
-    test_cap_as_display_list_texture();
+    test_cap_as_image_node();
     test_player_prompt_caps();
     test_virtual_pad_family_selection();
     test_family_detection();

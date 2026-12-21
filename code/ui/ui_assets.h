@@ -4,30 +4,38 @@
 
 #include "motech/pack.h"
 #include "motech/render.h"
+#include "mwui_menu.h"
 #include "mwui_theme.h"
 #include "ui_text.h"
 
 /**
- * @module The pictures a menu draws: one PNG per skin of the theme and the font atlas, read through the VFS.
+ * @module The pictures a menu draws: one PNG per skin of the theme, the font atlas and the images the screens name, read
+ * through the VFS by Pack_ImageLoad.
  */
 
 /** The pack path of the font atlas. */
 #define UI_FONT_PATH "images/ui/font.png"
 
+/** The most images, beyond the skins and the font, one asset set holds. */
+constexpr int UI_ASSETS_MAX_IMAGES = 96;
+
+/** The longest image key, with its NUL. */
+constexpr int UI_ASSETS_KEY_MAX = 64;
+
 /**
  * The loaded pictures.
- * @behavior Owns the decoded skins and the font atlas and the font bound to it.
+ * @behavior Owns the decoded skins, the font atlas and the font bound to it, and the images the screens named.
  * @invariant Every skin of the theme is loaded and has the size the theme names, or the load failed.
  */
 typedef struct UI_Assets UI_Assets;
 
 /**
- * Loads every picture.
- * @behavior Reads and decodes the PNG of each skin of the theme and the font atlas through motech_vfs_read.
+ * Loads every picture of the theme.
+ * @behavior Reads and decodes the PNG of each skin of the theme and the font atlas through Pack_ImageLoad.
  * @invariant A missing file is MOTECH_ERR_NOT_FOUND, a file whose size differs from the theme is MOTECH_ERR_FORMAT.
  *            Nothing is substituted and nothing is returned on failure.
  */
-int UI_AssetsLoad(const MoTechVfs *vfs, const MwuiTheme *theme, UI_Assets **out);
+int UI_AssetsLoad(MoTechVfs *vfs, const MwuiTheme *theme, UI_Assets **out);
 
 /**
  * Wraps pictures the caller owns.
@@ -37,6 +45,23 @@ int UI_AssetsLoad(const MoTechVfs *vfs, const MwuiTheme *theme, UI_Assets **out)
  *            MOTECH_ERR_NOT_FOUND.
  */
 int UI_AssetsBorrow(const MoTechImage skins[MWUI_SKIN_COUNT], const MoTechImage *font_atlas, UI_Assets **out);
+
+/**
+ * Adds a borrowed image under a key.
+ * @behavior Makes the image the one MWUI_IMAGE nodes of that key draw.
+ * @invariant The image outlives the assets. A second add of one key is MOTECH_ERR_EXISTS, a full set is
+ *            MOTECH_ERR_NOMEM, a key that is empty or too long, or an image with no pixels, is MOTECH_ERR_INVALID.
+ */
+int UI_AssetsAddImage(UI_Assets *assets, const char *key, const MoTechImage *image);
+
+/**
+ * Loads every image a tree names.
+ * @behavior Walks the tree. An MWUI_IMAGE node whose key is not held yet is read as images/ui/<key>.png through the VFS,
+ *           or composed from the steel cap pack for a "cap/" key.
+ * @invariant A missing image is MOTECH_ERR_NOT_FOUND and nothing is substituted. The VFS may be nullptr only when every
+ *            key is held already.
+ */
+int UI_AssetsPrepare(UI_Assets *assets, MoTechVfs *vfs, const MwuiNode *root);
 
 /**
  * Releases the pictures.
@@ -51,6 +76,13 @@ void UI_AssetsFree(UI_Assets *assets);
  * @invariant The image lives as long as the assets.
  */
 const MoTechImage *UI_AssetsSkin(const UI_Assets *assets, MwuiSkin skin);
+
+/**
+ * The image of a key.
+ * @behavior Returns the image an MWUI_IMAGE node of that key draws, or nullptr when the key is not held.
+ * @invariant The image lives as long as the assets.
+ */
+const MoTechImage *UI_AssetsImage(const UI_Assets *assets, const char *key);
 
 /**
  * The font of the atlas.

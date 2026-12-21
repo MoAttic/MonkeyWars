@@ -1,129 +1,137 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* A mouse click steps a widget. A slider clamps at its last item, as the cartridge's step does: one click past 100
-   percent used to jump a volume or a brightness bar to 0, because the wrap sat inside the shared slider step that a
-   held right arrow also calls. A numeric widget comes round to its first value on a click, so a pointer with one button
-   reaches every value, and its cartridge step keeps the wrap flag the widget declares. The widgets are the real
-   sources. Only the sound, the event mark and the numeric value setter are faked. */
-#include <assert.h>
-#include <stddef.h>
+/* A mouse click works on every screen. Every screen the game routes in code/game/src/MENU/ROUTER/ROUTER.c is opened
+ * through the real registry (UI_ScreensRegisterAll and UI_ScreenOpen), its tree is solved by the real layout, and a pointer
+ * press at the centre of each focusable row must reach G_MenuAction with the owner of the screen and the id of that row. A
+ * screen whose own buttons are the whole page (the boot, legal and press any button pages) is clicked with the accept input
+ * instead. Only G_MenuAction and the open and close notices are faked, so the click is proved up to the seam of the game. */
 #include <stdio.h>
 #include <string.h>
 
-#include "COMMON/RECORD.H"
-#include "COMMON/RESIDENT_EVENT_HANDLER.H"
-#include "MENU/SCROLL.H"
-#include "TYPES.H"
+#include "../../code/game/include/PORT/MENU_SEAM.H"
+#include "../../code/ui/ui_screen.h"
+#include "test_check.h"
 
-#if __SIZEOF_POINTER__ <= 4
-#error "this test covers the 64 bit guest pointer path"
-#endif
+/* The owners ROUTER.c routes, in its order. */
+static const int k_owners[] = {
+    0,  2,  3,  9,  24, 27, 33,                                  /* title */
+    1,  11, 14, 22, 23, 25, 31, 32,                              /* pause */
+    4,  6,  13, 28, 20001, 20002, 20005, 20007, 20028, 20029, 20030, 20032, 20033, /* options */
+    5,  20003, 20004, 20013, 20017, 20022, 20023, 20031,         /* players */
+    7,  8,  12,                                                  /* select */
+    20, 21, 26, 20018, 20027,                                    /* match */
+    10, 15, 16, 30, 20020, 20021,                                /* trials */
+    17, 18,                                                      /* results */
+    19, 29,                                                      /* pak */
+};
+/* The pages that carry no button of their own: the intro and legal pages and the press any button page. */
+static const int k_press_pages[] = {0, 2, 24};
 
-extern void SmpSlider_IncrementSliderItem(struct Scroll *scroll);
-extern void ENG_IncrementNumericWidget(void *widget);
-extern void ENG_ClickNumericWidget(void *widget);
-extern s32 SmpSlider_DispatchSliderEvent(void *widget, s32 event, s32 a, s32 b, s32 c);
-extern s32 ENG_DispatchNumericWidgetEvent(void *target, s32 event, s32 code, s32 value, s32 repeat);
+static int g_calls, g_owner, g_kind, g_id;
 
-#define GUEST_BASE 0x80100000u
-enum { EVENT_CLICK = 1, SLIDER_ITEMS = 128 };
-
-static struct {
-    struct Scroll scroll;
-    s16 ticks; /* the bar the scroll positions: its halfword at 0x18 */
-    char bar_pad[0x40];
-} arena;
-
-void *guest_pointer(unsigned int word) {
-    if (word < GUEST_BASE || word - GUEST_BASE >= sizeof arena) return 0;
-    return (char *)&arena + (word - GUEST_BASE);
+/**
+ * Records the action the registry routes to the game.
+ * @param owner the screen owner
+ * @param action the solved action
+ * @return MOTECH_OK
+ */
+int G_MenuAction(int owner, const MwuiAction *action)
+{
+    ++g_calls;
+    g_owner = owner;
+    g_kind = (int)action->kind;
+    g_id = action->id;
+    return MOTECH_OK;
 }
 
-unsigned int n64c_guest_word(const void *host) {
-    if (host == 0) return 0;
-    if ((const char *)host >= (const char *)&arena && (const char *)host < (const char *)&arena + sizeof arena)
-        return (unsigned int)((const char *)host - (const char *)&arena) + GUEST_BASE;
+/**
+ * Ignores a screen opening.
+ * @param owner the screen owner
+ */
+void G_MenuOpened(int owner)
+{
+    (void)owner;
+}
+
+/**
+ * Ignores a screen closing.
+ * @param owner the screen owner
+ */
+void G_MenuClosed(int owner)
+{
+    (void)owner;
+}
+
+/**
+ * Tells whether an owner is one of the pages clicked with the accept input.
+ * @param owner the screen owner
+ * @return nonzero for such a page
+ */
+static int is_press_page(int owner)
+{
+    for (size_t i = 0; i < sizeof k_press_pages / sizeof k_press_pages[0]; ++i)
+        if (k_press_pages[i] == owner)
+            return 1;
     return 0;
 }
 
-/* Empty handler tables: a click never reaches them, and any other event finds no handler. */
-ResidentEventHandlerEntry g_sliderWidgetEventTable[1];
-ResidentEventHandlerEntry g_numericWidgetEventTable[1];
-void (*n64c_callback_resolve(unsigned int token))(void) {
-    (void)token;
-    return 0;
+/**
+ * Finds the layer an open screen sits on.
+ * @param owner the screen owner
+ * @return the layer, or -1
+ */
+static int layer_of(int owner)
+{
+    for (int layer = 0; layer < UI_LAYER_COUNT; ++layer)
+        if (UI_ScreenTop(layer) == owner)
+            return layer;
+    return -1;
 }
 
-static int sounds, marks, numeric_sets;
-
-s32 SoundElement_PlayFlatSound(s32 id) {
-    (void)id;
-    sounds++;
-    return 0;
-}
-void MarkMenuEventHandled(void) { marks++; }
-void ENG_SetNumericWidgetValue(void *widget, s32 value) {
-    ((RecordENGCreateNumericWidget *)widget)->value = value; /* the real setter stores it and redraws the text */
-    numeric_sets++;
-}
-
-static void slider_at(s32 item) {
-    memset(&arena, 0, sizeof arena);
-    arena.scroll.count = SLIDER_ITEMS;
-    arena.scroll.length = 64;
-    arena.scroll.item = item;
-    GUEST_SET(arena.scroll.bar, (char *)&arena + offsetof(__typeof__(arena), ticks) - 0x18);
-}
-
-static void test_a_slider_step_clamps_at_its_last_item(void) {
-    slider_at(SLIDER_ITEMS - 1);
-    SmpSlider_IncrementSliderItem(&arena.scroll);
-    assert(arena.scroll.item == SLIDER_ITEMS);
-    SmpSlider_IncrementSliderItem(&arena.scroll); /* held right past 100 percent stays at 100 percent */
-    assert(arena.scroll.item == SLIDER_ITEMS);
-}
-
-static void test_a_click_on_a_full_slider_does_not_wrap(void) {
-    slider_at(SLIDER_ITEMS);
-    marks = 0;
-    assert(SmpSlider_DispatchSliderEvent(&arena.scroll, EVENT_CLICK, 0, 0, 0) == 0);
-    assert(marks == 1 && arena.scroll.item == SLIDER_ITEMS);
-    slider_at(3);
-    SmpSlider_DispatchSliderEvent(&arena.scroll, EVENT_CLICK, 0, 0, 0);
-    assert(arena.scroll.item == 4);
-}
-
-static RecordENGCreateNumericWidget numeric_at(s32 value, s32 wrap) {
-    RecordENGCreateNumericWidget widget;
-    memset(&widget, 0, sizeof widget);
-    widget.minimumValue = 1;
-    widget.maximumValue = 8;
-    widget.value = value;
-    widget.wrapEnabled = wrap;
-    return widget;
-}
-
-static void test_a_numeric_step_keeps_the_wrap_it_declares(void) {
-    RecordENGCreateNumericWidget fixed = numeric_at(8, 0), wrapping = numeric_at(8, 1);
-    ENG_IncrementNumericWidget(&fixed);
-    assert(fixed.value == 8);
-    ENG_IncrementNumericWidget(&wrapping);
-    assert(wrapping.value == 1);
-}
-
-static void test_a_click_on_a_numeric_comes_round_to_the_first_value(void) {
-    RecordENGCreateNumericWidget fixed = numeric_at(8, 0), middle = numeric_at(4, 0);
-    sounds = marks = numeric_sets = 0;
-    assert(ENG_DispatchNumericWidgetEvent(&fixed, EVENT_CLICK, 0, 0, 0) == 0);
-    assert(fixed.value == 1 && marks == 1 && sounds == 1 && numeric_sets == 1);
-    ENG_ClickNumericWidget(&middle);
-    assert(middle.value == 5);
-}
-
-int main(void) {
-    test_a_slider_step_clamps_at_its_last_item();
-    test_a_click_on_a_full_slider_does_not_wrap();
-    test_a_numeric_step_keeps_the_wrap_it_declares();
-    test_a_click_on_a_numeric_comes_round_to_the_first_value();
-    puts("widget click: passed");
+/**
+ * Clicks every screen.
+ * @return 0 when every screen takes its click
+ */
+int main(void)
+{
+    UI_ScreensRegisterAll();
+    int clicks = 0;
+    for (size_t s = 0; s < sizeof k_owners / sizeof k_owners[0]; ++s) {
+        const int owner = k_owners[s];
+        char what[96];
+        (void)snprintf(what, sizeof what, "screen %d is registered and opens", owner);
+        Test_Check(UI_ScreenOpen(owner) == MOTECH_OK, what);
+        const int layer = layer_of(owner);
+        (void)snprintf(what, sizeof what, "screen %d is the top of its layer", owner);
+        Test_Check(layer >= 0, what);
+        if (is_press_page(owner)) {
+            g_calls = 0;
+            (void)snprintf(what, sizeof what, "screen %d takes the accept input", owner);
+            Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, 0.5f, 0.5f) == MOTECH_OK, what);
+            ++clicks;
+        } else {
+            UI_SceneRow rows[UI_SCENE_MAX_BOXES];
+            const int count = UI_SceneRows(layer, rows, UI_SCENE_MAX_BOXES);
+            (void)snprintf(what, sizeof what, "screen %d solves", owner);
+            Test_Check(count > 0, what);
+            int focusable = 0;
+            for (int i = 0; i < count; ++i) {
+                if (!rows[i].focusable)
+                    continue;
+                ++focusable;
+                g_calls = 0;
+                const float x = (rows[i].x0 + rows[i].x1) * 0.5f, y = (rows[i].y0 + rows[i].y1) * 0.5f;
+                (void)snprintf(what, sizeof what, "a click on row %d of screen %d reaches the game", rows[i].id, owner);
+                Test_Check(UI_ScreenInput(MWUI_IN_POINTER_PRESS, x, y) == MOTECH_OK && g_calls == 1 &&
+                               g_owner == owner && g_kind == (int)MWUI_ACT_ACTIVATE && g_id == rows[i].id,
+                           what);
+                ++clicks;
+            }
+            (void)snprintf(what, sizeof what, "screen %d has a row to click", owner);
+            Test_Check(focusable > 0, what);
+        }
+        (void)snprintf(what, sizeof what, "screen %d closes", owner);
+        Test_Check(UI_ScreenClose(owner) == MOTECH_OK, what);
+    }
+    (void)printf("widget_click: %zu screens, %d clicks\n", sizeof k_owners / sizeof k_owners[0], clicks);
     return 0;
 }

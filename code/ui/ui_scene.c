@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @file ui_scene.c
- * @brief The one declarative menu: state, input and emission through the renderer ABI.
+ * @brief The declarative menu: one scene per layer, input and emission through the renderer ABI.
  */
 #define _POSIX_C_SOURCE 200809L
 #include "ui_scene.h"
@@ -11,12 +11,30 @@
 #include <string.h>
 #include <time.h>
 
+/** One layer: its scene, whether it holds one and its focus. */
+typedef struct Layer {
+    UI_Scene scene;
+    bool have;
+    MwuiNav nav;
+} Layer;
+
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static long long g_whoosh_until;
-static UI_Scene g_scene;
-static bool g_have;
-static MwuiNav g_nav;
+static Layer g_layer[UI_LAYER_COUNT];
 static float g_target_w, g_target_h;
+
+/**
+ * Finds the topmost layer that holds a scene. The lock is held.
+ * @return the layer, or -1 for none
+ */
+static int top_locked(void)
+{
+    for (int l = UI_LAYER_COUNT - 1; l >= 0; --l)
+        if (g_layer[l].have)
+            return l;
+    return -1;
+}
+
 /**
  * Solves the scene for a target.
  * @return 1 for a solved tree, 0 for an animated scene with no extent yet, -1 for a tree that does not solve
@@ -52,35 +70,63 @@ static int solve_scene(const UI_Scene *scene, float target_w, float target_h, Mw
     *scale_out = scale;
     return 1;
 }
+
 /**
- * Replaces any scene and starts the focus at focus_id.
+ * Replaces any scene of the layer and starts the focus at focus_id.
+ * @param layer the layer
  * @param scene the scene
  * @return true on success, false otherwise
  */
-bool UI_SceneSet(const UI_Scene *scene)
+bool UI_SceneSet(int layer, const UI_Scene *scene)
 {
-    if (!scene || !scene->root || !scene->theme || !scene->text || !(scene->design_w > 0.0f) || !(scene->design_h > 0.0f))
+    if (layer < 0 || layer >= UI_LAYER_COUNT || !scene || !scene->root || !scene->theme || !scene->text ||
+        !(scene->design_w > 0.0f) || !(scene->design_h > 0.0f))
         return false;
     pthread_mutex_lock(&g_lock);
-    g_scene = *scene;
-    g_have = true;
-    g_nav.focus = scene->focus_id;
+    g_layer[layer].scene = *scene;
+    g_layer[layer].have = true;
+    g_layer[layer].nav.focus = scene->focus_id;
     g_target_w = scene->design_w;
     g_target_h = scene->design_h;
     pthread_mutex_unlock(&g_lock);
     return true;
 }
+
 /**
- * Forgets the scene and the focus.
+ * Forgets the scene and the focus of a layer.
+ * @param layer the layer
  */
-void UI_SceneClear(void)
+void UI_SceneClear(int layer)
 {
+    if (layer < 0 || layer >= UI_LAYER_COUNT)
+        return;
     pthread_mutex_lock(&g_lock);
-    g_have = false;
-    memset(&g_scene, 0, sizeof g_scene);
-    g_nav.focus = 0;
+    memset(&g_layer[layer], 0, sizeof g_layer[layer]);
     pthread_mutex_unlock(&g_lock);
 }
+
+/**
+ * Forgets every layer.
+ */
+void UI_SceneClearAll(void)
+{
+    pthread_mutex_lock(&g_lock);
+    memset(g_layer, 0, sizeof g_layer);
+    pthread_mutex_unlock(&g_lock);
+}
+
+/**
+ * Returns the highest layer that holds a scene.
+ * @return the layer, or -1 for none
+ */
+int UI_SceneTopLayer(void)
+{
+    pthread_mutex_lock(&g_lock);
+    const int top = top_locked();
+    pthread_mutex_unlock(&g_lock);
+    return top;
+}
+
 /**
  * Scales the fractions by the target of the last emit.
  * @param input the input
@@ -96,6 +142,7 @@ bool UI_SceneInputAt(MwuiInput input, float window_x, float window_y, MwuiAction
     pthread_mutex_unlock(&g_lock);
     return UI_SceneInput(input, x, y, out);
 }
+
 /**
  * Moves the focus or answers the action in *out. (x, y) is the pointer in target pixels.
  * @param input the input
@@ -113,17 +160,21 @@ bool UI_SceneInput(MwuiInput input, float x, float y, MwuiAction *out)
     int n = 0;
     float scale = 0.0f;
     bool words_up = true;
-    const bool ok = g_have && solve_scene(&g_scene, g_target_w, g_target_h, boxes, &n, &scale, &words_up, true) == 1;
+    const int top = top_locked();
+    const bool ok = top >= 0 &&
+                    solve_scene(&g_layer[top].scene, g_target_w, g_target_h, boxes, &n, &scale, &words_up, true) == 1;
     if (ok) {
-        if (g_nav.focus == 0)
-            mwui_nav_init(&g_nav, boxes, n);
-        const MwuiAction action = mwui_nav_input(&g_nav, boxes, n, input, x, y);
+        MwuiNav *nav = &g_layer[top].nav;
+        if (nav->focus == 0)
+            mwui_nav_init(nav, boxes, n);
+        const MwuiAction action = mwui_nav_input(nav, boxes, n, input, x, y);
         if (out)
             *out = action;
     }
     pthread_mutex_unlock(&g_lock);
     return ok;
 }
+
 /**
  * The monotonic clock in milliseconds.
  * @return the value
@@ -134,6 +185,7 @@ static long long now_ms(void)
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (long long)ts.tv_sec * 1000LL + ts.tv_nsec / 1000000LL;
 }
+
 /**
  * The scene draws nothing for UI_SCENE_WHOOSH_HOLD_MS after a note.
  */
@@ -143,6 +195,7 @@ void UI_SceneWhooshNote(void)
     g_whoosh_until = now_ms() + UI_SCENE_WHOOSH_HOLD_MS;
     pthread_mutex_unlock(&g_lock);
 }
+
 /**
  * The scene draws again at once.
  */
@@ -152,11 +205,12 @@ void UI_SceneWhooshClear(void)
     g_whoosh_until = 0;
     pthread_mutex_unlock(&g_lock);
 }
+
 /**
  * Returns the id of the row under a point given as window fractions, 0 for none. Changes nothing.
  * @param window_x the window x
  * @param window_y the window y
- * @return MOTECH_OK or a negative MoTechStatus
+ * @return the id of the row, 0 for none
  */
 int UI_SceneHitAt(float window_x, float window_y)
 {
@@ -166,12 +220,14 @@ int UI_SceneHitAt(float window_x, float window_y)
     float scale = 0.0f;
     bool words_up = true;
     int id = 0;
-    if (g_have && g_target_w > 0.0f &&
-        solve_scene(&g_scene, g_target_w, g_target_h, boxes, &n, &scale, &words_up, true) == 1)
+    const int top = top_locked();
+    if (top >= 0 && g_target_w > 0.0f &&
+        solve_scene(&g_layer[top].scene, g_target_w, g_target_h, boxes, &n, &scale, &words_up, true) == 1)
         id = mwui_hit(boxes, n, window_x * g_target_w, window_y * g_target_h);
     pthread_mutex_unlock(&g_lock);
     return id;
 }
+
 /**
  * Writes the left and right edge of the track of slider row id as fractions of the window width.
  * @param id the id
@@ -187,13 +243,14 @@ bool UI_SceneTrack(int id, float *x0, float *x1)
     float scale = 0.0f;
     bool words_up = true;
     bool found = false;
-    if (g_have && g_target_w > 0.0f &&
-        solve_scene(&g_scene, g_target_w, g_target_h, boxes, &n, &scale, &words_up, true) == 1) {
+    const int top = top_locked();
+    if (top >= 0 && g_target_w > 0.0f &&
+        solve_scene(&g_layer[top].scene, g_target_w, g_target_h, boxes, &n, &scale, &words_up, true) == 1) {
         for (int i = 0; i < n && !found; ++i) {
             if (boxes[i].node->kind != MWUI_SLIDER || boxes[i].node->id != id)
                 continue;
-            const float right = boxes[i].rect.x1 - g_scene.theme->spacing.pad * scale;
-            const float left = right - g_scene.theme->spacing.slider_w * scale;
+            const float right = boxes[i].rect.x1 - g_layer[top].scene.theme->spacing.pad * scale;
+            const float left = right - g_layer[top].scene.theme->spacing.slider_w * scale;
             if (x0)
                 *x0 = left / g_target_w;
             if (x1)
@@ -204,42 +261,94 @@ bool UI_SceneTrack(int id, float *x0, float *x1)
     pthread_mutex_unlock(&g_lock);
     return found;
 }
+
 /**
- * Returns the id of the focused button or slider, 0 for none.
- * @return MOTECH_OK or a negative MoTechStatus
+ * Writes one row per node with an id, as window fractions, in tree order.
+ * @param layer the layer
+ * @param out the rows
+ * @param capacity the capacity of out
+ * @return the row count, 0 for no scene, or -1 for a tree that does not solve or a capacity too small
  */
-int UI_SceneFocus(void)
+int UI_SceneRows(int layer, UI_SceneRow *out, int capacity)
 {
+    if (layer < 0 || layer >= UI_LAYER_COUNT || !out || capacity < 0)
+        return -1;
     pthread_mutex_lock(&g_lock);
-    const int focus = g_have ? g_nav.focus : 0;
+    MwuiBox boxes[UI_SCENE_MAX_BOXES];
+    int n = 0;
+    float scale = 0.0f;
+    bool words_up = true;
+    int rows = 0;
+    if (g_layer[layer].have && g_target_w > 0.0f) {
+        if (solve_scene(&g_layer[layer].scene, g_target_w, g_target_h, boxes, &n, &scale, &words_up, true) != 1) {
+            rows = -1;
+        } else {
+            for (int i = 0; i < n && rows >= 0; ++i) {
+                if (boxes[i].node->id <= 0)
+                    continue;
+                if (rows >= capacity) {
+                    rows = -1;
+                    break;
+                }
+                out[rows++] = (UI_SceneRow){boxes[i].node->id,
+                                            boxes[i].node->kind,
+                                            boxes[i].focusable != 0,
+                                            boxes[i].rect.x0 / g_target_w,
+                                            boxes[i].rect.y0 / g_target_h,
+                                            boxes[i].rect.x1 / g_target_w,
+                                            boxes[i].rect.y1 / g_target_h};
+            }
+        }
+    }
+    pthread_mutex_unlock(&g_lock);
+    return rows;
+}
+
+/**
+ * Returns the id of the focused node of a layer's scene, 0 for none.
+ * @param layer the layer
+ * @return the id
+ */
+int UI_SceneFocus(int layer)
+{
+    if (layer < 0 || layer >= UI_LAYER_COUNT)
+        return 0;
+    pthread_mutex_lock(&g_lock);
+    const int focus = g_layer[layer].have ? g_layer[layer].nav.focus : 0;
     pthread_mutex_unlock(&g_lock);
     return focus;
 }
+
 /**
- * Stores the width and height fractions the next emit draws at.
+ * Stores the width and height fractions the next emit draws the layer at.
+ * @param layer the layer
  * @param open_x the open x
  * @param open_y the open y
  */
-void UI_SceneSetOpen(float open_x, float open_y)
+void UI_SceneSetOpen(int layer, float open_x, float open_y)
 {
+    if (layer < 0 || layer >= UI_LAYER_COUNT)
+        return;
     pthread_mutex_lock(&g_lock);
-    if (g_have && g_scene.animated) {
-        g_scene.open_x = open_x;
-        g_scene.open_y = open_y;
+    if (g_layer[layer].have && g_layer[layer].scene.animated) {
+        g_layer[layer].scene.open_x = open_x;
+        g_layer[layer].scene.open_y = open_y;
     }
     pthread_mutex_unlock(&g_lock);
 }
+
 /**
- * Returns true while a scene is up.
+ * Returns true while any layer holds a scene.
  * @return true on success, false otherwise
  */
 bool UI_SceneActive(void)
 {
     pthread_mutex_lock(&g_lock);
-    const bool have = g_have;
+    const bool have = top_locked() >= 0;
     pthread_mutex_unlock(&g_lock);
     return have;
 }
+
 /**
  * Splits a double into the tiles of one cell along an axis.
  * @return the tile count, at least 1
@@ -256,6 +365,7 @@ static size_t tiles_of(float span, float step)
         ++count;
     return count > 0 ? count : 1;
 }
+
 /**
  * Draws one cell of a skin, tiled along the axes the skin repeats.
  * @return a MoTechStatus
@@ -293,9 +403,10 @@ static int draw_cell(const MoTechRendererApi *r, const MoTechImage *image, MoTec
     }
     return MOTECH_OK;
 }
+
 /**
- * Draws a skin into a rectangle.
- *           motech_ui_nine_slice and drawn cell by cell.
+ * Draws a skin into a rectangle. A plain skin is one draw_9slice. A skin that tiles its edges or leaves its centre open is
+ * cut with motech_ui_nine_slice and drawn cell by cell.
  * @return a MoTechStatus
  * @param assets the assets
  * @param r the r
@@ -303,7 +414,6 @@ static int draw_cell(const MoTechRendererApi *r, const MoTechImage *image, MoTec
  * @param skin the skin
  * @param box the box
  * @param scale the scale
- * @behavior A plain skin is one draw_9slice. A skin that tiles its edges or leaves its centre open is cut with
  */
 static int draw_skin(const UI_Assets *assets, const MoTechRendererApi *r, const MwuiTheme *theme, MwuiSkin skin,
                      MwuiRect box, float scale)
@@ -340,6 +450,7 @@ static int draw_skin(const UI_Assets *assets, const MoTechRendererApi *r, const 
     }
     return MOTECH_OK;
 }
+
 /**
  * Splits an 0xAARRGGBB color into a MoTechColor.
  * @param argb the argb
@@ -349,32 +460,57 @@ static MoTechColor color_of(uint32_t argb)
 {
     return (MoTechColor){(uint8_t)(argb >> 16), (uint8_t)(argb >> 8), (uint8_t)argb, (uint8_t)(argb >> 24)};
 }
+
 /**
- * Draws the backdrop layers of a scene over the whole target.
+ * Draws the wallpaper under a screen: the loadout steel, the rock, the obsidian or the glass.
  * @return a MoTechStatus
  * @param assets the assets
  * @param r the r
  * @param theme the theme
  * @param backdrop the backdrop
- * @param target_w the target w
- * @param target_h the target h
+ * @param whole the whole target
  * @param scale the scale
  */
-static int draw_backdrop(const UI_Assets *assets, const MoTechRendererApi *r, const MwuiTheme *theme, int backdrop,
-                         float target_w, float target_h, float scale)
+static int draw_wallpaper(const UI_Assets *assets, const MoTechRendererApi *r, const MwuiTheme *theme, int backdrop,
+                          MwuiRect whole, float scale)
 {
-    const MwuiRect whole = {0.0f, 0.0f, target_w, target_h};
+    switch (backdrop) {
+    case UI_BACKDROP_LOADOUT:
+        return draw_skin(assets, r, theme, MWUI_SKIN_BACKDROP, whole, scale);
+    case UI_BACKDROP_ROCK:
+        return draw_skin(assets, r, theme, MWUI_SKIN_ROCK, whole, scale);
+    case UI_BACKDROP_OBSIDIAN:
+        return draw_skin(assets, r, theme, MWUI_SKIN_OBSIDIAN, whole, scale);
+    case UI_BACKDROP_GLASS:
+        return draw_skin(assets, r, theme, MWUI_SKIN_GLASS, whole, scale);
+    default:
+        return MOTECH_OK;
+    }
+}
+
+/**
+ * Draws what a backdrop lays over the art of its screen: the scanlines, and the inset frame of a loadout bay.
+ * @return a MoTechStatus
+ * @param assets the assets
+ * @param r the r
+ * @param theme the theme
+ * @param backdrop the backdrop
+ * @param whole the whole target
+ * @param scale the scale
+ */
+static int draw_overlay(const UI_Assets *assets, const MoTechRendererApi *r, const MwuiTheme *theme, int backdrop,
+                        MwuiRect whole, float scale)
+{
     int status = MOTECH_OK;
-    if (backdrop == UI_BACKDROP_LOADOUT)
-        status = draw_skin(assets, r, theme, MWUI_SKIN_BACKDROP, whole, scale);
-    if (status == MOTECH_OK && backdrop != UI_BACKDROP_NONE)
+    if (backdrop == UI_BACKDROP_SCANLINES || backdrop == UI_BACKDROP_LOADOUT || backdrop == UI_BACKDROP_OBSIDIAN)
         status = draw_skin(assets, r, theme, MWUI_SKIN_SCANLINES, whole, scale);
     if (status == MOTECH_OK && backdrop == UI_BACKDROP_LOADOUT)
         status = draw_skin(assets, r, theme, MWUI_SKIN_FRAME_INSET, whole, scale);
     return status;
 }
+
 /**
- * Draws the track and the fill of every slider row.
+ * Draws the track and the fill of every slider and bar row.
  * @return a MoTechStatus
  * @param assets the assets
  * @param r the r
@@ -386,13 +522,13 @@ static int draw_backdrop(const UI_Assets *assets, const MoTechRendererApi *r, co
 static int draw_bars(const UI_Assets *assets, const MoTechRendererApi *r, const UI_Scene *scene, const MwuiBox *boxes,
                      int n, float scale)
 {
-    if (!scene->level)
-        return MOTECH_OK;
     const float pad = scene->theme->spacing.pad * scale;
     const float track_w = scene->theme->spacing.slider_w * scale;
     for (int i = 0; i < n; ++i) {
-        if (boxes[i].node->kind != MWUI_SLIDER)
+        if (boxes[i].node->kind != MWUI_SLIDER && boxes[i].node->kind != MWUI_BAR)
             continue;
+        if (!scene->level)
+            return MOTECH_ERR_CONTRACT;
         float level = scene->level(scene->user, boxes[i].node->id);
         level = level < 0.0f ? 0.0f : level > 1.0f ? 1.0f : level;
         const float bar_h = scene->theme->spacing.row_h * scale * 0.5f;
@@ -409,6 +545,39 @@ static int draw_bars(const UI_Assets *assets, const MoTechRendererApi *r, const 
     }
     return MOTECH_OK;
 }
+
+/**
+ * Draws every MWUI_IMAGE node, fitted inside its box and centred, keeping the picture's aspect.
+ * @return MOTECH_OK or MOTECH_ERR_NOT_FOUND for a key the assets do not hold
+ * @param assets the assets
+ * @param r the r
+ * @param boxes the boxes
+ * @param n the n
+ */
+static int draw_images(const UI_Assets *assets, const MoTechRendererApi *r, const MwuiBox *boxes, int n)
+{
+    for (int i = 0; i < n; ++i) {
+        if (boxes[i].node->kind != MWUI_IMAGE)
+            continue;
+        const MoTechImage *image = UI_AssetsImage(assets, boxes[i].node->text_key);
+        if (!image || image->width == 0 || image->height == 0)
+            return MOTECH_ERR_NOT_FOUND;
+        const float bw = boxes[i].rect.x1 - boxes[i].rect.x0, bh = boxes[i].rect.y1 - boxes[i].rect.y0;
+        if (!(bw > 0.0f) || !(bh > 0.0f))
+            continue;
+        const float fit = fminf(bw / (float)image->width, bh / (float)image->height);
+        const float w = (float)image->width * fit, h = (float)image->height * fit;
+        MoTechQuad q = {.dst = {boxes[i].rect.x0 + (bw - w) * 0.5f, boxes[i].rect.y0 + (bh - h) * 0.5f, w, h},
+                        .src = {0.0f, 0.0f, (float)image->width, (float)image->height},
+                        .image = image,
+                        .color = {255, 255, 255, 255}};
+        const int status = r->draw_quad(r->self, &q);
+        if (status != MOTECH_OK)
+            return status;
+    }
+    return MOTECH_OK;
+}
+
 /**
  * Draws the words of every row.
  * @return a MoTechStatus, MOTECH_ERR_NOT_FOUND for a text key with no words
@@ -426,7 +595,10 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
     const float track_w = scene->theme->spacing.slider_w * scale;
     for (int i = 0; i < n; ++i) {
         const MwuiNode *node = boxes[i].node;
-        const bool row = node->kind == MWUI_CHOICE || node->kind == MWUI_SLIDER;
+        if (node->kind == MWUI_IMAGE || node->kind == MWUI_VIEWPORT)
+            continue;
+        const bool meter = node->kind == MWUI_SLIDER || node->kind == MWUI_BAR;
+        const bool row = node->kind == MWUI_CHOICE || node->kind == MWUI_TEXT_ENTRY || meter;
         const MwuiRect rc = boxes[i].rect;
         const float x_left = row ? rc.x0 + pad : rc.x0, x_right = row ? rc.x1 - pad : rc.x1;
         const float mid = row ? rc.x0 + (rc.x1 - rc.x0) * 0.55f : x_right;
@@ -438,7 +610,7 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
             const char *key = part == 0 ? node->text_key : node->value_key;
             if (!key)
                 continue;
-            const char *line = scene->text(scene->user, key);
+            const char *line = key[0] == MWUI_LITERAL_PREFIX ? key + 1 : scene->text(scene->user, key);
             if (!line)
                 return MOTECH_ERR_NOT_FOUND;
             UI_TextBox box;
@@ -448,7 +620,7 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
                 align = !row && (node->kind == MWUI_LABEL || node->kind == MWUI_BUTTON || node->kind == MWUI_TABS)
                             ? UI_TEXT_CENTRE
                             : UI_TEXT_LEFT;
-            } else if (node->kind == MWUI_SLIDER) { /* the level reads on its bar, centred on the track */
+            } else if (meter) { /* the level reads on its bar, centred on the track */
                 box = (UI_TextBox){x_right - track_w, rc.y0, x_right, rc.y1};
                 align = UI_TEXT_CENTRE;
             } else {
@@ -462,9 +634,51 @@ static int draw_words(const UI_Assets *assets, const MoTechRendererApi *r, const
     }
     return MOTECH_OK;
 }
+
 /**
- * Draws the scene: the backdrop, the skins, the slider bars and the words, through the renderer table, inside a
- * begin_frame and end_frame the caller owns. No scene, or a held whoosh, draws nothing and is not an error.
+ * Draws one scene: the backdrop, the skins, the bars, the images and the words.
+ * @return a MoTechStatus
+ * @param assets the assets
+ * @param renderer the renderer
+ * @param scene the scene, its focus already set
+ * @param target_w the target w
+ * @param target_h the target h
+ */
+static int emit_scene(const UI_Assets *assets, const MoTechRendererApi *renderer, const UI_Scene *scene, float target_w,
+                      float target_h)
+{
+    MwuiBox boxes[UI_SCENE_MAX_BOXES];
+    int n = 0;
+    float scale = 0.0f;
+    bool words_up = true;
+    const int solved = solve_scene(scene, target_w, target_h, boxes, &n, &scale, &words_up, false);
+    if (solved < 0)
+        return MOTECH_ERR_CONTRACT;
+    if (solved == 0)
+        return MOTECH_OK;
+    const MwuiRect whole = {0.0f, 0.0f, target_w, target_h};
+    int status = draw_wallpaper(assets, renderer, scene->theme, scene->backdrop, whole, scale);
+    if (status == MOTECH_OK)
+        status = draw_overlay(assets, renderer, scene->theme, scene->backdrop, whole, scale);
+    for (int i = 0; status == MOTECH_OK && i < n; ++i) {
+        MwuiSkin skin = mwui_node_skin(boxes[i].node);
+        if (skin == MWUI_SKIN_BUTTON && scene->focus_id != 0 && boxes[i].node->id == scene->focus_id)
+            skin = MWUI_SKIN_BUTTON_FOCUS;
+        if (skin != MWUI_SKIN_NONE)
+            status = draw_skin(assets, renderer, scene->theme, skin, boxes[i].rect, scale);
+    }
+    if (status == MOTECH_OK && words_up)
+        status = draw_bars(assets, renderer, scene, boxes, n, scale);
+    if (status == MOTECH_OK && words_up)
+        status = draw_images(assets, renderer, boxes, n);
+    if (status == MOTECH_OK && words_up)
+        status = draw_words(assets, renderer, scene, boxes, n, scale);
+    return status;
+}
+
+/**
+ * Draws every layer's scene from the HUD up through the renderer table, inside a begin_frame and end_frame the caller
+ * owns. No scene, or a held whoosh, draws nothing and is not an error.
  * @param assets the assets
  * @param renderer the renderer
  * @param target_w the target w
@@ -475,40 +689,30 @@ int UI_SceneEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, flo
 {
     if (!assets || !renderer || !motech_renderer_api_complete(renderer) || !(target_w > 0.0f) || !(target_h > 0.0f))
         return MOTECH_ERR_INVALID;
-    UI_Scene scene;
+    UI_Scene scene[UI_LAYER_COUNT];
+    bool have[UI_LAYER_COUNT];
     pthread_mutex_lock(&g_lock);
-    const bool have = g_have;
-    scene = g_scene;
-    scene.focus_id = g_nav.focus;
+    for (int l = 0; l < UI_LAYER_COUNT; ++l) {
+        have[l] = g_layer[l].have;
+        scene[l] = g_layer[l].scene;
+        scene[l].focus_id = g_layer[l].nav.focus;
+    }
     g_target_w = target_w;
     g_target_h = target_h;
     const bool sweeping = g_whoosh_until != 0 && now_ms() < g_whoosh_until;
     pthread_mutex_unlock(&g_lock);
-    if (!have || sweeping)
+    if (sweeping)
         return MOTECH_OK;
-    MwuiBox boxes[UI_SCENE_MAX_BOXES];
-    int n = 0;
-    float scale = 0.0f;
-    bool words_up = true;
-    const int solved = solve_scene(&scene, target_w, target_h, boxes, &n, &scale, &words_up, false);
-    if (solved < 0)
-        return MOTECH_ERR_CONTRACT;
-    if (solved == 0)
-        return MOTECH_OK;
-    int status = draw_backdrop(assets, renderer, scene.theme, scene.backdrop, target_w, target_h, scale);
-    for (int i = 0; status == MOTECH_OK && i < n; ++i) {
-        MwuiSkin skin = mwui_node_skin(boxes[i].node);
-        if (skin == MWUI_SKIN_BUTTON && scene.focus_id != 0 && boxes[i].node->id == scene.focus_id)
-            skin = MWUI_SKIN_BUTTON_FOCUS;
-        if (skin != MWUI_SKIN_NONE)
-            status = draw_skin(assets, renderer, scene.theme, skin, boxes[i].rect, scale);
+    for (int l = 0; l < UI_LAYER_COUNT; ++l) {
+        if (!have[l])
+            continue;
+        const int status = emit_scene(assets, renderer, &scene[l], target_w, target_h);
+        if (status != MOTECH_OK)
+            return status;
     }
-    if (status == MOTECH_OK && words_up)
-        status = draw_bars(assets, renderer, &scene, boxes, n, scale);
-    if (status == MOTECH_OK && words_up)
-        status = draw_words(assets, renderer, &scene, boxes, n, scale);
-    return status;
+    return MOTECH_OK;
 }
+
 /**
  * Emits the backdrop under, or the scanlines, inset frame and sidebar over, a game screen.
  * @param assets the assets
@@ -528,13 +732,10 @@ int UI_LayersEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, co
     const float scale = target_h / layers->design_h;
     const MwuiRect whole = {0.0f, 0.0f, target_w, target_h};
     int status = MOTECH_OK;
-    if (layers->part == UI_LAYER_UNDER && layers->backdrop == UI_BACKDROP_LOADOUT)
-        status = draw_skin(assets, renderer, theme, MWUI_SKIN_BACKDROP, whole, scale);
+    if (layers->part == UI_LAYER_UNDER)
+        status = draw_wallpaper(assets, renderer, theme, layers->backdrop, whole, scale);
     if (layers->part == UI_LAYER_OVER) {
-        if (layers->backdrop != UI_BACKDROP_NONE)
-            status = draw_skin(assets, renderer, theme, MWUI_SKIN_SCANLINES, whole, scale);
-        if (status == MOTECH_OK && layers->backdrop == UI_BACKDROP_LOADOUT)
-            status = draw_skin(assets, renderer, theme, MWUI_SKIN_FRAME_INSET, whole, scale);
+        status = draw_overlay(assets, renderer, theme, layers->backdrop, whole, scale);
         if (status == MOTECH_OK && layers->sidebar[2] > layers->sidebar[0] && layers->sidebar[3] > layers->sidebar[1])
             status = draw_skin(assets, renderer, theme, MWUI_SKIN_SIDEBAR,
                                (MwuiRect){layers->sidebar[0], layers->sidebar[1], layers->sidebar[2], layers->sidebar[3]},

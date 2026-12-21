@@ -3,7 +3,7 @@
 #include "mwui_menu.h"
 #include <math.h>
 
-enum { MAX_DEPTH = 32, MAX_CHILDREN = 64 };
+enum { MAX_DEPTH = 32, MAX_CHILDREN = 128 };
 
 MwuiSkin mwui_node_skin(const MwuiNode *node)
 {
@@ -16,6 +16,7 @@ MwuiSkin mwui_node_skin(const MwuiNode *node)
         return MWUI_SKIN_PANEL;
     case MWUI_BUTTON:
     case MWUI_CHOICE:
+    case MWUI_TEXT_ENTRY:
     case MWUI_SLIDER: /* the row is a button: the track and its fill are drawn in it by the engine */
         return MWUI_SKIN_BUTTON;
     case MWUI_TABS:
@@ -25,15 +26,35 @@ MwuiSkin mwui_node_skin(const MwuiNode *node)
     }
 }
 
+/**
+ * Tells whether a node holds children.
+ * @param n the node
+ * @return 1 for a panel, box or grid, else 0
+ */
 static int is_container(const MwuiNode *n)
 {
-    return n->kind == MWUI_PANEL || n->kind == MWUI_VBOX || n->kind == MWUI_HBOX;
+    return n->kind == MWUI_PANEL || n->kind == MWUI_VBOX || n->kind == MWUI_HBOX || n->kind == MWUI_GRID;
 }
 
+/**
+ * Tells whether a node takes the focus.
+ * @param n the node
+ * @return 1 for an enabled button, slider, choice, tab selector or text entry, else 0
+ */
 static int is_focusable(const MwuiNode *n)
 {
-    return !n->disabled &&
-           (n->kind == MWUI_BUTTON || n->kind == MWUI_SLIDER || n->kind == MWUI_CHOICE || n->kind == MWUI_TABS);
+    return !n->disabled && (n->kind == MWUI_BUTTON || n->kind == MWUI_SLIDER || n->kind == MWUI_CHOICE ||
+                            n->kind == MWUI_TABS || n->kind == MWUI_TEXT_ENTRY);
+}
+
+/**
+ * The rows a grid needs for its children.
+ * @param n the grid node
+ * @return the row count, at least 1 for a grid with children, 0 for an empty one
+ */
+static int grid_rows(const MwuiNode *n)
+{
+    return n->child_count > 0 ? (n->child_count + n->columns - 1) / n->columns : 0;
 }
 
 typedef struct {
@@ -65,7 +86,20 @@ static Size measure(const MwuiNode *n, const MwuiTheme *theme, float scale, int 
     Size s = {0, 0};
     if (depth > MAX_DEPTH)
         return s;
-    if (is_container(n)) {
+    if (n->kind == MWUI_GRID) {
+        const Border b = border_of(n, theme, scale);
+        const float gap = theme->spacing.gap * scale;
+        float cell_w = 0, cell_h = 0;
+        for (int i = 0; i < n->child_count && n->columns > 0; i++) {
+            const Size c = measure(&n->children[i], theme, scale, depth + 1);
+            cell_w = c.w > cell_w ? c.w : cell_w;
+            cell_h = c.h > cell_h ? c.h : cell_h;
+        }
+        const int rows = n->columns > 0 ? grid_rows(n) : 0;
+        const int cols = n->child_count < n->columns ? n->child_count : n->columns;
+        s.w = (float)cols * cell_w + (cols > 1 ? gap * (float)(cols - 1) : 0.0f) + b.l + b.r;
+        s.h = (float)rows * cell_h + (rows > 1 ? gap * (float)(rows - 1) : 0.0f) + b.t + b.b;
+    } else if (is_container(n)) {
         const Border b = border_of(n, theme, scale);
         const int count = n->child_count < MAX_CHILDREN ? n->child_count : MAX_CHILDREN;
         const float gap = theme->spacing.gap * scale;
@@ -85,7 +119,10 @@ static Size measure(const MwuiNode *n, const MwuiTheme *theme, float scale, int 
     } else if (n->kind == MWUI_SLIDER) {
         s.w = theme->spacing.slider_w * scale;
         s.h = theme->spacing.row_h * scale;
-    } else if (n->kind != MWUI_SPACER) {
+    } else if (n->kind == MWUI_BAR) {
+        s.w = theme->spacing.slider_w * scale;
+        s.h = theme->spacing.row_h * scale;
+    } else if (n->kind != MWUI_SPACER && n->kind != MWUI_VIEWPORT) {
         s.h = theme->spacing.row_h * scale;
     }
     if (n->min_w * scale > s.w)
@@ -100,6 +137,10 @@ static int count_nodes(const MwuiNode *n, int depth)
     if (depth > MAX_DEPTH)
         return -1;
     int total = 1;
+    if (n->kind == MWUI_GRID && n->columns <= 0)
+        return -1;
+    if (n->kind != MWUI_GRID && n->columns != 0)
+        return -1;
     if (is_container(n)) {
         if (n->child_count > MAX_CHILDREN)
             return -1;
@@ -135,6 +176,21 @@ static void place(Solve *s, const MwuiNode *n, MwuiRect rect, int depth)
         in.x1 = in.x0;
     if (in.y1 < in.y0)
         in.y1 = in.y0;
+    if (n->kind == MWUI_GRID) {
+        const int cols = n->columns;
+        const int rows = grid_rows(n);
+        const float gap_x = cols > 1 ? s->theme->spacing.gap * s->scale : 0.0f;
+        const float gap_y = rows > 1 ? s->theme->spacing.gap * s->scale : 0.0f;
+        const float cell_w = (in.x1 - in.x0 - gap_x * (float)(cols > 1 ? cols - 1 : 0)) / (float)cols;
+        const float cell_h = rows > 0 ? (in.y1 - in.y0 - gap_y * (float)(rows - 1)) / (float)rows : 0.0f;
+        for (int i = 0; i < n->child_count; i++) {
+            const float x = in.x0 + (float)(i % cols) * (cell_w + gap_x);
+            const float y = in.y0 + (float)(i / cols) * (cell_h + gap_y);
+            place(s, &n->children[i], (MwuiRect){x, y, x + (cell_w > 0.0f ? cell_w : 0.0f), y + (cell_h > 0.0f ? cell_h : 0.0f)},
+                  depth + 1);
+        }
+        return;
+    }
     const int count = n->child_count;
     const int horizontal = n->kind == MWUI_HBOX;
     const float room = horizontal ? in.x1 - in.x0 : in.y1 - in.y0;

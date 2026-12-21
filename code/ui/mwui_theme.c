@@ -6,6 +6,9 @@
 
 static const MwuiTheme k_shared = {
     .name = "monkeywars",
+    /* Sixteen by nine at the 240 row grid the frame texel is cut for. */
+    .design_w = 426.0f,
+    .design_h = 240.0f,
     .skin =
         {
             /* The metallic frame every menu screen wears: 16 texel corners and edges, a 32 texel strip between them that
@@ -21,6 +24,13 @@ static const MwuiTheme k_shared = {
             [MWUI_SKIN_BACKDROP] = {"images/ui/backdrop.png", 8, 1080, 0, 0, 0, 0, MWUI_FRAME_TEXEL, MWUI_TILE_CENTRE_X},
             /* Two dark texel rows and two clear rows: a 4 texel pitch, 4 px at 1080 lines, edge to edge. */
             [MWUI_SKIN_SCANLINES] = {"images/ui/scanlines.png", 4, 4, 0, 0, 0, 0, MWUI_FRAME_TEXEL, MWUI_TILE_CENTRE_Y},
+            /* The three wallpapers: 256 texel squares that repeat both ways, edge to edge. */
+            [MWUI_SKIN_ROCK] = {"images/ui/rock.png", 256, 256, 0, 0, 0, 0, MWUI_FRAME_TEXEL,
+                                MWUI_TILE_CENTRE_X | MWUI_TILE_CENTRE_Y},
+            [MWUI_SKIN_OBSIDIAN] = {"images/ui/obsidian.png", 256, 256, 0, 0, 0, 0, MWUI_FRAME_TEXEL,
+                                    MWUI_TILE_CENTRE_X | MWUI_TILE_CENTRE_Y},
+            [MWUI_SKIN_GLASS] = {"images/ui/glass.png", 64, 64, 0, 0, 0, 0, MWUI_FRAME_TEXEL,
+                                 MWUI_TILE_CENTRE_X | MWUI_TILE_CENTRE_Y},
             [MWUI_SKIN_BUTTON] = {"images/ui/button.png", 48, 24, 8, 8, 4, 4, 0.0f, 0},
             [MWUI_SKIN_BUTTON_FOCUS] = {"images/ui/button_focus.png", 48, 24, 8, 8, 4, 4, 0.0f, 0},
             [MWUI_SKIN_SLIDER_TRACK] = {"images/ui/slider_track.png", 68, 12, 2, 2, 0, 0, 0.0f, 0},
@@ -73,7 +83,8 @@ static void defect(Report *r, const char *fmt, const char *a, const char *b)
 static const char *const k_skin_names[MWUI_SKIN_COUNT] = {"none",         "panel",        "button", "button_focus",
                                                           "slider_track", "slider_fill", "scroll_track", "tab",
                                                           "console",      "console_grip", "frame_inset", "socket",
-                                                          "sidebar",      "backdrop",     "scanlines"};
+                                                          "sidebar",      "backdrop",     "scanlines",
+                                                          "rock",         "obsidian",     "glass"};
 static const char *const k_color_names[MWUI_COLOR_COUNT] = {"text", "text_focus", "text_disabled", "text_shadow",
                                                             "backdrop_dim", "rim"};
 
@@ -88,6 +99,8 @@ int mwui_theme_audit(const MwuiTheme *theme, char *report, int capacity)
     }
     if (!theme->name || !theme->name[0])
         defect(&r, "theme: no name%s%s\n", "", "");
+    if (!(theme->design_w > 0.0f) || !(theme->design_h > 0.0f))
+        defect(&r, "theme: no design size%s%s\n", "", "");
     for (int i = MWUI_SKIN_PANEL; i < MWUI_SKIN_COUNT; i++) {
         const MwuiSkinSpec *s = &theme->skin[i];
         const char *name = k_skin_names[i];

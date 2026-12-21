@@ -198,14 +198,16 @@ int main(void)
     static const MwuiNode root = {.kind = MWUI_PANEL, .id = 1, .min_w = MWUI_NOTICE_PANEL_W, MWUI_CHILDREN(rows)};
     const UI_Scene scene = {.root = &root, .theme = theme, .design_w = DESIGN_W, .design_h = DESIGN_H, .focus_id = 4,
                             .text = words, .level = level_of};
-    UI_SceneClear();
-    Test_Check(!UI_SceneActive(), "no scene before a set");
+    UI_SceneClearAll();
+    Test_Check(!UI_SceneActive() && UI_SceneTopLayer() == -1, "no scene before a set");
     Test_Check(UI_SceneEmit(assets, &api, 640, 480) == MOTECH_OK && rec.text_quads == 3,
                "no scene draws nothing and is not an error");
-    Test_Check(!UI_SceneSet(&(UI_Scene){.root = &root, .theme = theme, .text = words}),
+    Test_Check(!UI_SceneSet(UI_LAYER_MENU, &(UI_Scene){.root = &root, .theme = theme, .text = words}),
                "a scene with no design size is refused");
-    Test_Check(UI_SceneSet(&scene) && UI_SceneActive(), "a scene sets");
-    Test_Check(UI_SceneFocus() == 4, "the focus starts where the scene says");
+    Test_Check(!UI_SceneSet(UI_LAYER_COUNT, &scene), "a layer out of range is refused");
+    Test_Check(UI_SceneSet(UI_LAYER_MENU, &scene) && UI_SceneActive() && UI_SceneTopLayer() == UI_LAYER_MENU,
+               "a scene sets");
+    Test_Check(UI_SceneFocus(UI_LAYER_MENU) == 4, "the focus starts where the scene says");
 
     rec = (Recorder){.fail_after = -1};
     const int emitted = UI_SceneEmit(assets, &api, 640, 480);
@@ -230,12 +232,12 @@ int main(void)
     static const MwuiNode lost = {.kind = MWUI_PANEL, .id = 1, MWUI_CHILDREN(lost_rows)};
     const UI_Scene lost_scene = {.root = &lost, .theme = theme, .design_w = DESIGN_W, .design_h = DESIGN_H,
                                  .text = words};
-    Test_Check(UI_SceneSet(&lost_scene), "the second scene sets");
+    Test_Check(UI_SceneSet(UI_LAYER_MENU, &lost_scene), "the second scene sets");
     rec = (Recorder){.fail_after = -1};
     Test_Check(UI_SceneEmit(assets, &api, 640, 480) == MOTECH_ERR_NOT_FOUND,
                "a text key with no words is an error and not a blank row");
 
-    Test_Check(UI_SceneSet(&scene), "the first scene sets again");
+    Test_Check(UI_SceneSet(UI_LAYER_MENU, &scene), "the first scene sets again");
     MwuiAction action;
     Test_Check(UI_SceneInput(MWUI_IN_UP, 0, 0, &action) && action.kind == MWUI_ACT_FOCUS && action.id == 3,
                "up moves the focus to the slider");
@@ -244,8 +246,108 @@ int main(void)
     float x0 = 0.0f, x1 = 0.0f;
     Test_Check(UI_SceneTrack(3, &x0, &x1) && x1 > x0 && x0 > 0.0f && x1 < 1.0f, "a slider track lies inside the window");
     Test_Check(!UI_SceneTrack(99, &x0, &x1), "a row that is no slider has no track");
-    UI_SceneClear();
+    UI_SceneClear(UI_LAYER_MENU);
     Test_Check(!UI_SceneInput(MWUI_IN_UP, 0, 0, &action), "no input without a scene");
+
+    /* Layers: the notice sits over the menu, takes the input and falls away to the menu beneath. */
+    static const MwuiNode notice_rows[] = {{.kind = MWUI_BUTTON, .id = 21, .text_key = "back"}};
+    static const MwuiNode notice = {.kind = MWUI_PANEL, .id = 20, MWUI_CHILDREN(notice_rows)};
+    const UI_Scene notice_scene = {.root = &notice, .theme = theme, .design_w = theme->design_w,
+                                   .design_h = theme->design_h, .text = words};
+    Test_Check(UI_SceneSet(UI_LAYER_MENU, &scene) && UI_SceneSet(UI_LAYER_NOTICE, &notice_scene) &&
+                   UI_SceneTopLayer() == UI_LAYER_NOTICE,
+               "a notice layer sets over the menu layer");
+    Test_Check(UI_SceneInput(MWUI_IN_ACCEPT, 0, 0, &action) && action.kind == MWUI_ACT_ACTIVATE && action.id == 21,
+               "the topmost layer takes the input");
+    rec = (Recorder){.fail_after = -1};
+    Test_Check(UI_SceneEmit(assets, &api, 640, 480) == MOTECH_OK && rec.slices >= 5,
+               "both layers draw, the lower first");
+    UI_SceneClear(UI_LAYER_NOTICE);
+    Test_Check(UI_SceneTopLayer() == UI_LAYER_MENU && UI_SceneInput(MWUI_IN_ACCEPT, 0, 0, &action) && action.id == 4,
+               "the menu takes the input again once the notice is gone");
+
+    /* The rows a solved scene lists, with their rectangles as window fractions. */
+    UI_SceneRow listed[8];
+    const int row_count = UI_SceneRows(UI_LAYER_MENU, listed, 8);
+    Test_Check(row_count == 3 && listed[0].id == 1 && !listed[0].focusable && listed[2].id == 4 && listed[2].focusable &&
+                   listed[2].x1 > listed[2].x0 && listed[2].y1 <= 1.0f,
+               "the rows of a scene list their ids, kinds and rectangles");
+    Test_Check(UI_SceneRows(UI_LAYER_MENU, listed, 2) == -1, "a capacity too small is refused, never a cut list");
+    Test_Check(UI_SceneRows(UI_LAYER_HUD, listed, 8) == 0, "an empty layer lists no rows");
+
+    /* The five node kinds: image, grid, text entry, viewport and bar. */
+    static uint8_t image_px[8 * 4 * 4];
+    memset(image_px, 255, sizeof image_px);
+    const MoTechImage picture = {8, 4, image_px};
+    Test_Check(UI_AssetsAddImage(assets, "portrait", &picture) == MOTECH_OK, "a borrowed image is added under its key");
+    Test_Check(UI_AssetsAddImage(assets, "portrait", &picture) == MOTECH_ERR_EXISTS, "a second add of a key is refused");
+    Test_Check(UI_AssetsImage(assets, "portrait") != nullptr && UI_AssetsImage(assets, "missing") == nullptr,
+               "an image is found by its key");
+    static const MwuiNode cells[] = {
+        {.kind = MWUI_BUTTON, .id = 31, .text_key = "back"}, {.kind = MWUI_BUTTON, .id = 32, .text_key = "back"},
+        {.kind = MWUI_BUTTON, .id = 33, .text_key = "back"}, {.kind = MWUI_BUTTON, .id = 34, .text_key = "back"},
+    };
+    static const MwuiNode kinds_rows[] = {
+        {.kind = MWUI_IMAGE, .id = 40, .text_key = "portrait", .min_w = 32, .min_h = 16},
+        {.kind = MWUI_GRID, .id = 41, .columns = 2, MWUI_CHILDREN(cells)},
+        {.kind = MWUI_TEXT_ENTRY, .id = 42, .text_key = "title", .value_key = "=ZED"},
+        {.kind = MWUI_VIEWPORT, .id = 43, .min_w = 60, .min_h = 60},
+        {.kind = MWUI_BAR, .id = 3, .text_key = "title", .value_key = "val"},
+    };
+    static const MwuiNode kinds = {.kind = MWUI_PANEL, .id = 30, MWUI_CHILDREN(kinds_rows)};
+    const UI_Scene kinds_scene = {.root = &kinds, .theme = theme, .design_w = theme->design_w,
+                                  .design_h = theme->design_h, .text = words, .level = level_of};
+    Test_Check(UI_SceneSet(UI_LAYER_MENU, &kinds_scene), "a scene of the five new kinds sets");
+    UI_SceneRow all[16];
+    const int all_count = UI_SceneRows(UI_LAYER_MENU, all, 16);
+    Test_Check(all_count == 11, "the panel, image, grid, four cells, entry, viewport and bar are all solved");
+    const UI_SceneRow *view = nullptr, *cell31 = nullptr, *cell34 = nullptr;
+    for (int i = 0; i < all_count; ++i) {
+        view = all[i].id == 43 ? &all[i] : view;
+        cell31 = all[i].id == 31 ? &all[i] : cell31;
+        cell34 = all[i].id == 34 ? &all[i] : cell34;
+    }
+    Test_Check(view && view->kind == MWUI_VIEWPORT && !view->focusable && view->x1 > view->x0 && view->y1 > view->y0,
+               "a viewport reserves a box and takes no focus");
+    Test_Check(cell31 && cell34 && cell34->x0 > cell31->x0 && cell34->y0 > cell31->y0 &&
+                   fabsf((cell31->x1 - cell31->x0) - (cell34->x1 - cell34->x0)) < 1e-4f,
+               "a grid lays its children in equal cells row by row");
+    rec = (Recorder){.fail_after = -1};
+    Test_Check(UI_SceneEmit(assets, &api, 640, 480) == MOTECH_OK, "the five kinds draw");
+    Test_Check(rec.text_quads == (int)(4 * strlen("GOBACK") + strlen("OPTIONS") + strlen("ZED") + strlen("OPTIONS") +
+                                       strlen("ON")),
+               "a literal key draws its own words and the image and the viewport draw none");
+    static const MwuiNode lost_image_rows[] = {{.kind = MWUI_IMAGE, .id = 50, .text_key = "unloaded"}};
+    static const MwuiNode lost_image = {.kind = MWUI_PANEL, .id = 49, MWUI_CHILDREN(lost_image_rows)};
+    const UI_Scene lost_image_scene = {.root = &lost_image, .theme = theme, .design_w = theme->design_w,
+                                       .design_h = theme->design_h, .text = words};
+    Test_Check(UI_SceneSet(UI_LAYER_MENU, &lost_image_scene) &&
+                   UI_SceneEmit(assets, &api, 640, 480) == MOTECH_ERR_NOT_FOUND,
+               "an image the assets do not hold is an error and not a blank");
+    Test_Check(UI_AssetsPrepare(assets, nullptr, &lost_image) == MOTECH_ERR_NOT_FOUND,
+               "preparing an unheld image with no VFS is refused");
+    static const MwuiNode bad_grid = {.kind = MWUI_GRID, .id = 60, .columns = 0, MWUI_CHILDREN(cells)};
+    Test_Check(!UI_SceneSet(UI_LAYER_HUD, &(UI_Scene){.root = &bad_grid, .theme = theme, .design_w = theme->design_w,
+                                                      .design_h = theme->design_h, .text = words}) ||
+                   UI_SceneRows(UI_LAYER_HUD, all, 16) == -1,
+               "a grid with no columns does not solve");
+    UI_SceneClearAll();
+
+    /* The wallpapers: rock, obsidian and glass tile their skin over the whole target. */
+    UI_Scene paper = scene;
+    int slices_by_backdrop[UI_BACKDROP_GLASS + 1];
+    for (int b = UI_BACKDROP_NONE; b <= UI_BACKDROP_GLASS; ++b) {
+        paper.backdrop = b;
+        Test_Check(UI_SceneSet(UI_LAYER_MENU, &paper), "a scene with a backdrop sets");
+        rec = (Recorder){.fail_after = -1};
+        Test_Check(UI_SceneEmit(assets, &api, 640, 480) == MOTECH_OK, "a backdrop draws");
+        slices_by_backdrop[b] = rec.quads;
+    }
+    Test_Check(slices_by_backdrop[UI_BACKDROP_ROCK] > slices_by_backdrop[UI_BACKDROP_NONE] &&
+                   slices_by_backdrop[UI_BACKDROP_OBSIDIAN] > slices_by_backdrop[UI_BACKDROP_ROCK] &&
+                   slices_by_backdrop[UI_BACKDROP_GLASS] > slices_by_backdrop[UI_BACKDROP_NONE],
+               "rock, obsidian and glass add their own tiles and obsidian adds the scanlines over its tiles");
+    UI_SceneClearAll();
 
     UI_Layers layers = {.backdrop = UI_BACKDROP_LOADOUT, .part = UI_LAYER_OVER, .sidebar = {10, 10, 50, 90},
                         .design_h = DESIGN_H};

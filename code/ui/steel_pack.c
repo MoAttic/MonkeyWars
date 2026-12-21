@@ -10,13 +10,14 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "ui_png.h"
+#include "assets/pack_texture.h"
+#include "motech/status.h"
 
 #define PACK_DIR "images/ui/buttons/"
 
 typedef struct Loaded {
     SteelPack pack;
-    UI_Pixmap atlas, font, left, mid, right;
+    Pack_Image atlas, font, left, mid, right;
     SteelIconRec *icons;
     char (*names)[STEEL_NAME_MAX];
     SteelGlyphRec *glyphs;
@@ -46,18 +47,11 @@ static int read_text(const MoTechVfs *vfs, const char *path, char **text)
  * @param name the name
  * @param out the out
  */
-static int load_png(const MoTechVfs *vfs, const char *name, UI_Pixmap *out)
+static int load_png(MoTechVfs *vfs, const char *name, Pack_Image *out)
 {
     char path[96];
     snprintf(path, sizeof path, PACK_DIR "%s", name);
-    void *data = nullptr;
-    size_t size = 0;
-    const int read = motech_vfs_read(vfs, path, &data, &size);
-    if (read != MOTECH_OK)
-        return read;
-    const int decoded = UI_PngDecode(data, size, out);
-    motech_vfs_free(data);
-    return decoded;
+    return Pack_ImageLoad(vfs, path, out);
 }
 /**
  * Reads the integer after "key": inside the object that starts at p.
@@ -244,11 +238,11 @@ void SteelPack_Unload(void)
 {
     if (!g_loaded)
         return;
-    UI_PixmapFree(&g_loaded->atlas);
-    UI_PixmapFree(&g_loaded->font);
-    UI_PixmapFree(&g_loaded->left);
-    UI_PixmapFree(&g_loaded->mid);
-    UI_PixmapFree(&g_loaded->right);
+    Pack_ImageFree(&g_loaded->atlas);
+    Pack_ImageFree(&g_loaded->font);
+    Pack_ImageFree(&g_loaded->left);
+    Pack_ImageFree(&g_loaded->mid);
+    Pack_ImageFree(&g_loaded->right);
     free(g_loaded->icons);
     free(g_loaded->names);
     free(g_loaded->glyphs);
@@ -260,7 +254,7 @@ void SteelPack_Unload(void)
  * @param vfs the vfs
  * @return MOTECH_OK or a negative MoTechStatus
  */
-int SteelPack_Load(const MoTechVfs *vfs)
+int SteelPack_Load(MoTechVfs *vfs)
 {
     if (!vfs)
         return MOTECH_ERR_INVALID;

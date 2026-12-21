@@ -32,6 +32,9 @@ typedef enum {
     MWUI_SKIN_SIDEBAR,      /* the Trial Catalog sidebar with its 20 texel diagonal bevel */
     MWUI_SKIN_BACKDROP,     /* the dark steel Bayer gradient every loadout bay shares, one column of tiles */
     MWUI_SKIN_SCANLINES,    /* 4 texel pitch, 2 texel dark lines, drawn full bleed over a screen */
+    MWUI_SKIN_ROCK,         /* the stone wall behind the front end pages, tiled both ways, full bleed */
+    MWUI_SKIN_OBSIDIAN,     /* the black volcanic glass behind the options pages, tiled both ways, full bleed */
+    MWUI_SKIN_GLASS,        /* the translucent smoked glass laid over a paused match, tiled both ways, full bleed */
     MWUI_SKIN_COUNT
 } MwuiSkin;
 
@@ -80,6 +83,7 @@ typedef struct {
 
 typedef struct {
     const char *name;
+    float design_w, design_h; /* the design units of the window every screen is laid for: both above zero */
     MwuiSkinSpec skin[MWUI_SKIN_COUNT];
     uint32_t color[MWUI_COLOR_COUNT]; /* 0xAARRGGBB */
     MwuiSpacing spacing;

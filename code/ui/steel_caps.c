@@ -346,39 +346,59 @@ void steel_cap_render(const SteelCap *cap, uint8_t *dst, int stride, int scale) 
         }
 }
 
-int steel_cap_rgba16(const SteelCap *cap, uint8_t *dst, int max_texels, int *w, int *h, int *stride) {
-    uint8_t rgba[STEEL_CAP_MAX_W * 2 * STEEL_CAP_H * 2 * 4];
-    int cw, ch, scale, row, texels = 0;
-    if (!cap || !dst || max_texels < 1)
+/**
+ * Writes the image key of a cap.
+ * @param cap the cap
+ * @param key the key buffer of STEEL_CAP_KEY_MAX bytes
+ * @return 0 on success, -1 for a missing argument or a blank cap with no code
+ */
+int steel_cap_key(const SteelCap *cap, char key[STEEL_CAP_KEY_MAX]) {
+    if (!cap || !key)
+        return -1;
+    if (cap->icon[0]) {
+        snprintf(key, STEEL_CAP_KEY_MAX, "cap/%s", cap->icon);
         return 0;
-    steel_cap_size(cap, &cw, &ch);
-    if (cw > STEEL_CAP_MAX_W)
-        cw = STEEL_CAP_MAX_W;
-    for (scale = 2; scale >= 1; --scale) {
-        row = (cw * scale + 3) & ~3;
-        texels = row * ch * scale;
-        if (texels <= max_texels && texels <= 2048)
-            break;
     }
-    if (scale < 1)
+    if (!cap->code[0])
+        return -1;
+    snprintf(key, STEEL_CAP_KEY_MAX, "cap/%c%s", MWUI_LITERAL_PREFIX, cap->code);
+    return 0;
+}
+
+/**
+ * Reads a key written by steel_cap_key back into a cap.
+ * @param key the image key
+ * @param out the cap to fill
+ * @return 0 on success, -1 when the key is not a cap key or names an icon the pack lacks
+ */
+int steel_cap_from_key(const char *key, SteelCap *out) {
+    if (!key || !out || strncmp(key, "cap/", 4) != 0 || !key[4])
+        return -1;
+    memset(out, 0, sizeof *out);
+    if (key[4] == MWUI_LITERAL_PREFIX) {
+        if (!key[5] || strlen(key + 5) > STEEL_CODE_MAX)
+            return -1;
+        snprintf(out->code, sizeof out->code, "%s", key + 5);
         return 0;
-    memset(rgba, 0, sizeof rgba);
-    steel_cap_render(cap, rgba, cw * scale, scale);
-    memset(dst, 0, (size_t)texels * 2u);
-    for (int y = 0; y < ch * scale; ++y)
-        for (int x = 0; x < cw * scale; ++x) {
-            const uint8_t *s = rgba + ((size_t)y * (size_t)(cw * scale) + (size_t)x) * 4u;
-            const unsigned word = ((unsigned)(s[0] >> 3) << 11) | ((unsigned)(s[1] >> 3) << 6) |
-                                  ((unsigned)(s[2] >> 3) << 1) | (s[3] >= 128u ? 1u : 0u);
-            uint8_t *d = dst + ((size_t)y * (size_t)row + (size_t)x) * 2u;
-            d[0] = (uint8_t)(word >> 8);
-            d[1] = (uint8_t)word;
-        }
-    if (w)
-        *w = cw * scale;
-    if (h)
-        *h = ch * scale;
-    if (stride)
-        *stride = row;
-    return texels;
+    }
+    if (strlen(key + 4) >= STEEL_NAME_MAX || !steel_icon_exists(key + 4))
+        return -1;
+    set_icon(out, key + 4);
+    return 0;
+}
+
+/**
+ * Fills an MWUI_IMAGE node that shows the cap.
+ * @param cap the cap
+ * @param node the node to fill
+ * @param key the key storage the node points at
+ * @return 0 on success, -1 for a missing argument
+ */
+int steel_cap_node(const SteelCap *cap, MwuiNode *node, char key[STEEL_CAP_KEY_MAX]) {
+    int w, h;
+    if (!cap || !node || steel_cap_key(cap, key) != 0)
+        return -1;
+    steel_cap_size(cap, &w, &h);
+    *node = (MwuiNode){.kind = MWUI_IMAGE, .text_key = key, .min_w = (float)w, .min_h = (float)h};
+    return 0;
 }

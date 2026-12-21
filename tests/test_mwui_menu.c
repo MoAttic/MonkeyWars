@@ -263,8 +263,78 @@ static void focus_in_a_row(void)
     Test_Check(mwui_focus_step(boxes, n, 12, MWUI_DIR_UP) == 10, "up from the lower button picks the nearest above it");
 }
 
+static const MwuiNode k_cells[] = {
+    {.kind = MWUI_BUTTON, .id = 41}, {.kind = MWUI_BUTTON, .id = 42}, {.kind = MWUI_BUTTON, .id = 43},
+    {.kind = MWUI_BUTTON, .id = 44}, {.kind = MWUI_BUTTON, .id = 45},
+};
+static const MwuiNode k_kind_rows[] = {
+    {.kind = MWUI_IMAGE, .id = 50, .text_key = "portrait", .min_w = 40, .min_h = 20},
+    {.kind = MWUI_GRID, .id = 51, .columns = 3, MWUI_CHILDREN(k_cells)},
+    {.kind = MWUI_TEXT_ENTRY, .id = 52, .text_key = "name", .value_key = "name.value"},
+    {.kind = MWUI_VIEWPORT, .id = 53, .weight = 1.0f},
+    {.kind = MWUI_BAR, .id = 54, .text_key = "health", .value_key = "health.value"},
+};
+static const MwuiNode k_kind_page = {.kind = MWUI_PANEL, MWUI_CHILDREN(k_kind_rows)};
+
+static void new_node_kinds(void)
+{
+    MwuiBox boxes[16];
+    const MwuiTheme *t = mwui_theme_shared();
+    const int n = mwui_layout(&k_kind_page, t, (MwuiRect){0, 0, 426, 240}, 1.0f, boxes, 16);
+    Test_Check(n == 11, "a panel of an image, a grid of five cells, an entry, a viewport and a bar is eleven boxes");
+    const MwuiBox *by_id[64] = {0};
+    for (int i = 0; i < n; i++)
+        if (boxes[i].node->id > 0 && boxes[i].node->id < 64)
+            by_id[boxes[i].node->id] = &boxes[i];
+    Test_Check(!by_id[50]->focusable && !by_id[51]->focusable && !by_id[53]->focusable && !by_id[54]->focusable,
+               "an image, a grid, a viewport and a bar take no focus");
+    Test_Check(by_id[52]->focusable && mwui_node_skin(by_id[52]->node) == MWUI_SKIN_BUTTON,
+               "a text entry row is focusable and wears the button skin");
+    Test_Check(near(by_id[50]->rect.x1 - by_id[50]->rect.x0, by_id[52]->rect.x1 - by_id[52]->rect.x0) ||
+                   by_id[50]->rect.x1 - by_id[50]->rect.x0 >= 40.0f,
+               "an image keeps at least its minimum width");
+    Test_Check(by_id[53]->rect.y1 - by_id[53]->rect.y0 > t->spacing.row_h, "a weighted viewport takes the free height");
+    Test_Check(near(by_id[54]->rect.y1 - by_id[54]->rect.y0, t->spacing.row_h), "a bar takes the theme's row height");
+    Test_Check(near(by_id[41]->rect.x1 - by_id[41]->rect.x0, by_id[43]->rect.x1 - by_id[43]->rect.x0) &&
+                   near(by_id[41]->rect.y0, by_id[43]->rect.y0) && by_id[44]->rect.y0 > by_id[41]->rect.y1 &&
+                   near(by_id[44]->rect.x0, by_id[41]->rect.x0),
+               "a grid fills equal cells three to a row and wraps the fourth under the first");
+    Test_Check(by_id[45]->rect.y0 == by_id[44]->rect.y0 && by_id[45]->rect.x0 > by_id[44]->rect.x0,
+               "the fifth cell sits right of the fourth");
+    Test_Check(mwui_focus_step(boxes, n, 41, MWUI_DIR_DOWN) == 44 && mwui_focus_step(boxes, n, 44, MWUI_DIR_RIGHT) == 45,
+               "focus walks a grid by its cells");
+    Test_Check(mwui_hit(boxes, n, (by_id[52]->rect.x0 + by_id[52]->rect.x1) * 0.5f,
+                        (by_id[52]->rect.y0 + by_id[52]->rect.y1) * 0.5f) == 52,
+               "a point in the text entry hits its id");
+    Test_Check(mwui_hit(boxes, n, (by_id[53]->rect.x0 + by_id[53]->rect.x1) * 0.5f,
+                        (by_id[53]->rect.y0 + by_id[53]->rect.y1) * 0.5f) == 0,
+               "a point in a viewport hits no row");
+
+    static const MwuiNode loose = {.kind = MWUI_GRID, .id = 60, .columns = 0, MWUI_CHILDREN(k_cells)};
+    Test_Check(mwui_layout(&loose, t, (MwuiRect){0, 0, 100, 100}, 1.0f, boxes, 16) == -1,
+               "a grid with no columns is refused and not guessed");
+    static const MwuiNode stray = {.kind = MWUI_PANEL, .id = 61, .columns = 2, MWUI_CHILDREN(k_cells)};
+    Test_Check(mwui_layout(&stray, t, (MwuiRect){0, 0, 100, 100}, 1.0f, boxes, 16) == -1,
+               "columns on a node that is no grid are refused");
+}
+
+static void backdrop_skins(void)
+{
+    const MwuiTheme *t = mwui_theme_shared();
+    const MwuiSkin papers[] = {MWUI_SKIN_ROCK, MWUI_SKIN_OBSIDIAN, MWUI_SKIN_GLASS, MWUI_SKIN_SCANLINES};
+    for (size_t i = 0; i < sizeof papers / sizeof papers[0]; i++) {
+        const MwuiSkinSpec *spec = mwui_theme_skin(t, papers[i]);
+        Test_Check(spec && spec->pack_path && spec->width > 0 && spec->height > 0 && spec->tile != 0 &&
+                       spec->inset_left == 0 && spec->inset_top == 0,
+                   "a wallpaper skin has a pack path, a size and tiles with no border");
+    }
+    Test_Check(t->design_w > 0.0f && t->design_h > 0.0f, "the theme names the design size the screens are laid for");
+}
+
 int main(void)
 {
+    new_node_kinds();
+    backdrop_skins();
     theme_is_clean();
     audit_finds_defects();
     layout_stacks_rows();

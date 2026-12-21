@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Standardized button prompt iconography for Xbox, Switch, PS4, classic, and keyboard/mouse.
- * Follows the pixel-grid asset workflow of cursor.h: self-contained bundled pixel grids
- * and palettes rendered cleanly at integer scale into RGBA8 buffers for native UI/HUD atlases. */
+ * A prompt is drawn only as an MWUI_IMAGE node (button_icon_node): the steel cap pack is the one source of its pixels. */
 #ifndef BUTTON_ICONS_H
 #define BUTTON_ICONS_H
 
+#include "mwui_menu.h"
 #include <stddef.h>
 #include <stdint.h>
 
@@ -101,14 +101,9 @@ static inline int button_icon_height(int scale) {
 /* Size in pixels of the steel cap a prompt draws, at an integer scale. */
 void button_icon_size(InputFamily family, PromptGlyph glyph, int scale, int *w, int *h);
 
-/* Renders one icon into tightly packed RGBA8 pixels (width * height * 4 bytes). */
-void button_icon_render(InputFamily family, PromptGlyph glyph, uint8_t *rgba,
-                             int scale);
-
-/* Renders one icon into a sub-rectangle of an RGBA8 atlas at (dst_x, dst_y). Returns 1 when it drew the icon and 0
- * when the icon does not fit the atlas at that place, in which case nothing is drawn. */
-int button_icon_blit_atlas(InputFamily family, PromptGlyph glyph, uint8_t *atlas_rgba,
-                                 int atlas_w, int atlas_h, int dst_x, int dst_y, int scale);
+/* Fills an MWUI_IMAGE node that shows the steel cap a prompt draws for an input family. key is the storage of the node's
+ * image key and must live as long as the node. Returns 0, or -1 for a missing argument. */
+int button_icon_node(InputFamily family, PromptGlyph glyph, MwuiNode *node, char key[]);
 
 #ifdef __cplusplus
 }

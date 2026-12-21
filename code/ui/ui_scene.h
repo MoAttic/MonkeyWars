@@ -9,12 +9,13 @@
 #include "ui_assets.h"
 
 /**
- * @module The one declarative menu the game has up.
+ * @module The declarative menu the game has up, one scene per layer.
  *
- * A screen is a constant MwuiNode tree. The game sets a scene and clears it. Every frame the present asks UI_SceneEmit to
- * draw it: the scene is centred in the target at the one scale that fits the design size, solved, and drawn through
- * draw_quad and draw_9slice of the renderer table. Skins and the font come from UI_Assets, loaded from images/ui through
- * the VFS. Any thread may set and clear.
+ * A screen is a constant MwuiNode tree. The game sets a scene on a layer and clears it. Every frame the present asks
+ * UI_SceneEmit to draw the layers from the HUD up to the notice: each scene is centred in the target at the one scale that
+ * fits the design size, solved, and drawn through draw_quad and draw_9slice of the renderer table. Skins, images and the
+ * font come from UI_Assets, loaded from images/ui through the VFS. Input goes to the topmost layer that holds a scene. Any
+ * thread may set and clear.
  */
 
 /**
@@ -32,7 +33,7 @@ typedef struct UI_Scene {
     int backdrop;
     /* The words of a text key, or nullptr when there are none. */
     const char *(*text)(void *user, const char *key);
-    /* The level of a slider row, 0 to 1, or nullptr for a scene with no slider. */
+    /* The level of a slider or bar row, 0 to 1, or nullptr for a scene with no slider and no bar. */
     float (*level)(void *user, int id);
     void *user;
 } UI_Scene;
@@ -47,32 +48,47 @@ enum {
     UI_BACKDROP_GLASS
 };
 
-/** Layer stack order for declarative UI screens. */
+/** Layer stack order for declarative UI screens, the lowest drawn first. */
 enum {
     UI_LAYER_HUD = 0,
     UI_LAYER_MENU,
-    UI_LAYER_NOTICE
+    UI_LAYER_NOTICE,
+    UI_LAYER_COUNT
 };
 
 /** Most boxes of one scene. */
-constexpr int UI_SCENE_MAX_BOXES = 64;
+constexpr int UI_SCENE_MAX_BOXES = 256;
 
 /**
- * Sets the scene.
- * @behavior Replaces any scene and starts the focus at focus_id.
- * @invariant False for a scene with no tree, theme or words, or a design size of zero.
+ * Sets the scene of a layer.
+ * @behavior Replaces any scene of that layer and starts its focus at focus_id.
+ * @invariant False for a layer out of range, a scene with no tree, theme or words, or a design size of zero.
  */
-bool UI_SceneSet(const UI_Scene *scene);
+bool UI_SceneSet(int layer, const UI_Scene *scene);
 
 /**
- * Takes the scene down.
- * @behavior Forgets the scene and the focus.
+ * Takes the scene of a layer down.
+ * @behavior Forgets that layer's scene and focus.
+ * @invariant Safe when the layer holds no scene or is out of range.
+ */
+void UI_SceneClear(int layer);
+
+/**
+ * Takes every scene down.
+ * @behavior Forgets every layer.
  * @invariant Safe when no scene is up.
  */
-void UI_SceneClear(void);
+void UI_SceneClearAll(void);
 
 /**
- * Applies one menu input to the scene now up.
+ * The topmost layer that holds a scene.
+ * @behavior Returns UI_LAYER_NOTICE, UI_LAYER_MENU or UI_LAYER_HUD, whichever is highest and held, or -1 for none.
+ * @invariant Changes nothing.
+ */
+int UI_SceneTopLayer(void);
+
+/**
+ * Applies one menu input to the topmost scene.
  * @behavior Moves the focus or answers the action in *out. (x, y) is the pointer in target pixels.
  * @invariant False when no scene is up or its tree does not solve.
  */
@@ -104,45 +120,68 @@ void UI_SceneWhooshClear(void);
 
 /**
  * The focusable row under a point.
- * @behavior Returns the id of the row under a point given as window fractions, 0 for none. Changes nothing.
+ * @behavior Returns the id of the row of the topmost scene under a point given as window fractions, 0 for none. Changes
+ *           nothing.
  * @invariant Reads the target of the last emit.
  */
 int UI_SceneHitAt(float window_x, float window_y);
 
 /**
  * Where the track of a slider lies.
- * @behavior Writes the left and right edge of the track of slider row id as fractions of the window width.
+ * @behavior Writes the left and right edge of the track of slider row id of the topmost scene as fractions of the window
+ *           width.
  * @invariant False when no scene is up or it has no such slider.
  */
 bool UI_SceneTrack(int id, float *x0, float *x1);
 
 /**
- * The focused row.
- * @behavior Returns the id of the focused button or slider, 0 for none.
- * @invariant Reads the engine's own focus.
+ * One node of a solved scene that carries an id.
+ * @behavior Names the id, the kind, whether focus can reach it and its rectangle as fractions of the window.
+ * @invariant Only nodes with an id above zero are listed.
  */
-int UI_SceneFocus(void);
+typedef struct UI_SceneRow {
+    int id;
+    MwuiKind kind;
+    bool focusable;
+    float x0, y0, x1, y1;
+} UI_SceneRow;
+
+/**
+ * The nodes of a layer's scene that carry an id.
+ * @behavior Solves the scene of the layer at full size and writes one row per node with an id, in tree order. The game reads
+ *           the rectangle of an MWUI_VIEWPORT here and renders into it. A test reads every focusable row here.
+ * @invariant Returns the row count, 0 for a layer with no scene, or -1 for a tree that does not solve or a capacity too
+ *            small to hold every row.
+ */
+int UI_SceneRows(int layer, UI_SceneRow *out, int capacity);
+
+/**
+ * The focused row.
+ * @behavior Returns the id of the focused node of a layer's scene, 0 for none.
+ * @invariant Reads the engine's own focus. A layer out of range answers 0.
+ */
+int UI_SceneFocus(int layer);
 
 /**
  * Sets the open fractions of an animated scene.
- * @behavior Stores the width and height fractions the next emit draws at.
- * @invariant Nothing happens when no scene is up or it is not animated.
+ * @behavior Stores the width and height fractions the next emit draws the layer's scene at.
+ * @invariant Nothing happens when the layer holds no scene or it is not animated.
  */
-void UI_SceneSetOpen(float open_x, float open_y);
+void UI_SceneSetOpen(int layer, float open_x, float open_y);
 
 /**
  * Tests for a scene.
- * @behavior Returns true while a scene is up.
+ * @behavior Returns true while any layer holds a scene.
  * @invariant Changes nothing.
  */
 bool UI_SceneActive(void);
 
 /**
- * Draws the scene.
- * @behavior Emits the backdrop, the skins, the slider bars and the words of the scene through the renderer table, inside
- *           a begin_frame and end_frame the caller owns.
- * @invariant Returns MOTECH_OK for no scene or a held whoosh. A missing skin, word or glyph is the error of the call,
- *            nothing is substituted.
+ * Draws the scenes.
+ * @behavior Emits the backdrop, the skins, the bars, the images and the words of each layer's scene from the HUD up through
+ *           the renderer table, inside a begin_frame and end_frame the caller owns.
+ * @invariant Returns MOTECH_OK for no scene or a held whoosh. A missing skin, image, word or glyph is the error of the
+ *            call, nothing is substituted.
  */
 int UI_SceneEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, float target_w, float target_h);
 

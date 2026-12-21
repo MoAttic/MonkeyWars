@@ -2,6 +2,7 @@
 #include "simloop_scene.h"
 #include "audio/s_thread.h"
 #include "qcommon/com_settings.h"
+#include "qcommon/com_threads.h"
 #include "sys/sys_jobs.h"
 #include "sys/sys_public.h"
 #include "../test_check.h"
@@ -138,7 +139,28 @@ static void check_smp(void) {
                "fifo smp presents every frame intact and in order, draining on stop");
 }
 
+static void check_threads(void) {
+    Com_ThreadingSettings settings = Com_ThreadsSettings();
+    Test_Check(Com_ThreadsJobs() == NULL && settings.worker_threads == 0 && !settings.smp && !settings.audio_threaded,
+               "before the start: no pool and one thread");
+    Test_Check(!Com_ThreadsStart(NULL), "a start needs settings");
+    const Com_ThreadingSettings chosen = {2, true, false};
+    Test_Check(Com_ThreadsStart(&chosen) && Com_ThreadsJobs() && Sys_JobsWorkers(Com_ThreadsJobs()) == 2,
+               "the start sizes the shared pool from com_workerThreads");
+    settings = Com_ThreadsSettings();
+    Test_Check(settings.worker_threads == 2 && settings.smp && !settings.audio_threaded, "the applied settings read back");
+    Test_Check(!Com_ThreadsStart(&chosen), "a second start is refused");
+    Com_ThreadsShutdown();
+    Test_Check(Com_ThreadsJobs() == NULL && !Com_ThreadsSettings().smp, "shutdown forgets the layout");
+    const Com_ThreadingSettings inline_pool = {0, false, true};
+    Test_Check(Com_ThreadsStart(&inline_pool) && Sys_JobsWorkers(Com_ThreadsJobs()) == 0,
+               "com_workerThreads 0 starts the pool without threads");
+    Com_ThreadsShutdown();
+    Com_ThreadsShutdown();
+}
+
 int main(void) {
+    check_threads();
     check_cvars();
     check_inline();
     check_smp();

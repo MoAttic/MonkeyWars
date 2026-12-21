@@ -29,6 +29,11 @@ foreach(unit IN LISTS n64c_debug_units)
         list(REMOVE_ITEM n64compat_sources "${unit}.c")
     endif()
 endforeach()
+# s_thread.c is rw_sthread's (cmake/threading.cmake), linked below, never a second copy here.
+list(REMOVE_ITEM n64compat_sources "${PROJECT_SOURCE_DIR}/code/audio/s_thread.c")
+if(NOT TARGET rw_simloop)
+    list(REMOVE_ITEM n64compat_sources "${N64C_SHIM_DIR}/render/r_smp.c")
+endif()
 include("${CMAKE_CURRENT_LIST_DIR}/afile.cmake")
 add_library(n64compat STATIC ${n64compat_sources})
 if(RAGE_DEBUG_SWITCHES)
@@ -39,6 +44,12 @@ target_include_directories(n64compat PUBLIC "${N64C_SHIM_DIR}" "${N64C_CODE_DIR}
 target_link_libraries(n64compat PUBLIC rw_afile Threads::Threads m ${CMAKE_DL_LIBS})
 if(TARGET rw_renderer)
     target_link_libraries(n64compat PUBLIC rw_renderer)
+endif()
+# The thread seams (cmake/threading.cmake): the audio thread is rw_sthread's, and the host's render thread
+# (render/r_smp.c) and the boot's thread layout read the frame queue and Com_Threads. A shim configured without them
+# leaves those units out.
+if(TARGET rw_simloop)
+    target_link_libraries(n64compat PUBLIC rw_sthread rw_simloop)
 endif()
 # The shim reads the controls store through native_controls.h: the port's rw_native_controls provides it, headers and
 # symbols, so a consumer links the shim without the game build.

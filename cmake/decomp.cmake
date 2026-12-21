@@ -682,7 +682,7 @@ function(rage_game target install)
     endif()
     target_sources(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code/sys/n64/resolution_settings.c"
         "${PROJECT_SOURCE_DIR}/code/sys/n64/update_check.c" "${PROJECT_SOURCE_DIR}/code/sys/n64/update_http.c")
-    target_link_libraries(${target} PRIVATE rw_com_config rw_crash rw_cpu_budget)
+    target_link_libraries(${target} PRIVATE rw_com_config rw_crash rw_cpu_budget rw_simloop)
     if(WIN32)
         target_link_libraries(${target} PRIVATE ws2_32) # the update check's plain socket HTTP
     endif()

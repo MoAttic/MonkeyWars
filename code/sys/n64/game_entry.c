@@ -26,6 +26,7 @@
 #include "qcommon/com_cvarcmd.h"
 #include "qcommon/com_cheatcmd.h"
 #include "qcommon/com_settings.h"
+#include "qcommon/com_threads.h"
 #include "../../game/include/PORT/AWARDS.H"
 #include "../../game/include/PORT/CHEATS.H"
 #include "console_input.h"
@@ -1003,7 +1004,8 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
             CL_FramerateInitDisplay(&common->cvars);
     if (ready)
         ready = Com_ConfigRegister(&common->cvars) && Com_ConfigControlsInit(common) && register_quick_match(&common->cvars) &&
-                Com_CvarRegister(&common->cvars, COM_CONTROLLER_PAK, "default", COM_CVAR_ARCHIVE);
+                Com_CvarRegister(&common->cvars, COM_CONTROLLER_PAK, "default", COM_CVAR_ARCHIVE) &&
+                Com_ThreadingRegisterCvars(&common->cvars);
     if (ready)
         ready = Update_Register(&common->cvars);
     if (ready) {
@@ -1059,6 +1061,10 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
         boot_pak_common = common;
         boot_pak_read(&common->cvars);
         boot_output(&common->cvars);
+        /* The thread layout (com_workerThreads, r_smp, s_threaded) is read once here, before the game's loaders,
+         * audio and frame loop start; a pool that cannot start leaves the loaders decoding on their own thread. */
+        const Com_ThreadingSettings threading = Com_ThreadingSettingsRead(&common->cvars);
+        (void)Com_ThreadsStart(&threading);
         /* Hold SDL_INIT_EVENTS while dispatch_commands is watched so a video subsystem restart during software OpenGL
          * fallback does not tear down the event loop and drop the watch. */
         if (!SDL_InitSubSystem(SDL_INIT_EVENTS)) {
@@ -1127,6 +1133,7 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
 failed:
     result = refused ? 2 : 1;
 cleanup:
+    Com_ThreadsShutdown(); /* the game and its loaders ended: the queued jobs finish and the workers join */
     boot_pak_common = NULL;
     Mods_Close();
     mod_context = NULL;

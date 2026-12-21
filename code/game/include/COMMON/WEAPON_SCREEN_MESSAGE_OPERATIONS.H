@@ -11,5 +11,6 @@ extern float g_frameElapsedTime;
 extern s32 g_resultExitPending;
 extern s32 Tsmos_IsFrontendActive(void);
 extern void Onscrn_SetupSpriteMode(s32);
+extern void Onscrn_SetSpriteEnvColor(s32 red, s32 green, s32 blue, s32 alpha);
 extern void Playerai_DrawProjectedAimIcon(void *, CVector3 *, s32, f32, f32, f32);
 #endif

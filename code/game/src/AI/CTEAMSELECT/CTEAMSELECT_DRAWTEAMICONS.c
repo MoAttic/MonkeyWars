@@ -6,6 +6,7 @@
 #include "gbi.h"
 #include "COMMON/GFX.H"
 #include "TYPES.H"
+extern void Onscrn_SetSpriteEnvColor(s32 red, s32 green, s32 blue, s32 alpha);
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "GFX/TEXT/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
 #include "ONSCRN/ONSCRN.H"
@@ -80,7 +81,7 @@ void Cteamselect_DrawTeamIcons(struct TeamMenu *menu, TeamMenuIconView *items, s
                 alpha *= 0.75f;
             }
 #if __SIZEOF_POINTER__ > 4
-            gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), red, green, blue, alpha * fade);
+            Onscrn_SetSpriteEnvColor((s32)red, (s32)green, (s32)blue, (s32)(alpha * fade));
 #else
 #line 68
             gDPSetEnvColor(g_displayListCursor++, red, green, blue, alpha * fade);

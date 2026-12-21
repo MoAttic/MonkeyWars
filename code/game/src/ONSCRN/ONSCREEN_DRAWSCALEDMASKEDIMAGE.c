@@ -372,6 +372,8 @@ extern s32 Geometry_SetModePreset(s32 tailEnum);
 #if __SIZEOF_POINTER__ > 4
 /* The opacity of the sprite pass in force (the environment alpha Onscrn_SetupSpriteMode set), for the native draw. */
 static s32 onscrn_spriteAlpha = 255;
+/* The environment colour of the sprite pass in force: white until a sprite sets its own (the damage flash, the weapon wheel). */
+static s32 onscrn_spriteRed = 255, onscrn_spriteGreen = 255, onscrn_spriteBlue = 255;
 
 /* Draws a masked image (16 bit colour texels and a 4 bit opacity image of the same size, the pair the HUD's tile grids
    hand the draw) as one native textured rectangle packet in the list, in place of the texture loads and the rectangle.
@@ -401,7 +403,7 @@ static int onscrn_native_masked(const void *colors, const void *opacity, f32 x0,
     image.rows = height;
     image.mask_component = 1;
     image.prim_alpha = 1;
-    image.color = ((u32)(onscrn_spriteAlpha < 0 ? 0 : onscrn_spriteAlpha > 255 ? 255 : onscrn_spriteAlpha) << 24) | 0xFFFFFFu;
+    image.color = UI_ImageEnvColor(onscrn_spriteRed, onscrn_spriteGreen, onscrn_spriteBlue, onscrn_spriteAlpha);
     image.surface_w = (f32)g_hudReferenceViewportWidth;
     image.surface_h = (f32)g_hudReferenceViewportHeight;
     image.x0 = x0;
@@ -422,9 +424,23 @@ static int onscrn_native_masked(const void *colors, const void *opacity, f32 x0,
 }
 #endif
 
+/* Sets the environment colour of the sprite pass, the tint its texels take, and writes the guest's command for it. */
+void Onscrn_SetSpriteEnvColor(s32 red, s32 green, s32 blue, s32 alpha) {
+#if __SIZEOF_POINTER__ > 4
+    onscrn_spriteRed = red;
+    onscrn_spriteGreen = green;
+    onscrn_spriteBlue = blue;
+    onscrn_spriteAlpha = alpha;
+    gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), red, green, blue, alpha);
+#else
+    gDPSetEnvColor(g_displayListCursor++, red, green, blue, alpha);
+#endif
+}
+
 void Onscrn_SetupSpriteMode(s32 color) {
 #if __SIZEOF_POINTER__ > 4
     onscrn_spriteAlpha = color;
+    onscrn_spriteRed = onscrn_spriteGreen = onscrn_spriteBlue = 255;
 #endif
 #if __SIZEOF_POINTER__ > 4
     gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));

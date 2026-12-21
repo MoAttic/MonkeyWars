@@ -103,6 +103,10 @@ void UI_ImageFillClear(uint8_t *rgba, int width, int height, const uint8_t *unde
  * packet alpha is the primitive alpha and the texture alpha does the cut out. The flag clear gives alpha 1. */
 uint32_t UI_ImageTint(uint32_t color, bool prim_alpha);
 
+/* The game's rectangle colour 0xAARRGGBB of an environment colour and its alpha, each channel held to 0 to 255. The HUD sprites
+ * (the damage, toxic and frozen flash, the weapon wheel icons) tint their texels by the environment colour. */
+uint32_t UI_ImageEnvColor(int red, int green, int blue, int alpha);
+
 /* Registers the image and writes the four parts of the packet as w0, w1 pairs into words[8]. False when the image or
  * rectangle cannot be carried (the caller then keeps the guest rectangle). */
 bool UI_ImagePacket(const UI_Image *image, uint32_t words[8]);

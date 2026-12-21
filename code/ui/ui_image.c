@@ -173,6 +173,14 @@ uint32_t UI_ImageTint(uint32_t color, bool prim_alpha) {
     return (color >> 16u & 0xffu) << 24u | (color >> 8u & 0xffu) << 16u | (color & 0xffu) << 8u | a;
 }
 
+uint32_t UI_ImageEnvColor(int red, int green, int blue, int alpha) {
+    const uint32_t r = (uint32_t)(red < 0 ? 0 : red > 255 ? 255 : red);
+    const uint32_t g = (uint32_t)(green < 0 ? 0 : green > 255 ? 255 : green);
+    const uint32_t b = (uint32_t)(blue < 0 ? 0 : blue > 255 ? 255 : blue);
+    const uint32_t a = (uint32_t)(alpha < 0 ? 0 : alpha > 255 ? 255 : alpha);
+    return a << 24u | r << 16u | g << 8u | b;
+}
+
 /* Quarter pixels of an edge, or -1 when the 12 bit field cannot hold it. Quirk kept: a rectangle edge sits on a
  * quarter pixel, as the RDP's does, so the native rectangle covers what the guest's covers. */
 static int quarter(float v) {

@@ -83,6 +83,14 @@ int main(void) {
     /* Combiner: the colour is 0xAARRGGBB. */
     check(UI_ImageTint(0x80102030u, true) == 0x10203080u, "primitive alpha is the packet alpha");
     check(UI_ImageTint(0x80102030u, false) == 0x102030ffu, "no primitive alpha flag draws alpha 1");
+    /* The HUD sprites tint by the environment colour: the damage flash is red, the toxic one green, the frozen one blue. */
+    check(UI_ImageEnvColor(253, 0, 0, 100) == 0x64fd0000u, "the damage flash colour is red at its alpha");
+    check(UI_ImageEnvColor(125, 198, 34, 250) == 0xfa7dc622u, "the toxic flash colour is green");
+    check(UI_ImageEnvColor(0, 105, 179, 250) == 0xfa0069b3u, "the frozen flash colour is blue");
+    check(UI_ImageEnvColor(255, 255, 255, 255) == 0xffffffffu, "the plain sprite pass is white");
+    check(UI_ImageEnvColor(-5, 300, 256, 999) == 0xff00ffffu && UI_ImageEnvColor(1, 2, 3, -1) == 0x00010203u,
+          "each channel is held to 0 to 255");
+    check(UI_ImageTint(UI_ImageEnvColor(253, 0, 0, 100), true) == 0xfd000064u, "the flash colour reaches the packet as red");
 
     /* The switch. The picture shape does not gate it, the draw places the packet. */
     UI_ImagesSetEnabled(false);

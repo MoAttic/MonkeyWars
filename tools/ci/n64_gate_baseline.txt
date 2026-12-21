@@ -42,7 +42,7 @@
 1 code/audio/s_tree.c
 1 code/audio/snd_sdl.c
 3 code/client/cl_framerate.c
-7 code/client/cl_resolution.c
+3 code/client/cl_resolution.c
 2 code/client/cl_resolution.h
 9 code/debug/dbg_boot.c
 6 code/debug/dbg_diag.h
@@ -1294,8 +1294,7 @@
 13 code/qcommon/com_config_cvars.h
 1 code/qcommon/com_main.c
 23 code/qcommon/pack_mods.c
-4 code/renderer/README.md
-1 code/renderer/r_draw.h
+3 code/renderer/README.md
 1 code/renderer/r_interp.h
 2 code/renderer/r_lights.h
 1 code/renderer/r_main.c
@@ -1309,7 +1308,6 @@
 56 code/sys/n64/manifest.json
 1 code/sys/n64/memory_config.h
 3 code/sys/n64/release-image.json
-1 code/sys/n64/runner/native_shadow_host.c
 21 code/sys/n64/runner/runner.c
 1 code/sys/n64/runner/runner_catalog.h
 1 code/sys/n64/runner/runner_render.c
@@ -1340,8 +1338,8 @@
 1 code/ui/ui_grade.h
 1 code/ui/ui_layout.c
 4 code/ui/ui_layout.h
-22 code/ui/ui_menu.c
-40 code/ui/ui_menu.h
+18 code/ui/ui_menu.c
+39 code/ui/ui_menu.h
 24 code/ui/ui_options.c
 6 code/ui/ui_options_assign.c
 41 code/ui/ui_options_configure.c
@@ -1452,15 +1450,6 @@
 64 shim/gfx/n64c_dl.c
 36 shim/gfx/n64c_dl.h
 98 shim/gfx/n64c_dl_tags.h
-43 shim/gfx/n64c_lava_lights.c
-34 shim/gfx/n64c_lava_lights.h
-46 shim/gfx/n64c_light_infer.c
-38 shim/gfx/n64c_light_infer.h
-81 shim/gfx/n64c_lights.c
-87 shim/gfx/n64c_lights.h
-149 shim/gfx/n64c_particle_lights.c
-34 shim/gfx/n64c_particle_lights.h
-22 shim/gfx/n64c_world_scale.h
 94 shim/n64c_os.h
 71 shim/os/n64c_host.h
 5 shim/os/os_crash_hang.c
@@ -1502,7 +1491,7 @@
 2 shim/render/ui_image.h
 2 shim/render/ui_live.h
 1 shim/render/ui_place.h
-576 shim/tests/CMakeLists.txt
+548 shim/tests/CMakeLists.txt
 2 shim/tests/anim_clip_pack.h
 1 shim/tests/data/boot_tlb_miss_800004.txt
 7 shim/tests/fpu_soft_traps_nav.c

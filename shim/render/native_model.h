@@ -167,6 +167,12 @@ void native_view_projection(const void *record);
 void native_view_viewport(const void *record, uint32_t screen_width, uint32_t screen_height);
 void native_view_reset(void);
 
+/* While the game records a display list it keeps and plays again on later frames (the scene cache, the scene's object
+ * lists), on is set: native_model_submit_part then draws nothing native, so every part writes its display list call into
+ * the kept list and each replay draws it. A native draw is one frame's and would be missing from every replay. Calls
+ * nest. */
+void native_model_recording(bool on);
+
 /* Draws part of the model kept for expanded natively with the captured material and view, and returns the stored draw's
  * id (n64c_native_render_submit_draw) for the caller to queue at its list place (native_queue_draw). bones are the
  * part's matrix records (64 byte fixed point modelview records, the camera already in them), bone_count of them: one

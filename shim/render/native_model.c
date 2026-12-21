@@ -733,8 +733,15 @@ void native_view_reset(void) { memset(&view, 0, sizeof view); }
 
 static uint64_t submit_part(const NativeModel *model, uint32_t part, const void *bones, uint32_t bone_count, bool lit);
 /* Parts kept on their display lists, by reason: no model kept, no such part, no projection, lit with no lights, bones,
- * material. */
-static unsigned long refused[6];
+ * material, a kept list being recorded. */
+static unsigned long refused[7];
+static int recording;
+
+void native_model_recording(bool on) {
+    recording += on ? 1 : -1;
+    if (recording < 0)
+        recording = 0;
+}
 
 uint64_t native_model_submit_part(const void *expanded, uint32_t part, const void *bones, uint32_t bone_count,
                                        bool lit, const void *vertex_base) {
@@ -765,9 +772,10 @@ uint64_t native_model_submit_part(const void *expanded, uint32_t part, const voi
     if (tried == 1 || tried % 1000 == 0) /* how much of the model parts the native path draws */
         fprintf(stderr,
                 "native-model: parts tried %lu drawn %lu, models kept %zu, kept on lists for no model %lu, no part %lu, "
-                "no projection %lu, no lights %lu, bones %lu, material %lu (no combine %lu, texture %lu, combine mode %lu)\n",
+                "no projection %lu, no lights %lu, bones %lu, material %lu (no combine %lu, texture %lu, combine mode %lu), "
+                "recorded %lu\n",
                 tried, drawn, native_model_count(), refused[0], refused[1], refused[2], refused[3], refused[4],
-                refused[5], material_refused[0], material_refused[1], material_refused[2]);
+                refused[5], material_refused[0], material_refused[1], material_refused[2], refused[6]);
     return id;
 }
 
@@ -776,7 +784,8 @@ static uint64_t submit_part(const NativeModel *model, uint32_t part, const void 
     if (model && bone_count == 0) /* the matrix array of a segment: as many records as the model selects */
         bone_count = model->bone_count ? model->bone_count : 1;
     const bool shaded = lit || lights.set;
-    const int why = !model                                                         ? 0
+    const int why = recording                                                      ? 6
+                    : !model                                                       ? 0
                     : part >= model->part_count || !model->parts[part].index_count ? 1
                     : !view.projection_set                                         ? 2
                     : shaded && !lights.set                                        ? 3

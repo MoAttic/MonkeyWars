@@ -355,6 +355,10 @@ static void test_submit_part(void) {
     check(native_model_submit_part(expanded, 1, bone, 1, false, NULL) == 0, "a part past the model keeps its list");
     const uint64_t id = native_model_submit_part(expanded, 0, bone, 1, false, NULL);
     check(id != 0, "an unlit part on a loaded view is drawn natively");
+    native_model_recording(true);
+    check(native_model_submit_part(expanded, 0, bone, 1, false, NULL) == 0,
+          "a part recorded into a kept list keeps its display list call");
+    native_model_recording(false);
     const R_NativeDraw *draw = n64c_native_render_draw_acquire(id);
     check(draw && draw->vertex_count == 3 && draw->index_count == 3 && draw->override_colors &&
               fabsf(draw->prim_color[1] - 20.0f / 255.0f) < 1e-6f,

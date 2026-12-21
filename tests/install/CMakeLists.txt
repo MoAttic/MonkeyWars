@@ -48,7 +48,7 @@ add_executable(test_pack_mount test_pack_mount.c
     "${CMAKE_SOURCE_DIR}/code/qcommon/com_json.c"
     "${CMAKE_SOURCE_DIR}/packaging/native/inst_zip.c")
 target_include_directories(test_pack_mount PRIVATE "${CMAKE_SOURCE_DIR}/code" "${CMAKE_SOURCE_DIR}")
-target_link_libraries(test_pack_mount PRIVATE motech_pack SDL3::SDL3)
+target_link_libraries(test_pack_mount PRIVATE motech_pack ${RAGE_SDL_TARGET})
 rw_warnings(test_pack_mount)
 add_test(NAME install_pack_mount COMMAND test_pack_mount "${CMAKE_CURRENT_BINARY_DIR}/pack_mount")
 set_tests_properties(install_pack_mount PROPERTIES LABELS "install;unit" TIMEOUT 60)
@@ -69,9 +69,9 @@ add_test(NAME install_module_clean COMMAND "${CMAKE_COMMAND}" -E rm -rf "${CMAKE
 set_tests_properties(install_module_clean PROPERTIES LABELS install FIXTURES_SETUP install_module_work)
 set_tests_properties(install_module PROPERTIES LABELS install TIMEOUT 180 FIXTURES_REQUIRED install_module_work)
 # The game's first-run flow end to end, on the game's test variant (cmake/decomp.cmake).
-if(RAGE_DECOMP_SRC)
+if(TARGET monkeywars_install_test)
     add_test(NAME install_game COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test_game_install.sh"
-        "$<TARGET_FILE:ragewars_install_test>" "${RAGE_INSTALL_FIXTURES}" "${CMAKE_CURRENT_BINARY_DIR}/game")
+        "$<TARGET_FILE:monkeywars_install_test>" "${RAGE_INSTALL_FIXTURES}" "${CMAKE_CURRENT_BINARY_DIR}/game")
     set_tests_properties(install_game PROPERTIES LABELS install TIMEOUT 300)
 endif()
 if(UNIX AND NOT ANDROID)
@@ -102,10 +102,10 @@ if(UNIX AND NOT ANDROID)
     rw_warnings(test_layout)
     add_test(NAME install_layout COMMAND test_layout "${RAGE_INSTALL_ROM_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/layout")
     set_tests_properties(install_layout PROPERTIES LABELS install TIMEOUT 180 SKIP_RETURN_CODE 77)
-    if(RAGE_DECOMP_SRC)
+    if(TARGET monkeywars_install_test)
         add_test(NAME install_packs_no_first_run COMMAND sh
             "${CMAKE_CURRENT_SOURCE_DIR}/test_packs_no_first_run.sh"
-            "$<TARGET_FILE:ragewars_install_test>" "${RAGE_INSTALL_ROM_DIR}"
+            "$<TARGET_FILE:monkeywars_install_test>" "${RAGE_INSTALL_ROM_DIR}"
             "${CMAKE_CURRENT_BINARY_DIR}/packs_no_first_run")
         set_tests_properties(install_packs_no_first_run PROPERTIES LABELS install TIMEOUT 180 SKIP_RETURN_CODE 77)
     endif()

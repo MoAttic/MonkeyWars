@@ -31,11 +31,11 @@ foreach(level IN LISTS runner_level_slugs)
 endforeach()
 
 # The e2e suite for the runner build: cmake/test_discovery.cmake adds it once every game target exists, and it has nothing
-# to run in a build with no ragewars_runner. Fast loop with no full gate:
-#   ninja -C <build> ragewars_runner      incremental build of the runner variant only
+# to run in a build with no monkeywars_runner. Fast loop with no full gate:
+#   ninja -C <build> monkeywars_runner      incremental build of the runner variant only
 #   ninja -C <build> e2e-menus             that build, then the menu slice (also e2e-gameplay, e2e-aspect, e2e-resolution)
 #   ctest --test-dir <build> -L e2e_menus  the slice alone, narrowed further by -R
-if(NOT TARGET ragewars_runner)
+if(NOT TARGET monkeywars_runner)
     return()
 endif()
 # Slices of the default scenarios by what they exercise, as CTest labels e2e_menus and e2e_gameplay.
@@ -58,7 +58,7 @@ add_test(NAME runner_catalog COMMAND test_runner "${runner_floors}" ${runner_def
     --permutations ${runner_permutation_scenarios})
 set_tests_properties(runner_catalog PROPERTIES LABELS unit TIMEOUT 10)
 
-if(RAGE_DECOMP_ROM AND TARGET ragewars_runner)
+if(RAGE_DECOMP_ROM AND TARGET monkeywars_runner)
     set(runner_work "${CMAKE_CURRENT_BINARY_DIR}/runs")
     add_test(NAME runner_clean COMMAND "${CMAKE_COMMAND}" -E rm -rf "${runner_work}")
     add_test(NAME runner_prepare COMMAND "${CMAKE_COMMAND}" -E make_directory "${runner_work}/user")
@@ -67,7 +67,7 @@ if(RAGE_DECOMP_ROM AND TARGET ragewars_runner)
         FIXTURES_REQUIRED runner_clean)
     set(runner_runs)
     foreach(scenario IN LISTS runner_default_scenarios)
-        add_test(NAME runner_${scenario} COMMAND ragewars_runner --runner ${scenario}
+        add_test(NAME runner_${scenario} COMMAND monkeywars_runner --runner ${scenario}
             --runner-report "${runner_work}/${scenario}.json" --runner-floors "${runner_floors}"
             --rom "${RAGE_DECOMP_ROM}" --user-dir "${runner_work}/user" --offscreen --no-dialog)
         if(scenario IN_LIST runner_menu_scenarios)
@@ -82,7 +82,7 @@ if(RAGE_DECOMP_ROM AND TARGET ragewars_runner)
     # Layer 3: the whole matrix, never in the default gate. Pick a piece with a selector, for example
     # ctest -L permutation -R match-2p-hopeless, or run all of it after a shim is stripped: ctest -L permutation.
     foreach(scenario IN LISTS runner_permutation_scenarios)
-        add_test(NAME permutation_${scenario} COMMAND ragewars_runner --runner ${scenario}
+        add_test(NAME permutation_${scenario} COMMAND monkeywars_runner --runner ${scenario}
             --runner-report "${runner_work}/${scenario}.json" --runner-floors "${runner_floors}"
             --rom "${RAGE_DECOMP_ROM}" --user-dir "${runner_work}/user" --offscreen --no-dialog)
         set_tests_properties(permutation_${scenario} PROPERTIES LABELS "runner;permutation" RUN_SERIAL ON TIMEOUT 120
@@ -90,14 +90,14 @@ if(RAGE_DECOMP_ROM AND TARGET ragewars_runner)
     endforeach()
     # What the game reached and drew at every tick to retrace 600, twice, against the recorded golden (frame-oracle.txt).
     add_test(NAME runner_frame_oracle COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test_frame_oracle.sh"
-        --runner "$<TARGET_FILE:ragewars_runner>" --rom "${RAGE_DECOMP_ROM}"
+        --runner "$<TARGET_FILE:monkeywars_runner>" --rom "${RAGE_DECOMP_ROM}"
         --golden "${CMAKE_CURRENT_SOURCE_DIR}/frame-oracle.txt" --work "${runner_work}/frame-oracle")
     set_tests_properties(runner_frame_oracle PROPERTIES LABELS "runner;image" RUN_SERIAL ON TIMEOUT 180
         FIXTURES_REQUIRED runner_work)
     # The same oracle over a whole scenario run of the live loop, where the resource workers load during play.
     foreach(scenario split-1p-hopeless split-4p-hopeless)
         add_test(NAME runner_frame_oracle_${scenario} COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test_frame_oracle.sh"
-            --runner "$<TARGET_FILE:ragewars_runner>" --rom "${RAGE_DECOMP_ROM}" --scenario ${scenario}
+            --runner "$<TARGET_FILE:monkeywars_runner>" --rom "${RAGE_DECOMP_ROM}" --scenario ${scenario}
             --golden "${CMAKE_CURRENT_SOURCE_DIR}/frame-oracle-${scenario}.txt" --work "${runner_work}/frame-oracle-${scenario}")
         set_tests_properties(runner_frame_oracle_${scenario} PROPERTIES LABELS "runner;image" RUN_SERIAL ON TIMEOUT 300
             FIXTURES_REQUIRED runner_work)
@@ -113,7 +113,7 @@ if(RAGE_DECOMP_ROM AND TARGET ragewars_runner)
             list(GET dims 1 height)
             foreach(scenario IN LISTS runner_view_scenarios)
                 set(name view_${kind}_${scenario}_${slug})
-                add_test(NAME ${name} COMMAND ragewars_runner --runner ${scenario}
+                add_test(NAME ${name} COMMAND monkeywars_runner --runner ${scenario}
                     --runner-report "${runner_work}/${name}.json"
                     --rom "${RAGE_DECOMP_ROM}" --user-dir "${runner_work}/user" --offscreen --no-dialog
                     +set r_windowWidth ${width} +set r_windowHeight ${height})
@@ -126,10 +126,10 @@ if(RAGE_DECOMP_ROM AND TARGET ragewars_runner)
     foreach(slice menus gameplay aspect resolution)
         add_custom_target(e2e-${slice}
             COMMAND "${CMAKE_CTEST_COMMAND}" --test-dir "${PROJECT_BINARY_DIR}" -L e2e_${slice} --output-on-failure
-            DEPENDS ragewars_runner USES_TERMINAL)
+            DEPENDS monkeywars_runner USES_TERMINAL)
     endforeach()
     # After every run, passed or not: the table and summary.json of their reports.
-    add_test(NAME runner_summary COMMAND ragewars_runner --runner-summary "${runner_work}")
+    add_test(NAME runner_summary COMMAND monkeywars_runner --runner-summary "${runner_work}")
     set_tests_properties(runner_summary PROPERTIES LABELS "runner;image" TIMEOUT 10 RUN_SERIAL ON
         DEPENDS "${runner_runs}" FIXTURES_REQUIRED runner_work)
 endif()

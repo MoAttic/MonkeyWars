@@ -187,6 +187,9 @@ set(install_sources ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_rom.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_slideshow.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_midi.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_wav.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_audio.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_import.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_zip.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_assets.c "${install_generated}/inst_version.c"
     "${installer_m_c}")
 function(install_library name facts)

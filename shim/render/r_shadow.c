@@ -10,11 +10,11 @@ static struct {
     R_ShadowHost host;
     bool opened, failed;
     uint32_t width, height;
-    N64cNativePresent *present;
+    R_Present *present;
     N64cDlArena arena;
     unsigned long frames;
     bool have_last;
-    N64cPresentStats last;
+    R_PresentStats last;
 } shadow;
 
 void R_ShadowInstall(const R_ShadowHost *host) {
@@ -30,7 +30,7 @@ bool R_ShadowActive(void) { return shadow.installed && !shadow.failed; }
 
 void R_ShadowReset(void) {
     if (shadow.present)
-        n64c_native_present_close(shadow.present);
+        R_PresentClose(shadow.present);
     shadow.present = NULL;
     n64c_dl_arena_free(&shadow.arena);
     memset(&shadow.arena, 0, sizeof shadow.arena);
@@ -48,7 +48,7 @@ static bool open_once(void) {
         shadow.failed = true;
         return false;
     }
-    shadow.present = n64c_native_present_open(&shadow.host.present);
+    shadow.present = R_PresentOpen(&shadow.host.present);
     if (!shadow.present) {
         fprintf(stderr, "native-shadow: the present did not open\n");
         shadow.failed = true;
@@ -70,8 +70,8 @@ void R_ShadowTask(const N64cGfxMem *mem, uint32_t dl) {
     const uintptr_t *root = n64c_dl_translate(mem, dl, &shadow.arena, &translated, NULL);
     if (!root)
         return;
-    N64cPresentStats stats;
-    const bool ok = n64c_native_present_frame(shadow.present, root, shadow.width, shadow.height, NULL, &stats);
+    R_PresentStats stats;
+    const bool ok = R_PresentFrame(shadow.present, root, shadow.width, shadow.height, NULL, &stats);
     shadow.last = stats;
     shadow.have_last = true;
     ++shadow.frames;
@@ -84,7 +84,7 @@ void R_ShadowTask(const N64cGfxMem *mem, uint32_t dl) {
                 stats.passes, stats.foreign, stats.skipped_unsupported, stats.skipped_missing);
 }
 
-bool R_ShadowLast(N64cPresentStats *stats) {
+bool R_ShadowLast(R_PresentStats *stats) {
     if (!shadow.have_last)
         return false;
     if (stats)

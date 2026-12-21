@@ -421,8 +421,8 @@ int n64c_frame(void);
 int n64c_frame_held(void); /* present only: the guest is held (no thread runs, the clock does not advance) */
 /* Run guest threads until none is runnable (used after setup and by tests). */
 void n64c_run_idle(void);
-typedef void (*N64cPresentFn)(void *framebuffer, void *user);
-void n64c_set_present(N64cPresentFn fn, void *user);
+typedef void (*R_PresentFn)(void *framebuffer, void *user);
+void n64c_set_present(R_PresentFn fn, void *user);
 uint32_t n64c_waiting_threads(void);
 int n64c_thread_count(void);
 /* Run stops (n64c_sched.c). n64c_sched_halt: called on a guest thread, ends the run there (never returns):

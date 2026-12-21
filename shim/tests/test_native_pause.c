@@ -7,7 +7,7 @@
  * - a gliding picture the game draws after it is shown again from its own two ticks, not from the older frame. */
 #include "gfx/n64c_dl.h"
 #include "render/r_frame_interp.h"
-#include "render/native_present.h"
+#include "render/r_present.h"
 #include "render/r_render.h"
 #include "renderer/r_interp.h"
 #include "renderer/r_native.h"
@@ -107,8 +107,8 @@ static int replay(R_FrameInterp *interp, uint32_t shown, float alpha) {
 int main(void) {
     Fake fake;
     memset(&fake, 0, sizeof fake);
-    const N64cPresentBackend backend = {fake_update, fake_render, NULL, &fake};
-    N64cNativePresent *present = n64c_native_present_open(&backend);
+    const R_PresentBackend backend = {fake_update, fake_render, NULL, &fake};
+    R_Present *present = R_PresentOpen(&backend);
     check(present != NULL, "the present opens");
     if (!present)
         return EXIT_FAILURE;
@@ -170,7 +170,7 @@ int main(void) {
     check(!replay(interp, 0x1000, 0.5f), "the gameplay frame is gone for good");
 
     R_FrameInterpClose(interp);
-    n64c_native_present_close(present);
+    R_PresentClose(present);
     if (failures) {
         fprintf(stderr, "native_pause: %d failures\n", failures);
         return EXIT_FAILURE;

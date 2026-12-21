@@ -34,14 +34,14 @@ struct R_Host {
     void *event_user;
     bool sys_open;
     bool quit;
-    N64cNativePresent *present;
+    R_Present *present;
     R_FrameInterp *interp;
     N64cDlArena arena;
     uint32_t target_w, target_h;
     uint32_t *drawn; /* the colour images a task drew, by physical address */
     size_t drawn_count, drawn_capacity;
     bool have_picture;
-    N64cPresentStats last;
+    R_PresentStats last;
     bool have_last;
     size_t foreign, unsupported;
     atomic_int paused;
@@ -125,8 +125,8 @@ R_Host *R_HostOpen(const R_HostSys *sys, const R_HostConfig *config) {
     host->sys_open = true;
     if (host->sys.set_lifecycle_hook)
         host->sys.set_lifecycle_hook(on_lifecycle, host);
-    const N64cPresentBackend backend = {backend_update, backend_render, backend_capture, host};
-    host->present = n64c_native_present_open(&backend);
+    const R_PresentBackend backend = {backend_update, backend_render, backend_capture, host};
+    host->present = R_PresentOpen(&backend);
     if (host->present) {
         const R_FrameInterpDisplay display = {display_present, display_read, host};
         host->interp = R_FrameInterpOpen(host->present, &display);
@@ -157,7 +157,7 @@ void R_HostClose(R_Host *host) {
     if (host->interp && R_RenderMatrixSampleUser() == host->interp)
         R_RenderSetMatrixSample(NULL, NULL);
     R_FrameInterpClose(host->interp);
-    n64c_native_present_close(host->present);
+    R_PresentClose(host->present);
     n64c_dl_arena_free(&host->arena);
     if (host->sys_open)
         host->sys.shutdown();
@@ -410,9 +410,9 @@ int R_HostRunTask(R_Host *host, const N64cGfxMem *mem, uint32_t dl, N64cDlStats 
     R_FrameInterpSetTarget(host->interp, host->target_w, host->target_h);
     const uint32_t surface = host->translate.surface;
     R_FrameInterpTask(host->interp, root, surface);
-    N64cPresentStats drawn;
+    R_PresentStats drawn;
     memset(&drawn, 0, sizeof drawn);
-    if (!n64c_native_present_frame(host->present, root, host->target_w, host->target_h, NULL, &drawn))
+    if (!R_PresentFrame(host->present, root, host->target_w, host->target_h, NULL, &drawn))
         return 0;
     host->last = drawn;
     host->have_last = true;
@@ -424,7 +424,7 @@ int R_HostRunTask(R_Host *host, const N64cGfxMem *mem, uint32_t dl, N64cDlStats 
     return local.commands ? (int)local.commands : 1;
 }
 
-bool R_HostLast(const R_Host *host, N64cPresentStats *stats) {
+bool R_HostLast(const R_Host *host, R_PresentStats *stats) {
     if (!host || !host->have_last)
         return false;
     if (stats)
@@ -525,7 +525,7 @@ bool R_HostCaptureRgba(R_Host *host, uint32_t *rgba, uint32_t w, uint32_t h) {
 }
 
 bool R_HostCaptureFile(R_Host *host, const char *path) {
-    return host && path && host->have_picture && n64c_native_present_capture(host->present, path);
+    return host && path && host->have_picture && R_PresentCapture(host->present, path);
 }
 
 bool R_HostCapturePending(R_Host *host) {

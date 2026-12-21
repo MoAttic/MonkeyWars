@@ -110,7 +110,7 @@ typedef bool (*R_ItemPlaceFn)(const R_ListPlace *place, bool fill, float target_
 
 /* Registers the placement. The presenter calls it for every texture rectangle, fill and 2D quad draw. With none set
  * an item is the reference space scaled to the target. */
-void n64c_native_present_set_place(R_ItemPlaceFn place);
+void R_PresentSetPlace(R_ItemPlaceFn place);
 
 #ifdef __cplusplus
 }

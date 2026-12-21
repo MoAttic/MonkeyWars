@@ -5,7 +5,7 @@
  * builds against the present before the reuse, where the count is not zero, which is the before number of the card. */
 #include "gfx/n64c_dl.h"
 #include "render/r_list.h"
-#include "render/native_present.h"
+#include "render/r_present.h"
 #include "render/r_render.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -68,8 +68,8 @@ static double now_ms(void) {
 }
 
 int main(void) {
-    const N64cPresentBackend backend = {fake_update, fake_render, NULL, NULL};
-    N64cNativePresent *present = n64c_native_present_open(&backend);
+    const R_PresentBackend backend = {fake_update, fake_render, NULL, NULL};
+    R_Present *present = R_PresentOpen(&backend);
     check(present != NULL, "the present opens");
     if (!present)
         return EXIT_FAILURE;
@@ -131,17 +131,17 @@ int main(void) {
     check(R_ListWalk(dl, &list), "the list is read");
     check(list.count == (size_t)FILLS + TEXRECTS + DRAWS, "the list holds every fill, rectangle and draw");
 
-    N64cPresentStats stats;
+    R_PresentStats stats;
     float clear[4] = {0, 0, 0, 1};
     for (int f = 0; f < WARM; ++f)
-        check(n64c_native_present_list(present, &list, true, 1280, 720, clear, &stats), "a warm up frame draws");
+        check(R_PresentList(present, &list, true, 1280, 720, clear, &stats), "a warm up frame draws");
     printf("passes a frame: %zu\n", stats.passes); /* also settles stdio's own buffer before the count */
     fflush(stdout);
 
     g_allocations = 0;
     const double start = now_ms();
     for (int f = 0; f < FRAMES; ++f)
-        if (!n64c_native_present_list(present, &list, true, 1280, 720, clear, &stats))
+        if (!R_PresentList(present, &list, true, 1280, 720, clear, &stats))
             check(0, "a steady frame draws");
     const double elapsed = now_ms() - start;
     const unsigned long allocations = g_allocations;
@@ -153,6 +153,6 @@ int main(void) {
 
     R_ListFree(&list);
     free(dl);
-    n64c_native_present_close(present);
+    R_PresentClose(present);
     return failures ? EXIT_FAILURE : EXIT_SUCCESS;
 }

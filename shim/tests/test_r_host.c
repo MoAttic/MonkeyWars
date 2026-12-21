@@ -62,7 +62,7 @@ int main(void) {
     check(!R_HostPresent(host, 0x800) && !R_HostClosed(host), "no picture, no present, host stays open");
     uint32_t pixels[4];
     check(!R_HostRead(host, pixels, 2, 2), "no picture, no read back");
-    N64cPresentStats last;
+    R_PresentStats last;
     check(!R_HostLast(host, &last) && R_HostSurface(host) == 0, "no task, no stats and no surface");
 
     uint32_t id_texels[4] = {0xff0000ffu, 0xff00ff00u, 0xffff0000u, 0xff00ffffu};

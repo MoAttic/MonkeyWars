@@ -19,12 +19,12 @@ static unsigned checks,render_progress;
 void native_diag_rendered_frame(void) { render_progress++; }
 #define CHECK(x) do { checks++;if (!(x)) { fprintf(stderr,"FAIL:%d:%s\n",__LINE__,#x);exit(1); } } while (0)
 static N64cTaskFn tasks[3];
-static N64cPresentFn presenter;
+static R_PresentFn presenter;
 static unsigned char ram[4096];
 static u32 retraces;
 static int scenario,dump_test;
 void n64c_set_task_handler(u32 kind,N64cTaskFn fn,void *user) { (void)user;tasks[kind]=fn; }
-void n64c_set_present(N64cPresentFn fn,void *user) { (void)user;presenter=fn; }
+void n64c_set_present(R_PresentFn fn,void *user) { (void)user;presenter=fn; }
 void *n64c_memory_ram(u32 address,u32 size) { return ((!address && size==sizeof ram) || (address && address<=sizeof ram && size<=sizeof ram-address)) ? ram+address : NULL; }
 u32 n64c_memory_ram_size(void) { return sizeof ram; }
 u32 n64c_memory_physical(const void *p) { return (u32)(uintptr_t)p & 0x1fffffffu; }

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "native_present.h"
+#include "r_present.h"
 #include "native_ui_filter.h"
 #include "r_console.h"
 #include "native_ui_scene.h"
@@ -34,7 +34,7 @@ static _Atomic(R_ItemPlaceFn) g_item_place;
 #define N64C_PRESENT_TEXEL_UNITS 32.0f
 #define N64C_PRESENT_STEP_UNITS 1024.0f
 
-void n64c_native_present_set_place(R_ItemPlaceFn place) { atomic_store(&g_item_place, place); }
+void R_PresentSetPlace(R_ItemPlaceFn place) { atomic_store(&g_item_place, place); }
 
 /* Rect is in the reference space on entry and in target pixels on return. uv (4 floats, may be NULL) is cut with it. */
 static bool place_rect(const R_ListPlace *place, bool fill, float target_w, float target_h, float rect[4],
@@ -320,12 +320,12 @@ typedef struct {
     bool linear; /* the filter the material was made with */
 } TextureSlot;
 
-struct N64cNativePresent {
-    N64cPresentBackend backend;
+struct R_Present {
+    R_PresentBackend backend;
     R_NativeBuild build;
     R_MaterialHandle flat; /* the untextured material of the fills */
     MenuShadeCache shade;
-    N64cPresentDrawFilter filter;
+    R_PresentDrawFilter filter;
     void *filter_user;
     R_Console *console; /* the drop down console, drawn over every frame (r_console.h) */
     NativeUiSceneDraw *ui_layers; /* the layers a game screen wears from the mod's theme (native_ui_scene.h) */
@@ -437,7 +437,7 @@ static void menu_shade_sync(MenuShadeCache *cache, double glass_h) {
     }
 }
 
-static R_MaterialHandle ensure_flat_material(N64cNativePresent *present) {
+static R_MaterialHandle ensure_flat_material(R_Present *present) {
     if (present->flat == R_MATERIAL_NONE) {
         R_MaterialDef def = R_MaterialDefault(R_TEXTURE_NONE);
         def.state.depth_test = false;
@@ -450,7 +450,7 @@ static R_MaterialHandle ensure_flat_material(N64cNativePresent *present) {
 
 /* The handle and material of a native texture's rectangle, from the slot of its id when the registry is still of the epoch
  * the slot was made in. */
-static bool texture_material(N64cNativePresent *present, uint32_t id, const R_Texture *texture, bool linear,
+static bool texture_material(R_Present *present, uint32_t id, const R_Texture *texture, bool linear,
                              R_MaterialHandle *material) {
     const uint64_t epoch = R_RegistryEpoch() + 1u;
     TextureSlot *slot = NULL;
@@ -518,7 +518,7 @@ static R_NativeDraw *make_rect_quad(FrameDraws *frame, R_MaterialHandle material
                                      NULL);
 }
 
-void n64c_native_present_set_filter(N64cNativePresent *present, N64cPresentDrawFilter filter, void *user) {
+void R_PresentSetFilter(R_Present *present, R_PresentDrawFilter filter, void *user) {
     if (!present)
         return;
     present->filter = filter;
@@ -527,10 +527,10 @@ void n64c_native_present_set_filter(N64cNativePresent *present, N64cPresentDrawF
 
 static void destroy_frame(FrameDraws *f);
 
-N64cNativePresent *n64c_native_present_open(const N64cPresentBackend *backend) {
+R_Present *R_PresentOpen(const R_PresentBackend *backend) {
     if (!backend || !backend->render || !backend->update_resources)
         return NULL;
-    N64cNativePresent *present = calloc(1, sizeof *present);
+    R_Present *present = calloc(1, sizeof *present);
     if (!present)
         return NULL;
     present->backend = *backend;
@@ -545,7 +545,7 @@ N64cNativePresent *n64c_native_present_open(const N64cPresentBackend *backend) {
     return present;
 }
 
-void n64c_native_present_close(N64cNativePresent *present) {
+void R_PresentClose(R_Present *present) {
     if (!present)
         return;
     R_NativeBuildRelease(&present->build);
@@ -564,7 +564,7 @@ static bool area_covers_ref(float x, float y, float width, float height, float r
     return x <= slack && y <= slack && x + width >= ref_w - slack && y + height >= ref_h - slack;
 }
 
-bool n64c_native_present_is_preview(const R_NativeDraw *draw, const R_ListPlace *place) {
+bool R_PresentIsPreview(const R_NativeDraw *draw, const R_ListPlace *place) {
     if (!draw || !place || draw->vertex_count == 0 || !(draw->viewport.enabled || draw->scissor.enabled) ||
         place->panel_slot >= 0 || place->panel_known)
         return false;
@@ -582,11 +582,11 @@ bool n64c_native_present_is_preview(const R_NativeDraw *draw, const R_ListPlace 
     return !(viewport_whole && scissor_whole);
 }
 
-bool n64c_native_present_covers_target(const float rect[4], float target_w, float target_h) {
+bool R_PresentCoversTarget(const float rect[4], float target_w, float target_h) {
     return rect[0] <= 0.5f && rect[1] <= 0.5f && rect[2] >= target_w - 0.5f && rect[3] >= target_h - 0.5f;
 }
 
-bool n64c_native_present_previews_after_backdrop(const R_NativeDraw **draws, size_t count, size_t backdrop_end) {
+bool R_PresentPreviewsAfterBackdrop(const R_NativeDraw **draws, size_t count, size_t backdrop_end) {
     if (!draws || backdrop_end == 0 || backdrop_end > count)
         return true;
     size_t previews = 0;
@@ -726,21 +726,21 @@ static void destroy_frame(FrameDraws *f) {
     memset(f, 0, sizeof *f);
 }
 
-bool n64c_native_present_frame(N64cNativePresent *present, const uintptr_t *root, uint32_t target_width,
-                               uint32_t target_height, const float clear[4], N64cPresentStats *stats) {
+bool R_PresentFrame(R_Present *present, const uintptr_t *root, uint32_t target_width,
+                               uint32_t target_height, const float clear[4], R_PresentStats *stats) {
     R_List list;
     memset(&list, 0, sizeof list);
     const bool walked = R_ListWalk(root, &list);
     if (!walked && stats)
         memset(stats, 0, sizeof *stats);
-    const bool drawn = n64c_native_present_list(present, &list, walked, target_width, target_height, clear, stats);
+    const bool drawn = R_PresentList(present, &list, walked, target_width, target_height, clear, stats);
     R_ListFree(&list);
     return drawn;
 }
 
 static bool console_sink(void *user, R_NativeDraw *draw) { return add_owned(user, draw); }
 
-static bool emit_obsidian_backdrop(N64cNativePresent *present, FrameDraws *frame, float target_w, float target_h,
+static bool emit_obsidian_backdrop(R_Present *present, FrameDraws *frame, float target_w, float target_h,
                                    bool *emitted) {
     if (*emitted || present->shade.backdrop == R_MATERIAL_NONE)
         return true;
@@ -753,7 +753,7 @@ static bool emit_obsidian_backdrop(N64cNativePresent *present, FrameDraws *frame
     return add_draw(frame, bg);
 }
 
-static bool emit_glass_fx(N64cNativePresent *present, FrameDraws *frame, const MenuLayout *layout, bool *emitted) {
+static bool emit_glass_fx(R_Present *present, FrameDraws *frame, const MenuLayout *layout, bool *emitted) {
     if (*emitted)
         return true;
     *emitted = true;
@@ -792,7 +792,7 @@ static bool emit_glass_fx(N64cNativePresent *present, FrameDraws *frame, const M
     return true;
 }
 
-static bool emit_rail_fx(N64cNativePresent *present, FrameDraws *frame, const MenuLayout *layout) {
+static bool emit_rail_fx(R_Present *present, FrameDraws *frame, const MenuLayout *layout) {
     if (layout->screen_kind != SCREEN_CONTAINER_SPLIT_RAIL &&
         layout->screen_kind != SCREEN_CONTAINER_THREE_COLUMN)
         return true;
@@ -914,7 +914,7 @@ static void move_last_to(FrameDraws *f, size_t at, size_t count) {
 /* The Controller Pak page's centre well: one dark scanline panel over the whole inner rect of the silver frame, laid down
  * just after the page's rock and so under the strips, the frame and the words. The cartridge's own strips leave two seams
  * of bare stone there. */
-static bool emit_pak_well(N64cNativePresent *present, FrameDraws *frame, const MenuLayout *layout, size_t at) {
+static bool emit_pak_well(R_Present *present, FrameDraws *frame, const MenuLayout *layout, size_t at) {
     float well[4];
     if (!menu_layout_pak_well(layout, well) || !(well[2] > well[0]) || !(well[3] > well[1]))
         return true;
@@ -974,7 +974,7 @@ static bool emit_screen_layers(NativeUiSceneDraw **cache, FrameDraws *frame, con
 
 /* The metal plate over what the cartridge baked into the left rail art (rail_plate.h) and the prompt cap of the active
  * input device in the socket. A patch is taken out to whole pixels so no edge of the baked art shows past it. */
-static bool emit_rail_plates(N64cNativePresent *present, FrameDraws *frame, const MenuLayout *layout) {
+static bool emit_rail_plates(R_Present *present, FrameDraws *frame, const MenuLayout *layout) {
     RailPatch patches[RAIL_PLATE_PATCH_MAX];
     static const float white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
     if ((layout->screen_kind != SCREEN_CONTAINER_SPLIT_RAIL &&
@@ -1082,9 +1082,9 @@ static bool emit_rail_plates(N64cNativePresent *present, FrameDraws *frame, cons
     return true;
 }
 
-bool n64c_native_present_list(N64cNativePresent *present, const R_List *list_in, bool list_ok, uint32_t target_width,
-                              uint32_t target_height, const float clear[4], N64cPresentStats *stats) {
-    N64cPresentStats none;
+bool R_PresentList(R_Present *present, const R_List *list_in, bool list_ok, uint32_t target_width,
+                              uint32_t target_height, const float clear[4], R_PresentStats *stats) {
+    R_PresentStats none;
     if (!stats)
         stats = &none;
     memset(stats, 0, sizeof *stats);
@@ -1146,7 +1146,7 @@ bool n64c_native_present_list(N64cNativePresent *present, const R_List *list_in,
             /* A mesh draw through a partial viewport or scissor and no split screen panel is a menu's 3D preview (the
              * Character Select, Trial Catalog, and Pause bay previews). Under the Container layout it maps directly
              * into its solved rail bay; outside a Container it maps into the centred 4:3 frame. */
-            const bool preview = item->place.hud_anchor == 0 && n64c_native_present_is_preview(draw, &item->place);
+            const bool preview = item->place.hud_anchor == 0 && R_PresentIsPreview(draw, &item->place);
             if (preview && !standin) {
                 const size_t framed_bytes = R_NativeDrawCloneBytes(draw);
                 R_NativeDraw *framed = framed_bytes ? R_NativeDrawCloneInto(frame_alloc(&frame, framed_bytes), draw) : NULL;
@@ -1318,7 +1318,7 @@ bool n64c_native_present_list(N64cNativePresent *present, const R_List *list_in,
                 if (ok)
                     backdrop_end = frame.count;
             } else if (ok && !use_container && backdrop_end == 0 &&
-                       n64c_native_present_covers_target(rect, (float)target_width, (float)target_height)) {
+                       R_PresentCoversTarget(rect, (float)target_width, (float)target_height)) {
                 backdrop_end = frame.count;
             }
         }
@@ -1356,7 +1356,7 @@ bool n64c_native_present_list(N64cNativePresent *present, const R_List *list_in,
                                       console_sink, &frame);
     /* A menu's 3D preview is written before the page, so the page's wallpaper would paint over it: it draws just after the
      * wallpaper instead, under the console frame and the rest of the page. */
-    n64c_native_present_previews_after_backdrop(frame.draws, frame.count, backdrop_end);
+    R_PresentPreviewsAfterBackdrop(frame.draws, frame.count, backdrop_end);
     bool drawn = false;
     FrameLights frame_lights;
     frame_lights_fill(&frame_lights);
@@ -1383,6 +1383,6 @@ bool n64c_native_present_list(N64cNativePresent *present, const R_List *list_in,
     return drawn;
 }
 
-bool n64c_native_present_capture(N64cNativePresent *present, const char *path) {
+bool R_PresentCapture(R_Present *present, const char *path) {
     return present && path && present->backend.capture && present->backend.capture(present->backend.user, path);
 }

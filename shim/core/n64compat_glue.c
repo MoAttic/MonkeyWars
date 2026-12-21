@@ -13,7 +13,7 @@
 #include <string.h>
 
 static struct { N64cTaskFn fn; void *user; } handlers[3];
-static N64cPresentFn present_fn;
+static R_PresentFn present_fn;
 static void *present_user;
 static u64 *rendered_output; /* output buffer of the last graphics task the native RSP ran */
 
@@ -25,7 +25,7 @@ void n64c_set_task_handler(u32 type, N64cTaskFn fn, void *user)
         handlers[type].user = user;
     }
 }
-void n64c_set_present(N64cPresentFn fn, void *user)
+void n64c_set_present(R_PresentFn fn, void *user)
 {
     present_fn = fn;
     present_user = user;

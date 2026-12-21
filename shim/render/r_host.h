@@ -4,7 +4,7 @@
 
 #include "gfx/n64c_dl.h"
 #include "r_frame_interp.h"
-#include "native_present.h"
+#include "r_present.h"
 #include "sys/sys_public.h"
 #include <stdbool.h>
 #include <stddef.h>
@@ -118,7 +118,7 @@ int R_HostRunTask(R_Host *host, const N64cGfxMem *mem, uint32_t dl, N64cDlStats 
 /* The colour image of the last task, 0 when it named none. */
 uint32_t R_HostSurface(const R_Host *host);
 /* What the last task drew (the runner's diagnostics). False before the first task. */
-bool R_HostLast(const R_Host *host, N64cPresentStats *stats);
+bool R_HostLast(const R_Host *host, R_PresentStats *stats);
 /* Guest commands and draws the native renderer left undrawn, summed over the tasks run. */
 size_t R_HostForeign(const R_Host *host);
 size_t R_HostUnsupported(const R_Host *host);

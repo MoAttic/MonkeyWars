@@ -27,7 +27,7 @@ typedef struct {
 } SampleSlot;
 
 struct R_FrameInterp {
-    N64cNativePresent *present;
+    R_Present *present;
     R_FrameInterpDisplay display;
     uint32_t target_w, target_h;
     pthread_mutex_t lock;
@@ -59,7 +59,7 @@ static void frame_release(Frame *f) {
     memset(f, 0, sizeof *f);
 }
 
-R_FrameInterp *R_FrameInterpOpen(N64cNativePresent *present, const R_FrameInterpDisplay *display) {
+R_FrameInterp *R_FrameInterpOpen(R_Present *present, const R_FrameInterpDisplay *display) {
     if (!present)
         return NULL;
     R_FrameInterp *interp = calloc(1, sizeof *interp);
@@ -76,7 +76,7 @@ R_FrameInterp *R_FrameInterpOpen(N64cNativePresent *present, const R_FrameInterp
 void R_FrameInterpClose(R_FrameInterp *interp) {
     if (!interp)
         return;
-    n64c_native_present_set_filter(interp->present, NULL, NULL);
+    R_PresentSetFilter(interp->present, NULL, NULL);
     frame_release(&interp->pending);
     for (size_t i = 0; i < interp->frame_count; ++i)
         frame_release(&interp->frames[i]);
@@ -411,11 +411,11 @@ int R_FrameInterpDraw(R_FrameInterp *interp, float alpha) {
     /* At alpha 1 the stored matrices are the game's own picture exactly, so the draws go through untouched, unless the mouse
      * turned since the tick: then the camera of the picture takes that late turn. */
     const bool late = interp->late_yaw != 0.0f || interp->late_pitch != 0.0f;
-    n64c_native_present_set_filter(interp->present, alpha >= 1.0f && !late ? NULL : filter_draw, interp);
-    N64cPresentStats stats;
-    const bool drawn = n64c_native_present_list(interp->present, &interp->selected->list, true, interp->target_w,
+    R_PresentSetFilter(interp->present, alpha >= 1.0f && !late ? NULL : filter_draw, interp);
+    R_PresentStats stats;
+    const bool drawn = R_PresentList(interp->present, &interp->selected->list, true, interp->target_w,
                                                 interp->target_h, NULL, &stats);
-    n64c_native_present_set_filter(interp->present, NULL, NULL);
+    R_PresentSetFilter(interp->present, NULL, NULL);
     return drawn ? 1 : 0;
 }
 

@@ -8,7 +8,7 @@
 #include <stdio.h>
 
 static bool runner_last(RunnerNativeFrame *out) {
-    N64cPresentStats stats;
+    R_PresentStats stats;
     if (!R_HostLast(n64c_frame_native_host(), &stats))
         return false;
     *out = (RunnerNativeFrame){.items = stats.items,

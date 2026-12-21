@@ -3,7 +3,7 @@
 #define R_FRAME_INTERP_H
 
 #include "native_extract.h"
-#include "native_present.h"
+#include "r_present.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -40,7 +40,7 @@ typedef struct {
 typedef struct R_FrameInterp R_FrameInterp;
 
 /* NULL when memory ran out or there is no present. The display may be NULL. */
-R_FrameInterp *R_FrameInterpOpen(N64cNativePresent *present, const R_FrameInterpDisplay *display);
+R_FrameInterp *R_FrameInterpOpen(R_Present *present, const R_FrameInterpDisplay *display);
 void R_FrameInterpClose(R_FrameInterp *interp);
 
 /* The size of the target a draw lands on, in pixels. Only the placement of the 2D items reads it. */

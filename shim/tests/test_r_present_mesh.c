@@ -7,7 +7,7 @@
 #include "gfx/n64c_dl.h"
 #include "gfx/n64c_lights.h"
 #include "render/r_list.h"
-#include "render/native_present.h"
+#include "render/r_present.h"
 #include "render/r_render.h"
 #include <math.h>
 #include <stdio.h>
@@ -85,8 +85,8 @@ static void put(uintptr_t *list, size_t at, uintptr_t w0, uintptr_t w1) {
 }
 
 int main(void) {
-    const N64cPresentBackend backend = {fake_update, fake_render, NULL, NULL};
-    N64cNativePresent *present = n64c_native_present_open(&backend);
+    const R_PresentBackend backend = {fake_update, fake_render, NULL, NULL};
+    R_Present *present = R_PresentOpen(&backend);
     check(present != NULL, "the present opens");
     if (!present)
         return EXIT_FAILURE;
@@ -189,11 +189,11 @@ int main(void) {
     memset(&list_b, 0, sizeof list_b);
     check(R_ListWalk(dl_a, &list_a) && R_ListWalk(dl_b, &list_b), "the lists are read");
 
-    N64cPresentStats stats;
+    R_PresentStats stats;
     const float clear[4] = {0, 0, 0, 1};
     for (int f = 0; f < 12; ++f) {
         const R_List *list = f % 3 == 1 ? &list_b : &list_a; /* the frame shape changes, as a game's does */
-        check(n64c_native_present_list(present, list, true, 1280, 720, clear, &stats), "a frame draws");
+        check(R_PresentList(present, list, true, 1280, 720, clear, &stats), "a frame draws");
         check(mesh_passes == MESHES, "every mesh of the frame reaches the backend as a pass");
         check(bad_passes == 0, "every mesh pass holds its stored mesh, texture, normals and state");
         if (bad_passes)
@@ -202,6 +202,6 @@ int main(void) {
 
     R_ListFree(&list_a);
     R_ListFree(&list_b);
-    n64c_native_present_close(present);
+    R_PresentClose(present);
     return failures ? EXIT_FAILURE : EXIT_SUCCESS;
 }

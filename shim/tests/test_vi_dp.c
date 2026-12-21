@@ -66,7 +66,7 @@ static void native_task(OSTask *task, void *user)
         CHECK(fetestexcept(FE_INVALID | FE_INEXACT) == (FE_INVALID | FE_INEXACT));
     }
 }
-static void native_present(void *fb, void *user)
+static void r_present(void *fb, void *user)
 {
     (void)fb;
     (void)user;
@@ -92,7 +92,7 @@ static void callback_fpu_isolation(void)
     write_mxcsr(read_mxcsr() | (1u << 15) | (1u << 6));
     n64c_set_task_handler(M_GFXTASK, native_task, NULL);
     n64c_set_task_handler(M_AUDTASK, native_task, NULL);
-    n64c_set_present(native_present, NULL);
+    n64c_set_present(r_present, NULL);
     OSTask task = {0};
     n64c_host_record(&task);
     task.type = M_GFXTASK;

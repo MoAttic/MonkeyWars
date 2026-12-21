@@ -84,10 +84,10 @@ inline bool UiLivePlace(R_Sprite* sprite, uint32_t viewport_width, uint32_t view
 
 // Registers the item placement with the standalone presenter when this code is loaded. The reference is weak because a
 // build that links the interpreter without the presenter has nothing to register with.
-extern "C" __attribute__((weak)) void n64c_native_present_set_place(R_ItemPlaceFn place);
+extern "C" __attribute__((weak)) void R_PresentSetPlace(R_ItemPlaceFn place);
 
 inline const bool g_item_place_registered =
-    (n64c_native_present_set_place ? (n64c_native_present_set_place(&R::UiItemPlace), true) : false);
+    (R_PresentSetPlace ? (R_PresentSetPlace(&R::UiItemPlace), true) : false);
 
 // A build that links the interpreter without the sprite builder (a bare interpreter test) has nothing to register with,
 // so the reference is weak and the registration is skipped when it is absent.

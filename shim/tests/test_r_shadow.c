@@ -122,7 +122,7 @@ int main(void) {
     R_ShadowInstall(&host);
     check(R_ShadowActive(), "the host is installed");
     R_ShadowTask(&mem, 0x80000100u);
-    N64cPresentStats stats;
+    R_PresentStats stats;
     check(R_ShadowLast(&stats), "a task was drawn");
     check(fake.opens == 1 && fake.renders == 1, "the backend opens once and draws the task");
     check(stats.fills == 1 && stats.draws == 1 && stats.passes == 2 && fake.passes == 2,

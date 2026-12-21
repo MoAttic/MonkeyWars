@@ -8,7 +8,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* What the native renderer did with the last graphics task (N64cPresentStats). */
+/* What the native renderer did with the last graphics task (R_PresentStats). */
 typedef struct {
     size_t items, fills, texrects, draws, passes;
     size_t foreign;             /* guest commands in the list the native renderer does not draw */

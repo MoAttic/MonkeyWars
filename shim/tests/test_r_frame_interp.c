@@ -4,7 +4,7 @@
  * picture again, and a frame with no moving matrix is not kept. */
 #include "gfx/n64c_dl.h"
 #include "render/r_frame_interp.h"
-#include "render/native_present.h"
+#include "render/r_present.h"
 #include "render/r_render.h"
 #include "renderer/r_interp.h"
 #include <math.h>
@@ -130,8 +130,8 @@ static int run_group(R_FrameInterp *interp, uint64_t id, uint32_t surface) {
 int main(void) {
     Fake fake;
     memset(&fake, 0, sizeof fake);
-    const N64cPresentBackend backend = {fake_update, fake_render, NULL, &fake};
-    N64cNativePresent *present = n64c_native_present_open(&backend);
+    const R_PresentBackend backend = {fake_update, fake_render, NULL, &fake};
+    R_Present *present = R_PresentOpen(&backend);
     check(present != NULL, "the present opens");
     if (!present)
         return EXIT_FAILURE;
@@ -284,7 +284,7 @@ int main(void) {
 
     R_FrameInterpClose(interp);
     R_FrameInterpClose(NULL);
-    n64c_native_present_close(present);
+    R_PresentClose(present);
     if (failures) {
         fprintf(stderr, "r_frame_interp: %d failures\n", failures);
         return EXIT_FAILURE;

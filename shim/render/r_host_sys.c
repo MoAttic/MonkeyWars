@@ -77,7 +77,7 @@ static bool sys_video_size(uint32_t *width, uint32_t *height) {
 static bool sys_init_host(const Sys_Config *config) {
     if (!config)
         return false;
-    n64c_native_present_set_place(R_ItemPlace);
+    R_PresentSetPlace(R_ItemPlace);
     Sys_Config local = *config;
     /* A headless host renders offscreen, so a capture has pixels. RAGE_NULL_VIDEO keeps it headless: no GPU device, no
      * texture upload and no draw, for a run that only reads the game's logic, such as the thread order oracles. */

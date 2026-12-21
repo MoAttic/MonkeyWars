@@ -45,7 +45,6 @@ void Audio_InitializeMusicPlayer(struct AudioStateD844 *state, struct AudioRootD
     params.value14 = 0;
     params.value18 = 0;
 #if __SIZEOF_POINTER__ > 4
-#ifdef RAGE_NO_SDK_AUDIO
     {
         /* The player and its allocation are named only by these records, so the audio heap gives handle words of native
          * objects: a word stays good only while its object lives. */
@@ -56,12 +55,6 @@ void Audio_InitializeMusicPlayer(struct AudioStateD844 *state, struct AudioRootD
         alCSPNew(player, &params);
         GUEST_SET_WORD(state->allocation, rw_audio_heap_handle(0, 0, &GUEST_GET(state->root, struct AudioRootD844 *)->heap, 1, 248));
     }
-#else
-    player = GUEST_PTR(alHeapDBAlloc(0, 0, &GUEST_GET(state->root, struct AudioRootD844 *)->heap, 1, 124), void *);
-    GUEST_SET(state->player, player);
-    alCSPNew(player, &params);
-    GUEST_SET(state->allocation, GUEST_PTR(alHeapDBAlloc(0, 0, &GUEST_GET(state->root, struct AudioRootD844 *)->heap, 1, 248), void *));
-#endif
 #else
 #line 35
     player = alHeapDBAlloc(0, 0, &state->root->heap, 1, 124);

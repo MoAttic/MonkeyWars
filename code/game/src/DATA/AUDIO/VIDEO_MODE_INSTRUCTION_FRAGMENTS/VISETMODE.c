@@ -8,7 +8,4 @@ unsigned char g_VisetmodeTrailingBytesBlock5[12] = { 0x00, 0x00, 0xB0, 0x21, 0xA
 /* 802BFD80_20.CPP */
 #if defined(VERSION_EU_X) || defined(VERSION_US_REV1)
 /* Data separated from executable functions by the legacy split layout. */
-#ifndef RAGE_NO_SDK_AUDIO
-unsigned int g_visetmodeLinkGapWords[2] = { 0x8FBF0014U, 0x8FB00010U };
-#endif
 #endif

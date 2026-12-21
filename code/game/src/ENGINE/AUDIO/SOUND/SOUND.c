@@ -45,12 +45,10 @@ extern void Sound_LoadSoundAndSequenceTables(GameAudioContext *ctx);
 
 #if __SIZEOF_POINTER__ > 4
 extern void *alHeapDBAlloc(const char *, s32, ALHeap *, s32, s32);
-#ifdef RAGE_NO_SDK_AUDIO
 /* The native bank answers (shim/mixer/audio_game_players.c): guest words, 0 where the bank holds none. */
 extern u32 rw_audio_control_word(u32);
 extern u32 rw_audio_control_font(void);
 extern void rw_audio_touch_container(unsigned step);
-#endif
 #else
 #line 44
 extern void *alHeapDBAlloc(void *, s32, void *, s32, s32);
@@ -448,29 +446,21 @@ void Sound_InitializeContext(GameAudioContext *ctx) {
         release_audio_register_control(loaded, size);
     }
 #endif
-#if defined(RAGE_NO_SDK_AUDIO) && __SIZEOF_POINTER__ > 4
+#if __SIZEOF_POINTER__ > 4
     ctx->soundTable = (s32)rw_audio_control_word(1);
 #else
     ctx->soundTable = loaded->table;
 #endif
 #if __SIZEOF_POINTER__ > 4
-#ifdef RAGE_NO_SDK_AUDIO
     GUEST_SET_WORD(ctx->resource, rw_audio_control_word(3));
-#else
-    GUEST_SET(ctx->resource, GUEST_GET(loaded->bankFile, ALBankFile *));
-#endif
 #else
 #line 251
     ctx->resource = loaded->bankFile;
 #endif
 #line 252
 #if __SIZEOF_POINTER__ > 4
-#ifdef RAGE_NO_SDK_AUDIO
     GUEST_SET_WORD(ctx->font, rw_audio_control_font());
     rw_audio_touch_container(0); /* the 32 bit guest reads the head words and the bank array here: the pager takes those requests */
-#else
-    ctx->font = GUEST_GET(ctx->resource, ALBankFile *)->bankArray[0];
-#endif
 #else
 #line 252
     ctx->font = ctx->resource->bankArray[0];
@@ -479,7 +469,6 @@ void Sound_InitializeContext(GameAudioContext *ctx) {
     Sound_LoadSoundAndSequenceTables(ctx);
     Audio_InitializeMusicPlayer(ctx->panel, ctx);
 #if __SIZEOF_POINTER__ > 4
-#ifdef RAGE_NO_SDK_AUDIO
     /* The native bank keeps the first instrument's sounds in address order itself: nothing is sorted in RDRAM. The 32 bit
        guest reads the instrument array and the sound count here, and the pager takes those requests on both builds. */
     rw_audio_touch_container(1);
@@ -488,13 +477,10 @@ void Sound_InitializeContext(GameAudioContext *ctx) {
     (void)i;
     (void)j;
 #else
-    instrument = GUEST_GET(GUEST_GET(ctx->font, ALBank_s *)->instArray[0], ALInstrument *);
-#endif
-#else
 #line 255
     instrument = ctx->font->instArray[0];
 #endif
-#if !(defined(RAGE_NO_SDK_AUDIO) && __SIZEOF_POINTER__ > 4)
+#if !(__SIZEOF_POINTER__ > 4)
 #line 256
     for (i = 0; i < instrument->soundCount; i++) {
         for (j = i + 1; j < instrument->soundCount; j++) {

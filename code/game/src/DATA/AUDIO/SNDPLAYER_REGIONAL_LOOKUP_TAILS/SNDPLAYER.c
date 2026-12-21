@@ -17,7 +17,4 @@ unsigned char g_SndplayerTrailingBytesBlock15[12] = { 0x8C, 0x63, 0x0A, 0xC0, 0x
 
 /* 802BE040_55.CPP */
 #if defined(VERSION_US_REV1)
-#ifndef RAGE_NO_SDK_AUDIO
-unsigned char g_SndplayerTrailingBytesBlock14[8] = { 0x24, 0x11, 0xFF, 0xFF, 0x3C, 0x05, 0x04, 0x00 };
-#endif
 #endif

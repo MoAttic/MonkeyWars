@@ -12,9 +12,6 @@ unsigned char g_AllocatepvoiceTrailingBytesBlock3[8] = { 0x00, 0x00, 0x00, 0x08,
 
 /* 802B7058_53.CPP */
 #if defined(VERSION_US_REV1)
-#ifndef RAGE_NO_SDK_AUDIO
-unsigned char g_AllocatepvoiceTrailingBytesBlock4[4] = { 0x0C, 0x0B, 0x14, 0xC8 };
-#endif
 #endif
 
 /* 802B7058_9.CPP */

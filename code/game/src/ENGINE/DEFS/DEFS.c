@@ -20,9 +20,7 @@ extern s32 Player_EffectLightKind(const void *pattern);
 extern void Scene_NativeLavaLights(f32 x, f32 y, f32 z);
 #line 14
 extern u32 osMemSize;
-#ifdef RAGE_NO_SDK_AUDIO
 extern u32 n64c_pi_cart_audio_table(u32 compiled);
-#endif
 
 extern char g_staticDataRegionStart;
 
@@ -453,9 +451,7 @@ s32 Defs_ReadResourceWord(s32 byteOffset) {
 #else
     u32 table = 0x28B244;
 #endif
-#ifdef RAGE_NO_SDK_AUDIO
     table = n64c_pi_cart_audio_table(table);
-#endif
     resource = Cache_RequestResource(0, table, table, 32, 16, 0, 0, &g_resourceWordRequestLabel, 1);
 #if __SIZEOF_POINTER__ > 4
     result = *(s32 *)(GUEST_GET(*(N64cGuestPtr *)resource, char *) + byteOffset);

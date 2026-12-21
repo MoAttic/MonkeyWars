@@ -11,8 +11,5 @@ unsigned char g_ViblackTrailingBytesBlock4[4] = { 0xAC, 0x86, 0x00, 0x3C };
 #if defined(VERSION_EU_X)
 unsigned int g_viblackLinkGapWords[2] = { 0xE601001CU, 0x0C0AC188U };
 #elif defined(VERSION_US_REV1)
-#ifndef RAGE_NO_SDK_AUDIO
-unsigned int g_viblackLinkGapWords[2] = { 0xE601001CU, 0x0C0AD504U };
-#endif
 #endif
 #endif

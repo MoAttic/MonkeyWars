@@ -18,7 +18,4 @@ unsigned char g_AudioLinkGapWordsBfd74TrailingBytesBlock1[4] = { 0x14, 0x61, 0x0
 /* 802BFD80_21.CPP */
 #if defined(VERSION_US_REV1)
 /* Data separated from executable functions by the legacy split layout. */
-#ifndef RAGE_NO_SDK_AUDIO
-unsigned int g_audioLinkGapWordsBlock3[3] = { 0x275A0E60U, 0xFF410020U, 0x401B6000U };
-#endif
 #endif

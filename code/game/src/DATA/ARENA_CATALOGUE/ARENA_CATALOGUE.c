@@ -36,7 +36,7 @@ unsigned int k_OvldatZeroWords[1] = {
 
 /* 800E4F64.CPP */
 #if defined(VERSION_US_REV1)
-#if !defined(VERSION_US_REV1) || !defined(RAGE_NO_SDK_AUDIO) || defined(RAGE_BOOT_IMAGE_SOURCE)
+#if !defined(VERSION_US_REV1) || defined(RAGE_BOOT_IMAGE_SOURCE)
 unsigned int g_catalogueArenaRecordWords[160] = {
     0x0000032D, 0x0000032F, 0x00000002, 0x00000000, 0x00000312, 0x00000330, 0x00000002, 0x00000001,
     0x00000311, 0x0000035C, 0x00000002, 0x00000002, 0x00000313, 0x00000343, 0x00000002, 0x00000003,

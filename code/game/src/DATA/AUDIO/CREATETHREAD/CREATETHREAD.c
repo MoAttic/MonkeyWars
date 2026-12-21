@@ -14,11 +14,6 @@ unsigned int func_802B56DC_eu_x_padding_BB0CC[1] = {
 
 #if defined(VERSION_US_REV1)
 /* ROM-grounded data: func_802B56DC_eu_x_padding_BB0CC */
-#ifndef RAGE_NO_SDK_AUDIO
-unsigned int g_CreatethreadEncodedWords[1] = {
-    0x02002821,
-};
-#endif
 #endif
 
 /* g_CreatethreadTrailingBytesBlock2_Createthread.CPP */

@@ -136,20 +136,13 @@ void Audio_InitializeDialogPlayer(struct DialogPlayerState *record, s32 resource
     record->state = 0;
     record->speed = 0;
     record->volume = 64;
-#ifdef RAGE_NO_SDK_AUDIO
     /* the decoder feeds this sample, no bank holds it: the native sound player is told so here */
     extern s16 rw_audio_snd_alloc_streamed(void *, void *);
 #if __SIZEOF_POINTER__ > 4
     record->soundId = rw_audio_snd_alloc_streamed(Audio_GetSoundPlayer(GUEST_PTR(record->resource, void *)), g_dialogDefaultSample);
 #else
 #line 97
-    record->soundId = rw_audio_snd_alloc_streamed(Audio_GetSoundPlayer(record->resource), g_dialogDefaultSample);
-#endif
-#elif __SIZEOF_POINTER__ > 4
-    record->soundId = alSndpAllocate(Audio_GetSoundPlayer(GUEST_PTR(record->resource, void *)), g_dialogDefaultSample);
-#else
-#line 97
-    record->soundId = alSndpAllocate(Audio_GetSoundPlayer(GUEST_PTR(record->resource, void *)), g_dialogDefaultSample);
+    record->soundId = rw_audio_snd_alloc_streamed(Audio_GetSoundPlayer((void *)record->resource), g_dialogDefaultSample);
 #endif
 #line 98
 }

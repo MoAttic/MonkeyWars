@@ -7,7 +7,4 @@ unsigned char g_PlaymodeRegionalStorageTrailingBytesBlock2[8] = { 0x3C, 0x02, 0x
 
 /* g_PlaymodeRegionalStorageTrailingBytes_PlaymodeRegionalStorage1.CPP */
 #if defined(VERSION_US_REV1)
-#ifndef RAGE_NO_SDK_AUDIO
-unsigned char g_PlaymodeRegionalStorageTrailingBytes[4] = { 0x00, 0xA0, 0x88, 0x21 };
-#endif
 #endif

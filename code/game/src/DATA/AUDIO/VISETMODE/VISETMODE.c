@@ -20,7 +20,4 @@ unsigned char g_VisetmodeTrailingBytesBlock1[12] = { 0x14, 0x40, 0x00, 0x0B, 0x0
 /* 802BE040_64.CPP */
 #if defined(VERSION_US_REV1)
 /* Data separated from executable functions by the legacy split layout. */
-#ifndef RAGE_NO_SDK_AUDIO
-unsigned int func_802BED98_us_rev1[2] = { 0x2484185CU, 0x00801821U };
-#endif
 #endif

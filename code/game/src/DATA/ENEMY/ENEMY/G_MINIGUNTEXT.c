@@ -2,7 +2,7 @@
 
 /* g_ConeAttenuationWords1_GMiniguntext.CPP */
 #if defined(VERSION_US_REV1)
-#if !defined(VERSION_US_REV1) || !defined(RAGE_NO_SDK_AUDIO) || defined(RAGE_BOOT_IMAGE_SOURCE)
+#if !defined(VERSION_US_REV1) || defined(RAGE_BOOT_IMAGE_SOURCE)
 float g_ConeAttenuationWords1[65] = {
     0.0f, 0.125f, 0.176777f, 0.216506f, 0.25f, 0.279509f, 0.306186f, 0.330719f,
     0.353553f, 0.375f, 0.395285f, 0.414578f, 0.433013f, 0.450694f, 0.467707f, 0.484123f,

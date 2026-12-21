@@ -8,9 +8,6 @@ unsigned char g_AudioRegionalInstructionTailsTrailingBytesBlock1[8] = { 0xAF, 0x
 /* 802BE040_62.CPP */
 #if defined(VERSION_EU_X) || defined(VERSION_US_REV1)
 /* Data separated from executable functions by the legacy split layout. */
-#ifndef RAGE_NO_SDK_AUDIO
-unsigned int func_802B9DF4_eu_x[3] = { 0x36730020U, 0x3C12A440U, 0x36520024U };
-#endif
 #endif
 
 /* 802BFD80_4.CPP */

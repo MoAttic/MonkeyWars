@@ -263,12 +263,8 @@ void AudioWorld_DispatchPendingSounds(Cache *cache) {
 #endif
 #line 139
 #if __SIZEOF_POINTER__ > 4
-#ifdef RAGE_NO_SDK_AUDIO
     glyphs = 0;
     (void)glyphs;
-#else
-    glyphs = GUEST_GET(GUEST_GET(GUEST_GET(cache->context, struct SoundContext *)->font, struct Font *)->glyphs, Glyphs *);
-#endif
 #else
 #line 139
     glyphs = cache->context->font->glyphs;
@@ -353,10 +349,10 @@ void AudioWorld_DispatchPendingSounds(Cache *cache) {
         if (free != -1) {
             break;
         }
-#if defined(RAGE_NO_SDK_AUDIO) && __SIZEOF_POINTER__ > 4
+#if __SIZEOF_POINTER__ > 4
         {
             extern u32 rw_audio_control_sound(u32, s32);
-            *cursor = alSndpAllocate(textures, (s32)rw_audio_control_sound(GUEST_GET_WORD(GUEST_GET(cache->context, struct SoundContext *)->font), entry->font));
+            *cursor = alSndpAllocate(textures, (void *)(__INTPTR_TYPE__)(s32)rw_audio_control_sound(GUEST_GET_WORD(GUEST_GET(cache->context, struct SoundContext *)->font), entry->font));
         }
 #else
 #line 165

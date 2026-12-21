@@ -25,7 +25,7 @@
 
 /* SCENE_3.CPP */
 /* Tag of the cell grid packs (the first .rodata of this unit; the items overlay reads it too). */
-#if !defined(RAGE_NO_SDK_AUDIO) || defined(RAGE_BOOT_IMAGE_SOURCE)
+#if defined(RAGE_BOOT_IMAGE_SOURCE)
 const char s_gridSectionText[] = "grid section";
 #endif
 extern unsigned char g_cameraVolumeBoundsMinZ[];

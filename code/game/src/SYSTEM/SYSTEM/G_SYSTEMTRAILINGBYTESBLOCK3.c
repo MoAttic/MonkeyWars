@@ -13,11 +13,6 @@ unsigned char g_SystemTrailingBytesBlock3[8] = { 0x33, 0x69, 0xFF, 0x00, 0x11, 0
 /* k_SystemZeroWords_System1.CPP */
 #if defined(VERSION_US_REV1)
 /* ROM-grounded data: func_802AD8F4_de_padding_B3608 */
-#ifndef RAGE_NO_SDK_AUDIO
-unsigned int k_SystemZeroWords[1] = {
-    0x00000000,
-};
-#endif
 #endif
 
 /* g_SystemEncodedWords_System1.CPP */

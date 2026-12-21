@@ -61,7 +61,7 @@ enum { PAK_RESOURCE_2D7 = 727, PAK_RESOURCE_2D8 = 728, PAK_RESOURCE_2DB = 731, P
 #endif
 
 #if !defined(VERSION_EU) && !defined(VERSION_EU_X)
-#if !defined(RAGE_NO_SDK_AUDIO) || defined(RAGE_BOOT_IMAGE_SOURCE)
+#if defined(RAGE_BOOT_IMAGE_SOURCE)
 static const char controller_pak_note_label_format[] = "%d.%s.%s";
 #else
 extern const char controller_pak_note_label_format[];

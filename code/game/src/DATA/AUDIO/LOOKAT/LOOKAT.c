@@ -13,7 +13,4 @@ unsigned char g_LookatTrailingBytesBlock1[8] = { 0x57, 0x68, 0x65, 0x65, 0x6C, 0
 /* 802BA5F0_21.CPP */
 #if defined(VERSION_EU_X) || defined(VERSION_US_REV1)
 /* Data separated from executable functions by the legacy split layout. */
-#ifndef RAGE_NO_SDK_AUDIO
-unsigned int func_802BA628_eu_x[2] = { 0x0007000DU, 0x2401FFFFU };
-#endif
 #endif

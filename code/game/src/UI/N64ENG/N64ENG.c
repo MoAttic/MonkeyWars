@@ -125,7 +125,7 @@ unsigned char k_N64engEncodedBytesBlock2[13] = {
 
 #if defined(VERSION_US_REV1)
 /* ROM-grounded data: src/g_numericWidgetValueFormat_N64eng.c */
-#if !defined(RAGE_NO_SDK_AUDIO) || defined(RAGE_BOOT_IMAGE_SOURCE)
+#if defined(RAGE_BOOT_IMAGE_SOURCE)
 const unsigned char k_N64engEncodedBytes[] = {
     0x25, 0x64, 0x00,
 #if defined(VERSION_US_REV1)

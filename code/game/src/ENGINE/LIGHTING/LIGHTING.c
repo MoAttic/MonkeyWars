@@ -932,7 +932,7 @@ unsigned char k_LightingEncodedBytesBlock1[7] = {
 
 #if defined(VERSION_US_REV1)
 /* ROM-grounded data: src/g_litVerticesText_Lighting.c */
-#if !defined(RAGE_NO_SDK_AUDIO) || defined(RAGE_BOOT_IMAGE_SOURCE)
+#if defined(RAGE_BOOT_IMAGE_SOURCE)
 const unsigned char g_litVerticesText[] = {
     0x4C, 0x69, 0x74, 0x20, 0x56, 0x65, 0x72, 0x74, 0x69, 0x63, 0x65, 0x73, 0x00,
 #if defined(VERSION_US_REV1)

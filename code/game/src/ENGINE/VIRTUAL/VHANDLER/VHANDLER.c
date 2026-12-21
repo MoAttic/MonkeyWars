@@ -1419,7 +1419,7 @@ const char g_virtualRegionText[15] =
 
 #if defined(VERSION_US_REV1)
 /* ROM-grounded data: src/s_virtualRegionText_Vhandler.c */
-#if !defined(RAGE_NO_SDK_AUDIO) || defined(RAGE_BOOT_IMAGE_SOURCE)
+#if defined(RAGE_BOOT_IMAGE_SOURCE)
 const unsigned char s_virtualRegionText[15] =
     "Virtual Region";
 #endif

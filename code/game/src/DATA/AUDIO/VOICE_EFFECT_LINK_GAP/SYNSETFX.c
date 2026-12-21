@@ -17,7 +17,4 @@ unsigned char g_SynsetfxTrailingBytesBlock5[4] = { 0x02, 0x00, 0x28, 0x21 };
 
 /* 802B7488_12.CPP */
 #if defined(VERSION_US_REV1)
-#ifndef RAGE_NO_SDK_AUDIO
-unsigned char g_SynsetfxTrailingBytesBlock4[8] = { 0x24, 0x06, 0x00, 0x01, 0x12, 0x80, 0x00, 0x07 };
-#endif
 #endif

@@ -288,7 +288,7 @@ if(RAGE_DECOMP_SRC AND CMAKE_SIZEOF_VOID_P EQUAL 8 AND NOT N64C_M32 AND CMAKE_SY
     target_link_libraries(n64c_test_game_guest_records PRIVATE n64compat)
     target_include_directories(n64c_test_game_guest_records PRIVATE .. ../../code ../boot)
     target_compile_definitions(n64c_test_game_guest_records PRIVATE
-        VERSION_US_REV1 NON_MATCHING RAGE_NO_SDK_AUDIO=1)
+        VERSION_US_REV1 NON_MATCHING)
     target_compile_options(n64c_test_game_guest_records PRIVATE -Werror -ffunction-sections -fdata-sections
         -iquote "${CMAKE_CURRENT_SOURCE_DIR}/../../code/game/include"
         -include "${CMAKE_CURRENT_SOURCE_DIR}/../boot/native.h")

@@ -18,7 +18,4 @@ unsigned char g_AudioRuntimeSplitTextBlockBTrailingBytes[8] = { 0x24, 0x11, 0xFF
 /* 802BFD80_23.CPP */
 #if defined(VERSION_US_REV1)
 /* Data separated from executable functions by the legacy split layout. */
-#ifndef RAGE_NO_SDK_AUDIO
-unsigned int g_audioRuntimeSplitTextUsRev1[2] = { 0x3369FF00U, 0x11200014U };
-#endif
 #endif

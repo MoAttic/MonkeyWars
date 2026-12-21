@@ -8,9 +8,6 @@ unsigned char g_AudioRegionalInstructionStorageTrailingBytes[8] = { 0xC4, 0x21, 
 /* 802BE040_72.CPP */
 #if defined(VERSION_EU_X) || defined(VERSION_US_REV1)
 /* Data separated from executable functions by the legacy split layout. */
-#ifndef RAGE_NO_SDK_AUDIO
-unsigned int g_AudioAudioAudio25CppRetainedWords2[1] = { 0x02021025U };
-#endif
 #endif
 
 /* g_AudioAudioAudio25CppRetainedWords1_AudioRegionalInstructionStorage25.CPP */

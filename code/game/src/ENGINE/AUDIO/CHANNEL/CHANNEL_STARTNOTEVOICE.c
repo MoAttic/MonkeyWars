@@ -222,12 +222,10 @@ typedef struct SoundBankState {
     char pad82[4];
     s16 current;
 } SoundBankState;
-#ifdef RAGE_NO_SDK_AUDIO
 /* The native bank answers (shim/mixer/audio_game_players.c): the first instrument's sound count, and the n-th sound
  * of it in address order, as guest words; 0 where the bank holds none. */
 extern s32 rw_audio_control_sound_count(u32);
 extern u32 rw_audio_control_sound(u32, s32);
-#endif
 #else
 #line 149
 typedef struct SoundBankState {
@@ -340,11 +338,7 @@ SoundVoice *Channel_StartNoteVoice(SoundPlayer *player, SoundDescriptor *note, s
 #endif
     slots = engine->state.slots;
 #if __SIZEOF_POINTER__ > 4
-#ifdef RAGE_NO_SDK_AUDIO
     if (rw_audio_control_sound_count(GUEST_GET_WORD(GUEST_GET(player->engine, SoundEngine *)->state.bank)) < count) {
-#else
-    if (GUEST_GET(GUEST_GET(GUEST_GET(player->engine, SoundEngine *)->state.bank, ALBank_s *)->instArray[0], ALInstrument *)->soundCount < count) {
-#endif
 #else
 #line 244
     if (player->engine->state.bank->instArray[0]->soundCount < count) {
@@ -390,11 +384,7 @@ SoundVoice *Channel_StartNoteVoice(SoundPlayer *player, SoundDescriptor *note, s
 #endif
         pool = state->pool;
 #if __SIZEOF_POINTER__ > 4
-#ifdef RAGE_NO_SDK_AUDIO
-        slot = alSndpAllocate(pool, (s32)rw_audio_control_sound(GUEST_GET_WORD(state->bank), count));
-#else
-        slot = alSndpAllocate(pool, GUEST_PTR((s32)GUEST_GET_WORD(GUEST_GET(GUEST_GET(state->bank, ALBank_s *)->instArray[0], ALInstrument *)->soundArray[count]), void *));
-#endif
+        slot = alSndpAllocate(pool, (void *)(__INTPTR_TYPE__)(s32)rw_audio_control_sound(GUEST_GET_WORD(state->bank), count));
 #else
 #line 269
         slot = alSndpAllocate(pool, GUEST_PTR(state->bank->instArray[0]->soundArray[count], void *));

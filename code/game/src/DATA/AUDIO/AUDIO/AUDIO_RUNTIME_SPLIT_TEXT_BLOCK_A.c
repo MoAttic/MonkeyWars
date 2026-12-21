@@ -17,7 +17,4 @@ unsigned char g_AudioRuntimeSplitTextBlockATrailingBytesBlock1[12] = { 0x24, 0x8
 
 /* 802BE040_75.CPP */
 #if defined(VERSION_US_REV1)
-#ifndef RAGE_NO_SDK_AUDIO
-unsigned char g_AudioRuntimeSplitTextBlockATrailingBytesBlock2[4] = { 0x14, 0x61, 0x00, 0x04 };
-#endif
 #endif

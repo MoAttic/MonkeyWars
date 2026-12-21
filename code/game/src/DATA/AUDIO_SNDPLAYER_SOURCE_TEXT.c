@@ -7,7 +7,4 @@ const char s_audioSndplayerText[18] =
 #endif
 
 #if defined(VERSION_US_REV1)
-#ifndef RAGE_NO_SDK_AUDIO
-const char g_audioSndplayerSourceText[18] = "audio/sndplayer.c";
-#endif
 #endif

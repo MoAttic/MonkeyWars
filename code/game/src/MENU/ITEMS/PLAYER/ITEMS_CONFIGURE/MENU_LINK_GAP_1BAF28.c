@@ -12,7 +12,4 @@ char func_802B4A08_eu_x_padding_BA3F8[8] =
 #endif
 
 #if defined(VERSION_US_REV1)
-#ifndef RAGE_NO_SDK_AUDIO
-unsigned char g_MenuLinkGapBaf28TrailingBytes[8] = { 0x03, 0xE0, 0x00, 0x08, 0x27, 0xBD, 0x00, 0x40 };
-#endif
 #endif

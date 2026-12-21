@@ -42,7 +42,7 @@ const char s_gfxDebugLocationFormat[13] =
 
 #if defined(VERSION_US_REV1)
 /* ROM-grounded data: src/s_gfxDebugLocationFormatRev1.c */
-#if !defined(RAGE_NO_SDK_AUDIO) || defined(RAGE_BOOT_IMAGE_SOURCE)
+#if defined(RAGE_BOOT_IMAGE_SOURCE)
 const unsigned char k_DebugEncodedBytes[13] = {
     0x5B, 0x20, 0x25, 0x73, 0x20, 0x3A, 0x20, 0x25, 0x64, 0x20, 0x5D, 0x0A, 0x00,
 };
@@ -75,7 +75,7 @@ unsigned int k_DebugEncodedWords[4] = {
 
 #if defined(VERSION_US_REV1)
 /* ROM-grounded data: src/s_gfxDebugUNKNOWNLabelRev1.c */
-#if !defined(RAGE_NO_SDK_AUDIO) || defined(RAGE_BOOT_IMAGE_SOURCE)
+#if defined(RAGE_BOOT_IMAGE_SOURCE)
 const char s_gfxDebugUNKNOWNLabelRev1[8] = "UNKNOWN";
 #endif
 #endif

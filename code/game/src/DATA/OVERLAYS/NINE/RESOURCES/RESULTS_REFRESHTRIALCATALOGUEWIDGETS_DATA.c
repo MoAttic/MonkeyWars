@@ -176,7 +176,7 @@ unsigned int D_src_85547de0[535] = {
 
 #if !(defined(VERSION_DE) || defined(VERSION_EU_X))
 /* ROM-grounded exact candidate, normalized from prior lane proof. */
-#if !defined(VERSION_US_REV1) || !defined(RAGE_NO_SDK_AUDIO) || defined(RAGE_BOOT_IMAGE_SOURCE)
+#if !defined(VERSION_US_REV1) || defined(RAGE_BOOT_IMAGE_SOURCE)
 unsigned int g_ResultsRefreshtrialcataloguewidgetsWords1[252] = {
     0x000001A6, 0x00000002, 0x00000000, 0x00000001, 0xFFFFFFFF, 0x00000002, 0xFFFFFFFF, 0x00000158,
     0x00000002, 0x00000001, 0xFFFFFFFF, 0x00000002, 0xFFFFFFFF, 0x00000000, 0x00000157, 0x00000002,

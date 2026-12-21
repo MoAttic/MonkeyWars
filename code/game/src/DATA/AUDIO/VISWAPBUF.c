@@ -8,7 +8,4 @@ unsigned char g_ViswapbufTrailingBytesBlock2[12] = { 0xAC, 0x62, 0x00, 0x00, 0xA
 /* 802BFD80_25.CPP */
 #if defined(VERSION_EU_X) || defined(VERSION_US_REV1)
 /* Data separated from executable functions by the legacy split layout. */
-#ifndef RAGE_NO_SDK_AUDIO
-unsigned int g_viSwapBufferSplitTextEuX[1] = { 0x0369D825U };
-#endif
 #endif

@@ -1,6 +1,6 @@
 #include "include_asm.h"
 
-#if !defined(VERSION_US_REV1) || !defined(RAGE_NO_SDK_AUDIO) || defined(RAGE_BOOT_IMAGE_SOURCE)
+#if !defined(VERSION_US_REV1) || defined(RAGE_BOOT_IMAGE_SOURCE)
 float k_audioDistanceAttenuationWordsUsRevisionOne[65] = {
     0.0f, 0.353553f, 0.420448f, 0.465302f, 0.5f, 0.528686f, 0.553341f, 0.575082f,
     0.594604f, 0.612372f, 0.628717f, 0.643877f, 0.658037f, 0.671337f, 0.683891f, 0.695789f,

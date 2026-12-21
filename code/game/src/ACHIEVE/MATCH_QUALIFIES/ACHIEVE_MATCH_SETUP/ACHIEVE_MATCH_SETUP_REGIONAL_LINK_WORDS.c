@@ -11,8 +11,5 @@ unsigned char g_AchieveMatchSetupRegionalLinkWordsTrailingBytes[8] = { 0x08, 0x1
 #if defined(VERSION_EU_X)
 unsigned int func_802AE308_eu_x[2] = { 0x0C0AC0EDU, 0xA7A20010U };
 #elif defined(VERSION_US_REV1)
-#ifndef RAGE_NO_SDK_AUDIO
-unsigned int func_802AE308_eu_x[2] = { 0x0C0AD469U, 0xA7A20010U };
-#endif
 #endif
 #endif

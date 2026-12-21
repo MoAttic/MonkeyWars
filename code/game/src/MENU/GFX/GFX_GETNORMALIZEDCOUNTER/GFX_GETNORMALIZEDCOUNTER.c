@@ -89,7 +89,7 @@ unsigned char g_GfxGetnormalizedcounterTrailingBytesBlock1[4] = { 0x0C, 0x0A, 0x
 
 /* bigCheatActivatedTextData.CPP */
 #if defined(VERSION_US_REV1)
-#if !defined(RAGE_NO_SDK_AUDIO) || defined(RAGE_BOOT_IMAGE_SOURCE)
+#if defined(RAGE_BOOT_IMAGE_SOURCE)
 char s_bigCheatActivatedText[20] = "big cheat activated";
 #else
 extern char s_bigCheatActivatedText[20];
@@ -110,7 +110,7 @@ void * g_GfxGetnormalizedcounterEncodedWords[1] = {
 };
 #endif
 
-#if !defined(RAGE_NO_SDK_AUDIO) || defined(RAGE_BOOT_IMAGE_SOURCE)
+#if defined(RAGE_BOOT_IMAGE_SOURCE)
 char s_janesCheatActivatedText[24] = "janes cheat activated";
 #endif
 #endif

@@ -13,7 +13,4 @@ unsigned char g_PickupAndSequencePlayerSplitTextTrailingBytesBlock1[12] = { 0xAE
 /* 802AE254_2.CPP */
 #if defined(VERSION_US_REV1)
 /* Data separated from executable functions by the legacy split layout. */
-#ifndef RAGE_NO_SDK_AUDIO
-unsigned int g_pickupRuntimeSplitTextWordUsRev1[1] = { 0x00108200U };
-#endif
 #endif

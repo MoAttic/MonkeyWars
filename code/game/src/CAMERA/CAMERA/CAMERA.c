@@ -1686,12 +1686,12 @@ void Camera_DrawWorldViewLayers(char *view, char *world) {
 
 /* 800C83C4.CPP */
 /* ROM-grounded data: rodata/shared/800C83C4 */
-#if !defined(RAGE_NO_SDK_AUDIO) || defined(RAGE_BOOT_IMAGE_SOURCE)
+#if defined(RAGE_BOOT_IMAGE_SOURCE)
 const char g_camerasText[8] = "Cameras";
 #endif
 
 /* 800C83CC.CPP */
-#if !defined(RAGE_NO_SDK_AUDIO) || defined(RAGE_BOOT_IMAGE_SOURCE)
+#if defined(RAGE_BOOT_IMAGE_SOURCE)
 const unsigned char k_CameraEncodedBytes[13] = "Camera Texts";
 #endif
 

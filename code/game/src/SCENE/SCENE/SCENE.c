@@ -9,9 +9,6 @@ unsigned char g_SceneTrailingBytesBlock1[12] = { 0x27, 0xB0, 0x00, 0x10, 0xF7, 0
 /* g_sceneEpilogueWords.CPP */
 #if defined(VERSION_EU_X) || defined(VERSION_US_REV1)
 /* Data separated from executable functions by the legacy split layout. */
-#ifndef RAGE_NO_SDK_AUDIO
-unsigned int func_802B7784_eu_x[3] = { 0x8FB10064U, 0x8FB00060U, 0x03E00008U };
-#endif
 #endif
 
 /* 802C0390_11.CPP */

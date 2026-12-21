@@ -26,7 +26,7 @@ unsigned char g_VirtualTrailingBytesBlock2[8] = { 0xAF, 0xA0, 0x00, 0x30, 0xAF, 
 
 /* 8023EEF0_2.CPP */
 #if defined(VERSION_US_REV1)
-#if !defined(RAGE_NO_SDK_AUDIO) || defined(RAGE_BOOT_IMAGE_SOURCE)
+#if defined(RAGE_BOOT_IMAGE_SOURCE)
 unsigned char g_VirtualTrailingBytesBlock3[12] = { 0x2C, 0x42, 0x00, 0x02, 0x10, 0x40, 0x00, 0x59, 0x00, 0x60, 0x90, 0x21 };
 #endif
 #endif

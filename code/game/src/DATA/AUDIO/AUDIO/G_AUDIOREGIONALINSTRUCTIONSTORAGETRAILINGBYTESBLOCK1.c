@@ -14,9 +14,4 @@ unsigned int func_802B6DEC_de_padding_BCABC[1] = {
 
 #if defined(VERSION_US_REV1)
 /* ROM-grounded data: func_802B6DEC_de_padding_BCABC */
-#ifndef RAGE_NO_SDK_AUDIO
-unsigned int g_AudioAudioAudio34CppRetainedWords1[1] = {
-    0x54430001,
-};
-#endif
 #endif

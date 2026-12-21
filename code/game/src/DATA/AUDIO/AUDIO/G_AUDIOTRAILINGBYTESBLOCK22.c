@@ -11,9 +11,6 @@ unsigned char g_AudioTrailingBytesBlock22[8] = { 0x3C, 0x07, 0x80, 0x15, 0x24, 0
 #if defined(VERSION_EU_X)
 unsigned int func_802BA068_eu_x[2] = { 0x3C04800EU, 0x8C840AB0U };
 #elif defined(VERSION_US_REV1)
-#ifndef RAGE_NO_SDK_AUDIO
-unsigned int func_802BA068_eu_x[2] = { 0x3C04800EU, 0x8C8492A0U };
-#endif
 #endif
 #endif
 

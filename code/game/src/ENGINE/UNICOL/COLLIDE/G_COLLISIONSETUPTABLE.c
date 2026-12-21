@@ -7,7 +7,7 @@ unsigned int k_CollideEncodedWordsBlock1[2] = {
 
 /* The collision setup table CCollision_Initialize hands to CCollision_ApplySetupTable (through its KUSEG alias
  * g_collisionSetupTableResource): one row per collision info, ended by an empty row. */
-#if !defined(VERSION_US_REV1) || !defined(RAGE_NO_SDK_AUDIO) || defined(RAGE_BOOT_IMAGE_SOURCE)
+#if !defined(VERSION_US_REV1) || defined(RAGE_BOOT_IMAGE_SOURCE)
 #if __SIZEOF_POINTER__ > 4
 CCollisionSetup_t g_collisionSetupTable[36] = {
     { { 0x80104458u }, 0x3C5729, 5, 2, 2, -2303.9998f, 0.0f, 0.7f, 0.0f, 0.0f },

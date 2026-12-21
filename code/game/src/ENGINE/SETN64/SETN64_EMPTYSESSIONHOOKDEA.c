@@ -14,7 +14,7 @@ void SetN64_EmptySessionHookRev1B(void) {
 void SetN64_EmptySessionHookRev1C(void) {
 }
 
-#if !defined(RAGE_NO_SDK_AUDIO) || defined(RAGE_BOOT_IMAGE_SOURCE)
+#if defined(RAGE_BOOT_IMAGE_SOURCE)
 unsigned char g_SessionRetainedStorageTrailingBytes[8] = { 0x3C, 0x03, 0x80, 0x15, 0x8C, 0x63, 0x36, 0xB8 };
 #endif
 #endif

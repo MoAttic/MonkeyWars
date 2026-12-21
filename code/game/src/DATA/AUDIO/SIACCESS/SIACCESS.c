@@ -18,9 +18,4 @@ char func_802B03C4_de_padding_B6094[12] =
 
 #if defined(VERSION_US_REV1)
 /* ROM-grounded data: func_802B03C4_de_padding_B6094 */
-#ifndef RAGE_NO_SDK_AUDIO
-unsigned int g_SiaccessEncodedWords[3] = {
-    0x00431021, 0xA050000A, 0x8E510064,
-};
-#endif
 #endif

@@ -17,7 +17,4 @@ unsigned char g_AlsndpsetvolTrailingBytesBlock4[12] = { 0x00, 0x00, 0x00, 0x00, 
 
 /* 802BE040_58.CPP */
 #if defined(VERSION_US_REV1)
-#ifndef RAGE_NO_SDK_AUDIO
-unsigned char g_AlsndpsetvolTrailingBytesBlock3[12] = { 0x14, 0x40, 0x00, 0x0B, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x0A, 0xFD, 0xCC };
-#endif
 #endif

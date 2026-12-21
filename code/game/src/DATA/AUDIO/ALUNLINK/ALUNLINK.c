@@ -17,7 +17,4 @@ unsigned char g_AlunlinkTrailingBytesBlock3[4] = { 0x3C, 0x02, 0x00, 0x2B };
 
 /* 802B63E4_12.CPP */
 #if defined(VERSION_US_REV1)
-#ifndef RAGE_NO_SDK_AUDIO
-unsigned char g_AlunlinkTrailingBytesBlock4[8] = { 0x30, 0xE2, 0x00, 0xFF, 0x2C, 0x42, 0x00, 0x11 };
-#endif
 #endif

@@ -136,7 +136,6 @@ void Audio_UpdateMusicPlayback(Track *queue) {
             queue->sequenceLoaded = 1;
         case 128:
             i = 0;
-#ifdef RAGE_NO_SDK_AUDIO
             extern void rw_audio_cseq_new(void *, const void *, const void *, s32);
 #if __SIZEOF_POINTER__ > 4
             rw_audio_cseq_new(GUEST_GET(queue->sequence, void *), GUEST_GET(queue->midiHeader, const void *),
@@ -146,25 +145,12 @@ void Audio_UpdateMusicPlayback(Track *queue) {
             rw_audio_cseq_new(queue->sequence, queue->midiHeader, GUEST_PTR(queue->context->songs, void *),
                               queue->context->resourceIndexCount);
 #endif
-#else
-#if __SIZEOF_POINTER__ > 4
-            alCSeqNew(GUEST_GET(queue->sequence, struct ALCSeq_s *), GUEST_GET(queue->midiHeader, struct ALCMidiHdr *));
-#else
-#line 108
-            alCSeqNew(queue->sequence, queue->midiHeader);
-#endif
-#line 109
-#endif
             alCSPSetSeq(GUEST_PTR(queue->sequencePlayer, void *), GUEST_GET(queue->sequence, void *));
 #if __SIZEOF_POINTER__ > 4
-#ifdef RAGE_NO_SDK_AUDIO
             {
                 extern u32 rw_audio_control_file_bank(u32);
-                alCSPSetBank(queue->sequencePlayer, (s32)rw_audio_control_file_bank(GUEST_GET_WORD(queue->sequenceTable)));
+                alCSPSetBank((void *)(__UINTPTR_TYPE__)queue->sequencePlayer, (void *)(__INTPTR_TYPE__)(s32)rw_audio_control_file_bank(GUEST_GET_WORD(queue->sequenceTable)));
             }
-#else
-            alCSPSetBank(GUEST_PTR(queue->sequencePlayer, void *), GUEST_PTR(GUEST_GET(queue->sequenceTable, struct IntPair *)->second, void *));
-#endif
 #else
 #line 111
             alCSPSetBank(GUEST_PTR(queue->sequencePlayer, void *), GUEST_PTR(queue->sequenceTable->second, void *));

@@ -1638,6 +1638,6 @@ const float k_PlayerUpdatefragtagselectionEncodedWords[8] = {
 };
 
 /* 800C7CB0.CPP */
-#if !defined(RAGE_NO_SDK_AUDIO) || defined(RAGE_BOOT_IMAGE_SOURCE)
+#if defined(RAGE_BOOT_IMAGE_SOURCE)
 const char s_playerAnimObjectInfoText[24] = "player anim object info";
 #endif

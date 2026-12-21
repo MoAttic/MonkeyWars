@@ -59,7 +59,6 @@ g_alResampleNewConstantWords	src/DATA/OVL1_C/AUDIO_DRIVER_LINK_GAP/DRVRNEW.c	f3F
 k_LookatOneWords	src/DATA/OVL1_C/LOOKAT.c	f3F800000
 k_lookatFloatConstantWordsBlock2	src/DATA/OVL1_C/LOOKAT.c	f47800000
 k_lookatFloatConstantWordsBlock3	src/DATA/OVL1_C/LOOKAT.c	f37800000
-k_SaveEncodedWords	src/DATA/OVL1_C/SAVE/SAVE.c	f3A83126F
 g_SndplayerWords1	src/DATA/OVL1_C/SNDPLAYER_FLOAT_AND_LABEL_TAIL/SNDPLAYER.c	f38D1B717
 k_XprintfTwoPiWords	src/DATA/OVL1_C/XPRINTF/XPRINTF.c	f40C90FDB
 k_xprintfFloatConstantWordsBlock1	src/DATA/OVL1_C/XPRINTF/XPRINTF.c	f38000000

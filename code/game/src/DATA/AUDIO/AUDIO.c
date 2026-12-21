@@ -18,9 +18,6 @@ unsigned char g_AudioTrailingBytesBlock5[8] = { 0x3C, 0x06, 0x00, 0x2B, 0x24, 0x
 /* 8025DE50_22.CPP */
 #if defined(VERSION_US_REV1)
 /* Data separated from executable functions by the legacy split layout. */
-#ifndef RAGE_NO_SDK_AUDIO
-unsigned int func_802B8548_us_rev1[2] = { 0x3C06002CU, 0x24C6A610U };
-#endif
 #endif
 
 /* 802B7058_42.CPP */

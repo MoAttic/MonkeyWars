@@ -18,7 +18,4 @@ unsigned char g_AigetlenTrailingBytesBlock3[8] = { 0x33, 0x69, 0xFF, 0x00, 0x11,
 /* 802BE040_67.CPP */
 #if defined(VERSION_US_REV1)
 /* Data separated from executable functions by the legacy split layout. */
-#ifndef RAGE_NO_SDK_AUDIO
-unsigned int g_audioAiGetLengthSplitTextUsRev1[2] = { 0xAC22FD90U, 0x3C018015U };
-#endif
 #endif

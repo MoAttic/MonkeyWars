@@ -59,7 +59,7 @@ static void build_host_page(const OptPage *page, OptLive *live)
 
 static void host_scene_up(OptLive *live, int focus)
 {
-    const N64cUiScene scene = {.root = &live->hs.root,
+    const NativeUiScene scene = {.root = &live->hs.root,
                                .theme = mwui_theme_shared(),
                                .design_w = DESIGN_MENU_W,
                                .design_h = DESIGN_MENU_H,
@@ -71,7 +71,7 @@ static void host_scene_up(OptLive *live, int focus)
                                .skin_pixels = notice_skin,
                                .text = host_text,
                                .user = live};
-    if (!n64c_native_ui_scene_set(&scene)) NativeOptions_Stop("the engine refused a page scene");
+    if (!native_ui_scene_set(&scene)) NativeOptions_Stop("the engine refused a page scene");
 }
 
 /* The page's scene goes up as the page is created: the panel starts opening and plays the open sound. */
@@ -91,8 +91,8 @@ static void host_suspend(OptLive *owner)
 {
     if (!owner || !owner->host || owner->host_down) return;
     if (s_host.live == owner) {
-        owner->host_focus = n64c_native_ui_scene_focus();
-        n64c_native_ui_scene_clear();
+        owner->host_focus = native_ui_scene_focus();
+        native_ui_scene_clear();
         s_host.live = NULL;
     }
     owner->host_down = true;
@@ -111,7 +111,7 @@ static void host_resume(OptLive *owner)
 static void host_lower(OptLive *live)
 {
     if (s_host.live == live) {
-        n64c_native_ui_scene_clear();
+        native_ui_scene_clear();
         s_host.live = NULL;
     }
     live->host_down = false;
@@ -121,7 +121,7 @@ static void host_lower(OptLive *live)
 static void host_tick(OptLive *live)
 {
     mwui_transition_step(&live->view);
-    if (s_host.live == live) n64c_native_ui_scene_set_open(live->view.x, live->view.y);
+    if (s_host.live == live) native_ui_scene_set_open(live->view.x, live->view.y);
 }
 
 /* An input of the page's scene: a direction moves the focus with the focus tick, A on a row is the page's A, and B its B. */
@@ -129,7 +129,7 @@ static void host_input(const OptPage *page, OptLive *live, MwuiInput input, floa
 {
     MwuiAction action;
     if (s_host.live != live || live->closing) return;
-    if (!n64c_native_ui_scene_input(input, x, y, &action)) return;
+    if (!native_ui_scene_input(input, x, y, &action)) return;
     if (action.kind == MWUI_ACT_FOCUS) SoundElement_PlayFlatSound(3700);
     if (action.kind == MWUI_ACT_ACTIVATE) page_accept(page, live);
     if (action.kind == MWUI_ACT_BACK) page_back(page, live);

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#ifndef N64C_NATIVE_UI_MESH_H
-#define N64C_NATIVE_UI_MESH_H
+#ifndef NATIVE_UI_MESH_H
+#define NATIVE_UI_MESH_H
 
 #include "renderer/r_native.h"
 #include "ui/mwui_menu.h"
@@ -24,7 +24,7 @@ typedef bool (*N64cUiSink)(void *user, R_NativeDraw *draw);
 /* Emits every skinned box of the tree in tree order. A skin whose material is none is left out and counted in
  * *skipped when that is not NULL, never drawn from another skin. The focused button wears the focus skin. Returns false
  * for a missing argument, a target with no size or a sink that refused a draw. */
-bool n64c_native_ui_mesh_emit(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, int focus_id,
+bool native_ui_mesh_emit(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, int focus_id,
                               float target_w, float target_h, N64cUiSkinMaterial skin_material, void *skin_user,
                               N64cUiSink sink, void *sink_user, int *skipped);
 

@@ -241,7 +241,7 @@ struct N64cNativePresent {
     N64cPresentDrawFilter filter;
     void *filter_user;
     N64cNativeConsole *console; /* the drop down console, drawn over every frame (native_console.h) */
-    N64cUiSceneDraw *ui_scene;  /* the declarative menu the game mod has up, under the console (native_ui_scene.h) */
+    NativeUiSceneDraw *ui_scene;  /* the declarative menu the game mod has up, under the console (native_ui_scene.h) */
     FrameDraws frame;           /* the frame's arrays and draw memory, kept from frame to frame */
     R_CommandList commands;     /* the frame's passes, kept so a frame reuses the pass array */
     TextureSlot *textures;      /* a native texture id's handle and material, so a rectangle does not hash its texels */
@@ -475,7 +475,7 @@ void n64c_native_present_close(N64cNativePresent *present) {
     R_Free(&present->commands);
     free(present->textures);
     n64c_native_console_close(present->console);
-    n64c_native_ui_scene_close(present->ui_scene);
+    native_ui_scene_close(present->ui_scene);
     free(present);
 }
 
@@ -1222,12 +1222,12 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
         ok = emit_rail_plates(present, &frame, &menu_layout);
     if (ok && use_container)
         ok = emit_rail_fx(present, &frame, &menu_layout);
-    if (ok && n64c_native_ui_scene_active()) {
+    if (ok && native_ui_scene_active()) {
         if (!present->ui_scene)
-            present->ui_scene = n64c_native_ui_scene_open();
+            present->ui_scene = native_ui_scene_open();
         if (present->ui_scene) {
             int skipped = 0;
-            ok = n64c_native_ui_scene_emit(present->ui_scene, (float)target_width, (float)target_height, console_sink,
+            ok = native_ui_scene_emit(present->ui_scene, (float)target_width, (float)target_height, console_sink,
                                            &frame, &skipped);
         }
     }

@@ -10,7 +10,7 @@ static MwuiSkin drawn_skin(const MwuiBox *box, int focus_id) {
     return skin;
 }
 
-bool n64c_native_ui_mesh_emit(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, int focus_id,
+bool native_ui_mesh_emit(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, int focus_id,
                               float target_w, float target_h, N64cUiSkinMaterial skin_material, void *skin_user,
                               N64cUiSink sink, void *sink_user, int *skipped) {
     if (skipped)

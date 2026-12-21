@@ -476,7 +476,7 @@ void Persist_Confirm(int page, int answer)
     focused = answer == PERSIST_YES ? CONFIRM_YES : CONFIRM_NO;
     if (answer == PERSIST_YES) { /* the question's focus is its scene's: it opens on NO, and up reaches YES */
         MwuiAction moved;
-        n64c_native_ui_scene_input(MWUI_IN_UP, 0.0f, 0.0f, &moved);
+        native_ui_scene_input(MWUI_IN_UP, 0.0f, 0.0f, &moved);
     }
     send(page, NativeOptions_PageData(page), answer == PERSIST_B ? EVENT_BACK : EVENT_ACCEPT, 1);
     /* the confirmation answers once its panel has closed, on the seven ticks of the cartridge's curve */

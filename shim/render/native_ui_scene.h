@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#ifndef N64C_NATIVE_UI_SCENE_H
-#define N64C_NATIVE_UI_SCENE_H
+#ifndef NATIVE_UI_SCENE_H
+#define NATIVE_UI_SCENE_H
 
 #include "native_ui_text.h"
 #include "ui/mwui_input.h"
@@ -21,7 +21,7 @@ typedef struct {
     int language;              /* the font cache language the text is read under */
     int focus_id;              /* the focused button, 0 for none */
     /* An animated scene is drawn at open_x and open_y of its measured size, centred (the mod's lifecycle,
-     * mwui_transition.h, steps them with n64c_native_ui_scene_set_open). Its words show once it stands at full size. A
+     * mwui_transition.h, steps them with native_ui_scene_set_open). Its words show once it stands at full size. A
      * scene that is not animated is simply there at full size. */
     bool animated;
     float open_x, open_y;
@@ -32,40 +32,40 @@ typedef struct {
     /* The level of a slider row, 0 to 1, or NULL for a scene with no slider. */
     float (*level)(void *user, int id);
     void *user;
-} N64cUiScene;
+} NativeUiScene;
 
 /* Most boxes of one scene. */
-enum { N64C_UI_SCENE_MAX_BOXES = 64 };
+enum { NATIVE_UI_SCENE_MAX_BOXES = 64 };
 
 /* Sets the scene, replacing any. False for a scene with no tree, theme, skin source or words, or a design size of zero. */
-bool n64c_native_ui_scene_set(const N64cUiScene *scene);
-void n64c_native_ui_scene_clear(void);
+bool native_ui_scene_set(const NativeUiScene *scene);
+void native_ui_scene_clear(void);
 
 /* Applies one menu input (a direction, accept, back or the pointer at (x, y) in target pixels) to the scene now up and
  * answers the action in *out. The engine keeps the focus: it starts at the scene's focus_id, or at the first focusable
  * box when that is 0, and it is what the next frame draws as focused. The tree is solved for the target of the last
  * frame emitted, or the scene's design size before one. False when no scene is up or its tree does not solve. */
-bool n64c_native_ui_scene_input(MwuiInput input, float x, float y, MwuiAction *out);
+bool native_ui_scene_input(MwuiInput input, float x, float y, MwuiAction *out);
 
 /* The same, with the pointer as fractions of the window (0 to 1 from its top left), for a caller that does not know the
  * target's size in pixels. The scene takes the input at its full size even while it opens. */
-bool n64c_native_ui_scene_input_at(MwuiInput input, float window_x, float window_y, MwuiAction *out);
+bool native_ui_scene_input_at(MwuiInput input, float window_x, float window_y, MwuiAction *out);
 
 /* The id of the focused button or slider of the scene now up, 0 for none. */
-int n64c_native_ui_scene_focus(void);
+int native_ui_scene_focus(void);
 
 /* Sets the open fractions of the animated scene now up. Nothing when no scene is up or it is not animated. */
-void n64c_native_ui_scene_set_open(float open_x, float open_y);
-bool n64c_native_ui_scene_active(void);
+void native_ui_scene_set_open(float open_x, float open_y);
+bool native_ui_scene_active(void);
 
-typedef struct N64cUiSceneDraw N64cUiSceneDraw;
-N64cUiSceneDraw *n64c_native_ui_scene_open(void);
-void n64c_native_ui_scene_close(N64cUiSceneDraw *draw);
+typedef struct NativeUiSceneDraw NativeUiSceneDraw;
+NativeUiSceneDraw *native_ui_scene_open(void);
+void native_ui_scene_close(NativeUiSceneDraw *draw);
 
 /* Hands the sink the draws of the scene for a target (it takes ownership of each, true when it did). Nothing while no
  * scene is set. *skipped, when not NULL, counts the skins and words the scene named and the engine could not draw. False
  * for a missing argument, a tree too big or a sink that refused a draw. */
-bool n64c_native_ui_scene_emit(N64cUiSceneDraw *draw, float target_w, float target_h, N64cUiSink sink, void *user,
+bool native_ui_scene_emit(NativeUiSceneDraw *draw, float target_w, float target_h, N64cUiSink sink, void *user,
                                int *skipped);
 
 #ifdef __cplusplus

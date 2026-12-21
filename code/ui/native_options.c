@@ -1309,7 +1309,7 @@ static void confirm_raise(OptLive *live)
 {
     mwui_transition_init(&s_confirm.transition);
     const int started = mwui_transition_open(&s_confirm.transition);
-    const N64cUiScene scene = {.root = &s_confirm.root,
+    const NativeUiScene scene = {.root = &s_confirm.root,
                                .theme = mwui_theme_shared(),
                                .design_w = DESIGN_MENU_W,
                                .design_h = DESIGN_MENU_H,
@@ -1320,7 +1320,7 @@ static void confirm_raise(OptLive *live)
                                .open_y = s_confirm.transition.y,
                                .skin_pixels = notice_skin,
                                .text = confirm_text};
-    if (!n64c_native_ui_scene_set(&scene)) NativeOptions_Stop("the engine refused the confirmation scene");
+    if (!native_ui_scene_set(&scene)) NativeOptions_Stop("the engine refused the confirmation scene");
     s_confirm.live = live;
     if (started & MWUI_EVENT_OPEN_SOUND) SoundElement_PlayFlatSound(MWUI_SOUND_OPEN);
 }
@@ -1328,7 +1328,7 @@ static void confirm_raise(OptLive *live)
 static void confirm_lower(OptLive *live)
 {
     if (s_confirm.live != live) return;
-    n64c_native_ui_scene_clear();
+    native_ui_scene_clear();
     s_confirm.live = NULL;
 }
 
@@ -1399,7 +1399,7 @@ void NativeOptions_LayoutRumbleNotice(void *screen)
     s_rumble_notice.root = mwui_screen_notice(count);
     mwui_transition_init(&s_rumble_notice.transition);
     const int started = mwui_transition_open(&s_rumble_notice.transition);
-    const N64cUiScene scene = {.root = &s_rumble_notice.root,
+    const NativeUiScene scene = {.root = &s_rumble_notice.root,
                                .animated = true,
                                .open_x = s_rumble_notice.transition.x,
                                .open_y = s_rumble_notice.transition.y,
@@ -1409,7 +1409,7 @@ void NativeOptions_LayoutRumbleNotice(void *screen)
                                .language = (int)g_creditsTextDrawingEnabled,
                                .skin_pixels = notice_skin,
                                .text = notice_text};
-    if (!n64c_native_ui_scene_set(&scene)) refuse(page, "the engine refused the notice scene", count);
+    if (!native_ui_scene_set(&scene)) refuse(page, "the engine refused the notice scene", count);
     s_rumble_notice.up = 1;
     if (started & MWUI_EVENT_OPEN_SOUND) SoundElement_PlayFlatSound(MWUI_SOUND_OPEN);
 }
@@ -1420,13 +1420,13 @@ void NativeOptions_StepRumbleNotice(void)
 {
     if (!s_rumble_notice.up) return;
     mwui_transition_step(&s_rumble_notice.transition);
-    n64c_native_ui_scene_set_open(s_rumble_notice.transition.x, s_rumble_notice.transition.y);
+    native_ui_scene_set_open(s_rumble_notice.transition.x, s_rumble_notice.transition.y);
 }
 
 void NativeOptions_ReleaseRumbleNotice(void)
 {
     if (!s_rumble_notice.up) return; /* this Screen 25 kept its cartridge layout */
-    n64c_native_ui_scene_clear();
+    native_ui_scene_clear();
     s_rumble_notice.up = 0;
 }
 
@@ -3112,7 +3112,7 @@ static void page_fade_start(OptLive *live, int mode)
 
 static int page_focused_id(const OptLive *live)
 {
-    if (live->host) return n64c_native_ui_scene_focus();
+    if (live->host) return native_ui_scene_focus();
     return Menu_GetFocusedElementId();
 }
 
@@ -3447,7 +3447,7 @@ static s32 confirm_frame(const OptPage *page, OptLive *live)
 {
     if (s_confirm.live != live) return 0;
     mwui_transition_step(&s_confirm.transition); /* one menu tick of the panel's open or close */
-    n64c_native_ui_scene_set_open(s_confirm.transition.x, s_confirm.transition.y);
+    native_ui_scene_set_open(s_confirm.transition.x, s_confirm.transition.y);
     if (!live->closing || s_confirm.transition.state != MWUI_CLOSED) return 0;
     const int answer = live->confirm_answer;
     live->closing = 0;
@@ -3473,7 +3473,7 @@ static void confirm_input(OptLive *live, MwuiInput input, float x, float y)
 {
     MwuiAction action;
     if (s_confirm.live != live || live->closing) return;
-    if (!n64c_native_ui_scene_input(input, x, y, &action)) return;
+    if (!native_ui_scene_input(input, x, y, &action)) return;
     if (action.kind == MWUI_ACT_FOCUS) SoundElement_PlayFlatSound(3700);
     if (action.kind == MWUI_ACT_ACTIVATE) confirm_close(live, action.id == CONFIRM_YES ? CONFIRM_ANSWER_YES : CONFIRM_ANSWER_NO);
     if (action.kind == MWUI_ACT_BACK) confirm_close(live, CONFIRM_ANSWER_BACK);
@@ -3505,7 +3505,7 @@ int NativeOptions_HostPointer(float x, float y, int action)
     default: return 1; /* a press, drag or release of a slider: a confirmation has none */
     }
     MwuiAction taken;
-    if (!live->closing && n64c_native_ui_scene_input_at(input, wx, wy, &taken)) {
+    if (!live->closing && native_ui_scene_input_at(input, wx, wy, &taken)) {
         if (taken.kind == MWUI_ACT_FOCUS) SoundElement_PlayFlatSound(3700);
         if (taken.kind == MWUI_ACT_ACTIVATE) {
             if (question) confirm_close(live, taken.id == CONFIRM_YES ? CONFIRM_ANSWER_YES : CONFIRM_ANSWER_NO);
@@ -3602,7 +3602,7 @@ static s32 page_accept(const OptPage *page, OptLive *live)
     int i;
     MarkMenuEventHandled();
     if (!live->look) {
-        confirm_close(live, n64c_native_ui_scene_focus() == CONFIRM_YES ? CONFIRM_ANSWER_YES : CONFIRM_ANSWER_NO);
+        confirm_close(live, native_ui_scene_focus() == CONFIRM_YES ? CONFIRM_ANSWER_YES : CONFIRM_ANSWER_NO);
         return 0;
     }
     if (page_focused_id(live) == SECTION_ROW && live->sections.spec) {

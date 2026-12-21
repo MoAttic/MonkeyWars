@@ -5,6 +5,7 @@
  * with run-on off, every site stops exactly as before: run-on is a diagnostic, never an acceptance path. */
 #ifndef NATIVE_DIAG_H
 #define NATIVE_DIAG_H
+#include <stdint.h>
 #include "../../shim/n64c_os.h"
 #include "native_hook.h"
 /* A named stop (the text after "boot-missing: "). can_continue: the site has a way on (skip the task, return 0,
@@ -16,8 +17,8 @@
 #define native_diag_stop NATIVE_ABSENT(int (*)(const char *,int))
 #define native_diag_missing NATIVE_ABSENT(int (*)(const char *))
 #define n64c_diag_fault NATIVE_ABSENT(int (*)(int,void *,void *))
-#define native_diag_code_pointer NATIVE_ABSENT(int (*)(u32,void *))
-#define native_diag_layout NATIVE_ABSENT(void (*)(const char *,u32,u32,const void *))
+#define native_diag_code_pointer NATIVE_ABSENT(int (*)(uint32_t,void *))
+#define native_diag_layout NATIVE_ABSENT(void (*)(const char *,uint32_t,uint32_t,const void *))
 #define native_diag_rendered_frame NATIVE_ABSENT(void (*)(void))
 long long n64c_boot_missing(const char *symbol);
 #else
@@ -29,9 +30,9 @@ int native_diag_missing(const char *symbol) __attribute__((weak));
  * Returns 1 when the context was rewritten so that the boot resumes (the faulting function returns 0). */
 int n64c_diag_fault(int signal_number,void *info,void *context) __attribute__((weak));
 /* A call through a code pointer to a guest address: the context is at the faulting fetch, so the call returns 0. */
-int native_diag_code_pointer(u32 address,void *context) __attribute__((weak));
+int native_diag_code_pointer(uint32_t address,void *context) __attribute__((weak));
 /* A guest DMA or unpack whose bytes no byte-order row covers: rom/bytes is the uncovered part, ram where it went. */
-void native_diag_layout(const char *what,u32 rom,u32 bytes,const void *ram) __attribute__((weak));
+void native_diag_layout(const char *what,uint32_t rom,uint32_t bytes,const void *ram) __attribute__((weak));
 /* Completed graphics work reached a host frame boundary. Re-presenting the same
  * work, audio alone, or rendering without returning to the host is not progress. */
 void native_diag_rendered_frame(void) __attribute__((weak));

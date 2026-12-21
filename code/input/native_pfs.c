@@ -6,6 +6,7 @@
  *  - a memory-only card answers PFS_ERR_DEVICE to native_motor_init; host haptics supply the Rumble Pak.
  * Files are chains of 256-byte pages named by the index table; a note names a file by company code, game code,
  * game name and extension. The card is the user's save: nothing is ever invented. */
+#include <stdint.h>
 #include "native_pfs.h"
 #include "native_cpak.h"
 #include "native_si.h"
@@ -18,27 +19,27 @@
 enum { PFS_HOST_QUEUES = 32 };
 static OSMesgQueue *pfs_queues[PFS_HOST_QUEUES];
 static int pfs_queue_count;
-static u32 pfs_queue_token(OSMesgQueue *mq)
+static uint32_t pfs_queue_token(OSMesgQueue *mq)
 {
-    u32 guest;
+    uint32_t guest;
     if (!mq) return 0;
     /* A queue in guest RAM is named by its guest address, the word the 32 bit build stores, so the handle holds the same word
      * on both. A queue outside guest RAM (a host stack object) gets a small index, which no guest address can equal. */
     if (n64c_host_to_guest(mq, 0, &guest)) return guest;
     for (int i = 0; i < pfs_queue_count; i++)
-        if (pfs_queues[i] == mq) return (u32)(i + 1);
+        if (pfs_queues[i] == mq) return (uint32_t)(i + 1);
     if (pfs_queue_count >= PFS_HOST_QUEUES) {
         fprintf(stderr, "native_pfs: host message queue %d has no token\n", PFS_HOST_QUEUES + 1);
         abort();
     }
     pfs_queues[pfs_queue_count++] = mq;
-    return (u32)pfs_queue_count;
+    return (uint32_t)pfs_queue_count;
 }
 static OSMesgQueue *pfs_queue_get(const OSPfs *pfs)
 {
     if (!pfs || pfs->queue == 0) return NULL;
     if (pfs->queue >= N64C_GUEST_KSEG0) return guest_pointer(pfs->queue);
-    if (pfs->queue > (u32)pfs_queue_count) return NULL;
+    if (pfs->queue > (uint32_t)pfs_queue_count) return NULL;
     return pfs_queues[pfs->queue - 1];
 }
 void native_pfs_set_queue(OSPfs *pfs, OSMesgQueue *mq)
@@ -58,26 +59,26 @@ static void bind(OSPfs *pfs, OSMesgQueue *mq, int channel)
     pfs->status = 0;
 }
 /* libultra's one-channel status request: one exchange on the bus, then the slot's state. */
-s32 __osPfsGetStatus(OSMesgQueue *mq, int channel)
+int32_t __osPfsGetStatus(OSMesgQueue *mq, int channel)
 {
     if (channel < 0 || channel >= MAXCONTROLLERS)
         return PFS_ERR_NOPACK;
     native_cont_channel_exchange(mq, channel);
     return native_cont_pak_present(channel) ? 0 : PFS_ERR_NOPACK;
 }
-static u16 get16(const u8 *p) { return (u16)((p[0] << 8) | p[1]); }
-static u32 get32(const u8 *p) { return ((u32)p[0] << 24) | ((u32)p[1] << 16) | ((u32)p[2] << 8) | p[3]; }
-static void put16(u8 *p, u16 v) { p[0] = (u8)(v >> 8); p[1] = (u8)v; }
-static void put32(u8 *p, u32 v) { put16(p, (u16)(v >> 16)); put16(p + 2, (u16)v); }
+static uint16_t get16(const uint8_t *p) { return (uint16_t)((p[0] << 8) | p[1]); }
+static uint32_t get32(const uint8_t *p) { return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3]; }
+static void put16(uint8_t *p, uint16_t v) { p[0] = (uint8_t)(v >> 8); p[1] = (uint8_t)v; }
+static void put32(uint8_t *p, uint32_t v) { put16(p, (uint16_t)(v >> 16)); put16(p + 2, (uint16_t)v); }
 #define INDEX(img) ((img) + NATIVE_CPAK_PAGE)
 #define NOTE(img, n) ((img) + 3 * NATIVE_CPAK_PAGE + (n) * NATIVE_CPAK_NOTE_BYTES)
-/* Note: game code u32 @0, company u16 @4, first page u16 @6, status @8, extension @0xC (4), name @0x10 (16). */
-static int note_used(const u8 *note)
+/* Note: game code uint32_t @0, company uint16_t @4, first page uint16_t @6, status @8, extension @0xC (4), name @0x10 (16). */
+static int note_used(const uint8_t *note)
 {
-    u16 first = get16(note + 6);
+    uint16_t first = get16(note + 6);
     return first >= NATIVE_CPAK_FIRST_DATA_PAGE && first < NATIVE_CPAK_PAGES;
 }
-static u8 *card(const OSPfs *pfs) { return native_cont_pak_image(pfs->channel); }
+static uint8_t *card(const OSPfs *pfs) { return native_cont_pak_image(pfs->channel); }
 /* ---- Bus time ----
  * libultra's pfs reaches the card one 32-byte block at a time, each block one accessory packet on the serial bus
  * (__osContRamRead, __osContRamWrite). The port's pfs works on the card image directly, so each call charges the
@@ -99,10 +100,10 @@ static int packets(const OSPfs *pfs, unsigned n)
     return 1;
 }
 /* libultra names a note in use by a nonzero company and game code. */
-static int note_named(const u8 *note) { return get16(note + 4) != 0 && get32(note) != 0; }
+static int note_named(const uint8_t *note) { return get16(note + 4) != 0 && get32(note) != 0; }
 static int page_valid(unsigned page) { return page >= NATIVE_CPAK_FIRST_DATA_PAGE && page < NATIVE_CPAK_PAGES; }
 /* The link a file's chain ends on: NATIVE_CPAK_INDEX_END for a sound chain, anything else for a damaged one. */
-static unsigned chain_end(const u8 *image, unsigned page)
+static unsigned chain_end(const uint8_t *image, unsigned page)
 {
     for (unsigned steps = 0; page_valid(page) && steps <= NATIVE_CPAK_PAGES; steps++)
         page = get16(INDEX(image) + page * 2);
@@ -111,11 +112,11 @@ static unsigned chain_end(const u8 *image, unsigned page)
 /* osPfsChecker, run by osPfsInitPak: the id check; the inode page read for the cache; one pass over the notes, each
  * named note walking its chain (an inode page read, plus the cache's first read once) and a damaged or half-named note
  * cleared and written; a second pass over the notes; the inode page read and rewritten. */
-static unsigned checker_packets(const u8 *image)
+static unsigned checker_packets(const uint8_t *image)
 {
     unsigned n = PK_ID + PK_INODE + NATIVE_CPAK_NOTES, walked = 0;
     for (unsigned i = 0; i < NATIVE_CPAK_NOTES; i++) {
-        const u8 *note = NOTE(image, i);
+        const uint8_t *note = NOTE(image, i);
         unsigned first = get16(note + 6);
         if (note_named(note)) {
             if (page_valid(first)) {
@@ -131,10 +132,10 @@ static unsigned checker_packets(const u8 *image)
 }
 /* osPfsFindFile: the id check, then the notes up to the match, all of them on a miss. A null name or extension
  * matches any. */
-static unsigned find_packets(const u8 *image, u16 company, u32 game, const u8 *name, const u8 *ext)
+static unsigned find_packets(const uint8_t *image, uint16_t company, uint32_t game, const uint8_t *name, const uint8_t *ext)
 {
     for (unsigned i = 0; i < NATIVE_CPAK_NOTES; i++) {
-        const u8 *note = NOTE(image, i);
+        const uint8_t *note = NOTE(image, i);
         if (get16(note + 4) == company && get32(note) == game && (!name || !memcmp(note + 0x10, name, 16)) &&
             (!ext || !memcmp(note + 0xC, ext, 4)))
             return PK_ID + i + 1;
@@ -143,7 +144,7 @@ static unsigned find_packets(const u8 *image, u16 company, u32 game, const u8 *n
 }
 /* A handle that never reached PFS_INITIALIZED cannot name files (no packet); a card that left the slot answers NOPACK
  * to the id check. */
-static s32 usable(const OSPfs *pfs, u8 **image)
+static int32_t usable(const OSPfs *pfs, uint8_t **image)
 {
     if (!(pfs->status & PFS_INITIALIZED))
         return PFS_ERR_INVALID;
@@ -154,7 +155,7 @@ static s32 usable(const OSPfs *pfs, u8 **image)
     return PFS_ERR_NOPACK;
 }
 /* Write the index tables and the changed range back to the file. */
-static s32 commit(u8 *image, u32 offset, u32 length)
+static int32_t commit(uint8_t *image, uint32_t offset, uint32_t length)
 {
     native_cpak_index_seal(image);
     if (native_cont_pak_commit(NATIVE_CPAK_PAGE, 2 * NATIVE_CPAK_PAGE) != 0)
@@ -163,7 +164,7 @@ static s32 commit(u8 *image, u32 offset, u32 length)
         return PFS_ERR_CONTRFAIL;
     return 0;
 }
-static int id_block(const u8 *image)
+static int id_block(const uint8_t *image)
 {
     static const unsigned at[4] = {0x20, 0x60, 0x80, 0xC0};
     for (int i = 0; i < 4; i++)
@@ -172,17 +173,17 @@ static int id_block(const u8 *image)
     return -1;
 }
 /* The index table is trusted only when its checksum holds; page 2 is a second copy. */
-static int index_ok(const u8 *table)
+static int index_ok(const uint8_t *table)
 {
-    u8 sum = 0;
+    uint8_t sum = 0;
     for (unsigned i = NATIVE_CPAK_FIRST_DATA_PAGE; i < NATIVE_CPAK_PAGES; i++)
-        sum = (u8)(sum + table[i * 2 + 1]);
+        sum = (uint8_t)(sum + table[i * 2 + 1]);
     return table[0] == 0 && table[1] == sum;
 }
-s32 osPfsInitPak(OSMesgQueue *mq, OSPfs *pfs, int channel)
+int32_t osPfsInitPak(OSMesgQueue *mq, OSPfs *pfs, int channel)
 {
-    s32 ret;
-    u8 *image;
+    int32_t ret;
+    uint8_t *image;
     int id;
     /* The cartridge's osPfsInitPak (us-rev1 0x80447BB0) asks the slot's status first and stores queue, channel,
      * status 0 and activebank 0 only when a pak answers: an empty slot leaves the handle as it was (w6 dump poll 22:
@@ -220,7 +221,7 @@ s32 osPfsInitPak(OSMesgQueue *mq, OSPfs *pfs, int channel)
     pfs->status = PFS_INITIALIZED;
     return 0;
 }
-static unsigned count_free(const u8 *image)
+static unsigned count_free(const uint8_t *image)
 {
     unsigned n = 0;
     for (unsigned i = NATIVE_CPAK_FIRST_DATA_PAGE; i < NATIVE_CPAK_PAGES; i++)
@@ -228,7 +229,7 @@ static unsigned count_free(const u8 *image)
     return n;
 }
 /* Pages of a file, following the chain; stops on a damaged chain (loop or out-of-range link). */
-static unsigned chain_length(const u8 *image, unsigned first)
+static unsigned chain_length(const uint8_t *image, unsigned first)
 {
     unsigned n = 0, page = first;
     while (page >= NATIVE_CPAK_FIRST_DATA_PAGE && page < NATIVE_CPAK_PAGES && n <= NATIVE_CPAK_PAGES) {
@@ -237,15 +238,15 @@ static unsigned chain_length(const u8 *image, unsigned first)
     }
     return n;
 }
-s32 osPfsFileState(OSPfs *pfs, int file_no, OSPfsState *state)
+int32_t osPfsFileState(OSPfs *pfs, int file_no, OSPfsState *state)
 {
-    u8 *image;
-    s32 ret = usable(pfs, &image);
+    uint8_t *image;
+    int32_t ret = usable(pfs, &image);
     if (ret)
         return ret;
     if (file_no < 0 || file_no >= (int)NATIVE_CPAK_NOTES)
         return PFS_ERR_INVALID;
-    const u8 *note = NOTE(image, file_no);
+    const uint8_t *note = NOTE(image, file_no);
     /* the id check and the note, then the inode page the chain is counted on */
     packets(pfs, PK_ID + 1 + (note_named(note) && page_valid(get16(note + 6)) ? PK_INODE : 0));
     if (!note_used(note))
@@ -257,36 +258,36 @@ s32 osPfsFileState(OSPfs *pfs, int file_no, OSPfsState *state)
     memcpy(state->game_name, note + 0x10, 16);
     return 0;
 }
-s32 osPfsFreeBlocks(OSPfs *pfs, s32 *bytes_not_used)
+int32_t osPfsFreeBlocks(OSPfs *pfs, int32_t *bytes_not_used)
 {
-    u8 *image;
-    s32 ret = usable(pfs, &image);
+    uint8_t *image;
+    int32_t ret = usable(pfs, &image);
     if (ret)
         return ret;
     packets(pfs, PK_ID + PK_INODE);
-    *bytes_not_used = (s32)(count_free(image) * NATIVE_CPAK_PAGE);
+    *bytes_not_used = (int32_t)(count_free(image) * NATIVE_CPAK_PAGE);
     return 0;
 }
 /* The note of a file, -1 when there is none. A missing extension is four zero bytes. */
-static int find_note(const u8 *image, u16 company, u32 game, const u8 *name, const u8 *ext)
+static int find_note(const uint8_t *image, uint16_t company, uint32_t game, const uint8_t *name, const uint8_t *ext)
 {
-    u8 n[16] = {0}, e[4] = {0};
+    uint8_t n[16] = {0}, e[4] = {0};
     if (name)
         memcpy(n, name, 16);
     if (ext)
         memcpy(e, ext, 4);
     for (unsigned i = 0; i < NATIVE_CPAK_NOTES; i++) {
-        const u8 *note = NOTE(image, i);
+        const uint8_t *note = NOTE(image, i);
         if (note_used(note) && get16(note + 4) == company && get32(note) == game && !memcmp(note + 0x10, n, 16) &&
             !memcmp(note + 0xC, e, 4))
             return (int)i;
     }
     return -1;
 }
-s32 osPfsFindFile(OSPfs *pfs, u16 company_code, u32 game_code, u8 *game_name, u8 *ext_name, s32 *file_no)
+int32_t osPfsFindFile(OSPfs *pfs, uint16_t company_code, uint32_t game_code, uint8_t *game_name, uint8_t *ext_name, int32_t *file_no)
 {
-    u8 *image;
-    s32 ret = usable(pfs, &image);
+    uint8_t *image;
+    int32_t ret = usable(pfs, &image);
     if (ret)
         return ret;
     packets(pfs, find_packets(image, company_code, game_code, game_name, ext_name));
@@ -296,7 +297,7 @@ s32 osPfsFindFile(OSPfs *pfs, u16 company_code, u32 game_code, u8 *game_name, u8
     *file_no = n;
     return 0;
 }
-static void free_chain(u8 *image, unsigned first)
+static void free_chain(uint8_t *image, unsigned first)
 {
     unsigned page = first, steps = 0;
     while (page >= NATIVE_CPAK_FIRST_DATA_PAGE && page < NATIVE_CPAK_PAGES && steps++ < NATIVE_CPAK_PAGES) {
@@ -305,10 +306,10 @@ static void free_chain(u8 *image, unsigned first)
         page = next;
     }
 }
-s32 osPfsDeleteFile(OSPfs *pfs, u16 company_code, u32 game_code, u8 *game_name, u8 *ext_name)
+int32_t osPfsDeleteFile(OSPfs *pfs, uint16_t company_code, uint32_t game_code, uint8_t *game_name, uint8_t *ext_name)
 {
-    u8 *image;
-    s32 ret = usable(pfs, &image);
+    uint8_t *image;
+    int32_t ret = usable(pfs, &image);
     if (ret)
         return ret;
     int n = find_note(image, company_code, game_code, game_name, ext_name);
@@ -322,11 +323,11 @@ s32 osPfsDeleteFile(OSPfs *pfs, u16 company_code, u32 game_code, u8 *game_name, 
     memset(NOTE(image, n), 0, NATIVE_CPAK_NOTE_BYTES);
     return commit(image, 3 * NATIVE_CPAK_PAGE, 2 * NATIVE_CPAK_PAGE);
 }
-s32 osPfsAllocateFile(OSPfs *pfs, u16 company_code, u32 game_code, u8 *game_name, u8 *ext_name, int nbytes,
-                      s32 *file_no)
+int32_t osPfsAllocateFile(OSPfs *pfs, uint16_t company_code, uint32_t game_code, uint8_t *game_name, uint8_t *ext_name, int nbytes,
+                      int32_t *file_no)
 {
-    u8 *image;
-    s32 ret = usable(pfs, &image);
+    uint8_t *image;
+    int32_t ret = usable(pfs, &image);
     if (ret)
         return ret;
     if (nbytes <= 0 || nbytes % 32)
@@ -352,7 +353,7 @@ s32 osPfsAllocateFile(OSPfs *pfs, u16 company_code, u32 game_code, u8 *game_name
         if (get16(INDEX(image) + p * 2) != NATIVE_CPAK_INDEX_FREE)
             continue;
         if (prev)
-            put16(INDEX(image) + prev * 2, (u16)p);
+            put16(INDEX(image) + prev * 2, (uint16_t)p);
         else
             first = p;
         memset(image + p * NATIVE_CPAK_PAGE, 0, NATIVE_CPAK_PAGE);
@@ -360,11 +361,11 @@ s32 osPfsAllocateFile(OSPfs *pfs, u16 company_code, u32 game_code, u8 *game_name
         prev = p;
         got++;
     }
-    u8 *note = NOTE(image, slot);
+    uint8_t *note = NOTE(image, slot);
     memset(note, 0, NATIVE_CPAK_NOTE_BYTES);
     put32(note, game_code);
     put16(note + 4, company_code);
-    put16(note + 6, (u16)first);
+    put16(note + 6, (uint16_t)first);
     note[8] = 2;
     if (ext_name)
         memcpy(note + 0xC, ext_name, 4);
@@ -378,10 +379,10 @@ s32 osPfsAllocateFile(OSPfs *pfs, u16 company_code, u32 game_code, u8 *game_name
     return ret;
 }
 /* flag 0 reads, 1 writes; offset and size in bytes, both whole 32-byte blocks inside the file. */
-s32 osPfsReadWriteFile(OSPfs *pfs, s32 file_no, u8 flag, int offset, int nbytes, u8 *buffer)
+int32_t osPfsReadWriteFile(OSPfs *pfs, int32_t file_no, uint8_t flag, int offset, int nbytes, uint8_t *buffer)
 {
-    u8 *image;
-    s32 ret = usable(pfs, &image);
+    uint8_t *image;
+    int32_t ret = usable(pfs, &image);
     if (ret)
         return ret;
     if (file_no < 0 || file_no >= (int)NATIVE_CPAK_NOTES || !note_used(NOTE(image, file_no)) || offset < 0 ||
@@ -415,7 +416,7 @@ s32 osPfsReadWriteFile(OSPfs *pfs, s32 file_no, u8 flag, int offset, int nbytes,
     }
     return 0;
 }
-s32 native_pfs_check_id(OSPfs *pfs)
+int32_t native_pfs_check_id(OSPfs *pfs)
 {
     /* libultra's osPfsRepairId: bank 0 selected unless it is, the id block read, then the label block. The id area is
      * read through the slot: an empty slot answers NOPACK to the first packet. */
@@ -423,7 +424,7 @@ s32 native_pfs_check_id(OSPfs *pfs)
     pfs->activebank = 0;
     if (!packets(pfs, select + PK_ID))
         return PFS_ERR_NOPACK;
-    u8 *image = card(pfs);
+    uint8_t *image = card(pfs);
     if (!image || id_block(image) < 0)
         return PFS_ERR_ID_FATAL;
     packets(pfs, 1);
@@ -433,7 +434,7 @@ s32 native_pfs_check_id(OSPfs *pfs)
 /* libultra's native_motor_init probes the accessory area with four packets: it writes 0xFE to 0x400 and reads it back, then
  * 0x80. A memory card ignores the area and answers zeros, so the probe ends with PFS_ERR_DEVICE; an empty slot or a
  * silent channel ends at the first packet with PFS_ERR_NOPACK. */
-s32 native_motor_init(OSMesgQueue *mq, OSPfs *pfs, int channel)
+int32_t native_motor_init(OSMesgQueue *mq, OSPfs *pfs, int channel)
 {
     bind(pfs, mq, channel);
     /* The cartridge's native_motor_init (us-rev1 0x802BD0A8, the libultra before __osPfsSelectBank) stores queue, channel,
@@ -448,12 +449,12 @@ s32 native_motor_init(OSMesgQueue *mq, OSPfs *pfs, int channel)
     return native_cont_rumble_present(channel) ? 0 : PFS_ERR_DEVICE;
 }
 /* A host without rumble accepts motor commands without an effect. SDL failures remain visible. */
-s32 native_motor_start(OSPfs *pfs)
+int32_t native_motor_start(OSPfs *pfs)
 {
     if (!pfs || pfs->channel < 0 || pfs->channel >= MAXCONTROLLERS) return PFS_ERR_INVALID;
     return native_cont_rumble(pfs->channel, 1) ? 0 : PFS_ERR_CONTRFAIL;
 }
-s32 native_motor_stop(OSPfs *pfs)
+int32_t native_motor_stop(OSPfs *pfs)
 {
     if (!pfs || pfs->channel < 0 || pfs->channel >= MAXCONTROLLERS) return PFS_ERR_INVALID;
     return native_cont_rumble(pfs->channel, 0) ? 0 : PFS_ERR_CONTRFAIL;

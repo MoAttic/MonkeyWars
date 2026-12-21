@@ -2,6 +2,7 @@
 /* native_cont: serial interface adapter. Controllers come from a port-supplied source (live device or recorded
  * input script); EEPROM and the Controller Pak are plain files. Absent files mean absent hardware, which is
  * what the oracle reports (no Pak). */
+#include <stdint.h>
 #include "../debug/native_prof.h"
 #include "../../shim/core/n64c_internal.h"
 #include "native_cont.h"
@@ -31,18 +32,18 @@ static void *input_user;
 static NativePortFn presence_fn;
 static void *presence_user;
 static OSContPad latched[MAXCONTROLLERS];
-static u8 serial_packet[64];
+static uint8_t serial_packet[64];
 static char eeprom_path[512], pak_path[512];
 static int eeprom_present, eeprom_16k;
 /* libultra's __osContLastCmd: the request the PIF holds. A command equal to it is not written again, only its answer is
  * read. A one-channel request (status of one port, accessory packet) carries its channel and address, so it is always
  * written and leaves CMD_ONE, which no all-port command equals. The reset command (native_cont_bus_reset) is always written too. */
 enum { CMD_STATUS = 0x00, CMD_READ = 0x01, CMD_ONE = 0xFD, CMD_NONE = 0xFE, CMD_RESET = 0xFF };
-static u8 last_cmd = CMD_NONE;
+static uint8_t last_cmd = CMD_NONE;
 static int cont_initialized; /* libultra's __osContinitialized: the settle and SI exchange run once per boot */
-static u8 pak_ram[NATIVE_CPAK_BYTES];
+static uint8_t pak_ram[NATIVE_CPAK_BYTES];
 static int pak_ok;
-static u8 pak_dex_header[NATIVE_CPAK_DEX_HEADER]; /* the DexDrive header the file came with, kept in front of every save */
+static uint8_t pak_dex_header[NATIVE_CPAK_DEX_HEADER]; /* the DexDrive header the file came with, kept in front of every save */
 static int pak_dex;                              /* the file is a DexDrive .n64 container */
 static int pak_on(int channel);
 static int pak_dirty;       /* the card in memory is newer than the file */
@@ -107,7 +108,7 @@ int native_cont_pak_flush(int force)
         return -1;
     if (pak_dex) {
         /* the writer takes its own copy, so the joined file can sit in a static buffer */
-        static u8 joined[NATIVE_CPAK_DEX_BYTES];
+        static uint8_t joined[NATIVE_CPAK_DEX_BYTES];
         memcpy(joined, pak_dex_header, NATIVE_CPAK_DEX_HEADER);
         memcpy(joined + NATIVE_CPAK_DEX_HEADER, pak_ram, sizeof pak_ram);
         pak_job = native_afile_submit(pak_path, joined, sizeof joined, NULL, 0, NATIVE_AFILE_UNCHECKED, native_afile_replace);
@@ -130,7 +131,7 @@ static void pak_open(void)
     FILE *f = fopen(pak_path, "rb");
     if (f) {
         /* a raw .mpk is exactly 32 KiB; a DexDrive .n64 is its magic, a 4160 byte header and the same 32 KiB */
-        static u8 file[NATIVE_CPAK_DEX_BYTES];
+        static uint8_t file[NATIVE_CPAK_DEX_BYTES];
         size_t got = fread(file, 1, sizeof file, f);
         int more = fgetc(f);
         int bad = ferror(f);
@@ -272,12 +273,12 @@ static void done(OSMesgQueue *mq)
  * controller that talks. The numbers are those of the oracle's SI adapter (CakeTaste64 hosts/n64recomp/si_adapter.cpp),
  * so the interrupt lands at the same virtual time on both sides. */
 enum { SI_WRITE_NS = 64000, SI_READ_NS = 256000, SI_READ_PORT_NS = 320000 };
-static OSTime si_ticks(u32 ns) { return (OSTime)ns * OS_CPU_COUNTER / 1000000000u; }
+static OSTime si_ticks(uint32_t ns) { return (OSTime)ns * OS_CPU_COUNTER / 1000000000u; }
 static OSTime si_deadline;
 static void si_complete(void) { n64c_event_post(OS_EVENT_SI); }
 /* Start one DMA on the bus. While one runs, libultra's raw DMA refuses (returns -1) and a caller's wait takes the
  * running exchange's interrupt instead. */
-static int si_start(u32 ns)
+static int si_start(uint32_t ns)
 {
     if (n64c_clock_si_armed())
         return -1;
@@ -302,7 +303,7 @@ static void si_wait(OSMesgQueue *mq)
  * blocking call (status, accessory packet) waits out the read too; a start call returns with the read running, and its
  * interrupt is the message the game's next poll waits for. `sample` runs as the PIF answers. Returns the read's raw DMA
  * result. */
-static int si_transfer(OSMesgQueue *mq, u8 cmd, int talking, int block, void (*sample)(void))
+static int si_transfer(OSMesgQueue *mq, uint8_t cmd, int talking, int block, void (*sample)(void))
 {
     if (last_cmd != cmd || cmd == CMD_ONE || cmd == CMD_RESET) {
         si_start(SI_WRITE_NS);
@@ -313,7 +314,7 @@ static int si_transfer(OSMesgQueue *mq, u8 cmd, int talking, int block, void (*s
         return -1; /* the read is refused: no answer, nothing sampled */
     if (sample)
         sample();
-    int ret = si_start(SI_READ_NS + SI_READ_PORT_NS * (u32)talking);
+    int ret = si_start(SI_READ_NS + SI_READ_PORT_NS * (uint32_t)talking);
     if (block)
         si_wait(mq);
     return ret;
@@ -330,7 +331,7 @@ static int talking_ports(void)
  * and a read, each ending in the SI interrupt on mq) and reports the status. A later call, or a host caller with no
  * queue, reports the status at once with no bus time. */
 enum { CONT_SETTLE_COUNT = 23437500 };
-s32 n64c_cont_init(OSMesgQueue *mq, u8 *bitpattern, OSContStatus *status)
+int32_t n64c_cont_init(OSMesgQueue *mq, uint8_t *bitpattern, OSContStatus *status)
 {
     if (!cont_initialized && mq && n64c_sched_on_guest()) {
         cont_initialized = 1;
@@ -351,7 +352,7 @@ s32 n64c_cont_init(OSMesgQueue *mq, u8 *bitpattern, OSContStatus *status)
     if (bitpattern) {
         *bitpattern = 0;
         for (int i = 0; i < MAXCONTROLLERS; i++)
-            *bitpattern |= (u8)(port_present(i) << i);
+            *bitpattern |= (uint8_t)(port_present(i) << i);
     }
     (void)mq;
     return 0;
@@ -360,7 +361,7 @@ s32 n64c_cont_init(OSMesgQueue *mq, u8 *bitpattern, OSContStatus *status)
  * answer read like the status request's and both waited out; the PIF then holds the reset request, so the next read or
  * query writes its own again. The oracle's PIF answers 0xFF as a status (CakeTaste64 si_adapter.cpp execute). A host
  * caller with no queue gets the status at once, with no bus time. */
-s32 native_cont_rescan(OSMesgQueue *mq, OSContStatus *status)
+int32_t native_cont_rescan(OSMesgQueue *mq, OSContStatus *status)
 {
     if (mq) {
         __osSiGetAccess();
@@ -373,10 +374,10 @@ s32 native_cont_rescan(OSMesgQueue *mq, OSContStatus *status)
     return 0;
 }
 /* The game's controller bus reset: the same reset and status poll as the rescan. */
-s32 native_cont_bus_reset(OSMesgQueue *mq, OSContStatus *status) { return native_cont_rescan(mq, status); }
+int32_t native_cont_bus_reset(OSMesgQueue *mq, OSContStatus *status) { return native_cont_rescan(mq, status); }
 /* libultra's n64c_cont_start_query: the status request of every port, its answer the message the game's next poll waits
  * for. A host caller with no queue gets the status at once, with no bus time. */
-s32 n64c_cont_start_query(OSMesgQueue *mq)
+int32_t n64c_cont_start_query(OSMesgQueue *mq)
 {
     query(last_status);
     if (!mq)
@@ -413,7 +414,7 @@ static void sample_pads(void)
  * is at this same point), and the call returns with the exchange still running. Its SI interrupt, one read time later,
  * is the message the game's next poll waits for. A host caller with no queue (the serial adapter, tools) gets the sample
  * at once, with no bus time. */
-s32 n64c_cont_start_read_data(OSMesgQueue *mq)
+int32_t n64c_cont_start_read_data(OSMesgQueue *mq)
 {
     (void)native_cont_pak_flush(0);
     if (!mq) {
@@ -426,7 +427,7 @@ s32 n64c_cont_start_read_data(OSMesgQueue *mq)
     return ret;
 }
 void n64c_cont_get_read_data(OSContPad *pad) { memcpy(pad, latched, sizeof latched); }
-void native_cont_consume_buttons(int port, u16 buttons)
+void native_cont_consume_buttons(int port, uint16_t buttons)
 {
 #ifdef NATIVE_INPUT_SDL3
     native_input_consume_buttons(port, buttons);
@@ -436,12 +437,12 @@ void native_cont_consume_buttons(int port, u16 buttons)
 #endif
 }
 /* ---- EEPROM: 8-byte blocks, 4 Kbit (64 blocks) or 16 Kbit (256 blocks) ---- */
-s32 osEepromProbe(OSMesgQueue *mq)
+int32_t osEepromProbe(OSMesgQueue *mq)
 {
     (void)mq;
     return eeprom_present ? (eeprom_16k ? 2 : 1) : 0;
 }
-static s32 eeprom_io(u8 block, u8 *buf, int n, int write)
+static int32_t eeprom_io(uint8_t block, uint8_t *buf, int n, int write)
 {
     int blocks = eeprom_16k ? 256 : 64;
     if (!eeprom_present || block + (n + 7) / 8 > blocks)
@@ -458,24 +459,24 @@ static s32 eeprom_io(u8 block, u8 *buf, int n, int write)
     fclose(f);
     return ok == (size_t)n ? 0 : -1;
 }
-s32 osEepromLongRead(OSMesgQueue *mq, u8 block, u8 *buf, int n)
+int32_t osEepromLongRead(OSMesgQueue *mq, uint8_t block, uint8_t *buf, int n)
 {
-    s32 r = eeprom_io(block, buf, n, 0);
+    int32_t r = eeprom_io(block, buf, n, 0);
     done(mq);
     return r;
 }
-s32 osEepromLongWrite(OSMesgQueue *mq, u8 block, u8 *buf, int n)
+int32_t osEepromLongWrite(OSMesgQueue *mq, uint8_t block, uint8_t *buf, int n)
 {
-    s32 r = eeprom_io(block, buf, n, 1);
+    int32_t r = eeprom_io(block, buf, n, 1);
     done(mq);
     return r;
 }
 /* ---- Controller Pak: 32 KiB, accessed in 32-byte blocks ---- */
-u8 *native_cont_pak_image(int channel) { return pak_on(channel) ? pak_ram : NULL; }
+uint8_t *native_cont_pak_image(int channel) { return pak_on(channel) ? pak_ram : NULL; }
 /* A changed range of the card is taken: the card in memory is the truth and the file follows at the next controller
  * poll, at shutdown or at the next reset (native_cont_pak_flush), as one whole-file replacement. A game save is a long
  * run of 32-byte writes, and each one must not be a flush to a network share. */
-int native_cont_pak_commit(u32 offset, u32 length)
+int native_cont_pak_commit(uint32_t offset, uint32_t length)
 {
     if (!pak_on(0) || offset > sizeof pak_ram || length > sizeof pak_ram - offset)
         return -1;
@@ -498,41 +499,41 @@ int native_cont_accessory(OSMesgQueue *mq, int channel)
     }
     return 1;
 }
-s32 osContRamRead(OSMesgQueue *mq, int channel, u16 address, u8 *buffer)
+int32_t osContRamRead(OSMesgQueue *mq, int channel, uint16_t address, uint8_t *buffer)
 {
-    if (!native_cont_accessory(mq, channel) || (u32)address * 32 + 32 > sizeof pak_ram)
+    if (!native_cont_accessory(mq, channel) || (uint32_t)address * 32 + 32 > sizeof pak_ram)
         return -1;
     memcpy(buffer, pak_ram + address * 32, 32);
     return 0;
 }
-s32 osContRamWrite(OSMesgQueue *mq, int channel, u16 address, u8 *buffer)
+int32_t osContRamWrite(OSMesgQueue *mq, int channel, uint16_t address, uint8_t *buffer)
 {
-    if (!native_cont_accessory(mq, channel) || (u32)address * 32 + 32 > sizeof pak_ram)
+    if (!native_cont_accessory(mq, channel) || (uint32_t)address * 32 + 32 > sizeof pak_ram)
         return -1;
     memcpy(pak_ram + address * 32, buffer, 32);
-    return native_cont_pak_commit((u32)address * 32, 32) != 0 ? -1 : 0;
+    return native_cont_pak_commit((uint32_t)address * 32, 32) != 0 ? -1 : 0;
 }
 /* Pak packets on the serial bus: read is [2, addr_hi, addr_lo] answered by 32 bytes and their CRC; write is
  * [3, addr_hi, addr_lo, 32 bytes] answered by the CRC of the data. The low five bits of the address field are the
  * address CRC. Blocks below 0x400 are the card; 0x400.. is the accessory area (bank select, rumble), which a
  * memory card answers with zeros and ignores. A packet whose address CRC is wrong is answered with an inverted
  * data CRC, which the caller sees as a failed transfer. */
-static void pak_packet(u8 *command, u8 *reply, int write)
+static void pak_packet(uint8_t *command, uint8_t *reply, int write)
 {
-    u16 field = (u16)((command[1] << 8) | command[2]);
-    u16 block = (u16)(field >> 5);
+    uint16_t field = (uint16_t)((command[1] << 8) | command[2]);
+    uint16_t block = (uint16_t)(field >> 5);
     int good = native_cpak_address_crc(block) == (field & 0x1F);
-    u8 data[32];
+    uint8_t data[32];
     if (write) {
         if (good && block < NATIVE_CPAK_BYTES / 32)
             good = (memcpy(pak_ram + block * 32u, command + 3, 32), native_cont_pak_commit(block * 32u, 32) == 0);
-        reply[0] = (u8)(native_cpak_data_crc(command + 3) ^ (good ? 0 : 0xFF));
+        reply[0] = (uint8_t)(native_cpak_data_crc(command + 3) ^ (good ? 0 : 0xFF));
     } else {
         memset(data, 0, sizeof data);
         if (good && block < NATIVE_CPAK_BYTES / 32)
             memcpy(data, pak_ram + block * 32u, 32);
         memcpy(reply, data, 32);
-        reply[32] = (u8)(native_cpak_data_crc(data) ^ (good ? 0 : 0xFF));
+        reply[32] = (uint8_t)(native_cpak_data_crc(data) ^ (good ? 0 : 0xFF));
     }
 }
 /* PIF command framing and query/poll formats:
@@ -549,28 +550,28 @@ static int serial_execute(void)
     query(status);
     if (!(serial_packet[63]&1)) return 0;
     while (cursor<63) {
-        u8 tx=serial_packet[cursor];
+        uint8_t tx=serial_packet[cursor];
         if (tx==0xFE) break;
         if (tx==0xFF) { cursor++; continue; }
         if (tx==0) { cursor++; channel++; continue; }
         if (tx>0x3F || cursor+2>=63) return -1;
-        u8 rx=serial_packet[cursor+1]&0x3F;
+        uint8_t rx=serial_packet[cursor+1]&0x3F;
         if (!tx || cursor+2+tx+rx>63) return -1;
-        u8 *command=serial_packet+cursor+2;
-        u8 *reply=command+tx;
+        uint8_t *command=serial_packet+cursor+2;
+        uint8_t *reply=command+tx;
         if (channel>=MAXCONTROLLERS || status[channel].errno_) {
             serial_packet[cursor+1]|=0x80;
         } else if ((command[0]==0 || command[0]==0xFF) && tx==1 && rx==3) {
-            reply[0]=(u8)status[channel].type;
-            reply[1]=(u8)(status[channel].type>>8);
+            reply[0]=(uint8_t)status[channel].type;
+            reply[1]=(uint8_t)(status[channel].type>>8);
             reply[2]=(status[channel].status&CONT_CARD_ON) ? 1 : 2;
         } else if (command[0]==1 && tx==1 && rx==4) {
             n64c_cont_start_read_data(NULL);
             n64c_cont_get_read_data(pads);
-            reply[0]=(u8)(pads[channel].button>>8);
-            reply[1]=(u8)pads[channel].button;
-            reply[2]=(u8)pads[channel].stick_x;
-            reply[3]=(u8)pads[channel].stick_y;
+            reply[0]=(uint8_t)(pads[channel].button>>8);
+            reply[1]=(uint8_t)pads[channel].button;
+            reply[2]=(uint8_t)pads[channel].stick_x;
+            reply[3]=(uint8_t)pads[channel].stick_y;
         } else if (command[0]==2 && tx==3 && rx==33 && (status[channel].status&CONT_CARD_ON)) {
             pak_packet(command,reply,0);
         } else if (command[0]==3 && tx==35 && rx==1 && (status[channel].status&CONT_CARD_ON)) {
@@ -582,7 +583,7 @@ static int serial_execute(void)
     serial_packet[63]=0;
     return 0;
 }
-s32 __osSiRawStartDma(s32 direction,void *dram)
+int32_t __osSiRawStartDma(int32_t direction,void *dram)
 {
     if (!dram || (direction!=OS_READ && direction!=OS_WRITE)) return -1;
     if (direction==OS_WRITE) {

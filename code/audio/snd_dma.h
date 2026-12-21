@@ -68,8 +68,8 @@ typedef struct {
     uint64_t overflows;
     uint64_t underruns;
     union {
-        int16_t s16[2];
-        float f32[2];
+        int16_t pcm16[2];
+        float pcmf[2];
     } last, anchor, prev;
     unsigned char pcm[(S_MAX_RATE * S_CAPACITY_VIS + S_GUEST_VI_HZ - 1) / S_GUEST_VI_HZ * 2 * sizeof(float)];
 } S_PcmRing;

@@ -197,7 +197,7 @@ static void live_drain(void)
         }
         if (!atomic_load(&taken)) continue;
         if (live_fresh[who]) live_held[who] |= live_pad[who].button;
-        live_pad[who] = (OSContPad){.button = (u16)buttons, .stick_x = (s8)x, .stick_y = (s8)y};
+        live_pad[who] = (OSContPad){.button = (uint16_t)buttons, .stick_x = (int8_t)x, .stick_y = (int8_t)y};
         atomic_store(&live_seq, seq);
         live_fresh[who] = 1;
         take_waiting = 0;
@@ -319,9 +319,9 @@ static int next(OSContPad *pad)
             }
             at += used;
             pad[i] = (OSContPad){0};
-            pad[i].button = (u16)buttons;
-            pad[i].stick_x = (s8)x;
-            pad[i].stick_y = (s8)y;
+            pad[i].button = (uint16_t)buttons;
+            pad[i].stick_x = (int8_t)x;
+            pad[i].stick_y = (int8_t)y;
         }
         if (strspn(at, " \t\r\n") != strlen(at)) {
             fprintf(stderr, "n64c-tas: movie line has more than %d pads after poll %ld: %s", pads, played, line);
@@ -553,10 +553,10 @@ extern char __executable_start[], etext[]; /* GNU ld and lld: the host image's f
 /* The RDRAM image the hash and dump read: guest data holds native function pointers (the game's callback tables are
  * compiled for the host), whose values move whenever any host code changes size. Each word that points into host code
  * reads as NATIVE_TAS_CODE_WORD, so two builds that differ only in host code give the same trace. */
-static const void *ram_canonical(const void *ram, u32 size)
+static const void *ram_canonical(const void *ram, uint32_t size)
 {
     static uint32_t *canon;
-    static u32 canon_size;
+    static uint32_t canon_size;
     if (!ram) return NULL;
     if (canon_size != size) {
         free(canon);
@@ -593,7 +593,7 @@ static const void *ram_canonical(const void *ram, u32 size)
 
 static void ram_state(void)
 {
-    u32 size = n64c_memory_ram_size();
+    uint32_t size = n64c_memory_ram_size();
     const void *ram = ram_canonical(size ? n64c_memory_ram(0, size) : NULL, size);
     if (hash) {
         fprintf(hash, "%ld %016llx\n", polls, ram ? (unsigned long long)native_tas_hash_bytes(ram, size) : 0ull);
@@ -620,7 +620,7 @@ static void state_poll(void)
     static uint64_t *now;
     static uint32_t *prev;
     static int started;
-    u32 size = n64c_memory_ram_size();
+    uint32_t size = n64c_memory_ram_size();
     const uint8_t *ram = size ? n64c_memory_ram(0, size) : NULL;
     if (!ram) return;
     if (state_hash) {
@@ -731,7 +731,7 @@ void native_tas_poll(OSContPad *pad)
     else if (atomic_load(&taken))
         for (int i = 0; i < pads; i++) {
             pad[i] = live_pad[i];
-            pad[i].button |= (u16)live_held[i];
+            pad[i].button |= (uint16_t)live_held[i];
             live_held[i] = 0;
             live_fresh[i] = 0;
         }

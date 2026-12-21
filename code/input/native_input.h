@@ -5,6 +5,7 @@
  * mouse binds that player holds (native_binds.h). */
 #ifndef NATIVE_INPUT_H
 #define NATIVE_INPUT_H
+#include <stdint.h>
 #include "native_binds.h"
 #include "native_assign.h"
 #include "ui/button_icons.h"
@@ -144,7 +145,7 @@ int native_input_port_present(int port);
 InputFamily input_player_family(int port);
 InputFamily input_menu_family(void);
 /* Acknowledge the live button levels used by a game input frame. */
-void native_input_consume_buttons(int port, u16 buttons);
+void native_input_consume_buttons(int port, uint16_t buttons);
 /* The game frame number of a port: how many times the game has committed its input there (each consume call). It keys
  * the port's recorded command stream; 0 for a port that does not exist. Thread-safe. */
 uint64_t native_input_game_frame(int port);

@@ -3,6 +3,7 @@
  * binds host, rebinding, rumble, name entry and the pad table the guest reads. Native sampling and event handling live
  * in native_input_native.c, joined to this file by native_input_edition.h. */
 #ifdef NATIVE_INPUT_SDL3
+#include <stdint.h>
 #include "native_input.h"
 #include "native_input_edition.h"
 #include "native_press_latch.h"
@@ -390,7 +391,7 @@ static void read_pad(int channel, OSContPad *pad, void *user)
     pthread_mutex_unlock(&native_in.snapshot_mutex);
 }
 
-void native_input_consume_buttons(int port, u16 buttons)
+void native_input_consume_buttons(int port, uint16_t buttons)
 {
     if (port < 0 || port >= NATIVE_PLAYERS) return;
     pthread_mutex_lock(&native_in.snapshot_mutex);

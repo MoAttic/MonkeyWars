@@ -2,6 +2,7 @@
 /* Serial interface access lock and the cross-file hooks of the SI, controller and Pak adapters. */
 #ifndef NATIVE_SI_H
 #define NATIVE_SI_H
+#include <stdint.h>
 #include "../../shim/n64c_os.h"
 #ifdef __cplusplus
 extern "C" {
@@ -17,8 +18,8 @@ int native_cont_rumble_present(int channel);
 int native_cont_rumble(int channel, int on);
 /* The card image (NATIVE_CPAK_BYTES) in the slot, NULL when none; after changing bytes of it, commit that range to
  * the file (0, or -1 when the file cannot be written). */
-u8 *native_cont_pak_image(int channel);
-int native_cont_pak_commit(u32 offset, u32 length);
+uint8_t *native_cont_pak_image(int channel);
+int native_cont_pak_commit(uint32_t offset, uint32_t length);
 /* Replace the card file with the card in memory when it changed (0 saved or nothing to save, -1 failed and kept for a
  * retry). Not forced, a card that failed to save is not saved again until it changes. Runs at each controller poll, at
  * shutdown and reset. */
@@ -33,8 +34,8 @@ void native_cont_channel_exchange(OSMesgQueue *mq, int channel);
 int native_cont_accessory(OSMesgQueue *mq, int channel);
 /* Re-scan the controller ports (reset command on every channel, then the status poll) and fill status[4]. No
  * completion message is left behind. Returns 0. */
-s32 native_cont_rescan(OSMesgQueue *mq, OSContStatus *status);
-s32 native_cont_bus_reset(OSMesgQueue *mq, OSContStatus *status); /* the game's controller bus reset: the rescan */
+int32_t native_cont_rescan(OSMesgQueue *mq, OSContStatus *status);
+int32_t native_cont_bus_reset(OSMesgQueue *mq, OSContStatus *status); /* the game's controller bus reset: the rescan */
 /* native_si.c: forget the lock (runs with native_cont_reset). */
 void native_si_reset(void);
 #ifdef __cplusplus

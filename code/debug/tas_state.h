@@ -10,8 +10,8 @@
  *                                pointer (a static object, code, a host address) compares as 1, and null as 0
  *     region <name>
  *     symbol <name>              the runs that follow belong to this variable
- *     run <hex address> <b|h|w|d|p> <count>      count consecutive elements: u8, u16, u32, u64/double, pointer
- * Both sides read each element as its logical value (u64: high word first) and fold it into a 64-bit hash per symbol
+ *     run <hex address> <b|h|w|d|p> <count>      count consecutive elements: uint8_t, uint16_t, uint32_t, uint64_t/double, pointer
+ * Both sides read each element as its logical value (uint64_t: high word first) and fold it into a 64-bit hash per symbol
  * (FNV-1a over 32-bit values). Equal hashes mean equal logical state. A trace holds one line per poll,
  * "<poll> <symbol>:<hash> ...", naming only the symbols whose 32-bit hash changed since the previous poll (all of them
  * at the first poll), so a movie's whole history of ~50 changing symbols per poll stays a few megabytes.

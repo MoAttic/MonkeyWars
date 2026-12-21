@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include <stdint.h>
 #include "snd_dma.h"
 
 #include <string.h>
@@ -188,15 +189,15 @@ static void paint_transition(S_PcmRing *ring, unsigned char *out, unsigned lengt
         int16_t target[2] = {0};
         if (blend) memcpy(target, &ring->prev, stride);
         for (size_t ch = 0; ch < 2; ++ch) {
-            const int a = ring->anchor.s16[ch];
-            ring->last.s16[ch] = (int16_t)(a + (target[ch] - a) * (int)step / (int)length);
+            const int a = ring->anchor.pcm16[ch];
+            ring->last.pcm16[ch] = (int16_t)(a + (target[ch] - a) * (int)step / (int)length);
         }
     } else {
         float target[2] = {0};
         if (blend) memcpy(target, &ring->prev, stride);
         for (size_t ch = 0; ch < 2; ++ch) {
-            const float a = ring->anchor.f32[ch];
-            ring->last.f32[ch] = step == length ? target[ch] : a + (target[ch] - a) * ((float)step / length);
+            const float a = ring->anchor.pcmf[ch];
+            ring->last.pcmf[ch] = step == length ? target[ch] : a + (target[ch] - a) * ((float)step / length);
         }
     }
     if (blend) advance(ring, 1);

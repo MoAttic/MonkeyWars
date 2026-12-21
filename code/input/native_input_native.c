@@ -3,6 +3,7 @@
  * processing, the pad tuning, the weapon wheel and the menu pointer of the native pages. Linked only into an Enhanced
  * build. The shared core is native_input.c, the seam is native_input_edition.h. */
 #ifdef NATIVE_INPUT_SDL3
+#include <stdint.h>
 #include "native_input_edition.h"
 #include "native_input_rig.h"
 #include "ui/prompt.h"
@@ -1038,7 +1039,7 @@ static OSContPad sample_menu(const InputSample *sample, const NativePlayerBinds 
             for (int s = NATIVE_DEV_MOUSE * NATIVE_SLOTS_PER_DEVICE; s < NATIVE_SLOT_COUNT; ++s)
                 if (slots[s].kind == NATIVE_BIND_MOUSE_BUTTON) slots[s] = (NativeBind){0};
         }
-        if (native_input_action_level(sample, slots, action, STICK_MAX)) pad.button |= (u16)native_action_button(action);
+        if (native_input_action_level(sample, slots, action, STICK_MAX)) pad.button |= (uint16_t)native_action_button(action);
     }
     if (sample->port == 0 && android_back_down(sample)) pad.button |= NATIVE_PAD_B;
     /* Frontend menus (Trial Catalog OPTIONS, Character SKIN, Equipment DEFAULT, Arena OPTIONS, Bot RANK) draw
@@ -1089,7 +1090,7 @@ static OSContPad sample_menu(const InputSample *sample, const NativePlayerBinds 
             slots[2] = extra[i].pad[0];
             slots[3] = extra[i].pad[1];
             if (native_input_action_level(sample, slots, extra[i].action, STICK_MAX))
-                pad.button |= (u16)native_action_button(extra[i].action);
+                pad.button |= (uint16_t)native_action_button(extra[i].action);
         }
     }
     return pad;
@@ -1225,10 +1226,10 @@ void native_input_update(void)
                     continue;
                 }
                 level[a] = native_input_action_level(&sample, player->slot[a], a, digital);
-                if (native_action_button(a) && level[a]) pad.button |= (u16)native_action_button(a);
+                if (native_action_button(a) && level[a]) pad.button |= (uint16_t)native_action_button(a);
             }
-            pad.stick_x = (s8)native_input_clamp_stick(level[NATIVE_ACT_STICK_RIGHT] - level[NATIVE_ACT_STICK_LEFT]);
-            pad.stick_y = (s8)native_input_clamp_stick(level[NATIVE_ACT_STICK_UP] - level[NATIVE_ACT_STICK_DOWN]);
+            pad.stick_x = (int8_t)native_input_clamp_stick(level[NATIVE_ACT_STICK_RIGHT] - level[NATIVE_ACT_STICK_LEFT]);
+            pad.stick_y = (int8_t)native_input_clamp_stick(level[NATIVE_ACT_STICK_UP] - level[NATIVE_ACT_STICK_DOWN]);
             if (native_input_action_level(&sample, player->slot[NATIVE_ACT_MENU_PAUSE], NATIVE_ACT_MENU_PAUSE, digital))
                 pad.button |= NATIVE_PAD_START;
             if (p == 0 && android_back_down(&sample))
@@ -1258,8 +1259,8 @@ void native_input_update(void)
             const bool use_item = (pad.button & NATIVE_PAD_DOWN) != 0;
             pad.button &= ~(NATIVE_PAD_L | NATIVE_PAD_UP | NATIVE_PAD_DOWN);
             if (use_item) pad.button |= NATIVE_PAD_L;
-            pad.stick_x = (s8)lroundf(modern.move.x * STICK_MAX);
-            pad.stick_y = (s8)lroundf(modern.move.y * STICK_MAX);
+            pad.stick_x = (int8_t)lroundf(modern.move.x * STICK_MAX);
+            pad.stick_y = (int8_t)lroundf(modern.move.y * STICK_MAX);
             if (sample_weapon_input(p, &pad, &modern, wheel_stick, wheel_pixels, wheel_from,
                                     (mouse_pressed & SDL_BUTTON_LMASK) != 0,
                                     native_in.key_pressed[SDL_SCANCODE_ESCAPE] ||

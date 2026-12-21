@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Newly written C modules under code/ document every function definition in the CakeUnbakeFramework documentation style:
+# Newly written C modules under code/ document every function definition in standard Javadoc style:
 # a block that opens with /** directly above the definition, a summary line, one @param per parameter and
 # an @return unless the function returns void. A canonical @note block may follow the tags and is not checked. Only .c files that the commits in CI_COMMITS add are checked (default:
 # everything since the merge base with the trunk), so old modules are brought to the standard as they are rewritten.
@@ -9,7 +9,8 @@ cd "$(dirname "$0")/../.."
 
 commits=${CI_COMMITS:-}
 if [ -z "$commits" ]; then
-    base=$(git merge-base HEAD gitea/main 2>/dev/null || git merge-base HEAD origin/main 2>/dev/null) || {
+    trunk=$(git for-each-ref --format='%(refname)' 'refs/remotes/*/main' 'refs/heads/main' | head -n 1)
+    base=$([ -n "$trunk" ] && git merge-base HEAD "$trunk" 2>/dev/null || git rev-parse HEAD~1 2>/dev/null) || {
         echo "javadoc-lint: no CI_COMMITS and no trunk ref to find the merge base" >&2
         exit 1
     }

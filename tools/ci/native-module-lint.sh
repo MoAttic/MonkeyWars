@@ -8,7 +8,8 @@ cd "$(dirname "$0")/../.."
 
 commits=${CI_COMMITS:-}
 if [ -z "$commits" ]; then
-    base=$(git merge-base HEAD gitea/main 2>/dev/null || git merge-base HEAD origin/main 2>/dev/null) || {
+    trunk=$(git for-each-ref --format='%(refname)' 'refs/remotes/*/main' 'refs/heads/main' | head -n 1)
+    base=$([ -n "$trunk" ] && git merge-base HEAD "$trunk" 2>/dev/null || git rev-parse HEAD~1 2>/dev/null) || {
         echo "native-module-lint: no CI_COMMITS and no trunk ref to find the merge base" >&2
         exit 1
     }

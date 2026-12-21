@@ -17,6 +17,12 @@ target_link_libraries(test_world_pack PRIVATE rage_install_test)
 rw_warnings(test_world_pack)
 add_test(NAME install_world_pack COMMAND test_world_pack "${RAGE_DECOMP_ROM}" "${CMAKE_CURRENT_BINARY_DIR}/world_pack")
 set_tests_properties(install_world_pack PROPERTIES LABELS install TIMEOUT 600 SKIP_RETURN_CODE 77)
+# The audio and transition files of that pack: samples as WAV, songs as MIDI and JSON, the whoosh sprite as PNG frames.
+add_executable(test_media_pack test_media_pack.c)
+target_link_libraries(test_media_pack PRIVATE rage_install_test)
+rw_warnings(test_media_pack)
+add_test(NAME install_media_pack COMMAND test_media_pack "${RAGE_DECOMP_ROM}" "${CMAKE_CURRENT_BINARY_DIR}/media_pack")
+set_tests_properties(install_media_pack PROPERTIES LABELS install TIMEOUT 600 SKIP_RETURN_CODE 77)
 # The same installer built from a second, fake game's manifest alone (the module holds no game facts).
 file(SHA256 "${RAGE_INSTALL_FIXTURES}/game2.z64" game2_sha256)
 file(SHA1 "${RAGE_INSTALL_FIXTURES}/game2.z64" GAME2_SHA1)

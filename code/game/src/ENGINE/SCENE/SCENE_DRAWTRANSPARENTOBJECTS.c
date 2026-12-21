@@ -266,6 +266,9 @@ typedef struct SceneStaticBounds {
     u8 pad0[0xB8];
     Box bounds;
 } SceneStaticBounds;
+#if __SIZEOF_POINTER__ > 4
+extern unsigned long native_replay_submit(const void *key, const void *at); /* render/native_model.h */
+#endif
 void Scene_DrawTransparentObjects(Shared_World *world, void *camera) {
     LevelActor *object;
     SortEntry entries[2048];
@@ -277,7 +280,10 @@ void Scene_DrawTransparentObjects(Shared_World *world, void *camera) {
     f32 oz;
 #if __SIZEOF_POINTER__ > 4
     if (GUEST_PTR(world->counter124, void *) != 0) {
-        gSPDisplayList(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), GUEST_PTR(world->counter124, void *));
+        /* the scene's second kept object list (scene->lists[1]), from its native replay when it has one */
+        if (native_replay_submit(&world->counter124, GUEST_GET(g_displayListCursor, Gfx *)) == 0) {
+            gSPDisplayList(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), GUEST_PTR(world->counter124, void *));
+        }
 #else
 #line 227
     if ((void *)world->counter124 != 0) {

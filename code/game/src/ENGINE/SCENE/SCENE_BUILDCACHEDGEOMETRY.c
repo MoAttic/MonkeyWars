@@ -609,13 +609,11 @@ void Scene_DrawCachedOpaqueGeometry(SceneSceneDrawCachedOpaqueGeometry *scene, v
 #line 301
     if (scene->lists[0] == 0) {
 #endif
-#if __SIZEOF_POINTER__ > 4
-        native_model_recording(1); /* the object lists are kept too */
-#endif
 #line 302
         for (pass = 0; pass < 2; pass++) {
 #if __SIZEOF_POINTER__ > 4
             GUEST_SET(scene->lists[pass], GUEST_GET(g_displayListCursor, Gfx *));
+            native_replay_begin(&scene->lists[pass]); /* the kept list of the pass and its native replay */
 #else
 #line 303
             scene->lists[pass] = g_displayListCursor;
@@ -675,11 +673,13 @@ void Scene_DrawCachedOpaqueGeometry(SceneSceneDrawCachedOpaqueGeometry *scene, v
             gSPEndDisplayList(g_displayListCursor++);
 #endif
 #if __SIZEOF_POINTER__ > 4
+            native_replay_end();
             gSPBranchList(((Gfx *)n64c_guest_postinc(&(scene->lists[pass]), (long)sizeof(Gfx))), GUEST_WORD(unsigned int, GUEST_GET(g_displayListCursor, Gfx *)));
         }
-        native_model_recording(0);
     }
-    gSPDisplayList(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), ((unsigned int)GUEST_GET_WORD(scene->lists[0])));
+    if (native_replay_submit(&scene->lists[0], GUEST_GET(g_displayListCursor, Gfx *)) == 0) {
+        gSPDisplayList(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), ((unsigned int)GUEST_GET_WORD(scene->lists[0])));
+    }
 #else
 #line 324
             gSPBranchList(scene->lists[pass]++, (unsigned int)g_displayListCursor);

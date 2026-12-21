@@ -2,6 +2,7 @@
 /* The declarative menu framework and the shared theme table (code/ui/mwui_menu.c, code/ui/mwui_theme.c). */
 #include "ui/mwui_menu.h"
 #include "ui/mwui_theme.h"
+#include "motech/ui.h"
 #include "test_check.h"
 #include <math.h>
 #include <string.h>
@@ -162,30 +163,43 @@ static void layout_refuses(void)
     Test_Check(mwui_layout(&k_screen, t, (MwuiRect){0, 0, INFINITY, 50}, 1.0f, boxes, 16) == -1, "an infinite view answers -1");
 }
 
+/* The borders a skinned box draws with, in pixels: the skin's insets times the texel the layout scales to. */
+static MoTechInsets border_of(const MwuiTheme *t, MwuiSkin skin, float scale)
+{
+    const MwuiSkinSpec *spec = mwui_theme_skin(t, skin);
+    const float cell = mwui_skin_texel(spec) * scale;
+    return (MoTechInsets){(float)spec->inset_left * cell, (float)spec->inset_top * cell, (float)spec->inset_right * cell,
+                          (float)spec->inset_bottom * cell};
+}
+
 static void skins_cut_into_nine(void)
 {
     MwuiBox boxes[16];
-    NineSlice cells[NINE_CELLS];
+    MoTechRect cells[9];
     const MwuiTheme *t = mwui_theme_shared();
     mwui_layout(&k_screen, t, (MwuiRect){0, 0, 400, 300}, 1.0f, boxes, 16);
-    Test_Check(mwui_box_slices(&boxes[0], t, 1.0f, cells) == 9, "a panel cuts into nine cells");
+    const MoTechRect panel = {boxes[0].rect.x0, boxes[0].rect.y0, boxes[0].rect.x1 - boxes[0].rect.x0,
+                              boxes[0].rect.y1 - boxes[0].rect.y0};
+    Test_Check(mwui_node_skin(boxes[0].node) == MWUI_SKIN_PANEL, "a panel wears the panel skin");
+    motech_ui_nine_slice(panel, border_of(t, MWUI_SKIN_PANEL, 1.0f), cells);
     const float texel = mwui_skin_texel(&t->skin[MWUI_SKIN_PANEL]);
-    Test_Check(near((float)cells[0].dst.x1, (float)t->skin[MWUI_SKIN_PANEL].inset_left * texel), "the corner keeps its source size");
-    Test_Check(near((float)cells[4].dst.x1, 400.0f - (float)t->skin[MWUI_SKIN_PANEL].inset_right * texel), "the centre takes the rest");
+    Test_Check(near(cells[0].w, (float)t->skin[MWUI_SKIN_PANEL].inset_left * texel), "the corner keeps its source size");
+    Test_Check(near(cells[4].x + cells[4].w, 400.0f - (float)t->skin[MWUI_SKIN_PANEL].inset_right * texel),
+               "the centre takes the rest");
     /* The metallic frame's corner is 16/1080 of the window height at every size: 10.7 px at 720 lines and 16 px at 1080. */
     for (int rows = 720; rows <= 1080; rows += 360) {
         MwuiBox big[16];
         const float s = (float)rows / 240.0f;
         mwui_layout(&k_screen, t, (MwuiRect){0, 0, (float)rows * 4.0f / 3.0f, (float)rows}, s, big, 16);
-        mwui_box_slices(&big[0], t, s, cells);
-        Test_Check(near((float)cells[0].dst.x1, (float)rows * 16.0f / 1080.0f), "the frame corner is 10.7 px at 720 lines and 16 px at 1080");
+        const MoTechRect outer = {big[0].rect.x0, big[0].rect.y0, big[0].rect.x1 - big[0].rect.x0,
+                                  big[0].rect.y1 - big[0].rect.y0};
+        motech_ui_nine_slice(outer, border_of(t, MWUI_SKIN_PANEL, s), cells);
+        Test_Check(near(cells[0].w, (float)rows * 16.0f / 1080.0f), "the frame corner is 10.7 px at 720 lines and 16 px at 1080");
     }
-    Test_Check(mwui_box_slices(&boxes[2], t, 1.0f, cells) == 9, "a button cuts into nine cells");
-    Test_Check(mwui_box_slices(&boxes[4], t, 1.0f, cells) == 0 && rect_empty(cells[0].dst),
-               "the spacer wears no skin and answers no cells");
-    Test_Check(mwui_box_slices(&boxes[1], t, 1.0f, cells) == 0, "a label wears no skin");
-    Test_Check(mwui_box_slices(&boxes[5], t, 1.0f, cells) == 9, "a slider row is a button row: its track is the engine's");
-    Test_Check(mwui_box_slices(NULL, t, 1.0f, cells) == 0, "no box answers no cells");
+    Test_Check(mwui_node_skin(boxes[2].node) == MWUI_SKIN_BUTTON, "a button wears the button skin");
+    Test_Check(mwui_node_skin(boxes[4].node) == MWUI_SKIN_NONE, "the spacer wears no skin");
+    Test_Check(mwui_node_skin(boxes[1].node) == MWUI_SKIN_NONE, "a label wears no skin");
+    Test_Check(mwui_node_skin(boxes[5].node) == MWUI_SKIN_BUTTON, "a slider row is a button row: its track is the engine's");
     Test_Check(mwui_node_skin(NULL) == MWUI_SKIN_NONE, "no node wears no skin");
     const MwuiNode own = {.kind = MWUI_LABEL, .skin = MWUI_SKIN_TAB};
     Test_Check(mwui_node_skin(&own) == MWUI_SKIN_TAB, "a node's own skin wins over its kind's default");

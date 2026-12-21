@@ -153,6 +153,8 @@ static void cursor_write(MwuiOptions *options, int value) { options->menu_cursor
 static const char *const k_ui_filters[] = {"SHARP (NEAREST)", "SMOOTH (LINEAR)", NULL}; /* UI_Filter order */
 static int ui_filter_read(const MwuiOptions *options) { return options->ui_smooth != 0; }
 static void ui_filter_write(MwuiOptions *options, int value) { options->ui_smooth = value != 0; }
+static int render_thread_read(const MwuiOptions *options) { return options->render_thread != 0; }
+static void render_thread_write(MwuiOptions *options, int value) { options->render_thread = value != 0; }
 
 /* The frame rate entries. A setting none of them stands for (a saved cap of 75 or 144, or an automatic cap) is FPS_OTHER:
  * the list shows it as it is (rate_other_label) and leaves it in force until another entry is chosen. */
@@ -338,6 +340,8 @@ const OptRow k_video_rows[OPT_VIDEO_ROWS] = {
      .read = cursor_read, .write = cursor_write},
     {.kind = ROW_LIST, .section = 2, .caption = "UI FILTER:", .values = k_ui_filters, .what = DO_UI_FILTER,
      .read = ui_filter_read, .write = ui_filter_write},
+    {.kind = ROW_LIST, .section = 3, .caption = "EXPERIMENTAL SMP:", .values = k_toggles, .what = DO_RENDER_THREAD,
+     .read = render_thread_read, .write = render_thread_write},
     {.kind = ROW_BACK},
 };
 

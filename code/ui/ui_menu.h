@@ -161,7 +161,9 @@ typedef struct {
     int enhanced_menus;  /* ui_enhancedMenus: present menus at the display rate */
     int remastered_look; /* r_menuRemasteredLook: show the inner console */
     int menu_cursor;
-    int ui_smooth;       /* ui_smoothFilter: 2D interface textures (HUD, text, menus) sample 1 smooth linear, 0 sharp nearest */    int enable_all_cheats;
+    int ui_smooth;       /* ui_smoothFilter: 2D interface textures (HUD, text, menus) sample 1 smooth linear, 0 sharp nearest */
+    int render_thread;   /* r_smp: 1 presents on its own thread, 0 presents inline (experimental, default 0) */
+    int enable_all_cheats;
     int enable_all_unlocks;
     int brightness;      /* r_brightness: 0 to 100 percent, 50 is neutral 1.0x picture */
     int weapon_models;   /* g_weaponModels: UI_WEAPON_MODELS_* (HIGH, ORIGINAL, LOW) */
@@ -308,9 +310,6 @@ int UI_MenuIsMobile(void);
 unsigned UI_MenuCurrent(void);
 /* The game screen index the port last reported (-1 for none): a driver waits for it to change, never for a press count. */
 int UI_MenuScreen(void);
-/* The text the renderer draws (lines split by newlines) and the highlighted line, or 0 when nothing is shown; maximum
- * letter scale for the panel in *scale. A closed screen inside a game menu shows a one-line hint. */
-size_t UI_MenuText(char *buf, size_t cap, int *selected_line, int *scale);
 /* What the screen changed since the last call (DO_*), with the options in force. A change is applied here (the host's
  * request) and only once that succeeds is it in force; a failed one is dropped from the result and its message
  * is shown on the screen. */
@@ -362,7 +361,7 @@ enum { DO_ASPECT_RATIO = 32, DO_HUD = 64, DO_ADVANCED_VIDEO = 1u << 8,
        DO_ENABLE_ALL_UNLOCKS = 1u << 19, DO_BASE_VERSION = 1u << 20,
        DO_BRIGHTNESS = 1u << 21, DO_OUTPUT = 1u << 22, DO_WEAPON_MODELS = 1u << 23,
        DO_THREE_PLAYER_LAYOUT = 1u << 24, DO_GAME_SETTINGS = 1u << 25,
-       DO_PLAYER_FOV = 1u << 26, DO_FLYOVER_RUN = 1u << 27 };
+       DO_PLAYER_FOV = 1u << 26, DO_FLYOVER_RUN = 1u << 27, DO_RENDER_THREAD = 1u << 28 };
 /* HIDDEN: no cart pack. NEED_DE: shown locked off, no de cart. AVAILABLE: a de cart is present, the player switches it.
  * BASE: the de cart is the base version, whose models are the censored ones, shown locked on. */
 enum { CENSORED_HIDDEN = -1, CENSORED_NEED_DE, UI_CENSORED_AVAILABLE, CENSORED_BASE };

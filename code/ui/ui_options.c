@@ -20,7 +20,6 @@
 #include "ui/design.h"
 #include "ui/hud.h"
 #include "ui/mwui_screen_notice.h"
-#include "ui/mwui_skin.h"
 #include "ui/mwui_transition.h"
 #include "ui/ui_scene.h"
 #include "../input/in_controls.h"
@@ -102,7 +101,7 @@ enum { EVENT_ACCEPT = 1, EVENT_BACK = 2, EVENT_UP = 5, EVENT_DOWN = 6, EVENT_LEF
 enum { FADE_OPENING = 1, FADE_CLOSING = 2, FADE_CLOSED = 4 };
 
 /* The look: which archive page a page is made of and where that page keeps what a page needs. */
-enum { OPT_ROWS = 20 }; /* the most rows a page lists, Go Back included (row ids OPT_ROW_ID to OPT_ROW_ID + 99) */
+enum { OPT_ROWS = 24 }; /* the most rows a page lists, Go Back included (row ids OPT_ROW_ID to OPT_ROW_ID + 99) */
 typedef struct OptLook {
     s32 archive_page;
     s16 panel, fade_item, flicker, flicker_alpha; /* the rows' parent; SmpFade_CreateFadeWidget(panel, fade_item); the title */
@@ -365,7 +364,7 @@ static int player_settings_row_shown(const OptSections *sections, int slot, int 
 
 static void player_settings_turned(OptLive *live, int player);
 
-static const SectionSpec k_video_sections = {.count = 3, .names = {"DISPLAY", "GRAPHICS", "INTERFACE"},
+static const SectionSpec k_video_sections = {.count = 4, .names = {"DISPLAY", "GRAPHICS", "INTERFACE", "ENHANCED"},
     .row_shown = video_row_shown};
 static const SectionSpec k_game_sections = {.count = 3, .names = {"MATCH", "GENERAL", "LEGACY"},
     .row_shown = game_row_shown};
@@ -1045,8 +1044,6 @@ static void fit_text_column(OptText *text, int x, int width, const char *const *
  * Main Menu's width unless the prompt needs more and just tall enough, centred on the screen, opening on the cartridge's
  * fade curve. The page keeps a bare root so the screen manager has a screen to hold, and nothing is copied from the
  * archive. The answer comes from the scene's input: directions move the focus, A and a press answer, B backs out. */
-static size_t notice_skin(void *user, MwuiSkin skin, uint8_t *rgba, size_t capacity);
-extern s32 g_creditsTextDrawingEnabled; /* the game's text language, which keys the font cache the host text reads */
 static struct {
     MwuiNode rows[3];
     MwuiNode root;
@@ -1094,12 +1091,10 @@ static void confirm_raise(OptLive *live)
                                .theme = mwui_theme_shared(),
                                .design_w = DESIGN_MENU_W,
                                .design_h = DESIGN_MENU_H,
-                               .language = (int)g_creditsTextDrawingEnabled,
                                .focus_id = CONFIRM_NO,
                                .animated = true,
                                .open_x = s_confirm.transition.x,
                                .open_y = s_confirm.transition.y,
-                               .skin_pixels = notice_skin,
                                .text = confirm_text};
     if (!UI_SceneSet(&scene)) UI_Options_Stop("the engine refused the confirmation scene");
     s_confirm.live = live;
@@ -1135,7 +1130,6 @@ static OptNode *only_child(const OptPage *page, OptRoot *root, int kind)
  * canonical menu image transition without closing the panel first. The screen stays Screen 25: its owner and its event
  * table are the cartridge's. UI_Options_ReleaseRumbleNotice takes the scene down when Screen 25's buffer is
  * released. */
-extern s32 g_creditsTextDrawingEnabled; /* the game's text language, which keys the font cache the host text reads */
 static const OptPage k_rumble_notice = {GAME_PAGE_RUMBLE_NOTICE, "rumble notice", &k_main_look, NULL, 0, NULL};
 enum { NOTICE_LINE_BYTES = 160 };
 static struct {
@@ -1151,12 +1145,6 @@ static const char *notice_text(void *user, const char *key)
     for (int i = 0; i < s_rumble_notice.root.child_count; i++)
         if (strcmp(key, s_rumble_notice.root.children[i].text_key) == 0) return s_rumble_notice.line[i];
     return NULL;
-}
-
-static size_t notice_skin(void *user, MwuiSkin skin, uint8_t *rgba, size_t capacity)
-{
-    (void)user;
-    return mwui_skin_pixels(mwui_theme_shared(), skin, rgba, capacity);
 }
 
 void UI_Options_LayoutRumbleNotice(void *screen)
@@ -1187,8 +1175,6 @@ void UI_Options_LayoutRumbleNotice(void *screen)
                                .theme = mwui_theme_shared(),
                                .design_w = DESIGN_MENU_W,
                                .design_h = DESIGN_MENU_H,
-                               .language = (int)g_creditsTextDrawingEnabled,
-                               .skin_pixels = notice_skin,
                                .text = notice_text};
     if (!UI_SceneSet(&scene)) refuse(page, "the engine refused the notice scene", count);
     s_rumble_notice.up = 1;
@@ -1486,20 +1472,6 @@ static struct {
     char status[96];
 } s_bindings;
 
-#if __SIZEOF_POINTER__ > 4
-void UI_BindCapSet(const void *widget, const SteelCap *cap);
-void UI_BindCapClear(void);
-void UI_BindFocusSet(const void *widget, int focused, int extend);
-#else
-static void UI_BindCapSet(const void *widget, const SteelCap *cap) { (void)widget; (void)cap; }
-static void UI_BindCapClear(void) {}
-static void UI_BindFocusSet(const void *widget, int focused, int extend)
-{
-    (void)widget;
-    (void)focused;
-    (void)extend;
-}
-#endif
 
 /* The row of the page a focus on its scene stands on: an action row for either of its cells, which also says which
  * cell the page's slot is. A guest page asks the menu. */
@@ -1835,181 +1807,7 @@ static void bindings_draw_host(OptLive *live)
 
 static void bindings_draw(OptLive *live)
 {
-    if (live->host) {
-        bindings_draw_host(live);
-        return;
-    }
-    OptNode *panel = find(opt_child(&live->root->node), live->look->panel);
-    if (!panel) abort();
-    const int panel_w = panel->w;
-    const int is_pad = s_bindings.is_pad;
-    const int pad_primary = NATIVE_DEV_GAMEPAD * NATIVE_SLOTS_PER_DEVICE;
-
-    /* Centered < CATEGORY > selector row directly underneath < PLAYER N >. */
-    OptNode *cat_row = find(opt_child(&live->root->node), OPT_ROW_ID + BIND_CATEGORY);
-    OptText *cat_val = bindings_text(live, OPT_VALUE_ID + BIND_CATEGORY);
-    const char *cat_text = bindings_has_device() ? k_binding_categories[s_bindings.category] : "NO DEVICE ASSIGNED";
-    if (cat_val) opt_set_text(cat_val, cat_text);
-    if (cat_row) {
-        options_center_selector(panel, cat_row, cat_val);
-        options_set_selector_arrows(cat_row, bindings_has_device() && bindings_enabled_categories(s_bindings.layout) > 1);
-    }
-
-    /* Effective bindings and in-scheme conflict checks for the focused player's active scheme. */
-    NativePlayerBinds effective;
-    NativePadMap pad_map;
-    memset(&effective, 0, sizeof effective);
-    if (is_pad) {
-        IN_BindsComposePad(&s_bindings.binds, s_bindings.pad_id, s_bindings.player, s_bindings.layout, &effective);
-        binding_hide_inactive(&effective, s_bindings.layout);
-        for (int a = 0; a < NATIVE_ALL_ACT_COUNT; ++a)
-            for (int s = 0; s < NATIVE_SLOTS_PER_DEVICE; ++s)
-                pad_map.slot[a][s] = effective.slot[a][pad_primary + s];
-    } else if (s_bindings.has_kbm) {
-        IN_BindsPlayerEffective(&s_bindings.binds, 0, s_bindings.layout, &effective);
-        binding_hide_inactive(&effective, s_bindings.layout);
-    }
-
-    OptText *prim_hdr = bindings_text(live, BIND_PRIMARY_HEADING);
-    OptText *sec_hdr = bindings_text(live, BIND_SECONDARY_HEADING);
-    int max_act_w = 0;
-    int max_cell_w = widest_label(prim_hdr, (const char *const[]){"PRIMARY", NULL});
-    const int sec_hdr_w = widest_label(sec_hdr, (const char *const[]){"SECONDARY", NULL});
-    if (sec_hdr_w > max_cell_w) max_cell_w = sec_hdr_w;
-
-    const int focused_col = s_bindings.slot & 1;
-    const char *countdown = s_bindings.countdown;
-    bindings_countdown_text(s_bindings.countdown);
-    for (int i = 0; i < BIND_VISIBLE; ++i) {
-        OptNode *row = find(opt_child(&live->root->node), OPT_ROW_ID + BIND_FIRST + i);
-        if (i >= s_bindings.count) {
-            row->flags = (u16)((row->flags | NODE_DISABLED) & ~NODE_VISIBLE);
-            continue;
-        }
-        row->flags = (u16)((row->flags | NODE_VISIBLE) & ~NODE_DISABLED);
-        const int action = s_bindings.actions[i];
-        const char *act_label = binding_action_label(s_bindings.layout, action);
-        OptNode *name_row = row->kind == KIND_ELEMENT ? row : opt_child(row);
-        OptText *act_cap = caption_of(name_row);
-        if (act_cap && act_label) {
-            const int aw = widest_label(act_cap, (const char *const[]){act_label, NULL});
-            if (aw > max_act_w) max_act_w = aw;
-        }
-        if (is_pad) {
-            s_bindings.cell_slot[i][0] = pad_primary + 0;
-            s_bindings.cell_slot[i][1] = pad_primary + 1;
-        } else {
-            bindings_kbm_cells(&effective, action, s_bindings.cell_slot[i]);
-        }
-        for (int col = 0; col < NATIVE_SLOTS_PER_DEVICE; ++col) {
-            const int slot = s_bindings.cell_slot[i][col];
-            const NativeBind *bind = &effective.slot[action][slot];
-            if (s_bindings.asking && s_bindings.edit.kind == CONTROL_BIND &&
-                s_bindings.edit.action == action && s_bindings.edit.slot == slot)
-                bind = &s_bindings.edit.bind;
-            char raw[32];
-            bindings_label(bind, raw);
-            const int conflict = is_pad
-                ? IN_BindsPadConflict(&pad_map, action, col, NULL)
-                : IN_BindsKbmConflict(&effective, action, slot, NULL);
-            char *label = s_bindings.labels[i][col];
-            if (conflict) snprintf(label, 32, "! %.29s", raw);
-            else snprintf(label, 32, "%.31s", raw);
-            s_bindings.cap_ok[i][col] = !conflict && steel_cap_for_bind(
-                is_pad ? input_player_family(s_bindings.player) : INPUT_FAMILY_KBM, bind,
-                &s_bindings.caps[i][col]) >= 0;
-            s_bindings.bound[i][col] = effective.slot[action][slot].kind != NATIVE_BIND_NONE;
-            const int is_cap_cell = s_bindings.capturing && action == s_bindings.action && col == focused_col;
-            const char *text = is_cap_cell ? countdown : label;
-            OptText *cell = bindings_text(live, col == 0 ? OPT_VALUE_ID + BIND_FIRST + i : BIND_SECOND_ID + i);
-            if (cell) {
-                const int cw = widest_label(cell, (const char *const[]){text, NULL});
-                if (cw > max_cell_w) max_cell_w = cw;
-            }
-        }
-    }
-
-    int margin = OPT_MARGIN;
-    int gap = OPT_COLUMN_GAP;
-    int act_w = max_act_w;
-    int cell_w = max_cell_w;
-    if (act_w + 2 * cell_w + 2 * gap + 2 * margin > panel_w) {
-        if (margin > OPT_MIN_MARGIN) margin = OPT_MIN_MARGIN;
-        if (gap > OPT_MIN_GAP) gap = OPT_MIN_GAP;
-        const int avail_tight = panel_w - 2 * margin - 2 * gap;
-        if (act_w + 2 * cell_w > avail_tight && avail_tight > 2) {
-            const int room_for_act = avail_tight - 2 * cell_w;
-            if (room_for_act >= avail_tight / 3) {
-                act_w = room_for_act;
-            } else {
-                act_w = avail_tight / 3;
-                cell_w = (avail_tight - act_w) / 2;
-                if (cell_w < 1) cell_w = 1;
-            }
-        }
-    }
-    const int avail = panel_w - 2 * margin;
-    const int block = act_w + gap + cell_w + gap + cell_w;
-    int left = margin;
-    if (block < avail) {
-        const PixelBox area = {margin, panel_w - margin - 1, 0, 0};
-        left = text_left(&area, block, ALIGN_CENTER);
-    }
-    const int act_x = left;
-    const int prim_x = act_x + act_w + gap;
-    const int sec_x = prim_x + cell_w + gap;
-
-    prim_hdr->node.alpha = focused_col == 0 ? 255 : 180;
-    sec_hdr->node.alpha = focused_col == 1 ? 255 : 180;
-    bindings_cell(prim_hdr, bindings_has_device() ? "PRIMARY" : "", prim_x, cell_w);
-    bindings_cell(sec_hdr, bindings_has_device() ? "SECONDARY" : "", sec_x, cell_w);
-
-    OptText *clear_mark = bindings_text(live, BIND_CLEAR_MARK_ID);
-    s_bindings.prim_x = prim_x;
-    s_bindings.sec_x = sec_x;
-    s_bindings.cell_w = cell_w;
-    s_bindings.clear_w = clear_mark ? widest_label(clear_mark, (const char *const[]){"[X]", NULL}) : 0;
-    if (s_bindings.clear_w > cell_w / 2) s_bindings.clear_w = cell_w / 2;
-    if (clear_mark) clear_mark->node.flags &= (u16)~NODE_VISIBLE;
-    const int focus_row = Menu_GetFocusedElementId() - (OPT_ROW_ID + BIND_FIRST);
-    const int marked_row = bindings_clear_mark_row();
-    for (int i = 0; i < s_bindings.count; ++i) {
-        OptNode *row = find(opt_child(&live->root->node), OPT_ROW_ID + BIND_FIRST + i);
-        const int action = s_bindings.actions[i];
-        OptNode *name_row = row->kind == KIND_ELEMENT ? row : opt_child(row);
-        s_bindings.row_w = row->w;
-        bindings_cell(caption_of(name_row), binding_action_label(s_bindings.layout, action), act_x, act_w);
-        for (int col = 0; col < NATIVE_SLOTS_PER_DEVICE; ++col) {
-            const int slot = s_bindings.cell_slot[i][col];
-            const int device = IN_BindSlotDevice(slot);
-            const int enabled = (s_bindings.devices & (1u << device)) != 0;
-            OptText *cell = bindings_text(live, col == 0 ? OPT_VALUE_ID + BIND_FIRST + i : BIND_SECOND_ID + i);
-            cell->node.alpha = enabled && col == focused_col ? 255 : 180;
-            const int is_cap_cell = s_bindings.capturing && action == s_bindings.action && col == focused_col;
-            const char *text = is_cap_cell ? countdown : s_bindings.labels[i][col];
-            const int cell_x = col == 0 ? prim_x : sec_x;
-            /* The hovered bound cell gives its right edge to the [X], and its words or cap keep the rest. */
-            const int marked = clear_mark && i == marked_row && col == s_bindings.hover_col;
-            bindings_cell(cell, text, cell_x, marked ? cell_w - s_bindings.clear_w : cell_w);
-            UI_BindCapSet(cell, s_bindings.cap_ok[i][col] && !is_cap_cell
-                                        ? &s_bindings.caps[i][col] : NULL);
-            UI_BindFocusSet(cell, i == focus_row && col == focused_col, marked ? s_bindings.clear_w : 0);
-            if (marked) {
-                int x = 0, y = 0;
-                bindings_offset_in(&cell->node, opt_parent(&clear_mark->node), &x, &y);
-                bindings_cell(clear_mark, "[X]", x + cell_x + cell_w - s_bindings.clear_w, s_bindings.clear_w);
-                clear_mark->node.y = (s16)(y + cell->node.y);
-                clear_mark->node.h = cell->node.h;
-                clear_mark->node.alpha = 255;
-                clear_mark->node.flags |= NODE_VISIBLE;
-            }
-        }
-    }
-
-    /* No words under Go Back while a cell waits for its input: the cell counts down by itself. */
-    OptText *status = bindings_text(live, BIND_STATUS_ID);
-    const char *message = !s_bindings.capturing && *s_bindings.status ? s_bindings.status : "";
-    bindings_cell(status, message, OPT_MARGIN, panel_w - 2 * OPT_MARGIN);
+    bindings_draw_host(live);
 }
 
 /* The tab of the player: a guest page turns its widgets, a host page's scene is built again by bindings_draw. */
@@ -3137,7 +2935,6 @@ static int bindings_hook_back(OptLive *live)
 static void bindings_hook_destroy(OptLive *live)
 {
     (void)live;
-    UI_BindCapClear(); /* cells are torn down here; keep caps intact through the close animation */
     if (s_bindings.capturing) In_NativeBindingMenuCancel();
     In_NativeBindingMenuView(false);
     In_NativeControlPulse(0);

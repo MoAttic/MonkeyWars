@@ -6,7 +6,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "ui/textmeasure.h"
 #include "../game/include/PORT/UI_OPTIONS.H"
 extern s32 Node_MeasureTextPrefix(s32 font, u8 *text, s32 length);
 
@@ -493,7 +492,7 @@ static inline void options_game_choose(MwuiOptions *options, int setting, int va
     else options->game.chosen |= 1u << setting;
 }
 enum { OPT_VIDEO_DISPLAY_FIRST = 0, OPT_VIDEO_ASPECT = 2, OPT_VIDEO_MONITOR = 5, OPT_VIDEO_GRAPHICS_FIRST = 6,
-       OPT_VIDEO_FOV = 15, OPT_VIDEO_INTERFACE_FIRST = 16, OPT_VIDEO_ROWS = 20 };
+       OPT_VIDEO_FOV = 15, OPT_VIDEO_INTERFACE_FIRST = 16, OPT_VIDEO_ENHANCED_FIRST = 20, OPT_VIDEO_ROWS = 21 };
 extern const OptRow k_video_rows[OPT_VIDEO_ROWS];
 /* Player Settings: HUD Layout and Go Back under the PLAYER 1..4 top selector. Field of View is one shared setting on
  * the Video page (OPT_VIDEO_FOV): settings.json keeps a field per player, and the menu writes them all alike. */

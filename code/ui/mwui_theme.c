@@ -10,23 +10,23 @@ static const MwuiTheme k_shared = {
         {
             /* The metallic frame every menu screen wears: 16 texel corners and edges, a 32 texel strip between them that
              * tiles at one texel to one texel, a 64 texel square. */
-            [MWUI_SKIN_PANEL] = {"ui/frame.png", 64, 64, 16, 16, 16, 16, MWUI_FRAME_TEXEL, MWUI_TILE_EDGES},
+            [MWUI_SKIN_PANEL] = {"images/ui/frame.png", 64, 64, 16, 16, 16, 16, MWUI_FRAME_TEXEL, MWUI_TILE_EDGES},
             /* The console drawer: 14 texel side edges, a 15 texel lip, no top edge. */
-            [MWUI_SKIN_CONSOLE] = {"ui/console.png", 36, 40, 14, 14, 0, 15, MWUI_FRAME_TEXEL, 0},
-            [MWUI_SKIN_CONSOLE_GRIP] = {"ui/console_grip.png", 40, 3, 0, 0, 0, 0, MWUI_FRAME_TEXEL, 0},
-            [MWUI_SKIN_FRAME_INSET] = {"ui/frame_inset.png", 60, 60, 14, 14, 14, 14, MWUI_FRAME_TEXEL, MWUI_TILE_EDGES},
-            [MWUI_SKIN_SOCKET] = {"ui/socket.png", 36, 36, 10, 10, 10, 10, MWUI_FRAME_TEXEL, MWUI_TILE_EDGES},
-            [MWUI_SKIN_SIDEBAR] = {"ui/sidebar.png", 80, 80, 20, 20, 20, 20, MWUI_FRAME_TEXEL, MWUI_TILE_EDGES},
+            [MWUI_SKIN_CONSOLE] = {"images/ui/console.png", 36, 40, 14, 14, 0, 15, MWUI_FRAME_TEXEL, 0},
+            [MWUI_SKIN_CONSOLE_GRIP] = {"images/ui/console_grip.png", 40, 3, 0, 0, 0, 0, MWUI_FRAME_TEXEL, 0},
+            [MWUI_SKIN_FRAME_INSET] = {"images/ui/frame_inset.png", 60, 60, 14, 14, 14, 14, MWUI_FRAME_TEXEL, MWUI_TILE_EDGES},
+            [MWUI_SKIN_SOCKET] = {"images/ui/socket.png", 36, 36, 10, 10, 10, 10, MWUI_FRAME_TEXEL, MWUI_TILE_EDGES},
+            [MWUI_SKIN_SIDEBAR] = {"images/ui/sidebar.png", 80, 80, 20, 20, 20, 20, MWUI_FRAME_TEXEL, MWUI_TILE_EDGES},
             /* One column of 8 texel tiles, 1080 texels tall: the whole design height at one texel to one pixel at 1080 lines. */
-            [MWUI_SKIN_BACKDROP] = {"ui/backdrop.png", 8, 1080, 0, 0, 0, 0, MWUI_FRAME_TEXEL, MWUI_TILE_CENTRE_X},
+            [MWUI_SKIN_BACKDROP] = {"images/ui/backdrop.png", 8, 1080, 0, 0, 0, 0, MWUI_FRAME_TEXEL, MWUI_TILE_CENTRE_X},
             /* Two dark texel rows and two clear rows: a 4 texel pitch, 4 px at 1080 lines, edge to edge. */
-            [MWUI_SKIN_SCANLINES] = {"ui/scanlines.png", 4, 4, 0, 0, 0, 0, MWUI_FRAME_TEXEL, MWUI_TILE_CENTRE_Y},
-            [MWUI_SKIN_BUTTON] = {"ui/button.png", 48, 24, 8, 8, 4, 4, 0.0f, 0},
-            [MWUI_SKIN_BUTTON_FOCUS] = {"ui/button_focus.png", 48, 24, 8, 8, 4, 4, 0.0f, 0},
-            [MWUI_SKIN_SLIDER_TRACK] = {"ui/slider_track.png", 68, 12, 2, 2, 0, 0, 0.0f, 0},
-            [MWUI_SKIN_SLIDER_FILL] = {"ui/slider_fill.png", 64, 12, 2, 2, 0, 0, 0.0f, 0},
-            [MWUI_SKIN_SCROLL_TRACK] = {"ui/scroll_track.png", 12, 32, 0, 0, 6, 6, 0.0f, 0},
-            [MWUI_SKIN_TAB] = {"ui/tab.png", 48, 24, 8, 8, 4, 0, 0.0f, 0},
+            [MWUI_SKIN_SCANLINES] = {"images/ui/scanlines.png", 4, 4, 0, 0, 0, 0, MWUI_FRAME_TEXEL, MWUI_TILE_CENTRE_Y},
+            [MWUI_SKIN_BUTTON] = {"images/ui/button.png", 48, 24, 8, 8, 4, 4, 0.0f, 0},
+            [MWUI_SKIN_BUTTON_FOCUS] = {"images/ui/button_focus.png", 48, 24, 8, 8, 4, 4, 0.0f, 0},
+            [MWUI_SKIN_SLIDER_TRACK] = {"images/ui/slider_track.png", 68, 12, 2, 2, 0, 0, 0.0f, 0},
+            [MWUI_SKIN_SLIDER_FILL] = {"images/ui/slider_fill.png", 64, 12, 2, 2, 0, 0, 0.0f, 0},
+            [MWUI_SKIN_SCROLL_TRACK] = {"images/ui/scroll_track.png", 12, 32, 0, 0, 6, 6, 0.0f, 0},
+            [MWUI_SKIN_TAB] = {"images/ui/tab.png", 48, 24, 8, 8, 4, 0, 0.0f, 0},
         },
     .color =
         {
@@ -37,8 +37,7 @@ static const MwuiTheme k_shared = {
             [MWUI_COLOR_BACKDROP_DIM] = 0x80000000u,
             [MWUI_COLOR_RIM] = 0xFFDA9822u, /* the Artist's inner trim gold */
         },
-    /* The cartridge's own numbers, read from the options pages: panel padding 8, row slot 12, row gap 3 and the slider
-     * frame 68 wide (ui_options_rows.h, ui_options.c). */
+    /* Spacing in design units of the page: panel padding, row slot, row gap and the slider frame width. */
     .spacing = {.pad = 8.0f, .gap = 3.0f, .row_h = 12.0f, .slider_w = 68.0f, .scroll_w = 8.0f},
 };
 

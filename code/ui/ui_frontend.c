@@ -17,7 +17,7 @@
 #include <string.h>
 
 MwuiOptions UI_MenuCommitted = {.hud_corners = 1, .show_fps = 0, .enhanced_menus = 1, .remastered_look = 1,
-                                   .menu_cursor = 1, .ui_smooth = 1, .brightness = IN_BRIGHTNESS_DEFAULT,
+                                   .menu_cursor = 1, .ui_smooth = 1, .render_thread = 0, .brightness = IN_BRIGHTNESS_DEFAULT,
                                    .weapon_models = WEAPON_MODELS_HIGH,
                                    .three_player_layout = THREE_PLAYER_CENTRE};
 static atomic_int control_scheme = -1;

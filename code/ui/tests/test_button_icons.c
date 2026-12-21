@@ -2,6 +2,7 @@
 #include "../../input/in_binds.h"
 #include "ui/button_icons.h"
 #include "ui/steel_caps.h"
+#include "ui_test_pack.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -316,6 +317,7 @@ static void test_one_prompt_table(void) {
 }
 
 int main(void) {
+    ui_test_pack_load();
     test_initial_defaults_are_legacy();
     test_blit_reports_an_icon_that_does_not_fit();
     test_one_prompt_table();

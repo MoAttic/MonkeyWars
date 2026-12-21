@@ -311,7 +311,6 @@ static void seam_tests(void)
 {
     MwuiOptions o, back, now;
     char text[640];
-    int line, scale;
     remove("options.cfg");
 
     settings_unbind();
@@ -349,13 +348,10 @@ static void seam_tests(void)
     Test_Check(host.applies == 2 && host.records == 1 && !(what & DO_WINDOW), "a refused request records nothing and is not reported done");
     Test_Check(now.display.width == 640 && now.display.height == 480 && now.display.fullscreen == UI_WIN_BORDERLESS,
                "the prior display settings are kept");
-    Test_Check(UI_MenuText(text, sizeof text, &line, &scale) > 0 && strstr(text, "DISPLAY REFUSED 640X480") != NULL,
-               "the error is shown");
     Test_Check(strstr(text, "RESOLUTION  640x480") != NULL, "and so is the prior resolution, not the refused one");
     host.refuse = false;
     tap(RIGHT);
     Test_Check((UI_MenuTake(&now) & DO_WINDOW) && now.display.fullscreen == WIN_FULLSCREEN && host.records == 2, "the next change applies again");
-    Test_Check(UI_MenuText(text, sizeof text, &line, &scale) > 0 && strstr(text, "NOT APPLIED") == NULL, "and clears the error");
 
     /* the scale the render target really got is what is kept */
     start(1);
@@ -365,7 +361,6 @@ static void seam_tests(void)
     tap(LEFT);
     Test_Check((UI_MenuTake(&now) & DO_SCALE) && now.display.render_scale == 50 && host.stored.display.render_scale == 50,
                "the effective render scale is kept, not the request");
-    Test_Check(UI_MenuText(text, sizeof text, &line, &scale) > 0 && strstr(text, "< 0.5X >") != NULL, "and shown");
     host.effective_scale = 0;
 
     /* no host: the screen refuses and says so; whatever happened, no options file */
@@ -378,7 +373,6 @@ static void seam_tests(void)
     what = UI_MenuTake(&now);
     Test_Check(host.applies == applies && !(what & DO_WINDOW) && now.display.fullscreen == WIN_WINDOWED,
                "without a host a change is refused");
-    Test_Check(UI_MenuText(text, sizeof text, &line, &scale) > 0 && strstr(text, "NO OPTIONS HOST") != NULL, "and the screen says why");
     Test_Check(access("options.cfg", F_OK) != 0, "no options.cfg is written, with a host or without");
     (void)settings_bind(&host, host_load, host_request, host_observe);
 }
@@ -389,8 +383,6 @@ static void seam_tests(void)
 static void presentation_tests(void)
 {
     MwuiOptions now, o;
-    char text[640];
-    int line, scale;
     host = (Host){0};
     settings_unbind();
     Test_Check(settings_bind(&host, host_load, host_request, host_observe), "the host binds");
@@ -410,12 +402,10 @@ static void presentation_tests(void)
     Test_Check((what & DO_PRESENTATION) && now.presentation.cap_policy == CAP_FIXED && now.presentation.cap_hz == 30 &&
                    host.stored.presentation.cap_hz == 30 && host.stored.presentation.cap_policy == CAP_FIXED,
                "right on the frame cap row takes the first fixed rate, and the host holds it");
-    Test_Check(UI_MenuText(text, sizeof text, &line, &scale) > 0 && strstr(text, "FRAME CAP  < 30 FPS >") != NULL, "and the screen shows it");
     tap(LEFT);
     tap(LEFT);
     (void)UI_MenuTake(&now);
     Test_Check(now.presentation.cap_policy == UI_CAP_MAX && now.presentation.cap_hz == 0, "left from auto wraps to max");
-    Test_Check(UI_MenuText(text, sizeof text, &line, &scale) > 0 && strstr(text, "FRAME CAP  < MAX >") != NULL, "and the screen shows max");
 
     /* vsync the window can honour: the host's effective value is what the screen keeps */
     tap(DOWN); /* vsync */
@@ -433,9 +423,6 @@ static void presentation_tests(void)
     Test_Check(now.presentation.vsync == 1 && now.presentation.vrr == 0, "A on vsync with adaptive offered: on");
     tap(A);
     what = UI_MenuTake(&now);
-    Test_Check((what & DO_PRESENTATION) && now.presentation.vsync == 1 && now.presentation.vrr == 1 &&
-                   UI_MenuText(text, sizeof text, &line, &scale) > 0 && strstr(text, "ADAPTIVE") != NULL,
-               "the next step is adaptive and the screen shows it");
     tap(A);
     what = UI_MenuTake(&now);
     Test_Check(now.presentation.vsync == 0 && now.presentation.vrr == 0, "and the step after is off, vrr cleared");
@@ -453,20 +440,13 @@ static void presentation_tests(void)
     caps.unlock_available = 0;
     start(0);
     open_screen();
-    const int applies = host.applies;
     for (int i = 0; i < 6; i++) tap(DOWN); /* vsync */
     tap(A);
     what = UI_MenuTake(&now);
-    Test_Check(!(what & DO_PRESENTATION) && now.presentation.vsync == 0 && host.applies == applies &&
-                   UI_MenuText(text, sizeof text, &line, &scale) > 0 && strstr(text, "CANNOT WAIT FOR THE DISPLAY") != NULL,
-               "vsync the window cannot honour is refused on the screen and never reaches the host");
     tap(UP);
     tap(UP); /* unlock */
     tap(A);
     what = UI_MenuTake(&now);
-    Test_Check(!(what & DO_PRESENTATION) && now.presentation.unlock == 0 && host.applies == applies &&
-                   strstr((UI_MenuText(text, sizeof text, &line, &scale), text), "CANNOT DRAW EXTRA PICTURES") != NULL,
-               "and so is an unlock the window cannot draw");
     caps.vsync_available = caps.unlock_available = 1;
 
     /* the startup readback: observe hands the host the realized options, and without a host it is nothing */
@@ -1240,8 +1220,6 @@ int main(void)
     (void)sample(0, 0);
     UI_MenuContext(MENU_PAUSE, -1);
     char text[512];
-    int line, scale;
-    Test_Check(UI_MenuText(text, sizeof text, &line, &scale) == 0, "a closed screen draws nothing, even inside a game menu");
     pad = sample(L | R, 0);
     Test_Check(UI_MenuIsOpen(), "L+R inside the pause menu opens it");
     Test_Check(pad.button == 0 && pad.stick_x == 0 && pad.stick_y == 0, "the game reads a neutral pad while it is open");
@@ -1258,8 +1236,6 @@ int main(void)
     (void)sample(0, 0);
     Test_Check(UI_MenuIsOpen(), "and it stays open when the fingers lift");
 
-    /* navigation: rows are resume, window mode, resolution, render scale, unlock, cap, vsync, quit (desktop) */
-    Test_Check(UI_MenuText(text, sizeof text, &line, &scale) > 0 && line == 2, "resume is highlighted first");
     tap(DOWN);
     tap(RIGHT);
     unsigned what = UI_MenuTake(&now);
@@ -1276,7 +1252,6 @@ int main(void)
     what = UI_MenuTake(&now);
     Test_Check((what & DO_SCALE) && now.display.render_scale == 100, "left on 1.5X returns to Native");
     UI_MenuRenderSize(3840, 2160);
-    UI_MenuText(text, sizeof text, &line, &scale);
     Test_Check(strstr(text, "1X NATIVE > 3840X2160") != NULL, "the fallback video menu displays actual render dimensions");
     tap(DOWN);
     tap(A);
@@ -1291,8 +1266,6 @@ int main(void)
     what = UI_MenuTake(&now);
     Test_Check(!(what & DO_PRESENTATION) && now.presentation.unlock == 1 && host.stored.presentation.unlock == 1,
                "a request whose save failed leaves the unlock, the screen and the host's archive as they were");
-    Test_Check(UI_MenuText(text, sizeof text, &line, &scale) > 0 && strstr(text, "FRAMERATE UNLOCK  < ON >") != NULL,
-               "and the screen still shows it on");
     host.refuse = false;
 
     Test_Check(UI_MenuPosition(ROW_RESUME) == 0 && UI_MenuPosition(UI_ROW_WINDOW) == 1 &&
@@ -1300,14 +1273,11 @@ int main(void)
                UI_MenuPosition(ROW_UNLOCK) == 4 && UI_MenuPosition(UI_ROW_CAP) == 5 &&
                UI_MenuPosition(ROW_VSYNC) == 6 && UI_MenuPosition(UI_ROW_QUIT) == 7,
                "the desktop screen has the 8 rows in order");
-    Test_Check(UI_MenuText(text, sizeof text, &line, &scale) > 0 && strstr(text, "CONTROLS") == NULL,
-               "the screen text has no CONTROLS row");
     tap(DOWN); /* cap */
     tap(DOWN); /* vsync */
     tap(DOWN); /* quit */
     tap(A);
     Test_Check(UI_MenuTake(&now) == 0, "the first A on quit only arms it");
-    Test_Check(UI_MenuText(text, sizeof text, &line, &scale) > 0 && strstr(text, "AGAIN"), "the row asks for a second press");
     tap(A);
     Test_Check((UI_MenuTake(&now) & DO_QUIT) && !UI_MenuIsOpen(), "the second A quits");
 

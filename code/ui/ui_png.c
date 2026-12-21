@@ -1,0 +1,453 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @file ui_png.c
+ * @brief A small PNG decoder: zlib inflate, scanline unfiltering and conversion to RGBA8.
+ */
+#include "ui_png.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+typedef struct Bits {
+    const uint8_t *data;
+    size_t size;
+    size_t at;
+    uint32_t hold;
+    int count;
+} Bits;
+
+typedef struct Huffman {
+    uint16_t count[16];
+    uint16_t symbol[288];
+} Huffman;
+
+typedef struct Out {
+    uint8_t *data;
+    size_t size;
+    size_t cap;
+} Out;
+/**
+ * Reads bits from the stream, least significant first.
+ * @return the value, or -1 when the stream ends
+ * @param b the b
+ * @param need the need
+ */
+static int bits_take(Bits *b, int need)
+{
+    while (b->count < need) {
+        if (b->at >= b->size)
+            return -1;
+        b->hold |= (uint32_t)b->data[b->at++] << b->count;
+        b->count += 8;
+    }
+    const int v = (int)(b->hold & ((1u << need) - 1u));
+    b->hold >>= need;
+    b->count -= need;
+    return v;
+}
+/**
+ * Builds a canonical Huffman table from code lengths.
+ * @return 0 on success, -1 for an over subscribed set
+ * @param h the h
+ * @param length the length
+ * @param n the n
+ */
+static int huff_build(Huffman *h, const uint8_t *length, int n)
+{
+    uint16_t offs[16];
+    memset(h->count, 0, sizeof h->count);
+    for (int i = 0; i < n; i++)
+        h->count[length[i]]++;
+    int left = 1;
+    for (int len = 1; len < 16; len++) {
+        left <<= 1;
+        left -= h->count[len];
+        if (left < 0)
+            return -1;
+    }
+    offs[1] = 0;
+    for (int len = 1; len < 15; len++)
+        offs[len + 1] = (uint16_t)(offs[len] + h->count[len]);
+    for (int i = 0; i < n; i++)
+        if (length[i])
+            h->symbol[offs[length[i]]++] = (uint16_t)i;
+    return 0;
+}
+/**
+ * Decodes one symbol.
+ * @return the symbol, or -1 for a bad code or a short stream
+ * @param b the b
+ * @param h the h
+ */
+static int huff_decode(Bits *b, const Huffman *h)
+{
+    int code = 0, first = 0, index = 0;
+    for (int len = 1; len < 16; len++) {
+        const int bit = bits_take(b, 1);
+        if (bit < 0)
+            return -1;
+        code |= bit;
+        const int count = h->count[len];
+        if (code - count < first)
+            return h->symbol[index + (code - first)];
+        index += count;
+        first += count;
+        first <<= 1;
+        code <<= 1;
+    }
+    return -1;
+}
+/**
+ * Appends one byte to the output, growing it.
+ * @return 0 on success, -1 on memory failure
+ * @param o the o
+ * @param v the v
+ */
+static int out_put(Out *o, uint8_t v)
+{
+    if (o->size == o->cap) {
+        const size_t cap = o->cap ? o->cap * 2u : 4096u;
+        uint8_t *grown = realloc(o->data, cap);
+        if (!grown)
+            return -1;
+        o->data = grown;
+        o->cap = cap;
+    }
+    o->data[o->size++] = v;
+    return 0;
+}
+
+static const uint16_t k_len_base[29] = {3,  4,  5,  6,  7,  8,  9,  10, 11,  13,  15,  17,  19,  23, 27,
+                                        31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258};
+static const uint16_t k_len_extra[29] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0};
+static const uint16_t k_dist_base[30] = {1,   2,   3,   4,   5,   7,    9,    13,   17,   25,   33,   49,   65,    97,    129,
+                                         193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577};
+static const uint16_t k_dist_extra[30] = {0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13};
+/**
+ * Inflates one block of literals and matches.
+ * @return 0 on success, -1 on corrupt data, -2 on memory failure
+ * @param b the b
+ * @param o the o
+ * @param lit the lit
+ * @param dist the dist
+ */
+static int inflate_codes(Bits *b, Out *o, const Huffman *lit, const Huffman *dist)
+{
+    for (;;) {
+        int sym = huff_decode(b, lit);
+        if (sym < 0)
+            return -1;
+        if (sym < 256) {
+            if (out_put(o, (uint8_t)sym))
+                return -2;
+        } else if (sym == 256) {
+            return 0;
+        } else {
+            sym -= 257;
+            if (sym >= 29)
+                return -1;
+            const int extra = bits_take(b, k_len_extra[sym]);
+            if (extra < 0)
+                return -1;
+            const int len = k_len_base[sym] + extra;
+            const int ds = huff_decode(b, dist);
+            if (ds < 0 || ds >= 30)
+                return -1;
+            const int dextra = bits_take(b, k_dist_extra[ds]);
+            if (dextra < 0)
+                return -1;
+            const size_t back = (size_t)k_dist_base[ds] + (size_t)dextra;
+            if (back > o->size)
+                return -1;
+            for (int i = 0; i < len; i++)
+                if (out_put(o, o->data[o->size - back]))
+                    return -2;
+        }
+    }
+}
+/**
+ * Inflates a zlib stream.
+ * @return 0 on success, -1 on corrupt data, -2 on memory failure
+ * @param data the data
+ * @param size the size
+ * @param o the o
+ */
+static int zlib_inflate(const uint8_t *data, size_t size, Out *o)
+{
+    if (size < 6 || (data[0] & 0x0Fu) != 8 || ((data[0] << 8) | data[1]) % 31 != 0 || (data[1] & 0x20u))
+        return -1;
+    Bits b = {data + 2, size - 2, 0, 0, 0};
+    int last;
+    do {
+        last = bits_take(&b, 1);
+        const int type = bits_take(&b, 2);
+        if (last < 0 || type < 0)
+            return -1;
+        if (type == 0) {
+            b.hold = 0;
+            b.count = 0;
+            if (b.at + 4 > b.size)
+                return -1;
+            const unsigned len = b.data[b.at] | (unsigned)b.data[b.at + 1] << 8;
+            const unsigned nlen = b.data[b.at + 2] | (unsigned)b.data[b.at + 3] << 8;
+            b.at += 4;
+            if ((len ^ 0xFFFFu) != nlen || b.at + len > b.size)
+                return -1;
+            for (unsigned i = 0; i < len; i++)
+                if (out_put(o, b.data[b.at++]))
+                    return -2;
+        } else if (type == 1) {
+            uint8_t length[288 + 30];
+            for (int i = 0; i < 144; i++)
+                length[i] = 8;
+            for (int i = 144; i < 256; i++)
+                length[i] = 9;
+            for (int i = 256; i < 280; i++)
+                length[i] = 7;
+            for (int i = 280; i < 288; i++)
+                length[i] = 8;
+            Huffman lit, dist;
+            huff_build(&lit, length, 288);
+            for (int i = 0; i < 30; i++)
+                length[i] = 5;
+            huff_build(&dist, length, 30);
+            const int r = inflate_codes(&b, o, &lit, &dist);
+            if (r)
+                return r;
+        } else if (type == 2) {
+            static const uint8_t order[19] = {16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15};
+            const int nlen = bits_take(&b, 5), ndist = bits_take(&b, 5), ncode = bits_take(&b, 4);
+            if (nlen < 0 || ndist < 0 || ncode < 0)
+                return -1;
+            const int nl = nlen + 257, nd = ndist + 1;
+            if (nl > 286 || nd > 30)
+                return -1;
+            uint8_t length[320];
+            memset(length, 0, sizeof length);
+            for (int i = 0; i < ncode + 4; i++) {
+                const int v = bits_take(&b, 3);
+                if (v < 0)
+                    return -1;
+                length[order[i]] = (uint8_t)v;
+            }
+            Huffman code;
+            if (huff_build(&code, length, 19))
+                return -1;
+            uint8_t lens[320];
+            memset(lens, 0, sizeof lens);
+            int index = 0;
+            while (index < nl + nd) {
+                int sym = huff_decode(&b, &code);
+                if (sym < 0)
+                    return -1;
+                if (sym < 16) {
+                    lens[index++] = (uint8_t)sym;
+                } else {
+                    int prev = 0, rep;
+                    if (sym == 16) {
+                        if (index == 0)
+                            return -1;
+                        prev = lens[index - 1];
+                        rep = bits_take(&b, 2);
+                        rep = rep < 0 ? rep : rep + 3;
+                    } else if (sym == 17) {
+                        rep = bits_take(&b, 3);
+                        rep = rep < 0 ? rep : rep + 3;
+                    } else {
+                        rep = bits_take(&b, 7);
+                        rep = rep < 0 ? rep : rep + 11;
+                    }
+                    if (rep < 0 || index + rep > nl + nd)
+                        return -1;
+                    while (rep--)
+                        lens[index++] = (uint8_t)prev;
+                }
+            }
+            Huffman lit, dist;
+            if (huff_build(&lit, lens, nl) || huff_build(&dist, lens + nl, nd))
+                return -1;
+            const int r = inflate_codes(&b, o, &lit, &dist);
+            if (r)
+                return r;
+        } else {
+            return -1;
+        }
+    } while (!last);
+    return 0;
+}
+/**
+ * Reads a big endian 32 bit value.
+ * @param p the p
+ * @return the value
+ */
+static uint32_t be32(const uint8_t *p)
+{
+    return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3];
+}
+/**
+ * The Paeth predictor of the PNG filter.
+ * @param a the a
+ * @param b the b
+ * @param c the c
+ * @return the value
+ */
+static int paeth(int a, int b, int c)
+{
+    const int p = a + b - c;
+    const int pa = abs(p - a), pb = abs(p - b), pc = abs(p - c);
+    return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+}
+/**
+ * Frees the pixels and empties the pixmap.
+ * @param pixmap the pixmap
+ */
+void UI_PixmapFree(UI_Pixmap *pixmap)
+{
+    if (!pixmap)
+        return;
+    free(pixmap->rgba);
+    *pixmap = (UI_Pixmap){0};
+}
+/**
+ * Reads 8 bit gray, gray alpha, RGB, RGBA and palette images that are not interlaced, and writes RGBA8.
+ * @param data the data
+ * @param size the size
+ * @param out the out
+ * @return MOTECH_OK or a negative MoTechStatus
+ */
+int UI_PngDecode(const void *data, size_t size, UI_Pixmap *out)
+{
+    if (!out)
+        return MOTECH_ERR_INVALID;
+    *out = (UI_Pixmap){0};
+    if (!data)
+        return MOTECH_ERR_INVALID;
+    static const uint8_t sig[8] = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
+    const uint8_t *p = data;
+    if (size < 8 + 12 || memcmp(p, sig, 8) != 0)
+        return MOTECH_ERR_FORMAT;
+    uint32_t w = 0, h = 0;
+    int depth = 0, ctype = -1, interlace = 0;
+    uint8_t palette[256 * 4];
+    memset(palette, 0, sizeof palette);
+    uint8_t *idat = NULL;
+    size_t idat_size = 0;
+    int status = MOTECH_OK;
+    bool seen_header = false;
+    size_t at = 8;
+    while (at + 12 <= size) {
+        const uint32_t len = be32(p + at);
+        const uint8_t *type = p + at + 4;
+        if (len > size - at - 12) {
+            status = MOTECH_ERR_FORMAT;
+            break;
+        }
+        const uint8_t *body = p + at + 8;
+        if (memcmp(type, "IHDR", 4) == 0 && len == 13) {
+            w = be32(body);
+            h = be32(body + 4);
+            depth = body[8];
+            ctype = body[9];
+            interlace = body[12];
+            seen_header = true;
+        } else if (memcmp(type, "PLTE", 4) == 0 && len % 3 == 0 && len <= 768) {
+            for (uint32_t i = 0; i < len / 3; i++) {
+                palette[i * 4] = body[i * 3];
+                palette[i * 4 + 1] = body[i * 3 + 1];
+                palette[i * 4 + 2] = body[i * 3 + 2];
+                palette[i * 4 + 3] = 255;
+            }
+        } else if (memcmp(type, "tRNS", 4) == 0 && ctype == 3) {
+            for (uint32_t i = 0; i < len && i < 256; i++)
+                palette[i * 4 + 3] = body[i];
+        } else if (memcmp(type, "IDAT", 4) == 0) {
+            uint8_t *grown = realloc(idat, idat_size + len);
+            if (!grown) {
+                status = MOTECH_ERR_NOMEM;
+                break;
+            }
+            idat = grown;
+            memcpy(idat + idat_size, body, len);
+            idat_size += len;
+        } else if (memcmp(type, "IEND", 4) == 0) {
+            break;
+        }
+        at += 12 + (size_t)len;
+    }
+    if (status == MOTECH_OK && (!seen_header || w == 0 || h == 0 || w > 16384u || h > 16384u || !idat))
+        status = MOTECH_ERR_FORMAT;
+    if (status == MOTECH_OK && (interlace != 0 || depth != 8))
+        status = MOTECH_ERR_UNSUPPORTED;
+    int channels = 0;
+    if (status == MOTECH_OK) {
+        channels = ctype == 0 ? 1 : ctype == 2 ? 3 : ctype == 3 ? 1 : ctype == 4 ? 2 : ctype == 6 ? 4 : 0;
+        if (!channels)
+            status = MOTECH_ERR_FORMAT;
+    }
+    Out raw = {0};
+    if (status == MOTECH_OK) {
+        const int r = zlib_inflate(idat, idat_size, &raw);
+        status = r == 0 ? MOTECH_OK : r == -2 ? MOTECH_ERR_NOMEM : MOTECH_ERR_FORMAT;
+    }
+    free(idat);
+    const size_t stride = (size_t)w * (size_t)channels;
+    if (status == MOTECH_OK && raw.size != (stride + 1u) * (size_t)h)
+        status = MOTECH_ERR_FORMAT;
+    uint8_t *rgba = NULL;
+    if (status == MOTECH_OK) {
+        rgba = malloc((size_t)w * (size_t)h * 4u);
+        if (!rgba)
+            status = MOTECH_ERR_NOMEM;
+    }
+    if (status == MOTECH_OK) {
+        uint8_t *cur = raw.data;
+        const uint8_t *prev = NULL;
+        for (uint32_t y = 0; y < h && status == MOTECH_OK; y++) {
+            const int filter = cur[0];
+            uint8_t *row = cur + 1;
+            for (size_t i = 0; i < stride; i++) {
+                const int a = i >= (size_t)channels ? row[i - (size_t)channels] : 0;
+                const int b = prev ? prev[i] : 0;
+                const int c = prev && i >= (size_t)channels ? prev[i - (size_t)channels] : 0;
+                int v = row[i];
+                switch (filter) {
+                case 0: break;
+                case 1: v += a; break;
+                case 2: v += b; break;
+                case 3: v += (a + b) / 2; break;
+                case 4: v += paeth(a, b, c); break;
+                default: status = MOTECH_ERR_FORMAT; break;
+                }
+                if (status != MOTECH_OK)
+                    break;
+                row[i] = (uint8_t)v;
+            }
+            uint8_t *dst = rgba + (size_t)y * (size_t)w * 4u;
+            for (uint32_t x = 0; status == MOTECH_OK && x < w; x++) {
+                const uint8_t *s = row + (size_t)x * (size_t)channels;
+                if (ctype == 6) {
+                    memcpy(dst + x * 4u, s, 4);
+                } else if (ctype == 2) {
+                    dst[x * 4u] = s[0], dst[x * 4u + 1] = s[1], dst[x * 4u + 2] = s[2], dst[x * 4u + 3] = 255;
+                } else if (ctype == 0) {
+                    dst[x * 4u] = dst[x * 4u + 1] = dst[x * 4u + 2] = s[0], dst[x * 4u + 3] = 255;
+                } else if (ctype == 4) {
+                    dst[x * 4u] = dst[x * 4u + 1] = dst[x * 4u + 2] = s[0], dst[x * 4u + 3] = s[1];
+                } else {
+                    memcpy(dst + x * 4u, palette + (size_t)s[0] * 4u, 4);
+                }
+            }
+            prev = row;
+            cur += stride + 1u;
+        }
+    }
+    free(raw.data);
+    if (status != MOTECH_OK) {
+        free(rgba);
+        return status;
+    }
+    out->width = w;
+    out->height = h;
+    out->rgba = rgba;
+    return MOTECH_OK;
+}

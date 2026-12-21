@@ -18,7 +18,7 @@ extern "C" {
 
 enum { BACKDROP_NONE, BACKDROP_ORIGINAL, BACKDROP_ROCK };
 
-/* Container layout kind (container.h) for the Enhanced Menus console screens. A rock page with no console (the
+/* Layout kind for the Enhanced Menus console screens. A rock page with no console (the
  * Main Menu and every options page) is NONE: its stone covers the whole window behind the cartridge's own amber panel,
  * placed by the widescreen item rules (ui_place.h), as the cartridge draws it. */
 enum {

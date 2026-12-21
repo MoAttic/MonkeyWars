@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "ui/steel_caps.h"
+#include "ui_test_pack.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -167,8 +168,8 @@ static void test_blank_cap_truncation(void) {
     int opaque = 0, ink = 0;
     for (int i = 0; i < w * h; ++i) {
         opaque += px[i * 4 + 3] == 255;
-        ink += px[i * 4] == steel_pack.ink[0] && px[i * 4 + 1] == steel_pack.ink[1] &&
-               px[i * 4 + 2] == steel_pack.ink[2];
+        ink += px[i * 4] == SteelPack_Current()->ink[0] && px[i * 4 + 1] == SteelPack_Current()->ink[1] &&
+               px[i * 4 + 2] == SteelPack_Current()->ink[2];
     }
     check(opaque > w * h / 2, "blank cap body is opaque steel");
     check(ink > 4, "blank cap letters are drawn in the ink tone");
@@ -305,6 +306,7 @@ static void test_inline_trail_gap(void) {
 }
 
 int main(void) {
+    ui_test_pack_load();
     test_every_keyboard_key();
     test_mouse();
     test_pad_families();

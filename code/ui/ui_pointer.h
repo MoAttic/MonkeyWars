@@ -55,11 +55,8 @@ void UI_MenuWidePakExtend(float extend);
 float UI_MenuWidePakExtendGet(void);
 /* The window, in pixels, that the Controller Pak page (a nine rect page) is drawn over, or false when the page on screen
  * is not one. On such a page the pointer view is the whole window, so a pointer maps to its window fraction and a widget's
- * bounds are placed by UI_LayoutPakPlace before the pointer is tested against them. */
+ * bounds are placed by the widget draw's page placement before the pointer is tested against them. */
 int UI_MenuPakWindowGet(float *width, float *height);
-/* A rect in the page's reference space (ref_w by ref_h) placed in window pixels by the nine rect page's map, the map the
- * draws take (ui_layout.h). Returns 0 when nothing of the rect is left or the window has no area. */
-int UI_LayoutPakPlace(float window_w, float window_h, float ref_w, float ref_h, float rect[4]);
 MenuPointer UI_PointerMap(enum PointerPage page, MenuPointer pointer, int width, int height);
 int UI_PointerInside(MenuPointer pointer);
 /* Cursor state machine. The cursor starts hidden. Motion shows it and arms clicks, and pad, dpad, hat or stick input

@@ -2,7 +2,7 @@
 /* Steel cap prompt icons: the button pack (code/assets/ui/buttons) behind one lookup.
  * Every bound input, keyboard key, mouse button and Xbox, PlayStation, Switch or classic pad input, maps to one named
  * icon of the pack. An input the pack lacks draws as a blank steel cap holding its code, cut to 5 characters.
- * Pure C: no SDL, no file reads. cmake/steel_caps.cmake turns the pack into steel_data.c. */
+ * Pure C: no SDL. steel_pack.h loads the pack through the VFS. */
 #ifndef STEEL_CAPS_H
 #define STEEL_CAPS_H
 
@@ -27,7 +27,7 @@ typedef struct {
     char code[STEEL_CODE_MAX + 1];
 } SteelCap;
 
-/* Pack data, written by cmake/steel_caps.cmake. */
+/* Pack data, loaded from images/ui/buttons by steel_pack.h. */
 typedef struct { const char *name; int x, y, w, h; } SteelIconRec;
 typedef struct { char ch; int x, w; } SteelGlyphRec;
 typedef struct {
@@ -48,7 +48,6 @@ typedef struct {
     int right_w;
     uint8_t ink[3], shade[3];
 } SteelPack;
-extern const SteelPack steel_pack;
 
 /* Lookups return 1 for a pack icon, 0 for a blank cap, -1 when nothing is bound. */
 int steel_cap_for_key(int scancode, SteelCap *out);

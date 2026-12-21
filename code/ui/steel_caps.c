@@ -1,5 +1,23 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "steel_caps.h"
+#include "steel_pack.h"
+#include <stdio.h>
+#include <stdlib.h>
+
+/**
+ * The pack in use.
+ * @behavior Returns the pack SteelPack_Load made current.
+ * @invariant A lookup before the pack is loaded is a stop that says so, never a blank cap.
+ */
+static const SteelPack *need_pack(void)
+{
+    const SteelPack *pack = SteelPack_Current();
+    if (!pack) {
+        fputs("steel caps: the button pack is not loaded\n", stderr);
+        abort();
+    }
+    return pack;
+}
 #include <ctype.h>
 #include <stdio.h>
 #include <string.h>
@@ -13,16 +31,16 @@ static void set_icon(SteelCap *c, const char *name) {
 }
 
 int steel_icon_exists(const char *name) {
-    for (int i = 0; i < steel_pack.icon_count; ++i)
-        if (!strcmp(steel_pack.icons[i].name, name))
+    for (int i = 0; i < need_pack()->icon_count; ++i)
+        if (!strcmp(need_pack()->icons[i].name, name))
             return 1;
     return 0;
 }
 
 static const SteelGlyphRec *glyph_of(char ch) {
-    for (int i = 0; i < steel_pack.glyph_count; ++i)
-        if (steel_pack.glyphs[i].ch == ch)
-            return &steel_pack.glyphs[i];
+    for (int i = 0; i < need_pack()->glyph_count; ++i)
+        if (need_pack()->glyphs[i].ch == ch)
+            return &need_pack()->glyphs[i];
     return NULL;
 }
 
@@ -234,9 +252,9 @@ int steel_cap_for_player(int present, InputFamily family, PromptGlyph glyph,
 
 /* ---- raster ---- */
 static const SteelIconRec *icon_rec(const char *name) {
-    for (int i = 0; i < steel_pack.icon_count; ++i)
-        if (!strcmp(steel_pack.icons[i].name, name))
-            return &steel_pack.icons[i];
+    for (int i = 0; i < need_pack()->icon_count; ++i)
+        if (!strcmp(need_pack()->icons[i].name, name))
+            return &need_pack()->icons[i];
     return NULL;
 }
 
@@ -267,7 +285,7 @@ int steel_cap_inline_trail_gap(const SteelCap *cap, int glyph_spacing) {
 
 /* Base resolution cap, 13 rows, clear where nothing is drawn. */
 static void render_base(const SteelCap *cap, uint8_t *px, int w) {
-    const SteelPack *p = &steel_pack;
+    const SteelPack *p = need_pack();
     const SteelIconRec *rec = cap->icon[0] ? icon_rec(cap->icon) : NULL;
     memset(px, 0, (size_t)w * STEEL_CAP_H * 4u);
     if (rec) {

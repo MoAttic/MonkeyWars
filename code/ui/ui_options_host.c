@@ -6,8 +6,6 @@
  * (mwui_transition.h), which the page's seam (page_fade_*) answers in the place of the game's fade widget. Included by
  * ui_options.c. */
 
-static size_t notice_skin(void *user, MwuiSkin skin, uint8_t *rgba, size_t capacity);
-extern s32 g_creditsTextDrawingEnabled; /* the game's text language, which keys the font cache the host text reads */
 static s32 page_accept(const OptPage *page, OptLive *live);
 static s32 page_back(const OptPage *page, OptLive *live);
 static void list_step(const OptPage *page, OptLive *live, int i, int delta);
@@ -240,12 +238,10 @@ static void host_scene_up(OptLive *live, int focus)
                                .theme = mwui_theme_shared(),
                                .design_w = DESIGN_MENU_W,
                                .design_h = DESIGN_MENU_H,
-                               .language = (int)g_creditsTextDrawingEnabled,
                                .focus_id = focus,
                                .animated = true,
                                .open_x = live->view.x,
                                .open_y = live->view.y,
-                               .skin_pixels = notice_skin,
                                .text = host_text,
                                .level = host_level,
                                .user = live};

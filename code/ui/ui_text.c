@@ -1,242 +1,106 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Host text for a declarative menu. See ui_text.h. */
+/**
+ * @file ui_text.c
+ * @brief Menu text drawn from a PNG font atlas through the renderer table.
+ */
 #include "ui_text.h"
-#include "renderer/r_console.h"
-#include "renderer/r_font.h"
-#include <math.h>
-#include <stdlib.h>
+
 #include <string.h>
 
-enum { GLYPH_FIRST = 0x21, GLYPH_LAST = 0x5f, GLYPH_COUNT = 128, STROKE_BLOCK = 4 };
-enum { STROKE_W = R_CONSOLE_STROKE_COLS * STROKE_BLOCK, STROKE_H = R_CONSOLE_STROKE_ROWS * STROKE_BLOCK };
+/**
+ * Computes the cell size from the atlas size.
+ * @param font the font
+ * @param atlas the atlas
+ * @return MOTECH_OK or a negative MoTechStatus
+ */
+int UI_FontInit(UI_Font *font, const MoTechImage *atlas)
+{
+    if (!font || !atlas || !atlas->rgba)
+        return MOTECH_ERR_INVALID;
+    if (atlas->width == 0 || atlas->height == 0 || atlas->width % UI_FONT_COLUMNS != 0 ||
+        atlas->height % UI_FONT_ROWS != 0)
+        return MOTECH_ERR_FORMAT;
+    font->atlas = atlas;
+    font->cell_w = atlas->width / UI_FONT_COLUMNS;
+    font->cell_h = atlas->height / UI_FONT_ROWS;
+    return MOTECH_OK;
+}
 
-struct UI_Text {
-    R_MaterialHandle glyph[GLYPH_COUNT];
-    bool built[GLYPH_COUNT];
-    uint64_t epoch;
-    bool have_epoch;
-    int language;
-};
-
-bool UI_TextLayout(size_t length, UI_TextBox box, int cell_w, int cell_h, int align,
-                                UI_TextRun *run) {
-    if (!run || length == 0 || cell_w <= 0 || cell_h <= 0 || !isfinite(box.x0) || !isfinite(box.y0) ||
-        !isfinite(box.x1) || !isfinite(box.y1) || !(box.x1 > box.x0) || !(box.y1 > box.y0))
-        return false;
+/**
+ * Lays a line of length characters out in a box: fills the left edge, the glyph size and the top the line is drawn
+ * with. A line wider than the box is squeezed across and keeps its height.
+ * @param font the font
+ * @param length the length
+ * @param box the box
+ * @param align the align
+ * @param left the left
+ * @param glyph_w the glyph w
+ * @param glyph_h the glyph h
+ * @param top the top
+ * @return MOTECH_OK or a negative MoTechStatus
+ */
+int UI_TextLayout(const UI_Font *font, size_t length, UI_TextBox box, UI_TextAlign align, float *left, float *glyph_w,
+                  float *glyph_h, float *top)
+{
+    if (!font || !font->cell_w || !font->cell_h || length == 0 || !left || !glyph_w || !glyph_h || !top)
+        return MOTECH_ERR_INVALID;
     const float box_w = box.x1 - box.x0, box_h = box.y1 - box.y0;
-    const float scale = box_h * UI_TEXT_CAPITAL / (float)cell_h;
-    float aspect = UI_TEXT_ASPECT;
-    float advance = (float)cell_w * scale * aspect * UI_TEXT_PITCH;
-    const float total = advance * (float)length;
-    if (total > box_w) {
-        const float shrink = box_w / total;
-        aspect *= shrink; /* squeezed across, the height stays */
-        advance *= shrink;
-    }
-    const float width = advance * (float)length;
-    run->scale = scale;
-    run->aspect = aspect;
-    run->advance = advance;
-    run->glyph_h = scale * (float)cell_h;
-    run->x0 = align == UI_TEXT_RIGHT ? box.x1 - width
-              : align == UI_TEXT_CENTRE ? box.x0 + (box_w - width) * 0.5f
-                                             : box.x0;
-    run->y0 = box.y0 + (box_h - run->glyph_h) * 0.5f;
-    return true;
+    if (!(box_w > 0.0f) || !(box_h > 0.0f))
+        return MOTECH_ERR_INVALID;
+    const float h = box_h * UI_TEXT_CAPITAL;
+    float w = h * (float)font->cell_w / (float)font->cell_h;
+    const float total = w * (float)length;
+    if (total > box_w)
+        w = box_w / (float)length;
+    const float used = w * (float)length;
+    *glyph_w = w;
+    *glyph_h = h;
+    *top = box.y0 + (box_h - h) * 0.5f;
+    *left = align == UI_TEXT_CENTRE ? box.x0 + (box_w - used) * 0.5f : align == UI_TEXT_RIGHT ? box.x1 - used : box.x0;
+    return MOTECH_OK;
 }
 
-/* A ROM glyph of the font cache under language: only the digits and capitals are read from it. */
-typedef struct {
-    int width, height;
-    const uint8_t *texels;
-} UiGlyph;
-
-static bool rom_code(unsigned code) {
-    return R_ConsoleGlyphFromRom(code);
-}
-
-static bool rom_glyph(int language, unsigned code, UiGlyph *out) {
-    R_FontGlyph raw;
-    if (!rom_code(code) || !R_FontLookup(language, code, &raw) || raw.width <= 0 || raw.height <= 0)
-        return false;
-    *out = (UiGlyph){raw.width, raw.height, raw.texels};
-    return true;
-}
-
-bool UI_TextCell(int language, int *cell_w, int *cell_h) {
-    int w = 0, h = 0;
-    for (unsigned code = GLYPH_FIRST; code <= GLYPH_LAST; ++code) {
-        UiGlyph glyph;
-        if (rom_glyph(language, code, &glyph)) {
-            if (glyph.width > w)
-                w = glyph.width;
-            if (glyph.height > h)
-                h = glyph.height;
-        }
-    }
-    if (w <= 0 || h <= 0)
-        return false;
-    if (cell_w)
-        *cell_w = w;
-    if (cell_h)
-        *cell_h = h;
-    return true;
-}
-
-UI_Text *UI_TextOpen(void) {
-    return calloc(1, sizeof(UI_Text));
-}
-
-void UI_TextClose(UI_Text *text) {
-    free(text);
-}
-
-static R_MaterialHandle material_of(uint32_t w, uint32_t h, const uint8_t *rgba) {
-    const R_TextureHandle tex = R_RegisterTexture(w, h, rgba);
-    if (tex == R_TEXTURE_NONE)
-        return R_MATERIAL_NONE;
-    R_MaterialDef def = R_MaterialDefault(tex);
-    def.state.depth_test = false;
-    def.state.depth_write = false;
-    def.state.blend_mode = R_BLEND_ALPHA;
-    def.state.sampler.wrap_u = R_WRAP_CLAMP;
-    def.state.sampler.wrap_v = R_WRAP_CLAMP;
-    def.state.sampler.filter = R_FILTER_LINEAR;
-    return R_RegisterMaterial(&def);
-}
-
-/* One ROM glyph as white texels whose alpha is its 4 bit intensity, two texels a byte, the high nibble first. */
-static bool build_rom(UI_Text *text, int language, unsigned code) {
-    UiGlyph glyph;
-    if (!rom_glyph(language, code, &glyph))
-        return false;
-    const size_t texels = (size_t)glyph.width * (size_t)glyph.height;
-    uint8_t *rgba = malloc(texels * 4u);
-    if (!rgba)
-        return false;
-    for (size_t i = 0; i < texels; ++i) {
-        const unsigned nibble = i & 1u ? (unsigned)glyph.texels[i >> 1u] & 15u : (unsigned)glyph.texels[i >> 1u] >> 4u;
-        memset(rgba + i * 4u, 255, 3);
-        rgba[i * 4u + 3u] = (uint8_t)(nibble * 17u);
-    }
-    text->glyph[code] = material_of((uint32_t)glyph.width, (uint32_t)glyph.height, rgba);
-    free(rgba);
-    return text->glyph[code] != R_MATERIAL_NONE;
-}
-
-/* A stroke glyph: each of the 5 by 7 dots a solid block of texels, so the filter leaves a clean edge. */
-static bool build_stroke(UI_Text *text, unsigned code) {
-    const uint8_t *rows = R_ConsoleStrokeRows(code);
-    if (!rows)
-        return false;
-    uint8_t rgba[STROKE_W * STROKE_H * 4];
-    memset(rgba, 255, sizeof rgba);
-    for (int y = 0; y < STROKE_H; ++y)
-        for (int x = 0; x < STROKE_W; ++x) {
-            const int dot = (int)(((unsigned)rows[y / STROKE_BLOCK] >> (unsigned)(R_CONSOLE_STROKE_COLS - 1 - x / STROKE_BLOCK)) & 1u);
-            rgba[((size_t)y * STROKE_W + (size_t)x) * 4u + 3u] = dot ? 255 : 0;
-        }
-    text->glyph[code] = material_of(STROKE_W, STROKE_H, rgba);
-    return text->glyph[code] != R_MATERIAL_NONE;
-}
-
-bool UI_TextEmit(UI_Text *text, const char *line, UI_TextBox box, int align, const float color[4],
-                              int language, float target_w, float target_h, UI_Sink sink, void *user,
-                              int *missing) {
-    if (missing)
-        *missing = 0;
-    if (!text || !line || !color || !sink || !(target_w > 0.0f) || !(target_h > 0.0f))
-        return false;
-    const uint64_t epoch = R_RegistryEpoch();
-    if (!text->have_epoch || text->epoch != epoch || text->language != language) {
-        text->have_epoch = true;
-        text->epoch = epoch;
-        text->language = language;
-        memset(text->built, 0, sizeof text->built);
-    }
+/**
+ * Emits one draw_quad per character through the renderer table, tinted by the color.
+ * @param font the font
+ * @param renderer the renderer
+ * @param line the line
+ * @param box the box
+ * @param align the align
+ * @param color the color
+ * @return MOTECH_OK or a negative MoTechStatus
+ */
+int UI_TextEmit(const UI_Font *font, const MoTechRendererApi *renderer, const char *line, UI_TextBox box,
+                UI_TextAlign align, MoTechColor color)
+{
+    if (!font || !renderer || !renderer->draw_quad || !line)
+        return MOTECH_ERR_INVALID;
     const size_t length = strlen(line);
-    int cell_w, cell_h;
-    UI_TextRun run;
-    if (length == 0 || !UI_TextCell(language, &cell_w, &cell_h))
-        return true; /* nothing to say, or the font cache is still cold and the text follows */
-    if (!UI_TextLayout(length, box, cell_w, cell_h, align, &run))
-        return true;
-    /* A letter is as wide as its own glyph is at the capital height, so a narrow letter takes less room than a wide one
-     * and no glyph is stretched to a common cell. The line is squeezed across when it is wider than its box. */
-    float *advance = malloc(length * 2u * sizeof *advance);
-    R_Quad *quads = malloc(length * sizeof *quads);
-    if (!advance || !quads) {
-        free(advance);
-        free(quads);
-        return false;
+    if (length == 0)
+        return MOTECH_OK;
+    for (size_t i = 0; i < length; i++) {
+        const unsigned char c = (unsigned char)line[i];
+        if (c < UI_FONT_FIRST || c >= UI_FONT_FIRST + UI_FONT_COLUMNS * UI_FONT_ROWS)
+            return MOTECH_ERR_FORMAT;
     }
-    float *left = advance + length;
-    const float gap = run.glyph_h * UI_TEXT_GAP;
-    float total = 0.0f;
-    for (size_t i = 0; i < length; ++i) {
-        unsigned char c = (unsigned char)line[i];
-        UiGlyph glyph;
-        if (c >= 'a' && c <= 'z')
-            c = (unsigned char)(c - 'a' + 'A');
-        if (rom_glyph(language, c, &glyph))
-            advance[i] = (float)glyph.width / (float)glyph.height * run.glyph_h * UI_TEXT_ASPECT;
-        else if (!rom_code(c) && R_ConsoleStrokeRows(c))
-            advance[i] = run.glyph_h * (float)STROKE_W / (float)STROKE_H;
-        else
-            advance[i] = run.glyph_h * UI_TEXT_SPACE;
-        total += advance[i] + (i + 1 < length ? gap : 0.0f);
+    float left, gw, gh, top;
+    const int laid = UI_TextLayout(font, length, box, align, &left, &gw, &gh, &top);
+    if (laid != MOTECH_OK)
+        return laid;
+    for (size_t i = 0; i < length; i++) {
+        const unsigned index = (unsigned char)line[i] - UI_FONT_FIRST;
+        if (line[i] == ' ')
+            continue;
+        const MoTechQuad quad = {
+            .dst = {left + gw * (float)i, top, gw, gh},
+            .src = {(float)((index % UI_FONT_COLUMNS) * font->cell_w), (float)((index / UI_FONT_COLUMNS) * font->cell_h),
+                    (float)font->cell_w, (float)font->cell_h},
+            .image = font->atlas,
+            .color = color,
+        };
+        const int drawn = renderer->draw_quad(renderer->self, &quad);
+        if (drawn != MOTECH_OK)
+            return drawn;
     }
-    const float box_w = box.x1 - box.x0;
-    const float squeeze = total > box_w ? box_w / total : 1.0f;
-    float x = align == UI_TEXT_RIGHT    ? box.x1 - total * squeeze
-              : align == UI_TEXT_CENTRE ? box.x0 + (box_w - total * squeeze) * 0.5f
-                                               : box.x0;
-    for (size_t i = 0; i < length; ++i) {
-        left[i] = x;
-        x += (advance[i] + gap) * squeeze;
-    }
-    bool ok = true;
-    for (unsigned code = GLYPH_FIRST; code <= GLYPH_LAST && ok; ++code) {
-        const bool rom = rom_code(code);
-        size_t count = 0;
-        for (size_t i = 0; i < length; ++i) {
-            unsigned char c = (unsigned char)line[i];
-            if (c >= 'a' && c <= 'z')
-                c = (unsigned char)(c - 'a' + 'A');
-            if (c != code)
-                continue;
-            if (!text->built[code])
-                text->built[code] = rom ? build_rom(text, language, code) : build_stroke(text, code);
-            if (!text->built[code]) {
-                if (missing)
-                    ++*missing;
-                continue;
-            }
-            float src_w = (float)STROKE_W, src_h = (float)STROKE_H;
-            if (rom) {
-                UiGlyph glyph;
-                if (!rom_glyph(language, code, &glyph))
-                    continue;
-                src_w = (float)glyph.width;
-                src_h = (float)glyph.height;
-            }
-            R_Quad *q = &quads[count++];
-            memset(q, 0, sizeof *q);
-            q->x = left[i];
-            q->y = run.y0;
-            q->width = advance[i] * squeeze;
-            q->height = run.glyph_h;
-            q->src_width = src_w;
-            q->src_height = src_h;
-            memcpy(q->color, color, sizeof q->color);
-        }
-        if (count) {
-            R_Draw *draw = R_DrawFromQuads(quads, count, text->glyph[code], target_w, target_h, NULL);
-            if (draw)
-                ok = sink(user, draw); /* a draw the renderer refuses is left out, not the line */
-        }
-    }
-    free(advance);
-    free(quads);
-    return ok;
+    return MOTECH_OK;
 }

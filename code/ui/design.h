@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The cartridge's own design numbers, named once. A menu page the cartridge lays out is 284 by 222 surface pixels, its
  * picture is 4:3 and its row ratio is read over 1080 screen rows. These are the guest's art, never a window shape: the
- * live window comes from the Container layout (container.h), and no other file writes these literals. */
+ * live window comes from motech_ui_layout_compute, and no other file writes these literals. */
 #ifndef DESIGN_H
 #define DESIGN_H
 

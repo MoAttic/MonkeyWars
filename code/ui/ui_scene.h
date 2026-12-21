@@ -2,106 +2,158 @@
 #ifndef UI_SCENE_H
 #define UI_SCENE_H
 
-#include "ui_text.h"
-#include "ui/mwui_input.h"
+#include <stdbool.h>
 
-#ifdef __cplusplus
-extern "C" {
-#endif
+#include "motech/render.h"
+#include "mwui_input.h"
+#include "ui_assets.h"
 
-/* The one declarative menu the game mod has up. The mod sets a scene and clears it. Every frame the present asks the engine
- * to emit it: the engine centres the tree in the target at the one scale that fits the design size, solves it, and hands
- * the renderer the skins and then the text. The engine names no screen: the tree, the theme, the skin pixels and the
- * words are the mod's. Any thread may set and clear. */
+/**
+ * @module The one declarative menu the game has up.
+ *
+ * A screen is a constant MwuiNode tree. The game sets a scene and clears it. Every frame the present asks UI_SceneEmit to
+ * draw it: the scene is centred in the target at the one scale that fits the design size, solved, and drawn through
+ * draw_quad and draw_9slice of the renderer table. Skins and the font come from UI_Assets, loaded from images/ui through
+ * the VFS. Any thread may set and clear.
+ */
 
-typedef struct {
-    const MwuiNode *root;      /* the tree, in storage that lasts until the scene is cleared */
+/**
+ * The scene.
+ * @behavior Names the tree, the theme, the surface the theme is laid for and the words and levels of the rows.
+ * @invariant The tree and the theme outlive the scene. design_w and design_h are above zero.
+ */
+typedef struct UI_Scene {
+    const MwuiNode *root;
     const MwuiTheme *theme;
-    float design_w, design_h;  /* the surface the theme's numbers are laid for, such as 320 by 240 */
-    int language;              /* the font cache language the text is read under */
-    int focus_id;              /* the focused button, 0 for none */
-    /* An animated scene is drawn at open_x and open_y of its measured size, centred (the mod's lifecycle,
-     * mwui_transition.h, steps them with UI_SceneSetOpen). Its words show once it stands at full size. A
-     * scene that is not animated is simply there at full size. */
+    float design_w, design_h;
+    int focus_id;
     bool animated;
     float open_x, open_y;
-    /* What the scene lays behind its tree, edge to edge of the target and never pillarboxed: nothing, the 4 texel pitch
-     * scanlines alone, or the loadout bay (the shared dark steel Bayer backdrop, the scanlines and the inset frame). */
     int backdrop;
-    /* Fills rgba with the skin's texels at the theme's size and returns the byte count, 0 for a skin it has none of. */
-    size_t (*skin_pixels)(void *user, MwuiSkin skin, uint8_t *rgba, size_t capacity);
-    /* The words of a text key, or NULL when there are none. */
+    /* The words of a text key, or nullptr when there are none. */
     const char *(*text)(void *user, const char *key);
-    /* The level of a slider row, 0 to 1, or NULL for a scene with no slider. */
+    /* The level of a slider row, 0 to 1, or nullptr for a scene with no slider. */
     float (*level)(void *user, int id);
     void *user;
 } UI_Scene;
 
+/** What a scene lays behind its tree, edge to edge of the target. */
 enum { UI_BACKDROP_NONE = 0, UI_BACKDROP_SCANLINES, UI_BACKDROP_LOADOUT };
 
-/* Most boxes of one scene. */
-enum { NATIVE_UI_SCENE_MAX_BOXES = 64 };
+/** Most boxes of one scene. */
+constexpr int UI_SCENE_MAX_BOXES = 64;
 
-/* Sets the scene, replacing any. False for a scene with no tree, theme, skin source or words, or a design size of zero. */
+/**
+ * Sets the scene.
+ * @behavior Replaces any scene and starts the focus at focus_id.
+ * @invariant False for a scene with no tree, theme or words, or a design size of zero.
+ */
 bool UI_SceneSet(const UI_Scene *scene);
+
+/**
+ * Takes the scene down.
+ * @behavior Forgets the scene and the focus.
+ * @invariant Safe when no scene is up.
+ */
 void UI_SceneClear(void);
 
-/* Applies one menu input (a direction, accept, back or the pointer at (x, y) in target pixels) to the scene now up and
- * answers the action in *out. The engine keeps the focus: it starts at the scene's focus_id, or at the first focusable
- * box when that is 0, and it is what the next frame draws as focused. The tree is solved for the target of the last
- * frame emitted, or the scene's design size before one. False when no scene is up or its tree does not solve. */
+/**
+ * Applies one menu input to the scene now up.
+ * @behavior Moves the focus or answers the action in *out. (x, y) is the pointer in target pixels.
+ * @invariant False when no scene is up or its tree does not solve.
+ */
 bool UI_SceneInput(MwuiInput input, float x, float y, MwuiAction *out);
 
-/* The same, with the pointer as fractions of the window (0 to 1 from its top left), for a caller that does not know the
- * target's size in pixels. The scene takes the input at its full size even while it opens. */
+/**
+ * The same input with the pointer as fractions of the window.
+ * @behavior Scales the fractions by the target of the last emit.
+ * @invariant The scene takes the input at its full size even while it opens.
+ */
 bool UI_SceneInputAt(MwuiInput input, float window_x, float window_y, MwuiAction *out);
 
-/* The game draws the menu whoosh (the 13 frame sweep of image 103) in its own list, which the scene is drawn after: while
- * the sweep is on screen the scene draws nothing, so the sweep covers the old page and lifts off the new one. A note holds
- * the scene back for NATIVE_UI_WHOOSH_HOLD_MS, a little over two game ticks, so each draw of the sweep renews it. */
-enum { NATIVE_UI_WHOOSH_HOLD_MS = 80 };
+/** How long a whoosh note holds the scene back, in milliseconds. */
+constexpr int UI_SCENE_WHOOSH_HOLD_MS = 80;
+
+/**
+ * Notes that the menu whoosh sweep is on screen.
+ * @behavior The scene draws nothing for UI_SCENE_WHOOSH_HOLD_MS after a note.
+ * @invariant Each draw of the sweep renews the note.
+ */
 void UI_SceneWhooshNote(void);
+
+/**
+ * Ends the whoosh hold.
+ * @behavior The scene draws again at once.
+ * @invariant Safe when no note is held.
+ */
 void UI_SceneWhooshClear(void);
 
-/* The id of the focusable row under a point given as window fractions, 0 for none. Nothing changes: it only looks. */
+/**
+ * The focusable row under a point.
+ * @behavior Returns the id of the row under a point given as window fractions, 0 for none. Changes nothing.
+ * @invariant Reads the target of the last emit.
+ */
 int UI_SceneHitAt(float window_x, float window_y);
 
-/* Where the track of slider row id lies across the window, as fractions of its width (x0 left, x1 right), for a pointer to
- * turn into a level. False when no scene is up or it has no such slider. */
+/**
+ * Where the track of a slider lies.
+ * @behavior Writes the left and right edge of the track of slider row id as fractions of the window width.
+ * @invariant False when no scene is up or it has no such slider.
+ */
 bool UI_SceneTrack(int id, float *x0, float *x1);
 
-/* The id of the focused button or slider of the scene now up, 0 for none. */
+/**
+ * The focused row.
+ * @behavior Returns the id of the focused button or slider, 0 for none.
+ * @invariant Reads the engine's own focus.
+ */
 int UI_SceneFocus(void);
 
-/* Sets the open fractions of the animated scene now up. Nothing when no scene is up or it is not animated. */
+/**
+ * Sets the open fractions of an animated scene.
+ * @behavior Stores the width and height fractions the next emit draws at.
+ * @invariant Nothing happens when no scene is up or it is not animated.
+ */
 void UI_SceneSetOpen(float open_x, float open_y);
+
+/**
+ * Tests for a scene.
+ * @behavior Returns true while a scene is up.
+ * @invariant Changes nothing.
+ */
 bool UI_SceneActive(void);
 
-typedef struct UI_SceneDraw UI_SceneDraw;
-UI_SceneDraw *UI_SceneOpen(void);
-void UI_SceneClose(UI_SceneDraw *draw);
+/**
+ * Draws the scene.
+ * @behavior Emits the backdrop, the skins, the slider bars and the words of the scene through the renderer table, inside
+ *           a begin_frame and end_frame the caller owns.
+ * @invariant Returns MOTECH_OK for no scene or a held whoosh. A missing skin, word or glyph is the error of the call,
+ *            nothing is substituted.
+ */
+int UI_SceneEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, float target_w, float target_h);
 
-/* Hands the sink the draws of the scene for a target (it takes ownership of each, true when it did). Nothing while no
- * scene is set. *skipped, when not NULL, counts the skins and words the scene named and the engine could not draw. False
- * for a missing argument, a tree too big or a sink that refused a draw. */
-bool UI_SceneEmit(UI_SceneDraw *draw, float target_w, float target_h, UI_Sink sink, void *user,
-                               int *skipped);
-
-/* The layers a game screen wears from the mod's menu theme without a tree of its own: the shared dark steel Bayer backdrop
- * under the screen's art (UI_LAYER_UNDER), then over the art the full bleed scanlines, the 14 texel inset frame and a
- * sidebar bevel over a rect in target pixels (UI_LAYER_OVER). backdrop is a UI_BACKDROP_ value: scanlines alone
- * for Character Select, the loadout bay for Trial Catalog and Pause Bay Options. */
+/** Which layer of a game screen to draw. */
 enum { UI_LAYER_UNDER = 0, UI_LAYER_OVER };
-typedef struct {
+
+/**
+ * The layers a game screen wears without a tree of its own.
+ * @behavior Names the backdrop, the part (under or over the screen's art), the sidebar rectangle in target pixels and the
+ *           design height the skin texels are scaled against.
+ * @invariant design_h is above zero. An empty sidebar rectangle draws no sidebar.
+ */
+typedef struct UI_Layers {
     int backdrop;
     int part;
-    float sidebar[4]; /* x0, y0, x1, y1 in target pixels, an empty rect for none */
+    float sidebar[4];
+    float design_h;
 } UI_Layers;
-bool UI_LayersEmit(UI_SceneDraw *draw, const UI_Layers *layers, float target_w, float target_h,
-                           UI_Sink sink, void *user, int *skipped);
 
-#ifdef __cplusplus
-}
-#endif
+/**
+ * Draws the layers.
+ * @behavior Emits the backdrop under, or the scanlines, inset frame and sidebar over, a game screen.
+ * @invariant Same error rule as UI_SceneEmit.
+ */
+int UI_LayersEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, const UI_Layers *layers, float target_w,
+                  float target_h);
 
 #endif

@@ -21,8 +21,30 @@
 #include "MATH/SMOS_INVOKEWIDGETCALLBACK.H"
 #include "FRONTEND/NODE_GETIMAGETEXTURE.H"
 #include "ui/hud.h"
-#include "ui/textmeasure.h"
+/* Inclusive pixel box of a text area: first and second are the first and last column, third and fourth the rows. */
+typedef struct {
+    int first, second, third, fourth;
+} PixelBox;
+typedef enum { ALIGN_LEFT = 0, ALIGN_CENTER = 1, MWUI_ALIGN_RIGHT = 2 } MwuiAlign;
+
+/* The x of the first glyph of a run of the given width in the area. Centering rounds once to the nearest pixel. */
+static inline int text_left(const PixelBox *area, int width, MwuiAlign align) {
+    const int room = (area->second - area->first + 1) - width;
+    switch (align) {
+    case ALIGN_CENTER: return area->first + (room >= 0 ? (room + 1) / 2 : -((-room) / 2));
+    case MWUI_ALIGN_RIGHT: return area->first + room;
+    default: return area->first;
+    }
+}
+
+/* Rounds a menu text coordinate to the nearest whole menu pixel. */
+static inline int text_snap_pixel(float value) {
+    const float shifted = value + 0.5f;
+    const int truncated = (int)shifted;
+    return shifted < (float)truncated ? truncated - 1 : truncated;
+}
 #include "ui/ui_pointer.h"
+#include "motech/ui.h"
 #include "COMMON/DISPLAY.H"
 extern void * g_displayListCursor;
 extern int UI_MenuPauseRoot(void);
@@ -350,9 +372,6 @@ static s32 pakSlideBeginDraw(MwuiPakPart part, f32 x0, f32 x1, struct CacheResou
 }
 
 #include <string.h>
-extern int UI_BindCapGet(const void *widget, SteelCap *cap);
-extern int UI_BindFocusGet(const void *widget, int *extend);
-extern int UI_BindBracketAlpha(double seconds);
 extern void *ESmem_AllocateFrameHeapHigh(s32 size);
 extern s32 Frontend_GetImagePixelType(u8 *);
 extern s32 Frontend_HasImageFormatMaskComponent(u8 *);
@@ -609,46 +628,6 @@ static void Widget_DrawPromptCap(f32 x, f32 y, f32 w, f32 h, s32 glyph, u8 alpha
     SteelCap cap;
     input_menu_prompt_cap(glyph, &cap, NULL);
     Widget_DrawSteelCap(x, y, w, h, &cap, alpha, owner);
-}
-
-/* The Player Stats cursor around the focused Game Bindings cell: four gold corner brackets one menu pixel thick, with
- * arms a quarter of the cell's height plus two (the cursor's 6 by 5 arms around its 23 by 20 box), one pixel outside
- * the cell and extend past its right edge (the cell's [X]), pulsing as that cursor does. The cell's own words or steel
- * cap follow. */
-enum { BIND_BRACKET_GOLD = 0xFFA800 };
-static void Widget_DrawBindFocusBrackets(const struct CacheResourceBlockView *area, const sm_dldc *args, f32 extend,
-                                         const void *owner) {
-    const f32 sx = args->XScale > 0.0f ? args->XScale : 1.0f, sy = args->YScale > 0.0f ? args->YScale : 1.0f;
-    const f32 left = (f32)area->first - sx, top = (f32)area->third - sy;
-    const f32 width = (f32)(area->second - area->first + 1) + 2.0f * sx + (extend > 0.0f ? extend : 0.0f);
-    const f32 height = (f32)(area->fourth - area->third + 1) + 2.0f * sy;
-    f32 armW = (height / sy * 0.25f + 2.0f) * sx, armH = (height / sy * 0.25f + 2.0f) * sy;
-    const s32 pulse = UI_BindBracketAlpha(Frontend_GetTimeSeconds());
-    const u32 alpha = (u32)(pulse * (s32)args->alpha / 255);
-    const s32 color = (s32)(((u32)alpha << 24) | BIND_BRACKET_GOLD);
-    const void *firstCommand;
-    s32 corner;
-
-    if (alpha == 0 || width <= 2.0f * sx || height <= 2.0f * sy) return;
-    if (armW > width * 0.5f) armW = width * 0.5f;
-    if (armH > height * 0.5f) armH = height * 0.5f;
-    if (g_widgetTextBatchMode != 0x53533 || g_frontendRenderStateInitialized == 0) {
-        g_widgetTextBatchMode = 0x53533;
-        Combine_ConfigurePrimitiveRenderFlags(0x53533);
-        g_frontendRenderStateInitialized = 1;
-    }
-    Combine_BindImageTexture(0);
-    firstCommand = ((const void *)(g_displayListCursor));
-    for (corner = 0; corner < 4; corner++) {
-        const f32 x = (corner & 1) ? left + width - armW : left;
-        const f32 y = (corner & 2) ? top + height - sy : top;
-        const f32 stemX = (corner & 1) ? left + width - sx : left;
-        const f32 stemY = (corner & 2) ? top + height - armH : top;
-        Rect_DrawGradientRectangle(x, y, 0, armW, sy, color, color, color, color);
-        Rect_DrawGradientRectangle(stemX, stemY, 0, sx, armH, color, color, color, color);
-    }
-    R_MarkMenuItem(firstCommand, ((const void *)(g_displayListCursor)), drawingSelection ? 0 : owner, 1,
-                       pakPartOfWidget(owner));
 }
 
 /* Writes the prompt line `text` into `line` with its button word [word_from, word_to) replaced by the language's word
@@ -1050,12 +1029,6 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
         args.XScale *= WIDGET_SLIDER_TEXT_SCALE;
         args.YScale *= WIDGET_SLIDER_TEXT_SCALE;
     }
-    /* The focused Game Bindings cell wears the Player Stats brackets, outside any clip of its own. */
-    {
-        int extend = 0;
-        if (UI_BindFocusGet(widget, &extend))
-            Widget_DrawBindFocusBrackets(&area, &args, (f32)extend * args.XScale, widget);
-    }
     if (widget->flags & 0x200) {
         ENG_GetClipBounds(&saved.first, &saved.third, &saved.second, &saved.fourth);
         clip = saved;
@@ -1063,25 +1036,6 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
         if (!Node_ClampRectToClip(&clip, &box)) return;
         clipped = 1;
         ENG_SetClipBounds(clip.first, clip.third, clip.second, clip.fourth);
-    }
-    /* A Game Bindings cell with a steel cap draws the cap in place of its words. */
-    {
-        SteelCap bound;
-        if (UI_BindCapGet(widget, &bound)) {
-            const f32 cellW = (f32)(area.second - area.first + 1), cellH = (f32)(area.fourth - area.third + 1);
-            int capW, capH;
-            f32 drawW, drawH;
-            f32 capX = (f32)area.first;
-            steel_cap_size(&bound, &capW, &capH);
-            drawW = (f32)capW * args.XScale;
-            drawH = (f32)capH * args.YScale;
-            if ((widget->align & 3) == 1) capX += (cellW - drawW) * 0.5f;
-            else if ((widget->align & 3) == 2) capX += cellW - drawW;
-            Widget_DrawSteelCap(capX, (f32)area.third + (cellH - drawH) * 0.5f, drawW, drawH, &bound,
-                                (u8)args.alpha, widget);
-            if (clipped) ENG_SetClipBounds(saved.first, saved.third, saved.second, saved.fourth);
-            return;
-        }
     }
     length = XPlus_StringLength(text);
     /* The port marks the text where it comes from (prompt_marks.h), by the widget's string id. A connector is a
@@ -1449,6 +1403,24 @@ static inline void drawWidgetGroup(DraftWidget *widget, sm_dldc args) {
 extern s32 Menu_PointerDrawPoint(float *x, float *y);
 extern void Menu_PointerDrawHit(Element *element, float across, float left, float width);
 
+/* Where a rect of the page's reference space lands in a window: the page is fitted at one uniform scale and centered
+ * (motech_ui_layout_compute and motech_ui_anchor_rect), so the click lands on what is drawn. Returns 0 when nothing of the
+ * rect is left or the window has no area. */
+static int pointer_page_place(float win_w, float win_h, float ref_w, float ref_h, float rect[4]) {
+    if (!(win_w > 0.0f) || !(win_h > 0.0f) || !(ref_w > 0.0f) || !(ref_h > 0.0f) || !(rect[2] > rect[0]) ||
+        !(rect[3] > rect[1]))
+        return 0;
+    MoTechUiLayout layout;
+    motech_ui_layout_compute(&layout, win_w, win_h, 0.0f, 0.0f);
+    const float scale = win_w / ref_w < win_h / ref_h ? win_w / ref_w : win_h / ref_h;
+    const MoTechRect page = motech_ui_anchor_rect(&layout, MOTECH_ANCHOR_CENTER, ref_w * scale, ref_h * scale, 0.0f, 0.0f);
+    rect[0] = page.x + rect[0] * scale;
+    rect[1] = page.y + rect[1] * scale;
+    rect[2] = page.x + rect[2] * scale;
+    rect[3] = page.y + rect[3] * scale;
+    return 1;
+}
+
 static void pointer_draw_widget(DraftWidget *widget, sm_dldc args)
 {
     float x, y, across;
@@ -1467,7 +1439,7 @@ static void pointer_draw_widget(DraftWidget *widget, sm_dldc args)
     if (surfW > 0 && surfH > 0 && UI_MenuPakWindowGet(&winW, &winH)) {
         /* The nine rect page: the widget sits where the page's map drew it, so the click lands on what is on the screen. */
         float placed[4] = {bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height};
-        if (!UI_LayoutPakPlace(winW, winH, (float)surfW, (float)surfH, placed)) return;
+        if (!pointer_page_place(winW, winH, (float)surfW, (float)surfH, placed)) return;
         const float toX = (float)surfW / winW, toY = (float)surfH / winH;
         bounds = (MenuRect){placed[0] * toX, placed[1] * toY, (placed[2] - placed[0]) * toX,
                                 (placed[3] - placed[1]) * toY};

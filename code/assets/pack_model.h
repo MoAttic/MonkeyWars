@@ -15,8 +15,36 @@
 extern "C" {
 #endif
 
+/** Texture wrap of a material axis, from the glTF sampler. */
+enum {
+    PACK_WRAP_REPEAT = 0,
+    PACK_WRAP_CLAMP = 1,
+    PACK_WRAP_MIRROR = 2
+};
+
+/** Texture filter of a material, from the glTF sampler magnification filter. */
+enum {
+    PACK_FILTER_NEAREST = 0,
+    PACK_FILTER_LINEAR = 1
+};
+
+/** Alpha mode of a material, from the glTF alphaMode. */
+enum {
+    PACK_ALPHA_OPAQUE = 0,
+    PACK_ALPHA_MASK = 1,
+    PACK_ALPHA_BLEND = 2
+};
+
+/** Face culling of a material, from the glTF doubleSided flag. */
+enum {
+    PACK_CULL_BACK = 0,
+    PACK_CULL_NONE = 1
+};
+
 /**
  * Material description parsed from a pack GLB model.
+ * image_path is the pack path of the base color image (the image URI), empty for an untextured material.
+ * blend_mode is the importer's own blend selector from the material extras, 0 when the extras name none.
  */
 typedef struct R_MaterialDef {
     char image_path[128];
@@ -72,9 +100,21 @@ typedef struct Pack_Model {
  * @param vfs Mounted MoTech virtual file system.
  * @param id Numeric model identifier.
  * @param out Destination Pack_Model populated on success.
- * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND, or MOTECH_ERR_INVALID.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a missing file (reported on stderr), MOTECH_ERR_INVALID for a bad
+ * argument, MOTECH_ERR_FORMAT for a file that is no valid GLB model, or MOTECH_ERR_NOMEM. The model is empty on failure.
  */
 int Pack_ModelLoad(MoTechVfs *vfs, uint32_t id, Pack_Model *out);
+
+/**
+ * Loads one GLB model from any pack path, the reader that Pack_ModelLoad and Pack_LevelOpen share.
+ * Bones come from skins[0] (the inverse bind matrices), a part names its bone in the primitive extras, and the
+ * animation cues are the events array of the root extras.
+ * @param vfs Mounted MoTech virtual file system.
+ * @param path Pack-relative path of a .glb file.
+ * @param out Destination Pack_Model populated on success.
+ * @return The statuses of Pack_ModelLoad.
+ */
+int Pack_ModelLoadPath(MoTechVfs *vfs, const char *path, Pack_Model *out);
 
 /**
  * Releases all heap arrays owned by a Pack_Model and zeros the struct.

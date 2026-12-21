@@ -1,0 +1,144 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @file pack_level.c
+ * @brief Opens one imported level: levels/NNNN/level.json names the sections, level.glb holds the world geometry and
+ *        each section is levels/NNNN/<section>.bin. Every file is read through the VFS, so a mod file overrides the
+ *        base file of the same path. A file that level.json names and the pack lacks fails the open.
+ */
+#include "assets/pack_level.h"
+
+#include <inttypes.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "qcommon/com_json.h"
+
+/** The most bytes of one level.json the reader takes in. */
+enum { LEVEL_JSON_LIMIT = COM_JSON_MAX_DOCUMENT_BYTES, LEVEL_PATH_BYTES = 128 };
+
+/**
+ * Reads one named section file into the level.
+ * @param vfs The mounted VFS.
+ * @param directory The level directory such as levels/0003.
+ * @param name The section name, already checked as a pack name.
+ * @param section Receives the name and the heap bytes.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND, MOTECH_ERR_INVALID or MOTECH_ERR_NOMEM.
+ */
+static int read_section(MoTechVfs *vfs, const char *directory, const char *name, Pack_LevelSectionData *section)
+{
+    char path[LEVEL_PATH_BYTES];
+    if (snprintf(path, sizeof path, "%s/%s.bin", directory, name) >= (int)sizeof path ||
+        strlen(name) >= sizeof section->name)
+        return MOTECH_ERR_INVALID;
+    void *bytes = nullptr;
+    size_t size = 0;
+    const int status = motech_vfs_read(vfs, path, &bytes, &size);
+    if (status == MOTECH_ERR_NOT_FOUND) fprintf(stderr, "pack: %s is not in the pack\n", path);
+    if (status != MOTECH_OK) return status;
+    section->bytes = malloc(size ? size : 1);
+    if (!section->bytes) {
+        motech_vfs_free(bytes);
+        return MOTECH_ERR_NOMEM;
+    }
+    memcpy(section->bytes, bytes, size);
+    motech_vfs_free(bytes);
+    section->size = size;
+    memcpy(section->name, name, strlen(name) + 1);
+    return MOTECH_OK;
+}
+
+/**
+ * Reads and checks level.json, then every section it names.
+ * @param vfs The mounted VFS.
+ * @param directory The level directory such as levels/0003.
+ * @param id The level identifier the json must carry.
+ * @param level Receives the sections.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND, MOTECH_ERR_FORMAT or MOTECH_ERR_NOMEM.
+ */
+static int read_sections(MoTechVfs *vfs, const char *directory, uint32_t id, Pack_Level *level)
+{
+    char path[LEVEL_PATH_BYTES];
+    if (snprintf(path, sizeof path, "%s/level.json", directory) >= (int)sizeof path) return MOTECH_ERR_INVALID;
+    void *bytes = nullptr;
+    size_t size = 0;
+    int status = motech_vfs_read(vfs, path, &bytes, &size);
+    if (status == MOTECH_ERR_NOT_FOUND) fprintf(stderr, "pack: %s is not in the pack\n", path);
+    if (status != MOTECH_OK) return status;
+    Com_Json *doc = size <= LEVEL_JSON_LIMIT ? Com_JsonParse(bytes, size) : nullptr;
+    motech_vfs_free(bytes);
+    const Com_Json *named = Com_JsonMember(doc, "sections");
+    const Com_Json *number = Com_JsonMember(doc, "id");
+    char geometry[LEVEL_PATH_BYTES];
+    snprintf(geometry, sizeof geometry, "%s/level.glb", directory);
+    const char *named_geometry = Com_JsonGetString(Com_JsonMember(doc, "geometry"), nullptr);
+    if (!Com_JsonIsObject(doc) || !Com_JsonIsInteger(number) || Com_JsonGetInteger(number) != (long long)id ||
+        !Com_JsonIsArray(named) || !named_geometry || strcmp(named_geometry, geometry) != 0) {
+        Com_JsonFree(doc);
+        return MOTECH_ERR_FORMAT;
+    }
+    const size_t count = Com_JsonSize(named);
+    if (count) {
+        level->sections = calloc(count, sizeof *level->sections);
+        if (!level->sections) status = MOTECH_ERR_NOMEM;
+    }
+    for (size_t i = 0; status == MOTECH_OK && i < count; ++i) {
+        const char *name = Com_JsonGetString(Com_JsonAt(named, i), nullptr);
+        if (!name || !motech_pack_name_valid(name)) {
+            status = MOTECH_ERR_FORMAT;
+            break;
+        }
+        for (size_t j = 0; j < i; ++j)
+            if (strcmp(level->sections[j].name, name) == 0) status = MOTECH_ERR_FORMAT;
+        if (status == MOTECH_OK) status = read_section(vfs, directory, name, &level->sections[i]);
+        if (status == MOTECH_OK) level->section_count = i + 1;
+    }
+    Com_JsonFree(doc);
+    return status;
+}
+
+int Pack_LevelOpen(MoTechVfs *vfs, uint32_t id, Pack_Level *out)
+{
+    if (!out) return MOTECH_ERR_INVALID;
+    *out = (Pack_Level){0};
+    if (!vfs) return MOTECH_ERR_INVALID;
+    char directory[LEVEL_PATH_BYTES], path[LEVEL_PATH_BYTES];
+    if (snprintf(directory, sizeof directory, "levels/%04" PRIu32, id) >= (int)sizeof directory ||
+        snprintf(path, sizeof path, "%s/level.glb", directory) >= (int)sizeof path)
+        return MOTECH_ERR_INVALID;
+    Pack_Level level = {.id = id};
+    int status = Pack_ModelLoadPath(vfs, path, &level.geometry);
+    if (status == MOTECH_OK) status = read_sections(vfs, directory, id, &level);
+    if (status != MOTECH_OK) {
+        Pack_LevelClose(&level);
+        return status;
+    }
+    *out = level;
+    return MOTECH_OK;
+}
+
+void Pack_LevelClose(Pack_Level *level)
+{
+    if (!level) return;
+    Pack_ModelFree(&level->geometry);
+    for (size_t i = 0; i < level->section_count; ++i) free(level->sections[i].bytes);
+    free(level->sections);
+    *level = (Pack_Level){0};
+}
+
+const Pack_Model *Pack_LevelGeometry(const Pack_Level *level)
+{
+    return level && level->geometry.part_count ? &level->geometry : nullptr;
+}
+
+int Pack_LevelSection(const Pack_Level *level, const char *name, const uint8_t **bytes, size_t *size)
+{
+    if (!level || !name || !bytes || !size) return MOTECH_ERR_INVALID;
+    for (size_t i = 0; i < level->section_count; ++i) {
+        if (strcmp(level->sections[i].name, name) != 0) continue;
+        *bytes = level->sections[i].bytes;
+        *size = level->sections[i].size;
+        return MOTECH_OK;
+    }
+    return MOTECH_ERR_NOT_FOUND;
+}

@@ -28,7 +28,8 @@ typedef struct Pack_Image {
  * @param vfs Mounted MoTech virtual file system.
  * @param path Pack-relative path such as images/ui/button.png.
  * @param out Destination Pack_Image receiving allocated RGBA8 pixels.
- * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND, or MOTECH_ERR_INVALID.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a missing file (reported on stderr), MOTECH_ERR_INVALID for a bad
+ * argument, MOTECH_ERR_FORMAT or MOTECH_ERR_UNSUPPORTED for a file that is no readable PNG, or MOTECH_ERR_NOMEM.
  */
 int Pack_ImageLoad(MoTechVfs *vfs, const char *path, Pack_Image *out);
 
@@ -38,7 +39,8 @@ int Pack_ImageLoad(MoTechVfs *vfs, const char *path, Pack_Image *out);
  * @param frame_key Frame image key from the pack index.
  * @param palette_key Palette key (0 for direct-color images).
  * @param out Destination Pack_Image receiving allocated RGBA8 pixels.
- * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND, or MOTECH_ERR_INVALID.
+ * @return The status of Pack_ImageLoad for images/world/<frame key>_<palette key>.png, both keys as 16 lowercase hex
+ * digits.
  */
 int Pack_TextureLoad(MoTechVfs *vfs, uint64_t frame_key, uint64_t palette_key, Pack_Image *out);
 

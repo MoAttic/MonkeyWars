@@ -1,10 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @file ui_png.c
- * @brief A small PNG decoder: zlib inflate, scanline unfiltering and conversion to RGBA8.
+ * @file pack_png.c
+ * @brief The one PNG decoder: zlib inflate, scanline unfiltering and conversion to RGBA8.
  */
-#include "ui_png.h"
+#include "assets/pack_png.h"
 
+#include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -298,28 +299,17 @@ static int paeth(int a, int b, int c)
     return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
 }
 /**
- * Frees the pixels and empties the pixmap.
- * @param pixmap the pixmap
- */
-void UI_PixmapFree(UI_Pixmap *pixmap)
-{
-    if (!pixmap)
-        return;
-    free(pixmap->rgba);
-    *pixmap = (UI_Pixmap){0};
-}
-/**
  * Reads 8 bit gray, gray alpha, RGB, RGBA and palette images that are not interlaced, and writes RGBA8.
- * @param data the data
- * @param size the size
- * @param out the out
+ * @param data the PNG file bytes
+ * @param size the PNG file length
+ * @param out receives the decoded image, empty on failure
  * @return MOTECH_OK or a negative MoTechStatus
  */
-int UI_PngDecode(const void *data, size_t size, UI_Pixmap *out)
+int Pack_PngDecode(const void *data, size_t size, Pack_Image *out)
 {
     if (!out)
         return MOTECH_ERR_INVALID;
-    *out = (UI_Pixmap){0};
+    *out = (Pack_Image){0};
     if (!data)
         return MOTECH_ERR_INVALID;
     static const uint8_t sig[8] = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};

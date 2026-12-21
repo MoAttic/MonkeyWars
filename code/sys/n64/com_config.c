@@ -6,6 +6,7 @@
 #include "gfx/n64c_world_scale.h"
 #include "ui/menu.h"
 #include "core/n64c_ranges.h"
+#include "sys/sys_public.h"
 
 #include <limits.h>
 #include <math.h>
@@ -475,6 +476,23 @@ void Com_ConfigDiscard(Com_Context *common)
     Forget();
 }
 
+/* The archived variables as Quake III keeps them: one seta line each in config.cfg, which the next start executes before
+ * autoexec.cfg. The file is replaced whole, so a failed write leaves the last complete one. */
+static bool WriteArchive(Com_Context *common)
+{
+    enum { ARCHIVE_BYTES = 1 << 16 };
+    char path[4096];
+    char *text = malloc(ARCHIVE_BYTES);
+    const size_t size = text ? Com_CvarWriteArchive(&common->cvars, text, ARCHIVE_BYTES) : 0;
+    bool written = size && Com_FSPath(&common->files, COM_CONFIG, path, sizeof path);
+    /* A user folder that is not there yet is made by the settings writer: wait for it and write again. */
+    written = written && (Sys_WriteFile(path, text, size) || (NativeJson_Flush() && Sys_WriteFile(path, text, size)));
+    free(text);
+    if (!written)
+        Com_Print(common, "Cannot save " COM_CONFIG ".");
+    return written;
+}
+
 /* The save is queued for the writer thread and returns at once. Com_ConfigFlush waits for the file. */
 bool Com_ConfigSave(Com_Context *common)
 {
@@ -504,7 +522,7 @@ bool Com_ConfigSave(Com_Context *common)
         Say(common, "Cannot save settings.json, its controls are invalid: %s", why);
     } else {
         switch (Capture(&common->cvars, document, why, sizeof why)) {
-        case CAPTURED: saved = NativeJson_WriteAsync(path, document, &previous); break;
+        case CAPTURED: saved = NativeJson_WriteAsync(path, document, &previous) && WriteArchive(common); break;
         case REFUSED: Say(common, "Cannot save settings.json, %s.", why); break;
         case NO_MEMORY: Com_Print(common, "Cannot save settings.json."); break;
         }

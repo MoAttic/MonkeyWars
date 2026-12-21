@@ -348,7 +348,13 @@ static void settings(const char *user)
                    Same(At(fresh, "graphics", "future", NULL), At(data, "graphics", "future", NULL)) &&
                    Same(At(fresh, "bindings", "5_new_device", NULL), At(data, "bindings", "5_new_device", NULL)),
                "round trip keeps unknown values across sections");
-    Test_Check(!strcmp(get(legacy), legacy_text), "quit leaves config.cfg alone");
+    {
+        /* quit writes config.cfg: the archived variables as seta lines, the text the common layer archives. */
+        char expected[1 << 16];
+        const size_t size = Com_CvarWriteArchive(&common.cvars, expected, sizeof expected);
+        Test_Check(size && !strcmp(get(legacy), expected),
+                   "quit writes the archived variables to config.cfg");
+    }
     Com_Shutdown(&common);
 
     NativeJson *stale = NULL;
@@ -529,8 +535,8 @@ static void save_config_separation(const char *root)
                    "settings.json records host region choice and controller pak mode");
         Test_Check(!NativeJson_Contains(saved, "profiles") && !NativeJson_Contains(saved, "saves") &&
                        !NativeJson_Contains(saved, "player_records") && !Exists(Path(user, "profiles")) &&
-                       !Exists(Path(user, "config.cfg")),
-                   "no legacy JSON profiles directory, config.cfg, or save section is written");
+                       Exists(Path(user, "config.cfg")),
+                   "no legacy JSON profiles directory or save section is written, and config.cfg holds the archive");
 
         FILE *check = fopen(pak_path, "rb");
         Test_Check(check && fread(pak_check, 1, sizeof pak_check, check) == sizeof pak_check && fgetc(check) == EOF &&

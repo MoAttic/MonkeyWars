@@ -13,6 +13,7 @@
 #include "in_plugin.h"
 #include "in_sdl.h"
 #include "in_test_support.h"
+#include "in_tune.h"
 #include "ui/binding_menu.h"
 
 /**
@@ -135,6 +136,23 @@ static void bad_targets_are_refused(void)
 }
 
 /**
+ * A tuning row takes a value inside its range through the engine cvars and refuses everything else with a reason.
+ */
+static void tuning_rows_edit_cvars(void)
+{
+    int minimum = 0;
+    int maximum = 0;
+    TEST_CHECK(IN_TuneRange(IN_TUNE_LOOK_SENSITIVITY, &minimum, &maximum));
+    TEST_CHECK(UI_BindingTuneSet(IN_TUNE_LOOK_SENSITIVITY, maximum) && UI_BindingError()[0] == '\0');
+    TEST_CHECK(UI_BindingTuneGet(IN_TUNE_LOOK_SENSITIVITY) == maximum);
+    TEST_CHECK(UI_BindingTuneSet(IN_TUNE_LOOK_SENSITIVITY, minimum) && UI_BindingTuneGet(IN_TUNE_LOOK_SENSITIVITY) == minimum);
+    TEST_CHECK(!UI_BindingTuneSet(IN_TUNE_LOOK_SENSITIVITY, maximum + 1) && UI_BindingError()[0] != '\0');
+    TEST_CHECK(UI_BindingTuneGet(IN_TUNE_LOOK_SENSITIVITY) == minimum);
+    TEST_CHECK(!UI_BindingTuneSet(IN_TUNE_COUNT, 0) && !UI_BindingTuneSet(-1, 0));
+    TEST_CHECK(UI_BindingTuneSet(IN_TUNE_MOUSE_INVERT, 1) && UI_BindingTuneGet(IN_TUNE_MOUSE_INVERT) == 1);
+}
+
+/**
  * Runs the editor tests on a plugin built over a memory file system.
  * @return Zero when every check held.
  */
@@ -150,6 +168,7 @@ int main(void)
     unbind_and_reset();
     labels_are_display_text();
     bad_targets_are_refused();
+    tuning_rows_edit_cvars();
     IN_Shutdown();
     InTest_Destroy();
     printf("binding menu passed\n");

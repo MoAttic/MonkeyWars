@@ -85,6 +85,22 @@ size_t UI_BindingMenuKeys(int target, const char *names[], size_t capacity);
 void UI_BindingLabel(const char *key, char *out, size_t capacity);
 
 /**
+ * Reads one input tuning row for the Player Options page.
+ * @param row An IN_Tune value.
+ * @return The value of the row, clamped to its range.
+ */
+int UI_BindingTuneGet(int row);
+
+/**
+ * Writes one input tuning row through the engine cvars.
+ * @param row An IN_Tune value.
+ * @param value The new value, which must lie inside the range of the row.
+ * @return True when the cvar took the value, false for a bad row, a value out of range or a refused cvar. A refusal
+ * leaves its reason in UI_BindingError.
+ */
+bool UI_BindingTuneSet(int row, int value);
+
+/**
  * Gives the reason of the last refused edit.
  * @return The text, empty after a success.
  */

@@ -12,7 +12,11 @@
 #include "input/in_capture.h"
 #include "input/in_keymap.h"
 #include "input/in_life.h"
+#include "input/in_tune.h"
+#include "motech/cvar.h"
+#include "motech/engine.h"
 #include "motech/status.h"
+#include "sys/sys_engine.h"
 
 enum { ERROR_BYTES = 160 };
 
@@ -196,6 +200,49 @@ void UI_BindingLabel(const char *key, char *out, size_t capacity)
     for (; key[i] && i + 1 < capacity; ++i)
         out[i] = (char)toupper((unsigned char)key[i]);
     out[i] = '\0';
+}
+
+/**
+ * Reads one input tuning row for the Player Options page.
+ * @param row An IN_Tune value.
+ * @return The value of the row, clamped to its range.
+ */
+int UI_BindingTuneGet(int row)
+{
+    return IN_TuneGet(row);
+}
+
+/**
+ * Writes one input tuning row through the engine cvars.
+ * @param row An IN_Tune value.
+ * @param value The new value, which must lie inside the range of the row.
+ * @return True when the cvar took the value, false for a bad row, a value out of range or a refused cvar. A refusal
+ * leaves its reason in UI_BindingError.
+ */
+bool UI_BindingTuneSet(int row, int value)
+{
+    int minimum = 0;
+    int maximum = 0;
+    if (!IN_TuneRange(row, &minimum, &maximum)) {
+        snprintf(error_text, sizeof error_text, "tune: row %d does not exist", row);
+        return false;
+    }
+    if (value < minimum || value > maximum) {
+        snprintf(error_text, sizeof error_text, "tune: %s takes %d to %d, not %d", IN_TuneName(row), minimum, maximum, value);
+        return false;
+    }
+    MoTechEngine *engine = Sys_Engine();
+    if (!engine) {
+        snprintf(error_text, sizeof error_text, "tune: no engine is up");
+        return false;
+    }
+    char text[16];
+    snprintf(text, sizeof text, "%d", value);
+    const int status = motech_cvar_set(motech_engine_cvars(engine), IN_TuneName(row), text);
+    if (status < 0)
+        return refuse(IN_TuneName(row), status);
+    error_text[0] = '\0';
+    return true;
 }
 
 /**

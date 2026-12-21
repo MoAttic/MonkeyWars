@@ -237,12 +237,18 @@ R_TextureHandle native_model_texture(const uint8_t *pack, size_t pack_bytes, uin
         !native_model_pack_section(frames, frames_bytes, frame, &texels, &texel_bytes) ||
         !native_model_pack_section(pack, pack_bytes, 2, &palettes, &palettes_bytes))
         return R_TEXTURE_NONE;
-    const int format = info[0], log2_w = info[2], log2_h = info[3];
+    const int format = info[0];
+    /* Formats 4 and 5 load a mip chain through fixed tile lists (g_enemyConstantWordsBlock1 to 5): level 0 is RGBA16
+     * 32 by 32 or I4 64 by 64 whatever the info says, stored as TMEM holds it (the load sets no line step), so every
+     * odd row has the two 32 bit halves of each 64 bit word swapped. */
+    const bool fixed = format == 4 || format == 5;
+    const int log2_w = format == 4 ? 5 : format == 5 ? 6 : info[2];
+    const int log2_h = format == 4 ? 5 : format == 5 ? 6 : info[3];
     if (format > 5 || log2_w > 10 || log2_h > 10)
         return R_TEXTURE_NONE;
     const size_t texels_n = (size_t)1 << (log2_w + log2_h);
-    /* bytes a frame holds and palette entries it reads: CI8, CI4, RGBA32, CI4 on IA16 colours, RGBA16, I8 */
-    static const uint8_t eighths[6] = {8, 4, 32, 4, 16, 8};
+    /* bits a texel takes and palette entries a frame reads: CI8, CI4, RGBA32, CI4 on IA16 colours, RGBA16, I4 */
+    static const uint8_t eighths[6] = {8, 4, 32, 4, 16, 4};
     static const uint16_t palette_entries[6] = {256, 16, 0, 16, 0, 0};
     const size_t need = (texels_n * eighths[format] + 7) / 8, entries = palette_entries[format];
     if (texel_bytes < need)
@@ -254,23 +260,31 @@ R_TextureHandle native_model_texture(const uint8_t *pack, size_t pack_bytes, uin
     uint8_t *rgba = malloc(texels_n * 4);
     if (!rgba)
         return R_TEXTURE_NONE;
+    const size_t row_bytes = ((size_t)eighths[format] << log2_w) / 8;
     for (size_t i = 0; i < texels_n; ++i) {
         uint8_t *o = rgba + i * 4;
+        const size_t x = i & (w - 1), y = i >> log2_w;
+        const size_t swap = fixed && (y & 1) ? 4 : 0;
         unsigned index = 0, v;
         switch (format) {
         case 2: /* RGBA32 */
             memcpy(o, texels + i * 4, 4);
             continue;
-        case 4: /* RGBA16 5551, big endian */
-            v = (unsigned)texels[i * 2] << 8 | texels[i * 2 + 1];
+        case 4: { /* RGBA16 5551, big endian */
+            const size_t at = (y * row_bytes + x * 2) ^ swap;
+            v = (unsigned)texels[at] << 8 | texels[at + 1];
             o[0] = (uint8_t)((v >> 11 & 31) << 3 | (v >> 11 & 31) >> 2);
             o[1] = (uint8_t)((v >> 6 & 31) << 3 | (v >> 6 & 31) >> 2);
             o[2] = (uint8_t)((v >> 1 & 31) << 3 | (v >> 1 & 31) >> 2);
             o[3] = (v & 1) ? 255 : 0;
             continue;
-        case 5: /* I8: the intensity in every channel, alpha too, as the RDP reads it */
-            o[0] = o[1] = o[2] = o[3] = texels[i];
+        }
+        case 5: { /* I4, the high nibble first: the intensity in every channel, alpha too, as the RDP reads it */
+            const uint8_t b = texels[(y * row_bytes + x / 2) ^ swap];
+            const uint8_t n = (x & 1) ? (b & 15u) : (b >> 4);
+            o[0] = o[1] = o[2] = o[3] = (uint8_t)(n << 4 | n);
             continue;
+        }
         case 0: /* CI8 */
             index = texels[i];
             break;
@@ -600,6 +614,20 @@ void native_material_prim(uint32_t r, uint32_t g, uint32_t b, uint32_t a) {
 void native_material_env(uint32_t r, uint32_t g, uint32_t b, uint32_t a) {
     capture.env[0] = (uint8_t)r, capture.env[1] = (uint8_t)g, capture.env[2] = (uint8_t)b, capture.env[3] = (uint8_t)a;
 }
+
+enum { OML_SETOTHERMODE_L = 0xE2, OML_RENDER_SHIFT = 3 };
+static uint32_t other_mode_l; /* the low other mode word as the game's commands left it */
+
+void native_gbi_other_mode(unsigned int cmd, unsigned int sft, unsigned int len, unsigned int data) {
+    if (cmd != OML_SETOTHERMODE_L || !len || sft >= 32u || len > 32u - sft)
+        return;
+    const uint32_t mask = (len == 32u ? 0xFFFFFFFFu : ((1u << len) - 1u)) << sft;
+    other_mode_l = (other_mode_l & ~mask) | (data & mask);
+    if (sft + len > OML_RENDER_SHIFT) /* the command touched the render mode */
+        native_material_render(other_mode_l & ~((1u << OML_RENDER_SHIFT) - 1u), 0);
+}
+void native_gbi_prim(unsigned int rgba) { native_material_prim(rgba >> 24, rgba >> 16 & 255u, rgba >> 8 & 255u, rgba & 255u); }
+void native_gbi_env(unsigned int rgba) { native_material_env(rgba >> 24, rgba >> 16 & 255u, rgba >> 8 & 255u, rgba & 255u); }
 void native_material_texture(const void *pack, uint32_t frame, uint32_t palette, uint32_t wrap_s, uint32_t wrap_t) {
     capture.pack = pack;
     capture.frame = frame;
@@ -691,6 +719,20 @@ static R_TextureHandle capture_texture(uint32_t *width, uint32_t *height) {
 
 static uint32_t wrap_of(uint32_t g_tx) { return (g_tx & 2u) ? R_WRAP_CLAMP : (g_tx & 1u) ? R_WRAP_MIRROR : R_WRAP_REPEAT; }
 
+/* The wrap the tile lists of formats 4 and 5 set in place of the loader's: RGBA16 repeats, or mirrors both ways when the
+ * loader asks to mirror s, and I4 always repeats. Other formats keep the loader's wrap. */
+static void fixed_wrap(uint32_t *wrap_s, uint32_t *wrap_t) {
+    const uint8_t *info;
+    size_t info_bytes;
+    const size_t bytes = pack_size(capture.pack);
+    if (!bytes || !native_model_pack_section(capture.pack, bytes, 0, &info, &info_bytes) || info_bytes < 1)
+        return;
+    if (info[0] == 4)
+        *wrap_s = *wrap_t = (capture.wrap_s & 1u) ? 1u : 0u;
+    else if (info[0] == 5)
+        *wrap_s = *wrap_t = 0u;
+}
+
 /* Materials the native path could not build, by reason: no combine mode chosen, texture not decoded, combine mode not
  * modelled. */
 static unsigned long material_refused[3];
@@ -717,8 +759,11 @@ bool native_material_build(NativeModelMaterial *out) {
     }
     if (capture.render_set)
         native_model_render_mode(capture.render, !capture.no_zbuffer, &def.state);
-    def.state.sampler.wrap_u = wrap_of(capture.wrap_s);
-    def.state.sampler.wrap_v = wrap_of(capture.wrap_t);
+    uint32_t wrap_s = capture.wrap_s, wrap_t = capture.wrap_t;
+    if (capture.direct == R_TEXTURE_NONE && capture.textured)
+        fixed_wrap(&wrap_s, &wrap_t);
+    def.state.sampler.wrap_u = wrap_of(wrap_s);
+    def.state.sampler.wrap_v = wrap_of(wrap_t);
     out->material = R_RegisterMaterial(&def);
     if (out->material == R_MATERIAL_NONE)
         return false;

@@ -17,7 +17,7 @@ static void check(int ok, const char *what) {
     }
 }
 
-static uint8_t pack[1024];
+static uint8_t pack[4096];
 static size_t pack_at;
 
 static void put_word(size_t at, int32_t v) { memcpy(pack + at, &v, 4); }
@@ -142,7 +142,8 @@ static void test_matrix_and_skin(void) {
 /* A texture pack of one 2 by 2 frame of format and its palette (RGBA16 5551, big endian), count 0 palettes when none. */
 static size_t build_texture(uint8_t format, const uint8_t *texels, size_t texel_bytes, const uint8_t *palette,
                             size_t palette_bytes) {
-    uint8_t frames[64], palettes[128];
+    static uint8_t frames[2048 + 64];
+    uint8_t palettes[128];
     const uint8_t info[4] = {format, 0, 1, 1};
     memset(pack, 0, sizeof pack);
     const uint8_t *frame_sections[1] = {texels};
@@ -185,13 +186,26 @@ static void test_texture(void) {
     check(image && memcmp(image->rgba8, rgba32, sizeof rgba32) == 0, "an RGBA32 frame keeps its bytes");
     check(native_model_texture(pack, build_texture(6, rgba32, sizeof rgba32, NULL, 0), 0, 0, &w, &h) == R_TEXTURE_NONE,
           "a format the game does not have is refused");
-    const uint8_t rgba16[8] = {0xF8, 0x01, 0x07, 0xC0, 0, 0, 0, 0}; /* opaque red, then green with alpha clear */
+    /* format 4 is RGBA16 32 by 32 as TMEM holds it: texel (0, 1) sits at byte 64 ^ 4 */
+    static uint8_t rgba16[2048];
+    rgba16[0] = 0xF8, rgba16[1] = 0x01; /* opaque red, then green with alpha clear */
+    rgba16[2] = 0x07, rgba16[3] = 0xC0;
+    rgba16[68] = 0x07, rgba16[69] = 0xC1; /* opaque green */
     image = R_TextureFromHandle(native_model_texture(pack, build_texture(4, rgba16, sizeof rgba16, NULL, 0), 0, 0, &w, &h));
-    check(image && image->rgba8[0] == 255 && image->rgba8[3] == 255 && image->rgba8[5] == 255 && image->rgba8[7] == 0,
-          "an RGBA16 frame reads its 5551 texels");
-    const uint8_t i8[4] = {10, 20, 30, 40};
-    image = R_TextureFromHandle(native_model_texture(pack, build_texture(5, i8, sizeof i8, NULL, 0), 0, 0, &w, &h));
-    check(image && image->rgba8[4] == 20 && image->rgba8[7] == 20, "an I8 frame puts the intensity in every channel");
+    check(image && w == 32 && h == 32 && image->rgba8[0] == 255 && image->rgba8[3] == 255 && image->rgba8[5] == 255 &&
+              image->rgba8[7] == 0,
+          "an RGBA16 frame reads its 5551 texels at 32 by 32");
+    check(image && image->rgba8[32 * 4 + 1] == 255 && image->rgba8[32 * 4 + 3] == 255,
+          "an RGBA16 odd row reads its words swapped");
+    /* format 5 is I4 64 by 64 as TMEM holds it: texel (0, 1) sits at byte 32 ^ 4 */
+    static uint8_t i4[2048];
+    i4[0] = 0x1F;
+    i4[36] = 0xA0;
+    image = R_TextureFromHandle(native_model_texture(pack, build_texture(5, i4, sizeof i4, NULL, 0), 0, 0, &w, &h));
+    check(image && w == 64 && h == 64 && image->rgba8[0] == 0x11 && image->rgba8[3] == 0x11 && image->rgba8[4] == 0xFF &&
+              image->rgba8[7] == 0xFF,
+          "an I4 frame puts the intensity in every channel, the high nibble first");
+    check(image && image->rgba8[64 * 4] == 0xAA, "an I4 odd row reads its words swapped");
     uint8_t ia[32] = {0};
     ia[2] = 200; /* entry 1: intensity 200, alpha 50 */
     ia[3] = 50;
@@ -320,6 +334,22 @@ static void test_material_capture(void) {
     check(!native_material_build(&again), "a combine mode using the second texel as a factor is refused");
     native_material_combine(13);
     check(native_material_build(&again) && again.material == m.material, "a kept texture is reused");
+    /* the command macros' reports: a render mode with no Z_CMP, then an opaque z buffered one, then the colours */
+    native_gbi_other_mode(0xE2u, 3u, 29u, 0x00504340u);
+    check(native_material_build(&again) && R_MaterialFromHandle(again.material, &def) && !def.state.depth_test &&
+              def.state.blend_mode == R_BLEND_ALPHA,
+          "a render mode command with no Z_CMP draws over depth");
+    native_gbi_other_mode(0xE2u, 0u, 3u, 7u); /* the alpha compare bits leave the render mode alone */
+    native_gbi_other_mode(0xE3u, 20u, 2u, 0u); /* a high word command leaves it alone */
+    check(native_material_build(&again) && R_MaterialFromHandle(again.material, &def) && !def.state.depth_test,
+          "commands outside the render mode keep it");
+    native_gbi_other_mode(0xE2u, 3u, 29u, 0x00500030u);
+    check(native_material_build(&again) && again.material == m.material, "a z buffered render mode command tests depth");
+    native_gbi_prim(0x11223344u);
+    native_gbi_env(0x55667788u);
+    check(native_material_build(&again) && fabsf(again.prim[0] - 0x11 / 255.0f) < 1e-6f &&
+              fabsf(again.prim[3] - 0x44 / 255.0f) < 1e-6f && fabsf(again.env[2] - 0x77 / 255.0f) < 1e-6f,
+          "colour commands set the primitive and environment colours");
 }
 
 /* A stored draw's header and first vertices copied out, with the draw released: what the checks read. */

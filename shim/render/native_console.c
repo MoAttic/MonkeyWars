@@ -11,13 +11,27 @@
 enum { GLYPH_FIRST = 0x21, GLYPH_LAST = 0x5f, GLYPH_COUNT = 128 };
 
 static const double k_slide_seconds = 0.18;
-static const float k_text_color[4] = {1.0f, 0.82f, 0.45f, 1.0f};
-static const float k_prompt_color[4] = {1.0f, 0.96f, 0.82f, 1.0f};
+/* Colors as 0xRRGGBB with an alpha out of 255. */
+#define RGBA(hex, a) {(float)(((hex) >> 16) & 255) / 255.0f, (float)(((hex) >> 8) & 255) / 255.0f, \
+                      (float)((hex) & 255) / 255.0f, (float)(a) / 255.0f}
+static const float k_text_color[4] = RGBA(0xE7E6E1, 255);   /* log lines */
+static const float k_prompt_color[4] = RGBA(0xF7D372, 255); /* prompt */
 static const float k_white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
-/* Obsidian glass: near black with a blue cast, a little lighter toward the bottom, translucent. */
-static const float k_glass_top[4] = {0.015f, 0.016f, 0.024f, 0.86f};
-static const float k_glass_bottom[4] = {0.035f, 0.038f, 0.052f, 0.80f};
-enum { GLASS_ROWS = 16 };
+static const float k_hairline_color[4] = RGBA(0xD4A13B, 255);
+static const float k_grip_color[4] = RGBA(0xC8A24A, 153); /* 60 percent */
+/* The obsidian fill, 92 percent opaque. */
+static const uint8_t k_fill[4] = {0x0B, 0x0C, 0x10, 235};
+/* The side edges across their width: a light bevel, the gunmetal gradient, a dark bevel. At 720p each bevel is 2 px. */
+enum { EDGE_TEXELS = 14, EDGE_BEVEL = 2 };
+static const uint8_t k_edge_bevel_light[3] = {0x6E, 0x72, 0x78};
+static const uint8_t k_edge_bevel_dark[3] = {0x1B, 0x1D, 0x20};
+static const uint8_t k_edge_gradient[3][3] = {{0x5C, 0x60, 0x66}, {0x3B, 0x3E, 0x43}, {0x27, 0x29, 0x2D}};
+/* The lip down its height. */
+enum { LIP_ROWS = 16 };
+static const uint8_t k_lip_gradient[3][3] = {{0x62, 0x65, 0x6A}, {0x3E, 0x41, 0x46}, {0x1F, 0x21, 0x24}};
+/* The reference sizes are at 720p and scale with the target height. */
+static const float k_edge_720 = 14.0f, k_lip_720 = 15.0f, k_grip_w_720 = 40.0f, k_grip_h_720 = 3.0f;
+static const float k_divider_color[4] = RGBA(0x9C978C, 90); /* muted hint */
 
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static atomic_bool g_open;
@@ -26,8 +40,6 @@ static atomic_int g_language;
 static atomic_int g_columns;
 static char *g_text;
 static size_t g_text_capacity;
-
-uint8_t *(*n64c_native_console_texture_source)(unsigned index, int *width, int *height);
 
 double n64c_native_console_slide_seconds(void) { return k_slide_seconds; }
 
@@ -46,31 +58,34 @@ float n64c_native_console_step(float progress, bool open, double dt) {
     return next;
 }
 
-bool n64c_native_console_layout(float target_w, float target_h, float progress, float strip_aspect,
-                                N64cConsoleLayout *out) {
-    if (!out || !(target_w > 0.0f) || !(target_h > 0.0f) || !(strip_aspect >= 1.0f))
+bool n64c_native_console_layout(float target_w, float target_h, float progress, N64cConsoleLayout *out) {
+    if (!out || !(target_w > 0.0f) || !(target_h > 0.0f))
         return false;
     const float panel_h = target_h * (float)N64C_CONSOLE_HEIGHT_NUM / (float)N64C_CONSOLE_HEIGHT_DEN;
-    /* The rows, the prompt and a bar row above and below. */
-    const float row = panel_h / (float)(N64C_CONSOLE_ROWS + 3);
-    const float edge = row;
-    const float reach = panel_h + edge;
+    const float scale = target_h / 720.0f;
+    const float edge = k_edge_720 * scale;
+    const float lip = k_lip_720 * scale;
+    /* The output rows and the prompt fill what the lip leaves. */
+    const float row = (panel_h - lip) / (float)(N64C_CONSOLE_ROWS + 1);
     const float eased = n64c_native_console_ease(progress);
-    const float y1 = panel_h - (1.0f - eased) * reach;
+    const float y1 = panel_h - (1.0f - eased) * panel_h;
     const float y0 = y1 - panel_h;
-    const float xs[4] = {0.0f, edge, target_w - edge, target_w};
-    const float ys[4] = {y0, y0 + edge, y1 - edge, y1};
+    const float top = y1 - lip;
+    float hair = scale < 1.0f ? 1.0f : scale;
+    const float grip_w = k_grip_w_720 * scale, grip_h = k_grip_h_720 * scale;
+    const float mid = (top + y1) * 0.5f;
     memset(out, 0, sizeof *out);
     out->panel = (N64cConsoleRect){0.0f, y0, target_w, y1};
-    for (int r = 0; r < 3; ++r)
-        for (int c = 0; c < 3; ++c)
-            out->slice[r * 3 + c] = (N64cConsoleRect){xs[c], ys[r], xs[c + 1], ys[r + 1]};
-    float tab_w = edge * strip_aspect;
-    if (tab_w > target_w)
-        tab_w = target_w;
-    out->tab = (N64cConsoleRect){(target_w - tab_w) * 0.5f, y1, (target_w + tab_w) * 0.5f, y1 + edge};
-    out->text = (N64cConsoleRect){edge + edge * 0.5f, y0 + edge, target_w - edge - edge * 0.5f, y1 - edge};
+    out->left = (N64cConsoleRect){0.0f, y0, edge, top};
+    out->right = (N64cConsoleRect){target_w - edge, y0, target_w, top};
+    out->body = (N64cConsoleRect){edge, y0, target_w - edge, top};
+    out->lip = (N64cConsoleRect){0.0f, top, target_w, y1};
+    out->hairline = (N64cConsoleRect){0.0f, top, target_w, top + hair};
+    out->grip = (N64cConsoleRect){(target_w - grip_w) * 0.5f, mid - grip_h * 0.5f + hair * 0.5f,
+                                  (target_w + grip_w) * 0.5f, mid + grip_h * 0.5f + hair * 0.5f};
+    out->text = (N64cConsoleRect){edge + row * 0.5f, y0, target_w - edge - row * 0.5f, top};
     out->edge = edge;
+    out->lip_height = lip;
     out->row_height = row;
     return true;
 }
@@ -118,7 +133,6 @@ const uint8_t *n64c_native_console_stroke_rows(unsigned code) {
 static const float k_glyph_share = 0.66f;
 static const float k_advance_share = 0.66f;
 static const float k_pad_share = 0.6f;
-static const float k_divider_color[4] = {1.0f, 0.82f, 0.45f, 0.30f};
 
 /* A thin line across the text area between the last output row and the prompt row. */
 N64cConsoleRect n64c_native_console_divider(const N64cConsoleLayout *lay) {
@@ -189,8 +203,8 @@ size_t n64c_native_console_missing_glyphs(int language, char *out, size_t cap) {
 struct N64cNativeConsole {
     uint64_t epoch;
     bool have_epoch;
-    R_MaterialHandle body, line, rail[2], bar[2];
-    int strip_w, strip_h;
+    R_MaterialHandle body, line, rail[2], lip;
+    bool built;
     int glyph_language;
     R_MaterialHandle glyph[GLYPH_COUNT];
     bool glyph_built[GLYPH_COUNT];
@@ -217,57 +231,53 @@ static R_MaterialHandle material_of(uint32_t w, uint32_t h, const uint8_t *rgba)
     return R_RegisterMaterial(&def);
 }
 
-/* The image turned a quarter: texel (x, y) of the w by h source is texel (y, x) of the h by w result. */
-static uint8_t *transposed(const uint8_t *rgba, int w, int h) {
-    uint8_t *out = malloc((size_t)w * (size_t)h * 4u);
-    if (!out)
-        return NULL;
-    for (int y = 0; y < h; ++y)
-        for (int x = 0; x < w; ++x)
-            memcpy(out + ((size_t)x * (size_t)h + (size_t)y) * 4u, rgba + ((size_t)y * (size_t)w + (size_t)x) * 4u, 4u);
-    return out;
+static void rgb_texel(uint8_t *out, const uint8_t rgb[3], uint8_t alpha) {
+    out[0] = rgb[0];
+    out[1] = rgb[1];
+    out[2] = rgb[2];
+    out[3] = alpha;
+}
+
+/* Three stops spread over n steps, linear between them: first at 0, second halfway, third at the end. */
+static void gradient_texel(uint8_t *out, const uint8_t stops[3][3], int step, int n) {
+    const float t = n > 1 ? (float)step / (float)(n - 1) : 0.0f;
+    const int lower = t < 0.5f ? 0 : 1;
+    const float u = (t - 0.5f * (float)lower) * 2.0f;
+    for (int c = 0; c < 3; ++c)
+        out[c] = (uint8_t)((float)stops[lower][c] + ((float)stops[lower + 1][c] - (float)stops[lower][c]) * u + 0.5f);
+    out[3] = 255;
+}
+
+/* A side edge across its width: the light bevel on the outside, the gradient, the dark bevel on the inside. */
+static R_MaterialHandle edge_material(bool right) {
+    uint8_t rgba[EDGE_TEXELS * 4];
+    const int inner = EDGE_TEXELS - 2 * EDGE_BEVEL;
+    for (int x = 0; x < EDGE_TEXELS; ++x) {
+        const int from_outside = right ? EDGE_TEXELS - 1 - x : x;
+        uint8_t *texel = rgba + (size_t)x * 4u;
+        if (from_outside < EDGE_BEVEL)
+            rgb_texel(texel, k_edge_bevel_light, 255);
+        else if (from_outside >= EDGE_TEXELS - EDGE_BEVEL)
+            rgb_texel(texel, k_edge_bevel_dark, 255);
+        else
+            gradient_texel(texel, k_edge_gradient, from_outside - EDGE_BEVEL, inner);
+    }
+    return material_of(EDGE_TEXELS, 1, rgba);
 }
 
 static bool build_skin(N64cNativeConsole *con) {
-    if (!n64c_native_console_texture_source)
-        return false;
-    int w[2] = {0, 0}, h[2] = {0, 0};
-    uint8_t *rgba[2] = {NULL, NULL};
-    bool ok = true;
-    for (int side = 0; side < 2 && ok; ++side) {
-        rgba[side] = n64c_native_console_texture_source(side ? N64C_CONSOLE_TEXTURE_RIGHT : N64C_CONSOLE_TEXTURE_LEFT,
-                                                        &w[side], &h[side]);
-        ok = rgba[side] && w[side] > 0 && h[side] >= w[side];
-    }
-    ok = ok && w[0] == w[1] && h[0] == h[1];
-    if (ok) {
-        for (int side = 0; side < 2; ++side) {
-            con->rail[side] = material_of((uint32_t)w[side], (uint32_t)h[side], rgba[side]);
-            uint8_t *turned = transposed(rgba[side], w[side], h[side]);
-            if (turned)
-                con->bar[side] = material_of((uint32_t)h[side], (uint32_t)w[side], turned);
-            free(turned);
-            ok = ok && con->rail[side] != R_MATERIAL_NONE && con->bar[side] != R_MATERIAL_NONE;
-        }
-        uint8_t glass[GLASS_ROWS * 4];
-        for (int r = 0; r < GLASS_ROWS; ++r)
-            for (int c = 0; c < 4; ++c) {
-                const float t = (float)r / (float)(GLASS_ROWS - 1);
-                const float v = k_glass_top[c] + (k_glass_bottom[c] - k_glass_top[c]) * t;
-                glass[r * 4 + c] = (uint8_t)(v * 255.0f + 0.5f);
-            }
-        con->body = material_of(1, GLASS_ROWS, glass);
-        const uint8_t white[4] = {255, 255, 255, 255};
-        con->line = material_of(1, 1, white);
-        ok = ok && con->body != R_MATERIAL_NONE && con->line != R_MATERIAL_NONE;
-        if (ok) {
-            con->strip_w = w[0];
-            con->strip_h = h[0];
-        }
-    }
-    free(rgba[0]);
-    free(rgba[1]);
-    return ok;
+    uint8_t lip[LIP_ROWS * 4];
+    for (int r = 0; r < LIP_ROWS; ++r)
+        gradient_texel(lip + (size_t)r * 4u, k_lip_gradient, r, LIP_ROWS);
+    con->body = material_of(1, 1, k_fill);
+    con->rail[0] = edge_material(false);
+    con->rail[1] = edge_material(true);
+    con->lip = material_of(1, LIP_ROWS, lip);
+    const uint8_t white[4] = {255, 255, 255, 255};
+    con->line = material_of(1, 1, white);
+    con->built = con->body != R_MATERIAL_NONE && con->rail[0] != R_MATERIAL_NONE && con->rail[1] != R_MATERIAL_NONE &&
+                 con->lip != R_MATERIAL_NONE && con->line != R_MATERIAL_NONE;
+    return con->built;
 }
 
 static void sync_registry(N64cNativeConsole *con) {
@@ -275,11 +285,12 @@ static void sync_registry(N64cNativeConsole *con) {
     if (!con->have_epoch || con->epoch != epoch) {
         con->have_epoch = true;
         con->epoch = epoch;
-        con->line = con->body = con->rail[0] = con->rail[1] = con->bar[0] = con->bar[1] = R_MATERIAL_NONE;
-        con->strip_w = con->strip_h = 0;
+        con->line = con->body = con->rail[0] = con->rail[1] = con->lip = R_MATERIAL_NONE;
+        con->built = false;
         memset(con->glyph_built, 0, sizeof con->glyph_built);
     }
 }
+
 
 static bool emit_quads(const R_Quad *quads, size_t count, R_MaterialHandle material, float target_w, float target_h,
                        N64cConsoleSink sink, void *user) {
@@ -306,30 +317,15 @@ static R_Quad quad_of(const N64cConsoleRect *r, float sx, float sy, float sw, fl
 
 static bool emit_skin(N64cNativeConsole *con, const N64cConsoleLayout *lay, float tw, float th, N64cConsoleSink sink,
                       void *user) {
-    const float sw = (float)con->strip_w, sh = (float)con->strip_h;
-    /* The flared end of a rail is two strip widths of its length, never more than half of it. */
-    float cap = 2.0f * sw;
-    if (cap > sh * 0.5f)
-        cap = sh * 0.5f;
-    const N64cConsoleRect *s = lay->slice;
-    R_Quad body = quad_of(&lay->panel, 0.0f, 0.0f, 1.0f, (float)GLASS_ROWS, k_white);
-    if (!emit_quads(&body, 1, con->body, tw, th, sink, user))
-        return false;
-    for (int side = 0; side < 2; ++side) {
-        const int top = side ? 2 : 0, mid = side ? 5 : 3, bottom = side ? 8 : 6;
-        const R_Quad rail[3] = {quad_of(&s[top], 0.0f, 0.0f, sw, cap, k_white),
-                                quad_of(&s[mid], 0.0f, cap, sw, sh - 2.0f * cap, k_white),
-                                quad_of(&s[bottom], 0.0f, sh - cap, sw, cap, k_white)};
-        if (!emit_quads(rail, 3, con->rail[side], tw, th, sink, user))
-            return false;
-    }
-    /* The bars run along the turned strips, which are strip_h wide and strip_w tall. */
-    const R_Quad top = quad_of(&s[1], cap, 0.0f, sh - 2.0f * cap, sw, k_white);
-    if (!emit_quads(&top, 1, con->bar[0], tw, th, sink, user))
-        return false;
-    const R_Quad low[2] = {quad_of(&s[7], cap, 0.0f, sh - 2.0f * cap, sw, k_white),
-                           quad_of(&lay->tab, 0.0f, 0.0f, sh, sw, k_white)};
-    return emit_quads(low, 2, con->bar[1], tw, th, sink, user);
+    const R_Quad body = quad_of(&lay->body, 0.0f, 0.0f, 1.0f, 1.0f, k_white);
+    const R_Quad left = quad_of(&lay->left, 0.0f, 0.0f, (float)EDGE_TEXELS, 1.0f, k_white);
+    const R_Quad right = quad_of(&lay->right, 0.0f, 0.0f, (float)EDGE_TEXELS, 1.0f, k_white);
+    const R_Quad lip = quad_of(&lay->lip, 0.0f, 0.0f, 1.0f, (float)LIP_ROWS, k_white);
+    const R_Quad hairline = quad_of(&lay->hairline, 0.0f, 0.0f, 1.0f, 1.0f, k_hairline_color);
+    const R_Quad grip = quad_of(&lay->grip, 0.0f, 0.0f, 1.0f, 1.0f, k_grip_color);
+    return emit_quads(&body, 1, con->body, tw, th, sink, user) && emit_quads(&left, 1, con->rail[0], tw, th, sink, user) &&
+           emit_quads(&right, 1, con->rail[1], tw, th, sink, user) && emit_quads(&lip, 1, con->lip, tw, th, sink, user) &&
+           emit_quads(&hairline, 1, con->line, tw, th, sink, user) && emit_quads(&grip, 1, con->line, tw, th, sink, user);
 }
 
 /* One glyph as white texels whose alpha is its 4 bit intensity, two texels a byte, the high nibble first. */
@@ -470,11 +466,10 @@ bool n64c_native_console_emit(N64cNativeConsole *con, float target_w, float targ
     if (con->progress <= 0.0f)
         return true;
     sync_registry(con);
-    if (con->strip_w == 0 && !build_skin(con))
-        return true; /* the ROM images are not there: no console to draw */
+    if (!con->built && !build_skin(con))
+        return true; /* the renderer refused a texture: no console to draw */
     N64cConsoleLayout lay;
-    if (!n64c_native_console_layout(target_w, target_h, con->progress,
-                                    (float)con->strip_h / (float)con->strip_w, &lay))
+    if (!n64c_native_console_layout(target_w, target_h, con->progress, &lay))
         return true;
     return emit_skin(con, &lay, target_w, target_h, sink, user) && emit_text(con, &lay, target_w, target_h, sink, user);
 }

@@ -19,58 +19,56 @@ static void check(int ok, const char *what) {
 
 static int near(float a, float b) { return fabsf(a - b) < 0.01f; }
 
-static const float k_aspect = 183.0f / 22.0f;
-
 static void geometry(float w, float h, const char *name) {
     char what[96];
     N64cConsoleLayout open, shut, mid;
     snprintf(what, sizeof what, "%s: the layout is made", name);
-    check(n64c_native_console_layout(w, h, 1.0f, k_aspect, &open), what);
-    n64c_native_console_layout(w, h, 0.0f, k_aspect, &shut);
-    n64c_native_console_layout(w, h, 0.5f, k_aspect, &mid);
+    check(n64c_native_console_layout(w, h, 1.0f, &open), what);
+    n64c_native_console_layout(w, h, 0.0f, &shut);
+    n64c_native_console_layout(w, h, 0.5f, &mid);
 
     snprintf(what, sizeof what, "%s: open, the panel is the full width and half the height", name);
     check(near(open.panel.x0, 0.0f) && near(open.panel.x1, w) && near(open.panel.y0, 0.0f) &&
               near(open.panel.y1, h * 0.5f),
           what);
 
-    /* The nine cells tile the panel with no gap and no overlap. */
-    int tiled = 1;
-    float area = 0.0f;
-    for (int r = 0; r < 3; ++r)
-        for (int c = 0; c < 3; ++c) {
-            const N64cConsoleRect *cell = &open.slice[r * 3 + c];
-            area += (cell->x1 - cell->x0) * (cell->y1 - cell->y0);
-            if (c < 2 && cell->x1 != open.slice[r * 3 + c + 1].x0)
-                tiled = 0;
-            if (r < 2 && cell->y1 != open.slice[(r + 1) * 3 + c].y0)
-                tiled = 0;
-            if (cell->x1 <= cell->x0 || cell->y1 <= cell->y0)
-                tiled = 0;
-        }
-    snprintf(what, sizeof what, "%s: the nine cells meet edge to edge", name);
-    check(tiled && fabsf(area - w * h * 0.5f) < w * h * 1e-4f && open.slice[0].x0 == open.panel.x0 && open.slice[8].x1 == open.panel.x1 &&
-              open.slice[0].y0 == open.panel.y0 && open.slice[8].y1 == open.panel.y1,
+    const float scale = h / 720.0f;
+    snprintf(what, sizeof what, "%s: no top bar, the edges, fill and lip are flush at the top", name);
+    check(near(open.left.y0, 0.0f) && near(open.right.y0, 0.0f) && near(open.body.y0, 0.0f) &&
+              near(open.text.y0, 0.0f),
           what);
 
-    snprintf(what, sizeof what, "%s: the corners are square bars of one row", name);
-    check(near(open.slice[0].x1 - open.slice[0].x0, open.edge) && near(open.slice[0].y1 - open.slice[0].y0, open.edge) &&
-              near(open.edge, open.row_height),
+    snprintf(what, sizeof what, "%s: the edges are 14 px at 720p and scale with the height", name);
+    check(near(open.edge, 14.0f * scale) && near(open.left.x1 - open.left.x0, 14.0f * scale) &&
+              near(open.right.x1 - open.right.x0, 14.0f * scale) && near(open.left.x0, 0.0f) && near(open.right.x1, w),
           what);
 
-    snprintf(what, sizeof what, "%s: the pull tab is centred under the bottom bar", name);
-    check(near((open.tab.x0 + open.tab.x1) * 0.5f, w * 0.5f) && near(open.tab.y0, open.panel.y1) &&
-              near(open.tab.y1 - open.tab.y0, open.edge) && open.tab.x0 >= 0.0f && open.tab.x1 <= w,
+    snprintf(what, sizeof what, "%s: the fill, the edges and the lip tile the panel with no gap", name);
+    check(near(open.left.x1, open.body.x0) && near(open.body.x1, open.right.x0) && near(open.body.y1, open.lip.y0) &&
+              near(open.left.y1, open.lip.y0) && near(open.right.y1, open.lip.y0) && near(open.lip.y1, open.panel.y1) &&
+              near(open.lip.x0, 0.0f) && near(open.lip.x1, w),
           what);
 
-    snprintf(what, sizeof what, "%s: the text lies inside the four bars and holds the rows and the prompt", name);
-    check(open.text.x0 >= open.edge && open.text.x1 <= w - open.edge && near(open.text.y0, open.edge) &&
-              near(open.text.y1, h * 0.5f - open.edge) &&
+    snprintf(what, sizeof what, "%s: the lip is 15 px at 720p, flush at the bottom edge", name);
+    check(near(open.lip_height, 15.0f * scale) && near(open.lip.y1 - open.lip.y0, 15.0f * scale) &&
+              near(open.lip.y1, h * 0.5f),
+          what);
+
+    snprintf(what, sizeof what, "%s: the hairline tops the lip and the grip bar is 40 by 3 px at 720p, centred in it", name);
+    check(near(open.hairline.y0, open.lip.y0) && open.hairline.y1 - open.hairline.y0 >= 1.0f &&
+              near(open.hairline.x0, 0.0f) && near(open.hairline.x1, w) &&
+              near(open.grip.x1 - open.grip.x0, 40.0f * scale) && near(open.grip.y1 - open.grip.y0, 3.0f * scale) &&
+              near((open.grip.x0 + open.grip.x1) * 0.5f, w * 0.5f) && open.grip.y0 >= open.hairline.y1 &&
+              open.grip.y1 <= open.lip.y1,
+          what);
+
+    snprintf(what, sizeof what, "%s: the text lies between the edges above the lip and holds the rows and the prompt", name);
+    check(open.text.x0 >= open.edge && open.text.x1 <= w - open.edge && near(open.text.y1, open.lip.y0) &&
               near((open.text.y1 - open.text.y0) / open.row_height, (float)(N64C_CONSOLE_ROWS + 1)),
           what);
 
-    snprintf(what, sizeof what, "%s: closed, the panel and its tab are above the target", name);
-    check(near(shut.panel.y1, -shut.edge) && shut.tab.y1 <= 0.001f, what);
+    snprintf(what, sizeof what, "%s: closed, the panel is above the target", name);
+    check(shut.panel.y1 <= 0.001f, what);
 
     snprintf(what, sizeof what, "%s: half way, the panel is partly down and keeps its size", name);
     check(mid.panel.y1 > 0.0f && mid.panel.y1 < open.panel.y1 && near(mid.panel.y1 - mid.panel.y0, h * 0.5f), what);
@@ -91,28 +89,12 @@ static bool refusing_sink(void *user, R_NativeDraw *draw) {
     return false;
 }
 
-static uint8_t *strip(unsigned index, int *width, int *height) {
-    if (index != N64C_CONSOLE_TEXTURE_LEFT && index != N64C_CONSOLE_TEXTURE_RIGHT)
-        return NULL;
-    *width = 22;
-    *height = 183;
-    uint8_t *rgba = malloc((size_t)22 * 183 * 4);
-    if (rgba)
-        for (size_t i = 0; i < (size_t)22 * 183; ++i) {
-            rgba[i * 4] = (uint8_t)(index == N64C_CONSOLE_TEXTURE_LEFT ? 200 : 180);
-            rgba[i * 4 + 1] = 120;
-            rgba[i * 4 + 2] = 30;
-            rgba[i * 4 + 3] = (i % 22) < 18 ? 255 : 0;
-        }
-    return rgba;
-}
-
 /* Rows of text sit apart, centred, and a row holds enough columns. */
 static void text_layout(float w, float h, const char *name) {
     char what[96];
     N64cConsoleLayout lay;
     N64cConsoleText text;
-    n64c_native_console_layout(w, h, 1.0f, k_aspect, &lay);
+    n64c_native_console_layout(w, h, 1.0f, &lay);
     /* A ROM cell as wide as it is tall, and a very wide one as seen live. */
     const int cells[2][2] = {{24, 24}, {45, 24}};
     for (int i = 0; i < 2; ++i) {
@@ -212,16 +194,16 @@ int main(void) {
     geometry(2560.0f, 1080.0f, "21:9");
 
     N64cConsoleLayout wide, normal;
-    n64c_native_console_layout(1920.0f, 1080.0f, 1.0f, k_aspect, &normal);
-    n64c_native_console_layout(2560.0f, 1080.0f, 1.0f, k_aspect, &wide);
+    n64c_native_console_layout(1920.0f, 1080.0f, 1.0f, &normal);
+    n64c_native_console_layout(2560.0f, 1080.0f, 1.0f, &wide);
     check(near(wide.edge, normal.edge) && near(wide.row_height, normal.row_height) &&
-              near(wide.tab.x1 - wide.tab.x0, normal.tab.x1 - normal.tab.x0),
-          "the bars and the tab depend on the height alone, so the aspect only widens the panel");
-    check(!n64c_native_console_layout(0.0f, 1080.0f, 1.0f, k_aspect, &wide) &&
-              !n64c_native_console_layout(1920.0f, 0.0f, 1.0f, k_aspect, &wide) &&
-              !n64c_native_console_layout(1920.0f, 1080.0f, 1.0f, 0.5f, &wide) &&
-              !n64c_native_console_layout(1920.0f, 1080.0f, 1.0f, k_aspect, NULL),
-          "a target with no size, a strip shorter than wide or no result is refused");
+              near(wide.grip.x1 - wide.grip.x0, normal.grip.x1 - normal.grip.x0) && near(normal.edge, 21.0f) &&
+              near(normal.lip_height, 22.5f),
+          "the edges, lip and grip depend on the height alone (21 px edges at 1080p), so the aspect only widens the panel");
+    check(!n64c_native_console_layout(0.0f, 1080.0f, 1.0f, &wide) &&
+              !n64c_native_console_layout(1920.0f, 0.0f, 1.0f, &wide) &&
+              !n64c_native_console_layout(1920.0f, 1080.0f, 1.0f, NULL),
+          "a target with no size or no result is refused");
 
     /* The slide. */
     const double slide = n64c_native_console_slide_seconds();
@@ -253,7 +235,6 @@ int main(void) {
     n64c_native_console_missing_glyphs(0, missing, sizeof missing);
 
     /* The draws. */
-    n64c_native_console_texture_source = NULL;
     N64cNativeConsole *console = n64c_native_console_open();
     check(console != NULL, "the console opens");
     check(!n64c_native_console_emit(NULL, 100.0f, 100.0f, 0.0, sink, NULL) &&
@@ -262,16 +243,13 @@ int main(void) {
     draws = 0;
     check(n64c_native_console_emit(console, 1920.0f, 1080.0f, 0.0, sink, NULL) && draws == 0,
           "the first frame of an open console has not slid in yet");
-    check(n64c_native_console_emit(console, 1920.0f, 1080.0f, slide * 0.5, sink, NULL) && draws == 0,
-          "without the ROM images there is no console to draw");
-    n64c_native_console_texture_source = strip;
     draws = 0;
     check(n64c_native_console_emit(console, 1920.0f, 1080.0f, slide * 0.75, sink, NULL), "a sliding frame is drawn");
     const int sliding = draws;
-    check(sliding >= 5, "a frame draws the glass, both rails and the two bars");
+    check(sliding >= 6, "a frame draws the fill, both edges, the lip, its hairline and the grip bar");
     draws = 0;
     check(n64c_native_console_emit(console, 1920.0f, 1080.0f, slide * 4.0, sink, NULL), "the open frame is drawn");
-    check(draws == 5 + 1 + 4, "five skin draws, the divider, and one text draw for each of A, B, ] and the caret");
+    check(draws == 6 + 1 + 4, "six skin draws, the divider, and one text draw for each of A, B, ] and the caret");
     check(n64c_native_console_columns() > 0 && n64c_native_console_columns() < 200, "the row width is reported");
     check(!n64c_native_console_emit(console, 1920.0f, 1080.0f, slide * 5.0, refusing_sink, NULL),
           "a sink that refuses fails the frame");

@@ -10,16 +10,14 @@
 extern "C" {
 #endif
 
-/* The drop down console as a frame overlay. It slides from the top edge to half the target height and back, as a 9 slice:
- * a dark glass body, the amber rails of ROM menu images 8 (left) and 9 (right) for the sides, the same two images turned a
- * quarter for the top and bottom bars, and the bottom bar's flared run as the pull tab. Its text is the game's own font
- * glyphs from the font cache (native_font.h), one cell wide for every character. Every size comes from the target height
- * and the rows asked for, so the shape holds on any aspect. Any thread may call the setters. */
+/* The drop down console as a frame overlay. It slides from the top edge to half the target height and back. The frame is
+ * the metallic 9 rect spec with no top edge: the panel is flush at the top, a translucent obsidian fill sits between two
+ * smooth gunmetal side edges 14 px wide at 720p, and a gunmetal lip 15 px tall at 720p closes the bottom with an amber
+ * hairline and a small amber grip bar centred in it. Its text is the game's own font glyphs from the font cache
+ * (native_font.h), one cell wide for every character. Every size comes from the target height, so the shape holds on any
+ * aspect. Any thread may call the setters. */
 
-/* ROM menu images the skin is cut from. */
-enum { N64C_CONSOLE_TEXTURE_LEFT = 8, N64C_CONSOLE_TEXTURE_RIGHT = 9 };
-
-/* Output rows above the prompt row. The panel holds these, the prompt and two bar rows. */
+/* Output rows above the prompt row. The panel holds these and the prompt above the bottom lip. */
 enum { N64C_CONSOLE_ROWS = 18 };
 
 /* The panel is this share of the target height: HEIGHT_NUM over HEIGHT_DEN. */
@@ -29,25 +27,24 @@ typedef struct {
     float x0, y0, x1, y1;
 } N64cConsoleRect;
 
-/* Cells of the 9 slice, row by row from the top left: corner, top bar, corner, left rail, body, right rail, corner,
- * bottom bar, corner. */
-enum { N64C_CONSOLE_SLICES = 9 };
-
 typedef struct {
-    N64cConsoleRect panel;                     /* the nine cells together */
-    N64cConsoleRect slice[N64C_CONSOLE_SLICES];
-    N64cConsoleRect tab;                       /* the pull tab, centred under the bottom bar */
-    N64cConsoleRect text;                      /* the rows: inside the four bars */
-    float edge;                                /* thickness of every bar, one text row */
+    N64cConsoleRect panel;    /* the whole drawer, flush at the top */
+    N64cConsoleRect left;     /* the left edge, from the top to the lip */
+    N64cConsoleRect right;    /* the right edge */
+    N64cConsoleRect body;     /* the obsidian fill between the edges */
+    N64cConsoleRect lip;      /* the bottom lip, the full width */
+    N64cConsoleRect hairline; /* the amber line along the lip's top */
+    N64cConsoleRect grip;     /* the grip bar, centred in the lip */
+    N64cConsoleRect text;     /* the rows: between the edges and above the lip */
+    float edge;               /* width of each side edge: 14 px at 720p */
+    float lip_height;         /* 15 px at 720p */
     float row_height;
 } N64cConsoleLayout;
 
-/* The panel for a slide position progress (0 closed, 1 open). strip_aspect is the skin strip's height over its width in
- * texels, which sets the tab width. The panel is the full target width and the share of its height above, and at progress 1
- * its bottom is that share exactly. At 0 the panel and its tab are wholly above the target. False for a target with no
- * size or a strip_aspect below 1. */
-bool n64c_native_console_layout(float target_w, float target_h, float progress, float strip_aspect,
-                                N64cConsoleLayout *out);
+/* The panel for a slide position progress (0 closed, 1 open). The panel is the full target width and the share of its
+ * height above, and at progress 1 its bottom is that share exactly. At 0 the panel is wholly above the target. False for a
+ * target with no size. */
+bool n64c_native_console_layout(float target_w, float target_h, float progress, N64cConsoleLayout *out);
 
 /* The slide position after dt seconds toward open or closed: linear in time, clamped to 0..1. */
 float n64c_native_console_step(float progress, bool open, double dt);
@@ -99,9 +96,6 @@ N64cConsoleRect n64c_native_console_divider(const N64cConsoleLayout *lay);
 
 /* Characters that fit one row of the last frame drawn, 0 before the first. */
 int n64c_native_console_columns(void);
-
-/* Where the skin's RGBA texels come from: the image's pixels (malloc, the caller frees) and size, or NULL. */
-extern uint8_t *(*n64c_native_console_texture_source)(unsigned index, int *width, int *height);
 
 typedef struct N64cNativeConsole N64cNativeConsole;
 N64cNativeConsole *n64c_native_console_open(void);

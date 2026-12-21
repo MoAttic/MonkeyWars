@@ -17,12 +17,12 @@ static void check(int cond, const char *msg) {
 }
 
 /* A placement that has nothing left to draw, and one that moves the sprite into viewport pixels. */
-static bool place_cull(N64cNativeSprite *sprite, uint32_t width, uint32_t height) {
+static bool place_cull(R_Sprite *sprite, uint32_t width, uint32_t height) {
     (void)sprite, (void)width, (void)height;
     return false;
 }
 
-static bool place_half(N64cNativeSprite *sprite, uint32_t width, uint32_t height) {
+static bool place_half(R_Sprite *sprite, uint32_t width, uint32_t height) {
     sprite->left = (float)width * 0.25f;
     sprite->right = (float)width * 0.75f;
     sprite->top = 0.0f;
@@ -244,7 +244,7 @@ int main(void) {
         }
 
         /* A sprite builds one textured quad with no guest commands. */
-        N64cNativeSprite sprite = {.texture = a, .left = 10, .top = 20, .right = 30, .bottom = 40, .u0 = 0, .v0 = 0,
+        R_Sprite sprite = {.texture = a, .left = 10, .top = 20, .right = 30, .bottom = 40, .u0 = 0, .v0 = 0,
                                    .u1 = 4, .v1 = 4, .r = 255, .g = 255, .b = 255, .a = 255, .linear = false,
                                    .ref_width = 320, .ref_height = 240};
         R_RenderStats sprite_stats;
@@ -276,7 +276,7 @@ int main(void) {
         /* A sprite that shrinks its texture is drawn from the box filtered mean, not two texels a pixel. */
         static const uint8_t stripes[16] = {0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255};
         const uint32_t stripe_id = R_TextureStoreRegister(2, 2, stripes);
-        N64cNativeSprite shrunk = {.texture = stripe_id, .left = 10, .top = 20, .right = 10.5f, .bottom = 20.5f,
+        R_Sprite shrunk = {.texture = stripe_id, .left = 10, .top = 20, .right = 10.5f, .bottom = 20.5f,
                                    .u0 = 0, .v0 = 0, .u1 = 2, .v1 = 2, .r = 255, .g = 255, .b = 255, .a = 255,
                                    .linear = true, .ref_width = 320, .ref_height = 240};
         check(R_RenderBuildSpriteList(&shrunk, 640, 480, &scratch, &list, NULL) &&

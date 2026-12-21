@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#ifndef N64C_NATIVE_SPRITE_H
-#define N64C_NATIVE_SPRITE_H
+#ifndef R_SPRITE_H
+#define R_SPRITE_H
 
 /* The textured rectangle of a native draw and the hook that places it on the target. This header needs nothing from the
  * renderer, so the interpreter's translation unit can include it to register the placement. */
@@ -22,15 +22,15 @@ typedef struct {
     bool linear;
     int32_t ref_width;
     int32_t ref_height;
-} N64cNativeSprite;
+} R_Sprite;
 
 /* The placement of a textured rectangle on the target. When one is set, the sprite builder hands it a copy of the sprite
  * and the viewport before it builds. The function rewrites the edges and the texture area into viewport pixels (and sets
  * ref_width and ref_height to the viewport) and returns false when nothing of the sprite is left to draw. With none set
  * the sprite's edges are taken as the reference space scaled to the viewport. The renderer's own code sets it, since
  * only it knows the live HUD, panel and zoom of the list being drawn. */
-typedef bool (*N64cNativePlaceFn)(N64cNativeSprite *sprite, uint32_t viewport_width, uint32_t viewport_height);
-void R_RenderSetPlace(N64cNativePlaceFn place);
+typedef bool (*R_SpritePlaceFn)(R_Sprite *sprite, uint32_t viewport_width, uint32_t viewport_height);
+void R_RenderSetPlace(R_SpritePlaceFn place);
 
 #ifdef __cplusplus
 }

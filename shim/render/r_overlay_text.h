@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#ifndef N64C_NATIVE_OVERLAY_TEXT_H
-#define N64C_NATIVE_OVERLAY_TEXT_H
+#ifndef R_OVERLAY_TEXT_H
+#define R_OVERLAY_TEXT_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -16,15 +16,15 @@ extern "C" {
  * no fixed length: the text is held as long as it is. */
 
 /* Whether the overlay is drawn in the list (the native menu switch is on). Off, the host draws the overlay in its window. */
-bool n64c_native_overlay_text_wanted(void);
+bool R_OverlayTextWanted(void);
 
 /* Sets the overlay: text of lines separated by newlines, the line to highlight (negative for none) and the largest text
  * scale the host asks for. NULL or an empty text takes the overlay away. */
-void n64c_native_overlay_text_set(const char *text, int selected_line, int max_scale);
+void R_OverlayTextSet(const char *text, int selected_line, int max_scale);
 
 /* Copies the overlay into buf (at most cap bytes with the terminator) and returns its length in bytes, which a cap of 0
  * asks for alone. 0 when there is none. selected_line and max_scale may be NULL. */
-size_t n64c_native_overlay_text_get(char *buf, size_t cap, int *selected_line, int *max_scale);
+size_t R_OverlayTextGet(char *buf, size_t cap, int *selected_line, int *max_scale);
 
 #ifdef __cplusplus
 }

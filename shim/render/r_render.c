@@ -662,21 +662,21 @@ static bool box_minify(R_RenderScratch *scratch, const R_Texture *tex, float u0,
     return true;
 }
 
-static _Atomic(N64cNativePlaceFn) g_sprite_place;
+static _Atomic(R_SpritePlaceFn) g_sprite_place;
 
-void R_RenderSetPlace(N64cNativePlaceFn place) { atomic_store(&g_sprite_place, place); }
+void R_RenderSetPlace(R_SpritePlaceFn place) { atomic_store(&g_sprite_place, place); }
 
-bool R_RenderBuildSpriteList(const N64cNativeSprite *sprite, uint32_t viewport_width,
+bool R_RenderBuildSpriteList(const R_Sprite *sprite, uint32_t viewport_width,
                                           uint32_t viewport_height, R_RenderScratch *scratch,
                                           R_CommandList *out_list, R_RenderStats *out_stats) {
     R_Texture image;
-    N64cNativeSprite placed;
+    R_Sprite placed;
     if (!sprite || !scratch || !out_list || !viewport_width || !viewport_height || sprite->ref_width <= 0 ||
         sprite->ref_height <= 0 || sprite->right <= sprite->left || sprite->bottom <= sprite->top ||
         sprite->u1 <= sprite->u0 || sprite->v1 <= sprite->v0 || !R_TextureStoreGet(sprite->texture, &image) ||
         !scratch_reserve(scratch, 1))
         return false;
-    N64cNativePlaceFn place = atomic_load(&g_sprite_place);
+    R_SpritePlaceFn place = atomic_load(&g_sprite_place);
     if (place) {
         placed = *sprite;
         if (!place(&placed, viewport_width, viewport_height))

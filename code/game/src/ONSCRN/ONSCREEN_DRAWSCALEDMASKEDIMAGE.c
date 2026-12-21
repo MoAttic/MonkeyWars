@@ -204,13 +204,13 @@ void Onscrn_DrawFrameRate(s32 rate, f32 screenWidth, f32 screenHeight, s32 alpha
 #line 99
 
 #if __SIZEOF_POINTER__ > 4
-#include "render/native_overlay_text.h"
+#include "render/r_overlay_text.h"
 extern void *ESmem_AllocateFrameHeapHigh(s32 size);
 extern bool native_ui_scene_active(void);                                       /* render/native_ui_scene.h */
 extern size_t native_font_missing_glyphs(int language, char *out, size_t cap); /* render/native_console.h */
 extern void SetN64_DrawColorRectangle(void *unused, u8 *color, s32 left, s32 top, s32 right, s32 bottom);
 
-/* The host's overlay text (the options screen and the in game console, shim/render/native_overlay_text.h) as one more
+/* The host's overlay text (the options screen and the in game console, shim/render/r_overlay_text.h) as one more
    item of the frame's list: an opaque panel centred on the screen, a highlight under the selected line and the lines in the
    game's canonical font (capitals, as the menus draw), through the same glyph path as the frame counter. The glyph height
    is the text scale the host asked for, cut down until the longest line and the line count fit the screen. Only the
@@ -259,7 +259,7 @@ void Onscrn_DrawHostOverlay(f32 screenWidth, f32 screenHeight) {
             g_creditsTextDrawingEnabled = savedLang;
         }
     }
-    if (!n64c_native_overlay_text_wanted()) {
+    if (!R_OverlayTextWanted()) {
         return;
     }
     {
@@ -279,7 +279,7 @@ void Onscrn_DrawHostOverlay(f32 screenWidth, f32 screenHeight) {
             g_creditsTextDrawingEnabled = savedLang;
         }
     }
-    length = (u32)n64c_native_overlay_text_get(0, 0, &selected, &maxScale);
+    length = (u32)R_OverlayTextGet(0, 0, &selected, &maxScale);
     if (length == 0) {
         return;
     }
@@ -287,7 +287,7 @@ void Onscrn_DrawHostOverlay(f32 screenWidth, f32 screenHeight) {
     if (text == 0) {
         return;
     }
-    n64c_native_overlay_text_get(text, length + 1, &selected, &maxScale);
+    R_OverlayTextGet(text, length + 1, &selected, &maxScale);
     for (i = 0; i < length; i++) {
         if (text[i] >= 'a' && text[i] <= 'z') {
             text[i] = (char)(text[i] - 'a' + 'A');

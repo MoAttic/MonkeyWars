@@ -172,7 +172,7 @@ bool R_HostEventHook(R_Host *host, R_HostEventHookFn hook, void *context);
 struct SDL_Window *R_HostWindow(R_Host *host);
 
 /* The stop screen. The text goes to stderr and is set as the overlay text, which the game draws in its canonical font
- * (native_overlay_text.h), and the last picture drawn is shown again. No font is drawn here. */
+ * (r_overlay_text.h), and the last picture drawn is shown again. No font is drawn here. */
 void R_HostStopText(R_Host *host, const char *text);
 
 #ifdef __cplusplus

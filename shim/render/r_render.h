@@ -2,7 +2,7 @@
 #ifndef R_RENDER_H
 #define R_RENDER_H
 
-#include "native_sprite.h"
+#include "r_sprite.h"
 #include "renderer/r_native.h"
 #include "renderer/r_public.h"
 #include "renderer/r_ui.h"
@@ -59,12 +59,12 @@ bool R_TextureStoreGet(uint32_t id, R_Texture *out);
 /* How many distinct textures are registered. */
 size_t R_TextureStoreCount(void);
 
-/* The textured rectangle (N64cNativeSprite) and its placement hook are in native_sprite.h. */
+/* The textured rectangle (R_Sprite) and its placement hook are in r_sprite.h. */
 
 /* Builds the R_CommandList of one textured rectangle on a viewport, as R_RenderBuildOverlayList builds a
  * fill. False when the texture is unknown, the rectangle or texture area is empty, or the texture area lies outside the
  * texture. */
-bool R_RenderBuildSpriteList(const N64cNativeSprite *sprite, uint32_t viewport_width,
+bool R_RenderBuildSpriteList(const R_Sprite *sprite, uint32_t viewport_width,
                                           uint32_t viewport_height, R_RenderScratch *scratch,
                                           R_CommandList *out_list, R_RenderStats *out_stats);
 

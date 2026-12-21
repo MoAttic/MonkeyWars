@@ -15,7 +15,7 @@
 #include "ui/menu.h"
 #include "ui/screens.h"
 #include "../gfx/n64c_lights.h"
-#include "../render/native_overlay_text.h"
+#include "../render/r_overlay_text.h"
 #include "../render/native_console.h"
 #include "ui/notice.h"
 #include "../core/n64c_gu.h"
@@ -360,10 +360,10 @@ static void menu_update(void)
     int console_selected=-1,console_scale=2;
     const char *console=n==0 && console_text ? console_text(&console_selected,&console_scale) : NULL;
     /* The console slides in from the top of the frame (render/native_console.h). Every other overlay text is drawn by the game
-     * in its own list, in its canonical font (render/native_overlay_text.h). */
+     * in its own list, in its canonical font (render/r_overlay_text.h). */
     n64c_native_console_set(console!=NULL,console);
     if (console_view && n64c_native_console_columns()>0) console_view(N64C_CONSOLE_ROWS,n64c_native_console_columns());
-    n64c_native_overlay_text_set(console ? NULL : n ? text : news ? notice : NULL,selected,n ? scale : 2);
+    R_OverlayTextSet(console ? NULL : n ? text : news ? notice : NULL,selected,n ? scale : 2);
     static int was_open;
     if (n!=0 && !was_open) {
         fprintf(stderr,"boot-options: options screen opened\n");
@@ -480,7 +480,7 @@ static void present(void *fb,void *user)
 }
 /* What the window shows once the run has stopped: the last picture drawn, in both buffers of the double-buffered window,
  * so it stays on screen while a debugger holds the process. The status text goes to the log and to the overlay text the
- * game draws in its canonical font (render/native_overlay_text.h): no font is drawn here. */
+ * game draws in its canonical font (render/r_overlay_text.h): no font is drawn here. */
 static void show_stop(const char *symbol)
 {
     char text[256];

@@ -5,7 +5,7 @@
  * the table. This test calls every host function once, which is the set a frame loop on the host can use. */
 #include "gfx/n64c_dl.h"
 #include "native_host_fake.h"
-#include "render/native_overlay_text.h"
+#include "render/r_overlay_text.h"
 #include "render/r_render.h"
 #include "renderer/r_interp.h"
 
@@ -211,7 +211,7 @@ int main(void) {
     const int presents = host_fake.presents;
     R_HostStopText(host, "STOPPED");
     char text[32];
-    check(n64c_native_overlay_text_get(text, sizeof text, NULL, NULL) == 7 && !strcmp(text, "STOPPED"),
+    check(R_OverlayTextGet(text, sizeof text, NULL, NULL) == 7 && !strcmp(text, "STOPPED"),
           "the stop text is the overlay text, drawn in the game's font");
     check(host_fake.presents == presents + 2, "the last picture is shown again");
 

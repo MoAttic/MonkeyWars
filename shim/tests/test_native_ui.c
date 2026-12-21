@@ -126,7 +126,7 @@ int main(void) {
           "the registered texture is the whole image");
 
     /* The same packet becomes a sprite list the renderer draws. */
-    N64cNativeSprite sprite = {.texture = rect.texture,
+    R_Sprite sprite = {.texture = rect.texture,
                                .left = rect.left / 4.0f,
                                .top = rect.top / 4.0f,
                                .right = rect.right / 4.0f,

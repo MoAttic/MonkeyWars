@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "native_overlay_text.h"
+#include "r_overlay_text.h"
 #include "native_ui.h"
 
 #include <pthread.h>
@@ -12,9 +12,9 @@ static size_t g_length;
 static int g_selected = -1;
 static int g_scale = 2;
 
-bool n64c_native_overlay_text_wanted(void) { return n64c_native_ui_active(); }
+bool R_OverlayTextWanted(void) { return n64c_native_ui_active(); }
 
-void n64c_native_overlay_text_set(const char *text, int selected_line, int max_scale) {
+void R_OverlayTextSet(const char *text, int selected_line, int max_scale) {
     char *copy = NULL;
     const size_t length = text ? strlen(text) : 0;
     if (length) {
@@ -32,7 +32,7 @@ void n64c_native_overlay_text_set(const char *text, int selected_line, int max_s
     pthread_mutex_unlock(&g_lock);
 }
 
-size_t n64c_native_overlay_text_get(char *buf, size_t cap, int *selected_line, int *max_scale) {
+size_t R_OverlayTextGet(char *buf, size_t cap, int *selected_line, int *max_scale) {
     pthread_mutex_lock(&g_lock);
     const size_t length = g_length;
     if (length) {

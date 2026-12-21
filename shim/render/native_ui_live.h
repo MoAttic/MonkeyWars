@@ -11,7 +11,7 @@
 #include <cstdlib>
 
 #include "r_item_place.h"
-#include "native_sprite.h"
+#include "r_sprite.h"
 #include "native_ui_place.h"
 
 namespace N64c {
@@ -19,7 +19,7 @@ namespace N64c {
 // Rewrites the sprite into target pixels of the viewport it is drawn on. A Controller Pak draw, a biased pak draw and a
 // whole picture rectangle keep their own placement in the interpreter, so those keep the whole picture as the
 // reference. False when the placement leaves nothing of the sprite to draw.
-inline bool UiLivePlace(N64cNativeSprite* sprite, uint32_t viewport_width, uint32_t viewport_height)
+inline bool UiLivePlace(R_Sprite* sprite, uint32_t viewport_width, uint32_t viewport_height)
 {
     if (g_pak_part != PAK_NONE || g_pak_biased || g_wide_full_rect)
         return true;
@@ -91,7 +91,7 @@ inline const bool g_item_place_registered =
 
 // A build that links the interpreter without the sprite builder (a bare interpreter test) has nothing to register with,
 // so the reference is weak and the registration is skipped when it is absent.
-extern "C" __attribute__((weak)) void R_RenderSetPlace(N64cNativePlaceFn place);
+extern "C" __attribute__((weak)) void R_RenderSetPlace(R_SpritePlaceFn place);
 
 // Registers the placement with the sprite builder when the interpreter's code is loaded.
 inline const bool g_ui_live_registered = (R_RenderSetPlace ? (R_RenderSetPlace(&UiLivePlace), true)

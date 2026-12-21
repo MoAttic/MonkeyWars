@@ -14,6 +14,10 @@ extern void Cache_MarkResourceInUse(s32 heap, void **resource);
 extern Gfx g_textureFrameDefaultDisplayList[], g_textureFrameWrappedDisplayList[], g_textureFrameAlternateDisplayList[], g_textureFramePaletteDisplayList[], g_enemyConstantWordsBlock5[];
 
 
+#if __SIZEOF_POINTER__ > 4
+extern void n64c_native_material_texture(const void *pack, unsigned int frame, unsigned int palette, unsigned int wrap_s, unsigned int wrap_t);
+extern void n64c_native_material_scale(unsigned int scale_s, unsigned int scale_t);
+#endif
 void Textload_LoadTextureFrameTiles(s32 *output, void **resource, s32 frame, s32 secondary, s32 scaleS, s32 scaleT, s32 wrapS, s32 wrapT, s32 mode) {
     s32 *texture;
     s32 *palette;
@@ -31,6 +35,8 @@ void Textload_LoadTextureFrameTiles(s32 *output, void **resource, s32 frame, s32
     Cache_MarkResourceInUse(0, resource);
 #if __SIZEOF_POINTER__ > 4
     header = GUEST_GET(*(N64cGuestPtr *)resource, void *);
+    /* The native part draw samples this frame (shim/render/native_model.h). */
+    n64c_native_material_texture(header, (unsigned int)frame, (unsigned int)secondary, (unsigned int)wrapS, (unsigned int)wrapT);
 #else
 #line 32
     header = *resource;
@@ -268,6 +274,7 @@ void Textload_LoadTextureFrameTiles(s32 *output, void **resource, s32 frame, s32
     default: level = 0; tile = 0; break;
     }
 #if __SIZEOF_POINTER__ > 4
+    n64c_native_material_scale((unsigned int)scaleS, (unsigned int)scaleT);
     gSPTexture(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), scaleS, scaleT, level, tile, G_ON);
 #else
 #line 140

@@ -15,7 +15,30 @@ extern N64cGuestPtr g_displayListCursor;
 #line 12
 extern Gfx *g_displayListCursor;
 #endif
+#if __SIZEOF_POINTER__ > 4
+/* The native material capture (shim/render/native_model.h): each RDP state choice below also reports itself, so a native
+ * part draw takes the game's own material decision. */
+extern void n64c_native_material_combine(unsigned int mode);
+extern void n64c_native_material_render(unsigned int c1, unsigned int c2);
+extern void n64c_native_material_prim(unsigned int r, unsigned int g, unsigned int b, unsigned int a);
+extern void n64c_native_material_env(unsigned int r, unsigned int g, unsigned int b, unsigned int a);
+extern void n64c_native_material_untextured(void);
+#define NATIVE_MATERIAL_COMBINE(m_) n64c_native_material_combine((unsigned int)(m_))
+#define NATIVE_MATERIAL_RENDER(c1_, c2_) n64c_native_material_render((unsigned int)(c1_), (unsigned int)(c2_))
+#define NATIVE_MATERIAL_PRIM(r_, g_, b_, a_) \
+    n64c_native_material_prim((unsigned int)(r_), (unsigned int)(g_), (unsigned int)(b_), (unsigned int)(a_))
+#define NATIVE_MATERIAL_ENV(r_, g_, b_, a_) \
+    n64c_native_material_env((unsigned int)(r_), (unsigned int)(g_), (unsigned int)(b_), (unsigned int)(a_))
+#define NATIVE_MATERIAL_UNTEXTURED() n64c_native_material_untextured()
+#else
+#define NATIVE_MATERIAL_COMBINE(m_) ((void)0)
+#define NATIVE_MATERIAL_RENDER(c1_, c2_) ((void)0)
+#define NATIVE_MATERIAL_PRIM(r_, g_, b_, a_) ((void)0)
+#define NATIVE_MATERIAL_ENV(r_, g_, b_, a_) ((void)0)
+#define NATIVE_MATERIAL_UNTEXTURED() ((void)0)
+#endif
 void Geometry_SetCombineMode(u32 mode) {
+    NATIVE_MATERIAL_COMBINE(mode);
  if (g_geometryPreviousModePreset != mode) {
  g_geometryPreviousModePreset=mode;
  switch(mode) {
@@ -329,19 +352,19 @@ s32 Geometry_SetModePreset(s32 tailEnum) {
     switch (tailEnum) {
     case 0: sw_mode_0: {
 #if __SIZEOF_POINTER__ > 4
-        if (g_geometryAntialiasingEnabled) gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0x0C1849D8, 0) else gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0x0C184A50, 0);
+        if (g_geometryAntialiasingEnabled) { NATIVE_MATERIAL_RENDER(0x0C1849D8, 0); gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0x0C1849D8, 0); } else { NATIVE_MATERIAL_RENDER(0x0C184A50, 0); gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0x0C184A50, 0); }
 #else
 #line 116
-        if (g_geometryAntialiasingEnabled) gDPSetRenderMode(g_displayListCursor++, 0x0C1849D8, 0) else gDPSetRenderMode(g_displayListCursor++, 0x0C184A50, 0);
+        if (g_geometryAntialiasingEnabled) { NATIVE_MATERIAL_RENDER(0x0C1849D8, 0); gDPSetRenderMode(g_displayListCursor++, 0x0C1849D8, 0); } else { NATIVE_MATERIAL_RENDER(0x0C184A50, 0); gDPSetRenderMode(g_displayListCursor++, 0x0C184A50, 0); }
 #endif
         break;
     }
     case 1: sw_mode_1: {
 #if __SIZEOF_POINTER__ > 4
-        if (g_geometryAntialiasingEnabled) gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), g_geometryTranslucentRenderMode, 0x001049D8) else gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), g_geometryTranslucentRenderMode, 0x00104A50);
+        if (g_geometryAntialiasingEnabled) { NATIVE_MATERIAL_RENDER(g_geometryTranslucentRenderMode, 0x001049D8); gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), g_geometryTranslucentRenderMode, 0x001049D8); } else { NATIVE_MATERIAL_RENDER(g_geometryTranslucentRenderMode, 0x00104A50); gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), g_geometryTranslucentRenderMode, 0x00104A50); }
 #else
 #line 120
-        if (g_geometryAntialiasingEnabled) gDPSetRenderMode(g_displayListCursor++, g_geometryTranslucentRenderMode, 0x001049D8) else gDPSetRenderMode(g_displayListCursor++, g_geometryTranslucentRenderMode, 0x00104A50);
+        if (g_geometryAntialiasingEnabled) { NATIVE_MATERIAL_RENDER(g_geometryTranslucentRenderMode, 0x001049D8); gDPSetRenderMode(g_displayListCursor++, g_geometryTranslucentRenderMode, 0x001049D8); } else { NATIVE_MATERIAL_RENDER(g_geometryTranslucentRenderMode, 0x00104A50); gDPSetRenderMode(g_displayListCursor++, g_geometryTranslucentRenderMode, 0x00104A50); }
 #endif
         break;
     }
@@ -352,7 +375,7 @@ s32 Geometry_SetModePreset(s32 tailEnum) {
 #line 124
         Gfx *gfx = g_displayListCursor++;
 #endif
-        gDPSetRenderMode(gfx, 0x0C184A50, 0);
+        { NATIVE_MATERIAL_RENDER(0x0C184A50, 0); gDPSetRenderMode(gfx, 0x0C184A50, 0); }
         break;
     }
     case 3: sw_mode_3: {
@@ -362,33 +385,33 @@ s32 Geometry_SetModePreset(s32 tailEnum) {
 #line 129
         Gfx *gfx = g_displayListCursor++;
 #endif
-        gDPSetRenderMode(gfx, 0x0C184B50, 0);
+        { NATIVE_MATERIAL_RENDER(0x0C184B50, 0); gDPSetRenderMode(gfx, 0x0C184B50, 0); }
         break;
     }
     case 4: sw_mode_4: {
 #if __SIZEOF_POINTER__ > 4
-        if (g_geometryAntialiasingEnabled) gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), g_geometryTranslucentRenderMode, 0x00104DD8) else gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), g_geometryTranslucentRenderMode, 0x00104E50);
+        if (g_geometryAntialiasingEnabled) { NATIVE_MATERIAL_RENDER(g_geometryTranslucentRenderMode, 0x00104DD8); gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), g_geometryTranslucentRenderMode, 0x00104DD8); } else { NATIVE_MATERIAL_RENDER(g_geometryTranslucentRenderMode, 0x00104E50); gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), g_geometryTranslucentRenderMode, 0x00104E50); }
 #else
 #line 134
-        if (g_geometryAntialiasingEnabled) gDPSetRenderMode(g_displayListCursor++, g_geometryTranslucentRenderMode, 0x00104DD8) else gDPSetRenderMode(g_displayListCursor++, g_geometryTranslucentRenderMode, 0x00104E50);
+        if (g_geometryAntialiasingEnabled) { NATIVE_MATERIAL_RENDER(g_geometryTranslucentRenderMode, 0x00104DD8); gDPSetRenderMode(g_displayListCursor++, g_geometryTranslucentRenderMode, 0x00104DD8); } else { NATIVE_MATERIAL_RENDER(g_geometryTranslucentRenderMode, 0x00104E50); gDPSetRenderMode(g_displayListCursor++, g_geometryTranslucentRenderMode, 0x00104E50); }
 #endif
         break;
     }
     case 5: sw_mode_5: {
 #if __SIZEOF_POINTER__ > 4
-        if (g_geometryAntialiasingEnabled) gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), g_geometryTranslucentRenderMode, 0x001041F8) else gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), g_geometryTranslucentRenderMode, 0x001041F0);
+        if (g_geometryAntialiasingEnabled) { NATIVE_MATERIAL_RENDER(g_geometryTranslucentRenderMode, 0x001041F8); gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), g_geometryTranslucentRenderMode, 0x001041F8); } else { NATIVE_MATERIAL_RENDER(g_geometryTranslucentRenderMode, 0x001041F0); gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), g_geometryTranslucentRenderMode, 0x001041F0); }
 #else
 #line 138
-        if (g_geometryAntialiasingEnabled) gDPSetRenderMode(g_displayListCursor++, g_geometryTranslucentRenderMode, 0x001041F8) else gDPSetRenderMode(g_displayListCursor++, g_geometryTranslucentRenderMode, 0x001041F0);
+        if (g_geometryAntialiasingEnabled) { NATIVE_MATERIAL_RENDER(g_geometryTranslucentRenderMode, 0x001041F8); gDPSetRenderMode(g_displayListCursor++, g_geometryTranslucentRenderMode, 0x001041F8); } else { NATIVE_MATERIAL_RENDER(g_geometryTranslucentRenderMode, 0x001041F0); gDPSetRenderMode(g_displayListCursor++, g_geometryTranslucentRenderMode, 0x001041F0); }
 #endif
         break;
     }
     case 6: sw_mode_6: {
 #if __SIZEOF_POINTER__ > 4
-        if (g_geometryAntialiasingEnabled) gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), g_geometryTranslucentRenderMode, 0x00113078) else gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), g_geometryTranslucentRenderMode, 0x00113078);
+        if (g_geometryAntialiasingEnabled) { NATIVE_MATERIAL_RENDER(g_geometryTranslucentRenderMode, 0x00113078); gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), g_geometryTranslucentRenderMode, 0x00113078); } else { NATIVE_MATERIAL_RENDER(g_geometryTranslucentRenderMode, 0x00113078); gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), g_geometryTranslucentRenderMode, 0x00113078); }
 #else
 #line 142
-        if (g_geometryAntialiasingEnabled) gDPSetRenderMode(g_displayListCursor++, g_geometryTranslucentRenderMode, 0x00113078) else gDPSetRenderMode(g_displayListCursor++, g_geometryTranslucentRenderMode, 0x00113078);
+        if (g_geometryAntialiasingEnabled) { NATIVE_MATERIAL_RENDER(g_geometryTranslucentRenderMode, 0x00113078); gDPSetRenderMode(g_displayListCursor++, g_geometryTranslucentRenderMode, 0x00113078); } else { NATIVE_MATERIAL_RENDER(g_geometryTranslucentRenderMode, 0x00113078); gDPSetRenderMode(g_displayListCursor++, g_geometryTranslucentRenderMode, 0x00113078); }
 #endif
         break;
     }
@@ -399,15 +422,15 @@ s32 Geometry_SetModePreset(s32 tailEnum) {
 #line 146
         Gfx *gfx = g_displayListCursor++;
 #endif
-        gDPSetRenderMode(gfx, g_geometryTranslucentRenderMode, 0x00112E10);
+        { NATIVE_MATERIAL_RENDER(g_geometryTranslucentRenderMode, 0x00112E10); gDPSetRenderMode(gfx, g_geometryTranslucentRenderMode, 0x00112E10); }
         break;
     }
     case 8: sw_mode_8: {
 #if __SIZEOF_POINTER__ > 4
-        if (g_geometryAntialiasingEnabled) gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), g_geometryTranslucentRenderMode, 0x00112478) else gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), g_geometryTranslucentRenderMode, 0x00112478);
+        if (g_geometryAntialiasingEnabled) { NATIVE_MATERIAL_RENDER(g_geometryTranslucentRenderMode, 0x00112478); gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), g_geometryTranslucentRenderMode, 0x00112478); } else { NATIVE_MATERIAL_RENDER(g_geometryTranslucentRenderMode, 0x00112478); gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), g_geometryTranslucentRenderMode, 0x00112478); }
 #else
 #line 151
-        if (g_geometryAntialiasingEnabled) gDPSetRenderMode(g_displayListCursor++, g_geometryTranslucentRenderMode, 0x00112478) else gDPSetRenderMode(g_displayListCursor++, g_geometryTranslucentRenderMode, 0x00112478);
+        if (g_geometryAntialiasingEnabled) { NATIVE_MATERIAL_RENDER(g_geometryTranslucentRenderMode, 0x00112478); gDPSetRenderMode(g_displayListCursor++, g_geometryTranslucentRenderMode, 0x00112478); } else { NATIVE_MATERIAL_RENDER(g_geometryTranslucentRenderMode, 0x00112478); gDPSetRenderMode(g_displayListCursor++, g_geometryTranslucentRenderMode, 0x00112478); }
 #endif
         break;
     }
@@ -418,15 +441,15 @@ s32 Geometry_SetModePreset(s32 tailEnum) {
 #line 155
         Gfx *gfx = g_displayListCursor++;
 #endif
-        gDPSetRenderMode(gfx, g_geometryTranslucentRenderMode, 0x00112438);
+        { NATIVE_MATERIAL_RENDER(g_geometryTranslucentRenderMode, 0x00112438); gDPSetRenderMode(gfx, g_geometryTranslucentRenderMode, 0x00112438); }
         break;
     }
     case 10: sw_mode_10: {
 #if __SIZEOF_POINTER__ > 4
-        if (g_geometryAntialiasingEnabled) gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), g_geometryTranslucentRenderMode, 0x00112078) else gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), g_geometryTranslucentRenderMode, 0x00112230);
+        if (g_geometryAntialiasingEnabled) { NATIVE_MATERIAL_RENDER(g_geometryTranslucentRenderMode, 0x00112078); gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), g_geometryTranslucentRenderMode, 0x00112078); } else { NATIVE_MATERIAL_RENDER(g_geometryTranslucentRenderMode, 0x00112230); gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), g_geometryTranslucentRenderMode, 0x00112230); }
 #else
 #line 160
-        if (g_geometryAntialiasingEnabled) gDPSetRenderMode(g_displayListCursor++, g_geometryTranslucentRenderMode, 0x00112078) else gDPSetRenderMode(g_displayListCursor++, g_geometryTranslucentRenderMode, 0x00112230);
+        if (g_geometryAntialiasingEnabled) { NATIVE_MATERIAL_RENDER(g_geometryTranslucentRenderMode, 0x00112078); gDPSetRenderMode(g_displayListCursor++, g_geometryTranslucentRenderMode, 0x00112078); } else { NATIVE_MATERIAL_RENDER(g_geometryTranslucentRenderMode, 0x00112230); gDPSetRenderMode(g_displayListCursor++, g_geometryTranslucentRenderMode, 0x00112230); }
 #endif
         break;
     }
@@ -437,15 +460,15 @@ s32 Geometry_SetModePreset(s32 tailEnum) {
 #line 164
         Gfx *gfx = g_displayListCursor++;
 #endif
-        gDPSetRenderMode(gfx, g_geometryTranslucentRenderMode, 0x00112038);
+        { NATIVE_MATERIAL_RENDER(g_geometryTranslucentRenderMode, 0x00112038); gDPSetRenderMode(gfx, g_geometryTranslucentRenderMode, 0x00112038); }
         break;
     }
     case 12: sw_mode_12: {
 #if __SIZEOF_POINTER__ > 4
-        if (g_geometryAntialiasingEnabled) gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0x005045D8, 0) else gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0x004045D0, 0);
+        if (g_geometryAntialiasingEnabled) { NATIVE_MATERIAL_RENDER(0x005045D8, 0); gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0x005045D8, 0); } else { NATIVE_MATERIAL_RENDER(0x004045D0, 0); gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0x004045D0, 0); }
 #else
 #line 169
-        if (g_geometryAntialiasingEnabled) gDPSetRenderMode(g_displayListCursor++, 0x005045D8, 0) else gDPSetRenderMode(g_displayListCursor++, 0x004045D0, 0);
+        if (g_geometryAntialiasingEnabled) { NATIVE_MATERIAL_RENDER(0x005045D8, 0); gDPSetRenderMode(g_displayListCursor++, 0x005045D8, 0); } else { NATIVE_MATERIAL_RENDER(0x004045D0, 0); gDPSetRenderMode(g_displayListCursor++, 0x004045D0, 0); }
 #endif
         break;
     }
@@ -456,15 +479,15 @@ s32 Geometry_SetModePreset(s32 tailEnum) {
 #line 173
         Gfx *gfx = g_displayListCursor++;
 #endif
-        gDPSetRenderMode(gfx, 0x00504B50, 0);
+        { NATIVE_MATERIAL_RENDER(0x00504B50, 0); gDPSetRenderMode(gfx, 0x00504B50, 0); }
         break;
     }
     case 14: sw_mode_14: {
 #if __SIZEOF_POINTER__ > 4
-        if (g_geometryAntialiasingEnabled) gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0x005049D8, 0) else gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0x00504A50, 0);
+        if (g_geometryAntialiasingEnabled) { NATIVE_MATERIAL_RENDER(0x005049D8, 0); gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0x005049D8, 0); } else { NATIVE_MATERIAL_RENDER(0x00504A50, 0); gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0x00504A50, 0); }
 #else
 #line 178
-        if (g_geometryAntialiasingEnabled) gDPSetRenderMode(g_displayListCursor++, 0x005049D8, 0) else gDPSetRenderMode(g_displayListCursor++, 0x00504A50, 0);
+        if (g_geometryAntialiasingEnabled) { NATIVE_MATERIAL_RENDER(0x005049D8, 0); gDPSetRenderMode(g_displayListCursor++, 0x005049D8, 0); } else { NATIVE_MATERIAL_RENDER(0x00504A50, 0); gDPSetRenderMode(g_displayListCursor++, 0x00504A50, 0); }
 #endif
         break;
     }
@@ -475,7 +498,7 @@ s32 Geometry_SetModePreset(s32 tailEnum) {
 #line 182
         Gfx *gfx = g_displayListCursor++;
 #endif
-        gDPSetRenderMode(gfx, 0x00504E50, 0);
+        { NATIVE_MATERIAL_RENDER(0x00504E50, 0); gDPSetRenderMode(gfx, 0x00504E50, 0); }
         break;
     }
     case 16: sw_mode_16: {
@@ -485,24 +508,24 @@ s32 Geometry_SetModePreset(s32 tailEnum) {
 #line 187
         Gfx *gfx = g_displayListCursor++;
 #endif
-        gDPSetRenderMode(gfx, 0x00504B53, 0);
+        { NATIVE_MATERIAL_RENDER(0x00504B53, 0); gDPSetRenderMode(gfx, 0x00504B53, 0); }
         break;
     }
     case 17: sw_mode_17: {
 #if __SIZEOF_POINTER__ > 4
-        if (g_geometryAntialiasingEnabled) gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0x00553078, 0) else gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0x00553078, 0);
+        if (g_geometryAntialiasingEnabled) { NATIVE_MATERIAL_RENDER(0x00553078, 0); gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0x00553078, 0); } else { NATIVE_MATERIAL_RENDER(0x00553078, 0); gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0x00553078, 0); }
 #else
 #line 192
-        if (g_geometryAntialiasingEnabled) gDPSetRenderMode(g_displayListCursor++, 0x00553078, 0) else gDPSetRenderMode(g_displayListCursor++, 0x00553078, 0);
+        if (g_geometryAntialiasingEnabled) { NATIVE_MATERIAL_RENDER(0x00553078, 0); gDPSetRenderMode(g_displayListCursor++, 0x00553078, 0); } else { NATIVE_MATERIAL_RENDER(0x00553078, 0); gDPSetRenderMode(g_displayListCursor++, 0x00553078, 0); }
 #endif
         break;
     }
     case 18: sw_mode_18: {
 #if __SIZEOF_POINTER__ > 4
-        if (g_geometryAntialiasingEnabled) gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0x00553048, 0) else gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0x0F0A7008, 0);
+        if (g_geometryAntialiasingEnabled) { NATIVE_MATERIAL_RENDER(0x00553048, 0); gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0x00553048, 0); } else { NATIVE_MATERIAL_RENDER(0x0F0A7008, 0); gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0x0F0A7008, 0); }
 #else
 #line 196
-        if (g_geometryAntialiasingEnabled) gDPSetRenderMode(g_displayListCursor++, 0x00553048, 0) else gDPSetRenderMode(g_displayListCursor++, 0x0F0A7008, 0);
+        if (g_geometryAntialiasingEnabled) { NATIVE_MATERIAL_RENDER(0x00553048, 0); gDPSetRenderMode(g_displayListCursor++, 0x00553048, 0); } else { NATIVE_MATERIAL_RENDER(0x0F0A7008, 0); gDPSetRenderMode(g_displayListCursor++, 0x0F0A7008, 0); }
 #endif
         break;
     }
@@ -513,7 +536,7 @@ s32 Geometry_SetModePreset(s32 tailEnum) {
 #line 200
         Gfx *gfx = g_displayListCursor++;
 #endif
-        gDPSetRenderMode(gfx, 0x00504340, 0);
+        { NATIVE_MATERIAL_RENDER(0x00504340, 0); gDPSetRenderMode(gfx, 0x00504340, 0); }
         break;
     }
     case 20: sw_mode_20: {
@@ -523,7 +546,7 @@ s32 Geometry_SetModePreset(s32 tailEnum) {
 #line 205
         Gfx *gfx = g_displayListCursor++;
 #endif
-        gDPSetRenderMode(gfx, 0, 0);
+        { NATIVE_MATERIAL_RENDER(0, 0); gDPSetRenderMode(gfx, 0, 0); }
         break;
     }
     case 21: sw_mode_21: {
@@ -533,7 +556,7 @@ s32 Geometry_SetModePreset(s32 tailEnum) {
 #line 210
         Gfx *gfx = g_displayListCursor++;
 #endif
-        gDPSetRenderMode(gfx, 0x00504240, 0);
+        { NATIVE_MATERIAL_RENDER(0x00504240, 0); gDPSetRenderMode(gfx, 0x00504240, 0); }
         break;
     }
     case 22: sw_mode_22: {
@@ -543,7 +566,7 @@ s32 Geometry_SetModePreset(s32 tailEnum) {
 #line 215
         Gfx *gfx = g_displayListCursor++;
 #endif
-        gDPSetRenderMode(gfx, 0x0FA54040, 0);
+        { NATIVE_MATERIAL_RENDER(0x0FA54040, 0); gDPSetRenderMode(gfx, 0x0FA54040, 0); }
         break;
     }
     case 23: sw_mode_23: {
@@ -553,7 +576,7 @@ s32 Geometry_SetModePreset(s32 tailEnum) {
 #line 220
         Gfx *gfx = g_displayListCursor++;
 #endif
-        gDPSetRenderMode(gfx, g_geometryTranslucentRenderMode, 0x00104B50);
+        { NATIVE_MATERIAL_RENDER(g_geometryTranslucentRenderMode, 0x00104B50); gDPSetRenderMode(gfx, g_geometryTranslucentRenderMode, 0x00104B50); }
         break;
     }
     case 24: sw_mode_24: {
@@ -563,7 +586,7 @@ s32 Geometry_SetModePreset(s32 tailEnum) {
 #line 225
         Gfx *gfx = g_displayListCursor++;
 #endif
-        gDPSetRenderMode(gfx, g_geometryTranslucentRenderMode, 0x00104E50);
+        { NATIVE_MATERIAL_RENDER(g_geometryTranslucentRenderMode, 0x00104E50); gDPSetRenderMode(gfx, g_geometryTranslucentRenderMode, 0x00104E50); }
         break;
     }
     case 25: sw_mode_25: {
@@ -573,7 +596,7 @@ s32 Geometry_SetModePreset(s32 tailEnum) {
 #line 230
         Gfx *gfx = g_displayListCursor++;
 #endif
-        gDPSetRenderMode(gfx, 0x0C184240, 0);
+        { NATIVE_MATERIAL_RENDER(0x0C184240, 0); gDPSetRenderMode(gfx, 0x0C184240, 0); }
         break;
     }
     case 26: sw_mode_26: {
@@ -583,7 +606,7 @@ s32 Geometry_SetModePreset(s32 tailEnum) {
 #line 235
         Gfx *gfx = g_displayListCursor++;
 #endif
-        gDPSetRenderMode(gfx, 0x0C184340, 0);
+        { NATIVE_MATERIAL_RENDER(0x0C184340, 0); gDPSetRenderMode(gfx, 0x0C184340, 0); }
         break;
     }
     case 27: sw_mode_27: {
@@ -593,15 +616,15 @@ s32 Geometry_SetModePreset(s32 tailEnum) {
 #line 240
         Gfx *gfx = g_displayListCursor++;
 #endif
-        gDPSetRenderMode(gfx, 0x0F0A4000, 0);
+        { NATIVE_MATERIAL_RENDER(0x0F0A4000, 0); gDPSetRenderMode(gfx, 0x0F0A4000, 0); }
         break;
     }
     case 28: sw_mode_28: {
 #if __SIZEOF_POINTER__ > 4
-        if (g_geometryAntialiasingEnabled) gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0x00507048, 0) else gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0x00507040, 0);
+        if (g_geometryAntialiasingEnabled) { NATIVE_MATERIAL_RENDER(0x00507048, 0); gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0x00507048, 0); } else { NATIVE_MATERIAL_RENDER(0x00507040, 0); gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0x00507040, 0); }
 #else
 #line 245
-        if (g_geometryAntialiasingEnabled) gDPSetRenderMode(g_displayListCursor++, 0x00507048, 0) else gDPSetRenderMode(g_displayListCursor++, 0x00507040, 0);
+        if (g_geometryAntialiasingEnabled) { NATIVE_MATERIAL_RENDER(0x00507048, 0); gDPSetRenderMode(g_displayListCursor++, 0x00507048, 0); } else { NATIVE_MATERIAL_RENDER(0x00507040, 0); gDPSetRenderMode(g_displayListCursor++, 0x00507040, 0); }
 #endif
         break;
     }
@@ -612,7 +635,7 @@ s32 Geometry_SetModePreset(s32 tailEnum) {
 #line 249
         Gfx *gfx = g_displayListCursor++;
 #endif
-        gDPSetRenderMode(gfx, g_geometryTranslucentRenderMode, 0x00104F50);
+        { NATIVE_MATERIAL_RENDER(g_geometryTranslucentRenderMode, 0x00104F50); gDPSetRenderMode(gfx, g_geometryTranslucentRenderMode, 0x00104F50); }
         break;
     }
     case 30: sw_mode_30: {
@@ -622,7 +645,7 @@ s32 Geometry_SetModePreset(s32 tailEnum) {
 #line 254
         Gfx *gfx = g_displayListCursor++;
 #endif
-        gDPSetRenderMode(gfx, g_geometryOpaqueRenderMode, 0x00104F50);
+        { NATIVE_MATERIAL_RENDER(g_geometryOpaqueRenderMode, 0x00104F50); gDPSetRenderMode(gfx, g_geometryOpaqueRenderMode, 0x00104F50); }
         break;
     }
     }
@@ -853,18 +876,18 @@ a = Graphu64_NextRandom() % info.count;
         if (g_geometryViewEffect != 0) {
             u32 avg = (u32)(mat->primitiveRed + mat->primitiveGreen + mat->primitiveBlue) / 3;
 #if __SIZEOF_POINTER__ > 4
-            gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), GUEST_GET(info.frame, struct Shared_AnimFrame *)->primitiveMinimumLod, 0, 0, 0, avg, mat->primitiveAlpha);
+            { NATIVE_MATERIAL_PRIM(0, 0, avg, mat->primitiveAlpha); gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), GUEST_GET(info.frame, struct Shared_AnimFrame *)->primitiveMinimumLod, 0, 0, 0, avg, mat->primitiveAlpha); }
 #else
 #line 406
-            gDPSetPrimColor(g_displayListCursor++, info.frame->primitiveMinimumLod, 0, 0, 0, avg, mat->primitiveAlpha);
+            { NATIVE_MATERIAL_PRIM(0, 0, avg, mat->primitiveAlpha); gDPSetPrimColor(g_displayListCursor++, info.frame->primitiveMinimumLod, 0, 0, 0, avg, mat->primitiveAlpha); }
 #endif
 #line 407
         } else {
 #if __SIZEOF_POINTER__ > 4
-            gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), GUEST_GET(info.frame, struct Shared_AnimFrame *)->primitiveMinimumLod, 0, mat->primitiveRed, mat->primitiveGreen, mat->primitiveBlue, mat->primitiveAlpha);
+            { NATIVE_MATERIAL_PRIM(mat->primitiveRed, mat->primitiveGreen, mat->primitiveBlue, mat->primitiveAlpha); gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), GUEST_GET(info.frame, struct Shared_AnimFrame *)->primitiveMinimumLod, 0, mat->primitiveRed, mat->primitiveGreen, mat->primitiveBlue, mat->primitiveAlpha); }
 #else
 #line 408
-            gDPSetPrimColor(g_displayListCursor++, info.frame->primitiveMinimumLod, 0, mat->primitiveRed, mat->primitiveGreen, mat->primitiveBlue, mat->primitiveAlpha);
+            { NATIVE_MATERIAL_PRIM(mat->primitiveRed, mat->primitiveGreen, mat->primitiveBlue, mat->primitiveAlpha); gDPSetPrimColor(g_displayListCursor++, info.frame->primitiveMinimumLod, 0, mat->primitiveRed, mat->primitiveGreen, mat->primitiveBlue, mat->primitiveAlpha); }
 #endif
 #line 409
         }
@@ -872,17 +895,17 @@ a = Graphu64_NextRandom() % info.count;
             if (g_geometryViewEffect != 0) {
                 u32 avg = (u32)(mat->environmentRed + mat->environmentGreen + mat->environmentBlue) / 3;
 #if __SIZEOF_POINTER__ > 4
-                gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, avg, g_menuModelFillEnabled == 0 ? mat->primitiveAlpha : g_menuModelFillColor[3]);
+                { NATIVE_MATERIAL_ENV(0, 0, avg, g_menuModelFillEnabled == 0 ? mat->primitiveAlpha : g_menuModelFillColor[3]); gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, avg, g_menuModelFillEnabled == 0 ? mat->primitiveAlpha : g_menuModelFillColor[3]); }
 #else
 #line 413
-                gDPSetEnvColor(g_displayListCursor++, 0, 0, avg, g_menuModelFillEnabled == 0 ? mat->primitiveAlpha : g_menuModelFillColor[3]);
+                { NATIVE_MATERIAL_ENV(0, 0, avg, g_menuModelFillEnabled == 0 ? mat->primitiveAlpha : g_menuModelFillColor[3]); gDPSetEnvColor(g_displayListCursor++, 0, 0, avg, g_menuModelFillEnabled == 0 ? mat->primitiveAlpha : g_menuModelFillColor[3]); }
 #endif
             } else {
 #if __SIZEOF_POINTER__ > 4
-                gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), mat->environmentRed, mat->environmentGreen, mat->environmentBlue, g_menuModelFillEnabled == 0 ? mat->primitiveAlpha : g_menuModelFillColor[3]);
+                { NATIVE_MATERIAL_ENV(mat->environmentRed, mat->environmentGreen, mat->environmentBlue, g_menuModelFillEnabled == 0 ? mat->primitiveAlpha : g_menuModelFillColor[3]); gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), mat->environmentRed, mat->environmentGreen, mat->environmentBlue, g_menuModelFillEnabled == 0 ? mat->primitiveAlpha : g_menuModelFillColor[3]); }
 #else
 #line 415
-                gDPSetEnvColor(g_displayListCursor++, mat->environmentRed, mat->environmentGreen, mat->environmentBlue, g_menuModelFillEnabled == 0 ? mat->primitiveAlpha : g_menuModelFillColor[3]);
+                { NATIVE_MATERIAL_ENV(mat->environmentRed, mat->environmentGreen, mat->environmentBlue, g_menuModelFillEnabled == 0 ? mat->primitiveAlpha : g_menuModelFillColor[3]); gDPSetEnvColor(g_displayListCursor++, mat->environmentRed, mat->environmentGreen, mat->environmentBlue, g_menuModelFillEnabled == 0 ? mat->primitiveAlpha : g_menuModelFillColor[3]); }
 #endif
             }
             if (flags & 2) {
@@ -911,10 +934,10 @@ a = Graphu64_NextRandom() % info.count;
                     case 4:
                     case 5:
 #if __SIZEOF_POINTER__ > 4
-                        gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), mat->environmentRed, mat->environmentGreen, mat->environmentBlue, mat->environmentAlpha);
+                        { NATIVE_MATERIAL_ENV(mat->environmentRed, mat->environmentGreen, mat->environmentBlue, mat->environmentAlpha); gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), mat->environmentRed, mat->environmentGreen, mat->environmentBlue, mat->environmentAlpha); }
 #else
 #line 436
-                        gDPSetEnvColor(g_displayListCursor++, mat->environmentRed, mat->environmentGreen, mat->environmentBlue, mat->environmentAlpha);
+                        { NATIVE_MATERIAL_ENV(mat->environmentRed, mat->environmentGreen, mat->environmentBlue, mat->environmentAlpha); gDPSetEnvColor(g_displayListCursor++, mat->environmentRed, mat->environmentGreen, mat->environmentBlue, mat->environmentAlpha); }
 #endif
                         Geometry_SetCombineMode(35);
                         break;
@@ -926,10 +949,10 @@ a = Graphu64_NextRandom() % info.count;
                 Geometry_SetCombineMode(6);
             } else {
 #if __SIZEOF_POINTER__ > 4
-                gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), g_menuModelFillColor[0], g_menuModelFillColor[1], g_menuModelFillColor[2], g_menuModelFillColor[3]);
+                { NATIVE_MATERIAL_ENV(g_menuModelFillColor[0], g_menuModelFillColor[1], g_menuModelFillColor[2], g_menuModelFillColor[3]); gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), g_menuModelFillColor[0], g_menuModelFillColor[1], g_menuModelFillColor[2], g_menuModelFillColor[3]); }
 #else
 #line 446
-                gDPSetEnvColor(g_displayListCursor++, g_menuModelFillColor[0], g_menuModelFillColor[1], g_menuModelFillColor[2], g_menuModelFillColor[3]);
+                { NATIVE_MATERIAL_ENV(g_menuModelFillColor[0], g_menuModelFillColor[1], g_menuModelFillColor[2], g_menuModelFillColor[3]); gDPSetEnvColor(g_displayListCursor++, g_menuModelFillColor[0], g_menuModelFillColor[1], g_menuModelFillColor[2], g_menuModelFillColor[3]); }
 #endif
                 switch (g_menuModelFillEnabled) {
                     case 1:
@@ -948,10 +971,10 @@ a = Graphu64_NextRandom() % info.count;
                         break;
                     case 6:
 #if __SIZEOF_POINTER__ > 4
-                        gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, mat->primitiveRed, mat->primitiveGreen, mat->primitiveBlue, g_menuModelFillColor[4]);
+                        { NATIVE_MATERIAL_PRIM(mat->primitiveRed, mat->primitiveGreen, mat->primitiveBlue, g_menuModelFillColor[4]); gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, mat->primitiveRed, mat->primitiveGreen, mat->primitiveBlue, g_menuModelFillColor[4]); }
 #else
 #line 463
-                        gDPSetPrimColor(g_displayListCursor++, 0, 0, mat->primitiveRed, mat->primitiveGreen, mat->primitiveBlue, g_menuModelFillColor[4]);
+                        { NATIVE_MATERIAL_PRIM(mat->primitiveRed, mat->primitiveGreen, mat->primitiveBlue, g_menuModelFillColor[4]); gDPSetPrimColor(g_displayListCursor++, 0, 0, mat->primitiveRed, mat->primitiveGreen, mat->primitiveBlue, g_menuModelFillColor[4]); }
 #endif
                         Geometry_SetCombineMode(11);
                         break;
@@ -971,19 +994,19 @@ a = Graphu64_NextRandom() % info.count;
 #line 474
                     case 4:
 #if __SIZEOF_POINTER__ > 4
-                        gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), mat->environmentRed, mat->environmentGreen, mat->environmentBlue, mat->environmentAlpha);
+                        { NATIVE_MATERIAL_ENV(mat->environmentRed, mat->environmentGreen, mat->environmentBlue, mat->environmentAlpha); gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), mat->environmentRed, mat->environmentGreen, mat->environmentBlue, mat->environmentAlpha); }
 #else
 #line 475
-                        gDPSetEnvColor(g_displayListCursor++, mat->environmentRed, mat->environmentGreen, mat->environmentBlue, mat->environmentAlpha);
+                        { NATIVE_MATERIAL_ENV(mat->environmentRed, mat->environmentGreen, mat->environmentBlue, mat->environmentAlpha); gDPSetEnvColor(g_displayListCursor++, mat->environmentRed, mat->environmentGreen, mat->environmentBlue, mat->environmentAlpha); }
 #endif
                         Geometry_SetCombineMode(37);
                         break;
                     case 5:
 #if __SIZEOF_POINTER__ > 4
-                        gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), mat->environmentRed, mat->environmentGreen, mat->environmentBlue, mat->environmentAlpha);
+                        { NATIVE_MATERIAL_ENV(mat->environmentRed, mat->environmentGreen, mat->environmentBlue, mat->environmentAlpha); gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), mat->environmentRed, mat->environmentGreen, mat->environmentBlue, mat->environmentAlpha); }
 #else
 #line 479
-                        gDPSetEnvColor(g_displayListCursor++, mat->environmentRed, mat->environmentGreen, mat->environmentBlue, mat->environmentAlpha);
+                        { NATIVE_MATERIAL_ENV(mat->environmentRed, mat->environmentGreen, mat->environmentBlue, mat->environmentAlpha); gDPSetEnvColor(g_displayListCursor++, mat->environmentRed, mat->environmentGreen, mat->environmentBlue, mat->environmentAlpha); }
 #endif
                         Geometry_SetCombineMode(36);
                         break;
@@ -995,10 +1018,10 @@ a = Graphu64_NextRandom() % info.count;
                 Geometry_SetCombineMode(13);
             } else {
 #if __SIZEOF_POINTER__ > 4
-                gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), g_menuModelFillColor[0], g_menuModelFillColor[1], g_menuModelFillColor[2], g_menuModelFillColor[3]);
+                { NATIVE_MATERIAL_ENV(g_menuModelFillColor[0], g_menuModelFillColor[1], g_menuModelFillColor[2], g_menuModelFillColor[3]); gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), g_menuModelFillColor[0], g_menuModelFillColor[1], g_menuModelFillColor[2], g_menuModelFillColor[3]); }
 #else
 #line 489
-                gDPSetEnvColor(g_displayListCursor++, g_menuModelFillColor[0], g_menuModelFillColor[1], g_menuModelFillColor[2], g_menuModelFillColor[3]);
+                { NATIVE_MATERIAL_ENV(g_menuModelFillColor[0], g_menuModelFillColor[1], g_menuModelFillColor[2], g_menuModelFillColor[3]); gDPSetEnvColor(g_displayListCursor++, g_menuModelFillColor[0], g_menuModelFillColor[1], g_menuModelFillColor[2], g_menuModelFillColor[3]); }
 #endif
                 switch (g_menuModelFillEnabled) {
                     case 1:
@@ -1017,10 +1040,10 @@ a = Graphu64_NextRandom() % info.count;
                         break;
                     case 6:
 #if __SIZEOF_POINTER__ > 4
-                        gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, mat->primitiveRed, mat->primitiveGreen, mat->primitiveBlue, g_menuModelFillColor[4]);
+                        { NATIVE_MATERIAL_PRIM(mat->primitiveRed, mat->primitiveGreen, mat->primitiveBlue, g_menuModelFillColor[4]); gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, mat->primitiveRed, mat->primitiveGreen, mat->primitiveBlue, g_menuModelFillColor[4]); }
 #else
 #line 506
-                        gDPSetPrimColor(g_displayListCursor++, 0, 0, mat->primitiveRed, mat->primitiveGreen, mat->primitiveBlue, g_menuModelFillColor[4]);
+                        { NATIVE_MATERIAL_PRIM(mat->primitiveRed, mat->primitiveGreen, mat->primitiveBlue, g_menuModelFillColor[4]); gDPSetPrimColor(g_displayListCursor++, 0, 0, mat->primitiveRed, mat->primitiveGreen, mat->primitiveBlue, g_menuModelFillColor[4]); }
 #endif
                         Geometry_SetCombineMode(17);
                         break;
@@ -1040,55 +1063,55 @@ a = Graphu64_NextRandom() % info.count;
         if (g_primitiveColorOverrideEnabled != 0) {
             if (g_primitiveAlphaOverrideEnabled != 0) {
 #if __SIZEOF_POINTER__ > 4
-                gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, g_primitiveColorOverrideRed, g_primitiveColorOverrideGreen, g_primitiveColorOverrideBlue, g_primitiveAlphaOverride);
+                { NATIVE_MATERIAL_PRIM(g_primitiveColorOverrideRed, g_primitiveColorOverrideGreen, g_primitiveColorOverrideBlue, g_primitiveAlphaOverride); gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, g_primitiveColorOverrideRed, g_primitiveColorOverrideGreen, g_primitiveColorOverrideBlue, g_primitiveAlphaOverride); }
 #else
 #line 519
-                gDPSetPrimColor(g_displayListCursor++, 0, 0, g_primitiveColorOverrideRed, g_primitiveColorOverrideGreen, g_primitiveColorOverrideBlue, g_primitiveAlphaOverride);
+                { NATIVE_MATERIAL_PRIM(g_primitiveColorOverrideRed, g_primitiveColorOverrideGreen, g_primitiveColorOverrideBlue, g_primitiveAlphaOverride); gDPSetPrimColor(g_displayListCursor++, 0, 0, g_primitiveColorOverrideRed, g_primitiveColorOverrideGreen, g_primitiveColorOverrideBlue, g_primitiveAlphaOverride); }
 #endif
             } else {
 #if __SIZEOF_POINTER__ > 4
-                gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, g_primitiveColorOverrideRed, g_primitiveColorOverrideGreen, g_primitiveColorOverrideBlue, mat->primitiveAlpha);
+                { NATIVE_MATERIAL_PRIM(g_primitiveColorOverrideRed, g_primitiveColorOverrideGreen, g_primitiveColorOverrideBlue, mat->primitiveAlpha); gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, g_primitiveColorOverrideRed, g_primitiveColorOverrideGreen, g_primitiveColorOverrideBlue, mat->primitiveAlpha); }
 #else
 #line 521
-                gDPSetPrimColor(g_displayListCursor++, 0, 0, g_primitiveColorOverrideRed, g_primitiveColorOverrideGreen, g_primitiveColorOverrideBlue, mat->primitiveAlpha);
+                { NATIVE_MATERIAL_PRIM(g_primitiveColorOverrideRed, g_primitiveColorOverrideGreen, g_primitiveColorOverrideBlue, mat->primitiveAlpha); gDPSetPrimColor(g_displayListCursor++, 0, 0, g_primitiveColorOverrideRed, g_primitiveColorOverrideGreen, g_primitiveColorOverrideBlue, mat->primitiveAlpha); }
 #endif
             }
         } else if (g_primitiveAlphaOverrideEnabled != 0) {
 #if __SIZEOF_POINTER__ > 4
-            gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, mat->primitiveRed, mat->primitiveGreen, mat->primitiveBlue, g_primitiveAlphaOverride);
+            { NATIVE_MATERIAL_PRIM(mat->primitiveRed, mat->primitiveGreen, mat->primitiveBlue, g_primitiveAlphaOverride); gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, mat->primitiveRed, mat->primitiveGreen, mat->primitiveBlue, g_primitiveAlphaOverride); }
 #else
 #line 524
-            gDPSetPrimColor(g_displayListCursor++, 0, 0, mat->primitiveRed, mat->primitiveGreen, mat->primitiveBlue, g_primitiveAlphaOverride);
+            { NATIVE_MATERIAL_PRIM(mat->primitiveRed, mat->primitiveGreen, mat->primitiveBlue, g_primitiveAlphaOverride); gDPSetPrimColor(g_displayListCursor++, 0, 0, mat->primitiveRed, mat->primitiveGreen, mat->primitiveBlue, g_primitiveAlphaOverride); }
 #endif
         } else if (flags & 0x8000) {
             if (flags & 0x40) {
 #if __SIZEOF_POINTER__ > 4
-                gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, 255, 0, 0, mat->primitiveAlpha);
+                { NATIVE_MATERIAL_PRIM(255, 0, 0, mat->primitiveAlpha); gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, 255, 0, 0, mat->primitiveAlpha); }
 #else
 #line 527
-                gDPSetPrimColor(g_displayListCursor++, 0, 0, 255, 0, 0, mat->primitiveAlpha);
+                { NATIVE_MATERIAL_PRIM(255, 0, 0, mat->primitiveAlpha); gDPSetPrimColor(g_displayListCursor++, 0, 0, 255, 0, 0, mat->primitiveAlpha); }
 #endif
             } else {
 #if __SIZEOF_POINTER__ > 4
-                gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, 255, 255, 0, mat->primitiveAlpha);
+                { NATIVE_MATERIAL_PRIM(255, 255, 0, mat->primitiveAlpha); gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, 255, 255, 0, mat->primitiveAlpha); }
 #else
 #line 529
-                gDPSetPrimColor(g_displayListCursor++, 0, 0, 255, 255, 0, mat->primitiveAlpha);
+                { NATIVE_MATERIAL_PRIM(255, 255, 0, mat->primitiveAlpha); gDPSetPrimColor(g_displayListCursor++, 0, 0, 255, 255, 0, mat->primitiveAlpha); }
 #endif
             }
         } else {
 #if __SIZEOF_POINTER__ > 4
-            gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, mat->primitiveRed, mat->primitiveGreen, mat->primitiveBlue, mat->primitiveAlpha);
+            { NATIVE_MATERIAL_PRIM(mat->primitiveRed, mat->primitiveGreen, mat->primitiveBlue, mat->primitiveAlpha); gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, mat->primitiveRed, mat->primitiveGreen, mat->primitiveBlue, mat->primitiveAlpha); }
 #else
 #line 532
-            gDPSetPrimColor(g_displayListCursor++, 0, 0, mat->primitiveRed, mat->primitiveGreen, mat->primitiveBlue, mat->primitiveAlpha);
+            { NATIVE_MATERIAL_PRIM(mat->primitiveRed, mat->primitiveGreen, mat->primitiveBlue, mat->primitiveAlpha); gDPSetPrimColor(g_displayListCursor++, 0, 0, mat->primitiveRed, mat->primitiveGreen, mat->primitiveBlue, mat->primitiveAlpha); }
 #endif
         }
 #if __SIZEOF_POINTER__ > 4
-        gSPTexture(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, 0, 0, 0);
+        { NATIVE_MATERIAL_UNTEXTURED(); gSPTexture(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, 0, 0, 0); }
 #else
 #line 534
-        gSPTexture(g_displayListCursor++, 0, 0, 0, 0, 0);
+        { NATIVE_MATERIAL_UNTEXTURED(); gSPTexture(g_displayListCursor++, 0, 0, 0, 0, 0); }
 #endif
         if (flags & 2) {
             Geometry_SetCombineMode(18);
@@ -1096,10 +1119,10 @@ a = Graphu64_NextRandom() % info.count;
             Geometry_SetCombineMode(19);
         } else {
 #if __SIZEOF_POINTER__ > 4
-            gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), g_menuModelFillColor[0], g_menuModelFillColor[1], g_menuModelFillColor[2], g_menuModelFillColor[3]);
+            { NATIVE_MATERIAL_ENV(g_menuModelFillColor[0], g_menuModelFillColor[1], g_menuModelFillColor[2], g_menuModelFillColor[3]); gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), g_menuModelFillColor[0], g_menuModelFillColor[1], g_menuModelFillColor[2], g_menuModelFillColor[3]); }
 #else
 #line 540
-            gDPSetEnvColor(g_displayListCursor++, g_menuModelFillColor[0], g_menuModelFillColor[1], g_menuModelFillColor[2], g_menuModelFillColor[3]);
+            { NATIVE_MATERIAL_ENV(g_menuModelFillColor[0], g_menuModelFillColor[1], g_menuModelFillColor[2], g_menuModelFillColor[3]); gDPSetEnvColor(g_displayListCursor++, g_menuModelFillColor[0], g_menuModelFillColor[1], g_menuModelFillColor[2], g_menuModelFillColor[3]); }
 #endif
             switch (g_menuModelFillEnabled) {
                 case 1:
@@ -1118,10 +1141,10 @@ a = Graphu64_NextRandom() % info.count;
                     break;
                 case 6:
 #if __SIZEOF_POINTER__ > 4
-                    gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, mat->primitiveRed, mat->primitiveGreen, mat->primitiveBlue, g_menuModelFillColor[4]);
+                    { NATIVE_MATERIAL_PRIM(mat->primitiveRed, mat->primitiveGreen, mat->primitiveBlue, g_menuModelFillColor[4]); gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, mat->primitiveRed, mat->primitiveGreen, mat->primitiveBlue, g_menuModelFillColor[4]); }
 #else
 #line 557
-                    gDPSetPrimColor(g_displayListCursor++, 0, 0, mat->primitiveRed, mat->primitiveGreen, mat->primitiveBlue, g_menuModelFillColor[4]);
+                    { NATIVE_MATERIAL_PRIM(mat->primitiveRed, mat->primitiveGreen, mat->primitiveBlue, g_menuModelFillColor[4]); gDPSetPrimColor(g_displayListCursor++, 0, 0, mat->primitiveRed, mat->primitiveGreen, mat->primitiveBlue, g_menuModelFillColor[4]); }
 #endif
                     Geometry_SetCombineMode(17);
                     break;

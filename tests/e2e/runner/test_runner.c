@@ -123,9 +123,9 @@ static void test_stats(void)
     CHECK(memory != NULL, "tmpfile");
     if (memory) {
         runner_json_stats(memory, &slow_stats);
-        rewind(memory);
+        CHECK(fseek(memory, 0, SEEK_SET) == 0, "seek stats json");
         const size_t n = fread(json, 1, sizeof json - 1, memory);
-        fclose(memory);
+        CHECK(fclose(memory) == 0, "close stats json");
         CHECK(n > 0 && strstr(json, "\"p10_fps\": 25.00") && strstr(json, "\"p90_ms\": 40.000") &&
                   strstr(json, "\"min_fps\""),
               "json %s", json);
@@ -146,9 +146,9 @@ static void test_stats(void)
     CHECK(series_memory != NULL, "series tmpfile");
     if (series_memory) {
         runner_json_series(series_memory, &series);
-        rewind(series_memory);
+        CHECK(fseek(series_memory, 0, SEEK_SET) == 0, "seek series json");
         const size_t n = fread(series_json, 1, sizeof series_json - 1, series_memory);
-        fclose(series_memory);
+        CHECK(fclose(series_memory) == 0, "close series json");
         CHECK(n > 0 && strstr(series_json, "{\"values\": [2.000, 2.000, 2.000, 10.000, 2.000") &&
                   strstr(series_json, "\"frames\": 1000, \"max_ms\": 10.000, \"p99_ms\": 10.000, \"mean_ms\": 2.160}"),
               "series json tail %s", n > 120 ? series_json + n - 120 : series_json);

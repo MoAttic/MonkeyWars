@@ -34,17 +34,15 @@ enum {
  * UNATTACHED the pause root before the archive page attaches, PAGE every other screen a pause session opens. */
 enum { PAUSE_NONE, PAUSE_PAGE, PAUSE_ROOT, PAUSE_CONFIRM, PAUSE_UNATTACHED };
 
-enum {
-    NEEDS_TITLE_PRESS = 1,    /* waits for the press that leaves the title (the Press Any Button page) */
-    NEEDS_RAW_BUTTONS = 2,    /* the screen's own code reads the cartridge pad's L, R, C-left and C-right (the cheat code) */
-    NEEDS_BORDER_CROP = 4,    /* cartridge art whose VI overscan border is cropped in every mode */
-    NEEDS_WIDE_RIGHT_BAR = 8, /* a symmetric Machine Console Frame: the right console mirrors the left one */
-    NEEDS_OVERLAY_CHILDREN = 16, /* the options pages it opens are drawn as overlays over it (the pause tabs) */
-    NEEDS_SOLID_BACKDROP = 32, /* its rock covers everything drawn before it: no 3D view shows through (the
-                                       port's options pages, over the live match when opened from the pause tabs) */
-    NEEDS_DPAD_STICK = 64,     /* its pickers move on the stick alone: the d-pad steers them through the stick */
-    NEEDS_PAK_QUARTERS = 128,  /* a Controller Pak page: on a wide window its wood and four quarters spread out */
-};
+#define NEEDS_TITLE_PRESS 1u    /* waits for the press that leaves the title (the Press Any Button page) */
+#define NEEDS_RAW_BUTTONS 2u    /* the screen's own code reads the cartridge pad's L, R, C-left and C-right (the cheat code) */
+#define NEEDS_BORDER_CROP 4u    /* cartridge art whose VI overscan border is cropped in every mode */
+#define NEEDS_WIDE_RIGHT_BAR 8u /* a symmetric Machine Console Frame: the right console mirrors the left one */
+#define NEEDS_OVERLAY_CHILDREN 16u /* the options pages it opens are drawn as overlays over it (the pause tabs) */
+#define NEEDS_SOLID_BACKDROP 32u /* its rock covers everything drawn before it: no 3D view shows through (the
+                                    port's options pages, over the live match when opened from the pause tabs) */
+#define NEEDS_DPAD_STICK 64u     /* its pickers move on the stick alone: the d-pad steers them through the stick */
+#define NEEDS_PAK_QUARTERS 128u  /* a Controller Pak page: on a wide window its wood and four quarters spread out */
 
 typedef struct {
     int owner;

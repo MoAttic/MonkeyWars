@@ -105,7 +105,8 @@ extern void *SoundVoicePool_GetGlobalState(void);
 /* Original ticks to the unit the profiler constants scale: ((now - start) << 6) / 3 (EDA0, F278). */
 static f32 span(u64 since)
 {
-    return (f32)(((osGetTime() - since) << 6) / 3);
+    u64 ticks = ((osGetTime() - since) << 6u) / 3u;
+    return (f32)ticks;
 }
 
 /* Before the scheduler's own retrace work: EACC lines 37-40 (priority timer), E930 event 0x29A (fade), EACC
@@ -171,11 +172,11 @@ void n64c_game_task_command(OSScTask *task)
 {
     if (glue_task_type(task) == M_GFXTASK)
         n64c_game_sync_menu_context();
-    if (glue_task_type(task) == M_GFXTASK && (glue_task_flags(task) & OS_SC_LAST_TASK)) {
+    if (glue_task_type(task) == M_GFXTASK && (glue_task_flags(task) & (u32)OS_SC_LAST_TASK)) {
         extern void R_LightsFinishFrame(void);
         R_LightsFinishFrame();
     }
-    if (glue_task_type(task) == M_GFXTASK && (glue_task_flags(task) & OS_SC_LAST_TASK) && g_resourceLoadPriorityBoost == 0) {
+    if (glue_task_type(task) == M_GFXTASK && (glue_task_flags(task) & (u32)OS_SC_LAST_TASK) && g_resourceLoadPriorityBoost == 0) {
         g_resourceLoadPriorityBoost = 2;
         osSetThreadPri(&g_resourceCacheWorker, g_resourceLoadBusyPriority);
     }
@@ -264,7 +265,7 @@ static GameFrame *frame_of(const OSScTask *t)
 void n64c_game_task_event(OSSched *sc, OSScTask *t, N64cScTaskEvent event)
 {
     u32 kind = glue_task_type(t);
-    int last = kind == M_GFXTASK && (glue_task_flags(t) & OS_SC_LAST_TASK);
+    int last = kind == M_GFXTASK && (glue_task_flags(t) & (u32)OS_SC_LAST_TASK);
     u64 now;
     GameFrame *frame;
     (void)sc;
@@ -428,11 +429,11 @@ static void sc_task_done(OSSched *sc)
     const u32 flags = glue_task_flags(t);
     n64c_game_task_event(sc, t, N64C_SC_RSP_DONE);
     OSMesgQueue *mq = sc_task_msgq(t);
-    if (mq && (kind != M_GFXTASK || (flags & OS_SC_LAST_TASK)))
+    if (mq && (kind != M_GFXTASK || (flags & (u32)OS_SC_LAST_TASK)))
         osSendMesg(mq, sc_task_msg(t), OS_MESG_BLOCK);
     if (kind == M_GFXTASK) {
         n64c_game_task_event(sc, t, N64C_SC_RDP_DONE);
-        if ((flags & OS_SC_LAST_TASK) && (flags & OS_SC_SWAPBUFFER))
+        if ((flags & (u32)OS_SC_LAST_TASK) && (flags & (u32)OS_SC_SWAPBUFFER))
             Boot_DisplaySwap(sc_task_fb(t));
     }
     sc_schedule(sc);

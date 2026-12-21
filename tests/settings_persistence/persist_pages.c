@@ -56,6 +56,8 @@ static OptElement *add_row(OptNode *panel, int id, int y, int caption_x, int val
     return row;
 }
 
+s32 g_creditsTextDrawingEnabled; /* the game's text language, read when a confirmation's scene goes up */
+
 /* Archive page 4 as the US cart lays it out (the look of every Options page), page 5's player selector (the tabs) and
  * the confirmation page 33. */
 void *Node_ReadArchiveEntryCopy(s32 index)
@@ -472,9 +474,13 @@ void Persist_Confirm(int page, int answer)
     NativeOptions_AcquirePage(page);
     send(page, NativeOptions_PageData(page), EVENT_CREATE, 1);
     focused = answer == PERSIST_YES ? CONFIRM_YES : CONFIRM_NO;
+    if (answer == PERSIST_YES) { /* the question's focus is its scene's: it opens on NO, and up reaches YES */
+        MwuiAction moved;
+        n64c_native_ui_scene_input(MWUI_IN_UP, 0.0f, 0.0f, &moved);
+    }
     send(page, NativeOptions_PageData(page), answer == PERSIST_B ? EVENT_BACK : EVENT_ACCEPT, 1);
-    fade.mode = FADE_CLOSED; /* the confirmation answers once its closing fade has closed */
-    send(page, NativeOptions_PageData(page), EVENT_FRAME, 1);
+    /* the confirmation answers once its panel has closed, on the seven ticks of the cartridge's curve */
+    for (int tick = 0; tick < MWUI_CLOSE_TICKS; tick++) send(page, NativeOptions_PageData(page), EVENT_FRAME, 1);
     send(page, NativeOptions_PageData(page), EVENT_DESTROY, 1);
     NativeOptions_ReleasePage(page);
     depth--;

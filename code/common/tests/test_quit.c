@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "qcommon/com_public.h"
 #include "sys/sys_public.h"
-#include "../test_check.h"
+#include "test_check.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -10,8 +10,8 @@
 #define main quit_test_game_entry
 #define SDL_IsMainThread quit_test_is_main_thread
 #define SDL_PushEvent quit_test_push_event
-#include "../../code/sys/n64/game_entry.c"
-#include "../console_host_stubs.h"
+#include "sys/n64/game_entry.c"
+#include "console_host_stubs.h"
 #undef SDL_PushEvent
 #undef SDL_IsMainThread
 #undef main

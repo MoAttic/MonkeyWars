@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "simloop_scene.h"
-#include "../test_check.h"
+#include "test_check.h"
 #include <stdlib.h>
 #include <string.h>
 

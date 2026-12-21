@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Layer 1: the SDL side of the in game console (code/client/cl_console_input.h) with built events and no window. */
-#include "../../code/client/cl_console_input.h"
+#include "client/cl_console_input.h"
 #include "ui/console.h"
 #include "sys/sys_public.h"
-#include "../test_check.h"
+#include "test_check.h"
 #include <stdlib.h>
 #include <string.h>
 

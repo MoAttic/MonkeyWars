@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "sim_arena.h"
 #include "qcommon/com_rollback.h"
-#include "../test_check.h"
+#include "test_check.h"
 #include <stdio.h>
 
 enum { PLAYERS = 32, TICKS = 3600, TRACE_SEED = 7, ARENA_SEED = 11, DEPTH = 16, LATE = 8, EVERY = 50 };

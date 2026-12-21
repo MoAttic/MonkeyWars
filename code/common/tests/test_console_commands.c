@@ -8,7 +8,7 @@
 #include "qcommon/com_matchspec.h"
 #include "qcommon/com_settings.h"
 #include "sys/sys_public.h"
-#include "../test_check.h"
+#include "test_check.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

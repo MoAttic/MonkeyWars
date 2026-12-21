@@ -2,10 +2,10 @@
 /* Layer 1: the controls store as the command lines config.cfg keeps it in. A store written as text and run back through
  * the console commands comes back whole, with the pads in the order of their use, and a line that does not check changes
  * nothing. The platform I/O under Com_Print is stubbed. */
-#include "../../code/input/in_controls.h"
-#include "../../code/qcommon/com_config_controls.h"
+#include "input/in_controls.h"
+#include "qcommon/com_config_controls.h"
 #include "sys/sys_public.h"
-#include "../test_check.h"
+#include "test_check.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

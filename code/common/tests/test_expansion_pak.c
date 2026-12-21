@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "sys/n64/memory_config.h"
 #include "sys/sys_public.h"
-#include "../test_check.h"
+#include "test_check.h"
 #include <stdlib.h>
 #include <string.h>
 

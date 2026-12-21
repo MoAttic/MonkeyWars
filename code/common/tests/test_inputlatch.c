@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "sim_arena.h"
 #include "qcommon/com_inputlatch.h"
-#include "../test_check.h"
+#include "test_check.h"
 #include <stdio.h>
 #include <string.h>
 

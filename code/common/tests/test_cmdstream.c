@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "qcommon/com_cmdstream.h"
-#include "../test_check.h"
+#include "test_check.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

@@ -5,7 +5,7 @@
 #include "qcommon/com_threads.h"
 #include "sys/sys_jobs.h"
 #include "sys/sys_public.h"
-#include "../test_check.h"
+#include "test_check.h"
 #include <stdlib.h>
 #include <string.h>
 

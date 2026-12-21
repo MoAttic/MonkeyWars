@@ -3,7 +3,7 @@
 #include "ui/console.h"
 #include "qcommon/com_matchspec.h"
 #include "sys/sys_public.h"
-#include "../test_check.h"
+#include "test_check.h"
 #include <stdlib.h>
 #include <string.h>
 

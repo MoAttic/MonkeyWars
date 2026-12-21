@@ -2,7 +2,7 @@
 #include "sim_arena.h"
 #include "qcommon/com_rollback.h"
 #include "qcommon/com_snapshot.h"
-#include "../test_check.h"
+#include "test_check.h"
 #include <stdio.h>
 #include <string.h>
 

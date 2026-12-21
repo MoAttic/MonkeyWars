@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "qcommon/com_math.h"
-#include "../test_check.h"
+#include "test_check.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>

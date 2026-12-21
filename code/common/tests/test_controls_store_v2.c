@@ -8,7 +8,7 @@
  * for a pad, with the dead zone and the button threshold in force. */
 #include "client/in_bindings.h"
 #include "sys/sys_public.h"
-#include "../test_check.h"
+#include "test_check.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

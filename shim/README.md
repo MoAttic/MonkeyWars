@@ -38,7 +38,7 @@ and installed by the program entry (`code/sys/n64/game_entry.c`, or `code/sys/an
 writes one pending record from the signal handler, and the report dialog comes from a healthy process: the reporter's helper
 copy of the binary, or the next start. `boot/game_main.c` adds the hang watchdog, which the frame loop beats through the `frame_done`
 telemetry hook (`boot/frame.h`) and which ends a stalled loop with SIGABRT. The shim holds no crash code of its own.
-`tests/common/test_crash_report.c` forces each kind in a child.
+`code/common/tests/test_crash_report.c` forces each kind in a child.
 
 Host seam: everything that is an operating-system call (address windows, fault handling, guest thread stacks,
 the stderr log, process start) sits behind `os/n64c_host.h`; `os/os_posix.c` and `os/os_posix_proc.c` are the Linux

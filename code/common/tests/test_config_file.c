@@ -3,10 +3,10 @@
  * ctl, padcfg and padbind lines. A new context that executes the file at start gets every value back, an Options session
  * stages its changes and writes only when they differ, and the base version and the mod are read from the file before the
  * game starts. Each case runs on its own folder under the sandbox the test is given. */
-#include "../../code/qcommon/com_config.h"
-#include "../../code/qcommon/com_config_controls.h"
-#include "../../code/input/in_controls.h"
-#include "../test_check.h"
+#include "qcommon/com_config.h"
+#include "qcommon/com_config_controls.h"
+#include "input/in_controls.h"
+#include "test_check.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

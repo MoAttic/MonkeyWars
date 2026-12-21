@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "qcommon/com_math.h"
-#include "../test_check.h"
+#include "test_check.h"
 int main(void) {
     Com_Random library = {.state = 1}, game = {.state = 123};
     const uint32_t expected[] = {41, 18467, 6334, 26500, 19169};

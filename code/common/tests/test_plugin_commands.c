@@ -3,7 +3,7 @@
  * their context, is called back through the host's command queue, and unloads by taking all of its commands off again. The
  * host's registry has no fixed count, name length, argument count or argument length. */
 #include "qcommon/com_public.h"
-#include "../test_check.h"
+#include "test_check.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

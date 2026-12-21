@@ -443,11 +443,6 @@ if(RAGE_N64COMPAT_ONLY)
     endif()
     include("${N64C_SHIM_DIR}/cmake/n64compat.cmake")
     include(cmake/port_tests.cmake)
-    # After the shim: a co-located test that runs against the compat library tests for its target.
-    if(BUILD_TESTING)
-        include(cmake/test_discovery.cmake)
-        rw_discover_tests()
-    endif()
     if(RAGE_DECOMP_SRC)
         # The original-C boot still needs archived engine config before selecting RDRAM.
         add_library(rw_common STATIC code/qcommon/com_main.c code/qcommon/com_cvar.c
@@ -555,6 +550,9 @@ if(RAGE_N64COMPAT_ONLY)
         rage_entry_adapters()
     endif()
     if(BUILD_TESTING)
+        # After every library exists: a co-located test links the shim, the common library and the simulation loop.
+        include(cmake/test_discovery.cmake)
+        rw_discover_tests()
         rw_discover_e2e()
     endif()
     return()
@@ -662,9 +660,7 @@ if(RAGE_N64COMPAT)
     include(cmake/port_tests.cmake)
 endif()
 if(BUILD_TESTING)
-    # After the shim: a co-located test that runs against the compat library tests for its target.
     include(cmake/test_discovery.cmake)
-    rw_discover_tests()
     # The Sys brightness, texture filter, world smooth and window mode rules and the event hook, with no window or device.
     add_executable(test_sys_hooks tests/sys_hooks/test_sys_hooks.c)
     target_link_libraries(test_sys_hooks PRIVATE rw_platform rw_renderer SDL3::SDL3-static)
@@ -717,6 +713,8 @@ add_custom_target(lint_n64
     VERBATIM)
 if(BUILD_TESTING)
     include(cmake/port_tests.cmake)
+    # After every library exists: a co-located test links the shim, the common library and the simulation loop.
+    rw_discover_tests()
     rage_settings_tests()
     foreach(module common input sound renderer platform iface sys_thread audio)
         add_subdirectory(tests/${module})

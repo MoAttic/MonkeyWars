@@ -45,11 +45,12 @@ endfunction()
 
 rage_test_layer(slice .
     sys_pipeline_prewarm sys_audio_exit settings_persistence install_x11_dialogs)
-rage_test_layer(slice tests/common crash_report)
+rage_test_layer(slice code/common/tests com_test_crash_report com_test_sim_determinism_sweep
+    com_test_inputlatch_sweep)
 rage_test_layer(slice tests/sys_thread sys_jobs_stress)
 rage_test_layer(slice tests/renderer framequeue_stress)
 rage_test_layer(slice tests/audio s_thread_stress)
-rage_test_layer(slice tests/common simloop_stress)
+rage_test_layer(slice code/common/tests com_test_simloop_stress)
 # The tests that read a real ROM (RAGE_DECOMP_ROM, RAGE_INSTALL_ROM_DIR) are slice tests: a fast test mocks the ROM.
 rage_test_layer(slice tests/install install_game install_game2 install_module install_world_pack install_media_pack
     install_layout install_packs_no_first_run)

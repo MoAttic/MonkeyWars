@@ -1162,8 +1162,8 @@ static void three_player_layout_selection_tests(void)
 /* The launch defaults: the enhanced settings are on out of the box. Framerate unlock, vsync and the
  * automatic cap, widescreen, enhanced menus, the remastered look, HUD corners, dynamic lighting and the high weapon
  * models are all on in a fresh options record. A headless run turns unlock and vsync off in the host
- * (shim/boot/game_main.c), not here. The Expansion Pak default is asserted in tests/common/test_expansion_pak.c and
- * the mouse defaults, raw input on and acceleration off, in tests/common/test_native_schema.c. */
+ * (shim/boot/game_main.c), not here. The Expansion Pak default is asserted in code/common/tests/test_expansion_pak.c and
+ * the mouse defaults, raw input on and acceleration off, in code/common/tests/test_native_schema.c. */
 /* Backing out of a page pops it, and the screen manager sends the page's focused widget the focus leave event. The
  * button and list widgets tick on that event for a focus that moved. Nothing moved on a pop, so the tick must not play
  * beside the opening sound of the screen behind (back to the Main Menu, YES or NO on APPLY CHANGES?). */

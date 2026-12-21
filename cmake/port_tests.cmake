@@ -173,62 +173,62 @@ function(rage_settings_tests)
     endif()
     if(NOT TARGET test_framerate)
         add_subdirectory("${PROJECT_SOURCE_DIR}/tests/framerate" "${PROJECT_BINARY_DIR}/tests/framerate")
-        add_executable(test_bindings "${PROJECT_SOURCE_DIR}/tests/common/test_bindings.c"
+        add_executable(com_test_bindings "${PROJECT_SOURCE_DIR}/code/common/tests/test_bindings.c"
             "${PROJECT_SOURCE_DIR}/code/client/in_bindings.c" "${PROJECT_SOURCE_DIR}/code/input/in_binds.c"
             "${PROJECT_SOURCE_DIR}/code/input/in_config.c")
-        target_compile_definitions(test_bindings PRIVATE IN_INPUT_SDL3)
-        target_include_directories(test_bindings PRIVATE "${N64C_SHIM_DIR}" "${PROJECT_SOURCE_DIR}/code")
-        target_link_libraries(test_bindings PRIVATE rw_common SDL3::SDL3-static)
+        target_compile_definitions(com_test_bindings PRIVATE IN_INPUT_SDL3)
+        target_include_directories(com_test_bindings PRIVATE "${N64C_SHIM_DIR}" "${PROJECT_SOURCE_DIR}/code")
+        target_link_libraries(com_test_bindings PRIVATE rw_common SDL3::SDL3-static)
         rw_warnings(test_bindings)
-        add_test(NAME bindings COMMAND test_bindings)
-        set_tests_properties(bindings PROPERTIES LABELS unit)
-        # A real schema version 2 store kept from before the controls version existed must play the same controls (tests/common/test_controls_store_v2.c).
-        add_executable(test_controls_store_v2 "${PROJECT_SOURCE_DIR}/tests/common/test_controls_store_v2.c"
+        add_test(NAME com_test_bindings COMMAND com_test_bindings)
+        set_tests_properties(com_test_bindings PROPERTIES LABELS unit)
+        # A real schema version 2 store kept from before the controls version existed must play the same controls (code/common/tests/test_controls_store_v2.c).
+        add_executable(com_test_controls_store_v2 "${PROJECT_SOURCE_DIR}/code/common/tests/test_controls_store_v2.c"
             "${PROJECT_SOURCE_DIR}/code/client/in_bindings.c" "${PROJECT_SOURCE_DIR}/code/input/in_binds.c"
             "${PROJECT_SOURCE_DIR}/code/input/in_config.c")
-        target_compile_definitions(test_controls_store_v2 PRIVATE IN_INPUT_SDL3)
-        target_include_directories(test_controls_store_v2 PRIVATE "${N64C_SHIM_DIR}" "${PROJECT_SOURCE_DIR}/code")
-        target_link_libraries(test_controls_store_v2 PRIVATE rw_common SDL3::SDL3-static)
-        rw_warnings(test_controls_store_v2)
+        target_compile_definitions(com_test_controls_store_v2 PRIVATE IN_INPUT_SDL3)
+        target_include_directories(com_test_controls_store_v2 PRIVATE "${N64C_SHIM_DIR}" "${PROJECT_SOURCE_DIR}/code")
+        target_link_libraries(com_test_controls_store_v2 PRIVATE rw_common SDL3::SDL3-static)
+        rw_warnings(com_test_controls_store_v2)
         set(store_golden "${PROJECT_SOURCE_DIR}/tests/fixtures/controls-store-v2.golden-native.txt")
-        add_test(NAME controls_store_v2 COMMAND test_controls_store_v2
+        add_test(NAME com_test_controls_store_v2 COMMAND com_test_controls_store_v2
             "${PROJECT_SOURCE_DIR}/tests/fixtures/controls-store-v2-settings.json" "${store_golden}")
-        set_tests_properties(controls_store_v2 PROPERTIES LABELS unit)
-        target_sources(test_bindings PRIVATE
+        set_tests_properties(com_test_controls_store_v2 PROPERTIES LABELS unit)
+        target_sources(com_test_bindings PRIVATE
             "${PROJECT_SOURCE_DIR}/code/client/cl_resolution.c"
             "${PROJECT_SOURCE_DIR}/code/client/cl_framerate.c"
             "${PROJECT_SOURCE_DIR}/code/client/cl_update_check.c"
             "${PROJECT_SOURCE_DIR}/code/client/cl_update_http.c")
         if(WIN32)
-            target_link_libraries(test_bindings PRIVATE ws2_32)
+            target_link_libraries(com_test_bindings PRIVATE ws2_32)
         endif()
-        target_include_directories(test_bindings PRIVATE "${N64C_SHIM_DIR}/boot")
-        target_compile_definitions(test_bindings PRIVATE
+        target_include_directories(com_test_bindings PRIVATE "${N64C_SHIM_DIR}/boot")
+        target_compile_definitions(com_test_bindings PRIVATE
             RAGE_ENHANCED_DEFAULTS="${PROJECT_SOURCE_DIR}/packaging/linux/default.cfg")
     endif()
-    if(NOT TARGET n64c_test_quick_match)
-        add_executable(n64c_test_quick_match "${PROJECT_SOURCE_DIR}/tests/common/test_quick_match.c"
+    if(NOT TARGET com_test_quick_match)
+        add_executable(com_test_quick_match "${PROJECT_SOURCE_DIR}/code/common/tests/test_quick_match.c"
             "${PROJECT_SOURCE_DIR}/code/client/cl_quick_match.c")
-        target_include_directories(n64c_test_quick_match PRIVATE "${PROJECT_SOURCE_DIR}/code"
+        target_include_directories(com_test_quick_match PRIVATE "${PROJECT_SOURCE_DIR}/code"
             "${PROJECT_SOURCE_DIR}/code/sys/n64")
-        target_link_libraries(n64c_test_quick_match PRIVATE rw_common)
-        rw_warnings(n64c_test_quick_match)
-        add_test(NAME n64c_quick_match COMMAND n64c_test_quick_match)
-        set_tests_properties(n64c_quick_match PROPERTIES LABELS unit TIMEOUT 10)
+        target_link_libraries(com_test_quick_match PRIVATE rw_common)
+        rw_warnings(com_test_quick_match)
+        add_test(NAME com_test_quick_match COMMAND com_test_quick_match)
+        set_tests_properties(com_test_quick_match PROPERTIES LABELS unit TIMEOUT 10)
     endif()
-    if(NOT WIN32 AND NOT TARGET n64c_test_debug_boot)
+    if(NOT WIN32 AND NOT TARGET com_test_debug_boot)
         # The debug flavour's game layer start (debug_boot.c) with fakes of the two functions it sets and the switch reader.
-        add_executable(n64c_test_debug_boot "${PROJECT_SOURCE_DIR}/tests/common/test_debug_boot.c"
+        add_executable(com_test_debug_boot "${PROJECT_SOURCE_DIR}/code/common/tests/test_debug_boot.c"
             "${PROJECT_SOURCE_DIR}/code/debug/dbg_host_boot.c" "${PROJECT_SOURCE_DIR}/code/debug/dbg_switches.c")
-        target_compile_definitions(n64c_test_debug_boot PRIVATE RAGE_DEBUG_SWITCHES=1)
-        target_include_directories(n64c_test_debug_boot PRIVATE "${PROJECT_SOURCE_DIR}/code"
+        target_compile_definitions(com_test_debug_boot PRIVATE RAGE_DEBUG_SWITCHES=1)
+        target_include_directories(com_test_debug_boot PRIVATE "${PROJECT_SOURCE_DIR}/code"
             "${PROJECT_SOURCE_DIR}/code/sys/n64" "${N64C_SHIM_DIR}")
-        rw_warnings(n64c_test_debug_boot)
-        add_test(NAME Dbg_Boot COMMAND n64c_test_debug_boot)
-        set_tests_properties(Dbg_Boot PROPERTIES LABELS unit TIMEOUT 10)
+        rw_warnings(com_test_debug_boot)
+        add_test(NAME com_test_debug_boot COMMAND com_test_debug_boot)
+        set_tests_properties(com_test_debug_boot PROPERTIES LABELS unit TIMEOUT 10)
     endif()
     # Match the rig's unit-options target and test name conventions.
-    foreach(test IN ITEMS framerate bindings binding_menu)
+    foreach(test IN ITEMS framerate binding_menu)
         if(TARGET test_${test} AND NOT TARGET n64c_test_${test})
             add_custom_target(n64c_test_${test} DEPENDS test_${test})
             add_test(NAME n64c_${test} COMMAND test_${test})

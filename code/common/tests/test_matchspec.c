@@ -2,9 +2,9 @@
 /* Layer 1: the deterministic match seed (com_matchspec.h) and the console commands over it. Pure data, no game, no disk. */
 #include "qcommon/com_matchspec.h"
 #include "sys/n64/runner/runner_catalog.h"
-#include "../../code/client/cl_match_bridge.h"
+#include "client/cl_match_bridge.h"
 #include "sys/sys_public.h"
-#include "../test_check.h"
+#include "test_check.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

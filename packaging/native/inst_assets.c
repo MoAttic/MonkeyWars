@@ -1893,6 +1893,9 @@ int inst_ragewars_pack_retain(const InstPack *pack, const char *source, const ch
             int bad = !bytes || (split_media ? media_files(stage, slice, bytes, is_world ? manifest.world : NULL)
                                              : (join(path, sizeof path, stage, slice->name) ||
                                                 write_product(path, bytes, slice->size)));
+            /* the audio slice's samples and songs are files that may be edited: its digest is the stored one */
+            if (!bad && split_media && !strcmp(slice->name, "audio"))
+                bad = audio_stored_digest(slice, bytes, manifest.files[i].sha256);
             free(owned);
             if (bad || (is_world && manifest.world && copy_world_files(source, stage)))
                 return -1;

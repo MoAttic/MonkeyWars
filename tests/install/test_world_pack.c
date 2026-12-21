@@ -1,9 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The world textures and sprites as PNG files, on a real USA v1.1 ROM: extraction, open, the served world against the
- * ROM's, the overlay's blocks, an edited PNG, retaining the pack and the overlay's memory. Skips without a ROM. */
+/* The world textures and sprites as PNG files, on a real USA v1.1 ROM: extraction, the textures' RGBA files and key
+ * index, open, the served world against the ROM's, the sprite overlay's blocks, a damaged PNG, retaining the pack and the
+ * overlay's memory. Skips without a ROM. */
 #define _XOPEN_SOURCE 700
 #include "../test_check.h"
 #include "packaging/native/inst.h"
+#include "packaging/native/inst_png.h"
 #include "packaging/native/inst_world.h"
 #include "qcommon/com_sha256.h"
 #include <ftw.h>
@@ -109,7 +111,7 @@ int main(int argc, char **argv) {
     Test_Check(pack != NULL, "open the extracted pack");
     size_t after = max_rss_kib();
     size_t ranges = inst_pack_world_ranges(pack, NULL, 0);
-    Test_Check(ranges > 500 && ranges <= 507 + 69, "most of the world's streams are converted");
+    Test_Check(ranges == 69, "the world's sprites are converted and its textures are not");
     InstWorldRange *list = calloc(ranges, sizeof *list);
     Test_Check(list && inst_pack_world_ranges(pack, list, ranges) == ranges, "the ranges");
     char digest[65];
@@ -118,6 +120,44 @@ int main(int argc, char **argv) {
                "the pristine digest is the ROM's world");
     printf("world pack: %zu converted streams, overlay %zu bytes, peak resident %zu KiB before open and %zu KiB after\n",
            ranges, inst_pack_overlay_bytes(pack), before, after);
+
+    /* the textures: one RGBA PNG for each frame in each palette, and a key for each frame and palette */
+    {
+        char index_path[INST_PATH];
+        snprintf(index_path, sizeof index_path, "%s/%s/%s", stage, INST_WORLD_TEXTURE_DIR, INST_WORLD_TEXTURE_INDEX);
+        size_t index_size;
+        uint8_t *index = slurp(index_path, &index_size);
+        size_t frame_keys = 0, palette_keys = 0, images = 0;
+        for (const char *line = (const char *)index; *line;) {
+            unsigned entry, frame;
+            if (line[0] == 'f' && sscanf(line, "f %*16[0-9a-f] %u %u", &entry, &frame) == 2) {
+                frame_keys++;
+                char png_path[INST_PATH];
+                snprintf(png_path, sizeof png_path, "%s/%s/" INST_WORLD_TEXTURE_IMAGE, stage, INST_WORLD_TEXTURE_DIR, entry,
+                         frame, 0u);
+                if (frame == 0 && !access(png_path, F_OK)) {
+                    size_t png_size;
+                    uint8_t *bytes = slurp(png_path, &png_size);
+                    InstPng png;
+                    Test_Check(!inst_png_read(bytes, png_size, &png) && png.type == INST_PNG_RGBA && png.depth == 8,
+                               "a texture frame is a plain RGBA PNG");
+                    inst_png_free(&png);
+                    free(bytes);
+                    images++;
+                }
+            } else {
+                Test_Check(line[0] == 'p', "an index line is a frame or a palette key");
+                palette_keys++;
+            }
+            line = strchr(line, '\n');
+            Test_Check(line != NULL, "an index line ends");
+            line++;
+        }
+        free(index);
+        printf("world pack: %zu frame keys, %zu palette keys, %zu first frames read back\n", frame_keys, palette_keys,
+               images);
+        Test_Check(frame_keys > 500 && palette_keys > 0 && images > 400, "every texture has its files and keys");
+    }
 
     /* the served world against the ROM's: only the patched words and the void ranges differ */
     uint8_t *served = malloc(WORLD_SIZE);
@@ -134,9 +174,8 @@ int main(int argc, char **argv) {
         }
         void_bytes += list[i].bytes;
     }
-    const unsigned groups[2] = {INST_WORLD_GROUP_TEXTURES, INST_WORLD_GROUP_SPRITES};
-    for (size_t g = 0; g < 2; g++) {
-        size_t gs = be32(original + 4 * (groups[g] + 1)), n = be32(original + gs);
+    {
+        size_t gs = be32(original + 4 * (INST_WORLD_GROUP_SPRITES + 1)), n = be32(original + gs);
         for (size_t i = 0; i <= n; i++) {
             for (size_t k = 0; k < 4; k++)
                 allowed[gs + 4 + 4 * i + k] = 1;
@@ -161,8 +200,8 @@ int main(int argc, char **argv) {
         uint8_t *owned;
         const uint8_t *block;
         size_t block_size;
-        int rc = r->group == INST_WORLD_GROUP_TEXTURES ? inst_world_texture_block(original, WORLD_SIZE, index, &owned, &block, &block_size)
-                                                       : inst_world_sprite_block(original, WORLD_SIZE, index, &owned, &block, &block_size);
+        Test_Check(r->group == INST_WORLD_GROUP_SPRITES, "only sprites are in the overlay");
+        int rc = inst_world_sprite_block(original, WORLD_SIZE, index, &owned, &block, &block_size);
         Test_Check(rc == 0 && r->hi - r->lo == block_size && !(r->lo & 7), "an aligned block of the unpacked size");
         Test_Check(!next || r->lo >= next, "blocks do not overlap");
         uint8_t *got = malloc(block_size + 8);
@@ -202,63 +241,19 @@ int main(int argc, char **argv) {
         inst_pack_close(copy);
     }
 
-    /* an edited PNG takes effect with no digest to refresh: a texture takes the picture of another of its shape */
+    /* a damaged sprite PNG refuses the open */
     InstManifest manifest;
     char json_path[INST_PATH];
     snprintf(json_path, sizeof json_path, "%s/%s", stage, INST_PACK_FILE);
     size_t json_size;
     uint8_t *json = slurp(json_path, &json_size);
-    Test_Check(!inst_manifest_parse((char *)json, &manifest) && manifest.world, "read pack.json back");
+    Test_Check(!inst_manifest_parse((char *)json, &manifest) && manifest.world && manifest.world->sprite_count,
+               "read pack.json back");
     free(json);
-    const InstWorldDesc *w = manifest.world;
-    size_t from = (size_t)-1, to = (size_t)-1;
-    for (size_t i = 0; i < w->texture_count && to == (size_t)-1; i++)
-        for (size_t j = i + 1; j < w->texture_count; j++)
-            if (!memcmp(w->textures[i].info, w->textures[j].info, 4) && w->textures[i].frames == w->textures[j].frames &&
-                w->textures[i].palettes == w->textures[j].palettes && w->textures[i].frames == 1) {
-                size_t a_size, b_size;
-                char a[INST_PATH], b[INST_PATH];
-                snprintf(a, sizeof a, "%s/textures/world/%04u/f00.png", stage, (unsigned)w->textures[i].index);
-                snprintf(b, sizeof b, "%s/textures/world/%04u/f00.png", stage, (unsigned)w->textures[j].index);
-                uint8_t *pa = slurp(a, &a_size), *pb = slurp(b, &b_size);
-                bool different = a_size != b_size || memcmp(pa, pb, a_size);
-                free(pa);
-                free(pb);
-                if (different) {
-                    from = j;
-                    to = i;
-                    break;
-                }
-            }
-    Test_Check(to != (size_t)-1, "two textures of one shape with different pictures");
     {
-        char a[INST_PATH], b[INST_PATH];
-        size_t size;
-        snprintf(a, sizeof a, "%s/textures/world/%04u/f00.png", stage, (unsigned)w->textures[to].index);
-        snprintf(b, sizeof b, "%s/textures/world/%04u/f00.png", stage, (unsigned)w->textures[from].index);
-        uint8_t *picture = slurp(b, &size);
-        spit(a, picture, size);
-        free(picture);
-        InstPack *changed = inst_ragewars_pack_open(&inst_game, stage);
-        Test_Check(changed != NULL, "a PNG edit opens with no digest to refresh");
-        size_t k = 0;
-        InstWorldRange *now = calloc(inst_pack_world_ranges(changed, NULL, 0), sizeof *now);
-        Test_Check(now && inst_pack_world_ranges(changed, now, ranges) == ranges, "the ranges of the edited pack");
-        for (; k < ranges; k++)
-            if (now[k].rom - WORLD_AT == w->textures[to].start)
-                break;
-        Test_Check(k < ranges, "the edited texture's range");
-        uint8_t *was = malloc(list[k].hi - list[k].lo), *is = malloc(now[k].hi - now[k].lo);
-        Test_Check(was && is && now[k].hi - now[k].lo == list[k].hi - list[k].lo &&
-                       !inst_pack_read(pack, list[k].lo, was, list[k].hi - list[k].lo) &&
-                       !inst_pack_read(changed, now[k].lo, is, now[k].hi - now[k].lo) &&
-                       memcmp(was, is, list[k].hi - list[k].lo),
-                   "the edited picture is what the overlay serves");
-        free(was);
-        free(is);
-        free(now);
-        inst_pack_close(changed);
-        /* a damaged PNG refuses the open */
+        const InstWorldEntry *e = &manifest.world->sprites[0];
+        char a[INST_PATH];
+        snprintf(a, sizeof a, "%s/textures/sprites/%04u/f00.png", stage, (unsigned)e->index);
         spit(a, (const uint8_t *)"not a png", 9);
         Test_Check(!inst_ragewars_pack_open(&inst_game, stage), "a damaged PNG is refused");
     }

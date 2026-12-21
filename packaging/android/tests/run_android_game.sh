@@ -38,6 +38,6 @@ done
 mkdir -p bundled/game/packs/us-rev1 bundled/user/saves
 printf 'us-rev1\n' > bundled/game/packs/ROMS
 printf 'boot-bytes!' > bundled/game/packs/us-rev1/boot
-printf '{"format": 2, "game": "monkeywars", "dump": {"id": "us-rev1", "sha256": "%064d"}, "files": [{"path": "boot", "size": 11, "sha256": "%064d"}]}\n' 0 0 > bundled/game/packs/us-rev1/pack.json
+printf '{"format": 3, "game": "monkeywars", "dump": {"id": "us-rev1", "sha256": "%064d"}, "files": [{"path": "boot", "size": 11, "sha256": "%064d"}]}\n' 0 0 > bundled/game/packs/us-rev1/pack.json
 printf 'keep' > bundled/user/saves/slot.sav
 ./android_game_test "$work/bundled" bundled

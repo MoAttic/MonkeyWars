@@ -11,6 +11,7 @@ static uint32_t word(const uint8_t *p) {
 }
 
 static void put32(uint8_t *p, uint32_t v);
+static void sampled_size(const uint8_t *info, unsigned *log2_w, unsigned *log2_h);
 
 /* One section of a pack {count, count + 1 offsets, sections}. False for an index or bounds the pack cannot hold. */
 static bool section(const uint8_t *pack, size_t size, size_t index, const uint8_t **out, size_t *length) {
@@ -41,65 +42,6 @@ static void put32(uint8_t *p, uint32_t v) {
     p[3] = (uint8_t)v;
 }
 
-/* The words of a pack's table, count then count + 1 offsets, rounded up to 8 bytes: the first section starts there. */
-static size_t pack_header_bytes(size_t count) {
-    return (4 * (count + 2) + 7) & ~(size_t)7;
-}
-
-size_t inst_world_pack_write(const uint8_t *const *sections, const size_t *sizes, size_t count, uint8_t *out) {
-    size_t at = pack_header_bytes(count);
-    memset(out, 0, at);
-    put32(out, (uint32_t)count);
-    for (size_t i = 0; i < count; ++i) {
-        put32(out + 4 + 4 * i, (uint32_t)at);
-        if (sizes[i])
-            memcpy(out + at, sections[i], sizes[i]);
-        at += sizes[i];
-    }
-    put32(out + 4 + 4 * count, (uint32_t)at);
-    return at;
-}
-
-/* 1 when the pack equals what inst_world_pack_write gives for its own sections, 0 when not, -1 when it is no pack. */
-static int pack_rewrites(const uint8_t *pack, size_t size) {
-    size_t count = section_count(pack, size);
-    if (!count || count > 4096)
-        return -1;
-    const uint8_t *sections[4096];
-    size_t sizes[4096];
-    for (size_t i = 0; i < count; ++i)
-        if (!section(pack, size, i, &sections[i], &sizes[i]))
-            return -1;
-    size_t total = pack_header_bytes(count);
-    for (size_t i = 0; i < count; ++i)
-        total += sizes[i];
-    uint8_t *again = malloc(total);
-    if (!again)
-        return -1;
-    size_t written = inst_world_pack_write(sections, sizes, count, again);
-    int same = written == size && !memcmp(again, pack, size);
-    free(again);
-    return same;
-}
-
-int inst_world_texture_rebuilds(const uint8_t *block, size_t size) {
-    InstWorldTexture shape;
-    if (inst_world_texture_shape(block, size, &shape))
-        return -1;
-    const uint8_t *frames, *palettes;
-    size_t frames_size, palettes_size;
-    int top = pack_rewrites(block, size);
-    if (top < 0 || !section(block, size, 1, &frames, &frames_size))
-        return -1;
-    int inner = pack_rewrites(frames, frames_size);
-    int colours = 1;
-    if (section_count(block, size) >= 3 && section(block, size, 2, &palettes, &palettes_size) && palettes_size >= 8)
-        colours = pack_rewrites(palettes, palettes_size);
-    if (inner < 0 || colours < 0)
-        return -1;
-    return top && inner && colours;
-}
-
 int inst_world_texture_shape(const uint8_t *block, size_t size, InstWorldTexture *texture) {
     const uint8_t *info, *frames, *palettes;
     size_t info_size, frames_size, palettes_size;
@@ -112,19 +54,21 @@ int inst_world_texture_shape(const uint8_t *block, size_t size, InstWorldTexture
     size_t first_size;
     if (!frame_count || !section(frames, frames_size, 0, &first, &first_size))
         return -1;
+    unsigned log2_w, log2_h;
+    sampled_size(info, &log2_w, &log2_h);
     texture->format = info[0];
-    texture->width = 1u << (info[2] < 9 ? info[2] : 9);
-    texture->height = 1u << (info[3] < 9 ? info[3] : 9);
+    texture->width = 1u << log2_w;
+    texture->height = 1u << log2_h;
     texture->frames = frame_count;
     texture->frame_bytes = first_size;
     if (section_count(block, size) >= 3 && section(block, size, 2, &palettes, &palettes_size) && palettes_size >= 8)
         texture->palettes = section_count(palettes, palettes_size);
     size_t pixels = (size_t)texture->width * texture->height;
     switch (texture->format) {
-    case 0:
-    case 5: return first_size >= pixels ? 0 : -1;
+    case 0: return first_size >= pixels ? 0 : -1;
     case 1:
-    case 3: return first_size >= (size_t)((texture->width + 1) / 2) * texture->height ? 0 : -1;
+    case 3:
+    case 5: return first_size >= (size_t)((texture->width + 1) / 2) * texture->height ? 0 : -1;
     case 2: return first_size >= pixels * 4 ? 0 : -1;
     case 4: return first_size >= pixels * 2 ? 0 : -1;
     default: return -1;
@@ -148,175 +92,113 @@ static uint8_t widen(unsigned five) {
     return (uint8_t)(five << 3 | five >> 2);
 }
 
-/* A palette entry of 2 bytes as red, green, blue and alpha: 5551 colour, or for format 3 an intensity and an alpha. */
-static void entry_rgba(unsigned format, const uint8_t *p, uint8_t rgba[4]) {
-    unsigned v = (unsigned)p[0] << 8 | p[1];
-    if (format == 3) {
-        rgba[0] = rgba[1] = rgba[2] = (uint8_t)(v >> 8);
-        rgba[3] = (uint8_t)v;
-    } else {
-        rgba[0] = widen(v >> 11 & 31);
-        rgba[1] = widen(v >> 6 & 31);
-        rgba[2] = widen(v >> 1 & 31);
-        rgba[3] = v & 1 ? 255 : 0;
+static void rgba16(unsigned v, uint8_t *o) {
+    o[0] = widen(v >> 11 & 31);
+    o[1] = widen(v >> 6 & 31);
+    o[2] = widen(v >> 1 & 31);
+    o[3] = v & 1 ? 255 : 0;
+}
+
+/* The log2 sizes a texture is sampled at: the info's, or level 0 of the tile lists for formats 4 and 5. */
+static void sampled_size(const uint8_t *info, unsigned *log2_w, unsigned *log2_h) {
+    if (info[0] == 4 || info[0] == 5) {
+        *log2_w = *log2_h = info[0] == 4 ? 5u : 6u;
+        return;
     }
+    *log2_w = info[2] < 9 ? info[2] : 9;
+    *log2_h = info[3] < 9 ? info[3] : 9;
 }
 
-static void rgba_entry(unsigned format, const uint8_t *c, unsigned alpha, uint8_t *p) {
-    if (format == 3) {
-        p[0] = c[0];
-        p[1] = (uint8_t)alpha;
-    } else {
-        unsigned v = (unsigned)(c[0] >> 3) << 11 | (unsigned)(c[1] >> 3) << 6 | (unsigned)(c[2] >> 3) << 1 |
-                     (alpha >= 128 ? 1u : 0u);
-        p[0] = (uint8_t)(v >> 8);
-        p[1] = (uint8_t)v;
-    }
+int inst_world_texture_frame(const uint8_t *block, size_t size, size_t frame, const uint8_t **bytes, size_t *length) {
+    const uint8_t *frames;
+    size_t frames_size;
+    return section(block, size, 1, &frames, &frames_size) && section(frames, frames_size, frame, bytes, length) ? 0 : -1;
 }
 
-void inst_world_texture_files_free(InstWorldTextureFiles *files) {
-    for (size_t i = 0; files->file && i < files->frames + files->palettes; ++i)
-        free(files->file[i].data);
-    free(files->file);
-    *files = (InstWorldTextureFiles){0};
-}
-
-int inst_world_texture_export(const uint8_t *block, size_t size, InstWorldTextureFiles *out) {
-    *out = (InstWorldTextureFiles){0};
-    InstWorldTexture shape;
-    const uint8_t *info, *frames, *palettes, *frame, *palette;
-    size_t info_size, frames_size, palettes_size, frame_size, palette_size;
-    if (inst_world_texture_shape(block, size, &shape) || inst_world_texture_rebuilds(block, size) != 1 ||
-        (shape.format != 0 && shape.format != 1 && shape.format != 3) || section_count(block, size) != 3 ||
-        !section(block, size, 0, &info, &info_size) || info_size != 8 || !section(block, size, 1, &frames, &frames_size) ||
-        !section(block, size, 2, &palettes, &palettes_size) || !shape.palettes)
+int inst_world_texture_frame_key(const uint8_t *block, size_t size, size_t frame, uint64_t *key) {
+    const uint8_t *info, *bytes;
+    size_t info_size, length;
+    if (!section(block, size, 0, &info, &info_size) || info_size < 4 ||
+        inst_world_texture_frame(block, size, frame, &bytes, &length))
         return -1;
-    unsigned depth = shape.format == 0 ? 8 : 4;
-    size_t stride = inst_png_stride(shape.width, depth, INST_PNG_INDEXED);
-    memcpy(out->info, info, 8);
-    out->frames = shape.frames;
-    out->palettes = shape.palettes;
-    out->file = calloc(out->frames + out->palettes, sizeof *out->file);
-    if (!out->file)
-        goto fail;
-    /* the first palette's colours show in the frame PNGs */
-    if (!section(palettes, palettes_size, 0, &palette, &palette_size) || palette_size < 2 || palette_size % 2)
-        goto fail;
-    size_t shown = palette_size / 2 < (size_t)1 << depth ? palette_size / 2 : (size_t)1 << depth;
-    for (size_t i = 0; i < out->frames; ++i) {
-        InstPng image = {.width = shape.width, .height = shape.height, .depth = (uint8_t)depth,
-                         .type = INST_PNG_INDEXED, .stride = stride, .palette_count = shown, .alpha_count = shown};
-        if (!section(frames, frames_size, i, &frame, &frame_size) || frame_size != stride * shape.height)
-            goto fail;
-        image.rows = (uint8_t *)(uintptr_t)frame;
-        for (size_t c = 0; c < shown; ++c) {
-            uint8_t rgba[4];
-            entry_rgba(shape.format, palette + 2 * c, rgba);
-            memcpy(image.palette + 3 * c, rgba, 3);
-            image.alpha[c] = rgba[3];
-        }
-        if (inst_png_write(&image, &out->file[i].data, &out->file[i].size))
-            goto fail;
-    }
-    for (size_t i = 0; i < out->palettes; ++i) {
-        if (!section(palettes, palettes_size, i, &palette, &palette_size) || palette_size < 2 || palette_size % 2 ||
-            palette_size / 2 > INST_PNG_MAX_SIDE)
-            goto fail;
-        size_t entries = palette_size / 2;
-        uint8_t *strip = malloc(4 * entries);
-        if (!strip)
-            goto fail;
-        for (size_t c = 0; c < entries; ++c)
-            entry_rgba(shape.format, palette + 2 * c, strip + 4 * c);
-        InstPng image = {.width = (uint32_t)entries, .height = 1, .depth = 8, .type = INST_PNG_RGBA,
-                         .stride = 4 * entries, .rows = strip};
-        int bad = inst_png_write(&image, &out->file[out->frames + i].data, &out->file[out->frames + i].size);
-        free(strip);
-        if (bad)
-            goto fail;
-    }
+    *key = inst_world_frame_key(info, bytes, length);
     return 0;
-fail:
-    inst_world_texture_files_free(out);
-    return -1;
 }
 
-int inst_world_texture_import(const InstWorldTextureFiles *in, uint8_t **block, size_t *size) {
-    *block = NULL;
-    *size = 0;
-    unsigned format = in->info[0], depth = format == 0 ? 8 : 4;
-    unsigned width = 1u << (in->info[2] < 9 ? in->info[2] : 9), height = 1u << (in->info[3] < 9 ? in->info[3] : 9);
-    size_t stride = inst_png_stride(width, depth, INST_PNG_INDEXED);
-    if ((format != 0 && format != 1 && format != 3) || !in->frames || !in->palettes || !in->file)
+int inst_world_texture_palette(const uint8_t *block, size_t size, size_t palette, const uint8_t **bytes, size_t *length) {
+    const uint8_t *palettes;
+    size_t palettes_size;
+    return section_count(block, size) >= 3 && section(block, size, 2, &palettes, &palettes_size) &&
+                   section(palettes, palettes_size, palette, bytes, length)
+               ? 0
+               : -1;
+}
+
+int inst_world_texture_rgba(const uint8_t *block, size_t size, size_t frame, size_t palette, InstWorldImage *out) {
+    static const uint8_t bits[6] = {8, 4, 32, 4, 16, 4};
+    static const bool paletted[6] = {true, true, false, true, false, false};
+    const uint8_t *info, *frames, *texels, *palettes, *colours = NULL;
+    size_t info_size, frames_size, texel_size, palettes_size, colour_size = 0;
+    *out = (InstWorldImage){0};
+    if (section_count(block, size) < 2 || !section(block, size, 0, &info, &info_size) || info_size < 4 ||
+        info[0] > 5 || !section(block, size, 1, &frames, &frames_size) ||
+        !section(frames, frames_size, frame, &texels, &texel_size))
         return -1;
-    uint8_t **frame_data = calloc(in->frames, sizeof *frame_data), **palette_data = calloc(in->palettes, sizeof *palette_data);
-    size_t *frame_sizes = calloc(in->frames, sizeof *frame_sizes), *palette_sizes = calloc(in->palettes, sizeof *palette_sizes);
-    uint8_t *frame_pack = NULL, *palette_pack = NULL;
-    int result = -1;
-    size_t frame_total = pack_header_bytes(in->frames), palette_total = pack_header_bytes(in->palettes);
-    if (!frame_data || !palette_data || !frame_sizes || !palette_sizes)
-        goto done;
-    for (size_t i = 0; i < in->frames; ++i) {
-        InstPng image;
-        if (inst_png_read(in->file[i].data, in->file[i].size, &image))
-            goto done;
-        int fits = image.type == INST_PNG_INDEXED && image.depth == depth && image.width == width && image.height == height;
-        if (fits) {
-            frame_sizes[i] = stride * height;
-            frame_data[i] = malloc(frame_sizes[i]);
-            if (frame_data[i])
-                memcpy(frame_data[i], image.rows, frame_sizes[i]);
-        }
-        inst_png_free(&image);
-        if (!fits || !frame_data[i])
-            goto done;
-        frame_total += frame_sizes[i];
-    }
-    for (size_t i = 0; i < in->palettes; ++i) {
-        InstPng image;
-        if (inst_png_read(in->file[in->frames + i].data, in->file[in->frames + i].size, &image))
-            goto done;
-        int fits = (image.type == INST_PNG_RGBA || image.type == INST_PNG_RGB) && image.depth == 8 && image.height == 1;
-        if (fits) {
-            size_t channels = image.type == INST_PNG_RGBA ? 4 : 3;
-            palette_sizes[i] = 2 * (size_t)image.width;
-            palette_data[i] = malloc(palette_sizes[i]);
-            for (size_t c = 0; palette_data[i] && c < image.width; ++c) {
-                const uint8_t *px = image.rows + channels * c;
-                rgba_entry(format, px, channels == 4 ? px[3] : 255, palette_data[i] + 2 * c);
+    const unsigned format = info[0];
+    unsigned log2_w, log2_h;
+    sampled_size(info, &log2_w, &log2_h);
+    const size_t w = (size_t)1 << log2_w, h = (size_t)1 << log2_h, row = (bits[format] * w + 7) / 8;
+    if (texel_size < row * h)
+        return -1;
+    if (paletted[format] && (section_count(block, size) < 3 || !section(block, size, 2, &palettes, &palettes_size) ||
+                             !section(palettes, palettes_size, palette, &colours, &colour_size) || colour_size < 2))
+        return -1;
+    uint8_t *rgba = malloc(w * h * 4);
+    if (!rgba)
+        return -1;
+    const bool tmem = format == 4 || format == 5;
+    for (size_t y = 0; y < h; ++y) {
+        const size_t swap = tmem && (y & 1) ? 4 : 0;
+        for (size_t x = 0; x < w; ++x) {
+            uint8_t *o = rgba + 4 * (y * w + x);
+            unsigned index;
+            switch (format) {
+            case 2:
+                memcpy(o, texels + y * row + 4 * x, 4);
+                continue;
+            case 4: {
+                const size_t at = (y * row + 2 * x) ^ swap;
+                rgba16((unsigned)texels[at] << 8 | texels[at + 1], o);
+                continue;
+            }
+            case 5: {
+                const uint8_t b = texels[(y * row + x / 2) ^ swap];
+                const unsigned n = x & 1 ? b & 15u : b >> 4;
+                memset(o, (int)(n << 4 | n), 4);
+                continue;
+            }
+            case 0:
+                index = texels[y * row + x];
+                break;
+            default: /* CI4, the high nibble first */
+                index = x & 1 ? texels[y * row + x / 2] & 15u : texels[y * row + x / 2] >> 4;
+                break;
+            }
+            if (2u * index + 1u >= colour_size) { /* past a short palette: transparent black */
+                memset(o, 0, 4);
+                continue;
+            }
+            const uint8_t *c = colours + 2 * index;
+            if (format == 3) { /* IA16 colours: intensity then alpha */
+                o[0] = o[1] = o[2] = c[0];
+                o[3] = c[1];
+            } else {
+                rgba16((unsigned)c[0] << 8 | c[1], o);
             }
         }
-        inst_png_free(&image);
-        if (!fits || !palette_data[i])
-            goto done;
-        palette_total += palette_sizes[i];
     }
-    frame_pack = malloc(frame_total);
-    palette_pack = malloc(palette_total);
-    if (!frame_pack || !palette_pack)
-        goto done;
-    size_t frame_pack_size = inst_world_pack_write((const uint8_t *const *)frame_data, frame_sizes, in->frames, frame_pack);
-    size_t palette_pack_size =
-        inst_world_pack_write((const uint8_t *const *)palette_data, palette_sizes, in->palettes, palette_pack);
-    const uint8_t *top[3] = {in->info, frame_pack, palette_pack};
-    size_t top_sizes[3] = {8, frame_pack_size, palette_pack_size};
-    *block = malloc(pack_header_bytes(3) + 8 + frame_pack_size + palette_pack_size);
-    if (!*block)
-        goto done;
-    *size = inst_world_pack_write(top, top_sizes, 3, *block);
-    result = 0;
-done:
-    for (size_t i = 0; i < in->frames && frame_data; ++i)
-        free(frame_data[i]);
-    for (size_t i = 0; i < in->palettes && palette_data; ++i)
-        free(palette_data[i]);
-    free(frame_data);
-    free(palette_data);
-    free(frame_sizes);
-    free(palette_sizes);
-    free(frame_pack);
-    free(palette_pack);
-    return result;
+    *out = (InstWorldImage){(uint32_t)w, (uint32_t)h, rgba};
+    return 0;
 }
 
 int inst_world_sprite_block(const uint8_t *world, size_t size, size_t index, uint8_t **owned, const uint8_t **bundle,
@@ -649,10 +531,6 @@ int inst_world_audit(const uint8_t *world, size_t size, InstWorldAudit *audit) {
                 audit->formats[texture.format]++;
             audit->frames += texture.frames;
             audit->palettes += texture.palettes;
-            if (inst_world_texture_rebuilds(block, unpacked) == 1)
-                audit->rebuilt_exact++;
-            else
-                audit->rebuilt_other++;
         }
         free(owned);
     }

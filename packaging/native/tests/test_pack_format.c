@@ -9,7 +9,7 @@
 #define SHA2 "0000000000000000000000000000000000000000000000000000000000000001"
 
 /* A complete document with every member. */
-#define HEAD "{\"format\": 2, \"game\": \"monkeywars\", \"dump\": {\"id\": \"us-rev1\", \"sha256\": \"" SHA "\"}"
+#define HEAD "{\"format\": 3, \"game\": \"monkeywars\", \"dump\": {\"id\": \"us-rev1\", \"sha256\": \"" SHA "\"}"
 #define FILE_ONE "{\"path\": \"rom.z64\", \"size\": 8388608, \"sha256\": \"" SHA "\"}"
 
 static InstManifest m;
@@ -33,7 +33,7 @@ static void identity(void) {
                "every member is read");
     accepts(HEAD "}", "the optional members may be absent");
     Test_Check(!m.source_order[0] && !m.extracted[0] && !m.file_count, "and stay empty");
-    accepts("  {\n \"format\" :\t2 ,\r\n \"game\" : \"g\" , \"dump\" : { \"sha256\" : \"" SHA "\" , \"id\" : \"d\" } \n}\n  ",
+    accepts("  {\n \"format\" :\t3 ,\r\n \"game\" : \"g\" , \"dump\" : { \"sha256\" : \"" SHA "\" , \"id\" : \"d\" } \n}\n  ",
             "white space is free and the dump members come in any order");
     accepts(HEAD ", \"files\": []}", "an empty file list parses");
     accepts(HEAD ", \"source_order\": \"z64\"}", "z64 is a source order");
@@ -66,46 +66,46 @@ static void shape(void) {
     refuses("", "empty text is refused");
     refuses("[]", "an array is refused");
     refuses("{}", "an empty object is refused");
-    refuses("{\"game\": \"g\", \"format\": 2}", "format must come first");
+    refuses("{\"game\": \"g\", \"format\": 3}", "format must come first");
     refuses("{\"format\" 2}", "a member needs its colon");
     refuses("{format: 2}", "a name is quoted");
-    refuses("{\"format\": 2 \"game\": \"g\"}", "members need commas");
+    refuses("{\"format\": 3 \"game\": \"g\"}", "members need commas");
     refuses(HEAD ",}", "a trailing comma is refused");
     refuses(HEAD "} x", "text after the document is refused");
     refuses(HEAD, "an unclosed document is refused");
-    refuses("{\"format\": 2, \"mystery\": 1}", "an unknown member is refused");
-    refuses("{\"format\": 2, \"a-name-longer-than-fifteen\": 1}", "a long name is refused");
-    refuses("{\"format\": 2, \"game\": \"g\"}", "a document with no dump is refused");
-    refuses("{\"format\": 2, \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\"}}", "a document with no game is refused");
+    refuses("{\"format\": 3, \"mystery\": 1}", "an unknown member is refused");
+    refuses("{\"format\": 3, \"a-name-longer-than-fifteen\": 1}", "a long name is refused");
+    refuses("{\"format\": 3, \"game\": \"g\"}", "a document with no dump is refused");
+    refuses("{\"format\": 3, \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\"}}", "a document with no game is refused");
 }
 
 static void members(void) {
     refuses(HEAD ", \"game\": \"again\"}", "a game twice is refused");
-    refuses("{\"format\": 2, \"game\": \"\", \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\"}}", "an empty game is refused");
-    refuses("{\"format\": 2, \"game\": \"a b\", \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\"}}", "a game with a space is refused");
-    refuses("{\"format\": 2, \"game\": \"a\\\"b\", \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\"}}", "a game with a quote is refused");
-    refuses("{\"format\": 2, \"game\": 7, \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\"}}", "a game that is no text is refused");
+    refuses("{\"format\": 3, \"game\": \"\", \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\"}}", "an empty game is refused");
+    refuses("{\"format\": 3, \"game\": \"a b\", \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\"}}", "a game with a space is refused");
+    refuses("{\"format\": 3, \"game\": \"a\\\"b\", \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\"}}", "a game with a quote is refused");
+    refuses("{\"format\": 3, \"game\": 7, \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\"}}", "a game that is no text is refused");
     char long_game[256];
     memset(long_game, 'a', 64);
     long_game[64] = 0;
     char json[512];
-    snprintf(json, sizeof json, "{\"format\": 2, \"game\": \"%s\", \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\"}}", long_game);
+    snprintf(json, sizeof json, "{\"format\": 3, \"game\": \"%s\", \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\"}}", long_game);
     refuses(json, "a game of 64 bytes is refused");
     long_game[63] = 0;
-    snprintf(json, sizeof json, "{\"format\": 2, \"game\": \"%s\", \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\"}}", long_game);
+    snprintf(json, sizeof json, "{\"format\": 3, \"game\": \"%s\", \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\"}}", long_game);
     accepts(json, "a game of 63 bytes is read");
     refuses(HEAD ", \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\"}}", "a dump twice is refused");
-    refuses("{\"format\": 2, \"game\": \"g\", \"dump\": 5}", "a dump that is no object is refused");
-    refuses("{\"format\": 2, \"game\": \"g\", \"dump\": {\"sha256\": \"" SHA "\"}}", "a dump with no id is refused");
-    refuses("{\"format\": 2, \"game\": \"g\", \"dump\": {\"id\": \"d\"}}", "a dump with no digest is refused");
-    refuses("{\"format\": 2, \"game\": \"g\", \"dump\": {\"id\": \"d\", \"id\": \"e\", \"sha256\": \"" SHA "\"}}", "an id twice is refused");
-    refuses("{\"format\": 2, \"game\": \"g\", \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\", \"sha256\": \"" SHA "\"}}", "a digest twice is refused");
-    refuses("{\"format\": 2, \"game\": \"g\", \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\", \"x\": 1}}", "an unknown dump member is refused");
-    refuses("{\"format\": 2, \"game\": \"g\", \"dump\": {\"id\": \"d e\", \"sha256\": \"" SHA "\"}}", "an id with a space is refused");
-    refuses("{\"format\": 2, \"game\": \"g\", \"dump\": {\"id\": \"d\", \"sha256\": \"abc\"}}", "a short digest is refused");
-    refuses("{\"format\": 2, \"game\": \"g\", \"dump\": {\"id\": \"d\", \"sha256\": \"" "A000000000000000000000000000000000000000000000000000000000000000" "\"}}",
+    refuses("{\"format\": 3, \"game\": \"g\", \"dump\": 5}", "a dump that is no object is refused");
+    refuses("{\"format\": 3, \"game\": \"g\", \"dump\": {\"sha256\": \"" SHA "\"}}", "a dump with no id is refused");
+    refuses("{\"format\": 3, \"game\": \"g\", \"dump\": {\"id\": \"d\"}}", "a dump with no digest is refused");
+    refuses("{\"format\": 3, \"game\": \"g\", \"dump\": {\"id\": \"d\", \"id\": \"e\", \"sha256\": \"" SHA "\"}}", "an id twice is refused");
+    refuses("{\"format\": 3, \"game\": \"g\", \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\", \"sha256\": \"" SHA "\"}}", "a digest twice is refused");
+    refuses("{\"format\": 3, \"game\": \"g\", \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\", \"x\": 1}}", "an unknown dump member is refused");
+    refuses("{\"format\": 3, \"game\": \"g\", \"dump\": {\"id\": \"d e\", \"sha256\": \"" SHA "\"}}", "an id with a space is refused");
+    refuses("{\"format\": 3, \"game\": \"g\", \"dump\": {\"id\": \"d\", \"sha256\": \"abc\"}}", "a short digest is refused");
+    refuses("{\"format\": 3, \"game\": \"g\", \"dump\": {\"id\": \"d\", \"sha256\": \"" "A000000000000000000000000000000000000000000000000000000000000000" "\"}}",
             "a digest in capitals is refused");
-    refuses("{\"format\": 2, \"game\": \"g\", \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\"", "an unclosed dump is refused");
+    refuses("{\"format\": 3, \"game\": \"g\", \"dump\": {\"id\": \"d\", \"sha256\": \"" SHA "\"", "an unclosed dump is refused");
     refuses(HEAD ", \"source_order\": \"x64\"}", "an unknown source order is refused");
     refuses(HEAD ", \"source_order\": 1}", "a source order that is no text is refused");
     refuses(HEAD ", \"source_order\": \"z64\", \"source_order\": \"z64\"}", "a source order twice is refused");
@@ -219,21 +219,13 @@ static void paths(void) {
     Test_Check(!inst_safe_path(long_path), "a path of 256 bytes");
 }
 
-static InstWorldDesc *make_world(size_t textures, size_t sprites) {
+static InstWorldDesc *make_world(size_t sprites) {
     InstWorldDesc *w = calloc(1, sizeof *w);
     Test_Check(w != NULL, "a descriptor");
     w->overlay = 0x800000;
     strcpy(w->pristine, SHA2);
-    w->textures = calloc(textures, sizeof *w->textures);
     w->sprites = calloc(sprites, sizeof *w->sprites);
-    Test_Check(w->textures && w->sprites, "the entries");
-    for (size_t i = 0; i < textures; ++i) {
-        InstWorldEntry *e = &w->textures[i];
-        *e = (InstWorldEntry){.index = (uint32_t)(2 * i), .start = (uint32_t)(1000 + 64 * i), .size = 40, .frames = 2,
-                              .palettes = (uint32_t)(i % 3)};
-        for (uint8_t b = 0; b < 8; ++b)
-            e->info[b] = (uint8_t)(i + b);
-    }
+    Test_Check(w->sprites != NULL, "the entries");
     for (size_t i = 0; i < sprites; ++i) {
         InstWorldEntry *e = &w->sprites[i];
         *e = (InstWorldEntry){.index = (uint32_t)i, .start = (uint32_t)(900000 + 64 * i), .size = 48, .id = (uint32_t)(300 + i)};
@@ -241,7 +233,6 @@ static InstWorldDesc *make_world(size_t textures, size_t sprites) {
         Test_Check(e->tags != NULL, "a tag string");
         strcpy(e->tags, i % 2 ? "0110" : "1");
     }
-    w->texture_count = textures;
     w->sprite_count = sprites;
     return w;
 }
@@ -255,7 +246,7 @@ static void world(void) {
     strcpy(big.files[0].path, "world");
     big.files[0].size = 4096;
     strcpy(big.files[0].sha256, SHA);
-    big.world = make_world(700, 90);
+    big.world = make_world(1200);
     big.world->merges = calloc(1, sizeof *big.world->merges);
     big.world->merges[0].into = 5;
     big.world->merges[0].from = malloc(3 * sizeof(uint32_t));
@@ -274,13 +265,11 @@ static void world(void) {
     char small[1024];
     Test_Check(inst_manifest_format(&big, small, sizeof small) == 0, "a fixed buffer too small writes nothing");
     Test_Check(inst_manifest_parse(text, &m) == 0 && m.world && m.world->overlay == 0x800000 &&
-                   m.world->texture_count == 700 && m.world->sprite_count == 90 && m.world->merge_count == 1 &&
+                   m.world->sprite_count == 1200 && m.world->merge_count == 1 &&
                    m.world->remap_count == 1,
                "the document with the descriptor parses");
-    Test_Check(m.world->textures[699].index == 1398 && m.world->textures[699].start == 1000 + 64 * 699 &&
-                   m.world->textures[5].info[7] == 12 && m.world->textures[5].palettes == 2 &&
-                   m.world->textures[5].frames == 2,
-               "the texture members are read");
+    Test_Check(m.world->sprites[1199].index == 1199 && m.world->sprites[1199].start == 900000 + 64 * 1199,
+               "the sprite members are read");
     Test_Check(m.world->sprites[3].id == 303 && !strcmp(m.world->sprites[3].tags, "0110") &&
                    !strcmp(m.world->sprites[2].tags, "1") && m.world->merges[0].from_count == 3 &&
                    m.world->merges[0].from[2] == 8 && m.world->remaps[0].map[3] == 3 &&
@@ -302,16 +291,16 @@ static void world(void) {
     snprintf(json, sizeof json, "%s}}", head);
     accepts(json, "a descriptor of no entries parses");
     inst_manifest_release(&m);
-    snprintf(json, sizeof json, "%s, \"textures\": [{\"index\": 4, \"start\": 10, \"size\": 8, \"info\": [0,1,2,3,4,5,6,7], \"frames\": 1, "
-             "\"palettes\": 0}, {\"index\": 4, \"start\": 30, \"size\": 8, \"info\": [0,1,2,3,4,5,6,7], \"frames\": 1, \"palettes\": 0}]}}", head);
+    snprintf(json, sizeof json, "%s, \"sprites\": [{\"index\": 4, \"start\": 10, \"size\": 8, \"id\": 5, \"tags\": \"0\"}, "
+             "{\"index\": 4, \"start\": 30, \"size\": 8, \"id\": 6, \"tags\": \"0\"}]}}", head);
     refuses(json, "entries must ascend by index");
+    snprintf(json, sizeof json, "%s, \"textures\": [{\"index\": 4, \"start\": 10, \"size\": 8, \"info\": [0,1,2,3,4,5,6,7], "
+             "\"frames\": 1, \"palettes\": 0}]}}", head);
+    refuses(json, "the world textures are no part of the descriptor");
     snprintf(json, sizeof json, "%s, \"sprites\": [{\"index\": 1, \"start\": 10, \"size\": 8, \"id\": 5, \"tags\": \"012\"}]}}", head);
     refuses(json, "a tag is 0 or 1");
     snprintf(json, sizeof json, "%s, \"sprites\": [{\"index\": 1, \"start\": 10, \"size\": 8, \"id\": 70000, \"tags\": \"01\"}]}}", head);
     refuses(json, "a sprite id is 16 bits");
-    snprintf(json, sizeof json, "%s, \"textures\": [{\"index\": 1, \"start\": 10, \"size\": 8, \"info\": [0,1,2,3,4,5,6,256], \"frames\": 1, "
-             "\"palettes\": 0}]}}", head);
-    refuses(json, "an info byte is a byte");
     snprintf(json, sizeof json, "%s, \"extra\": 1}}", head);
     refuses(json, "an unknown descriptor member is refused");
     snprintf(json, sizeof json, "%s}, \"world\": {}}", head);

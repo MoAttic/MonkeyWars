@@ -1,7 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "packaging/native/inst_world.h"
 #include "packaging/native/inst_png.h"
+#include "packaging/native/inst_sprite.h"
 #include "../../../tests/test_check.h"
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -15,9 +17,19 @@ static void put32(uint8_t *p, uint32_t v) {
     p[3] = (uint8_t)v;
 }
 
-/* A pack of the given sections. Returns its length. */
+/* A pack of the given sections as the cartridge lays one out: the count, count + 1 offsets from the first word, rounded
+ * up to 8 bytes, then the sections back to back. Returns its length. */
 static size_t make_pack(uint8_t *out, const uint8_t *const *sections, const size_t *sizes, size_t count) {
-    return inst_world_pack_write(sections, sizes, count, out);
+    size_t at = (4 * (count + 2) + 7) & ~(size_t)7;
+    memset(out, 0, at);
+    put32(out, (uint32_t)count);
+    for (size_t i = 0; i < count; ++i) {
+        put32(out + 4 + 4 * i, (uint32_t)at);
+        memcpy(out + at, sections[i], sizes[i]);
+        at += sizes[i];
+    }
+    put32(out + 4 + 4 * count, (uint32_t)at);
+    return at;
 }
 
 /* A texture resource: info, one frame of the given length, and palettes of 512 bytes each. */
@@ -60,10 +72,10 @@ static void synthetic(void) {
     Test_Check(inst_world_texture_shape(block, n, &t) == 0 && t.format == 3, "a CI4 texture with IA16 colours reads");
     n = make_texture(block, 2, 2, 2, 64, 1, 0); /* RGBA32 4x4 */
     Test_Check(inst_world_texture_shape(block, n, &t) == 0 && t.palettes == 0, "an RGBA32 texture needs no palette");
-    n = make_texture(block, 4, 2, 2, 32, 1, 0); /* RGBA16 4x4 */
-    Test_Check(inst_world_texture_shape(block, n, &t) == 0, "an RGBA16 texture reads");
-    n = make_texture(block, 5, 2, 2, 16, 1, 0); /* I8 4x4 */
-    Test_Check(inst_world_texture_shape(block, n, &t) == 0, "an I8 texture reads");
+    n = make_texture(block, 4, 2, 2, 2048, 1, 0); /* RGBA16: 32x32 whatever the info says */
+    Test_Check(inst_world_texture_shape(block, n, &t) == 0 && t.width == 32 && t.height == 32, "an RGBA16 texture reads at 32x32");
+    n = make_texture(block, 5, 2, 2, 2048, 1, 0); /* I4: 64x64 whatever the info says */
+    Test_Check(inst_world_texture_shape(block, n, &t) == 0 && t.width == 64 && t.height == 64, "an I4 texture reads at 64x64");
     n = make_texture(block, 0, 20, 3, 64, 1, 1); /* the log2 sizes stop at 9: 512 */
     Test_Check(inst_world_texture_shape(block, n, &t) == -1 && t.width == 512, "a size past 512 is clamped and the frame is then too short");
 
@@ -74,10 +86,10 @@ static void synthetic(void) {
     Test_Check(inst_world_texture_shape(block, n, &t) == -1, "a CI4 frame that is too short is refused");
     n = make_texture(block, 2, 2, 2, 63, 1, 0);
     Test_Check(inst_world_texture_shape(block, n, &t) == -1, "an RGBA32 frame that is too short is refused");
-    n = make_texture(block, 4, 2, 2, 31, 1, 0);
+    n = make_texture(block, 4, 2, 2, 2047, 1, 0);
     Test_Check(inst_world_texture_shape(block, n, &t) == -1, "an RGBA16 frame that is too short is refused");
-    n = make_texture(block, 5, 2, 2, 15, 1, 0);
-    Test_Check(inst_world_texture_shape(block, n, &t) == -1, "an I8 frame that is too short is refused");
+    n = make_texture(block, 5, 2, 2, 2047, 1, 0);
+    Test_Check(inst_world_texture_shape(block, n, &t) == -1, "an I4 frame that is too short is refused");
     n = make_texture(block, 6, 2, 2, 64, 1, 0);
     Test_Check(inst_world_texture_shape(block, n, &t) == -1, "a format that is not known is refused");
 
@@ -115,144 +127,112 @@ static void synthetic(void) {
     Test_Check(inst_world_audit(one, sizeof one, &audit) == -1, "a world with fewer than 17 groups is refused");
 }
 
-static uint8_t scratch[1 << 18], again[1 << 18];
-
-/* Exports a synthetic texture, imports the files and compares the bytes. */
-static void round_trip(unsigned format, unsigned log_w, unsigned log_h, size_t frame_bytes, size_t frames, size_t palettes,
-                       const char *what) {
-    size_t n = make_texture(scratch, format, log_w, log_h, frame_bytes, frames, palettes);
-    InstWorldTextureFiles files;
-    Test_Check(inst_world_texture_export(scratch, n, &files) == 0 && files.frames == frames && files.palettes == palettes, what);
-    uint8_t *block;
-    size_t size;
-    Test_Check(inst_world_texture_import(&files, &block, &size) == 0 && size == n && !memcmp(block, scratch, n), what);
-    free(block);
-    inst_world_texture_files_free(&files);
-    Test_Check(!files.file && !files.frames, "the files are released");
+/* A texture resource of one frame of the given bytes and, when given, one palette of the given bytes. */
+static size_t texture_of(uint8_t *out, unsigned format, unsigned log_w, unsigned log_h, const uint8_t *frame,
+                         size_t frame_bytes, const uint8_t *palette, size_t palette_bytes) {
+    static uint8_t frame_pack[1 << 13], palette_pack[1024];
+    const uint8_t info[8] = {(uint8_t)format, 1, (uint8_t)log_w, (uint8_t)log_h, 0, 0, 0, 0};
+    const uint8_t *fs[1] = {frame}, *ps[1] = {palette};
+    const size_t fz[1] = {frame_bytes}, pz[1] = {palette_bytes};
+    const size_t frame_pack_size = make_pack(frame_pack, fs, fz, 1);
+    const size_t palette_pack_size = palette ? make_pack(palette_pack, ps, pz, 1) : 0;
+    const uint8_t *top[3] = {info, frame_pack, palette_pack};
+    const size_t sizes[3] = {sizeof info, frame_pack_size, palette_pack_size};
+    return make_pack(out, top, sizes, palette ? 3 : 2);
 }
 
-static void export_import(void) {
-    round_trip(0, 3, 3, 64, 1, 1, "a CI8 texture goes through its files and back");
-    round_trip(1, 4, 3, 64, 2, 2, "a CI4 texture of two frames and two palettes");
-    round_trip(3, 2, 2, 8, 3, 1, "a CI4 texture with IA16 colours");
-    round_trip(0, 9, 0, 512, 1, 4, "the widest texture, 512 by 1");
+static uint8_t scratch[1 << 14];
 
-    /* an edit to a frame changes the block at that pixel alone */
-    size_t n = make_texture(scratch, 0, 3, 3, 64, 2, 1);
-    InstWorldTextureFiles files;
-    Test_Check(inst_world_texture_export(scratch, n, &files) == 0, "export for the edit");
-    InstPng image;
-    Test_Check(inst_png_read(files.file[1].data, files.file[1].size, &image) == 0, "the second frame is a PNG");
-    Test_Check(image.type == INST_PNG_INDEXED && image.depth == 8 && image.width == 8 && image.height == 8 &&
-                   image.palette_count == 256 && image.alpha_count == 256,
-               "an indexed 8 bit PNG of the texture's size showing the first palette");
-    image.rows[10] = 0x5a;
-    free(files.file[1].data);
-    Test_Check(inst_png_write(&image, &files.file[1].data, &files.file[1].size) == 0, "write the edited frame");
-    inst_png_free(&image);
-    uint8_t *block;
-    size_t size;
-    Test_Check(inst_world_texture_import(&files, &block, &size) == 0 && size == n, "import the edited frame");
-    size_t differing = 0, where = 0;
-    for (size_t i = 0; i < n; ++i)
-        if (block[i] != scratch[i]) {
-            differing++;
-            where = i;
-        }
-    Test_Check(differing == 1 && block[where] == 0x5a, "one byte differs and it is the pixel that was edited");
-    free(block);
-
-    /* an edit to a palette strip changes that palette's colour: red 31, green 0, blue 0, alpha set is 0xf801 */
-    Test_Check(inst_png_read(files.file[2].data, files.file[2].size, &image) == 0 && image.width == 256 && image.height == 1 &&
-                   image.type == INST_PNG_RGBA,
-               "a palette is a strip of one pixel a colour");
-    image.rows[4 * 7] = 255;
-    image.rows[4 * 7 + 1] = 0;
-    image.rows[4 * 7 + 2] = 0;
-    image.rows[4 * 7 + 3] = 255;
-    free(files.file[2].data);
-    Test_Check(inst_png_write(&image, &files.file[2].data, &files.file[2].size) == 0, "write the edited strip");
-    inst_png_free(&image);
-    Test_Check(inst_world_texture_import(&files, &block, &size) == 0 && size == n, "import the edited palette");
-    InstWorldTexture shape;
-    Test_Check(inst_world_texture_shape(block, size, &shape) == 0 && shape.palettes == 1, "the texture still has its palette");
-    int found = 0;
-    for (size_t i = 0; i + 1 < size; ++i)
-        found |= block[i] == 0xf8 && block[i + 1] == 0x01;
-    Test_Check(found, "colour 7 of the palette is the red that was drawn");
-    free(block);
-    inst_world_texture_files_free(&files);
-
-    /* what cannot be held exactly is refused */
-    InstWorldTextureFiles none;
-    n = make_texture(scratch, 2, 2, 2, 64, 1, 0);
-    Test_Check(inst_world_texture_export(scratch, n, &none) == -1 && !none.file, "an RGBA32 texture is not exported");
-    n = make_texture(scratch, 0, 3, 3, 63, 1, 1);
-    Test_Check(inst_world_texture_export(scratch, n, &none) == -1, "a frame that is not its pixels' length is not exported");
-    n = make_texture(scratch, 0, 3, 3, 64, 1, 0);
-    Test_Check(inst_world_texture_export(scratch, n, &none) == -1, "a texture with no palette is not exported");
-    n = make_texture(scratch, 0, 3, 3, 64, 1, 1);
-    memcpy(again, scratch, n); /* the block with one byte more than the pack holds */
-    again[n] = 0;
-    Test_Check(inst_world_texture_export(again, n + 1, &none) == -1, "a block with bytes after the pack is not exported");
-    Test_Check(inst_world_texture_export(scratch, 4, &none) == -1, "a block too small is not exported");
-
-    /* imports that do not fit the info are refused */
-    n = make_texture(scratch, 0, 3, 3, 64, 1, 1);
-    Test_Check(inst_world_texture_export(scratch, n, &files) == 0, "export for the refusals");
-    InstWorldTextureFiles mixed = files;
-    mixed.info[0] = 2;
-    Test_Check(inst_world_texture_import(&mixed, &block, &size) == -1 && !block, "a format that is not held is refused");
-    mixed = files;
-    mixed.info[2] = 4; /* 16 wide: the frame PNG is 8 wide */
-    Test_Check(inst_world_texture_import(&mixed, &block, &size) == -1, "a frame of another width is refused");
-    mixed = files;
-    mixed.info[0] = 1; /* 4 bit: the frame PNG is 8 bit */
-    Test_Check(inst_world_texture_import(&mixed, &block, &size) == -1, "a frame of another depth is refused");
-    mixed = files;
-    mixed.frames = 0;
-    Test_Check(inst_world_texture_import(&mixed, &block, &size) == -1, "no frames is refused");
-    mixed = files;
-    mixed.palettes = 0;
-    Test_Check(inst_world_texture_import(&mixed, &block, &size) == -1, "no palettes is refused");
-    mixed = files;
-    mixed.file = NULL;
-    Test_Check(inst_world_texture_import(&mixed, &block, &size) == -1, "no files is refused");
-    InstWorldFile swapped[2] = {files.file[1], files.file[0]};
-    mixed = files;
-    mixed.file = swapped;
-    Test_Check(inst_world_texture_import(&mixed, &block, &size) == -1, "a palette strip where a frame belongs is refused");
-    InstWorldFile broken[2] = {{(uint8_t *)"not a png", 9}, files.file[1]};
-    mixed.file = broken;
-    Test_Check(inst_world_texture_import(&mixed, &block, &size) == -1, "a frame that is no PNG is refused");
-    InstWorldFile broken_strip[2] = {files.file[0], {(uint8_t *)"not a png", 9}};
-    mixed.file = broken_strip;
-    Test_Check(inst_world_texture_import(&mixed, &block, &size) == -1, "a palette that is no PNG is refused");
-    /* a palette strip two pixels high */
-    InstPng tall = {.width = 4, .height = 2, .depth = 8, .type = INST_PNG_RGBA, .stride = 16};
-    uint8_t tall_rows[32] = {0};
-    tall.rows = tall_rows;
-    InstWorldFile tall_file;
-    Test_Check(inst_png_write(&tall, &tall_file.data, &tall_file.size) == 0, "a tall strip");
-    InstWorldFile tall_set[2] = {files.file[0], tall_file};
-    mixed.file = tall_set;
-    Test_Check(inst_world_texture_import(&mixed, &block, &size) == -1, "a palette strip that is not one pixel high is refused");
-    free(tall_file.data);
-    /* an RGB strip is read as opaque */
-    InstPng rgb = {.width = 2, .height = 1, .depth = 8, .type = INST_PNG_RGB, .stride = 6};
-    uint8_t rgb_rows[6] = {255, 0, 0, 0, 255, 0};
-    rgb.rows = rgb_rows;
-    InstWorldFile rgb_file;
-    Test_Check(inst_png_write(&rgb, &rgb_file.data, &rgb_file.size) == 0, "an RGB strip");
-    InstWorldFile rgb_set[2] = {files.file[0], rgb_file};
-    mixed.file = rgb_set;
-    Test_Check(inst_world_texture_import(&mixed, &block, &size) == 0, "an RGB palette strip is read");
-    free(block);
-    free(rgb_file.data);
-    inst_world_texture_files_free(&files);
+/* Every format decodes to the RGBA the RDP samples, once, here. */
+static void decode(void) {
+    InstWorldImage image;
+    uint8_t palette[512] = {0};
+    palette[2] = 0xF8, palette[3] = 0x01; /* entry 1: opaque red */
+    palette[4] = 0x07, palette[5] = 0xC1; /* entry 2: opaque green */
+    const uint8_t ci8[4] = {1, 2, 0, 1};
+    size_t n = texture_of(scratch, 0, 1, 1, ci8, sizeof ci8, palette, sizeof palette);
+    Test_Check(inst_world_texture_rgba(scratch, n, 0, 0, &image) == 0 && image.width == 2 && image.height == 2 &&
+                   image.rgba[0] == 255 && image.rgba[3] == 255 && image.rgba[5] == 255 && image.rgba[11] == 0,
+               "a CI8 frame reads its colours through the palette");
+    free(image.rgba);
+    const uint8_t ci4[2] = {0x12, 0x21};
+    n = texture_of(scratch, 1, 1, 1, ci4, sizeof ci4, palette, 32);
+    Test_Check(inst_world_texture_rgba(scratch, n, 0, 0, &image) == 0 && image.rgba[0] == 255 && image.rgba[5] == 255 &&
+                   image.rgba[8 + 1] == 255,
+               "a CI4 frame reads the high nibble first");
+    free(image.rgba);
+    uint8_t ia[32] = {0};
+    ia[2] = 200, ia[3] = 50;
+    const uint8_t ci4_ia[2] = {0x11, 0x11};
+    n = texture_of(scratch, 3, 1, 1, ci4_ia, sizeof ci4_ia, ia, sizeof ia);
+    Test_Check(inst_world_texture_rgba(scratch, n, 0, 0, &image) == 0 && image.rgba[0] == 200 && image.rgba[2] == 200 &&
+                   image.rgba[3] == 50,
+               "format 3 reads its palette as intensity and alpha");
+    free(image.rgba);
+    const uint8_t rgba32[16] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
+    n = texture_of(scratch, 2, 1, 1, rgba32, sizeof rgba32, NULL, 0);
+    Test_Check(inst_world_texture_rgba(scratch, n, 0, 0, &image) == 0 && !memcmp(image.rgba, rgba32, 16),
+               "an RGBA32 frame keeps its bytes");
+    free(image.rgba);
+    /* format 4 is RGBA16 32x32 as TMEM holds it: texel (0, 1) sits at byte 64 ^ 4 */
+    static uint8_t rgba16[2048];
+    rgba16[0] = 0xF8, rgba16[1] = 0x01;
+    rgba16[68] = 0x07, rgba16[69] = 0xC1;
+    n = texture_of(scratch, 4, 2, 2, rgba16, sizeof rgba16, NULL, 0);
+    Test_Check(inst_world_texture_rgba(scratch, n, 0, 0, &image) == 0 && image.width == 32 && image.height == 32 &&
+                   image.rgba[0] == 255 && image.rgba[3] == 255 && image.rgba[32 * 4 + 1] == 255,
+               "an RGBA16 frame reads at 32x32 with its odd rows unswapped");
+    free(image.rgba);
+    /* format 5 is I4 64x64 as TMEM holds it: texel (0, 1) sits at byte 32 ^ 4 */
+    static uint8_t i4[2048];
+    i4[0] = 0x1F;
+    i4[36] = 0xA0;
+    n = texture_of(scratch, 5, 2, 2, i4, sizeof i4, NULL, 0);
+    Test_Check(inst_world_texture_rgba(scratch, n, 0, 0, &image) == 0 && image.width == 64 && image.height == 64 &&
+                   image.rgba[0] == 0x11 && image.rgba[3] == 0x11 && image.rgba[4] == 0xFF && image.rgba[64 * 4] == 0xAA,
+               "an I4 frame reads at 64x64, the high nibble first, with its odd rows unswapped");
+    free(image.rgba);
+    /* refusals */
+    n = texture_of(scratch, 1, 1, 1, ci4, sizeof ci4, NULL, 0);
+    Test_Check(inst_world_texture_rgba(scratch, n, 0, 0, &image) == -1 && !image.rgba, "a paletted frame with no palette is refused");
+    const uint8_t ci4_far[2] = {0x1F, 0x11};
+    n = texture_of(scratch, 1, 1, 1, ci4_far, sizeof ci4_far, palette, 30);
+    Test_Check(inst_world_texture_rgba(scratch, n, 0, 0, &image) == 0 && image.rgba[0] == 255 && image.rgba[3] == 255 &&
+                   !image.rgba[4] && !image.rgba[7],
+               "an index past a short palette reads transparent black");
+    free(image.rgba);
+    n = texture_of(scratch, 1, 1, 1, ci4, sizeof ci4, palette, 1);
+    Test_Check(inst_world_texture_rgba(scratch, n, 0, 0, &image) == -1, "a palette of no colour is refused");
+    n = texture_of(scratch, 2, 1, 1, rgba32, 15, NULL, 0);
+    Test_Check(inst_world_texture_rgba(scratch, n, 0, 0, &image) == -1, "a frame shorter than its size is refused");
+    n = texture_of(scratch, 2, 1, 1, rgba32, sizeof rgba32, NULL, 0);
+    Test_Check(inst_world_texture_rgba(scratch, n, 1, 0, &image) == -1, "a frame that does not exist is refused");
+    n = texture_of(scratch, 6, 1, 1, rgba32, sizeof rgba32, NULL, 0);
+    Test_Check(inst_world_texture_rgba(scratch, n, 0, 0, &image) == -1, "a format the game does not have is refused");
 }
 
-/* A frame PNG of width by height RGBA with the given extra bytes, from a pattern of colours the cartridge can hold. */
+/* The keys the runtime finds a PNG by, and the colour modes the game applies to palettes. */
+static void keys(void) {
+    const uint8_t frame[4] = {1, 2, 3, 4}, info[4] = {0, 9, 1, 1};
+    uint8_t palette[32] = {0};
+    size_t n = texture_of(scratch, 0, 1, 1, frame, sizeof frame, palette, sizeof palette);
+    uint64_t key = 0;
+    Test_Check(inst_world_texture_frame_key(scratch, n, 0, &key) == 0 && key == inst_world_frame_key(info, frame, sizeof frame),
+               "a frame's key covers the format, the log2 sizes and its bytes, and not info byte 1");
+    const uint8_t other[4] = {1, 2, 3, 5};
+    Test_Check(key != inst_world_frame_key(info, other, sizeof other), "another frame has another key");
+    Test_Check(inst_world_texture_frame_key(scratch, n, 1, &key) == -1, "a frame that does not exist has no key");
+    const uint8_t *bytes;
+    size_t length;
+    Test_Check(inst_world_texture_palette(scratch, n, 0, &bytes, &length) == 0 && length == sizeof palette,
+               "a palette's bytes are given as the game holds them");
+    /* 0xF801 is opaque red: mode 1 swaps red and green, 2 puts red in green, 3 green in red, 4 is the game's grey */
+    Test_Check(inst_world_recolour(0, 0xF801u) == 0xF801u && inst_world_recolour(1, 0xF801u) == 0x07C1u &&
+                   inst_world_recolour(2, 0xF801u) == 0xFFC1u && inst_world_recolour(3, 0xF801u) == 0x0001u &&
+                   inst_world_recolour(4, 0xF801u) == (0xF8u / 12u | 1u),
+               "the colour modes are the game's");
+}
+
 static InstWorldFile frame_png(unsigned width, unsigned height, const uint8_t *extra, size_t extra_size, unsigned seed,
                                int white) {
     InstPng image = {.width = width, .height = height, .depth = 8, .type = INST_PNG_RGBA, .stride = 4 * (size_t)width};
@@ -483,37 +463,74 @@ static void real_sprites(const uint8_t *world, size_t size, size_t count) {
     Test_Check(sprite_alpha_frames == 23, "the 12 frames of entry 3 and the 11 of entry 2 were checked for alpha");
 }
 
-/* Every texture of a real ROM through its files and back: the unpacked bytes must come back exactly. */
+/* Every texture of a real ROM decodes to RGBA in each of its frames and palettes. */
 static void real_textures(const uint8_t *world, size_t size, size_t count) {
-    size_t exact = 0, skipped = 0, formats[4] = {0};
+    size_t decoded = 0, images = 0, empty = 0, formats[6] = {0};
     for (size_t i = 0; i < count; ++i) {
         uint8_t *owned;
         const uint8_t *block;
         size_t block_size;
-        Test_Check(inst_world_texture_block(world, size, i, &owned, &block, &block_size) == 0, "a texture block");
-        InstWorldTextureFiles files;
-        if (inst_world_texture_export(block, block_size, &files)) {
-            skipped++;
-            free(owned);
+        InstWorldTexture shape;
+        if (inst_world_texture_block(world, size, i, &owned, &block, &block_size)) {
+            empty++;
             continue;
         }
-        uint8_t *back;
-        size_t back_size;
-        if (inst_world_texture_import(&files, &back, &back_size) == 0 && back_size == block_size &&
-            !memcmp(back, block, block_size)) {
-            exact++;
-            formats[files.info[0]]++;
+        int bad = inst_world_texture_shape(block, block_size, &shape);
+        const size_t palettes = !bad && inst_world_paletted(shape.format) ? shape.palettes : 1;
+        for (size_t f = 0; !bad && f < shape.frames; ++f)
+            for (size_t p = 0; !bad && p < palettes; ++p) {
+                InstWorldImage image;
+                bad = inst_world_texture_rgba(block, block_size, f, p, &image);
+                free(image.rgba);
+                images += !bad;
+            }
+        if (!bad) {
+            decoded++;
+            formats[shape.format]++;
         } else {
-            printf("world: texture %zu does not come back\n", i);
+            printf("world: texture %zu does not decode\n", i);
         }
-        free(back);
-        inst_world_texture_files_free(&files);
         free(owned);
     }
-    printf("world: %zu textures through their PNG files and back exactly, %zu not exported, CI8 %zu CI4 %zu IA16 %zu\n", exact,
-           skipped, formats[0], formats[1], formats[3]);
+    printf("world: %zu textures decode to %zu RGBA images, %zu empty, by format %zu %zu %zu %zu %zu %zu\n", decoded, images,
+           empty, formats[0], formats[1], formats[2], formats[3], formats[4], formats[5]);
     fflush(stdout);
-    Test_Check(exact == count && !skipped, "all 507 textures come back byte for byte");
+    Test_Check(decoded + empty == count, "every world texture decodes in every frame and palette");
+}
+
+/* The texture resources of a whole ROM. The game requests a texture by cartridge address, so a texture could lie
+ * outside the world's texture group: every RNC stream whose CRCs hold and that unpacks to a texture resource decoding in
+ * every frame and palette is counted, by format, with how many lie inside the world slice. */
+typedef struct {
+    size_t found, formats[6], in_world;
+} ScanCount;
+
+static ScanCount scan_rom(const uint8_t *rom, size_t size) {
+    ScanCount c = {0};
+    for (size_t at = 0; at + 18 <= size; ++at) {
+        if (rom[at] != 'R' || rom[at + 1] != 'N' || rom[at + 2] != 'C' || (rom[at + 3] != 1 && rom[at + 3] != 2))
+            continue;
+        uint8_t *owned = NULL;
+        size_t unpacked = 0;
+        const uint8_t *block = inst_rnc_unpack_block(rom + at, size - at, &owned, &unpacked);
+        InstWorldTexture shape;
+        bool whole = block && owned && !inst_world_texture_shape(block, unpacked, &shape) && shape.format < 6 &&
+                     (!inst_world_paletted(shape.format) || shape.palettes);
+        const size_t palettes = whole && inst_world_paletted(shape.format) ? shape.palettes : 1;
+        for (size_t f = 0; whole && f < shape.frames; ++f)
+            for (size_t p = 0; whole && p < palettes; ++p) {
+                InstWorldImage image;
+                whole = !inst_world_texture_rgba(block, unpacked, f, p, &image);
+                free(image.rgba);
+            }
+        if (whole) {
+            c.found++;
+            c.formats[shape.format]++;
+            c.in_world += at >= 0x50f768 && at < 0x7a0ae8;
+        }
+        free(owned);
+    }
+    return c;
 }
 
 /**
@@ -525,7 +542,8 @@ static void real_textures(const uint8_t *world, size_t size, size_t count) {
  */
 int main(int argc, char **argv) {
     synthetic();
-    export_import();
+    decode();
+    keys();
     sprites();
     const char *path = argc > 1 && argv[1][0] ? argv[1] : getenv("RAGE_TEST_ROM");
     if (!path || !path[0]) {
@@ -546,13 +564,20 @@ int main(int argc, char **argv) {
            audit.textures_empty, audit.textures_read, audit.frames, audit.palettes);
     for (unsigned i = 0; i < INST_WORLD_FORMATS; ++i)
         printf(" %u:%zu", i, audit.formats[i]);
-    printf(", %zu rebuilt exactly and %zu not", audit.rebuilt_exact, audit.rebuilt_other);
     printf(", %zu sprites (%zu read), %zu sprite frames\n", audit.sprites, audit.sprites_read, audit.sprite_frames);
     fflush(stdout);
     Test_Check(audit.textures == 507 && audit.textures_read + audit.textures_empty == 507, "all 507 world textures read");
     Test_Check(audit.sprites == 69 && audit.sprites_read == 69, "all 69 sprites decode");
-    Test_Check(audit.rebuilt_exact == 507 && !audit.rebuilt_other, "the 8 byte aligned pack writer reproduces every texture");
     real_textures(rom + 0x50f768, 0x7a0ae8 - 0x50f768, audit.textures);
+    {
+        const ScanCount scan = scan_rom(rom, (size_t)size);
+        printf("world: the ROM holds %zu texture resources, %zu in the world slice, by format %zu %zu %zu %zu %zu %zu\n",
+               scan.found, scan.in_world, scan.formats[0], scan.formats[1], scan.formats[2], scan.formats[3],
+               scan.formats[4], scan.formats[5]);
+        fflush(stdout);
+        Test_Check(scan.found == audit.textures && scan.in_world == audit.textures,
+                   "every texture resource of the ROM is in the world's texture group, which the installer exports");
+    }
     real_sprites(rom + 0x50f768, 0x7a0ae8 - 0x50f768, audit.sprites);
     free(rom);
     return 0;

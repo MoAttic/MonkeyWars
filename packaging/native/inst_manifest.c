@@ -7,9 +7,8 @@
  *     "source_order": "z64" | "v64" | "n64",
  *     "extracted": "<free text>",
  *     "files": [{"path": "<relative path>", "size": <bytes>, "sha256": "<64 hex>"}, ...],
- *     "world": {                     optional: the world textures and sprites held as PNG files
+ *     "world": {                     optional: the world sprites held as PNG files
  *       "overlay": <cartridge offset>, "pristine": "<64 hex>",
- *       "textures": [{"index", "start", "size", "info": [8 bytes], "frames", "palettes"}, ...],
  *       "sprites": [{"index", "start", "size", "id", "tags": "<0 or 1 for each frame>"}, ...],
  *       "merges": [{"into", "from": [...]}, ...], "remaps": [{"texture", "into", "map": [4 numbers]}, ...]
  *     }
@@ -185,13 +184,10 @@ static bool dump_entry(Cursor *c, InstManifest *m) {
 void inst_world_desc_free(InstWorldDesc *world) {
     if (!world)
         return;
-    for (size_t i = 0; i < world->texture_count; i++)
-        free(world->textures[i].tags);
     for (size_t i = 0; i < world->sprite_count; i++)
         free(world->sprites[i].tags);
     for (size_t i = 0; i < world->merge_count; i++)
         free(world->merges[i].from);
-    free(world->textures);
     free(world->sprites);
     free(world->merges);
     free(world->remaps);
@@ -260,42 +256,6 @@ static void *next_item(void **array, size_t *count, size_t size) {
     memset(item, 0, size);
     (*count)++;
     return item;
-}
-
-static bool texture_entry(Cursor *c, InstWorldEntry *e) {
-    if (!take(c, '{'))
-        return false;
-    bool first = true, more, index = false, start = false, size = false, info = false, frames = false, palettes = false;
-    char key[16];
-    for (;;) {
-        if (!member(c, key, sizeof key, &first, &more))
-            return false;
-        if (!more)
-            break;
-        if (!strcmp(key, "index") && !index && whole32(c, &e->index))
-            index = true;
-        else if (!strcmp(key, "start") && !start && whole32(c, &e->start))
-            start = true;
-        else if (!strcmp(key, "size") && !size && whole32(c, &e->size))
-            size = true;
-        else if (!strcmp(key, "info") && !info) {
-            uint32_t bytes[8];
-            if (!numbers(c, bytes, 8))
-                return false;
-            for (size_t i = 0; i < 8; i++) {
-                if (bytes[i] > 255)
-                    return false;
-                e->info[i] = (uint8_t)bytes[i];
-            }
-            info = true;
-        } else if (!strcmp(key, "frames") && !frames && whole32(c, &e->frames))
-            frames = true;
-        else if (!strcmp(key, "palettes") && !palettes && whole32(c, &e->palettes))
-            palettes = true;
-        else
-            return false;
-    }
-    return index && start && size && info && frames && palettes && e->size && e->frames;
 }
 
 static bool sprite_entry(Cursor *c, InstWorldEntry *e) {
@@ -396,7 +356,6 @@ static bool object_list(Cursor *c, void **array, size_t *count, size_t size, boo
     }
 }
 
-static bool texture_item(Cursor *c, void *e) { return texture_entry(c, e); }
 static bool sprite_item(Cursor *c, void *e) { return sprite_entry(c, e); }
 static bool merge_item(Cursor *c, void *e) { return merge_entry(c, e); }
 static bool remap_item(Cursor *c, void *e) { return remap_entry(c, e); }
@@ -416,8 +375,7 @@ static bool world_entry(Cursor *c, InstManifest *m) {
     if (!w)
         return false;
     m->world = w;
-    bool first = true, more, overlay = false, pristine = false, textures = false, sprites = false, merges = false,
-         remaps = false;
+    bool first = true, more, overlay = false, pristine = false, sprites = false, merges = false, remaps = false;
     char key[16], value[300];
     for (;;) {
         if (!member(c, key, sizeof key, &first, &more))
@@ -429,10 +387,7 @@ static bool world_entry(Cursor *c, InstManifest *m) {
         else if (!strcmp(key, "pristine") && !pristine && text(c, value, sizeof value) && hex64(value)) {
             strcpy(w->pristine, value);
             pristine = true;
-        } else if (!strcmp(key, "textures") && !textures &&
-                   object_list(c, (void **)&w->textures, &w->texture_count, sizeof *w->textures, texture_item))
-            textures = true;
-        else if (!strcmp(key, "sprites") && !sprites &&
+        } else if (!strcmp(key, "sprites") && !sprites &&
                  object_list(c, (void **)&w->sprites, &w->sprite_count, sizeof *w->sprites, sprite_item))
             sprites = true;
         else if (!strcmp(key, "merges") && !merges &&
@@ -444,7 +399,7 @@ static bool world_entry(Cursor *c, InstManifest *m) {
         else
             return false;
     }
-    return overlay && pristine && ascending(w->textures, w->texture_count) && ascending(w->sprites, w->sprite_count);
+    return overlay && pristine && ascending(w->sprites, w->sprite_count);
 }
 
 static bool file_list(Cursor *c, InstManifest *m) {
@@ -601,22 +556,6 @@ static bool put_world(Sink *k, const InstWorldDesc *w) {
     if (!put(k, ",\n  \"world\": {\n  \"overlay\": ") || !put_number(k, w->overlay) || !put(k, ",\n  \"pristine\": ") ||
         !put_string(k, w->pristine))
         return false;
-    if (w->texture_count) {
-        if (!put(k, ",\n  \"textures\": ["))
-            return false;
-        for (size_t i = 0; i < w->texture_count; i++) {
-            const InstWorldEntry *e = &w->textures[i];
-            uint32_t info[8];
-            for (size_t b = 0; b < 8; b++)
-                info[b] = e->info[b];
-            if (!put_entry_head(k, i, e) || !put(k, ", \"info\": ") || !put_numbers(k, info, 8) ||
-                !put(k, ", \"frames\": ") || !put_number(k, e->frames) || !put(k, ", \"palettes\": ") ||
-                !put_number(k, e->palettes) || !put(k, "}"))
-                return false;
-        }
-        if (!put(k, "\n  ]"))
-            return false;
-    }
     if (w->sprite_count) {
         if (!put(k, ",\n  \"sprites\": ["))
             return false;

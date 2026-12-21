@@ -20,8 +20,6 @@ typedef struct {
     size_t textures_read;           /* entries that unpacked and parsed */
     size_t formats[INST_WORLD_FORMATS]; /* textures read, by format byte */
     size_t frames, palettes;        /* summed over the textures read */
-    size_t rebuilt_exact;           /* textures read whose block the plain pack writer reproduces byte for byte */
-    size_t rebuilt_other;           /* textures read that it does not */
     size_t sprites;                 /* entries of group 16 */
     size_t sprites_read;            /* entries that unpacked and decoded to pixels */
     size_t sprite_frames;           /* summed over the sprites read */
@@ -38,33 +36,11 @@ typedef struct {
 int inst_world_audit(const uint8_t *world, size_t size, InstWorldAudit *audit);
 
 typedef struct {
-    unsigned format;                /* the info byte 0: 0 CI8, 1 CI4, 2 RGBA32, 3 CI4 with IA16 colours, 4 RGBA16, 5 I8 */
-    unsigned width, height;         /* pixels, from the log2 bytes of the info */
+    unsigned format;                /* the info byte 0: 0 CI8, 1 CI4, 2 RGBA32, 3 CI4 with IA16 colours, 4 RGBA16, 5 I4 */
+    unsigned width, height;         /* pixels: the log2 bytes of the info, or the tile lists' for 4 and 5 */
     size_t frames, palettes;
     size_t frame_bytes;             /* the first frame's length */
 } InstWorldTexture;
-
-/**
- * Writes a pack of sections: the count, count + 1 offsets counted from the first word, then the sections one after the
- * other with nothing between them.
- *
- * @param sections The sections.
- * @param sizes Their lengths.
- * @param count How many.
- * @param out Receives the pack, at least 4 * (count + 2) + the sections' lengths bytes.
- * @return The pack's length.
- */
-size_t inst_world_pack_write(const uint8_t *const *sections, const size_t *sizes, size_t count, uint8_t *out);
-
-/**
- * Rebuilds an unpacked texture resource from its own sections with inst_world_pack_write and says whether the result
- * equals the resource: the sections of the top pack, and of the frame pack and the palette pack inside it.
- *
- * @param block The unpacked resource.
- * @param size Its length.
- * @return 1 when the plain writer reproduces it byte for byte, 0 when it does not, -1 when the resource has no such shape.
- */
-int inst_world_texture_rebuilds(const uint8_t *block, size_t size);
 
 /**
  * Gives the unpacked bytes of one entry of the world's texture group.
@@ -80,48 +56,82 @@ int inst_world_texture_rebuilds(const uint8_t *block, size_t size);
 int inst_world_texture_block(const uint8_t *world, size_t size, size_t index, uint8_t **owned, const uint8_t **block,
                              size_t *block_size);
 
-/* One file of an exported texture. */
+/* One file of an exported sprite. */
 typedef struct {
     uint8_t *data;
     size_t size;
 } InstWorldFile;
 
-/* A texture resource as the files that stand for it: one indexed PNG per frame, then one palette strip per palette. A
- * palette strip is a PNG one pixel high with one pixel for each colour. The info bytes are kept as they are. */
+/* One frame of a texture resource in one of its palettes, as plain RGBA rows top to bottom. */
 typedef struct {
-    uint8_t info[8];
-    size_t frames, palettes;
-    InstWorldFile *file; /* frames first, then palettes */
-} InstWorldTextureFiles;
+    uint32_t width, height;
+    uint8_t *rgba; /* width * height * 4 bytes, malloc'd */
+} InstWorldImage;
 
 /**
- * Turns an unpacked texture resource into editable PNG files. The frame PNGs hold the pixels as palette indices, and show
- * the first palette's colours. The colours themselves are in the palette strips.
+ * Decodes one frame of an unpacked texture resource to RGBA, as the RDP samples it. Formats 0, 1 and 3 read their
+ * texels through the palette (RGBA16 colours, or intensity and alpha for format 3), format 2 is RGBA32. Formats 4 and 5
+ * load a mip chain through constant tile lists whatever the info says: level 0 is RGBA16 32 by 32 or I4 64 by 64, stored
+ * as TMEM holds it, with the two 32 bit halves of each 64 bit word swapped on every odd row. I4 puts its intensity in
+ * every channel, alpha too.
  *
  * @param block The unpacked resource.
  * @param size Its length.
- * @param out Receives the files, released with inst_world_texture_files_free.
- * @return 0 on success. -1 for a resource that cannot be held exactly: not three sections, a format other than 0, 1
- *         and 3, a frame whose length is not its pixels' or an odd palette. Then out is empty.
+ * @param frame The frame.
+ * @param palette The palette, ignored by the formats that have none.
+ * @param out Receives the image, its rgba freed by the caller.
+ * @return 0 on success, -1 for a frame or palette that does not exist or is shorter than the format reads.
  */
-int inst_world_texture_export(const uint8_t *block, size_t size, InstWorldTextureFiles *out);
+int inst_world_texture_rgba(const uint8_t *block, size_t size, size_t frame, size_t palette, InstWorldImage *out);
 
 /**
- * Builds the unpacked texture resource back from its files, whatever has been edited in them.
+ * Gives the bytes of one frame or one palette of an unpacked texture resource, as the game holds them.
  *
- * @param in The files, as inst_world_texture_export gave them or as edited.
- * @param block Receives the resource, a malloc'd buffer the caller frees.
- * @param size Receives its length.
- * @return 0 on success, -1 when a file is damaged or does not match the info bytes: the wrong size, depth or kind.
+ * @return 0 on success, -1 for a section that does not exist.
  */
-int inst_world_texture_import(const InstWorldTextureFiles *in, uint8_t **block, size_t *size);
+int inst_world_texture_frame(const uint8_t *block, size_t size, size_t frame, const uint8_t **bytes, size_t *length);
+int inst_world_texture_palette(const uint8_t *block, size_t size, size_t palette, const uint8_t **bytes, size_t *length);
+/* The key of one frame (inst_world_frame_key over the block's info and the frame's bytes). 0 on success, -1 when the
+ * block has no such frame or no info. */
+int inst_world_texture_frame_key(const uint8_t *block, size_t size, size_t frame, uint64_t *key);
 
-/**
- * Releases exported files.
- *
- * @param files The files, may be empty.
- */
-void inst_world_texture_files_free(InstWorldTextureFiles *files);
+/* Whether a texture format reads its texels through a palette. */
+static inline int inst_world_paletted(unsigned format) { return format == 0 || format == 1 || format == 3; }
+
+/* The keys the runtime finds a texture's PNG by: 64 bit FNV-1a over the bytes the game holds. A frame's key covers the
+ * format, the two log2 sizes of the info and the frame's bytes. A palette's key covers its bytes as the game holds them
+ * after its colour mode. */
+#define INST_WORLD_KEY_SEED 0xcbf29ce484222325ull
+static inline uint64_t inst_world_key(uint64_t key, const uint8_t *bytes, size_t size) {
+    for (size_t i = 0; i < size; ++i)
+        key = (key ^ bytes[i]) * 0x100000001b3ull;
+    return key;
+}
+static inline uint64_t inst_world_frame_key(const uint8_t info[4], const uint8_t *frame, size_t size) {
+    const uint8_t head[3] = {info[0], info[2], info[3]};
+    return inst_world_key(inst_world_key(INST_WORLD_KEY_SEED, head, sizeof head), frame, size);
+}
+
+/* The colour modes Textload_PrepareTextureVariation applies to the RGBA16 palettes of formats 0 and 1 in place: 0 as
+ * stored, 1 red and green swapped, 2 red for green, 3 green for red, 4 the game's grey. One RGBA16 colour in, one out. */
+enum { INST_WORLD_COLOUR_MODES = 5 };
+static inline unsigned inst_world_recolour(unsigned mode, unsigned v) {
+    const unsigned r = v >> 8 & 0xF8u, g = v >> 3 & 0xF8u, b = v << 2 & 0xF8u, a = v & 1u;
+    switch (mode) {
+    case 1: return (g << 8 | r << 3 | b >> 2 | a) & 0xFFFFu;
+    case 2: return (r << 8 | r << 3 | b >> 2 | a) & 0xFFFFu;
+    case 3: return (g << 8 | g << 3 | b >> 2 | a) & 0xFFFFu;
+    case 4: return ((r + b + g) / 12u | a) & 0xFFFFu;
+    default: return v;
+    }
+}
+
+/* Where the installer writes the world textures under the extracted folder: one folder per texture entry holding a
+ * PNG for each frame in each palette, and an index of keys. An index line is "f <key> <entry> <frame>" or
+ * "p <key> <entry> <palette> <mode>", the key as 16 hex digits. */
+#define INST_WORLD_TEXTURE_DIR "textures/world"
+#define INST_WORLD_TEXTURE_INDEX "index.txt"
+#define INST_WORLD_TEXTURE_IMAGE "%04u/f%02up%02u.png"
 
 /**
  * Gives the unpacked bytes of one entry of the world's sprite group.

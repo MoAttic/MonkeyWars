@@ -12,7 +12,7 @@
 
 /* The one pack layout this build reads and writes. A pack of any other number is refused, never converted: the player
  * supplies the ROM again and setup extracts it fresh, keeping saves and settings. */
-#define INST_FORMAT 2
+#define INST_FORMAT 3
 #define INST_ROM_LIMIT (64u * 1024u * 1024u)
 #define INST_PATH 4096
 
@@ -157,15 +157,14 @@ bool inst_test_map_eu_x_weapon_fields(uint8_t *image, size_t bytes);
 bool inst_test_map_eu_x_catalogue_fields(uint8_t *image, size_t bytes);
 #endif
 
-/* The world descriptor of pack.json: the textures of group 3 and the sprites of group 16 of the world member that live
- * as PNG files, and where the overlay holding their unpacked blocks sits. An entry is a stream the world member no
+/* The world descriptor of pack.json: the sprites of group 16 of the world member that live as PNG files, and where the
+ * overlay holding their unpacked blocks sits. The world textures of group 3 are no part of it: the member keeps their
+ * bytes and the installer writes their decoded PNG files beside it (INST_WORLD_TEXTURE_DIR). An entry is a stream the world member no
  * longer stores (its range reads as zeros). A group is in the descriptor whole or not at all. The arrays are heap
  * allocated, a world holds hundreds of entries. */
 typedef struct {
     uint32_t index;           /* the entry's place in its group's directory */
     uint32_t start, size;     /* the original stream in the world member: offset and bytes */
-    uint8_t info[8];          /* textures: the info bytes */
-    uint32_t frames, palettes; /* textures */
     uint32_t id;              /* sprites: the bundle's id */
     char *tags;               /* sprites: one '0' or '1' for each frame, the kind of that frame's picture */
 } InstWorldEntry;
@@ -183,8 +182,6 @@ typedef struct {
 typedef struct {
     uint32_t overlay;         /* the cartridge offset the overlay member starts at */
     char pristine[65];        /* the digest of the world member as the ROM holds it, reported only */
-    InstWorldEntry *textures;
-    size_t texture_count;
     InstWorldEntry *sprites;
     size_t sprite_count;
     InstWorldMerge *merges;

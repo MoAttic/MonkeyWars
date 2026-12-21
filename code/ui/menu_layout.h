@@ -155,7 +155,6 @@ void menu_layout_backdrop_rgba(uint8_t *rgba, int w, int h);
 void menu_layout_band_rgba(uint8_t *rgba, int h, bool from_bottom);
 void menu_layout_scan_mul_rgba(uint8_t *rgba, int h, double glass_h);
 void menu_layout_amber_add_rgba(uint8_t *rgba, int w, int h, double glass_h);
-void menu_layout_sheen_rgba(uint8_t *rgba, int w, int h, double dt_phase);
 void menu_layout_medallion_rgba(uint8_t *rgba, int size);
 
 #ifdef __cplusplus

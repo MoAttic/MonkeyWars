@@ -33,8 +33,6 @@ int main(void)
     shade_amber_glass(0.75 / 110.0, 1000.0, 0.0, dark, g);
     Test_Check(near(g[0], 0.0), "output is held at 0.0");
 
-    Test_Check(near(shade_sheen(0.0, 0.0, 0.0), 0.30), "the sheen peaks at 0.30");
-    Test_Check(shade_sheen(1.0, 1.0, 0.0) < 0.001, "the sheen is narrow");
     Test_Check(near(shade_pulse(0.0), 0.55) && shade_pulse(M_PI / 2.0 / 3.4) > 0.99, "the pulse breathes about 0.55");
     return 0;
 }

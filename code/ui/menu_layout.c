@@ -647,23 +647,6 @@ void menu_layout_amber_add_rgba(uint8_t *rgba, int w, int h, double glass_h)
     }
 }
 
-void menu_layout_sheen_rgba(uint8_t *rgba, int w, int h, double dt_phase)
-{
-    if (!rgba || w <= 0 || h <= 0) return;
-    for (int y = 0; y < h; ++y) {
-        const double v = ((double)y + 0.5) / (double)h;
-        for (int x = 0; x < w; ++x) {
-            const double u = ((double)x + 0.5) / (double)w;
-            const double s = shade_sheen(u, v, dt_phase);
-            uint8_t *p = rgba + ((size_t)y * (size_t)w + (size_t)x) * 4u;
-            p[0] = to_u8(s * 0.90);
-            p[1] = to_u8(s * 0.94);
-            p[2] = to_u8(s * 1.00);
-            p[3] = 255;
-        }
-    }
-}
-
 void menu_layout_medallion_rgba(uint8_t *rgba, int size)
 {
     if (!rgba || size <= 0) return;

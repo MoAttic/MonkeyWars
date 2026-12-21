@@ -569,8 +569,7 @@ static void test_procedural_shaders(void)
         if (amber[i * 4] > amber[i * 4 + 1] && amber[i * 4 + 1] > amber[i * 4 + 2]) warm_seen = 1;
     Test_Check(warm_seen, "amber add glow is warm amber (R > G > B)");
 
-    uint8_t sheen[32 * 32 * 4], med[32 * 32 * 4];
-    menu_layout_sheen_rgba(sheen, 32, 32, 0.5);
+    uint8_t med[32 * 32 * 4];
     menu_layout_medallion_rgba(med, 32);
     Test_Check(med[(16 * 32 + 16) * 4] > 100 && med[0] == 0, "medallion glow peaks at center and fades to 0 at corners");
 }

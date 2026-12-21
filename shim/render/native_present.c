@@ -288,7 +288,6 @@ typedef struct {
     R_MaterialHandle backdrop;
     R_MaterialHandle scan_mul;
     R_MaterialHandle amber_add;
-    R_MaterialHandle sheen;
     R_MaterialHandle medallion;
     R_MaterialHandle band_title;  /* the black band behind the header text, solid at the top */
     R_MaterialHandle band_footer; /* the black band behind the footer text, solid at the bottom */
@@ -351,7 +350,7 @@ static void menu_shade_sync(MenuShadeCache *cache, double glass_h) {
     if (cache->epoch != epoch) {
         memset(cache, 0, sizeof *cache);
         cache->epoch = epoch;
-        cache->backdrop = cache->scan_mul = cache->amber_add = cache->sheen = cache->medallion = R_MATERIAL_NONE;
+        cache->backdrop = cache->scan_mul = cache->amber_add = cache->medallion = R_MATERIAL_NONE;
         cache->band_title = cache->band_footer = R_MATERIAL_NONE;
         cache->plate = cache->disc = cache->socket_cap = R_MATERIAL_NONE;
     }
@@ -390,15 +389,6 @@ static void menu_shade_sync(MenuShadeCache *cache, double glass_h) {
         if (buf) {
             menu_layout_backdrop_rgba(buf, kBg, kBg);
             cache->backdrop = register_procedural_material(kBg, kBg, buf, R_BLEND_NONE, R_WRAP_CLAMP);
-            free(buf);
-        }
-    }
-    if (cache->sheen == R_MATERIAL_NONE) {
-        enum { kSh = 64 };
-        uint8_t *buf = malloc((size_t)kSh * kSh * 4u);
-        if (buf) {
-            menu_layout_sheen_rgba(buf, kSh, kSh, 0.5);
-            cache->sheen = register_procedural_material(kSh, kSh, buf, R_BLEND_ADDITIVE, R_WRAP_CLAMP);
             free(buf);
         }
     }
@@ -535,7 +525,6 @@ N64cNativePresent *n64c_native_present_open(const N64cPresentBackend *backend) {
     present->shade.backdrop = R_MATERIAL_NONE;
     present->shade.scan_mul = R_MATERIAL_NONE;
     present->shade.amber_add = R_MATERIAL_NONE;
-    present->shade.sheen = R_MATERIAL_NONE;
     present->shade.medallion = R_MATERIAL_NONE;
     present->shade.band_title = R_MATERIAL_NONE;
     present->shade.band_footer = R_MATERIAL_NONE;
@@ -845,22 +834,7 @@ static bool emit_rail_fx(N64cNativePresent *present, FrameDraws *frame, const Me
         }
         return true;
     }
-    /* Landscape: infinite-Hz diagonal brushed gunmetal sheen and breathing medallion pulse. */
-    const float phase = (float)(fmod(t_sec * 0.18, 1.6) - 0.3);
-    const float sheen_color[4] = {0.32f, 0.34f, 0.38f, 1.0f};
-    if (present->shade.sheen != R_MATERIAL_NONE) {
-        const float *rails[2] = {layout->left_rail,
-                                 layout->screen_kind == SCREEN_CONTAINER_THREE_COLUMN ? layout->right_rail : NULL};
-        for (int i = 0; i < 2; ++i) {
-            const float *r = rails[i];
-            if (!r || !(r[2] > r[0] && r[3] > r[1]))
-                continue;
-            R_NativeDraw *sh = make_rect_quad(frame, present->shade.sheen, r[0], r[1], r[2], r[3], -phase, -phase * 0.5f,
-                                              1.0f - phase, 1.0f - phase * 0.5f, sheen_color, tw, th);
-            if (sh && !add_draw(frame, sh))
-                return false;
-        }
-    }
+    /* Landscape: the breathing medallion pulse. The steel rails stay as the cartridge's art. */
     if (present->shade.medallion != R_MATERIAL_NONE) {
         const ContainerMedallion meds[2] = {layout->container.medallion, layout->container.right_medallion};
         const float glow[4] = {pulse * 0.42f, pulse * 0.42f, pulse * 0.42f, 1.0f};

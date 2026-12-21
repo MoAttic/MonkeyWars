@@ -38,12 +38,6 @@ void shade_amber_glass(double v, double glass_h, double vig, const double rock[3
     out[2] = clamp_d(rock[2] * 0.22 * scan + (5.0 / 255.0) * wave * vig, 0.0, 1.0);
 }
 
-double shade_sheen(double u, double v, double dt_phase)
-{
-    const double x = (u * 0.75 + v * 0.45 - dt_phase) * 5.2;
-    return exp(-(x * x)) * 0.30;
-}
-
 double shade_pulse(double t_sec)
 {
     return 0.55 + 0.45 * sin(t_sec * 3.4);

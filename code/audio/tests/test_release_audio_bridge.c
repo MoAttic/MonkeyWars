@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "../../code/audio/s_audio_bridge.h"
-#include "test_check.h"
+#include "audio/s_audio_bridge.h"
+#include "tests/test_check.h"
 
 #include <float.h>
 #include <math.h>

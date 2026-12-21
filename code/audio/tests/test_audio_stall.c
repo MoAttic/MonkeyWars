@@ -2,10 +2,10 @@
 /* Pure C unit test that audio follows the native tick clock and not the render. A slow GPU frame stalls the loop. The
  * loop clock then owes catch-up ticks, each tick queues the frames the sample clock owes, and the device keeps pulling
  * on its own callback cadence. Virtual time makes every run identical. */
-#include "../../code/audio/sample_clock.h"
-#include "../../code/audio/snd_dma.h"
-#include "../../code/audio/tick_debt.h"
-#include "../boot/loop_clock.h"
+#include "audio/sample_clock.h"
+#include "audio/snd_dma.h"
+#include "audio/tick_debt.h"
+#include "boot/loop_clock.h"
 
 #include <stdint.h>
 #include <stdio.h>

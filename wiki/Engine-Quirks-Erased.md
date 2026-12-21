@@ -119,4 +119,4 @@ Status `open` means the symbol is still in the source as shipped.
 
 - A bank used to decode every wave at load. `shim/mixer/s_bank.c` now
   decodes a wave the first time it plays through `MixerLazy.ready`.
-- Test: `shim/tests/test_mixer_adpcm.c`. Commit `9bb4b7d`.
+- Test: `code/audio/tests/test_mixer_adpcm.c`. Commit `9bb4b7d`.

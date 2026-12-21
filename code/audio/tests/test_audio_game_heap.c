@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The game's audio heap objects on native handle words: bounded like the game's own heap, every failure changes nothing, and
  * every object is released exactly once. Run under ASan and UBSan with leak detection. */
-#include "../../code/audio/s_game_heap.h"
-#include "../../code/assets/asset_handle.h"
+#include "audio/s_game_heap.h"
+#include "assets/asset_handle.h"
 #include <stdio.h>
 #include <stdlib.h>
 

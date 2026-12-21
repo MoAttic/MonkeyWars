@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Compare a synthetic bank with vectors frozen from the removed RSP interpreter. */
-#include "../../code/audio/s_bank.h"
-#include "../../code/audio/s_ctl.h"
+#include "audio/s_bank.h"
+#include "audio/s_ctl.h"
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
-#include "../../code/audio/s_audio_bank.h"
+#include "audio/s_audio_bank.h"
 #endif
 #include <stdio.h>
 #include <stdlib.h>

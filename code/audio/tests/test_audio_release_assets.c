@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "../../code/audio/s_release_assets.h"
+#include "audio/s_release_assets.h"
 
 #include <stdio.h>
 

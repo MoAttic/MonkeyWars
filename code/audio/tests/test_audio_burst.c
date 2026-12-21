@@ -3,8 +3,8 @@
  * NATIVE_SIM_MAX_STEPS_DEFAULT ticks in one pass, and each tick queues one VI of audio before the device pulls again.
  * The ring keeps the whole burst, so a sound that starts inside it plays from its first frame at its place in the
  * stream, and the PI tracker drains the excess back to the 3 VI setpoint with no skip. */
-#include "../../code/audio/snd_dma.h"
-#include "../boot/pacing.h"
+#include "audio/snd_dma.h"
+#include "boot/pacing.h"
 
 #include <stdbool.h>
 #include <stdint.h>

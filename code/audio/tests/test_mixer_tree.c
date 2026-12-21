@@ -2,9 +2,9 @@
 /* The program tables decoded from a control container (s_tree.h): the fields of a hand built container read
  * back, shared records linked once, and malformed containers refused with nothing allocated. Run under ASan and
  * UBSan with leak detection for the refusals. */
-#include "../../code/audio/s_bank.h"
-#include "../../code/audio/s_ctl.h"
-#include "../../code/audio/s_tree.h"
+#include "audio/s_bank.h"
+#include "audio/s_ctl.h"
+#include "audio/s_tree.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

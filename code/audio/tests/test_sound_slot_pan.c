@@ -3,7 +3,7 @@
 /* The game unit is written for the game's own flags, which allow its pointer conversions. */
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wincompatible-pointer-types"
-#include "../../code/game/src/ENGINE/AUDIO/SOUND/SOUND.c"
+#include "../../game/src/ENGINE/AUDIO/SOUND/SOUND.c"
 #pragma GCC diagnostic pop
 
 _Static_assert(__builtin_offsetof(Voice, reserved10) + __builtin_offsetof(VoiceVolumeParameters, pan) == 0x28,

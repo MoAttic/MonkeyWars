@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "../../code/audio/s_game_players.h"
+#include "audio/s_game_players.h"
 #include "COMMON/ALBANK_S.H"
 #include "COMMON/SOUNDVOICEPOOL.H"
-#include "../../code/qcommon/pack_mods.h"
+#include "qcommon/pack_mods.h"
 
 #undef NDEBUG
 #include <assert.h>

@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The binaural spatializer: interaural time and level differences, mirror symmetry, the loss of top end behind the head,
  * power kept for tones, the subwoofer heard by both ears, and a measured profile convolved in place of the head model. */
-#include "../../code/audio/s_out_hrtf.h"
-#include "../../code/audio/s_out_route.h"
-#include "test_check.h"
+#include "audio/s_out_hrtf.h"
+#include "audio/s_out_route.h"
+#include "tests/test_check.h"
 
 #include <math.h>
 #include <string.h>

@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Channel routing between mono, stereo, 5.1 and 7.1: the matrices keep each channel's power, mono never clips, bass
  * management fills the subwoofer with the low band only, and refusals are named. */
-#include "../../code/audio/s_out_route.h"
-#include "test_check.h"
+#include "audio/s_out_route.h"
+#include "tests/test_check.h"
 
 #include <math.h>
 #include <string.h>

@@ -2,8 +2,8 @@
 /* Pure C unit test of the guest-clock audio resampling model and derived latency budget (snd_dma.h, pacing.h).
  * Simulates full 1-hour runs of a 60 Hz guest clock paced at NTSC 60000/1001 Hz against host audio devices
  * drifting by +-100 ppm and +-200 ppm, verifying zero skips, zero underruns, bounded fill, and waveform continuity. */
-#include "../../code/audio/snd_dma.h"
-#include "../boot/pacing.h"
+#include "audio/snd_dma.h"
+#include "boot/pacing.h"
 
 #include <math.h>
 #include <stdint.h>

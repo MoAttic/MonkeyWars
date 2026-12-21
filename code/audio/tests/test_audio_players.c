@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "../../code/audio/s_players.h"
+#include "audio/s_players.h"
 
 #undef NDEBUG
 #include <assert.h>

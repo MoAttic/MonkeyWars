@@ -4,8 +4,8 @@
 #include "audio/s_game_players.h"
 #include "audio/s_out_sdl.h"
 #include "audio/s_audio_runtime.h"
-#include "../../code/audio/snd_dma.h"
-#include "../../code/debug/dbg_switches.h"
+#include "audio/snd_dma.h"
+#include "debug/dbg_switches.h"
 #include "n64c_os.h"
 
 #include <SDL3/SDL.h>

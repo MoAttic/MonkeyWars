@@ -162,7 +162,7 @@ int main(void) {
     fail_write = true;
     execute("quit");
     Test_Check(!common.running && !common.quit_saved && writes == 3 &&
-                   strstr(diagnostic, "failed to write " COM_CONFIG),
+                   strstr(diagnostic, "Couldn't write " COM_CONFIG),
                "failed persistence is observable and never reports a successful quit save");
     Test_Check(!Com_Quit(&common) && writes == 3, "failed quit remains failed without duplicate I/O");
     Com_Shutdown(&common);
@@ -185,7 +185,7 @@ int main(void) {
         snprintf(name, sizeof(name), "long_archive_%zu", common.cvars.count);
         Test_Check(Com_CvarRegister(&common.cvars, name, value, COM_CVAR_ARCHIVE), "fill archive");
     }
-    Test_Check(!Com_Quit(&common) && writes == 4 && strstr(diagnostic, "failed to write"),
+    Test_Check(!Com_Quit(&common) && writes == 4 && strstr(diagnostic, "Couldn't write"),
                "an archive larger than exec capacity refuses before truncating the saved file");
     Com_Shutdown(&common);
     saved[0] = '\0';

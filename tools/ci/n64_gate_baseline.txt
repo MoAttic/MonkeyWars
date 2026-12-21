@@ -1453,7 +1453,7 @@
 8 shim/tests/test_tick_equivalence.c
 12 shim/tests/test_win_context.c
 60 shim/tests/test_win_space.c
-97 shim/tools/ENTRY_POINTS.tsv
+78 shim/tools/ENTRY_POINTS.tsv
 14 shim/tools/n64lint.c
 4 shim/vi_rate.h
 2 tests/anim_pose_guest64/test_anim_pose_guest64.c

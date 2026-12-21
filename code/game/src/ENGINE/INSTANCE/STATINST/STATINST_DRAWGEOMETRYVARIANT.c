@@ -10,7 +10,7 @@
 #include "TYPES.H"
 #include "ACTORS/LIGHTING_BUILDLITMODEL.H"
 #include "SCENE/RESOURCE_BINDING_AND_FADE_VIEWS.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 extern s32 g_gameFrameCounter;
 
 /* Returns the matching resource entry index, or minus one when absent. */
@@ -48,7 +48,7 @@ extern void Cache_UnlockResource(void *, void *);
 
 int Statinst_FindPlacedPropIndex(void *wanted, void *key) {
  int result=-1; int i,count,offset; char *entries;
- LevelNode *h=SetN64_GetPackSection(key,0);
+ LevelNode *h=GetPackSection(key,0);
  count=h->count; entries=(char *)h->records;
 i=0; if(count>0) {offset=i; do {if(entries+offset!=wanted) {i++;offset+=232;} else {result=i;break;}}while(i<count);}return result;}
 

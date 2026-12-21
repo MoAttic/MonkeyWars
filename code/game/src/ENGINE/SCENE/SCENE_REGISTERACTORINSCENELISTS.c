@@ -14,7 +14,7 @@ extern void Scene_SampleVolumeLighting(void *, int, void *, void *);
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "SYSTEM/LIST.H"
 #include "SYSTEM/LIST.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/WORLD.H"
 #include "ENGINE/SCENE_SAMPLEWORLDLIGHTING.H"
@@ -211,10 +211,10 @@ static inline s32 worldHasLightVolumes(Shared_World *world) {
     s32 i;
     for (i = 0; i < world->sectorCount; i++) {
 #if __SIZEOF_POINTER__ > 4
-        if (((LightVolumeList *)SetN64_GetPackSection(GUEST_GET(GUEST_GET(world->sectors[i].resource, WorldSectorModel *)->pack, void *), 2))->count != 0) {
+        if (((LightVolumeList *)GetPackSection(GUEST_GET(GUEST_GET(world->sectors[i].resource, WorldSectorModel *)->pack, void *), 2))->count != 0) {
 #else
 #line 152
-        if (((LightVolumeList *)SetN64_GetPackSection(world->sectors[i].resource->pack, 2))->count != 0) {
+        if (((LightVolumeList *)GetPackSection(world->sectors[i].resource->pack, 2))->count != 0) {
 #endif
 #line 153
             return 1;

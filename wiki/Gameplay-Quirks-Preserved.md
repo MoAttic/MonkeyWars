@@ -10,7 +10,7 @@ the behavior. Each row names the file that locks it.
 | movement, jump, swim, wade, gravity, drag, collision | `shim/tests/test_physics_sacred.c` |
 | stick acceleration and deadzone feel | `shim/tests/test_physics_sacred.c`, `code/input/in_padproc.h` |
 | turn and aim feel | `tests/turret_track/test_turret_track.c` |
-| 15 unit game clock, VI paced ticks | `code/game/src/ENGINE/SETN64/SETN64_UPDATEFRAMETIMING.c` |
+| 15 unit game clock, VI paced ticks | `code/game/src/ENGINE/GAMEFLOW/UPDATEFRAMETIMING.c` |
 | fixed tick, display rate interpolation | `shim/tests/test_fps_decouple.c` |
 | Three point texture filter | the Fast3D glue under `shim/fast3d` |
 | weapon behavior | `code/game/src/AI/WEAPON/WEAPON.c` |
@@ -36,7 +36,7 @@ the behavior. Each row names the file that locks it.
 ## Simulation tick and interpolation
 
 - `g_frameElapsedTime = (g_frameTimingTicks * 15) / refresh` in
-  `SETN64_UPDATEFRAMETIMING.c`. The game clock moves 15 units a second.
+  `UPDATEFRAMETIMING.c`. The game clock moves 15 units a second.
 - One tick is one VI retrace. For render rates from 24 to 1000 pictures a
   second, the guest receives the same whole number of ticks.
 - The picture between ticks is interpolated by the renderer only. A picture

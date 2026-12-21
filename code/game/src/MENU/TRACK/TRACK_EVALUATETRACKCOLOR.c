@@ -5,7 +5,7 @@
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "TYPES.H"
 #include "MENU/TRACK_EVALUATETRACKCOLOR.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 
 /* Evaluates the position keyframe track 1 of the current record's resource at time t: holds the
    first or last key's position outside the track, is zero when the track is empty, and otherwise
@@ -25,10 +25,10 @@ CVector3 Track_EvaluateTrackColor(f32 t) {
     CVector3 b;
 
 #if __SIZEOF_POINTER__ > 4
-    track = SetN64_GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 1);
+    track = GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 1);
 #else
 #line 27
-    track = SetN64_GetPackSection(g_cinemaSequenceState->resource, 1);
+    track = GetPackSection(g_cinemaSequenceState->resource, 1);
 #endif
 #line 28
     count = track[1];

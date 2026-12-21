@@ -27,7 +27,7 @@ extern void AudioWorld_DispatchPendingSounds(void *cache);
 extern void Audio_UpdateDialogPlayer(void *player);
 
 extern void Audio_UpdateMusicPlayback(void *queue);
-extern s32 SetN64_IsModeThirteen(void);
+extern s32 IsModeThirteen(void);
 extern void *Gsky_FindNearestCamera(MenuMatchGlobals *menuMatchGlobals, CVector3 *zero);
 
 
@@ -92,7 +92,7 @@ s32 Sound_FinishAudioContext(void *context) {
 
     if (g_audioContextInitialized != 0 &&
         ((struct GameAudioContext *)(object))->spatialAudioEnabled != 0 &&
-        SetN64_IsModeThirteen() != 0 &&
+        IsModeThirteen() != 0 &&
         ((struct GameAudioContext *)(object))->track > 0) {
         CVector3 zero;
         void *result;

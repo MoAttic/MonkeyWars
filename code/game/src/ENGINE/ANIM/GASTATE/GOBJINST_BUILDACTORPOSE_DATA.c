@@ -6,7 +6,7 @@
 #include "SCENE/CACHE_ALLOCATEMEMORY.H"
 #include "SCENE/CACHE_ALLOCATERESOURCEAT.H"
 #include "SYSTEM/POLYTRAK2_INTERPOLATEJOINTQUATERNION.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 #include "COMMON/AIPROFILE.H"
 #include "include_asm.h"
 #include "COMMON/STREAM.H"
@@ -54,27 +54,27 @@ s32 Gastate_IsAnimationResourceRetained(void *animationState) {
 }
 
 void Gastate_CopyAnimationSectionSix(void *animationState, Six *recordOut) {
-    Six *result = (Six *)SetN64_GetPackSection((void *)Polytrak2_GetResidentResource(animationState), 6);
+    Six *result = (Six *)GetPackSection((void *)Polytrak2_GetResidentResource(animationState), 6);
 
     *recordOut = *result;
 }
 
 /* GASTATE_4.CPP */
 char *Gastate_GetAnimationPoseSection(void *animationState) {
-    return SetN64_GetPackSection(SetN64_GetPackSection(Polytrak2_GetResidentResource(animationState), 3), 0);
+    return GetPackSection(GetPackSection(Polytrak2_GetResidentResource(animationState), 3), 0);
 }
 
 void *Gastate_GetAnimationEventEntries(void *animationState) {
-    return SetN64_GetPackSection(Polytrak2_GetResidentResource(animationState), 4) + 8;
+    return GetPackSection(Polytrak2_GetResidentResource(animationState), 4) + 8;
 }
 #line 57
 
 s32 Gastate_GetAnimationEventCount(void *animationState) {
-    return (((struct ResourceKeyView *) ((s8 *) SetN64_GetPackSection(Polytrak2_GetResidentResource(animationState), 4)))->key);
+    return (((struct ResourceKeyView *) ((s8 *) GetPackSection(Polytrak2_GetResidentResource(animationState), 4)))->key);
 }
 
 /* GASTATE_5.CPP */
-extern s32 SetN64_LocatePackSection(void *directory, s32 bankOffset, s32 sectionIndex, s32 *sectionSizeOut);
+extern s32 LocatePackSection(void *directory, s32 bankOffset, s32 sectionIndex, s32 *sectionSizeOut);
 
 extern const char g_animationText[10];
 #define g_animationText STORAGE_VIEW(g_animationText, ResourceEntry [])
@@ -88,7 +88,7 @@ void Gastate_InterpolateFrameAngles(AnimRef *animationState, f32 framePosition) 
     f32 b_term;
     f32 e_term;
 
-    base = (s16 *)((ResidentDataChunk *)SetN64_GetPackSection(Polytrak2_GetResidentResource(animationState), 0))->data;
+    base = (s16 *)((ResidentDataChunk *)GetPackSection(Polytrak2_GetResidentResource(animationState), 0))->data;
     count = (s16)animationState->count;
     nextAngleFrame = count - 1;
     currentAngleFrame = (s32) framePosition;
@@ -120,7 +120,7 @@ s32 Gastate_RequestAnimationResource(void *animationState, s32 resourceTable, s3
         return 0;
     }
 
-    key = SetN64_LocatePackSection(GUEST_PTR(resourceTable, void *), resourceGroup, animationId, &resourceBytes);
+    key = LocatePackSection(GUEST_PTR(resourceTable, void *), resourceGroup, animationId, &resourceBytes);
 #if __SIZEOF_POINTER__ > 4
     resource = Cache_RequestResource(0, key, key, resourceBytes, 4, GUEST_WORD(s32, animationState),
 #else
@@ -141,12 +141,12 @@ s32 Gastate_RequestAnimationResource(void *animationState, s32 resourceTable, s3
     }
 
     resource = Polytrak2_GetResidentResource(animationState);
-    entry = SetN64_GetPackSection(resource, 0);
+    entry = GetPackSection(resource, 0);
     value = entry->count;
     out->id = animationId;
     out->count = value;
-    resource = SetN64_GetPackSection(resource, 3);
-    out->span = ((ResourceEntry *)SetN64_GetPackSection(resource, 0))->span;
+    resource = GetPackSection(resource, 3);
+    out->span = ((ResourceEntry *)GetPackSection(resource, 0))->span;
     return 1;
 }
 

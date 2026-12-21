@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The game module API (boundary 4). Format 1 links the module statically (the original C on the
- * shim); a mod module exports the same GetGameAPI from a shared library. No N64 names here (n64lint). */
+ * shim); a mod module exports the same GetGameAPI from a shared library. No names of the old platform here. */
 #ifndef G_PUBLIC_H
 #define G_PUBLIC_H
 #include <stddef.h>

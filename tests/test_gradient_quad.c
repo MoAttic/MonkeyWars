@@ -39,7 +39,7 @@ struct {
 
 static s32 clip[4];
 
-void N64Eng_GetClipBounds(s32 *left, s32 *top, s32 *right, s32 *bottom) { /* NOLINT(bugprone-easily-swappable-parameters) */
+void ENG_GetClipBounds(s32 *left, s32 *top, s32 *right, s32 *bottom) { /* NOLINT(bugprone-easily-swappable-parameters) */
     *left = clip[0];
     *top = clip[1];
     *right = clip[2];

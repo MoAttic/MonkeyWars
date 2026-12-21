@@ -9,7 +9,7 @@
 #include "TYPES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "AI/NAV/PORTAL_LOADCOLLISIONTABLE.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 
 extern f32 Barrel_GetSignedAngleToPoint(Player *, CVector3);
 
@@ -382,7 +382,7 @@ void Portal_LoadCollisionTable(void *resourcePack) {
         base2 = s2 * 2;
         s1 = s4;
         do {
-            src = SetN64_GetPackSection(resourcePack, base2 + s0);
+            src = GetPackSection(resourcePack, base2 + s0);
 #if __SIZEOF_POINTER__ > 4
             dst = GUEST_PTR((s1 + GUEST_WORD(s32, tbl)), char *);
 #else

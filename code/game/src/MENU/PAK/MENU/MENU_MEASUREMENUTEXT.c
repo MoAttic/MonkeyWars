@@ -9,7 +9,7 @@
 #include "COMMON/MENU_ABBDC_VERSIONS.H"
 
 u32 Defs_GetMemorySize(void);
-int SetN64_IsModeThirteen(void);
+int IsModeThirteen(void);
 u8 *Menu_GetDynamicItemText(TextBoundsText *);
 f32 Menu_MeasureLine(u8 *, f32, f32);
 void *Menu_GetListContext(s8 *);
@@ -113,7 +113,7 @@ void Menu_MeasureMenuText(TextBoundsText *text, CItemInfo *metrics) {
         metrics->height = font->height * g_hudReferenceViewportHeight * g_menuTextAlternateFontHeightScale;
         break;
     case 1:
-        if ((SetN64_IsModeThirteen() != 0 && (text->flags & 0x40000000)) ||
+        if ((IsModeThirteen() != 0 && (text->flags & 0x40000000)) ||
             (g_frontendScreenStatus.settings.local != 0 && text->flags < 0 && Defs_GetMemorySize() == 0x400000)) {
             metrics->width = 284;
             metrics->height = 222;

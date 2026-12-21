@@ -41,7 +41,7 @@ static inline s32 is_held(char *obj) {
 
 /* Plays a sound effect for an actor at a position: snaps the position to the nearest registered emitter
  * in g_navigationGraph when there is one, draws a random direction and (except for sound 0xBD7) scales it to a
- * velocity of 409.6, then starts the sound through SetN64_SpawnModelEffect on g_modelEffectPool with the actor's id and
+ * velocity of 409.6, then starts the sound through SpawnModelEffect on g_modelEffectPool with the actor's id and
  * the given volume. */
 
 
@@ -61,7 +61,7 @@ extern CVector3 *Portal_GetGraphPoint(void *, s32);
 
 extern void Graphu64_ScaleVector(void *, void *, f32);
 
-extern void *SetN64_SpawnModelEffect(void *, void *, s32, CVector3, CVector3, s32, f32);
+extern void *SpawnModelEffect(void *, void *, s32, CVector3, CVector3, s32, f32);
 
 
 /* Callers write the lean through a pointer (the MIPS hidden result pointer); a native host cannot call a
@@ -168,10 +168,10 @@ void Insthdr_PlayActorGraphSound(void *actor, CVector3 pos, s32 sound, f32 volum
         Graphu64_ScaleVector(&velocity, &dir, 409.59998f);
     }
 #if __SIZEOF_POINTER__ > 4
-    SetN64_SpawnModelEffect(&g_modelEffectPool, 0, sound, velocity, at, request.owner, volume);
+    SpawnModelEffect(&g_modelEffectPool, 0, sound, velocity, at, request.owner, volume);
 #else
 #line 156
-    SetN64_SpawnModelEffect(&g_modelEffectPool, 0, sound, velocity, at, request.owner, volume);
+    SpawnModelEffect(&g_modelEffectPool, 0, sound, velocity, at, request.owner, volume);
 #endif
 #line 157
 }

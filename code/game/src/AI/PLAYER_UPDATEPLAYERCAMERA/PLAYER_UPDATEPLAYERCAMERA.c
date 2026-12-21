@@ -1871,7 +1871,7 @@ extern s32 Playerai_IsRoundEndState(void *player);
 extern s32 Cinema_IsSequenceActive(void);
 extern int UI_Options_FlyoverRun(void);
 
-/* Reports whether the arena intro flyover (Cinema_IsSequenceActive) holds the players idle. The N64 froze only their
+/* Reports whether the arena intro flyover (Cinema_IsSequenceActive) holds the players idle. The legacy froze only their
    movement while the camera flew, so a held stick or a bot's walk still ran the walk animation in place. The option
    g_flyoverRun (UI_Options_FlyoverRun) brings that back; by default the players stand. */
 s32 Player_FlyoverHoldsIdle(void) {

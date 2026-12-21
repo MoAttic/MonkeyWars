@@ -8,7 +8,7 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
 endif()
 
 get_filename_component(root "../.." ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
-set(mode "${root}/code/game/src/ENGINE/SETN64/SETN64_UPDATEGAMEMODE.c")
+set(mode "${root}/code/game/src/ENGINE/GAMEFLOW/UPDATEGAMEMODE.c")
 set_source_files_properties("${mode}" PROPERTIES
     INCLUDE_DIRECTORIES "${root}/code/game/include"
     COMPILE_OPTIONS "-std=gnu89;-Wno-incompatible-pointer-types;-Wno-int-conversion;-include;${root}/shim/boot/native.h")

@@ -1,6 +1,6 @@
 #include "COMMON/RESIDENTSTATE.H"
 #include "TYPES.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 
 
 
@@ -18,15 +18,15 @@ void Textload_ReadTextureAnimationInfo(s32 **textureResource, Shared_AnimInfo *a
 #endif
     if (*texturePack != 0) {
 #if __SIZEOF_POINTER__ > 4
-        GUEST_SET(animInfo->frame, SetN64_GetPackSection(texturePack, 0));
+        GUEST_SET(animInfo->frame, GetPackSection(texturePack, 0));
 #else
 #line 15
-        animInfo->frame = SetN64_GetPackSection(texturePack, 0);
+        animInfo->frame = GetPackSection(texturePack, 0);
 #endif
 #line 16
-        tmp = SetN64_GetPackSection(texturePack, 1);
+        tmp = GetPackSection(texturePack, 1);
         animInfo->count = *tmp;
-        tmp = SetN64_GetPackSection(texturePack, 2);
+        tmp = GetPackSection(texturePack, 2);
         animInfo->variationCount = *tmp;
         return;
     }

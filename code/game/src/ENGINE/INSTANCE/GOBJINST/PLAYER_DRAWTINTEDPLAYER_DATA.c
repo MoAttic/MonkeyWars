@@ -10,7 +10,7 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "TYPES.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 #include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
 
 /* GOBJINST_6.CPP */
@@ -35,14 +35,14 @@ static inline void Gobjinst_SpawnViewEffectForModel(FadedActorRenderView *actor,
 
     if (Geometry_GetViewEffect() != 0) {
 #if __SIZEOF_POINTER__ > 4
-        node = SetN64_GetPackSection(GUEST_GET(*GUEST_GET(lookup->value, N64cGuestPtr *), void *), 2);
+        node = GetPackSection(GUEST_GET(*GUEST_GET(lookup->value, N64cGuestPtr *), void *), 2);
 #else
 #line 35
-        node = SetN64_GetPackSection(*lookup->value, 2);
+        node = GetPackSection(*lookup->value, 2);
 #endif
 #line 36
         if ((*node != 0) &&
-            (*((s32 *)SetN64_GetPackSection(SetN64_GetPackSection(node, 0), 0)) & 0x8000)) {
+            (*((s32 *)GetPackSection(GetPackSection(node, 0), 0)) & 0x8000)) {
             position = actor->position0;
             position.y += Gobjinst_GetActorHeight(actor) * g_actorModelViewEffectConstants[1];
             Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, (struct EffectActor *)actor, (struct EffectActor *)actor, 0, 0, 148,
@@ -112,14 +112,14 @@ void Gobjinst_DrawActorPartsWithViewEffects(LevelActor *actor, PlayerControllerV
 #line 87
         if (Geometry_GetViewEffect() != 0) {
 #if __SIZEOF_POINTER__ > 4
-            node = SetN64_GetPackSection(GUEST_GET(*GUEST_GET(params->model, N64cGuestPtr *), void *), 2);
+            node = GetPackSection(GUEST_GET(*GUEST_GET(params->model, N64cGuestPtr *), void *), 2);
 #else
 #line 88
-            node = SetN64_GetPackSection(*params->model, 2);
+            node = GetPackSection(*params->model, 2);
 #endif
 #line 89
             if ((*node != 0) &&
-                (*((s32 *)SetN64_GetPackSection(SetN64_GetPackSection(node, 0), 0)) & 0x8000)) {
+                (*((s32 *)GetPackSection(GetPackSection(node, 0), 0)) & 0x8000)) {
                 spawn(actor);
                 effect = Particle_GetLastSpawnedEffect(&g_actorParticleEffectSystem);
                 if (effect != 0) {
@@ -167,14 +167,14 @@ void Gobjinst_DrawBlendPartsWithViewEffects(TintedPlayerRenderActor *actor, s32 
 #line 130
         if (Geometry_GetViewEffect() != 0) {
 #if __SIZEOF_POINTER__ > 4
-            node = SetN64_GetPackSection(GUEST_GET(*GUEST_GET(params->value, N64cGuestPtr *), void *), 2);
+            node = GetPackSection(GUEST_GET(*GUEST_GET(params->value, N64cGuestPtr *), void *), 2);
 #else
 #line 131
-            node = SetN64_GetPackSection(*params->value, 2);
+            node = GetPackSection(*params->value, 2);
 #endif
 #line 132
             if ((*node != 0) &&
-                (*((s32 *)SetN64_GetPackSection(SetN64_GetPackSection(node, 0), 0)) & 0x8000)) {
+                (*((s32 *)GetPackSection(GetPackSection(node, 0), 0)) & 0x8000)) {
                 spawn_blend_effect(actor);
                 effect = Particle_GetLastSpawnedEffect(&g_actorParticleEffectSystem);
                 if (effect != 0) {

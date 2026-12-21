@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Regression test for x86_64 unaligned 16-byte SSE store faults in Control_CommitControllerInputs
- * and Control_CommitProfileInput. On N64 RDRAM, g_controllerProfiles sits at 0x8010F328 (8 mod 16),
+ * and Control_CommitProfileInput. On legacy RDRAM, g_controllerProfiles sits at 0x8010F328 (8 mod 16),
  * with sizeof(ControllerProfile) == 548 (0x224), so element 1 inputPressedButtons..inputHistory[2]
  * sits at offset 0x240 from g_controllerProfiles. If the compiler assumes 16-byte SysV large-array
  * alignment, an aligned movaps store at +0x240 or +0x680 traps with SIGSEGV SI_KERNEL. */
@@ -22,7 +22,7 @@
 #error "this test covers the 64-bit x86_64 alignment path"
 #endif
 
-/* Place g_controllerProfiles at an 8-mod-16 address, matching N64 RDRAM 0x8010F328. */
+/* Place g_controllerProfiles at an 8-mod-16 address, matching legacy RDRAM 0x8010F328. */
 __asm__(
     ".pushsection .bss.test_unaligned_profiles,\"aw\",@nobits\n"
     ".balign 16\n"

@@ -135,7 +135,7 @@ void *Pickup_FindSpecialEntry(s32 pickupId) {
 
 extern int InstHdr_GetActorType(void *prop);
 extern s32 Pickup_DispatchHandler(Other *actor, s32 target, s32 id);
-extern void SetN64_RecycleGlobalEffectNode(void *node);
+extern void RecycleGlobalEffectNode(void *node);
 extern void Scene_SetLevelRecordStateBit(void *world, void *levelBitRecord, s32 recordIndex);
 extern void Link_DispatchObjectLinks(void *triggerKey, s32 triggerFlags, void *actor);
 
@@ -164,7 +164,7 @@ block_4:
             collectedFlags = ((struct Shared_ProjectileView *)(pickup))->flags | 1;
             ((struct Shared_ProjectileView *)(pickup))->flags = collectedFlags;
             if (collectedFlags & 8) {
-                SetN64_RecycleGlobalEffectNode(pickup);
+                RecycleGlobalEffectNode(pickup);
                 return;
             }
             Scene_SetLevelRecordStateBit(&g_world, pickup, 1);

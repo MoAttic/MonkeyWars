@@ -9,12 +9,12 @@
 #include "TYPES.H"
 #include "SYSTEM/DEFS.H"
 #include "COMMON/APPROACHLOCATION.H"
-extern s32 SetN64_LocatePackSection(void *directory, s32 bankOffset, s32 sectionIndex, s32 *sectionSizeOut);
+extern s32 LocatePackSection(void *directory, s32 bankOffset, s32 sectionIndex, s32 *sectionSizeOut);
 
 /* The callee takes both vectors as CVector3, in XMM registers. The Triples hold the same three words. */
-extern void * SetN64_SpawnModelEffect(void *, void *, s32, CVector3, CVector3, s32, f32);
-#define SetN64_SpawnModelEffect(a, b, c, rotation, position, owner, lifetime) \
-    SetN64_SpawnModelEffect(a, b, c, *(CVector3 *)&(rotation), *(CVector3 *)&(position), owner, lifetime)
+extern void * SpawnModelEffect(void *, void *, s32, CVector3, CVector3, s32, f32);
+#define SpawnModelEffect(a, b, c, rotation, position, owner, lifetime) \
+    SpawnModelEffect(a, b, c, *(CVector3 *)&(rotation), *(CVector3 *)&(position), owner, lifetime)
 #line 15
 
 
@@ -22,7 +22,7 @@ extern f32 Region_GetPolygonHeight(void *, f32, f32);
 
 extern f32 Graphu64_GetTrianglePlaneHeight(void *node, f32 x, f32 z);
 
-extern s32 SetN64_GetDirectoryEntry(s32 *directory, s32 bankOffset, s32 level);
+extern s32 GetDirectoryEntry(s32 *directory, s32 bankOffset, s32 level);
 
 extern void Link_ActivateTrigger(void *trigger);
 
@@ -33,10 +33,10 @@ void Scene_SpawnUnrotatedEffect(s32 worldAddress, s32 ownerId, Triple position, 
     zero.y = 0;
     zero.z = 0;
 #if __SIZEOF_POINTER__ > 4
-    SetN64_SpawnModelEffect(&(GUEST_PTR(worldAddress, Shared_World *))->system11778, 0, modelId, zero, position, ownerId, lifetime);
+    SpawnModelEffect(&(GUEST_PTR(worldAddress, Shared_World *))->system11778, 0, modelId, zero, position, ownerId, lifetime);
 #else
 #line 31
-    SetN64_SpawnModelEffect(&((Shared_World *)worldAddress)->system11778, 0, modelId, zero, position, ownerId, lifetime);
+    SpawnModelEffect(&((Shared_World *)worldAddress)->system11778, 0, modelId, zero, position, ownerId, lifetime);
 #endif
 #line 32
 }
@@ -99,7 +99,7 @@ SceneDefinitionActorView *Scene_FindSwitchByDefinitionId(World *world, s32 id) {
 }
 
 void Scene_LocateTextureResource(void *world, s32 sectionIndex, s32 *resourceAddressOutput, s32 *sectionSizeOut) {
-    *resourceAddressOutput = SetN64_LocatePackSection(GUEST_PTR((((struct SceneCounterPairView *) ((s8 *) world))->packDirectory), void *), (((struct SceneCounterPairView *) ((s8 *) world))->packBankOffset), sectionIndex, sectionSizeOut);
+    *resourceAddressOutput = LocatePackSection(GUEST_PTR((((struct SceneCounterPairView *) ((s8 *) world))->packDirectory), void *), (((struct SceneCounterPairView *) ((s8 *) world))->packBankOffset), sectionIndex, sectionSizeOut);
 #line 80
 }
 
@@ -113,7 +113,7 @@ s32 Scene_GetIndexedModelResource(Shared_World *world, s32 type) {
 #line 84
 
     if (type < *directory) {
-        return SetN64_GetDirectoryEntry(directory, world->indexedBank, type);
+        return GetDirectoryEntry(directory, world->indexedBank, type);
     }
     return 0;
 }

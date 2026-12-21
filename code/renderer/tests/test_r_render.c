@@ -36,7 +36,7 @@ int main(void) {
     R_RenderReset();
     check(!R_RenderHasPending(), "starts empty");
 
-    /* Zero alpha overlay must be ignored (matches SetN64_DrawColorRectangle). */
+    /* Zero alpha overlay must be ignored (matches DrawColorRectangle). */
     R_RenderSubmitTransitionOverlay(255, 0, 0, 0, 320, 240);
     check(!R_RenderHasPending(), "zero-alpha transition ignored");
 

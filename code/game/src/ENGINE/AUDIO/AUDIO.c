@@ -10,7 +10,7 @@
 #include "AUDIO/audio_nextdecodedsampleblock.H"
 #include "TEXTURE/SOUND_UPDATEAUDIOCONTEXT.H"
 #include "AUDIO/AUDIO_CHOOSEWEIGHTEDSOUNDVARIANT.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 
 /* Runs a music player's state machine on its channel: a start request loads the song's header and sequence from the song bank, records its tempo scale and volume, sets the sequence, clears the player queue, starts the sequence through Audio_InitDecodeStream, then sets the channel's sample rate from the sequence rate over 22050, its tempo, priority, channel volume, master volume and plays it; a playing song that has ended is stopped and returns to idle or to the start state when it loops, and a stop request stops the sequencer. The state is unsigned with an empty case 0, and the rate and tempo factors are literals so the resident rodata keeps its order. */
 
@@ -92,19 +92,19 @@ void Audio_UpdateDialogPlayer(DialogPlaybackPlayer *player) {
             g_dialogDecodeStreamRecord.tail = 0;
             index = player->song * 2;
 #if __SIZEOF_POINTER__ > 4
-            header = SetN64_GetPackSection(GUEST_GET(GUEST_GET(player->bank, struct Bank *)->songs, void *), index);
+            header = GetPackSection(GUEST_GET(GUEST_GET(player->bank, struct Bank *)->songs, void *), index);
 #else
 #line 77
-            header = SetN64_GetPackSection(player->bank->songs, index);
+            header = GetPackSection(player->bank->songs, index);
 #endif
 #line 78
             player->tempoScale = header->tempo * 0.01f;
             player->volume = header->volume;
 #if __SIZEOF_POINTER__ > 4
-            sequence = SetN64_GetPackSection(GUEST_GET(GUEST_GET(player->bank, struct Bank *)->songs, void *), index | 1);
+            sequence = GetPackSection(GUEST_GET(GUEST_GET(player->bank, struct Bank *)->songs, void *), index | 1);
 #else
 #line 80
-            sequence = SetN64_GetPackSection(player->bank->songs, index | 1);
+            sequence = GetPackSection(player->bank->songs, index | 1);
 #endif
 #line 81
 #if __SIZEOF_POINTER__ > 4

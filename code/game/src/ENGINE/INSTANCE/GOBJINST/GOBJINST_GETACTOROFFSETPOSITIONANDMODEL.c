@@ -12,7 +12,7 @@ extern void R_CaptureViewProjection(const void *record);
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/LEGACY_COLLISION_ACTOR.H"
 #include "COMMON/LEVEL_ACTOR.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 #include "renderer/r_interp.h"
 
 /* GOBJINST_12.CPP */
@@ -273,9 +273,9 @@ s32 Gobjinst_GetModelRenderMode(void *typedActor) {
     modelResource = Gobjinst_RequestAnimatedModelVariant(typedActor, ((LevelActor *)typedActor)->team);
     if (modelResource != 0) {
 #if __SIZEOF_POINTER__ > 4
-        modelMetadata = SetN64_GetPackSection(GUEST_GET(*(N64cGuestPtr *)modelResource, int *), 5);
+        modelMetadata = GetPackSection(GUEST_GET(*(N64cGuestPtr *)modelResource, int *), 5);
 #else
-        modelMetadata = SetN64_GetPackSection((int *)*modelResource, 5);
+        modelMetadata = GetPackSection((int *)*modelResource, 5);
 #endif
         result = ((struct ActorFrameMetadata *)modelMetadata)->renderMode;
         Cache_UnlockResource(0, modelResource);

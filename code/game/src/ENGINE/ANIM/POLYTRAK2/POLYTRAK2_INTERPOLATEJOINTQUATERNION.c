@@ -7,7 +7,7 @@
 #include "COMMON/TRIPLE.H"
 #include "TYPES.H"
 #include "SYSTEM/POLYTRAK2_INTERPOLATEJOINTQUATERNION.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 
 /* The definitions take the blend as f32. A float handed to an s32 parameter travels in an integer register on x86_64 and the callee reads its float register. */
 extern void Graphu64_InterpolateVector(CVector3 *result, f32 weight, void *firstVector, void *secondVector);
@@ -124,7 +124,7 @@ void Polytrak2_InterpolateJointTranslation(void *animationLinks, s32 jointIndex,
         return;
     }
 #line 36
-    base = SetN64_GetPackSection(o->translationFrames, (s32) idx);
+    base = GetPackSection(o->translationFrames, (s32) idx);
 #line 37
     Graphu64_InterpolateVector(translationOut, o->frameBlend,
                   (char *)base + (o->translationFirst) * 4,
@@ -155,7 +155,7 @@ void Polytrak2_InterpolateJointQuaternion(void *animationLinks, s32 jointIndex, 
         return;
     }
 #line 61
-    base = SetN64_GetPackSection(o->rotationFrames, (s32) idx);
+    base = GetPackSection(o->rotationFrames, (s32) idx);
 #line 62
     Graphu64_InterpolateQuaternionArc(cQuatern, o->frameBlend,
                   (char *)base + (o->rotationFirst) * 4,

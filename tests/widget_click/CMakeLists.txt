@@ -10,7 +10,7 @@ endif()
 get_filename_component(root "../.." ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 set(game_sources
     "${root}/code/game/src/UI/TSMOS/SMP/SMP_SLIDER/SMP_SLIDER.c"
-    "${root}/code/game/src/UI/QUAG/N64_ENG/N64ENG_DRAWNUMERICWIDGETCHILDREN.c")
+    "${root}/code/game/src/UI/QUAG/CORE_ENG/ENG_DRAWNUMERICWIDGETCHILDREN.c")
 set_source_files_properties(${game_sources} PROPERTIES
     INCLUDE_DIRECTORIES "${root}/code/game/include"
     COMPILE_OPTIONS "-std=gnu89;-Wno-incompatible-pointer-types;-Wno-int-conversion;-include;${root}/shim/boot/native.h")

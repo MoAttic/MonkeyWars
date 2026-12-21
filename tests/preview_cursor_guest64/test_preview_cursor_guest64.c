@@ -85,7 +85,7 @@ void Combine_ConfigurePrimitiveRenderFlags(s32 flags) { (void)flags; }
 void Geometry_InitializeModelRenderState(void) {}
 void Graphu64_TransformPoint(void *matrix, void *in, void *out) { (void)matrix; memcpy(out, in, 12); }
 void Graphu64_BuildTranslationMatrix(void *matrix, f32 x, f32 y, f32 z) { (void)matrix; (void)x; (void)y; (void)z; }
-int N64Eng_GetFrameCounter(void) { return 0; }
+int ENG_GetFrameCounter(void) { return 0; }
 void PitchMatrixLocal(void *m, f32 a) { (void)m; (void)a; }
 void YawMatrixLocal(void *m, f32 a) { (void)m; (void)a; }
 void RollMatrixLocal(void *m, f32 a) { (void)m; (void)a; }

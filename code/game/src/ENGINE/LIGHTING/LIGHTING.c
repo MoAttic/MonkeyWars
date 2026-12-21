@@ -15,7 +15,7 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/APPROACHLOCATION.H"
 #include "ACTORS/VERTEX_LIGHT_AND_ACTOR_VIEWS.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "stddef.h"
 
@@ -486,10 +486,10 @@ s32 Lighting_QueryWorldLightVolumes(Bounds *box, void **out, s32 *outCount) {
     if (matches == 1) {
         sector = sectors[0];
 #if __SIZEOF_POINTER__ > 4
-        table = SetN64_GetPackSection(GUEST_GET(GUEST_GET(sector->resource, WorldSectorModel *)->pack, void *), 2);
+        table = GetPackSection(GUEST_GET(GUEST_GET(sector->resource, WorldSectorModel *)->pack, void *), 2);
 #else
 #line 474
-        table = SetN64_GetPackSection(sector->resource->pack, 2);
+        table = GetPackSection(sector->resource->pack, 2);
 #endif
 #line 475
         n = table->count;
@@ -516,10 +516,10 @@ s32 Lighting_QueryWorldLightVolumes(Bounds *box, void **out, s32 *outCount) {
         for (i = 0; i < matches; i++) {
             sector = sectors[i];
 #if __SIZEOF_POINTER__ > 4
-            table = SetN64_GetPackSection(GUEST_GET(GUEST_GET(sector->resource, WorldSectorModel *)->pack, void *), 2);
+            table = GetPackSection(GUEST_GET(GUEST_GET(sector->resource, WorldSectorModel *)->pack, void *), 2);
 #else
 #line 498
-            table = SetN64_GetPackSection(sector->resource->pack, 2);
+            table = GetPackSection(sector->resource->pack, 2);
 #endif
 #line 499
             n = table->count;
@@ -599,7 +599,7 @@ s32 Lighting_QueryLightVolumes(Bounds *bounds, void *table, void **out, s32 *cou
     if (table == NULL) {
         return Lighting_QueryWorldLightVolumes(bounds, out, countOut);
     }
-    boxTable = SetN64_GetPackSection(table, 2);
+    boxTable = GetPackSection(table, 2);
     idx = boxTable->count;
     idx--;
     box = boxTable->boxes;
@@ -612,9 +612,9 @@ s32 Lighting_QueryLightVolumes(Bounds *bounds, void *table, void **out, s32 *cou
                 if (*wanted == 1) {
                     found = 1;
                 } else {
-                    idTable = SetN64_GetPackSection(table, 3);
+                    idTable = GetPackSection(table, 3);
                     if (*idTable > 0) {
-                        list = SetN64_GetPackSection(idTable, idx);
+                        list = GetPackSection(idTable, idx);
                         ids = (s16 *)list;
                         len = list->count;
                         ids++;
@@ -719,7 +719,7 @@ void Lighting_ApplyVertexColors(ColorMesh *mesh, VertexColor *colors) {
 extern char s_litVerticesAllocationTag[13]; /* "Lit Vertices": allocation tag */
 extern CVector3 g_vertexLightAccumulation[];
 extern s32 g_vertexLightingMode;
-extern s32 SetN64_GetSizedPackSection(s32 pack, s32 index, s32 *size);
+extern s32 GetSizedPackSection(s32 pack, s32 index, s32 *size);
 extern u8 **Cache_AllocateResource(s32, s32, u32, void *);
 
 /* A lit model vertex: the Vtx_t layout, colour bytes at 0xC. */
@@ -763,10 +763,10 @@ s32 Lighting_BuildLitModel(s32 modelResource, void *lightResource, Bounds *bound
     s32 *pack;
     needsColors = Lighting_QueryLightVolumes(bounds, lightResource, lights, &lightCount, wanted);
 #if __SIZEOF_POINTER__ > 4
-    model = GUEST_PTR(SetN64_GetSizedPackSection(modelResource, 0, &modelBytes), Vertices38 *);
+    model = GUEST_PTR(GetSizedPackSection(modelResource, 0, &modelBytes), Vertices38 *);
 #else
 #line 739
-    model = (Vertices38 *)SetN64_GetSizedPackSection(modelResource, 0, &modelBytes);
+    model = (Vertices38 *)GetSizedPackSection(modelResource, 0, &modelBytes);
 #endif
 #line 740
     modelVertexCount = model->count;
@@ -824,10 +824,10 @@ s32 Lighting_BuildLitModel(s32 modelResource, void *lightResource, Bounds *bound
         Libc_CopyBytes(copiedModel, model, modelBytes);
     }
 #if __SIZEOF_POINTER__ > 4
-    table = SetN64_GetPackSection(GUEST_PTR(modelResource, void *), 1);
+    table = GetPackSection(GUEST_PTR(modelResource, void *), 1);
 #else
 #line 769
-    table = SetN64_GetPackSection((void *)modelResource, 1);
+    table = GetPackSection((void *)modelResource, 1);
 #endif
 #line 770
     if (table->count != 0) {
@@ -851,10 +851,10 @@ s32 Lighting_BuildLitModel(s32 modelResource, void *lightResource, Bounds *bound
         worldLightCount = 0;
         for (sectorIndex = 0; sectorIndex < world->sectorEntryCount; sectorIndex++) {
 #if __SIZEOF_POINTER__ > 4
-            worldLightCount += ((HitBoxTable *)SetN64_GetPackSection(GUEST_GET(*GUEST_GET(world->sectors[sectorIndex].resource, N64cGuestPtr *), void *), 2))->count;
+            worldLightCount += ((HitBoxTable *)GetPackSection(GUEST_GET(*GUEST_GET(world->sectors[sectorIndex].resource, N64cGuestPtr *), void *), 2))->count;
 #else
 #line 790
-            worldLightCount += ((HitBoxTable *)SetN64_GetPackSection(*(void **)world->sectors[sectorIndex].resource, 2))->count;
+            worldLightCount += ((HitBoxTable *)GetPackSection(*(void **)world->sectors[sectorIndex].resource, 2))->count;
 #endif
 #line 791
         }

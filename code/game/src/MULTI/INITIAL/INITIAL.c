@@ -158,7 +158,7 @@ s32 Initial_OpenDialogAfterTimerReset(void *unused0, Arg1Struct *dialog) {
 
 /** Clears the g_gameSession record and g_initialMatchStartPending, then re-registers the target through Control_DisableControllerPakDe. */
 s32 Initial_RequestTransitionWithPakDisabled(void *unused0, ControllerPortOwnerView *dialog) {
-    SetN64_SetTransitionTarget(&g_gameSession, 8);
+    SetTransitionTarget(&g_gameSession, 8);
     g_initialMatchStartPending = 0;
 #if __SIZEOF_POINTER__ > 4
     Control_DisableControllerPak(GUEST_GET(dialog->controller, struct ControllerPortView *)->controllerPort);
@@ -329,7 +329,7 @@ s32 Initial_ReturnSuccess(void) {
 }
 
 s32 Initial_RequestSessionTransition(void) {
-    SetN64_SetTransitionTarget(&g_gameSession, 8);
+    SetTransitionTarget(&g_gameSession, 8);
     return 1;
 }
 

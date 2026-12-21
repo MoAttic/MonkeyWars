@@ -12,13 +12,13 @@
 #include "COMMON/RESIDENTSTATE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/WORLD.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "SCENE/CACHE_ALLOCATERESOURCEAT.H"
 #include "COMMON/HOST_LIBC.H"
 #include "TYPES.H"
 #include "stddef.h"
-u32 SetN64_LocatePackSection(void *, s32, s32, u32 *);
+u32 LocatePackSection(void *, s32, s32, u32 *);
 
 /* Separate-object views of the menu state words (each access has its own lui; DATA-FRAME-O1 F2b). */
 #if __SIZEOF_POINTER__ > 4
@@ -66,7 +66,7 @@ void Tengine_LoadSelectedTexture(void) {
     g_artsendTextureResetWordOne = 0;
     g_artsendTextureResetWordTwo = 0;
     g_artsendActionMappingSelection = 0;
-    key = SetN64_LocatePackSection(GUEST_PTR(world->textureDirectory, void *), world->textureBank, g_artsendTextureViewer.selectionIndex, &size);
+    key = LocatePackSection(GUEST_PTR(world->textureDirectory, void *), world->textureBank, g_artsendTextureViewer.selectionIndex, &size);
     resource = Cache_RequestResource(0, key - 1, key, size, 9, -1, &g_artsendTextureResourceCallbackUsRev1, "Artsend Texture", 1);
 #if __SIZEOF_POINTER__ > 4
     entries = n64c_guest_to_host(resource->data, sizeof(*entries));
@@ -79,8 +79,8 @@ void Tengine_LoadSelectedTexture(void) {
     entries = (s32 *)resource->data;
 #endif
 #line 48
-    textures = SetN64_GetPackSection(entries, 1);
-    palettes = SetN64_GetPackSection(entries, 2);
+    textures = GetPackSection(entries, 1);
+    palettes = GetPackSection(entries, 2);
     while (g_artsendTextureViewer.selectionValue < 0) {
         g_artsendTextureViewer.selectionValue += *textures;
     }
@@ -94,24 +94,24 @@ void Tengine_LoadSelectedTexture(void) {
 #endif
 #line 56
 #if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_artsendTextureViewer.textureOverride, SetN64_GetPackSection(textures, texture));
+    GUEST_SET(g_artsendTextureViewer.textureOverride, GetPackSection(textures, texture));
 #else
 #line 56
-    g_artsendTextureViewer.textureOverride = SetN64_GetPackSection(textures, texture);
+    g_artsendTextureViewer.textureOverride = GetPackSection(textures, texture);
 #endif
 #line 57
 #if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_artsendTextureViewer.paletteOverride, SetN64_GetPackSection(palettes, palette));
+    GUEST_SET(g_artsendTextureViewer.paletteOverride, GetPackSection(palettes, palette));
 #else
 #line 57
-    g_artsendTextureViewer.paletteOverride = SetN64_GetPackSection(palettes, palette);
+    g_artsendTextureViewer.paletteOverride = GetPackSection(palettes, palette);
 #endif
 #line 58
 #if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_artsendTextureViewer.selector, SetN64_GetPackSection(entries, 0));
+    GUEST_SET(g_artsendTextureViewer.selector, GetPackSection(entries, 0));
 #else
 #line 58
-    g_artsendTextureViewer.selector = SetN64_GetPackSection(entries, 0);
+    g_artsendTextureViewer.selector = GetPackSection(entries, 0);
 #endif
 #line 59
     g_artsendTextureViewer.overridesOff = 0;
@@ -138,7 +138,7 @@ void Tengine_LoadSelectedTexture(void) {
 #line 63
     frame = texture;
     if (*entries == 4) {
-        name = SetN64_GetPackSection(entries, 3);
+        name = GetPackSection(entries, 3);
         for (i = 0; i < (s32)Libc_StringLength((const char *)name); i++) {
             if (name[i] == '.') {
                 name[i] = '\0';

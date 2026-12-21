@@ -1,4 +1,4 @@
-#include "MATH/N64_ENG.H"
+#include "MATH/CORE_ENG.H"
 #include "COMMON/CALLBACK.H"
 #include "TYPES.H"
 #include "COMMON/AUDIO_INITIALIZE.H"
@@ -777,7 +777,7 @@ after_focus:
             }
             g_screenManager->handled = savedSwitchCompleteHandled;
         }
-        argument = (s32)(N64Eng_GetTimeSeconds() * 1000.0);
+        argument = (s32)(ENG_GetTimeSeconds() * 1000.0);
         DispatchCurrentScreenEvent(1, 3592, argument - g_screenManager->frames, argument, 0);
     }
 after_e08:

@@ -130,7 +130,7 @@ void Playerai_EmptyWeaponEffectHook(void *effect, void *player) {
     char pad[0x10];
 }
 
-extern void SetN64_ClearDepthRect(void *unused, s32 ulx, s32 lrx, s32 uly,
+extern void ClearDepthRect(void *unused, s32 ulx, s32 lrx, s32 uly,
                           s32 lry, s32 interlaced);
 extern void TranslateMatrix(void *, f32, f32, f32);
 extern void SwapMatrixUpForward(void *object);
@@ -163,7 +163,7 @@ void Playerai_DrawAnimatedSprite(char *object, char *camera) {
     y = ((GameplayCamera *)(camera))->viewTop;
     z = ((GameplayCamera *)(camera))->viewHeight + y;
     w = ((GameplayCamera *)(camera))->viewWidth + x;
-    SetN64_ClearDepthRect(&g_gameSession, (s32)x, (s32)w, (s32)y, (s32)z, 0);
+    ClearDepthRect(&g_gameSession, (s32)x, (s32)w, (s32)y, (s32)z, 0);
 
     Graphu64_BuildScaleMatrix(first, ((AnimationSprite *)(object))->scaleX,
                    ((AnimationSprite *)(object))->scaleY, ((AnimationSprite *)(object))->scaleZ);
@@ -227,7 +227,7 @@ static inline char *reactionText(void *text, MenuSettings *settings) { return GU
 static inline char *reactionText(void *text, MenuSettings *settings) { return *(char **)text; }
 #endif
 #endif
-extern void SetN64_CopyString(char *,const char *);
+extern void CopyString(char *,const char *);
 #include "COMMON/KILL_LINE.H"
 extern void Gsky_PostScaledScreenMessage(void *,void *,char *,f32);
 static inline void nextMessage(s32 *next) {
@@ -292,7 +292,7 @@ void Player_PostKillMessages(Shared_ReactionPlayer *a,Shared_ReactionPlayer *b,S
 #endif
 #line 233
             nextMessage(&a->messageNext);
-            SetN64_CopyString(a->messages[a->messageNext], reactionText(&g_captureFlagKillerFollowupMessage, settings));
+            CopyString(a->messages[a->messageNext], reactionText(&g_captureFlagKillerFollowupMessage, settings));
 #if __SIZEOF_POINTER__ > 4
             if (GUEST_GET_WORD(a->owner)) Gsky_PostScaledScreenMessage(&g_frontendScreenStatus,GUEST_GET(a->owner, void *),a->messages[a->messageNext],1.5f);
 #else
@@ -315,7 +315,7 @@ void Player_PostKillMessages(Shared_ReactionPlayer *a,Shared_ReactionPlayer *b,S
 #endif
 #line 240
             nextMessage(&b->messageNext);
-            SetN64_CopyString(b->messages[b->messageNext], reactionText(&g_captureFlagVictimFollowupMessage, settings));
+            CopyString(b->messages[b->messageNext], reactionText(&g_captureFlagVictimFollowupMessage, settings));
 #if __SIZEOF_POINTER__ > 4
             if (GUEST_GET_WORD(b->owner)) Gsky_PostScaledScreenMessage(&g_frontendScreenStatus,GUEST_GET(b->owner, void *),b->messages[b->messageNext],1.5f);
 #else

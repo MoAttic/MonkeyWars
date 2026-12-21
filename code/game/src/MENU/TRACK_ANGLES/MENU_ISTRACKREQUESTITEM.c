@@ -8,11 +8,11 @@
 #include "TYPES.H"
 #include "MENU/PAK/MENU_ISTRACKREQUESTITEM.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 
 /* Returns one less than the word g_trackResourceDirectory points to. */
 
-/* Looks up the current menu resource through SetN64_LocatePackSection from the fields at 0x74 and 0x34 of
+/* Looks up the current menu resource through LocatePackSection from the fields at 0x74 and 0x34 of
    g_world_AchieveUpdateresultsscreen and, when found, opens it through Cache_RequestResource as widget 0x33 with the handler table
    g_cinemaDirectoryText; returns the result, or 0 when there is no resource. Matched through a local pointer to the menu. */
 
@@ -20,14 +20,14 @@
 
 extern const char g_cinemaDirectoryText[];
 
-extern int SetN64_LocatePackSection(void *, int, int, int *);
+extern int LocatePackSection(void *, int, int, int *);
 
 
 /* Blends two values with cubic weights: with u the pooled constant k_MenuBlendUnitConstants[0] less t, from is
    weighted by u cubed less u and to by t cubed less t. The constant lives in a shared literal
    pool outside this object, so it is read by name. */
 
-/* Looks up the object at offset 4 of the structure g_cinemaSequenceState points to through SetN64_GetPackSection
+/* Looks up the object at offset 4 of the structure g_cinemaSequenceState points to through GetPackSection
    with zero, then looks up the result again with the argument, and returns that. */
 
 
@@ -47,10 +47,10 @@ int Menu_RequestTrackBundle(void) {
     Shared_World *menu = &g_world;
 
 #if __SIZEOF_POINTER__ > 4
-    res = GUEST_PTR(SetN64_LocatePackSection(GUEST_PTR(((int)GUEST_GET_WORD(menu->trackBundle)), void *), menu->trackLookup, 0, &size), void *);
+    res = GUEST_PTR(LocatePackSection(GUEST_PTR(((int)GUEST_GET_WORD(menu->trackBundle)), void *), menu->trackLookup, 0, &size), void *);
 #else
 #line 44
-    res = GUEST_PTR(SetN64_LocatePackSection(GUEST_PTR((int)menu->trackBundle, void *), menu->trackLookup, 0, &size), void *);
+    res = GUEST_PTR(LocatePackSection(GUEST_PTR((int)menu->trackBundle, void *), menu->trackLookup, 0, &size), void *);
 #endif
 #line 45
     if (res == 0) {
@@ -77,50 +77,50 @@ f32 Menu_BlendLinear(f32 from, f32 to, f32 weight) {
 
 void *Menu_GetPackEntry(s32 key) {
 #if __SIZEOF_POINTER__ > 4
-    return SetN64_GetPackSection(SetN64_GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0), key);
+    return GetPackSection(GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0), key);
 #else
 #line 62
-    return SetN64_GetPackSection(SetN64_GetPackSection(g_cinemaSequenceState->resource, 0), key);
+    return GetPackSection(GetPackSection(g_cinemaSequenceState->resource, 0), key);
 #endif
 #line 63
 }
 
 s32 Menu_GetTrackEyeHoldFlag(s32 key) {
 #if __SIZEOF_POINTER__ > 4
-    return ((s32 *) SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0), key), 2))[0];
+    return ((s32 *) GetPackSection(GetPackSection(GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0), key), 2))[0];
 #else
 #line 66
-    return ((s32 *) SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(g_cinemaSequenceState->resource, 0), key), 2))[0];
+    return ((s32 *) GetPackSection(GetPackSection(GetPackSection(g_cinemaSequenceState->resource, 0), key), 2))[0];
 #endif
 #line 67
 }
 
 s32 Menu_GetTrackTargetHoldFlag(s32 key) {
 #if __SIZEOF_POINTER__ > 4
-    return ((s32 *) SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0), key), 2))[1];
+    return ((s32 *) GetPackSection(GetPackSection(GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0), key), 2))[1];
 #else
 #line 70
-    return ((s32 *) SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(g_cinemaSequenceState->resource, 0), key), 2))[1];
+    return ((s32 *) GetPackSection(GetPackSection(GetPackSection(g_cinemaSequenceState->resource, 0), key), 2))[1];
 #endif
 #line 71
 }
 
 void *Menu_GetTrackTargetClip(s32 key) {
 #if __SIZEOF_POINTER__ > 4
-    return SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0), key), 1);
+    return GetPackSection(GetPackSection(GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0), key), 1);
 #else
 #line 74
-    return SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(g_cinemaSequenceState->resource, 0), key), 1);
+    return GetPackSection(GetPackSection(GetPackSection(g_cinemaSequenceState->resource, 0), key), 1);
 #endif
 #line 75
 }
 
 void CTrackResource_AccessResourceSection(void) {
 #if __SIZEOF_POINTER__ > 4
-    SetN64_GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 3);
+    GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 3);
 #else
 #line 78
-    SetN64_GetPackSection(g_cinemaSequenceState->resource, 3);
+    GetPackSection(g_cinemaSequenceState->resource, 3);
 #endif
 #line 79
 }

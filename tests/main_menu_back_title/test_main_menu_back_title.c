@@ -36,8 +36,8 @@
 extern s32 Frontend_ConsumePlayModeEvent(void);
 extern s32 Frontend_UpdatePlayModeMenu(void);
 extern s32 Frontend_DispatchPlayModeEvent(void *eventTarget, s32 event, s32 itemId, s32 value, s32 context);
-extern void SetN64_UpdateFadeTransition(GameSession *session);
-extern void SetN64_ConfigureVideoAndEnterModeUs(char *state);
+extern void UpdateFadeTransition(GameSession *session);
+extern void ConfigureVideoAndEnterModeUs(char *state);
 extern void Audio_StopVoicesExceptKey(VoiceStopKeyTable *record, s32 value);
 
 enum {
@@ -162,8 +162,8 @@ void SoundElement_StopAudioExceptKey(s32 key) {
 int g_gameModeTransitionFrames;
 s32 g_frontendCurrentVideoModeIndex;
 char g_videoModeDefaultLabel[4], g_videoModeLabels;
-f32 g_Setn64Initializemode17creditsWords1;
-void *g_Setn64ConfigurevideoandentermodeusPointerWords1[3 * 32];
+f32 g_GameFlowInitializemode17creditsWords1;
+void *g_GameFlowConfigurevideoandentermodeusPointerWords1[3 * 32];
 void Cinema_EndSequence(void) {}
 void Control_SetControllerMode(s32 mode) { (void)mode; }
 
@@ -183,7 +183,7 @@ void alSndpStop(void *sound) {
 }
 f32 g_snapshotModeTransitionTimer;
 s32 Control_IsSnapshotActive(void) { return 0; }
-void SetN64_DrawColorRectangle(void *unused, s8 *color, s32 l, s32 t, s32 r, s32 b) {
+void DrawColorRectangle(void *unused, s8 *color, s32 l, s32 t, s32 r, s32 b) {
     (void)unused; (void)color; (void)l; (void)t; (void)r; (void)b;
 }
 
@@ -265,7 +265,7 @@ static void test_main_menu_back_whoosh_then_title_fade_in(void) {
     g_gameSession.mode = TITLE_MODE;
     for (f = 0; f < 200 && g_gameSession.phase != 0; ++f) {
         if (g_gameSession.phase == 2) saw_fade_out_phase = 1;
-        SetN64_UpdateFadeTransition(&g_gameSession);
+        UpdateFadeTransition(&g_gameSession);
     }
     assert(!saw_fade_out_phase);
     assert(g_gameSession.phase == 0 && g_gameSession.timer == 1.0f);
@@ -490,7 +490,7 @@ static void test_mode_entry_keeps_the_whoosh_sounding(void) {
     kept_key_calls = 0;
     kept_key = 0;
     g_gameModeTransitionFrames = 2;
-    SetN64_ConfigureVideoAndEnterModeUs(state);
+    ConfigureVideoAndEnterModeUs(state);
     assert(kept_key_calls == 1 && kept_key == WHOOSH_SOUND);
 
     memset(&arena, 0, sizeof arena);

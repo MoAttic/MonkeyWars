@@ -25,11 +25,11 @@ layout(set = 3, binding = 0, std140) uniform Material {
     vec4 extra;       /* x fog mix, y two cycle combiner, z and w the tile shift scale of s and t */
     vec4 prim_color;
     vec4 env_color;
-    vec4 comb[4];     /* the N64 combiner selectors A B C D: cycle 0 colour, cycle 0 alpha, cycle 1 colour, cycle 1 alpha */
+    vec4 comb[4];     /* the legacy combiner selectors A B C D: cycle 0 colour, cycle 0 alpha, cycle 1 colour, cycle 1 alpha */
     vec4 tint;        /* rgb the tint colour, a the amount: a constant mix of the colour after the combiner */
 } material;
 layout(location = 0) out vec4 output_color;
-/* The N64's three point filter, as the interpreter has it. The sampler is by point when this runs. */
+/* The legacy three point filter, as the interpreter has it. The sampler is by point when this runs. */
 vec4 three_point_tap(vec2 coord, vec2 off, vec2 size) { return texture(color_texture, coord - off / size); }
 vec4 filter3point(vec2 coord) {
     vec2 size = vec2(textureSize(color_texture, 0));
@@ -206,7 +206,7 @@ vec3 apply_lights(vec3 baseColor, vec3 worldPos, vec3 worldNrm) {
     }
     return clamp(baseColor * backShadow + (baseColor * 0.85 + vec3(0.15)) * litAdd, 0.0, 1.0);
 }
-/* The N64 combiner: per cycle and channel (A - B) * C + D over the selected inputs, clamped. The selectors are the
+/* The legacy combiner: per cycle and channel (A - B) * C + D over the selected inputs, clamped. The selectors are the
  * R_CombinerInput values. */
 vec3 combine_color_input(int sel, vec4 tex, vec4 shade, vec4 comb) {
     if (sel == 0) return comb.rgb;
@@ -231,7 +231,7 @@ float combine_alpha_input(int sel, vec4 tex, vec4 shade, vec4 comb) {
     if (sel == 5) return 1.0;
     return 0.0;
 }
-vec4 combine_n64(vec4 tex, vec4 shade) {
+vec4 combine_modes(vec4 tex, vec4 shade) {
     vec4 comb = vec4(0.0);
     int cycles = material.extra.y > 0.5 ? 2 : 1;
     for (int c = 0; c < cycles; ++c) {
@@ -247,7 +247,7 @@ vec4 combine_n64(vec4 tex, vec4 shade) {
     }
     return comb;
 }
-/* A fixed per pixel noise in 0..1 for the N64's noise alpha compare. It is by pixel and never by time, so a frame is
+/* A fixed per pixel noise in 0..1 for the legacy noise alpha compare. It is by pixel and never by time, so a frame is
  * the same at any frame rate. */
 float pixel_noise() {
     uvec2 p = uvec2(gl_FragCoord.xy);
@@ -276,7 +276,7 @@ void main() {
     } else if (material.combiner.x < 3.5) {
         shaded = vec4(mix(vertex_color.rgb, tex.rgb, tex.a), vertex_color.a);
     } else {
-        shaded = combine_n64(tex, vertex_color);
+        shaded = combine_modes(tex, vertex_color);
     }
     shaded.rgb = mix(shaded.rgb, material.tint.rgb, material.tint.a);
     if (material.parameters.y > 0.5) {

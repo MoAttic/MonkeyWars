@@ -74,7 +74,7 @@ s32 Frontend_HandlePage67Choice(void) {
 
 /* 8042E080_94.CPP */
 #if !(defined(VERSION_US))
-/* Dispatches event eventKind through this file's 12-byte handler table, whose rows hold an event at g_residentEventEntries, an actor kind at g_residentActorEventKinds and a handler at g_residentActorEventHandlers: the first row whose event equals eventKind and whose kind equals the actor's halfword kind at 0xC, or is the wildcard 0x7530, receives all five arguments and its result is returned; with no such row, or an empty table, the result is zero. Adapted from N64Eng_DispatchNumericWidgetEvent. */
+/* Dispatches event eventKind through this file's 12-byte handler table, whose rows hold an event at g_residentEventEntries, an actor kind at g_residentActorEventKinds and a handler at g_residentActorEventHandlers: the first row whose event equals eventKind and whose kind equals the actor's halfword kind at 0xC, or is the wildcard 0x7530, receives all five arguments and its result is returned; with no such row, or an empty table, the result is zero. Adapted from ENG_DispatchNumericWidgetEvent. */
 
 typedef s32 (*ResidentActorEventHandler)(void *, s32, s32, s32, s32);
 

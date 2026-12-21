@@ -19,7 +19,7 @@
 #include "particle/INSTHDR.H"
 #include "WEAPONS/BARREL_GETEYEDISTANCESQUARED.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 #include "ENGINE/SCENE_GRID_AND_GEOMETRY_OPERATIONS.H"
 extern void Cache_ReplaceResourceBlock(s32 unused, struct CacheResourceBlockView **handle, struct CacheResourceBlockView *block);
 
@@ -31,7 +31,7 @@ extern void *Scene_GetActorDefinition(void *world, s32 id);
 extern s32 Scene_FindNearestPlacedObject(World *world, void *data, s32 group, void *buf);
 
 /* Loads every still-empty cell of the level's tile grid: for each row and column whose cell
-   record has no resource, fetches the cell's block through SetN64_LocatePackSection and Cache_RequestResource,
+   record has no resource, fetches the cell's block through LocatePackSection and Cache_RequestResource,
    binds and spawns each object of its two object lists (0xE8- and 0x1C8-byte records) and
    releases the spawned handles and the block. */
 
@@ -61,7 +61,7 @@ extern void Cache_UnlockResource(void *, void *);
 extern void Geometry_UnlockMaterialResources(void *handle);
 
 
-extern s32 SetN64_LocatePackSection(void *, s32, s32, s32 *);
+extern s32 LocatePackSection(void *, s32, s32, s32 *);
 
 /* Runs Scene_LoadPreviewBufferA_SceneBuildplacedactors and Scene_LoadPreviewBufferB_SceneBuildplacedactors on a large state block, then clears its word at offset
    0x1B444, sets the word at 0x1B448 to 0x15 and copies g_menuOptionAvailabilityFlags into the word at 0x1B44C. */
@@ -197,10 +197,10 @@ void Scene_BuildPlacedActors(World *world, struct CacheResourceBlockView **handl
         if (block != 0) {
           if (build->active == 0) {
 #if __SIZEOF_POINTER__ > 4
-            SetN64_TransposeRecords(node, GUEST_GET(block->data, void *), 1);
+            TransposeRecords(node, GUEST_GET(block->data, void *), 1);
 #else
 #line 109
-            SetN64_TransposeRecords(node, block->data, 1);
+            TransposeRecords(node, block->data, 1);
 #endif
 #line 110
 #if __SIZEOF_POINTER__ > 4
@@ -415,25 +415,25 @@ void Scene_LoadGridCells(SceneGridCellLoadView *level) {
     void *handle;
 
 #if __SIZEOF_POINTER__ > 4
-    width = ((ResourceManagerState *) SetN64_GetPackSection(GUEST_GET(level->grid, void *), 0))->count;
+    width = ((ResourceManagerState *) GetPackSection(GUEST_GET(level->grid, void *), 0))->count;
 #else
 #line 252
-    width = ((ResourceManagerState *) SetN64_GetPackSection(level->grid, 0))->count;
+    width = ((ResourceManagerState *) GetPackSection(level->grid, 0))->count;
 #endif
 #line 253
     row = 0;
 #if __SIZEOF_POINTER__ > 4
-    rows = ((ResourceManagerState *) SetN64_GetPackSection(GUEST_GET(level->grid, void *), 2))->count;
+    rows = ((ResourceManagerState *) GetPackSection(GUEST_GET(level->grid, void *), 2))->count;
 #else
 #line 254
-    rows = ((ResourceManagerState *) SetN64_GetPackSection(level->grid, 2))->count;
+    rows = ((ResourceManagerState *) GetPackSection(level->grid, 2))->count;
 #endif
 #line 255
 #if __SIZEOF_POINTER__ > 4
-    cells = (DraftStreamCell *) ((ResourceManagerState *) SetN64_GetPackSection(GUEST_GET(level->grid, void *), 4) + 1);
+    cells = (DraftStreamCell *) ((ResourceManagerState *) GetPackSection(GUEST_GET(level->grid, void *), 4) + 1);
 #else
 #line 255
-    cells = (DraftStreamCell *) ((ResourceManagerState *) SetN64_GetPackSection(level->grid, 4) + 1);
+    cells = (DraftStreamCell *) ((ResourceManagerState *) GetPackSection(level->grid, 4) + 1);
 #endif
 #line 256
     lastRow = rows - 1;
@@ -446,7 +446,7 @@ void Scene_LoadGridCells(SceneGridCellLoadView *level) {
             if (cell->occupied != 0) {
                 continue;
             }
-            key = SetN64_LocatePackSection(GUEST_PTR(level->file, void *), level->key, col + row * width, &size);
+            key = LocatePackSection(GUEST_PTR(level->file, void *), level->key, col + row * width, &size);
 #if __SIZEOF_POINTER__ > 4
             block = Cache_RequestResource(0, key, key, size, 4, GUEST_WORD(s32, level), g_scene_BuildPlacedInstancesEntry, s_gridSectionText, 1);
 #else
@@ -465,7 +465,7 @@ void Scene_LoadGridCells(SceneGridCellLoadView *level) {
 #endif
 #line 273
             if (*(s32 *) node != 0) {
-                list = SetN64_GetPackSection(node, 0);
+                list = GetPackSection(node, 0);
                 n = list->count;
                 objsA = (ObjA *) (list + 1);
                 for (i = 0; i < n; i++) {
@@ -484,7 +484,7 @@ void Scene_LoadGridCells(SceneGridCellLoadView *level) {
                         Cache_UnlockResource(0, handle);
                     }
                 }
-                list = SetN64_GetPackSection(node, 1);
+                list = GetPackSection(node, 1);
                 m = list->count;
                 objsB = (ObjB *) (list + 1);
                 for (i = 0; i < m; i++) {

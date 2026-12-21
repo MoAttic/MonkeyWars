@@ -15,9 +15,9 @@
 #include "SCENE/CACHE_ALLOCATERESOURCEAT.H"
 #include "COMMON/AIPROFILE.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 
-extern void SetN64_DrawColorRectangle(void *,u8 *,s32,s32,s32,s32);
+extern void DrawColorRectangle(void *,u8 *,s32,s32,s32,s32);
 static inline u32 toUnsigned(f32 v,f32 limit) {
     extern u32 R_F32ToU32(f32);
     (void)limit;
@@ -99,7 +99,7 @@ void Track_DrawTrackOverlay(ScreenRectangle *rectangle) {
                 CCinema_DrawMessages();
             }
         }
-        SetN64_DrawColorRectangle(&g_gameSession,rgba,width,height,right,bottom);
+        DrawColorRectangle(&g_gameSession,rgba,width,height,right,bottom);
     }
 #if __SIZEOF_POINTER__ > 4
     if(GUEST_GET(g_cinemaLetterboxEnabled, void *))Track_DrawLetterboxBands();
@@ -109,7 +109,7 @@ void Track_DrawTrackOverlay(ScreenRectangle *rectangle) {
 #endif
 }
 
-/* When the entry table is available, loads it through SetN64_LocatePackSection and Cache_RequestResource, finds the
+/* When the entry table is available, loads it through LocatePackSection and Cache_RequestResource, finds the
    last 0x4C-byte entry whose ids match the object's u16 ids at 4 and 0xA, and on a match records
    the owner, the id, the entry index and a pending flag in the current record; the loaded table
    is then released through Cache_UnlockResource. */
@@ -125,7 +125,7 @@ void Track_DrawTrackOverlay(ScreenRectangle *rectangle) {
 
 extern const char g_cinemaDirectoryText[];
 
-extern s32 SetN64_LocatePackSection(s32 *, s32, s32, s32 *);
+extern s32 LocatePackSection(s32 *, s32, s32, s32 *);
 
 
 
@@ -161,10 +161,10 @@ void Track_RequestTrackByIds(struct SharedTrackObject *owner, TrackRequestIds *o
         id4 = obj->trackId;
         idA = obj->variantId;
 #if __SIZEOF_POINTER__ > 4
-        key = SetN64_LocatePackSection(GUEST_GET(g_trackResourceDirectory, s32 *), g_trackResourceDirectoryKey, 0, &size);
+        key = LocatePackSection(GUEST_GET(g_trackResourceDirectory, s32 *), g_trackResourceDirectoryKey, 0, &size);
 #else
 #line 126
-        key = SetN64_LocatePackSection(g_trackResourceDirectory, g_trackResourceDirectoryKey, 0, &size);
+        key = LocatePackSection(g_trackResourceDirectory, g_trackResourceDirectoryKey, 0, &size);
 #endif
         if (key == 0) {
             table = 0;
@@ -232,10 +232,10 @@ s32 Track_RequestTrackByKey(s32 key) {
         return 0;
     }
 #if __SIZEOF_POINTER__ > 4
-    loaded = SetN64_LocatePackSection(GUEST_GET(g_trackResourceDirectory, s32 *), g_trackResourceDirectoryKey, 0, &size);
+    loaded = LocatePackSection(GUEST_GET(g_trackResourceDirectory, s32 *), g_trackResourceDirectoryKey, 0, &size);
 #else
 #line 160
-    loaded = SetN64_LocatePackSection(g_trackResourceDirectory, g_trackResourceDirectoryKey, 0, &size);
+    loaded = LocatePackSection(g_trackResourceDirectory, g_trackResourceDirectoryKey, 0, &size);
 #endif
     if (loaded == 0) {
         table = 0;
@@ -308,10 +308,10 @@ void Track_RequestTrackByName(char *name) {
 
     if (g_cinemaPlaybackFlag != 0) {
 #if __SIZEOF_POINTER__ > 4
-        loaded = SetN64_LocatePackSection(GUEST_GET(g_trackResourceDirectory, s32 *), g_trackResourceDirectoryKey, 0, &size);
+        loaded = LocatePackSection(GUEST_GET(g_trackResourceDirectory, s32 *), g_trackResourceDirectoryKey, 0, &size);
 #else
 #line 201
-        loaded = SetN64_LocatePackSection(g_trackResourceDirectory, g_trackResourceDirectoryKey, 0, &size);
+        loaded = LocatePackSection(g_trackResourceDirectory, g_trackResourceDirectoryKey, 0, &size);
 #endif
         if (loaded == 0) {
             table = 0;
@@ -333,7 +333,7 @@ void Track_RequestTrackByName(char *name) {
         n = *g_trackResourceDirectory - 1;
 #endif
         for (; i < n; i++) {
-            if (((s32 (*)(char *, char *))SetN64_CompareByteStrings)(name, entries[i].name) == 0) {
+            if (((s32 (*)(char *, char *))CompareByteStrings)(name, entries[i].name) == 0) {
 #if __SIZEOF_POINTER__ > 4
                 GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->requestE0 = entries[i].id8;
 #else
@@ -378,10 +378,10 @@ s32 Track_HasNoTrackRequestItems(void) {
     Shared_World *tables;
     found = 0;
 #if __SIZEOF_POINTER__ > 4
-    track = SetN64_GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 2);
+    track = GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 2);
 #else
 #line 229
-    track = SetN64_GetPackSection(g_cinemaSequenceState->resource, 2);
+    track = GetPackSection(g_cinemaSequenceState->resource, 2);
 #endif
 #line 230
     n = track[1];

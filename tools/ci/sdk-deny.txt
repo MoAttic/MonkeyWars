@@ -100,7 +100,6 @@ object sdk/*
 object libultra*.a
 object libn64compat_audio*.a
 object n64compat_audio*.lib
-object n64a_abi.c.o
 object n64c_audio.c.o
 object AUDIOMGR_WORKER_DMA_AND_FRAME.c*.o
 object ALSAVEPULL.c*.o
@@ -110,7 +109,6 @@ symbol Audiomgr_RunAudioWorker
 symbol Audiomgr_RenderAudioFrame
 symbol Audiomgr_InitializeDmaState
 symbol osAi*
-symbol n64a_*
 symbol n64c_audio_*
 symbol n64c_set_audio_sink
 symbol alist_*

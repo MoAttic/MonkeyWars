@@ -131,16 +131,16 @@ void MovingAI_SetActorStateActive(void *actor) {
 /* 80206258.CPP */
 extern void Scene_SetLevelActorStateBit(void *a, int b, int c, int d);
 
-/* Spawns effect kind at an actor's position through SetN64_SpawnModelEffect in g_modelEffectPool's list: kind 0xBD7
+/* Spawns effect kind at an actor's position through SpawnModelEffect in g_modelEffectPool's list: kind 0xBD7
    is skipped while both of g_matchRoundCounters's flags at 0x78 and 0x80 are set, and kind 0x1388 is offset by
    the variant byte at g_currentStagePreset when option g_gameControllerMode is 1 (skipped for variant 0); a spawned node
    has its word at 0x1A0 cleared, takes one charge from the owner and starts effect 0x11D at its own
    position through Barrel_SpawnActorEffect_Movingai. */
 
 /* The callees take every vector as a CVector3, in XMM registers. The Triples hold the same three words. */
-extern SpawnDispatchActor *SetN64_SpawnModelEffect(char *, void *, s32, CVector3, CVector3, s32, f32);
-#define SetN64_SpawnModelEffect(a, b, c, rotation, position, owner, lifetime) \
-    SetN64_SpawnModelEffect(a, b, c, rotation, *(CVector3 *)&(position), owner, lifetime)
+extern SpawnDispatchActor *SpawnModelEffect(char *, void *, s32, CVector3, CVector3, s32, f32);
+#define SpawnModelEffect(a, b, c, rotation, position, owner, lifetime) \
+    SpawnModelEffect(a, b, c, rotation, *(CVector3 *)&(position), owner, lifetime)
 
 extern void *Animpool_SpawnSceneEffect(void *scene, s32 effectId, s32 variant, s32 count,
                          s32 owner, CVector3 position, f32 scale, CVector3 direction,
@@ -198,7 +198,7 @@ void MovingAI_SpawnConfiguredModelEffect(LevelActor *actor, ActorMotionState *ow
             return;
         }
     }
-    node = SetN64_SpawnModelEffect(&g_modelEffectPool, &owner->animation, kind,
+    node = SpawnModelEffect(&g_modelEffectPool, &owner->animation, kind,
                          actor->position1, params.v, params.w, 0.0f);
     if (node != 0) {
         node->state = 0;

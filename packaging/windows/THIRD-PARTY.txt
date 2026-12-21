@@ -7,7 +7,6 @@ Dear ImGui           MIT
 Monocypher           BSD-2-Clause / CC0
 stb                  MIT / public domain
 prism-processor      MIT
-cxd4                 CC0-1.0
 SoftRDP              MIT with BSD-3-Clause and MIT notices for derived material
 nlohmann_json 3.11.3 MIT
 spdlog 1.15.2        MIT (bundled fmt: MIT)

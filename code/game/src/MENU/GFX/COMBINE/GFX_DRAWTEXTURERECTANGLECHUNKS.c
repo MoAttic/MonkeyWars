@@ -180,7 +180,7 @@ void Combine_DrawClippedImageRectangle(f32 x, f32 y, f32 unusedDepth, f32 width,
     }
 
     s32 left, top, right, bottom;
-    N64Eng_GetClipBounds(&left, &top, &right, &bottom);
+    ENG_GetClipBounds(&left, &top, &right, &bottom);
     f32 endX = x + width, endY = y + height;
     if (!Rect_ClipAxis(&x, &endX, &u0, &u1, left, right + 1) ||
         !Rect_ClipAxis(&y, &endY, &v0, &v1, top, bottom + 1))

@@ -207,8 +207,8 @@ void Widget_DrawVisibleSiblings(void *widget, sm_dldc args) {
     TestSliderNode *node;
     for (node = widget; node != 0; node = GUEST_GET(node->next, TestSliderNode *)) Widget_DrawWidget(node, args);
 }
-void N64Eng_ResetRenderState(void) { assert(0); }
-void N64Eng_RenderNoop(void) { assert(0); }
+void ENG_ResetRenderState(void) { assert(0); }
+void ENG_RenderNoop(void) { assert(0); }
 extern s32 Widget_ComputeWidgetBounds(struct CacheResourceBlockView *, struct CacheResourceBlockView *,
                                      WidgetLayout *, sm_dldc *);
 extern void Widget_DrawGradientWidget(WidgetLayout *widget, sm_dldc args);
@@ -217,7 +217,7 @@ static s32 clipCurLeft, clipCurTop, clipCurRight, clipCurBottom;
 static s32 clipUsedTop, clipUsedBottom;
 static int clipCustom;
 
-void N64Eng_GetClipBounds(s32 *left, s32 *top, s32 *right, s32 *bottom) {
+void ENG_GetClipBounds(s32 *left, s32 *top, s32 *right, s32 *bottom) {
     if (clipCustom) {
         *left = clipCurLeft;
         *top = clipCurTop;
@@ -229,7 +229,7 @@ void N64Eng_GetClipBounds(s32 *left, s32 *top, s32 *right, s32 *bottom) {
     *right = g_frontendViewportWidth;
     *bottom = g_frontendViewportHeight;
 }
-void N64Eng_SetClipBounds(u32 left, u32 top, u32 right, u32 bottom) {
+void ENG_SetClipBounds(u32 left, u32 top, u32 right, u32 bottom) {
     clipCurLeft = (s32)left;
     clipCurTop = (s32)top;
     clipCurRight = (s32)right;
@@ -434,7 +434,7 @@ int UI_BindFocusGet(const void *widget, int *extend) {
     return cellFocused;
 }
 int UI_BindBracketAlpha(double seconds) { (void)seconds; return 220; }
-f64 N64Eng_GetTimeSeconds(void) { return 0.0; }
+f64 ENG_GetTimeSeconds(void) { return 0.0; }
 int UI_BindCapGet(const void *widget, SteelCap *cap) {
     (void)widget;
     if (!cellBound) return 0;
@@ -1456,7 +1456,7 @@ int main(void) {
         markWordFrom = 14; markWordTo = 20; markKeyWord = "KEY";
         for (si = 0; si < 3; si++) {
             const short sp = spacings[si];
-            f32 enterGap, n64Gap;
+            f32 enterGap, legacyGap;
             letterSpacing = sp;
 
             /* Centered Screen 25 with ENTER keycap ("PRESS THE [ENTER] KEY"). */
@@ -1497,7 +1497,7 @@ int main(void) {
                        2 * 10 + Node_MeasureTextPrefix(0, (u8 *)named, (s32)strlen(named)));
             }
 
-            /* Centered Screen 25 with N64 A cap ("PRESS THE [A] BUTTON"): narrower cap gets smaller trail gap than ENTER. */
+            /* Centered Screen 25 with legacy A cap ("PRESS THE [A] BUTTON"): narrower cap gets smaller trail gap than ENTER. */
             menuCapIcon = "legacy_a";
             menuNoun = PROMPT_NOUN_BUTTON;
             centerText = 1;
@@ -1509,9 +1509,9 @@ int main(void) {
                     if (draws[k].cap) capRight = draws[k].x + draws[k].w;
                     else if (draws[k].part == 2u + (unsigned)('B' - 32)) btnX = draws[k].x;
                 }
-                n64Gap = btnX - capRight;
-                assert(n64Gap == (f32)sp + (f32)steel_cap_trail_gap_for_width(13, sp) + spaceW + (f32)sp);
-                assert(enterGap > n64Gap);
+                legacyGap = btnX - capRight;
+                assert(legacyGap == (f32)sp + (f32)steel_cap_trail_gap_for_width(13, sp) + spaceW + (f32)sp);
+                assert(enterGap > legacyGap);
             }
         }
         letterSpacing = 1;

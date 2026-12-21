@@ -13,7 +13,7 @@
 #include "SYSTEM/LIST.H"
 #include "SYSTEM/LIST.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 #include "SYSTEM/CONTACT_EFFECT.H"
 #include "particle/PARTICLE_BUILDMATRIX.H"
 
@@ -306,16 +306,16 @@ s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActo
 #endif
 #line 193
 #if __SIZEOF_POINTER__ > 4
-    block = SetN64_GetPackSection(GUEST_PTR(resource, void *), 1);
+    block = GetPackSection(GUEST_PTR(resource, void *), 1);
     numEntries = block->count;
     if (Defs_FindSortedGroupRange(block->entries, numEntries, kind, &first, &last) != 0) {
-        entries = ((EffectBlock *)SetN64_GetPackSection(GUEST_PTR(resource, void *), 2))->entries;
+        entries = ((EffectBlock *)GetPackSection(GUEST_PTR(resource, void *), 2))->entries;
 #else
 #line 193
-    block = SetN64_GetPackSection(GUEST_PTR(resource, void *), 1);
+    block = GetPackSection(GUEST_PTR(resource, void *), 1);
     numEntries = block->count;
     if (Defs_FindSortedGroupRange(block->entries, numEntries, kind, &first, &last) != 0) {
-        entries = ((EffectBlock *)SetN64_GetPackSection(GUEST_PTR(resource, void *), 2))->entries;
+        entries = ((EffectBlock *)GetPackSection(GUEST_PTR(resource, void *), 2))->entries;
 #endif
 #line 197
         anchor = 0;

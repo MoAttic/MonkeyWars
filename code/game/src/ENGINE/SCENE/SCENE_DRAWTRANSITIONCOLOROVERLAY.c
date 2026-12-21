@@ -15,7 +15,7 @@
 #include "COMMON/ANIMATIONTRIGGERDEFINITION.H"
 #include "ENGINE/SCENE_DRAWTRANSITIONCOLOROVERLAY.H"
 #include "SYSTEM/DEFS.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 #include "COMMON/GAME_SESSION.H"
 
 /* SCENE_12.CPP */
@@ -29,7 +29,7 @@ extern void R_RenderSubmitTransitionOverlay(u8 r, u8 g, u8 b, u8 a,
                                                          s32 ref_width, s32 ref_height);
 #else
 #line 26
-extern void SetN64_DrawColorRectangle(void *unused, s8 *color, s32 left, s32 top,
+extern void DrawColorRectangle(void *unused, s8 *color, s32 left, s32 top,
                           s32 right, s32 bottom);
 #endif
 #line 28
@@ -169,10 +169,10 @@ void *Scene_GetActorDefinition(void *world, s32 index) {
         goto ret_null;
     }
 #if __SIZEOF_POINTER__ > 4
-    result = SetN64_GetPackSection(GUEST_GET(((struct ScenePackSectionTableView *) ((s8 *) world))->sectionTable, void *), index);
+    result = GetPackSection(GUEST_GET(((struct ScenePackSectionTableView *) ((s8 *) world))->sectionTable, void *), index);
 #else
 #line 118
-    result = SetN64_GetPackSection(((struct ScenePackSectionTableView *) ((s8 *) world))->sectionTable, index);
+    result = GetPackSection(((struct ScenePackSectionTableView *) ((s8 *) world))->sectionTable, index);
 #endif
 #line 119
     goto end;
@@ -198,10 +198,10 @@ void *Scene_FindActorDefinition(Shared_World *world, s32 selection, s32 modelKin
     count = *descriptor;
     for (i = 0; i < count; i++) {
 #if __SIZEOF_POINTER__ > 4
-        entry = SetN64_GetPackSection(GUEST_GET(world->actorDefinitions, void *), i);
+        entry = GetPackSection(GUEST_GET(world->actorDefinitions, void *), i);
 #else
 #line 135
-        entry = SetN64_GetPackSection(world->actorDefinitions, i);
+        entry = GetPackSection(world->actorDefinitions, i);
 #endif
 #line 136
         if (selection != -1 && entry->kind != selection) {
@@ -294,7 +294,7 @@ void Scene_DrawTransitionColorOverlay(Shared_World *world) {
                                                          g_hudReferenceViewportHeight);
 #else
 #line 204
-            SetN64_DrawColorRectangle(&g_gameSession, color, 0, 0, g_hudReferenceViewportWidth,
+            DrawColorRectangle(&g_gameSession, color, 0, 0, g_hudReferenceViewportWidth,
                           g_hudReferenceViewportHeight);
 #endif
 #line 206
@@ -305,10 +305,10 @@ void Scene_DrawTransitionColorOverlay(Shared_World *world) {
 /* SCENE_13.CPP */
 char *Scene_GetPlatformRoute(void *world, s32 index) {
 #if __SIZEOF_POINTER__ > 4
-    return SetN64_GetPackSection(SetN64_GetPackSection((GUEST_GET(((struct SceneNestedPackSectionTableView *) ((s8 *) world))->nestedSectionTable, void *)), index), 0);
+    return GetPackSection(GetPackSection((GUEST_GET(((struct SceneNestedPackSectionTableView *) ((s8 *) world))->nestedSectionTable, void *)), index), 0);
 #else
 #line 212
-    return SetN64_GetPackSection(SetN64_GetPackSection((((struct SceneNestedPackSectionTableView *) ((s8 *) world))->nestedSectionTable), index), 0);
+    return GetPackSection(GetPackSection((((struct SceneNestedPackSectionTableView *) ((s8 *) world))->nestedSectionTable), index), 0);
 #endif
 #line 213
 }

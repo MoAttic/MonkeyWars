@@ -60,7 +60,7 @@ unsigned int n64c_guest_word(const void *host) {
     return 0;
 }
 
-void *SetN64_GetPackSection(void *table, s32 index) {
+void *GetPackSection(void *table, s32 index) {
     assert(index == 0);
     assert(table == &arena.pack[0] || table == (void *)&arena);
     return arena.pack;

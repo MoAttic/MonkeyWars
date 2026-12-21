@@ -13,7 +13,7 @@ extern void Cache_ReleaseResource(void *, void *);
 #include "SYSTEM/DEFS.H"
 #include "SYSTEM/LIST.H"
 #include "SYSTEM/LIST.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 
 /* Loads the preview resource into the sound buffer when idle, while the adjacent helper resets a changed selection. */
 
@@ -94,18 +94,18 @@ s32 Scene_FindPlacedObjectsByKey(void *world, s32 kind, s32 key, Shared_Placed *
 
     found = 0;
 #if __SIZEOF_POINTER__ > 4
-    count = (keys = SetN64_GetPackSection(GUEST_GET(track->placedObjectTable, void *), 0))[1];
+    count = (keys = GetPackSection(GUEST_GET(track->placedObjectTable, void *), 0))[1];
 #else
 #line 86
-    count = (keys = SetN64_GetPackSection(track->placedObjectTable, 0))[1];
+    count = (keys = GetPackSection(track->placedObjectTable, 0))[1];
 #endif
 #line 87
     keys += 2;
 #if __SIZEOF_POINTER__ > 4
-    objectTable = SetN64_GetPackSection(GUEST_GET(track->placedObjectTable, void *), 1);
+    objectTable = GetPackSection(GUEST_GET(track->placedObjectTable, void *), 1);
 #else
 #line 88
-    objectTable = SetN64_GetPackSection(track->placedObjectTable, 1);
+    objectTable = GetPackSection(track->placedObjectTable, 1);
 #endif
 #line 89
     objects = (Shared_Placed *)(objectTable + 2);
@@ -135,7 +135,7 @@ s32 Scene_FindPlacedObjectsByKey(void *world, s32 kind, s32 key, Shared_Placed *
     return found;
 }
 
-/* SetN64_GetPackSection sections of Shared_World.placedObjectTable: 0 holds one key per placed object,
+/* GetPackSection sections of Shared_World.placedObjectTable: 0 holds one key per placed object,
    1 the placed objects in the same order. */
 typedef struct PlacedObjectKeys {
     s32 tag;
@@ -161,19 +161,19 @@ s32 Scene_FindNearestPlacedObject(Shared_World *world, f32 *position, s32 kind, 
     f32 distance;
     f32 nearestDistance;
 #if __SIZEOF_POINTER__ > 4
-    keys = SetN64_GetPackSection(GUEST_GET(world->placedObjectTable, void *), 0);
+    keys = GetPackSection(GUEST_GET(world->placedObjectTable, void *), 0);
 #else
 #line 141
-    keys = SetN64_GetPackSection(world->placedObjectTable, 0);
+    keys = GetPackSection(world->placedObjectTable, 0);
 #endif
 #line 142
     count = keys->count;
     key = keys->keys;
 #if __SIZEOF_POINTER__ > 4
-    list = SetN64_GetPackSection(GUEST_GET(world->placedObjectTable, void *), 1);
+    list = GetPackSection(GUEST_GET(world->placedObjectTable, void *), 1);
 #else
 #line 144
-    list = SetN64_GetPackSection(world->placedObjectTable, 1);
+    list = GetPackSection(world->placedObjectTable, 1);
 #endif
 #line 145
     nearestDistance = 3.4028235e+38f;

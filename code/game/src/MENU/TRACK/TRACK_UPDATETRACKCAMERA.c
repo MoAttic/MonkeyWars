@@ -7,7 +7,7 @@
 #include "COMMON/ENTRYRECAT8V4.H"
 #include "TYPES.H"
 #include "MENU/TRACK_UPDATETRACKCAMERA.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 
 /* Evaluates keyframe track 3 of the current record's resource at time t: before the first key or
    after the last it holds that key's value, otherwise it finds the surrounding keys and blends
@@ -21,10 +21,10 @@ f32 Track_EvaluateTrackScalar(f32 t) {
     s32 i;
     f32 u;
 #if __SIZEOF_POINTER__ > 4
-    track = SetN64_GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 3);
+    track = GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 3);
 #else
 #line 22
-    track = SetN64_GetPackSection(g_cinemaSequenceState->resource, 3);
+    track = GetPackSection(g_cinemaSequenceState->resource, 3);
 #endif
 #line 23
     key = (ScalarPair *)(track + 2);
@@ -59,7 +59,7 @@ extern void Graphu64_IdentityMatrix(void *);
 extern void Graphu64_MatrixFromEulerXYZ(void *, f32, f32, f32);
 extern void Graphu64_TransformPoint(void *, CVector3 *, CVector3 *);
 extern void Scene_RequestVisibleGridSections(void *);
-/* The definition takes the target as one record: see SETN64.c. */
+/* The definition takes the target as one record: see GAMEFLOW.c. */
 extern s32 Unicol_MoveActorWithCollision(SharedTrackObject *, CVector3, void *);
 #line 55
 extern f32 Graphu64_GetVerticalAngle(CVector3 *);

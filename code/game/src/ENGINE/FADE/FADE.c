@@ -18,7 +18,7 @@ extern void alCSPSetSeq(void *, void *);
 #include "n64c_guest_al.h"
 #include "COMMON/STATERECAT34.H"
 #include "n64c_guest_al.h"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 #include "COMMON/COMPRESSED_SEQUENCE_AND_EVENT_VIEWS.H"
 #include "n64c_guest_al.h"
 extern s32 Defs_FindSortedValue(void *entries, s32 entryCount, s32 value);
@@ -97,12 +97,12 @@ void Audio_UpdateMusicPlayback(Track *queue) {
                     return;
                 }
 #if __SIZEOF_POINTER__ > 4
-                sequenceData = SetN64_GetPackSection(GUEST_PTR(GUEST_GET(queue->context, struct AudioPlaybackContextView *)->songs, void *), sectionIndex | 1);
-                sequenceInfo = SetN64_GetPackSection(GUEST_PTR(GUEST_GET(queue->context, struct AudioPlaybackContextView *)->songs, void *), sectionIndex);
+                sequenceData = GetPackSection(GUEST_PTR(GUEST_GET(queue->context, struct AudioPlaybackContextView *)->songs, void *), sectionIndex | 1);
+                sequenceInfo = GetPackSection(GUEST_PTR(GUEST_GET(queue->context, struct AudioPlaybackContextView *)->songs, void *), sectionIndex);
 #else
 #line 80
-                sequenceData = SetN64_GetPackSection(GUEST_PTR(queue->context->songs, void *), sectionIndex | 1);
-                sequenceInfo = SetN64_GetPackSection(GUEST_PTR(queue->context->songs, void *), sectionIndex);
+                sequenceData = GetPackSection(GUEST_PTR(queue->context->songs, void *), sectionIndex | 1);
+                sequenceInfo = GetPackSection(GUEST_PTR(queue->context->songs, void *), sectionIndex);
 #endif
 #line 82
                 if (!Sys_TaskPagesReady(sequenceInfo, sizeof *sequenceInfo)) {

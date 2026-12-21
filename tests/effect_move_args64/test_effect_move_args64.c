@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* SetN64_UpdateEffectMotionAndBounds moves an effect through Unicol_MoveActorWithCollision, which takes its target as one
+/* UpdateEffectMotionAndBounds moves an effect through Unicol_MoveActorWithCollision, which takes its target as one
    CVector3 by value. On a 64 bit host that record travels in two registers, so a caller that passes three float arguments
    hands the callee x, then a zero, then y. The stub here has the signature of the definition (UNICOL.c), and the effect
    must arrive at it with its own x, y and z (lockstep gate, frame 229). */
@@ -15,7 +15,7 @@
 #error "this test covers the 64 bit path"
 #endif
 
-extern void SetN64_UpdateEffectMotionAndBounds(SceneEffect *effect);
+extern void UpdateEffectMotionAndBounds(SceneEffect *effect);
 
 #define GUEST_BASE 0x1000u
 
@@ -63,7 +63,7 @@ int main(void) {
     effect->position.x = -143.36f;
     effect->position.y = -612.4f;
     effect->position.z = -153.6f;
-    SetN64_UpdateEffectMotionAndBounds(effect);
+    UpdateEffectMotionAndBounds(effect);
     assert(moves == 1);
     assert(received.x == -143.36f && "the effect x reaches the move");
     assert(received.y == -612.4f && "the effect y reaches the move");

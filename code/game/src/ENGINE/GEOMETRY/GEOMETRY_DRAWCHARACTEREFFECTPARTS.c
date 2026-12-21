@@ -10,7 +10,7 @@ extern int Geometry_ApplyMaterialLighting(void *, void *, void *);
 #include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
 #include "abi.h"
 #include "TYPES.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 #include "RENDER/NATIVE_MODEL.H"
 extern N64cGuestPtr g_displayListCursor;
 #include "COMMON/DISPLAY.H"
@@ -39,13 +39,13 @@ void Geometry_DrawSharedMaterialModel(void **resource, s32 matrix, s32 segment, 
     header = GUEST_GET(*(N64cGuestPtr *)resource, void *);
     base = textures;
     if (base == 0) {
-        base = SetN64_GetPackSection(header, 0);
+        base = GetPackSection(header, 0);
     }
-    parts = SetN64_GetPackSection(header, 2);
+    parts = GetPackSection(header, 2);
     count = *(s32 *)parts;
     for (i = 0; i < count; i++) {
-        part = SetN64_GetPackSection(parts, i);
-        SetN64_GetPackSection(part, 0);
+        part = GetPackSection(parts, i);
+        GetPackSection(part, 0);
         {
             R_CaptureDrawPart(GUEST_GET(g_displayListCursor, const void *), part, GUEST_PTR((u32)matrix, void *), segment != 0 ? 0u : 1u, lights != 0, base);
         }
@@ -79,13 +79,13 @@ void Geometry_DrawOwnerFilteredPass(void **resource, void *owner, void *matrix, 
     header = GUEST_GET(*(N64cGuestPtr *)resource, void *);
     base = textures;
     if (base == 0) {
-        base = SetN64_GetPackSection(header, 0);
+        base = GetPackSection(header, 0);
     }
-    parts = SetN64_GetPackSection(header, 2);
+    parts = GetPackSection(header, 2);
     count = *(s32 *)parts;
     for (i = 0; i < count; i++) {
-        part = SetN64_GetPackSection(parts, i);
-        material = SetN64_GetPackSection(part, 0);
+        part = GetPackSection(parts, i);
+        material = GetPackSection(part, 0);
         if ((((Material *)material)->flags & 0x38) != 0x38 || (((PlayerDamageFlagsView *)(owner))->flags & 0x400)) {
             R_CaptureDrawPart(GUEST_GET(g_displayListCursor, const void *), part, matrix, segment != 0 ? 0u : 1u, lights != 0, base);
         }
@@ -151,15 +151,15 @@ void Geometry_DrawCharacterEffectParts(void **resource, struct Player *owner, vo
         header = GUEST_GET(*(N64cGuestPtr *)resource, void *);
         base = textures;
         if (base == 0) {
-            base = SetN64_GetPackSection(header, 0);
+            base = GetPackSection(header, 0);
         }
-        parts = SetN64_GetPackSection(header, 2);
+        parts = GetPackSection(header, 2);
         count = *(s32 *)parts;
         for (i = 0; i < count; i++) {
             AiProfile *state;
             u32 bits;
-            part = SetN64_GetPackSection(parts, i);
-            material = SetN64_GetPackSection(part, 0);
+            part = GetPackSection(parts, i);
+            material = GetPackSection(part, 0);
             if (i == 0) {
                 Geometry_ApplyMaterialLighting(matrix, lights, material);
             }
@@ -244,13 +244,13 @@ void Geometry_DrawModelWithSharedMaterial(void **resource, void *matrix, s32 seg
     header = GUEST_GET(*(N64cGuestPtr *)resource, void *);
     base = textures;
     if (base == 0) {
-        base = SetN64_GetPackSection(header, 0);
+        base = GetPackSection(header, 0);
     }
-    parts = SetN64_GetPackSection(header, 2);
+    parts = GetPackSection(header, 2);
     count = *(s32 *)parts;
     for (i = 0; i < count; i++) {
-        part = SetN64_GetPackSection(parts, i);
-        material = SetN64_GetPackSection(part, 0);
+        part = GetPackSection(parts, i);
+        material = GetPackSection(part, 0);
         if (i == 0) {
             Geometry_ApplyMaterialLighting(matrix, lights, material);
         }

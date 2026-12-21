@@ -8,7 +8,7 @@
 #include "ANIM/RAY180.H"
 #include "ENGINE/UNICOL/POLYCOL/POLYCOL_TRACEGEOMETRY.H"
 #include "WEAPONS/BARREL_GETIMPACTSLOT.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 
 /* 800C886C.CPP */
 #if defined(VERSION_US_REV1)
@@ -202,10 +202,10 @@ void CPolyCollision_TraceWorldElements(Ray180 *ray) {
         if (ray->rect.x < rect.z && rect.x < ray->rect.z && ray->rect.y < rect.w &&
             rect.y < ray->rect.w && CCollision_IntersectSegmentRectangle(ray, &rect, &t) != 0) {
 #if __SIZEOF_POINTER__ > 4
-            model = SetN64_GetPackSection(GUEST_GET(*GUEST_GET(table[i].resource, N64cGuestPtr *), void *), 0);
+            model = GetPackSection(GUEST_GET(*GUEST_GET(table[i].resource, N64cGuestPtr *), void *), 0);
 #else
 #line 156
-            model = SetN64_GetPackSection(*table[i].resource, 0);
+            model = GetPackSection(*table[i].resource, 0);
 #endif
 #line 157
             remaining = model->count;

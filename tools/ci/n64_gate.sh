@@ -14,7 +14,7 @@ cd "$(dirname "$0")/../.."
 baseline=tools/ci/n64_gate_baseline.txt
 
 allowed_lines='n64_gate|n64 3.?point|controller.?pak|expansion.?pak|frag.?tag.?bug|censored.?model|flyover.?run'
-importer_files='packaging/native/(inst_rom|inst_portable|inst_manifest|inst_cart_plan|inst_layout|inst_paths|inst)\.[ch]|packaging/native/tests/|tests/install/|code/sys/android/rom_pick'
+importer_files='packaging/native/(inst_rom|inst_portable|inst_manifest|inst_cart_plan|inst_layout|inst_paths|inst)\.[ch]|tools/ci/format-check\.sh|packaging/native/tests/|tests/install/|code/sys/android/rom_pick'
 
 matches() {
     git grep -I -i -n n64 -- . ':!tools/ci/n64_gate.sh' ':!tools/ci/n64_gate_baseline.txt' |

@@ -22,7 +22,7 @@ stage_end() {
     echo "stage $stage_name wall_seconds=$stage_secs" | tee -a "$stage_log"
 }
 stage_begin configure
-b=${CI_BUILD_DIR:-$ROOT/build/ci}/win64
+b=${CI_BUILD_DIR:-$ROOT/build/ci}/winx64
 export RAGE_WINEPREFIX="$b/wine"
 extra=
 [ -z "${RAGE_PACKAGE_VERSION:-}" ] || extra=-DRAGE_PACKAGE_VERSION=$RAGE_PACKAGE_VERSION

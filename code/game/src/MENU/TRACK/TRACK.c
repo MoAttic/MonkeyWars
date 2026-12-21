@@ -3,7 +3,7 @@
 #include "COMMON/ENTRYRECAT8V4.H"
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "TYPES.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 
 /* Samples the current record's clip sequence at time t: walks clip list 0 accumulating each
    clip's end time (the time of its last 0x24-byte key) until the clip spanning t is found or the
@@ -35,18 +35,18 @@ CVector3 Track_GetTrackEyePosition(f32 t) {
     i = 0;
     end = start;
 #if __SIZEOF_POINTER__ > 4
-    while (i < *((s32 *)SetN64_GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0))) {
+    while (i < *((s32 *)GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0))) {
 #else
 #line 37
-    while (i < *((s32 *)SetN64_GetPackSection(g_cinemaSequenceState->resource, 0))) {
+    while (i < *((s32 *)GetPackSection(g_cinemaSequenceState->resource, 0))) {
 #endif
 #line 38
         idx = i;
 #if __SIZEOF_POINTER__ > 4
-        clip = SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0), idx), 0);
+        clip = GetPackSection(GetPackSection(GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0), idx), 0);
 #else
 #line 39
-        clip = SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(g_cinemaSequenceState->resource, 0), idx), 0);
+        clip = GetPackSection(GetPackSection(GetPackSection(g_cinemaSequenceState->resource, 0), idx), 0);
 #endif
 #line 40
         count = clip[1];
@@ -57,10 +57,10 @@ CVector3 Track_GetTrackEyePosition(f32 t) {
             break;
         }
 #if __SIZEOF_POINTER__ > 4
-        if (idx == *((s32 *)SetN64_GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0)) - 1 && end < t) {
+        if (idx == *((s32 *)GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0)) - 1 && end < t) {
 #else
 #line 47
-        if (idx == *((s32 *)SetN64_GetPackSection(g_cinemaSequenceState->resource, 0)) - 1 && end < t) {
+        if (idx == *((s32 *)GetPackSection(g_cinemaSequenceState->resource, 0)) - 1 && end < t) {
 #endif
 #line 48
             break;
@@ -71,10 +71,10 @@ CVector3 Track_GetTrackEyePosition(f32 t) {
         }
     }
 #if __SIZEOF_POINTER__ > 4
-    if (*((s32 *)SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0), idx), 2)) != 0) {
+    if (*((s32 *)GetPackSection(GetPackSection(GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0), idx), 2)) != 0) {
 #else
 #line 55
-    if (*((s32 *)SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(g_cinemaSequenceState->resource, 0), idx), 2)) != 0) {
+    if (*((s32 *)GetPackSection(GetPackSection(GetPackSection(g_cinemaSequenceState->resource, 0), idx), 2)) != 0) {
 #endif
 #line 56
         t = start;

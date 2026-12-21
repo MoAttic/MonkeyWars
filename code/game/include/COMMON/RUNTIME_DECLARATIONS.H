@@ -997,7 +997,7 @@ extern N64cGuestPtr g_pakSaveMenuProfileChannelLabels[];
 extern char *g_pakSaveMenuProfileChannelLabels[];
 #endif
 
-extern char g_SetN64_RunGameThreadPackedAddress24[];
+extern char g_RunGameThreadPackedAddress24[];
 
 extern char g_simpleModelResourceCallbackAddress;
 
@@ -1437,7 +1437,7 @@ extern char g_playerMenuStepFormatGerman[];
 
 extern FieldRow g_soundOptionsEventKinds[];
 
-extern QuadN64EngDrawNumericWidgetChildren g_osExceptionPreamble[];
+extern QuadENGDrawNumericWidgetChildren g_osExceptionPreamble[];
 
 extern s32 g_timerServiceCounter;
 

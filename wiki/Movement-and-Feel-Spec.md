@@ -9,7 +9,7 @@ preserved feel. None of them is a tuning knob.
 | --- | --- | --- |
 | `OS_VI_GUEST_HZ` | 60 | `shim/vi_rate.h` |
 | NTSC wall rate | 60000/1001 Hz | `OS_VI_NTSC_HZ_NUM` and `OS_VI_NTSC_HZ_DEN` in the shim OS header |
-| game clock | 15 units per second | `SETN64_UPDATEFRAMETIMING.c`, `g_frameTimingTicks * 15` |
+| game clock | 15 units per second | `UPDATEFRAMETIMING.c`, `g_frameTimingTicks * 15` |
 | tick step at 2 retraces | `2 * 15 / 60 = 0.5` | `shim/tests/test_physics_sacred.c` |
 | stick scale | 0.0125 per unit | `NATIVE_LOOK_STICK_FULL` is 80 |
 

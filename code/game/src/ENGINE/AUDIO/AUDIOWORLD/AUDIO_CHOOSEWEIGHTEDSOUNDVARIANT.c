@@ -21,7 +21,7 @@
 #include "TYPES.H"
 #include "n64c_guest_os.h"
 #include "SYSTEM/DEFS.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 #include "COMMON/OS_TIMER_INTERRUPT_INTERNALS.H"
 
 /* ROM-grounded data: src/k_AudioChooseweightedsoundvariantEncodedWordsUsRev1.c */
@@ -46,7 +46,7 @@ extern void AudioWorld_RecyclePendingSoundsByFlags(void *lists, s32 matchingFlag
 
 extern f32 g_audioContextGainScaleConstants[];
 
-extern s32 SetN64_IsModeThirteen(void);
+extern s32 IsModeThirteen(void);
 
 extern void *Gsky_FindNearestCamera(MenuMatchGlobals *menuMatchGlobals, CVector3 *zero);
 
@@ -161,7 +161,7 @@ void Audio_PlayPeriodicTrackSound(GameAudioContext *context) {
 
     if (g_audioContextInitialized != 0 &&
         context->spatialAudioEnabled != 0 &&
-        SetN64_IsModeThirteen() != 0 &&
+        IsModeThirteen() != 0 &&
         context->track > 0) {
         {
             register f32 value = 0.0f;
@@ -528,20 +528,20 @@ s32 Audio_ChooseWeightedSoundVariant(AudioWeightedVariantView *scene, s16 id, s1
 
 void Audio_ResolveInstrumentSectionZero(void *audioContext, s16 index) {
 #if __SIZEOF_POINTER__ > 4
-    SetN64_GetPackSection(SetN64_GetPackSection((GUEST_GET(((struct AudioInstrumentPackView *) ((s8 *) audioContext))->instrumentPack, void *)), (s32) index), 0);
+    GetPackSection(GetPackSection((GUEST_GET(((struct AudioInstrumentPackView *) ((s8 *) audioContext))->instrumentPack, void *)), (s32) index), 0);
 #else
 #line 492
-    SetN64_GetPackSection(SetN64_GetPackSection((((struct AudioInstrumentPackView *) ((s8 *) audioContext))->instrumentPack), (s32) index), 0);
+    GetPackSection(GetPackSection((((struct AudioInstrumentPackView *) ((s8 *) audioContext))->instrumentPack), (s32) index), 0);
 #endif
 #line 493
 }
 
 void Audio_ResolveInstrumentSectionOne(void *audioContext, s16 index) {
 #if __SIZEOF_POINTER__ > 4
-    SetN64_GetPackSection(SetN64_GetPackSection((GUEST_GET(((struct AudioInstrumentPackView *) ((s8 *) audioContext))->instrumentPack, void *)), (s32) index), 1);
+    GetPackSection(GetPackSection((GUEST_GET(((struct AudioInstrumentPackView *) ((s8 *) audioContext))->instrumentPack, void *)), (s32) index), 1);
 #else
 #line 496
-    SetN64_GetPackSection(SetN64_GetPackSection((((struct AudioInstrumentPackView *) ((s8 *) audioContext))->instrumentPack), (s32) index), 1);
+    GetPackSection(GetPackSection((((struct AudioInstrumentPackView *) ((s8 *) audioContext))->instrumentPack), (s32) index), 1);
 #endif
 #line 497
 }

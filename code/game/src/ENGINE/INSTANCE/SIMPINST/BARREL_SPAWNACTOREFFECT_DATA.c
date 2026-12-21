@@ -170,8 +170,8 @@ void Simpinst_BuildObjectTransform(void *staticObject) {
 }
 
 extern void *Cache_RequestWordCountedResource(s32, void **, s32, void *, s32);
-extern s32 SetN64_GetDirectoryEntry(s32 *, s32, s32);
-extern s32 SetN64_LocatePackSection(void *, s32, s32, s32 *);
+extern s32 GetDirectoryEntry(s32 *, s32, s32);
+extern s32 LocatePackSection(void *, s32, s32, s32 *);
 
 extern char g_simpleModelResourceCallbackAddress;
 
@@ -187,22 +187,22 @@ void **Simpinst_RequestModelVariant(void *staticObject, s32 modelVariant) {
                                 0, 0, 0, &g_simpleObjectModelResourceTagData + 4, 1);
         if (resource != 0) {
 #if __SIZEOF_POINTER__ > 4
-            key = SetN64_GetDirectoryEntry(GUEST_GET(*(N64cGuestPtr *)resource, s32 *), ((Access_s32_50 *)(staticObject))->field, 1);
+            key = GetDirectoryEntry(GUEST_GET(*(N64cGuestPtr *)resource, s32 *), ((Access_s32_50 *)(staticObject))->field, 1);
             Cache_ReleaseResource(0, resource);
             found = GUEST_WORD(s32, Cache_RequestWordCountedResource(0, &modelIndexResource, key, g_simpModelsIndexText, 1));
 #else
 #line 144
-            key = SetN64_GetDirectoryEntry(*resource, ((Access_s32_50 *)(staticObject))->field, 1);
+            key = GetDirectoryEntry(*resource, ((Access_s32_50 *)(staticObject))->field, 1);
             Cache_ReleaseResource(0, resource);
             found = GUEST_WORD(int, Cache_RequestWordCountedResource(0, &modelIndexResource, key, g_simpModelsIndexText, 1));
 #endif
 #line 147
             if (found != 0) {
 #if __SIZEOF_POINTER__ > 4
-                ((StaticObject *)(staticObject))->resource = SetN64_LocatePackSection(modelIndexResource, key,
+                ((StaticObject *)(staticObject))->resource = LocatePackSection(modelIndexResource, key,
 #else
 #line 148
-                ((StaticObject *)(staticObject))->resource = SetN64_LocatePackSection(GUEST_PTR(modelIndexResource, void *), key,
+                ((StaticObject *)(staticObject))->resource = LocatePackSection(GUEST_PTR(modelIndexResource, void *), key,
 #endif
 #line 149
                                                     modelVariant % *(s32 *)modelIndexResource,

@@ -1,5 +1,5 @@
 #include "PORT/VALUE_BITS.H"
-#include "MATH/N64_ENG.H"
+#include "MATH/CORE_ENG.H"
 #include "COMMON/FRUSTUM.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/AIPROFILE.H"
@@ -17,7 +17,7 @@
 #include "MATH/SM_SMNGR.H"
 #include "RESMGR/STREAM.H"
 #include "MATH/math_controller_events.H"
-#include "MATH/N64_ENG.H"
+#include "MATH/CORE_ENG.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
 #include "MATH/MENU.H"
 #include "COMMON/OBJRECAT3CV2.H"
@@ -43,7 +43,7 @@ extern void Node_ReleaseReferencedBuffer(s32 bufferId);
 #include "COMMON/WIDGETRECAT1A.H"
 extern void Widget_DrawVisibleWidgetClipped(void *, DrawArgsFrontendDrawVisibleWidgetClipped);
 
-extern s32 Widget_ComputeWidgetBounds(QuadN64EngDrawNumericWidgetChildren *, QuadN64EngDrawNumericWidgetChildren *, void *, MenuDrawEventArgs *);
+extern s32 Widget_ComputeWidgetBounds(QuadENGDrawNumericWidgetChildren *, QuadENGDrawNumericWidgetChildren *, void *, MenuDrawEventArgs *);
 
 /* Moves menu focus and sends leave and enter events through menu and element callbacks. */
 
@@ -691,7 +691,7 @@ void Menu_SyncDrawViewportBounds(void) {
      * g_frontendViewportWidth/Height stale until synced to the live framebuffer size. */
     if (mwui_enhanced_menus()) {
         int width = 0, height = 0;
-        N64Eng_GetScreenSize(&width, &height);
+        ENG_GetScreenSize(&width, &height);
         if (width > 0 && height > 0 &&
             (width != g_screenDrawWidth || height != g_screenDrawHeight ||
              g_frontendViewportWidth != width - 1 || g_frontendViewportHeight != height - 1)) {
@@ -704,8 +704,8 @@ void Menu_SyncDrawViewportBounds(void) {
 
 void Menu_DrawScreenStack(void) {
     MenuDrawEventArgs args;
-    QuadN64EngDrawNumericWidgetChildren first;
-    QuadN64EngDrawNumericWidgetChildren basis;
+    QuadENGDrawNumericWidgetChildren first;
+    QuadENGDrawNumericWidgetChildren basis;
     s32 delta;
     s32 index;
     s32 offset;
@@ -724,7 +724,7 @@ void Menu_DrawScreenStack(void) {
     args.word1C = g_screenDrawWidth - 1;
     args.word24 = g_screenDrawHeight - 1;
 
-    now = (s32)(N64Eng_GetTimeSeconds() * g_menuTimeTickScale);
+    now = (s32)(ENG_GetTimeSeconds() * g_menuTimeTickScale);
     if (s_smackFormat == 0) {
         s_smackFormat = now;
     }
@@ -740,7 +740,7 @@ void Menu_DrawScreenStack(void) {
     if (pointerReady) {
         int width, height;
         /* The menu manager cached its clip size before the frontend selected this video mode. */
-        N64Eng_GetScreenSize(&width, &height);
+        ENG_GetScreenSize(&width, &height);
         pointerX = menuPointer.x * width;
         pointerY = menuPointer.y * height;
     }
@@ -763,7 +763,7 @@ void Menu_DrawScreenStack(void) {
         offset = index * 28;
         do {
             index++;
-            N64Eng_RenderNoop();
+            ENG_RenderNoop();
 #if __SIZEOF_POINTER__ > 4
             R_MarkMenuPage(GUEST_GET(GUEST_GET(g_screenManager->screens, ScreenEntry *)[index - 1].primary, Element *), GUEST_GET(g_displayListCursor, void *));
 #else
@@ -781,7 +781,7 @@ void Menu_DrawScreenStack(void) {
 #line 560
             pointerTracking = 0;
             Widget_ResetTextClipBounds();
-            N64Eng_ResetRenderState();
+            ENG_ResetRenderState();
             Widget_ComputeWidgetBounds(&first, &basis,
 #if __SIZEOF_POINTER__ > 4
                           GUEST_GET(*GUEST_PTR((offset + GUEST_GET_WORD(g_screenManager->screens)), N64cGuestPtr *), void *), &args);

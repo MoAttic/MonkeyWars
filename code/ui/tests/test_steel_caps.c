@@ -93,18 +93,18 @@ static void test_pad_families(void) {
         const int r = steel_cap_for_pad_button(buttons[i].f, buttons[i].button, &c);
         check(r == 1 && is_icon(&c, buttons[i].icon), buttons[i].icon);
     }
-    /* triggers per family, sticks and the N64 C buttons from the right stick */
+    /* triggers per family, sticks and the legacy C buttons from the right stick */
     check(steel_cap_for_pad_axis(INPUT_FAMILY_XBOX, 4, 1, &c) == 1 && is_icon(&c, "xbox_lt"), "xbox lt");
     check(steel_cap_for_pad_axis(INPUT_FAMILY_XBOX, 5, 1, &c) == 1 && is_icon(&c, "xbox_rt"), "xbox rt");
     check(steel_cap_for_pad_axis(INPUT_FAMILY_PS4, 4, 1, &c) == 1 && is_icon(&c, "ps_l2"), "ps l2");
     check(steel_cap_for_pad_axis(INPUT_FAMILY_SWITCH, 5, 1, &c) == 1 && is_icon(&c, "switch_zr"), "zr");
-    check(steel_cap_for_pad_axis(INPUT_FAMILY_LEGACY, 4, 1, &c) == 1 && is_icon(&c, "legacy_z"), "n64 z");
+    check(steel_cap_for_pad_axis(INPUT_FAMILY_LEGACY, 4, 1, &c) == 1 && is_icon(&c, "legacy_z"), "legacy z");
     check(steel_cap_for_pad_axis(INPUT_FAMILY_XBOX, 0, -1, &c) == 1 && is_icon(&c, "pad_stick_l_left"),
           "left stick left");
     check(steel_cap_for_pad_axis(INPUT_FAMILY_PS4, 3, 1, &c) == 1 && is_icon(&c, "pad_stick_r_down"),
           "right stick down");
     check(steel_cap_for_pad_axis(INPUT_FAMILY_LEGACY, 3, -1, &c) == 1 && is_icon(&c, "legacy_c_up"), "c up");
-    check(steel_cap_for_pad_axis(INPUT_FAMILY_LEGACY, 0, 1, &c) == 1 && is_icon(&c, "legacy_stick"), "n64 stick");
+    check(steel_cap_for_pad_axis(INPUT_FAMILY_LEGACY, 0, 1, &c) == 1 && is_icon(&c, "legacy_stick"), "legacy stick");
     /* a pad shown on a keyboard player reads as Xbox */
     check(steel_cap_for_pad_button(INPUT_FAMILY_KBM, 0, &c) == 1 && is_icon(&c, "xbox_a"), "kbm pad is xbox");
     /* the four families draw four different icons for the same button */
@@ -285,22 +285,22 @@ static void test_switch_playstation_xbox_sets(void) {
 }
 
 static void test_inline_trail_gap(void) {
-    SteelCap enter, esc, space, start, n64a, xboxa;
+    SteelCap enter, esc, space, start, legacyA, xboxa;
     steel_cap_for_prompt(INPUT_FAMILY_KBM, PROMPT_CONFIRM, &enter);
     steel_cap_for_prompt(INPUT_FAMILY_KBM, PROMPT_BACK, &esc);
     steel_cap_for_prompt(INPUT_FAMILY_KBM, PROMPT_RESPAWN, &space);
     steel_cap_for_prompt(INPUT_FAMILY_LEGACY, PROMPT_START, &start);
-    steel_cap_for_prompt(INPUT_FAMILY_LEGACY, PROMPT_CONFIRM, &n64a);
+    steel_cap_for_prompt(INPUT_FAMILY_LEGACY, PROMPT_CONFIRM, &legacyA);
     steel_cap_for_prompt(INPUT_FAMILY_XBOX, PROMPT_CONFIRM, &xboxa);
 
     check(steel_cap_inline_trail_gap(&enter, 1) == 3, "ENTER takes 3 px trail gap at positive spacing");
     check(steel_cap_inline_trail_gap(&esc, 1) == 3, "ESC takes 3 px trail gap");
     check(steel_cap_inline_trail_gap(&space, 1) == 3, "SPACE takes 3 px trail gap");
     check(steel_cap_inline_trail_gap(&start, 1) == 3, "START takes 3 px trail gap");
-    check(steel_cap_inline_trail_gap(&n64a, 1) == 2, "N64 A takes 2 px trail gap");
+    check(steel_cap_inline_trail_gap(&legacyA, 1) == 2, "legacy A takes 2 px trail gap");
     check(steel_cap_inline_trail_gap(&xboxa, 0) == 2, "Xbox A takes 2 px trail gap at zero spacing");
     check(steel_cap_inline_trail_gap(&enter, -1) == 4, "ENTER cancels -1 font spacing");
-    check(steel_cap_inline_trail_gap(&n64a, -2) == 4, "N64 A cancels -2 font spacing");
+    check(steel_cap_inline_trail_gap(&legacyA, -2) == 4, "legacy A cancels -2 font spacing");
     check(steel_cap_inline_trail_gap(NULL, 1) == 0, "NULL cap reports zero gap");
 }
 

@@ -12,7 +12,7 @@
 #include "RESMGR/TSMOS_UPDATEFRONTEND.H"
 #include "RESMGR/TSMOS_SETIDLETIMER.H"
 #include "RESMGR/TSMOS_SHUTDOWNFRONTEND.H"
-#include "MATH/N64_ENG.H"
+#include "MATH/CORE_ENG.H"
 #include "RESMGR/FRAME_HEAP_MARKS.H"
 #include "MATH/MENU.H"
 #include "PORT/RUNNER_MATCH.H"
@@ -30,7 +30,7 @@ void Tsmos_UpdateFrontend(void) {
         Menu_RouteElementEvent(mode, 3592, 0, 0, 0);
         Menu_DrawScreenStack();
         Node_EvictExpiredImages();
-        N64Eng_AdvanceFrameCounter();
+        ENG_AdvanceFrameCounter();
         mode = GetMenuScreenOwner();
         active = 1;
         value = 0;

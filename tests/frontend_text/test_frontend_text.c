@@ -58,7 +58,7 @@ extern void Widget_DrawGradientWidget(WidgetLayout *widget, sm_dldc args);
 static int clipTracking, clipSet;
 static s32 clipNow[4];
 
-void N64Eng_GetClipBounds(s32 *left, s32 *top, s32 *right, s32 *bottom) {
+void ENG_GetClipBounds(s32 *left, s32 *top, s32 *right, s32 *bottom) {
     if (clipTracking && clipSet) {
         *left = clipNow[0]; *top = clipNow[1]; *right = clipNow[2]; *bottom = clipNow[3];
         return;
@@ -68,7 +68,7 @@ void N64Eng_GetClipBounds(s32 *left, s32 *top, s32 *right, s32 *bottom) {
     *bottom = g_frontendViewportHeight;
 }
 
-void N64Eng_SetClipBounds(u32 left, u32 top, u32 right, u32 bottom) {
+void ENG_SetClipBounds(u32 left, u32 top, u32 right, u32 bottom) {
     if (clipTracking) {
         clipNow[0] = (s32)left; clipNow[1] = (s32)top; clipNow[2] = (s32)right; clipNow[3] = (s32)bottom;
         clipSet = 1;
@@ -143,7 +143,7 @@ void Rect_DrawGradientRectangle(f32 x, f32 y, s32 z, f32 width, f32 height, s32 
     (void)z; (void)c0; (void)c1; (void)c2; (void)c3;
     if (gradDrawCount < GRAD_RECORDS) {
         s32 l, t, r, b;
-        N64Eng_GetClipBounds(&l, &t, &r, &b);
+        ENG_GetClipBounds(&l, &t, &r, &b);
         gradRectX[gradDrawCount] = x;
         gradRectY[gradDrawCount] = y;
         gradRectW[gradDrawCount] = width;
@@ -283,8 +283,8 @@ int UI_PointerHit(float x, float y, MenuRect widget, MenuRect clip, float *acros
     (void)x; (void)y; (void)widget; (void)clip; (void)across;
     return 0;
 }
-void N64Eng_ResetRenderState(void) {}
-void N64Eng_RenderNoop(void) {}
+void ENG_ResetRenderState(void) {}
+void ENG_RenderNoop(void) {}
 s32 Smos_InvokeWidgetCallback(void *widget, sm_dldc args) { (void)widget; (void)args; return 0; }
 
 static void verify_wrapped_row(u16 flags, int enhanced, u8 expectedWrapperAlpha) {

@@ -14,9 +14,9 @@ set(game_sources
     "${root}/code/game/src/FRONTEND/MENU_CHOICE/FRONTEND_DISPATCHPLAYMODEEVENT.c"
     "${root}/code/game/src/FRONTEND/MENU_CHOICE/MENU_CHOICE.c"
     "${root}/code/game/src/FRONTEND/MENUIMAGE/MENUIMAGE.c"
-    "${root}/code/game/src/ENGINE/SETN64/SETN64_UPDATEGAMEMODE.c"
-    "${root}/code/game/src/ENGINE/SETN64/SETN64_UPDATEFADETRANSITION.c"
-    "${root}/code/game/src/ENGINE/SETN64/SETN64_CONFIGUREVIDEOANDENTERMODEUS.c"
+    "${root}/code/game/src/ENGINE/GAMEFLOW/UPDATEGAMEMODE.c"
+    "${root}/code/game/src/ENGINE/GAMEFLOW/UPDATEFADETRANSITION.c"
+    "${root}/code/game/src/ENGINE/GAMEFLOW/CONFIGUREVIDEOANDENTERMODEUS.c"
     "${root}/code/game/src/ENGINE/AUDIO/VOICE/VOICE.c")
 set_source_files_properties(${game_sources} PROPERTIES
     INCLUDE_DIRECTORIES "${root}/code/game/include"

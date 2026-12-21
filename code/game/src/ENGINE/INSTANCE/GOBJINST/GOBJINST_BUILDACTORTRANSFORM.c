@@ -9,7 +9,7 @@
 #include "TYPES.H"
 #include "ENGINE/INSTANCE/GOBJINST_BUILDACTORTRANSFORM.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 #include "LISTS/LISTS.H"
 
 extern s32 Cinema_IsSequenceInWindow(void);
@@ -151,10 +151,10 @@ s32 Gobjinst_BuildAnimatedPose(void *actorStorage, s32 resourceRequestMode)
     {
       value = *entry;
 #if __SIZEOF_POINTER__ > 4
-      result = Gobjinst_BuildActorPose(actorStorage, GUEST_PTR(value, void *), GUEST_WORD(s32, SetN64_GetPackSection(GUEST_GET(*(N64cGuestPtr *)resource, void *), 0)));
+      result = Gobjinst_BuildActorPose(actorStorage, GUEST_PTR(value, void *), GUEST_WORD(s32, GetPackSection(GUEST_GET(*(N64cGuestPtr *)resource, void *), 0)));
 #else
 #line 160
-      result = Gobjinst_BuildActorPose(actorStorage, GUEST_PTR(value, void *), GUEST_WORD(int, SetN64_GetPackSection(*((void **) resource), 0)));
+      result = Gobjinst_BuildActorPose(actorStorage, GUEST_PTR(value, void *), GUEST_WORD(int, GetPackSection(*((void **) resource), 0)));
 #endif
 #line 161
 #if __SIZEOF_POINTER__ > 4

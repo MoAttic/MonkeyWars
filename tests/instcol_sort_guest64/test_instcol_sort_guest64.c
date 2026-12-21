@@ -170,7 +170,7 @@ void Cache_UnlockResource(void *cache, void *resource) {
     (void)cache;
     (void)resource;
 }
-void *SetN64_GetPackSection(void *pack, s32 index) {
+void *GetPackSection(void *pack, s32 index) {
     (void)pack;
     (void)index;
     return 0;

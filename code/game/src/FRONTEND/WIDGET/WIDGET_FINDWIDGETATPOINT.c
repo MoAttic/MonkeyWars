@@ -9,11 +9,11 @@
 #include "TYPES.H"
 #include "FRONTEND/WIDGET_DRAWTEXTWIDGET.H"
 #include "FRONTEND/WIDGET_FINDWIDGETATPOINT.H"
-#include "MATH/N64_ENG.H"
+#include "MATH/CORE_ENG.H"
 
 /* Draws a visible widget (flag 8): when Widget_ComputeWidgetBounds places it, and its draw flags ask for
-   clipping (0x200), it narrows the current scissor from N64Eng_GetClipBounds to the widget's box through
-   Node_ClampRectToClip_FrontendOpenresourcearchive (skipping the draw when nothing is left) and applies it with N64Eng_SetClipBounds; it then
+   clipping (0x200), it narrows the current scissor from ENG_GetClipBounds to the widget's box through
+   Node_ClampRectToClip_FrontendOpenresourcearchive (skipping the draw when nothing is left) and applies it with ENG_SetClipBounds; it then
    draws the widget through Widget_DrawWidget and restores the saved scissor if it was narrowed. */
 
 
@@ -24,7 +24,7 @@
 
 extern s32 Widget_ComputeWidgetBounds(struct CacheResourceBlockView *a, struct CacheResourceBlockView *box, Widget *widget, DrawArgsFrontendDrawVisibleWidgetClipped *args);
 
-extern void N64Eng_GetClipBounds(s32 *left, s32 *right, s32 *top, s32 *bottom);
+extern void ENG_GetClipBounds(s32 *left, s32 *right, s32 *top, s32 *bottom);
 
 extern s32 Node_ClampRectToClip(struct CacheResourceBlockView *rect, struct CacheResourceBlockView *clip);
 
@@ -50,17 +50,17 @@ void Widget_DrawVisibleWidgetClipped(Widget *widget, DrawArgsFrontendDrawVisible
         local = args;
         if (Widget_ComputeWidgetBounds(&area, &box, widget, &local) != 0) {
             if (local.flags & 0x200) {
-                N64Eng_GetClipBounds(&saved.first, &saved.third, &saved.second, &saved.fourth);
+                ENG_GetClipBounds(&saved.first, &saved.third, &saved.second, &saved.fourth);
                 clip = saved;
                 if (Node_ClampRectToClip(&clip, &box) == 0) {
                     return;
                 }
                 clipped = 1;
-                N64Eng_SetClipBounds(clip.first, clip.third, clip.second, clip.fourth);
+                ENG_SetClipBounds(clip.first, clip.third, clip.second, clip.fourth);
             }
             Widget_DrawWidget(widget, VALUE_BITS(sm_dldc, args));
             if (clipped) {
-                N64Eng_SetClipBounds(saved.first, saved.third, saved.second, saved.fourth);
+                ENG_SetClipBounds(saved.first, saved.third, saved.second, saved.fourth);
             }
         }
     }

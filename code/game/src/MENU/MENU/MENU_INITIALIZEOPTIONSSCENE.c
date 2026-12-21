@@ -36,7 +36,7 @@ void Menu_InitializeOptionsScene(void) {
     }
 }
 
-/* Calls Cinema_SetLoopMode with 1, Cinema_SetResponse_Setn64Drawmode4backdrop with the pooled constant k_optionsCameraResponse and
+/* Calls Cinema_SetLoopMode with 1, Cinema_SetResponse_GameFlowDrawmode4backdrop with the pooled constant k_optionsCameraResponse and
    Cinema_SetViewport with 0x43, 0x4F, 0x12 and 0x80. */
 
 void Menu_ConfigureOptionsCamera(void) {

@@ -22,7 +22,7 @@ static int same_bits(float a, float b) { return memcmp(&a, &b, sizeof a) == 0; }
 
 int main(void) {
     static const char *const sources[] = {
-        SRC_ROOT "/code/game/src/ENGINE/SETN64/SETN64_DRAWCREDITSLINES.c",
+        SRC_ROOT "/code/game/src/ENGINE/GAMEFLOW/DRAWCREDITSLINES.c",
         SRC_ROOT "/code/game/src/MENU/ITEMS/PLAYER/PLAYER_DRAWPULSINGMENUSPRITE.c",
         SRC_ROOT "/code/game/src/MENU/PAK/MENU/MENU_DRAWSTYLEDMENUTEXT.c",
     };
@@ -39,7 +39,7 @@ int main(void) {
             Test_Check(source_has(sources[s], reciprocals[r]) == 0, "no decimal reciprocal in a HUD scale expression");
         }
     }
-    Test_Check(source_has(SRC_ROOT "/code/game/src/ENGINE/SETN64/SETN64_DRAWCREDITSLINES.c", "HUD_PER_CREDITS_GRID_W") == 1,
+    Test_Check(source_has(SRC_ROOT "/code/game/src/ENGINE/GAMEFLOW/DRAWCREDITSLINES.c", "HUD_PER_CREDITS_GRID_W") == 1,
                "the credits lines use the named credits factor");
     puts("hud_reference: named HUD scale factors match the old literals");
     return 0;

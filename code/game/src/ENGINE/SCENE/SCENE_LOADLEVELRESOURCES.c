@@ -59,7 +59,7 @@ extern void Scene_SampleVolumeLighting(void *, int, void *, void *);
 #include "COMMON/LOCALDECODERANGE.H"
 #include "include_asm.h"
 #include "SCENE/SIMPLE_INSTANCE_RECORD.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 #include "COMMON/OBJB.H"
 #include "COMMON/PROPGEOMETRY.H"
 #include "COMMON/LIGHT_VOLUME_AND_TRIGGER_VIEWS.H"
@@ -198,7 +198,7 @@ extern void Scene_ClearSceneObjectCounts(void *object);
 extern void Scene_UnlockActiveSectionResources(OwnerSceneUnlockActiveSectionResources *owner);
 extern void Scene_ResetTransitionViewport(void);
 extern void Scene_ReleaseCachedLevelData(Shared_World *world);
-extern int SetN64_GetDirectoryEntry(int *directory, int bankOffset, int level);
+extern int GetDirectoryEntry(int *directory, int bankOffset, int level);
 extern s32 XPlus_NextRandomInteger(void);
 extern s32 OnScreen_StartFirstStatusBar(void *widget, s32 owner, s32 target);
 extern void OnScreen_StartSecondStatusBar(struct OverlayScriptSecondaryRangeView *hud, s32 owner, s32 target);
@@ -574,10 +574,10 @@ scene_size_done:
 #endif
 #line 450
 #if __SIZEOF_POINTER__ > 4
-    resourceKey = SetN64_GetDirectoryEntry((GUEST_GET(((struct SceneResourceStateView *)(table))->levelDirectory, int *)), (((struct SceneResourceStateView *)(table))->levelDirectoryKey), levelSelection);
+    resourceKey = GetDirectoryEntry((GUEST_GET(((struct SceneResourceStateView *)(table))->levelDirectory, int *)), (((struct SceneResourceStateView *)(table))->levelDirectoryKey), levelSelection);
 #else
 #line 450
-    resourceKey = SetN64_GetDirectoryEntry((((struct SceneResourceStateView *)(table))->levelDirectory), (((struct SceneResourceStateView *)(table))->levelDirectoryKey), levelSelection);
+    resourceKey = GetDirectoryEntry((((struct SceneResourceStateView *)(table))->levelDirectory), (((struct SceneResourceStateView *)(table))->levelDirectoryKey), levelSelection);
 #endif
 #line 451
 #if __SIZEOF_POINTER__ > 4
@@ -634,10 +634,10 @@ scene_size_done:
 #endif
 #line 458
 #if __SIZEOF_POINTER__ > 4
-    sceneDirectoryEntry = SetN64_GetDirectoryEntry((GUEST_GET(((struct SceneResourceStateView *)(table))->sceneResources, int *)), resourceKey, 5);
+    sceneDirectoryEntry = GetDirectoryEntry((GUEST_GET(((struct SceneResourceStateView *)(table))->sceneResources, int *)), resourceKey, 5);
 #else
 #line 458
-    sceneDirectoryEntry = SetN64_GetDirectoryEntry((((struct SceneResourceStateView *)(table))->sceneResources), resourceKey, 5);
+    sceneDirectoryEntry = GetDirectoryEntry((((struct SceneResourceStateView *)(table))->sceneResources), resourceKey, 5);
 #endif
 #line 459
     (((struct SceneResourceStateView *)(table))->sceneDirectoryKey) = sceneDirectoryEntry;
@@ -660,10 +660,10 @@ scene_size_done:
 #endif
 #line 462
 #if __SIZEOF_POINTER__ > 4
-        visibilityResourceKey = SetN64_GetDirectoryEntry((GUEST_GET(((struct SceneResourceStateView *)(table))->sceneResources, int *)), resourceKey, 12);
+        visibilityResourceKey = GetDirectoryEntry((GUEST_GET(((struct SceneResourceStateView *)(table))->sceneResources, int *)), resourceKey, 12);
 #else
 #line 462
-        visibilityResourceKey = SetN64_GetDirectoryEntry((((struct SceneResourceStateView *)(table))->sceneResources), resourceKey, 12);
+        visibilityResourceKey = GetDirectoryEntry((((struct SceneResourceStateView *)(table))->sceneResources), resourceKey, 12);
 #endif
 #line 463
         (((struct SceneResourceStateView *)(table))->visibilityResourceKey) = visibilityResourceKey;
@@ -1293,7 +1293,7 @@ block_122:
 /* SCENE_2.CPP */
 /* Spawns an entity through Link_DispatchTrigger when its bit is set in the current level's placement mask and it either names no flag or its flag in the global flag table g_levelFlagTable is clear. */
 
-extern s32 SetN64_GetPackSectionSize(s32 *table, s32 index);
+extern s32 GetPackSectionSize(s32 *table, s32 index);
 
 void Scene_DispatchEnabledEntityTrigger(WorldSceneDispatchEnabledEntityTrigger *world, Entity *entity) {
     s32 index;
@@ -1307,28 +1307,28 @@ void Scene_DispatchEnabledEntityTrigger(WorldSceneDispatchEnabledEntityTrigger *
     index = entity->index;
     level = world->level;
 #if __SIZEOF_POINTER__ > 4
-    mask = SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(GUEST_GET(world->levels, void *), 0), level), 2);
+    mask = GetPackSection(GetPackSection(GetPackSection(GUEST_GET(world->levels, void *), 0), level), 2);
 #else
 #line 755
-    mask = SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(world->levels, 0), level), 2);
+    mask = GetPackSection(GetPackSection(GetPackSection(world->levels, 0), level), 2);
 #endif
 #line 756
-    SetN64_GetPackSection(mask, 0);
-    SetN64_GetPackSectionSize(mask, 1);
-    bits = SetN64_GetPackSection(mask, 1);
+    GetPackSection(mask, 0);
+    GetPackSectionSize(mask, 1);
+    bits = GetPackSection(mask, 1);
     bit = 1 << (index & 7);
     if (bits[index / 8] & bit) {
         if (entity->flag != 0) {
             flag = entity->flag;
 #if __SIZEOF_POINTER__ > 4
-            flags = SetN64_GetPackSection(GUEST_GET(g_world.bitSections, void *), 1);
+            flags = GetPackSection(GUEST_GET(g_world.bitSections, void *), 1);
 #else
 #line 763
-            flags = SetN64_GetPackSection(g_world.bitSections, 1);
+            flags = GetPackSection(g_world.bitSections, 1);
 #endif
 #line 764
-            SetN64_GetPackSection(flags, 0);
-            if (((unsigned char *)SetN64_GetPackSection(flags, 1))[flag] != 0) {
+            GetPackSection(flags, 0);
+            if (((unsigned char *)GetPackSection(flags, 1))[flag] != 0) {
                 return;
             }
         }
@@ -1364,7 +1364,7 @@ typedef struct LightVolumeRecord {
     u8 data[76];
 } LightVolumeRecord;
 
-extern s32 SetN64_GetPackSize(void *table);
+extern s32 GetPackSize(void *table);
 extern void *Cache_AllocResourceBlock(s32 pool, void *handle, s32 size);
 extern void Cache_ReplaceResourceBlock(s32 pool, void *handle, void *block);
 
@@ -1394,10 +1394,10 @@ static inline s32 Engine_TestInstanceBit(Shared_World *world, SimpleInstance *in
 #endif
 #line 824
     level = world->level;
-    mask = SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(sections, 0), level), 1);
-    SetN64_GetPackSection(mask, 0);
-    SetN64_GetPackSectionSize(mask, 1);
-    bits = SetN64_GetPackSection(mask, 1);
+    mask = GetPackSection(GetPackSection(GetPackSection(sections, 0), level), 1);
+    GetPackSection(mask, 0);
+    GetPackSectionSize(mask, 1);
+    bits = GetPackSection(mask, 1);
     bit = 1 << (index & 7);
     return (bits[index / 8] & bit) != 0;
 }
@@ -1449,18 +1449,18 @@ void Scene_BuildPlacedInstances(Shared_World *world, void ***handle) {
         source = **handle;
 #endif
 #line 876
-        efficientSet = SetN64_GetPackSection(source, 0);
+        efficientSet = GetPackSection(source, 0);
         efficientCount = efficientSet->count;
-        staticSet = SetN64_GetPackSection(source, 1);
+        staticSet = GetPackSection(source, 1);
         staticCount = staticSet->count;
         staticSize = ALIGN8((efficientCount + staticCount) * sizeof(PlacedProp) + sizeof(RecordSet));
-        simpleSet = SetN64_GetPackSection(source, 2);
+        simpleSet = GetPackSection(source, 2);
         simpleCount = simpleSet->count;
         simpleSize = ALIGN8(simpleCount * sizeof(SimpleInstance) + sizeof(RecordSet));
-        volumeSet = SetN64_GetPackSection(source, 3);
+        volumeSet = GetPackSection(source, 3);
         volumeCount = volumeSet->count;
         volumeSize = ALIGN8(volumeCount * sizeof(SceneLightVolume) + sizeof(RecordSet));
-        bitSet = SetN64_GetPackSection(source, 4);
+        bitSet = GetPackSection(source, 4);
         bitSize = ALIGN8(bitSet->count * sizeof(s32) + sizeof(RecordSet));
         block = Cache_AllocResourceBlock(0, handle, staticSize + 24 + simpleSize + volumeSize + bitSize);
         if (block != 0) {
@@ -1476,16 +1476,16 @@ void Scene_BuildPlacedInstances(Shared_World *world, void ***handle) {
             dst = (char *)blocks + offset;
             blocks->count = n++;
             blocks->offsets[blocks->count] = offset;
-            SetN64_TransposeRecords(efficientSet, dst, 1);
-            SetN64_TransposeRecords(staticSet, dst, 1);
+            TransposeRecords(efficientSet, dst, 1);
+            TransposeRecords(staticSet, dst, 1);
             ((RecordSet *)dst)->size = sizeof(PlacedProp);
             ((RecordSet *)dst)->count = efficientCount + staticCount;
             efficient = (PackedPlacedPropDefinition *)(efficientSet + 1);
 #if __SIZEOF_POINTER__ > 4
-            objects = SetN64_GetPackSection(GUEST_GET(world->modelSections, void *), 2);
+            objects = GetPackSection(GUEST_GET(world->modelSections, void *), 2);
 #else
 #line 900
-            objects = SetN64_GetPackSection(world->modelSections, 2);
+            objects = GetPackSection(world->modelSections, 2);
 #endif
 #line 901
             statics = (PlacedPropRecord *)(staticSet + 1);
@@ -1495,10 +1495,10 @@ void Scene_BuildPlacedInstances(Shared_World *world, void ***handle) {
             for (i = 0; i < efficientCount; i++) {
                 Statinst_InitializePlacedProp(&props[i], &efficient[i],
 #if __SIZEOF_POINTER__ > 4
-                                 SetN64_GetDirectoryEntry(GUEST_GET(world->indexedDirectory, int *), world->indexedBank, efficient[i].id),
+                                 GetDirectoryEntry(GUEST_GET(world->indexedDirectory, int *), world->indexedBank, efficient[i].id),
 #else
 #line 907
-                                 SetN64_GetDirectoryEntry(world->indexedDirectory, world->indexedBank, efficient[i].id),
+                                 GetDirectoryEntry(world->indexedDirectory, world->indexedBank, efficient[i].id),
 #endif
 #line 908
 #if __SIZEOF_POINTER__ > 4
@@ -1512,10 +1512,10 @@ void Scene_BuildPlacedInstances(Shared_World *world, void ***handle) {
             for (j = 0; j < staticCount; j++) {
                 Statinst_InitPlacedProp(&props[j + efficientCount], &statics[j],
 #if __SIZEOF_POINTER__ > 4
-                                 SetN64_GetDirectoryEntry(GUEST_GET(world->indexedDirectory, int *), world->indexedBank, statics[j].id),
+                                 GetDirectoryEntry(GUEST_GET(world->indexedDirectory, int *), world->indexedBank, statics[j].id),
 #else
 #line 912
-                                 SetN64_GetDirectoryEntry(world->indexedDirectory, world->indexedBank, statics[j].id),
+                                 GetDirectoryEntry(world->indexedDirectory, world->indexedBank, statics[j].id),
 #endif
 #line 913
                                  segments);
@@ -1524,7 +1524,7 @@ void Scene_BuildPlacedInstances(Shared_World *world, void ***handle) {
             offset += staticSize;
             blocks->count = n++;
             blocks->offsets[blocks->count] = offset;
-            SetN64_TransposeRecords(simpleSet, base + offset, 1);
+            TransposeRecords(simpleSet, base + offset, 1);
             ((RecordSet *)(base + offset))->size = sizeof(SimpleInstance);
             ((RecordSet *)(base + offset))->count = simpleCount;
             simpleRecords = (CROMSimpleInstance *)(simpleSet + 1);
@@ -1532,10 +1532,10 @@ void Scene_BuildPlacedInstances(Shared_World *world, void ***handle) {
             for (k = 0; k < simpleCount; k++) {
                 Simple_InitSimpleInstance(&simples[k], &simpleRecords[k],
 #if __SIZEOF_POINTER__ > 4
-                                 SetN64_GetDirectoryEntry(GUEST_GET(world->indexedDirectory, int *), world->indexedBank, simpleRecords[k].type),
+                                 GetDirectoryEntry(GUEST_GET(world->indexedDirectory, int *), world->indexedBank, simpleRecords[k].type),
 #else
 #line 926
-                                 SetN64_GetDirectoryEntry(world->indexedDirectory, world->indexedBank, simpleRecords[k].type),
+                                 GetDirectoryEntry(world->indexedDirectory, world->indexedBank, simpleRecords[k].type),
 #endif
 #line 927
                                  segments);
@@ -1547,7 +1547,7 @@ void Scene_BuildPlacedInstances(Shared_World *world, void ***handle) {
             offset += simpleSize;
             blocks->count = n++;
             blocks->offsets[blocks->count] = offset;
-            SetN64_TransposeRecords(volumeSet, base + offset, 1);
+            TransposeRecords(volumeSet, base + offset, 1);
             ((RecordSet *)(base + offset))->size = sizeof(SceneLightVolume);
             ((RecordSet *)(base + offset))->count = volumeCount;
             volumeRecords = (LightVolumeRecord *)(volumeSet + 1);
@@ -1559,7 +1559,7 @@ void Scene_BuildPlacedInstances(Shared_World *world, void ***handle) {
             offset += volumeSize;
             blocks->count = n++;
             blocks->offsets[blocks->count] = offset;
-            Libc_CopyBytes(base + offset, bitSet, SetN64_GetPackSize(bitSet));
+            Libc_CopyBytes(base + offset, bitSet, GetPackSize(bitSet));
 
             blocks->count = n++;
             offset += bitSize;

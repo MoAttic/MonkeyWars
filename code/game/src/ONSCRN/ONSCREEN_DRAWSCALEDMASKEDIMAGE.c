@@ -118,7 +118,7 @@ void Onscrn_DrawFrameRate(s32 rate, f32 screenWidth, f32 screenHeight, s32 alpha
 extern void *ESmem_AllocateFrameHeapHigh(s32 size);
 extern bool UI_SceneActive(void);                                       /* ui/ui_scene.h */
 extern size_t R_FontMissingGlyphs(int language, char *out, size_t cap); /* renderer/r_console.h */
-extern void SetN64_DrawColorRectangle(void *unused, u8 *color, s32 left, s32 top, s32 right, s32 bottom);
+extern void DrawColorRectangle(void *unused, u8 *color, s32 left, s32 top, s32 right, s32 bottom);
 
 /* The host's overlay text (the options screen and the in game console, code/renderer/r_overlay_text.h) as one more
    item of the frame's list: an opaque panel centred on the screen, a highlight under the selected line and the lines in the
@@ -235,9 +235,9 @@ void Onscrn_DrawHostOverlay(f32 screenWidth, f32 screenHeight) {
     panelH = (f32)(lines + 2) * lineH;
     ox = (screenWidth - panelW) * 0.5f;
     oy = (screenHeight - panelH) * 0.5f;
-    SetN64_DrawColorRectangle(0, panel, (s32)ox, (s32)oy, (s32)(ox + panelW), (s32)(oy + panelH));
+    DrawColorRectangle(0, panel, (s32)ox, (s32)oy, (s32)(ox + panelW), (s32)(oy + panelH));
     if (selected >= 0 && (u32)selected < lines) {
-        SetN64_DrawColorRectangle(0, light, (s32)ox, (s32)(oy + lineH * (f32)(1 + selected)), (s32)(ox + panelW),
+        DrawColorRectangle(0, light, (s32)ox, (s32)(oy + lineH * (f32)(1 + selected)), (s32)(ox + panelW),
                                   (s32)(oy + lineH * (f32)(2 + selected)));
     }
     savedStyle = g_tutorialStatusBars;

@@ -19,7 +19,7 @@ s32 Achieve_AcknowledgeResultsEvent(void) {
     return 0;
 }
 
-/* Dispatches event event through this file's 12-byte handler table, whose rows hold an event at g_resultsActorEventIds, an actor kind at g_resultsActorEventKinds and a handler at g_resultsActorEventHandlers: the first row whose event equals event and whose kind equals the actor's halfword kind at 0xC, or is the wildcard 0x7530, receives all five arguments and its result is returned; with no such row, or an empty table, the result is zero. Adapted from N64Eng_DispatchNumericWidgetEvent. */
+/* Dispatches event event through this file's 12-byte handler table, whose rows hold an event at g_resultsActorEventIds, an actor kind at g_resultsActorEventKinds and a handler at g_resultsActorEventHandlers: the first row whose event equals event and whose kind equals the actor's halfword kind at 0xC, or is the wildcard 0x7530, receives all five arguments and its result is returned; with no such row, or an empty table, the result is zero. Adapted from ENG_DispatchNumericWidgetEvent. */
 
 typedef s32 (*ResultsActorEventHandler)(void *, s32, s32, s32, s32);
 

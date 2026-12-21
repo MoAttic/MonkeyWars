@@ -18,7 +18,7 @@ grep -Fq 'u16 flags; /* 0x14 m_wFlags */' "$GAME/include/RENDER/MOVINGAI.H"
 grep -Fq 'u16 idleAnimFlags; /* 0x16 m_wIdleAnimFlags */' "$GAME/include/RENDER/MOVINGAI.H"
 
 grep -Fq '(trigger->flags.bytes.state & 0x11) == 0x10' "$GAME/src/ENGINE/LINK/LINK_DISPATCHMATCHINGTRIGGERS.c"
-grep -Fq '((node->flags & 3) == 2)' "$GAME/src/ENGINE/SETN64/SETN64.c"
+grep -Fq '((node->flags & 3) == 2)' "$GAME/src/ENGINE/GAMEFLOW/GAMEFLOW.c"
 grep -Fq '(u16)(point->attributes >> 16)' "$GAME/include/COMMON/NAVIGATION_GRAPH.H"
 grep -Fq 'return (u16)point->attributes;' "$GAME/include/COMMON/NAVIGATION_GRAPH.H"
 grep -Fq 'hFirst = (u16)(mode->comRegs.hStart >> 16);' "$GAME/src/FRONTEND/SCREEN.c"

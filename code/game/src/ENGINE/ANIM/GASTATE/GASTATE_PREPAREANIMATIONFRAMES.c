@@ -5,7 +5,7 @@
 #include "COMMON/PACKEDMESHMATERIAL.H"
 #include "COMMON/LOCALDECODERANGE.H"
 #include "SCENE/CACHE_ALLOCATEMEMORY.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 
 typedef struct PolytrakScalarSampleMetadata AnimationFramePreparationState;
 typedef StridedTable ObjRecV1;
@@ -89,25 +89,25 @@ void Gastate_PrepareAnimationFrames(AnimationFramePreparationState *state, AnimI
 #line 46
         resource = *state->animationHandle;
 #line 47
-        positions = SetN64_GetPackSection(resource, 1);
-        channels = SetN64_GetPackSection(resource, 5);
-        SetN64_GetPackSection(channels, 0);
+        positions = GetPackSection(resource, 1);
+        channels = GetPackSection(resource, 5);
+        GetPackSection(channels, 0);
         loopStart = state->loopStart;
         framePosition = state->framePosition;
         frameCount = (f32) state->frameCount;
 #line 53
         frames->boneIndexPairs = positions->data;
 #line 54
-        section = SetN64_GetPackSection(resource, 2);
+        section = GetPackSection(resource, 2);
 #line 55
         frames->initialOrientations = section->data;
 #line 56
 #line 56
-        frames->translationFrames = SetN64_GetPackSection(channels, 1);
+        frames->translationFrames = GetPackSection(channels, 1);
 #line 57
         frameScale = 1.0f;
 #line 58
-        frames->rotationFrames = SetN64_GetPackSection(channels, 2);
+        frames->rotationFrames = GetPackSection(channels, 2);
 #line 59
         if (framePosition >= 0.0f) {
             floorFrameIndex = (s32) framePosition;

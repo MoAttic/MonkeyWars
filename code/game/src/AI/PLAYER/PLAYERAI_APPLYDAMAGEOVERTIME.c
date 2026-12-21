@@ -21,7 +21,7 @@
 #include "COMMON/RESOURCELOADSTATE.H"
 #include "ENGINE/SCENE_DRAWOPAQUEACTORS.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 #include "GFX/TEXT/PLAYERAI_APPLYDAMAGEOVERTIME_DATA.H"
 
 
@@ -195,10 +195,10 @@ void Playerai_DrawCachedModelAndShadow(void *actorIn, s32 shadowMode) {
 #endif
 #line 127
 #if __SIZEOF_POINTER__ > 4
-            Gobjinst_UpdateModelBounds(actorIn, GUEST_WORD(s32, SetN64_GetPackSection(GUEST_GET(*(N64cGuestPtr *)animationResource, void *), 0)));
+            Gobjinst_UpdateModelBounds(actorIn, GUEST_WORD(s32, GetPackSection(GUEST_GET(*(N64cGuestPtr *)animationResource, void *), 0)));
 #else
 #line 127
-            Gobjinst_UpdateModelBounds(actorIn, (s32)SetN64_GetPackSection(*(void **)animationResource, 0));
+            Gobjinst_UpdateModelBounds(actorIn, (s32)GetPackSection(*(void **)animationResource, 0));
 #endif
 #line 128
             if (shadowMode != 0) {

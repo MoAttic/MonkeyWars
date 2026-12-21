@@ -149,7 +149,7 @@ void ESmem_SwapFrameHeap(void) {}
 void Menu_RouteElementEvent(s32 owner, s32 event, s32 a, s32 b, s32 c) { (void)owner; (void)event; (void)a; (void)b; (void)c; }
 void Menu_DrawScreenStack(void) {}
 void Node_EvictExpiredImages(void) {}
-void N64Eng_AdvanceFrameCounter(void) {}
+void ENG_AdvanceFrameCounter(void) {}
 void Random_SetupRandomTeams(void) { fail("no match starts from the Quit Game confirmation"); }
 void Stage_StartConfiguredMatch(void) { fail("no match starts from the Quit Game confirmation"); }
 int Frontend_RunRunnerRequest(int owner) { (void)owner; return 0; }

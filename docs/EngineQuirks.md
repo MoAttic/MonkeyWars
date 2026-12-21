@@ -50,7 +50,7 @@ Baseline for this page: `6217116`.
 
 - Movement, acceleration, turn and aim: `shim/tests/test_physics_sacred.c`.
 - Game clock of 15 units a second, VI paced ticks:
-  `code/game/src/ENGINE/SETN64/SETN64_UPDATEFRAMETIMING.c`.
+  `code/game/src/ENGINE/GAMEFLOW/UPDATEFRAMETIMING.c`.
 - Display rate interpolation between ticks: `shim/tests/test_fps_decouple.c`.
 - Three point texture filter: `Fast::FILTER_THREE_POINT` in the Fast3D glue
   under `shim/fast3d`.

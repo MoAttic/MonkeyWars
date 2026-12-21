@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Regression test for 64 bit guest doubly linked list unlinks:
- * - SetN64_UpdateEffectPool (SceneEffect: prev at 0x1D8, next at 0x1DC)
- * - SetN64_RecycleGlobalEffectNode (EffectPoolNode: previous at 0x1D8, next at 0x1DC)
+ * - UpdateEffectPool (SceneEffect: prev at 0x1D8, next at 0x1DC)
+ * - RecycleGlobalEffectNode (EffectPoolNode: previous at 0x1D8, next at 0x1DC)
  * - Lists_Remove (ListLink: next at 0x00, prev at 0x04)
  * - Vhandler_RemovePageChainNode (ResourcePageMapping: next at 0x00, prev at 0x04) */
 #include <assert.h>
@@ -26,8 +26,8 @@ typedef struct PageChain {
     N64cGuestPtr tail;
 } PageChain;
 
-extern void SetN64_UpdateEffectPool(EffectSlotPool *world);
-extern void SetN64_RecycleGlobalEffectNode(EffectPoolNode *node);
+extern void UpdateEffectPool(EffectSlotPool *world);
+extern void RecycleGlobalEffectNode(EffectPoolNode *node);
 extern int Lists_Remove(ListLinkHeader *listHeader, ListLink *listLink);
 extern void Vhandler_RemovePageChainNode(PageChain *list, ResourcePageMapping *node);
 
@@ -55,7 +55,7 @@ unsigned int n64c_guest_word(const void *host) {
     return (unsigned int)((const char *)host - (const char *)&arena) + GUEST_BASE;
 }
 
-/* Stubs required by SETN64.c functions pulled into the test binary. */
+/* Stubs required by GAMEFLOW.c functions pulled into the test binary. */
 f32 g_frameElapsedTime = 1.0f;
 Box g_cameraVolumeBounds = { { -1000.0f, -1000.0f, -1000.0f }, { 1000.0f, 1000.0f, 1000.0f } };
 N64cGuestPtr g_effectPoolActiveHead;
@@ -100,7 +100,7 @@ static void test_scene_effect_unlink(void) {
     GUEST_SET(pool.head, &arena.effects[0]);
     GUEST_SET(pool.tail, &arena.effects[2]);
 
-    SetN64_UpdateEffectPool(&pool);
+    UpdateEffectPool(&pool);
 
     /* Middle effect expired: A->next must point to C, C->prev must point to A, and leading fields untouched. */
     assert(GUEST_GET(arena.effects[0].next, SceneEffect *) == &arena.effects[2]);
@@ -115,7 +115,7 @@ static void test_scene_effect_unlink(void) {
 
     /* Second pass traverses only A and C with no cycle. */
     moveCalls = 0;
-    SetN64_UpdateEffectPool(&pool);
+    UpdateEffectPool(&pool);
     assert(moveCalls == 2);
 }
 
@@ -136,7 +136,7 @@ static void test_global_effect_recycle(void) {
     GUEST_SET(g_effectPoolActiveTail, &arena.globalEffects[2]);
     GUEST_SET_WORD(g_effectPoolFreeHead, 0);
 
-    SetN64_RecycleGlobalEffectNode(&arena.globalEffects[1]);
+    RecycleGlobalEffectNode(&arena.globalEffects[1]);
 
     assert(GUEST_GET(arena.globalEffects[0].next, EffectPoolNode *) == &arena.globalEffects[2]);
     assert(GUEST_GET(arena.globalEffects[2].previous, EffectPoolNode *) == &arena.globalEffects[0]);

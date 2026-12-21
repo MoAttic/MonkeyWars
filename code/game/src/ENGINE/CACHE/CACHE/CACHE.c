@@ -53,7 +53,7 @@ extern const unsigned char s_headerText[7];
 
 /* Allocates a four-byte probe from Cache_RequestResource to read a count, frees it under the g_resourceHeapLockUsers lock, then allocates count*4+15 rounded to eight bytes and stores its first word through handle, returning the allocation. Adapted from Cache_RequestWordCountedResource with the null checks removed, tag 0x1B and flag 1 passed as the fifth and ninth arguments, and the constant 1 held in a local changed. */
 
-extern s32 SetN64_LocatePackSection(void *directory, s32 bankOffset, s32 sectionIndex, s32 *sectionSizeOut);
+extern s32 LocatePackSection(void *directory, s32 bankOffset, s32 sectionIndex, s32 *sectionSizeOut);
 
 void Cache_ReplaceResourceBlock(s32 unused, struct CacheResourceBlockView **handle, struct CacheResourceBlockView *replacement) {
     extern OSMesgQueue g_resourceHeapLockQueue;
@@ -371,7 +371,7 @@ void **Cache_RequestPackSection(s32 unusedCache, void *handle, s32 sectionSelect
     s32 sectionByteCount;
     s32 sectionSource;
 
-    sectionSource = SetN64_LocatePackSection(handle, resourceKey, sectionSelector, &sectionByteCount);
+    sectionSource = LocatePackSection(handle, resourceKey, sectionSelector, &sectionByteCount);
 #if __SIZEOF_POINTER__ > 4
     return (void **)Cache_RequestResource(0, sectionSource, sectionSource, sectionByteCount, 27, GUEST_WORD(s32, world), resourceTag, loadTag, 1);
 #else

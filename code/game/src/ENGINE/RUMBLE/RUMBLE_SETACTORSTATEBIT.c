@@ -6,10 +6,10 @@
 #include "RENDER/POOLRECAT28V1.H"
 #include "COMMON/WORLDSORTENTRY.H"
 #include "TYPES.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 
 
-extern s32 SetN64_GetPackSectionSize(s32 *table, s32 index);
+extern s32 GetPackSectionSize(s32 *table, s32 index);
 
 void Rumble_SetActorStateBit(Shared_World *world, void *actor, s32 enabled) {
     LevelActor *entry;
@@ -84,10 +84,10 @@ void Rumble_SetActorStateBit(Shared_World *world, void *actor, s32 enabled) {
     levelStateSections = world->bitSections;
 #endif
 #line 57
-    table = SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(levelStateSections, 0), levelIndex), 0);
-    SetN64_GetPackSection(table, 0);
-    SetN64_GetPackSectionSize(table, 1);
-    base1 = (u8 *) SetN64_GetPackSection(table, 1);
+    table = GetPackSection(GetPackSection(GetPackSection(levelStateSections, 0), levelIndex), 0);
+    GetPackSection(table, 0);
+    GetPackSectionSize(table, 1);
+    base1 = (u8 *) GetPackSection(table, 1);
     base2 = base1;
     mask = 1 << (index & 7);
     if (enabled != 0) {
@@ -154,10 +154,10 @@ s32 Rumble_TestActorStateBit(void *worldState, void *actorPointer) {
 #endif
 #line 108
     levelIndex = world->level;
-    table = SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(levelStateSections, 0), levelIndex), 0);
-    SetN64_GetPackSection(table, 0);
-    SetN64_GetPackSectionSize(table, 1);
-    base = (u8 *) SetN64_GetPackSection(table, 1);
+    table = GetPackSection(GetPackSection(GetPackSection(levelStateSections, 0), levelIndex), 0);
+    GetPackSection(table, 0);
+    GetPackSectionSize(table, 1);
+    base = (u8 *) GetPackSection(table, 1);
     mask = 1 << (index & 7);
     i = index;
     if (i < 0) {

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Verifies that Control_CommitControllerInputs and Control_CommitProfileInput execute cleanly
-# on x86_64 when g_controllerProfiles is at an 8-mod-16 address (matching N64 RDRAM 0x8010F328)
+# on x86_64 when g_controllerProfiles is at an 8-mod-16 address (matching legacy RDRAM 0x8010F328)
 # and when Control_CommitProfileInput receives heap or stack pointers at any 4-byte offset mod 16.
 cmake_minimum_required(VERSION 3.28)
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)

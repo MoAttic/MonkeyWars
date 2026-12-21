@@ -4,7 +4,7 @@
 set(RAGE_PROJECT_MANIFEST "${RAGE_PORT_DIR}/manifest.json"
     CACHE FILEPATH "Project manifest with the install facts and the dump table")
 if(NOT EXISTS "${RAGE_PROJECT_MANIFEST}")
-    # A build tree configured before the manifest moved to code/sys keeps the old path in its cache.
+    # A build tree configured before the manifest moved to code/sys/ keeps the old path in its cache.
     set(RAGE_PROJECT_MANIFEST "${RAGE_PORT_DIR}/manifest.json" CACHE FILEPATH "" FORCE)
 endif()
 set(install_generated "${CMAKE_CURRENT_BINARY_DIR}/generated/install")
@@ -97,7 +97,7 @@ execute_process(COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}
     "-DPACKAGE=${RAGE_PACKAGE}" ${version_args} -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/version.cmake")
 
 # Shimmy, the shared installer kit: the setup wizard (shimmy_installer_main), shortcuts, install modes, the crash
-# reporter and the uninstaller. MonkeyWars gives it only the N64 ROM callbacks and brand assets
+# reporter and the uninstaller. MonkeyWars gives it only the legacy ROM callbacks and brand assets
 # (packaging/native/inst_shimmy.c). Its own tests stay out of this tree's CTest. The desktop builds take its native
 # windows. Android shows them through Shimmy's own Activities, so its native library has no window. Shimmy also owns
 # the SDL3 Wayland keyboard patch (cmake/sdl3.cmake) and the Linux Debian Recommends (cmake/package.cmake).

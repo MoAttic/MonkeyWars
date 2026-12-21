@@ -23,7 +23,7 @@ extern void MarkMenuEventHandled(void);
 
 extern void SmpSlider_SetTransitionMode(void *, s32);
 
-/* Dispatches event event through this file's 12-byte handler table, whose rows hold an event at g_playModeEventIds, an actor kind at g_playModeEventKinds and a handler at g_playModeEventHandlers: the first row whose event equals event and whose kind equals the actor's halfword kind at 0xC, or is the wildcard 0x7530, receives all five arguments and its result is returned; with no such row, or an empty table, the result is zero. Adapted from N64Eng_DispatchNumericWidgetEvent. */
+/* Dispatches event event through this file's 12-byte handler table, whose rows hold an event at g_playModeEventIds, an actor kind at g_playModeEventKinds and a handler at g_playModeEventHandlers: the first row whose event equals event and whose kind equals the actor's halfword kind at 0xC, or is the wildcard 0x7530, receives all five arguments and its result is returned; with no such row, or an empty table, the result is zero. Adapted from ENG_DispatchNumericWidgetEvent. */
 
 typedef s32 (*PlayModeEventHandler)(void *, s32, s32, s32, s32);
 
@@ -62,7 +62,7 @@ s32 Frontend_HandlePlayModeShortcut(void *first, void *second, u32 event, s32 va
 extern s32 SmpSlider_GetTransitionMode(void *);
 extern void Tsmos_DeactivateControllerState(void);
 extern void SmXlate_SwitchScreen(s32);
-extern void SetN64_BeginModeTransition(GameSession *, s32);
+extern void BeginModeTransition(GameSession *, s32);
 extern void Frontend_InitMenuImage(s32 *, s32, s32, s32, s32);
 extern void Frontend_StartMenuImageTransition(s32 *);
 extern void Frontend_DrawMenuImage(void *);
@@ -161,7 +161,7 @@ s32 Frontend_BeginMainMenuTitleFade(void) {
         return 0;
     }
     SmXlate_SwitchScreen(BLANK_SCREEN);
-    SetN64_BeginModeTransition(&g_gameSession, TITLE_MODE);
+    BeginModeTransition(&g_gameSession, TITLE_MODE);
     g_gameSession.transitionTime = 0;
     return 1;
 }

@@ -8,7 +8,7 @@
 extern void Playerai_InitializeCompactAnimationState(void *definition);
 /* Initialises the pool of 32 effect slots in a world record: threads them into a free list (slot 0 has no
  * predecessor, slot 31 no successor), empties the live list, sets up the two shared effect definitions
- * and points every slot at the default definition through SetN64_InitializeEffectSlot. */
+ * and points every slot at the default definition through InitializeEffectSlot. */
 void Effect_InitEffectPool(EffectSlotPool *world) {
     s32 i;
 
@@ -74,7 +74,7 @@ void Effect_InitEffectPool(EffectSlotPool *world) {
     ((EffectDefinitionBounds *)&g_boundedEffectDefinition)->boundsA = g_effectDefinitionDefaultBounds;
     ((EffectDefinitionBounds *)&g_boundedEffectDefinition)->boundsB = g_effectDefinitionDefaultBounds;
     for (i = 0; i < EFFECT_SLOTS; i++) {
-        SetN64_InitializeEffectSlot(&world->slots[i]);
+        InitializeEffectSlot(&world->slots[i]);
     }
 }
 

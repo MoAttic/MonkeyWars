@@ -71,7 +71,7 @@ static struct {
 static s32 *test_anim_mem_ptr;
 static u32 test_pose_handle = 0x80020000u;
 
-void *SetN64_GetPackSection(void *pack, s32 section)
+void *GetPackSection(void *pack, s32 section)
 {
     (void)pack;
     (void)section;

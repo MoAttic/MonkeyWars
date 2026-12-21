@@ -30,7 +30,7 @@ extern unsigned UI_MenuCurrent(void);
 static int apply_native_control_scheme(AiProfile *profile, int port) {
     if (port < 0) return 0;
     if (mwui_control_scheme() >= 0) {
-        /* Native builds keep every player in Modern (scheme 2, BIND_PC) with N64 look-spring and button-remap off so
+        /* Native builds keep every player in Modern (scheme 2, BIND_PC) with legacy look-spring and button-remap off so
            Player Options (Game Bindings + Input Devices) owns all controls cleanly. */
         profile->controlMode = 2;
         profile->pitchMode = 0;
@@ -216,8 +216,8 @@ static int update_weapon_gesture(Player *player, int port, WeaponWheelInput inpu
     const int current = actor->selectedAction;
     /* Cycling walks on from a switch still pending (selectedAction only changes once the weapon state machine reaches
        its idle switch), so repeated taps advance instead of recomputing one target. Feel quirk kept: the wheel and the
-       equipped-weapon highlight still anchor on selectedAction. N64 control modes never reach here: native builds
-       force Modern, so the N64 button remap that moved NEXT and PREVIOUS is gone. */
+       equipped-weapon highlight still anchor on selectedAction. legacy control modes never reach here: native builds
+       force Modern, so the legacy button remap that moved NEXT and PREVIOUS is gone. */
     const int pending = actor->nextWeapon;
     const int anchor = pending != current && weapon_index(&inventory, pending) >= 0 ? pending : current;
     if (input.direct || cycle) {

@@ -10,7 +10,7 @@
 struct Shared_Pickup;
 struct Record14;
 struct LevelActor;
-/* A world sector's model: its first word is the pack table SetN64_GetPackSection reads
+/* A world sector's model: its first word is the pack table GetPackSection reads
    (section 2 holds the sector's light volumes). */
 typedef struct WorldSectorModel {
 #if __SIZEOF_POINTER__ > 4

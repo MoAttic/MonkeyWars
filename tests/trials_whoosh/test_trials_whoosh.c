@@ -109,7 +109,7 @@ void Node_ReleaseReferencedBuffer(s32 index) { (void)index; }
 s32 Node_IsValidScreenIndex(s32 index) { return index > 0; }
 void StreamBufferFree(void *buffer) { (void)buffer; }
 void Stream_DrainResourceWork(void) {}
-f64 N64Eng_GetTimeSeconds(void) { return 0.0; }
+f64 ENG_GetTimeSeconds(void) { return 0.0; }
 s32 SmSmngr_DispatchPrimaryScreenEvent(s32 event, s32 a, s32 b, s32 c) { (void)event; (void)a; (void)b; (void)c; return 0; }
 void SmSmngr_InitializeCurrentScreen(void) {}
 s32 DispatchCurrentScreenEvent(s32 recurse, s32 event, s32 value, s32 argument, s32 context)

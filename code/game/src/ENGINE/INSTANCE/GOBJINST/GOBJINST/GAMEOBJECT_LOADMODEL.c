@@ -10,7 +10,7 @@
 #include "TYPES.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "SCENE/CACHE_ALLOCATERESOURCEAT.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 #include "COMMON/OBJECT_INSTANCE_TRANSFORM_AND_RENDER_VIEWS.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
@@ -23,8 +23,8 @@
 #include "GAME/BUILDDIRECTIONMATRIX.H"
 
 /* GOBJINST_2.CPP */
-extern s32 SetN64_GetDirectoryEntry(s32 *directory, s32 bankOffset, s32 level);
-extern s32 SetN64_LocatePackSection(void *, s32, s32, s32 *);
+extern s32 GetDirectoryEntry(s32 *directory, s32 bankOffset, s32 level);
+extern s32 LocatePackSection(void *, s32, s32, s32 *);
 extern void Gastate_ResetAnimationReference(void *);
 extern s32 Gobjinst_ChooseAnimationVariant(void *, s32, s32);
 extern void Gobjinst_UpdateActorGroundRotation(ActorModelLoadState *actor);
@@ -43,7 +43,7 @@ void Gobjinst_LoadModel(void *actorStorage, s32 *modelDirectory, s32 directoryBa
     ((LevelActor *)actorStorage)->resourceState = 0;
     ((LevelActor *)actorStorage)->resourceWindow = 0;
     ((LevelActor *)actorStorage)->flags &= 0xFFFBFFFF;
-    key = SetN64_GetDirectoryEntry(modelDirectory, directoryBank, (u16)((LevelActor *)actorStorage)->modelIndex);
+    key = GetDirectoryEntry(modelDirectory, directoryBank, (u16)((LevelActor *)actorStorage)->modelIndex);
     resource1 = Cache_RequestResource(0, key, key, 24, 0, 0, 0, &g_gameObjectAnimIndexText, 1);
     if (resource1 != 0) {
 #if __SIZEOF_POINTER__ > 4
@@ -53,7 +53,7 @@ void Gobjinst_LoadModel(void *actorStorage, s32 *modelDirectory, s32 directoryBa
         entry = *resource1;
 #endif
 #line 48
-        ((LevelActor *)actorStorage)->animationKey = SetN64_GetDirectoryEntry(entry, key, 1);
+        ((LevelActor *)actorStorage)->animationKey = GetDirectoryEntry(entry, key, 1);
 #if __SIZEOF_POINTER__ > 4
         found = GUEST_WORD(s32, Cache_RequestWordCountedResource(0, &animationMetadata, ((LevelActor *)actorStorage)->animationKey, &s_animModelsIndexText, 1));
 #else
@@ -67,15 +67,15 @@ void Gobjinst_LoadModel(void *actorStorage, s32 *modelDirectory, s32 directoryBa
 #if __SIZEOF_POINTER__ > 4
             Cache_UnlockResource(0, GUEST_PTR(found, void *));
         }
-        ((LevelActor *)actorStorage)->resource = SetN64_LocatePackSection(entry, key, 0, &((LevelActor *)actorStorage)->resourceFlags);
+        ((LevelActor *)actorStorage)->resource = LocatePackSection(entry, key, 0, &((LevelActor *)actorStorage)->resourceFlags);
 #else
 #line 52
             Cache_UnlockResource(0, (void *)found);
         }
-        ((LevelActor *)actorStorage)->resource = SetN64_LocatePackSection(GUEST_PTR(entry, void *), key, 0, &((LevelActor *)actorStorage)->resourceFlags);
+        ((LevelActor *)actorStorage)->resource = LocatePackSection(GUEST_PTR(entry, void *), key, 0, &((LevelActor *)actorStorage)->resourceFlags);
 #endif
 #line 55
-        ((LevelActor *)actorStorage)->resourceKey = SetN64_GetDirectoryEntry(entry, key, 2);
+        ((LevelActor *)actorStorage)->resourceKey = GetDirectoryEntry(entry, key, 2);
         resource2 = Cache_RequestResource(0, ((LevelActor *)actorStorage)->resource,
                                  ((LevelActor *)actorStorage)->resource, ((LevelActor *)actorStorage)->resourceFlags,
                                  0, 0, 0, &g_gameObjectResetAnimInfoText, 1);
@@ -87,7 +87,7 @@ void Gobjinst_LoadModel(void *actorStorage, s32 *modelDirectory, s32 directoryBa
             node = *resource2;
 #endif
 #line 62
-            modelBounds = SetN64_GetPackSection(node, 0);
+            modelBounds = GetPackSection(node, 0);
 #if __SIZEOF_POINTER__ > 4
             GUEST_GET_CB(((LevelActor *)actorStorage)->controllerUpdate, void (*)(void *, void *))(actorStorage, &((LevelActor *)actorStorage)->behaviorFlags);
 #else
@@ -104,7 +104,7 @@ void Gobjinst_LoadModel(void *actorStorage, s32 *modelDirectory, s32 directoryBa
 #line 64
             Gastate_ResetAnimationReference(&((LevelActor *)actorStorage)->animationTime);
             Gastate_ResetAnimationReference((char *)&((LevelActor *)actorStorage)->animationReference);
-            ((LevelActor *)actorStorage)->stateE6 = (u8)((ResourceManagerState *)SetN64_GetPackSection(node, 1))->count;
+            ((LevelActor *)actorStorage)->stateE6 = (u8)((ResourceManagerState *)GetPackSection(node, 1))->count;
             ((LevelActor *)actorStorage)->flags |= 0x40000;
             if (extra > 0) {
                 extra = Gobjinst_ChooseAnimationVariant(actorStorage, extra, -1);
@@ -141,7 +141,7 @@ void Gobjinst_PrefetchModel(void *modelDirectory, s32 directoryBank, s32 modelIn
     s32 resource;
     s32 resourceFlags;
 
-    key = SetN64_GetDirectoryEntry(modelDirectory, directoryBank, (u16)modelIndex);
+    key = GetDirectoryEntry(modelDirectory, directoryBank, (u16)modelIndex);
     resource1 = Cache_RequestResource(0, key, key, 24, 0, 0, 0, &g_gameObjectAnimIndexText, 1);
     if (resource1 == 0) {
         return;
@@ -152,7 +152,7 @@ void Gobjinst_PrefetchModel(void *modelDirectory, s32 directoryBank, s32 modelIn
 #else
     entry = *resource1;
 #endif
-    animationKey = SetN64_GetDirectoryEntry(entry, key, 1);
+    animationKey = GetDirectoryEntry(entry, key, 1);
 #if __SIZEOF_POINTER__ > 4
     found = GUEST_WORD(s32, Cache_RequestWordCountedResource(0, &animationMetadata, animationKey, &s_animModelsIndexText, 1));
 #else
@@ -166,9 +166,9 @@ void Gobjinst_PrefetchModel(void *modelDirectory, s32 directoryBank, s32 modelIn
 #endif
     }
 #if __SIZEOF_POINTER__ > 4
-    resource = SetN64_LocatePackSection(entry, key, 0, &resourceFlags);
+    resource = LocatePackSection(entry, key, 0, &resourceFlags);
 #else
-    resource = SetN64_LocatePackSection(GUEST_PTR(entry, void *), key, 0, &resourceFlags);
+    resource = LocatePackSection(GUEST_PTR(entry, void *), key, 0, &resourceFlags);
 #endif
     resource2 = Cache_RequestResource(0, resource, resource, resourceFlags, 0, 0, 0, &g_gameObjectResetAnimInfoText, 1);
     if (resource2 != 0) {
@@ -247,10 +247,10 @@ void Gobjinst_UpdateActorRootDisplacement(Actor36 *actor) {
     resource = Cache_RequestResource(0, actor->size, actor->size, actor->alignment, 0, 0, 0, s_actorModelAllocationTag, 1);
     if (resource != 0) {
 #if __SIZEOF_POINTER__ > 4
-        box = SetN64_GetPackSection(GUEST_GET(*(N64cGuestPtr *)resource, void *), 0);
+        box = GetPackSection(GUEST_GET(*(N64cGuestPtr *)resource, void *), 0);
 #else
 #line 143
-        box = SetN64_GetPackSection(*resource, 0);
+        box = GetPackSection(*resource, 0);
 #endif
 #line 144
 #if __SIZEOF_POINTER__ > 4

@@ -5,8 +5,8 @@
 #include "TYPES.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/AIPROFILE.H"
-struct NodeSetN64CollectVisibleEffectNodes;
-struct NodeSetN64CollectVisibleEffectNodes {
+struct NodeGameFlowCollectVisibleEffectNodes;
+struct NodeGameFlowCollectVisibleEffectNodes {
     char pad0[0x17C];
     f32 x0;
     f32 x1;
@@ -22,7 +22,7 @@ struct NodeSetN64CollectVisibleEffectNodes {
     N64cGuestPtr next;
 #else
 #line 19
-    struct NodeSetN64CollectVisibleEffectNodes *next;
+    struct NodeGameFlowCollectVisibleEffectNodes *next;
 #endif
 #line 20
 };
@@ -31,8 +31,8 @@ struct Results;
 typedef struct Results Results;
 
 
-struct NodeSetN64CollectVisibleEffectNodes;
-typedef struct NodeSetN64CollectVisibleEffectNodes NodeSetN64CollectVisibleEffectNodes;
+struct NodeGameFlowCollectVisibleEffectNodes;
+typedef struct NodeGameFlowCollectVisibleEffectNodes NodeGameFlowCollectVisibleEffectNodes;
 
 struct Results;
 struct Results {
@@ -41,7 +41,7 @@ struct Results {
     N64cGuestPtr nodes[512];
 #else
 #line 32
-    NodeSetN64CollectVisibleEffectNodes *nodes[512];
+    NodeGameFlowCollectVisibleEffectNodes *nodes[512];
 #endif
 #line 33
     s32 count;
@@ -67,7 +67,7 @@ struct VisibleEffectNodeLinks;
 
 
 struct VisibleEffectPoolView;
-struct NodeSetN64CollectVisibleEffectNodes;
+struct NodeGameFlowCollectVisibleEffectNodes;
 
 
 struct SceneEffect;

@@ -13,7 +13,7 @@
 #include "COMMON/NAME.H"
 #include "TYPES.H"
 #include "MATH/SMSMNGR_INITIALIZESCREENMANAGER.H"
-#include "MATH/N64_ENG.H"
+#include "MATH/CORE_ENG.H"
 #include "FRONTEND/FRONTEND_OPENRESOURCEARCHIVE.H"
 #include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
@@ -41,22 +41,22 @@ extern void *Cache_AllocateMemory(s32 size);
 
 extern u8 *XPlus_CopyString(u8 *, u8 *);
 
-/* Dispatches event eventId through this file's 12-byte handler table, whose rows hold an event at g_listButtonEventIds, an actor kind at g_listButtonEventActorKinds and a handler at g_listButtonEventHandlers: the first row whose event equals eventId and whose kind equals the actor's halfword kind at 0xC, or is the wildcard 0x7530, receives all five arguments and its result is returned; with no such row, or an empty table, the result is zero. Adapted from N64Eng_DispatchNumericWidgetEvent. */
+/* Dispatches event eventId through this file's 12-byte handler table, whose rows hold an event at g_listButtonEventIds, an actor kind at g_listButtonEventActorKinds and a handler at g_listButtonEventHandlers: the first row whose event equals eventId and whose kind equals the actor's halfword kind at 0xC, or is the wildcard 0x7530, receives all five arguments and its result is returned; with no such row, or an empty table, the result is zero. Adapted from ENG_DispatchNumericWidgetEvent. */
 
 
 
 
 
 
-/* Draws the child at 0x8 of window widget with the arguments passed by value once Widget_ComputeWidgetBounds resolves the window's rectangle, and when flag 0x200 of the halfword at 0x12 is set it saves the four values N64Eng_GetClipBounds reports, narrows them by the resolved basis through Node_ClampRectToClip_FrontendOpenresourcearchive and installs them through N64Eng_SetClipBounds around the draw, restoring the saved values after it. Adapted from N64Eng_DrawNumericWidgetChildren. */
+/* Draws the child at 0x8 of window widget with the arguments passed by value once Widget_ComputeWidgetBounds resolves the window's rectangle, and when flag 0x200 of the halfword at 0x12 is set it saves the four values ENG_GetClipBounds reports, narrows them by the resolved basis through Node_ClampRectToClip_FrontendOpenresourcearchive and installs them through ENG_SetClipBounds around the draw, restoring the saved values after it. Adapted from ENG_DrawNumericWidgetChildren. */
 
 
 
 
 
-extern s32 Widget_ComputeWidgetBounds(QuadN64EngDrawNumericWidgetChildren *, QuadN64EngDrawNumericWidgetChildren *, void *, Args *);
+extern s32 Widget_ComputeWidgetBounds(QuadENGDrawNumericWidgetChildren *, QuadENGDrawNumericWidgetChildren *, void *, Args *);
 
-extern void N64Eng_GetClipBounds(u32 *, u32 *, u32 *, u32 *);
+extern void ENG_GetClipBounds(u32 *, u32 *, u32 *, u32 *);
 
 extern s32 Node_ClampRectToClip(struct CacheResourceBlockView *rect, struct CacheResourceBlockView *clip);
 
@@ -89,14 +89,14 @@ extern void Widget_DrawVisibleSiblings(void *, DrawArgsFrontendDrawVisibleWidget
 /* Calls Cache_FreeMemory with the arguments it was given and returns zero. */
 
 
-/* Dispatches event eventId through this file's 12-byte handler table, whose rows hold an event at g_buttonWidgetEventIds, an actor kind at g_buttonWidgetEventActorKinds and a handler at g_buttonWidgetEventHandlers: the first row whose event equals eventId and whose kind equals the actor's halfword kind at 0xC, or is the wildcard 0x7530, receives all five arguments and its result is returned; with no such row, or an empty table, the result is zero. Adapted from N64Eng_DispatchNumericWidgetEvent. */
+/* Dispatches event eventId through this file's 12-byte handler table, whose rows hold an event at g_buttonWidgetEventIds, an actor kind at g_buttonWidgetEventActorKinds and a handler at g_buttonWidgetEventHandlers: the first row whose event equals eventId and whose kind equals the actor's halfword kind at 0xC, or is the wildcard 0x7530, receives all five arguments and its result is returned; with no such row, or an empty table, the result is zero. Adapted from ENG_DispatchNumericWidgetEvent. */
 
 
 
 
 
 
-/* Calls SoundElement_PlayFlatSound with 0xE74 and sets the byte at 0x10 of every child in the list at 0x8 of list whose halfword at 0xE is not 8 to 100, returning zero. Adapted from N64Eng_SetLinkedCommand100WithSound with both stores to 0x5C and 0x48 removed. */
+/* Calls SoundElement_PlayFlatSound with 0xE74 and sets the byte at 0x10 of every child in the list at 0x8 of list whose halfword at 0xE is not 8 to 100, returning zero. Adapted from ENG_SetLinkedCommand100WithSound with both stores to 0x5C and 0x48 removed. */
 
 
 
@@ -257,19 +257,19 @@ s32 SmpButton_DispatchListEvent(void *widget, s32 eventId, s32 eventData0, s32 e
 }
 
 void SmpButton_DrawListWidget(Shared_Item *widget, Args args) {
-    QuadN64EngDrawNumericWidgetChildren first;
-    QuadN64EngDrawNumericWidgetChildren basis;
-    QuadN64EngDrawNumericWidgetChildren value;
-    QuadN64EngDrawNumericWidgetChildren transformed;
+    QuadENGDrawNumericWidgetChildren first;
+    QuadENGDrawNumericWidgetChildren basis;
+    QuadENGDrawNumericWidgetChildren value;
+    QuadENGDrawNumericWidgetChildren transformed;
     s32 changed;
 
     changed = 0;
     if (Widget_ComputeWidgetBounds(&first, &basis, widget, &args) != 0) {
         if ((widget->flags & 0x200) != 0) {
-            N64Eng_GetClipBounds(&value.x, &value.z, &value.y, &value.w);
+            ENG_GetClipBounds(&value.x, &value.z, &value.y, &value.w);
             transformed = value;
             Node_ClampRectToClip(&transformed, &basis);
-            N64Eng_SetClipBounds(transformed.x, transformed.z,
+            ENG_SetClipBounds(transformed.x, transformed.z,
                           transformed.y, transformed.w);
             changed = 1;
         }
@@ -281,7 +281,7 @@ void SmpButton_DrawListWidget(Shared_Item *widget, Args args) {
 #endif
 #line 186
         if (changed != 0) {
-            N64Eng_SetClipBounds(value.x, value.z, value.y, value.w);
+            ENG_SetClipBounds(value.x, value.z, value.y, value.w);
         }
     }
 }
@@ -499,19 +499,19 @@ s32 SmpButton_DispatchButtonEvent(void *widget, s32 eventId, s32 eventData0, s32
 }
 
 void SmpButton_DrawButtonWidget(Shared_Item *widget, Args args) {
-    QuadN64EngDrawNumericWidgetChildren first;
-    QuadN64EngDrawNumericWidgetChildren basis;
-    QuadN64EngDrawNumericWidgetChildren value;
-    QuadN64EngDrawNumericWidgetChildren transformed;
+    QuadENGDrawNumericWidgetChildren first;
+    QuadENGDrawNumericWidgetChildren basis;
+    QuadENGDrawNumericWidgetChildren value;
+    QuadENGDrawNumericWidgetChildren transformed;
     s32 changed;
 
     changed = 0;
     if (Widget_ComputeWidgetBounds(&first, &basis, widget, &args) != 0) {
         if ((widget->flags & 0x200) != 0) {
-            N64Eng_GetClipBounds(&value.x, &value.z, &value.y, &value.w);
+            ENG_GetClipBounds(&value.x, &value.z, &value.y, &value.w);
             transformed = value;
             Node_ClampRectToClip(&transformed, &basis);
-            N64Eng_SetClipBounds(transformed.x, transformed.z,
+            ENG_SetClipBounds(transformed.x, transformed.z,
                           transformed.y, transformed.w);
             changed = 1;
         }
@@ -523,7 +523,7 @@ void SmpButton_DrawButtonWidget(Shared_Item *widget, Args args) {
 #endif
 #line 352
         if (changed != 0) {
-            N64Eng_SetClipBounds(value.x, value.z, value.y, value.w);
+            ENG_SetClipBounds(value.x, value.z, value.y, value.w);
         }
     }
 }

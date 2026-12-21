@@ -9,7 +9,7 @@ fail=0
 bad() { echo "format: $*" >&2; fail=1; }
 pending() { [ -f tools/ci/format-pending ] && grep -q "^$1 " tools/ci/format-pending; }
 
-for path in port.json code/sys code/qcommon code/renderer code/client code/client code/ui \
+for path in port.json code/sys/ code/qcommon code/sys code/renderer code/client code/client code/ui \
     code/game/g_public.h shim packaging tests/iface tests/install cmake/shim.cmake tools/ci/check.sh; do
     [ -e "$path" ] || pending "$path" || bad "missing $path"
 done

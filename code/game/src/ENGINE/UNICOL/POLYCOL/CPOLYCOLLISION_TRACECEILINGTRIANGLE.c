@@ -14,7 +14,7 @@
 #include "COMMON/OBJB.H"
 #include "COMMON/TRIPLE.H"
 #include "ANIM/CPOLYCOLLISION_TRACECEILINGTRIANGLE.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 
 extern void Graphu64_MultiplyAffineMatrices(void *, void *, void *);
 
@@ -69,13 +69,13 @@ void CPolyCollision_TraceElementMesh(void *contextAddress) {
         meshData = *meshResource;
 #endif
 #if __SIZEOF_POINTER__ > 4
-        GUEST_SET(((ContextB0 *)contextAddress)->vertices, SetN64_GetPackSection(meshData, 0));
+        GUEST_SET(((ContextB0 *)contextAddress)->vertices, GetPackSection(meshData, 0));
 #else
 #line 55
-        ((ContextB0 *)contextAddress)->vertices = SetN64_GetPackSection(meshData, 0);
+        ((ContextB0 *)contextAddress)->vertices = GetPackSection(meshData, 0);
 #endif
 #line 56
-        parts = SetN64_GetPackSection(meshData, 2);
+        parts = GetPackSection(meshData, 2);
         partCount = *parts;
         index = 0;
         if (partCount > 0) {

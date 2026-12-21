@@ -162,7 +162,7 @@ s32 g_frontendViewportHeight = 359;
 static int live_screen_width = 480;
 static int live_screen_height = 360;
 static int display_clip_updates;
-void N64Eng_GetScreenSize(int *widthOut, int *heightOut)
+void ENG_GetScreenSize(int *widthOut, int *heightOut)
 {
     *widthOut = live_screen_width;
     *heightOut = live_screen_height;

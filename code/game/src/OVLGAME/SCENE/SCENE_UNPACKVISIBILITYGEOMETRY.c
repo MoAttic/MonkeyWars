@@ -11,7 +11,7 @@
 #include "SYSTEM/SOUND_CONTEXT_MUSIC_AND_VOICE_CONTROL.H"
 #include "SYSTEM/LIST.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 extern void Cache_ReleaseResource(void *cache, void *resource);
 
 /* Loads a scene's light into the global light g_playerModelLighting: copies the ambient and directional colours from the scene's light settings (bytes 0xD and 0xA) into both colour copies and the direction bytes from 0x11, then scales the direction to g_lightDirectionLength_SceneUnpackvisibilitygeometry in length through Gu_Sqrtf_TurretMove and Graphu64_ScaleVector and stores it as shorts at 0x1B2B4 of the scene. */
@@ -241,7 +241,7 @@ void Scene_FreeSceneResources(SceneResourceOwnerView *sceneToFree) {
    the second, then for every face of both lists clears the solid bit when it is hidden and marks it
    0xF0 when its group bit is set in the current group's bitmap. */
 extern s32 Ppdecom_UnpackResource(void ***handle, s32 retainUncompressed);
-extern s32 SetN64_GetPackSectionSize(s32 *table, s32 index);
+extern s32 GetPackSectionSize(s32 *table, s32 index);
 static inline s32 groupHas(SceneVisibilityGeometryView *world, s32 n) {
     s32 index;
     void *g;
@@ -249,15 +249,15 @@ static inline s32 groupHas(SceneVisibilityGeometryView *world, s32 n) {
     s32 mask;
     index = world->group;
 #if __SIZEOF_POINTER__ > 4
-    g = SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(GUEST_GET(world->tree, void *), 0), index), 2);
+    g = GetPackSection(GetPackSection(GetPackSection(GUEST_GET(world->tree, void *), 0), index), 2);
 #else
 #line 119
-    g = SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(world->tree, 0), index), 2);
+    g = GetPackSection(GetPackSection(GetPackSection(world->tree, 0), index), 2);
 #endif
 #line 120
-    SetN64_GetPackSection(g, 0);
-    SetN64_GetPackSectionSize(g, 1);
-    bits = SetN64_GetPackSection(g, 1);
+    GetPackSection(g, 0);
+    GetPackSectionSize(g, 1);
+    bits = GetPackSection(g, 1);
     mask = 1 << (n & 7);
     return bits[n / 8] & mask;
 }
@@ -279,10 +279,10 @@ void Scene_UnpackVisibilityGeometry(SceneVisibilityGeometryView *world, void ***
 #line 138
         node = **handle;
 #endif
-        l0 = SetN64_GetPackSection(node, 0);
-        l1 = SetN64_GetPackSection(node, 1);
-        l2 = SetN64_GetPackSection(node, 2);
-        l3 = SetN64_GetPackSection(node, 3);
+        l0 = GetPackSection(node, 0);
+        l1 = GetPackSection(node, 1);
+        l2 = GetPackSection(node, 2);
+        l3 = GetPackSection(node, 3);
         count = l0->second;
 #if __SIZEOF_POINTER__ > 4
         GUEST_SET(world->verts, &((ResidentDataChunk *)(l0))->data[0]);

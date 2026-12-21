@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* A match round starts with one camera pool slot per player the menus seated. SetN64_StartRound writes the player cap
+/* A match round starts with one camera pool slot per player the menus seated. StartRound writes the player cap
  * into g_gameSettings.mode1E and must hand that same value to the session pool reset. The session record carries its own
  * copy of that byte, which a native 64 bit build does not keep in step with g_gameSettings, so a count read from the
- * session starts a Create Match with 2 players on one full screen view. The real SetN64_StartRound runs here and the pool
+ * session starts a Create Match with 2 players on one full screen view. The real StartRound runs here and the pool
  * reset is the seam that records the count it was given. */
 #include <assert.h>
 #include <stdio.h>
@@ -11,7 +11,7 @@
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 
-extern void SetN64_StartRound(GameSession *session);
+extern void StartRound(GameSession *session);
 
 Shared_Game g_gameSettings;
 Shared_World g_world;
@@ -23,7 +23,7 @@ s32 g_roundExtraStateUsRev1;
 static int pool_resets;
 static s32 pool_count;
 
-void SetN64_ResetSessionPlayerPools(void *session, s32 count, s32 force_active)
+void ResetSessionPlayerPools(void *session, s32 count, s32 force_active)
 {
     (void)session;
     (void)force_active;
@@ -31,16 +31,16 @@ void SetN64_ResetSessionPlayerPools(void *session, s32 count, s32 force_active)
     pool_count = count;
 }
 
-void SetN64_HandleSessionTransitionInput(GameSession *session, s32 cancelTarget, s32 target)
+void HandleSessionTransitionInput(GameSession *session, s32 cancelTarget, s32 target)
 {
     (void)session;
     (void)cancelTarget;
     (void)target;
 }
-void SetN64_DrawSessionWithAttractTimeout(void *session) { (void)session; }
+void DrawSessionWithAttractTimeout(void *session) { (void)session; }
 void Scene_ResetTransitionViewport(void) {}
-void SetN64_ResetPlayerItems(s32 session, s32 key) { (void)session; (void)key; }
-void SetN64_CommitSessionInputs(void *unused) { (void)unused; }
+void ResetPlayerItems(s32 session, s32 key) { (void)session; (void)key; }
+void CommitSessionInputs(void *unused) { (void)unused; }
 void CCollision_Initialize(void) {}
 void Scene_SetSelection(void *state, s32 selection, s32 mode) { (void)state; (void)selection; (void)mode; }
 void Scene_InitPreview(void *world, s32 resource) { (void)world; (void)resource; }
@@ -59,7 +59,7 @@ int main(void)
     session.arena = 1;
     g_gameSettings.mode1E = 4;
 
-    SetN64_StartRound(&session);
+    StartRound(&session);
 
     assert(pool_resets == 1);
     assert(g_gameSettings.mode1E == 8);

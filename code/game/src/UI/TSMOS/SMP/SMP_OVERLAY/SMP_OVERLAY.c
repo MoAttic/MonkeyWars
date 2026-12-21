@@ -9,7 +9,7 @@
 #include "COMMON/NAME.H"
 #include "TYPES.H"
 #include "MATH/SMSMNGR_INITIALIZESCREENMANAGER.H"
-#include "MATH/N64_ENG.H"
+#include "MATH/CORE_ENG.H"
 #include "FRONTEND/WIDGET_FINDWIDGETATPOINT.H"
 #include "RESMGR/resmgr_string_memory.H"
 #include "MATH/MENU.H"
@@ -40,7 +40,7 @@ extern void Node_InsertWidgetBefore(NodeMenuCreateOverlayNode *parent, NodeMenuC
 
 /* Unless slot index is locked, hides the node in that slot and shows the given node through Widget_SetWidgetFlag40_EquipActivateequipmentpanel, storing it in that slot or, in shared mode, in all four slots. */
 
-/* Dispatches event eventId through this file's 12-byte handler table, whose rows hold an event at g_overlaySlotEventIds, an actor kind at g_overlaySlotEventActorKinds and a handler at g_overlaySlotEventHandlers: the first row whose event equals eventId and whose kind equals the actor's halfword kind at 0xC, or is the wildcard 0x7530, receives all five arguments and its result is returned; with no such row, or an empty table, the result is zero. Adapted from N64Eng_DispatchNumericWidgetEvent. */
+/* Dispatches event eventId through this file's 12-byte handler table, whose rows hold an event at g_overlaySlotEventIds, an actor kind at g_overlaySlotEventActorKinds and a handler at g_overlaySlotEventHandlers: the first row whose event equals eventId and whose kind equals the actor's halfword kind at 0xC, or is the wildcard 0x7530, receives all five arguments and its result is returned; with no such row, or an empty table, the result is zero. Adapted from ENG_DispatchNumericWidgetEvent. */
 
 #if defined(VERSION_DE)
 #elif defined(VERSION_EU)
@@ -49,11 +49,11 @@ extern void Node_InsertWidgetBefore(NodeMenuCreateOverlayNode *parent, NodeMenuC
 #elif defined(VERSION_US_REV1)
 #endif
 
-/* Draws the child at 0x8 of window window with the arguments passed by value once Widget_ComputeWidgetBounds resolves the window's rectangle, and when flag 0x200 of the halfword at 0x12 is set it saves the four values N64Eng_GetClipBounds reports, narrows them by the resolved basis through Node_ClampRectToClip_FrontendOpenresourcearchive and installs them through N64Eng_SetClipBounds around the draw, restoring the saved values after it. Adapted from N64Eng_DrawNumericWidgetChildren. */
+/* Draws the child at 0x8 of window window with the arguments passed by value once Widget_ComputeWidgetBounds resolves the window's rectangle, and when flag 0x200 of the halfword at 0x12 is set it saves the four values ENG_GetClipBounds reports, narrows them by the resolved basis through Node_ClampRectToClip_FrontendOpenresourcearchive and installs them through ENG_SetClipBounds around the draw, restoring the saved values after it. Adapted from ENG_DrawNumericWidgetChildren. */
 
-extern s32 Widget_ComputeWidgetBounds(QuadN64EngDrawNumericWidgetChildren *, QuadN64EngDrawNumericWidgetChildren *, void *, Args *);
+extern s32 Widget_ComputeWidgetBounds(QuadENGDrawNumericWidgetChildren *, QuadENGDrawNumericWidgetChildren *, void *, Args *);
 
-extern void N64Eng_GetClipBounds(u32 *, u32 *, u32 *, u32 *);
+extern void ENG_GetClipBounds(u32 *, u32 *, u32 *, u32 *);
 
 extern s32 Node_ClampRectToClip(struct CacheResourceBlockView *rect, struct CacheResourceBlockView *clip);
 
@@ -347,19 +347,19 @@ s32 SmpOverlay_DispatchSlotEvent(void *widget, s32 eventId, s32 eventData0, s32 
 }
 
 void SmpOverlay_DrawOverlayWidget(Shared_Item *widget, Args args) {
-    QuadN64EngDrawNumericWidgetChildren first;
-    QuadN64EngDrawNumericWidgetChildren basis;
-    QuadN64EngDrawNumericWidgetChildren value;
-    QuadN64EngDrawNumericWidgetChildren transformed;
+    QuadENGDrawNumericWidgetChildren first;
+    QuadENGDrawNumericWidgetChildren basis;
+    QuadENGDrawNumericWidgetChildren value;
+    QuadENGDrawNumericWidgetChildren transformed;
     s32 changed;
 
     changed = 0;
     if (Widget_ComputeWidgetBounds(&first, &basis, widget, &args) != 0) {
         if ((widget->flags & 0x200) != 0) {
-            N64Eng_GetClipBounds(&value.x, &value.z, &value.y, &value.w);
+            ENG_GetClipBounds(&value.x, &value.z, &value.y, &value.w);
             transformed = value;
             Node_ClampRectToClip(&transformed, &basis);
-            N64Eng_SetClipBounds(transformed.x, transformed.z,
+            ENG_SetClipBounds(transformed.x, transformed.z,
                           transformed.y, transformed.w);
             changed = 1;
         }
@@ -371,7 +371,7 @@ void SmpOverlay_DrawOverlayWidget(Shared_Item *widget, Args args) {
 #endif
 #line 221
         if (changed != 0) {
-            N64Eng_SetClipBounds(value.x, value.z, value.y, value.w);
+            ENG_SetClipBounds(value.x, value.z, value.y, value.w);
         }
     }
 }
@@ -667,7 +667,7 @@ extern void SmpOverlay_RefreshPakDialog(void);
    g_introSelectionState to 0, releases the resources of g_gameSession and of its block at 0x3C8, clears the
    word at 0x1C and returns zero. */
 
-extern void SetN64_ResetSessionPlayerPools(void *, s32, s32);
+extern void ResetSessionPlayerPools(void *, s32, s32);
 
 extern void Scene_LoadLevelResources(void *, s32, s32);
 
@@ -689,7 +689,7 @@ extern void Scene_LoadLevelResources(void *, s32, s32);
 #else
 #endif
 
-/* Dispatches event eventId through this file's 12-byte handler table, whose rows hold an event at g_pakDialogEventIds, an actor kind at g_pakDialogEventActorKinds and a handler at g_pakDialogEventHandlers: the first row whose event equals eventId and whose kind equals the actor's halfword kind at 0xC, or is the wildcard 0x7530, receives all five arguments and its result is returned; with no such row, or an empty table, the result is zero. Adapted from N64Eng_DispatchNumericWidgetEvent. */
+/* Dispatches event eventId through this file's 12-byte handler table, whose rows hold an event at g_pakDialogEventIds, an actor kind at g_pakDialogEventActorKinds and a handler at g_pakDialogEventHandlers: the first row whose event equals eventId and whose kind equals the actor's halfword kind at 0xC, or is the wildcard 0x7530, receives all five arguments and its result is returned; with no such row, or an empty table, the result is zero. Adapted from ENG_DispatchNumericWidgetEvent. */
 
 int SmpOverlay_SetListWidgetFlag40(OverlayWidgetListView *list) {
     int i;
@@ -1041,7 +1041,7 @@ s32 SmpOverlay_CreatePakDialog(void *parent) {
     g_introSelectedItem = -1;
     g_introSelectionState = 0;
     resources = (char *)&g_gameSession;
-    SetN64_ResetSessionPlayerPools(resources, 0, 0);
+    ResetSessionPlayerPools(resources, 0, 0);
     Scene_LoadLevelResources((char *)&((GameSession *)resources)->world, 0, 0);
 #if __SIZEOF_POINTER__ > 4
     GUEST_GET(g_pakDialog, SlotDialog *)->ready = 0;

@@ -33,7 +33,7 @@ extern void Player_DrawRedMarkerPrism(void *player);
 
 #include "COMMON/GAME_SESSION.H"
 
-extern void SetN64_ClearDepthRect(void *unused, s32 left, s32 right, s32 top,
+extern void ClearDepthRect(void *unused, s32 left, s32 right, s32 top,
                           s32 bottom, s32 interlaced);
 
 void Player_DrawPlayerModel(void *player, void *camera) {
@@ -112,7 +112,7 @@ void Player_DrawHeldWeapon(void *player, WeaponMenuView *camera) {
         right = entry->scopeBounds[2] * x + rect[2];
         top = entry->scopeBounds[1] * y + rect[3];
         bottom = entry->scopeBounds[3] * y + rect[3];
-        SetN64_ClearDepthRect(&g_gameSession, (s32)left, (s32)right, (s32)top,
+        ClearDepthRect(&g_gameSession, (s32)left, (s32)right, (s32)top,
                       (s32)bottom, camera->clipMode);
 
         Geometry_BeginModelBatch();

@@ -9,7 +9,7 @@
 typedef struct Frame Frame;
 struct Frame {
     char pad0[0x14];
-    CVector3 direction; /* 0x014: SetN64_SetFrameDirection */
+    CVector3 direction; /* 0x014: SetFrameDirection */
     OSScTask_s task; /* 0x020 */
     char pad088[0x68];
     OSScMsg done; /* 0x0F0: type 2 */
@@ -46,7 +46,7 @@ _Static_assert(__builtin_offsetof(Frame, ticks) == 0x124, "frame ticks offset");
 #line 33
 /* g_currentRenderFrame is the session's ring.current (g_gameSession + 0x3C0 in every version). Code reads it as
  * g_gameSession.ring.current; this scalar name stays only where the ROM schedules the load as a plain scalar
- * (MIXED: Camera_DrawActiveViews, SetN64_DrawIntroBackdrop, SetN64_DrawMode4Backdrop move it while building the frame). */
+ * (MIXED: Camera_DrawActiveViews, DrawIntroBackdrop, DrawMode4Backdrop move it while building the frame). */
 #if __SIZEOF_POINTER__ > 4
 extern N64cGuestPtr g_currentRenderFrame;
 #else

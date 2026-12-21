@@ -12,7 +12,7 @@
 #include "ENGINE/INSTANCE/GOBJINST_INITIALIZEPLACEDACTOR.H"
 #include "SCENE/CACHE_ALLOCATERESOURCEAT.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 
 /* Finds the hit box of an object nearest a point: with the object's bone matrices (0xB4, else 0xB8) and its
  * hit-box resource from Gobjinst_RequestAnimatedModelVariant, each box whose mask matches the object's mask 0x17C has the average
@@ -101,7 +101,7 @@ s32 Gobjinst_FindNearestBoneBounds(char *obj, CVector3 point, Box70 *out) {
     if (resource == 0) {
         return 0;
     }
-    table = SetN64_GetPackSection(GUEST_PTR(*resource, void *), 5);
+    table = GetPackSection(GUEST_PTR(*resource, void *), 5);
 #line 82
     count = table->entryCount;
     bestDist = 3.4028235e38f;

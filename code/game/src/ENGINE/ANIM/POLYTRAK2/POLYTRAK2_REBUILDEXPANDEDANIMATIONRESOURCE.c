@@ -4,7 +4,7 @@
 #include "GAME/SOUNDINFO.H"
 #include "TYPES.H"
 #include "SYSTEM/POLYTRAK2_INTERPOLATEJOINTQUATERNION.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 
 /* Resource blocks store a count and relative offsets; unused entries carry
  * the resource builder's DEADBEEF sentinel. */
@@ -30,7 +30,7 @@ typedef struct CAnimCompInfo {
 
 extern s32 Ppdecom_UnpackResource(void **, s32);
 
-extern s32 SetN64_GetSizedPackSection(s32, s32, s32 *);
+extern s32 GetSizedPackSection(s32, s32, s32 *);
 
 
 extern void *Cache_AllocResourceBlock(s32, void *, s32);
@@ -134,31 +134,31 @@ void Polytrak2_RebuildExpandedAnimationResource(s32 unused, ResourceHandle **han
         sourceBytes = (*handle)->bytes;
 #endif
 #if __SIZEOF_POINTER__ > 4
-        section0 = GUEST_PTR(SetN64_GetSizedPackSection(GUEST_WORD(s32, source), 0, &bytes0), void *);
-        section1 = GUEST_PTR(SetN64_GetSizedPackSection(GUEST_WORD(s32, source), 1, &bytes1), void *);
-        section2 = GUEST_PTR(SetN64_GetSizedPackSection(GUEST_WORD(s32, source), 2, &bytes2), void *);
-        section3 = GUEST_PTR(SetN64_GetSizedPackSection(GUEST_WORD(s32, source), 3, &bytes3), void *);
-        section4 = GUEST_PTR(SetN64_GetSizedPackSection(GUEST_WORD(s32, source), 4, &bytes4), void *);
-        motion = GUEST_PTR(SetN64_GetSizedPackSection(GUEST_WORD(s32, source), 5, &bytes5), ResourceBlock *);
-        header = (CAnimCompInfo *)SetN64_GetPackSection((s32 *)motion, 0);
-        SetN64_GetSizedPackSection(GUEST_WORD(s32, motion), 1, &fetchedRotationBytes);
-        SetN64_GetSizedPackSection(GUEST_WORD(s32, motion), 2, &fetchedTranslationBytes);
-        section6 = GUEST_PTR(SetN64_GetSizedPackSection(GUEST_WORD(s32, source), 6, &bytes6), void *);
+        section0 = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, source), 0, &bytes0), void *);
+        section1 = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, source), 1, &bytes1), void *);
+        section2 = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, source), 2, &bytes2), void *);
+        section3 = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, source), 3, &bytes3), void *);
+        section4 = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, source), 4, &bytes4), void *);
+        motion = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, source), 5, &bytes5), ResourceBlock *);
+        header = (CAnimCompInfo *)GetPackSection((s32 *)motion, 0);
+        GetSizedPackSection(GUEST_WORD(s32, motion), 1, &fetchedRotationBytes);
+        GetSizedPackSection(GUEST_WORD(s32, motion), 2, &fetchedTranslationBytes);
+        section6 = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, source), 6, &bytes6), void *);
 #else
 #line 121
-        section0 = (void *)SetN64_GetSizedPackSection((s32)source, 0, &bytes0);
-        section1 = (void *)SetN64_GetSizedPackSection((s32)source, 1, &bytes1);
-        section2 = (void *)SetN64_GetSizedPackSection((s32)source, 2, &bytes2);
-        section3 = (void *)SetN64_GetSizedPackSection((s32)source, 3, &bytes3);
-        section4 = (void *)SetN64_GetSizedPackSection((s32)source, 4, &bytes4);
-        motion = (ResourceBlock *)SetN64_GetSizedPackSection((s32)source, 5, &bytes5);
-        header = (CAnimCompInfo *)SetN64_GetPackSection((s32 *)motion, 0);
-        SetN64_GetSizedPackSection((s32)motion, 1, &fetchedRotationBytes);
-        SetN64_GetSizedPackSection((s32)motion, 2, &fetchedTranslationBytes);
-        section6 = (void *)SetN64_GetSizedPackSection((s32)source, 6, &bytes6);
+        section0 = (void *)GetSizedPackSection((s32)source, 0, &bytes0);
+        section1 = (void *)GetSizedPackSection((s32)source, 1, &bytes1);
+        section2 = (void *)GetSizedPackSection((s32)source, 2, &bytes2);
+        section3 = (void *)GetSizedPackSection((s32)source, 3, &bytes3);
+        section4 = (void *)GetSizedPackSection((s32)source, 4, &bytes4);
+        motion = (ResourceBlock *)GetSizedPackSection((s32)source, 5, &bytes5);
+        header = (CAnimCompInfo *)GetPackSection((s32 *)motion, 0);
+        GetSizedPackSection((s32)motion, 1, &fetchedRotationBytes);
+        GetSizedPackSection((s32)motion, 2, &fetchedTranslationBytes);
+        section6 = (void *)GetSizedPackSection((s32)source, 6, &bytes6);
 #endif
 #line 131
-        SetN64_GetPackSection(section3, 0);
+        GetPackSection(section3, 0);
         sourceFrames = header->frames;
         g_motionTrackSourceFrameCount = sourceFrames;
         g_motionTrackRotationFrameCount = sourceFrames;
@@ -191,11 +191,11 @@ void Polytrak2_RebuildExpandedAnimationResource(s32 unused, ResourceHandle **han
             resource_reserve(newMotion, rotationBytes);
             resource_reserve(newMotion, translationBytes);
             resource_copy(result, section6, bytes6);
-            newHeader = (CAnimCompInfo *)SetN64_GetPackSection((s32 *)motion, 0);
-            rotations = SetN64_GetPackSection((s32 *)motion, 1);
-            translations = SetN64_GetPackSection((s32 *)motion, 2);
-            newRotations = SetN64_GetPackSection((s32 *)newMotion, 1);
-            newTranslations = SetN64_GetPackSection((s32 *)newMotion, 2);
+            newHeader = (CAnimCompInfo *)GetPackSection((s32 *)motion, 0);
+            rotations = GetPackSection((s32 *)motion, 1);
+            translations = GetPackSection((s32 *)motion, 2);
+            newRotations = GetPackSection((s32 *)newMotion, 1);
+            newTranslations = GetPackSection((s32 *)newMotion, 2);
             g_motionTrackDecodeTranslation = 1;
             g_motionTrackDecodeRotation = 0;
             g_motionTrackDecodeRangeStart = g_expandedTranslationRangeStart;

@@ -5,7 +5,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "MENU/STATE.H"
 #include "TYPES.H"
-#include "MATH/N64_ENG.H"
+#include "MATH/CORE_ENG.H"
 
 /* 80408AC4_14.CPP */
 #if defined(VERSION_DE)
@@ -52,7 +52,7 @@ int Menu_ReturnZeroGerman(void) {
 /* Processes a widget with clipping and drawing operations. */
 
 extern s32 Widget_ComputeWidgetBounds(struct CacheResourceBlockView *, struct CacheResourceBlockView *, void *, Args *);
-extern void N64Eng_GetClipBounds(s32 *, s32 *, s32 *, s32 *);
+extern void ENG_GetClipBounds(s32 *, s32 *, s32 *, s32 *);
 extern s32 Node_ClampRectToClip(struct CacheResourceBlockView *rect, struct CacheResourceBlockView *clip);
 extern void Widget_DrawVisibleSiblings(void *, Args);
 
@@ -67,15 +67,15 @@ void Menu_DrawClippedWidgetSiblings(void *widget, Args args) {
     changed = 0;
     if (Widget_ComputeWidgetBounds(&first, &basis, widget, &args) != 0) {
         if ((record->flags & 0x200) != 0) {
-            N64Eng_GetClipBounds(&value.first, &value.third, &value.second, &value.fourth);
+            ENG_GetClipBounds(&value.first, &value.third, &value.second, &value.fourth);
             transformed = value;
             Node_ClampRectToClip(&transformed, &basis);
-            N64Eng_SetClipBounds(transformed.first, transformed.third, transformed.second, transformed.fourth);
+            ENG_SetClipBounds(transformed.first, transformed.third, transformed.second, transformed.fourth);
             changed = 1;
         }
         Widget_DrawVisibleSiblings(record->firstChild, args);
         if (changed != 0) {
-            N64Eng_SetClipBounds(value.first, value.third, value.second, value.fourth);
+            ENG_SetClipBounds(value.first, value.third, value.second, value.fourth);
         }
     }
 }

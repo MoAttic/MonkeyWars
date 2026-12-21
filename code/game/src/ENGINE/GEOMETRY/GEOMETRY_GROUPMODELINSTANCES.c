@@ -7,7 +7,7 @@
 #include "abi.h"
 #include "TYPES.H"
 #include "RENDER/GEOMETRY_GROUPMODELINSTANCES.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 #include "RENDER/NATIVE_MODEL.H"
 extern N64cGuestPtr g_displayListCursor;
 #include "COMMON/DISPLAY.H"
@@ -28,13 +28,13 @@ void Geometry_DrawVisibleOwnerParts(void **resource, struct Owner104 *owner, s32
     Cache_MarkResourceInUse(0, resource);
     base = textures;
     if (base == 0) {
-        base = SetN64_GetPackSection(header, 0);
+        base = GetPackSection(header, 0);
     }
-    parts = SetN64_GetPackSection(header, 2);
+    parts = GetPackSection(header, 2);
     count = *(s32 *)parts;
     for (i = 0; i < count; i++) {
-        part = SetN64_GetPackSection(parts, i);
-        material = SetN64_GetPackSection(part, 0);
+        part = GetPackSection(parts, i);
+        material = GetPackSection(part, 0);
         if (i == 0) {
             Geometry_ApplyMaterialLighting(GUEST_PTR(matrix, void *), GUEST_PTR(lights, void *), material);
         }
@@ -109,11 +109,11 @@ void Geometry_GroupModelInstances(void) {
     GeometryModelInstanceEntry *item;
     struct CacheResourceBlockView *param;
     if (g_modelInstanceQueueCount != 0) {
-        list = SetN64_GetPackSection(GUEST_GET(*(N64cGuestPtr *)GUEST_GET(g_modelBatchResource, void *), void *), 2);
+        list = GetPackSection(GUEST_GET(*(N64cGuestPtr *)GUEST_GET(g_modelBatchResource, void *), void *), 2);
         count = *list;
         for (i = 0; i < count; i++) {
-            entry = SetN64_GetPackSection(list, i);
-            source = SetN64_GetPackSection(entry, 0);
+            entry = GetPackSection(list, i);
+            source = GetPackSection(entry, 0);
             key = (source->id << 8) | (u8)g_modelBatchPass;
             if (source->flags & 0x700) {
                 parent = find_node(GUEST_GET(g_translucentMaterialGroupTree, NodeGeometryGroupModelInstances *), key);

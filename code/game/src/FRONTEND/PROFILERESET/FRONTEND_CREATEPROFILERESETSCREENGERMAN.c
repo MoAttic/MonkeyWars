@@ -26,7 +26,7 @@ void Frontend_PrepareProfileResetPrompt(void *widgetNode) {
     if (!widgetNode) {
         return;
     }
-    N64Eng_GetScreenSize(&width, &height);
+    ENG_GetScreenSize(&width, &height);
 #if __SIZEOF_POINTER__ > 4
     /* The array is host data. GUEST_SET of it stores 0 on a 64 bit host and the widget falls back to the ROM string
      * PRESS START, so the word is a pin token. */
@@ -201,7 +201,7 @@ s32 ProfileReset_ReturnUnhandledEvent(void) {
     return 0;
 }
 
-/* Dispatches event eventId through this file's resident event table g_profileResetEventTable: the first row whose event equals eventId and whose actor kind equals the widget's kind, or is the wildcard 0x7530, receives all five arguments and its result is returned; with no such row, or an empty table, the result is zero. Adapted from N64Eng_DispatchNumericWidgetEvent. */
+/* Dispatches event eventId through this file's resident event table g_profileResetEventTable: the first row whose event equals eventId and whose actor kind equals the widget's kind, or is the wildcard 0x7530, receives all five arguments and its result is returned; with no such row, or an empty table, the result is zero. Adapted from ENG_DispatchNumericWidgetEvent. */
 
 s32 Frontend_DispatchProfileResetEvent(Shared_Body *widget, s32 eventId, s32 eventData0, s32 eventData1, s32 eventData2) {
     const ResidentEventHandlerEntry *row = g_profileResetEventTable;

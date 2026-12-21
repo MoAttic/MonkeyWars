@@ -22,7 +22,7 @@
    gauge's label at the bar's left edge. The first gauge also draws its two end caps, at the screen
    edges, unit width and one and a half times the panel scale. */
 
-extern s32 SetN64_IsModeThirteen(void);
+extern s32 IsModeThirteen(void);
 
 void OnScreen_UpdateMoverScript(COverlay *m);
 extern void OnScreen_FillRectangle(s32 x0, s32 y0, s32 x1, s32 y1, unsigned char red, unsigned char green, unsigned char blue, u8 alpha);
@@ -48,7 +48,7 @@ void OnScreen_DrawStatusBar(Hud *hud, s32 which) {
     if (Cinema_IsSequenceInWindow() != 0) {
         return;
     }
-    if (SetN64_IsModeThirteen() == 0) {
+    if (IsModeThirteen() == 0) {
         return;
     }
     wide = Frontend_GetScreenMode() == 0 ? 0.75f : 1.0f;

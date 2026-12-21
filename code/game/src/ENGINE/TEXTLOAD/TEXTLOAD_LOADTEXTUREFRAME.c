@@ -1,13 +1,13 @@
 #include "COMMON/HOST_LIBC.H"
 #include "include_asm.h"
 #include "TYPES.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 
 extern s32 g_texturePaletteOverrideEnabled;
 
 extern s32 Ppdecom_UnpackResource(void *, s32);
-extern s32 SetN64_GetSizedPackSection(s32 packAddress, s32 sectionIndex, s32 *sectionSizeOut);
-extern s32 SetN64_GetPackSectionSize(s32 *table, s32 index);
+extern s32 GetSizedPackSection(s32 packAddress, s32 sectionIndex, s32 *sectionSizeOut);
+extern s32 GetPackSectionSize(s32 *table, s32 index);
 extern s32 **Cache_AllocResourceBlock(s32, void *, s32);
 extern void Cache_ReplaceResourceBlock(s32, void *, s32 **);
 
@@ -63,14 +63,14 @@ void Textload_PrepareTextureVariation(s32 textureResource, Resource *handle) {
     if (*obj == 0) {
         return;
     }
-    list2 = SetN64_GetPackSection(obj, 2);
+    list2 = GetPackSection(obj, 2);
     count = *list2;
     if (count != 0) {
         rem2 = textureResource % count;
     } else {
         rem2 = 0;
     }
-    list1 = SetN64_GetPackSection(obj, 1);
+    list1 = GetPackSection(obj, 1);
     rem1 = textureResource % *list1;
     if (g_texturePaletteOverrideEnabled != 0) {
         mode = 4;
@@ -78,14 +78,14 @@ void Textload_PrepareTextureVariation(s32 textureResource, Resource *handle) {
         mode = handle->flags >> 30;
     }
     if (mode != 0) {
-        kind = *(u8 *)SetN64_GetPackSection(obj, 0);
+        kind = *(u8 *)GetPackSection(obj, 0);
         if (kind < 2) if (kind >= 0) {
             for (i = 0; i < count; i++) {
 #if __SIZEOF_POINTER__ > 4
-                u16 *data = GUEST_PTR(SetN64_GetSizedPackSection(GUEST_WORD(s32, list2), i, &size), u16 *);
+                u16 *data = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, list2), i, &size), u16 *);
 #else
 #line 70
-                u16 *data = GUEST_PTR(SetN64_GetSizedPackSection(GUEST_WORD(int, list2), i, &size), void *);
+                u16 *data = GUEST_PTR(GetSizedPackSection(GUEST_WORD(int, list2), i, &size), void *);
 #endif
 #line 71
                 n = size >> 1;
@@ -115,10 +115,10 @@ void Textload_PrepareTextureVariation(s32 textureResource, Resource *handle) {
     if (textureResource < 0) {
         return;
     }
-    len0 = SetN64_GetPackSectionSize(obj, 0);
-    len1 = SetN64_GetPackSectionSize(list1, rem1) + 16;
+    len0 = GetPackSectionSize(obj, 0);
+    len1 = GetPackSectionSize(list1, rem1) + 16;
     if (count != 0) {
-        len2 = SetN64_GetPackSectionSize(list2, rem2) + 16;
+        len2 = GetPackSectionSize(list2, rem2) + 16;
     } else {
         len2 = 8;
     }
@@ -139,16 +139,16 @@ void Textload_PrepareTextureVariation(s32 textureResource, Resource *handle) {
         hdr[1] = 24;
         hdr[2] = off1;
         hdr[3] = off2;
-        Libc_CopyBytes(SetN64_GetPackSection(hdr, 0), SetN64_GetPackSection(obj, 0), SetN64_GetPackSectionSize(obj, 0));
-        entry = SetN64_GetPackSection(hdr, 1);
+        Libc_CopyBytes(GetPackSection(hdr, 0), GetPackSection(obj, 0), GetPackSectionSize(obj, 0));
+        entry = GetPackSection(hdr, 1);
         entry[0] = 1;
         entry[1] = 16;
-        Libc_CopyBytes(SetN64_GetPackSection(entry, 0), SetN64_GetPackSection(list1, rem1), SetN64_GetPackSectionSize(list1, rem1));
-        entry = SetN64_GetPackSection(hdr, 2);
+        Libc_CopyBytes(GetPackSection(entry, 0), GetPackSection(list1, rem1), GetPackSectionSize(list1, rem1));
+        entry = GetPackSection(hdr, 2);
         if (count != 0) {
             entry[0] = 1;
             entry[1] = 16;
-            Libc_CopyBytes(SetN64_GetPackSection(entry, 0), SetN64_GetPackSection(list2, rem2), SetN64_GetPackSectionSize(list2, rem2));
+            Libc_CopyBytes(GetPackSection(entry, 0), GetPackSection(list2, rem2), GetPackSectionSize(list2, rem2));
         } else {
             entry[0] = 0;
         }

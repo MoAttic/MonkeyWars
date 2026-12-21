@@ -174,15 +174,15 @@ extern void __scAppendList(struct OSSched *scheduler, void *task);
 
 extern void __scYield(void *scheduler);
 
-extern int SetN64_CompareByteStrings(u8 *a, u8 *b);
+extern int CompareByteStrings(u8 *a, u8 *b);
 
 struct GameSession;
 
-extern void SetN64_SetTransitionTarget(struct GameSession *object, int value);
+extern void SetTransitionTarget(struct GameSession *object, int value);
 
-extern void SetN64_ResetPlayerItems(s32 sessionAddress, s32 selectionKey);
+extern void ResetPlayerItems(s32 sessionAddress, s32 selectionKey);
 
-extern void SetN64_InitializeFrontendScreenState(struct GameSession *gameSession);
+extern void InitializeFrontendScreenState(struct GameSession *gameSession);
 
 extern s32 DispatchElementEvent(s32 id, s32 event, s32, s32, s32);
 
@@ -204,7 +204,7 @@ extern f32 XMath_EvaluateArcSine(f32 x);
 
 extern s32 XPlus_ParseDecimalInteger(u8 *s);
 
-extern void N64Eng_GetScreenSize(int *widthOut, int *heightOut);
+extern void ENG_GetScreenSize(int *widthOut, int *heightOut);
 
 extern void Tsmos_SetModeOneFlag(s32 enabled);
 

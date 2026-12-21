@@ -1,0 +1,5 @@
+#ifndef RENDER_BUILDANDSUBMITSESSIONFRAME_H
+#define RENDER_BUILDANDSUBMITSESSIONFRAME_H
+#include "COMMON/SESSIONHANDLERROW.H"
+extern void BuildAndSubmitSessionFrame(TimingWorld *);
+#endif

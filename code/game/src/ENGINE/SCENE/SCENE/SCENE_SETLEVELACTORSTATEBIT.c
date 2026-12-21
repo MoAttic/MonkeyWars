@@ -9,13 +9,13 @@
 #include "COMMON/ENTRYRECAT8V4.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "TYPES.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 #include "include_asm.h"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 
 /* SCENE_7.CPP */
-extern s32 SetN64_GetPackSectionSize(s32 *table, s32 index);
+extern s32 GetPackSectionSize(s32 *table, s32 index);
 
 void Scene_SetLevelActorStateBit(void *world, s32 index, s32 actorIndex, s32 enabled) {
     void *entry;
@@ -59,10 +59,10 @@ void Scene_SetLevelActorStateBit(void *world, s32 index, s32 actorIndex, s32 ena
     levelResources = ((Shared_World *)world)->bitSections;
 #endif
 #line 43
-    table = SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(levelResources, 0), (s32) index), 0);
-    SetN64_GetPackSection(table, 0);
-    SetN64_GetPackSectionSize(table, 1);
-    base1 = (u8 *) SetN64_GetPackSection(table, 1);
+    table = GetPackSection(GetPackSection(GetPackSection(levelResources, 0), (s32) index), 0);
+    GetPackSection(table, 0);
+    GetPackSectionSize(table, 1);
+    base1 = (u8 *) GetPackSection(table, 1);
     base2 = base1;
     mask = 1 << (actorIndex & 7);
     if (enabled != 0) {
@@ -89,15 +89,15 @@ void Scene_SetRecordBitForLevel(Field_void_80 *worldState, s32 index, s32 record
     s32 idx2;
 
 #if __SIZEOF_POINTER__ > 4
-    table = SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(GUEST_GET(worldState->value, void *), 0), index), 1);
+    table = GetPackSection(GetPackSection(GetPackSection(GUEST_GET(worldState->value, void *), 0), index), 1);
 #else
 #line 72
-    table = SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(worldState->value, 0), index), 1);
+    table = GetPackSection(GetPackSection(GetPackSection(worldState->value, 0), index), 1);
 #endif
 #line 73
-    SetN64_GetPackSection(table, 0);
-    SetN64_GetPackSectionSize(table, 1);
-    base1 = (u8 *) SetN64_GetPackSection(table, 1);
+    GetPackSection(table, 0);
+    GetPackSectionSize(table, 1);
+    base1 = (u8 *) GetPackSection(table, 1);
     base2 = base1;
     mask = 1 << (recordBitIndex & 7);
     if (enabled != 0) {
@@ -135,10 +135,10 @@ void Scene_SetLevelRecordStateBit(void *world, struct LevelBitRecord *levelBitRe
 #endif
 #line 106
     levelIndex = ((WorldSceneDispatchEnabledEntityTrigger *)(world))->level;
-    table = SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(levelResources, 0), levelIndex), 1);
-    SetN64_GetPackSection(table, 0);
-    SetN64_GetPackSectionSize(table, 1);
-    base1 = (u8 *) SetN64_GetPackSection(table, 1);
+    table = GetPackSection(GetPackSection(GetPackSection(levelResources, 0), levelIndex), 1);
+    GetPackSection(table, 0);
+    GetPackSectionSize(table, 1);
+    base1 = (u8 *) GetPackSection(table, 1);
     base2 = base1;
     mask = 1 << (bitIndex & 7);
     if (recordIndex != 0) {
@@ -173,10 +173,10 @@ s32 Scene_TestLevelRecordStateBit(void *world, struct LevelBitRecord *levelBitRe
 #endif
 #line 138
     levelIndex = ((WorldSceneDispatchEnabledEntityTrigger *)(world))->level;
-    table = SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(levelResources, 0), levelIndex), 1);
-    SetN64_GetPackSection(table, 0);
-    SetN64_GetPackSectionSize(table, 1);
-    recordBits = (u8 *) SetN64_GetPackSection(table, 1);
+    table = GetPackSection(GetPackSection(GetPackSection(levelResources, 0), levelIndex), 1);
+    GetPackSection(table, 0);
+    GetPackSectionSize(table, 1);
+    recordBits = (u8 *) GetPackSection(table, 1);
     mask = 1 << (bitIndex & 7);
     if (bitIndex < 0) {
         bitIndex += 7;
@@ -193,15 +193,15 @@ void Scene_SetTriggerBitForLevel(Field_void_80 *worldState, s32 index, s32 trigg
     s32 idx2;
 
 #if __SIZEOF_POINTER__ > 4
-    table = SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(GUEST_GET(worldState->value, void *), 0), index), 2);
+    table = GetPackSection(GetPackSection(GetPackSection(GUEST_GET(worldState->value, void *), 0), index), 2);
 #else
 #line 158
-    table = SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(worldState->value, 0), index), 2);
+    table = GetPackSection(GetPackSection(GetPackSection(worldState->value, 0), index), 2);
 #endif
 #line 159
-    SetN64_GetPackSection(table, 0);
-    SetN64_GetPackSectionSize(table, 1);
-    base1 = (u8 *) SetN64_GetPackSection(table, 1);
+    GetPackSection(table, 0);
+    GetPackSectionSize(table, 1);
+    base1 = (u8 *) GetPackSection(table, 1);
     base2 = base1;
     mask = 1 << (triggerBitIndex & 7);
     if (enabled != 0) {
@@ -240,10 +240,10 @@ void Scene_SetTriggerStateBit(void *world, void *trigger, s32 triggerIndex) {
 #endif
 #line 193
     levelIndex = ((WorldSceneDispatchEnabledEntityTrigger *)(world))->level;
-    table = SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(levelResources, 0), levelIndex), 2);
-    SetN64_GetPackSection(table, 0);
-    SetN64_GetPackSectionSize(table, 1);
-    base1 = (u8 *) SetN64_GetPackSection(table, 1);
+    table = GetPackSection(GetPackSection(GetPackSection(levelResources, 0), levelIndex), 2);
+    GetPackSection(table, 0);
+    GetPackSectionSize(table, 1);
+    base1 = (u8 *) GetPackSection(table, 1);
     base2 = base1;
     mask = 1 << (bitIndex & 7);
     if (triggerIndex != 0) {
@@ -278,10 +278,10 @@ s32 Scene_TestTriggerStateBit(Shared_World *world, void *trigger) {
 #endif
 #line 225
     levelIndex = world->level;
-    table = SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(levelResources, 0), levelIndex), 2);
-    SetN64_GetPackSection(table, 0);
-    SetN64_GetPackSectionSize(table, 1);
-    stateBits = (u8 *) SetN64_GetPackSection(table, 1);
+    table = GetPackSection(GetPackSection(GetPackSection(levelResources, 0), levelIndex), 2);
+    GetPackSection(table, 0);
+    GetPackSectionSize(table, 1);
+    stateBits = (u8 *) GetPackSection(table, 1);
     mask = 1 << (bitIndex & 7);
     if (bitIndex < 0) {
         bitIndex += 7;
@@ -306,14 +306,14 @@ s32 Scene_GetTriggerCounterById(SceneTriggerCounterOwnerView *counterOwner, s32 
     for (i = 0; i < count; i++) {
         if (ids[i] == counterId) {
 #if __SIZEOF_POINTER__ > 4
-            record = SetN64_GetPackSection(GUEST_GET(counterOwner->resource, void *), 1);
+            record = GetPackSection(GUEST_GET(counterOwner->resource, void *), 1);
 #else
 #line 247
-            record = SetN64_GetPackSection(counterOwner->resource, 1);
+            record = GetPackSection(counterOwner->resource, 1);
 #endif
 #line 248
-            SetN64_GetPackSection(record, 0);
-            return ((u8 *)SetN64_GetPackSection(record, 1))[i];
+            GetPackSection(record, 0);
+            return ((u8 *)GetPackSection(record, 1))[i];
         }
     }
     return -1;
@@ -324,21 +324,21 @@ void Scene_DecrementTriggerCounter(void *world, s32 triggerIndex) {
     u8 *counter;
     void *counterSections;
 #if __SIZEOF_POINTER__ > 4
-    counterSections = SetN64_GetPackSection((GUEST_GET(((struct Field_void_80 *) ((s8 *) world))->value, void *)), 1);
+    counterSections = GetPackSection((GUEST_GET(((struct Field_void_80 *) ((s8 *) world))->value, void *)), 1);
 #else
 #line 259
-    counterSections = SetN64_GetPackSection((((struct Field_void_80 *) ((s8 *) world))->value), 1);
+    counterSections = GetPackSection((((struct Field_void_80 *) ((s8 *) world))->value), 1);
 #endif
 #line 260
-    SetN64_GetPackSection(counterSections, 0);
-    counter = SetN64_GetPackSection(counterSections, 1) + triggerIndex;
+    GetPackSection(counterSections, 0);
+    counter = GetPackSection(counterSections, 1) + triggerIndex;
     *counter -= 1;
 }
 
 /* SCENE_9.CPP */
 extern s32 Defs_FindSortedValue(void *entries, s32 entryCount, s32 value);
 
-extern s32 SetN64_LocatePackSection(void *directory, s32 bankOffset, s32 sectionIndex, s32 *sectionSizeOut);
+extern s32 LocatePackSection(void *directory, s32 bankOffset, s32 sectionIndex, s32 *sectionSizeOut);
 
 #undef g_cResource_UnpackRequestEntry
 extern unsigned char g_cResource_UnpackRequestEntry[];
@@ -349,14 +349,14 @@ s32 Scene_TestTriggerCounterZero(void *world, s32 triggerIndex) {
     u8 *result;
 
 #if __SIZEOF_POINTER__ > 4
-    packSectionResult = SetN64_GetPackSection((GUEST_GET(((struct Field_void_80 *) ((s8 *) world))->value, void *)), 1);
+    packSectionResult = GetPackSection((GUEST_GET(((struct Field_void_80 *) ((s8 *) world))->value, void *)), 1);
 #else
 #line 276
-    packSectionResult = SetN64_GetPackSection((((struct Field_void_80 *) ((s8 *) world))->value), 1);
+    packSectionResult = GetPackSection((((struct Field_void_80 *) ((s8 *) world))->value), 1);
 #endif
 #line 277
-    SetN64_GetPackSection(packSectionResult, 0);
-    result = (u8 *)((char *)SetN64_GetPackSection(packSectionResult, 1)) + triggerIndex;
+    GetPackSection(packSectionResult, 0);
+    result = (u8 *)((char *)GetPackSection(packSectionResult, 1)) + triggerIndex;
     return *result == 0;
 }
 
@@ -378,10 +378,10 @@ void *Scene_RequestBinaryResourceByKey(Shared_World *world, s32 resourceId, s32 
         return 0;
     }
 #if __SIZEOF_POINTER__ > 4
-    result = SetN64_LocatePackSection(GUEST_GET(world->lookupDirectory, void *), world->lookupBank, idx, &resourceSize);
+    result = LocatePackSection(GUEST_GET(world->lookupDirectory, void *), world->lookupBank, idx, &resourceSize);
 #else
 #line 293
-    result = SetN64_LocatePackSection(world->lookupDirectory, world->lookupBank, idx, &resourceSize);
+    result = LocatePackSection(world->lookupDirectory, world->lookupBank, idx, &resourceSize);
 #endif
 #line 294
     return Cache_RequestResource(0, result, result, resourceSize, mode, 0, &g_cResource_UnpackRequestEntry, &s_binaryBlockText, direct);
@@ -446,10 +446,10 @@ s32 Scene_StartWorldEffect(Shared_World *world, s32 id, s32 flags, s32 extra) {
         break;
     }
 #if __SIZEOF_POINTER__ > 4
-    handle = SetN64_LocatePackSection(GUEST_GET(world->resourceKindDirectory, void *), world->resourceKindBank, index, &out);
+    handle = LocatePackSection(GUEST_GET(world->resourceKindDirectory, void *), world->resourceKindBank, index, &out);
 #else
 #line 345
-    handle = SetN64_LocatePackSection(world->resourceKindDirectory, world->resourceKindBank, index, &out);
+    handle = LocatePackSection(world->resourceKindDirectory, world->resourceKindBank, index, &out);
 #endif
 #line 346
 #if __SIZEOF_POINTER__ > 4

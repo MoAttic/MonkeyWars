@@ -9,7 +9,7 @@
 #include "stddef.h"
 #include "TYPES.H"
 
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 extern CVector3 Track_EvaluateCameraSpline(SplineNode *nodes, s32 count, f32 w);
 extern void Graphu64_SubtractVectors(CVector3 *out, CVector3 *a, CVector3 *b);
 extern f32 Graphu64_GetVerticalAngle(CVector3 *direction);
@@ -32,10 +32,10 @@ static inline CVector3 TrackStartEye(void) {
         return origin;
     }
 #if __SIZEOF_POINTER__ > 4
-    path = SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0), 0), 0);
+    path = GetPackSection(GetPackSection(GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0), 0), 0);
 #else
 #line 28
-    path = SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(g_cinemaSequenceState->resource, 0), 0), 0);
+    path = GetPackSection(GetPackSection(GetPackSection(g_cinemaSequenceState->resource, 0), 0), 0);
 #endif
 #line 29
     point = Track_EvaluateCameraSpline((SplineNode *)path->data, path->count, 0.0f);
@@ -59,10 +59,10 @@ static inline CVector3 TrackStartTarget(void) {
         return fallback;
     }
 #if __SIZEOF_POINTER__ > 4
-    path = SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0), 0), 1);
+    path = GetPackSection(GetPackSection(GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0), 0), 1);
 #else
 #line 44
-    path = SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(g_cinemaSequenceState->resource, 0), 0), 1);
+    path = GetPackSection(GetPackSection(GetPackSection(g_cinemaSequenceState->resource, 0), 0), 1);
 #endif
 #line 45
     point = Track_EvaluateCameraSpline((SplineNode *)path->data, path->count, 0.0f);
@@ -140,25 +140,25 @@ static inline void set_bit(unsigned char *bits, int index) {
 
 
 
-/* Returns the first word of what SetN64_GetPackSection gives for the object at offset 4 of the structure
+/* Returns the first word of what GetPackSection gives for the object at offset 4 of the structure
    g_cinemaSequenceState points to, asked with zero. */
 
 
 
 
-/* Walks three lookups through SetN64_GetPackSection from the object at offset 4 of the structure
+/* Walks three lookups through GetPackSection from the object at offset 4 of the structure
    g_cinemaSequenceState points to: first with zero, then with the argument, and returns the third lookup, with 0. */
 
 
 
 
-/* Calls SetN64_GetPackSection on the object at offset 4 of the structure g_cinemaSequenceState points to, with 1. */
+/* Calls GetPackSection on the object at offset 4 of the structure g_cinemaSequenceState points to, with 1. */
 
 
 
 
 /* Returns the byte size of a block holding a 0x30-byte header and a 36-byte record for every entry
-   counted at offset 4 of the two lists SetN64_GetPackSection returns for an object with zero and with
+   counted at offset 4 of the two lists GetPackSection returns for an object with zero and with
    two. */
 
 
@@ -207,10 +207,10 @@ CVector3 Menu_GetTrackStartEye(void) {
         return fallback;
     }
 #if __SIZEOF_POINTER__ > 4
-    table = SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0), 0), 0);
+    table = GetPackSection(GetPackSection(GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0), 0), 0);
 #else
 #line 160
-    table = SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(g_cinemaSequenceState->resource, 0), 0), 0);
+    table = GetPackSection(GetPackSection(GetPackSection(g_cinemaSequenceState->resource, 0), 0), 0);
 #endif
 #line 161
     splinePoint = Track_EvaluateCameraSpline((SplineNode *)table->data, table->count, 0.0f);
@@ -233,10 +233,10 @@ CVector3 Menu_GetTrackStartTarget(void) {
         return fallback;
     }
 #if __SIZEOF_POINTER__ > 4
-    table = SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0), 0), 1);
+    table = GetPackSection(GetPackSection(GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0), 0), 1);
 #else
 #line 175
-    table = SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(g_cinemaSequenceState->resource, 0), 0), 1);
+    table = GetPackSection(GetPackSection(GetPackSection(g_cinemaSequenceState->resource, 0), 0), 1);
 #endif
 #line 176
     splinePoint = Track_EvaluateCameraSpline((SplineNode *)table->data, table->count, 0.0f);
@@ -253,17 +253,17 @@ f32 Menu_GetTrackDuration(void) {
     index = 0;
 loop_1:
 #if __SIZEOF_POINTER__ > 4
-    if (index < *((s32 *)SetN64_GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0))) {
+    if (index < *((s32 *)GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0))) {
 #else
 #line 189
-    if (index < *((s32 *)SetN64_GetPackSection(g_cinemaSequenceState->resource, 0))) {
+    if (index < *((s32 *)GetPackSection(g_cinemaSequenceState->resource, 0))) {
 #endif
 #line 190
 #if __SIZEOF_POINTER__ > 4
-        finalKey = SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0), index), 0);
+        finalKey = GetPackSection(GetPackSection(GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0), index), 0);
 #else
 #line 190
-        finalKey = SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(g_cinemaSequenceState->resource, 0), index), 0);
+        finalKey = GetPackSection(GetPackSection(GetPackSection(g_cinemaSequenceState->resource, 0), index), 0);
 #endif
 #line 191
         finalKey = (s32 *)((char *)finalKey + finalKey[1] * sizeof(TrackTransformKey));
@@ -277,30 +277,30 @@ loop_1:
 
 s32 Menu_GetTrackClipCount(void) {
 #if __SIZEOF_POINTER__ > 4
-    return *((s32 *)SetN64_GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0));
+    return *((s32 *)GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0));
 #else
 #line 201
-    return *((s32 *)SetN64_GetPackSection(g_cinemaSequenceState->resource, 0));
+    return *((s32 *)GetPackSection(g_cinemaSequenceState->resource, 0));
 #endif
 #line 202
 }
 
 void *Menu_GetTrackClip(s32 key) {
 #if __SIZEOF_POINTER__ > 4
-    return SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0), key), 0);
+    return GetPackSection(GetPackSection(GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 0), key), 0);
 #else
 #line 205
-    return SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(g_cinemaSequenceState->resource, 0), key), 0);
+    return GetPackSection(GetPackSection(GetPackSection(g_cinemaSequenceState->resource, 0), key), 0);
 #endif
 #line 206
 }
 
 void *Menu_GetTrackCues(void) {
 #if __SIZEOF_POINTER__ > 4
-    return SetN64_GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 1);
+    return GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 1);
 #else
 #line 209
-    return SetN64_GetPackSection(g_cinemaSequenceState->resource, 1);
+    return GetPackSection(g_cinemaSequenceState->resource, 1);
 #endif
 #line 210
 }
@@ -336,8 +336,8 @@ void Menu_AssignBit(u8 *bits, s32 n, s32 set) {
 }
 
 s32 Menu_GetTrackSplineStorageSize(void *object) {
-    struct IntPair *first = SetN64_GetPackSection(object, 0);
-    struct IntPair *second = SetN64_GetPackSection(object, 2);
+    struct IntPair *first = GetPackSection(object, 0);
+    struct IntPair *second = GetPackSection(object, 2);
     s32 size = first->second * 36;
 
     return size + second->second * 36 + 48;

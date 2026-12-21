@@ -20,7 +20,7 @@
 #endif
 /* Selects a usable Controller Pak, checks its notes and free space, and opens the appropriate prompt. */
 s32 Control_AnyControllerConnected(void);
-extern void SetN64_CommitSessionInputs(void *unused);
+extern void CommitSessionInputs(void *unused);
 void Note_ProbeStatus(s32);
 s32 Note_GetStatus(s32);
 s32 Note_CountFreeNotes(s32, s32 *);
@@ -197,10 +197,10 @@ void Snapshot_CheckControllerPak(Shared_PakMenu *menu) {
     error = Note_NeedsIdRepair(g_introSelectedItem);
     if (error == 0) {
 #if __SIZEOF_POINTER__ > 4
-        SetN64_CommitSessionInputs(GUEST_PTR(GUEST_WORD(s32, &g_gameSession), void *));
+        CommitSessionInputs(GUEST_PTR(GUEST_WORD(s32, &g_gameSession), void *));
 #else
 #line 162
-        SetN64_CommitSessionInputs(&g_gameSession);
+        CommitSessionInputs(&g_gameSession);
 #endif
 #line 163
 #if __SIZEOF_POINTER__ > 4

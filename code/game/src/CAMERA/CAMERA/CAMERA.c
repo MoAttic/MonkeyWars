@@ -18,7 +18,7 @@ extern int Geometry_SetModePreset(int);
 #include "COMMON/WORLD.H"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/BALLISTICPARAMS.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/STATERECAT10.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
@@ -35,7 +35,7 @@ extern int Geometry_SetModePreset(int);
 #include "COMMON/VIDEO_DIMENSIONS.H"
 #include "COMMON/DISPLAY.H"
 #include "COMMON/RESULTS.H"
-#include "RENDER/SETN64_ONWORLDVIEWDRAW.H"
+#include "RENDER/ONWORLDVIEWDRAW.H"
 #include "CAMERA/CAMERA.H"
 #include "COMMON/EFFECTRENDER.H"
 #include "COMMON/SHAREDTRACKOBJECTPREFIX.H"
@@ -62,7 +62,7 @@ extern void R_CaptureScissor(unsigned int, unsigned int, unsigned int, unsigned 
 #include "GFX/TEXT/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
 #include "COMMON/DESCRIPTORRECAT29.H"
 #include "CINEMA/CINEMA.H"
-#include "SETN64/SETN64.H"
+#include "GAMEFLOW/GAMEFLOW.H"
 #include "ONSCRN/ONSCRN.H"
 
 /* 80233920.CPP */
@@ -168,9 +168,9 @@ void Camera_AdvanceOverlayFade(Overlay *overlay) {
 }
 
 /* Finishes an entity for the frame: when a player in the g_transientPlayerList list owns it, draws its rectangle
- * through SetN64_DrawColorRectangle if that player shows outlines (flag 0x1000), using the entity's colour (or the
+ * through DrawColorRectangle if that player shows outlines (flag 0x1000), using the entity's colour (or the
  * override colour g_playerSequenceSavedViewBytes when g_playerSequenceCompletionPending is set, darkened when option 0x4000 is set); it then
- * notifies the player list through Playerai_UpdateViewPlayerProjection when Cinema_IsSequenceInWindow is clear and SetN64_IsModeThirteen is set,
+ * notifies the player list through Playerai_UpdateViewPlayerProjection when Cinema_IsSequenceInWindow is clear and IsModeThirteen is set,
  * and finishes the entity through Cinema_DrawSequenceOverlay. */
 
 
@@ -178,9 +178,9 @@ void Camera_AdvanceOverlayFade(Overlay *overlay) {
 
 
 extern u8 g_playerSequenceSavedViewBytes[4];
-extern void SetN64_DrawColorRectangle(void *, u8 *, s32, s32, s32, s32);
+extern void DrawColorRectangle(void *, u8 *, s32, s32, s32, s32);
 extern s32 Cinema_IsSequenceInWindow(void);
-extern s32 SetN64_IsModeThirteen(void);
+extern s32 IsModeThirteen(void);
 extern void Playerai_UpdateViewPlayerProjection(void *, View *);
 struct ScreenRectangle;
 extern void Cinema_DrawSequenceOverlay(struct ScreenRectangle *view);
@@ -245,10 +245,10 @@ void Camera_DrawViewportOverlays(View *entity) {
             color[1] >>= 3;
             color[2] >>= 3;
         }
-        SetN64_DrawColorRectangle(&g_gameSession, color, entity->viewport[2], entity->viewport[3], entity->viewport[2] + entity->viewport[0],
+        DrawColorRectangle(&g_gameSession, color, entity->viewport[2], entity->viewport[3], entity->viewport[2] + entity->viewport[0],
                       entity->viewport[3] + entity->viewport[1]);
     }
-    if (Cinema_IsSequenceInWindow() == 0 && SetN64_IsModeThirteen() != 0) {
+    if (Cinema_IsSequenceInWindow() == 0 && IsModeThirteen() != 0) {
         Playerai_UpdateViewPlayerProjection(&g_playerViewRenderContext, entity);
     }
     Cinema_DrawSequenceOverlay((struct ScreenRectangle *)entity);
@@ -373,10 +373,10 @@ void Camera_BlendEnvironmentColors(View *self) {
             return;
         }
 #if __SIZEOF_POINTER__ > 4
-        rec = (void *)(SetN64_GetPackSection(GUEST_GET(g_world.modelSections, void *), 0) + 8);
+        rec = (void *)(GetPackSection(GUEST_GET(g_world.modelSections, void *), 0) + 8);
 #else
 #line 331
-        rec = (void *)(SetN64_GetPackSection(g_world.modelSections, 0) + 8);
+        rec = (void *)(GetPackSection(g_world.modelSections, 0) + 8);
 #endif
 #line 332
     } else {
@@ -1265,7 +1265,7 @@ extern void Geometry_SelectEffectModes(void);
 extern void TextLoad_ResetTextureCache(void);
 extern s32 Tsmos_IsFrontendActive(void);
 extern s32 GetMenuScreenOwner(void);
-extern void SetN64_ClearDepthRect(void *, s32, s32, s32, s32, s32);
+extern void ClearDepthRect(void *, s32, s32, s32, s32, s32);
 extern s32 Cinema_IsSequenceInWindow(void);
 extern u32 Cinema_GetSequenceProperty(void);
 #include "renderer/r_texrect.h"
@@ -1336,7 +1336,7 @@ void Camera_SetupViewportAndFog(RacerViewport *view) {
     }
     if (view != &g_playerWeaponClassMode.view || g_playerWeaponClassMode.renderMode == 0 || flag != 0) {
         Geometry_SetModePreset(20);
-        SetN64_ClearDepthRect(&g_gameSession, ulx, lrx, uly, lry, view->effect);
+        ClearDepthRect(&g_gameSession, ulx, lrx, uly, lry, view->effect);
         if (g_gameSettings.flags & 0x4000) {
             red = 0;
             green = 0;
@@ -1367,9 +1367,9 @@ void Camera_SetupViewportAndFog(RacerViewport *view) {
 }
 
 /* 80233920_7.CPP */
-/* Draws one view of the game world: after the per-frame setup (SetN64_OnWorldViewDraw) it runs the world, player,
+/* Draws one view of the game world: after the per-frame setup (OnWorldViewDraw) it runs the world, player,
  * effect, particle, object and translucent passes for the view in order, skipping the player and effect
- * passes in the alternate HUD mode (Cinema_IsSequenceInWindow) and running the extra passes only when SetN64_IsModeThirteen
+ * passes in the alternate HUD mode (Cinema_IsSequenceInWindow) and running the extra passes only when IsModeThirteen
  * allows; when debug flag 0x200 is set it then clears the view's rectangle at 0x29C..0x2A8 to the far
  * depth with a fill-rectangle command. */
 
@@ -1377,7 +1377,7 @@ void Camera_SetupViewportAndFog(RacerViewport *view) {
 
 extern s32 Cinema_IsSequenceInWindow(void);
 extern void Playerai_UpdateViewModelBounds(void *, char *);
-extern s32 SetN64_IsModeThirteen(void);
+extern s32 IsModeThirteen(void);
 extern void Playerai_DrawPlayersForView(void *, char *);
 extern void Scene_DrawOpaqueActors(char *, char *);
 extern void Fx_DrawBoundedParticleQuads(void *);
@@ -1399,25 +1399,25 @@ extern void Playerai_DrawViewPlayer(void *, char *);
 
 void Camera_DrawWorldViewLayers(char *view, char *world) {
 
-    SetN64_OnWorldViewDraw();
+    OnWorldViewDraw();
     Scene_DrawVisibleInstances(world, view);
     if (Cinema_IsSequenceInWindow() == 0) {
         Playerai_UpdateViewModelBounds(&g_playerViewRenderContext, view);
     }
-    if (SetN64_IsModeThirteen() != 0) {
+    if (IsModeThirteen() != 0) {
         Playerai_DrawPlayersForView(&g_playerViewRenderContext, view);
     }
     Scene_DrawOpaqueActors(world, view);
     Fx_DrawBoundedParticleQuads(&g_actorParticleScene);
     if (Cinema_IsSequenceInWindow() == 0) {
-        SetN64_DrawVisibleEffects(&((Shared_World *)world)->system11778, view);
+        DrawVisibleEffects(&((Shared_World *)world)->system11778, view);
     }
     Scene_DrawTransparentObjects(world, view);
     Playerai_DrawPlayerModelsForView(&g_playerViewRenderContext, view);
     Sky_DrawDepthSortedSceneEffects((char *)&((GameplayCamera *)view)->sceneEffects, view);
     const GameplayCamera *particleCamera = (const GameplayCamera *)view;
     CameraWeaponProjection *particleWeaponProj =
-        (Cinema_IsSequenceInWindow() == 0 && SetN64_IsModeThirteen() != 0)
+        (Cinema_IsSequenceInWindow() == 0 && IsModeThirteen() != 0)
             ? Camera_GetWeaponProjection(particleCamera) : 0;
     const s32 splitWeaponParticles =
         particleWeaponProj != 0 && particleWeaponProj->camera == particleCamera;
@@ -1428,7 +1428,7 @@ void Camera_DrawWorldViewLayers(char *view, char *world) {
     Scene_DrawWorldParticlesPass(world, view, worldPass);
     Fx_DrawLinkedGeometry(&g_actorParticleScene, view);
     Gsky_DrawObjectFlares(view);
-    if (Cinema_IsSequenceInWindow() == 0 && SetN64_IsModeThirteen() != 0) {
+    if (Cinema_IsSequenceInWindow() == 0 && IsModeThirteen() != 0) {
         const GameplayCamera *camera = (const GameplayCamera *)view;
         CameraWeaponProjection *weaponProjection = Camera_GetWeaponProjection(camera);
         s32 weaponMatrix = 0;

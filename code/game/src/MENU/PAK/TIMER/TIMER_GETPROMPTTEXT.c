@@ -53,7 +53,7 @@ extern s32 Snapshot_CheckStatusPrompt(void *menu, s32 channel, s32 quiet);
 
 #include "COMMON/GAME_SESSION.H"
 
-extern void SetN64_CommitSessionInputs(void *unused);
+extern void CommitSessionInputs(void *unused);
 
 
 /* Calls Control_DisableControllerPakDe on its second argument, then Scene_SetSelection_MenuInitializeoptionsscene on g_world_AchieveUpdateresultsscreen with g_worldSelectionValueThree
@@ -119,7 +119,7 @@ s32 Timer_LatchControllerRequest(struct PakControllerRequestView *record) {
 
 s32 Timer_UpdateManagerStatus(void *menu) {
     if (g_pakRequestLatched == 0) {
-        SetN64_CommitSessionInputs(&g_gameSession);
+        CommitSessionInputs(&g_gameSession);
         Control_TrackControllerPakChanges();
         if (g_pakRequestLatched == 0) {
             if (g_pakUsable != 0) {

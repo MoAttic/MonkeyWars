@@ -180,7 +180,7 @@ s32 Playerai_PlayerHasAmmoForWeapon(void *player, s32 requestedWeaponType) {
         case 15: goto sw_arg1_1;
         case 16: goto sw_arg1_default;
         case 17: goto sw_arg1_default;
-        /* Old N64 quirk, kept: weapons 0 and 18 to 21 always count as armed here, whatever their ammunition slot holds,
+        /* Old legacy quirk, kept: weapons 0 and 18 to 21 always count as armed here, whatever their ammunition slot holds,
          * while the held model (Weapon_DrawWeaponLookupModel) and the fire check do need it. */
         case 18: goto sw_arg1_0;
         case 19: goto sw_arg1_0;

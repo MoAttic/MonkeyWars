@@ -14,7 +14,7 @@
 #include "n64c_guest_os.h"
 #include "TYPES.H"
 #include "n64c_guest_os.h"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 #include "ENGINE/AUDIO/AUDIOWORLD.H"
 #include "DEFS/DEFS.H"
 #include "COMMON/AUDIO_CONTEXT.H"
@@ -597,22 +597,22 @@ void Sound_LoadSoundAndSequenceTables(GameAudioContext *ctx) {
 #endif
 #line 313
 #if __SIZEOF_POINTER__ > 4
-    section = SetN64_GetPackSection(GUEST_GET(ctx->soundData, void *), 0);
+    section = GetPackSection(GUEST_GET(ctx->soundData, void *), 0);
 #else
 #line 313
-    section = SetN64_GetPackSection(ctx->soundData, 0);
+    section = GetPackSection(ctx->soundData, 0);
 #endif
 #line 314
 #if __SIZEOF_POINTER__ > 4
-    SetN64_GetPackSection(GUEST_GET(ctx->soundData, void *), 1);
+    GetPackSection(GUEST_GET(ctx->soundData, void *), 1);
 #else
 #line 314
-    SetN64_GetPackSection(ctx->soundData, 1);
+    GetPackSection(ctx->soundData, 1);
 #endif
 #line 315
-    tables = SetN64_GetPackSection(section, 0);
-    names = SetN64_GetPackSection(section, 1);
-    index = SetN64_GetPackSection(section, 2);
+    tables = GetPackSection(section, 0);
+    names = GetPackSection(section, 1);
+    index = GetPackSection(section, 2);
 #if __SIZEOF_POINTER__ > 4
     GUEST_SET(ctx->instrumentIndex, index);
 #else
@@ -635,9 +635,9 @@ void Sound_LoadSoundAndSequenceTables(GameAudioContext *ctx) {
     ctx->envelopeData = names + 2;
 #endif
 #line 322
-    rest = SetN64_GetPackSection(section, 3);
-    refs = SetN64_GetPackSection(section, 4);
-    sounds = SetN64_GetPackSection(section, 5);
+    rest = GetPackSection(section, 3);
+    refs = GetPackSection(section, 4);
+    sounds = GetPackSection(section, 5);
     ctx->tableCount2B7C = rest[1];
 #if __SIZEOF_POINTER__ > 4
     GUEST_SET(ctx->table2B70, rest + 2);
@@ -663,13 +663,13 @@ void Sound_LoadSoundAndSequenceTables(GameAudioContext *ctx) {
 #endif
 #line 331
 #if __SIZEOF_POINTER__ > 4
-    group = SetN64_GetPackSection(GUEST_GET(ctx->soundData, void *), 1);
+    group = GetPackSection(GUEST_GET(ctx->soundData, void *), 1);
 #else
 #line 331
-    group = SetN64_GetPackSection(ctx->soundData, 1);
+    group = GetPackSection(ctx->soundData, 1);
 #endif
 #line 332
-    seq = SetN64_GetPackSection(group, 0);
+    seq = GetPackSection(group, 0);
 #if __SIZEOF_POINTER__ > 4
     GUEST_SET(ctx->sequenceData, seq + 2);
 #else
@@ -679,10 +679,10 @@ void Sound_LoadSoundAndSequenceTables(GameAudioContext *ctx) {
 #line 334
     ctx->sequenceCount = seq[1];
 #if __SIZEOF_POINTER__ > 4
-    GUEST_SET(ctx->sequenceIndex, SetN64_GetPackSection(group, 1));
+    GUEST_SET(ctx->sequenceIndex, GetPackSection(group, 1));
 #else
 #line 335
-    ctx->sequenceIndex = SetN64_GetPackSection(group, 1);
+    ctx->sequenceIndex = GetPackSection(group, 1);
 #endif
 #line 336
 }
@@ -1045,19 +1045,19 @@ s32 Sound_PlaySoundAtPosition(GameAudioContext *context, s32 sound, CVector3 pos
     }
     if (index != -1) {
 #if __SIZEOF_POINTER__ > 4
-        GUEST_SET(context->selectedEntry, SetN64_GetPackSection(SetN64_GetPackSection(GUEST_GET(context->instrumentIndex, void *), (s16)index), 0));
+        GUEST_SET(context->selectedEntry, GetPackSection(GetPackSection(GUEST_GET(context->instrumentIndex, void *), (s16)index), 0));
 #else
 #line 666
-        context->selectedEntry = SetN64_GetPackSection(SetN64_GetPackSection(context->instrumentIndex, (s16)index), 0);
+        context->selectedEntry = GetPackSection(GetPackSection(context->instrumentIndex, (s16)index), 0);
 #endif
 #line 667
         context->selectedSound = sound;
         context->selectedOwner = owner;
 #if __SIZEOF_POINTER__ > 4
-        group = SetN64_GetPackSection(SetN64_GetPackSection(GUEST_GET(context->instrumentIndex, void *), (s16)index), 1);
+        group = GetPackSection(GetPackSection(GUEST_GET(context->instrumentIndex, void *), (s16)index), 1);
 #else
 #line 669
-        group = SetN64_GetPackSection(SetN64_GetPackSection(context->instrumentIndex, (s16)index), 1);
+        group = GetPackSection(GetPackSection(context->instrumentIndex, (s16)index), 1);
 #endif
 #line 670
         count = group->count;
@@ -1094,19 +1094,19 @@ s32 Sound_PlayInstrumentAtPosition(GameAudioContext *self, s32 index, CVector3 p
         return -1;
     }
 #if __SIZEOF_POINTER__ > 4
-    GUEST_SET(self->selectedEntry, SetN64_GetPackSection(SetN64_GetPackSection(GUEST_GET(self->instrumentIndex, void *), (s16)index), 0));
+    GUEST_SET(self->selectedEntry, GetPackSection(GetPackSection(GUEST_GET(self->instrumentIndex, void *), (s16)index), 0));
 #else
 #line 703
-    self->selectedEntry = SetN64_GetPackSection(SetN64_GetPackSection(self->instrumentIndex, (s16)index), 0);
+    self->selectedEntry = GetPackSection(GetPackSection(self->instrumentIndex, (s16)index), 0);
 #endif
 #line 704
     self->selectedSound = 256;
     self->selectedOwner = -1;
 #if __SIZEOF_POINTER__ > 4
-    group = SetN64_GetPackSection(SetN64_GetPackSection(GUEST_GET(self->instrumentIndex, void *), (s16)index), 1);
+    group = GetPackSection(GetPackSection(GUEST_GET(self->instrumentIndex, void *), (s16)index), 1);
 #else
 #line 706
-    group = SetN64_GetPackSection(SetN64_GetPackSection(self->instrumentIndex, (s16)index), 1);
+    group = GetPackSection(GetPackSection(self->instrumentIndex, (s16)index), 1);
 #endif
 #line 707
     count = group->count;

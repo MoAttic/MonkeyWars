@@ -49,7 +49,7 @@ int main(void) {
     reset(1, 0);
     assert(Player_FlyoverHoldsIdle() && "the flyover with the option off holds the players idle");
     reset(1, 1);
-    assert(!Player_FlyoverHoldsIdle() && "the flyover with the option on is the N64 run in place");
+    assert(!Player_FlyoverHoldsIdle() && "the flyover with the option on is the legacy run in place");
 
     reset(0, 0);
     assert(Player_SetPlayerState(&player, &player, STATE_WALKING) == 1 &&
@@ -65,7 +65,7 @@ int main(void) {
 
     reset(1, 1);
     assert(Player_SetPlayerState(&player, &player, STATE_WALKING) == 1 &&
-           player.views5E8.view650_16.state == STATE_WALKING && "with the option on the flyover walks as on the N64");
+           player.views5E8.view650_16.state == STATE_WALKING && "with the option on the flyover walks as on the legacy");
 
     printf("flyover_idle_guest64 ok\n");
     return 0;

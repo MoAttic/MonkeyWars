@@ -11,13 +11,13 @@
 #include "TYPES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SESSIONHANDLERROW.H"
-#include "RENDER/SETN64_UPDATEFADETRANSITION.H"
+#include "RENDER/UPDATEFADETRANSITION.H"
 #include "RENDER/CONTROL_CYCLEACTORSNAPSHOTMODE.H"
 
 /* 80263760_8.CPP */
 extern void Rumble_FreeAllPoolNodes(s32 *);
 
-/* Advances the replay mode: when replays are possible (SetN64_IsModeThirteen, g_sessionOptionResetMode and the handle table) it
+/* Advances the replay mode: when replays are possible (IsModeThirteen, g_sessionOptionResetMode and the handle table) it
  * cycles the mode 0 -> 1 -> 2 -> 0, snapshots the actors and records the camera target, promoting mode 1
  * to 2 when the player's target changed or the player is in states 0x16 to 0x21 and recording the player's
  * target instead; otherwise the mode is cleared. An active mode arms the 240-frame timer. */
@@ -152,7 +152,7 @@ void Control_CycleActorSnapshotMode(void) {
     s32 enabled;
     Shared_Game *options;
 
-    enabled = SetN64_IsModeThirteen() != 0;
+    enabled = IsModeThirteen() != 0;
     snapshot = &g_controllerActorSnapshot;
     if (g_sessionOptionResetMode == 0) {
         enabled = 0;

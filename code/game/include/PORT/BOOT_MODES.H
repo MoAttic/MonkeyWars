@@ -2,8 +2,8 @@
 #define PORT_BOOT_MODES_H
 
 /* The session modes of the cartridge's boot, named once. The cartridge has no table of them: each mode's own handler
- * names the mode it hands over to (SetN64_HandleMode7Transition passes 9 and 8), so the port's two readers of the
- * order (SetN64_SkipBootSequence and SetN64_AdvanceBootOnPress) take it from here. */
+ * names the mode it hands over to (HandleMode7Transition passes 9 and 8), so the port's two readers of the
+ * order (SkipBootSequence and AdvanceBootOnPress) take it from here. */
 enum {
     BOOT_MODE_PAK_PROBE = 0,
     BOOT_MODE_FIRST_LOGO = 1,

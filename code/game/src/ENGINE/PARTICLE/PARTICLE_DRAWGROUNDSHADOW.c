@@ -61,12 +61,12 @@ extern char g_simpleModelResourceCallbackAddress;
 
 
 
-extern s32 SetN64_GetDirectoryEntry(s32 *, s32, s32);
+extern s32 GetDirectoryEntry(s32 *, s32, s32);
 
 
 extern void *Cache_RequestWordCountedResource(s32, void **, s32, void *, s32);
 
-extern s32 SetN64_LocatePackSection(void *, s32, s32, s32 *);
+extern s32 LocatePackSection(void *, s32, s32, s32 *);
 #line 68
 
 extern void Geometry_QueueModelInstance(void **, void *, s32, void *, void *, s32);
@@ -204,20 +204,20 @@ void Particle_DrawModel(Shared_Particle *particle, GameplayCamera *view) {
                                 0, 0, 0, &s_particleModelResourceTag, 1);
         if (resource != 0) {
 #if __SIZEOF_POINTER__ > 4
-            key = SetN64_GetDirectoryEntry(GUEST_GET(*(N64cGuestPtr *)resource, s32 *),
+            key = GetDirectoryEntry(GUEST_GET(*(N64cGuestPtr *)resource, s32 *),
                                 GUEST_GET(particle->desc, struct Shared_ParticleDesc *)->renderModel, 1);
             Cache_ReleaseResource(0, resource);
             found = GUEST_WORD(s32, Cache_RequestWordCountedResource(0, &modelTable, key, &g_simpPartModelsIndexText, 1));
 #else
 #line 183
-            key = SetN64_GetDirectoryEntry(*resource,
+            key = GetDirectoryEntry(*resource,
                                 particle->desc->renderModel, 1);
             Cache_ReleaseResource(0, resource);
             found = GUEST_WORD(int, Cache_RequestWordCountedResource(0, &modelTable, key, &g_simpPartModelsIndexText, 1));
 #endif
 #line 187
             if (found != 0) {
-                particle->resource = SetN64_LocatePackSection(
+                particle->resource = LocatePackSection(
 #if __SIZEOF_POINTER__ > 4
                     modelTable, key, index % *(s32 *)modelTable,
                     &particle->resourceSize);

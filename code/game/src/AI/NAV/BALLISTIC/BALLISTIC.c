@@ -9,7 +9,7 @@
 #include "COMMON/ACTORREC.H"
 #include "TYPES.H"
 #include "SYSTEM/DEFS.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 #include "MATH/DOUBLEBITS.H"
 
 
@@ -196,7 +196,7 @@ block_43:
 #line 174
                     ballisticResource = g_ballisticParameterResource;
 #endif
-                    resourceKeys = (void *)SetN64_GetPackSection(ballisticResource, 1);
+                    resourceKeys = (void *)GetPackSection(ballisticResource, 1);
                     keyCount = resourceKeys->count;
                     if (Defs_FindSortedGroupRange(resourceKeys->keys, keyCount, resourceKey, &first, &last) == 0) {
                         actor->trajectoryPending = 0;
@@ -205,7 +205,7 @@ block_43:
                         return 1;
                     }
                     {
-                        BallisticResourceRecords *records = (void *)SetN64_GetPackSection(ballisticResource, 2);
+                        BallisticResourceRecords *records = (void *)GetPackSection(ballisticResource, 2);
                         parameterRecord = records->records;
                         parameterRecord += first;
                     }

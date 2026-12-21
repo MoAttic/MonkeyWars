@@ -180,7 +180,7 @@ int Menu_ResolveMatchExitScreen(int screen);
 int UI_Options_GetBloodColor(void);
 void UI_Options_SetBloodColor(int value);
 int UI_Options_FragTagBug(void);
-/* 1 keeps the N64 run in place during the arena intro flyover, 0 (the default) has the players stand idle. */
+/* 1 keeps the legacy run in place during the arena intro flyover, 0 (the default) has the players stand idle. */
 int UI_Options_FlyoverRun(void);
 int UI_Options_GetTwoPlayerLayout(void);
 void UI_Options_SetTwoPlayerLayout(int value);
@@ -230,7 +230,7 @@ void UI_Options_RestoreVolume(int which, int value);
 /* The settings of the game's own options record the player chose (Music and Sound volume, Blood Color, 2 Player Layout),
  * as the host archived them, put back into the game: after a Controller Pak session load replaced the record, so the
  * player's choices stand. A setting never chosen keeps the cartridge's value. The Boot form does it once a run, on the
- * first game frame (SetN64_UpdateGameMode), and nothing on later calls. Defined in code/ui/ui_options_game.c. */
+ * first game frame (UpdateGameMode), and nothing on later calls. Defined in code/ui/ui_options_game.c. */
 void UI_Options_RestoreGameSettings(void);
 void UI_Options_BootGameSettings(void);
 

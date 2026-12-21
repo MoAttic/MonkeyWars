@@ -3,7 +3,7 @@
 #include "TYPES.H"
 /* The session clock and round counters at g_matchRoundCounters. */
 typedef struct CGameStatus_t {
-    f32 m_GameTimeFifteenth, m_GameTimeSeconds, m_GameTimeMinutes, m_GameTimeHours; /* +0..+C: SetN64_AdvanceGameClock */
+    f32 m_GameTimeFifteenth, m_GameTimeSeconds, m_GameTimeMinutes, m_GameTimeHours; /* +0..+C: AdvanceGameClock */
     f32 m_GameOverTimer; /* +0x10: Multi_DecreaseGameOverTimer counts it down by g_frameElapsedTime */
     f32 timeLimit;
     s32 mode;
@@ -17,7 +17,7 @@ typedef struct CGameStatus_t {
     s32 m_FragTagLimit; /* +0x58: Random_InitGameStatus_Rendercounters stores its third argument here */
     s32 m_FragTagPlayerPos;
     s32 m_FragTagPlayerChosen;
-    s32 m_FragTagSelectionType; /* +0x64: SetN64_StartRound stores 3 */
+    s32 m_FragTagSelectionType; /* +0x64: StartRound stores 3 */
     s32 m_FragTagFlipTimer; /* +0x68 */
     s32 mask;
     s32 m_nFragTagSkin; /* +0x70: lw in Player_BeginJump, lbu at +0x73 in Player_DrawTintedPlayer_Rendercounters */
@@ -34,7 +34,7 @@ typedef struct CGameStatus_t {
     s32 m_nBastilleShield; /* +0xA0 */
     s32 m_nBastilleTimer; /* +0xA4 */
     s32 humanWon;
-    s32 transitionActive; /* +0xAC: SetN64_DrawSessionWithRoundTimeout */
+    s32 transitionActive; /* +0xAC: DrawSessionWithRoundTimeout */
 } CGameStatus;
 /* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)

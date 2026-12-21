@@ -15,7 +15,7 @@
 #include "RENDER/RUMBLE_EXPANDMESHMATERIAL.H"
 #include "SYSTEM/TEXTLOAD_RESETTEXTURECACHE.H"
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 extern _Bool R_CaptureModelRememberOverride(const void *expanded);
 extern _Bool R_CaptureModelRemember(const void *packed, const void *expanded); /* renderer/r_model_capture.h */
 extern void R_CaptureMaterialLights(const void *ambient, const void *directional);
@@ -24,7 +24,7 @@ extern N64cGuestPtr g_displayListCursor;
 extern unsigned char g_geometryMaterialIntensityTexture[];
 extern u32 g_geometryEffectGeometryMode;
 extern s32 Geometry_SetModePreset(s32);
-s32 SetN64_GetSizedPackSection(s32 packAddress, s32 sectionIndex, s32 *sectionSizeOut);
+s32 GetSizedPackSection(s32 packAddress, s32 sectionIndex, s32 *sectionSizeOut);
 extern struct CacheResourceBlockView *Cache_AllocResourceBlock(s32, void *, s32);
 void Cache_ReplaceResourceBlock(s32 unused, struct CacheResourceBlockView **handle, struct CacheResourceBlockView *replacement);
 extern s32 g_geometryViewEffect;
@@ -81,11 +81,11 @@ void Geometry_ExpandModelCommands(s32 unused, struct CacheResourceBlockView **re
             u32 mod_size;
             __builtin_memcpy(&mod_rom_key, (const char *)res + 8, 4);
             struct Pack *mod_old = GUEST_GET(GUEST_GET(*(N64cGuestPtr *)res, struct CacheResourceBlockView *)->pack, struct Pack *);
-            SetN64_GetSizedPackSection(GUEST_WORD(s32, mod_old), 1, &mod_len1);
+            GetSizedPackSection(GUEST_WORD(s32, mod_old), 1, &mod_len1);
             if (extra != 0) {
-                SetN64_GetSizedPackSection(GUEST_WORD(s32, mod_old), 3, &mod_len3);
-                SetN64_GetSizedPackSection(GUEST_WORD(s32, mod_old), 4, &mod_len4);
-                mod_sec5 = GUEST_PTR(SetN64_GetSizedPackSection(GUEST_WORD(s32, mod_old), 5, &mod_len5), void *);
+                GetSizedPackSection(GUEST_WORD(s32, mod_old), 3, &mod_len3);
+                GetSizedPackSection(GUEST_WORD(s32, mod_old), 4, &mod_len4);
+                mod_sec5 = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, mod_old), 5, &mod_len5), void *);
             }
             if (extra != 0 && mod_sec5 != 0 && mod_len5 >= 8) {
                 __builtin_memcpy(&mod_bones, (const char *)mod_sec5 + 4, 4);
@@ -97,12 +97,12 @@ void Geometry_ExpandModelCommands(s32 unused, struct CacheResourceBlockView **re
                 if (mod_alloc != 0) {
                     void *mod_dst = GUEST_GET(mod_alloc->pack, void *);
                     mod_old = GUEST_GET(GUEST_GET(*(N64cGuestPtr *)res, struct CacheResourceBlockView *)->pack, struct Pack *);
-                    mod_sec0 = GUEST_PTR(SetN64_GetSizedPackSection(GUEST_WORD(s32, mod_old), 0, &mod_len0), void *);
-                    mod_sec1 = GUEST_PTR(SetN64_GetSizedPackSection(GUEST_WORD(s32, mod_old), 1, &mod_len1), void *);
+                    mod_sec0 = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, mod_old), 0, &mod_len0), void *);
+                    mod_sec1 = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, mod_old), 1, &mod_len1), void *);
                     if (extra != 0) {
-                        mod_sec3 = GUEST_PTR(SetN64_GetSizedPackSection(GUEST_WORD(s32, mod_old), 3, &mod_len3), void *);
-                        mod_sec4 = GUEST_PTR(SetN64_GetSizedPackSection(GUEST_WORD(s32, mod_old), 4, &mod_len4), void *);
-                        mod_sec5 = GUEST_PTR(SetN64_GetSizedPackSection(GUEST_WORD(s32, mod_old), 5, &mod_len5), void *);
+                        mod_sec3 = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, mod_old), 3, &mod_len3), void *);
+                        mod_sec4 = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, mod_old), 4, &mod_len4), void *);
+                        mod_sec5 = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, mod_old), 5, &mod_len5), void *);
                     }
                     if (Mods_ModelOverrideBuild(mod_rom_key, mod_dst, mod_size, extra, sentinel,
                                                 mod_sec0, (u32)mod_len0,
@@ -124,20 +124,20 @@ void Geometry_ExpandModelCommands(s32 unused, struct CacheResourceBlockView **re
         }
         size = (parts * 4 + 15) & ~7;
         old = GUEST_GET(GUEST_GET(*(N64cGuestPtr *)res, struct CacheResourceBlockView *)->pack, struct Pack *);
-        SetN64_GetSizedPackSection(GUEST_WORD(s32, old), 0, &len0);
+        GetSizedPackSection(GUEST_WORD(s32, old), 0, &len0);
         size += len0;
-        SetN64_GetSizedPackSection(GUEST_WORD(s32, old), 1, &len1);
+        GetSizedPackSection(GUEST_WORD(s32, old), 1, &len1);
         size += len1;
-        oldList = SetN64_GetPackSection(old, 2);
+        oldList = GetPackSection(old, 2);
         count = oldList->count;
         size += (count * 4 + 15) & ~7;
         size += count * (16 + materialBytes);
         if (extra != 0) {
-            SetN64_GetSizedPackSection(GUEST_WORD(s32, old), 3, &len3);
+            GetSizedPackSection(GUEST_WORD(s32, old), 3, &len3);
             size += len3;
-            SetN64_GetSizedPackSection(GUEST_WORD(s32, old), 4, &len4);
+            GetSizedPackSection(GUEST_WORD(s32, old), 4, &len4);
             size += len4;
-            SetN64_GetSizedPackSection(GUEST_WORD(s32, old), 5, &len5);
+            GetSizedPackSection(GUEST_WORD(s32, old), 5, &len5);
             size += len5;
         }
         if (sentinel != 0) size += 8;
@@ -148,18 +148,18 @@ void Geometry_ExpandModelCommands(s32 unused, struct CacheResourceBlockView **re
             dst = GUEST_GET(allocation->pack, struct Pack *);
             dst->count = parts;
             dst->offsets[0] = offset;
-            copySource0 = GUEST_PTR(SetN64_GetSizedPackSection(GUEST_WORD(s32, old), 0, &len0), void *);
-            vertices = SetN64_GetPackSection(dst, 0);
+            copySource0 = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, old), 0, &len0), void *);
+            vertices = GetPackSection(dst, 0);
             Libc_CopyBytes(vertices, copySource0, len0);
             offset += len0;
             dst->offsets[1] = offset;
-            copySource1 = GUEST_PTR(SetN64_GetSizedPackSection(GUEST_WORD(s32, old), 1, &len1), void *);
-            dstData = SetN64_GetPackSection(dst, 1);
+            copySource1 = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, old), 1, &len1), void *);
+            dstData = GetPackSection(dst, 1);
             Libc_CopyBytes(dstData, copySource1, len1);
             offset += len1;
             dst->offsets[2] = offset;
-            oldList = SetN64_GetPackSection(old, 2);
-            newList = SetN64_GetPackSection(dst, 2);
+            oldList = GetPackSection(old, 2);
+            newList = GetPackSection(dst, 2);
             count = oldList->count;
             i = 0;
             newList->count = count;
@@ -167,13 +167,13 @@ void Geometry_ExpandModelCommands(s32 unused, struct CacheResourceBlockView **re
             newList->offsets[0] = total;
             if (count > 0) {
                 do {
-                    srcEntry = SetN64_GetPackSection(oldList, i);
-                    dstEntry = SetN64_GetPackSection(newList, i);
+                    srcEntry = GetPackSection(oldList, i);
+                    dstEntry = GetPackSection(newList, i);
                     block = 16;
                     dstEntry->count = 1;
                     dstEntry->offsets[0] = block;
-                    copySource2 = SetN64_GetPackSection(srcEntry, 0);
-                    dstData = SetN64_GetPackSection(dstEntry, 0);
+                    copySource2 = GetPackSection(srcEntry, 0);
+                    dstData = GetPackSection(dstEntry, 0);
                     Rumble_ExpandMeshMaterial(dstData, copySource2);
                     block += materialBytes;
                     dstEntry->offsets[1] = block;
@@ -185,24 +185,24 @@ void Geometry_ExpandModelCommands(s32 unused, struct CacheResourceBlockView **re
             offset += total;
             dst->offsets[3] = offset;
             if (extra != 0) {
-                copySource3 = GUEST_PTR(SetN64_GetSizedPackSection(GUEST_WORD(s32, old), 3, &len3), void *);
-                dstData = SetN64_GetPackSection(dst, 3);
+                copySource3 = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, old), 3, &len3), void *);
+                dstData = GetPackSection(dst, 3);
                 Libc_CopyBytes(dstData, copySource3, len3);
                 offset += len3;
                 dst->offsets[4] = offset;
-                copySource4 = GUEST_PTR(SetN64_GetSizedPackSection(GUEST_WORD(s32, old), 4, &len4), void *);
-                dstData = SetN64_GetPackSection(dst, 4);
+                copySource4 = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, old), 4, &len4), void *);
+                dstData = GetPackSection(dst, 4);
                 Libc_CopyBytes(dstData, copySource4, len4);
                 offset += len4;
                 dst->offsets[5] = offset;
-                copySource5 = GUEST_PTR(SetN64_GetSizedPackSection(GUEST_WORD(s32, old), 5, &len5), void *);
-                dstData = SetN64_GetPackSection(dst, 5);
+                copySource5 = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, old), 5, &len5), void *);
+                dstData = GetPackSection(dst, 5);
                 Libc_CopyBytes(dstData, copySource5, len5);
                 offset += len5;
                 dst->offsets[6] = offset;
             }
             if (sentinel != 0) {
-                s32 *sentinelData = SetN64_GetPackSection(dst, 3);
+                s32 *sentinelData = GetPackSection(dst, 3);
                 offset += 8;
                 sentinelData[0] = -1;
                 sentinelData[1] = 0;
@@ -278,12 +278,12 @@ void Geometry_DrawActorModelParts(void **resource, struct Player *owner, void *m
     }
     header = GUEST_GET(*(N64cGuestPtr *)resource, void *);
     Cache_MarkResourceInUse(0, resource);
-    parts = SetN64_GetPackSection(header, 2);
+    parts = GetPackSection(header, 2);
     count = parts->count;
     for (i = 0; i < count; i++) {
         AiProfile *state;
-        part = SetN64_GetPackSection(parts, i);
-        material = SetN64_GetPackSection(part, 0);
+        part = GetPackSection(parts, i);
+        material = GetPackSection(part, 0);
         if (i == 0) {
             Geometry_ApplyMaterialLighting(matrix, lights, material);
         }

@@ -323,7 +323,7 @@ static const char *const fragment_source = "#version 300 es\n" GLSL(
         if (sel == 5) return 1.0;
         return 0.0;
     }
-    vec4 combine_n64(vec4 tex, vec4 shade) {
+    vec4 combine_modes(vec4 tex, vec4 shade) {
         vec4 comb = vec4(0.0);
         int cycles = material[6].y > 0.5 ? 2 : 1;
         for (int c = 0; c < cycles; ++c) {
@@ -363,7 +363,7 @@ static const char *const fragment_source = "#version 300 es\n" GLSL(
         } else if (material[2].x < 3.5) {
             shaded = vec4(mix(vertex_color.rgb, tex.rgb, tex.a), vertex_color.a);
         } else {
-            shaded = combine_n64(tex, vertex_color);
+            shaded = combine_modes(tex, vertex_color);
         }
         shaded.rgb = mix(shaded.rgb, material[13].rgb, material[13].a);
         if (material[0].y > 0.5) {

@@ -731,7 +731,7 @@ extern unsigned int g_gameLoopFrameCount;
 extern void Playerai_ClearDamageTimers(struct RespawnPlayer *);
 extern void Control_SetProfileMode(void *, int);
 extern void Playerai_InitializePlayerHealth(struct RespawnPlayer *);
-extern int SetN64_IsModeThirteen(void);
+extern int IsModeThirteen(void);
 
 extern void Player_ResetPlayerWeapons(struct RespawnPlayer *);
 extern void Nav_ResetPlayerState(void *);
@@ -779,7 +779,7 @@ void Player_ResetRespawnedPlayer(struct RespawnPlayer *player) {
     player->reservedWordG = 0;
     player->reservedWordI = 0;
     player->reservedWordF = 0;
-    if (SetN64_IsModeThirteen() != 0 && g_frontendScreenStatus.settings.local == 0 && g_gameLoopFrameCount > 10 && player->state < 11) {
+    if (IsModeThirteen() != 0 && g_frontendScreenStatus.settings.local == 0 && g_gameLoopFrameCount > 10 && player->state < 11) {
         SoundElement_PlayDialogGroup(g_playerStateDialogGroups[player->state]);
     }
     if (isOnline()) {

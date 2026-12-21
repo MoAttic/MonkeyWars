@@ -2,7 +2,7 @@
 #include <stddef.h>
 #include "MENU/GFX/IMAGE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
-#include "MATH/N64_ENG.H"
+#include "MATH/CORE_ENG.H"
 #include "RESMGR/resmgr_stream_callbacks.H"
 #include "COMMON/NODERECAT2A8.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -95,7 +95,7 @@ extern void Node_ReleaseActiveChunkImages(void);
 extern void Node_ReleaseUnprotectedBuffers(s32), Node_UpdateImageReleaseTimers(s32), Node_ReleaseAllChunkImages(void);
 
 
-/* Expires cached UI resources against the current tick from N64Eng_GetFrameCounter unless the cache is
+/* Expires cached UI resources against the current tick from ENG_GetFrameCounter unless the cache is
    locked: releases through Node_ReleaseRetainedImageSlot the first flagged entry whose unretained resource has an
    id below the tick and stops; otherwise, for each live chunk, clears every flagged slot whose time
    has passed (freeing its data through Image_ReleaseImage) and stops as soon as a chunk still holds live
@@ -148,10 +148,10 @@ static inline void touch(s32 index, s32 mode) {
             if (g_frontendResourceTextureTimers[index].id != -1) {
 #endif
 #if __SIZEOF_POINTER__ > 4
-                GUEST_GET(g_frontendResourceTextureTimers, struct FrontendTextureTimerEntry *)[index].id = N64Eng_GetFrameCounter() + 10;
+                GUEST_GET(g_frontendResourceTextureTimers, struct FrontendTextureTimerEntry *)[index].id = ENG_GetFrameCounter() + 10;
 #else
 #line 106
-                g_frontendResourceTextureTimers[index].id = N64Eng_GetFrameCounter() + 10;
+                g_frontendResourceTextureTimers[index].id = ENG_GetFrameCounter() + 10;
 #endif
             }
             break;
@@ -317,7 +317,7 @@ void Node_EvictExpiredImages(void) {
     struct ArchiveOwnedImageSlot *slots;
     struct FrontendTextureTimerEntry *resource;
 
-    now = N64Eng_GetFrameCounter();
+    now = ENG_GetFrameCounter();
     if (g_frontendResourceState.locked != 0) {
         return;
     }
@@ -445,7 +445,7 @@ s32 Node_GetImageTexture(s32 index, s32 mode) {
     id = g_frontendResourceTextures[index].imageHandle;
 #endif
     stride = 0;
-    N64Eng_GetTimeSeconds();
+    ENG_GetTimeSeconds();
     ((FileState *)((char *)&g_frontendResourceFilename - 4))->streamHandle = XStdio_OpenStream(&g_frontendResourceFilename, &s_frontendResourceOpenMode);
 #if __SIZEOF_POINTER__ > 4
     entry = Node_NativeTextureRecord(index);
@@ -526,7 +526,7 @@ s32 Node_GetImageTexture(s32 index, s32 mode) {
 #endif
     XStdio_CloseStream();
     g_frontendResourceState.streamHandle = 0;
-    N64Eng_GetTimeSeconds();
+    ENG_GetTimeSeconds();
     touch(index, mode);
 #if __SIZEOF_POINTER__ > 4
     return GUEST_GET(g_frontendResourceTextures, ArchiveTextureEntry *)[index].imageHandle;

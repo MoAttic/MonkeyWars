@@ -20,7 +20,7 @@
 #include "SYSTEM/LIST.H"
 #include "GSKY/SKY.H"
 #include "renderer/r_sky_data.h"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 
 /* 8023A284_4.CPP */
 extern void Cache_UnlockResource(void *, CacheResourceNode *);
@@ -124,13 +124,13 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, ClipView *view) {
                 built_triangles = R_SkyFanBuild(&fanInput, built, NULL);
                 if (built_triangles != 0) {
                     void *pack = GUEST_GET(*(GUEST_PTR_FIELD(void *) *)resource, void *);
-                    void *textures = SetN64_GetPackSection(pack, 1);
-                    void *entries = SetN64_GetPackSection(pack, 2);
+                    void *textures = GetPackSection(pack, 1);
+                    void *entries = GetPackSection(pack, 2);
                     R_SkyFanSubmit native;
                     native.vertices = built;
                     native.triangles = built_triangles;
-                    native.texels = (const uint8_t *)SetN64_GetPackSection(textures, frameIndex);
-                    native.palette = *(s32 *)entries != 0 ? (const uint8_t *)SetN64_GetPackSection(entries, 0) : 0;
+                    native.texels = (const uint8_t *)GetPackSection(textures, frameIndex);
+                    native.palette = *(s32 *)entries != 0 ? (const uint8_t *)GetPackSection(entries, 0) : 0;
                     native.format = frame[0];
                     native.log2_width = frame[2];
                     native.log2_height = frame[3];

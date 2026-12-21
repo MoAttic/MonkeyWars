@@ -15,7 +15,7 @@
 #include "CAMERA/COLLISION_SWEEP_VIEWS.H"
 #include "TYPES.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 #include "LISTS/LISTS.H"
 #include "COMMON/LEVEL_INPUT.H"
 #include "ENGINE/INSTANCE/GOBJINST_INITIALIZEPLACEDACTOR.H"
@@ -377,10 +377,10 @@ s32 Gobjinst_ChooseAnimationVariant(LevelActor *owner, s32 animationKind, s32 ex
         goto fail;
     }
 #if __SIZEOF_POINTER__ > 4
-    data = SetN64_GetPackSection(GUEST_GET(*(N64cGuestPtr *)resource, void *), 1);
+    data = GetPackSection(GUEST_GET(*(N64cGuestPtr *)resource, void *), 1);
 #else
 #line 280
-    data = SetN64_GetPackSection(*resource, 1);
+    data = GetPackSection(*resource, 1);
 #endif
 #line 281
     entries = &((struct MenuTextOwnerView *)(data))->flags;

@@ -262,7 +262,7 @@ jobs:
           ccache -s -v
           version="$RELEASE_VERSION"
           sh tools/ci/pack-portable.sh windows \
-            "build/ci/win64" \
+            "build/ci/winx64" \
             "dist/MonkeyWars-$version-windows-x64.zip"
           # The standalone Shimmy setup ships beside the portable zip. Its arch word is x86_64, the zip's is x64.
           set -- "$CI_OUT"/windows-x64/MonkeyWars-*-windows-x86_64.exe

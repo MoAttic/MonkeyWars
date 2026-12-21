@@ -154,8 +154,8 @@ void Frontend_ConfigureOwnedImage(s32 id, s32 format, s16 width, s16 height, s32
     configured_format = format;
 }
 void Smp_CopyAndSwizzleImage(s32 texture, s32 id) { (void)texture; (void)id; }
-float N64Eng_GetTimeSeconds(void) { return 0.0f; }
-s32 N64Eng_GetFrameCounter(void) { return 0; }
+float ENG_GetTimeSeconds(void) { return 0.0f; }
+s32 ENG_GetFrameCounter(void) { return 0; }
 
 s32 Frontend_CopyOwnedImage(void *dst, void *src) { (void)dst; (void)src; return 0; }
 /* The game units are built with -finstrument-functions (every build: wave 4 T1); the slice charges nothing. */

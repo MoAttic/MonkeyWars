@@ -32,7 +32,7 @@
 #include "WEAPONS/WEAPONAI_DRAWREDMARKERQUAD.H"
 #include "COMMON/GAME_SESSION.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 #include "COMMON/TRIPLE.H"
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
 
@@ -1345,10 +1345,10 @@ void Playerai_UpdateViewModelBounds(void *game, void *view) {
 #endif
 #line 968
 #if __SIZEOF_POINTER__ > 4
-                                Gobjinst_UpdateModelBounds(actor, GUEST_WORD(s32, SetN64_GetPackSection(GUEST_GET(*(N64cGuestPtr *)resource, void *), 0)));
+                                Gobjinst_UpdateModelBounds(actor, GUEST_WORD(s32, GetPackSection(GUEST_GET(*(N64cGuestPtr *)resource, void *), 0)));
 #else
 #line 968
-                                Gobjinst_UpdateModelBounds(actor, (s32)SetN64_GetPackSection(*(void **)resource, 0));
+                                Gobjinst_UpdateModelBounds(actor, (s32)GetPackSection(*(void **)resource, 0));
 #endif
 #line 969
 #if __SIZEOF_POINTER__ > 4
@@ -1398,11 +1398,11 @@ generic:
                             4, 0, 0, g_playerModelResourceTag, 1);
                         if (resource != 0) {
 #if __SIZEOF_POINTER__ > 4
-                            Gobjinst_UpdateModelBounds(node, GUEST_WORD(s32, SetN64_GetPackSection(GUEST_GET(*(N64cGuestPtr *)resource, void *), 0)));
+                            Gobjinst_UpdateModelBounds(node, GUEST_WORD(s32, GetPackSection(GUEST_GET(*(N64cGuestPtr *)resource, void *), 0)));
                             Cache_UnlockResource(0, resource);
 #else
 #line 997
-                            Gobjinst_UpdateModelBounds(node, (s32)SetN64_GetPackSection(*(void **)resource, 0));
+                            Gobjinst_UpdateModelBounds(node, (s32)GetPackSection(*(void **)resource, 0));
                             Cache_UnlockResource(0, GUEST_PTR(resource, void *));
 #endif
 #line 999

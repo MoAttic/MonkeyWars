@@ -1904,11 +1904,11 @@ typedef struct ObjRecAt28V2 ObjRecAt28V2;
 
 
 
-struct QuadN64EngDrawNumericWidgetChildren;
-typedef struct QuadN64EngDrawNumericWidgetChildren QuadN64EngDrawNumericWidgetChildren;
+struct QuadENGDrawNumericWidgetChildren;
+typedef struct QuadENGDrawNumericWidgetChildren QuadENGDrawNumericWidgetChildren;
 
-struct QuadN64EngDrawNumericWidgetChildren;
-struct QuadN64EngDrawNumericWidgetChildren {
+struct QuadENGDrawNumericWidgetChildren;
+struct QuadENGDrawNumericWidgetChildren {
     u32 x;
     u32 y;
     u32 z;

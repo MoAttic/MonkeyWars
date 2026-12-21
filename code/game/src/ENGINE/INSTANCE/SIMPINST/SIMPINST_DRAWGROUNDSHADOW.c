@@ -14,7 +14,7 @@
 #include "SOUND/INSTHDR_GETACTORSHADOWRADIUS.H"
 #include "WORLD/SIMPINST_REFRESHMODELRESOURCEUSAGE.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 
 extern f32 g_simpleObjectViewEffectRotationAndHeight[2];
 
@@ -57,9 +57,9 @@ extern void Geometry_DrawIntensityMask(void *, s32, unsigned int);
 
 extern void *Cache_RequestWordCountedResource(s32, void **, s32, void *, s32);
 
-extern s32 SetN64_GetDirectoryEntry(s32 *, s32, s32);
+extern s32 GetDirectoryEntry(s32 *, s32, s32);
 
-extern s32 SetN64_LocatePackSection(void *, s32, s32, s32 *);
+extern s32 LocatePackSection(void *, s32, s32, s32 *);
 
 extern void Cache_UnlockResource(void *, void *);
 
@@ -79,14 +79,14 @@ void Simpinst_SpawnModelEffect(ActorSimpleInstanceSpawnModelEffect *actor, void 
         rotation.x = rotation.y = rotation.z = 0.0f;
         rotation.w = g_simpleObjectViewEffectRotationAndHeight[0];
 #if __SIZEOF_POINTER__ > 4
-        node = SetN64_GetPackSection(GUEST_GET(*(N64cGuestPtr *)resource, void *), 2);
+        node = GetPackSection(GUEST_GET(*(N64cGuestPtr *)resource, void *), 2);
 #else
 #line 78
-        node = SetN64_GetPackSection(*resource, 2);
+        node = GetPackSection(*resource, 2);
 #endif
 #line 79
         if ((*node != 0) &&
-            (*((s32 *)SetN64_GetPackSection(SetN64_GetPackSection(node, 0), 0)) & 0x8000)) {
+            (*((s32 *)GetPackSection(GetPackSection(node, 0), 0)) & 0x8000)) {
             position = actor->position0;
             position.y += Gobjinst_GetActorHeight(actor) * g_simpleObjectViewEffectRotationAndHeight[1];
             Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, (struct EffectActor *)actor, (struct EffectActor *)actor, 0, 0, 148,
@@ -141,22 +141,22 @@ void Simpinst_RefreshModelResourceUsage(StaticObject *staticObject) {
                                 0, 0, 0, &g_simpleObjectModelResourceTagData + 4, 1);
         if (resource != 0) {
 #if __SIZEOF_POINTER__ > 4
-            key = SetN64_GetDirectoryEntry(GUEST_GET(*(N64cGuestPtr *)resource, s32 *), staticObject->animationKey, 1);
+            key = GetDirectoryEntry(GUEST_GET(*(N64cGuestPtr *)resource, s32 *), staticObject->animationKey, 1);
             Cache_ReleaseResource(0, resource);
             found = GUEST_WORD(s32, Cache_RequestWordCountedResource(0, &variantDirectory, key, g_simpModelsIndexText, 1));
 #else
 #line 134
-            key = SetN64_GetDirectoryEntry(*resource, staticObject->animationKey, 1);
+            key = GetDirectoryEntry(*resource, staticObject->animationKey, 1);
             Cache_ReleaseResource(0, resource);
             found = GUEST_WORD(int, Cache_RequestWordCountedResource(0, &variantDirectory, key, g_simpModelsIndexText, 1));
 #endif
 #line 137
             if (found != 0) {
 #if __SIZEOF_POINTER__ > 4
-                staticObject->resource = SetN64_LocatePackSection(variantDirectory, key,
+                staticObject->resource = LocatePackSection(variantDirectory, key,
 #else
 #line 138
-                staticObject->resource = SetN64_LocatePackSection(GUEST_PTR(variantDirectory, void *), key,
+                staticObject->resource = LocatePackSection(GUEST_PTR(variantDirectory, void *), key,
 #endif
 #line 139
                                                     index % *(s32 *)variantDirectory,

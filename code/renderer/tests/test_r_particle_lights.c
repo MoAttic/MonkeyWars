@@ -20,7 +20,7 @@ static const unsigned k_all_weapon_fire_kinds[] = {
     1233, 1235, 1242, 1245, 1248, 1251,
 };
 
-/* Own-light kinds that carry an N64 pool handle and must upgrade in place (upgrades_own == 1). */
+/* Own-light kinds that carry a legacy pool handle and must upgrade in place (upgrades_own == 1). */
 static const unsigned k_own_light_kinds[] = {1000, 1001, 1002, 1006, 1019, 1022, 1027, 1032, 1044};
 
 /* Deployed mines, traps, turrets and waiting napalm gel: no dynamic light, not even their own pool light. */

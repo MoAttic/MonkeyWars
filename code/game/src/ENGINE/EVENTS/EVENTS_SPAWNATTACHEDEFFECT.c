@@ -26,7 +26,7 @@ extern s32 Particle_GetEffectResource(void *host);
 
 extern s32 Animpool_ReleaseSceneEffect(void *effect);
 
-/* Forwards a position read from an object to SetN64_SpawnModelEffect on the global g_modelEffectPool with a zero offset and a zero trailing weight, returning its result. Adapted from Scene_SpawnUnrotatedEffect with the base argument, the source vector, the trailing arguments passed as a by-value struct and the return value changed. */
+/* Forwards a position read from an object to SpawnModelEffect on the global g_modelEffectPool with a zero offset and a zero trailing weight, returning its result. Adapted from Scene_SpawnUnrotatedEffect with the base argument, the source vector, the trailing arguments passed as a by-value struct and the return value changed. */
 
 
 
@@ -37,9 +37,9 @@ extern s32 Animpool_ReleaseSceneEffect(void *effect);
 
 
 /* The callee takes both vectors as CVector3, in XMM registers. The Triples hold the same three words. */
-extern void *SetN64_SpawnModelEffect(void *, void *, s32, CVector3, CVector3, s32, f32);
-#define SetN64_SpawnModelEffect(a, b, c, rotation, position, owner, lifetime) \
-    SetN64_SpawnModelEffect(a, b, c, *(CVector3 *)&(rotation), *(CVector3 *)&(position), owner, lifetime)
+extern void *SpawnModelEffect(void *, void *, s32, CVector3, CVector3, s32, f32);
+#define SpawnModelEffect(a, b, c, rotation, position, owner, lifetime) \
+    SpawnModelEffect(a, b, c, *(CVector3 *)&(rotation), *(CVector3 *)&(position), owner, lifetime)
 #line 33
 #include "PORT/CENSORED_EFFECTS.H"
 extern int censored_models_active(void);
@@ -166,10 +166,10 @@ s32 Events_SpawnPositionedEffect(s32 unused0, BarrelTrackActorView *targetActor,
     scale.y = effectParams.scale;
     scale.z = effectParams.scale;
 #if __SIZEOF_POINTER__ > 4
-    (void)GUEST_WORD(int, SetN64_SpawnModelEffect(&g_modelEffectPool, 0, effectParams.id, zero, targetActor->vec, 0, 0.0f));
+    (void)GUEST_WORD(int, SpawnModelEffect(&g_modelEffectPool, 0, effectParams.id, zero, targetActor->vec, 0, 0.0f));
 #else
 #line 103
-    return GUEST_WORD(int, SetN64_SpawnModelEffect(&g_modelEffectPool, 0, effectParams.id, zero, targetActor->vec, 0, 0.0f));
+    return GUEST_WORD(int, SpawnModelEffect(&g_modelEffectPool, 0, effectParams.id, zero, targetActor->vec, 0, 0.0f));
 #endif
 #line 104
 }

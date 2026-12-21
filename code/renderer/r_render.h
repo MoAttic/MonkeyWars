@@ -91,7 +91,7 @@ void R_RenderSetWidescreen(bool on);
 /* What the renderer last told the seam. */
 bool R_RenderWidescreen(void);
 
-/* Game-facing seam for a fill rectangle that must keep its place among the guest's draws (SetN64_DrawColorRectangle).
+/* Game-facing seam for a fill rectangle that must keep its place among the guest's draws (DrawColorRectangle).
  * The game submits the fill to the native queue at its list place (R_QueueFill) and the renderer draws it
  * there, in place of the fill's commands. True when that draw lands where the guest's fill would: the edges fit the list's 10 bits
  * and the picture is not widescreen, where the interpreter places a fill by its own rules. When false the game writes the

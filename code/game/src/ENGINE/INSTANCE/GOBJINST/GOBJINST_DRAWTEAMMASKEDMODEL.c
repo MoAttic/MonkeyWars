@@ -4,7 +4,7 @@
 #include "COMMON/TRIPLE.H"
 #include "TYPES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 struct CacheResourceNode;
 extern void Cache_MarkResourceInUse(s32 heap, struct CacheResourceNode *resource);
 
@@ -85,14 +85,14 @@ void Gobjinst_DrawTeamMaskedModel(LevelActor *actor, s32 unusedShadowContext, Lo
 #line 65
     if (Geometry_GetViewEffect() != 0) {
 #if __SIZEOF_POINTER__ > 4
-        node = SetN64_GetPackSection(GUEST_GET(*GUEST_GET(params->value, N64cGuestPtr *), void *), 2);
+        node = GetPackSection(GUEST_GET(*GUEST_GET(params->value, N64cGuestPtr *), void *), 2);
 #else
 #line 66
-        node = SetN64_GetPackSection(*params->value, 2);
+        node = GetPackSection(*params->value, 2);
 #endif
 #line 67
         if ((*node != 0) &&
-            (*((s32 *)SetN64_GetPackSection(SetN64_GetPackSection(node, 0), 0)) & 0x8000)) {
+            (*((s32 *)GetPackSection(GetPackSection(node, 0), 0)) & 0x8000)) {
             spawn(actor);
             effect = Particle_GetLastSpawnedEffect(&g_actorParticleEffectSystem);
             if (effect != 0) {

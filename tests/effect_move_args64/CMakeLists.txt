@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# SetN64_UpdateEffectMotionAndBounds must pass the effect position to Unicol_MoveActorWithCollision as the one record it takes.
+# UpdateEffectMotionAndBounds must pass the effect position to Unicol_MoveActorWithCollision as the one record it takes.
 cmake_minimum_required(VERSION 3.28)
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     project(RageEffectMoveArgs64Tests LANGUAGES C)
@@ -7,7 +7,7 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
 endif()
 
 get_filename_component(root "../.." ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
-set(game_sources "${root}/code/game/src/ENGINE/SETN64/SETN64.c")
+set(game_sources "${root}/code/game/src/ENGINE/GAMEFLOW/GAMEFLOW.c")
 set_source_files_properties(${game_sources} PROPERTIES
     INCLUDE_DIRECTORIES "${root}/code/game/include"
     COMPILE_OPTIONS "-std=gnu89;-Wno-incompatible-pointer-types;-Wno-int-conversion;$<$<C_COMPILER_ID:GNU>:-Wno-discarded-array-qualifiers;-Wno-stringop-overflow>;-include;${root}/shim/boot/native.h")

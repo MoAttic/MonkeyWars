@@ -37,11 +37,9 @@ domain) and prism-processor 1de0544. The game source itself is owned code in
 code/game (PROVENANCE.md). The
 audio origin record is in PROVENANCE.md.
 
-The native raster shadow uses cxd4 `2a4a300` to run the graphics microcode and
-SoftRDP `8444c31` to replay RDP commands. The renderer uses the shadow only when
+The native raster shadow uses SoftRDP `8444c31` to replay RDP commands. The renderer uses the shadow only when
 the preset 21 texture rectangle needs ordered framebuffer reads. The source
 views and build-time changes are in `shim/cmake/fast3d_native_shadow.cmake`.
-[cxd4 source](https://github.com/mupen64plus/mupen64plus-rsp-cxd4/tree/2a4a30094fdb9f593157cfec978c6560212752fd)
 [SoftRDP source](https://github.com/PixelMechanic0/softrdp/tree/8444c312a4c135d7928ddabd3a48250234c1288c)
 
 ## Third-party components in the Linux package
@@ -59,7 +57,6 @@ the Debian copyright files collected by `packaging/linux/bundle.cmake`).
 | Monocypher | static in `ragewars` | BSD-2-Clause or CC0 | licenses/monocypher/LICENSE |
 | stb | static in `ragewars` | MIT or public domain | licenses/stb/LICENSE |
 | prism-processor | static in `ragewars` | MIT | licenses/prism-processor/LICENSE |
-| cxd4 | static in `ragewars` | CC0-1.0 | licenses/cxd4/COPYING |
 | SoftRDP | static in `ragewars` | MIT with BSD-3-Clause and MIT notices for derived material | licenses/softrdp/ |
 | Pixel Sagas Turok (title wordmark) | rendered artwork in setup wizard and README | OFL-1.1 | licenses/pixel-sagas-turok/OFL.txt |
 | zlib | lib/libz.so.1 | zlib | licenses/libz/copyright |
@@ -82,7 +79,7 @@ still contains those parity providers. See PROVENANCE.md for the exception
 and artifact checks.
 The RWE-owned shim fork in `shim/` supplies the hand-written OS, audio, matrix,
 libc and RNC implementations (GPL-3.0-or-later; shim SPDX headers). Its
-`boot/n64c_guest_*.h` files declare the original C ABI without importing SDK
+boot headers declare the original C ABI without importing SDK
 headers; generated linker bindings connect them to the native shim. The
 compiler provides its own runtime. Game declarations in `code/game/include`
 retain game-specific record layouts and function signatures, with no SDK code

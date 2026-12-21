@@ -7,7 +7,7 @@
 #include "stddef.h"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/HOST_LIBC.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 #include "COMMON/SOUNDINFO.H"
 #include "MENU/PAK/MODEL.H"
 #include "SYSTEM/SOUND_CONTEXT_MUSIC_AND_VOICE_CONTROL.H"
@@ -98,12 +98,12 @@ s32 Pak_AdjustModelField(OptionEditState *label, OptionEditState *menu, s32 thir
 #if __SIZEOF_POINTER__ > 4
                 Libc_FormatString(GUEST_PTR(textAddress + length, char *), &g_pakFormatInt06, (s32) ((f32) fieldValue / displayDivisor));
                 if (g_modelEditorApplyToAllRecords != 0) {
-                    resourceManager = SetN64_GetPackSection(GUEST_PTR(g_modelEditPack, void *), 0);
+                    resourceManager = GetPackSection(GUEST_PTR(g_modelEditPack, void *), 0);
 #else
 #line 67
                 Libc_FormatString(GUEST_PTR(textAddress + length, void *), &g_pakFormatInt06, (s32) ((f32) fieldValue / displayDivisor));
                 if (g_modelEditorApplyToAllRecords != 0) {
-                    resourceManager = SetN64_GetPackSection(GUEST_PTR(g_modelEditPack, void *), 0);
+                    resourceManager = GetPackSection(GUEST_PTR(g_modelEditPack, void *), 0);
 #endif
 #line 70
                     modelRecordIndexOrLimit = 0;

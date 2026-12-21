@@ -1,6 +1,6 @@
 /* Open reconstruction of the standard 16-command Nintendo 64 audio ABI.
  * Encoding reference (decoder, not SDK header):
- * https:/github.com/mupen64plus/mupen64plus-rsp-hle/blob/8a7a472a7172eb2c8725b305eae26818ed7b51a2/src/alist_audio.c
+ * the open source RSP HLE audio list reference, alist_audio.c
  * Independently written C89 builders; no Nintendo SDK macro text is vendored.
  * SPDX-License-Identifier: MIT
  * Copyright (c) 2026 ragewars-decomp contributors

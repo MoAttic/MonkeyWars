@@ -1,0 +1,200 @@
+#include "TYPES.H"
+#include "COMMON/GAME_SESSION.H"
+
+/* Builds and submits the current frame, records its timing, and advances the fade transition. */
+#include "COMMON/SESSIONHANDLERROW.H"
+#include "COMMON/EFFECTRENDER.H"
+#include "COMMON/ITEMRECAT20V1.H"
+#include "COMMON/AIPROFILE.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "COMMON/RESIDENT_EVENT_HANDLER.H"
+#include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
+#include "COMMON/SHAREDTRACKOBJECTPREFIX.H"
+#include "COMMON/OS_TIMER_INTERRUPT_INTERNALS.H"
+#include "COMMON/GAMEPLAY_CAMERA.H"
+#include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
+#include "COMMON/GROUP.H"
+#include "COMMON/RESOURCELOCKSTATE.H"
+#include "COMMON/PAKQUEUESTATE.H"
+#include "COMMON/LIGHTDATA.H"
+#include "COMMON/GEOMETRY_BLEND_AND_INSTANCE_VIEWS.H"
+#include "COMMON/FRUSTUM.H"
+#include "COMMON/NODERECAT2A8.H"
+#include "COMMON/TRIPLE.H"
+#include "CAMERA/CCINEMA_UPDATESEQUENCE.H"
+#include "FRONTEND/SCREEN_VIDEO_MODE.H"
+#include "RENDER/GAMEFLOW.H"
+#include "RENDER/BUILDANDSUBMITSESSIONFRAME.H"
+#include "SCENE/CACHE_ALLOCATERESOURCEAT.H"
+#include "SYSTEM/TEXTLOAD_RESETTEXTURECACHE.H"
+#include "SYSTEM/DEFS_TOGGLESAVEDFLAG.H"
+#include "TYPES.H"
+#include "n64c_guest_os.h"
+#include "COMMON/SHARED_OPTIONSSCREEN.H"
+#include "renderer/r_interp.h"
+#include "renderer/r_texrect.h"
+#include "PORT/RENDER_SPAN.H"
+#line 35
+extern void Camera_UpdateViewportLayoutAndBounds(RaceViewportState *);
+extern void DrawColorRectangle(void *, u8 *, s32,s32,s32,s32);
+#if __SIZEOF_POINTER__ > 4
+extern void Onscrn_DrawHostOverlay(f32 screenWidth, f32 screenHeight);
+#endif
+extern void ClearDepthRect(void *, s32,s32,s32,s32,s32);
+extern void SubmitFrameTasks(TimingWorld *,Frame *);
+static __inline__ s32 hasFadeMode(u8 *mode) { return *mode != 0; }
+void BuildAndSubmitSessionFrame(TimingWorld *world) {
+    u8 color[4];
+    void (*draw)(TimingWorld *);
+    f32 updatedFade;
+    f32 fadeLimit;
+    f32 fade;
+    f32 step;
+    f32 speed;
+    f32 fadeOutSpeed;
+    f32 nextFade;
+    f32 elapsed;
+    s32 alpha;
+    u32 previousMode;
+    u64 start;
+    u64 end;
+    u64 duration;
+    u64 startTime;
+    u8 fadeMode;
+
+    start = osGetTime();
+    R_InterpGlobalBeginTick();
+    previousMode = (u32) start;
+    startTime = start;
+#if __SIZEOF_POINTER__ > 4
+    GUEST_SET(g_currentTaskFrame, GUEST_GET(g_gameSession.ring.current, Frame *));
+#else
+#line 64
+    g_currentTaskFrame = g_gameSession.ring.current;
+#endif
+#line 65
+    GUEST_GET(g_currentTaskFrame, Frame *)->resourceSlot = g_lightingBufferIndex;
+    Cache_SelectResourceSlot(0, g_lightingBufferIndex);
+    TextLoad_ResetTextureCache();
+    Geometry_InitializeModelRenderState();
+    BeginFrameDisplayList(world);
+    /* The frame names the tick it is built on: the host may present it on a later tick. */
+    R_QueueFrameTarget(GUEST_WORD(u32, GUEST_GET(g_currentTaskFrame, Frame *)->colorImage) & 0x1FFFFFFFu,
+                       R_InterpTick(R_InterpGlobal()), (uint16_t)g_hudReferenceViewportWidth,
+                       (uint16_t)g_hudReferenceViewportHeight);
+    Defs_ToggleSavedFlag();
+    Control_TrackControllerPakChanges();
+    Camera_UpdateViewportLayoutAndBounds(&world->viewport);
+    CommitSessionInputs(world);
+#if __SIZEOF_POINTER__ > 4
+    draw = GUEST_GET_CB(g_sessionDrawHandlers[world->currentMode].draw, void (*)(TimingWorld *));
+#else
+#line 73
+    draw = g_sessionDrawHandlers[world->currentMode].draw;
+#endif
+#line 74
+    if (draw != 0) {
+        draw(world);
+    }
+#line 77
+    {
+        color[0] = 0;
+        color[1] = 0;
+        color[2] = 0;
+        fadeLimit = world->fade;
+        alpha = 0xFF;
+        if (!(fadeLimit < 0.0f)) {
+            alpha = 0;
+            if (!(g_sessionFrameFadeLimit < fadeLimit)) {
+                alpha = 0xFF;
+                if (!(fadeLimit < 0.0f)) {
+                    alpha = ~(s32) (fadeLimit * g_sessionFrameFadeAlphaScale);
+                }
+            }
+        }
+        color[3] = alpha;
+        DrawColorRectangle(world, &color[0], 0, 0, g_hudReferenceViewportWidth, g_hudReferenceViewportHeight);
+    }
+    if (g_selectionMessageStage != 0) {
+        if (g_selectionMessageStage == 20) {
+            Frontend_AdvanceVideoMode();
+        }
+        ClearDepthRect(world, 0, 480, 0, 360, 0);
+        R_FILL_RECT(0, 0, 0, 255, 0, 0, 480, 360);
+        g_selectionMessageStage--;
+    }
+#if __SIZEOF_POINTER__ > 4
+    Onscrn_DrawHostOverlay((f32)g_hudReferenceViewportWidth, (f32)g_hudReferenceViewportHeight);
+#endif
+#if __SIZEOF_POINTER__ > 4
+    GUEST_GET(g_currentTaskFrame, Frame *)->ticks = (s32) g_frameTimingTicks;
+#else
+#line 119
+    g_currentTaskFrame->ticks = (s32) g_frameTimingTicks;
+#endif
+    end = osGetTime();
+    duration = ((end - startTime) << 6) / 3;
+    elapsed = (f32)duration;
+    rwFrameBuildSeconds = elapsed * g_frameBuildTickScale;
+    if (Cache_FinishResourceSlot() != 0) {
+#if __SIZEOF_POINTER__ > 4
+        SubmitFrameTasks(world, GUEST_GET(g_currentTaskFrame, Frame *));
+#else
+#line 125
+        SubmitFrameTasks(world, g_currentTaskFrame);
+#endif
+    } else {
+#if __SIZEOF_POINTER__ > 4
+        osSendMesg(&g_gameSchedulerMessageQueue, GUEST_WORD(OSMesg, &GUEST_GET(g_currentTaskFrame, Frame *)->done), 1);
+#else
+#line 127
+        osSendMesg(&g_gameSchedulerMessageQueue, &g_currentTaskFrame->done, 1);
+#endif
+#line 128
+    }
+    if (hasFadeMode(&world->fadeMode)) {
+        speed = g_sessionFrameFadeRate;
+        if(world->fadeFast) speed = g_sessionFrameFastFadeRate;
+        fadeOutSpeed = speed;
+        fadeMode = world->fadeMode;
+        if (fadeMode != 1) {
+            if (fadeMode == 2) {
+                fade = world->fade;
+                step = 0.0f;
+                if (fade > step) {
+                    speed = g_frameElapsedTime;
+                    updatedFade = fade - (fadeOutSpeed * speed);
+                    world->fade = updatedFade;
+                    if (updatedFade < step) {
+                        world->fade = 0.0f;
+                    }
+                } else {
+                    world->fade = fade - g_sessionFrameFadeHoldStep;
+                }
+                if (world->fade < g_sessionFrameFadeTransitionThreshold) {
+                    previousMode = world->currentMode;
+                    world->currentMode = 20;
+                    world->fade = 0;
+                    world->fadeMode = 1;
+                    world->previousMode = previousMode;
+                }
+            }
+        } else {
+            step = g_frameElapsedTime;
+            fade = world->fade;
+            if (step < g_sessionFrameMinimumFadeStep) {
+                nextFade = fade + (speed * g_sessionFrameMinimumFadeStep);
+            } else {
+                nextFade = fade + (speed * step);
+            }
+            fadeLimit = g_sessionFrameFadeMaximum;
+            world->fade = nextFade;
+            if (fadeLimit <= nextFade) {
+                world->fadeMode = 0;
+                world->fade = fadeLimit;
+                world->fadeFast = 0;
+            }
+        }
+    }
+    CCinema_UpdateSequence();
+}

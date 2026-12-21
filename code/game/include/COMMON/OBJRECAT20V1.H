@@ -9,14 +9,14 @@ typedef struct RecordOutputFieldsView RecordOutputFieldsView;
 
 
 
-extern void SetN64_SetFrameDirection(void *frame, void *direction);
+extern void SetFrameDirection(void *frame, void *direction);
 
 
 struct RecordOutputFieldsView;
 
-extern void SetN64_OnFrameComplete(void *schedule);
+extern void OnFrameComplete(void *schedule);
 
-extern void SetN64_ClearFrameDirection(void *frame);
+extern void ClearFrameDirection(void *frame);
 
 
 #endif

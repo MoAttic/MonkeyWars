@@ -59,7 +59,7 @@ void Player_UpdatePlayerCamera(Shared_ActorView *, Shared_ActorView *);
                            /* extern */
                            /* extern */
                     /* extern */
-s32 SetN64_IsModeThirteen(void);
+s32 IsModeThirteen(void);
 
                             /* extern */
 void Player_InitActorHudState(Shared_ActorView *);
@@ -371,7 +371,7 @@ void Player_RefreshActivePlayerSceneState(CPlayerPool *pool) {
     struct IntPair *model;
     struct IntPair *modelValue;
     Shared_ActorView *actor;
-    if ((SetN64_IsModeThirteen() != 0) && (Control_IsSnapshotActive() != 0)) {
+    if ((IsModeThirteen() != 0) && (Control_IsSnapshotActive() != 0)) {
         Control_RestoreActorSnapshot();
         Control_DeactivateActorSnapshot();
     }

@@ -4,9 +4,9 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/WIDGETRECAT1A.H"
-#include "MATH/N64_ENG.H"
+#include "MATH/CORE_ENG.H"
 extern s32 Widget_ComputeWidgetBounds(Shared_Quad *, Shared_Quad *, MenuWidget *, sm_dldc *);
-extern void N64Eng_GetClipBounds(s32 *, s32 *, s32 *, s32 *);
+extern void ENG_GetClipBounds(s32 *, s32 *, s32 *, s32 *);
 extern s32 Node_ClampRectToClip(Shared_Quad *, Shared_Quad *);
 #include "COMMON/WIDGETRECAT1A.H"
 extern void Widget_DrawVisibleSiblings(void *, DrawArgsFrontendDrawVisibleWidgetClipped);
@@ -27,10 +27,10 @@ void Frontend_DrawEuropeanClippedChildren(MenuWidget *widget, sm_dldc args) {
     changed = 0;
     if (Widget_ComputeWidgetBounds(&area, &basis, widget, &args) != 0) {
         if (widget->flags & 0x200) {
-            N64Eng_GetClipBounds(&saved.w[0], &saved.w[2], &saved.w[1], &saved.w[3]);
+            ENG_GetClipBounds(&saved.w[0], &saved.w[2], &saved.w[1], &saved.w[3]);
             clip = saved;
             Node_ClampRectToClip(&clip, &basis);
-            N64Eng_SetClipBounds(clip.w[0], clip.w[2], clip.w[1], clip.w[3]);
+            ENG_SetClipBounds(clip.w[0], clip.w[2], clip.w[1], clip.w[3]);
             changed = 1;
         }
 #if __SIZEOF_POINTER__ > 4
@@ -41,7 +41,7 @@ void Frontend_DrawEuropeanClippedChildren(MenuWidget *widget, sm_dldc args) {
 #endif
 #line 35
         if (changed != 0) {
-            N64Eng_SetClipBounds(saved.w[0], saved.w[2], saved.w[1], saved.w[3]);
+            ENG_SetClipBounds(saved.w[0], saved.w[2], saved.w[1], saved.w[3]);
         }
     }
 }
@@ -57,10 +57,10 @@ void Frontend_DrawChildListWithClip(MenuWidget *widget, sm_dldc args) {
     changed = 0;
     if (Widget_ComputeWidgetBounds(&area, &basis, widget, &args) != 0) {
         if (widget->flags & 0x200) {
-            N64Eng_GetClipBounds(&saved.w[0], &saved.w[2], &saved.w[1], &saved.w[3]);
+            ENG_GetClipBounds(&saved.w[0], &saved.w[2], &saved.w[1], &saved.w[3]);
             clip = saved;
             Node_ClampRectToClip(&clip, &basis);
-            N64Eng_SetClipBounds(clip.w[0], clip.w[2], clip.w[1], clip.w[3]);
+            ENG_SetClipBounds(clip.w[0], clip.w[2], clip.w[1], clip.w[3]);
             changed = 1;
         }
 #if __SIZEOF_POINTER__ > 4
@@ -71,7 +71,7 @@ void Frontend_DrawChildListWithClip(MenuWidget *widget, sm_dldc args) {
 #endif
 #line 59
         if (changed != 0) {
-            N64Eng_SetClipBounds(saved.w[0], saved.w[2], saved.w[1], saved.w[3]);
+            ENG_SetClipBounds(saved.w[0], saved.w[2], saved.w[1], saved.w[3]);
         }
     }
 }

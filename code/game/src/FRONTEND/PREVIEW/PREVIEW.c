@@ -41,7 +41,7 @@ extern float g_menuModelPreviewRollAndRotationScales[4];
 #endif
 extern void PitchMatrixLocal(Matrix *,f32); extern void YawMatrixLocal(Matrix *,f32); extern void RollMatrixLocal(Matrix *,f32);
 extern void ScaleMatrixLocal(Matrix *,f32,f32,f32); extern void SwapMatrixUpForward(Matrix *);
-extern s32 N64Eng_GetFrameCounter(void); extern void Graphu64_ConvertMatrixToFixed(Matrix *,void *);
+extern s32 ENG_GetFrameCounter(void); extern void Graphu64_ConvertMatrixToFixed(Matrix *,void *);
 extern s32 Scene_GetIndexedModelResource(void *,s32);
 extern void Geometry_QueueDirectModel(s32,void *,void *,s32,s32);
 #if !(defined(VERSION_US_REV1))
@@ -64,7 +64,7 @@ void Preview_DrawMenuModelItem(MenuModelItem *item) {
   position=item->position;
   Graphu64_TransformPoint(&g_fallbackScreenMessageEmitter[0].camera,&position,&transformed);
   Graphu64_BuildTranslationMatrix(&matrix, transformed.x, transformed.y, transformed.z);
-  time=N64Eng_GetFrameCounter();
+  time=ENG_GetFrameCounter();
   if(item->speed.x!=0.0f)PitchMatrixLocal(&matrix,time*item->speed.x*g_menuModelPreviewPitchSpeedScale);
 #if defined(VERSION_DE)
   if(item->speed.y!=0.0f)YawMatrixLocal(&matrix,time*item->speed.y*(0.01745329424738884f));

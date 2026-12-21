@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Regression test for 64-bit guest pointer translation in Scene_ReleaseCachedGeometry and
-   Scene_UnlockActiveSectionResources -> Cache_UnlockResource. Places the simulated N64 RDRAM
+   Scene_UnlockActiveSectionResources -> Cache_UnlockResource. Places the simulated legacy RDRAM
    backing buffer strictly above 4 GiB so any raw 32-bit KSEG0 word (0x80981238) dereferenced
    without GUEST_PTR translation faults immediately instead of silently succeeding. */
 #define _GNU_SOURCE
@@ -86,7 +86,7 @@ static int g_pack_section_calls;
 static void *g_released_host;
 static int g_release_calls;
 
-void *SetN64_GetPackSection(void *pack, s32 sectionIndex) {
+void *GetPackSection(void *pack, s32 sectionIndex) {
     assert(pack == g_expected_model_host);
     assert(sectionIndex == 0);
     g_pack_section_calls++;

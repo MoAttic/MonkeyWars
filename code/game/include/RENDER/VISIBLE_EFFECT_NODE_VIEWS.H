@@ -75,7 +75,7 @@ struct VisibleEffectPoolView {
     N64cGuestPtr head;
 #else
 #line 24
-    struct NodeSetN64CollectVisibleEffectNodes *head;
+    struct NodeGameFlowCollectVisibleEffectNodes *head;
 #endif
 #line 25
 };

@@ -3,7 +3,7 @@
 #include "COMMON/ENTRYRECAT8V4.H"
 #include "TYPES.H"
 #include "MENU/MENU_PROCESSTRACKITEMEVENTS.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 
 /* Releases the current record's track-2 timed items whose time has come (or all live ones once the
    record's end time has passed): special items (kind and subkind 1 and 5, 9 and 4, 10 and 3) go to
@@ -62,10 +62,10 @@ void Menu_ProcessTrackItemEvents(void) {
         return;
     }
 #if __SIZEOF_POINTER__ > 4
-    track = SetN64_GetPackSection(GUEST_PTR(GUEST_GET(g_cinemaSequenceState, RecordMenuProcessTrackItemEvents *)->resource, void *), 2);
+    track = GetPackSection(GUEST_PTR(GUEST_GET(g_cinemaSequenceState, RecordMenuProcessTrackItemEvents *)->resource, void *), 2);
 #else
 #line 47
-    track = SetN64_GetPackSection(GUEST_PTR(g_cinemaSequenceState->resource, void *), 2);
+    track = GetPackSection(GUEST_PTR(g_cinemaSequenceState->resource, void *), 2);
 #endif
 #line 48
     n = track[1];

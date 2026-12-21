@@ -12,7 +12,7 @@
 #include "COMMON/SHARED_MENUREPLY.H"
 #include "COMMON/OBJB.H"
 #include "MENU/SCENE_RESOURCE_PREVIEW_AND_COLLISION_VIEWS.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 struct CacheResourceBlockView;
 extern struct CacheResourceBlockView *Cache_AllocResourceBlock(s32 cache, void *handle, s32 total);
 extern void Cache_ReplaceResourceBlock(s32 unused, struct CacheResourceBlockView **handle, struct CacheResourceBlockView *replacement);
@@ -29,8 +29,8 @@ extern void Cache_ReplaceResourceBlock(s32 unused, struct CacheResourceBlockView
 
 
 
-extern s32 SetN64_GetSizedPackSection(s32 node, s32 index, s32 *size);
-extern s32 SetN64_GetPackSectionSize(s32 *table, s32 index);
+extern s32 GetSizedPackSection(s32 node, s32 index, s32 *size);
+extern s32 GetPackSectionSize(s32 *table, s32 index);
 
 static inline s32 testBit(s32 n, u8 *bits) {
     s32 mask = 1 << (n & 7);
@@ -77,11 +77,11 @@ void Scene_BuildCollisionGeometry(CollisionBuildWorld *world, CollisionBuildMesh
 #line 74
         node = (*handle)->payload.data;
 #endif
-        first = GUEST_PTR(SetN64_GetSizedPackSection(GUEST_WORD(s32, node), 0, &size0), void *);
-        vlist = GUEST_PTR(SetN64_GetSizedPackSection(GUEST_WORD(s32, node), 1, &size1), void *);
-        flist = (void*)SetN64_GetPackSection(node, 2);
+        first = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, node), 0, &size0), void *);
+        vlist = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, node), 1, &size1), void *);
+        flist = (void*)GetPackSection(node, 2);
         ntris = flist->count;
-        chunk = GUEST_PTR(SetN64_GetSizedPackSection(GUEST_WORD(s32, node), 3, &size3), void *);
+        chunk = GUEST_PTR(GetSizedPackSection(GUEST_WORD(s32, node), 3, &size3), void *);
         tableSize = (ntris << 5) | 8;
         block = (void*)Cache_AllocResourceBlock(0, handle, size0 + 24 + size1 + tableSize + size3);
         if (block != 0) {
@@ -96,17 +96,17 @@ void Scene_BuildCollisionGeometry(CollisionBuildWorld *world, CollisionBuildMesh
             i = 0;
             hdr->count = 0;
             hdr->offsets[0] = offset;
-            SetN64_TransposeRecords(first, (char *) hdr + offset, 0);
+            TransposeRecords(first, (char *) hdr + offset, 0);
             hdr->count = 1;
             offset += size0;
             vdst = (char *) hdr + offset;
             hdr->offsets[1] = offset;
-            SetN64_TransposeRecords(vlist, vdst, 0);
+            TransposeRecords(vlist, vdst, 0);
             hdr->count = 2;
             offset += size1;
             dst = (char *) hdr + offset;
             hdr->offsets[2] = offset;
-            SetN64_TransposeRecords(flist, dst, 1);
+            TransposeRecords(flist, dst, 1);
             face = flist->items;
             copiedTriangles=(void*)dst;
             copiedTriangles->kind = 32;
@@ -138,15 +138,15 @@ void Scene_BuildCollisionGeometry(CollisionBuildWorld *world, CollisionBuildMesh
                 }
                 index = world->group;
 #if __SIZEOF_POINTER__ > 4
-                group = (void*)SetN64_GetPackSection((void*)SetN64_GetPackSection((void*)SetN64_GetPackSection(GUEST_GET(world->tree, void *), 0), index), 0);
+                group = (void*)GetPackSection((void*)GetPackSection((void*)GetPackSection(GUEST_GET(world->tree, void *), 0), index), 0);
 #else
 #line 123
-                group = (void*)SetN64_GetPackSection((void*)SetN64_GetPackSection((void*)SetN64_GetPackSection(world->tree, 0), index), 0);
+                group = (void*)GetPackSection((void*)GetPackSection((void*)GetPackSection(world->tree, 0), index), 0);
 #endif
 #line 124
-                SetN64_GetPackSection(group, 0);
-                SetN64_GetPackSectionSize(group, 1);
-                bits = (void*)SetN64_GetPackSection(group, 1);
+                GetPackSection(group, 0);
+                GetPackSectionSize(group, 1);
+                bits = (void*)GetPackSection(group, 1);
                 if (testBit(j, bits)) {
                     tri->fields.flags |= 0x400;
                 }
@@ -177,7 +177,7 @@ void Scene_BuildCollisionGeometry(CollisionBuildWorld *world, CollisionBuildMesh
             offset += tableSize;
             hdr->count = 3;
             hdr->offsets[3] = offset;
-            SetN64_TransposeRecords(chunk, base + offset, 0);
+            TransposeRecords(chunk, base + offset, 0);
             hdr->count = 4;
             offset += size3;
             hdr->offsets[4] = offset;

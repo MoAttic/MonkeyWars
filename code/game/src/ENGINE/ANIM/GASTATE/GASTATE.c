@@ -13,7 +13,7 @@
 #include "GAME/BUILDDIRECTIONMATRIX.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "SYSTEM/POLYTRAK2_INTERPOLATEJOINTQUATERNION.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 
 /* Switches an animation track to its pending clip when asked and the clip differs: keeps a copy of the track, loads the pending clip's resource and, when it is ready, reads its frame count and length, hands the old state to the previous track slot, restarts the track on the new clip and reports the switch; otherwise, or when not switching, it reloads the current clip and reports no switch. */
 
@@ -23,7 +23,7 @@
 extern const char g_animationText[10];
 #define g_animationText STORAGE_VIEW(g_animationText, char)
 
-extern s32 SetN64_LocatePackSection(void *, s32, s32, s32 *);
+extern s32 LocatePackSection(void *, s32, s32, s32 *);
 
 
 extern s32 Gastate_IsAnimationResourceRetained(Anim *);
@@ -44,7 +44,7 @@ static inline s32 load(Anim *anim, s32 table, s32 key, s32 id) {
 #line 37
         return 0;
     }
-    clip = SetN64_LocatePackSection(GUEST_PTR(table, void *), key, id, &size);
+    clip = LocatePackSection(GUEST_PTR(table, void *), key, id, &size);
 #if __SIZEOF_POINTER__ > 4
     GUEST_SET(anim->resource, Cache_RequestResource(0, clip, clip, size, 4, GUEST_WORD(s32, anim), &Gastate_AnimationResourceCallbackEntry, &g_animationText, 0));
 #else
@@ -56,9 +56,9 @@ static inline s32 load(Anim *anim, s32 table, s32 key, s32 id) {
         return 0;
     }
     header = Polytrak2_GetResidentResource(anim);
-    anim->frames = ((u16 *)SetN64_GetPackSection(header, 0))[3];
+    anim->frames = ((u16 *)GetPackSection(header, 0))[3];
     anim->current = id;
-    anim->length = ((u16 *)SetN64_GetPackSection(SetN64_GetPackSection(header, 3), 0))[1];
+    anim->length = ((u16 *)GetPackSection(GetPackSection(header, 3), 0))[1];
     return 1;
 }
 
@@ -83,7 +83,7 @@ static __inline__ f64 unsignedDouble(u32 value,const f64 *bias) {
 static __inline__ f32 wrapAngle(CGameAnimateState_t *anim,f32 time) {
     s16 *keys;
     s32 first,next,last;
-    keys=((AngleKeys *)SetN64_GetPackSection(Polytrak2_GetResidentResource(anim),0))->keys;
+    keys=((AngleKeys *)GetPackSection(Polytrak2_GetResidentResource(anim),0))->keys;
     first=(s32)time;
     next=first+1;
     last=anim->frames-1;
@@ -178,11 +178,11 @@ void Gastate_AdvanceRootMotion(CGameAnimateState_t *animationChannel, CVector3 *
         Gobjinst_DispatchAnimationIntervalEvents((char *)rootMotionActor, animationChannel, 0.0f, forcedEndFrame);
         rootMotionActor->flags = (s32) (rootMotionActor->flags & 0xF7FFFFFF);
     }
-    rootMotionClip = SetN64_GetPackSection(header,3);
-    rootMotionClip = SetN64_GetPackSection(rootMotionClip,0);
+    rootMotionClip = GetPackSection(header,3);
+    rootMotionClip = GetPackSection(rootMotionClip,0);
     Polytrak2_SampleVectorTrack(animationChannel, 0, animationChannel->time, &startRootPosition);
     angleSample = animationChannel->time;
-    startAngleKeys = ((AngleKeys *)SetN64_GetPackSection(Polytrak2_GetResidentResource(animationChannel), 0))->keys;
+    startAngleKeys = ((AngleKeys *)GetPackSection(Polytrak2_GetResidentResource(animationChannel), 0))->keys;
     nextStartAngleFrame = animationChannel->frames - 1;
     startAngleFrame = (s32) angleSample;
     followingAngleFrame = startAngleFrame + 1;
@@ -200,7 +200,7 @@ void Gastate_AdvanceRootMotion(CGameAnimateState_t *animationChannel, CVector3 *
     lastFramePosition = (f32) lastFrameIndex;
     if (lastFramePosition < animationChannel->time) {
         Polytrak2_SampleVectorTrack(animationChannel, 0, lastFramePosition, &endRootPosition);
-        endAngleKeys = ((AngleKeys *)SetN64_GetPackSection(Polytrak2_GetResidentResource(animationChannel), 0))->keys;
+        endAngleKeys = ((AngleKeys *)GetPackSection(Polytrak2_GetResidentResource(animationChannel), 0))->keys;
         endAngleFrame = (s32) lastFramePosition;
         followingEndAngleFrame = endAngleFrame + 1;
         nextEndAngleFrame = animationChannel->frames - 1;
@@ -235,7 +235,7 @@ void Gastate_AdvanceRootMotion(CGameAnimateState_t *animationChannel, CVector3 *
     }
     Polytrak2_SampleVectorTrack(animationChannel, 0, animationChannel->time, &endRootPosition);
     angleSample = animationChannel->time;
-    currentAngleKeys = ((AngleKeys *)SetN64_GetPackSection(Polytrak2_GetResidentResource(animationChannel), 0))->keys;
+    currentAngleKeys = ((AngleKeys *)GetPackSection(Polytrak2_GetResidentResource(animationChannel), 0))->keys;
     nextCurrentAngleFrame = animationChannel->frames - 1;
     currentAngleFrame = (s32) angleSample;
     followingCurrentAngleFrame = currentAngleFrame + 1;

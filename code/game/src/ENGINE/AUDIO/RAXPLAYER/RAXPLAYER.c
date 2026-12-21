@@ -13,7 +13,7 @@
 #include "TEXTURE/SOUND_UPDATEAUDIOCONTEXT.H"
 #include "AUDIO/AUDIO_CHOOSEWEIGHTEDSOUNDVARIANT.H"
 #include "SYSTEM/DEFS.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 
 /* Starts a random song from a group on a music player: picks one of the group's songs with equal weight, returning -1 when the group has none, records the group and song and takes the next request id, repeats the pick for the queued group, sets the volume to 0x40 and the speed from the given scale, then either stops the current song so it restarts (while starting or playing) or requests a start, and returns the request id. The picker and restart are inline helpers; the pick for the queued group is repeated with its result unused, as in the cartridge. */
 
@@ -238,10 +238,10 @@ void Audio_LoadDialogMetadata(void *dialogPlayer, s32 songIndex) {
     SongHeader *song;
 
 #if __SIZEOF_POINTER__ > 4
-    song = SetN64_GetPackSection(GUEST_GET(GUEST_GET(player->bank, struct Bank *)->songs, void *), songIndex * 2);
+    song = GetPackSection(GUEST_GET(GUEST_GET(player->bank, struct Bank *)->songs, void *), songIndex * 2);
 #else
 #line 162
-    song = SetN64_GetPackSection(player->bank->songs, songIndex * 2);
+    song = GetPackSection(player->bank->songs, songIndex * 2);
 #endif
 #line 163
     tempo = song->tempo;
@@ -252,10 +252,10 @@ void Audio_LoadDialogMetadata(void *dialogPlayer, s32 songIndex) {
     player->tempoScale = (f32) tempoValue * g_dialogTempoScale;
     player->volume = (f32) song->volume;
 #if __SIZEOF_POINTER__ > 4
-    SetN64_GetPackSection(GUEST_GET(GUEST_GET(player->bank, struct Bank *)->songs, void *), (songIndex * 2) | 1);
+    GetPackSection(GUEST_GET(GUEST_GET(player->bank, struct Bank *)->songs, void *), (songIndex * 2) | 1);
 #else
 #line 170
-    SetN64_GetPackSection(player->bank->songs, (songIndex * 2) | 1);
+    GetPackSection(player->bank->songs, (songIndex * 2) | 1);
 #endif
 #line 171
 }

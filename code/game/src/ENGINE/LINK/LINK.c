@@ -11,7 +11,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "GAMECORE/LINK.H"
 #include "GAMECORE/LINK_SUMWORLDSECTIONCOUNTS.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 
 extern s32 g_gameFrameCounter;
 
@@ -107,7 +107,7 @@ void Link_CaptureVertexColors(VertexColorMeshView *object, u8 *colors) {
     }
 }
 
-/* Sums the size field of the record SetN64_GetPackSection returns for each entry of the g_world_AchieveUpdateresultsscreen table and returns the total.
+/* Sums the size field of the record GetPackSection returns for each entry of the g_world_AchieveUpdateresultsscreen table and returns the total.
    Adapted from alEvtqNew with the loop over the global entry table and the accumulated return changed. */
 
 
@@ -130,10 +130,10 @@ s32 Link_SumWorldSectionCounts(void) {
 
     for (i = 0; i < ((WorldSectionCountView *)(base))->sectorCount; i++) {
 #if __SIZEOF_POINTER__ > 4
-        total += ((struct ActorAnimationEventTable *)SetN64_GetPackSection(GUEST_GET(*GUEST_GET(((struct WorldSectionResourceView *) (base + (i * sizeof(((Shared_World *)0)->sectors[0]))))->resource, N64cGuestPtr *), void *), 2))->entryCount;
+        total += ((struct ActorAnimationEventTable *)GetPackSection(GUEST_GET(*GUEST_GET(((struct WorldSectionResourceView *) (base + (i * sizeof(((Shared_World *)0)->sectors[0]))))->resource, N64cGuestPtr *), void *), 2))->entryCount;
 #else
 #line 132
-        total += ((struct ActorAnimationEventTable *)SetN64_GetPackSection(GUEST_PTR(*((struct WorldSectionResourceView *) (base + (i * sizeof(((Shared_World *)0)->sectors[0]))))->resource, void *), 2))->entryCount;
+        total += ((struct ActorAnimationEventTable *)GetPackSection(GUEST_PTR(*((struct WorldSectionResourceView *) (base + (i * sizeof(((Shared_World *)0)->sectors[0]))))->resource, void *), 2))->entryCount;
 #endif
 #line 133
     }
@@ -151,7 +151,7 @@ void Link_ApplyPackedVertexDeltas(s32 table, s32 count, CVector3 *vtx) {
     s32 dy;
     s32 dz;
 
-    t = SetN64_GetPackSection(GUEST_PTR(table, void *), 1);
+    t = GetPackSection(GUEST_PTR(table, void *), 1);
 #line 149
     if (t->count != 0) {
         zero = 0;

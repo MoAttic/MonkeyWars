@@ -19,7 +19,7 @@
 #include "n64c_guest_al.h"
 #include "stddef.h"
 #include "stddef.h"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 extern s32 Defs_FindSortedValue(void *entries, s32 entryCount, s32 value);
 #include "COMMON.H"
 extern f32 g_musicSequenceFallbackDuration;
@@ -35,15 +35,15 @@ s32 Audio_LoadMusicSequence(Track *state, s32 index) {
     selection = Defs_FindSortedValue(GUEST_PTR(GUEST_GET(state->context, struct AudioPlaybackContextView *)->resourceIndexTable, void *), GUEST_GET(state->context, struct AudioPlaybackContextView *)->resourceIndexCount, index);
     if (selection != -1) {
         selection *= 2;
-        selected = SetN64_GetPackSection(GUEST_PTR(GUEST_GET(state->context, struct AudioPlaybackContextView *)->songs, void *), selection | 1);
-        command = SetN64_GetPackSection(GUEST_PTR(GUEST_GET(state->context, struct AudioPlaybackContextView *)->songs, void *), selection);
+        selected = GetPackSection(GUEST_PTR(GUEST_GET(state->context, struct AudioPlaybackContextView *)->songs, void *), selection | 1);
+        command = GetPackSection(GUEST_PTR(GUEST_GET(state->context, struct AudioPlaybackContextView *)->songs, void *), selection);
 #else
 #line 34
     selection = Defs_FindSortedValue(GUEST_PTR(state->context->resourceIndexTable, void *), state->context->resourceIndexCount, index);
     if (selection != -1) {
         selection *= 2;
-        selected = SetN64_GetPackSection(GUEST_PTR(state->context->songs, void *), selection | 1);
-        command = SetN64_GetPackSection(GUEST_PTR(state->context->songs, void *), selection);
+        selected = GetPackSection(GUEST_PTR(state->context->songs, void *), selection | 1);
+        command = GetPackSection(GUEST_PTR(state->context->songs, void *), selection);
 #endif
 #line 39
         state->baseVolume = command->baseVolume;

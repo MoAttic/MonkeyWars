@@ -159,7 +159,7 @@ static unsigned long long fake_dl[32];
 static u32 fake_out_buf[64];
 
 /* Stubs for GOBJINST_BUILDACTORPOSE.c. */
-void *SetN64_GetPackSection(void *pack, s32 section)
+void *GetPackSection(void *pack, s32 section)
 {
     (void)pack;
     if (section == 5) return &fake_part_table;

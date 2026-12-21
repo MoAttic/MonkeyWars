@@ -262,7 +262,7 @@ N64cGuestPtr g_resultTrialModeTranslations[4];
 N64cGuestPtr g_resultChallengeModeTranslations[4];
 
 /* Stubs for helpers called by the tested functions. */
-s32 SetN64_GetDirectoryEntry(s32 *dir, s32 bank, s32 level) { (void)dir; (void)bank; return level; }
+s32 GetDirectoryEntry(s32 *dir, s32 bank, s32 level) { (void)dir; (void)bank; return level; }
 s32 Cache_RequestWordCountedResourcePinned(s32 a, void **handle, s32 entry, void *name) {
     (void)a; (void)entry; (void)name;
     *handle = &arena.level_name_rec;
@@ -279,7 +279,7 @@ void *Cache_RequestResource(s32 a, u32 b, u32 c, u32 d, u32 e, s32 f, void *g, c
     (void)a; (void)b; (void)c; (void)d; (void)e; (void)f; (void)g; (void)h; (void)i;
     return &arena.challenge_ptr_slot;
 }
-s32 SetN64_LocatePackSection(s32 a, s32 b, s32 c, s32 *size) { (void)a; (void)b; (void)c; *size = 32; return 1; }
+s32 LocatePackSection(s32 a, s32 b, s32 c, s32 *size) { (void)a; (void)b; (void)c; *size = 32; return 1; }
 s32 Key_FindKeyIndex(s32 key) { return key; }
 
 void *Cache_AllocateMemory(s32 size) {

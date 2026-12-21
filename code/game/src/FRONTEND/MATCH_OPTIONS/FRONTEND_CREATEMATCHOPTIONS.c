@@ -53,7 +53,7 @@ extern void Frontend_InitMenuImage(void *, s32, s32, s32, s32);
 extern s32 Join_CountOpenPlayerSlots(void);
 extern void *Node_FindWidgetByResourceId(void *root, s32 identifier);
 extern void Widget_SetWidgetFlag100(void *record, s32 enable);
-extern void *N64Eng_CreateNumericWidget(s32, s32, s32, s32, s32);
+extern void *ENG_CreateNumericWidget(s32, s32, s32, s32, s32);
 extern void *SmpButton_CreateListWidget(s32, s32);
 extern void SmpButton_AppendListText(void *, char *);
 extern void SmpButton_WrapButtonWidget(s32);
@@ -94,31 +94,31 @@ s32 Frontend_CreateMatchOptions(void *root) {
         break;
     }
 #if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget24, N64Eng_CreateNumericWidget(OPTIONS_TEXT + 4, OPTIONS_TEXT + 5, 0, 100, 1));
+    GUEST_SET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget24, ENG_CreateNumericWidget(OPTIONS_TEXT + 4, OPTIONS_TEXT + 5, 0, 100, 1));
 #else
 #line 68
-    g_matchOptionsScreen->widget24 = N64Eng_CreateNumericWidget(OPTIONS_TEXT + 4, OPTIONS_TEXT + 5, 0, 100, 1);
+    g_matchOptionsScreen->widget24 = ENG_CreateNumericWidget(OPTIONS_TEXT + 4, OPTIONS_TEXT + 5, 0, 100, 1);
 #endif
 #line 69
 #if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget28, N64Eng_CreateNumericWidget(OPTIONS_TEXT + 2, OPTIONS_TEXT + 3, 0, 100, 1));
+    GUEST_SET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget28, ENG_CreateNumericWidget(OPTIONS_TEXT + 2, OPTIONS_TEXT + 3, 0, 100, 1));
 #else
 #line 69
-    g_matchOptionsScreen->widget28 = N64Eng_CreateNumericWidget(OPTIONS_TEXT + 2, OPTIONS_TEXT + 3, 0, 100, 1);
+    g_matchOptionsScreen->widget28 = ENG_CreateNumericWidget(OPTIONS_TEXT + 2, OPTIONS_TEXT + 3, 0, 100, 1);
 #endif
 #line 70
 #if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget2C, N64Eng_CreateNumericWidget(OPTIONS_TEXT + 0, OPTIONS_TEXT + 1, 0, 100, 1));
+    GUEST_SET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget2C, ENG_CreateNumericWidget(OPTIONS_TEXT + 0, OPTIONS_TEXT + 1, 0, 100, 1));
 #else
 #line 70
-    g_matchOptionsScreen->widget2C = N64Eng_CreateNumericWidget(OPTIONS_TEXT + 0, OPTIONS_TEXT + 1, 0, 100, 1);
+    g_matchOptionsScreen->widget2C = ENG_CreateNumericWidget(OPTIONS_TEXT + 0, OPTIONS_TEXT + 1, 0, 100, 1);
 #endif
 #line 71
 #if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget30, N64Eng_CreateNumericWidget(OPTIONS_TEXT + 6, OPTIONS_TEXT + 7, 0, 100, 1));
+    GUEST_SET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget30, ENG_CreateNumericWidget(OPTIONS_TEXT + 6, OPTIONS_TEXT + 7, 0, 100, 1));
 #else
 #line 71
-    g_matchOptionsScreen->widget30 = N64Eng_CreateNumericWidget(OPTIONS_TEXT + 6, OPTIONS_TEXT + 7, 0, 100, 1);
+    g_matchOptionsScreen->widget30 = ENG_CreateNumericWidget(OPTIONS_TEXT + 6, OPTIONS_TEXT + 7, 0, 100, 1);
 #endif
 #line 72
 #if __SIZEOF_POINTER__ > 4
@@ -141,11 +141,11 @@ s32 Frontend_CreateMatchOptions(void *root) {
 #endif
     }
 #if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget34, N64Eng_CreateNumericWidget(OPTIONS_TEXT + 13, OPTIONS_TEXT + 14, GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->countDefault,
+    GUEST_SET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget34, ENG_CreateNumericWidget(OPTIONS_TEXT + 13, OPTIONS_TEXT + 14, GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->countDefault,
                                             GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->countCap, 1));
 #else
 #line 76
-    g_matchOptionsScreen->widget34 = N64Eng_CreateNumericWidget(OPTIONS_TEXT + 13, OPTIONS_TEXT + 14, g_matchOptionsScreen->countDefault,
+    g_matchOptionsScreen->widget34 = ENG_CreateNumericWidget(OPTIONS_TEXT + 13, OPTIONS_TEXT + 14, g_matchOptionsScreen->countDefault,
                                             g_matchOptionsScreen->countCap, 1);
 #endif
 #line 78

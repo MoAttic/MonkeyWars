@@ -40,7 +40,7 @@ void *Polytrak2_GetResidentResource(void *animationState) {
     return resident;
 }
 
-void *SetN64_GetPackSection(void *table, s32 index) {
+void *GetPackSection(void *table, s32 index) {
     assert(table == resident);
     return index == 4 ? (void *)event_section : NULL;
 }

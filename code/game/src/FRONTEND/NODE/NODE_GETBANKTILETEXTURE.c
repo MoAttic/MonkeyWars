@@ -1,6 +1,6 @@
 #include "PORT/STORAGE_VIEW.H"
 #include "MENU/GFX/IMAGE.H"
-#include "MATH/N64_ENG.H"
+#include "MATH/CORE_ENG.H"
 #include "RESMGR/resmgr_stream_callbacks.H"
 #include "include_asm.h"
 #include "COMMON/SLOTRECATCV1.H"
@@ -216,7 +216,7 @@ void *Node_GetBankTileTexture(u8 which, s32 group, s32 pass) {
     {
     if (slots[index].flags & 1) {
         Bank *cachedBank;
-        stamp = N64Eng_GetFrameCounter() + 10;
+        stamp = ENG_GetFrameCounter() + 10;
         slots[index].stamp = stamp;
 #if __SIZEOF_POINTER__ > 4
         cachedBank = &GUEST_GET(g_frontendResourceState.tables.banks, Bank *)[group];
@@ -231,7 +231,7 @@ void *Node_GetBankTileTexture(u8 which, s32 group, s32 pass) {
     }
     }
     kind = 0;
-    N64Eng_GetTimeSeconds();
+    ENG_GetTimeSeconds();
 #if __SIZEOF_POINTER__ > 4
     image = GUEST_GET(GUEST_GET(g_frontendResourceState.tables.banks, Bank *)[group].image, Image *);
 #else
@@ -388,8 +388,8 @@ void *Node_GetBankTileTexture(u8 which, s32 group, s32 pass) {
     Smp_SetImageStateWord(0);
     Smp_CopyAndSwizzleImage(into, texture);
     Smp_SetImageStateWord(1);
-    N64Eng_GetTimeSeconds();
-    slot->stamp = N64Eng_GetFrameCounter() + 10;
+    ENG_GetTimeSeconds();
+    slot->stamp = ENG_GetFrameCounter() + 10;
 #if __SIZEOF_POINTER__ > 4
     GUEST_GET(g_frontendResourceState.tables.banks, Bank *)[group].loads += 1;
 #else

@@ -15,7 +15,7 @@ static int rect_overlap(const float a[4], const float b[4]) {
     return a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 }
 
-/* The socket shows the option prompt of the device that plays the menu, never a fixed N64 C-UP image. */
+/* The socket shows the option prompt of the device that plays the menu, never a fixed legacy C-UP image. */
 static void test_socket_prompt_follows_the_device(void) {
     SteelCap cap, a_cap;
     const InputFamily families[] = {INPUT_FAMILY_KBM, INPUT_FAMILY_XBOX, INPUT_FAMILY_SWITCH,
@@ -28,15 +28,15 @@ static void test_socket_prompt_follows_the_device(void) {
         Test_Check(cap.icon[0] ? steel_icon_exists(cap.icon) : cap.code[0] != 0,
                    "the socket cap is a pack icon or a blank cap with a code");
         if (families[i] == INPUT_FAMILY_LEGACY)
-            Test_Check(!strcmp(cap.icon, "legacy_c_up"), "an N64 pad keeps its own C-UP cap");
+            Test_Check(!strcmp(cap.icon, "legacy_c_up"), "a legacy pad keeps its own C-UP cap");
         else
-            Test_Check(strcmp(cap.icon, "legacy_c_up") != 0, "another device never shows the N64 C-UP cap");
+            Test_Check(strcmp(cap.icon, "legacy_c_up") != 0, "another device never shows the legacy C-UP cap");
     }
     /* The Controller Pak page names its confirm button the same way: a pad other than the N64 one never shows the N64 A. */
     for (size_t i = 0; i < sizeof families / sizeof *families; ++i) {
         steel_cap_for_prompt(families[i], PROMPT_CONFIRM, &a_cap);
         if (families[i] != INPUT_FAMILY_LEGACY)
-            Test_Check(strcmp(a_cap.icon, "legacy_a") != 0, "the Pak load prompt is not the N64 A on another device");
+            Test_Check(strcmp(a_cap.icon, "legacy_a") != 0, "the Pak load prompt is not the legacy A on another device");
     }
     {
         PromptMark mark;

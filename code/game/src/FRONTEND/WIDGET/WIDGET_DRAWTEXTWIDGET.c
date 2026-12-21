@@ -17,7 +17,7 @@
 #include "FRONTEND/WIDGET_DRAWTEXTWIDGET.H"
 #include "FRONTEND/FRONTEND_OPENRESOURCEARCHIVE.H"
 #include "MENU/GFX/COMBINE_CONFIGUREPRIMITIVERENDERFLAGS.H"
-#include "MATH/N64_ENG.H"
+#include "MATH/CORE_ENG.H"
 #include "MATH/SMOS_INVOKEWIDGETCALLBACK.H"
 #include "FRONTEND/NODE_GETIMAGETEXTURE.H"
 #include "ui/hud.h"
@@ -134,7 +134,7 @@ extern void *Node_GetBankTileTexture(u8 page, s32 a, s32 b);
 extern void Combine_BindImageTexture(void *texture);
 
 static inline void Widget_RestoreClipBounds(struct CacheResourceBlockView *clip) {
-    N64Eng_SetClipBounds(clip->first, clip->third, clip->second, clip->fourth);
+    ENG_SetClipBounds(clip->first, clip->third, clip->second, clip->fourth);
 }
 
 extern s32 Node_ClampRectToClip(struct CacheResourceBlockView *rect, struct CacheResourceBlockView *clip);
@@ -364,12 +364,12 @@ static s32 pakSlideBeginDraw(MwuiPakPart part, f32 x0, f32 x1, struct CacheResou
     margin = pakSlideMarginPx(extend);
     if (pak_part_is_left_quarter(part) && x0 < 0.0f) {
         s32 effLeft;
-        N64Eng_GetClipBounds(&savedClip->first, &savedClip->third, &savedClip->second, &savedClip->fourth);
+        ENG_GetClipBounds(&savedClip->first, &savedClip->third, &savedClip->second, &savedClip->fourth);
         effLeft = savedClip->first == 0 ? -margin : savedClip->first;
         if (effLeft < -(s32)PAK_SLIDE_BIAS) {
             effLeft = -(s32)PAK_SLIDE_BIAS;
         }
-        N64Eng_SetClipBounds(effLeft + (s32)PAK_SLIDE_BIAS, savedClip->third,
+        ENG_SetClipBounds(effLeft + (s32)PAK_SLIDE_BIAS, savedClip->third,
                              savedClip->second + (s32)PAK_SLIDE_BIAS, savedClip->fourth);
         *biasOut = PAK_SLIDE_BIAS;
         *tagOut = (unsigned)part | (unsigned)PAK_PART_BIASED_FLAG;
@@ -377,11 +377,11 @@ static s32 pakSlideBeginDraw(MwuiPakPart part, f32 x0, f32 x1, struct CacheResou
     }
     if (pak_part_is_right_quarter(part) && x1 > (f32)g_frontendViewportWidth) {
         s32 effRight;
-        N64Eng_GetClipBounds(&savedClip->first, &savedClip->third, &savedClip->second, &savedClip->fourth);
+        ENG_GetClipBounds(&savedClip->first, &savedClip->third, &savedClip->second, &savedClip->fourth);
         effRight = (savedClip->second >= g_frontendViewportWidth - 1 && savedClip->second <= g_frontendViewportWidth)
                        ? g_frontendViewportWidth - 1 + margin
                        : savedClip->second;
-        N64Eng_SetClipBounds(savedClip->first, savedClip->third, effRight, savedClip->fourth);
+        ENG_SetClipBounds(savedClip->first, savedClip->third, effRight, savedClip->fourth);
         return 1;
     }
     return 0;
@@ -457,7 +457,7 @@ GlyphBuffer *Node_GetGlyphBuffer(s32);
 void XPlus_SortArray(char *, s32, s32, s32 (*)(char *, char *));
 
 static inline void textBegin(u8 font, u8 style) {
-    N64Eng_GetClipBounds(&g_frontendClipBounds.first, &g_frontendClipBounds.third,
+    ENG_GetClipBounds(&g_frontendClipBounds.first, &g_frontendClipBounds.third,
                    &g_frontendClipBounds.second, &g_frontendClipBounds.fourth);
     g_textBatchFontId = (s8)font;
     g_textBatchStyle = (s8)style;
@@ -513,8 +513,8 @@ void Widget_FlushTextBatches(void) {
         Combine_ConfigurePrimitiveRenderFlags(0x53333);
         g_frontendRenderStateInitialized = 1;
     }
-    N64Eng_GetClipBounds(&clip.first, &clip.third, &clip.second, &clip.fourth);
-    N64Eng_SetClipBounds(g_frontendClipBounds.first, g_textClipTop, g_textClipRight, g_textClipBottom);
+    ENG_GetClipBounds(&clip.first, &clip.third, &clip.second, &clip.fourth);
+    ENG_SetClipBounds(g_frontendClipBounds.first, g_textClipTop, g_textClipRight, g_textClipBottom);
     for (current = 0; current < g_textBatchCount; current++) {
 #if __SIZEOF_POINTER__ > 4
         sprite = GUEST_GET(g_textBatches[current].cursor, TextSprite *);
@@ -710,7 +710,7 @@ static void Widget_DrawBindFocusBrackets(const struct CacheResourceBlockView *ar
     const f32 width = (f32)(area->second - area->first + 1) + 2.0f * sx + (extend > 0.0f ? extend : 0.0f);
     const f32 height = (f32)(area->fourth - area->third + 1) + 2.0f * sy;
     f32 armW = (height / sy * 0.25f + 2.0f) * sx, armH = (height / sy * 0.25f + 2.0f) * sy;
-    const s32 pulse = UI_BindBracketAlpha(N64Eng_GetTimeSeconds());
+    const s32 pulse = UI_BindBracketAlpha(ENG_GetTimeSeconds());
     const u32 alpha = (u32)(pulse * (s32)args->alpha / 255);
     const s32 color = (s32)(((u32)alpha << 24) | BIND_BRACKET_GOLD);
     const void *firstCommand;
@@ -873,14 +873,14 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
         return;
     }
     if (widget->flags & 0x200) {
-        N64Eng_GetClipBounds(&saved.first, &saved.third, &saved.second, &saved.fourth);
+        ENG_GetClipBounds(&saved.first, &saved.third, &saved.second, &saved.fourth);
         clip = saved;
         pakSlideWidenClip(widget, &clip);
         if (Node_ClampRectToClip(&clip, &box) == 0) {
             return;
         }
         clipped = 1;
-        N64Eng_SetClipBounds(clip.first, clip.third, clip.second, clip.fourth);
+        ENG_SetClipBounds(clip.first, clip.third, clip.second, clip.fourth);
     }
     if (Widget_OverlapsTextBatchForClear(&area)) {
         Widget_FlushTextBatches();
@@ -911,14 +911,14 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
         if (ok) {
             Widget_DrawSteelCap((f32)area.first, (f32)area.third, boxW, boxH, &cap, (u8)args.alpha, widget);
         }
-        if (clipped) N64Eng_SetClipBounds(saved.first, saved.third, saved.second, saved.fourth);
+        if (clipped) ENG_SetClipBounds(saved.first, saved.third, saved.second, saved.fourth);
         return;
     }
 #endif
     /* The rock's inset is baked into the rock (widgetBakeRockInset), so the page's own inset widget draws nothing: the
        wallpaper is one image, with no second rectangle to place, clip or seam. */
     if (!drawingSelection && widget->image == R_MENU_ART_INSET_IMAGE) {
-        if (clipped) N64Eng_SetClipBounds(saved.first, saved.third, saved.second, saved.fourth);
+        if (clipped) ENG_SetClipBounds(saved.first, saved.third, saved.second, saved.fourth);
         return;
     }
     texture = Node_GetImageTexture(widget->image, 1);
@@ -1016,7 +1016,7 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
     else if (widget->image == MENU_FRAME_IMAGE_RIGHT_WIDE || widget->image == MENU_FRAME_IMAGE_RIGHT_NARROW)
         R_MarkMenuFrameEdge(1, area.second + 1 < 282 ? area.second + 1 : 282, (int)(u8)args.alpha);
     if (clipped) {
-        N64Eng_SetClipBounds(saved.first, saved.third, saved.second, saved.fourth);
+        ENG_SetClipBounds(saved.first, saved.third, saved.second, saved.fourth);
     }
 }
 
@@ -1065,7 +1065,7 @@ void Widget_DrawGradientWidget(WidgetLayout *widget, sm_dldc args) {
         box.fourth = g_frontendViewportHeight;
     }
     if (fullBottomBar || (!pauseBackdrop && (widget->flags & 0x200))) {
-        N64Eng_GetClipBounds(&saved.first, &saved.third, &saved.second, &saved.fourth);
+        ENG_GetClipBounds(&saved.first, &saved.third, &saved.second, &saved.fourth);
         clip = saved;
         if (fullBottomBar && clip.fourth < g_frontendViewportHeight) {
             clip.fourth = g_frontendViewportHeight;
@@ -1075,7 +1075,7 @@ void Widget_DrawGradientWidget(WidgetLayout *widget, sm_dldc args) {
             return;
         }
         clipped = 1;
-        N64Eng_SetClipBounds(clip.first, clip.third, clip.second, clip.fourth);
+        ENG_SetClipBounds(clip.first, clip.third, clip.second, clip.fourth);
     }
     if (Widget_OverlapsTextBatchForDraw(&area)) {
         Widget_FlushTextBatches();
@@ -1153,7 +1153,7 @@ void Widget_DrawGradientWidget(WidgetLayout *widget, sm_dldc args) {
 #endif
     }
     if (clipped) {
-        N64Eng_SetClipBounds(saved.first, saved.third, saved.second, saved.fourth);
+        ENG_SetClipBounds(saved.first, saved.third, saved.second, saved.fourth);
     }
 }
 
@@ -1208,12 +1208,12 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
     }
 #endif
     if (widget->flags & 0x200) {
-        N64Eng_GetClipBounds(&saved.first, &saved.third, &saved.second, &saved.fourth);
+        ENG_GetClipBounds(&saved.first, &saved.third, &saved.second, &saved.fourth);
         clip = saved;
         pakSlideWidenClip(widget, &clip);
         if (!Node_ClampRectToClip(&clip, &box)) return;
         clipped = 1;
-        N64Eng_SetClipBounds(clip.first, clip.third, clip.second, clip.fourth);
+        ENG_SetClipBounds(clip.first, clip.third, clip.second, clip.fourth);
     }
 #if __SIZEOF_POINTER__ > 4
     /* A Game Bindings cell with a steel cap draws the cap in place of its words. */
@@ -1231,7 +1231,7 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
             else if ((widget->align & 3) == 2) capX += cellW - drawW;
             Widget_DrawSteelCap(capX, (f32)area.third + (cellH - drawH) * 0.5f, drawW, drawH, &bound,
                                 (u8)args.alpha, widget);
-            if (clipped) N64Eng_SetClipBounds(saved.first, saved.third, saved.second, saved.fourth);
+            if (clipped) ENG_SetClipBounds(saved.first, saved.third, saved.second, saved.fourth);
             return;
         }
     }
@@ -1292,7 +1292,7 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
         font = widget->font; style = widget->style;
     }
     if (g_textBatchCount) {
-        N64Eng_GetClipBounds(&current.first, &current.third, &current.second, &current.fourth);
+        ENG_GetClipBounds(&current.first, &current.third, &current.second, &current.fourth);
         mismatch = textClipChanged(&current);
         if (mismatch || g_textBatchFontId != (s8)font || g_textBatchStyle != (s8)style) {
             if (g_textBatchCount) Widget_FlushTextBatches();
@@ -1413,7 +1413,7 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
         Widget_DrawSteelCap(capX, (f32)tempY, capW, g_textLineHeight*args.YScale, &promptCap, (u8)args.alpha, widget);
     }
 #endif
-    if (clipped) N64Eng_SetClipBounds(saved.first, saved.third, saved.second, saved.fourth);
+    if (clipped) ENG_SetClipBounds(saved.first, saved.third, saved.second, saved.fourth);
     if (count>0) {
         g_textBatches[g_textBatchCount].count=count;
 #if __SIZEOF_POINTER__ > 4
@@ -1532,12 +1532,12 @@ static inline void drawWidgetResetGroup(DraftWidget *widget, sm_dldc args) {
         g_frontendRenderStateInitialized = 0;
         if (Widget_ComputeWidgetBounds(&area, &box, widget, &args)) {
             if (widget->flags & 0x200) {
-                N64Eng_GetClipBounds(&saved.first, &saved.third, &saved.second, &saved.fourth);
+                ENG_GetClipBounds(&saved.first, &saved.third, &saved.second, &saved.fourth);
                 clip = saved;
                 pakSlideWidenClip(widget, &clip);
                 if (!Node_ClampRectToClip(&clip, &box)) return;
                 clipped = 1;
-                N64Eng_SetClipBounds(clip.first, clip.third, clip.second, clip.fourth);
+                ENG_SetClipBounds(clip.first, clip.third, clip.second, clip.fourth);
             }
 #if __SIZEOF_POINTER__ > 4
             Widget_DrawVisibleSiblings(GUEST_GET(widget->child, struct DraftWidget *), VALUE_BITS(DrawArgsFrontendDrawVisibleWidgetClipped, args));
@@ -1545,7 +1545,7 @@ static inline void drawWidgetResetGroup(DraftWidget *widget, sm_dldc args) {
 #line 461
             Widget_DrawVisibleSiblings(widget->child, VALUE_BITS(DrawArgsFrontendDrawVisibleWidgetClipped, args));
 #endif
-            if (clipped) N64Eng_SetClipBounds(saved.first, saved.third, saved.second, saved.fourth);
+            if (clipped) ENG_SetClipBounds(saved.first, saved.third, saved.second, saved.fourth);
         }
 }
 
@@ -1670,12 +1670,12 @@ static inline void drawWidgetGroup(DraftWidget *widget, sm_dldc args) {
                 drawPanelShadow(widget, &area, (widget->flags & 0x200) ? &box : 0, &args);
             }
             if (widget->flags & 0x200) {
-                N64Eng_GetClipBounds(&saved.first, &saved.third, &saved.second, &saved.fourth);
+                ENG_GetClipBounds(&saved.first, &saved.third, &saved.second, &saved.fourth);
                 clip = saved;
                 pakSlideWidenClip(widget, &clip);
                 if (!Node_ClampRectToClip(&clip, &box)) return;
                 clipped = 1;
-                N64Eng_SetClipBounds(clip.first, clip.third, clip.second, clip.fourth);
+                ENG_SetClipBounds(clip.first, clip.third, clip.second, clip.fourth);
             }
 #if __SIZEOF_POINTER__ > 4
             Widget_DrawVisibleSiblings(GUEST_GET(widget->child, struct DraftWidget *), VALUE_BITS(DrawArgsFrontendDrawVisibleWidgetClipped, args));
@@ -1686,7 +1686,7 @@ static inline void drawWidgetGroup(DraftWidget *widget, sm_dldc args) {
             if ((widget->flags & WIDGET_FLAG_PANEL_SHADOW) && !drawingSelection && mwui_enhanced_menus()) {
                 drawPanelFrame(widget, &area, (widget->flags & 0x200) ? &box : 0, &args);
             }
-            if (clipped) N64Eng_SetClipBounds(saved.first, saved.third, saved.second, saved.fourth);
+            if (clipped) ENG_SetClipBounds(saved.first, saved.third, saved.second, saved.fourth);
         }
 }
 
@@ -1703,7 +1703,7 @@ static void pointer_draw_widget(DraftWidget *widget, sm_dldc args)
     if (!Widget_ComputeWidgetBounds(&draw, &hit, (WidgetLayout *)widget, &args) || (args.flags & 0x100))
         return;
     s32 left, top, right, bottom;
-    N64Eng_GetClipBounds(&left, &top, &right, &bottom);
+    ENG_GetClipBounds(&left, &top, &right, &bottom);
     MenuRect bounds = {draw.first, draw.third, draw.second - draw.first + 1, draw.fourth - draw.third + 1};
     MenuRect clip = {left, top, right - left, bottom - top};
     float winW, winH;
@@ -1800,11 +1800,11 @@ void Widget_DrawWidget(DraftWidget *widget, sm_dldc args) {
         s32 flags;
         flags = Menu_GetElementHandlerFlags(widget->type);
         if (!(flags & 1)) {
-            N64Eng_ResetRenderState();
+            ENG_ResetRenderState();
             g_frontendRenderStateInitialized = 0;
         }
         if (Smos_InvokeWidgetCallback((void *)widget, args) && !(flags & 1)) {
-            N64Eng_RenderNoop();
+            ENG_RenderNoop();
             g_frontendRenderStateInitialized = 0;
         }
         break;

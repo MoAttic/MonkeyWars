@@ -9,7 +9,7 @@
 #include "COMMON/PROPGEOMETRY.H"
 #include "FX/ACTOR_POSE_ANGLE_TABLE.H"
 #include "particle/GOBJINST_PACKAFFINEMATRIXWORDS.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 
 extern unsigned char g_actorParticleEffectSystem[];
 #define g_actorParticleEffectSystem STORAGE_VIEW(g_actorParticleEffectSystem, char)
@@ -67,14 +67,14 @@ void Gobjinst_SpawnAnimatedModelViewEffect(FadedActorRenderView *actor, Resource
 
     if (Geometry_GetViewEffect() != 0) {
 #if __SIZEOF_POINTER__ > 4
-        node = SetN64_GetPackSection(GUEST_GET(*GUEST_GET(lookup->value, N64cGuestPtr *), void *), 2);
+        node = GetPackSection(GUEST_GET(*GUEST_GET(lookup->value, N64cGuestPtr *), void *), 2);
 #else
 #line 61
-        node = SetN64_GetPackSection(*lookup->value, 2);
+        node = GetPackSection(*lookup->value, 2);
 #endif
 #line 62
         if ((*node != 0) &&
-            (*((s32 *)SetN64_GetPackSection(SetN64_GetPackSection(node, 0), 0)) & 0x8000)) {
+            (*((s32 *)GetPackSection(GetPackSection(node, 0), 0)) & 0x8000)) {
             position = actor->position0;
             position.y += Gobjinst_GetActorHeight(actor) * g_maskedModelViewEffectTuning[0];
             Particle_SpawnEffectGroup((struct EffectSystem *)&g_actorParticleEffectSystem, (struct EffectActor *)actor, (struct EffectActor *)actor, 0, 0, 148,
@@ -98,12 +98,12 @@ void Gobjinst_DispatchAttachmentEffects(void *actor, void *modelPack, s32 attach
   char *attachmentEntries;
   if ((object->matrixPackFlags) & mask)
   {
-    attachmentTable = SetN64_GetPackSection(modelPack, 3);
+    attachmentTable = GetPackSection(modelPack, 3);
     attachmentCount = attachmentTable->entryCount;
     if (attachmentCount != 0)
     {
       attachmentEntries = &attachmentTable->entries;
-      Ghot_DispatchAttachmentEffects(attachmentEntries, attachmentCount, GUEST_PTR(boneMatrices, void *), actor, SetN64_GetPackSection(modelPack, 5));
+      Ghot_DispatchAttachmentEffects(attachmentEntries, attachmentCount, GUEST_PTR(boneMatrices, void *), actor, GetPackSection(modelPack, 5));
     }
   }
 }
@@ -365,7 +365,7 @@ void Gobjinst_SampleBoneTranslation(void *poseTrack, s32 boneIndex, void *outTra
         return;
     }
 #line 208
-    base = SetN64_GetPackSection(o->translationFrames, (s32) idx);
+    base = GetPackSection(o->translationFrames, (s32) idx);
 #line 209
     a = base + o->translationFirst;
     base = base + o->translationNext;
@@ -400,7 +400,7 @@ void Gobjinst_SampleBoneRotation(void *poseTrack, s32 boneIndex, CQuatern *outRo
         return;
     }
 #line 237
-    base = SetN64_GetPackSection(((AnimInfo *)(o))->rotationFrames, (s32)idx);
+    base = GetPackSection(((AnimInfo *)(o))->rotationFrames, (s32)idx);
 #line 238
     a = (char *)base + (((AnimInfo *)(o))->rotationFirst) * 4;
     base = (char *)base + (((AnimInfo *)(o))->rotationNext) * 4;
@@ -438,7 +438,7 @@ void Gobjinst_SampleInterpolatedBoneRotation(BoneRotationTrackView *animation, s
         return;
     }
 #line 269
-    base = SetN64_GetPackSection(o->rotationFrames, (s32)idx);
+    base = GetPackSection(o->rotationFrames, (s32)idx);
 #line 270
     Graphu64_InterpolateQuaternionArc(rotationOut, o->frameBlend,
                     (char *)base + o->rotationFirst * 4,

@@ -73,12 +73,12 @@ void **Cache_RequestWordCountedResource(s32 unused, void **handle, s32 key, void
     counted_keys[counted_count++] = key;
     return answer_counted;
 }
-s32 SetN64_GetDirectoryEntry(s32 *directory, s32 bank, s32 index)
+s32 GetDirectoryEntry(s32 *directory, s32 bank, s32 index)
 {
     (void)directory; (void)bank;
     return index == 1 ? ANIMATION_KEY : 5000 + index;
 }
-s32 SetN64_LocatePackSection(void *entry, s32 key, s32 section, s32 *flags)
+s32 LocatePackSection(void *entry, s32 key, s32 section, s32 *flags)
 {
     (void)entry; (void)key; (void)section;
     *flags = PACK_SIZE;

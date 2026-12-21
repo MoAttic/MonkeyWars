@@ -14,7 +14,7 @@ extern void Frontend_PrepareProfileResetPrompt(void *widgetNode);
 static int g_stub_screen_w = 284;
 static int g_stub_screen_h = 222;
 
-void N64Eng_GetScreenSize(int *width, int *height)
+void ENG_GetScreenSize(int *width, int *height)
 {
     if (width) *width = g_stub_screen_w;
     if (height) *height = g_stub_screen_h;

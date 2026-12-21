@@ -4,7 +4,7 @@
 
 #include "MENU/GFX/IMAGE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
-#include "MATH/N64_ENG.H"
+#include "MATH/CORE_ENG.H"
 #include "RESMGR/resmgr_stream_callbacks.H"
 #include "include_asm.h"
 #include "COMMON/SLOTRECATCV1.H"
@@ -137,7 +137,7 @@ void Node_AcquireArchiveEntry(s32 index) {
             refCount[index]++;
             return;
         }
-        N64Eng_GetTimeSeconds();
+        ENG_GetTimeSeconds();
         data = Cache_AllocateMemory(entry->size);
         if (!n64c_host_to_guest(data, entry->size, &address)) {
             if (data) Cache_FreeMemory(data);
@@ -160,7 +160,7 @@ void Node_AcquireArchiveEntry(s32 index) {
     }
     if (g_frontendResourceState.Screen[index].data != 0) return;
 load:
-    N64Eng_GetTimeSeconds();
+    ENG_GetTimeSeconds();
     g_frontendResourceState.Screen[index].data = Cache_AllocateMemory(g_frontendResourceState.Screen[index].size);
     g_frontendResourceState.In = XStdio_OpenStream(g_frontendResourceState.Name, &s_frontendResourceOpenMode);
     XStdio_SeekStream(g_frontendResourceState.In, g_frontendResourceState.Header.ScreenData + g_frontendResourceState.Screen[index].offset, 0);
@@ -176,5 +176,5 @@ load:
     UI_Options_ApplyArchiveBackCaptions(data, index);
 #endif
 #line 109
-    N64Eng_GetTimeSeconds();
+    ENG_GetTimeSeconds();
 }

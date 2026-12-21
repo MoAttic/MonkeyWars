@@ -18,7 +18,7 @@
 extern GUEST_PTR_FIELD(void *) g_displayListCursor;
 extern unsigned char g_combineRenderSwitches[];
 #define g_combineRenderSwitches STORAGE_VIEW(g_combineRenderSwitches, Triple)
-extern void N64Eng_GetClipBounds(s32 *, s32 *, s32 *, s32 *);
+extern void ENG_GetClipBounds(s32 *, s32 *, s32 *, s32 *);
 
 /* The quad after the clip rectangle has cut it: its edges (right and bottom are one past the last pixel) and the colour
    of each corner (top left, top right, bottom left, bottom right). */
@@ -48,7 +48,7 @@ static int gradient_clip(f32 x, f32 y, f32 w, f32 h, u32 col0, u32 col1, u32 col
 
     right = (x + w) - 1.0f;
     bottom = (y + h) - 1.0f;
-    N64Eng_GetClipBounds(&left, &top, &right_edge, &bottom_edge);
+    ENG_GetClipBounds(&left, &top, &right_edge, &bottom_edge);
     if ((f32)right_edge < x || (f32)bottom_edge < y || right < (f32)left || bottom < (edge = (f32)top)) {
         return 0;
     }
@@ -144,7 +144,7 @@ static int gradient_submit(f32 left, f32 top, f32 right, f32 bottom, u32 tl, u32
 
 /* The clipped quad filled: one draw whose corner colours blend over the two triangles' shared diagonal. A quad with no
    width or no height covers no pixel (the guest's two triangles have no area), so it is done with nothing drawn.
-   N64 quirks erased: the RSP's vertex and matrix set up and the pipeline state around it. Look kept: the quad's edges on
+   legacy quirks erased: the RSP's vertex and matrix set up and the pipeline state around it. Look kept: the quad's edges on
    whole pixels and the linear blend of the four corner colours. */
 static int gradient_quad(const GradientRect *g) {
     if (!(g->right > g->x) || !(g->bottom > g->y)) {

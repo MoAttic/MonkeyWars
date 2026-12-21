@@ -12,7 +12,7 @@
 #include "COMMON/SCENE_SECTOR_OPERATIONS.H"
 #include "TYPES.H"
 #include "n64c_guest_os.h"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 #include "WORLD/SCENE_UNPACKIMAGESWITHHIGHBOOST.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 
@@ -307,7 +307,7 @@ s32 Scene_TestSectorSectionTwoEntries(Shared_World *world)
     field = world->sectors[i].resource;
 #endif
 #line 254
-    ret = SetN64_GetPackSection(GUEST_PTR(*((s32 *) field), void *), 2);
+    ret = GetPackSection(GUEST_PTR(*((s32 *) field), void *), 2);
 #line 255
     if ((((struct IntPair *)ret)->second) != 0)
     {

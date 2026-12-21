@@ -11,9 +11,9 @@
 #include "SCENE/CACHE_ALLOCATERESOURCEAT.H"
 #include "SYSTEM/LIST.H"
 #include "SYSTEM/LIST.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
-extern s32 SetN64_GetDirectoryEntry(void *, s32, s32);
-extern s32 SetN64_LocatePackSection(void *, s32, s32, s32 *);
+#include "RENDER/GETPACKSECTION.H"
+extern s32 GetDirectoryEntry(void *, s32, s32);
+extern s32 LocatePackSection(void *, s32, s32, s32 *);
 extern void *Scene_GetActorDefinition(void *, s32);
 #include "COMMON.H"
 extern void Graphu64_ScaleVector(CVector3 *, CVector3 *, f32);
@@ -102,7 +102,7 @@ SceneEffect *Animpool_SpawnAnimationObject(struct CAnimPool *scene, s32 variant,
     effect = 0;
     id = Scene_FindModelIdIndex(&g_world, variant);
     if (id != -1) {
-        key = SetN64_GetDirectoryEntry(GUEST_PTR(((s32)GUEST_GET_WORD(g_world.indexedDirectory)), void *), g_world.indexedBank, id);
+        key = GetDirectoryEntry(GUEST_PTR(((s32)GUEST_GET_WORD(g_world.indexedDirectory)), void *), g_world.indexedBank, id);
         descriptor = Cache_RequestResource(0, key, key, 24, 0, 0, 0, &s_animObjectIndexText, 1);
         if (descriptor != 0) {
             if (pack_anim_locate_section(GUEST_GET_WORD(*(N64cGuestPtr *)descriptor), key, 0, &clip, &size) != 0) {
@@ -142,15 +142,15 @@ SceneEffect *Animpool_SpawnAnimationObject(struct CAnimPool *scene, s32 variant,
     id = Scene_FindModelIdIndex(&g_world, variant);
     if (id != -1) {
 #line 90
-        key = SetN64_GetDirectoryEntry(GUEST_PTR(g_world.indexedDirectory, void *), g_world.indexedBank, id);
+        key = GetDirectoryEntry(GUEST_PTR(g_world.indexedDirectory, void *), g_world.indexedBank, id);
 #line 91
         descriptor = Cache_RequestResource(0, key, key, 24, 0, 0, 0, &s_animObjectIndexText, 1);
         if (descriptor != 0) {
 #line 93
-            clip = SetN64_LocatePackSection(*descriptor, key, 0, &size);
+            clip = LocatePackSection(*descriptor, key, 0, &size);
             resource = Cache_RequestResource(0, clip, clip, size, 0, 0, 0, &s_animObjectInfoText, 1);
             if (resource != 0) {
-                record = SetN64_GetPackSection(*resource, 0);
+                record = GetPackSection(*resource, 0);
 #line 97
                 count = GUEST_WORD(int, Scene_GetActorDefinition(&g_world, record->count));
                 Graphu64_ScaleVector(&color, &color, Menu_ExpandFloatHighWord(record->angle));

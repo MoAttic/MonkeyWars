@@ -317,10 +317,10 @@ typedef struct Widget Widget;
 
 /* Callable low-address aliases of the native code providers. The cartridge
  * registers these entry addresses, not overlay file ranges or data objects. */
-/* N64Eng_DispatchNumericWidgetEvent_Address: N64Eng_DispatchNumericWidgetEvent */
-extern s32 N64Eng_DispatchNumericWidgetEvent_Address(void *, s32, s32, s32, s32);
-/* N64Eng_DrawNumericWidgetChildren_Address: N64Eng_DrawNumericWidgetChildren */
-extern void N64Eng_DrawNumericWidgetChildren_Address();
+/* ENG_DispatchNumericWidgetEvent_Address: ENG_DispatchNumericWidgetEvent */
+extern s32 ENG_DispatchNumericWidgetEvent_Address(void *, s32, s32, s32, s32);
+/* ENG_DrawNumericWidgetChildren_Address: ENG_DrawNumericWidgetChildren */
+extern void ENG_DrawNumericWidgetChildren_Address();
 /* Menu_KindNineDrawHandlerAddress: second return stub in Menu_ReturnStubPairGerman (+8) */
 extern s32 Menu_KindNineDrawHandlerAddress(void *, s32, s32, s32, s32);
 /* Menu_KindNineEventHandlerAddress: Menu_DrawClippedWidgetSiblings */

@@ -23,7 +23,7 @@ int Runner_TakeRoundEnd(int kind);
  * shield the match counters hold after it. The runner answers nothing: it records what the trial's boss encounter was. */
 void Runner_NoteStageOpponent(int kind, int control_mode, int shield);
 
-/* The scenario runner (code/client/cl_runner.c) asks the game for a match
+/* The scenario runner (code/client/cl_runner) asks the game for a match
  * through these calls, and the game answers them at the points where the cartridge itself starts one. The runner
  * variant of the program links runner.c; every other program links runner_off.c, whose calls answer 0, so a shipped
  * game never starts a match the player did not ask for. Plain ints only:

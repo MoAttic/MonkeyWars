@@ -69,7 +69,7 @@ _Bool UI_ImagesPart(const char *name) { (void)name; return 0; }
 void R_FontRemember(int language, unsigned code, const u8 *texels, int width, int height) { (void)language; (void)code; (void)texels; (void)width; (void)height; }
 _Bool R_OverlayTextWanted(void) { return 0; }
 __SIZE_TYPE__ R_OverlayTextGet(char *buf, __SIZE_TYPE__ cap, int *selected, int *scale) { (void)buf; (void)cap; (void)selected; (void)scale; return 0; }
-void SetN64_DrawColorRectangle(void *unused, u8 *color, s32 left, s32 top, s32 right, s32 bottom) { (void)unused; (void)color; (void)left; (void)top; (void)right; (void)bottom; }
+void DrawColorRectangle(void *unused, u8 *color, s32 left, s32 top, s32 right, s32 bottom) { (void)unused; (void)color; (void)left; (void)top; (void)right; (void)bottom; }
 void *ESmem_AllocateFrameHeapHigh(s32 size) { (void)size; return 0; }
 u8 g_fontAlternateGlyphLookup[256];
 u8 g_fontGlyphLookup[256];
@@ -231,7 +231,7 @@ static void setup_font(void)
     ((TextureTileBlock *)fake_glyph.grid.blocks)->height = 12;
 }
 
-/* 1. Subpixel position progression: stepping by 0.25 N64 pixels moves U10.2 by exactly +1 each step
+/* 1. Subpixel position progression: stepping by 0.25 legacy pixels moves U10.2 by exactly +1 each step
  * with constant glyph width (zero whole-pixel snapping, zero width breathing). */
 static void test_subpixel_scroll_and_kerning(void)
 {
@@ -259,7 +259,7 @@ static void test_subpixel_scroll_and_kerning(void)
 }
 
 /* 2. Centered scaling intro text: as scale smoothly animates, left/right symmetry stays centered
- * around x = 142.0 within <= 1 U10.2 unit (0.25 N64 px) instead of jumping by 4 U10.2 units. */
+ * around x = 142.0 within <= 1 U10.2 unit (0.25 legacy px) instead of jumping by 4 U10.2 units. */
 static void test_centered_scaling_symmetry(void)
 {
     const int center_u10_2 = 142 * 4;

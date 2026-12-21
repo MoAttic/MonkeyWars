@@ -25,7 +25,7 @@ static struct {
 } arena;
 
 FileState g_frontendResourceState;
-int g_n64UiFrameCounterValue = 10;
+int g_uiFrameCounterValue = 10;
 static int released[8];
 static int released_count;
 
@@ -41,7 +41,7 @@ unsigned int n64c_guest_word(const void *host) {
     return (unsigned int)((const char *)host - (const char *)&arena) + GUEST_BASE;
 }
 
-int N64Eng_GetFrameCounter(void) { return g_n64UiFrameCounterValue; }
+int ENG_GetFrameCounter(void) { return g_uiFrameCounterValue; }
 void Node_ReleaseRetainedImageSlot(s32 i) { released[released_count++] = i; }
 void Image_ReleaseImage(void *image) { (void)image; }
 void Node_ReleaseChunkImages(s32 i) { (void)i; }

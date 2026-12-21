@@ -12,7 +12,7 @@
 #include "SCENE/SCENE_UPDATEANDDRAWWORLD.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 #include <stdlib.h>
 #include "SCENE/CACHE_ALLOCATERESOURCEAT.H"
 #include "COMMON/GEOMETRY_BLEND_AND_INSTANCE_VIEWS.H"
@@ -31,7 +31,7 @@ extern unsigned char g_cameraVolumeBoundsMinZ[];
 #undef g_cResource_UnpackRequestEntry
 extern unsigned char g_cResource_UnpackRequestEntry[];
 #define g_cResource_UnpackRequestEntry STORAGE_VIEW(g_cResource_UnpackRequestEntry, char[])
-extern s32 SetN64_LocatePackSection(void *, s32, s32, s32 *);
+extern s32 LocatePackSection(void *, s32, s32, s32 *);
 extern void **Cache_RequestPackSection(s32, void *, s32, s32, void *, void *, void *);
 extern void Cache_LockResource(void *, CacheResourceNode *);
 void Scene_RequestVisibleGridSections(DraftStreamWorld *world)
@@ -49,19 +49,19 @@ void Scene_RequestVisibleGridSections(DraftStreamWorld *world)
     viewers = GUEST_GET(g_gameplayCameraList.camera, void *);
     if (viewers) {
         firstX = count = 0;
-        table = SetN64_GetPackSection(GUEST_GET(world->grid, void *), 0);
+        table = GetPackSection(GUEST_GET(world->grid, void *), 0);
         firstZ=0;
         xLow = table->data.coordinates;
         xCount = table->count;
-        table = SetN64_GetPackSection(GUEST_GET(world->grid, void *), 1);
+        table = GetPackSection(GUEST_GET(world->grid, void *), 1);
         xHigh = table->data.coordinates;
         lastX = xCount - 1;
-        table = SetN64_GetPackSection(GUEST_GET(world->grid, void *), 2);
+        table = GetPackSection(GUEST_GET(world->grid, void *), 2);
         zLow = table->data.coordinates;
         zCount = table->count;
-        table = SetN64_GetPackSection(GUEST_GET(world->grid, void *), 3);
+        table = GetPackSection(GUEST_GET(world->grid, void *), 3);
         zHigh = table->data.coordinates;
-        table = SetN64_GetPackSection(GUEST_GET(world->grid, void *), 4);
+        table = GetPackSection(GUEST_GET(world->grid, void *), 4);
         lastZ = zCount - 1;
         cells = table->data.cells;
         while (firstX < xCount && xHigh[firstX] < g_cameraVolumeBounds.min.x) firstX++;
@@ -99,7 +99,7 @@ void Scene_RequestVisibleGridSections(DraftStreamWorld *world)
                     }
                 }
                 if (visible) {
-                    loaded = SetN64_LocatePackSection(GUEST_GET(world->table, void *), world->key, slot, &size);
+                    loaded = LocatePackSection(GUEST_GET(world->table, void *), world->key, slot, &size);
                     resource = Cache_RequestResource(0, loaded, loaded, size, 8, GUEST_WORD(s32, world),
                                               g_scene_BuildPlacedInstancesEntry, s_gridSectionText, 0);
                     if (resource) {
@@ -184,9 +184,9 @@ void Scene_BuildCachedGeometry(DraftStreamWorld *world) {
     R_CaptureReplayBegin(world);
     z = 0;
     Geometry_BeginModelBatch();
-    xCount = ((DraftStreamTable *)SetN64_GetPackSection(GUEST_GET(world->grid, void *), 0))->count;
-    zCount = ((DraftStreamTable *)SetN64_GetPackSection(GUEST_GET(world->grid, void *), 2))->count;
-    cells = ((DraftStreamTable *)SetN64_GetPackSection(GUEST_GET(world->grid, void *), 4))->data.cells;
+    xCount = ((DraftStreamTable *)GetPackSection(GUEST_GET(world->grid, void *), 0))->count;
+    zCount = ((DraftStreamTable *)GetPackSection(GUEST_GET(world->grid, void *), 2))->count;
+    cells = ((DraftStreamTable *)GetPackSection(GUEST_GET(world->grid, void *), 4))->data.cells;
     lastZ = zCount - 1;
     lastX = xCount - 1;
     if (z <= lastZ) {
@@ -196,14 +196,14 @@ void Scene_BuildCachedGeometry(DraftStreamWorld *world) {
                 slot = x + row;
                 cell = &cells[slot];
                 if (cell->occupied == 0) {
-                    key = SetN64_LocatePackSection(GUEST_GET(world->table, void *), world->key, slot, &resourceSize);
+                    key = LocatePackSection(GUEST_GET(world->table, void *), world->key, slot, &resourceSize);
                     resource = Cache_RequestResource(0, key, key, resourceSize, 4, GUEST_WORD(s32, world), g_scene_BuildPlacedInstancesEntry, s_gridSectionText, 1);
                     if (resource != 0) {
                         resourceData = GUEST_GET(resource->data, DraftStreamData *);
                         if (resourceData->count != 0) {
                             Cache_LockResource(0, (CacheResourceNode *)resource);
                             GUEST_SET(*nextResource++, resource);
-                            table = SetN64_GetPackSection(resourceData, 0);
+                            table = GetPackSection(resourceData, 0);
                             propCount = table->count;
                             objects = table->data.objects;
                             for (p = 0; p < propCount; p++) {
@@ -219,7 +219,7 @@ void Scene_BuildCachedGeometry(DraftStreamWorld *world) {
                                     }
                                     geometry = Statinst_AcquireGeometry(prop, Statinst_GetPropGeometryIndex(prop));
                                     if (geometry != 0) {
-                                        points = SetN64_GetPackSection(GUEST_GET(geometry->data, void *), 0);
+                                        points = GetPackSection(GUEST_GET(geometry->data, void *), 0);
                                         count = points->count;
                                         Graphu64_ConvertMatrixToFloat(matrix, &prop->transform);
                                         for (i = 0; i < count; i++) {
@@ -267,8 +267,8 @@ void Scene_BuildCachedGeometry(DraftStreamWorld *world) {
     cache[1] = 24;
     GUEST_GET(world->cache, s32 *)[2] = count;
     GUEST_GET(world->cache, s32 *)[3] = offset;
-    Libc_CopyBytes(SetN64_GetPackSection(GUEST_GET(world->cache, void *), 0), resources, resourceBytes);
-    Libc_CopyBytes(SetN64_GetPackSection(GUEST_GET(world->cache, void *), 1), props, propBytes);
+    Libc_CopyBytes(GetPackSection(GUEST_GET(world->cache, void *), 0), resources, resourceBytes);
+    Libc_CopyBytes(GetPackSection(GUEST_GET(world->cache, void *), 1), props, propBytes);
     R_CaptureReplayEnd();
 }
 void Scene_DrawCachedOpaqueGeometry(SceneSceneDrawCachedOpaqueGeometry *scene, void *camera) {
@@ -288,7 +288,7 @@ void Scene_DrawCachedOpaqueGeometry(SceneSceneDrawCachedOpaqueGeometry *scene, v
             R_CaptureReplayBegin(&scene->lists[pass]);
             Geometry_BeginModelBatch();
             {
-                N64cGuestPtr *gobjects = SetN64_GetPackSection(GUEST_GET(scene->model, void *), 1);
+                N64cGuestPtr *gobjects = GetPackSection(GUEST_GET(scene->model, void *), 1);
                 while (GUEST_GET_WORD(*gobjects) != 0) {
                     object = GUEST_GET(*gobjects++, ObjectSceneDrawCachedOpaqueGeometry *);
                     switch (pass) {
@@ -454,7 +454,7 @@ void Scene_DrawVisibleInstances(CScene_t *world, GameplayCamera *camera) {
         }
         Cache_MarkResourceInUse(0, GUEST_GET(sector->m_pmeGridSection, struct CacheResourceNode *));
         model = GUEST_GET(sector->m_pmeGridSection, struct CacheResourceNode *)->data;
-        propSection = SetN64_GetPackSection(GUEST_PTR(model, void *), 0);
+        propSection = GetPackSection(GUEST_PTR(model, void *), 0);
         propCount = propSection->count;
         props = propSection->props;
         for (i = 0; i < propCount; i++) {
@@ -505,7 +505,7 @@ void Scene_DrawVisibleInstances(CScene_t *world, GameplayCamera *camera) {
                 prop->m_wFlags |= 0x200;
             }
         }
-        staticSection = SetN64_GetPackSection(GUEST_PTR(model, void *), 1);
+        staticSection = GetPackSection(GUEST_PTR(model, void *), 1);
         staticCount = staticSection->count;
         statics = staticSection->statics;
         for (i = 0; i < staticCount; i++) {

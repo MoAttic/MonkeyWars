@@ -17,7 +17,7 @@
 #include "COMMON/OSTHREAD_S.H"
 #include "COMMON/BOOT_MEMORY_AND_THREAD_BOUNDARIES.H"
 #include "n64c_guest_os.h"
-#include "RENDER/SETN64_STARTSESSIONTHREADS.H"
+#include "RENDER/STARTSESSIONTHREADS.H"
 #include "ITEMMENU/ITEMMENU.H"
 #include "RESMGR/X_PLUS.H"
 #include "GFX/TEXT/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
@@ -134,7 +134,7 @@ static inline void clear_entry(CItem *e) {
     e->transitionFrame = 0;
 }
 
-/* Soft-resets the game: checks the "systembootdone" marker (copied from s_systembootdoneText and zero-padded with the memset XPlus_FillMemory) through SetN64_CompareByteStrings (recording the result in g_systemBootMarkerComparison and re-arming it through SetN64_CopyString_Itemmenu), and on a cold boot copies the resident code and data back from the cartridge word by word after each PI idle wait, then clears the BSS from g_graphicsTaskYieldBuffer to g_runtimeHeapStart, in both passes skipping the marker, its flag and, when not cold booting, the preserved save, settings and pad regions; finally reinitialises through osInitialize and SetN64_StartSessionThreads. */
+/* Soft-resets the game: checks the "systembootdone" marker (copied from s_systembootdoneText and zero-padded with the memset XPlus_FillMemory) through CompareByteStrings (recording the result in g_systemBootMarkerComparison and re-arming it through CopyString_Itemmenu), and on a cold boot copies the resident code and data back from the cartridge word by word after each PI idle wait, then clears the BSS from g_graphicsTaskYieldBuffer to g_runtimeHeapStart, in both passes skipping the marker, its flag and, when not cold booting, the preserved save, settings and pad regions; finally reinitialises through osInitialize and StartSessionThreads. */
 
 extern char g_sceneCollisionStorage;
 
@@ -143,7 +143,7 @@ extern u32 g_graphicsTaskYieldBuffer[]; /* the first word of the BSS the soft re
 extern unsigned char g_runtimeHeapStart[];
 #define g_runtimeHeapStart STORAGE_VIEW(g_runtimeHeapStart, s32)
 
-extern void SetN64_CopyString(char *marker, char *name);
+extern void CopyString(char *marker, char *name);
 
 static inline s32 is_restorable(u32 address) {
 #if __SIZEOF_POINTER__ > 4
@@ -459,11 +459,11 @@ s32 ItemMenu_RestoreBootMemory(void) {
     char name[16];
     *(MarkerItemMenuRestoreBootMemory *)name = s_systembootdoneText;
     XPlus_FillMemory(&name[15], 0, 1);
-    if (((s32 (*)(char *, char *))SetN64_CompareByteStrings)(&g_systemBootMarker, name) == 0) {
+    if (((s32 (*)(char *, char *))CompareByteStrings)(&g_systemBootMarker, name) == 0) {
         g_systemBootMarkerComparison = 0;
     } else {
         g_systemBootMarkerComparison = 1;
-        SetN64_CopyString(&g_systemBootMarker, name);
+        CopyString(&g_systemBootMarker, name);
     }
     if (g_systemBootMarkerComparison == 0) {
         src = (u32 *)0xB0001000;
@@ -500,7 +500,7 @@ s32 ItemMenu_RestoreBootMemory(void) {
         }
     }
     osInitialize();
-    SetN64_StartSessionThreads();
+    StartSessionThreads();
     return 0;
 }
 

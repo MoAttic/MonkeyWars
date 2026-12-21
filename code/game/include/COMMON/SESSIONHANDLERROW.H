@@ -107,7 +107,7 @@ extern s32 Cinema_GetSequenceRequest(void);
 extern u32 Cinema_GetPlaybackPauseState(void);
 extern s32 Menu_CountLiveNodes(Node_Pak_CountLiveNodes **);
 struct GameSession;
-extern void SetN64_AdvanceGameClock(struct GameSession *);
+extern void AdvanceGameClock(struct GameSession *);
 extern void Track_RequestCameraRefresh(void);
 extern u32 g_previousFrameRetraceCount;
 extern u32 g_secondPreviousFrameRetraceCount;
@@ -127,7 +127,7 @@ extern u32 g_maximumDisplayListBytes;
 extern f32 rwFrameBuildSeconds;
 extern f32 g_sessionFrameFadeMaximum;
 extern void Cache_SelectResourceSlot(s32,s32);
-extern void SetN64_CommitSessionInputs(void *);
+extern void CommitSessionInputs(void *);
 
 extern int Control_IsSnapshotActive(void);
 
@@ -137,7 +137,7 @@ extern char g_buildVersionFormat[];
 extern char g_buildDateTimeTextRev1[];
 extern char g_buildVersionSuffix[];
 
-extern void SetN64_SelectSpawnAfterCredits(void *session, s32 selectionValues);
+extern void SelectSpawnAfterCredits(void *session, s32 selectionValues);
 
 /* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)

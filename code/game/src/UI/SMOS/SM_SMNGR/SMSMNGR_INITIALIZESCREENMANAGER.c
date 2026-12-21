@@ -1,4 +1,4 @@
-#include "MATH/N64_ENG.H"
+#include "MATH/CORE_ENG.H"
 #include "COMMON/FRUSTUM.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/AIPROFILE.H"
@@ -37,7 +37,7 @@ void Stream_DrainResourceWork(void);
  /* extern */
 
 
-/* Initialises the interface system for a number of screens: resets the input state and display, allocates and clears the 0x544-byte interface state in g_screenManager with its 64 widget slots, its 900-byte object cache and its screen table, records the screen count, a 4000 limit and the frame duration from N64Eng_GetTimeSeconds, resets the focus and paging fields, and registers fonts 9 and 11. */
+/* Initialises the interface system for a number of screens: resets the input state and display, allocates and clears the 0x544-byte interface state in g_screenManager with its 64 widget slots, its 900-byte object cache and its screen table, records the screen count, a 4000 limit and the frame duration from ENG_GetTimeSeconds, resets the focus and paging fields, and registers fonts 9 and 11. */
 
 
 
@@ -155,7 +155,7 @@ void SmSmngr_InitializeScreenManager(s32 screenCount, s32 value) {
     f64 frames;
 
     g_dispatchingScreenOwner = -1;
-    N64Eng_GetScreenSize(&g_screenDrawWidth, &g_screenDrawHeight);
+    ENG_GetScreenSize(&g_screenDrawWidth, &g_screenDrawHeight);
     Node_InitializeResourceState();
     Node_SetDisplayClipBounds(g_screenDrawWidth, g_screenDrawHeight);
     Controller_AllocateControllerContext();
@@ -220,7 +220,7 @@ void SmSmngr_InitializeScreenManager(s32 screenCount, s32 value) {
 #endif
 #line 131
     g_screenManager->cacheCount = 0;
-    frames = N64Eng_GetTimeSeconds() * g_screenManagerFrameScale;
+    frames = ENG_GetTimeSeconds() * g_screenManagerFrameScale;
     g_screenManager->screenCount = screenCount;
     g_screenManager->frames = frames;
 #if __SIZEOF_POINTER__ > 4

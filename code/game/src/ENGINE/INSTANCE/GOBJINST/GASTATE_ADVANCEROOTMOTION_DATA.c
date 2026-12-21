@@ -18,7 +18,7 @@
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 #include "SCENE/CACHE_ALLOCATERESOURCEAT.H"
 #include "AI/ENEMIES/TURRETAI.H"
 #include "include_asm.h"
@@ -252,7 +252,7 @@ void Gobjinst_DispatchAnimationIntervalEvents(char *obj, void *anim, f32 from, f
                         if (resource == 0) {
                             goto masked;
                         }
-                        table = SetN64_GetPackSection(GUEST_PTR(*resource, void *), 5);
+                        table = GetPackSection(GUEST_PTR(*resource, void *), 5);
 #line 241
                     }
                     fire = ((struct AnimationEventMaskView *) (((char *) table) + ((events[i].bone * table->entrySize) + ((ptrdiff_t)offsetof(struct ActorAnimationEventTable, records)) + ((ptrdiff_t)offsetof(ModelBoneRecord, eventMask)))))->value & ((struct RootMotionActorView *) obj)->boneMask;
@@ -481,10 +481,10 @@ void Gobjinst_ApplyImpactBoneTwist(char *actor, char *twistState, char *boneMatr
        modelResource = Gobjinst_RequestAnimatedModelVariant(actor, actor[1]);
        if (modelResource != 0) {
 #if __SIZEOF_POINTER__ > 4
-        boneTable = SetN64_GetPackSection(GUEST_PTR(*modelResource, void *), 5);
+        boneTable = GetPackSection(GUEST_PTR(*modelResource, void *), 5);
 #else
 #line 422
-        boneTable = SetN64_GetPackSection((void *)*modelResource, 5);
+        boneTable = GetPackSection((void *)*modelResource, 5);
 #endif
 #line 423
         boneEntry = (char *)boneTable + ((hitBoneIndex * *boneTable) + 8);

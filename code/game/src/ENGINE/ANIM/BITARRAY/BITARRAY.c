@@ -8,7 +8,7 @@
 #include "TYPES.H"
 #include "SYSTEM/BITARRAY_SAMPLE_EVALUATION.H"
 #include "SYSTEM/POLYTRAK2_INTERPOLATEJOINTQUATERNION.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 #include "SYSTEM/BITARRAY.H"
 
 /* ROM-grounded data: src/g_motionTranslationQuantizationScale_StorageWords.c */
@@ -98,11 +98,11 @@ s32 Bitarray_ExpandMotionPack(void *sourceMotionPack, void *destinationMotionPac
     void *d;
     s32 one;
 
-    first = SetN64_GetPackSection(sourceMotionPack, 0);
-    a = SetN64_GetPackSection(sourceMotionPack, 1);
-    b = SetN64_GetPackSection(sourceMotionPack, 2);
-    c = SetN64_GetPackSection(destinationMotionPack, 1);
-    d = SetN64_GetPackSection(destinationMotionPack, 2);
+    first = GetPackSection(sourceMotionPack, 0);
+    a = GetPackSection(sourceMotionPack, 1);
+    b = GetPackSection(sourceMotionPack, 2);
+    c = GetPackSection(destinationMotionPack, 1);
+    d = GetPackSection(destinationMotionPack, 2);
 
     one = 1;
     g_motionTrackDecodeTranslation = one;

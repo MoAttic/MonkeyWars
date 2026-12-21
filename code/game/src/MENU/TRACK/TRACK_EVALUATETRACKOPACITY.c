@@ -1,7 +1,7 @@
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "TYPES.H"
 #include "COMMON/SHAREDPLAYER.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 
 
 
@@ -35,10 +35,10 @@ f32 Track_EvaluateTrackOpacity(f32 t) {
     f32 v;
 
 #if __SIZEOF_POINTER__ > 4
-    track = SetN64_GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 1);
+    track = GetPackSection(GUEST_GET(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->resource, void *), 1);
 #else
 #line 37
-    track = SetN64_GetPackSection(g_cinemaSequenceState->resource, 1);
+    track = GetPackSection(g_cinemaSequenceState->resource, 1);
 #endif
 #line 38
     count = track[1];

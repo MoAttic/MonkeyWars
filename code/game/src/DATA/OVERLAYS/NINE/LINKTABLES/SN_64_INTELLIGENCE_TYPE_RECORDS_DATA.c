@@ -2314,7 +2314,7 @@ struct {
     unsigned short h19957;
     unsigned short h19959;
     unsigned char b19961[500];
-} __attribute__((packed)) g_sn64IntelligenceTypeRecords = {
+} __attribute__((packed)) g_snIntelligenceTypeRecords = {
     {0x00},
     0x0A940000,
     0x28000800,

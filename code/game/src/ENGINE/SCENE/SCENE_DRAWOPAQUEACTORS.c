@@ -10,14 +10,14 @@
 #include "SCENE/SCENE_UPDATEANDDRAWWORLD.H"
 #include "TYPES.H"
 #include "ENGINE/SCENE_DRAWOPAQUEACTORS.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 
 char *Scene_GetLinkedResourceSection(void *world, s32 resourceId) {
 #if __SIZEOF_POINTER__ > 4
-    return SetN64_GetPackSection((GUEST_GET(((struct ScenePackResourceView *) ((s8 *) world))->pack, void *)), resourceId);
+    return GetPackSection((GUEST_GET(((struct ScenePackResourceView *) ((s8 *) world))->pack, void *)), resourceId);
 #else
 #line 15
-    return SetN64_GetPackSection((((struct ScenePackResourceView *) ((s8 *) world))->pack), resourceId);
+    return GetPackSection((((struct ScenePackResourceView *) ((s8 *) world))->pack), resourceId);
 #endif
 #line 16
 }
@@ -176,7 +176,7 @@ void *Scene_GetModelRecordByIndexPointer(Shared_World *world, u16 *modelIndex) {
     if (!modelIndex) return 0;
     sections = GUEST_GET(world->modelSections, void *);
     if (!sections) return 0;
-    section = SetN64_GetPackSection(sections, 0);
+    section = GetPackSection(sections, 0);
     if (!section) return 0;
     return section + 8 + *modelIndex * 100;
 #else
@@ -187,7 +187,7 @@ void *Scene_GetModelRecordByIndexPointer(Shared_World *world, u16 *modelIndex) {
     if (modelIndex == 0) {
         return 0;
     }
-    base = GUEST_WORD(int, ((char *)SetN64_GetPackSection(world->modelSections, 0)) + 8);
+    base = GUEST_WORD(int, ((char *)GetPackSection(world->modelSections, 0)) + 8);
     idx = *modelIndex;
     return (void *)(base + idx * 100);
 #endif
@@ -204,7 +204,7 @@ u32 Scene_GetModelSectionTwoIndex(Shared_World *world, s32 modelId) {
     if (modelId == 0) return (u32)-1;
     sections = GUEST_GET(world->modelSections, void *);
     if (!sections) return (u32)-1;
-    section = SetN64_GetPackSection(sections, 2);
+    section = GetPackSection(sections, 2);
     record = n64c_guest_to_host(modelId, 32);
     if (!n64c_host_to_guest(section, 8, &base) || !n64c_host_to_guest(record, 32, &word) ||
         word < base + 8 || (word - base - 8) % 32) return (u32)-1;
@@ -217,7 +217,7 @@ u32 Scene_GetModelSectionTwoIndex(Shared_World *world, s32 modelId) {
     if (modelId == 0) {
         return -1;
     }
-    offset = GUEST_WORD(int, ((char *)SetN64_GetPackSection(world->modelSections, 2)) + 8);
+    offset = GUEST_WORD(int, ((char *)GetPackSection(world->modelSections, 2)) + 8);
     result = modelId - offset;
     return (u32)result >> 5;
 #endif
@@ -230,7 +230,7 @@ s32 Scene_GetModelSectionTwoRecord(void *world, s32 modelId) {
     StridedTable *table;
     u32 start, offset;
     if (!sections || modelId < 0) return 0;
-    table = SetN64_GetPackSection(sections, 2);
+    table = GetPackSection(sections, 2);
     if (!n64c_host_to_guest(table, 8, &start) || modelId >= table->count ||
         (u32)modelId > (0xffffffffu - 40) / 32) return 0;
     offset = 8 + (u32)modelId * 32;
@@ -241,7 +241,7 @@ s32 Scene_GetModelSectionTwoRecord(void *world, s32 modelId) {
     s32 raw;
     s32 base;
 
-    raw = GUEST_WORD(int, SetN64_GetPackSection(((Shared_World *)world)->modelSections, 2));
+    raw = GUEST_WORD(int, GetPackSection(((Shared_World *)world)->modelSections, 2));
     base = raw + 8;
     if (modelId < 0 || modelId >= ((StridedTable *)raw)->count) {
         return 0;
@@ -251,7 +251,7 @@ s32 Scene_GetModelSectionTwoRecord(void *world, s32 modelId) {
 #line 184
 }
 
-extern s32 SetN64_GetPackSectionSize(s32 *table, s32 index);
+extern s32 GetPackSectionSize(s32 *table, s32 index);
 
 void Scene_SetSecondaryLevelBit(struct Shared_World *world, s32 index, s32 bitIndex, s32 enabled) {
     void *table;
@@ -262,15 +262,15 @@ void Scene_SetSecondaryLevelBit(struct Shared_World *world, s32 index, s32 bitIn
     s32 idx2;
 
 #if __SIZEOF_POINTER__ > 4
-    table = SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(GUEST_GET(world->secondaryLevels, void *), 0), index), 0);
+    table = GetPackSection(GetPackSection(GetPackSection(GUEST_GET(world->secondaryLevels, void *), 0), index), 0);
 #else
 #line 199
-    table = SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(world->secondaryLevels, 0), index), 0);
+    table = GetPackSection(GetPackSection(GetPackSection(world->secondaryLevels, 0), index), 0);
 #endif
 #line 200
-    SetN64_GetPackSection(table, 0);
-    SetN64_GetPackSectionSize(table, 1);
-    base1 = (u8 *) SetN64_GetPackSection(table, 1);
+    GetPackSection(table, 0);
+    GetPackSectionSize(table, 1);
+    base1 = (u8 *) GetPackSection(table, 1);
     base2 = base1;
     mask = 1 << (bitIndex & 7);
     if (enabled != 0) {
@@ -309,10 +309,10 @@ void Scene_SetCurrentSecondaryLevelBit(struct Shared_World *world, s32 bitIndex,
 #endif
 #line 238
     levelIndex = world->level;
-    table = SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(secondaryLevels, 0), levelIndex), 0);
-    SetN64_GetPackSection(table, 0);
-    SetN64_GetPackSectionSize(table, 1);
-    base1 = (u8 *) SetN64_GetPackSection(table, 1);
+    table = GetPackSection(GetPackSection(GetPackSection(secondaryLevels, 0), levelIndex), 0);
+    GetPackSection(table, 0);
+    GetPackSectionSize(table, 1);
+    base1 = (u8 *) GetPackSection(table, 1);
     base2 = base1;
     mask = 1 << (bitIndex & 7);
     if (enabled != 0) {
@@ -346,10 +346,10 @@ s32 Scene_TestCurrentSecondaryLevelBit(struct Shared_World *world, s32 bitIndex)
 #endif
 #line 273
     levelIndex = world->level;
-    table = SetN64_GetPackSection(SetN64_GetPackSection(SetN64_GetPackSection(secondaryLevels, 0), levelIndex), 0);
-    SetN64_GetPackSection(table, 0);
-    SetN64_GetPackSectionSize(table, 1);
-    stateBits = (u8 *) SetN64_GetPackSection(table, 1);
+    table = GetPackSection(GetPackSection(GetPackSection(secondaryLevels, 0), levelIndex), 0);
+    GetPackSection(table, 0);
+    GetPackSectionSize(table, 1);
+    stateBits = (u8 *) GetPackSection(table, 1);
     mask = 1 << (bitIndex & 7);
     i = bitIndex;
     if (i < 0) {

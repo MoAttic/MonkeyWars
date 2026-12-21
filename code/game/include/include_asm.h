@@ -6,7 +6,7 @@
 #include "COMMON/NAVIGATION_GRAPH.H"
 #include "COMMON/PARTICLE_LIGHTING.H"
 #if !defined(M2CTX) && !defined(PERMUTER)
-/* asn64 defines glabel and dlabel itself: the first macro.inc of an object replaces them with splat's */
+/* the assembler defines glabel and dlabel itself: the first macro.inc of an object replaces them with splat's */
 #define INCLUDE_PRE ".ifndef _MACRO_INC_GUARD\n    .purgem glabel\n    .purgem dlabel\n    .endif\n"
 #define INCLUDE_ASM(SEG, NAME) \
     __asm__(INCLUDE_PRE ".section .text\n    .set noat\n    .set noreorder\n" \

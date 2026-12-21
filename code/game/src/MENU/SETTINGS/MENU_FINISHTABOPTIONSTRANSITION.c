@@ -36,7 +36,7 @@ extern unsigned char g_fallbackScreenMessageEmitter[];
 extern s32 g_hudReferenceViewportWidth;
 /* Actor flag Gobjinst_DrawVisibleCachedActor reads to skip match-world frustum culling. */
 #define PAUSE_BAY_NO_CULL 0x200000
-/* N64 RSP G_MAXZ full Z scale, matching SetN64 full-screen viewport setup. */
+/* legacy RSP G_MAXZ full Z scale, matching GameFlow full-screen viewport setup. */
 #define PAUSE_BAY_Z_SCALE 1023
 typedef struct {
     s16 vscale[4];
@@ -50,7 +50,7 @@ extern f32 Graphu64_ArcCos(f32);
 extern void Graphu64_ClampMatrixToFixedRange(f32 *);
 extern void GraphU64_PackFixedMatrix(f32 *, void *);
 extern void R_PerspectiveF(f32 mf[4][4], u16 *perspNorm, f32 fovy, f32 aspect, f32 near, f32 far, f32 scale);
-extern void SetN64_ClearDepthRect(void *unused, s32 ulx, s32 lrx, s32 uly, s32 lry, s32 interlaced);
+extern void ClearDepthRect(void *unused, s32 ulx, s32 lrx, s32 uly, s32 lry, s32 interlaced);
 extern void *Cache_AllocateMemory(s32 size);
 extern void Preview_DrawModelPreview(ModelPreview *);
 extern void Preview_SetProjectionOverride(void *mtx);
@@ -216,7 +216,7 @@ void Menu_DrawPauseBayModel(void) {
         R_CaptureSurface((unsigned)g_screenDrawWidth, (unsigned)g_screenDrawHeight);
         R_CaptureViewport(s_bay_vp);
         preview->sub190.flags |= PAUSE_BAY_NO_CULL;
-        SetN64_ClearDepthRect(0, bay[0], bay[2], bay[1], bay[3], 0);
+        ClearDepthRect(0, bay[0], bay[2], bay[1], bay[3], 0);
         pause_bay_clip(bay[0], bay[1], bay[2], bay[3]);
         g_gameSession.clockPaused = 0;
         Preview_SetProjectionOverride(s_bay_proj);

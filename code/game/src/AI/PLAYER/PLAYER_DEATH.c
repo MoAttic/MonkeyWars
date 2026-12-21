@@ -57,9 +57,9 @@ s32 Particle_SpawnEffectGroup(void *, void *, void *, s32 *, s32, s32, CVector3,
 void Particle_ReleaseOwnerListTwoEffects(void *, s32);
 s32 Scene_FindModelIdIndex(struct Shared_World *, s32);
 void Scene_SetLevelRecordStateBit(void *, void *, s32);
-void *SetN64_SpawnModelEffect(void *, s32 *, s32, CVector3, CVector3, s32, f32); /* extern */
+void *SpawnModelEffect(void *, s32 *, s32, CVector3, CVector3, s32, f32); /* extern */
 struct EffectPoolNode;
-void SetN64_RecycleGlobalEffectNode(struct EffectPoolNode *);
+void RecycleGlobalEffectNode(struct EffectPoolNode *);
 s32 XPlus_NextRandomInteger(void);
 void Player_ResetPlayerForRound(void *, int);         /* extern */
 void Player_PlacePlayerForRound(void *);
@@ -304,7 +304,7 @@ case 7:
 #endif
 #line 247
                     if (((struct Shared_ProjectileView *)retiredAmmoPickup)->flags & 8) {
-                        SetN64_RecycleGlobalEffectNode(retiredAmmoPickup);
+                        RecycleGlobalEffectNode(retiredAmmoPickup);
                     } else {
                         Scene_SetLevelRecordStateBit(&g_world, retiredAmmoPickup, 1);
 #if __SIZEOF_POINTER__ > 4
@@ -400,7 +400,7 @@ case 7:
                     spawnVector.x = 0;
                     spawnVector.y = 0.0f;
                     spawnVector.z = 0;
-                    spawnedAmmoPickup = SetN64_SpawnModelEffect(&g_modelEffectPool, 0, ammoPickupType, spawnVector, spawnPosition, 0, 0);
+                    spawnedAmmoPickup = SpawnModelEffect(&g_modelEffectPool, 0, ammoPickupType, spawnVector, spawnPosition, 0, 0);
                     if (spawnedAmmoPickup != 0) {
                         spawnPosition.y += g_playerDeathHeightOffsets.spawn;
 #if __SIZEOF_POINTER__ > 4

@@ -13,7 +13,7 @@
 #include "GAME/BUILDDIRECTIONMATRIX.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 
 /* GOBJINST_15.CPP */
 #if !(defined(VERSION_EU) || defined(VERSION_EU_X))
@@ -90,10 +90,10 @@ s32 Gobjinst_GetAnimationSectionDelta(LevelActor *actor, s32 deltaIndex) {
         modelResource = Cache_RequestResource(0, actor->resource, actor->resource, actor->resourceFlags, 4, 0, 0, &s_actorAnimationResourceTag, 1);
         if (modelResource != 0) {
 #if __SIZEOF_POINTER__ > 4
-            deltaTable = SetN64_GetPackSection(GUEST_GET(*(N64cGuestPtr *)modelResource, void *), 1);
+            deltaTable = GetPackSection(GUEST_GET(*(N64cGuestPtr *)modelResource, void *), 1);
 #else
 #line 90
-            deltaTable = SetN64_GetPackSection(*(void **) modelResource, 1);
+            deltaTable = GetPackSection(*(void **) modelResource, 1);
 #endif
             sectionDelta = deltaTable->deltas[deltaIndex];
 #if __SIZEOF_POINTER__ > 4

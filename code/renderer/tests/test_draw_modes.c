@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The GPU backend's shading and presentation modes, read back from the frame: blends, alpha compare, tile shift with
- * wrap, mirror and clamp, the N64 combiner, fog mix, render scale, MSAA and the armed capture. Every expected pixel is
+ * wrap, mirror and clamp, the legacy combiner, fog mix, render scale, MSAA and the armed capture. Every expected pixel is
  * worked out by hand from the draws. Needs a device, like test_draw_gpu. */
 #include "renderer/r_draw.h"
 #include "sys/sys_public.h"
@@ -419,15 +419,15 @@ static void test_tint_and_overrides(void) {
 
     /* Animated combiner colours ride on the draw and register no new material. */
     make_quad(&quad, -0.75f, -0.75f, 0.75f, 0.75f, 0.0f, white);
-    R_MaterialDef n64 = flat_def();
-    n64.state.combiner_mode = R_COMBINER_GUEST;
-    n64.state.combine[R_COMBINE_SLOT(0, 0, 0)] = R_CI_TEXEL;
-    n64.state.combine[R_COMBINE_SLOT(0, 0, 1)] = R_CI_ZERO;
-    n64.state.combine[R_COMBINE_SLOT(0, 0, 2)] = R_CI_PRIM;
-    n64.state.combine[R_COMBINE_SLOT(0, 0, 3)] = R_CI_ENV;
-    n64.state.combine[R_COMBINE_SLOT(0, 1, 0)] = R_CI_ONE;
-    n64.state.combine[R_COMBINE_SLOT(0, 1, 2)] = R_CI_ONE;
-    fill_draw(&draw, &quad, R_RegisterMaterial(&n64));
+    R_MaterialDef legacy = flat_def();
+    legacy.state.combiner_mode = R_COMBINER_GUEST;
+    legacy.state.combine[R_COMBINE_SLOT(0, 0, 0)] = R_CI_TEXEL;
+    legacy.state.combine[R_COMBINE_SLOT(0, 0, 1)] = R_CI_ZERO;
+    legacy.state.combine[R_COMBINE_SLOT(0, 0, 2)] = R_CI_PRIM;
+    legacy.state.combine[R_COMBINE_SLOT(0, 0, 3)] = R_CI_ENV;
+    legacy.state.combine[R_COMBINE_SLOT(0, 1, 0)] = R_CI_ONE;
+    legacy.state.combine[R_COMBINE_SLOT(0, 1, 2)] = R_CI_ONE;
+    fill_draw(&draw, &quad, R_RegisterMaterial(&legacy));
     const size_t materials = R_RegistryMaterialCount();
     draw.override_colors = true;
     draw.prim_color[1] = 1.0f;

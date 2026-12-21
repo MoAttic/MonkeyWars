@@ -18,7 +18,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "FX/ACTOR_POSE_ANGLE_TABLE.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 #include "renderer/r_interp.h"
 
 _Static_assert(__builtin_offsetof(Shared_PosePartEntry, u.b.flags) == 0x65, "model part flag offset");
@@ -225,7 +225,7 @@ static inline void trackPos(AnimInfo *t, s32 i, CVector3 *out) {
 #line 136
     } else {
 #line 137
-        f32 *data = SetN64_GetPackSection(t->translationFrames, joints[i].pos);
+        f32 *data = GetPackSection(t->translationFrames, joints[i].pos);
 #line 138
         f32 *a = &data[t->translationFirst];
         f32 *b = &data[t->translationNext];
@@ -254,7 +254,7 @@ static inline void trackRot(AnimInfo *t, s32 i, CQuatern *out, s32 slerp) {
             goto default_frame;
         } else {
 #line 160
-            f32 *data = SetN64_GetPackSection(t->rotationFrames, joints[i].rot);
+            f32 *data = GetPackSection(t->rotationFrames, joints[i].rot);
 #line 161
 
             Graphu64_InterpolateQuaternionArc(out, t->frameBlend, (CQuatern *)&data[t->rotationFirst], (CQuatern *)&data[t->rotationNext]);
@@ -273,7 +273,7 @@ static inline void trackRot(AnimInfo *t, s32 i, CQuatern *out, s32 slerp) {
         out->w = frame->rot[3] * (1.0f / 32767.0f);
     } else {
 #line 175
-        f32 *data = SetN64_GetPackSection(t->rotationFrames, joints[i].rot);
+        f32 *data = GetPackSection(t->rotationFrames, joints[i].rot);
 #line 176
         f32 *a = &data[t->rotationFirst];
         f32 *b = &data[t->rotationNext];
@@ -399,10 +399,10 @@ s32 Gobjinst_BuildActorPose(Shared_PoseActor *actor, void *modelPack, s32 model)
 
     world = 0;
 #if __SIZEOF_POINTER__ > 4
-    GUEST_SET(ctx.parts, SetN64_GetPackSection(modelPack, 5));
+    GUEST_SET(ctx.parts, GetPackSection(modelPack, 5));
 #else
 #line 295
-    ctx.parts = SetN64_GetPackSection(modelPack, 5);
+    ctx.parts = GetPackSection(modelPack, 5);
 #endif
 #line 296
 #if __SIZEOF_POINTER__ > 4
@@ -801,13 +801,13 @@ s32 Gobjinst_BuildActorPose(Shared_PoseActor *actor, void *modelPack, s32 model)
                 s32 bit = 1 << actor->partBitIndex;
 
                 if (actor->part.effectPartMask & bit) {
-                    Shared_PosePartTable *table = SetN64_GetPackSection(modelPack, 3);
+                    Shared_PosePartTable *table = GetPackSection(modelPack, 3);
                     s32 n = table->count;
 
                     if (n != 0) {
                         u8 *data = table->data;
 
-                        Ghot_DispatchAttachmentEffects(data, n, &mtx[1], actor, SetN64_GetPackSection(modelPack, 5));
+                        Ghot_DispatchAttachmentEffects(data, n, &mtx[1], actor, GetPackSection(modelPack, 5));
                     }
                 }
             }
@@ -953,10 +953,10 @@ void Gobjinst_DrawVisibleCachedActor(SceneObject *object, struct RacerViewport *
         return;
     }
 #if __SIZEOF_POINTER__ > 4
-    model = SetN64_GetPackSection(GUEST_GET(*(N64cGuestPtr *)mem, void *), 0);
+    model = GetPackSection(GUEST_GET(*(N64cGuestPtr *)mem, void *), 0);
 #else
 #line 646
-    model = SetN64_GetPackSection(*mem, 0);
+    model = GetPackSection(*mem, 0);
 #endif
 #line 647
     if (g_gameSession.clockPaused != 0) {

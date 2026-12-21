@@ -15,16 +15,16 @@ extern int g_frameHeapLowCursor;
 
 
 
-struct RecordN64EngCreateNumericWidget;
-typedef struct RecordN64EngCreateNumericWidget RecordN64EngCreateNumericWidget;
+struct RecordENGCreateNumericWidget;
+typedef struct RecordENGCreateNumericWidget RecordENGCreateNumericWidget;
 
 extern int g_frameHeapLowMarks[16];
 
 
-extern int g_n64UiFrameCounter;
+extern int g_uiFrameCounter;
 
-struct RecordN64EngCreateNumericWidget;
-struct RecordN64EngCreateNumericWidget {
+struct RecordENGCreateNumericWidget;
+struct RecordENGCreateNumericWidget {
     s32 words_00[3];
     s16 replacedMarker;
     s16 classId;
@@ -35,7 +35,7 @@ struct RecordN64EngCreateNumericWidget {
     N64cGuestPtr childWidget;
 #else
 #line 32
-    struct RecordN64EngCreateNumericWidget *childWidget;
+    struct RecordENGCreateNumericWidget *childWidget;
 #endif
 #line 33
     s32 repeatCount;

@@ -15,7 +15,7 @@
 #include "FRONTEND/FRONTEND_OPENRESOURCEARCHIVE.H"
 #include "FRONTEND/NODE_RELEASECHUNKIMAGES.H"
 #include "RESMGR/resmgr_stream_io.H"
-#include "MATH/N64_ENG.H"
+#include "MATH/CORE_ENG.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
 extern s32 Widget_ComputeWidgetBounds(struct CacheResourceBlockView *, struct CacheResourceBlockView *, WidgetLayout *, sm_dldc *);
 #include "RESMGR/resmgr_string_memory.H"
@@ -106,7 +106,7 @@ struct WidgetDrawBlock {
 extern void Widget_DrawWidget(void *, sm_dldc);
 #line 74
 
-/* Draws the child at 0x8 of a window with the arguments passed by value after clearing g_frontendRenderStateInitialized once Widget_ComputeWidgetBounds resolves the window's rectangle, and when flag 0x200 of the halfword at 0x12 is set it saves the four values N64Eng_GetClipBounds reports, narrows them by the resolved basis through Node_ClampRectToClip_FrontendOpenresourcearchive, giving up when it fails, and installs them through N64Eng_SetClipBounds around the draw, restoring the saved values after it. Adapted from SmpOverlay_DrawOverlayWidget_FrontendOpenresourcearchive with g_frontendRenderStateInitialized cleared before the rectangle is resolved, the resolved basis declared first, and a failed Node_ClampRectToClip_FrontendOpenresourcearchive ending the function. */
+/* Draws the child at 0x8 of a window with the arguments passed by value after clearing g_frontendRenderStateInitialized once Widget_ComputeWidgetBounds resolves the window's rectangle, and when flag 0x200 of the halfword at 0x12 is set it saves the four values ENG_GetClipBounds reports, narrows them by the resolved basis through Node_ClampRectToClip_FrontendOpenresourcearchive, giving up when it fails, and installs them through ENG_SetClipBounds around the draw, restoring the saved values after it. Adapted from SmpOverlay_DrawOverlayWidget_FrontendOpenresourcearchive with g_frontendRenderStateInitialized cleared before the rectangle is resolved, the resolved basis declared first, and a failed Node_ClampRectToClip_FrontendOpenresourcearchive ending the function. */
 
 
 
@@ -114,7 +114,7 @@ extern void Widget_DrawWidget(void *, sm_dldc);
 
 
 
-extern void N64Eng_GetClipBounds(u32 *, u32 *, u32 *, u32 *);
+extern void ENG_GetClipBounds(u32 *, u32 *, u32 *, u32 *);
 
 extern s32 Node_ClampRectToClip(struct CacheResourceBlockView *rect, struct CacheResourceBlockView *clip);
 
@@ -639,10 +639,10 @@ void Node_DrawButtonImage(ButtonWidget *widget, Triple at, Style style) {
 }
 
 void Node_DrawClippedChildren(WidgetLayout *widget, Args args) {
-    QuadN64EngDrawNumericWidgetChildren basis;
-    QuadN64EngDrawNumericWidgetChildren value;
-    QuadN64EngDrawNumericWidgetChildren transformed;
-    QuadN64EngDrawNumericWidgetChildren first;
+    QuadENGDrawNumericWidgetChildren basis;
+    QuadENGDrawNumericWidgetChildren value;
+    QuadENGDrawNumericWidgetChildren transformed;
+    QuadENGDrawNumericWidgetChildren first;
     s32 changed;
 #if __SIZEOF_POINTER__ > 4
     UiWidget *window = (UiWidget *)widget;
@@ -656,7 +656,7 @@ void Node_DrawClippedChildren(WidgetLayout *widget, Args args) {
     g_frontendRenderStateInitialized = 0;
     if (Widget_ComputeWidgetBounds((struct CacheResourceBlockView *)&first, (struct CacheResourceBlockView *)&basis, widget, (sm_dldc *)&args) != 0) {
         if ((window->flags & 0x200) != 0) {
-            N64Eng_GetClipBounds(&value.x, &value.z, &value.y, &value.w);
+            ENG_GetClipBounds(&value.x, &value.z, &value.y, &value.w);
             transformed = value;
 #if __SIZEOF_POINTER__ > 4
             if (Node_ClampRectToClip((struct CacheResourceBlockView *)&transformed,
@@ -668,7 +668,7 @@ void Node_DrawClippedChildren(WidgetLayout *widget, Args args) {
 #line 368
                 return;
             }
-            N64Eng_SetClipBounds(transformed.x, transformed.z,
+            ENG_SetClipBounds(transformed.x, transformed.z,
                           transformed.y, transformed.w);
             changed = 1;
         }
@@ -680,7 +680,7 @@ void Node_DrawClippedChildren(WidgetLayout *widget, Args args) {
 #endif
 #line 375
         if (changed != 0) {
-            N64Eng_SetClipBounds(value.x, value.z, value.y, value.w);
+            ENG_SetClipBounds(value.x, value.z, value.y, value.w);
         }
     }
 }

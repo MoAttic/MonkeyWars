@@ -7,8 +7,8 @@
 extern unsigned int Control_IsAButtonPressed(struct ControllerProfile *profile);
 
 struct GameSession;
-extern void SetN64_SelectSpawnAndStartSession(struct GameSession *menu, s32 target);
-extern s32 SetN64_IsModeThirteen(void);
+extern void SelectSpawnAndStartSession(struct GameSession *menu, s32 target);
+extern s32 IsModeThirteen(void);
 
 extern void Scene_SetSelection(void *menu, s32 target, s32 mode);
 
@@ -80,10 +80,10 @@ s32 Encoded_HandleUnlockedLevelSelection(s32 levelId, Shared_MenuInput *pad) {
         if (target == 8000) {
             g_gameSettings.mode1E = 1;
             Confirming_SelectConfirmingController(pad);
-            SetN64_SetTransitionTarget(&g_gameSession, 17);
+            SetTransitionTarget(&g_gameSession, 17);
             return 1;
         }
-        if (SetN64_IsModeThirteen() != 0) {
+        if (IsModeThirteen() != 0) {
             Scene_SetSelection(&g_world, target, 2);
             return 0;
         }
@@ -91,7 +91,7 @@ s32 Encoded_HandleUnlockedLevelSelection(s32 levelId, Shared_MenuInput *pad) {
         rules->local = 0;
         rules->mode1E = 1;
         Confirming_SelectConfirmingController(pad);
-        SetN64_SelectSpawnAndStartSession(&g_gameSession, target);
+        SelectSpawnAndStartSession(&g_gameSession, target);
         return 1;
     }
 

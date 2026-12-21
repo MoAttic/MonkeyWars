@@ -5,7 +5,7 @@
 #include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
 #include "TYPES.H"
 #include "RENDER/GEOMETRY_ALTERNATENOOPERATION.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 #include "COMMON/DISPLAY.H"
 #include "COMMON/INTEGERSTATEB0.H"
 #include "COMMON/LONE/GEOMETRY_EFFECT_GEOMETRY_MODE.H"
@@ -57,13 +57,13 @@ void Geometry_DrawTintedModelParts(void **resource, void *unused, void *matrix, 
         Cache_MarkResourceInUse(0, resource);
         base = textures;
         if (base == 0) {
-            base = SetN64_GetPackSection(header, 0);
+            base = GetPackSection(header, 0);
         }
-        parts = SetN64_GetPackSection(header, 2);
+        parts = GetPackSection(header, 2);
         count = *(s32 *)parts;
         for (i = 0; i < count; i++) {
-            part = SetN64_GetPackSection(parts, i);
-            material = SetN64_GetPackSection(part, 0);
+            part = GetPackSection(parts, i);
+            material = GetPackSection(part, 0);
             if (i == 0) {
                 Geometry_ApplyMaterialLighting(matrix, lights, material);
             }
@@ -160,13 +160,13 @@ void Geometry_DrawModelResource(void **resource, void *matrix, s32 segment, void
     Cache_MarkResourceInUse(0, resource);
     base = textures;
     if (base == 0) {
-        base = SetN64_GetPackSection(header, 0);
+        base = GetPackSection(header, 0);
     }
-    parts = SetN64_GetPackSection(header, 2);
+    parts = GetPackSection(header, 2);
     count = *(s32 *)parts;
     for (i = 0; i < count; i++) {
-        part = SetN64_GetPackSection(parts, i);
-        material = SetN64_GetPackSection(part, 0);
+        part = GetPackSection(parts, i);
+        material = GetPackSection(part, 0);
         if (i == 0) {
             Geometry_ApplyMaterialLighting(matrix, lights, material);
         }
@@ -186,7 +186,7 @@ void Geometry_QueueModelInstance(void **a, void *b, s32 c, void *d, void *e, s32
     modelHeader = GUEST_GET(*(N64cGuestPtr *)a, void *);
     vertexBase = e;
     if (vertexBase == 0) {
-        vertexBase = SetN64_GetPackSection(modelHeader, 0);
+        vertexBase = GetPackSection(modelHeader, 0);
     }
     if ((GUEST_WORD(u32, g_modelBatchResource) != GUEST_WORD(u32, a)) || (g_modelBatchPass != f) || (g_modelInstanceQueueCount == 32)) {
         Geometry_GroupModelInstances();
@@ -226,13 +226,13 @@ void Geometry_DrawBlendParts(void **resource, s32 unused, s32 matrix, s32 segmen
     Cache_MarkResourceInUse(0, resource);
     base = textures;
     if (base == 0) {
-        base = SetN64_GetPackSection(header, 0);
+        base = GetPackSection(header, 0);
     }
-    parts = SetN64_GetPackSection(header, 2);
+    parts = GetPackSection(header, 2);
     count = *(s32 *)parts;
     for (i = 0; i < count; i++) {
-        part = SetN64_GetPackSection(parts, i);
-        material = SetN64_GetPackSection(part, 0);
+        part = GetPackSection(parts, i);
+        material = GetPackSection(part, 0);
         if (i == 0) {
             Geometry_ApplyMaterialLighting(GUEST_PTR(matrix, void *), GUEST_PTR(lights, void *), material);
         }
@@ -266,13 +266,13 @@ void Geometry_DrawWithMaterialOverride(void *shared, s32 mode, void **resource, 
     header = GUEST_GET(*(N64cGuestPtr *)resource, void *);
     base = textures;
     if (base == 0) {
-        base = SetN64_GetPackSection(header, 0);
+        base = GetPackSection(header, 0);
     }
-    parts = SetN64_GetPackSection(header, 2);
+    parts = GetPackSection(header, 2);
     count = *(s32 *)parts;
     for (i = 0; i < count; i++) {
-        part = SetN64_GetPackSection(parts, i);
-        material = SetN64_GetPackSection(part, 0);
+        part = GetPackSection(parts, i);
+        material = GetPackSection(part, 0);
         if (i == 0) {
             Geometry_ApplyMaterialLighting(GUEST_PTR(matrix, void *), GUEST_PTR(lights, void *), material);
         }
@@ -287,10 +287,10 @@ void Geometry_UnlockMaterialResources(void **modelResource) {
     s32 i;
     void *rec;
     s32 result;
-    packSectionResult = SetN64_GetPackSection(GUEST_GET(*(N64cGuestPtr *)modelResource, void *), 2);
+    packSectionResult = GetPackSection(GUEST_GET(*(N64cGuestPtr *)modelResource, void *), 2);
     count = *(s32 *)packSectionResult;
     for (i = 0; i < count; i++) {
-        rec = SetN64_GetPackSection(SetN64_GetPackSection(packSectionResult, i), 0);
+        rec = GetPackSection(GetPackSection(packSectionResult, i), 0);
         if (((ResourceSectionReference *)rec)->resource == 0) {
             continue;
         }
@@ -309,10 +309,10 @@ void Geometry_RefreshMaterialResources(void **resource) {
     s32 count;
     s32 i;
     void *rec;
-    packSectionResult = SetN64_GetPackSection(GUEST_GET(*(N64cGuestPtr *)resource, void *), 2);
+    packSectionResult = GetPackSection(GUEST_GET(*(N64cGuestPtr *)resource, void *), 2);
     count = *(s32 *)packSectionResult;
     for (i = 0; i < count; i++) {
-        rec = SetN64_GetPackSection(SetN64_GetPackSection(packSectionResult, i), 0);
+        rec = GetPackSection(GetPackSection(packSectionResult, i), 0);
         if (((struct ResourceSectionReference *)(rec))->resource == 0) {
             continue;
         }
@@ -327,10 +327,10 @@ s32 *Geometry_CollectMaterialResources(void **modelResource, s32 variation, s32 
     void *rec;
     s32 result;
     out = resourcesOut;
-    packSectionResult = SetN64_GetPackSection(GUEST_GET(*(N64cGuestPtr *)modelResource, void *), 2);
+    packSectionResult = GetPackSection(GUEST_GET(*(N64cGuestPtr *)modelResource, void *), 2);
     count = *(s32 *)packSectionResult;
     for (i = 0; i < count; i++) {
-        rec = SetN64_GetPackSection(SetN64_GetPackSection(packSectionResult, i), 0);
+        rec = GetPackSection(GetPackSection(packSectionResult, i), 0);
         if (((struct ResourceSectionReference *)(rec))->resource == 0) {
             continue;
         }

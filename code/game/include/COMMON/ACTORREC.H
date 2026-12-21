@@ -135,7 +135,7 @@ struct WeightSource;
 typedef struct WeightSource WeightSource;
 
 
-/* Resource sections returned by SetN64_GetPackSection, selectors 1 and 2. */
+/* Resource sections returned by GetPackSection, selectors 1 and 2. */
 #include "COMMON/BALLISTICPARAMS.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 typedef struct BallisticResourceKeys {

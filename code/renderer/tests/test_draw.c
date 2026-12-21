@@ -488,7 +488,7 @@ int main(void) {
         R_Free(&far_list);
         R_BuildRelease(&far_build);
 
-        /* A per draw scissor: a design space of 1280 by 960 in quarter pixel N64 units, enabled, with the
+        /* A per draw scissor: a design space of 1280 by 960 in quarter pixel legacy units, enabled, with the
          * viewport disabled. At a 640 by 480 target the units halve. */
         rd.viewport.enabled = false;
         rd.ref_width = 1280.0f;

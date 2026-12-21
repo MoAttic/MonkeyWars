@@ -43,7 +43,7 @@ extern GameFrame g_gameSession[3];
 #define N64C_GAME_SESSION g_gameSession
 #endif
 /* COMMON/OBJRECAT20V1.H; keep the game's void-pointer ABI. */
-extern void SetN64_OnFrameComplete(void *schedule);
+extern void OnFrameComplete(void *schedule);
 /* The screen manager's head (COMMON/INTEGERSTATE530.H ScreenManager): `current` is the open screen's index, -1 when none. */
 typedef struct GameScreens {
     u32 callback;
@@ -66,7 +66,7 @@ typedef struct GameScreenStack {
 _Static_assert(offsetof(GameScreenStack, screens) == 0x0c, "screen entries offset");
 _Static_assert(offsetof(GameScreenEntry, owner) == 4, "screen entry owner offset");
 _Static_assert(sizeof(GameScreenEntry) == 28, "screen entry layout");
-extern int SetN64_IsModeThirteen(void); /* the session is in its gameplay mode: a match is on, the pause menu included */
+extern int IsModeThirteen(void); /* the session is in its gameplay mode: a match is on, the pause menu included */
 extern u32 g_screenManager;     /* guest address of the GameScreens head, 0 when none */
 extern u32 g_pauseMenuState; /* Frontend_CreatePauseMenu allocates it, Frontend_DestroyPauseMenu clears it: set exactly while the pause menu is up */
 extern u32 g_schedulerFramebufferSchedule[];       /* ring of frames (guest addresses) waiting for their retrace */
@@ -151,7 +151,7 @@ int n64c_game_pre_retrace(void)
 
 /* FBF0 lines 38-41, for each task the command message takes: a frame's last graphics task, while no boost runs, raises
  * the resource load worker to its busy priority for the next two retraces (the timer n64c_game_pre_retrace counts down).
- * Every frame task carries OS_SC_LAST_TASK (SETN64.c), so on the cartridge the worker (busy 14) outranks the game
+ * Every frame task carries OS_SC_LAST_TASK (GAMEFLOW.c), so on the cartridge the worker (busy 14) outranks the game
  * thread (13) for two retraces after each frame submission; without this the port's worker stayed at idle 11 between
  * Cache_SubmitResourceLoadAndWait calls and the boost word read 0 where the oracle's reads 1 (sweep.md "load-boost
  * class"). */
@@ -203,7 +203,7 @@ unsigned n64c_game_menu_context(void)
  * the game's own state, so no menu transition is read as a match starting or ending. */
 int n64c_game_match_running(void)
 {
-    return SetN64_IsModeThirteen() != 0 || g_pauseMenuState != 0;
+    return IsModeThirteen() != 0 || g_pauseMenuState != 0;
 }
 
 /* Tells the options layer which menu and screen owner is up. Called at every retrace and at every graphics task, so a
@@ -224,7 +224,7 @@ void n64c_game_sync_menu_context(void)
     extern s32 g_selectedLevelId;
     const int playing = n64c_game_match_running();
     UI_MenuMatch(playing, playing ? g_selectedLevelId : -1);
-    /* The screen size Frontend_ApplyVideoMode stored for the mode in force (N64Eng_GetScreenSize reads the same pair). */
+    /* The screen size Frontend_ApplyVideoMode stored for the mode in force (ENG_GetScreenSize reads the same pair). */
     extern s32 g_hudReferenceViewportWidth, g_hudReferenceViewportHeight;
     UI_MenuGameScreen(g_hudReferenceViewportWidth, g_hudReferenceViewportHeight);
 }
@@ -314,7 +314,7 @@ void n64c_game_task_event(OSSched *sc, OSScTask *t, N64cScTaskEvent event)
             if (g_schedulerFrameQueueWriteIndex >= g_renderFrameBufferCount)
                 g_schedulerFrameQueueWriteIndex = 0;
         }
-        SetN64_OnFrameComplete(frame);
+        OnFrameComplete(frame);
         break;
     }
 }
@@ -488,17 +488,17 @@ void Sched_TaskStep(void *message, unsigned guest_word, void *arg)
 /* The game has no thread. The first tick is the game's start (version text, floating point control, bring up); every later one
  * serves the scheduler message that is waiting in the game's queue. */
 extern OSMesgQueue g_gameSchedulerMessageQueue;
-extern void SetN64_RunGameThread(void);
-extern void SetN64_RunGameLoop(void *session);
+extern void RunGameThread(void);
+extern void RunGameLoop(void *session);
 static int game_started;
 static void game_tick(void)
 {
     if (!game_started) {
         game_started = 1;
-        SetN64_RunGameThread();
+        RunGameThread();
         return;
     }
-    SetN64_RunGameLoop(N64C_GAME_SESSION);
+    RunGameLoop(N64C_GAME_SESSION);
 }
 
 void n64c_game_scheduler_attach(void)

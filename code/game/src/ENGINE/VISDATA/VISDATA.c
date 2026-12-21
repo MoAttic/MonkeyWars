@@ -10,7 +10,7 @@
 #include "COMMON/PPDECOM_UNPACKRESOURCE.H"
 #include "COMMON/SCENERECAT10C0.H"
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 #include "COMMON/OBJRECAT3CV2.H"
 
 s32 CBitReader_ReadBits(BitReader *, s32);
@@ -29,10 +29,10 @@ void Visdata_DecodeRegionGrid(ResourceBitGrid *grid, s32 originX, s32 originZ,
     streamIndex = 1;
     while (streamIndex < streamCount) {
 #if __SIZEOF_POINTER__ > 4
-        AnimPool_InitializeBitReader(&grid->reader, GUEST_WORD(s32, SetN64_GetPackSection(streamTable, streamIndex)));
+        AnimPool_InitializeBitReader(&grid->reader, GUEST_WORD(s32, GetPackSection(streamTable, streamIndex)));
 #else
 #line 31
-        AnimPool_InitializeBitReader(&grid->reader, GUEST_WORD(int, SetN64_GetPackSection(streamTable, streamIndex)));
+        AnimPool_InitializeBitReader(&grid->reader, GUEST_WORD(int, GetPackSection(streamTable, streamIndex)));
 #endif
 #line 32
         *(s32 *)&minimum.x = CBitReader_ReadBits(&grid->reader, 32);
@@ -48,10 +48,10 @@ void Visdata_DecodeRegionGrid(ResourceBitGrid *grid, s32 originX, s32 originZ,
     }
     if (streamIndex == streamCount) {
 #if __SIZEOF_POINTER__ > 4
-        AnimPool_InitializeBitReader(&grid->reader, GUEST_WORD(s32, SetN64_GetPackSection(streamTable, 0)));
+        AnimPool_InitializeBitReader(&grid->reader, GUEST_WORD(s32, GetPackSection(streamTable, 0)));
 #else
 #line 44
-        AnimPool_InitializeBitReader(&grid->reader, GUEST_WORD(int, SetN64_GetPackSection(streamTable, 0)));
+        AnimPool_InitializeBitReader(&grid->reader, GUEST_WORD(int, GetPackSection(streamTable, 0)));
 #endif
 #line 45
     }

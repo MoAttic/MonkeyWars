@@ -124,7 +124,7 @@ s32 Turret_TrackTarget(NavActor *actor,NavRider *riderState) {
         work.aim.v.x = riderState->nav.aim.x;
         work.aim.v.y = riderState->nav.aim.y;
         work.aim.v.z = riderState->nav.aim.z;
-        /* SN64 struct-return ABI writes directly to the caller-supplied CQuatern. */
+        /* SN Systems struct-return ABI writes directly to the caller-supplied CQuatern. */
         navRotation(&work.rotation,&work.aim.v);
         MatrixFromQuaternion(&work.rotation.x,work.matrix);
         navProject(work.matrix,&work.local.v,&work.destination.v,&work.destination.v,&work.origin.v);

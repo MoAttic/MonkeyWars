@@ -21,12 +21,12 @@ extern N64cGuestPtr g_matchOptionsScreen;
 extern struct MatchOptionsScreen *g_matchOptionsScreen;
 #endif
 extern s32 SmpButton_GetListSelection(void *);
-extern s32 N64Eng_GetNumericWidgetValue(void *);
+extern s32 ENG_GetNumericWidgetValue(void *);
 extern s32 Frontend_GetMenuImageState(void *);
 extern void ScenarioSetup_HideOptionsCue(void);
 
 /* Refreshes the option block g_gameSettings from the menu g_matchOptionsScreen points to: the bytes at 0x24 to
-   0x27 from the values N64Eng_GetNumericWidgetValue reports for its items at 0x28, 0x24, 0x2C and 0x30, and the
+   0x27 from the values ENG_GetNumericWidgetValue reports for its items at 0x28, 0x24, 0x2C and 0x30, and the
    byte at 0x28 from the selection SmpButton_GetListSelection reports for its item at 0x1C. */
 
 
@@ -47,13 +47,13 @@ extern void ScenarioSetup_HideOptionsCue(void);
 
 
 
-extern void N64Eng_SetNumericWidgetValue(void *widget, s32 value);
+extern void ENG_SetNumericWidgetValue(void *widget, s32 value);
 
 extern void SmpButton_SelectListEntry(void *menu, s32 index);
 
 
 /* Refreshes the entry list of screen g_matchOptionsScreen: reads the selection of its cursor at 0x20 through
-   SmpButton_GetListSelection and the entry count of its list at 0x34 through N64Eng_GetNumericWidgetValue. With no entries it
+   SmpButton_GetListSelection and the entry count of its list at 0x34 through ENG_GetNumericWidgetValue. With no entries it
    clears the list through Join_ResetJoinRequestEntries; otherwise, when the count differs from what
    Join_CountUsedSlots_FrontendActivatematchoptionaction shows or force is 1, it clears the list and rebuilds it for the count and
    selection through Join_RandomizeJoinRequestEntries. */
@@ -73,7 +73,7 @@ extern void Join_ResetJoinRequestEntries(void);
 /* Handles the menu message Menu_GetFocusedElementId reports after MarkMenuEventHandled unless Frontend_GetMenuImageState reports
    screen g_matchOptionsScreen busy: 0x36B closes the menu through Frontend_StoreMatchOptionWidgets, sends code -1 to
    Random_SetMenuChoiceResult and calls Menu_ReturnToPreviousScreen; 0x369 does the same with page reset Frontend_SyncMatchJoinSlots(0)
-   and code 0x17 when N64Eng_GetNumericWidgetValue reports the screen's list at 0x34 non-empty; 0x36A always does
+   and code 0x17 when ENG_GetNumericWidgetValue reports the screen's list at 0x34 non-empty; 0x36A always does
    it with Join_SeatJoinRequests and code 0x19, then calls Tsmos_DeactivateControllerState. Returns zero. */
 
 
@@ -88,7 +88,7 @@ extern void Join_ResetJoinRequestEntries(void);
 
 
 
-/* Dispatches event event through this file's 12-byte handler table, whose rows hold an event at g_matchOptionsEventCodes, an actor kind at g_matchOptionsActorKinds and a handler at g_matchOptionsEventCallbacks: the first row whose event equals event and whose kind equals the actor's halfword kind at 0xC, or is the wildcard 0x7530, receives all five arguments and its result is returned; with no such row, or an empty table, the result is zero. Adapted from N64Eng_DispatchNumericWidgetEvent. */
+/* Dispatches event event through this file's 12-byte handler table, whose rows hold an event at g_matchOptionsEventCodes, an actor kind at g_matchOptionsActorKinds and a handler at g_matchOptionsEventCallbacks: the first row whose event equals event and whose kind equals the actor's halfword kind at 0xC, or is the wildcard 0x7530, receives all five arguments and its result is returned; with no such row, or an empty table, the result is zero. Adapted from ENG_DispatchNumericWidgetEvent. */
 
 typedef s32 (*MatchOptionsEventCallback)(void *, s32, s32, s32, s32);
 
@@ -101,33 +101,33 @@ void Frontend_StoreMatchOptionWidgets(void) {
     s32 value;
 
 #if __SIZEOF_POINTER__ > 4
-    value = N64Eng_GetNumericWidgetValue(GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget28, void *));
+    value = ENG_GetNumericWidgetValue(GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget28, void *));
 #else
 #line 97
-    value = N64Eng_GetNumericWidgetValue(g_matchOptionsScreen->widget28);
+    value = ENG_GetNumericWidgetValue(g_matchOptionsScreen->widget28);
 #endif
 #line 98
     options = &g_gameSettings;
     options->laps = value;
 #if __SIZEOF_POINTER__ > 4
-    options->players = N64Eng_GetNumericWidgetValue(GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget24, void *));
+    options->players = ENG_GetNumericWidgetValue(GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget24, void *));
 #else
 #line 100
-    options->players = N64Eng_GetNumericWidgetValue(g_matchOptionsScreen->widget24);
+    options->players = ENG_GetNumericWidgetValue(g_matchOptionsScreen->widget24);
 #endif
 #line 101
 #if __SIZEOF_POINTER__ > 4
-    options->trialOther = N64Eng_GetNumericWidgetValue(GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget2C, void *));
+    options->trialOther = ENG_GetNumericWidgetValue(GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget2C, void *));
 #else
 #line 101
-    options->trialOther = N64Eng_GetNumericWidgetValue(g_matchOptionsScreen->widget2C);
+    options->trialOther = ENG_GetNumericWidgetValue(g_matchOptionsScreen->widget2C);
 #endif
 #line 102
 #if __SIZEOF_POINTER__ > 4
-    options->trialScore = N64Eng_GetNumericWidgetValue(GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget30, void *));
+    options->trialScore = ENG_GetNumericWidgetValue(GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget30, void *));
 #else
 #line 102
-    options->trialScore = N64Eng_GetNumericWidgetValue(g_matchOptionsScreen->widget30);
+    options->trialScore = ENG_GetNumericWidgetValue(g_matchOptionsScreen->widget30);
 #endif
 #line 103
 #if __SIZEOF_POINTER__ > 4
@@ -146,31 +146,31 @@ void Frontend_LoadMatchOptionWidgets(void) {
 
     opts = &g_gameSettings;
 #if __SIZEOF_POINTER__ > 4
-    N64Eng_SetNumericWidgetValue(GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget24, void *), opts->players);
+    ENG_SetNumericWidgetValue(GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget24, void *), opts->players);
 #else
 #line 112
-    N64Eng_SetNumericWidgetValue(g_matchOptionsScreen->widget24, opts->players);
+    ENG_SetNumericWidgetValue(g_matchOptionsScreen->widget24, opts->players);
 #endif
 #line 113
 #if __SIZEOF_POINTER__ > 4
-    N64Eng_SetNumericWidgetValue(GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget28, void *), opts->laps);
+    ENG_SetNumericWidgetValue(GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget28, void *), opts->laps);
 #else
 #line 113
-    N64Eng_SetNumericWidgetValue(g_matchOptionsScreen->widget28, opts->laps);
+    ENG_SetNumericWidgetValue(g_matchOptionsScreen->widget28, opts->laps);
 #endif
 #line 114
 #if __SIZEOF_POINTER__ > 4
-    N64Eng_SetNumericWidgetValue(GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget2C, void *), opts->trialOther);
+    ENG_SetNumericWidgetValue(GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget2C, void *), opts->trialOther);
 #else
 #line 114
-    N64Eng_SetNumericWidgetValue(g_matchOptionsScreen->widget2C, opts->trialOther);
+    ENG_SetNumericWidgetValue(g_matchOptionsScreen->widget2C, opts->trialOther);
 #endif
 #line 115
 #if __SIZEOF_POINTER__ > 4
-    N64Eng_SetNumericWidgetValue(GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget30, void *), opts->trialScore);
+    ENG_SetNumericWidgetValue(GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget30, void *), opts->trialScore);
 #else
 #line 115
-    N64Eng_SetNumericWidgetValue(g_matchOptionsScreen->widget30, opts->trialScore);
+    ENG_SetNumericWidgetValue(g_matchOptionsScreen->widget30, opts->trialScore);
 #endif
 #line 116
     count = Join_CountUsedSlots();
@@ -192,10 +192,10 @@ void Frontend_LoadMatchOptionWidgets(void) {
 #endif
     }
 #if __SIZEOF_POINTER__ > 4
-    N64Eng_SetNumericWidgetValue(GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget34, void *), count);
+    ENG_SetNumericWidgetValue(GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget34, void *), count);
 #else
 #line 124
-    N64Eng_SetNumericWidgetValue(g_matchOptionsScreen->widget34, count);
+    ENG_SetNumericWidgetValue(g_matchOptionsScreen->widget34, count);
 #endif
 #line 125
 #if __SIZEOF_POINTER__ > 4
@@ -226,10 +226,10 @@ void Frontend_SyncMatchJoinSlots(s32 force) {
 #endif
 #line 134
 #if __SIZEOF_POINTER__ > 4
-    count = N64Eng_GetNumericWidgetValue(GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget34, void *));
+    count = ENG_GetNumericWidgetValue(GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget34, void *));
 #else
 #line 134
-    count = N64Eng_GetNumericWidgetValue(g_matchOptionsScreen->widget34);
+    count = ENG_GetNumericWidgetValue(g_matchOptionsScreen->widget34);
 #endif
 #line 135
     if (count <= 0) {
@@ -288,7 +288,7 @@ s32 Frontend_ResetMatchOptionOnEvent(s32 unused0, s32 unused1, u32 eventData, s3
 #endif
 #line 174
             value = 0;
-            N64Eng_SetNumericWidgetValue(widget, value);
+            ENG_SetNumericWidgetValue(widget, value);
             break;
 #if defined(VERSION_DE)
         case 861:
@@ -305,7 +305,7 @@ s32 Frontend_ResetMatchOptionOnEvent(s32 unused0, s32 unused1, u32 eventData, s3
 #endif
 #line 185
             value = 0;
-            N64Eng_SetNumericWidgetValue(widget, value);
+            ENG_SetNumericWidgetValue(widget, value);
             break;
 #if defined(VERSION_DE)
         case 859:
@@ -322,7 +322,7 @@ s32 Frontend_ResetMatchOptionOnEvent(s32 unused0, s32 unused1, u32 eventData, s3
 #endif
 #line 196
             value = 0;
-            N64Eng_SetNumericWidgetValue(widget, value);
+            ENG_SetNumericWidgetValue(widget, value);
             break;
 #if defined(VERSION_DE)
         case 865:
@@ -339,7 +339,7 @@ s32 Frontend_ResetMatchOptionOnEvent(s32 unused0, s32 unused1, u32 eventData, s3
 #endif
 #line 207
             value = 0;
-            N64Eng_SetNumericWidgetValue(widget, value);
+            ENG_SetNumericWidgetValue(widget, value);
             break;
 #if defined(VERSION_DE)
         case 872:
@@ -361,7 +361,7 @@ s32 Frontend_ResetMatchOptionOnEvent(s32 unused0, s32 unused1, u32 eventData, s3
 #line 218
             value = g_matchOptionsScreen->countDefault;
 #endif
-            N64Eng_SetNumericWidgetValue(widget, value);
+            ENG_SetNumericWidgetValue(widget, value);
             break;
         }
     }
@@ -398,10 +398,10 @@ s32 Frontend_ActivateMatchOptionAction(void) {
     case 877:
 #endif
 #if __SIZEOF_POINTER__ > 4
-        if (N64Eng_GetNumericWidgetValue(GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget34, void *)) > 0) {
+        if (ENG_GetNumericWidgetValue(GUEST_GET(GUEST_GET(g_matchOptionsScreen, struct MatchOptionsScreen *)->widget34, void *)) > 0) {
 #else
 #line 250
-        if (N64Eng_GetNumericWidgetValue(g_matchOptionsScreen->widget34) > 0) {
+        if (ENG_GetNumericWidgetValue(g_matchOptionsScreen->widget34) > 0) {
 #endif
 #line 251
             Frontend_StoreMatchOptionWidgets();

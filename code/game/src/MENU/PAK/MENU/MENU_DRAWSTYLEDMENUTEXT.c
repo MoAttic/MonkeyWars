@@ -22,7 +22,7 @@
  */
 u32 Defs_GetMemorySize(void);
 
-int SetN64_IsModeThirteen(void);
+int IsModeThirteen(void);
 
 void Menu_DrawMenuPanel(StyledMenuTextPanel *menu, TextBoundsText *text, s32 relative);
 
@@ -63,7 +63,7 @@ void Menu_DrawStyledMenuText(MenuTextOwnerView *option, StyledMenuTextEntryView 
     CMenuFontInfo *fontInfo;
 
     shadowOffset = 1;
-    if ((SetN64_IsModeThirteen() == 0) || !(option->flags & 0x40000000)) {
+    if ((IsModeThirteen() == 0) || !(option->flags & 0x40000000)) {
         if (g_frontendScreenStatus.settings.local != 0) {
             if (option->flags < 0) {
                 if (Defs_GetMemorySize() == 0x400000) {
@@ -176,7 +176,7 @@ void Menu_DrawMenuOptionSprite(MenuOption *option, MenuOptionBox *box, s32 dir, 
     f32 height;
     s32 *active;
 
-    if (((SetN64_IsModeThirteen() != 0) && (option->flags & 0x40000000)) || ((g_frontendScreenStatus.settings.local != 0) && (option->flags < 0) && (Defs_GetMemorySize() == 0x400000))) {
+    if (((IsModeThirteen() != 0) && (option->flags & 0x40000000)) || ((g_frontendScreenStatus.settings.local != 0) && (option->flags < 0) && (Defs_GetMemorySize() == 0x400000))) {
         fadeState->highlighted = 1;
         if (g_multiplayerItemRenderState != 3) {
             g_multiplayerItemRenderState = 3;

@@ -8,7 +8,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "MENU/ITEMS/ITEMS_CYCLESCENEMASK.H"
-#include "RENDER/SETN64_UPDATEFADETRANSITION.H"
+#include "RENDER/UPDATEFADETRANSITION.H"
 
 /* Clears the word held in g_controllerPakProbeState. */
 extern s32 g_controllerPakProbeState;
@@ -532,7 +532,7 @@ s32 Items_AdjustGameOption1F(void *first, void *second) {
 s32 Items_SelectGameOption1FText(MenuOptionLabelView *textRow) {
     s32 unusedResult;
 
-    if ((SetN64_IsModeThirteen() != 0) && (g_gameSettings.local == 0)) {
+    if ((IsModeThirteen() != 0) && (g_gameSettings.local == 0)) {
         textRow->flags = textRow->flags & 0xFEFFFFFF;
     } else {
         textRow->flags = textRow->flags | 0x01000000;

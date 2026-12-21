@@ -291,8 +291,8 @@ if(BUILD_TESTING AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_executable(com_test_config_file "${PROJECT_SOURCE_DIR}/code/common/tests/test_config_file.c")
     target_include_directories(com_test_config_file PRIVATE "${N64C_SHIM_DIR}" "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
     target_link_libraries(com_test_config_file PRIVATE rw_com_config rw_afile Threads::Threads)
-    if(TARGET rw_n64_platform)
-        target_link_libraries(com_test_config_file PRIVATE rw_n64_platform)
+    if(TARGET rw_game_platform)
+        target_link_libraries(com_test_config_file PRIVATE rw_game_platform)
     else()
         target_link_libraries(com_test_config_file PRIVATE rw_platform)
     endif()
@@ -697,7 +697,7 @@ function(rage_game target install)
     endif()
     if(RAGE_N64COMPAT_ONLY)
         if(NOT TARGET rw_native_platform)
-            target_link_libraries(${target} PRIVATE rw_n64_platform)
+            target_link_libraries(${target} PRIVATE rw_game_platform)
         endif()
     elseif(NOT ANDROID) # Android's shell adds its platform sources directly to main.
         target_link_libraries(${target} PRIVATE rw_platform)
@@ -860,8 +860,8 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND BUILD_TESTING)
     add_executable(n64c_test_boot_input
         "${PROJECT_SOURCE_DIR}/tests/install/test_boot_input.c"
         "${PROJECT_SOURCE_DIR}/tests/install/boot_input_settings.c"
-        "${CMAKE_CURRENT_BINARY_DIR}/decomp/src/ENGINE/SETN64/SETN64_DRAWMODE4BACKDROP.c.o"
-        "${CMAKE_CURRENT_BINARY_DIR}/decomp/src/ENGINE/SETN64/SETN64_UPDATEGAMEMODE.c.o")
+        "${CMAKE_CURRENT_BINARY_DIR}/decomp/src/ENGINE/GAMEFLOW/DRAWMODE4BACKDROP.c.o"
+        "${CMAKE_CURRENT_BINARY_DIR}/decomp/src/ENGINE/GAMEFLOW/UPDATEGAMEMODE.c.o")
     target_include_directories(n64c_test_boot_input PRIVATE "${game_source_dir}/include")
     target_link_libraries(n64c_test_boot_input PRIVATE n64compat)
     if(TARGET rw_renderer)
@@ -882,7 +882,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND BUILD_TESTING
     add_test(NAME n64c_frag_tag_score COMMAND n64c_test_frag_tag_score)
     set_tests_properties(n64c_frag_tag_score PROPERTIES LABELS unit)
 endif()
-# MonkeyWars Setup of each desktop platform: Shimmy's installer (shimmy_installer_main) with the N64 ROM callbacks of
+# MonkeyWars Setup of each desktop platform: Shimmy's installer (shimmy_installer_main) with the legacy ROM callbacks of
 # packaging/native/inst_shimmy.c, and the clean game, its shader archive and its default settings embedded. Hosted as
 # MonkeyWars-<ver>-linux-<arch>.run (packaging/linux/cpack-installer.cmake) and MonkeyWars-<ver>-windows-x86_64.exe
 # (tools/ci/windows-x64.sh).

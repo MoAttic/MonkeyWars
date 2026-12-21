@@ -14,7 +14,7 @@ extern _Bool pack_pack_ram_records(const void *, int, unsigned int *, unsigned i
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 #include "COMMON/PLAYERPROFILES.H"
 #include "CINEMA/CINEMA.H"
 #include "PORT/UI_OPTIONS.H"
@@ -59,7 +59,7 @@ void Scene_FindLightVolumes(Shared_World *world, CVector3 *point, SceneLightVolu
         base = records;
 #else
 #line 42
-        list = SetN64_GetPackSection(sector->resource->pack, 2);
+        list = GetPackSection(sector->resource->pack, 2);
 #endif
 #if __SIZEOF_POINTER__ <= 4
 #line 43
@@ -518,7 +518,7 @@ extern u8 *g_optionFlagsChangedMessageText;
 #endif
 #endif
 extern void Track_RequestCameraRefresh(void), Track_RequestTrackByKey(s32);
-extern s32 SetN64_IsModeThirteen(void);
+extern s32 IsModeThirteen(void);
 extern void Scene_LoadLevelResources(void *, s32, s32);
 extern struct CCameraText_t *Gsky_PostScaledScreenMessage(void *, void *, u8 *, f32);
 static inline s32 transitionId(Shared_World *scene) {
@@ -544,7 +544,7 @@ void Scene_UpdateSelectionTransition(Shared_World *scene)
             id = transitionId(scene);
             Scene_LoadLevelResources(scene, id, scene->selectionFlags);
             settings = &g_frontendScreenStatus.settings;
-            if (scene->previewStart != settings->optionFlags && SetN64_IsModeThirteen()) {
+            if (scene->previewStart != settings->optionFlags && IsModeThirteen()) {
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 #if __SIZEOF_POINTER__ > 4
                 Gsky_PostScaledScreenMessage(&g_frontendScreenStatus, &g_frontendScreenStatus.fallbackCamera, GUEST_GET(g_optionFlagsChangedMessageText[settings->language], u8 *), 4.0f);
@@ -636,7 +636,7 @@ extern char *g_characterPreviewTextReferenceShared1, *g_characterPreviewTextRefe
     *g_pakDialogTextReferenceShared1, *g_resultsGoalLabelFormat, *g_resultsGoalValueFormat, *g_slotSelectionTextReferenceShared4;
 #endif
 extern void Cinema_AddMessage(char *);
-extern s32 SetN64_GetDirectoryEntry(s32 *, s32, s32);
+extern s32 GetDirectoryEntry(s32 *, s32, s32);
 #if __SIZEOF_POINTER__ > 4
 extern s32 Cache_RequestWordCountedResourcePinned(s32, void **, s32, void *);
 #else
@@ -649,7 +649,7 @@ extern int XStdio_FormatBuffer(void *, const char *, ...);
 extern int Player_GetLevelProgress(Profile *, s32);
 extern void Scene_ReleaseCachedLevelData(Shared_World *);
 extern void *Cache_RequestResource(s32, u32, u32, u32, u32, s32, void *, const char *, u32);
-extern s32 SetN64_LocatePackSection(void *, s32, s32, s32 *);
+extern s32 LocatePackSection(void *, s32, s32, s32 *);
 extern s32 Key_FindKeyIndex(s32);
 static inline void copyLevelName(Shared_World *world, s32 level, char *out, s32 limit) {
     void *handle;
@@ -659,10 +659,10 @@ static inline void copyLevelName(Shared_World *world, s32 level, char *out, s32 
     s32 length;
 
 #if __SIZEOF_POINTER__ > 4
-    entry = SetN64_GetDirectoryEntry(GUEST_GET(world->resourceDirectory, s32 *), world->resourceBank, level);
+    entry = GetDirectoryEntry(GUEST_GET(world->resourceDirectory, s32 *), world->resourceBank, level);
 #else
 #line 555
-    entry = SetN64_GetDirectoryEntry(world->resourceDirectory, world->resourceBank, level);
+    entry = GetDirectoryEntry(world->resourceDirectory, world->resourceBank, level);
 #endif
 #line 556
     bank = Cache_RequestWordCountedResourcePinned(0, &handle, entry, g_levelIndexText);
@@ -704,10 +704,10 @@ static inline LevelChallenge *findLevelChallenge(Shared_World *world, s32 level)
                                      0, 0, g_sceneResourceRequestSpareDe, direct);
             if (index != 0) {
 #if __SIZEOF_POINTER__ > 4
-                file = SetN64_LocatePackSection(GUEST_PTR(GUEST_GET_WORD(*(N64cGuestPtr *)index), void *), world->challengeFile, level, &size);
+                file = LocatePackSection(GUEST_PTR(GUEST_GET_WORD(*(N64cGuestPtr *)index), void *), world->challengeFile, level, &size);
 #else
 #line 583
-                file = SetN64_LocatePackSection(GUEST_PTR(*index, void *), world->challengeFile, level, &size);
+                file = LocatePackSection(GUEST_PTR(*index, void *), world->challengeFile, level, &size);
 #endif
 #line 584
                 Cache_ReleaseResource(0, index);

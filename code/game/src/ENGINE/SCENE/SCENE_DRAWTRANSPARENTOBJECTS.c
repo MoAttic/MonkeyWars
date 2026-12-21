@@ -18,7 +18,7 @@
 #include "ENGINE/SCENE_LOADLEVELRESOURCES.H"
 #include "ENGINE/SCENE_GRID_AND_GEOMETRY_OPERATIONS.H"
 #include "WEAPONS/PLAYER_UPDATEFRAGTAGSELECTION.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 #include "VOICE/VOICE.H"
 void Scene_UpdateAndDrawWorld(void *world) {
     Shared_World *state;
@@ -57,7 +57,7 @@ void Scene_UpdateAndDrawWorld(void *world) {
         if ((state->frozen == 0) && (g_frontendScreenStatus.status[7] == 0)) {
             Fx_UpdateEffectLists(GUEST_WORD(s32, manager));
             Scene_UpdateActorsAndRoundState(state);
-            SetN64_UpdateEffectPool(&state->system11778);
+            UpdateEffectPool(&state->system11778);
             state->elapsed += g_frameElapsedTime * g_sceneElapsedTimeScaleDe;
             Scene_UpdateTriggerTimers(state);
         }
@@ -75,7 +75,7 @@ void Scene_UpdateAndDrawWorld(void *world) {
 }
 extern void Gobjinst_UpdateActorController(void *base);
 extern void Gobjinst_UpdateActorRootDisplacement(char *);
-extern s32 SetN64_IsModeThirteen(void);
+extern s32 IsModeThirteen(void);
 extern void Player_UpdateWorldPlayers(void *world);
 extern s32 Playerai_BeginRoundEnd(void *forcePlayerList);
 extern void *SoundVoicePool_GetGlobalState(void);
@@ -121,7 +121,7 @@ void Scene_UpdateActorsAndRoundState(void *world) {
         } while (count < total);
     }
 first_pass_done:
-    if (SetN64_IsModeThirteen()) {
+    if (IsModeThirteen()) {
         Player_UpdateWorldPlayers(&g_playerViewRenderContext);
     }
     if (Playerai_BeginRoundEnd(&g_playerViewRenderContext)) {
@@ -276,13 +276,13 @@ s32 Scene_FindFloorPolygon(Shared_World *world, CVector3 *pos) {
     if (g_screenImageResourcesEnabled == 0) {
         return 0;
     }
-    polygonTable = SetN64_GetPackSection(GUEST_GET(world->modelSections, void *), 2);
+    polygonTable = GetPackSection(GUEST_GET(world->modelSections, void *), 2);
     polys = polygonTable->polygons;
     index = 0;
     i = 0;
     bestDist = 0.0f;
     best = NULL;
-    grid = SetN64_GetPackSection(GUEST_GET(world->modelSections, void *), 3);
+    grid = GetPackSection(GUEST_GET(world->modelSections, void *), 3);
     cellCount = grid->cellCount;
     cells = grid->cells;
     if (cellCount > 0) {
@@ -353,8 +353,8 @@ void Scene_NativeLavaLights(f32 x, f32 y, f32 z) {
     if (sections == 0) {
         return;
     }
-    polygonTable = SetN64_GetPackSection(sections, 2);
-    grid = SetN64_GetPackSection(sections, 3);
+    polygonTable = GetPackSection(sections, 2);
+    grid = GetPackSection(sections, 3);
     if (polygonTable == 0 || grid == 0) {
         return;
     }

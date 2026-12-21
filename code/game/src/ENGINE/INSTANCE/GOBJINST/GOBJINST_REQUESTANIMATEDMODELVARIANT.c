@@ -9,11 +9,11 @@
 #include "TYPES.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "SCENE/CACHE_ALLOCATERESOURCEAT.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 
 
 
-extern s32 SetN64_LocatePackSection(void *, s32, s32, s32 *);
+extern s32 LocatePackSection(void *, s32, s32, s32 *);
 
 
 
@@ -34,10 +34,10 @@ f32 Gobjinst_GetModelParticleScale(void *actor) {
         modelResource = Cache_RequestResource(0, ((LevelActor *)actor)->resource, ((LevelActor *)actor)->resource, ((LevelActor *)actor)->resourceFlags, 4, 0, 0, &g_unitScaleMultiplierAnimObjectInfoRev1Text, 1);
         if (modelResource != 0) {
 #if __SIZEOF_POINTER__ > 4
-            result = RW_BITS_TO_FLOAT((s32) ((ActorResourceHeader *)SetN64_GetPackSection(GUEST_GET(*(N64cGuestPtr *)modelResource, void *), 0))->particleScale);
+            result = RW_BITS_TO_FLOAT((s32) ((ActorResourceHeader *)GetPackSection(GUEST_GET(*(N64cGuestPtr *)modelResource, void *), 0))->particleScale);
 #else
 #line 36
-            result = RW_BITS_TO_FLOAT((s32) ((ActorResourceHeader *)SetN64_GetPackSection(*modelResource, 0))->particleScale);
+            result = RW_BITS_TO_FLOAT((s32) ((ActorResourceHeader *)GetPackSection(*modelResource, 0))->particleScale);
 #endif
 #line 37
             Cache_UnlockResource(0, modelResource);
@@ -58,13 +58,13 @@ void **Gobjinst_RequestAnimatedModelVariant(MenuPanelRoot *actor, s32 variantInd
                                  0, 0, 0, &s_animModelIndexText, 1);
         if (resource != 0) {
 #if __SIZEOF_POINTER__ > 4
-            actor->selectedResource = SetN64_LocatePackSection(GUEST_PTR(GUEST_GET_WORD(*(N64cGuestPtr *)resource), void *),
+            actor->selectedResource = LocatePackSection(GUEST_PTR(GUEST_GET_WORD(*(N64cGuestPtr *)resource), void *),
                                                 actor->resource,
                                                 variantIndex % *(s32 *)GUEST_GET(*(N64cGuestPtr *)resource, void *),
                                                 &actor->window);
 #else
 #line 54
-            actor->selectedResource = SetN64_LocatePackSection(GUEST_PTR(*resource, void *),
+            actor->selectedResource = LocatePackSection(GUEST_PTR(*resource, void *),
                                                 actor->resource,
                                                 variantIndex % *(s32 *)*resource,
                                                 &actor->window);

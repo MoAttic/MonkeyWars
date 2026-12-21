@@ -19,10 +19,10 @@
 #endif
 
 extern void SmpSlider_IncrementSliderItem(struct Scroll *scroll);
-extern void N64Eng_IncrementNumericWidget(void *widget);
-extern void N64Eng_ClickNumericWidget(void *widget);
+extern void ENG_IncrementNumericWidget(void *widget);
+extern void ENG_ClickNumericWidget(void *widget);
 extern s32 SmpSlider_DispatchSliderEvent(void *widget, s32 event, s32 a, s32 b, s32 c);
-extern s32 N64Eng_DispatchNumericWidgetEvent(void *target, s32 event, s32 code, s32 value, s32 repeat);
+extern s32 ENG_DispatchNumericWidgetEvent(void *target, s32 event, s32 code, s32 value, s32 repeat);
 
 #define GUEST_BASE 0x80100000u
 enum { EVENT_CLICK = 1, SLIDER_ITEMS = 128 };
@@ -61,8 +61,8 @@ s32 SoundElement_PlayFlatSound(s32 id) {
     return 0;
 }
 void MarkMenuEventHandled(void) { marks++; }
-void N64Eng_SetNumericWidgetValue(void *widget, s32 value) {
-    ((RecordN64EngCreateNumericWidget *)widget)->value = value; /* the real setter stores it and redraws the text */
+void ENG_SetNumericWidgetValue(void *widget, s32 value) {
+    ((RecordENGCreateNumericWidget *)widget)->value = value; /* the real setter stores it and redraws the text */
     numeric_sets++;
 }
 
@@ -92,8 +92,8 @@ static void test_a_click_on_a_full_slider_does_not_wrap(void) {
     assert(arena.scroll.item == 4);
 }
 
-static RecordN64EngCreateNumericWidget numeric_at(s32 value, s32 wrap) {
-    RecordN64EngCreateNumericWidget widget;
+static RecordENGCreateNumericWidget numeric_at(s32 value, s32 wrap) {
+    RecordENGCreateNumericWidget widget;
     memset(&widget, 0, sizeof widget);
     widget.minimumValue = 1;
     widget.maximumValue = 8;
@@ -103,19 +103,19 @@ static RecordN64EngCreateNumericWidget numeric_at(s32 value, s32 wrap) {
 }
 
 static void test_a_numeric_step_keeps_the_wrap_it_declares(void) {
-    RecordN64EngCreateNumericWidget fixed = numeric_at(8, 0), wrapping = numeric_at(8, 1);
-    N64Eng_IncrementNumericWidget(&fixed);
+    RecordENGCreateNumericWidget fixed = numeric_at(8, 0), wrapping = numeric_at(8, 1);
+    ENG_IncrementNumericWidget(&fixed);
     assert(fixed.value == 8);
-    N64Eng_IncrementNumericWidget(&wrapping);
+    ENG_IncrementNumericWidget(&wrapping);
     assert(wrapping.value == 1);
 }
 
 static void test_a_click_on_a_numeric_comes_round_to_the_first_value(void) {
-    RecordN64EngCreateNumericWidget fixed = numeric_at(8, 0), middle = numeric_at(4, 0);
+    RecordENGCreateNumericWidget fixed = numeric_at(8, 0), middle = numeric_at(4, 0);
     sounds = marks = numeric_sets = 0;
-    assert(N64Eng_DispatchNumericWidgetEvent(&fixed, EVENT_CLICK, 0, 0, 0) == 0);
+    assert(ENG_DispatchNumericWidgetEvent(&fixed, EVENT_CLICK, 0, 0, 0) == 0);
     assert(fixed.value == 1 && marks == 1 && sounds == 1 && numeric_sets == 1);
-    N64Eng_ClickNumericWidget(&middle);
+    ENG_ClickNumericWidget(&middle);
     assert(middle.value == 5);
 }
 

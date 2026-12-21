@@ -27,20 +27,20 @@ static uint64_t fnv1a_bytes(const uint8_t *data, size_t len) {
     return h;
 }
 
-static void test_initial_defaults_are_n64(void) {
-    /* Before any device is detected or assigned, every port and the menu default to N64 prompts. */
+static void test_initial_defaults_are_legacy(void) {
+    /* Before any device is detected or assigned, every port and the menu default to legacy prompts. */
     for (int p = 0; p < 4; ++p)
-        check(input_player_family(p) == INPUT_FAMILY_LEGACY, "initial port family defaults to N64");
-    check(input_menu_family() == INPUT_FAMILY_LEGACY, "initial menu family defaults to N64");
+        check(input_player_family(p) == INPUT_FAMILY_LEGACY, "initial port family defaults to legacy");
+    check(input_menu_family() == INPUT_FAMILY_LEGACY, "initial menu family defaults to legacy");
     check(input_player_family(-1) == INPUT_FAMILY_LEGACY &&
               input_player_family(7) == INPUT_FAMILY_LEGACY,
-          "out-of-range ports default to N64");
+          "out-of-range ports default to legacy");
     check(strcmp(input_family_name((InputFamily)99), "LEGACY") == 0,
-          "out-of-range family name defaults to N64");
+          "out-of-range family name defaults to legacy");
 }
 
 static void test_family_detection(void) {
-    /* The family comes from SDL's type, the east face label and the one N64 id table. A name is never read. */
+    /* The family comes from SDL's type, the east face label and the one legacy id table. A name is never read. */
     check(input_family_detect(GPAD_TYPE_XBOX360, 0, 0, 0) == INPUT_FAMILY_XBOX, "Xbox 360 by SDL type");
     check(input_family_detect(GPAD_TYPE_XBOXONE, 0, 0, 0) == INPUT_FAMILY_XBOX, "Xbox One by SDL type");
     check(input_family_detect(GPAD_TYPE_STANDARD, 0x1234, 0x5678, 0) == INPUT_FAMILY_XBOX,
@@ -59,13 +59,13 @@ static void test_family_detection(void) {
     check(input_family_detect(GPAD_TYPE_PS5, 0, 0, 0) == INPUT_FAMILY_PS4, "PS5 by SDL type");
     check(input_family_detect(GPAD_TYPE_PS3, 0, 0, 0) == INPUT_FAMILY_PS4, "PS3 by SDL type");
 
-    /* The N64 table takes precedence over SDL's type: the NSO N64 pad is a Switch Pro to SDL. */
+    /* The legacy table takes precedence over SDL's type: the NSO legacy pad is a Switch Pro to SDL. */
     check(input_family_detect(GPAD_TYPE_NINTENDO_SWITCH_PRO, 0x057e, 0x2019, 1) == INPUT_FAMILY_LEGACY,
-          "NSO N64 controller by vendor and product");
+          "NSO legacy controller by vendor and product");
     check(input_family_detect(GPAD_TYPE_STANDARD, 0x289b, 0x0022, 0) == INPUT_FAMILY_LEGACY,
           "Raphnet adapter, any product");
     check(input_family_detect(GPAD_TYPE_STANDARD, 0x057e, 0x2009, 0) == INPUT_FAMILY_XBOX,
-          "the same vendor and another product is not an N64 pad");
+          "the same vendor and another product is not a legacy pad");
 
     /* Family names */
     check(strcmp(input_family_name(INPUT_FAMILY_KBM), "KBM") == 0, "KBM name");
@@ -103,7 +103,7 @@ static void test_glyph_rendering_and_distinctness(void) {
         const PromptGlyph g = key_glyphs[k];
         for (int a = 0; a < INPUT_FAMILY_COUNT; ++a) {
             for (int b = a + 1; b < INPUT_FAMILY_COUNT; ++b) {
-                /* The pack draws the lettered A, B, L and R caps of Xbox, Switch and N64 alike; the keyboard and
+                /* The pack draws the lettered A, B, L and R caps of Xbox, Switch and legacy alike; the keyboard and
                  * PlayStation caps differ from every other family. */
                 if (a == INPUT_FAMILY_KBM || a == INPUT_FAMILY_PS4 || b == INPUT_FAMILY_PS4)
                     check(hashes[a][g] != hashes[b][g], "keyboard and PlayStation caps differ from every family");
@@ -132,7 +132,7 @@ static void test_virtual_pad_family_selection(void) {
         {GPAD_TYPE_XBOX360, 0, 0, 0, INPUT_FAMILY_XBOX, "Xbox 360"},
         {GPAD_TYPE_XBOXONE, 0, 0, 0, INPUT_FAMILY_XBOX, "Xbox One"},
         {GPAD_TYPE_UNKNOWN, 0, 0, 0, INPUT_FAMILY_XBOX, "no type"},
-        {GPAD_TYPE_NINTENDO_SWITCH_PRO, 0x057e, 0x2019, 0, INPUT_FAMILY_LEGACY, "NSO N64"},
+        {GPAD_TYPE_NINTENDO_SWITCH_PRO, 0x057e, 0x2019, 0, INPUT_FAMILY_LEGACY, "NSO legacy"},
     };
     for (size_t i = 0; i < sizeof pads / sizeof *pads; ++i)
         check(input_family_detect(pads[i].type, pads[i].vendor, pads[i].product, pads[i].nintendo) == pads[i].want,
@@ -154,11 +154,11 @@ static void test_virtual_pad_family_selection(void) {
     input_set_player_family(0, INPUT_FAMILY_KBM);
     check(input_menu_family() == INPUT_FAMILY_KBM, "KBM on Player 1 reads keyboard");
     input_set_player_family(0, INPUT_FAMILY_LEGACY);
-    check(input_menu_family() == INPUT_FAMILY_LEGACY, "unassigned Player 1 reads N64");
-    check(input_player_family(7) == INPUT_FAMILY_LEGACY, "a port out of range reads N64");
+    check(input_menu_family() == INPUT_FAMILY_LEGACY, "unassigned Player 1 reads legacy");
+    check(input_player_family(7) == INPUT_FAMILY_LEGACY, "a port out of range reads legacy");
 }
 
-/* The menu draws a cap through its display list as an N64 texture: RGBA16 words, big-endian, at the largest scale one
+/* The menu draws a cap through its display list as a legacy texture: RGBA16 words, big-endian, at the largest scale one
  * load block holds, rows padded to 4 texels. */
 static void test_cap_as_display_list_texture(void) {
     static uint8_t texels[2048 * 2];
@@ -193,7 +193,7 @@ static void test_cap_as_display_list_texture(void) {
             if (((word >> 11) & 31u) != (unsigned)(src[0] >> 3) || (word & 1u) != (src[3] >= 128u ? 1u : 0u))
                 ++mismatched;
         }
-    check(mismatched == 0, "cap texture words are the cap's red and alpha, in N64 byte order");
+    check(mismatched == 0, "cap texture words are the cap's red and alpha, in legacy byte order");
     /* The widest blank cap does not fit at scale 2 and falls back to scale 1. */
     SteelCap wide;
     steel_cap_blank("LEFT", &wide);
@@ -300,7 +300,7 @@ static void test_one_prompt_table(void) {
           "the keyboard confirm is the Enter key in both");
     check(!strcmp(button_icon_cap_name((InputFamily)99, (PromptGlyph)99),
                   button_icon_cap_name(INPUT_FAMILY_LEGACY, PROMPT_CONFIRM)),
-          "a family or glyph out of range reads the N64 confirm");
+          "a family or glyph out of range reads the legacy confirm");
     for (int button = 0; button < 21; ++button) {
         SteelCap kbm, xbox;
         steel_cap_for_pad_button(INPUT_FAMILY_KBM, button, &kbm);
@@ -316,7 +316,7 @@ static void test_one_prompt_table(void) {
 }
 
 int main(void) {
-    test_initial_defaults_are_n64();
+    test_initial_defaults_are_legacy();
     test_blit_reports_an_icon_that_does_not_fit();
     test_one_prompt_table();
     test_cap_as_display_list_texture();

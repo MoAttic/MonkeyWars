@@ -44,7 +44,7 @@ rage_screen25_test(test_options_cue test_options_cue.c
     UI/TSMOS/SCREENS/SCENARIOSETUPSCREEN/SCENARIOSETUPSCREEN.c
     FRONTEND/RESULTS/CTRIALCATALOGUE_SHOWTRIALOPTIONCHILDREN.c)
 rage_screen25_test(test_start_round_players test_start_round_players.c
-    ENGINE/SETN64/SETN64_STARTROUND.c)
+    ENGINE/GAMEFLOW/STARTROUND.c)
 rage_screen25_test(test_nav_graph_null_reset test_nav_graph_null_reset.c
     AI/NAV/ROAM/ROAM.c
     AI/NAV/ROAMGOAL/ROAMGOAL.c)

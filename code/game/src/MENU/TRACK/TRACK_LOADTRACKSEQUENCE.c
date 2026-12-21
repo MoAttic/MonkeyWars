@@ -16,7 +16,7 @@
 #include "TYPES.H"
 #include "MENU/TRACK_LOADTRACKSEQUENCE.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 
 extern struct CacheResourceBlockView *Cache_AllocResourceBlock(s32,void *,s32);
 
@@ -31,7 +31,7 @@ static inline s32 splineRecordSize(s32 left,s32 right) { s32 a=left*9,b=right*9;
 
 extern const char g_cinemaDirectoryText[];
 
-extern s32 SetN64_LocatePackSection(void *,s32,s32,s32 *);
+extern s32 LocatePackSection(void *,s32,s32,s32 *);
 
 extern void Cache_UnlockResource(void *,CacheResourceNode *);
 
@@ -66,24 +66,24 @@ void Track_BuildTrackResourceSplines(s32 unused, struct CacheResourceBlockView *
     source = (*handle)->pack;
 #endif
 #line 63
-    parts = SetN64_GetPackSection(source, 0);
-    a = SetN64_GetPackSection(source, 1);
-    b = SetN64_GetPackSection(source, 2);
-    c = SetN64_GetPackSection(source, 3);
+    parts = GetPackSection(source, 0);
+    a = GetPackSection(source, 1);
+    b = GetPackSection(source, 2);
+    c = GetPackSection(source, 3);
     count = parts->count;
     size = (count * 4 + 15) & ~7;
     for (i = 0; i < parts->count; i++) {
         SplineSource *firstP,*firstR;
         void *firstPart;
         s32 byteP,byteR;
-        firstPart = SetN64_GetPackSection(parts, i);
-        firstP = SetN64_GetPackSection(firstPart, 0);
-        firstR = SetN64_GetPackSection(firstPart, 2);
+        firstPart = GetPackSection(parts, i);
+        firstP = GetPackSection(firstPart, 0);
+        firstR = GetPackSection(firstPart, 2);
         size += splineRecordSize(firstP->count,firstR->count);
     }
-    sc = SetN64_GetRecordBlockSize(c);
-    sa = SetN64_GetRecordBlockSize(a);
-    sb = SetN64_GetRecordBlockSize(b);
+    sc = GetRecordBlockSize(c);
+    sa = GetRecordBlockSize(a);
+    sb = GetRecordBlockSize(b);
     output = Cache_AllocResourceBlock(0, handle, size + sa + sb + sc + 24);
     if (output == 0) return;
 #if __SIZEOF_POINTER__ > 4
@@ -102,18 +102,18 @@ void Track_BuildTrackResourceSplines(s32 unused, struct CacheResourceBlockView *
     for (i = 0; i < count; i++) {
         s32 byteP,byteR;
         SplineSource *sizeP,*sizeR;
-        part = SetN64_GetPackSection(parts, i);
-        sizeP = SetN64_GetPackSection(part, 0);
-        sizeR = SetN64_GetPackSection(part, 2);
+        part = GetPackSection(parts, i);
+        sizeP = GetPackSection(part, 0);
+        sizeR = GetPackSection(part, 2);
         byteP = sizeP->count * 9;
         byteR = sizeR->count * 9;
         dest = (void *)packAppend(table, 0, (byteR + byteP)*4 + 48);
         Polytrak2_InitializeOutputPack(dest, 3);
-        p.header = SetN64_GetPackSection(part, 0);
-        q.header = SetN64_GetPackSection(part, 1);
-        r.header = SetN64_GetPackSection(part, 2);
-        s.header = SetN64_GetPackSection(part, 3);
-        extra = SetN64_GetPackSection(part, 4);
+        p.header = GetPackSection(part, 0);
+        q.header = GetPackSection(part, 1);
+        r.header = GetPackSection(part, 2);
+        s.header = GetPackSection(part, 3);
+        extra = GetPackSection(part, 4);
         np = p.header->count;
         nr = r.header->count;
         { s32 pointBytes,otherBytes;
@@ -175,10 +175,10 @@ s32 Track_LoadTrackSequence(s32 index) {
         if(g_cinemaSequenceState->active!=0)Cinema_ReleaseSequenceContext();
 #endif
 #if __SIZEOF_POINTER__ > 4
-        loaded=SetN64_LocatePackSection(GUEST_GET(resources->trackBundle, void *),resources->trackLookup,index+1,&size);
+        loaded=LocatePackSection(GUEST_GET(resources->trackBundle, void *),resources->trackLookup,index+1,&size);
 #else
 #line 143
-        loaded=SetN64_LocatePackSection(resources->trackBundle,resources->trackLookup,index+1,&size);
+        loaded=LocatePackSection(resources->trackBundle,resources->trackLookup,index+1,&size);
 #endif
 #line 144
         owner=Cache_RequestResource(0,loaded,loaded,size,51,0,g_Track_BuildTrackResourceSplinesAddress,s_cinemaText,1);
@@ -264,10 +264,10 @@ s32 Track_LoadTrackSequence(s32 index) {
         previous=g_cinemaSequenceState->spec.id8;
 #endif
 #if __SIZEOF_POINTER__ > 4
-        loaded=SetN64_LocatePackSection(GUEST_GET(g_trackResourceDirectory, s32 *),g_trackResourceDirectoryKey,0,&size2);
+        loaded=LocatePackSection(GUEST_GET(g_trackResourceDirectory, s32 *),g_trackResourceDirectoryKey,0,&size2);
 #else
 #line 179
-        loaded=SetN64_LocatePackSection(g_trackResourceDirectory,g_trackResourceDirectoryKey,0,&size2);
+        loaded=LocatePackSection(g_trackResourceDirectory,g_trackResourceDirectoryKey,0,&size2);
 #endif
         if(loaded==0)table=0;
         else table=Cache_RequestResource(0,loaded,loaded,size2,51,0,0,g_cinemaDirectoryText,1);

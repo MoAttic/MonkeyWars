@@ -1,4 +1,4 @@
-#include "MATH/N64_ENG.H"
+#include "MATH/CORE_ENG.H"
 #include "MATH/SHARED_WIDGETIDE.H"
 #include "COMMON/INTEGERSTATE530.H"
 #include "TYPES.H"
@@ -53,7 +53,7 @@ s32 SmSmngr_DispatchPrimaryScreenEvent(s32 event,s32 value,s32 amount,s32 contex
         break;
     case 2:
         if(event==3592) {
-            ticks=(s32)(N64Eng_GetTimeSeconds()*g_primaryScreenEventTickScale);
+            ticks=(s32)(ENG_GetTimeSeconds()*g_primaryScreenEventTickScale);
             value=ticks-g_screenManager->frames;
             amount=ticks;
             g_screenManager->frames=amount;

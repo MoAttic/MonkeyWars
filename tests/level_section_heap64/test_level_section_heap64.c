@@ -51,7 +51,7 @@ void *Cache_AcquireResourceNodeWithEviction(s32 a, s32 b) {
 void osRecvMesg(void) {}
 void osSendMesg(void) {}
 
-s32 SetN64_LocatePackSection(void *directory, s32 bankOffset, s32 sectionIndex, s32 *sectionSizeOut) {
+s32 LocatePackSection(void *directory, s32 bankOffset, s32 sectionIndex, s32 *sectionSizeOut) {
     (void)directory;
     (void)bankOffset;
     located_selector = sectionIndex;

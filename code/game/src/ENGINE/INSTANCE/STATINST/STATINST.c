@@ -58,7 +58,7 @@ extern char s_staticGeometryResourceTag[];
 extern char s_staticPropResourceTag[];
 #endif
 
-extern s32 SetN64_LocatePackSection(s32 *, s32, s32, s32 *);
+extern s32 LocatePackSection(s32 *, s32, s32, s32 *);
 
 /* The callee takes the position as a CVector3, in XMM registers. The Triple holds the same three words. */
 #include "SYSTEM/EVENTS_DELIVERCONTACTEFFECT.H"
@@ -314,10 +314,10 @@ void Statinst_DispatchAttachmentEvents(void *object, s32 all) {
         return;
     }
 #if __SIZEOF_POINTER__ > 4
-    name = SetN64_LocatePackSection(GUEST_GET(*(N64cGuestPtr *)model, void *), ((PlacedProp *)object)->owner, 3, &size);
+    name = LocatePackSection(GUEST_GET(*(N64cGuestPtr *)model, void *), ((PlacedProp *)object)->owner, 3, &size);
 #else
 #line 274
-    name = SetN64_LocatePackSection(*model, ((PlacedProp *)object)->owner, 3, &size);
+    name = LocatePackSection(*model, ((PlacedProp *)object)->owner, 3, &size);
 #endif
 #line 275
 #if defined(VERSION_DE)

@@ -43,7 +43,7 @@ extern SceneEffect *Animpool_SpawnSceneEffect(void *scene, s32 id, s32 variant, 
 
 extern s32 Particle_SpawnEffectGroup(EffectSystem *sys, EffectActor *source, EffectActor *owner, s32 *refCount, s32 followTarget, s32 kind, CVector3 inheritedVelocity, CQuatern rotation, CVector3 pos, CVector3 *aim, s32 requestedMode, s32 spawnFlags);
 
-extern void *SetN64_SpawnModelEffect(char *container, s32 *referenceCounter, s32 effectId, CVector3 rotation, CVector3 position, s32 effectOwner, f32 initialLifetime);
+extern void *SpawnModelEffect(char *container, s32 *referenceCounter, s32 effectId, CVector3 rotation, CVector3 position, s32 effectOwner, f32 initialLifetime);
 
 extern unsigned char g_actorParticleEffectSystem[];
 #define g_actorParticleEffectSystem STORAGE_VIEW(g_actorParticleEffectSystem, char[])
@@ -181,7 +181,7 @@ static __inline__ void spawn(SpawnDispatchObject *object, s32 id,
             return;
         }
     }
-    actor = SetN64_SpawnModelEffect(&g_modelEffectPool, &owner->spawn, id,
+    actor = SpawnModelEffect(&g_modelEffectPool, &owner->spawn, id,
 #if __SIZEOF_POINTER__ > 4
         object->rotation, position, GUEST_WORD(s32, world), 0);
 #else
@@ -213,7 +213,7 @@ static __inline__ void spawnSelected(SpawnDispatchObject *object, SpawnDispatchO
             return;
         }
     }
-    actor = SetN64_SpawnModelEffect(&g_modelEffectPool, &owner->spawn, id,
+    actor = SpawnModelEffect(&g_modelEffectPool, &owner->spawn, id,
 #if __SIZEOF_POINTER__ > 4
         object->rotation, position, GUEST_WORD(s32, world), 0);
 #else

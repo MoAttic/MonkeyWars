@@ -5,7 +5,7 @@
 #include "COMMON/GFX_INITIALIZEFRONTENDSERVICES.H"
 #include "COMMON/OWNERRECAT8V1.H"
 #include "MATH/SMSMNGR_INITIALIZESCREENMANAGER.H"
-#include "MATH/N64_ENG.H"
+#include "MATH/CORE_ENG.H"
 #include "MENU/SMPFRAMEANIM_REGISTERFRAMEANIMCLASS.H"
 #include "MENU/SMPFADE_REGISTERFADECLASS.H"
 #include "MENU/SMP_SLIDER.H"
@@ -49,7 +49,7 @@ void InitFrontendMenus(void) {
     SmpFlicker_RegisterFlickerClass();
     SmpSlider_RegisterSliderClass();
     SmpList_RegisterListClass();
-    N64Eng_RegisterNumericWidgetClass();
+    ENG_RegisterNumericWidgetClass();
     g_frontendTransitionCountdown = 60;
     Tsmos_SetIdleTimer(0.0f);
     Tsmos_SetTimerState(1);

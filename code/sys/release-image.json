@@ -1,6 +1,6 @@
 {
   "version": "us-rev1",
-  "release_image_sha256": "f84387309adb7011066a7253cde03212a0d048b35b1d332980dbbb0ec21866b1",
+  "release_image_sha256": "5a57b695926f0f2e1d517037d2cb408ff762eead8e2675d559a6d73c3a6f79fa",
   "exclude": [
     "osAiSetFrequency",
     "osAiGetStatus",
@@ -11,7 +11,7 @@
   "objects": [
     {"symbol":"g_materialIntensityMaskTexture","guest":"0x800D14B0","rom":"0xD20B0","bytes":256,"kind":"raw","evidence":"US rev 1 symbol_addrs.txt and splat.yaml pin the 16x16 intensity texture used by geometry and particles"},
     {"symbol":"g_audioFxConfigParams","guest":"0x800D0964","rom":"0xD1564","bytes":200,"kind":"u32","evidence":"US rev 1 reverb parameters at g_audioFxConfigParams (alias g_OverlaysSevenConstantsRetainedWords19)"},
-    {"symbol":"g_sn64IntelligenceTypeRecords","guest":"0x800f8203","rom":"0xf8e03","bytes":20461},
+    {"symbol":"g_snIntelligenceTypeRecords","guest":"0x800f8203","rom":"0xf8e03","bytes":20461},
     {"symbol":"g_cheatGameOptionsAndStatusTextPool","guest":"0x800d5834","rom":"0xd6434","bytes":5032},
     {"symbol":"g_itemMultiplayerAndAchievementTextPool","guest":"0x800d3690","rom":"0xd4290","bytes":4432},
     {"symbol":"g_matchModeAndRewardTextPool","guest":"0x800d4890","rom":"0xd5490","bytes":2320},
@@ -259,7 +259,7 @@
     {"symbol":"s_justinText","guest":"0x800cb058","rom":"0xcbc58","bytes":8},
     {"symbol":"s_coonerText","guest":"0x800cb478","rom":"0xcc078","bytes":8},
     {"symbol":"g_PlayerDrawmatchcountdownEncodedWords","guest":"0x800c7cc8","rom":"0xc88c8","bytes":4},
-    {"symbol":"k_N64engEncodedBytes","guest":"0x800caf20","rom":"0xcbb20","bytes":4},
+    {"symbol":"k_ENGEncodedBytes","guest":"0x800caf20","rom":"0xcbb20","bytes":4},
     {"symbol":"D_src_2c85611a","guest":"0x800cfcf4","rom":"0xd08f4","bytes":4},
     {"symbol":"D_src_605b98c8","guest":"0x800cfd54","rom":"0xd0954","bytes":4},
     {"symbol":"D_src_f08b7d14","guest":"0x800cfdb4","rom":"0xd09b4","bytes":4},
@@ -318,7 +318,7 @@
     {"symbol":"g_ConeAttenuationWords1","guest":"0x800d274c","rom":"0xd334c","bytes":260,"kind":"u32","typed_sha256":"5b803670f676dff86cde4e0c3d323490d3cbe4e7b883cad821ed4deb51537fc2"},
     {"symbol":"g_ResultsRefreshtrialcataloguewidgetsWords1","guest":"0x800e4694","rom":"0xe5294","bytes":1008,"kind":"u32","typed_sha256":"77c0981f86fa639902c1b84af700f9ccce52489fa6e4cbe84782176957287a1f"},
     {"symbol":"g_catalogueArenaRecordWords","guest":"0x800e4f64","rom":"0xe5b64","bytes":640,"kind":"u32","typed_sha256":"f6ab7f09c71785a29c9a649ddd328c94948fe3036989a10a82b9e9a6a6bfc564"},
-    {"symbol":"g_sn64RuntimeTypeRecords","guest":"0x800fd208","rom":"0xfde08","bytes":12792,"kind":"u32","typed_sha256":"533a99ee7f75dda915ded9083d5d99fde104f8bd33eb103c68ae52e81b318c83"},
+    {"symbol":"g_snRuntimeTypeRecords","guest":"0x800fd208","rom":"0xfde08","bytes":12792,"kind":"u32","typed_sha256":"5ee093705a0af5dc7eaaf8e0c4b0e4d48792c936654f7c57ee40fb960c691707"},
     {"symbol":"g_arcCosLowerSamples","guest":"0x800d162c","rom":"0xd222c","bytes":4092,"kind":"u32","typed_sha256":"a5b93ec2a08e462309e6f573df8301d9e57cefb6cda0d277d148abe9ebc1ed33"},
     {"symbol":"g_arenaCompatibilityTable","guest":"0x800e4a84","rom":"0xe5684","bytes":768,"kind":"u32","typed_sha256":"f28d521c478c6c90cbc0124293000c7757a81915e062b608a557862fa46e62c8"},
     {"symbol":"g_audioPitchRatioCurve","guest":"0x800d0b2c","rom":"0xd172c","bytes":484,"kind":"u32","typed_sha256":"865d8f79fb653f9e145251463b3002d7dff52e21dd6707ffdc5b1ece13ed1856"},

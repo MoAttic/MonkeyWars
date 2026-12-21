@@ -78,13 +78,13 @@ void Combine_BindImageTexture(void *texture) {
     bind_calls++;
     last_bound_tex = texture;
 }
-void N64Eng_GetClipBounds(s32 *l, s32 *t, s32 *r, s32 *b) {
+void ENG_GetClipBounds(s32 *l, s32 *t, s32 *r, s32 *b) {
     *l = clip_l;
     *t = clip_t;
     *r = clip_r;
     *b = clip_b;
 }
-void N64Eng_SetClipBounds(unsigned int l, unsigned int t, unsigned int r, unsigned int b) {
+void ENG_SetClipBounds(unsigned int l, unsigned int t, unsigned int r, unsigned int b) {
     clip_l = (int)l;
     clip_t = (int)t;
     clip_r = (int)r;

@@ -17,7 +17,7 @@ static __inline__ f32 unsignedFloat(u32 value,const f64 *bias) {
 
 #include "TYPES.H"
 #include "SYSTEM/BITARRAY_SAMPLE_EVALUATION.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 
 
 /* Fills a three-float sample for an animation track: either the stored constant vector or a linear blend
@@ -47,14 +47,14 @@ void Polytrak2_SampleVectorTrack(AnimRef *anim, s32 index, f32 time, CVector3 *o
     root = *anim->data;
 #endif
 #line 44
-    tracks = SetN64_GetPackSection(root, 5);
-    track = SetN64_GetPackSection(tracks, 0);
-    { AnimKeyTable *keys=SetN64_GetPackSection(root,1); key=keys->entries[index].position; }
+    tracks = GetPackSection(root, 5);
+    track = GetPackSection(tracks, 0);
+    { AnimKeyTable *keys=GetPackSection(root,1); key=keys->entries[index].position; }
     rate = track->rate;
     length = track->length;
     position = time * rate;
     if (key == -1) {
-        u8 *table = SetN64_GetPackSection(root, 2);
+        u8 *table = GetPackSection(root, 2);
 
         s32 offset = index * *(s32 *)table + 8;
         void *sample=table+offset;
@@ -62,7 +62,7 @@ void Polytrak2_SampleVectorTrack(AnimRef *anim, s32 index, f32 time, CVector3 *o
 
         *out=*vec;
     } else {
-        frames = SetN64_GetPackSection(SetN64_GetPackSection(tracks, 1), key);
+        frames = GetPackSection(GetPackSection(tracks, 1), key);
         frac = (position >= 0.0f) ? position-(s32)position : (f32)(s32)position==position ? position-(s32)position : position-((s32)position-1);
         dest=&out->x;
         span = anim->span;
@@ -129,14 +129,14 @@ void Polytrak2_SampleRotationTrack(AnimRef *anim, s32 index, f32 time, CQuatern 
     root = *anim->data;
 #endif
 #line 119
-    tracks = SetN64_GetPackSection((s32 *)root, 5);
-    track = (AnimTrack *)SetN64_GetPackSection((s32 *)tracks, 0);
-     { u8 *keys = (u8 *)SetN64_GetPackSection((s32 *)root, 1); base = index * 4; keys += base; key = ((KeyIndex *)keys)->rotation; }
+    tracks = GetPackSection((s32 *)root, 5);
+    track = (AnimTrack *)GetPackSection((s32 *)tracks, 0);
+     { u8 *keys = (u8 *)GetPackSection((s32 *)root, 1); base = index * 4; keys += base; key = ((KeyIndex *)keys)->rotation; }
     rate = track->rate;
     length = track->length;
     time *= rate;
     if (key == -1) {
-        u8 *table = (u8 *)SetN64_GetPackSection((s32 *)root, 2);
+        u8 *table = (u8 *)GetPackSection((s32 *)root, 2);
         s32 offset = index * *(s32 *)table + 8;
         s16 *entry = (s16 *)(table + offset);
         f32 scale = g_rotationTrackQuantizedComponentScale;
@@ -146,7 +146,7 @@ void Polytrak2_SampleRotationTrack(AnimRef *anim, s32 index, f32 time, CQuatern 
         out->z = entry[8] * scale;
         out->w = entry[9] * scale;
     } else {
-        frames = (CQuatern *)SetN64_GetPackSection((s32 *)SetN64_GetPackSection((s32 *)tracks, 2), key);
+        frames = (CQuatern *)GetPackSection((s32 *)GetPackSection((s32 *)tracks, 2), key);
         if (anim->span == 0xFFFF) {
             first = (time >= 0.0f ? (s32)time : (s32)time - ((f32)(s32)time != time));
             if (length <= (f32)first) {
@@ -277,7 +277,7 @@ s32 Polytrak2_DecodeAndSmoothSampleTracks(s32 source, AnimationSampleTable *buff
     if (tracks > 0) {
         cursor = stream;
         do {
-            f32 *values = (f32 *)SetN64_GetPackSection(buffer, i);
+            f32 *values = (f32 *)GetPackSection(buffer, i);
             j = 0;
             if (channels > 0) {
                 out = values;
@@ -294,7 +294,7 @@ s32 Polytrak2_DecodeAndSmoothSampleTracks(s32 source, AnimationSampleTable *buff
     for (i = 0; i < tracks; i++) {
         s32 component;
         f32 *values;
-        values = (f32 *)SetN64_GetPackSection(buffer, i);
+        values = (f32 *)GetPackSection(buffer, i);
         if (channels == 4 && radius != 0) {
             for (component = 0; component < channels; component++) {
                 frames = g_motionTrackRotationFrameCount;
@@ -312,7 +312,7 @@ s32 Polytrak2_DecodeAndSmoothSampleTracks(s32 source, AnimationSampleTable *buff
     }
     if (channels == 4) {
         for (j = 0; j < tracks; j++) {
-            f32 *values = (f32 *)SetN64_GetPackSection(buffer, j);
+            f32 *values = (f32 *)GetPackSection(buffer, j);
             i = 0;
             if (g_motionTrackRotationFrameCount > 0) {
                 out = values;
@@ -372,7 +372,7 @@ s32 Polytrak2_DecodeTrackSectionsEuX(s32 source, AnimationSampleTable *buffer, s
     if (tracks > 0) {
         cursor = stream;
         do {
-            f32 *values = (f32 *)SetN64_GetPackSection(buffer, i);
+            f32 *values = (f32 *)GetPackSection(buffer, i);
             j = 0;
             if (channels > 0) {
                 out = values;
@@ -389,7 +389,7 @@ s32 Polytrak2_DecodeTrackSectionsEuX(s32 source, AnimationSampleTable *buffer, s
     for (i = 0; i < tracks; i++) {
         s32 component;
         f32 *values;
-        values = (f32 *)SetN64_GetPackSection(buffer, i);
+        values = (f32 *)GetPackSection(buffer, i);
         if (channels == 4 && radius != 0) {
             for (component = 0; component < channels; component++) {
                 frames = g_motionTrackRotationFrameCount;
@@ -407,7 +407,7 @@ s32 Polytrak2_DecodeTrackSectionsEuX(s32 source, AnimationSampleTable *buffer, s
     }
     if (channels == 4) {
         for (j = 0; j < tracks; j++) {
-            f32 *values = (f32 *)SetN64_GetPackSection(buffer, j);
+            f32 *values = (f32 *)GetPackSection(buffer, j);
             i = 0;
             if (g_motionTrackRotationFrameCount > 0) {
                 out = values;
@@ -467,7 +467,7 @@ s32 Polytrak2_DecodeTrackSectionsEu(s32 source, AnimationSampleTable *buffer, s3
     if (tracks > 0) {
         cursor = stream;
         do {
-            f32 *values = (f32 *)SetN64_GetPackSection(buffer, i);
+            f32 *values = (f32 *)GetPackSection(buffer, i);
             j = 0;
             if (channels > 0) {
                 out = values;
@@ -484,7 +484,7 @@ s32 Polytrak2_DecodeTrackSectionsEu(s32 source, AnimationSampleTable *buffer, s3
     for (i = 0; i < tracks; i++) {
         s32 component;
         f32 *values;
-        values = (f32 *)SetN64_GetPackSection(buffer, i);
+        values = (f32 *)GetPackSection(buffer, i);
         if (channels == 4 && radius != 0) {
             for (component = 0; component < channels; component++) {
                 frames = g_motionTrackRotationFrameCount;
@@ -502,7 +502,7 @@ s32 Polytrak2_DecodeTrackSectionsEu(s32 source, AnimationSampleTable *buffer, s3
     }
     if (channels == 4) {
         for (j = 0; j < tracks; j++) {
-            f32 *values = (f32 *)SetN64_GetPackSection(buffer, j);
+            f32 *values = (f32 *)GetPackSection(buffer, j);
             i = 0;
             if (g_motionTrackRotationFrameCount > 0) {
                 out = values;
@@ -562,7 +562,7 @@ s32 Polytrak2_DecodeTrackSections(s32 source, AnimationSampleTable *buffer, s32 
     if (tracks > 0) {
         cursor = stream;
         do {
-            f32 *values = (f32 *)SetN64_GetPackSection(buffer, i);
+            f32 *values = (f32 *)GetPackSection(buffer, i);
             j = 0;
             if (channels > 0) {
                 out = values;
@@ -579,7 +579,7 @@ s32 Polytrak2_DecodeTrackSections(s32 source, AnimationSampleTable *buffer, s32 
     for (i = 0; i < tracks; i++) {
         s32 component;
         f32 *values;
-        values = (f32 *)SetN64_GetPackSection(buffer, i);
+        values = (f32 *)GetPackSection(buffer, i);
         if (channels == 4 && radius != 0) {
             for (component = 0; component < channels; component++) {
                 frames = g_motionTrackRotationFrameCount;
@@ -597,7 +597,7 @@ s32 Polytrak2_DecodeTrackSections(s32 source, AnimationSampleTable *buffer, s32 
     }
     if (channels == 4) {
         for (j = 0; j < tracks; j++) {
-            f32 *values = (f32 *)SetN64_GetPackSection(buffer, j);
+            f32 *values = (f32 *)GetPackSection(buffer, j);
             i = 0;
             if (g_motionTrackRotationFrameCount > 0) {
                 out = values;
@@ -664,7 +664,7 @@ s32 Polytrak2_ExpandAnimationTracks(s32 source, AnimationSampleTable *buffer, s3
     if (tracks > 0) {
         cursor = stream;
         do {
-            f32 *values = (f32 *)SetN64_GetPackSection(buffer, i);
+            f32 *values = (f32 *)GetPackSection(buffer, i);
             j = 0;
             if (channels > 0) {
                 out = values;
@@ -681,7 +681,7 @@ s32 Polytrak2_ExpandAnimationTracks(s32 source, AnimationSampleTable *buffer, s3
     for (i = 0; i < tracks; i++) {
         s32 component;
         f32 *values;
-        values = (f32 *)SetN64_GetPackSection(buffer, i);
+        values = (f32 *)GetPackSection(buffer, i);
         if (channels == 4 && radius != 0) {
             for (component = 0; component < channels; component++) {
                 frames = g_motionTrackRotationFrameCount;
@@ -699,7 +699,7 @@ s32 Polytrak2_ExpandAnimationTracks(s32 source, AnimationSampleTable *buffer, s3
     }
     if (channels == 4) {
         for (j = 0; j < tracks; j++) {
-            f32 *values = (f32 *)SetN64_GetPackSection(buffer, j);
+            f32 *values = (f32 *)GetPackSection(buffer, j);
             i = 0;
             if (g_motionTrackRotationFrameCount > 0) {
                 out = values;

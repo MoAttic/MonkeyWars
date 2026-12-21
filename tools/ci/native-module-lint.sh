@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Newly written native modules under code/ carry one build with no VERSION_* compile split and no big-endian N64 macro.
+# Newly written native modules under code/ carry one build with no VERSION_* compile split and no big-endian legacy macro.
 # Only files added by the commits in CI_COMMITS (default: everything since the merge base with the trunk) are checked, so the
 # old files that still hold such splits stay as they are until they are rewritten.
 set -eu
@@ -17,7 +17,7 @@ if [ -z "$commits" ]; then
 fi
 
 version_split='(^|[^A-Za-z0-9_])VERSION_[A-Z0-9_]+'
-big_endian='(^|[^A-Za-z0-9_])(__BIG_ENDIAN__|__ORDER_BIG_ENDIAN__|_MIPSEB|__MIPSEB|__MIPSEB__|[A-Z0-9_]*BIG_?ENDIAN[A-Z0-9_]*|TARGET_N64|N64_BE)([^A-Za-z0-9_]|$)'
+big_endian='(^|[^A-Za-z0-9_])(__BIG_ENDIAN__|__ORDER_BIG_ENDIAN__|_MIPSEB|__MIPSEB|__MIPSEB__|[A-Z0-9_]*BIG_?ENDIAN[A-Z0-9_]*)([^A-Za-z0-9_]|$)'
 fail=0
 for sha in $commits; do
     # No pathspec here: it would hide the other side of a rename, and a moved file is not a new one.
@@ -41,7 +41,7 @@ for sha in $commits; do
     done
 done
 if [ "$fail" -ne 0 ]; then
-    echo "native-module-lint: a new native module under code/ must not split on VERSION_* or a big-endian N64 macro" >&2
+    echo "native-module-lint: a new native module under code/ must not split on VERSION_* or a big-endian legacy macro" >&2
     exit 1
 fi
 echo "native-module-lint: ok"

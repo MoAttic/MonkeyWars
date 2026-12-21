@@ -16,7 +16,7 @@ extern void alCSPSetSeq(void *, void *);
 #include "COMMON/STATERECAT34.H"
 #include "n64c_guest_al.h"
 #include "stddef.h"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 
 /* ROM-grounded data: src/g_trackCommandFallbackDuration_TrackSequenceAndVolume.c */
 const float g_trackCommandFallbackDuration[1] = {
@@ -48,15 +48,15 @@ void *Sequencer_SelectTrackSequence(Track *state, s32 index) {
     selection = Defs_FindSortedValue(GUEST_PTR(GUEST_GET(state->context, struct AudioPlaybackContextView *)->resourceIndexTable, void *), GUEST_GET(state->context, struct AudioPlaybackContextView *)->resourceIndexCount, index);
     if (selection != -1) {
         selection *= 2;
-        result = SetN64_GetPackSection(GUEST_PTR(GUEST_GET(state->context, struct AudioPlaybackContextView *)->songs, void *), selection | 1);
-        command = SetN64_GetPackSection(GUEST_PTR(GUEST_GET(state->context, struct AudioPlaybackContextView *)->songs, void *), selection);
+        result = GetPackSection(GUEST_PTR(GUEST_GET(state->context, struct AudioPlaybackContextView *)->songs, void *), selection | 1);
+        command = GetPackSection(GUEST_PTR(GUEST_GET(state->context, struct AudioPlaybackContextView *)->songs, void *), selection);
 #else
 #line 46
     selection = Defs_FindSortedValue(GUEST_PTR(state->context->resourceIndexTable, void *), state->context->resourceIndexCount, index);
     if (selection != -1) {
         selection *= 2;
-        result = SetN64_GetPackSection(GUEST_PTR(state->context->songs, void *), selection | 1);
-        command = SetN64_GetPackSection(GUEST_PTR(state->context->songs, void *), selection);
+        result = GetPackSection(GUEST_PTR(state->context->songs, void *), selection | 1);
+        command = GetPackSection(GUEST_PTR(state->context->songs, void *), selection);
 #endif
 #line 51
         state->baseVolume = command->baseVolume;

@@ -318,7 +318,7 @@ static void test_combine(void) {
     R_DrawState s;
     memset(&s, 0, sizeof s);
     check(R_CaptureModelCombineMode(13, &s) && s.combiner_mode == R_COMBINER_GUEST && s.two_cycle,
-          "a modelled combine mode sets the N64 combiner");
+          "a modelled combine mode sets the legacy combiner");
     /* mode 13: TEXEL0, 0, SHADE, 0 then TEXEL0, 0, PRIMITIVE, 0; the second cycle passes COMBINED */
     check(s.combine[R_COMBINE_SLOT(0, 0, 0)] == R_CI_TEXEL && s.combine[R_COMBINE_SLOT(0, 0, 1)] == R_CI_ZERO &&
               s.combine[R_COMBINE_SLOT(0, 0, 2)] == R_CI_SHADE && s.combine[R_COMBINE_SLOT(0, 1, 2)] == R_CI_PRIM &&

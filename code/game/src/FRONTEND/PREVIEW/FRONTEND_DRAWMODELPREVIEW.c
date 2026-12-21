@@ -14,18 +14,18 @@ extern void Cache_UnlockResource(void *, void *);
 #include "COMMON/SCENERECAT10C0.H"
 #include "COMMON/ACTOR_DEFINITION.H"
 #if __SIZEOF_POINTER__ > 4
-extern s32 SetN64_GetDirectoryEntry(void *, s32, s32);
-extern s32 SetN64_LocatePackSection(void *, s32, s32, s32 *);
+extern s32 GetDirectoryEntry(void *, s32, s32);
+extern s32 LocatePackSection(void *, s32, s32, s32 *);
 extern void *Cache_RequestResource(s32, u32, u32, u32, s32, s32, void *, void *, s32);
-extern void *SetN64_GetPackSection(void *, s32);
+extern void *GetPackSection(void *, s32);
 extern void *Scene_GetActorDefinition(void *, int);
 extern void Gobjinst_LoadModel(void *, void *, s32, s32);
 #else
 #line 13
-extern void *SetN64_GetPackSection(void *, s32);
+extern void *GetPackSection(void *, s32);
 extern void *Cache_RequestResource(s32, u32, u32, u32, s32, s32, void *, void *, s32);
-extern int SetN64_GetDirectoryEntry(void *, int, s32);
-extern int SetN64_LocatePackSection(void *, int, s32, s32 *);
+extern int GetDirectoryEntry(void *, int, s32);
+extern int LocatePackSection(void *, int, s32, s32 *);
 extern void *Scene_GetActorDefinition(void *, int);
 extern void Gobjinst_LoadModel(void *, void *, int, s32);
 #endif
@@ -63,13 +63,13 @@ void Preview_SelectMatchingPreviewModel(ModelPreview *preview, s32 id, s32 extra
         if (entries[i] == id) {
 #if __SIZEOF_POINTER__ > 4
             {
-                s32 modelOffset = SetN64_GetDirectoryEntry(GUEST_GET(world->indexedDirectory, void *), world->indexedBank, i);
+                s32 modelOffset = GetDirectoryEntry(GUEST_GET(world->indexedDirectory, void *), world->indexedBank, i);
                 indexResource = Cache_RequestResource(0, (u32)modelOffset, (u32)modelOffset, 24, 0, 0, 0, "anim object index", 1);
                 if (indexResource != 0) {
-                    s32 modelDataOffset = SetN64_LocatePackSection(GUEST_GET(*(N64cGuestPtr *)indexResource, void *), modelOffset, 0, &modelSize);
+                    s32 modelDataOffset = LocatePackSection(GUEST_GET(*(N64cGuestPtr *)indexResource, void *), modelOffset, 0, &modelSize);
                     modelResource = Cache_RequestResource(0, (u32)modelDataOffset, (u32)modelDataOffset, modelSize, 0, 0, 0, "anim object info", 1);
                     if (modelResource != 0) {
-                        definition = Scene_GetActorDefinition(world, ((FrontendModelHeader *)SetN64_GetPackSection(GUEST_GET(*(N64cGuestPtr *)modelResource, void *), 0))->definitionIndex);
+                        definition = Scene_GetActorDefinition(world, ((FrontendModelHeader *)GetPackSection(GUEST_GET(*(N64cGuestPtr *)modelResource, void *), 0))->definitionIndex);
                         if (definition->character == expected && definition->kind == preview->actorKind) {
                             previewState->modelIndex = i;
                             previewState->type = id;
@@ -83,13 +83,13 @@ void Preview_SelectMatchingPreviewModel(ModelPreview *preview, s32 id, s32 extra
             }
 #else
 #line 43
-            modelName = GUEST_PTR(SetN64_GetDirectoryEntry(world->indexedDirectory, GUEST_WORD(int, (void *)world->indexedBank), i), void *);
+            modelName = GUEST_PTR(GetDirectoryEntry(world->indexedDirectory, GUEST_WORD(int, (void *)world->indexedBank), i), void *);
             indexResource = Cache_RequestResource(0, (u32)modelName, (u32)modelName, 24, 0, 0, 0, "anim object index", 1);
             if (indexResource != 0) {
-                modelData = GUEST_PTR(SetN64_LocatePackSection(*indexResource, GUEST_WORD(int, modelName), 0, &modelSize), void *);
+                modelData = GUEST_PTR(LocatePackSection(*indexResource, GUEST_WORD(int, modelName), 0, &modelSize), void *);
                 modelResource = Cache_RequestResource(0, (u32)modelData, (u32)modelData, modelSize, 0, 0, 0, "anim object info", 1);
                 if (modelResource != 0) {
-                    definition = Scene_GetActorDefinition(world, ((FrontendModelHeader *)SetN64_GetPackSection(*modelResource, 0))->definitionIndex);
+                    definition = Scene_GetActorDefinition(world, ((FrontendModelHeader *)GetPackSection(*modelResource, 0))->definitionIndex);
                     if (definition->character == expected && definition->kind == preview->actorKind) {
                         previewState->modelIndex = i;
                         previewState->type = id;
@@ -128,7 +128,7 @@ extern unsigned char g_fallbackScreenMessageEmitter[];
  * camera's projection buffer at g_fallbackScreenMessageEmitter->matrices[g_lightingBufferIndex]. */
 static void *s_preview_proj_override;
 extern float g_frameElapsedTime;
-extern s32 N64Eng_GetFrameCounter(void);
+extern s32 ENG_GetFrameCounter(void);
 static PreviewIdle s_preview_idle;
 void Preview_SetProjectionOverride(void *mtx) {
     s_preview_proj_override = mtx;
@@ -164,7 +164,7 @@ void Preview_DrawModelPreview(ModelPreview *self) {
             /* The menu runs with no elapsed time and the actor unflagged for menu mode, so the idle pose never moved:
              * give the preview its own step (ui/preview_idle.h) for this one update and put the game's back. */
             const float savedStep = g_frameElapsedTime;
-            g_frameElapsedTime = preview_idle_step(&s_preview_idle, (uintptr_t)self, N64Eng_GetFrameCounter(), savedStep);
+            g_frameElapsedTime = preview_idle_step(&s_preview_idle, (uintptr_t)self, ENG_GetFrameCounter(), savedStep);
             draw->flags = preview_idle_flags(draw->flags);
             Gobjinst_UpdateActorRootDisplacement(draw);
             g_frameElapsedTime = savedStep;

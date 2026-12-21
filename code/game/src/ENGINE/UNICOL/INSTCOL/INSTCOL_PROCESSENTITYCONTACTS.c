@@ -15,7 +15,7 @@ extern void Instcol_TestEntityContact(void *, void *, void *);
 #include "COMMON/PPDECOM_UNPACKRESOURCE.H"
 #include "COMMON/TEXTURE_REQUEST.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -308,10 +308,10 @@ void CInstanceCollision_TraceActorBounds(BoxContactRay *ray, BoxContactActor *ac
             size = big;
         }
 #if __SIZEOF_POINTER__ > 4
-        table = SetN64_GetPackSection(GUEST_GET(*(N64cGuestPtr *)resource, void *), 5);
+        table = GetPackSection(GUEST_GET(*(N64cGuestPtr *)resource, void *), 5);
 #else
 #line 180
-        table = SetN64_GetPackSection(*resource, 5);
+        table = GetPackSection(*resource, 5);
 #endif
 #line 181
         count = table->count;
@@ -371,10 +371,10 @@ void CInstanceCollision_TraceActorBounds(BoxContactRay *ray, BoxContactActor *ac
     shape = Cache_RequestResource(0, actor->shapeId, actor->shapeId, actor->shapeBank, 4, 0, 0, "anim object info", 1);
     if (shape != 0) {
 #if __SIZEOF_POINTER__ > 4
-        extent = SetN64_GetPackSection(GUEST_GET(*(N64cGuestPtr *)shape, void *), 0);
+        extent = GetPackSection(GUEST_GET(*(N64cGuestPtr *)shape, void *), 0);
 #else
 #line 225
-        extent = SetN64_GetPackSection(*shape, 0);
+        extent = GetPackSection(*shape, 0);
 #endif
 #line 226
         corners[0].x = extent[0];

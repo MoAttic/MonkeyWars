@@ -12,8 +12,8 @@
 
 struct ObjB;
 extern CachedResource *Cache_RequestPairedResource(s32, s32, CachedResource *, CachedResource *, s32, void *, void *, void *, s32);
-extern s32 SetN64_GetDirectoryEntry(s32 *, s32, s32);
-extern s32 SetN64_LocatePackSection(void *, s32, s32, s32 *);
+extern s32 GetDirectoryEntry(s32 *, s32, s32);
+extern s32 LocatePackSection(void *, s32, s32, s32 *);
 extern void Cache_UnlockResource(void *, CacheResourceNode *);
 extern void Geometry_UnlockMaterialResources(void **);
 void Simpinst_RegisterModelVariantResources(struct ObjB *object, s32 unused) {
@@ -31,17 +31,17 @@ void Simpinst_RegisterModelVariantResources(struct ObjB *object, s32 unused) {
         resource = Cache_RequestResource(0, obj->model, obj->model, 24, 0, 0, 0, g_simpObjectIndexText, 1);
         if (resource != 0) {
 #if __SIZEOF_POINTER__ > 4
-            key = SetN64_GetDirectoryEntry(GUEST_GET(*(N64cGuestPtr *)resource, s32 *), obj->model, 1);
+            key = GetDirectoryEntry(GUEST_GET(*(N64cGuestPtr *)resource, s32 *), obj->model, 1);
 #else
 #line 33
-            key = SetN64_GetDirectoryEntry(*resource, obj->model, 1);
+            key = GetDirectoryEntry(*resource, obj->model, 1);
 #endif
 #line 34
             Cache_ReleaseResource(0, resource);
             found = Cache_RequestWordCountedResource(0, &header, key, g_simpModelsIndexText, 1);
             if (found != 0) {
                 table = header;
-                obj->resourceName = SetN64_LocatePackSection(table, key, index % table[0], &obj->resourceSize);
+                obj->resourceName = LocatePackSection(table, key, index % table[0], &obj->resourceSize);
                 obj->loadedType = index;
                 Cache_ReleaseResource(0, found);
             }

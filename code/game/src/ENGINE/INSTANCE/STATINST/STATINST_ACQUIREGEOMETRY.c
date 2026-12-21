@@ -9,8 +9,8 @@
 
 extern const char g_statObjectIndexText[18];
 #define g_statObjectIndexText STORAGE_VIEW(g_statObjectIndexText, char [])
-extern s32 SetN64_GetDirectoryEntry(s32 *,s32,s32);
-extern s32 SetN64_LocatePackSection(void *,s32,s32,s32 *);
+extern s32 GetDirectoryEntry(s32 *,s32,s32);
+extern s32 LocatePackSection(void *,s32,s32,s32 *);
 extern void Cache_LockResource(void *,CacheResourceNode *);
 void *Statinst_AcquireGeometry(ResourceOwner *owner,s32 index) {
     void **block;
@@ -44,17 +44,17 @@ void *Statinst_AcquireGeometry(ResourceOwner *owner,s32 index) {
         block = Cache_RequestResource(0,owner->key,owner->key,24,0,0,0,g_statObjectIndexText,1);
         if (block != 0) {
 #if __SIZEOF_POINTER__ > 4
-            key = SetN64_GetDirectoryEntry(GUEST_GET(*(N64cGuestPtr *)block, s32 *),owner->key,1);
+            key = GetDirectoryEntry(GUEST_GET(*(N64cGuestPtr *)block, s32 *),owner->key,1);
 #else
 #line 30
-            key = SetN64_GetDirectoryEntry(*block,owner->key,1);
+            key = GetDirectoryEntry(*block,owner->key,1);
 #endif
 #line 31
             Cache_ReleaseResource(0,block);
             allocation = Cache_RequestWordCountedResource(0,&table,key,s_statModelsIndexText,1);
             if (allocation != 0) {
                 entries = table;
-                owner->selected = SetN64_LocatePackSection(table,key,index % *entries,&owner->size);
+                owner->selected = LocatePackSection(table,key,index % *entries,&owner->size);
                 owner->index = index;
                 Cache_ReleaseResource(0,allocation);
             }

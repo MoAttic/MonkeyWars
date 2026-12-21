@@ -122,7 +122,7 @@ extern void SmpOverlay_SetSlotValue(void *, int, int);
 
 extern void Preview_SetPreviewTransformUpdate(void *, int);
 
-/* Dispatches event eventId through this file's 12-byte handler table, whose rows hold an event at g_equipmentEventIds, an actor kind at g_equipmentEventActorKinds and a handler at g_equipmentEventHandlers: the first row whose event equals eventId and whose kind equals the actor's halfword kind at 0xC, or is the wildcard 0x7530, receives all five arguments and its result is returned; with no such row, or an empty table, the result is zero. Adapted from N64Eng_DispatchNumericWidgetEvent. */
+/* Dispatches event eventId through this file's 12-byte handler table, whose rows hold an event at g_equipmentEventIds, an actor kind at g_equipmentEventActorKinds and a handler at g_equipmentEventHandlers: the first row whose event equals eventId and whose kind equals the actor's halfword kind at 0xC, or is the wildcard 0x7530, receives all five arguments and its result is returned; with no such row, or an empty table, the result is zero. Adapted from ENG_DispatchNumericWidgetEvent. */
 
 typedef s32 (*EquipmentEventHandler)(void *, s32, s32, s32, s32);
 
@@ -420,12 +420,12 @@ s32 Frontend_DispatchEquipmentEvent(void *eventTarget, s32 eventId, s32 eventCod
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/LONE/FRONTEND_VIEWPORT_WIDTH.H"
 #include "COMMON/WIDGETRECAT1A.H"
-#include "MATH/N64_ENG.H"
+#include "MATH/CORE_ENG.H"
 #include "MENU/GFX/COMBINE_CONFIGUREPRIMITIVERENDERFLAGS.H"
 #include "ui/hud.h"
 extern s32 g_frontendViewportHeight;
 extern void Combine_BindImageTexture(void *texture);
-extern void N64Eng_GetClipBounds(s32 *left, s32 *top, s32 *right, s32 *bottom);
+extern void ENG_GetClipBounds(s32 *left, s32 *top, s32 *right, s32 *bottom);
 extern void Rect_DrawGradientRectangle(f32 x, f32 y, s32 unused, f32 width, f32 height, s32 c0, s32 c1, s32 c2, s32 c3);
 #undef g_fallbackScreenMessageEmitter
 extern unsigned char g_fallbackScreenMessageEmitter[];
@@ -461,8 +461,8 @@ void Frontend_DrawMenuImage(MenuImage *menu) {
 #else
             const void *wideBegin = g_displayListCursor;
 #endif
-            N64Eng_GetClipBounds(&clipLeft, &clipTop, &clipRight, &clipBottom);
-            N64Eng_SetClipBounds(0, 0, (u32)(width - 1), (u32)(height - 1));
+            ENG_GetClipBounds(&clipLeft, &clipTop, &clipRight, &clipBottom);
+            ENG_SetClipBounds(0, 0, (u32)(width - 1), (u32)(height - 1));
             if (g_widgetTextBatchMode != 0x53533 || g_frontendRenderStateInitialized == 0) {
                 g_widgetTextBatchMode = 0x53533;
                 Combine_ConfigurePrimitiveRenderFlags(0x53533);
@@ -471,7 +471,7 @@ void Frontend_DrawMenuImage(MenuImage *menu) {
             Combine_BindImageTexture(0);
             Rect_DrawGradientRectangle(0.0f, 0.0f, 0, (f32)width, (f32)height, (s32)solid, (s32)solid, (s32)solid,
                                        (s32)solid);
-            N64Eng_SetClipBounds((u32)clipLeft, (u32)clipTop, (u32)clipRight, (u32)clipBottom);
+            ENG_SetClipBounds((u32)clipLeft, (u32)clipTop, (u32)clipRight, (u32)clipBottom);
 #if __SIZEOF_POINTER__ > 4
             if (GUEST_GET_WORD(g_currentTaskFrame)) {
                 R_MarkFullWideRange(GUEST_GET(g_currentTaskFrame, Frame *),

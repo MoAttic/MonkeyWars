@@ -9,7 +9,7 @@
 #include "RENDER/GEOMETRY_GROUPMODELINSTANCES.H"
 #include "RENDER/GEOMETRY_DRAWMATERIALGROUPS.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
-#include "RENDER/SETN64_GETPACKSECTION.H"
+#include "RENDER/GETPACKSECTION.H"
 extern N64cGuestPtr g_displayListCursor;
 extern s32 Geometry_SetupMaterial(void *material, s32 pass);
 extern s32 Geometry_ApplyMaterialLighting(void *model, void *lights, void *material);
@@ -18,8 +18,8 @@ void Cache_LockResource(void *, void *);
 void Cache_UnlockResource(void *, void *);
 void **Cache_RequestWordCountedResource(s32, void **, s32, void *, s32);
 void Geometry_GroupModelInstances(void);
-int SetN64_GetDirectoryEntry(int *, int, int);
-s32 SetN64_LocatePackSection(void *, s32, s32, s32 *);
+int GetDirectoryEntry(int *, int, int);
+s32 LocatePackSection(void *, s32, s32, s32 *);
  /* extern */
 extern N64cGuestPtr g_modelBatchResource;
 extern unsigned char g_modelInstanceQueue[];
@@ -107,16 +107,16 @@ void Geometry_QueueModelById(s32 modelIndex, void *matrix, void *lights, s32 tex
         QueuedModelInstance *queuedInstance;
         objectIndexResource = Cache_RequestResource(0, modelIndex, modelIndex, 24, 0, 0, 0, &s_simpObjectIndexText, 1);
         if (objectIndexResource != 0) {
-                directoryEntryResult = SetN64_GetDirectoryEntry(GUEST_GET(*(N64cGuestPtr *)objectIndexResource, s32 *), modelIndex, 1);
+                directoryEntryResult = GetDirectoryEntry(GUEST_GET(*(N64cGuestPtr *)objectIndexResource, s32 *), modelIndex, 1);
                 Cache_UnlockResource(0, objectIndexResource);
                 modelIndexResource = GUEST_WORD(s32, Cache_RequestWordCountedResource(0, (void **) &modelVariantTable, directoryEntryResult, &s_simpModelsIndexText, 1));
                 if (modelIndexResource != 0) {
                         modelVariantCount = *modelVariantTable;
-                        modelResourceKey = SetN64_LocatePackSection(modelVariantTable, directoryEntryResult, textures % modelVariantCount, &modelResourceSize);
+                        modelResourceKey = LocatePackSection(modelVariantTable, directoryEntryResult, textures % modelVariantCount, &modelResourceSize);
                         Cache_UnlockResource(0, GUEST_PTR(modelIndexResource, void *));
                         resource = Cache_RequestResource(0, modelResourceKey, modelResourceKey, modelResourceSize, 0, 0, &g_simpleModelResourceCallbackAddress, &s_simpModelText, direct);
                         if (resource != 0) {
-                                packSectionResult = SetN64_GetPackSection(GUEST_GET(*(N64cGuestPtr *)resource, void *), 0);
+                                packSectionResult = GetPackSection(GUEST_GET(*(N64cGuestPtr *)resource, void *), 0);
                                 if (GUEST_GET(g_modelBatchResource, s32 **) != resource || g_modelBatchPass != pass || g_modelInstanceQueueCount == 32) {
                                         Geometry_GroupModelInstances();
                                         if (g_modelBatchResourceCount != 256) {
@@ -152,13 +152,13 @@ void Geometry_DrawResourceModel(s32 alpha, s32 resource, void *matrix,
                      s32 segment, void *unusedLighting, s32 textureAddress, s32 unusedMode) {
     void *resourceHeader = GUEST_GET(*GUEST_PTR(resource, N64cGuestPtr *), void *);
     Cache_MarkResourceInUse(0, GUEST_PTR(resource, void **));
-    void *partTable = SetN64_GetPackSection(resourceHeader, 2);
+    void *partTable = GetPackSection(resourceHeader, 2);
     R_CaptureMaterialUntextured();
     R_CaptureMaterialPrim(0, 0, 0, alpha & 255);
     R_CaptureMaterialCombine(25);
     R_CaptureMaterialRender(g_geometryTranslucentRenderMode, 0x00104E50);
     for (s32 i = 0; i < *(s32 *)partTable; ++i) {
-        void *part = SetN64_GetPackSection(partTable, i);
+        void *part = GetPackSection(partTable, i);
         R_CaptureDrawPart(GUEST_GET(g_displayListCursor, const void *), part, matrix, segment ? 0u : 1u, false, GUEST_PTR(textureAddress, void *));
     }
     Geometry_InvalidateMaterialKeys();

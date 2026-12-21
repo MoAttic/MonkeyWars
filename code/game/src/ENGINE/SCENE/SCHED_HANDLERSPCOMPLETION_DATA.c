@@ -77,25 +77,25 @@ unsigned int D_src_55fe5453[63] = {
 
 #if defined(VERSION_US_REV1)
 /* ROM-grounded exact candidate, normalized from prior lane proof. */
-extern char g_setN64_InitializeFrontendScreenStateEntry[];
-extern char g_setN64_ExitSessionAndDisablePaksEntry[];
-extern char g_setN64_DrawRoundTimeoutSessionEntry[];
-extern char g_setN64_ResetSceneForIntroEntry[];
-extern char g_setN64_AdvanceIntroForMemorySizeEntry[];
-extern char g_setN64_DrawIntroBackdropEntry[];
-extern char g_setN64_InitializeMode2Entry[];
-extern char g_setN64_AdvanceToModeFiveEntry[];
-extern char g_setN64_DrawCenteredIntroTextEntry[];
+extern char g_InitializeFrontendScreenStateEntry[];
+extern char g_ExitSessionAndDisablePaksEntry[];
+extern char g_DrawRoundTimeoutSessionEntry[];
+extern char g_ResetSceneForIntroEntry[];
+extern char g_AdvanceIntroForMemorySizeEntry[];
+extern char g_DrawIntroBackdropEntry[];
+extern char g_InitializeMode2Entry[];
+extern char g_AdvanceToModeFiveEntry[];
+extern char g_DrawCenteredIntroTextEntry[];
 #if __SIZEOF_POINTER__ > 4
 __asm__(N64C_ASM_DATA_BEGIN(g_SchedHandlerspcompletionEncodedWords, 4, 36)
-".long g_setN64_InitializeFrontendScreenStateEntry,g_setN64_ExitSessionAndDisablePaksEntry,g_setN64_DrawRoundTimeoutSessionEntry,g_setN64_ResetSceneForIntroEntry,g_setN64_AdvanceIntroForMemorySizeEntry,g_setN64_DrawIntroBackdropEntry,g_setN64_InitializeMode2Entry,g_setN64_AdvanceToModeFiveEntry\n"
-".long g_setN64_DrawCenteredIntroTextEntry\n"
+".long g_InitializeFrontendScreenStateEntry,g_ExitSessionAndDisablePaksEntry,g_DrawRoundTimeoutSessionEntry,g_ResetSceneForIntroEntry,g_AdvanceIntroForMemorySizeEntry,g_DrawIntroBackdropEntry,g_InitializeMode2Entry,g_AdvanceToModeFiveEntry\n"
+".long g_DrawCenteredIntroTextEntry\n"
 N64C_ASM_DATA_END);
 #else
 #line 89
 unsigned int g_SchedHandlerspcompletionEncodedWords[9] = {
-    (unsigned int)g_setN64_InitializeFrontendScreenStateEntry, (unsigned int)g_setN64_ExitSessionAndDisablePaksEntry, (unsigned int)g_setN64_DrawRoundTimeoutSessionEntry, (unsigned int)g_setN64_ResetSceneForIntroEntry, (unsigned int)g_setN64_AdvanceIntroForMemorySizeEntry, (unsigned int)g_setN64_DrawIntroBackdropEntry, (unsigned int)g_setN64_InitializeMode2Entry, (unsigned int)g_setN64_AdvanceToModeFiveEntry,
-    (unsigned int)g_setN64_DrawCenteredIntroTextEntry,
+    (unsigned int)g_InitializeFrontendScreenStateEntry, (unsigned int)g_ExitSessionAndDisablePaksEntry, (unsigned int)g_DrawRoundTimeoutSessionEntry, (unsigned int)g_ResetSceneForIntroEntry, (unsigned int)g_AdvanceIntroForMemorySizeEntry, (unsigned int)g_DrawIntroBackdropEntry, (unsigned int)g_InitializeMode2Entry, (unsigned int)g_AdvanceToModeFiveEntry,
+    (unsigned int)g_DrawCenteredIntroTextEntry,
 };
 #endif
 #line 93

@@ -305,7 +305,7 @@ struct {
     unsigned short h12744;
     unsigned char b12746[6];
     unsigned int w12752[10];
-} __attribute__((packed)) g_sn64RuntimeTypeRecords = {
+} __attribute__((packed)) g_snRuntimeTypeRecords = {
     {
         0x00000094, 0x0A000800, 0x30060000, 0x0C434465, 0x66726167, 0x6765725F, 0x74000000, 0x00960800,
         0x08003002, 0x00000000, 0x0A4F5354, 0x68726561, 0x645F7306, 0x54687265, 0x61643002, 0x00009608,

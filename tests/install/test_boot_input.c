@@ -17,8 +17,8 @@ extern void *n64c_memory_ram(u32 physical, u32 bytes);
 extern u32 n64c_guest_word(const void *host);
 #endif
 
-extern void SetN64_AdvanceBootOnPress(GameSession *session);
-extern void SetN64_UpdateGameMode(void *session);
+extern void AdvanceBootOnPress(GameSession *session);
+extern void UpdateGameMode(void *session);
 extern void UI_BootStart(void);
 extern unsigned UI_MenuInputSerial(void);
 extern void UI_TitlePress(unsigned serial);
@@ -53,7 +53,7 @@ void SmXlate_SwitchScreen(s32 index) { switched_to = index; }
 void Control_DisableAllControllerPaks(void) { ++paks_disabled; }
 
 void Control_TickSnapshotCountdown(void) {}
-void SetN64_UpdateFrameTiming(void *session) { (void)session; }
+void UpdateFrameTiming(void *session) { (void)session; }
 void Textload_SetTextureEffect(unsigned int value) { (void)value; }
 s32 g_mode4TextureEffectState;
 static int cinema_idle = 1;
@@ -77,8 +77,8 @@ static int skip_intro_routes(GameSession *session)
         session->target = PAK_PROBE;
         paks_disabled = 0;
         const int target = enabled ? TITLE : PAK_PROBE;
-        SetN64_UpdateGameMode(session);
-        SetN64_UpdateGameMode(session);
+        UpdateGameMode(session);
+        UpdateGameMode(session);
         if (session->target != target || session->fastFade || paks_disabled != enabled ||
             UI_TitleTake()) {
             fputs("Skip Intro must route boot once and preserve the original fade.\n", stderr);
@@ -108,18 +108,18 @@ static int arena_preview_fade_test(GameSession *session)
     cinema_hard_ends = 0;
     UI_SequenceBegin();
     UI_TitlePress(UI_MenuInputSerial());
-    SetN64_UpdateGameMode(session);
+    UpdateGameMode(session);
     if (cinema_fade_requests != 0 || cinema_hard_ends != 0) {
         fputs("Arena skip must wait until the preview sequence activates.\n", stderr);
         fail = 1;
     }
     cinema_active = 1;
-    SetN64_UpdateGameMode(session);
+    UpdateGameMode(session);
     if (cinema_fade_requests != 1 || cinema_hard_ends != 0) {
         fputs("Arena preview skip must request the sequence fade, not hard-end it.\n", stderr);
         fail = 1;
     }
-    SetN64_UpdateGameMode(session);
+    UpdateGameMode(session);
     if (cinema_fade_requests != 1 || cinema_hard_ends != 0) {
         fputs("Arena preview skip must clear after requesting fade once.\n", stderr);
         fail = 1;
@@ -148,9 +148,9 @@ int main(void)
 #endif
 
     UI_BootStart();
-    SetN64_AdvanceBootOnPress(&session);
+    AdvanceBootOnPress(&session);
     UI_TitlePress(UI_MenuInputSerial());
-    SetN64_AdvanceBootOnPress(&session);
+    AdvanceBootOnPress(&session);
     if (switched_to != -1 || paks_disabled || session.phase || session.fastFade) {
         fputs("Boot input advanced before the screen manager existed.\n", stderr);
         return 1;
@@ -161,24 +161,24 @@ int main(void)
 #else
     g_screenManager = &manager;
 #endif
-    SetN64_AdvanceBootOnPress(&session);
+    AdvanceBootOnPress(&session);
     UI_TitlePress(UI_MenuInputSerial());
-    SetN64_AdvanceBootOnPress(&session);
+    AdvanceBootOnPress(&session);
     if (switched_to != -1 || paks_disabled || session.phase || session.fastFade) {
         fputs("Boot input advanced before the first screen opened.\n", stderr);
         return 1;
     }
 
     manager.current = 1;
-    SetN64_AdvanceBootOnPress(&session);
+    AdvanceBootOnPress(&session);
     if (switched_to != -1 || paks_disabled || session.phase || session.fastFade) {
         fputs("Early boot input carried into the Pak screen.\n", stderr);
         return 1;
     }
 
     UI_TitlePress(UI_MenuInputSerial());
-    SetN64_AdvanceBootOnPress(&session);
-    SetN64_AdvanceBootOnPress(&session);
+    AdvanceBootOnPress(&session);
+    AdvanceBootOnPress(&session);
     if (switched_to != 2 || paks_disabled != 1 ||
         session.phase != 2 || session.target != 1 || session.fastFade) {
         fputs("A fresh Pak screen press must advance to the first logo once.\n", stderr);
@@ -187,13 +187,13 @@ int main(void)
     session.mode = 1;
     session.phase = 1;
     session.target = -1;
-    SetN64_AdvanceBootOnPress(&session);
+    AdvanceBootOnPress(&session);
     if (session.target != -1 || session.fastFade) {
         fputs("A Pak screen press must not advance the first logo.\n", stderr);
         return 1;
     }
     UI_TitlePress(UI_MenuInputSerial());
-    SetN64_AdvanceBootOnPress(&session);
+    AdvanceBootOnPress(&session);
     if (session.phase != 2 || session.target != 4 || session.fastFade) {
         fputs("A fresh logo press must reach the next logo at the original fade speed.\n", stderr);
         return 1;

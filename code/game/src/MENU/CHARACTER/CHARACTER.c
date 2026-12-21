@@ -12,7 +12,7 @@
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/SCREEN.H"
 #include "COMMON/SHARED_MENUREPLY.H"
-#include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
+#include "../SELECTION/SELECT_EVENTS.H"
 
 struct MenuResourceWidget;
 extern struct MenuResourceWidget *SmpFlicker_CreateFlickerWidget(s32, s32);
@@ -531,7 +531,7 @@ s32 Character_UpdateCharacterPreview(s32 unusedFirst,s32 unusedSecond,s32 elapse
         enterTicksRemaining = ((SelectionScreenState *)(g_characterSelectionMenu))->timer - 1;
         ((SelectionScreenState *)(g_characterSelectionMenu))->timer = enterTicksRemaining;
         if (enterTicksRemaining <= 0) {
-            SoundElement_PlayFlatSound(3705);
+            Select_PlayCue(3705);
             Widget_SetWidgetFlag08(((SlotSelectionWidget *)(((SelectionScreenState *)(g_characterSelectionMenu))->promptItem)), 1);
 #line 512
             SmpFlicker_StartFlicker(((void *)(((SelectionScreenState *)(g_characterSelectionMenu))->prompt)), 4);
@@ -573,7 +573,7 @@ s32 Character_UpdateCharacterPreview(s32 unusedFirst,s32 unusedSecond,s32 elapse
         }
         break;
     case 5:
-        SoundElement_PlayFlatSound(3704);
+        Select_PlayCue(3704);
         ((SelectionScreenState *)(g_characterSelectionMenu))->phase = 2;
         ((SelectionScreenState *)(g_characterSelectionMenu))->timer = 4;
         Widget_SetWidgetFlag08(((SlotSelectionWidget *)(((SelectionScreenState *)(g_characterSelectionMenu))->promptItem)), 0);
@@ -613,7 +613,7 @@ s32 Character_UpdateCharacterPreview(s32 unusedFirst,s32 unusedSecond,s32 elapse
                     highlightWidget = ((MenuWidget *)(((SelectionScreenState *)(g_characterSelectionMenu))->players[i].highlight));
 #line 576
                     if ((highlightWidget->x != (widgetNode->x - 2)) || (highlightWidget->y != (widgetNode->y - 2))) {
-                        SoundElement_PlayFlatSound(3711);
+                        Select_PlayCue(3711);
                         if (Widget_ListHasFlag100(widgetNode) == 0) {
                             resource = widgetNode->resource;
                             if (resource != empty_slot) {

@@ -1,6 +1,6 @@
 #include "PORT/STORAGE_VIEW.H"
-#include "PORT/UI_OPTIONS.H"
-#define FromTabBotOptions(owner) UI_Options_IsTabBotParent(owner)
+#include "../../MENU/SELECTION/SELECT_EVENTS.H"
+#define FromTabBotOptions(owner) Select_IsTabBotParent(owner)
 #include "FRONTEND/JOIN_RANDOMIZEJOINREQUESTENTRIES.H"
 #include "COMMON/MENULISTSCREEN.H"
 #include "include_asm.h"
@@ -9,7 +9,7 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "TYPES.H"
-#include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
+#include "../../MENU/SELECTION/SELECT_EVENTS.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
 
 /* Resets the three 28-byte entries of g_joinRequestEntries: -1 in the first word and zero in the next
@@ -235,7 +235,7 @@ s32 Join_SelectPreviousJoinRow(s32 unused0, s32 unused1, s32 unused2, s32 eventV
         newItem->alpha = 0xFF;
         Widget_SetWidgetFlag08(newItem, 1);
         ((struct CourseOptionsScreen *)(g_courseOptionsScreen))->timer = 0;
-        SoundElement_PlayFlatSound(3712);
+        Select_PlayCue(3712);
         return 0;
     }
     return 0;
@@ -263,44 +263,13 @@ s32 Join_SelectNextJoinRow(s32 unusedObject, s32 unusedEvent, s32 unusedEventDat
         newItem->alpha = 0xFF;
         Widget_SetWidgetFlag08(newItem, 1);
         ((struct CourseOptionsScreen *)(g_courseOptionsScreen))->timer = 0;
-        SoundElement_PlayFlatSound(3712);
+        Select_PlayCue(3712);
         return 0;
     }
     return 0;
 }
 
 #include "COMMON/INTEGERSTATE530.H"
-#include "PORT/MENU_POINTER_IDS.H"
-static const MenuPointerIds k_pointer_ids = MENU_POINTER_IDS_RUNNING;
-int Frontend_BotPointerIndex(const Element *element, int *rank)
-{
-    s32 i;
-    if (!((struct CourseOptionsScreen *)(g_courseOptionsScreen))) return -1;
-    const Widget *widget = (const void *)element;
-    /* Two repeated archive images display the current bot rank. */
-    *rank = element->id == k_pointer_ids.rank_image || element->id == k_pointer_ids.rank_frame;
-    if (*rank) widget = ((const Widget *)(widget->parent));
-    for (i = 0; i < ((struct CourseOptionsScreen *)(g_courseOptionsScreen))->step; ++i) {
-        if (widget && widget == ((const Widget *)(((struct CourseOptionsScreen *)(g_courseOptionsScreen))->rows[i]))) return i;
-    }
-    return -1;
-}
-
-void Frontend_BotPointerSelect(int row)
-{
-    struct CourseOptionsScreen *screen = ((struct CourseOptionsScreen *)(g_courseOptionsScreen));
-    if (screen->selection == row) return;
-    /* The same highlight and state as keyboard navigation, set on the row itself. */
-    MenuWidget *oldItem = Node_FindWidgetByResourceId(((void *)(screen->rows[screen->selection])), MENU_RESOURCE);
-    oldItem->alpha = 0xFF;
-    Widget_SetWidgetFlag08(oldItem, 0);
-    screen->selection = row;
-    MenuWidget *newItem = Node_FindWidgetByResourceId(((void *)(screen->rows[row])), MENU_RESOURCE);
-    newItem->alpha = 0xFF;
-    Widget_SetWidgetFlag08(newItem, 1);
-    screen->timer = 0;
-    SoundElement_PlayFlatSound(3712);
-}
 
 s32 Join_CycleJoinRequestRank(s32 unused0, s32 unused1, u32 eventData, s32 eventValue) {
     s32 rowIndex;

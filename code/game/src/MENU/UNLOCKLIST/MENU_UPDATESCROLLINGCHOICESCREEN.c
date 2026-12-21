@@ -84,7 +84,7 @@ s32 Menu_WrapScrollingChoiceNodes(void) {
 #elif defined(VERSION_EU_X)
     SmpButton_WrapButtonWidget(319);
     SmpButton_WrapButtonWidget(318);
-    SmpButton_WrapButtonWidget(320);
+    SmpButton_WrapButtonWidget(319 + 1);
 #endif
     return 0;
 }

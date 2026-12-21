@@ -1,5 +1,5 @@
-#include "PORT/UI_OPTIONS.H"
-#define FromTabBotOptions(owner) UI_Options_IsTabBotParent(owner)
+#include "../../MENU/SELECTION/SELECT_EVENTS.H"
+#define FromTabBotOptions(owner) Select_IsTabBotParent(owner)
 #include "COMMON/SCREEN.H"
 #include "include_asm.h"
 
@@ -12,7 +12,7 @@
 #include "COMMON/REQUESTRECAT10.H"
 #include "TYPES.H"
 #include "COMMON/SHARED_MENUREPLY.H"
-#include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
+#include "../../MENU/SELECTION/SELECT_EVENTS.H"
 extern void *g_courseOptionsScreen;
 
 s32 Join_CreateUsJoinOptionsMenu(void *root) {
@@ -87,7 +87,7 @@ s32 Join_SelectPreviousUsJoinModel(void *sender, void *context, void *argument, 
                     *g_rewardItemTiers[variant][id].text);
     g_joinRequestEntries[((struct CourseOptionsScreen *)(g_courseOptionsScreen))->selection].variantC = variant;
     Join_UpdateJoinRequestDisplay(((struct CourseOptionsScreen *)(g_courseOptionsScreen))->selection);
-    SoundElement_PlayFlatSound(3713);
+    Select_PlayCue(3713);
     return 0;
 }
 #endif
@@ -128,7 +128,7 @@ s32 CJoinCharacter_CycleModelSelection(void *unused0, void *unused1, void *unuse
     g_joinRequestEntries[((struct CourseOptionsScreen *)(g_courseOptionsScreen))->selection].variantC = variant;
     id = ((struct CourseOptionsScreen *)(g_courseOptionsScreen))->selection;
     Join_UpdateJoinRequestDisplay(id);
-    SoundElement_PlayFlatSound(3713);
+    Select_PlayCue(3713);
     return 0;
 }
 #endif

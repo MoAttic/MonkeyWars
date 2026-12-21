@@ -5,6 +5,7 @@
 #include "SYSTEM/SOUND_CONTEXT_MUSIC_AND_VOICE_CONTROL.H"
 #include "COMMON/MENU_INITIALIZEOPTIONSSCENE.H"
 #include "MENU/LOCALIZED_GAME_OPTION_CHOICES.H"
+#include "../SELECTION/SELECT_EVENTS.H"
 
 /* 80408AC4_21.CPP */
 #if defined(VERSION_DE)
@@ -159,7 +160,6 @@ extern void Widget_SetWidgetFlag08(void *, s32);
 extern void Widget_SetWidgetFlag100(void *, s32);
 extern void Frontend_InitMenuImage(Shared_OptionsScreen *, s32, s32, s32, s32);
 extern void Frontend_StartMenuImageTransition(Shared_OptionsScreen *);
-#include "PORT/UI_OPTIONS.H"
 /* PAL Options_OpenOptionsScreen: the list labels come from the per-language tables. */
 s32 Menu_OpenLocalizedGameOptions(void *node) {
     Shared_Game *settings;
@@ -176,10 +176,8 @@ s32 Menu_OpenLocalizedGameOptions(void *node) {
     s32 rem;
 
     ((g_optionsShortcutScreen) = (Cache_AllocateMemory(108)));
-    ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->sound = SoundElement_GetMusicPlaybackEnabled();
-    SoundElement_SetMusicPlaybackEnabled(MUSIC_TRACK_MENU);
-    SoundElement_DisableMusicGainOverride();
-    SoundElement_StopAudioExceptKey(-1);
+    ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->sound = 1;
+    Select_MenuMusic(MUSIC_TRACK_MENU);
     ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->page = 1;
     ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->pages = 4;
     ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->leftTab = Node_FindWidgetByResourceId(node, MENU_RESOURCE_ID(897));
@@ -277,7 +275,6 @@ s32 Menu_OpenLocalizedGameOptions(void *node) {
     Menu_ConfigureOptionsCamera();
     prompt = Node_FindWidgetByResourceId(node, MENU_RESOURCE_ID(881));
     ((Shared_OptionsScreen *)(g_optionsShortcutScreen))->prompt = prompt;
-    UI_Options_ResetTabSubmenuTransition();
     Widget_SetWidgetFlag08(prompt, 0);
     return 0;
 }

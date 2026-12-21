@@ -1,5 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
-#include "RSP/RANDOM_DIRECTION_AND_AFFINE_MATH.H"
+extern s32 Graphu64_NextRandom(void);
 #include "include_asm.h"
 
 #if defined(VERSION_EU) || defined(VERSION_EU_X)

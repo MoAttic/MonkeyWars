@@ -8,6 +8,7 @@
 #include "COMMON/ACTORRECAT5E0.H"
 #include "SYSTEM/SOUND_CONTEXT_MUSIC_AND_VOICE_CONTROL.H"
 #include "COMMON/HOST_LIBC.H"
+#include "../../SELECTION/SELECT_EVENTS.H"
 
 /* Returns zero. Nothing in the cartridge image calls it or stores its address as a word, so it is
    either reached through a pointer built at run time or never used. */
@@ -51,16 +52,12 @@ s32 Player_PartnerStatusZeroHookSeven(void) {
     return 0;
 }
 
-/* Calls SoundElement_DisableMusicGainOverride and passes what SoundVoicePool_GetGlobalState returns to SoundVoicePool_Resume; then, when g_controllerReturnPending
+/* Restores full music gain through S_MusicFade; then, when g_controllerReturnPending
    is set, calls Menu_TryCreateMenu with the three arguments, otherwise Control_RestoreControllerSetup_FrontendDestroypausemenu. Returns one. */
-extern s32 *SoundVoicePool_GetGlobalState(void);
-struct SoundVoicePool;
-extern void SoundVoicePool_Resume(struct SoundVoicePool *);
 extern void Menu_TryCreateMenu(void *, void *, void *);
 
 s32 Player_RestoreControlsOrCreateMenu(void *first, void *second, void *third) {
-    SoundElement_DisableMusicGainOverride();
-    SoundVoicePool_Resume((struct SoundVoicePool *)SoundVoicePool_GetGlobalState());
+    S_MusicFade(1.0f, 0);
     if (g_controllerReturnPending == 0) {
         Control_RestoreControllerSetup();
         return 1;

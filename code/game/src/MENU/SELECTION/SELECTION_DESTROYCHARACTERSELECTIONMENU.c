@@ -1,6 +1,6 @@
 #include "COMMON/CHARACTERSELECTIONROOT.H"
 #include "TYPES.H"
-#include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
+#include "SELECT_EVENTS.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
 
 #if !(defined(VERSION_US))
@@ -18,12 +18,12 @@ s32 Selection_DestroyCharacterSelectionMenu(void) {
     return 0;
 }
 
-/* Calls Tsmos_SetModeOneFlag with 1 and SoundElement_PlayFlatSound with 0xE78, and returns zero. */
+/* Calls Tsmos_SetModeOneFlag with 1 and plays cue 3704 through Select_PlayCue, and returns zero. */
 
 
 s32 Selection_ActivateCharacterSelectionMode(void) {
     Tsmos_SetModeOneFlag(1);
-    SoundElement_PlayFlatSound(3704);
+    Select_PlayCue(3704);
     return 0;
 }
 #endif

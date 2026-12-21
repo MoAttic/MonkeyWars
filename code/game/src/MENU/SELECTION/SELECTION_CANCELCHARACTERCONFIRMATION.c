@@ -7,7 +7,7 @@
 #include "TYPES.H"
 #include "COMMON/SELECTIONSCREENSTATE.H"
 #include "MENU/SELECTION_DISPATCHCHARACTERSELECTIONEVENT.H"
-#include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
+#include "SELECT_EVENTS.H"
 
 /* Handles a packed message whose high half is type 3 with no extra argument: when the entry named by
    its low half in the 0x4C8-byte table g_characterSelectionMenu is active and has a target, runs Menu_CyclePlayerCharacterVariant on it
@@ -81,7 +81,7 @@ int Selection_HandleCharacterVariantCycle(int unused0, int unused1, unsigned int
         e = &((CharacterVariantSelectionEntry *)((SelectionScreenState *)(g_characterSelectionMenu)))[index];
         if (e->active == 1 && e->target != -1) {
             Menu_CyclePlayerCharacterVariant(index);
-            SoundElement_PlayFlatSound(3708);
+            Select_PlayCue(3708);
         }
     }
     return 0;

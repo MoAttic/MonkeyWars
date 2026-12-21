@@ -126,7 +126,7 @@ void Pools_InitializeGameplayCamera(GameplayCamera *camera) {
 extern f32 k_menuInitialCounterValue;
 extern char g_camerasText[];
 extern char g_screenMessageAllocationLabel[];
-extern void SoundElement_SetListenerCamera(void *listenerCameraAddress);
+#include "../../SELECTION/SELECT_EVENTS.H"
 extern void Cache_DrainAndCompactResources(s32);
 extern void Cache_ReleaseResource(void *, void *);
 extern void *Cache_AllocateResource(s32, s32, s32, char *);
@@ -170,7 +170,11 @@ void Pools_ResetActorPools(struct ScreenMessageOwner *owner, s32 actorCount) {
             owner->actors[i].index = i;
             List_AppendIntrusive(&owner->available, &owner->actors[i]);
         }
-        SoundElement_SetListenerCamera(owner->actors);
+        {
+            static const float k_listenerOrigin[3] = {0.0f, 0.0f, 0.0f};
+            static const float k_listenerForward[3] = {0.0f, 0.0f, -1.0f};
+            S_ListenerSet(0, k_listenerOrigin, k_listenerForward);
+        }
         owner->state = 0;
     }
     Gsky_AllocateScreenMessageStorage(owner, 16);

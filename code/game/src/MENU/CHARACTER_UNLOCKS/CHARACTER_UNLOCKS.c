@@ -1,5 +1,6 @@
 #include "PORT/STORAGE_VIEW.H"
-#include "RSP/RANDOM_DIRECTION_AND_AFFINE_MATH.H"
+#include "COMMON/OBJRECAT4V7.H"
+extern s32 Graphu64_NextRandom(void);
 #include "include_asm.h"
 #include "COMMON/VIDEO_DIMENSIONS.H"
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
@@ -8,8 +9,11 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SELECTIONSCREENSTATE.H"
-extern void R_CaptureSurface(unsigned, unsigned);
-extern void R_CaptureScissor(unsigned, unsigned, unsigned, unsigned);
+#include "renderer/r_model.h"
+#include "ui/screens/select_state.h"
+
+/** Model state the player preview draws with: its scissor is the solved MWUI_VIEWPORT box of the player being drawn. */
+R_ModelState g_selectPreviewState;
 #include "TYPES.H"
 #include "FRONTEND/WIDGET_FINDWIDGETATPOINT.H"
 #include "FRONTEND/FRONTEND_DRAWMODELPREVIEW.H"
@@ -178,11 +182,17 @@ s32 Menu_RenderPlayerCharacterPreviews(void *unusedObject, void *unusedContext, 
         g_menuModelFillColor[1] = 255.0f;
         g_menuModelFillColor[2] = 255.0f;
         g_menuModelFillColor[3] = 255.0f;
-        R_CaptureSurface((unsigned)SCREEN_WD, (unsigned)SCREEN_HT);
         for (i = 0; i < 4; i++) {
             if (((SelectionScreenState *)(g_characterSelectionMenu))->players[i].selectionState == 1 || ((SelectionScreenState *)(g_characterSelectionMenu))->players[i].selectionState == 3) {
                 if (((SelectionScreenState *)(g_characterSelectionMenu))->players[i].kind != -1) {
-                    R_CaptureScissor((g_menuPlayerScissorRects[i].first) * 4, (g_menuPlayerScissorRects[i].second) * 4, (g_menuPlayerScissorRects[i].third) * 4, (g_menuPlayerScissorRects[i].fourth) * 4);
+                    MwuiRect box;
+                    if (UI_SelectViewportRect(UI_SELECT_OWNER_CHARACTER, UI_SELECT_ID_CHARACTER_VIEW + i, (float)SCREEN_WD, (float)SCREEN_HT, &box) != MOTECH_OK) {
+                        continue;
+                    }
+                    g_selectPreviewState.view = (R_Viewport){box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0, 0.0f, 1.0f, true};
+                    g_selectPreviewState.scissor = (R_Scissor){(int32_t)box.x0, (int32_t)box.y0, (uint32_t)(box.x1 - box.x0), (uint32_t)(box.y1 - box.y0), true};
+                    g_selectPreviewState.preview = true;
+                    g_selectPreviewState.owner = (uint64_t)(i + 1);
                     if (((SelectionScreenState *)(g_characterSelectionMenu))->players[i].tintFramesLeft > 0) {
                         g_menuModelFillColor[0] = 150.0f;
                         g_menuModelFillColor[1] = 0.0f;
@@ -203,7 +213,9 @@ s32 Menu_RenderPlayerCharacterPreviews(void *unusedObject, void *unusedContext, 
             }
         }
         g_menuModelFillEnabled = 0;
-        R_CaptureScissor((0) * 4, (0) * 4, (SCREEN_WD - 1) * 4, (SCREEN_HT - 1) * 4);
+        g_selectPreviewState.scissor.enabled = false;
+        g_selectPreviewState.view.enabled = false;
+        g_selectPreviewState.preview = false;
         g_menuModelFillColor[0] = 255.0f;
         g_menuModelFillColor[1] = 255.0f;
         g_menuModelFillColor[2] = 255.0f;

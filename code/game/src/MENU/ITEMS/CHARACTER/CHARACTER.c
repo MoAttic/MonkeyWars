@@ -15,7 +15,7 @@ extern u8 g_characterPreviewLeftChoices[][4];
 extern u8 g_characterPreviewRightChoices[][4];
 extern unsigned int Control_IsAButtonPressed(struct ControllerProfile *profile);
 extern void Player_StartPlayerAnimation(void *rec, s32 choice);
-extern s32 SoundElement_PlayFlatSound(s32 id);
+#include "../../SELECTION/SELECT_EVENTS.H"
 extern void Menu_AllocateMenu(s32 a, void *obj, void *res);
 extern s32 Menu_StepValue(void *obj, s32 value, s32 a, s32 b, s32 c, s32 d);
 extern void Menu_SelectPreviewModel(s32 a, s32 b, s32 c);
@@ -25,7 +25,7 @@ s32 Items_HandleCharacterPreviewSelectionGerman(s32 widget, CharacterPreviewMenu
     CharacterPreviewChoiceView *slot = rec->slot;
     if (Control_IsAButtonPressed(menuContext->player) != 0) {
         Player_StartPlayerAnimation(rec, slot->choice);
-        SoundElement_PlayFlatSound(g_characterPreviewStyleSounds[rec->style][0]);
+        Select_PlayCue((uint32_t)g_characterPreviewStyleSounds[rec->style][0]);
         Menu_AllocateMenu(owner, menuContext, g_characterPreviewMenuRomResource);
         return 1;
     }

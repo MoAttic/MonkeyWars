@@ -1,13 +1,13 @@
 #include "PORT/STORAGE_VIEW.H"
-#include "PORT/UI_OPTIONS.H"
-#define FromTabBotOptions(owner) UI_Options_IsTabBotParent(owner)
+#include "../../MENU/SELECTION/SELECT_EVENTS.H"
+#define FromTabBotOptions(owner) Select_IsTabBotParent(owner)
 #include "include_asm.h"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/LONE/G_LANGUAGEINDEX.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/REQUESTRECAT10.H"
 #include "TYPES.H"
-#include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
+#include "../../MENU/SELECTION/SELECT_EVENTS.H"
 
 /* 8040C640_6.CPP */
 #if defined(VERSION_US)
@@ -93,7 +93,7 @@ s32 Frontend_SelectPreviousJoinModel(void *unused0, void *unused1, void *unused2
     );
     g_joinRequestEntries[((struct LinkedWorldFlagsView *)(g_courseOptionsScreen))->flags].variantC = variant;
     Join_UpdateJoinRequestDisplay(((struct LinkedWorldFlagsView *)(g_courseOptionsScreen))->flags);
-    SoundElement_PlayFlatSound(3713);
+    Select_PlayCue(3713);
     return 0;
 }
 
@@ -146,7 +146,7 @@ s32 Frontend_SelectNextJoinModel(void *unused0, void *unused1, void *unused2, s3
     g_joinRequestEntries[((struct LinkedWorldFlagsView *)(g_courseOptionsScreen))->flags].variantC = variant;
     id = ((struct LinkedWorldFlagsView *)(g_courseOptionsScreen))->flags;
     Join_UpdateJoinRequestDisplay(id);
-    SoundElement_PlayFlatSound(3713);
+    Select_PlayCue(3713);
     return 0;
 }
 #endif

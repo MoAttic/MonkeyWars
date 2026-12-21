@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Native weapon wheel (CONTPAD.c + CTEAMSELECT.c) and Dpad weapon cycling unit test.
+# Weapon wheel (CONTPAD.c + CTEAMSELECT.c) and Dpad weapon cycling unit test.
 cmake_minimum_required(VERSION 3.28)
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
-    project(RageNativeWheelTests LANGUAGES C)
+    project(RageWeaponWheelTests LANGUAGES C)
     enable_testing()
 endif()
 
@@ -12,10 +12,10 @@ set(teamselect "${root}/code/game/src/AI/CTEAMSELECT/CTEAMSELECT.c")
 set_source_files_properties("${contpad}" "${teamselect}" PROPERTIES
     INCLUDE_DIRECTORIES "${root}/code/game/include"
     COMPILE_OPTIONS "-std=gnu89;-Wno-incompatible-pointer-types;-Wno-int-conversion;-include;${root}/shim/boot/native.h")
-set_source_files_properties(test_native_wheel.c PROPERTIES
+set_source_files_properties(test_weapon_wheel.c PROPERTIES
     COMPILE_OPTIONS "-Werror;-include;${root}/shim/boot/native.h")
-set(target test_native_wheel)
-add_executable(${target} test_native_wheel.c "${contpad}" "${teamselect}")
+set(target test_weapon_wheel)
+add_executable(${target} test_weapon_wheel.c "${contpad}" "${teamselect}")
 target_include_directories(${target} PRIVATE "${root}/shim" "${root}/code" "${root}/shim/boot" "${root}/code/game/src/ENGINE/CONTPAD")
 target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US _LANGUAGE_C F3DEX_GBI_2)
 target_compile_options(${target} PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections
@@ -26,5 +26,5 @@ if(RAGE_SANITIZERS)
 endif()
 target_link_libraries(${target} PRIVATE m)
 target_link_options(${target} PRIVATE -Wl,--gc-sections)
-add_test(NAME native_wheel COMMAND ${target})
-set_tests_properties(native_wheel PROPERTIES LABELS unit)
+add_test(NAME weapon_wheel COMMAND ${target})
+set_tests_properties(weapon_wheel PROPERTIES LABELS unit)

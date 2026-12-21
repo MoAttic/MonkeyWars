@@ -125,7 +125,7 @@ static int cycle_weapon(const WeaponInventory *inventory, int current, int step)
     return inventory->weapon[(index + step + inventory->count) % inventory->count];
 }
 
-static void open_native_wheel(WeaponGesture *gesture, CBarrel *barrel, Player *player, int current) {
+static void open_weapon_wheel(WeaponGesture *gesture, CBarrel *barrel, Player *player, int current) {
     Shared_ActorView *actor = (Shared_ActorView *)player;
     barrel->m_DisplaySlot = -1;
     barrel->m_Time = 0.0f;
@@ -141,7 +141,7 @@ static void open_native_wheel(WeaponGesture *gesture, CBarrel *barrel, Player *p
     gesture->target = (unsigned)barrel->m_Selected < 8 ? barrel->m_WeaponList[barrel->m_Selected].m_Weapon : current;
 }
 
-static void close_native_wheel(CBarrel *barrel) {
+static void close_weapon_wheel(CBarrel *barrel) {
     if (barrel->m_Mode == 1 || barrel->m_Mode == 2) {
         barrel->m_Mode = 3;
         barrel->m_DisplaySlot = -1;
@@ -150,7 +150,7 @@ static void close_native_wheel(CBarrel *barrel) {
 }
 
 /* Native CBarrel slots sit clockwise from twelve o'clock at slot->m_Rot radians. */
-static void aim_native_wheel(WeaponGesture *gesture, CBarrel *barrel, WeaponWheelInput input) {
+static void aim_weapon_wheel(WeaponGesture *gesture, CBarrel *barrel, WeaponWheelInput input) {
     float x = input.stick_x, y = input.stick_y;
     const int stickActive = x * x + y * y >= WHEEL_STICK_DEAD * WHEEL_STICK_DEAD;
     const int mouseMoved = input.mouse_x != 0.0f || input.mouse_y != 0.0f;
@@ -198,14 +198,14 @@ static int update_weapon_gesture(Player *player, int port, WeaponWheelInput inpu
     CBarrel *barrel = player_weapon_barrel(player);
     WeaponGesture *gesture = &weaponGesture[port];
     if (gesture->owner != player || gesture->serial != input.serial) {
-        if (gesture->open && gesture->owner == player) close_native_wheel(barrel);
+        if (gesture->open && gesture->owner == player) close_weapon_wheel(barrel);
         *gesture = (WeaponGesture){.owner = player, .serial = input.serial, .target = -1,
                                    .blocked = input.held && !input.pressed};
     }
     if (!input.active || player->locked || actor->health <= 0 || actor->state == 17 || actor->state == 18 ||
         Playerai_IsRoundEndState(player) ||
         Cinema_IsSequenceActive()) {
-        if (gesture->open) close_native_wheel(barrel);
+        if (gesture->open) close_weapon_wheel(barrel);
         *gesture = (WeaponGesture){.owner = player, .serial = input.serial, .target = -1, .blocked = input.held};
         return 0;
     }
@@ -227,7 +227,7 @@ static int update_weapon_gesture(Player *player, int port, WeaponWheelInput inpu
         } else {
             actor->nextWeapon = cycle_weapon(&inventory, anchor, cycle);
         }
-        if (gesture->open) close_native_wheel(barrel);
+        if (gesture->open) close_weapon_wheel(barrel);
         gesture->blocked = input.held;
         gesture->tracking = gesture->open = 0;
     } else if (!gesture->blocked && (input.held || input.pressed || gesture->tracking)) {
@@ -237,13 +237,13 @@ static int update_weapon_gesture(Player *player, int port, WeaponWheelInput inpu
             gesture->mouseX = gesture->mouseY = 0.0f;
         }
         if (input.held) {
-            if (!gesture->open) open_native_wheel(gesture, barrel, player, current);
-            aim_native_wheel(gesture, barrel, input);
+            if (!gesture->open) open_weapon_wheel(gesture, barrel, player, current);
+            aim_weapon_wheel(gesture, barrel, input);
         } else {
             if (!input.cancel && gesture->open && gesture->target >= 0 && gesture->target != current &&
                 weapon_is_selectable(actor, gesture->target))
                 actor->nextWeapon = gesture->target;
-            if (gesture->open) close_native_wheel(barrel);
+            if (gesture->open) close_weapon_wheel(barrel);
             gesture->tracking = gesture->open = 0;
         }
     }

@@ -352,11 +352,116 @@ static void test_cycle_walks_from_pending_switch(void) {
     assert(actor->nextWeapon == 3);
 }
 
+static void open_wheel(void) {
+    fake_weapon_input.held = 1;
+    fake_weapon_input.pressed = 1;
+    step_frame();
+    fake_weapon_input.pressed = 0;
+}
+
+/* A mouse offset inside WHEEL_MOUSE_DEAD of the centre picks nothing, and the offset adds up across frames. */
+static void test_mouse_dead_zone_accumulates(void) {
+    setup_player(5);
+    CBarrel *barrel = barrel_of();
+    open_wheel();
+    assert(barrel->m_Selected == 0);
+    fake_weapon_input.mouse_x = 5.0f;
+    step_frame();
+    assert(barrel->m_Selected == 0);
+    fake_weapon_input.mouse_x = 3.0f;
+    step_frame();
+    assert(barrel->m_Selected == 0);
+    fake_weapon_input.mouse_x = 3.0f; /* 11 units in all: past the dead zone, 3 o'clock */
+    step_frame();
+    assert(barrel->m_Selected == 2);
+}
+
+/* The mouse offset is held inside WHEEL_MOUSE_RADIUS, so a huge swing is undone by a short move back. */
+static void test_mouse_offset_is_clamped(void) {
+    setup_player(6);
+    CBarrel *barrel = barrel_of();
+    open_wheel();
+    fake_weapon_input.mouse_x = 1000.0f;
+    step_frame();
+    assert(barrel->m_Selected == 2);
+    fake_weapon_input.mouse_x = -150.0f; /* 96 - 150 = -54: 9 o'clock only when the first swing was clamped */
+    step_frame();
+    assert(barrel->m_Selected == 6);
+}
+
+/* A stick under WHEEL_STICK_DEAD picks nothing, a stick past it does. */
+static void test_stick_dead_zone(void) {
+    setup_player(7);
+    CBarrel *barrel = barrel_of();
+    open_wheel();
+    fake_weapon_input.stick_x = 0.25f;
+    step_frame();
+    assert(barrel->m_Selected == 0);
+    fake_weapon_input.stick_x = 0.35f;
+    step_frame();
+    assert(barrel->m_Selected == 2);
+}
+
+/* A number key picks the nth carried weapon at once, and a key past the carried count does nothing. */
+static void test_number_key_direct_pick(void) {
+    setup_player(8);
+    Shared_ActorView *actor = (Shared_ActorView *)&arena.player;
+    fake_weapon_input.direct = 3;
+    step_frame();
+    assert(actor->nextWeapon == 5);
+    fake_weapon_input.direct = 9;
+    step_frame();
+    assert(actor->nextWeapon == 5);
+    assert(ContPad_NativeWeaponWheelHeld((Player *)&arena.player) == 0);
+    _Static_assert(WEAPON_NUMBER_KEYS == 10 && WEAPON_TYPES == 22 && WEAPON_PORTS == 4, "weapon wheel sizes");
+}
+
+/* A hold that was already down when the gesture began stays blocked until it is let go. */
+static void test_hold_before_gesture_is_blocked(void) {
+    setup_player(9);
+    fake_weapon_input.held = 1;
+    step_frame();
+    assert(ContPad_NativeWeaponWheelHeld((Player *)&arena.player) == 0);
+    assert(barrel_of()->m_Mode == 0);
+    fake_weapon_input.held = 0;
+    step_frame();
+    open_wheel();
+    assert(ContPad_NativeWeaponWheelHeld((Player *)&arena.player) == 1);
+}
+
+/* The wheel closes without equipping when input goes inactive, the player is locked or the player is dead. */
+static void test_wheel_closes_when_play_stops(void) {
+    Player *p = (Player *)&arena.player;
+    Shared_ActorView *actor = (Shared_ActorView *)&arena.player;
+    int reason;
+    for (reason = 0; reason < 3; ++reason) {
+        setup_player(10 + reason);
+        open_wheel();
+        assert(ContPad_NativeWeaponWheelHeld(p) == 1);
+        fake_weapon_input.mouse_x = 40.0f;
+        step_frame();
+        assert(barrel_of()->m_Selected == 2);
+        if (reason == 0) fake_weapon_input.active = 0;
+        if (reason == 1) p->locked = 1;
+        if (reason == 2) actor->health = 0;
+        step_frame();
+        assert(ContPad_NativeWeaponWheelHeld(p) == 0);
+        assert(barrel_of()->m_Mode == 3);
+        assert(actor->nextWeapon == 0);
+    }
+}
+
 int main(void) {
+    test_mouse_dead_zone_accumulates();
+    test_mouse_offset_is_clamped();
+    test_stick_dead_zone();
+    test_number_key_direct_pick();
+    test_hold_before_gesture_is_blocked();
+    test_wheel_closes_when_play_stops();
     test_cycle_walks_from_pending_switch();
     test_tab_hold_mouse_select_and_release();
     test_stick_highlight_and_cancel();
     test_dpad_left_right_cycle_weapons();
-    puts("native_wheel: ok");
+    puts("weapon_wheel: ok");
     return 0;
 }

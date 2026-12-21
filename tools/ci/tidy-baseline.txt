@@ -345,7 +345,7 @@ tests/main_menu_back_title/test_main_menu_back_title.c 7
 tests/main_menu_back_title/test_menu_image_hold.c 5
 tests/menu_pointer_ids/test_menu_pointer_ids.c 5
 tests/menu_stack_preview/test_menu_stack_preview.c 7
-tests/native_wheel/test_native_wheel.c 5
+tests/weapon_wheel/test_weapon_wheel.c 5
 tests/owner_height_guest64/test_owner_height_guest64.c 2
 tests/pak_name_entry_guest64/test_pak_name_entry.c 4
 tests/pak_players/test_pak_players.c 30

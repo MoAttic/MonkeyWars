@@ -1612,7 +1612,6 @@
 3 tests/main_menu_back_title/whoosh_pacing.c
 1 tests/menu_stack_preview/CMakeLists.txt
 12 tests/menu_stack_preview/test_menu_stack_preview.c
-3 tests/native_wheel/test_native_wheel.c
 1 tests/owner_height_guest64/test_owner_height_guest64.c
 7 tests/pak_name_entry_guest64/test_pak_name_entry.c
 8 tests/pak_players/test_pak_players.c
@@ -1676,6 +1675,7 @@
 3 tests/turret_track/stubs.c
 2 tests/vector_param_abi_guest64/test_vector_param_abi_guest64.c
 2 tests/weapon_viewmodel_guest64/test_weapon_viewmodel_guest64.c
+3 tests/weapon_wheel/test_weapon_wheel.c
 1 tests/widget_click/CMakeLists.txt
 15 tests/widget_click/test_widget_click.c
 2 tools/ci/ci.sh

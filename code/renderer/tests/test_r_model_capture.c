@@ -478,7 +478,7 @@ static void test_submit_part(void) {
     uint8_t base[8 + 16 * 3];
     memset(base, 0, sizeof base);
     for (int r = 0; r < 3; ++r)
-        record(base + 8 + r * 16, (int16_t)(r == 2 ? 100 : r * 10), (int16_t)(r * 20), (int16_t)(r * 30), 0, 0,
+        record(base + 8 + (size_t)r * 16u, (int16_t)(r == 2 ? 100 : r * 10), (int16_t)(r * 20), (int16_t)(r * 30), 0, 0,
                (uint8_t)(r == 2 ? 7 : r * 50));
     const Stored moved = take_stored(R_CaptureModelSubmitPart(expanded, 0, bone, 1, false, base));
     check(moved.found && fabsf(moved.v[2].position[0] + moved.draw.model[12] - 105.0f) < 1e-3f && fabsf(moved.v[2].color[0] - 7.0f / 255.0f) < 1e-6f &&
@@ -508,7 +508,8 @@ static void test_submit_part(void) {
     /* A material batch records a part once for each frame to draw. */
     static const char scene_key[1] = {0};
     R_CaptureReplayBegin(scene_key);
-    R_CaptureDrawPart(base, kept_model->parts[0].record, bone, 1, false, NULL);
+    if (kept_model)
+        R_CaptureDrawPart(base, kept_model->parts[0].record, bone, 1, false, NULL);
     R_CaptureReplayEnd();
     check(R_CaptureReplaySubmit(scene_key, base) == 1, "the replay draws its part natively each frame");
     check(R_CaptureReplaySubmit(scene_key, base) == 1, "and again on the next frame");

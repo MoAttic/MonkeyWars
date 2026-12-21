@@ -16,8 +16,5 @@
  */
 #ifndef ABI_H
 #define ABI_H
-#ifndef _SHIFTL
-#define _SHIFTL(v, s, w) (((unsigned int)(v) & (0xFFFFFFFFU >> (32 - (w)))) << (s))
-#endif
 
 #endif

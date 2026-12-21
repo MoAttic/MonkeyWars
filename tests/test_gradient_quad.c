@@ -39,7 +39,7 @@ struct {
 
 static s32 clip[4];
 
-void N64Eng_GetClipBounds(s32 *left, s32 *top, s32 *right, s32 *bottom) {
+void N64Eng_GetClipBounds(s32 *left, s32 *top, s32 *right, s32 *bottom) { /* NOLINT(bugprone-easily-swappable-parameters) */
     *left = clip[0];
     *top = clip[1];
     *right = clip[2];
@@ -79,7 +79,7 @@ static int failures;
 
 static void check(int ok, const char *what) {
     if (!ok) {
-        fprintf(stderr, "FAIL: %s\n", what);
+        (void)fprintf(stderr, "FAIL: %s\n", what);
         ++failures;
     }
 }
@@ -103,8 +103,8 @@ static int gradient_is(size_t i, float left, float top, float right, float botto
     int ok = g->left == left && g->top == top && g->right == right && g->bottom == bottom && g->ref_width == 284.0f &&
              g->ref_height == 222.0f && queued_at[i] == (const void *)&arena.list[0];
     for (int c = 0; c < 4; c++)
-        ok = ok && g->rgba[c][0] == (uint8_t)(argb[c] >> 16) && g->rgba[c][1] == (uint8_t)(argb[c] >> 8) &&
-             g->rgba[c][2] == (uint8_t)argb[c] && g->rgba[c][3] == (uint8_t)(argb[c] >> 24);
+        ok = ok && g->rgba[c][0] == (uint8_t)(argb[c] >> 16u) && g->rgba[c][1] == (uint8_t)(argb[c] >> 8u) &&
+             g->rgba[c][2] == (uint8_t)argb[c] && g->rgba[c][3] == (uint8_t)(argb[c] >> 24u);
     return ok;
 }
 

@@ -98,14 +98,14 @@ static R_CaptureModelError decode(const uint8_t *in, size_t bytes, const uint8_t
             }
             continue;
         }
-        switch (tag & 0x60) {
+        switch (tag & 0x60u) {
         case 0x20: {
             if (at + 2 > bytes)
                 return R_CAPTURE_MODEL_TRUNCATED;
-            const uint32_t value = (uint32_t)in[at] << 8 | in[at + 1];
+            const uint32_t value = (uint32_t)in[at] << 8u | in[at + 1];
             at += 2;
-            const uint32_t first = value >> 5 & 31;
-            uint32_t n = value & 31;
+            const uint32_t first = value >> 5u & 31u;
+            uint32_t n = value & 31u;
             if (n == 0)
                 n = 32;
             if (*record + n > record_count)
@@ -1116,14 +1116,14 @@ void R_CaptureDrawPart(const void *at, const void *record, const void *bones, ui
     }
     pthread_mutex_unlock(&kept_lock);
     if (!expanded) {
-        fprintf(stderr, "geometry: unknown mesh part %p\n", record);
+        (void)fprintf(stderr, "geometry: unknown mesh part %p\n", record);
         abort();
     }
     const uint64_t id = R_CaptureModelSubmitPart(expanded, part, bones, bone_count, lit, vertex_base);
     if (replay_open && replay_open->valid)
         return;
     if (!id) {
-        fprintf(stderr, "geometry: rejected mesh %p part %u\n", expanded, part);
+        (void)fprintf(stderr, "geometry: rejected mesh %p part %u\n", expanded, part);
         abort();
     }
     R_QueueDraw(at, id);
@@ -1160,7 +1160,7 @@ uint64_t R_CaptureModelSubmitPart(const void *expanded, uint32_t part, const voi
     ++tried;
     drawn += id != 0;
     if (tried == 1 || tried % 1000 == 0) /* how much of the model parts the native path draws */
-        fprintf(stderr,
+        (void)fprintf(stderr,
                 "r-capture: parts tried %lu drawn %lu, models kept %zu, kept on lists for no model %lu, no part %lu, "
                 "no projection %lu, no lights %lu, bones %lu, material %lu (no combine %lu, texture %lu, combine mode %lu), "
                 "recorded %lu\n",

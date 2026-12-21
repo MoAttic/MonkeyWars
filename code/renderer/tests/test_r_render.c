@@ -313,8 +313,8 @@ int main(void) {
         fan.scale_t = 1.0f;
         fan.combine = 33;
         check(!R_SkyFanNativeSubmit(&fan), "sky requires a camera");
-        const uint32_t projection[16] = {2u << 16};
-        const uint32_t model[16] = {3u << 16};
+        const uint32_t projection[16] = {2u << 16u};
+        const uint32_t model[16] = {3u << 16u};
         R_CaptureViewProjection(projection);
         R_CaptureViewModelview(model);
         const uint64_t id = R_SkyFanNativeSubmit(&fan);
@@ -381,7 +381,7 @@ int main(void) {
         check(R_SkyFlareNativeTile(&tile, parts) == 1, "a flare tile packs");
         const R_TagTexRect rect = R_TagTexrectUnpack(parts);
         check(rect.left == 40 && rect.top == 80 && rect.right == 56 && rect.bottom == 96 && rect.dsdx == 1024 &&
-                  rect.dtdy == 512 && rect.rgba == 0xff8040c8u && (rect.flags & R_TAG_TEXRECT_FILTER_LINEAR),
+                  rect.dtdy == 512 && rect.rgba == 0xff8040c8u && (rect.flags & (uint32_t)R_TAG_TEXRECT_FILTER_LINEAR),
               "the packet keeps the rectangle, step and env colour");
         R_Texture texture;
         check(R_TextureStoreGet(rect.texture, &texture) && texture.width == 4 && texture.height == 4,

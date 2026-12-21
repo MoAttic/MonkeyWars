@@ -36,7 +36,7 @@ void *guest_pointer(u32 word)
 {
     if (word >= LIST_WORD && word < LIST_WORD + sizeof display_list) return (char *)display_list + (word - LIST_WORD);
     if (word < WORD_BASE || (word & 3u)) return NULL;
-    unsigned idx = (word - WORD_BASE) >> 2;
+    unsigned idx = (word - WORD_BASE) >> 2u;
     return idx < guest_table_count ? (void *)guest_table[idx] : NULL;
 }
 u32 n64c_guest_word(const void *host)
@@ -45,10 +45,10 @@ u32 n64c_guest_word(const void *host)
     if ((const char *)host >= (const char *)display_list && (const char *)host <= (const char *)display_list + sizeof display_list)
         return LIST_WORD + (u32)((const char *)host - (const char *)display_list);
     for (unsigned i = 0; i < guest_table_count; ++i)
-        if (guest_table[i] == host) return WORD_BASE + (i << 2);
+        if (guest_table[i] == host) return WORD_BASE + (i << 2u);
     assert(guest_table_count < sizeof guest_table / sizeof guest_table[0]);
     guest_table[guest_table_count] = host;
-    return WORD_BASE + (guest_table_count++ << 2);
+    return WORD_BASE + (guest_table_count++ << 2u);
 }
 void (*n64c_callback_resolve(unsigned int token))(void)
 {

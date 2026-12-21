@@ -105,7 +105,8 @@ int main(void) {
     static MenuModelItem item;
     unsigned int start = GUEST_BASE + (unsigned int)((char *)arena.list - (char *)&arena);
     const void *expectedProjection =
-        (const char *)g_fallbackScreenMessageEmitter + offsetof(GameplayCamera, projection) + 64 * g_lightingBufferIndex;
+        (const char *)g_fallbackScreenMessageEmitter + offsetof(GameplayCamera, projection) +
+        64u * (size_t)g_lightingBufferIndex;
     int i;
 
     assert(sizeof(N64cGuestPtr) == 4);

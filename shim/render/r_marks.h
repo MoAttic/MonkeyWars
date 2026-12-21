@@ -112,9 +112,9 @@ void R_MarkersReset(void);
 typedef void (*R_MarkersStopFn)(const char *cause);
 void R_MarkersSetStop(R_MarkersStopFn stop);
 
-/* Supplied by the menu (code/ui/menu_native.c): whether a pause page's window view is open, whose panel no split
+/* Supplied by the menu (code/ui/ui_frontend.c): whether a pause page's window view is open, whose panel no split
  * screen owns, so its panel span is not recorded. */
-int native_span_panel_skipped(void);
+int UI_SpanPanelSkipped(void);
 
 #ifdef __cplusplus
 }

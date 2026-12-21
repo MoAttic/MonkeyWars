@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Unified menu Container placement and procedural Rev 4 shader textures. See menu_layout.h. */
-#include "menu_layout.h"
-#include "menu_pointer.h"
+/* Unified menu Container placement and procedural Rev 4 shader textures. See ui_layout.h. */
+#include "ui_layout.h"
+#include "ui_pointer.h"
 #include "design.h"
 #include "shade.h"
 #include <math.h>
@@ -79,7 +79,7 @@ static void solve_glass_fill(MenuLayout *l)
     l->footer_band[3] = l->glass[3];
 }
 
-bool menu_layout_solve(MenuLayout *out, int screen_container_kind, float target_w, float target_h)
+bool UI_LayoutSolve(MenuLayout *out, int screen_container_kind, float target_w, float target_h)
 {
     if (!out) return false;
     memset(out, 0, sizeof *out);
@@ -151,7 +151,7 @@ static void slide_rail(const float art[4], const float settled[4], float slide[2
     slide[1] = y;
 }
 
-void menu_layout_set_sources(MenuLayout *layout, const float left[4], const float right[4],
+void UI_LayoutSetSources(MenuLayout *layout, const float left[4], const float right[4],
                                   const float glass_rows[2])
 {
     if (!layout || !layout->active) return;
@@ -177,7 +177,7 @@ void menu_layout_set_sources(MenuLayout *layout, const float left[4], const floa
     }
 }
 
-bool menu_layout_uncut_rect(float rect[4], float s, float t, float step_s, float step_t, float tex_w, float tex_h)
+bool UI_LayoutUncutRect(float rect[4], float s, float t, float step_s, float step_t, float tex_w, float tex_h)
 {
     if (!rect || !(step_s > 0.0f) || !(step_t > 0.0f) || !(tex_w > 0.0f) || !(tex_h > 0.0f) ||
         !isfinite(s) || !isfinite(t))
@@ -463,7 +463,7 @@ static bool place_nine(const MenuLayout *l, float ref_w, float ref_h, float rect
     return clip_placed(window, px, rect, uv);
 }
 
-bool menu_layout_pak_well(const MenuLayout *layout, float rect[4])
+bool UI_LayoutPakWell(const MenuLayout *layout, float rect[4])
 {
     if (!layout || !layout->active || layout->screen_kind != SCREEN_CONTAINER_NINE_PAGE || !rect)
         return false;
@@ -474,7 +474,7 @@ bool menu_layout_pak_well(const MenuLayout *layout, float rect[4])
     return place_nine(layout, 320.0f, 240.0f, rect, NULL);
 }
 
-bool menu_layout_nine_place(const MenuLayout *layout, float ref_w, float ref_h, float rect[4])
+bool UI_LayoutNinePlace(const MenuLayout *layout, float ref_w, float ref_h, float rect[4])
 {
     if (!layout || !layout->active || layout->screen_kind != SCREEN_CONTAINER_NINE_PAGE || !(ref_w > 0.0f) ||
         !(ref_h > 0.0f) || !rect || !(rect[2] > rect[0]) || !(rect[3] > rect[1]))
@@ -482,14 +482,14 @@ bool menu_layout_nine_place(const MenuLayout *layout, float ref_w, float ref_h, 
     return place_nine(layout, ref_w, ref_h, rect, NULL);
 }
 
-int menu_layout_pak_place(float window_w, float window_h, float ref_w, float ref_h, float rect[4])
+int UI_LayoutPakPlace(float window_w, float window_h, float ref_w, float ref_h, float rect[4])
 {
     MenuLayout page;
-    return menu_layout_solve(&page, SCREEN_CONTAINER_NINE_PAGE, window_w, window_h) &&
-           menu_layout_nine_place(&page, ref_w, ref_h, rect);
+    return UI_LayoutSolve(&page, SCREEN_CONTAINER_NINE_PAGE, window_w, window_h) &&
+           UI_LayoutNinePlace(&page, ref_w, ref_h, rect);
 }
 
-bool menu_layout_place_2d(const MenuLayout *layout, int role, bool is_backdrop, float ref_w, float ref_h,
+bool UI_LayoutPlace2d(const MenuLayout *layout, int role, bool is_backdrop, float ref_w, float ref_h,
                                float rect[4], float uv[4])
 {
     if (!layout || !layout->active || !(ref_w > 0.0f) || !(ref_h > 0.0f) || !rect) return false;
@@ -516,7 +516,7 @@ bool menu_layout_place_2d(const MenuLayout *layout, int role, bool is_backdrop, 
                                       : place_landscape(layout, role, ref_w, ref_h, rect, uv);
 }
 
-bool menu_layout_preview_frame_box(const MenuLayout *layout, float ref_w, float ref_h, const float clip[4],
+bool UI_LayoutPreviewFrameBox(const MenuLayout *layout, float ref_w, float ref_h, const float clip[4],
                                         float frame_box[4])
 {
     if (!layout || !layout->active || !(ref_w > 0.0f) || !(ref_h > 0.0f) || !clip || !frame_box) return false;
@@ -572,7 +572,7 @@ bool menu_layout_preview_frame_box(const MenuLayout *layout, float ref_w, float 
     return frame_box[2] > 0.0f && frame_box[3] > 0.0f;
 }
 
-void menu_layout_backdrop_rgba(uint8_t *rgba, int w, int h)
+void UI_LayoutBackdropRgba(uint8_t *rgba, int w, int h)
 {
     if (!rgba || w <= 0 || h <= 0) return;
     for (int y = 0; y < h; ++y) {
@@ -590,7 +590,7 @@ void menu_layout_backdrop_rgba(uint8_t *rgba, int w, int h)
     }
 }
 
-void menu_layout_band_rgba(uint8_t *rgba, int h, bool from_bottom)
+void UI_LayoutBandRgba(uint8_t *rgba, int h, bool from_bottom)
 {
     if (!rgba || h <= 0) return;
     const double solid = (double)MENU_BAND_SOLID / ((double)MENU_BAND_SOLID + (double)MENU_BAND_FADE);
@@ -608,7 +608,7 @@ void menu_layout_band_rgba(uint8_t *rgba, int h, bool from_bottom)
     }
 }
 
-void menu_layout_scan_mul_rgba(uint8_t *rgba, int h, double glass_h)
+void UI_LayoutScanMulRgba(uint8_t *rgba, int h, double glass_h)
 {
     if (!rgba || h <= 0) return;
     const double bands = shade_scan_bands(glass_h > 1.0 ? glass_h : 1.0);
@@ -626,7 +626,7 @@ void menu_layout_scan_mul_rgba(uint8_t *rgba, int h, double glass_h)
     }
 }
 
-void menu_layout_amber_add_rgba(uint8_t *rgba, int w, int h, double glass_h)
+void UI_LayoutAmberAddRgba(uint8_t *rgba, int w, int h, double glass_h)
 {
     if (!rgba || w <= 0 || h <= 0) return;
     const double zero[3] = {0.0, 0.0, 0.0};
@@ -647,7 +647,7 @@ void menu_layout_amber_add_rgba(uint8_t *rgba, int w, int h, double glass_h)
     }
 }
 
-void menu_layout_medallion_rgba(uint8_t *rgba, int size)
+void UI_LayoutMedallionRgba(uint8_t *rgba, int size)
 {
     if (!rgba || size <= 0) return;
     for (int y = 0; y < size; ++y) {

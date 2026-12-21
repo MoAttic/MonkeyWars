@@ -2,7 +2,7 @@
 /* The port's options screen: a presentation-layer overlay (window mode, resolution or render scale, frame-rate unlock, frame cap, vsync,
  * quit) opened from the game's main and pause menus and driven by the same pad and keyboard. It lives wholly in the
  * host layer: while it is open the game reads a neutral pad; nothing in the guest's code, clock or memory changes.
- * No SDL here: the host reports the display's sizes and applies what the screen asks for (menu_take). */
+ * No SDL here: the host reports the display's sizes and applies what the screen asks for (UI_MenuTake). */
 #ifndef MENU_H
 #define MENU_H
 #include "input/native_cont.h"
@@ -23,7 +23,7 @@ static inline const char *binding_action_label(int layout, int action)
         if (action == NATIVE_ACT_DLEFT) return "PREVIOUS WEAPON";
         if (action == NATIVE_ACT_DRIGHT) return "NEXT WEAPON";
     }
-    return native_control_action_label(layout, action);
+    return UI_ControlActionLabel(layout, action);
 }
 /* The labelled actions of one category, in display order. Returns how many, or -1 when the page holds fewer than the
  * category lists: a page never drops an action. */
@@ -32,7 +32,7 @@ static inline int binding_page(int layout, int category, int *actions, int capac
     int count = 0;
     for (size_t i = 0; i < sizeof native_binding_display_order; ++i) {
         const int action = native_binding_display_order[i];
-        if (native_binding_category(layout, action) != category || !binding_action_label(layout, action)) continue;
+        if (UI_BindingCategory(layout, action) != category || !binding_action_label(layout, action)) continue;
         if (count == capacity) return -1;
         actions[count++] = action;
     }
@@ -51,8 +51,8 @@ static inline void binding_hide_inactive(NativePlayerBinds *binds, int layout)
 extern "C" {
 #endif
 enum { WIN_WINDOWED, N64C_WIN_BORDERLESS, WIN_FULLSCREEN };
-enum { MENU_MAIN = 1, MENU_PAUSE = 2 };                   /* menu_context: which game menu is up */
-enum { DO_WINDOW = 1, DO_PRESENTATION = 2, DO_SCALE = 4, DO_QUIT = 8, DO_CONTROLS = 16 }; /* menu_take */
+enum { MENU_MAIN = 1, MENU_PAUSE = 2 };                   /* UI_MenuContext: which game menu is up */
+enum { DO_WINDOW = 1, DO_PRESENTATION = 2, DO_SCALE = 4, DO_QUIT = 8, DO_CONTROLS = 16 }; /* UI_MenuTake */
 enum {
     ASPECT_AUTO = 0,
     ASPECT_4_3 = 1,
@@ -187,7 +187,7 @@ void options_default(MwuiOptions *o); /* windowed 640x480 at 100%; aspect AUTO, 
  *            arrives holding the request); the screen shows and keeps those. On failure it returns false after writing a
  *            message into error (capacity bytes, supplied by the shim) and leaves the prior options unchanged: the screen
  *            shows the message and keeps the options it had. The screen never applies a second time and the apply functions
- *            never call back into it. Called from the thread that calls menu_take, with no shim lock held.
+ *            never call back into it. Called from the thread that calls UI_MenuTake, with no shim lock held.
  *   observe: once at startup, when the window exists (n64c_boot_frame_options): the options as the window and the frame
  *            module realized them, display and presentation, never defaults. The host keeps them as observed state.
  * The context is borrowed: the host keeps it alive from bind until settings_unbind.
@@ -211,48 +211,48 @@ void settings_observe(const MwuiOptions *realized);
 /* Start: the options now in force, whether the host
  * is a phone (render scale instead of window mode and resolution) and what the window can present (a row the window
  * cannot honour refuses to change). */
-void menu_configure(const MwuiOptions *now, int mobile,
+void UI_MenuConfigure(const MwuiOptions *now, int mobile,
                          const PresentationCaps *caps);
 /* The window reports actual drawable pixels after a resize. */
-void menu_drawable_size(u32 width, u32 height);
+void UI_MenuDrawableSize(u32 width, u32 height);
 /* The world attachment used by the latest presented picture. */
-void menu_render_size(u32 width, u32 height);
-void menu_get_render_size(u32 *width, u32 *height);
+void UI_MenuRenderSize(u32 width, u32 height);
+void UI_MenuGetRenderSize(u32 *width, u32 *height);
 /* The screen's rows; the layout in force (desktop or phone) shows a subset in this order. */
 typedef enum { ROW_RESUME, N64C_ROW_WINDOW, MWUI_ROW_RESOLUTION, N64C_ROW_SCALE, ROW_UNLOCK, N64C_ROW_CAP, ROW_VSYNC,
                N64C_ROW_QUIT } MenuRow;
 /* Where a row sits in the layout in force: the downs from the first row that reach it, or -1 when this layout has no such row.
  * A scripted driver steps by this, never by a count of its own. */
-int menu_position(MenuRow row);
+int UI_MenuPosition(MenuRow row);
 /* The port reports, every retrace, which game menu is up (N64C_MENU_*; 0 for neither) and the game's own screen index
  * (-1 for none). The options screen opens only inside a game menu. */
-void menu_context(unsigned menus, int screen);
+void UI_MenuContext(unsigned menus, int screen);
 typedef struct {
     unsigned context;
     int owner;
     int enhanced;
     int remastered_look;
     int in_match, level;
-    int screen_width, screen_height; /* the game's screen in its own pixels (menu_game_screen), 0 while unknown */
+    int screen_width, screen_height; /* the game's screen in its own pixels (UI_MenuGameScreen), 0 while unknown */
 } MenuPresentation;
-void menu_context_with_owner(unsigned menus, int screen, int owner, int root_owner);
-MenuPresentation menu_presentation(void);
+void UI_MenuContextWithOwner(unsigned menus, int screen, int owner, int root_owner);
+MenuPresentation UI_MenuPresentation(void);
 /* Whether a match is on, as the game reports it: its session is in the gameplay mode, the pause menu included. The game
  * side reports it at every retrace, next to the menu context; the input roster is fixed while it is on. */
-void menu_match(int running, int level);
-int menu_match_running(void);
+void UI_MenuMatch(int running, int level);
+int UI_MenuMatchRunning(void);
 /* The size of the game's screen in its own pixels, which its video mode sets (the cartridge's menus run in a smaller
  * mode than an Expansion Pak match). The game side reports it next to the menu context. */
-void menu_game_screen(int width, int height);
-int menu_pause_root(void);
-int menu_title_rock_backdrop(void);
+void UI_MenuGameScreen(int width, int height);
+int UI_MenuPauseRoot(void);
+int UI_TitleRockBackdrop(void);
 /* Enhanced Menus on a page whose rock covers everything drawn before it (NEEDS_SOLID_BACKDROP in screens.h). */
-int menu_solid_backdrop(void);/* Whether the page being drawn is a pause menu page: the paused level is what the cartridge shows behind it. */
-int menu_in_pause(void);
+int UI_MenuSolidBackdrop(void);/* Whether the page being drawn is a pause menu page: the paused level is what the cartridge shows behind it. */
+int UI_MenuInPause(void);
 /* Enhanced Menus on any page whose zoomed rock fills the viewport (BACKDROP_ROCK in screens.h). */
-int menu_rock_backdrop(void);
+int UI_MenuRockBackdrop(void);
 /* Active Container layout kind (N64C_SCREEN_CONTAINER_* in screens.h), or NONE outside menu rock screens. */
-int menu_container_kind(void);
+int UI_MenuContainerKind(void);
 /* Match video mode restored when returning from Pause Tabbed Options (screen 22) to the live Pause menu:
  * mirrors the cartridge's Menu_FinishTabOptionsTransition rule so the match and Pause root never stay stuck in
  * low-resolution menu mode 0. */
@@ -266,13 +266,13 @@ static inline float tab_header_fit_scale(int box_w, int measured)
 }
 /* Whether Enhanced Menus suppresses in-match Team/Weapon wheel overlays while the game clock is paused so the
  * Pause menu renders cleanly without wheel overlap. */
-int menu_suppress_team_wheels(int clock_paused);
-unsigned menu_input_serial(void);
-int menu_title_active(void);
+int UI_MenuSuppressTeamWheels(int clock_paused);
+unsigned UI_MenuInputSerial(void);
+int UI_TitleActive(void);
 /* Boot consumes a press for one visible session mode. A negative step closes the input window. */
-void menu_boot_start(void);
-int menu_boot_skip(void);
-int menu_boot_take(int step);
+void UI_BootStart(void);
+int UI_BootSkip(void);
+int UI_BootTake(int step);
 /* Session input serves attract and arena sequences. The sequence has one owner, this module, and two events:
  *   begin: the game starts a stretch a press may skip (session threads, a configured match, the attract demo);
  *   end:   the stretch is over (the arena is ready, the title is reached, the attract demo is left).
@@ -282,42 +282,42 @@ int menu_boot_take(int step);
  *   ACTIVE      ACTIVE      INACTIVE
  *   INACTIVE    ACTIVE      INACTIVE
  * A change between active and inactive drops the press taken so far. */
-void menu_sequence_begin(void);
-void menu_sequence_end(void);
-int menu_sequence_pending(void);
-int menu_sequence_take(void);
+void UI_SequenceBegin(void);
+void UI_SequenceEnd(void);
+int UI_SequencePending(void);
+int UI_SequenceTake(void);
 /* A session mode that waits for the press while the sequence is not yet on: it joins the sequence if it is not in it,
  * then takes the press once. */
-int menu_sequence_enter_take(void);
+int UI_SequenceEnterTake(void);
 /* The SDL event thread posts one press. The frontend takes it once on the game thread. */
-void menu_title_press(unsigned serial);
-int menu_title_take(void);
+void UI_TitlePress(unsigned serial);
+int UI_TitleTake(void);
 /* A screen leaves the stack: the screen manager sends its focused widget the focus leave event, and the button and list
  * widgets answer that event with the cursor tick of a moved focus. Nothing moved, so that tick has no meaning and it
  * played beside the opening sound of the screen behind. The screen manager brackets the event with 1 and 0 (calls
  * nest), and a widget that would tick asks whether it may. */
-void menu_screen_leave(int leaving);
-int menu_focus_tick_audible(void);
+void UI_MenuScreenLeave(int leaving);
+int UI_MenuFocusTickAudible(void);
 /* One input sample (the window owner's cadence): pad as read from the devices, hotkey the keyboard's open key held.
  * Opens on hotkey or L+R inside a game menu; while open the pad is cleared and the keys steer the screen. */
-void menu_filter(IN_PadState *pad, int hotkey);
-int menu_is_open(void);
-/* True on mobile targets (always 1 on Android, else the phone flag passed to menu_configure). */
-int menu_is_mobile(void);
+void UI_MenuFilter(IN_PadState *pad, int hotkey);
+int UI_MenuIsOpen(void);
+/* True on mobile targets (always 1 on Android, else the phone flag passed to UI_MenuConfigure). */
+int UI_MenuIsMobile(void);
 /* The game menu the port last reported (N64C_MENU_*; 0 for neither). */
-unsigned menu_current(void);
+unsigned UI_MenuCurrent(void);
 /* The game screen index the port last reported (-1 for none): a driver waits for it to change, never for a press count. */
-int menu_screen(void);
+int UI_MenuScreen(void);
 /* The text the renderer draws (lines split by newlines) and the highlighted line, or 0 when nothing is shown; maximum
  * letter scale for the panel in *scale. A closed screen inside a game menu shows a one-line hint. */
-size_t menu_text(char *buf, size_t cap, int *selected_line, int *scale);
+size_t UI_MenuText(char *buf, size_t cap, int *selected_line, int *scale);
 /* What the screen changed since the last call (N64C_DO_*), with the options in force. A change is applied here (the host's
  * request) and only once that succeeds is it in force; a failed one is dropped from the result and its message
  * is shown on the screen. */
-unsigned menu_take(MwuiOptions *now);
+unsigned UI_MenuTake(MwuiOptions *now);
 /* A game that draws its own options pages changes the options without this screen. options_now gives the options
  * in force. options_ask posts a complete request (what: the N64C_DO_* bits of what it changes); the next
- * menu_take applies and saves it through the bound host exactly as a change made on the screen, so a request is
+ * UI_MenuTake applies and saves it through the bound host exactly as a change made on the screen, so a request is
  * in force only once that take succeeded. options_answer says how the last request ended (N64C_ASK_*) and, for a
  * refused one, writes the host's message into error (capacity bytes; may be NULL with capacity 0). A request posted
  * while another is pending replaces it. In the native build a quit-only ask can pass NULL and queues quit independently. */
@@ -331,7 +331,7 @@ bool options_reload(void);
 int mwui_hud_corners(void); /* committed r_hudCorners (Player 1): 1 CORNERS, 0 CENTRE */
 int hud_corners_for(int player); /* committed per-player HUD layout (0..3): 1 CORNERS, 0 CENTRE */
 int mwui_enhanced_menus(void); /* whether the current screen can use the committed ui_enhancedMenus setting */
-int menu_cursor_stylized(void);
+int UI_MenuCursorStylized(void);
 int mwui_show_fps(void);
 int mwui_enable_all_cheats(void);
 int mwui_enable_all_unlocks(void);
@@ -425,14 +425,14 @@ typedef struct {
     char scheme[NATIVE_BIND_ID_MAX]; /* empty: legacy player-targeted edit; "kbm" or "pad:<guid>:<n>": scheme-targeted */
 } ControlEdit;
 
-unsigned native_menu_take(MwuiOptions *now);
-void native_controls_ask(const ControlEdit *edit, unsigned what);
+unsigned UI_BindingTake(MwuiOptions *now);
+void UI_ControlsAsk(const ControlEdit *edit, unsigned what);
 #ifdef N64C_NATIVE_BINDING_TAKE
-#define menu_take(now) native_menu_take(now)
+#define UI_MenuTake(now) UI_BindingTake(now)
 #endif
 #define options_ask(wanted, what) \
-    _Generic((wanted), ControlEdit *: native_controls_ask, \
-             const ControlEdit *: native_controls_ask, default: (options_ask))((wanted), (what))
+    _Generic((wanted), ControlEdit *: UI_ControlsAsk, \
+             const ControlEdit *: UI_ControlsAsk, default: (options_ask))((wanted), (what))
 
 /* The native page only accesses copies of the input state. Capture start,
  * polling and cancellation on the SDL adapter run on the window owner. */
@@ -451,7 +451,7 @@ void In_NativeBindingMenuView(bool open);
 bool In_NativeBindingMenuTakeClear(void);
 
 /* The Select Players page (Control Options, "SELECT PLAYERS") reads a copy of the connected inputs and posts its edits through a
- * mailbox that the window thread serves in native_menu_take, as the bindings page does. A row's player is 0 when the
+ * mailbox that the window thread serves in UI_BindingTake, as the bindings page does. A row's player is 0 when the
  * input plays nobody and 1 to 4 otherwise. choices is the mask of players an input may take, bit p - 1 for player p.
  * Player 1 is always plugged in and players 2 to 4 are plugged in while a row plays them (native_assign_plugged_players).
  * in_match is 1 while a match runs or is paused: the roster is read only then. press counts the pad button presses and

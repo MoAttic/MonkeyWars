@@ -46,7 +46,7 @@ menu_hack code/input/native_padproc.h 'percent == 24' I14
 menu_hack code/input/native_padproc.h 'percent == 50' I14
 
 # R21: HUD owns movie frame rate.
-grep -Fq 'hud_frame_rate_for' "$ROOT/code/ui/menu_native.c" ||
+grep -Fq 'hud_frame_rate_for' "$ROOT/code/ui/ui_frontend.c" ||
     bad "R21: HUD no longer owns movie frame rate"
 
 # R14: shim/render contains only the 58 live files (r_console, r_font, r_glyph, r_host, r_frame_interp, r_list, r_marks, r_model_capture, r_overlay_text, r_present, r_shadow, r_shadow_atlas, native_ui, native_ui_mesh, native_ui_scene, native_ui_text and r_sprite seams), and retired symbols stay gone.
@@ -77,18 +77,18 @@ done
 for gone in code/input/n64c_input_oracle.c code/ui/menu_oracle.c; do
     [ ! -e "$ROOT/$gone" ] || bad "I9: retired oracle unit is back: $gone"
 done
-for pair in "code/input:native_input" "code/ui:menu"; do
-    folder=${pair%%:*}
-    stem=${pair#*:}
-    hooks=$(grep -Eo "${stem}_ed_[A-Za-z0-9_]+\(" "$ROOT/$folder/${stem}_edition.h" | sed 's/($//' | LC_ALL=C sort -u)
+i9_hooks() { # header, source, hook name prefix: every hook the header declares is defined in the source
+    hooks=$(grep -Eo "$3[A-Za-z0-9_]+\(" "$1" | sed 's/($//' | LC_ALL=C sort -u)
     hcount=$(printf '%s\n' "$hooks" | grep -c .)
-    [ "$hcount" -ge 10 ] || bad "I9: ${stem}_edition.h declares only $hcount hooks"
+    [ "$hcount" -ge 10 ] || bad "I9: $(basename "$1") declares only $hcount hooks"
     for h in $hooks; do
-        grep -Eq "${h}\(" "$ROOT/$folder/${stem}_native.c" || bad "I9: ${stem}_native.c missing $h"
+        grep -Eq "${h}\(" "$2" || bad "I9: $(basename "$2") missing $h"
     done
-done
+}
+i9_hooks "$ROOT/code/input/native_input_edition.h" "$ROOT/code/input/native_input_native.c" native_input_ed_
+i9_hooks "$ROOT/code/ui/ui_edition.h" "$ROOT/code/ui/ui_frontend.c" UI_Edition
 [ -f "$ROOT/code/input/native_input_native.c" ] || bad "I9: missing code/input/native_input_native.c"
-[ -f "$ROOT/code/ui/menu_native.c" ] || bad "I9: missing code/ui/menu_native.c"
+[ -f "$ROOT/code/ui/ui_frontend.c" ] || bad "I9: missing code/ui/ui_frontend.c"
 
 # B10: single frame pacing in shim/boot/frame.c (and no per-tick GL context unbind ping-pong).
 frame="$ROOT/shim/boot/frame.c"

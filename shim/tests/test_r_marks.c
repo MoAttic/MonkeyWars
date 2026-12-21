@@ -18,7 +18,7 @@ static int failures;
     } while (0)
 
 static int panel_skip;
-int native_span_panel_skipped(void) { return panel_skip; }
+int UI_SpanPanelSkipped(void) { return panel_skip; }
 
 static char stop_cause[160];
 static int stops;

@@ -25,7 +25,7 @@
 #include "COMMON/ANIMATION.H"
 #include "COMMON/LONE/FRONTEND_VIEWPORT_WIDTH.H"
 #include "PORT/UI_OPTIONS.H"
-#include "ui/menu_pointer.h"
+#include "ui/ui_pointer.h"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "COMMON/SELECTIONSCREENSTATE.H"
@@ -118,7 +118,7 @@ s32 SmXlate_SwitchScreen(s32);
 
 void Menu_PopScreen(void) {
     s32 index;
-    menu_pointer_clear();
+    UI_PointerClear();
 
 #if __SIZEOF_POINTER__ > 4
     if (GUEST_GET_WORD(GUEST_GET(g_screenManager->screens, ScreenEntry *)[g_screenManager->current].primary)!= 0) {
@@ -422,7 +422,7 @@ static MenuPointerTarget update_pointer_target(void)
 #line 370
         (screen->owner == EQUIPMENT_SELECT && (!g_equipmentAndResultsScreen || g_equipmentAndResultsScreen->state != 3));
 #endif
-    menu_pointer_target(index, root, blocked);
+    UI_PointerTarget(index, root, blocked);
     return (MenuPointerTarget){manager, index, screen ? screen->owner : 0, blocked ? 0 : root};
 }
 
@@ -471,7 +471,7 @@ static void character_pointer(MenuPointerTarget *target, enum PointerAction acti
     if (!shown || overlay->locked[0]) return;
 
     if (pointerRole == POINTER_CHARACTER_VARIANT) {
-        if (action != POINTER_CONFIRM && !menu_pointer_delta(action)) return;
+        if (action != POINTER_CONFIRM && !UI_PointerDelta(action)) return;
         if (player->kind < 0) return;
         if (pointerSlot >= 0) {
             const SlotSelectionLayout *layout = &g_characterSelectionMenuEntries[0];
@@ -491,7 +491,7 @@ static void character_pointer(MenuPointerTarget *target, enum PointerAction acti
         return;
     }
     Widget *card = (Widget *)pointerHit;
-    if (menu_pointer_delta(action)) {
+    if (UI_PointerDelta(action)) {
         /* Row links can lead through locked portraits. Traverse the live sibling list for wheel steps. */
         Widget *node, *first = 0, *last = 0, *previous = 0, *next = 0;
         Widget *parent = GUEST_GET(shown->parent, Widget *);
@@ -531,7 +531,7 @@ static void equipment_pointer(MenuPointerTarget *target, enum PointerAction acti
         pointer_press(target, pointerSlot == 5 ? MENU_CONFIRM :
                       (pointerHitX < 0.5f ? N64C_MENU_LEFT : MENU_RIGHT));
     } else {
-        const s32 direction = menu_pointer_direction(action, POINTER_HORIZONTAL);
+        const s32 direction = UI_PointerDirection(action, POINTER_HORIZONTAL);
         if (direction) pointer_press(target, direction);
     }
 }
@@ -540,7 +540,7 @@ static void overlay_pointer(MenuPointerTarget *target, enum PointerAction action
 {
     sm_dlmultiuser *overlay = pointer_overlay();
     if (!overlay || overlay->locked[0]) return;
-    const s32 direction = menu_pointer_direction(action, POINTER_VERTICAL);
+    const s32 direction = UI_PointerDirection(action, POINTER_VERTICAL);
     if (direction) {
         pointer_press(target, direction);
         return;
@@ -554,7 +554,7 @@ static void overlay_pointer(MenuPointerTarget *target, enum PointerAction action
 
 static void bot_pointer(MenuPointerTarget *target, enum PointerAction action)
 {
-    const s32 direction = menu_pointer_direction(action, POINTER_VERTICAL);
+    const s32 direction = UI_PointerDirection(action, POINTER_VERTICAL);
     if (action == POINTER_STEP_UP || action == POINTER_STEP_DOWN) {
         pointer_press(target, direction);
         return;
@@ -566,7 +566,7 @@ static void bot_pointer(MenuPointerTarget *target, enum PointerAction action)
     } else if (action == POINTER_CONFIRM) {
         pointer_press(target, pointerHitX < 0.5f ? N64C_MENU_LEFT : MENU_RIGHT);
     } else {
-        pointer_press(target, menu_pointer_delta(action) > 0 ? MENU_RIGHT : N64C_MENU_LEFT);
+        pointer_press(target, UI_PointerDelta(action) > 0 ? MENU_RIGHT : N64C_MENU_LEFT);
     }
 }
 
@@ -602,24 +602,24 @@ static void finish_pointer(MenuPointerTarget *target)
     Element *focusEl = GUEST_GET(screen->focus, Element *);
     const s32 focused = focusEl ? focusEl->id : -1;
     enum PointerAction action = menuPointer.action;
-    if (action == POINTER_HOVER || !menu_pointer_armed()) scrubRow = -1; /* a gesture is over, or a pad took over */
+    if (action == POINTER_HOVER || !UI_PointerArmed()) scrubRow = -1; /* a gesture is over, or a pad took over */
     {
         /* Tell the input side whether a press here is a slider's: its press, drags and release go to the bar in place
          * of the click. A scrub in hold stays one wherever the cursor is. */
         Element *under = pointerRole == POINTER_FOCUS ? FindMenuElement(pointerHitId) : 0;
-        menu_pointer_slider_hover(scrubRow >= 0 ||
+        UI_PointerSliderHover(scrubRow >= 0 ||
             (under && under == pointerHit && !(under->flags & 0x100) &&
              UI_Options_PointerSliderRow(screen->owner, under->id)));
     }
     if (action == POINTER_PRESS || action == POINTER_DRAG || action == POINTER_RELEASE) {
         /* Never a list's, a card's or a cell's: those read these as the step they last knew. */
-        if (menu_pointer_armed() || action == POINTER_RELEASE) slide_pointer(target, action, focused);
-    } else if (!menu_pointer_armed()) {
+        if (UI_PointerArmed() || action == POINTER_RELEASE) slide_pointer(target, action, focused);
+    } else if (!UI_PointerArmed()) {
         /* A hidden cursor never activates anything. */
     } else if (action == POINTER_BACK) {
-        if (menu_pointer_inside(menuPointer)) pointer_press(target, MENU_BACK);
+        if (UI_PointerInside(menuPointer)) pointer_press(target, MENU_BACK);
     } else if (screen->owner == MATCH_TRANSITION && action == POINTER_CONFIRM &&
-               menu_pointer_inside(menuPointer)) {
+               UI_PointerInside(menuPointer)) {
         pointer_press(target, MENU_CONFIRM);
     } else if (pointerRole >= POINTER_CHARACTER_CARD && pointerRole <= POINTER_CHARACTER_VARIANT) {
         character_pointer(target, action);
@@ -632,7 +632,7 @@ static void finish_pointer(MenuPointerTarget *target)
     } else if (pointerRole == POINTER_BOT || pointerRole == POINTER_BOT_RANK) {
         bot_pointer(target, action);
     } else if (pointerRole == POINTER_ARENA || pointerRole == POINTER_TRIAL) {
-        const s32 direction = menu_pointer_direction(action, POINTER_VERTICAL);
+        const s32 direction = UI_PointerDirection(action, POINTER_VERTICAL);
         if (direction) {
             pointer_press(target, direction);
         } else {
@@ -671,15 +671,15 @@ static void finish_pointer(MenuPointerTarget *target)
         }
         if (!hit && action == POINTER_CONFIRM) {
             /* A click on the menu's own empty space confirms the focused row. One outside the menu does nothing. */
-            if (!menu_pointer_inside(menuPointer) || !focusEl || (focusEl->flags & 0x100)) {
+            if (!UI_PointerInside(menuPointer) || !focusEl || (focusEl->flags & 0x100)) {
                 update_pointer_target();
                 return;
             }
             row = focused;
-        } else if (!hit && menu_pointer_inside(menuPointer) &&
+        } else if (!hit && UI_PointerInside(menuPointer) &&
                    (action == POINTER_WHEEL_UP || action == POINTER_WHEEL_DOWN))
             row = focused;
-        menu_pointer_dispatch(action, row, focused, axis, Menu_SetFocusedElement, route_pointer, target);
+        UI_PointerDispatch(action, row, focused, axis, Menu_SetFocusedElement, route_pointer, target);
     }
     update_pointer_target();
 }
@@ -734,7 +734,7 @@ void Menu_DrawScreenStack(void) {
 
     index = g_screenManager->lowIndex;
     MenuPointerTarget target = update_pointer_target();
-    s32 pointerReady = target.root && target.index >= index && menu_pointer_take(&menuPointer);
+    s32 pointerReady = target.root && target.index >= index && UI_PointerTake(&menuPointer);
     /* A host drawn confirmation has no guest nodes to hit: its scene takes the pointer whole. */
     if (pointerReady && UI_Options_HostPointer(menuPointer.x, menuPointer.y, (s32)menuPointer.action)) pointerReady = 0;
     if (pointerReady) {
@@ -752,8 +752,8 @@ void Menu_DrawScreenStack(void) {
 #if __SIZEOF_POINTER__ > 4
     R_MarkMenuSection(GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, const void *), GUEST_GET(g_displayListCursor, Gfx *), 1);
     /* The pause panel's zoom goes into the list with the section, for the native list walker (PORT/NATIVE_SPAN.H). */
-    if (native_menu_zoom() != 1.0f) {
-        NATIVE_SPAN(N64C_MARK_MENU_ZOOM_BEGIN, Native_SpanFixed(native_menu_zoom()));
+    if (UI_MenuZoom() != 1.0f) {
+        NATIVE_SPAN(N64C_MARK_MENU_ZOOM_BEGIN, Native_SpanFixed(UI_MenuZoom()));
     }
 #else
 #line 260
@@ -771,7 +771,7 @@ void Menu_DrawScreenStack(void) {
             R_MarkMenuPage(GUEST_GET(GUEST_GET(g_screenManager->screens, ScreenEntry *)[index - 1].primary, Element *), g_displayListCursor);
 #endif
             pointerTracking = pointerReady && index - 1 == target.index
-                && menuPointer.action != POINTER_BACK && menu_pointer_inside(menuPointer);
+                && menuPointer.action != POINTER_BACK && UI_PointerInside(menuPointer);
 #if __SIZEOF_POINTER__ > 4
             Widget_DrawVisibleWidgetClipped(GUEST_GET(*GUEST_PTR((offset + GUEST_GET_WORD(g_screenManager->screens)), N64cGuestPtr *), void *), VALUE_BITS(DrawArgsFrontendDrawVisibleWidgetClipped, args));
 #else
@@ -794,7 +794,7 @@ void Menu_DrawScreenStack(void) {
         } while (g_screenManager->current >= index);
     }
 #if __SIZEOF_POINTER__ > 4
-    if (native_menu_zoom() != 1.0f) {
+    if (UI_MenuZoom() != 1.0f) {
         NATIVE_SPAN(N64C_MARK_MENU_ZOOM_END, 0);
     }
     R_MarkMenuSection(GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, const void *), GUEST_GET(g_displayListCursor, Gfx *), 0);

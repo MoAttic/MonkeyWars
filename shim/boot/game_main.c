@@ -26,7 +26,7 @@
 #include "sys/sys_public.h"
 #include "../../code/input/native_input.h"
 #include "../core/n64c_internal.h"
-#include "ui/menu.h"
+#include "ui/ui_menu.h"
 #include "render/r_model_capture.h"
 #include "render/r_sources.h"
 #include "render/native_ui_filter.h"

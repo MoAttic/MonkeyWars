@@ -8,14 +8,14 @@
  *   layout   archive menu pages (measured from the archive) and menu widget machinery (events, widgets)
  *   mirror   Options_CreateOptionsPage, Frontend_HandleOptionsPageShortcut, Frontend_CloseOptionsPage,
  *            Frontend_UpdateOptionsPageExit: the game's page 4, whose handlers these follow step by step
- *   seam     menu.h: options_now / options_ask / options_answer (the host applies and stages),
+ *   seam     ui_menu.h: options_now / options_ask / options_answer (the host applies and stages),
  *            In_ConfigStage / In_ConfigDirty / In_ConfigCommit / In_ConfigDiscard (a
  *            page stages its changes, GO BACK shows an asterisk while they differ from the saved settings, and Go Back
  *            asks APPLY CHANGES? before YES saves them or NO puts the saved ones back)
  * Game symbols are plain externs; the link binds them. The game calls in through code/game/include/PORT/UI_OPTIONS.H. */
-#include "ui/menu.h"
+#include "ui/ui_menu.h"
 #include "ui/options.h"
-#include "ui/menu_pointer.h"
+#include "ui/ui_pointer.h"
 #include "ui/screens.h"
 #include "ui/design.h"
 #include "ui/hud.h"
@@ -1709,7 +1709,7 @@ static int bindings_category_count(int layout, int category)
 {
     int count = 0;
     for (int action = 0; action < NATIVE_ALL_ACT_COUNT; ++action)
-        if (native_binding_category(layout, action) == category &&
+        if (UI_BindingCategory(layout, action) == category &&
             binding_action_label(layout, action))
             ++count;
     return count;
@@ -1755,7 +1755,7 @@ static int bindings_clear_mark_row(void)
 {
     const int i = s_bindings.hover_row, col = s_bindings.hover_col;
     if (i < 0 || i >= s_bindings.count || col < 0 || col >= NATIVE_SLOTS_PER_DEVICE) return -1;
-    if (s_bindings.capturing || s_bindings.asking || !menu_pointer_cursor_visible()) return -1;
+    if (s_bindings.capturing || s_bindings.asking || !UI_PointerCursorVisible()) return -1;
     return s_bindings.bound[i][col] ? i : -1;
 }
 
@@ -2909,7 +2909,7 @@ int UI_Options_HostPointer(float x, float y, int action)
     if (!live || live->uses <= 0) return 0;
     const bool question = live == s_confirm.live;
     const OptPage *owner_page = &k_pages[live - s_live];
-    const MenuRect page = menu_pointer_rect(POINTER_GAME);
+    const MenuRect page = UI_PointerRect(POINTER_GAME);
     const float wx = page.width > 0.0f ? page.x + x * page.width : x;
     const float wy = page.height > 0.0f ? page.y + y * page.height : y;
     MwuiInput input;
@@ -3321,7 +3321,7 @@ int UI_Options_PointerSlide(int owner, int row, float across, int press)
     const int frame_w = live->row_value_w[index] > 0 ? live->row_value_w[index] : live->track_w[index] + 4;
     if (press && (x < (float)frame_x || x >= (float)(frame_x + frame_w))) return 0;
     slider_changed(page, live, index,
-                   menu_pointer_slide_level(x, (float)live->track_x[index], (float)live->track_w[index],
+                   UI_PointerSlideLevel(x, (float)live->track_x[index], (float)live->track_w[index],
                                                  slider_max(&page->rows[index])));
     return 1;
 }
@@ -3335,7 +3335,7 @@ int UI_Options_PointerClick(int owner, int row, float across)
         if (across < 0.4f) return POINTER_STEP_LEFT;
         return POINTER_STEP_RIGHT;
     }
-    return menu_pointer_value_click(across);
+    return UI_PointerValueClick(across);
 }
 
 int UI_Options_PointerCell(int owner, int row, float across, int action)

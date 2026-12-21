@@ -135,8 +135,8 @@ void Random_SetupRandomTeams(void) {
         }
     }
     g_gameSettings.counters.transitionActive = 1;
-    extern void menu_sequence_begin(void); extern void menu_sequence_end(void);
-    menu_sequence_begin();
+    extern void UI_SequenceBegin(void); extern void UI_SequenceEnd(void);
+    UI_SequenceBegin();
 #line 138
     game->local = 1;
     game->mode1E = 8;

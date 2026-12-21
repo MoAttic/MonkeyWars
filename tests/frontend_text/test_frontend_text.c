@@ -14,7 +14,7 @@
 #include "ui/prompt_marks.h"
 #include "FRONTEND/PAKMENU.H"
 #include "PORT/UI_OPTIONS.H"
-#include "ui/menu_pointer.h"
+#include "ui/ui_pointer.h"
 #include "ui/pak_part.h"
 #include "ui/prompt.h"
 
@@ -253,10 +253,10 @@ static int enhancedMenus;
 static int pauseRoot;
 static int solidBackdrop;
 int mwui_enhanced_menus(void) { return enhancedMenus; }
-int menu_pause_root(void) { return pauseRoot; }
-int menu_title_rock_backdrop(void) { return 0; }
-int menu_solid_backdrop(void) { return solidBackdrop; }
-int menu_in_pause(void) { return 0; }int menu_rock_backdrop(void) { return 0; }
+int UI_MenuPauseRoot(void) { return pauseRoot; }
+int UI_TitleRockBackdrop(void) { return 0; }
+int UI_MenuSolidBackdrop(void) { return solidBackdrop; }
+int UI_MenuInPause(void) { return 0; }int UI_MenuRockBackdrop(void) { return 0; }
 /* No string of these tests is marked, and none is out of its text. */
 int frontend_mark(int string_id, PromptMark *out) { (void)string_id; (void)out; return 0; }
 long long n64c_boot_missing(const char *symbol) { (void)symbol; return 0; }
@@ -266,15 +266,15 @@ struct Tree *Node_FindWidgetPredecessor(struct Tree *node, s32 id) { (void)node;
 void Widget_DrawVisibleSiblings(void *first, sm_dldc args) { (void)first; (void)args; }
 s32 Menu_GetElementHandlerFlags(s32 type) { (void)type; return 0; }
 s32 Menu_PointerDrawPoint(float *x, float *y) { (void)x; (void)y; return 0; }
-float menu_pointer_pak_extend_get(void) { return 0.0f; }
-float menu_wide_pak_extend_get(void) { return 0.0f; }
-int menu_pak_window_get(float *width, float *height) { (void)width; (void)height; return 0; }
-int menu_layout_pak_place(float window_w, float window_h, float ref_w, float ref_h, float rect[4]) {
+float UI_PointerPakExtendGet(void) { return 0.0f; }
+float UI_MenuWidePakExtendGet(void) { return 0.0f; }
+int UI_MenuPakWindowGet(float *width, float *height) { (void)width; (void)height; return 0; }
+int UI_LayoutPakPlace(float window_w, float window_h, float ref_w, float ref_h, float rect[4]) {
     (void)window_w; (void)window_h; (void)ref_w; (void)ref_h; (void)rect;
     return 0;
 }
 void Menu_PointerDrawHit(void *element, float across, float left, float width) { (void)element; (void)across; (void)left; (void)width; }
-int menu_pointer_hit(float x, float y, MenuRect widget, MenuRect clip, float *across) {
+int UI_PointerHit(float x, float y, MenuRect widget, MenuRect clip, float *across) {
     (void)x; (void)y; (void)widget; (void)clip; (void)across;
     return 0;
 }

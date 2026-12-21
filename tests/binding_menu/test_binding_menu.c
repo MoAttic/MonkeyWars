@@ -13,7 +13,7 @@
 #include "../console_host_stubs.h"
 #undef main
 #else
-#include "ui/menu.h"
+#include "ui/ui_menu.h"
 #include "sys/n64/native_controls.h"
 #endif
 
@@ -119,8 +119,8 @@ bool native_input_binds_commit(char *error, size_t capacity)
 }
 void native_bind_label(const NativeBind *bind, char *out, size_t capacity) { (void)bind; (void)out; (void)capacity; }
 int native_look_current_scheme(int player) { (void)player; return 2; }
-unsigned menu_take(MwuiOptions *now) { (void)now; return 0; }
-MenuPresentation menu_presentation(void) { return (MenuPresentation){.owner = window_owner}; }
+unsigned UI_MenuTake(MwuiOptions *now) { (void)now; return 0; }
+MenuPresentation UI_MenuPresentation(void) { return (MenuPresentation){.owner = window_owner}; }
 bool SDL_IsMainThread(void) { return true; }
 bool SDL_AddEventWatch(SDL_EventFilter filter, void *context) { (void)filter; (void)context; return true; }
 void SDL_RemoveEventWatch(SDL_EventFilter filter, void *context) { (void)filter; (void)context; }
@@ -162,8 +162,8 @@ bool native_input_assign_bind(void *context, NativeInputAssignLoadFn load, Nativ
     shim_assign.bound++;
     return true;
 }
-unsigned menu_current(void) { return shim_assign.context; }
-int menu_match_running(void) { return shim_assign.match; }
+unsigned UI_MenuCurrent(void) { return shim_assign.context; }
+int UI_MenuMatchRunning(void) { return shim_assign.match; }
 void native_input_match_lock(int locked)
 {
     shim_assign.locks++;
@@ -348,7 +348,7 @@ static void assign_bridge_test(void)
     shim_assign.device[1].player = 2;
     shim_assign.press = 7;
     shim_assign.context = MENU_MAIN;
-    native_menu_take(NULL);
+    UI_BindingTake(NULL);
     In_NativeAssignNow(&view);
     check(view.count == 2 && !strcmp(view.row[1].id, "pad:aa:1") && !strcmp(view.row[1].name, "Pad A") &&
               view.row[1].player == 2 && view.automatic && !view.in_match && view.press == 7 &&
@@ -357,60 +357,60 @@ static void assign_bridge_test(void)
     check(In_NativeAssignAnswer(error, sizeof error) == ASK_NONE, "nothing asked, nothing answered");
     In_NativeAssignAsk(ASSIGN_ASK_SET, "pad:aa:1", 3);
     check(In_NativeAssignAnswer(error, sizeof error) == N64C_ASK_PENDING, "an edit waits for the window thread");
-    native_menu_take(NULL);
+    UI_BindingTake(NULL);
     check(In_NativeAssignAnswer(error, sizeof error) == ASK_APPLIED && shim_assign.sets == 1 &&
               !strcmp(shim_assign.set_id, "pad:aa:1") && shim_assign.set_player == 3,
           "the window thread applies the edit once");
     shim_assign.refuse = true;
     In_NativeAssignAsk(ASSIGN_ASK_SET, "pad:aa:1", 3);
-    native_menu_take(NULL);
+    UI_BindingTake(NULL);
     check(In_NativeAssignAnswer(error, sizeof error) == N64C_ASK_REFUSED && !strcmp(error, "no such input"),
           "a refusal carries the shim's reason");
     shim_assign.refuse = false;
     In_NativeAssignAsk(ASSIGN_ASK_AUTO, "", 0);
-    native_menu_take(NULL);
+    UI_BindingTake(NULL);
     In_NativeAssignAsk(N64C_ASSIGN_ASK_IDENTIFY, "pad:aa:1", 0);
-    native_menu_take(NULL);
+    UI_BindingTake(NULL);
     check(shim_assign.autos == 1 && shim_assign.buzzes == 1 && !strcmp(shim_assign.buzz_id, "pad:aa:1") &&
               In_NativeAssignAnswer(error, sizeof error) == ASK_APPLIED,
           "AUTO ASSIGN and a test of the pad reach the shim");
     In_NativeAssignAsk(ASSIGN_ASK_PLUG, "pad:aa:1", 1);
-    native_menu_take(NULL);
+    UI_BindingTake(NULL);
     check(shim_assign.plugs == 1 && shim_assign.plug_on == 1 && !strcmp(shim_assign.plug_id, "pad:aa:1") &&
               In_NativeAssignAnswer(error, sizeof error) == ASK_APPLIED,
           "PLUGGED IN ON reaches the shim");
     In_NativeAssignAsk(ASSIGN_ASK_PLUG, "pad:aa:1", 0);
-    native_menu_take(NULL);
+    UI_BindingTake(NULL);
     check(shim_assign.plugs == 2 && shim_assign.plug_on == 0, "PLUGGED IN OFF reaches the shim");
     In_NativeAssignAsk(N64C_ASSIGN_ASK_DEFAULTS, "pad:aa:1", 0);
-    native_menu_take(NULL);
+    UI_BindingTake(NULL);
     check(shim_assign.defaults == 1 && !strcmp(shim_assign.defaults_id, "pad:aa:1"),
           "SET DEFAULT BINDINGS reaches the shim");
     In_NativeAssignAsk(ASSIGN_ASK_REFRESH, "", 0);
-    native_menu_take(NULL);
+    UI_BindingTake(NULL);
     check(shim_assign.refreshes == 1 && In_NativeAssignAnswer(error, sizeof error) == ASK_APPLIED,
           "REFRESH INPUTS rescans devices through the shim");
     In_NativeAssignPulse("pad:aa:1", 3);
-    native_menu_take(NULL);
+    UI_BindingTake(NULL);
     check(!strcmp(shim_assign.heartbeat_id, "pad:aa:1") && shim_heartbeat_player == 3,
           "Select Players forwards the pad and the player whose cadence it beats");
     In_NativeAssignPulse(NULL, 0);
-    native_menu_take(NULL);
+    UI_BindingTake(NULL);
     check(!strcmp(shim_assign.heartbeat_id, ""), "Select Players cadence stops when cleared");
 
     /* The player first asks reach the shim at once, unstaged there: the Options session stages them as every Options
      * change, so Go Back keeps them with YES or puts them back with NO (APPLY CHANGES?). */
     In_NativeAssignAsk(N64C_ASSIGN_ASK_PLAYER_ON, "", 3);
-    native_menu_take(NULL);
+    UI_BindingTake(NULL);
     check(shim_player_plugs == 1 && shim_player_plug_player == 3 && shim_player_plug_on && !shim_staged &&
               In_NativeAssignAnswer(error, sizeof error) == ASK_APPLIED,
           "PLUGGED IN ON of PLAYER 3 reaches the shim");
     In_NativeAssignAsk(ASSIGN_ASK_PLAYER_OFF, "", 3);
-    native_menu_take(NULL);
+    UI_BindingTake(NULL);
     check(shim_player_plugs == 2 && shim_player_plug_player == 3 && !shim_player_plug_on && !shim_staged,
           "PLUGGED IN OFF of PLAYER 3 reaches the shim");
     In_NativeAssignAsk(N64C_ASSIGN_ASK_GIVE, "pad:aa:1", 2);
-    native_menu_take(NULL);
+    UI_BindingTake(NULL);
     check(shim_gives == 1 && shim_give_player == 2 && !strcmp(shim_give_id, "pad:aa:1") && !shim_staged &&
               shim_stages == 0 && shim_saves == 0,
           "INPUT of PLAYER 2 reaches the shim with no staging of its own");
@@ -419,27 +419,27 @@ static void assign_bridge_test(void)
        is up decides nothing: a screen that leaves the main menu without a match (a quit, the Trials whoosh) changes
        nothing, and a match whose first report is already the pause menu is fixed all the same. */
     const int locks = shim_assign.locks;
-    native_menu_take(NULL);
+    UI_BindingTake(NULL);
     check(shim_assign.locks == locks, "an open main menu changes nothing");
     shim_assign.context = 0;
-    native_menu_take(NULL);
+    UI_BindingTake(NULL);
     In_NativeAssignNow(&view);
     check(shim_assign.lock_state == 0 && !view.in_match && shim_assign.locks == locks,
           "the main menu going away without a match leaves the roster free");
     shim_assign.match = 1;
-    native_menu_take(NULL);
+    UI_BindingTake(NULL);
     In_NativeAssignNow(&view);
     check(shim_assign.lock_state == 1 && view.in_match && shim_assign.locks == locks + 1,
           "the game reporting a match fixes the roster");
     shim_assign.context = MENU_PAUSE;
-    native_menu_take(NULL);
+    UI_BindingTake(NULL);
     check(shim_assign.lock_state == 1 && shim_assign.locks == locks + 1, "the pause menu is still the same match");
     shim_assign.context = MENU_MAIN;
-    native_menu_take(NULL);
+    UI_BindingTake(NULL);
     check(shim_assign.lock_state == 1 && shim_assign.locks == locks + 1,
           "a menu in front of a running match does not end it");
     shim_assign.match = 0;
-    native_menu_take(NULL);
+    UI_BindingTake(NULL);
     In_NativeAssignNow(&view);
     check(shim_assign.lock_state == 0 && !view.in_match && shim_assign.locks == locks + 2,
           "the game reporting the end frees the roster");
@@ -453,7 +453,7 @@ static void assign_bridge_test(void)
     In_NativeControlSettingsAsk(&cfg);
     check(In_NativeControlSettingsAnswer(error, sizeof error) == N64C_ASK_PENDING, "control settings edit waits for window thread");
     In_NativeControlPulse(2);
-    native_menu_take(NULL);
+    UI_BindingTake(NULL);
     check(In_NativeControlSettingsAnswer(error, sizeof error) == ASK_APPLIED && shim_pulse_player == 2,
           "control settings edit applies and pulse player forwards to shim");
     N64cControlSettings after;
@@ -462,14 +462,14 @@ static void assign_bridge_test(void)
               after.gamepad_default.look_invert_x == 1,
           "per stick settings survive through the controls store");
     In_NativeControlPulse(0);
-    native_menu_take(NULL);
+    UI_BindingTake(NULL);
     check(shim_pulse_player == 0, "pulse stops when cleared");
 }
 
 static int native_request(ControlEdit edit, char error[96])
 {
-    native_controls_ask(&edit, DO_CONTROLS);
-    native_menu_take(NULL);
+    UI_ControlsAsk(&edit, DO_CONTROLS);
+    UI_BindingTake(NULL);
     return In_NativeBindingMenuAnswer(error, 96);
 }
 
@@ -518,7 +518,7 @@ int main(void)
     window_menu = &menu;
     window_binds = live;
     In_NativeBindingMenuView(true);
-    native_menu_take(NULL);
+    UI_BindingTake(NULL);
     check(window_filter != NULL, "binding editor installs its input filter");
     SDL_Event event = {.key = {.type = SDL_EVENT_KEY_DOWN, .scancode = SDL_SCANCODE_BACKSPACE}};
     check(!window_filter(window_filter_context, &event) && In_NativeBindingMenuTakeClear() &&
@@ -544,7 +544,7 @@ int main(void)
     window_ticks = 1000;
     check(!In_NativeBindingMenuCountdown(), "no countdown without a capture");
     check(In_NativeBindingMenuCapture(0, NATIVE_ACT_Z, 5), "editor requests mouse capture");
-    native_menu_take(NULL);
+    UI_BindingTake(NULL);
     check(capture_kbm_starts > 0 && capture_kbm_motion == 0, "KBM capture disables motion for non-look actions");
     event = (SDL_Event){.gbutton = {.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN, .button = SDL_GAMEPAD_BUTTON_WEST}};
     check(window_filter(window_filter_context, &event) && !In_NativeBindingMenuTakeClear(),
@@ -552,7 +552,7 @@ int main(void)
     event = (SDL_Event){.button = {.type = SDL_EVENT_MOUSE_BUTTON_DOWN, .button = SDL_BUTTON_RIGHT}};
     window_mods = 0;
     check(window_filter(window_filter_context, &event), "a plain right click reaches the keyboard and mouse capture");
-    native_menu_take(NULL);
+    UI_BindingTake(NULL);
     NativeBind replacement;
     check(In_NativeBindingMenuPoll(&replacement, error, sizeof error) == 0, "a right click no longer cancels the capture");
     static const struct { unsigned spent; int left; } counts[] = {
@@ -569,17 +569,17 @@ int main(void)
           !In_NativeBindingMenuCountdown(), "four seconds without input expire the capture");
     const unsigned cancelled = cancels;
     check(!In_NativeBindingMenuCapture(0, NATIVE_ACT_Z, 5), "no new capture before the window thread ends the expired one");
-    native_menu_take(NULL);
+    UI_BindingTake(NULL);
     check(cancels == cancelled + 1 && In_NativeBindingMenuPoll(&replacement, error, sizeof error) == 0,
           "the window thread ends the expired capture once");
     check(In_NativeBindingMenuCapture(0, NATIVE_ACT_Z, 5), "editor requests a second capture");
-    native_menu_take(NULL);
+    UI_BindingTake(NULL);
     check(In_NativeBindingMenuCountdown() == 4, "the second capture counts from four again");
     event = (SDL_Event){.button = {.type = SDL_EVENT_MOUSE_BUTTON_DOWN, .button = SDL_BUTTON_RIGHT}};
     check(window_filter(window_filter_context, &event), "a right click with no Shift binds the right mouse button");
     captured = (NativeBind){NATIVE_BIND_MOUSE_BUTTON, 0, SDL_BUTTON_RIGHT};
     capture_result = 1;
-    native_menu_take(NULL);
+    UI_BindingTake(NULL);
     check(native_request((ControlEdit){.kind = CONTROL_CLEAR, .player = 0, .action = NATIVE_ACT_B, .slot = 4},
                          error) == ASK_APPLIED, "editor clears default right click before rebinding");
     check(In_NativeBindingMenuPoll(&replacement, error, sizeof error) == 1 &&
@@ -605,7 +605,7 @@ int main(void)
           !memcmp(&before_reset.player[1], &window_binds.player[1], sizeof before_reset.player[1]),
           "reset restores both contexts and preserves another player's slots");
     In_NativeBindingMenuView(false);
-    native_menu_take(NULL);
+    UI_BindingTake(NULL);
     check(!window_filter, "closing removes the input filter");
     NativeBinds after_reset = window_binds;
     Com_Shutdown(&common);
@@ -647,10 +647,10 @@ int main(void)
     NativeBinds after_edit = window_binds;
     check(writes == staged_writes, "refused and accepted edits alike leave the disk alone while the page is open");
     In_NativeBindingMenuView(false);
-    native_menu_take(NULL);
+    UI_BindingTake(NULL);
     check(writes == staged_writes + 1 && !host.staging && !host.unsaved,
           "Go Back writes the staged edits to disk once");
-    native_menu_take(NULL);
+    UI_BindingTake(NULL);
     check(writes == staged_writes + 1, "nothing is written again after the page closed");
     Com_Shutdown(&common);
     check(Com_Init(&common, "user", "user") && In_BindingsInit(&host, &common, &live) &&
@@ -667,7 +667,7 @@ int main(void)
     check(reset_a && !memcmp(&reset_a->map, &position, sizeof position) && native_binds_pad_find(&window_binds, "pad:bb:1"),
           "reset of the first player makes its pad's scheme the position defaults and leaves the other pad");
     In_NativeBindingMenuView(false);
-    native_menu_take(NULL);
+    UI_BindingTake(NULL);
     N64cControlSettings kept;
     NativeControls_Get(&kept);
     N64cStoredPad *stored = N64cControls_FindPad(&kept, "pad:aa:1");
@@ -761,7 +761,7 @@ int main(void)
           "a dead zone the archive refuses is named");
     free(tuned);
     In_NativeBindingMenuView(false);
-    native_menu_take(NULL);
+    UI_BindingTake(NULL);
 
     /* A file with an edited gamepad template of an older build: a pad with no scheme of its own plays it. */
     NativeBinds old;
@@ -854,10 +854,10 @@ bool native_input_binds_commit(char *error, size_t capacity) {
 }
 void native_bind_label(const NativeBind *bind, char *out, size_t capacity) { (void)bind; (void)out; (void)capacity; }
 int native_look_current_scheme(int player) { (void)player; return 2; }
-unsigned menu_take(MwuiOptions *now) { (void)now; return 0; }
-MenuPresentation menu_presentation(void) { return (MenuPresentation){0}; }
-unsigned menu_current(void) { return 0; }
-int menu_match_running(void) { return 0; }
+unsigned UI_MenuTake(MwuiOptions *now) { (void)now; return 0; }
+MenuPresentation UI_MenuPresentation(void) { return (MenuPresentation){0}; }
+unsigned UI_MenuCurrent(void) { return 0; }
+int UI_MenuMatchRunning(void) { return 0; }
 bool mwui_console_is_open(void) { return false; }
 bool native_input_assign_bind(void *context, NativeInputAssignLoadFn load, NativeInputAssignRequestFn request) {
     (void)context; (void)load; (void)request; return true;

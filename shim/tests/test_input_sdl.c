@@ -4,8 +4,8 @@
 #include "ui/cursor.h"
 #include "../../code/input/native_input.h"
 #include "../../code/input/native_input_edition.h"
-#include "ui/menu.h"
-#include "ui/menu_pointer.h"
+#include "ui/ui_menu.h"
+#include "ui/ui_pointer.h"
 #include "ui/name_entry.h"
 #include "../../code/input/native_look_host.h"
 #include "native_controls.h"
@@ -514,7 +514,7 @@ static void fresh(void)
     relative_scale_sets = 0;
     relative_warp_hint[0] = 0;
     relative_warp_sets = 0;
-    menu_context(0, -1);
+    UI_MenuContext(0, -1);
     native_input_host_unbind();
     memset(&controls_host, 0, sizeof controls_host);
     CHECK(native_input_host_bind(&controls_host, host_load, host_request));
@@ -622,7 +622,7 @@ static void console_open_blocks_polled_keys(void)
         fresh();
         CHECK(native_input_start(window, 0));
         if (menu) {
-            menu_context(MENU_PAUSE, 3);
+            UI_MenuContext(MENU_PAUSE, 3);
             check_neutral(sample());
         }
         /* The key that acts with the console shut: Return in the game, Escape (back) in the menu. */
@@ -990,10 +990,10 @@ static void relative_mouse_recovery(void)
         CHECK(bind.kind == NATIVE_BIND_MOUSE_LOOK && bind.dir == (i % 2 ? 1 : -1) && bind.code == (i < 2));
     }
 
-    menu_context(MENU_MAIN, 3);
+    UI_MenuContext(MENU_MAIN, 3);
     native_input_update();
     CHECK(!relative_on);
-    menu_context(0, -1);
+    UI_MenuContext(0, -1);
     relative_allow = false;
     const int failed = relative_calls;
     native_input_update();
@@ -1041,11 +1041,11 @@ static void relative_mouse_recovery(void)
     check_neutral(sample());
 
     /* A menu click whose mouse-up is dropped across the menu-to-match transition must also clear once released. */
-    menu_context(MENU_MAIN, 3);
+    UI_MenuContext(MENU_MAIN, 3);
     mouse_mask = SDL_BUTTON_LMASK;
     native_input_event(&click);
     check_neutral(sample());
-    menu_context(0, -1);
+    UI_MenuContext(0, -1);
     check_neutral(sample());
     mouse_mask = 0;
     check_neutral(sample());
@@ -1074,7 +1074,7 @@ static void first_run_mouse_fire(void)
     controls_host.archive.device_override[0] |= 1u << NATIVE_DEV_MOUSE;
     native_look_scheme(0, 2);
     CHECK(native_input_start(window, 0));
-    menu_context(0, -1);
+    UI_MenuContext(0, -1);
     SDL_Event click = {.button = {.type = SDL_EVENT_MOUSE_BUTTON_DOWN, .button = SDL_BUTTON_LEFT}};
     mouse_mask = SDL_BUTTON_LMASK;
     native_input_event(&click);
@@ -1092,7 +1092,7 @@ static void first_run_key_fire(void)
     native_binds_defaults(&controls_host.archive);
     native_look_scheme(0, 2);
     CHECK(native_input_start(window, 0));
-    menu_context(0, -1);
+    UI_MenuContext(0, -1);
     keyboard[SDL_SCANCODE_LCTRL] = true;
     CHECK((sample().button & NATIVE_PAD_Z) != 0);
     keyboard[SDL_SCANCODE_LCTRL] = false;
@@ -1108,7 +1108,7 @@ static void first_run_pad_fire(void)
     CHECK(native_input_start(window, 0));
     devices[0].connected = true;
     event(SDL_EVENT_GAMEPAD_ADDED, devices[0].id);
-    menu_context(0, -1);
+    UI_MenuContext(0, -1);
     native_look_scheme(0, 2); /* the Modern scheme, whose fire key is Left Ctrl */
     native_look_scheme(1, 2);
     native_input_update(); /* the newly connected axes report neutral first */
@@ -1132,7 +1132,7 @@ static void first_run_pad_fire(void)
     CHECK(native_input_start(window, 0));
     devices[0].connected = true;
     event(SDL_EVENT_GAMEPAD_ADDED, devices[0].id);
-    menu_context(0, -1);
+    UI_MenuContext(0, -1);
     native_look_scheme(0, 2);
     native_input_update();
     CHECK(present_bits() == 0x1);
@@ -1577,7 +1577,7 @@ static void menu_game_contexts(void)
     keyboard[SDL_SCANCODE_F6] = true;
     CHECK(sample().stick_x == -80);
     CHECK(native_input_assign_plug(NATIVE_ASSIGN_KBM, 0, NULL, 0));
-    menu_context(MENU_PAUSE, 3);
+    UI_MenuContext(MENU_PAUSE, 3);
     check_neutral(read_channel()); /* Context changed before the next SDL sample. */
     check_neutral(sample());
     keyboard[SDL_SCANCODE_F6] = false;
@@ -1633,7 +1633,7 @@ static void menu_game_contexts(void)
     mouse_mask = SDL_BUTTON_MMASK;
     const IN_PadState menu = sample();
     CHECK(menu.button == (NATIVE_PAD_UP | NATIVE_PAD_A) && !menu.stick_x && !menu.stick_y);
-    menu_context(0, -1);
+    UI_MenuContext(0, -1);
     check_neutral(read_channel());
     check_neutral(sample());
     check_neutral(sample());
@@ -2003,11 +2003,11 @@ static void modern_weapon_input(void)
     CHECK(native_input_assign_plug(NATIVE_ASSIGN_KBM, 1, NULL, 0));
     CHECK(native_input_assign_set(NATIVE_ASSIGN_KBM, 1, NULL, 0));
     check_neutral(sample());
-    menu_context(MENU_MAIN, 3);
+    UI_MenuContext(MENU_MAIN, 3);
     key_event(SDL_SCANCODE_3, false);
     check_neutral(sample());
     CHECK(!n64c_weapon_input_take(0).active);
-    menu_context(0, -1);
+    UI_MenuContext(0, -1);
     check_neutral(sample());
     input = n64c_weapon_input_take(0);
     CHECK(input.active && !input.held && !input.direct);
@@ -2025,9 +2025,9 @@ static void pause_options_input_at_title_depth(void)
 {
     fresh();
     CHECK(native_input_start(window, 0));
-    menu_context_with_owner(MENU_PAUSE, 0, 1, 1);
+    UI_MenuContextWithOwner(MENU_PAUSE, 0, 1, 1);
     check_neutral(sample());
-    menu_context_with_owner(MENU_MAIN, 1, 22, 1);
+    UI_MenuContextWithOwner(MENU_MAIN, 1, 22, 1);
     check_neutral(sample());
     keyboard[SDL_SCANCODE_DOWN] = true;
     key_event(SDL_SCANCODE_DOWN, false);
@@ -2037,7 +2037,7 @@ static void pause_options_input_at_title_depth(void)
     keyboard[SDL_SCANCODE_RETURN] = true;
     key_event(SDL_SCANCODE_RETURN, false);
     CHECK(sample().button == NATIVE_PAD_A);
-    CHECK(!menu_title_take());
+    CHECK(!UI_TitleTake());
     native_input_stop();
 }
 
@@ -2122,19 +2122,19 @@ static void no_f10_or_back_overlay(void)
     /* Neither F1 nor L+R opens a host options overlay in Main or Pause menus. */
     const unsigned menus[] = {MENU_MAIN, MENU_PAUSE};
     for (size_t i = 0; i < sizeof menus / sizeof *menus; ++i) {
-        menu_context(menus[i], 3);
+        UI_MenuContext(menus[i], 3);
         keyboard[SDL_SCANCODE_F1] = true;
         native_input_update();
-        CHECK(!menu_is_open());
+        CHECK(!UI_MenuIsOpen());
         keyboard[SDL_SCANCODE_F1] = false;
         devices[0].buttons[SDL_GAMEPAD_BUTTON_LEFT_SHOULDER] = true;
         devices[0].buttons[SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER] = true;
         native_input_update();
-        CHECK(!menu_is_open());
+        CHECK(!UI_MenuIsOpen());
         devices[0].buttons[SDL_GAMEPAD_BUTTON_LEFT_SHOULDER] = false;
         devices[0].buttons[SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER] = false;
     }
-    menu_context(0, -1);
+    UI_MenuContext(0, -1);
     native_input_stop();
 }
 /* The controls seam: bound before the input starts and across stop/start, load refused by the host leaves the table, a
@@ -3019,12 +3019,12 @@ static void guest_route(void *context, int event, int pressed)
 static void guest_pointer_step(void)
 {
     MenuPointer pointer;
-    CHECK(menu_pointer_take(&pointer));
+    CHECK(UI_PointerTake(&pointer));
     /* Two rows share a narrow column in the guest picture. */
     const int line = (int)(pointer.y * 4) - 1;
-    int row = menu_pointer_inside(pointer) && line >= 0 && line < 2 ? line : -1;
+    int row = UI_PointerInside(pointer) && line >= 0 && line < 2 ? line : -1;
     if (pointer.x < 0.25f || pointer.x >= 0.75f) row = -1;
-    menu_pointer_dispatch(pointer.action, row, guest_row, row == 1, guest_focus, guest_route, NULL);
+    UI_PointerDispatch(pointer.action, row, guest_row, row == 1, guest_focus, guest_route, NULL);
 }
 
 static void guest_menu_pointer(void)
@@ -3039,8 +3039,8 @@ static void guest_menu_pointer(void)
         window_width = views[i].width;
         window_height = views[i].height;
         const int dpi = i == 0 ? 2 : 1;
-        menu_pointer_view(POINTER_GAME, views[i].rect, window_width * dpi, window_height * dpi, RASTER_PICTURE);
-        menu_context(MENU_PAUSE, 3);
+        UI_PointerView(POINTER_GAME, views[i].rect, window_width * dpi, window_height * dpi, RASTER_PICTURE);
+        UI_MenuContext(MENU_PAUSE, 3);
         native_input_update();
         CHECK(!relative_on && !cursor_visible);
         guest_row = guest_focus_changes = guest_presses = guest_releases = guest_event = 0;
@@ -3056,7 +3056,7 @@ static void guest_menu_pointer(void)
               guest_presses == 1 && guest_releases == 1);
         pointer_click(SDL_BUTTON_LEFT, -1, y); /* outside the menu: nothing happens */
         MenuPointer outside_click;
-        CHECK(!menu_pointer_take(&outside_click));
+        CHECK(!UI_PointerTake(&outside_click));
         CHECK(guest_row == 0 && guest_presses == 1 && guest_releases == 1 && guest_focus_changes == 2);
         pointer_wheel(x, y, -1, SDL_MOUSEWHEEL_FLIPPED); guest_pointer_step();
         CHECK(guest_row == 1 && guest_event == MENU_RIGHT && guest_presses == 2 && guest_releases == 2);
@@ -3072,11 +3072,11 @@ static void guest_menu_pointer(void)
         check_neutral(sample());
         pointer_click(SDL_BUTTON_LEFT, x, window_height * 0.375f); CHECK(!cursor_visible);
         MenuPointer key_hidden_click;
-        CHECK(!menu_pointer_take(&key_hidden_click)); /* a click after a key press activates nothing */
+        CHECK(!UI_PointerTake(&key_hidden_click)); /* a click after a key press activates nothing */
         const SDL_Event still = {.motion = {.type = SDL_EVENT_MOUSE_MOTION, .x = x, .y = window_height * 0.375f}};
         native_input_event(&still); CHECK(!cursor_visible); /* a motion event that does not move is no motion */
         pointer_click(SDL_BUTTON_LEFT, x, window_height * 0.375f); CHECK(!cursor_visible);
-        CHECK(!menu_pointer_take(&key_hidden_click));
+        CHECK(!UI_PointerTake(&key_hidden_click));
         pointer_motion(x, y); CHECK(cursor_visible);
         guest_pointer_step();
         pointer_click(SDL_BUTTON_LEFT, x, window_height * 0.375f); CHECK(cursor_visible);
@@ -3114,7 +3114,7 @@ static void guest_menu_pointer(void)
         pointer_button(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT, x, y);
         pointer_button(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT, x, y);
         MenuPointer hidden_click;
-        CHECK(!menu_pointer_take(&hidden_click)); /* a click while hidden activates nothing */
+        CHECK(!UI_PointerTake(&hidden_click)); /* a click while hidden activates nothing */
         pointer_motion(x, y); CHECK(cursor_visible);
         guest_pointer_step();
         guest_presses = 8;
@@ -3124,7 +3124,7 @@ static void guest_menu_pointer(void)
         guest_pointer_step();
         CHECK(guest_event == N64C_MENU_LEFT && guest_presses == 9 && guest_releases == 9);
         MenuPointer pointer;
-        CHECK(!menu_pointer_take(&pointer));
+        CHECK(!UI_PointerTake(&pointer));
         const struct { int scheme; SDL_Scancode key; } taps[] = {
             {0, SDL_SCANCODE_RETURN}, {2, SDL_SCANCODE_SPACE},
         };
@@ -3141,7 +3141,7 @@ static void guest_menu_pointer(void)
             CHECK(poll_port(0).button == NATIVE_PAD_A);
             native_cont_consume_buttons(0, NATIVE_PAD_A);
             CHECK(read_channel().button == 0);
-            CHECK(!cursor_visible && !menu_pointer_take(&pointer)); /* the key hid the cursor and dropped its hover */
+            CHECK(!cursor_visible && !UI_PointerTake(&pointer)); /* the key hid the cursor and dropped its hover */
         }
         pointer_motion(x, y);
         clock_ns += SDL_MS_TO_NS(60000);
@@ -3155,7 +3155,7 @@ static void guest_menu_pointer(void)
         CHECK(!cursor_visible && !relative_on); /* a focus change hides it until the mouse moves */
         pointer_motion(x, y);
         CHECK(cursor_visible && !relative_on);
-        menu_context(0, -1);
+        UI_MenuContext(0, -1);
         native_input_update();
         CHECK(!cursor_visible && relative_on);
         native_input_stop();
@@ -3182,7 +3182,7 @@ static void menu_axis_state_per_pad(void)
     devices[0].connected = devices[1].connected = true;
     devices[1].id = devices[0].id + 64;
     CHECK(native_input_start(window, 0));
-    menu_context(MENU_PAUSE, 3);
+    UI_MenuContext(MENU_PAUSE, 3);
     native_input_update();
     float x = window_width / 2.0f, y = window_height * 0.625f;
     pointer_motion(x, y);
@@ -3203,7 +3203,7 @@ static void menu_axis_unknown_pad(void)
 {
     fresh();
     CHECK(native_input_start(window, 0));
-    menu_context(MENU_PAUSE, 3);
+    UI_MenuContext(MENU_PAUSE, 3);
     native_input_update();
     pointer_motion(window_width / 2.0f, window_height * 0.625f);
     SDL_Event axis = {.gaxis = {.type = SDL_EVENT_GAMEPAD_AXIS_MOTION, .which = 999, .axis = SDL_GAMEPAD_AXIS_RIGHTX}};
@@ -3217,10 +3217,10 @@ static void guest_menu_single_activation(void)
     fresh();
     CHECK(native_input_start(window, 0));
     const int old_page = 0, new_page = 1;
-    menu_context(MENU_MAIN, 3);
-    menu_pointer_target(3, &old_page, 0);
-    menu_pointer_motion();
-    menu_pointer_view(POINTER_GAME, (MenuRect){0, 0, 1600, 900}, 1600, 900, RASTER_PICTURE);
+    UI_MenuContext(MENU_MAIN, 3);
+    UI_PointerTarget(3, &old_page, 0);
+    UI_PointerMotion();
+    UI_PointerView(POINTER_GAME, (MenuRect){0, 0, 1600, 900}, 1600, 900, RASTER_PICTURE);
     guest_row = guest_presses = guest_releases = 0;
     const float x = 800, y = 337.5f;
     MenuPointer pointer;
@@ -3228,13 +3228,13 @@ static void guest_menu_single_activation(void)
     pointer_motion(x + 3, y + 2);
     pointer_motion(x - 3, y - 2);
     pointer_button(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT, x + 2, y);
-    CHECK(menu_pointer_take(&pointer) && pointer.action == POINTER_CONFIRM);
-    menu_pointer_dispatch(pointer.action, 0, 0, 0, guest_focus, guest_route, NULL);
+    CHECK(UI_PointerTake(&pointer) && pointer.action == POINTER_CONFIRM);
+    UI_PointerDispatch(pointer.action, 0, 0, 0, guest_focus, guest_route, NULL);
     CHECK(guest_presses == 1 && guest_releases == 1 && guest_event == MENU_CONFIRM);
-    CHECK(!menu_pointer_take(&pointer));
+    CHECK(!UI_PointerTake(&pointer));
     clock_ns += SDL_MS_TO_NS(5);
     stream_click(x, y, 79);
-    CHECK(!menu_pointer_take(&pointer));
+    CHECK(!UI_PointerTake(&pointer));
 
     /* A fast double click of one mouse is two confirms. Only a click mirrored from another device is dropped. */
     clock_ns += SDL_MS_TO_NS(200);
@@ -3244,26 +3244,26 @@ static void guest_menu_single_activation(void)
     stream_click(x, y, 79);
     guest_pointer_step();
     CHECK(guest_presses == 3 && guest_releases == 3);
-    CHECK(!menu_pointer_take(&pointer));
+    CHECK(!UI_PointerTake(&pointer));
 
-    menu_pointer_target(3, &old_page, 1);
+    UI_PointerTarget(3, &old_page, 1);
     pointer_click(SDL_BUTTON_LEFT, x, y);
     pointer_click(SDL_BUTTON_RIGHT, x, y);
     key_event(SDL_SCANCODE_BACKSPACE, false);
-    CHECK(!menu_pointer_take(&pointer));
+    CHECK(!UI_PointerTake(&pointer));
     pointer_button(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT, x, y);
-    menu_context(MENU_MAIN, 4);
-    menu_pointer_target(4, &new_page, 0);
+    UI_MenuContext(MENU_MAIN, 4);
+    UI_PointerTarget(4, &new_page, 0);
     pointer_button(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT, x, y);
-    CHECK(!menu_pointer_take(&pointer));
+    CHECK(!UI_PointerTake(&pointer));
     pointer_click(SDL_BUTTON_LEFT, x, y);
-    CHECK(!menu_pointer_take(&pointer)); /* the key press disarmed clicks until the mouse moves */
+    CHECK(!UI_PointerTake(&pointer)); /* the key press disarmed clicks until the mouse moves */
     pointer_motion(x, y);
     guest_pointer_step();
     pointer_click(SDL_BUTTON_LEFT, x, y);
     guest_pointer_step();
     CHECK(guest_event == MENU_CONFIRM && guest_presses == 4 && guest_releases == 4);
-    menu_context(0, -1);
+    UI_MenuContext(0, -1);
     native_input_stop();
 }
 
@@ -3278,21 +3278,21 @@ static void wide_menu_hover(void)
         window_height = windows[i][1];
         const float menu_width = window_height * (4.0f / 3.0f);
         const float left = (window_width - menu_width) / 2;
-        menu_pointer_view(POINTER_GAME, (MenuRect){left, 0, menu_width, window_height},
+        UI_PointerView(POINTER_GAME, (MenuRect){left, 0, menu_width, window_height},
                                window_width, window_height, RASTER_PICTURE);
-        menu_context(MENU_MAIN, 2);
-        menu_pointer_target(2, windows, 0);
+        UI_MenuContext(MENU_MAIN, 2);
+        UI_PointerTarget(2, windows, 0);
         guest_row = -1;
         guest_focus_changes = guest_presses = guest_releases = 0;
         for (int row = 0; row < rows; ++row) {
             pointer_motion(left + menu_width * 0.45f,
                            (first_y + (row + 0.5f) * row_height + 0.25f) * window_height / 222.0f);
             MenuPointer pointer;
-            CHECK(menu_pointer_take(&pointer) && pointer.action == POINTER_HOVER);
+            CHECK(UI_PointerTake(&pointer) && pointer.action == POINTER_HOVER);
             const int native_x = (int)(pointer.x * 284), native_y = (int)(pointer.y * 222);
             CHECK(native_x == 127 && native_y == first_y + row * row_height + row_height / 2);
             const int hit = (native_y - first_y) / row_height;
-            menu_pointer_dispatch(pointer.action, hit, guest_row, 0, guest_focus, guest_route, NULL);
+            UI_PointerDispatch(pointer.action, hit, guest_row, 0, guest_focus, guest_route, NULL);
             CHECK(guest_row == row && guest_focus_changes == row + 1 && !guest_presses && !guest_releases);
         }
     }
@@ -3328,7 +3328,7 @@ static void menu_arrangement_gestures(void)
         const int dpi = display[view].dpi;
         const float picture_width = window_height * (4.0f / 3.0f);
         const float left = (window_width - picture_width) * 0.5f;
-        menu_pointer_view(POINTER_GAME,
+        UI_PointerView(POINTER_GAME,
             (MenuRect){left * dpi, 0, picture_width * dpi, (float)window_height * dpi},
             window_width * dpi, window_height * dpi, RASTER_PICTURE);
         for (size_t i = 0; i < sizeof arrangements / sizeof *arrangements; ++i) {
@@ -3338,29 +3338,29 @@ static void menu_arrangement_gestures(void)
             const float y = (box.y + box.height / 2) * window_height / guest.height;
             MenuPointer pointer;
             float across;
-            menu_context(MENU_MAIN, arrangements[i].owner);
-            menu_pointer_target(arrangements[i].owner, &arrangements[i], 0);
+            UI_MenuContext(MENU_MAIN, arrangements[i].owner);
+            UI_PointerTarget(arrangements[i].owner, &arrangements[i], 0);
             native_input_update();
 
             pointer_motion(x, y);
-            CHECK(menu_pointer_take(&pointer) && pointer.action == POINTER_HOVER);
-            CHECK(menu_pointer_hit(pointer.x * guest.width, pointer.y * guest.height, box, guest, &across));
+            CHECK(UI_PointerTake(&pointer) && pointer.action == POINTER_HOVER);
+            CHECK(UI_PointerHit(pointer.x * guest.width, pointer.y * guest.height, box, guest, &across));
             CHECK(across > 0.49f && across < 0.51f);
-            CHECK(menu_pointer_value_click(across) == POINTER_STEP_RIGHT);
+            CHECK(UI_PointerValueClick(across) == POINTER_STEP_RIGHT);
             const MenuRect clipped = {box.x, box.y, box.width / 2, box.height};
-            CHECK(!menu_pointer_hit(box.x + box.width / 2, box.y, box, clipped, &across));
-            CHECK(!menu_pointer_hit(box.x + box.width, box.y, box, guest, &across));
-            CHECK(!menu_pointer_hit(box.x, box.y + box.height, box, guest, &across));
+            CHECK(!UI_PointerHit(box.x + box.width / 2, box.y, box, clipped, &across));
+            CHECK(!UI_PointerHit(box.x + box.width, box.y, box, guest, &across));
+            CHECK(!UI_PointerHit(box.x, box.y + box.height, box, guest, &across));
 
             pointer_click(SDL_BUTTON_LEFT, x, y);
-            CHECK(menu_pointer_take(&pointer) && pointer.action == POINTER_CONFIRM);
-            CHECK(menu_pointer_hit(pointer.x * guest.width, pointer.y * guest.height, box, guest, &across));
+            CHECK(UI_PointerTake(&pointer) && pointer.action == POINTER_CONFIRM);
+            CHECK(UI_PointerHit(pointer.x * guest.width, pointer.y * guest.height, box, guest, &across));
             guest_row = -1;
             guest_presses = guest_releases = 0;
-            menu_pointer_dispatch(pointer.action, 4, guest_row, axis, guest_focus, guest_route, NULL);
+            UI_PointerDispatch(pointer.action, 4, guest_row, axis, guest_focus, guest_route, NULL);
             CHECK(guest_row == 4 && guest_event == MENU_CONFIRM && guest_presses == 1 && guest_releases == 1);
             guest_focus_changes = 0;
-            menu_pointer_dispatch(POINTER_CONFIRM, -1, guest_row, POINTER_LIST,
+            UI_PointerDispatch(POINTER_CONFIRM, -1, guest_row, POINTER_LIST,
                                        guest_focus, guest_route, NULL);
             CHECK(guest_row == 4 && guest_focus_changes == 0 && guest_event == MENU_CONFIRM &&
                   guest_presses == 2 && guest_releases == 2);
@@ -3372,29 +3372,29 @@ static void menu_arrangement_gestures(void)
                     const float click_x = left + (box.x + box.width * clicks[c]) *
                         picture_width / guest.width;
                     pointer_click(SDL_BUTTON_LEFT, click_x, y);
-                    CHECK(menu_pointer_take(&pointer) && pointer.action == POINTER_CONFIRM);
-                    CHECK(menu_pointer_hit(pointer.x * guest.width, pointer.y * guest.height,
+                    CHECK(UI_PointerTake(&pointer) && pointer.action == POINTER_CONFIRM);
+                    CHECK(UI_PointerHit(pointer.x * guest.width, pointer.y * guest.height,
                                                 box, guest, &across));
-                    const enum PointerAction step = menu_pointer_value_click(across);
+                    const enum PointerAction step = UI_PointerValueClick(across);
                     CHECK(step == POINTER_STEP_RIGHT);
-                    CHECK(menu_pointer_direction(step, axis) == MENU_RIGHT);
+                    CHECK(UI_PointerDirection(step, axis) == MENU_RIGHT);
                 }
             }
             pointer_wheel(x, y, 1, SDL_MOUSEWHEEL_NORMAL);
-            CHECK(menu_pointer_take(&pointer));
-            CHECK(menu_pointer_direction(pointer.action, axis) == arrangements[i].wheel);
+            CHECK(UI_PointerTake(&pointer));
+            CHECK(UI_PointerDirection(pointer.action, axis) == arrangements[i].wheel);
             pointer_button(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT, x, y);
             pointer_motion(x + (axis == POINTER_HORIZONTAL ? picture_width * 0.03f : 0),
                            y + (axis != POINTER_HORIZONTAL ? window_height * 0.03f : 0));
             pointer_button(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT, x, y);
-            CHECK(menu_pointer_take(&pointer));
-            CHECK(menu_pointer_direction(pointer.action, axis) == arrangements[i].drag);
-            CHECK(menu_pointer_hit(pointer.x * guest.width, pointer.y * guest.height, box, guest, &across));
-            CHECK(!menu_pointer_take(&pointer));
+            CHECK(UI_PointerTake(&pointer));
+            CHECK(UI_PointerDirection(pointer.action, axis) == arrangements[i].drag);
+            CHECK(UI_PointerHit(pointer.x * guest.width, pointer.y * guest.height, box, guest, &across));
+            CHECK(!UI_PointerTake(&pointer));
 
             pointer_click(SDL_BUTTON_RIGHT, x, y);
-            CHECK(menu_pointer_take(&pointer) && pointer.action == POINTER_BACK);
-            menu_pointer_dispatch(pointer.action, -1, guest_row, axis, guest_focus, guest_route, NULL);
+            CHECK(UI_PointerTake(&pointer) && pointer.action == POINTER_BACK);
+            UI_PointerDispatch(pointer.action, -1, guest_row, axis, guest_focus, guest_route, NULL);
             CHECK(guest_event == MENU_BACK && guest_presses == 2 && guest_releases == 2);
         }
     }
@@ -3409,9 +3409,9 @@ static void title_any_button(void)
     const SDL_Event mouse_up = {.button = {.type = SDL_EVENT_MOUSE_BUTTON_UP, .button = SDL_BUTTON_LEFT}};
     fresh();
     CHECK(native_input_start(window, 0));
-    menu_context_with_owner(MENU_MAIN, 0, 2, 2);
-    menu_boot_start();
-    CHECK(!menu_boot_take(1));
+    UI_MenuContextWithOwner(MENU_MAIN, 0, 2, 2);
+    UI_BootStart();
+    CHECK(!UI_BootTake(1));
     check_neutral(sample());
     mouse_mask = SDL_BUTTON_LMASK;
     native_input_event(&mouse_down);
@@ -3419,17 +3419,17 @@ static void title_any_button(void)
         check_neutral(sample());
         check_neutral(poll_port(1));
     }
-    CHECK(menu_boot_take(1) && !menu_boot_take(1));
-    CHECK(!menu_boot_take(4));
+    CHECK(UI_BootTake(1) && !UI_BootTake(1));
+    CHECK(!UI_BootTake(4));
     native_input_event(&mouse_down);
-    CHECK(!menu_boot_take(4));
-    menu_sequence_end();
-    menu_context_with_owner(MENU_MAIN, 1, 24, 2);
+    CHECK(!UI_BootTake(4));
+    UI_SequenceEnd();
+    UI_MenuContextWithOwner(MENU_MAIN, 1, 24, 2);
     native_input_event(&mouse_down);
-    CHECK(!menu_title_take());
+    CHECK(!UI_TitleTake());
     mouse_mask = 0;
     native_input_event(&mouse_up);
-    CHECK(!menu_title_take());
+    CHECK(!UI_TitleTake());
     native_input_stop();
 
     fresh();
@@ -3444,20 +3444,20 @@ static void title_any_button(void)
         {.gbutton = {.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN, .which = devices[0].id, .button = SDL_GAMEPAD_BUTTON_SOUTH}},
     };
     for (size_t i = 0; i < sizeof presses / sizeof *presses; ++i) {
-        menu_context_with_owner(MENU_MAIN, 1, 24, 2);
+        UI_MenuContextWithOwner(MENU_MAIN, 1, 24, 2);
         check_neutral(sample());
         CHECK(!cursor_visible && !relative_on);
         native_input_event(&presses[i]);
         check_neutral(sample());
-        CHECK(menu_title_take());
+        CHECK(UI_TitleTake());
         native_input_event(&presses[i]);
-        CHECK(!menu_title_take());
+        CHECK(!UI_TitleTake());
         check_neutral(sample());
         keyboard[SDL_SCANCODE_RETURN] = true;
         mouse_mask = SDL_BUTTON_LMASK;
         devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = true;
         devices[0].buttons[SDL_GAMEPAD_BUTTON_BACK] = true;
-        menu_context(MENU_MAIN, 2);
+        UI_MenuContext(MENU_MAIN, 2);
         check_neutral(read_channel());
         native_input_event(&presses[4]);
         key_event(SDL_SCANCODE_RETURN, true);
@@ -3467,7 +3467,7 @@ static void title_any_button(void)
         const SDL_Event middle_up = {.button = {.type = SDL_EVENT_MOUSE_BUTTON_UP, .button = SDL_BUTTON_MIDDLE}};
         native_input_event(&middle_up);
         MenuPointer pointer;
-        CHECK(!menu_pointer_take(&pointer));
+        CHECK(!UI_PointerTake(&pointer));
         keyboard[SDL_SCANCODE_RETURN] = false;
         devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = false;
         devices[0].buttons[SDL_GAMEPAD_BUTTON_BACK] = false;
@@ -3478,31 +3478,31 @@ static void title_any_button(void)
     const int main_page = 0, submenu = 1;
     const float x = window_width * 0.5f, y = window_height * 0.5f;
     MenuPointer pointer;
-    menu_pointer_view(POINTER_GAME, (MenuRect){0, 0, window_width, window_height},
+    UI_PointerView(POINTER_GAME, (MenuRect){0, 0, window_width, window_height},
                            window_width, window_height, RASTER_PICTURE);
-    menu_pointer_target(2, &main_page, 0);
+    UI_PointerTarget(2, &main_page, 0);
     check_neutral(sample());
-    menu_pointer_motion();
+    UI_PointerMotion();
     pointer_motion(x, y);
-    CHECK(menu_pointer_take(&pointer));
+    CHECK(UI_PointerTake(&pointer));
     pointer_click(SDL_BUTTON_LEFT, x, y);
-    CHECK(menu_pointer_take(&pointer) && pointer.action == POINTER_CONFIRM);
+    CHECK(UI_PointerTake(&pointer) && pointer.action == POINTER_CONFIRM);
     pointer_button(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT, x, y);
-    menu_context_with_owner(MENU_MAIN, 3, 20001, 2);
-    menu_pointer_target(3, &submenu, 0);
+    UI_MenuContextWithOwner(MENU_MAIN, 3, 20001, 2);
+    UI_PointerTarget(3, &submenu, 0);
     pointer_button(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT, x, y);
-    CHECK(!menu_pointer_take(&pointer));
+    CHECK(!UI_PointerTake(&pointer));
     check_neutral(sample());
     pointer_click(SDL_BUTTON_LEFT, x, y);
-    CHECK(menu_pointer_take(&pointer) && pointer.action == POINTER_CONFIRM);
-    CHECK(!menu_pointer_take(&pointer));
+    CHECK(UI_PointerTake(&pointer) && pointer.action == POINTER_CONFIRM);
+    CHECK(!UI_PointerTake(&pointer));
     native_input_stop();
 }
 
 /* Activate the menu pointer on the main game menu. */
 static void open_menu_pointer(void)
 {
-    menu_context(MENU_MAIN, 3);
+    UI_MenuContext(MENU_MAIN, 3);
 }
 
 static void cursor_lifecycle(void)
@@ -3553,19 +3553,19 @@ static void cursor_lifecycle(void)
     const PresentationCaps caps = {1, 1, 60, 0};
     options_default(&options);
     options.menu_cursor = 0;
-    menu_configure(&options, 0, &caps);
-    menu_context(MENU_MAIN, 3);
+    UI_MenuConfigure(&options, 0, &caps);
+    UI_MenuContext(MENU_MAIN, 3);
     pointer_motion(500, 400);
     CHECK(cursor_visible && current_cursor == &default_cursor);
     options.menu_cursor = 1;
     options.enhanced_menus = 0;
-    menu_configure(&options, 0, &caps);
-    menu_context(MENU_MAIN, 3);
+    UI_MenuConfigure(&options, 0, &caps);
+    UI_MenuContext(MENU_MAIN, 3);
     pointer_motion(500, 400);
     CHECK(cursor_visible && current_cursor == &color_cursor);
     options.enhanced_menus = 1;
-    menu_configure(&options, 0, &caps);
-    menu_context(MENU_MAIN, 3);
+    UI_MenuConfigure(&options, 0, &caps);
+    UI_MenuContext(MENU_MAIN, 3);
     pointer_motion(500, 400);
     CHECK(cursor_visible && current_cursor == &color_cursor);
     native_input_stop();
@@ -3606,7 +3606,7 @@ static void cursor_scale_and_hot_spot(void)
     CHECK(native_input_start(window, 0));
     CHECK(cursor_w == 26 && cursor_h == 40 && hotspot_x == 1 && hotspot_y == 0);
     const int created = cursor_creates;
-    menu_context(MENU_MAIN, 3);
+    UI_MenuContext(MENU_MAIN, 3);
     pointer_motion(500, 400);
     CHECK(current_cursor == &color_cursor && cursor_creates == created);
     window_height = 1080;
@@ -3627,7 +3627,7 @@ static void menu_back_and_pause_keys(void)
 {
     fresh();
     CHECK(native_input_start(window, 0));
-    menu_context(MENU_PAUSE, 3);
+    UI_MenuContext(MENU_PAUSE, 3);
     check_neutral(sample());
     keyboard[SDL_SCANCODE_ESCAPE] = true;
     CHECK(sample().button == NATIVE_PAD_B);
@@ -3650,7 +3650,7 @@ static void backspace_navigation(void)
     edit_bind(binds, 0, NATIVE_ACT_A, 0, (NativeBind){NATIVE_BIND_KEY, 0, SDL_SCANCODE_BACKSPACE});
     edit_bind(binds, 0, NATIVE_ACT_Z, 4, (NativeBind){NATIVE_BIND_MOUSE_BUTTON, 0, SDL_BUTTON_LEFT});
     const SDL_Event release = {.key = {.type = SDL_EVENT_KEY_UP, .scancode = SDL_SCANCODE_BACKSPACE}};
-    menu_context(0, -1);
+    UI_MenuContext(0, -1);
     key_event(SDL_SCANCODE_BACKSPACE, false);
     CHECK(sample().button == NATIVE_PAD_A);
     native_input_event(&release);
@@ -3662,16 +3662,16 @@ static void backspace_navigation(void)
     native_cont_consume_buttons(0, NATIVE_PAD_Z);
     CHECK(sample().button == 0);
 
-    menu_context(MENU_MAIN, 3);
+    UI_MenuContext(MENU_MAIN, 3);
     const int page = 0;
     MenuPointer pointer;
-    menu_pointer_target(3, &page, 0);
+    UI_PointerTarget(3, &page, 0);
     key_event(SDL_SCANCODE_BACKSPACE, true);
-    CHECK(!menu_pointer_take(&pointer));
+    CHECK(!UI_PointerTake(&pointer));
     key_event(SDL_SCANCODE_BACKSPACE, false);
     keyboard[SDL_SCANCODE_BACKSPACE] = true;
     key_event(SDL_SCANCODE_BACKSPACE, false);
-    CHECK(!menu_pointer_take(&pointer) && sample().button == NATIVE_PAD_B);
+    CHECK(!UI_PointerTake(&pointer) && sample().button == NATIVE_PAD_B);
     CHECK(native_input_capture_begin(NATIVE_DEV_KEYBOARD));
     keyboard[SDL_SCANCODE_BACKSPACE] = false;
     native_input_event(&release);
@@ -3679,12 +3679,12 @@ static void backspace_navigation(void)
     NativeBind captured;
     CHECK(native_input_capture_poll(&captured) == 1 && captured.kind == NATIVE_BIND_KEY &&
           captured.code == SDL_SCANCODE_BACKSPACE);
-    CHECK(!menu_pointer_take(&pointer));
+    CHECK(!UI_PointerTake(&pointer));
 
     pointer_button(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT, 800, 300);
     mouse_mask = SDL_BUTTON_LMASK;
     CHECK(sample().button == 0);
-    menu_context(0, -1);
+    UI_MenuContext(0, -1);
     CHECK(sample().button == 0); /* A press that starts in the menu stays consumed until mouse-up. */
     pointer_button(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT, 800, 300);
     pointer_button(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT, 800, 300);
@@ -3692,7 +3692,7 @@ static void backspace_navigation(void)
     mouse_mask = 0;
     native_cont_consume_buttons(0, NATIVE_PAD_Z);
 
-    menu_context(0, -1);
+    UI_MenuContext(0, -1);
     native_input_stop();
 }
 
@@ -3704,48 +3704,48 @@ static void shim_menu_pointer(void)
     options_default(&options);
     options.display.render_scale = 50;
     const PresentationCaps caps = {0};
-    menu_configure(&options, 0, &caps);
-    menu_context(MENU_MAIN, 3);
+    UI_MenuConfigure(&options, 0, &caps);
+    UI_MenuContext(MENU_MAIN, 3);
     IN_PadState pad = {0};
-    menu_filter(&pad, 1);
-    menu_filter(&pad, 0);
+    UI_MenuFilter(&pad, 1);
+    UI_MenuFilter(&pad, 0);
     char text[640];
     int line, scale;
-    CHECK(menu_text(text, sizeof text, &line, &scale) > 0 && line == 2);
+    CHECK(UI_MenuText(text, sizeof text, &line, &scale) > 0 && line == 2);
     int lines = 1, columns = 0, longest = 0;
     for (const char *at = text; *at; ++at) {
         if (*at == '\n') { ++lines; columns = 0; }
         else if (++columns > longest) longest = columns;
     }
     const int cell_width = 16;
-    menu_pointer_view(POINTER_OPTIONS, (MenuRect){200, 100, (longest + 2) * cell_width, lines * 20}, 1600, 900, RASTER_PICTURE);
-    const int scale_line = 2 + menu_position(N64C_ROW_SCALE);
+    UI_PointerView(POINTER_OPTIONS, (MenuRect){200, 100, (longest + 2) * cell_width, lines * 20}, 1600, 900, RASTER_PICTURE);
+    const int scale_line = 2 + UI_MenuPosition(N64C_ROW_SCALE);
     const float scale_y = 100 + (scale_line + 0.5f) * 20;
     pointer_motion(500, scale_y);
-    CHECK(menu_text(text, sizeof text, &line, &scale) > 0 && line == scale_line);
+    CHECK(UI_MenuText(text, sizeof text, &line, &scale) > 0 && line == scale_line);
     const char *row = strstr(text, "RENDER SCALE");
     CHECK(row && strchr(row, '<') && strchr(row, '>'));
     const float left_x = 200 + (strchr(row, '<') - row + 3.5f) * cell_width;
     const float right_x = 200 + (strchr(row, '>') - row + 3.5f) * cell_width;
     pointer_click(SDL_BUTTON_LEFT, right_x, scale_y);
-    CHECK(menu_text(text, sizeof text, &line, &scale) > 0 && strstr(text, "0.75X"));
+    CHECK(UI_MenuText(text, sizeof text, &line, &scale) > 0 && strstr(text, "0.75X"));
     pointer_click(SDL_BUTTON_LEFT, left_x, scale_y);
-    CHECK(menu_text(text, sizeof text, &line, &scale) > 0 && strstr(text, "0.5X"));
+    CHECK(UI_MenuText(text, sizeof text, &line, &scale) > 0 && strstr(text, "0.5X"));
     pointer_button(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT, 500, scale_y);
     pointer_motion(541, scale_y);
     pointer_button(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT, 541, scale_y);
-    CHECK(menu_text(text, sizeof text, &line, &scale) > 0 && strstr(text, "0.75X"));
+    CHECK(UI_MenuText(text, sizeof text, &line, &scale) > 0 && strstr(text, "0.75X"));
     pointer_wheel(500, scale_y, 1, SDL_MOUSEWHEEL_NORMAL);
-    CHECK(menu_text(text, sizeof text, &line, &scale) > 0 && strstr(text, "1X NATIVE"));
+    CHECK(UI_MenuText(text, sizeof text, &line, &scale) > 0 && strstr(text, "1X NATIVE"));
     pointer_click(SDL_BUTTON_RIGHT, 500, scale_y);
-    CHECK(!menu_is_open());
-    menu_filter(&pad, 1);
-    menu_filter(&pad, 0);
-    CHECK(menu_text(text, sizeof text, &line, &scale) > 0);
+    CHECK(!UI_MenuIsOpen());
+    UI_MenuFilter(&pad, 1);
+    UI_MenuFilter(&pad, 0);
+    CHECK(UI_MenuText(text, sizeof text, &line, &scale) > 0);
     pointer_click(SDL_BUTTON_LEFT, 500, 150);
-    CHECK(!menu_is_open());
+    CHECK(!UI_MenuIsOpen());
 
-    menu_context(0, -1);
+    UI_MenuContext(0, -1);
     native_input_stop();
 }
 
@@ -3821,7 +3821,7 @@ static void prompt_a_timing(int hold_updates)
     fresh();
     CHECK(native_input_start(window, 0));
     native_look_scheme(0, 2);
-    menu_context(MENU_MAIN, 3);
+    UI_MenuContext(MENU_MAIN, 3);
     check_neutral(sample());
     const SDL_Scancode confirm = SDL_SCANCODE_RETURN;
     check_neutral(read_channel());
@@ -3884,7 +3884,7 @@ static void switch_magic_ns_and_aliased_trigger(void)
     /* Top face button (X on Switch / SDL_GAMEPAD_BUTTON_NORTH) never triggers Accept on Title,
      * Main Menu, Options, or Pause; bottom face button (SDL_GAMEPAD_BUTTON_SOUTH) accepts cleanly. */
     native_look_scheme(0, 2);
-    menu_context_with_owner(MENU_MAIN, 1, 24, 2);
+    UI_MenuContextWithOwner(MENU_MAIN, 1, 24, 2);
     check_neutral(sample());
     const SDL_Event north_down = {.gbutton = {.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN, .which = devices[0].id, .button = SDL_GAMEPAD_BUTTON_NORTH}};
     const SDL_Event north_up = {.gbutton = {.type = SDL_EVENT_GAMEPAD_BUTTON_UP, .which = devices[0].id, .button = SDL_GAMEPAD_BUTTON_NORTH}};
@@ -3892,13 +3892,13 @@ static void switch_magic_ns_and_aliased_trigger(void)
     const SDL_Event south_up = {.gbutton = {.type = SDL_EVENT_GAMEPAD_BUTTON_UP, .which = devices[0].id, .button = SDL_GAMEPAD_BUTTON_SOUTH}};
     native_input_event(&north_down);
     native_input_event(&north_up);
-    CHECK(!menu_title_take());
+    CHECK(!UI_TitleTake());
     native_input_event(&south_down);
     native_input_event(&south_up);
-    CHECK(menu_title_take());
+    CHECK(UI_TitleTake());
 
     /* Main Menu: NORTH never asserts NATIVE_PAD_A; SOUTH asserts NATIVE_PAD_A. */
-    menu_context(MENU_MAIN, 3);
+    UI_MenuContext(MENU_MAIN, 3);
     check_neutral(sample());
     devices[0].buttons[SDL_GAMEPAD_BUTTON_NORTH] = true;
     CHECK((sample().button & NATIVE_PAD_A) == 0);
@@ -3908,7 +3908,7 @@ static void switch_magic_ns_and_aliased_trigger(void)
     devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = false;
 
     /* Pause Menu: NORTH never asserts NATIVE_PAD_A; SOUTH asserts NATIVE_PAD_A. */
-    menu_context(MENU_PAUSE, 3);
+    UI_MenuContext(MENU_PAUSE, 3);
     check_neutral(sample());
     devices[0].buttons[SDL_GAMEPAD_BUTTON_NORTH] = true;
     CHECK((sample().button & NATIVE_PAD_A) == 0);
@@ -3918,7 +3918,7 @@ static void switch_magic_ns_and_aliased_trigger(void)
     devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = false;
 
     /* Digital trigger in gameplay: fires only while held, stops immediately on release. */
-    menu_context(0, -1);
+    UI_MenuContext(0, -1);
     devices[0].axes[SDL_GAMEPAD_AXIS_RIGHT_TRIGGER] = 0;
     check_neutral(sample());
     devices[0].axes[SDL_GAMEPAD_AXIS_RIGHT_TRIGGER] = 32767;
@@ -3941,7 +3941,7 @@ static void switch_magic_ns_and_aliased_trigger(void)
     CHECK(native_input_start(window, 0));
     plug_in_pads();
     native_look_scheme(0, 2);
-    menu_context(0, -1);
+    UI_MenuContext(0, -1);
     check_neutral(sample());
     CHECK((sample().button & (NATIVE_PAD_Z | NATIVE_PAD_B)) == 0 && !n64c_weapon_input_take(0).held);
     devices[0].axes[SDL_GAMEPAD_AXIS_RIGHT_TRIGGER] = 32767;
@@ -3963,7 +3963,7 @@ static void switch_magic_ns_and_aliased_trigger(void)
     native_look_scheme(1, 2);
 
     /* Title screen on Switch pad: North, South, and West never accept; East (Switch A) accepts. */
-    menu_context_with_owner(MENU_MAIN, 1, 24, 2);
+    UI_MenuContextWithOwner(MENU_MAIN, 1, 24, 2);
     check_neutral(sample());
     const SDL_Event sw_north_down = {.gbutton = {.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN, .which = devices[0].id, .button = SDL_GAMEPAD_BUTTON_NORTH}};
     const SDL_Event sw_north_up = {.gbutton = {.type = SDL_EVENT_GAMEPAD_BUTTON_UP, .which = devices[0].id, .button = SDL_GAMEPAD_BUTTON_NORTH}};
@@ -3974,17 +3974,17 @@ static void switch_magic_ns_and_aliased_trigger(void)
     const SDL_Event sw_east_down = {.gbutton = {.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN, .which = devices[0].id, .button = SDL_GAMEPAD_BUTTON_EAST}};
     const SDL_Event sw_east_up = {.gbutton = {.type = SDL_EVENT_GAMEPAD_BUTTON_UP, .which = devices[0].id, .button = SDL_GAMEPAD_BUTTON_EAST}};
     native_input_event(&sw_north_down); native_input_event(&sw_north_up);
-    CHECK(!menu_title_take());
+    CHECK(!UI_TitleTake());
     native_input_event(&sw_south_down); native_input_event(&sw_south_up);
-    CHECK(!menu_title_take());
+    CHECK(!UI_TitleTake());
     native_input_event(&sw_west_down); native_input_event(&sw_west_up);
-    CHECK(!menu_title_take());
+    CHECK(!UI_TitleTake());
     native_input_event(&sw_east_down); native_input_event(&sw_east_up);
-    CHECK(menu_title_take());
+    CHECK(UI_TitleTake());
 
     /* Main Menu: Switch pad (port 0) uses East=Accept, South=Back, North=unbound;
      * non-Nintendo pad (port 1) keeps South=Accept, East=Back, North=unbound. */
-    menu_context(MENU_MAIN, 3);
+    UI_MenuContext(MENU_MAIN, 3);
     check_neutral(sample());
     devices[0].buttons[SDL_GAMEPAD_BUTTON_NORTH] = true;
     CHECK((sample().button & (NATIVE_PAD_A | NATIVE_PAD_B)) == 0);
@@ -4008,7 +4008,7 @@ static void switch_magic_ns_and_aliased_trigger(void)
     devices[1].buttons[SDL_GAMEPAD_BUTTON_EAST] = false;
 
     /* Pause Menu on Switch pad: East=Accept, South=Back, North=unbound. */
-    menu_context(MENU_PAUSE, 3);
+    UI_MenuContext(MENU_PAUSE, 3);
     check_neutral(sample());
     devices[0].buttons[SDL_GAMEPAD_BUTTON_NORTH] = true;
     CHECK((sample().button & (NATIVE_PAD_A | NATIVE_PAD_B)) == 0);
@@ -4042,7 +4042,7 @@ static void nintendo_swap_is_factory_only(void)
         devices[0].nintendo_face = true;
         CHECK(native_input_start(window, 0));
         plug_in_pads();
-        menu_context(MENU_MAIN, 3);
+        UI_MenuContext(MENU_MAIN, 3);
         check_neutral(sample());
         NativeBinds *b = native_input_binds();
         const char *id = native_input_port_pad_id(0);
@@ -4118,7 +4118,7 @@ static void cheats_screen_menu_combo(void)
     plug_in_pads();
     for (size_t si = 0; si < sizeof schemes / sizeof *schemes; ++si) {
         native_look_scheme(0, schemes[si]);
-        menu_context_with_owner(MENU_MAIN, 2, 28, 3);
+        UI_MenuContextWithOwner(MENU_MAIN, 2, 28, 3);
         check_neutral(sample());
         check_neutral(sample());
 
@@ -4177,7 +4177,7 @@ static void cheats_screen_menu_combo(void)
         check_neutral(sample());
 
         /* Non-cheat menus (Screen 3) do not emit L, R, CLEFT or CRIGHT. */
-        menu_context_with_owner(MENU_MAIN, 1, 3, 3);
+        UI_MenuContextWithOwner(MENU_MAIN, 1, 3, 3);
         check_neutral(sample());
         check_neutral(sample());
         devices[0].buttons[SDL_GAMEPAD_BUTTON_DPAD_DOWN] = true;
@@ -4205,7 +4205,7 @@ static void cheats_screen_menu_combo(void)
         keyboard[SDL_SCANCODE_L] = false;
         check_neutral(sample());
     }
-    menu_context(0, -1);
+    UI_MenuContext(0, -1);
     native_input_stop();
 }
 
@@ -4441,7 +4441,7 @@ static void peer_connect_order_prompts_and_owner19_confirm(void)
     devices[0].type = SDL_GAMEPAD_TYPE_XBOXONE;
     devices[0].custom_name = "Xbox Wireless Controller";
     CHECK(native_input_start(window, 0) == 1);
-    menu_context_with_owner(MENU_MAIN, 2, 19, 3);
+    UI_MenuContextWithOwner(MENU_MAIN, 2, 19, 3);
     check_neutral(sample_port(0));
     check_neutral(sample_port(1));
     CHECK(native_in.assign.dev[0].connected == 0);
@@ -4482,7 +4482,7 @@ static void peer_connect_order_prompts_and_owner19_confirm(void)
     CHECK(read_port(0, NULL).button == NATIVE_PAD_A);
     CHECK(read_port(1, NULL).button == 0);
     devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = false;
-    menu_context(0, -1);
+    UI_MenuContext(0, -1);
     native_input_stop();
 
     /* Case 2: KBM connects first (Player 1), then gamepad connects (Player 2) on owner 19. */
@@ -4496,7 +4496,7 @@ static void peer_connect_order_prompts_and_owner19_confirm(void)
     devices[0].type = SDL_GAMEPAD_TYPE_XBOXONE;
     devices[0].custom_name = "Xbox Wireless Controller";
     event(SDL_EVENT_GAMEPAD_ADDED, devices[0].id);
-    menu_context_with_owner(MENU_MAIN, 2, 19, 3);
+    UI_MenuContextWithOwner(MENU_MAIN, 2, 19, 3);
     check_neutral(sample_port(0));
     check_neutral(sample_port(1));
     CHECK(native_assign_kbm_port(&native_in.assign) == 0);
@@ -4525,7 +4525,7 @@ static void peer_connect_order_prompts_and_owner19_confirm(void)
     CHECK(read_port(1, NULL).button == NATIVE_PAD_A);
     CHECK(input_menu_family() == INPUT_FAMILY_KBM);
     devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = false;
-    menu_context(0, -1);
+    UI_MenuContext(0, -1);
     native_input_stop();
 
     guid_byte[0] = 0x11;
@@ -4711,10 +4711,10 @@ static void pc_capture_warp_suppression_and_fine_sensitivity(void)
     CHECK(close_to(look.x, 16.0) && close_to(look.y, 24.0));
 
     /* Unpausing from a menu back into gameplay suppresses any first frame warp spike. */
-    menu_context(MENU_PAUSE, 3);
+    UI_MenuContext(MENU_PAUSE, 3);
     check_neutral(sample());
     CHECK(!relative_on);
-    menu_context(0, -1);
+    UI_MenuContext(0, -1);
     check_neutral(sample());
     CHECK(relative_on);
     mouse_motion(480.0f, 270.0f);
@@ -4804,20 +4804,20 @@ static void rapid_mouse_clicks(void)
     /* Dropped mouse up in a menu clears stale state once released so menu clicks never wedge. */
     const int page = 0;
     MenuPointer pointer;
-    menu_pointer_view(POINTER_GAME, (MenuRect){0, 0, window_width, window_height},
+    UI_PointerView(POINTER_GAME, (MenuRect){0, 0, window_width, window_height},
                            window_width, window_height, RASTER_PICTURE);
-    menu_context(MENU_MAIN, 3);
-    menu_pointer_target(3, &page, 0);
+    UI_MenuContext(MENU_MAIN, 3);
+    UI_PointerTarget(3, &page, 0);
     native_input_update();
     pointer_motion(800, 300);
-    CHECK(menu_pointer_take(&pointer) && pointer.action == POINTER_HOVER);
+    CHECK(UI_PointerTake(&pointer) && pointer.action == POINTER_HOVER);
     mouse_mask = 0;
     pointer_button(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT, 800, 300);
     check_neutral(sample()); /* Mouse is physically up: stale drag and mouse_down clear. */
     pointer_click(SDL_BUTTON_LEFT, 800, 300);
-    CHECK(menu_pointer_take(&pointer) && pointer.action == POINTER_CONFIRM);
+    CHECK(UI_PointerTake(&pointer) && pointer.action == POINTER_CONFIRM);
 
-    menu_context(0, -1);
+    UI_MenuContext(0, -1);
     native_input_stop();
 }
 
@@ -4829,29 +4829,29 @@ static void menu_slider_gesture(void)
     MenuPointer pointer;
     fresh();
     CHECK(native_input_start(window, 0));
-    menu_context(MENU_MAIN, 3);
-    menu_pointer_target(3, &page, 0);
-    menu_pointer_motion();
-    menu_pointer_view(POINTER_GAME, (MenuRect){0, 0, 1600, 900}, 1600, 900, RASTER_PICTURE);
+    UI_MenuContext(MENU_MAIN, 3);
+    UI_PointerTarget(3, &page, 0);
+    UI_PointerMotion();
+    UI_PointerView(POINTER_GAME, (MenuRect){0, 0, 1600, 900}, 1600, 900, RASTER_PICTURE);
     const float x = 800, y = 337.5f;
     pointer_motion(x, y);
-    CHECK(menu_pointer_take(&pointer) && pointer.action == POINTER_HOVER);
+    CHECK(UI_PointerTake(&pointer) && pointer.action == POINTER_HOVER);
 
-    menu_pointer_slider_hover(0);
+    UI_PointerSliderHover(0);
     pointer_click(SDL_BUTTON_LEFT, x, y);
-    CHECK(menu_pointer_take(&pointer) && pointer.action == POINTER_CONFIRM && !menu_pointer_take(&pointer));
+    CHECK(UI_PointerTake(&pointer) && pointer.action == POINTER_CONFIRM && !UI_PointerTake(&pointer));
 
-    menu_pointer_slider_hover(1);
+    UI_PointerSliderHover(1);
     pointer_button(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT, x, y);
-    CHECK(menu_pointer_take(&pointer) && pointer.action == POINTER_PRESS);
+    CHECK(UI_PointerTake(&pointer) && pointer.action == POINTER_PRESS);
     pointer_motion(x + 200, y + 300); /* far past the bar, up or down */
-    CHECK(menu_pointer_take(&pointer) && pointer.action == POINTER_DRAG && pointer.x > 0.5f);
+    CHECK(UI_PointerTake(&pointer) && pointer.action == POINTER_DRAG && pointer.x > 0.5f);
     pointer_motion(x - 200, y - 300);
-    CHECK(menu_pointer_take(&pointer) && pointer.action == POINTER_DRAG && pointer.x < 0.5f);
+    CHECK(UI_PointerTake(&pointer) && pointer.action == POINTER_DRAG && pointer.x < 0.5f);
     pointer_button(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT, x - 200, y - 300);
-    CHECK(menu_pointer_take(&pointer) && pointer.action == POINTER_RELEASE && !menu_pointer_take(&pointer));
-    menu_pointer_slider_hover(0);
-    menu_context(0, -1);
+    CHECK(UI_PointerTake(&pointer) && pointer.action == POINTER_RELEASE && !UI_PointerTake(&pointer));
+    UI_PointerSliderHover(0);
+    UI_MenuContext(0, -1);
     native_input_stop();
 }
 
@@ -4867,27 +4867,27 @@ static void menu_click_survives_lost_focus(void)
     window_width = 1920;
     window_height = 1080;
     /* The 4:3 menu picture of a 16:9 screen: 1440 by 1080 with a pillar of 240 pixels each side. */
-    menu_pointer_view(POINTER_GAME, (MenuRect){240, 0, 1440, 1080}, 1920, 1080, RASTER_PICTURE);
-    menu_context(MENU_MAIN, 3);
-    menu_pointer_target(3, &page, 0);
-    menu_pointer_pad_input(); /* a cold menu: the cursor hidden and no click armed */
-    CHECK(!menu_pointer_armed());
+    UI_PointerView(POINTER_GAME, (MenuRect){240, 0, 1440, 1080}, 1920, 1080, RASTER_PICTURE);
+    UI_MenuContext(MENU_MAIN, 3);
+    UI_PointerTarget(3, &page, 0);
+    UI_PointerPadInput(); /* a cold menu: the cursor hidden and no click armed */
+    CHECK(!UI_PointerArmed());
 
     /* The mapping: the picture's own corners are 0 and 1, the pillars are outside it. */
-    MenuPointer mapped = menu_pointer_map(POINTER_GAME, (MenuPointer){960, 540, POINTER_HOVER},
+    MenuPointer mapped = UI_PointerMap(POINTER_GAME, (MenuPointer){960, 540, POINTER_HOVER},
                                                    1920, 1080);
     CHECK(fabsf(mapped.x - 0.5f) < 1e-5f && fabsf(mapped.y - 0.5f) < 1e-5f);
-    mapped = menu_pointer_map(POINTER_GAME, (MenuPointer){240, 0, POINTER_HOVER}, 1920, 1080);
+    mapped = UI_PointerMap(POINTER_GAME, (MenuPointer){240, 0, POINTER_HOVER}, 1920, 1080);
     CHECK(fabsf(mapped.x) < 1e-5f && fabsf(mapped.y) < 1e-5f);
-    mapped = menu_pointer_map(POINTER_GAME, (MenuPointer){100, 540, POINTER_HOVER}, 1920, 1080);
-    CHECK(mapped.x < 0.0f && !menu_pointer_inside(mapped));
+    mapped = UI_PointerMap(POINTER_GAME, (MenuPointer){100, 540, POINTER_HOVER}, 1920, 1080);
+    CHECK(mapped.x < 0.0f && !UI_PointerInside(mapped));
 
     /* A click with the mouse moved in is the centre of the picture. */
     pointer_motion(960, 540);
-    CHECK(menu_pointer_armed() && menu_pointer_take(&pointer) && pointer.action == POINTER_HOVER);
+    CHECK(UI_PointerArmed() && UI_PointerTake(&pointer) && pointer.action == POINTER_HOVER);
     pointer_click(SDL_BUTTON_LEFT, 960, 540);
-    CHECK(menu_pointer_take(&pointer) && pointer.action == POINTER_CONFIRM &&
-          fabsf(pointer.x - 0.5f) < 1e-5f && fabsf(pointer.y - 0.5f) < 1e-5f && !menu_pointer_take(&pointer));
+    CHECK(UI_PointerTake(&pointer) && pointer.action == POINTER_CONFIRM &&
+          fabsf(pointer.x - 0.5f) < 1e-5f && fabsf(pointer.y - 0.5f) < 1e-5f && !UI_PointerTake(&pointer));
 
     /* A button held when the window loses focus is released elsewhere: that gesture must not swallow the clicks after it. */
     pointer_button(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT, 960, 540);
@@ -4899,7 +4899,7 @@ static void menu_click_survives_lost_focus(void)
     pointer_motion(960, 540);
     pointer_click(SDL_BUTTON_LEFT, 960, 540);
     bool confirmed = false;
-    while (menu_pointer_take(&pointer)) confirmed |= pointer.action == POINTER_CONFIRM;
+    while (UI_PointerTake(&pointer)) confirmed |= pointer.action == POINTER_CONFIRM;
     CHECK(confirmed);
 
     /* The same through the app being sent to the background. */
@@ -4911,12 +4911,12 @@ static void menu_click_survives_lost_focus(void)
     pointer_motion(960, 540);
     pointer_click(SDL_BUTTON_LEFT, 960, 540);
     confirmed = false;
-    while (menu_pointer_take(&pointer)) confirmed |= pointer.action == POINTER_CONFIRM;
+    while (UI_PointerTake(&pointer)) confirmed |= pointer.action == POINTER_CONFIRM;
     CHECK(confirmed);
 
     window_width = old_width;
     window_height = old_height;
-    menu_context(0, -1);
+    UI_MenuContext(0, -1);
     native_input_stop();
 }
 
@@ -4930,7 +4930,7 @@ static void menu_option_cup_shortcut(void)
     for (size_t si = 0; si < sizeof schemes / sizeof *schemes; ++si) {
         native_look_scheme(0, schemes[si]);
         /* Screen 10 (Trial Catalog) draws OPTIONS TAB and listens for menu button event 10, control 0 (NATIVE_PAD_CUP). */
-        menu_context_with_owner(MENU_MAIN, 2, 10, 3);
+        UI_MenuContextWithOwner(MENU_MAIN, 2, 10, 3);
         check_neutral(sample());
         check_neutral(sample());
 
@@ -4957,7 +4957,7 @@ static void menu_option_cup_shortcut(void)
     devices[0].buttons[SDL_GAMEPAD_BUTTON_NORTH] = false;
     check_neutral(sample());
 
-    menu_context(0, -1);
+    UI_MenuContext(0, -1);
     native_input_stop();
 }
 
@@ -5005,7 +5005,7 @@ static void headless_wayland_kbm_event_connects(void)
     name_entry_reset();
     fake_keyboard_present = fake_mouse_present = false;
     CHECK(native_input_start(window, 0));
-    menu_context(MENU_MAIN, 2);
+    UI_MenuContext(MENU_MAIN, 2);
     name_entry_set_active(1u << 0);
     check_neutral(sample());
     CHECK(native_in.assign.dev[0].connected == 0);
@@ -5069,7 +5069,7 @@ static void headless_wayland_kbm_event_connects(void)
 
     fake_keyboard_present = fake_mouse_present = true;
     name_entry_reset();
-    menu_context(0, -1);
+    UI_MenuContext(0, -1);
     native_input_stop();
 }
 
@@ -5091,7 +5091,7 @@ static void name_entry_key_held_past_the_entry(void)
         fake_keyboard_present = true;
         fake_mouse_present = false;
         CHECK(native_input_start(window, 0));
-        menu_context(MENU_MAIN, 2);
+        UI_MenuContext(MENU_MAIN, 2);
         name_entry_set_active(1u << 0);
         check_neutral(sample());
         keyboard[ends[i].code] = true;
@@ -5109,7 +5109,7 @@ static void name_entry_key_held_past_the_entry(void)
         keyboard[ends[i].code] = false;
         native_input_event(&up);
         name_entry_reset();
-        menu_context(0, -1);
+        UI_MenuContext(0, -1);
         native_input_stop();
     }
     fake_keyboard_present = fake_mouse_present = true;
@@ -5148,7 +5148,7 @@ static void android_back_and_escape_routing(void)
     static const int schemes[] = {2, 0};
     for (size_t i = 0; i < sizeof schemes / sizeof *schemes; ++i) {
         native_look_scheme(0, schemes[i]);
-        menu_context(0, -1);
+        UI_MenuContext(0, -1);
         check_neutral(sample());
         native_input_event(&back_down);
         native_input_event(&back_up);
@@ -5171,12 +5171,12 @@ static void android_back_and_escape_routing(void)
      * then a fresh press in Pause Menu, Pause Options, and Main Menu acts as Menu Back (NATIVE_PAD_B)
      * with zero KBM latch and zero quit. */
     native_look_scheme(0, 2);
-    menu_context(0, -1);
+    UI_MenuContext(0, -1);
     check_neutral(sample());
     keyboard[SDL_SCANCODE_AC_BACK] = true;
     native_input_event(&back_down);
     CHECK(sample().button == NATIVE_PAD_START);
-    menu_context_with_owner(MENU_PAUSE, 0, 1, 1);
+    UI_MenuContextWithOwner(MENU_PAUSE, 0, 1, 1);
     check_neutral(sample()); /* held across context change stays blocked */
     keyboard[SDL_SCANCODE_AC_BACK] = false;
     native_input_event(&back_up);
@@ -5190,14 +5190,14 @@ static void android_back_and_escape_routing(void)
     CHECK(input_menu_family() == INPUT_FAMILY_XBOX);
 
     /* Tabbed Pause Options (owner 22, root 1) and Main Menu: Android Back sends NATIVE_PAD_B. */
-    menu_context_with_owner(MENU_MAIN, 1, 22, 1);
+    UI_MenuContextWithOwner(MENU_MAIN, 1, 22, 1);
     check_neutral(sample());
     native_input_event(&back_down);
     native_input_event(&back_up);
     CHECK(sample().button == NATIVE_PAD_B);
     check_neutral(sample());
 
-    menu_context(MENU_MAIN, 2);
+    UI_MenuContext(MENU_MAIN, 2);
     check_neutral(sample());
     native_input_event(&keycode_only_back_down);
     native_input_event(&keycode_only_back_up);
@@ -5236,21 +5236,21 @@ static void android_back_and_escape_routing(void)
                                       .key = SDLK_ESCAPE}};
     for (size_t i = 0; i < sizeof schemes / sizeof *schemes; ++i) {
         native_look_scheme(0, schemes[i]);
-        menu_context(0, -1);
+        UI_MenuContext(0, -1);
         check_neutral(sample());
         native_input_event(&esc_down);
         native_input_event(&esc_up);
         CHECK(sample().button == NATIVE_PAD_START);
         check_neutral(sample());
     }
-    menu_context_with_owner(MENU_PAUSE, 0, 1, 1);
+    UI_MenuContextWithOwner(MENU_PAUSE, 0, 1, 1);
     check_neutral(sample());
     native_input_event(&esc_down);
     native_input_event(&esc_up);
     CHECK(sample().button == NATIVE_PAD_B);
     check_neutral(sample());
 
-    menu_context(MENU_MAIN, 2);
+    UI_MenuContext(MENU_MAIN, 2);
     name_entry_set_active(1u << 0);
     check_neutral(sample());
     CHECK(name_entry_screen_up());
@@ -5262,7 +5262,7 @@ static void android_back_and_escape_routing(void)
 
     fake_keyboard_present = fake_mouse_present = true;
     name_entry_reset();
-    menu_context(0, -1);
+    UI_MenuContext(0, -1);
     native_input_stop();
 }
 
@@ -5275,7 +5275,7 @@ static void background_lifecycle_clears_inputs(void)
     char err[64];
     CHECK(native_input_assign_set("pad:11:1", 1, err, sizeof err));
     CHECK(native_assign_kbm_port(&native_in.assign) == 1);
-    menu_context(0, -1);
+    UI_MenuContext(0, -1);
     native_input_update();
 
     /* Hold gamepad button + gamepad stick + keyboard + rumble. */
@@ -5341,7 +5341,7 @@ static void default_n64_prompts_and_mobile_kbm_policy(void)
 
     /* Desktop with zero input devices: every port and menu default to N64. */
     fresh();
-    menu_configure(&opts, 0, &caps);
+    UI_MenuConfigure(&opts, 0, &caps);
     fake_keyboard_present = fake_mouse_present = false;
     CHECK(native_input_start(window, 0));
     CHECK(native_in.assign.dev[0].connected == 0);
@@ -5399,7 +5399,7 @@ static void default_n64_prompts_and_mobile_kbm_policy(void)
     /* Mobile with no controller, even if SDL_HasKeyboard/SDL_HasMouse return true (IME / virtual keyboard):
      * KBM stays absent and prompts default to N64. System/unknown keys and touch mouse events never latch KBM. */
     fresh();
-    menu_configure(&opts, 1, &caps);
+    UI_MenuConfigure(&opts, 1, &caps);
     fake_keyboard_present = fake_mouse_present = true;
     CHECK(native_input_start(window, 0));
     CHECK(native_in.assign.dev[0].connected == 0);
@@ -5448,7 +5448,7 @@ static void default_n64_prompts_and_mobile_kbm_policy(void)
     CHECK(input_menu_family() == INPUT_FAMILY_N64);
 
     native_input_stop();
-    menu_configure(&opts, 0, &caps);
+    UI_MenuConfigure(&opts, 0, &caps);
     fake_keyboard_present = fake_mouse_present = true;
 }
 
@@ -5485,7 +5485,7 @@ static void android_gamesir_binds_player_one(void)
         CHECK(native_input_key_is_physical_keyboard(typing_keys[i]));
 
     fresh();
-    menu_configure(&opts, 1, &caps);
+    UI_MenuConfigure(&opts, 1, &caps);
     fake_keyboard_present = fake_mouse_present = true; /* Android reports a keyboard for the IME and the pad's class */
     devices[0].connected = true;
     devices[0].type = SDL_GAMEPAD_TYPE_XBOXONE;
@@ -5528,7 +5528,7 @@ static void android_gamesir_binds_player_one(void)
     native_input_stop();
     devices[0] = (struct SDL_Gamepad){.id = 11};
     devices[1] = (struct SDL_Gamepad){.id = 22};
-    menu_configure(&opts, 0, &caps);
+    UI_MenuConfigure(&opts, 0, &caps);
     fake_keyboard_present = fake_mouse_present = true;
 }
 
@@ -5603,8 +5603,8 @@ static void mobile_skips_pointer_capture_and_ignores_fingers(void)
     options_default(&opts);
 
     fresh();
-    menu_configure(&opts, 1, &caps);
-    CHECK(menu_is_mobile());
+    UI_MenuConfigure(&opts, 1, &caps);
+    CHECK(UI_MenuIsMobile());
     fake_keyboard_present = fake_mouse_present = false;
     devices[0].connected = true;
     devices[0].type = SDL_GAMEPAD_TYPE_XBOXONE;
@@ -5619,9 +5619,9 @@ static void mobile_skips_pointer_capture_and_ignores_fingers(void)
 
     /* Mobile never requests desktop pointer capture when entering gameplay, gaining focus, or receiving a mouse click. */
     native_look_scheme(0, 2);
-    menu_context(MENU_MAIN, 3);
+    UI_MenuContext(MENU_MAIN, 3);
     mouse_motion(48, 24);
-    menu_context(0, -1);
+    UI_MenuContext(0, -1);
     const SDL_Event focus_gained = {.window = {.type = SDL_EVENT_WINDOW_FOCUS_GAINED}};
     native_input_event(&focus_gained);
     native_input_update();
@@ -5642,46 +5642,46 @@ static void mobile_skips_pointer_capture_and_ignores_fingers(void)
     finger(SDL_EVENT_FINGER_UP, 41, 0.85f, 0.72f);
 
     /* Title screen ignores finger taps while gamepad confirm advances Press Any Button. */
-    menu_context_with_owner(MENU_MAIN, 1, 24, 2);
+    UI_MenuContextWithOwner(MENU_MAIN, 1, 24, 2);
     check_neutral(sample());
     finger(SDL_EVENT_FINGER_DOWN, 43, 0.5f, 0.5f);
     finger(SDL_EVENT_FINGER_UP, 43, 0.5f, 0.5f);
-    CHECK(!menu_title_take());
+    CHECK(!UI_TitleTake());
     native_input_event(&pad_a_down);
     native_input_event(&pad_a_up);
-    CHECK(menu_title_take());
-    CHECK(!menu_title_take());
+    CHECK(UI_TitleTake());
+    CHECK(!UI_TitleTake());
 
     /* Frontend and pause menus ignore finger taps while gamepad confirm passes through. */
-    menu_context_with_owner(MENU_MAIN, 2, 3, 3);
-    menu_pointer_view(POINTER_GAME, (MenuRect){0, 0, window_width, window_height},
+    UI_MenuContextWithOwner(MENU_MAIN, 2, 3, 3);
+    UI_PointerView(POINTER_GAME, (MenuRect){0, 0, window_width, window_height},
                            window_width, window_height, RASTER_PICTURE);
-    menu_pointer_pad_input();
-    menu_pointer_clear();
+    UI_PointerPadInput();
+    UI_PointerClear();
     check_neutral(sample());
     finger(SDL_EVENT_FINGER_DOWN, 44, 0.5f, 0.375f);
     finger(SDL_EVENT_FINGER_MOTION, 44, 0.51f, 0.375f);
     finger(SDL_EVENT_FINGER_UP, 44, 0.51f, 0.375f);
     MenuPointer got = {0};
-    CHECK(!menu_pointer_armed());
-    CHECK(!menu_pointer_take(&got));
+    CHECK(!UI_PointerArmed());
+    CHECK(!UI_PointerTake(&got));
     native_input_event(&pad_a_down);
     native_input_event(&pad_a_up);
     CHECK(sample().button == NATIVE_PAD_A);
 
-    menu_context_with_owner(MENU_PAUSE, 0, 1, 1);
+    UI_MenuContextWithOwner(MENU_PAUSE, 0, 1, 1);
     check_neutral(sample());
     finger(SDL_EVENT_FINGER_DOWN, 45, 0.5f, 0.5f);
     finger(SDL_EVENT_FINGER_UP, 45, 0.5f, 0.5f);
-    CHECK(!menu_pointer_armed());
-    CHECK(!menu_pointer_take(&got));
+    CHECK(!UI_PointerArmed());
+    CHECK(!UI_PointerTake(&got));
     native_input_event(&pad_a_down);
     native_input_event(&pad_a_up);
     CHECK(sample().button == NATIVE_PAD_A);
 
     devices[0].type = SDL_GAMEPAD_TYPE_UNKNOWN;
-    menu_context(0, -1);
-    menu_configure(&opts, 0, &caps);
+    UI_MenuContext(0, -1);
+    UI_MenuConfigure(&opts, 0, &caps);
     fake_keyboard_present = fake_mouse_present = true;
     native_input_stop();
 }
@@ -5732,7 +5732,7 @@ static void gamepad_weapon_wheel_and_face_cycle(void)
     CHECK(native_input_start(window, 0));
     plug_in_pads();
     for (int p = 0; p < 4; ++p) native_look_scheme(p, 2);
-    menu_context(0, -1);
+    UI_MenuContext(0, -1);
     native_input_update();
 
     /* Nintendo Switch pad in gameplay: WEST = Prev Weapon, EAST = Next Weapon, SOUTH = Jump, L2 = Wheel. */
@@ -5747,7 +5747,7 @@ static void gamepad_weapon_wheel_and_face_cycle(void)
     devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = false;
 
     /* Nintendo Switch pad in menus: EAST = Confirm, SOUTH = Back (unaffected by gameplay WEST/EAST). */
-    menu_context(MENU_MAIN, 3);
+    UI_MenuContext(MENU_MAIN, 3);
     check_neutral(sample());
     devices[0].buttons[SDL_GAMEPAD_BUTTON_EAST] = true;
     CHECK(sample_port(0).button == NATIVE_PAD_A);
@@ -5755,7 +5755,7 @@ static void gamepad_weapon_wheel_and_face_cycle(void)
     devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = true;
     CHECK(sample_port(0).button == NATIVE_PAD_B);
     devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = false;
-    menu_context(0, -1);
+    UI_MenuContext(0, -1);
     native_input_update();
 
     /* Player 2 (port 1) holds L2 and picks all 4 cardinal directions with right stick while camera aim is suppressed;
@@ -5807,10 +5807,10 @@ static void gamepad_weapon_wheel_and_face_cycle(void)
 
     /* Trigger unblocking with move_dead_zone == 0 and slight resting trigger noise (raw == 200 <= trigger threshold). */
     test_controls.gamepad_default.move_dead_zone = 0;
-    menu_context(MENU_PAUSE, 3);
+    UI_MenuContext(MENU_PAUSE, 3);
     native_input_update();
     devices[2].axes[SDL_GAMEPAD_AXIS_LEFT_TRIGGER] = 200;
-    menu_context(0, -1);
+    UI_MenuContext(0, -1);
     native_input_update();
     CHECK(!n64c_weapon_input_take(2).held);
     devices[2].axes[SDL_GAMEPAD_AXIS_LEFT_TRIGGER] = 32767;
@@ -5860,7 +5860,7 @@ static void kbm_peer_ordering_and_lifecycle(void)
 
     /* 1. PC with zero inputs detected: device list is empty, KBM is absent and refuses assignment edits. */
     fresh();
-    menu_configure(&opts, 0, &caps);
+    UI_MenuConfigure(&opts, 0, &caps);
     fake_keyboard_present = fake_mouse_present = false;
     CHECK(native_input_start(window, 0));
     CHECK(native_input_devices(rows, NATIVE_ASSIGN_DEVICES) == 0);
@@ -5868,11 +5868,11 @@ static void kbm_peer_ordering_and_lifecycle(void)
     CHECK(!native_input_assign_plug(NATIVE_ASSIGN_KBM, 1, err, sizeof err));
     CHECK(!native_input_assign_set(NATIVE_ASSIGN_KBM, 1, err, sizeof err));
     /* Undetected KBM never leaks keyboard input even in menus. */
-    menu_context(MENU_MAIN, 2);
+    UI_MenuContext(MENU_MAIN, 2);
     keyboard[SDL_SCANCODE_RETURN] = true;
     check_neutral(sample());
     keyboard[SDL_SCANCODE_RETURN] = false;
-    menu_context(0, -1);
+    UI_MenuContext(0, -1);
 
     /* 2. Hotplugging KBM while unfocused and on Title Screen works identically to gamepads. */
     focus = NULL;
@@ -5886,21 +5886,21 @@ static void kbm_peer_ordering_and_lifecycle(void)
     CHECK(native_in.assign.dev[0].connected == 0 && native_input_devices(rows, NATIVE_ASSIGN_DEVICES) == 0);
     focus = window;
 
-    menu_context_with_owner(MENU_MAIN, 1, 24, 2); /* Title screen */
+    UI_MenuContextWithOwner(MENU_MAIN, 1, 24, 2); /* Title screen */
     fake_mouse_present = true;
     event(SDL_EVENT_MOUSE_ADDED, 0);
-    CHECK(native_in.assign.dev[0].connected == 1 && !menu_title_take());
+    CHECK(native_in.assign.dev[0].connected == 1 && !UI_TitleTake());
     fake_mouse_present = false;
     event(SDL_EVENT_MOUSE_REMOVED, 0);
     CHECK(native_in.assign.dev[0].connected == 0);
-    menu_context(0, -1);
+    UI_MenuContext(0, -1);
     native_input_stop();
 
     /* 3. Mobile with virtual KBM stubs (SDL_HasKeyboard/Mouse true) + 2 gamepads:
      *    KBM stays absent while pads take Players 1 and 2; real key press connects KBM on Player 3
      *    while placing KBM FIRST (index 0) in native_input_devices. */
     fresh();
-    menu_configure(&opts, 1, &caps);
+    UI_MenuConfigure(&opts, 1, &caps);
     fake_keyboard_present = fake_mouse_present = true;
     devices[0].connected = devices[1].connected = true;
     CHECK(native_input_start(window, 0));
@@ -5934,7 +5934,7 @@ static void kbm_peer_ordering_and_lifecycle(void)
     native_input_stop();
 
     fresh();
-    menu_configure(&opts, 0, &caps);
+    UI_MenuConfigure(&opts, 0, &caps);
     fake_keyboard_present = fake_mouse_present = false;
     for (int i = 0; i < 4; ++i) devices[i].connected = true;
     CHECK(native_input_start(window, 0));

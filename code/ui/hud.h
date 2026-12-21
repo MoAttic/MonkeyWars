@@ -26,10 +26,10 @@ static inline int hud_frame_rate_for(int measured, int movie_playing)
 /* The zoom the enhanced pause panel is drawn at (the factor a menu section of the pause root and its confirmation pages
  * carries), 1 for every other page and for the 1:1 edition. The game writes it into its list with the section's begin
  * (PORT/NATIVE_SPAN.H) so the native list walker needs no menu table. */
-float native_menu_zoom(void);
+float UI_MenuZoom(void);
 /* Whether the panel a pause page's window view opens is no split screen panel: the interpreter skips it
  * (R_MarkPanelBeginPlayer), so the game does not write its span either. */
-int native_span_panel_skipped(void);
+int UI_SpanPanelSkipped(void);
 /* The front end's rock art and its inset, as menu archive texture ids. Both are CI8 image widgets: the rock is 284x183
  * and sits at row 18, the inset is 67x73 and sits at row 128. They carry these ids on every page that draws them (20
  * pages) in the US, US Rev A, EU and DE archives, read from the four ROMs. */

@@ -2,7 +2,7 @@
 #include "resolution_settings.h"
 #include "frame.h"
 #include "gfx/n64c_world_scale.h"
-#include "ui/menu.h"
+#include "ui/ui_menu.h"
 #include "core/n64c_ranges.h"
 #include <limits.h>
 #include <stdio.h>

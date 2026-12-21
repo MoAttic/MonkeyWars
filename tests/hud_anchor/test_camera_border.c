@@ -61,7 +61,7 @@ void R_MarkBorderEnd(const void *cursor) {
 _Bool n64c_native_spans_wanted(void) { return 0; }
 _Bool n64c_native_ui_active(void) { return 0; }
 _Bool n64c_native_ui_part(const char *name) { (void)name; return 0; }
-int native_span_panel_skipped(void) { return 0; }
+int UI_SpanPanelSkipped(void) { return 0; }
 _Bool n64c_native_fill_wanted(int left, int top, int right, int bottom) { (void)left; (void)top; (void)right; (void)bottom; return 0; }
 /* The native submission queue (render/r_queue.h) has no reader here either. */
 void R_QueueSpan(const void *at, unsigned int kind, unsigned int data) { (void)at; (void)kind; (void)data; }

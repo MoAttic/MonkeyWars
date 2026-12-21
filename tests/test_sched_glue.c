@@ -326,34 +326,34 @@ int main(void)
     {
         screens_mock->current = 0;
         n64c_game_sync_menu_context();
-        check("match_off_in_frontend", menu_match_running() == 0);
+        check("match_off_in_frontend", UI_MenuMatchRunning() == 0);
         mode_thirteen = 1;
         screens_mock->current = -1;
         n64c_game_sync_menu_context();
-        check("match_on_in_play", menu_match_running() == 1);
-        check("match_level_in_play", menu_presentation().level == g_selectedLevelId);
+        check("match_on_in_play", UI_MenuMatchRunning() == 1);
+        check("match_level_in_play", UI_MenuPresentation().level == g_selectedLevelId);
         screens_mock->current = 0; /* a frontend screen in front of a running match is no end of it */
         n64c_game_sync_menu_context();
-        check("match_on_behind_a_screen", menu_match_running() == 1);
+        check("match_on_behind_a_screen", UI_MenuMatchRunning() == 1);
         mode_thirteen = 0;
         g_pauseMenuState = GW(screens_mock);
         n64c_game_sync_menu_context();
-        check("match_on_in_pause", menu_match_running() == 1);
+        check("match_on_in_pause", UI_MenuMatchRunning() == 1);
         g_pauseMenuState = 0;
         n64c_game_sync_menu_context();
-        check("match_off_after_play", menu_match_running() == 0);
-        check("match_level_cleared", menu_presentation().level == -1);
+        check("match_off_after_play", UI_MenuMatchRunning() == 0);
+        check("match_level_cleared", UI_MenuPresentation().level == -1);
         /* The game's screen size follows its video mode at every report: the match's mode, then the menus' small one. */
         g_hudReferenceViewportWidth = 480;
         g_hudReferenceViewportHeight = 360;
         n64c_game_sync_menu_context();
         check("game_screen_of_the_match_mode",
-              menu_presentation().screen_width == 480 && menu_presentation().screen_height == 360);
+              UI_MenuPresentation().screen_width == 480 && UI_MenuPresentation().screen_height == 360);
         g_hudReferenceViewportWidth = 284;
         g_hudReferenceViewportHeight = 222;
         n64c_game_sync_menu_context();
         check("game_screen_of_the_menu_mode",
-              menu_presentation().screen_width == 284 && menu_presentation().screen_height == 222);
+              UI_MenuPresentation().screen_width == 284 && UI_MenuPresentation().screen_height == 222);
     }
 
     /* fade after the pre-reset message (E930 0x29D, 0x29A) */

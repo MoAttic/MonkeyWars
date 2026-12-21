@@ -1,12 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The native options screen (menu_edition.h): the game's own menu pages, the pause session, the
+/* The native options screen (ui_edition.h): the game's own menu pages, the pause session, the
  * title press, the frontend translation and the PC settings the host applies. */
-#include "menu_edition.h"
+#include "ui_edition.h"
 #include "core/n64c_ranges.h"
 #include "button_icons.h"
 #include "hud.h"
 #include "input/native_look.h"
-#include "menu_pointer.h"
+#include "ui_pointer.h"
 #include "pak_part.h"
 #include "screens.h"
 #include "debug/native_tas.h"
@@ -16,7 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-MwuiOptions menu_committed = {.hud_corners = 1, .show_fps = 0, .enhanced_menus = 1, .remastered_look = 1,
+MwuiOptions UI_MenuCommitted = {.hud_corners = 1, .show_fps = 0, .enhanced_menus = 1, .remastered_look = 1,
                                    .menu_cursor = 1, .ui_smooth = 1, .brightness = N64C_BRIGHTNESS_DEFAULT,
                                    .weapon_models = WEAPON_MODELS_HIGH,
                                    .three_player_layout = THREE_PLAYER_CENTRE};
@@ -28,9 +28,9 @@ static int screen_owner = -1;
 static unsigned render_menu_context;
 static int pause_session_active;
 static int pause_bay_open; /* the Pause Bay page is under the page being drawn */
-static int match_running; /* the game's session is in play: reported by menu_match */
+static int match_running; /* the game's session is in play: reported by UI_MenuMatch */
 static int match_level = -1;
-static int game_screen_width, game_screen_height; /* reported by menu_game_screen */
+static int game_screen_width, game_screen_height; /* reported by UI_MenuGameScreen */
 /* The live pause picture, stored relative to the fitted 4:3 frame. */
 static MenuRect pointer_pause_frame;
 static float pointer_pak_extend;
@@ -109,7 +109,7 @@ int mwui_control_scheme(void)
     return atomic_load_explicit(&control_scheme, memory_order_relaxed);
 }
 
-unsigned menu_input_serial(void)
+unsigned UI_MenuInputSerial(void)
 {
     return atomic_load(&input_serial);
 }
@@ -146,7 +146,7 @@ static int is_title_prompt(void)
     return menu_menus == MENU_MAIN && screen && (screen->needs & NEEDS_TITLE_PRESS);
 }
 
-/* The transition table of the session's sequence (menu.h): begin and end are the only two events, and a change
+/* The transition table of the session's sequence (ui_menu.h): begin and end are the only two events, and a change
  * of active-ness drops the press taken so far and starts a new input window. */
 static void sequence_move(int begin)
 {
@@ -161,10 +161,10 @@ static void sequence_move(int begin)
     pthread_mutex_unlock(&menu_lock);
 }
 
-void menu_sequence_begin(void) { sequence_move(1); }
-void menu_sequence_end(void) { sequence_move(0); }
+void UI_SequenceBegin(void) { sequence_move(1); }
+void UI_SequenceEnd(void) { sequence_move(0); }
 
-void menu_boot_start(void)
+void UI_BootStart(void)
 {
     pthread_mutex_lock(&menu_lock);
     sequence_context = SEQUENCE_BOOT;
@@ -176,10 +176,10 @@ void menu_boot_start(void)
 
 static int boot_skip(void)
 {
-    return sequence_context == SEQUENCE_BOOT && menu_committed.skip_intro;
+    return sequence_context == SEQUENCE_BOOT && UI_MenuCommitted.skip_intro;
 }
 
-int menu_boot_skip(void)
+int UI_BootSkip(void)
 {
     pthread_mutex_lock(&menu_lock);
     const int skip = boot_skip();
@@ -194,7 +194,7 @@ static int take_press(void)
     return pending;
 }
 
-int menu_boot_take(int step)
+int UI_BootTake(int step)
 {
     pthread_mutex_lock(&menu_lock);
     int pending = 0;
@@ -210,7 +210,7 @@ int menu_boot_take(int step)
     return pending;
 }
 
-int menu_sequence_pending(void)
+int UI_SequencePending(void)
 {
     pthread_mutex_lock(&menu_lock);
     const int pending = sequence_context == SEQUENCE_ACTIVE && title_input == TITLE_PENDING;
@@ -218,7 +218,7 @@ int menu_sequence_pending(void)
     return pending;
 }
 
-int menu_sequence_take(void)
+int UI_SequenceTake(void)
 {
     pthread_mutex_lock(&menu_lock);
     const int pending = sequence_context == SEQUENCE_ACTIVE && take_press();
@@ -226,13 +226,13 @@ int menu_sequence_take(void)
     return pending;
 }
 
-int menu_sequence_enter_take(void)
+int UI_SequenceEnterTake(void)
 {
-    menu_sequence_begin();
-    return menu_sequence_take();
+    UI_SequenceBegin();
+    return UI_SequenceTake();
 }
 
-int menu_title_active(void)
+int UI_TitleActive(void)
 {
     pthread_mutex_lock(&menu_lock);
     const int active = sequence_active() || is_title_prompt();
@@ -240,7 +240,7 @@ int menu_title_active(void)
     return active;
 }
 
-void menu_title_press(unsigned serial)
+void UI_TitlePress(unsigned serial)
 {
     pthread_mutex_lock(&menu_lock);
     if (serial == atomic_load(&input_serial) && title_input == TITLE_IDLE &&
@@ -250,7 +250,7 @@ void menu_title_press(unsigned serial)
     pthread_mutex_unlock(&menu_lock);
 }
 
-int menu_title_take(void)
+int UI_TitleTake(void)
 {
     pthread_mutex_lock(&menu_lock);
     int pending = 0;
@@ -268,7 +268,7 @@ int menu_title_take(void)
 
 static atomic_int screen_leaving;
 
-void menu_screen_leave(int leaving)
+void UI_MenuScreenLeave(int leaving)
 {
     if (leaving) {
         atomic_fetch_add(&screen_leaving, 1);
@@ -277,12 +277,12 @@ void menu_screen_leave(int leaving)
     }
 }
 
-int menu_focus_tick_audible(void)
+int UI_MenuFocusTickAudible(void)
 {
     return atomic_load(&screen_leaving) == 0;
 }
 
-void menu_ed_default_options(MwuiOptions *o)
+void UI_EditionDefaultOptions(MwuiOptions *o)
 {
     o->hud_corners = 1;
     for (int p = 0; p < MWUI_PLAYER_SLOTS; ++p) {
@@ -303,13 +303,13 @@ void menu_ed_default_options(MwuiOptions *o)
     o->base_version = base_version_running();
 }
 
-void menu_ed_unbound_locked(void)
+void UI_EditionUnboundLocked(void)
 {
     host_video_caps = 0;
     memset(&host_topology, 0, sizeof host_topology);
 }
 
-void menu_ed_configure_locked(void)
+void UI_EditionConfigureLocked(void)
 {
     if (menu_menus) atomic_fetch_add(&input_serial, 1);
     title_input = TITLE_IDLE;
@@ -323,7 +323,7 @@ void menu_ed_configure_locked(void)
     pak_window_w = pak_window_h = 0.0f;
 }
 
-int menu_ed_ask_defers_all(unsigned *what, unsigned *todo)
+int UI_EditionAskDefersAll(unsigned *what, unsigned *todo)
 {
     *todo |= *what & DO_QUIT;
     *what &= ~(unsigned)DO_QUIT;
@@ -352,7 +352,7 @@ int censored_models_active(void)
 {
     pthread_mutex_lock(&menu_lock);
     const int active = censored_models_capability == CENSORED_BASE ||
-        (censored_models_capability == N64C_CENSORED_AVAILABLE && menu_committed.censored_models);
+        (censored_models_capability == N64C_CENSORED_AVAILABLE && UI_MenuCommitted.censored_models);
     pthread_mutex_unlock(&menu_lock);
     return active;
 }
@@ -407,7 +407,7 @@ int language_index(const char *code)
 const char *language_current(void)
 {
     pthread_mutex_lock(&menu_lock);
-    const int index = menu_committed.language;
+    const int index = UI_MenuCommitted.language;
     const char *code = index >= 0 && (size_t)index < language_total ? language_codes[index] : "en";
     pthread_mutex_unlock(&menu_lock);
     return code;
@@ -487,7 +487,7 @@ int hud_corners_for(int player)
 {
     const int slot = player >= 0 && player < MWUI_PLAYER_SLOTS ? player : 0;
     pthread_mutex_lock(&menu_lock);
-    const int corners = menu_committed.player_hud_corners[slot];
+    const int corners = UI_MenuCommitted.player_hud_corners[slot];
     pthread_mutex_unlock(&menu_lock);
     return corners;
 }
@@ -500,7 +500,7 @@ int mwui_hud_corners(void)
 int mwui_show_fps(void)
 {
     pthread_mutex_lock(&menu_lock);
-    const int enabled = menu_committed.show_fps;
+    const int enabled = UI_MenuCommitted.show_fps;
     pthread_mutex_unlock(&menu_lock);
     return enabled;
 }
@@ -508,7 +508,7 @@ int mwui_show_fps(void)
 int mwui_enable_all_cheats(void)
 {
     pthread_mutex_lock(&menu_lock);
-    const int enabled = menu_committed.enable_all_cheats;
+    const int enabled = UI_MenuCommitted.enable_all_cheats;
     pthread_mutex_unlock(&menu_lock);
     return enabled;
 }
@@ -516,7 +516,7 @@ int mwui_enable_all_cheats(void)
 int mwui_enable_all_unlocks(void)
 {
     pthread_mutex_lock(&menu_lock);
-    const int enabled = menu_committed.enable_all_unlocks;
+    const int enabled = UI_MenuCommitted.enable_all_unlocks;
     pthread_mutex_unlock(&menu_lock);
     return enabled;
 }
@@ -524,7 +524,7 @@ int mwui_enable_all_unlocks(void)
 int mwui_brightness(void)
 {
     pthread_mutex_lock(&menu_lock);
-    const int level = menu_committed.brightness;
+    const int level = UI_MenuCommitted.brightness;
     pthread_mutex_unlock(&menu_lock);
     return level;
 }
@@ -532,7 +532,7 @@ int mwui_brightness(void)
 int mwui_weapon_models(void)
 {
     pthread_mutex_lock(&menu_lock);
-    const int mode = menu_committed.weapon_models;
+    const int mode = UI_MenuCommitted.weapon_models;
     pthread_mutex_unlock(&menu_lock);
     return mode;
 }
@@ -548,7 +548,7 @@ int use_hd_weapon_models(int player_weapon_class_mode)
 int mwui_three_player_layout(void)
 {
     pthread_mutex_lock(&menu_lock);
-    const int layout = menu_committed.three_player_layout;
+    const int layout = UI_MenuCommitted.three_player_layout;
     pthread_mutex_unlock(&menu_lock);
     return layout;
 }
@@ -576,10 +576,10 @@ int mwui_enhanced_menus(void)
     return on;
 }
 
-int menu_cursor_stylized(void)
+int UI_MenuCursorStylized(void)
 {
     pthread_mutex_lock(&menu_lock);
-    const int stylized = menu_committed.menu_cursor != 0;
+    const int stylized = UI_MenuCommitted.menu_cursor != 0;
     pthread_mutex_unlock(&menu_lock);
     return stylized;
 }
@@ -587,7 +587,7 @@ int menu_cursor_stylized(void)
 int UI_Options_FragTagBug(void)
 {
     pthread_mutex_lock(&menu_lock);
-    const int enabled = !frag_tag_fix_available || menu_committed.frag_tag_bug;
+    const int enabled = !frag_tag_fix_available || UI_MenuCommitted.frag_tag_bug;
     pthread_mutex_unlock(&menu_lock);
     return enabled;
 }
@@ -595,7 +595,7 @@ int UI_Options_FragTagBug(void)
 int UI_Options_FlyoverRun(void)
 {
     pthread_mutex_lock(&menu_lock);
-    const int enabled = menu_committed.flyover_run != 0;
+    const int enabled = UI_MenuCommitted.flyover_run != 0;
     pthread_mutex_unlock(&menu_lock);
     return enabled;
 }
@@ -640,7 +640,7 @@ int advanced_video_parse(AdvancedVideoField field, const char *text)
 void settings_video_caps(unsigned available)
 {
     pthread_mutex_lock(&menu_lock);
-    if (menu_host_bound_locked()) host_video_caps = available;
+    if (UI_MenuHostBoundLocked()) host_video_caps = available;
     pthread_mutex_unlock(&menu_lock);
 }
 
@@ -655,7 +655,7 @@ void settings_video_msaa_caps(unsigned levels)
 unsigned options_video_features(void)
 {
     pthread_mutex_lock(&menu_lock);
-    const PresentationCaps window = menu_window_caps_locked();
+    const PresentationCaps window = UI_MenuWindowCapsLocked();
     unsigned available = host_video_caps;
     if (!window.unlock_available) available &= ~VIDEO_FRAME_RATE;
     if (!window.vsync_available) available &= ~MWUI_VIDEO_VSYNC;
@@ -669,7 +669,7 @@ unsigned options_video_features(void)
 void settings_output_topology(const OutputTopology *topology)
 {
     pthread_mutex_lock(&menu_lock);
-    if (menu_host_bound_locked()) host_topology = *topology;
+    if (UI_MenuHostBoundLocked()) host_topology = *topology;
     pthread_mutex_unlock(&menu_lock);
 }
 
@@ -709,19 +709,19 @@ static MenuRect pause_pointer_view(MenuRect rect, int width, int height, enum Po
 
 static float pointer_zoom = 1.0f;
 
-void menu_pointer_zoom(float zoom)
+void UI_PointerZoom(float zoom)
 {
     pointer_zoom = zoom > 0 ? zoom : 1.0f;
 }
 
-void menu_pointer_pak_extend(float extend)
+void UI_PointerPakExtend(float extend)
 {
     pthread_mutex_lock(&menu_lock);
     pointer_pak_extend = extend > 0.0f ? extend : 0.0f;
     pthread_mutex_unlock(&menu_lock);
 }
 
-float menu_pointer_pak_extend_get(void)
+float UI_PointerPakExtendGet(void)
 {
     pthread_mutex_lock(&menu_lock);
     const float extend = pointer_pak_extend;
@@ -729,14 +729,14 @@ float menu_pointer_pak_extend_get(void)
     return extend;
 }
 
-void menu_wide_pak_extend(float extend)
+void UI_MenuWidePakExtend(float extend)
 {
     pthread_mutex_lock(&menu_lock);
     wide_pak_extend = extend > 0.0f ? extend : 0.0f;
     pthread_mutex_unlock(&menu_lock);
 }
 
-float menu_wide_pak_extend_get(void)
+float UI_MenuWidePakExtendGet(void)
 {
     pthread_mutex_lock(&menu_lock);
     const float extend = wide_pak_extend;
@@ -744,19 +744,19 @@ float menu_wide_pak_extend_get(void)
     return extend;
 }
 
-float menu_ed_pointer_x_margin(void)
+float UI_EditionPointerXMargin(void)
 {
-    const float extend = menu_pointer_pak_extend_get();
+    const float extend = UI_PointerPakExtendGet();
     return extend > 0.0f ? extend / PAK_FRAME_W : 0.0f;
 }
 
-MenuRect menu_pointer_zoomed(MenuRect rect, float zoom)
+MenuRect UI_PointerZoomed(MenuRect rect, float zoom)
 {
     const float cx = rect.x + rect.width * 0.5f, cy = rect.y + rect.height * 0.5f;
     return (MenuRect){cx - (cx - rect.x) * zoom, cy - (cy - rect.y) * zoom, rect.width * zoom, rect.height * zoom};
 }
 
-int menu_pak_window_get(float *width, float *height)
+int UI_MenuPakWindowGet(float *width, float *height)
 {
     pthread_mutex_lock(&menu_lock);
     const float w = pak_window_w, h = pak_window_h;
@@ -781,19 +781,19 @@ static int pak_pointer_view(int width, int height)
     return nine;
 }
 
-MenuRect menu_ed_pointer_view(enum PointerPage page, MenuRect rect, int width, int height,
+MenuRect UI_EditionPointerView(enum PointerPage page, MenuRect rect, int width, int height,
                                        enum PointerRaster raster)
 {
     if (page == POINTER_GAME && pak_pointer_view(width, height)) return (MenuRect){0, 0, width, height};
     if (page == POINTER_GAME && rect.width > 0 && rect.height > 0) {
         rect = pause_pointer_view(rect, width, height, raster);
         /* The zoom is the picture's, set per presented surface. It never reaches the tab pages' stored frame. */
-        if (pointer_zoom != 1.0f) rect = menu_pointer_zoomed(rect, pointer_zoom);
+        if (pointer_zoom != 1.0f) rect = UI_PointerZoomed(rect, pointer_zoom);
     }
     return rect;
 }
 
-int menu_pointer_hit(float x, float y, MenuRect widget, MenuRect clip, float *across)
+int UI_PointerHit(float x, float y, MenuRect widget, MenuRect clip, float *across)
 {
     if (!(x >= widget.x && x < widget.x + widget.width && y >= widget.y && y < widget.y + widget.height &&
           x >= clip.x && x < clip.x + clip.width && y >= clip.y && y < clip.y + clip.height))
@@ -802,7 +802,7 @@ int menu_pointer_hit(float x, float y, MenuRect widget, MenuRect clip, float *ac
     return 1;
 }
 
-enum PointerAction menu_pointer_value_click(float across)
+enum PointerAction UI_PointerValueClick(float across)
 {
     (void)across;
     return POINTER_STEP_RIGHT;
@@ -812,7 +812,7 @@ enum PointerAction menu_pointer_value_click(float across)
  * the end itself, so a click on the bar's last pixel is 100 percent and one on its first is 0, whatever a drawn pixel
  * does to the fraction. N64 quirk erased: the cart only stepped a bar with left and right (A wrapped full to empty), so
  * a click never could jump and never wrapped. */
-int menu_pointer_slide_level(float x, float track_x, float track_w, int max)
+int UI_PointerSlideLevel(float x, float track_x, float track_w, int max)
 {
     enum { END_UNITS = 1 };
     if (max < 1 || !(track_w > 2.0f * END_UNITS)) return 0;
@@ -822,7 +822,7 @@ int menu_pointer_slide_level(float x, float track_x, float track_w, int max)
     return (int)(fraction * (float)max + 0.5f);
 }
 
-int menu_pointer_direction(enum PointerAction action, enum PointerAxis axis)
+int UI_PointerDirection(enum PointerAction action, enum PointerAxis axis)
 {
     switch (action) {
     case POINTER_STEP_LEFT: return N64C_MENU_LEFT;
@@ -835,7 +835,7 @@ int menu_pointer_direction(enum PointerAction action, enum PointerAxis axis)
     }
 }
 
-void menu_pointer_dispatch(enum PointerAction action, int hit, int focused, enum PointerAxis axis,
+void UI_PointerDispatch(enum PointerAction action, int hit, int focused, enum PointerAxis axis,
                                 PointerFocus focus, PointerRoute route, void *target)
 {
     int event;
@@ -843,7 +843,7 @@ void menu_pointer_dispatch(enum PointerAction action, int hit, int focused, enum
     else {
         if (hit < 0 && action == POINTER_CONFIRM && focused >= 0) hit = focused;
         if (hit < 0) return;
-        event = menu_pointer_direction(action, axis);
+        event = UI_PointerDirection(action, axis);
         if (hit != focused && (action == POINTER_HOVER || action == POINTER_CONFIRM ||
                                (event && (axis != POINTER_LIST || focused < 0))))
             focus(hit);
@@ -854,28 +854,28 @@ void menu_pointer_dispatch(enum PointerAction action, int hit, int focused, enum
     route(target, event, 0);
 }
 
-int menu_ed_pointer_step_delta(enum PointerAction action)
+int UI_EditionPointerStepDelta(enum PointerAction action)
 {
     if (action == POINTER_STEP_UP) return 1;
     if (action == POINTER_STEP_DOWN) return -1;
     return 0;
 }
 
-void menu_ed_pointer_retargeted_locked(void)
+void UI_EditionPointerRetargetedLocked(void)
 {
     atomic_fetch_add(&input_serial, 1);
 }
 
-int menu_ed_keeps_hover_after_click(void)
+int UI_EditionKeepsHoverAfterClick(void)
 {
     return 1;
 }
 
-void menu_context_with_owner(unsigned flags, int screen, int owner, int root_owner)
+void UI_MenuContextWithOwner(unsigned flags, int screen, int owner, int root_owner)
 {
     pthread_mutex_lock(&menu_lock);
     if (menu_menus != flags || menu_screen_index != screen || screen_owner != owner) {
-        menu_invalidate_pointer_locked();
+        UI_MenuInvalidatePointerLocked();
         title_input = TITLE_IDLE;
         atomic_fetch_add(&input_serial, 1);
         if (!screen_find(owner))
@@ -911,16 +911,16 @@ void menu_context_with_owner(unsigned flags, int screen, int owner, int root_own
     pthread_mutex_unlock(&menu_lock);
 }
 
-void menu_context(unsigned flags, int screen)
+void UI_MenuContext(unsigned flags, int screen)
 {
-    menu_context_with_owner(flags, screen, -1, -1);
+    UI_MenuContextWithOwner(flags, screen, -1, -1);
 }
 
-MenuPresentation menu_presentation(void)
+MenuPresentation UI_MenuPresentation(void)
 {
     pthread_mutex_lock(&menu_lock);
     const MenuPresentation result = {render_menu_context, screen_owner, 1,
-                                         menu_committed.remastered_look, match_running, match_level,
+                                         UI_MenuCommitted.remastered_look, match_running, match_level,
                                          game_screen_width, game_screen_height};
     pthread_mutex_unlock(&menu_lock);
     return result;
@@ -928,9 +928,9 @@ MenuPresentation menu_presentation(void)
 
 /* The pause panel's zoom (the screen registry's pause_zoom) for the page being drawn, or 1. Only a pause page the registry
  * knows is zoomed, as the interpreter's menu config reads it (its MenuConfig and PauseRootZoom). */
-float native_menu_zoom(void)
+float UI_MenuZoom(void)
 {
-    const MenuPresentation menu = menu_presentation();
+    const MenuPresentation menu = UI_MenuPresentation();
     if (menu.context != MENU_PAUSE || !menu.enhanced)
         return 1.0f;
     const MwuiScreen *screen = screen_find(menu.owner);
@@ -941,14 +941,14 @@ float native_menu_zoom(void)
 
 /* A pause page draws one world picture into its door window: that is no split screen panel
  * (R_MarkPanelBeginPlayer skips it), so its span is not written. */
-int native_span_panel_skipped(void)
+int UI_SpanPanelSkipped(void)
 {
-    const MenuPresentation menu = menu_presentation();
+    const MenuPresentation menu = UI_MenuPresentation();
     const MwuiScreen *page = screen_find(menu.owner);
     return menu.context == MENU_PAUSE && page && page->pause == N64C_PAUSE_PAGE;
 }
 
-void menu_game_screen(int width, int height)
+void UI_MenuGameScreen(int width, int height)
 {
     pthread_mutex_lock(&menu_lock);
     game_screen_width = width;
@@ -956,7 +956,7 @@ void menu_game_screen(int width, int height)
     pthread_mutex_unlock(&menu_lock);
 }
 
-void menu_match(int running, int level)
+void UI_MenuMatch(int running, int level)
 {
     pthread_mutex_lock(&menu_lock);
     match_running = running != 0;
@@ -964,7 +964,7 @@ void menu_match(int running, int level)
     pthread_mutex_unlock(&menu_lock);
 }
 
-int menu_match_running(void)
+int UI_MenuMatchRunning(void)
 {
     pthread_mutex_lock(&menu_lock);
     const int running = match_running;
@@ -972,7 +972,7 @@ int menu_match_running(void)
     return running;
 }
 
-int menu_pause_root(void)
+int UI_MenuPauseRoot(void)
 {
     pthread_mutex_lock(&menu_lock);
     const int pause_root = render_menu_context == MENU_PAUSE &&
@@ -982,7 +982,7 @@ int menu_pause_root(void)
     return pause_root;
 }
 
-int menu_title_rock_backdrop(void)
+int UI_TitleRockBackdrop(void)
 {
     pthread_mutex_lock(&menu_lock);
     const MwuiScreen *screen = screen_find(screen_owner);
@@ -992,7 +992,7 @@ int menu_title_rock_backdrop(void)
     return on;
 }
 
-int menu_solid_backdrop(void)
+int UI_MenuSolidBackdrop(void)
 {
     pthread_mutex_lock(&menu_lock);
     const MwuiScreen *screen = screen_find(screen_owner);
@@ -1002,7 +1002,7 @@ int menu_solid_backdrop(void)
     return on;
 }
 
-int menu_in_pause(void)
+int UI_MenuInPause(void)
 {
     pthread_mutex_lock(&menu_lock);
     const int on = render_menu_context == MENU_PAUSE;
@@ -1010,7 +1010,7 @@ int menu_in_pause(void)
     return on;
 }
 
-int menu_rock_backdrop(void)
+int UI_MenuRockBackdrop(void)
 {
     pthread_mutex_lock(&menu_lock);
     const MwuiScreen *screen = screen_find(screen_owner);
@@ -1020,7 +1020,7 @@ int menu_rock_backdrop(void)
     return on;
 }
 
-int menu_container_kind(void)
+int UI_MenuContainerKind(void)
 {
     pthread_mutex_lock(&menu_lock);
     const MwuiScreen *screen = screen_find(screen_owner);
@@ -1045,29 +1045,29 @@ int match_video_mode(int resolution, int human_players, int expansion_pak)
     return mode;
 }
 
-int menu_suppress_team_wheels(int clock_paused)
+int UI_MenuSuppressTeamWheels(int clock_paused)
 {
     return mwui_enhanced_menus() && clock_paused != 0;
 }
 
-int menu_ed_row_at(int mobile, int index)
+int UI_EditionRowAt(int mobile, int index)
 {
     static const int desktop[] = {ROW_RESUME, N64C_ROW_WINDOW, MWUI_ROW_RESOLUTION, N64C_ROW_SCALE, ROW_UNLOCK, N64C_ROW_CAP, ROW_VSYNC, N64C_ROW_QUIT};
     static const int phone[] = {ROW_RESUME, N64C_ROW_SCALE, ROW_UNLOCK, N64C_ROW_CAP, ROW_VSYNC, N64C_ROW_QUIT};
     return mobile ? phone[index] : desktop[index];
 }
 
-int menu_ed_row_count(int mobile)
+int UI_EditionRowCount(int mobile)
 {
     return mobile ? 6 : 8;
 }
 
-int menu_ed_scale_top(void)
+int UI_EditionScaleTop(void)
 {
     return N64C_WORLD_SCALE_CHOICES - 1;
 }
 
-const char *menu_ed_row_label(int row, int quit_armed)
+const char *UI_EditionRowLabel(int row, int quit_armed)
 {
     (void)row;
     static char quit_label[48];
@@ -1079,7 +1079,7 @@ const char *menu_ed_row_label(int row, int quit_armed)
     return "QUIT GAME";
 }
 
-size_t menu_ed_footer(char *buf, size_t cap)
+size_t UI_EditionFooter(char *buf, size_t cap)
 {
     const InputFamily fam = input_menu_family();
     return (size_t)snprintf(buf, cap, "\nUP/DOWN SELECT  LEFT/RIGHT CHANGE\n%s OK  %s GO BACK",

@@ -16,7 +16,7 @@ enum {
     BIND_CATEGORY_COUNT
 };
 
-static inline int native_binding_category(int layout, int action)
+static inline int UI_BindingCategory(int layout, int action)
 {
     if (action >= NATIVE_ACT_MENU_UP && action <= NATIVE_ACT_MENU_RIGHT) return BIND_MENU_NAV;
     if (action == NATIVE_ACT_DDOWN && layout != BIND_PC) return BIND_MENU_NAV;
@@ -52,7 +52,7 @@ _Static_assert(sizeof native_binding_display_order == NATIVE_ALL_ACT_COUNT, "the
 enum { NATIVE_BINDING_PAGE_ROWS = 6 };
 
 /* Presentation names follow the actions of each layout. Archive keys stay in native_binds.c. */
-static inline const char *native_control_action_label(int layout, int action)
+static inline const char *UI_ControlActionLabel(int layout, int action)
 {
     static const char *const common[] = {
         "WEAPON SELECT", "WEAPON MODE", "FIRE", "ITEM MENU", "JUMP", "PAUSE",
@@ -93,7 +93,7 @@ static inline void native_control_hide_inactive(NativePlayerBinds *player, int l
 {
     const NativeBind empty = {0};
     for (int action = 0; action < NATIVE_ACT_COUNT; ++action) {
-        if (native_control_action_label(layout, action)) continue;
+        if (UI_ControlActionLabel(layout, action)) continue;
         for (int slot = 0; slot < NATIVE_SLOT_COUNT; ++slot)
             player->slot[action][slot] = empty;
     }

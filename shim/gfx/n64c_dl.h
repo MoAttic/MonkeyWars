@@ -53,7 +53,7 @@
  * until reset. Cache hits compare source bytes without converting them again.
  * Views referenced in the current task are immutable. Game pixels never change. */
 #include "n64c_dl_tags.h"
-#include "ui/menu_grade.h"
+#include "ui/ui_grade.h"
 #include <stddef.h>
 #include <stdint.h>
 #ifdef __cplusplus

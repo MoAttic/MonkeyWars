@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The settings host of the persistence test: code/sys/n64/game_entry.c itself (entry_main, the bound settings host,
  * the Controller Pak and mod saves), with binding_menu.c, in_bindings.c, the resolution and frame rate adapters, the
- * native settings store and the real seam (menu.c) linked as the game links them. What is stubbed is what needs
+ * native settings store and the real seam (ui_menu.c) linked as the game links them. What is stubbed is what needs
  * a window or devices: the display and audio apply calls, the input adapter's device table (kept by the shim's own
  * assignment rules, native_assign.c) and capture, the crash reporter and the installer. */
 #define main persist_game_entry_main
@@ -373,7 +373,7 @@ void Persist_SlowDisk(bool slow) { atomic_store(&slow_disk, slow ? 1 : 0); }
 void Persist_WindowTick(void)
 {
     MwuiOptions now;
-    (void)native_menu_take(&now);
+    (void)UI_BindingTake(&now);
     if (mod_pending >= 0) { /* the mod choice the main thread saves (mods.c save_pending) */
         const int index = mod_pending;
         if (mod_save && mod_save(mod_ids[index])) mod_selected = index;
@@ -389,7 +389,7 @@ void Persist_OpenWindow(MwuiOptions *options)
     options_default(options);
     if (!settings_load(options)) Persist_Check(false, "the bound host loads the options a window opens with");
     settings_observe(options);
-    menu_configure(options, 0, &(PresentationCaps){.unlock_available = 1, .vsync_available = 1,
+    UI_MenuConfigure(options, 0, &(PresentationCaps){.unlock_available = 1, .vsync_available = 1,
                                                            .refresh_hz = 60});
 }
 

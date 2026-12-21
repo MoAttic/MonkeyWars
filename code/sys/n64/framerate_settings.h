@@ -2,7 +2,7 @@
 #ifndef RWE_FRAMERATE_SETTINGS_H
 #define RWE_FRAMERATE_SETTINGS_H
 #include "qcommon/com_public.h"
-#include "ui/menu.h"
+#include "ui/ui_menu.h"
 
 #define CL_FPS_UNLOCK "r_fpsUnlock"
 #define CL_FPS_CAP "r_fpsCap"

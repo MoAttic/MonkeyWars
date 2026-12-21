@@ -61,7 +61,7 @@ static u16 consumed_buttons[4];
 static int dispatch_calls = 0;
 static void *dispatched_profiles[4];
 
-unsigned menu_input_serial(void) {
+unsigned UI_MenuInputSerial(void) {
     return menu_serial;
 }
 

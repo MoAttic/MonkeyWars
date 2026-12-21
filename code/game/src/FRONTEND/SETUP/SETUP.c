@@ -69,7 +69,7 @@
 #include "ACHIEVE/MODELPREVIEWSCREEN.H"
 #include "COMMON/CONTROL.H"
 #include "COMMON/INTEGERSTATE530.H"
-#include "ui/menu_pointer.h"
+#include "ui/ui_pointer.h"
 enum { ARENA_CATEGORY_COUNT = 4, ARENA_CATALOGUE_SIZE = 40,
        ARENA_CONFIRM = ARENA_CATEGORY_COUNT * ARENA_CATALOGUE_SIZE, ARENA_COMPACT_OPTIONS };
 static s32 *const arena_pointer_categories[] = {

@@ -22,7 +22,7 @@
 #include "FRONTEND/NODE_GETIMAGETEXTURE.H"
 #include "ui/hud.h"
 #include "ui/textmeasure.h"
-#include "ui/menu_pointer.h"
+#include "ui/ui_pointer.h"
 #include "COMMON/DISPLAY.H"
 #include "COMMON/GFX.H"
 #if __SIZEOF_POINTER__ > 4
@@ -31,11 +31,11 @@ extern N64cGuestPtr g_displayListCursor;
 #line 26
 extern Gfx *g_displayListCursor;
 #endif
-extern int menu_pause_root(void);
-extern int menu_title_rock_backdrop(void);
-extern int menu_solid_backdrop(void);
-extern int menu_in_pause(void);
-extern int menu_rock_backdrop(void);
+extern int UI_MenuPauseRoot(void);
+extern int UI_TitleRockBackdrop(void);
+extern int UI_MenuSolidBackdrop(void);
+extern int UI_MenuInPause(void);
+extern int UI_MenuRockBackdrop(void);
 extern int mwui_enhanced_menus(void);
 #include "ui/prompt_marks.h"
 /* The mark of the string the menu serves for a string id (prompt_marks.h), 0 when it has none. */
@@ -301,7 +301,7 @@ static f32 pakWideSlideExtend(void) {
     if (!mwui_enhanced_menus() || page == 0) {
         return 0.0f;
     }
-    return menu_wide_pak_extend_get();
+    return UI_MenuWidePakExtendGet();
 }
 
 static s32 pakSlideMarginPx(f32 extend) {
@@ -942,7 +942,7 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
     }
     if (!drawingSelection && widget->image != R_MENU_ART_ROCK_IMAGE &&
         (area.second - area.first + 1) >= 280 && (area.fourth - area.third + 1) >= 180 &&
-        menu_title_rock_backdrop()) {
+        UI_TitleRockBackdrop()) {
         s32 rockTexture = Node_GetImageTexture(R_MENU_ART_ROCK_IMAGE, 1);
         if (rockTexture) {
             Gfx *rockCommand;
@@ -1053,7 +1053,7 @@ void Widget_DrawGradientWidget(WidgetLayout *widget, sm_dldc args) {
         widget->colors[0] == 0xFF000000u && widget->colors[1] == 0xFF000000u &&
         widget->colors[2] == 0xFF000000u && widget->colors[3] == 0xFF000000u &&
         (area.third <= 0 || area.fourth >= g_frontendViewportHeight - 1) &&
-        (menu_solid_backdrop() || menu_rock_backdrop())) {
+        (UI_MenuSolidBackdrop() || UI_MenuRockBackdrop())) {
         return;
     }
     if (pauseBackdrop) {
@@ -1368,7 +1368,7 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
              * keeps the outline as the edge over both the lit fill and the dark trough, in the row's own state. */
             rgb = 0xFFF2D0u;
         } else if (args.flags & 0x100) {
-            if (menu_pause_root()) {
+            if (UI_MenuPauseRoot()) {
                 alpha = (alpha * 160u) / 255u;
             }
             rgb = 0xE8DABCu;
@@ -1709,19 +1709,19 @@ static void pointer_draw_widget(DraftWidget *widget, sm_dldc args)
     MenuRect clip = {left, top, right - left, bottom - top};
     float winW, winH;
     const int surfW = (int)g_frontendViewportWidth, surfH = (int)g_frontendViewportHeight;
-    if (surfW > 0 && surfH > 0 && menu_pak_window_get(&winW, &winH)) {
+    if (surfW > 0 && surfH > 0 && UI_MenuPakWindowGet(&winW, &winH)) {
         /* The nine rect page: the widget sits where the page's map drew it, so the click lands on what is on the screen. */
         float placed[4] = {bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height};
-        if (!menu_layout_pak_place(winW, winH, (float)surfW, (float)surfH, placed)) return;
+        if (!UI_LayoutPakPlace(winW, winH, (float)surfW, (float)surfH, placed)) return;
         const float toX = (float)surfW / winW, toY = (float)surfH / winH;
         bounds = (MenuRect){placed[0] * toX, placed[1] * toY, (placed[2] - placed[0]) * toX,
                                 (placed[3] - placed[1]) * toY};
         clip = (MenuRect){0.0f, 0.0f, (float)surfW, (float)surfH};
-        if (menu_pointer_hit(x, y, bounds, clip, &across))
+        if (UI_PointerHit(x, y, bounds, clip, &across))
             Menu_PointerDrawHit(element, across, bounds.x, bounds.width);
         return;
     }
-    const float pakExtend = menu_pointer_pak_extend_get();
+    const float pakExtend = UI_PointerPakExtendGet();
     if (pakExtend > 0.0f) {
         const MwuiPakPart pakPart = pakPartOfWidget(widget);
         float dx = 0.0f, dy = 0.0f;
@@ -1747,7 +1747,7 @@ static void pointer_draw_widget(DraftWidget *widget, sm_dldc args)
             }
         }
     }
-    if (menu_pointer_hit(x, y, bounds, clip, &across))
+    if (UI_PointerHit(x, y, bounds, clip, &across))
         Menu_PointerDrawHit(element, across, bounds.x, bounds.width);
 }
 

@@ -11,8 +11,8 @@
 #include "ui/prompt.h"
 #include "../debug/native_tas.h"
 #include "ui/cursor.h"
-#include "ui/menu.h"
-#include "ui/menu_pointer.h"
+#include "ui/ui_menu.h"
+#include "ui/ui_pointer.h"
 #include "ui/name_entry.h"
 #include <limits.h>
 #include <pthread.h>
@@ -322,7 +322,7 @@ void native_input_assign_unbind(void)
 static void report_kbm_present(void)
 {
     const bool present = keyboard_seen || mouse_seen ||
-                         (!menu_is_mobile() && (SDL_HasKeyboard() || SDL_HasMouse()));
+                         (!UI_MenuIsMobile() && (SDL_HasKeyboard() || SDL_HasMouse()));
     native_assign_set_kbm_present(&native_in.assign, present);
 }
 /* The stored choices are in force for the devices that connect after this. */
@@ -1044,7 +1044,7 @@ void native_input_menu_cursor(int visible)
 void native_input_stop(void)
 {
     keyboard_seen = mouse_seen = false;
-    menu_pointer_pad_input();
+    UI_PointerPadInput();
     if (!native_in.window) return;
     native_cont_set_presence(NULL, NULL);
     native_cont_set_input(NULL, NULL);
@@ -1059,7 +1059,7 @@ void native_input_stop(void)
     native_input_wheel_reset();
     native_in.focus_lost = false;
     native_input_ed_stop_state();
-    menu_pointer_clear();
+    UI_PointerClear();
     for (int p = 0; p < NATIVE_PLAYERS; ++p) {
         drop_pad(p);
         native_input_publish(p, (IN_PadState){0}, 0, false);
@@ -1210,10 +1210,10 @@ int native_input_wheel_steps(float delta)
 int native_input_send_menu_pointer(enum PointerPage page, MenuPointer pointer, unsigned epoch,
                                  int width, int height, int steps)
 {
-    pointer = menu_pointer_map(page, pointer, width, height);
+    pointer = UI_PointerMap(page, pointer, width, height);
     int handled = 0;
     for (int step = 0; step < steps; ++step) {
-        if (page == POINTER_GAME) handled |= menu_pointer_submit(pointer, epoch);
+        if (page == POINTER_GAME) handled |= UI_PointerSubmit(pointer, epoch);
         else {
             native_input_ed_send_page_pointer(page, pointer);
             handled = 1;
@@ -1240,7 +1240,7 @@ void native_input_menu_pad_input(const SDL_Event *event)
         {
             const int device = native_input_device_of_instance(event->gaxis.which);
             if (device > 0 && (unsigned)event->gaxis.axis < SDL_GAMEPAD_AXIS_COUNT &&
-                menu_pointer_pad_axis(&native_in.pad_devices[device].axis_push[event->gaxis.axis], event->gaxis.value,
+                UI_PointerPadAxis(&native_in.pad_devices[device].axis_push[event->gaxis.axis], event->gaxis.value,
                                            native_in.binds.button_threshold)) {
                 native_input_menu_cursor(0);
                 native_input_ed_gesture_cancel();
@@ -1251,7 +1251,7 @@ void native_input_menu_pad_input(const SDL_Event *event)
         break;
     }
     if (!pad) return;
-    menu_pointer_pad_input();
+    UI_PointerPadInput();
     native_input_menu_cursor(0);
     native_input_ed_gesture_cancel();
 }
@@ -1388,7 +1388,7 @@ static bool is_real_kbm_event(const SDL_Event *event)
     case SDL_EVENT_KEY_DOWN:
         if (native_input_is_system_key(event)) return false;
         /* On a phone or tablet only a typing key proves a physical keyboard (native_input_key_is_physical_keyboard). */
-        return !menu_is_mobile() || native_input_key_is_physical_keyboard(event->key.scancode);
+        return !UI_MenuIsMobile() || native_input_key_is_physical_keyboard(event->key.scancode);
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
         return event->button.which != SDL_TOUCH_MOUSEID;
     case SDL_EVENT_MOUSE_MOTION:

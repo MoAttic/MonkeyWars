@@ -613,11 +613,11 @@ set_tests_properties(native_keyboard PROPERTIES LABELS unit TIMEOUT 10)
 
 # Fake SDL at the device boundary: exercise production mapping and SI without a window.
 if(TARGET SDL3::SDL3-static)
-    add_executable(n64c_test_input_sdl test_input_sdl.c ../../code/input/native_keyboard.c "${PROJECT_SOURCE_DIR}/code/ui/name_entry.c" ../../code/input/native_input.c ../../code/input/native_input_config.c ../../code/input/native_binds.c ../../code/input/native_assign.c "${PROJECT_SOURCE_DIR}/code/ui/button_icons.c" "${PROJECT_SOURCE_DIR}/code/ui/steel_caps.c" "${PROJECT_SOURCE_DIR}/code/ui/steel_data.c" "${PROJECT_SOURCE_DIR}/code/ui/menu.c" "${PROJECT_SOURCE_DIR}/code/ui/prompt_marks.c" "${PROJECT_SOURCE_DIR}/code/ui/prompt_marks_table.c" ../../code/input/native_cont.c ../../code/input/native_cpak.c ../../code/input/native_pfs.c ../../code/debug/native_debug_switches.c ../../code/input/native_input_rig.c)
+    add_executable(n64c_test_input_sdl test_input_sdl.c ../../code/input/native_keyboard.c "${PROJECT_SOURCE_DIR}/code/ui/name_entry.c" ../../code/input/native_input.c ../../code/input/native_input_config.c ../../code/input/native_binds.c ../../code/input/native_assign.c "${PROJECT_SOURCE_DIR}/code/ui/button_icons.c" "${PROJECT_SOURCE_DIR}/code/ui/steel_caps.c" "${PROJECT_SOURCE_DIR}/code/ui/steel_data.c" "${PROJECT_SOURCE_DIR}/code/ui/ui_menu.c" "${PROJECT_SOURCE_DIR}/code/ui/prompt_marks.c" "${PROJECT_SOURCE_DIR}/code/ui/prompt_marks_table.c" ../../code/input/native_cont.c ../../code/input/native_cpak.c ../../code/input/native_pfs.c ../../code/debug/native_debug_switches.c ../../code/input/native_input_rig.c)
     target_include_directories(n64c_test_input_sdl PRIVATE .. "${PROJECT_SOURCE_DIR}/code"
         $<TARGET_PROPERTY:SDL3::SDL3-static,INTERFACE_INCLUDE_DIRECTORIES>)
     target_compile_definitions(n64c_test_input_sdl PRIVATE NATIVE_INPUT_SDL3 RAGE_DEBUG_SWITCHES=1)
-    target_sources(n64c_test_input_sdl PRIVATE ../../code/input/native_look.c ../../code/input/native_mouse.c ../../code/input/native_input_native.c "${PROJECT_SOURCE_DIR}/code/ui/menu_native.c")
+    target_sources(n64c_test_input_sdl PRIVATE ../../code/input/native_look.c ../../code/input/native_mouse.c ../../code/input/native_input_native.c "${PROJECT_SOURCE_DIR}/code/ui/ui_frontend.c")
     target_include_directories(n64c_test_input_sdl PRIVATE "${PROJECT_SOURCE_DIR}/code/sys/n64")
     target_compile_options(n64c_test_input_sdl PRIVATE -Wall -Wextra -Werror)
     target_link_libraries(n64c_test_input_sdl PRIVATE rw_afile Threads::Threads m)

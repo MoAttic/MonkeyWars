@@ -435,12 +435,12 @@ int n64c_frame(void)
     }
     if (scenario==15 && retraces==1) { /* the player opens the options screen inside a game menu */
         IN_PadState pad={0};
-        menu_context(MENU_PAUSE,0);
-        menu_filter(&pad,0);menu_filter(&pad,1);
+        UI_MenuContext(MENU_PAUSE,0);
+        UI_MenuFilter(&pad,0);UI_MenuFilter(&pad,1);
     }
     if (scenario==18) {
         const u32 physical=ownership_vi[retraces-1];
-        if (retraces==5) menu_sequence_begin();
+        if (retraces==5) UI_SequenceBegin();
         presenter(physical ? (void *)(uintptr_t)(0xa0000000u|physical) : NULL,NULL);
         return 1;
     }
@@ -455,7 +455,7 @@ int n64c_frame_held(void)
 {
     held_frames++;
     IN_PadState pad={0};
-    menu_filter(&pad,0);menu_filter(&pad,1);
+    UI_MenuFilter(&pad,0);UI_MenuFilter(&pad,1);
     presenter((void *)(uintptr_t)0xa0000300,NULL);
     return 1;
 }
@@ -463,7 +463,7 @@ static void start(int mode)
 {
     scenario=mode;retraces=0;presents=0;shown=0;render_progress=0;polls=0;
     CHECK(n64c_boot_frame_start(2,2,sizeof ram,window_mode ? 4 : 0,window_mode ? 3 : 0));
-    menu_sequence_end();
+    UI_SequenceEnd();
 }
 /* Observed state handed to the settings host at startup. */
 static struct { unsigned loads,requests,observes;MwuiOptions observed; } host;
@@ -1128,7 +1128,7 @@ int main(int argc,char **argv)
         MwuiOptions off;
         options_default(&off);
         off.enhanced_menus=0;
-        menu_configure(&off,0,&(PresentationCaps){1,1,60,0});
+        UI_MenuConfigure(&off,0,&(PresentationCaps){1,1,60,0});
         CHECK(mwui_enhanced_menus()==1);
     }
     held_frames=0;
@@ -1139,10 +1139,10 @@ int main(int argc,char **argv)
         PresentationSettings cap30={.unlock=0,.cap_policy=CAP_FIXED,.cap_hz=30,.vsync=0},cap_got;
         CHECK(n64c_presentation_apply(&cap30,&cap_got,cap_err,sizeof cap_err));
     }
-    CHECK(n64c_boot_frame_live()==1 && held_frames==1 && retraces==2 && presents==3 && !menu_is_open());
+    CHECK(n64c_boot_frame_live()==1 && held_frames==1 && retraces==2 && presents==3 && !UI_MenuIsOpen());
     CHECK(!strcmp(activity,"in Pause menu"));
     n64c_boot_frame_set_telemetry(NULL);
-    menu_context(0,0);
+    UI_MenuContext(0,0);
     n64c_boot_frame_close();
     CHECK(!n64c_boot_stop_hook);
     /* A live stop hands its text to the host, then ends in the debugger hold point. */

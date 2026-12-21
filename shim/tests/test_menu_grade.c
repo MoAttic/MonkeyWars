@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The Enhanced Menus colour grade table and its colour maths (n64c_menu_grade). */
-#include "ui/menu_grade.h"
+#include "ui/ui_grade.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -32,22 +32,22 @@ static void test_neutral_table_keeps_every_colour(void)
         for (int g = 0; g < 256; g += 51)
             for (int b = 0; b < 256; b += 51) {
                 uint8_t rgb[3] = {(uint8_t)r, (uint8_t)g, (uint8_t)b};
-                menu_grade_rgb(&neutral, rgb);
+                UI_GradeRgb(&neutral, rgb);
                 CHECK(abs(rgb[0] - r) <= 1 && abs(rgb[1] - g) <= 1 && abs(rgb[2] - b) <= 1);
             }
 }
 
 static void test_greys_stay_grey_and_black_stays_black(void)
 {
-    const MenuGrade *g = menu_grade_default();
+    const MenuGrade *g = UI_GradeDefault();
     for (int v = 0; v < 256; v += 17) {
         uint8_t rgb[3] = {(uint8_t)v, (uint8_t)v, (uint8_t)v};
-        menu_grade_rgb(g, rgb);
+        UI_GradeRgb(g, rgb);
         CHECK(rgb[0] == rgb[1] && rgb[1] == rgb[2]);
     }
     uint8_t black[3] = {0, 0, 0}, white[3] = {255, 255, 255};
-    menu_grade_rgb(g, black);
-    menu_grade_rgb(g, white);
+    UI_GradeRgb(g, black);
+    UI_GradeRgb(g, white);
     CHECK(black[0] == black[1] && black[1] == black[2] && black[0] <= 12); /* the lift is small */
     CHECK(white[0] == 255 && white[1] == 255 && white[2] == 255);
 }
@@ -66,26 +66,26 @@ static void test_every_hue_takes_the_same_grade(void)
         uint8_t rgb[3] = {before[0], before[1], before[2]};
         float h0, s0, v0, h1, s1, v1;
         hue_sat_val(before, &h0, &s0, &v0);
-        menu_grade_rgb(menu_grade_default(), rgb);
+        UI_GradeRgb(UI_GradeDefault(), rgb);
         hue_sat_val(rgb, &h1, &s1, &v1);
         float turn = fabsf(h1 - h0);
         if (turn > 180.0f) turn = 360.0f - turn;
         CHECK(turn < 2.0f);                                                   /* no hue is moved */
-        CHECK(fabsf(s1 / s0 - (float)menu_grade_default()->saturation / 1000.0f) < 0.05f); /* one factor for all */
+        CHECK(fabsf(s1 / s0 - (float)UI_GradeDefault()->saturation / 1000.0f) < 0.05f); /* one factor for all */
     }
 }
 
 static void test_alpha_is_kept(void)
 {
-    const MenuGrade *g = menu_grade_default();
-    CHECK((menu_grade_rgba(g, 0x8A5A2A40u) & 0xFF) == 0x40);
-    CHECK((menu_grade_5551(g, 0x0001) & 1) == 1 && (menu_grade_5551(g, 0x0000) & 1) == 0);
+    const MenuGrade *g = UI_GradeDefault();
+    CHECK((UI_GradeRgba(g, 0x8A5A2A40u) & 0xFF) == 0x40);
+    CHECK((UI_Grade5551(g, 0x0001) & 1) == 1 && (UI_Grade5551(g, 0x0000) & 1) == 0);
 }
 
 static void test_the_default_is_one_small_table(void)
 {
-    const MenuGrade *g = menu_grade_default();
-    CHECK(g == menu_grade_default());
+    const MenuGrade *g = UI_GradeDefault();
+    CHECK(g == UI_GradeDefault());
     CHECK(g->saturation > 1000 && g->contrast > 1000);
     CHECK(sizeof *g == 3 * sizeof(int));
 }

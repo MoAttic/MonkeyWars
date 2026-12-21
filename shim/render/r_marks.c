@@ -282,7 +282,7 @@ void R_MarkPanelBeginPlayer(const void *root, const void *cursor, int viewport_c
     if (viewport_count <= 1)
         return;
     /* A pause page draws one world picture into its door window: that is no split screen panel. */
-    if (native_span_panel_skipped()) {
+    if (UI_SpanPanelSkipped()) {
         panel_skipped = true;
         return;
     }

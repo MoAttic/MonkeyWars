@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The Enhanced Menus colour grade (menu_grade.h). Plain float maths on one colour at a time. */
-#include "menu_grade.h"
+/* The Enhanced Menus colour grade (ui_grade.h). Plain float maths on one colour at a time. */
+#include "ui_grade.h"
 #include <math.h>
 
 /* The values, with the reason for each. The cartridge menus read faded: low contrast and flat colour. A third more
@@ -13,11 +13,11 @@ static const MenuGrade grade_default = {
     .lift = 20,
 };
 
-const MenuGrade *menu_grade_default(void) { return &grade_default; }
+const MenuGrade *UI_GradeDefault(void) { return &grade_default; }
 
 static float clamp01(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
 
-void menu_grade_rgb(const MenuGrade *g, uint8_t rgb[3])
+void UI_GradeRgb(const MenuGrade *g, uint8_t rgb[3])
 {
     const float r = rgb[0] / 255.0f, gr = rgb[1] / 255.0f, b = rgb[2] / 255.0f;
     const float hi = fmaxf(r, fmaxf(gr, b)), lo = fminf(r, fminf(gr, b)), span = hi - lo;
@@ -48,14 +48,14 @@ void menu_grade_rgb(const MenuGrade *g, uint8_t rgb[3])
         rgb[i] = (uint8_t)(clamp01(out[i] + m) * 255.0f + 0.5f);
 }
 
-uint32_t menu_grade_rgba(const MenuGrade *g, uint32_t rgba)
+uint32_t UI_GradeRgba(const MenuGrade *g, uint32_t rgba)
 {
     uint8_t rgb[3] = {(uint8_t)(rgba >> 24), (uint8_t)(rgba >> 16), (uint8_t)(rgba >> 8)};
-    menu_grade_rgb(g, rgb);
+    UI_GradeRgb(g, rgb);
     return (uint32_t)rgb[0] << 24 | (uint32_t)rgb[1] << 16 | (uint32_t)rgb[2] << 8 | (rgba & 0xFF);
 }
 
-uint16_t menu_grade_5551(const MenuGrade *g, uint16_t texel)
+uint16_t UI_Grade5551(const MenuGrade *g, uint16_t texel)
 {
     /* Widen each 5-bit channel to 8 bits by replicating its top bits, as the RDP does. */
     uint8_t rgb[3];
@@ -63,6 +63,6 @@ uint16_t menu_grade_5551(const MenuGrade *g, uint16_t texel)
         const unsigned five = texel >> (11 - 5 * i) & 31;
         rgb[i] = (uint8_t)(five << 3 | five >> 2);
     }
-    menu_grade_rgb(g, rgb);
+    UI_GradeRgb(g, rgb);
     return (uint16_t)((rgb[0] >> 3) << 11 | (rgb[1] >> 3) << 6 | (rgb[2] >> 3) << 1 | (texel & 1));
 }

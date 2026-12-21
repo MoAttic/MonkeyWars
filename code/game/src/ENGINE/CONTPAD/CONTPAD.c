@@ -25,7 +25,7 @@ extern s32 Weaponai_NextAvailableWeapon(void *player);
 extern s32 Playerai_IsRoundEndState(void *player);
 extern s32 Cinema_IsSequenceActive(void);
 extern int mwui_control_scheme(void);
-extern unsigned menu_current(void);
+extern unsigned UI_MenuCurrent(void);
 
 static int apply_native_control_scheme(AiProfile *profile, int port) {
     if (port < 0) return 0;
@@ -329,7 +329,7 @@ void ContPad_BuildControllerState(ControllerInput *input, Player *player) {
 #endif
 #line 53
     const int nativePort = Port_LocalControllerPort(controller);
-    if (apply_native_control_scheme(profile, nativePort) && menu_current()) {
+    if (apply_native_control_scheme(profile, nativePort) && UI_MenuCurrent()) {
         /* The menu shares the raw pad. Keep input neutral while preserving
          * the controller and current pitch. */
         *input = (ControllerInput){.pitch = input->pitch, .shapedPitch = input->pitch};

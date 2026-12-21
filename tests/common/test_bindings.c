@@ -3,7 +3,7 @@
 #include "qcommon/com_settings.h"
 #include "sys/sys_public.h"
 #include "../test_check.h"
-#include "ui/menu.h"
+#include "ui/ui_menu.h"
 #include "sys/n64/framerate_settings.h"
 #include "sys/n64/com_config_cvars.h"
 #include "sys/n64/resolution_settings.h"

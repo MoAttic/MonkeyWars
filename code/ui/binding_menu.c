@@ -6,7 +6,7 @@
 #include <string.h>
 #include "core/n64c_ranges.h"
 #include "input/native_control_labels.h"
-#include "ui/menu.h"
+#include "ui/ui_menu.h"
 #include "input/native_look_host.h"
 #include "sys/n64/native_controls.h"
 #include "sys/n64/com_config.h"
@@ -441,7 +441,7 @@ static bool SDLCALL editor_filter(void *context, SDL_Event *event)
     const In_BindingMenu *menu = context;
     if (previous_filter && !previous_filter(previous_filter_context, event)) return false;
     if (!SDL_IsMainThread() || !atomic_load(&editor_open)) return true;
-    if (menu_presentation().owner != NATIVE_EDIT_BINDINGS_PAGE) return true;
+    if (UI_MenuPresentation().owner != NATIVE_EDIT_BINDINGS_PAGE) return true;
     if ((event->type == SDL_EVENT_KEY_DOWN || event->type == SDL_EVENT_KEY_UP) &&
         (event->key.scancode == SDL_SCANCODE_DELETE || event->key.scancode == SDL_SCANCODE_BACKSPACE) &&
         !menu->capturing) {
@@ -578,7 +578,7 @@ void In_NativeBindingMenuCancel(void)
     pthread_mutex_unlock(&native_lock);
 }
 
-void native_controls_ask(const ControlEdit *edit, unsigned what)
+void UI_ControlsAsk(const ControlEdit *edit, unsigned what)
 {
     pthread_mutex_lock(&native_lock);
     native.edit = *edit;
@@ -1074,11 +1074,11 @@ void In_NativeAssignPulse(const char *id, int player)
     pthread_mutex_unlock(&native_lock);
 }
 
-/* Window thread, under native_lock. The game says whether a match is on (menu_match_running: its session is in play,
+/* Window thread, under native_lock. The game says whether a match is on (UI_MenuMatchRunning: its session is in play,
  * the pause menu included). The roster is fixed from the start to the end of it (native_input_match_lock). */
 static void assign_service(In_BindingMenu *menu)
 {
-    const int in_match = menu_match_running();
+    const int in_match = UI_MenuMatchRunning();
     if (in_match != assign_menu.in_match) native_input_match_lock(in_match);
     assign_menu.in_match = in_match;
 
@@ -1227,12 +1227,12 @@ static bool settings_discard(In_BindingMenu *menu)
     return ok;
 }
 
-unsigned native_menu_take(MwuiOptions *now)
+unsigned UI_BindingTake(MwuiOptions *now)
 {
     In_BindingMenu *menu = native_menu;
     /* A session that has just started keeps the saved settings before any change of this take is served. */
     if (active(menu)) Com_ConfigKeep(menu->bindings->common);
-    unsigned effective = (menu_take)(now);
+    unsigned effective = (UI_MenuTake)(now);
     /* The original frame runs the guest to idle before this window callback.
      * Keep the mailbox coherent even if a reader checks it concurrently. */
     pthread_mutex_lock(&native_lock);

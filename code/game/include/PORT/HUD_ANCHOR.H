@@ -75,7 +75,7 @@
 #define HUD_PANEL_BEGIN_PLAYER(views, player, left, width)                                                            \
     do {                                                                                                              \
         R_MarkPanelBeginPlayer(HUD_LIST_ROOT(), HUD_LIST_CURSOR(), (views), (player), (left), (left) + (width)); \
-        if ((views) > 1 && !native_span_panel_skipped()) {                                                       \
+        if ((views) > 1 && !UI_SpanPanelSkipped()) {                                                       \
             NATIVE_SPAN_PANEL_BEGIN((left), (left) + (width));                                                        \
         }                                                                                                             \
     } while (0)

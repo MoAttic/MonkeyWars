@@ -8,8 +8,8 @@
 #include "native_ui.h"
 #include "gfx/n64c_lights.h"
 #include "ui/design.h"
-#include "ui/menu.h"
-#include "ui/menu_layout.h"
+#include "ui/ui_menu.h"
+#include "ui/ui_layout.h"
 #include "ui/prompt.h"
 #include "ui/rail_plate.h"
 
@@ -86,7 +86,7 @@ static void layout_sources_from_list(MenuLayout *layout, const R_List *list) {
             continue;
         float rect[4] = {(float)it->rect.left / N64C_PRESENT_QUARTERS, (float)it->rect.top / N64C_PRESENT_QUARTERS,
                          (float)it->rect.right / N64C_PRESENT_QUARTERS, (float)it->rect.bottom / N64C_PRESENT_QUARTERS};
-        if (!menu_layout_uncut_rect(rect, (float)it->rect.s / N64C_PRESENT_TEXEL_UNITS,
+        if (!UI_LayoutUncutRect(rect, (float)it->rect.s / N64C_PRESENT_TEXEL_UNITS,
                                          (float)it->rect.t / N64C_PRESENT_TEXEL_UNITS,
                                          (float)it->rect.dsdx / N64C_PRESENT_STEP_UNITS,
                                          (float)it->rect.dtdy / N64C_PRESENT_STEP_UNITS, (float)texture.width,
@@ -102,7 +102,7 @@ static void layout_sources_from_list(MenuLayout *layout, const R_List *list) {
             *(role == MENU_ROLE_RAIL_LEFT ? &have_left : &have_right) = true;
         }
     }
-    menu_layout_set_sources(layout, have_left ? left : NULL, have_right ? right : NULL, have_rows ? rows : NULL);
+    UI_LayoutSetSources(layout, have_left ? left : NULL, have_right ? right : NULL, have_rows ? rows : NULL);
 }
 
 typedef struct {
@@ -266,7 +266,7 @@ static R_NativeDraw *place_quad_draw(FrameDraws *frame, const R_NativeDraw *draw
         rect[3] *= to_ref_y;
         float uv[4] = {v[0].uv[0], v[0].uv[1], v[2].uv[0], v[2].uv[1]};
         const bool ok = use_container
-                            ? menu_layout_place_2d(menu_layout, MENU_ROLE_NONE, false,
+                            ? UI_LayoutPlace2d(menu_layout, MENU_ROLE_NONE, false,
                                                         (float)R_REF_WIDTH, (float)R_REF_HEIGHT,
                                                         rect, uv)
                             : place_rect(place, false, target_w, target_h, rect, uv);
@@ -390,9 +390,9 @@ static void menu_shade_sync(MenuShadeCache *cache, double glass_h) {
         enum { kBandH = 64 };
         uint8_t *buf = malloc((size_t)kBandH * 4u);
         if (buf) {
-            menu_layout_band_rgba(buf, kBandH, false);
+            UI_LayoutBandRgba(buf, kBandH, false);
             cache->band_title = register_procedural_material(1, kBandH, buf, R_BLEND_ALPHA, R_WRAP_CLAMP);
-            menu_layout_band_rgba(buf, kBandH, true);
+            UI_LayoutBandRgba(buf, kBandH, true);
             cache->band_footer = register_procedural_material(1, kBandH, buf, R_BLEND_ALPHA, R_WRAP_CLAMP);
             free(buf);
         }
@@ -401,7 +401,7 @@ static void menu_shade_sync(MenuShadeCache *cache, double glass_h) {
         enum { kBg = 128 };
         uint8_t *buf = malloc((size_t)kBg * kBg * 4u);
         if (buf) {
-            menu_layout_backdrop_rgba(buf, kBg, kBg);
+            UI_LayoutBackdropRgba(buf, kBg, kBg);
             cache->backdrop = register_procedural_material(kBg, kBg, buf, R_BLEND_NONE, R_WRAP_CLAMP);
             free(buf);
         }
@@ -410,7 +410,7 @@ static void menu_shade_sync(MenuShadeCache *cache, double glass_h) {
         enum { kMed = 64 };
         uint8_t *buf = malloc((size_t)kMed * kMed * 4u);
         if (buf) {
-            menu_layout_medallion_rgba(buf, kMed);
+            UI_LayoutMedallionRgba(buf, kMed);
             cache->medallion = register_procedural_material(kMed, kMed, buf, R_BLEND_ADDITIVE, R_WRAP_CLAMP);
             free(buf);
         }
@@ -421,14 +421,14 @@ static void menu_shade_sync(MenuShadeCache *cache, double glass_h) {
         const int tex_h = bucket_h < 64 ? 64 : (bucket_h > 1024 ? 1024 : bucket_h);
         uint8_t *mul_buf = malloc((size_t)tex_h * 4u);
         if (mul_buf) {
-            menu_layout_scan_mul_rgba(mul_buf, tex_h, (double)bucket_h);
+            UI_LayoutScanMulRgba(mul_buf, tex_h, (double)bucket_h);
             cache->scan_mul = register_procedural_material(1, (uint32_t)tex_h, mul_buf, R_BLEND_MULTIPLY, R_WRAP_CLAMP);
             free(mul_buf);
         }
         enum { kAmberW = 32 };
         uint8_t *add_buf = malloc((size_t)kAmberW * (size_t)tex_h * 4u);
         if (add_buf) {
-            menu_layout_amber_add_rgba(add_buf, kAmberW, tex_h, (double)bucket_h);
+            UI_LayoutAmberAddRgba(add_buf, kAmberW, tex_h, (double)bucket_h);
             cache->amber_add =
                 register_procedural_material(kAmberW, (uint32_t)tex_h, add_buf, R_BLEND_ADDITIVE, R_WRAP_CLAMP);
             free(add_buf);
@@ -886,12 +886,12 @@ static bool preview_apply_container_box(R_NativeDraw *draw, const MenuLayout *la
         return false;
     }
     float fb[4];
-    if (!menu_layout_preview_frame_box(layout, draw->ref_width, draw->ref_height, clip, fb))
+    if (!UI_LayoutPreviewFrameBox(layout, draw->ref_width, draw->ref_height, clip, fb))
         return false;
     draw->has_frame_box = true;
     memcpy(draw->frame_box, fb, sizeof fb);
     /* The Trial Catalog's bust is held strictly inside its bay's inner bezel: the scissor takes the bezel's rect in. */
-    if (menu_presentation().owner == RAIL_OWNER_TRIAL_CATALOG && !layout->container.portrait &&
+    if (UI_MenuPresentation().owner == RAIL_OWNER_TRIAL_CATALOG && !layout->container.portrait &&
         (clip[0] + clip[2] * 0.5f) / draw->ref_width < layout->src_left[2]) {
         draw->has_scissor_limit = true;
         rail_plate_bust_limit(layout->left_rail, draw->scissor_limit);
@@ -916,7 +916,7 @@ static void move_last_to(FrameDraws *f, size_t at, size_t count) {
  * of bare stone there. */
 static bool emit_pak_well(R_Present *present, FrameDraws *frame, const MenuLayout *layout, size_t at) {
     float well[4];
-    if (!menu_layout_pak_well(layout, well) || !(well[2] > well[0]) || !(well[3] > well[1]))
+    if (!UI_LayoutPakWell(layout, well) || !(well[2] > well[0]) || !(well[3] > well[1]))
         return true;
     const size_t before = frame->count;
     static const float wood[4] = {0.22f, 0.175f, 0.10f, 1.0f};
@@ -950,7 +950,7 @@ static int screen_layer_backdrop(int owner) {
 
 static bool emit_screen_layers(UI_SceneDraw **cache, FrameDraws *frame, const MenuLayout *layout, int part,
                                size_t *inserted) {
-    const int owner = menu_presentation().owner;
+    const int owner = UI_MenuPresentation().owner;
     UI_Layers layers = {screen_layer_backdrop(owner), part, {0.0f, 0.0f, 0.0f, 0.0f}};
     if (inserted)
         *inserted = 0;
@@ -981,7 +981,7 @@ static bool emit_rail_plates(R_Present *present, FrameDraws *frame, const MenuLa
          layout->screen_kind != SCREEN_CONTAINER_THREE_COLUMN) ||
         layout->container.portrait || present->shade.plate == R_MATERIAL_NONE || present->shade.disc == R_MATERIAL_NONE)
         return true;
-    const int count = rail_plate_patches(menu_presentation().owner, patches, RAIL_PLATE_PATCH_MAX);
+    const int count = rail_plate_patches(UI_MenuPresentation().owner, patches, RAIL_PLATE_PATCH_MAX);
     for (int i = 0; i < count; ++i) {
         RailPlateQuad tiles[RAIL_PLATE_TILE_MAX];
         const float *rail = patches[i].rail == MWUI_RAIL_RIGHT ? layout->right_rail : layout->left_rail;
@@ -1094,7 +1094,7 @@ bool R_PresentList(R_Present *present, const R_List *list_in, bool list_ok, uint
      * content, so this costs one lookup). */
     present->flat = R_MATERIAL_NONE;
     MenuLayout menu_layout;
-    const bool use_container = menu_layout_solve(&menu_layout, menu_container_kind(),
+    const bool use_container = UI_LayoutSolve(&menu_layout, UI_MenuContainerKind(),
                                                       (float)target_width, (float)target_height);
     if (use_container && menu_layout.screen_kind != SCREEN_CONTAINER_NINE_PAGE)
         layout_sources_from_list(&menu_layout, list_in);
@@ -1215,7 +1215,7 @@ bool R_PresentList(R_Present *present, const R_List *list_in, bool list_ok, uint
             quad.color[3] = (float)item->a / 255.0f;
             float rect[4] = {quad.x, quad.y, quad.x + quad.width, quad.y + quad.height};
             const bool placed = use_container
-                                    ? menu_layout_place_2d(&menu_layout, MENU_ROLE_NONE, false,
+                                    ? UI_LayoutPlace2d(&menu_layout, MENU_ROLE_NONE, false,
                                                                 R_PlaceFillRefWidth(&item->place),
                                                                 R_PlaceFillRefHeight(&item->place), rect, NULL)
                                     : place_rect(&item->place, true, (float)target_width, (float)target_height, rect, NULL);
@@ -1273,7 +1273,7 @@ bool R_PresentList(R_Present *present, const R_List *list_in, bool list_ok, uint
             const int role = (int)n64c_dl_texrect_role(item->rect.flags);
             const bool is_rock = use_container && (role == MENU_ROLE_ROCK || item->place.backdrop);
             const bool placed = use_container
-                                    ? menu_layout_place_2d(&menu_layout, role, is_rock,
+                                    ? UI_LayoutPlace2d(&menu_layout, role, is_rock,
                                                                 (float)R_REF_WIDTH,
                                                                 (float)R_REF_HEIGHT, rect, uv)
                                     : place_rect(&item->place, false, (float)target_width, (float)target_height, rect, uv);
@@ -1332,7 +1332,7 @@ bool R_PresentList(R_Present *present, const R_List *list_in, bool list_ok, uint
         }
     }
     if (ok && use_container && menu_layout.screen_kind == SCREEN_CONTAINER_NINE_PAGE &&
-        menu_presentation().owner == PAK_PAGE_OWNER)
+        UI_MenuPresentation().owner == PAK_PAGE_OWNER)
         ok = emit_pak_well(present, &frame, &menu_layout, backdrop_end);
     if (ok && use_container)
         ok = emit_rail_plates(present, &frame, &menu_layout);

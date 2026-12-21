@@ -12,7 +12,7 @@
 #include "native_controls.h"
 #include "native_padproc.h"
 #include "ui/cursor.h"
-#include "ui/menu.h"
+#include "ui/ui_menu.h"
 #include "ui/screens.h"
 #include <math.h>
 #include <stdio.h>
@@ -179,7 +179,7 @@ void native_input_ed_pad_bound(int port, Uint32 aliased_triggers, bool nintendo_
 
 void native_input_ed_stamp_snapshot(int port) { snapshot_serial[port] = input_context_serial; }
 
-int native_input_ed_snapshot_stale(int port) { return snapshot_serial[port] != menu_input_serial(); }
+int native_input_ed_snapshot_stale(int port) { return snapshot_serial[port] != UI_MenuInputSerial(); }
 
 N64cWeaponInput n64c_weapon_input_take(int port)
 {
@@ -195,11 +195,11 @@ N64cWeaponInput n64c_weapon_input_take(int port)
 static int current_input_context(void)
 {
     if (native_in.capture.state) return INPUT_CAPTURE;
-    if (menu_is_open()) return INPUT_OPTIONS;
+    if (UI_MenuIsOpen()) return INPUT_OPTIONS;
     /* The tabbed pause options can share the title screen's stack depth. */
-    if (menu_presentation().context == MENU_PAUSE) return INPUT_MENU;
-    if (menu_title_active()) return INPUT_TITLE;
-    return menu_current() ? INPUT_MENU : INPUT_GAME;
+    if (UI_MenuPresentation().context == MENU_PAUSE) return INPUT_MENU;
+    if (UI_TitleActive()) return INPUT_TITLE;
+    return UI_MenuCurrent() ? INPUT_MENU : INPUT_GAME;
 }
 
 static void reset_mouse_motion_buffer(void)
@@ -215,7 +215,7 @@ static void reset_mouse_motion_buffer(void)
  * desktop pointer capture, which Android would turn into a captured pointer. */
 static void set_relative_mouse(bool enabled)
 {
-    if (menu_is_mobile()) enabled = false;
+    if (UI_MenuIsMobile()) enabled = false;
     if (SDL_GetWindowRelativeMouseMode(native_in.window) == enabled) return;
     if (!SDL_SetWindowRelativeMouseMode(native_in.window, enabled)) {
         if (enabled) fprintf(stderr, "input: mouse capture unavailable: %s\n", SDL_GetError());
@@ -330,7 +330,7 @@ static void drain_input(void)
     native_input_wheel_reset();
     menu_gesture.active = 0;
     native_in.menu_activation.at = 0;
-    menu_pointer_clear();
+    UI_PointerClear();
     native_input_pulse_reset();
     for (int p = 0; p < NATIVE_PLAYERS; ++p) {
         memset(pad_input[p].axes, 0, sizeof pad_input[p].axes);
@@ -362,7 +362,7 @@ static bool window_focused(int context)
 
 static void sync_input_context(void)
 {
-    const unsigned serial = menu_input_serial();
+    const unsigned serial = UI_MenuInputSerial();
     const int context = current_input_context();
     const bool focused = window_focused(context);
     if (context != (int)input_context || focused != input_focused || serial != input_context_serial) {
@@ -393,7 +393,7 @@ void native_input_ed_start_after_devices(void)
 {
     input_context = current_input_context();
     input_focused = window_focused(input_context);
-    input_context_serial = menu_input_serial();
+    input_context_serial = UI_MenuInputSerial();
 }
 
 void native_input_ed_stop_mouse(void) { set_relative_mouse(false); }
@@ -469,26 +469,26 @@ void native_input_ed_cursor_select(void)
             }
         }
     }
-    SDL_Cursor *cursor = native_in.menu_color_cursor && menu_cursor_stylized() ?
+    SDL_Cursor *cursor = native_in.menu_color_cursor && UI_MenuCursorStylized() ?
         native_in.menu_color_cursor : SDL_GetDefaultCursor();
     if (cursor && SDL_GetCursor() != cursor) SDL_SetCursor(cursor);
 }
 
 int native_input_ed_menu_uses_pointer(void)
 {
-    if (menu_current()) return 1;
-    return menu_is_open();
+    if (UI_MenuCurrent()) return 1;
+    return UI_MenuIsOpen();
 }
 
 void native_input_ed_send_page_pointer(enum PointerPage page, MenuPointer pointer)
 {
     (void)page;
-    menu_pointer_options(pointer);
+    UI_PointerOptions(pointer);
 }
 
 static enum PointerPage menu_pointer_page(void)
 {
-    return menu_is_open() ? POINTER_OPTIONS : POINTER_GAME;
+    return UI_MenuIsOpen() ? POINTER_OPTIONS : POINTER_GAME;
 }
 
 static int pointer_action(int code)
@@ -515,8 +515,8 @@ static int menu_pointer_event(const SDL_Event *event)
     }
 
     const enum PointerPage page = menu_pointer_page();
-    const unsigned epoch = menu_pointer_epoch();
-    if (input_context_serial != menu_input_serial()) return 1;
+    const unsigned epoch = UI_PointerEpoch();
+    if (input_context_serial != UI_MenuInputSerial()) return 1;
     if (menu_gesture.active && (menu_gesture.page != page || menu_gesture.epoch != epoch))
         menu_gesture.active = 0;
     int width = 0, height = 0;
@@ -582,10 +582,10 @@ static int menu_pointer_event(const SDL_Event *event)
     }
     SDL_GetWindowSize(native_in.window, &width, &height);
     if (native_in.capture.state) return 0;
-    native_input_menu_cursor(menu_pointer_cursor_visible());
+    native_input_menu_cursor(UI_PointerCursorVisible());
     if (width <= 0 || height <= 0) return 1;
     if (down) {
-        if (!menu_pointer_armed()) return 1;
+        if (!UI_PointerArmed()) return 1;
         if (menu_gesture.active) return 1;
         menu_gesture.active = 1;
         menu_gesture.drag_axis = 0;
@@ -597,14 +597,14 @@ static int menu_pointer_event(const SDL_Event *event)
         menu_gesture.y = pointer.y;
         /* A slider takes hold at the press, not at the release a click is made of. Only the game's menus have them, and
          * only a pointer resting on one makes this a slider's gesture: every other press waits for its release. */
-        menu_gesture.slide = page == POINTER_GAME && menu_pointer_slider_hovered();
+        menu_gesture.slide = page == POINTER_GAME && UI_PointerSliderHovered();
         if (menu_gesture.slide) {
             pointer.action = POINTER_PRESS;
             native_input_send_menu_pointer(page, pointer, epoch, width, height, 1);
         }
         return 1;
     }
-    const MenuRect view = menu_pointer_rect(page);
+    const MenuRect view = UI_PointerRect(page);
     const float step_width = fmaxf(MENU_MIN_DRAG_PIXELS, width * MENU_DRAG_STEP_FRACTION *
                                    (page == POINTER_GAME ? view.width : 1.0f));
     const float step_height = fmaxf(MENU_MIN_DRAG_PIXELS, view.height * height * MENU_DRAG_STEP_FRACTION);
@@ -698,7 +698,7 @@ static void title_press(const SDL_Event *event)
     default:
         return;
     }
-    menu_title_press(input_context_serial);
+    UI_TitlePress(input_context_serial);
 }
 
 void native_input_background_pause(void)
@@ -710,7 +710,7 @@ void native_input_background_pause(void)
     if (!native_in.window) return;
     set_relative_mouse(false);
     drain_input();
-    menu_pointer_pad_input();
+    UI_PointerPadInput();
     native_input_menu_cursor(0);
 }
 
@@ -750,8 +750,8 @@ void native_input_event(const SDL_Event *event)
          * swallow every later click. */
         menu_gesture.active = 0;
         menu_gesture.slide = 0;
-        menu_pointer_clear();
-        menu_pointer_pad_input();
+        UI_PointerClear();
+        UI_PointerPadInput();
         native_input_menu_cursor(0);
         return;
     }
@@ -769,7 +769,7 @@ void native_input_event(const SDL_Event *event)
      * window may never hold, and a motion with no movement is no motion. */
     if (pointer_menu && event->type == SDL_EVENT_MOUSE_MOTION && event->motion.which != SDL_TOUCH_MOUSEID &&
         (event->motion.xrel != 0 || event->motion.yrel != 0) && !SDL_GetWindowRelativeMouseMode(native_in.window))
-        menu_pointer_motion();
+        UI_PointerMotion();
     const bool game_mouse = input_context == INPUT_GAME && input_focused;
     const bool mouse_click = event->type == SDL_EVENT_MOUSE_BUTTON_DOWN && event->button.which != SDL_TOUCH_MOUSEID;
     if (!game_mouse) {
@@ -780,7 +780,7 @@ void native_input_event(const SDL_Event *event)
         resolve_input_binds(&effective, scheme);
         set_relative_mouse(native_binds_has_mouse(&effective));
     }
-    native_input_menu_cursor(pointer_menu && menu_pointer_cursor_visible());
+    native_input_menu_cursor(pointer_menu && UI_PointerCursorVisible());
     if (event->type == SDL_EVENT_KEY_UP) {
         const SDL_Scancode key = native_input_key_scancode(event);
         if ((unsigned)key < SDL_SCANCODE_COUNT) blocked_keys[key] = false;
@@ -1183,7 +1183,7 @@ void native_input_update(void)
     native_input_rig_log_keyboard(native_assign_kbm_port(&native_in.assign), context, has_focus, scheme[0]);
     prepare_mouse(context == INPUT_GAME);
     set_relative_mouse(context == INPUT_GAME && has_focus && native_binds_has_mouse(&effective));
-    native_input_menu_cursor(pointer_menu && has_focus && menu_pointer_cursor_visible());
+    native_input_menu_cursor(pointer_menu && has_focus && UI_PointerCursorVisible());
     refresh_pad_tuning();
     native_input_devices_tick();
     InputSample sample = {.has_focus = has_focus, .suppress_backspace = pointer_menu || native_in.menu_backspace};
@@ -1214,7 +1214,7 @@ void native_input_update(void)
         sample.scheme = scheme[p];
         if (has_focus) sample_gamepad(p, sample.scheme == 2 && context == INPUT_GAME);
         if (has_focus && (context == INPUT_MENU || context == INPUT_OPTIONS)) {
-            const MwuiScreen *screen = screen_find(menu_presentation().owner);
+            const MwuiScreen *screen = screen_find(UI_MenuPresentation().owner);
             const bool cheat_buttons = context == INPUT_MENU && screen && (screen->needs & NEEDS_RAW_BUTTONS);
             pad = sample_menu(&sample, player, cheat_buttons);
         } else if (has_focus && context == INPUT_GAME) {

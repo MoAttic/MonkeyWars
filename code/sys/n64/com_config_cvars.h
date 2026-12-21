@@ -2,7 +2,7 @@
 #ifndef RW_COM_CONFIG_CVARS_H
 #define RW_COM_CONFIG_CVARS_H
 
-#include "ui/menu.h"
+#include "ui/ui_menu.h"
 #include "core/n64c_ranges.h"
 #include "qcommon/com_public.h"
 #include <stdint.h>

@@ -4,7 +4,7 @@
 #include "native_controls_json.h"
 #include "quick_match.h"
 #include "gfx/n64c_world_scale.h"
-#include "ui/menu.h"
+#include "ui/ui_menu.h"
 #include "core/n64c_ranges.h"
 #include "sys/sys_public.h"
 

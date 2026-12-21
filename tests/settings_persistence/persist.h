@@ -6,7 +6,7 @@
 #ifndef PERSIST_H
 #define PERSIST_H
 #include "qcommon/com_public.h"
-#include "ui/menu.h"
+#include "ui/ui_menu.h"
 #include <stdbool.h>
 #include <stddef.h>
 

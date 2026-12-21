@@ -472,10 +472,10 @@ static uint32_t grade_fill_word(const Ctx *c, uint32_t w1)
 {
     const MenuGrade *g = c->hooks->grade;
     if (c->cimg_siz == 3)
-        return menu_grade_rgba(g, w1);
+        return UI_GradeRgba(g, w1);
     if (c->cimg_siz != 2)
         return w1;
-    return (uint32_t)menu_grade_5551(g, (uint16_t)(w1 >> 16)) << 16 | menu_grade_5551(g, (uint16_t)w1);
+    return (uint32_t)UI_Grade5551(g, (uint16_t)(w1 >> 16)) << 16 | UI_Grade5551(g, (uint16_t)w1);
 }
 
 /* Unlit vertex colours only: a lit vertex holds a normal in those bytes. */
@@ -491,7 +491,7 @@ static void grade_vertices(Ctx *c, uintptr_t *cmd, uint32_t w0)
     }
     memcpy(copy, (const void *)cmd[1], (size_t)count * 16);
     for (uint32_t v = 0; v < count; v++)
-        menu_grade_rgb(c->hooks->grade, copy + v * 16 + 12);
+        UI_GradeRgb(c->hooks->grade, copy + v * 16 + 12);
     cmd[1] = (uintptr_t)copy;
 }
 
@@ -535,7 +535,7 @@ static void grade_palette(Ctx *c, uint32_t w1)
         }
         for (uint32_t e = 0; e < bytes; e += 2) {
             /* Palette entries sit in cartridge order in memory: high byte first. */
-            const uint16_t texel = menu_grade_5551(c->hooks->grade, (uint16_t)(source[e] << 8 | source[e + 1]));
+            const uint16_t texel = UI_Grade5551(c->hooks->grade, (uint16_t)(source[e] << 8 | source[e + 1]));
             graded[e] = (uint8_t)(texel >> 8);
             graded[e + 1] = (uint8_t)texel;
         }
@@ -553,7 +553,7 @@ static void grade_command(Ctx *c, uintptr_t *cmd, uint32_t w0, uint32_t w1)
     switch (w0 >> 24) {
     case OP_SETPRIMCOLOR:
     case OP_SETENVCOLOR:
-        cmd[1] = (uintptr_t)menu_grade_rgba(c->hooks->grade, w1);
+        cmd[1] = (uintptr_t)UI_GradeRgba(c->hooks->grade, w1);
         break;
     case OP_SETFILLCOLOR: /* a fill of the depth image holds depths, not colours */
         if (!c->cimg_depth)

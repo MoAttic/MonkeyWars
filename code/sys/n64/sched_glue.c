@@ -11,7 +11,7 @@
  * Game symbols are plain externs; the link binds them. Game data is addressed only through its own names. */
 #include "sched_glue.h"
 #include "core/n64c_memory.h"
-#include "ui/menu.h"
+#include "ui/ui_menu.h"
 #include <stddef.h>
 
 union Gfx;
@@ -187,7 +187,7 @@ void n64c_game_task_command(OSScTask *task)
  * Items_ResetGameOptions (resolution 0), which must come before the check's -1 branch stores the selected mode (1 with 8 MB)
  * in that same byte (g_gameSettings+0x580): a check at the start ran first, and every match then used mode 0. */
 
-/* Which of the game's own menus is up, for the options screen (menu.h): the pause menu while it exists (in play no screen is
+/* Which of the game's own menus is up, for the options screen (ui_menu.h): the pause menu while it exists (in play no screen is
  * open, so the screen index cannot tell it), else the frontend while a screen is open. Reads the game's data only. */
 unsigned n64c_game_menu_context(void)
 {
@@ -221,13 +221,13 @@ void n64c_game_sync_menu_context(void)
     const GameScreenEntry *entries = screen >= 0 ? guest_pointer(stack->screens) : NULL;
     const int owner = entries ? entries[screen].owner : -1;
     const int root_owner = entries ? entries[0].owner : -1;
-    menu_context_with_owner(n64c_game_menu_context(), screen, owner, root_owner);
+    UI_MenuContextWithOwner(n64c_game_menu_context(), screen, owner, root_owner);
     extern s32 g_selectedLevelId;
     const int playing = n64c_game_match_running();
-    menu_match(playing, playing ? g_selectedLevelId : -1);
+    UI_MenuMatch(playing, playing ? g_selectedLevelId : -1);
     /* The screen size Frontend_ApplyVideoMode stored for the mode in force (N64Eng_GetScreenSize reads the same pair). */
     extern s32 g_hudReferenceViewportWidth, g_hudReferenceViewportHeight;
-    menu_game_screen(g_hudReferenceViewportWidth, g_hudReferenceViewportHeight);
+    UI_MenuGameScreen(g_hudReferenceViewportWidth, g_hudReferenceViewportHeight);
 }
 
 /* After the scheduler has told its clients about the retrace: EACC's last call, then E930's screen mode check. */

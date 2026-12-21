@@ -10,7 +10,7 @@ int n64c_game_pre_retrace(void);
 void n64c_game_retrace(void);
 /* The menu context and screen owner the options layer sees: synced at every retrace and every graphics task. */
 void n64c_game_sync_menu_context(void);
-/* The game menu that is up, MENU_MAIN or MENU_PAUSE (menu.h), 0 for neither. */
+/* The game menu that is up, MENU_MAIN or MENU_PAUSE (ui_menu.h), 0 for neither. */
 unsigned n64c_game_menu_context(void);
 /* Whether a match is on: the session is in its gameplay mode or the pause menu is up. */
 int n64c_game_match_running(void);

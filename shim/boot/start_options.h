@@ -2,7 +2,7 @@
 #ifndef NATIVE_BOOT_START_OPTIONS_H
 #define NATIVE_BOOT_START_OPTIONS_H
 
-#include "ui/menu.h"
+#include "ui/ui_menu.h"
 #include <stdio.h>
 
 /* The start options in one order: the defaults, then the saved settings, then the command line flags that were given.

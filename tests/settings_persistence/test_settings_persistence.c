@@ -813,7 +813,7 @@ static void fresh_start(void)
                       options.game.value[GAME_BLOOD_COLOR] == 0 &&
                       options.game.value[N64C_GAME_TWO_PLAYER_LAYOUT] == 1,
                   "a new start reads Music, Sound, Blood Color and 2 Player Layout as chosen");
-    menu_configure(&options, 0, &(PresentationCaps){0});
+    UI_MenuConfigure(&options, 0, &(PresentationCaps){0});
     const int cart[GAME_SETTINGS] = {200, 160, 1, 0};
     for (int i = 0; i < GAME_SETTINGS; ++i) Persist_SetGameByte(i, cart[i]);
     UI_Options_BootGameSettings();
@@ -829,7 +829,7 @@ static void fresh_start(void)
                   "a Controller Pak session load is followed by the player's chosen settings");
     MwuiOptions unchosen = options;
     unchosen.game.chosen = 0;
-    menu_configure(&unchosen, 0, &(PresentationCaps){0});
+    UI_MenuConfigure(&unchosen, 0, &(PresentationCaps){0});
     for (int i = 0; i < GAME_SETTINGS; ++i) Persist_SetGameByte(i, cart[i]);
     UI_Options_RestoreGameSettings();
     bool kept = true;

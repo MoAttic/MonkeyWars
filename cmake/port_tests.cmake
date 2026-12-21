@@ -99,7 +99,7 @@ if(BUILD_TESTING AND NOT TARGET n64c_test_shade)
 endif()
 # The unified menu Container layout and procedural Rev 4 shader textures, pure C.
 if(BUILD_TESTING AND NOT TARGET n64c_test_menu_layout)
-    add_executable(n64c_test_menu_layout tests/test_menu_layout.c code/ui/menu_layout.c
+    add_executable(n64c_test_menu_layout tests/test_menu_layout.c code/ui/ui_layout.c
         code/ui/container.c code/ui/ninepatch.c code/ui/shade.c)
     target_include_directories(n64c_test_menu_layout PRIVATE code tests)
     target_link_libraries(n64c_test_menu_layout PRIVATE m)

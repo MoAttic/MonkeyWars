@@ -19,11 +19,11 @@ extern u32 n64c_guest_word(const void *host);
 
 extern void SetN64_AdvanceBootOnPress(GameSession *session);
 extern void SetN64_UpdateGameMode(void *session);
-extern void menu_boot_start(void);
-extern unsigned menu_input_serial(void);
-extern void menu_title_press(unsigned serial);
-extern int menu_title_take(void);
-extern void menu_sequence_begin(void); extern void menu_sequence_end(void);
+extern void UI_BootStart(void);
+extern unsigned UI_MenuInputSerial(void);
+extern void UI_TitlePress(unsigned serial);
+extern int UI_TitleTake(void);
+extern void UI_SequenceBegin(void); extern void UI_SequenceEnd(void);
 extern void Test_ConfigureBootOptions(int enable_skip);
 extern void Test_OpenTitlePrompt(void);
 
@@ -71,7 +71,7 @@ static int skip_intro_routes(GameSession *session)
     enum { PAK_PROBE = 0, TITLE = 8, TRANSITION = 20 };
     for (int enabled = 0; enabled <= 1; ++enabled) {
         Test_ConfigureBootOptions(enabled);
-        menu_boot_start();
+        UI_BootStart();
         session->mode = TRANSITION;
         session->phase = 1;
         session->target = PAK_PROBE;
@@ -80,17 +80,17 @@ static int skip_intro_routes(GameSession *session)
         SetN64_UpdateGameMode(session);
         SetN64_UpdateGameMode(session);
         if (session->target != target || session->fastFade || paks_disabled != enabled ||
-            menu_title_take()) {
+            UI_TitleTake()) {
             fputs("Skip Intro must route boot once and preserve the original fade.\n", stderr);
             return 1;
         }
-        if (!enabled) menu_sequence_end();
+        if (!enabled) UI_SequenceEnd();
         Test_OpenTitlePrompt();
-        if (menu_title_take() != enabled || menu_title_take()) {
+        if (UI_TitleTake() != enabled || UI_TitleTake()) {
             fputs("Skip Intro must confirm the title only once when enabled.\n", stderr);
             return 1;
         }
-        menu_sequence_end();
+        UI_SequenceEnd();
     }
     return 0;
 }
@@ -106,8 +106,8 @@ static int arena_preview_fade_test(GameSession *session)
     cinema_active = 0;
     cinema_fade_requests = 0;
     cinema_hard_ends = 0;
-    menu_sequence_begin();
-    menu_title_press(menu_input_serial());
+    UI_SequenceBegin();
+    UI_TitlePress(UI_MenuInputSerial());
     SetN64_UpdateGameMode(session);
     if (cinema_fade_requests != 0 || cinema_hard_ends != 0) {
         fputs("Arena skip must wait until the preview sequence activates.\n", stderr);
@@ -147,9 +147,9 @@ int main(void)
     ScreenManager manager = {.current = -1};
 #endif
 
-    menu_boot_start();
+    UI_BootStart();
     SetN64_AdvanceBootOnPress(&session);
-    menu_title_press(menu_input_serial());
+    UI_TitlePress(UI_MenuInputSerial());
     SetN64_AdvanceBootOnPress(&session);
     if (switched_to != -1 || paks_disabled || session.phase || session.fastFade) {
         fputs("Boot input advanced before the screen manager existed.\n", stderr);
@@ -162,7 +162,7 @@ int main(void)
     g_screenManager = &manager;
 #endif
     SetN64_AdvanceBootOnPress(&session);
-    menu_title_press(menu_input_serial());
+    UI_TitlePress(UI_MenuInputSerial());
     SetN64_AdvanceBootOnPress(&session);
     if (switched_to != -1 || paks_disabled || session.phase || session.fastFade) {
         fputs("Boot input advanced before the first screen opened.\n", stderr);
@@ -176,7 +176,7 @@ int main(void)
         return 1;
     }
 
-    menu_title_press(menu_input_serial());
+    UI_TitlePress(UI_MenuInputSerial());
     SetN64_AdvanceBootOnPress(&session);
     SetN64_AdvanceBootOnPress(&session);
     if (switched_to != 2 || paks_disabled != 1 ||
@@ -192,7 +192,7 @@ int main(void)
         fputs("A Pak screen press must not advance the first logo.\n", stderr);
         return 1;
     }
-    menu_title_press(menu_input_serial());
+    UI_TitlePress(UI_MenuInputSerial());
     SetN64_AdvanceBootOnPress(&session);
     if (session.phase != 2 || session.target != 4 || session.fastFade) {
         fputs("A fresh logo press must reach the next logo at the original fade speed.\n", stderr);

@@ -34,12 +34,12 @@ static void binding_action_names_test(void)
         for (int action = NATIVE_ACT_MENU_UP; action < NATIVE_ALL_ACT_COUNT; ++action) {
             const int expected = action <= NATIVE_ACT_MENU_RIGHT ? BIND_MENU_NAV : BIND_MENU_ACTIONS;
             check(!strcmp(binding_action_label(scheme, action), menu_names[action - NATIVE_ACT_MENU_UP]) &&
-                  native_binding_category(scheme, action) == expected, "menu actions have names and stay under 6 per category");
+                  UI_BindingCategory(scheme, action) == expected, "menu actions have names and stay under 6 per category");
         }
         int per_cat[BIND_CATEGORY_COUNT] = {0};
         for (int action = 0; action < NATIVE_ALL_ACT_COUNT; ++action)
             if (binding_action_label(scheme, action))
-                ++per_cat[native_binding_category(scheme, action)];
+                ++per_cat[UI_BindingCategory(scheme, action)];
         for (int c = 0; c < BIND_CATEGORY_COUNT; ++c)
             check(per_cat[c] <= 6, "every binding category holds at most 6 controls");
     }

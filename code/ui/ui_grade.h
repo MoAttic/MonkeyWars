@@ -16,13 +16,13 @@ typedef struct {
     int lift;             /* added to HSV value after contrast */
 } MenuGrade;
 /* The grade On uses. */
-const MenuGrade *menu_grade_default(void);
+const MenuGrade *UI_GradeDefault(void);
 /* Grade one colour. rgb holds 8-bit red, green, blue and is rewritten. */
-void menu_grade_rgb(const MenuGrade *grade, uint8_t rgb[3]);
+void UI_GradeRgb(const MenuGrade *grade, uint8_t rgb[3]);
 /* 0xRRGGBBAA, alpha kept. */
-uint32_t menu_grade_rgba(const MenuGrade *grade, uint32_t rgba);
+uint32_t UI_GradeRgba(const MenuGrade *grade, uint32_t rgba);
 /* RGBA5551 as a host halfword (red in bits 11-15, alpha in bit 0), alpha kept. */
-uint16_t menu_grade_5551(const MenuGrade *grade, uint16_t texel);
+uint16_t UI_Grade5551(const MenuGrade *grade, uint16_t texel);
 #ifdef __cplusplus
 }
 #endif

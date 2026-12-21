@@ -8,7 +8,7 @@
 #include "frame_rig.h"
 #include "../../code/debug/native_debug_switches.h"
 #include "../render/r_host.h"
-#include "ui/menu.h"
+#include "ui/ui_menu.h"
 #include "../core/n64c_memory.h"
 #include "../../code/debug/native_tas.h"
 #include "os/n64c_host.h"

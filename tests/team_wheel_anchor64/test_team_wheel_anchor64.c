@@ -45,7 +45,7 @@ void R_MarkHudEnd(const void *cursor) {
 /* No native reader runs here, so the span macros write no tags beside the model's spans. */
 _Bool n64c_native_spans_wanted(void) { return 0; }
 void R_QueueSpan(const void *at, unsigned int kind, unsigned int data) { (void)at; (void)kind; (void)data; }
-int native_span_panel_skipped(void) { return 0; }
+int UI_SpanPanelSkipped(void) { return 0; }
 
 void Onscrn_SetupSpriteMode(s32 color) { (void)color; sprite_mode_anchor_seen = anchor; }
 void Cteamselect_DrawTeamWheel(s32 menu, s32 unused1, s32 player) {

@@ -1906,7 +1906,7 @@ void Camera_UpdateViewportLayoutAndBounds(RaceViewportState *state) {
             layout = &g_gameSettings.counters;
             settings = &g_gameSettings;
             {
-                extern int mwui_three_player_centred(void); /* ui/menu.h */
+                extern int mwui_three_player_centred(void); /* ui/ui_menu.h */
                 const s32 centred = mwui_three_player_centred();
                 s32 rank = 0;
                 s32 slot;

@@ -12,7 +12,7 @@
 #include "trace.h"
 #include "../render/r_host.h"
 #include "../../code/input/native_look.h"
-#include "ui/menu.h"
+#include "ui/ui_menu.h"
 #include "ui/screens.h"
 #include "../gfx/n64c_lights.h"
 #include "../render/r_overlay_text.h"
@@ -235,7 +235,7 @@ static long long ns_since(const struct timespec *a,const struct timespec *b)
 {
     return (long long)(b->tv_sec-a->tv_sec)*1000000000ll+(b->tv_nsec-a->tv_nsec);
 }
-/* The presentation settings (menu.h): present_now is what the frame module has in force; a request that reaches
+/* The presentation settings (ui_menu.h): present_now is what the frame module has in force; a request that reaches
  * the live loop waits in present_next until the loop is between two frames (no picture group open). Nothing here is
  * read by the guest: its clock, the VI, audio and input polls run as without it. */
 static PresentationSettings present_now,present_next;
@@ -341,21 +341,21 @@ static N64cFrameConsoleText console_text;
 void n64c_boot_frame_set_console_text(N64cFrameConsoleText source) { console_text=source; }
 static N64cFrameConsoleView console_view;
 void n64c_boot_frame_set_console_view(N64cFrameConsoleView view) { console_view=view; }
-/* The options screen (menu.h): applies what it changed since the last retrace and hands the renderer its text. */
+/* The options screen (ui_menu.h): applies what it changed since the last retrace and hands the renderer its text. */
 static void menu_update(void)
 {
     MwuiOptions now;
-    const unsigned what=menu_take(&now);
+    const unsigned what=UI_MenuTake(&now);
     static const char *const window_modes[]={"windowed","borderless","fullscreen"};
     /* the host's request already applied the display and the presentation; the applied result is the step's output */
     if (what&DO_WINDOW) fprintf(stderr,"boot-options: applied window=%s %ux%u\n",window_modes[now.display.fullscreen%3],now.display.width,now.display.height);
     if (what&DO_QUIT) { fprintf(stderr,"boot-frame: quit from the options screen\n");R_HostQuit(frame.host); }
     char text[640];
     int selected,scale;
-    const size_t n=menu_text(text,sizeof text,&selected,&scale);
+    const size_t n=UI_MenuText(text,sizeof text,&selected,&scale);
     /* The host's one line of news (an update notice) shows only on the game's main menu with the options screen closed. */
     char notice[160];
-    const int news=n==0 && menu_current()==MENU_MAIN && notice_get(notice,sizeof notice)>0;
+    const int news=n==0 && UI_MenuCurrent()==MENU_MAIN && notice_get(notice,sizeof notice)>0;
     /* An open console covers the news line and yields to the options screen. */
     int console_selected=-1,console_scale=2;
     const char *console=n==0 && console_text ? console_text(&console_selected,&console_scale) : NULL;
@@ -375,7 +375,7 @@ static void menu_update(void)
     }
     static char row_shown[80];
     char row[80]="";
-    if (n!=0 && menu_is_open() && selected>=0) { /* the highlighted line as drawn: a row's label and its value */
+    if (n!=0 && UI_MenuIsOpen() && selected>=0) { /* the highlighted line as drawn: a row's label and its value */
         const char *at=text;
         for (int i=0;i<selected && at;i++) { at=strchr(at,'\n'); if (at) at++; }
         if (at) snprintf(row,sizeof row,"%.*s",(int)strcspn(at,"\n"),at);
@@ -385,8 +385,8 @@ static void menu_update(void)
     was_open=n!=0;
     static unsigned shown;
     static int shown_screen=-1;
-    const unsigned context=menu_current();
-    const int screen=menu_screen();
+    const unsigned context=UI_MenuCurrent();
+    const int screen=UI_MenuScreen();
     if (context!=shown || screen!=shown_screen) { /* every screen change is a line: a driver waits on progress, not on press counts */
         fprintf(stderr,"boot-options: game menu %s screen %d\n",context==MENU_PAUSE ? "pause" : context==MENU_MAIN ? "main" : "none",screen);
         shown=context;
@@ -395,7 +395,7 @@ static void menu_update(void)
     static int shown_owner=-2;
     static int was_match=-1;
     static int last_tele_context=-1,last_tele_owner=-2,last_tele_match=-1,last_level=-1;
-    const MenuPresentation pres=menu_presentation();
+    const MenuPresentation pres=UI_MenuPresentation();
     const int owner=pres.owner;
     const int in_match=pres.in_match;
     if (owner!=shown_owner) { /* which options page is open, for a driver that checks the pages it visited */
@@ -810,11 +810,11 @@ static void present_commit(u32 n)
 /* Native menus and title prompt state queried by the frame loop. */
 static int menu_wants_boost(void)
 {
-    return mwui_enhanced_menus() && menu_current()!=0;
+    return mwui_enhanced_menus() && UI_MenuCurrent()!=0;
 }
 static int title_prompt_up(void)
 {
-    return menu_title_active();
+    return UI_TitleActive();
 }
 /* Between two frames: follow the game menu and the option. A user who already unlocked keeps the settings as they are. */
 static void menu_boost_sync(u32 n)
@@ -989,7 +989,7 @@ void n64c_boot_frame_options(const MwuiOptions *now)
     n64c_presentation_caps(&caps);
     settings_observe(&realized);
     publish_topology();
-    menu_configure(&realized,mobile,&caps);
+    UI_MenuConfigure(&realized,mobile,&caps);
     telemetry_refresh_peripherals();
 }
 /* The VI shows whichever color image it was given; double buffering presents an earlier rendered surface,
@@ -1442,7 +1442,7 @@ int n64c_boot_frame_live(void)
             unlock.commit_tick=sim.tick.ticks;
             unlock.cost_ns=0;
             render_pacer_reset(&pacer);
-            const int held_now=menu_is_open();
+            const int held_now=UI_MenuIsOpen();
             const u32 resume_pace=held_now ? 1 : native_tas_gate_seeking() ? 0 : speed;
             native_loop_clock_reset(&sim,resume_pace,resume_ns);
             n64c_loop_clock_prime(&sim);
@@ -1463,7 +1463,7 @@ int n64c_boot_frame_live(void)
             unlock.commit_tick=sim.tick.ticks;
             unlock.cost_ns=0;
             render_pacer_reset(&pacer);
-            const int held_now=menu_is_open();
+            const int held_now=UI_MenuIsOpen();
             const u32 resume_pace=held_now ? 1 : native_tas_gate_seeking() ? 0 : speed;
             native_loop_clock_reset(&sim,resume_pace,resume_ns);
             n64c_loop_clock_prime(&sim);
@@ -1484,7 +1484,7 @@ int n64c_boot_frame_live(void)
             gate_seen=native_tas_gate_epoch();
             clock_reanchored=1;
         }
-        const int held=menu_is_open();
+        const int held=UI_MenuIsOpen();
         if (held!=held_seen) { /* held or resumed: pace from here (real time while held), never catch up on the hold */
             held_seen=held;
             clock_reanchored=1;
@@ -1575,7 +1575,7 @@ int n64c_boot_frame_live(void)
             }
             ran_sim_tick=1;
             /* If Options opened or closed mid-burst, stop stepping so the new hold policy takes effect cleanly. */
-            if (menu_is_open()!=held) {
+            if (UI_MenuIsOpen()!=held) {
                 drop_sim_steps(&sim,step.steps-1-s,pace,held);
                 break;
             }

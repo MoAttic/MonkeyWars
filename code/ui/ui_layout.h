@@ -109,18 +109,18 @@ typedef struct {
 
 /* Solves a menu layout for a screen container kind and target size, with the cartridge's settled art positions
  * (design.h) as the sources. Returns false and zeroes out for NONE or bad size. */
-bool menu_layout_solve(MenuLayout *out, int screen_container_kind, float target_w, float target_h);
+bool UI_LayoutSolve(MenuLayout *out, int screen_container_kind, float target_w, float target_h);
 
 /* Takes the sources from the art the frame drew, as fractions of the page. Any of them NULL, empty or not finite keeps
  * what the layout holds. */
-void menu_layout_set_sources(MenuLayout *layout, const float left[4], const float right[4],
+void UI_LayoutSetSources(MenuLayout *layout, const float left[4], const float right[4],
                                   const float glass_rows[2]);
 
 /* The whole rectangle a texture rectangle covers when nothing cuts it: the RDP starts a clipped one part way into its
  * texture, so the start texel (s, t, in texels) over the step per pixel (texels) says how far the art reaches past the
  * drawn edge. rect is [x0, y0, x1, y1] in pixels and comes back as the uncut art rect. False for a step that is not
  * positive or a texture with no area. */
-bool menu_layout_uncut_rect(float rect[4], float s, float t, float step_s, float step_t, float tex_w, float tex_h);
+bool UI_LayoutUncutRect(float rect[4], float s, float t, float step_s, float step_t, float tex_w, float tex_h);
 
 /* Places a rectangle [x0, y0, x1, y1] (in reference space ref_w by ref_h) inside the solved Container layout.
  *   role   N64C_MENU_ROLE_* (ROCK goes strictly into layout->glass with aspect-preserving cover UVs;
@@ -131,31 +131,31 @@ bool menu_layout_uncut_rect(float rect[4], float s, float t, float step_s, float
  *   is_backdrop  true when the item came from a backdrop span or full-surface rock draw.
  *   uv     optional 4-float texture area [u0, v0, u1, v1], cropped to match any clipping or aspect cover.
  * Returns false when the item is hidden or clipped away. */
-bool menu_layout_place_2d(const MenuLayout *layout, int role, bool is_backdrop, float ref_w, float ref_h,
+bool UI_LayoutPlace2d(const MenuLayout *layout, int role, bool is_backdrop, float ref_w, float ref_h,
                                float rect[4], float uv[4]);
 
 /* The nine rect page's rect in window pixels for a rect in its reference space (the same map the draws take), so a
  * pointer test lands on what was drawn. False when the layout is not the nine rect page or nothing of the rect is left. */
-bool menu_layout_nine_place(const MenuLayout *layout, float ref_w, float ref_h, float rect[4]);
+bool UI_LayoutNinePlace(const MenuLayout *layout, float ref_w, float ref_h, float rect[4]);
 
 /* The Controller Pak centre well's inner rect in window pixels: false when the layout is not the nine rect page. */
-bool menu_layout_pak_well(const MenuLayout *layout, float rect[4]);
+bool UI_LayoutPakWell(const MenuLayout *layout, float rect[4]);
 
 /* Computes the target pixel frame_box [fx, fy, fw, fh] for a 3D menu preview draw (given its cartridge design surface
  * ref_w by ref_h and its cartridge scissor or viewport [x, y, w, h]) so the draw's bay lands inside the solved
  * Container bay rect without distortion or rail overlap. Returns false if the preview has no valid bay. */
-bool menu_layout_preview_frame_box(const MenuLayout *layout, float ref_w, float ref_h, const float clip[4],
+bool UI_LayoutPreviewFrameBox(const MenuLayout *layout, float ref_w, float ref_h, const float clip[4],
                                         float frame_box[4]);
 
 /* Procedural Rev 4 RGBA8 texture generators backed directly by shade.h. */
-void menu_layout_backdrop_rgba(uint8_t *rgba, int w, int h);
+void UI_LayoutBackdropRgba(uint8_t *rgba, int w, int h);
 /* One column of the black band behind the header (from_bottom false: solid at the top, soft at the bottom) or the footer
  * (from_bottom true: the mirror), h texels tall. The black is opaque to MENU_BAND_ALPHA and the soft edge takes the
  * share of the texture that the fade has of band plus fade. */
-void menu_layout_band_rgba(uint8_t *rgba, int h, bool from_bottom);
-void menu_layout_scan_mul_rgba(uint8_t *rgba, int h, double glass_h);
-void menu_layout_amber_add_rgba(uint8_t *rgba, int w, int h, double glass_h);
-void menu_layout_medallion_rgba(uint8_t *rgba, int size);
+void UI_LayoutBandRgba(uint8_t *rgba, int h, bool from_bottom);
+void UI_LayoutScanMulRgba(uint8_t *rgba, int h, double glass_h);
+void UI_LayoutAmberAddRgba(uint8_t *rgba, int w, int h, double glass_h);
+void UI_LayoutMedallionRgba(uint8_t *rgba, int size);
 
 #ifdef __cplusplus
 }

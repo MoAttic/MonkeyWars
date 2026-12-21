@@ -10,8 +10,8 @@
 #include "FRONTEND/FRONTEND_DISPATCHPROFILERESETEVENT.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
 #include "FRONTEND/TEXT_RENDER.H"
-extern int menu_title_take(void);
-extern void menu_sequence_begin(void); extern void menu_sequence_end(void);
+extern int UI_TitleTake(void);
+extern void UI_SequenceBegin(void); extern void UI_SequenceEnd(void);
 extern s32 Frontend_HandleProfileResetConfirm(void *, void *, u32, s32);
 #line 17
 
@@ -152,7 +152,7 @@ s32 Frontend_PulseProfileResetWidget(s32 unused0, s32 unused1, s32 phaseStep) {
 #line 92
     extern Pulse *g_profileResetScreen;
 #endif
-    if (menu_title_take()) {
+    if (UI_TitleTake()) {
         enum { CONTROLLER_INPUT = 3 << 16, START_BUTTON = 13 };
         return Frontend_HandleProfileResetConfirm(0, 0, CONTROLLER_INPUT, START_BUTTON);
     }
@@ -182,7 +182,7 @@ s32 Frontend_HandleProfileResetConfirm(void *first, void *second, u32 event, s32
         if (value != 13) {
             return 0;
         }
-        menu_sequence_end();
+        UI_SequenceEnd();
 #line 123
         MarkMenuEventHandled();
         SmXlate_SwitchScreen(3);

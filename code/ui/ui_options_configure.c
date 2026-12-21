@@ -528,7 +528,7 @@ static int configure_hook_slide(OptLive *live, int row, float x, int mode)
     if (!panel) return 0;
     const int frame_x = panel->w - OPT_MARGIN - OPT_SLIDER_WIDTH;
     if (mode == SLIDE_PRESS && (x < (float)frame_x || x >= (float)(frame_x + OPT_SLIDER_WIDTH))) return 0;
-    const int level = menu_pointer_slide_level(x, (float)(frame_x + 2), (float)(OPT_SLIDER_WIDTH - 4),
+    const int level = UI_PointerSlideLevel(x, (float)(frame_x + 2), (float)(OPT_SLIDER_WIDTH - 4),
                                                     N64C_RANGE_PERCENT_MAX);
     if (s_configure.pending) {
         s_configure.slide_want = 1;

@@ -22,7 +22,7 @@
 #include "ui/prompt_marks.h"
 #include "ui/pak_part.h"
 #include "ui/steel_caps.h"
-#include "ui/menu_pointer.h"
+#include "ui/ui_pointer.h"
 
 #if __SIZEOF_POINTER__ <= 4
 #error "this test covers the 64 bit guest pointer path"
@@ -158,11 +158,11 @@ static int pointerActive;
 static float pointerTestX, pointerTestY, pointerTestPakExtend;
 static void *pointerHitElement;
 
-int menu_pause_root(void) { return pauseRoot; }
-int menu_title_rock_backdrop(void) { return 0; }
-int menu_solid_backdrop(void) { return 0; }
-int menu_in_pause(void) { return 0; }
-int menu_rock_backdrop(void) { return 0; }
+int UI_MenuPauseRoot(void) { return pauseRoot; }
+int UI_TitleRockBackdrop(void) { return 0; }
+int UI_MenuSolidBackdrop(void) { return 0; }
+int UI_MenuInPause(void) { return 0; }
+int UI_MenuRockBackdrop(void) { return 0; }
 int mwui_enhanced_menus(void) { return enhancedMenus; }
 
 extern void Widget_DrawWidget(void *widget, sm_dldc args);
@@ -173,14 +173,14 @@ s32 Menu_PointerDrawPoint(float *x, float *y) {
     *y = pointerTestY;
     return 1;
 }
-float menu_pointer_pak_extend_get(void) { return pointerTestPakExtend; }
-float menu_wide_pak_extend_get(void) { return pointerTestPakExtend; }
-int menu_pak_window_get(float *width, float *height) { (void)width; (void)height; return 0; }
-int menu_layout_pak_place(float window_w, float window_h, float ref_w, float ref_h, float rect[4]) {
+float UI_PointerPakExtendGet(void) { return pointerTestPakExtend; }
+float UI_MenuWidePakExtendGet(void) { return pointerTestPakExtend; }
+int UI_MenuPakWindowGet(float *width, float *height) { (void)width; (void)height; return 0; }
+int UI_LayoutPakPlace(float window_w, float window_h, float ref_w, float ref_h, float rect[4]) {
     (void)window_w; (void)window_h; (void)ref_w; (void)ref_h; (void)rect;
     return 0;
 }
-int menu_pointer_hit(float x, float y, MenuRect bounds, MenuRect clip, float *across) {
+int UI_PointerHit(float x, float y, MenuRect bounds, MenuRect clip, float *across) {
     if (!pointerActive) {
         (void)x; (void)y; (void)bounds; (void)clip; (void)across;
         assert(0);
@@ -349,7 +349,7 @@ void Combine_SetNativeImageRole(unsigned role) {
     if (role) roleLast = role;
 }
 void Combine_RegisterMedallionBarTexture(void *texPtr) { (void)texPtr; }
-int menu_container_kind(void) { return 0; }
+int UI_MenuContainerKind(void) { return 0; }
 void Combine_SetNativeImageUnderlay(void *under, int texelX, int texelY) {
     underlayNow = under != 0;
     underlayEverOn |= underlayNow;

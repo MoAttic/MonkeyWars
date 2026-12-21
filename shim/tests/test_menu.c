@@ -2,9 +2,9 @@
 /* The options screen: opening only inside a game menu, the pad the game sees while it is open (neutral), navigation, and
  * the settings seam: the host's load at startup, its request for every change (recorded by the host only when it succeeds; a
  * refusal leaves the options as they were and is shown on the screen), no options file, and the two-step quit. */
-#include "ui/menu.h"
+#include "ui/ui_menu.h"
 #include "ui/hud.h"
-#include "ui/menu_pointer.h"
+#include "ui/ui_pointer.h"
 #include "ui/pak_part.h"
 #include "ui/screens.h"
 #include "test_check.h"
@@ -17,7 +17,7 @@ enum { A = 0x8000, B = 0x4000, START = 0x1000, UP = 0x0800, DOWN = 0x0400, LEFT 
 static IN_PadState sample(unsigned buttons, int hotkey)
 {
     IN_PadState pad = {.button = (u16)buttons};
-    menu_filter(&pad, hotkey);
+    UI_MenuFilter(&pad, hotkey);
     return pad;
 }
 static void tap(unsigned button)
@@ -35,8 +35,8 @@ static void start(int mobile)
     o.presentation.unlock = 0;
     o.presentation.vsync = 0;
     o.advanced_video.value[DYNAMIC_LIGHTING] = 0;
-    menu_configure(&o, mobile, &caps);
-    menu_pointer_motion(); /* the pointer tests below run with the mouse already moved */
+    UI_MenuConfigure(&o, mobile, &caps);
+    UI_PointerMotion(); /* the pointer tests below run with the mouse already moved */
 }
 
 /* Each screen declares its kind and needs once, in the registry. */
@@ -86,119 +86,119 @@ static void pause_session_follows_the_registry(void)
 {
     start(0);
     /* The native assign and configure pages are pause pages like the other native pages. */
-    menu_context_with_owner(MENU_PAUSE, 0, 1, 1);
-    menu_context_with_owner(MENU_MAIN, 3, 20022, 1);
-    MenuPresentation state = menu_presentation();
+    UI_MenuContextWithOwner(MENU_PAUSE, 0, 1, 1);
+    UI_MenuContextWithOwner(MENU_MAIN, 3, 20022, 1);
+    MenuPresentation state = UI_MenuPresentation();
     Test_Check(state.context == MENU_PAUSE, "a pause session reaches Assign Input Devices");
-    menu_context_with_owner(MENU_MAIN, 3, 20023, 1);
-    state = menu_presentation();
+    UI_MenuContextWithOwner(MENU_MAIN, 3, 20023, 1);
+    state = UI_MenuPresentation();
     Test_Check(state.context == MENU_PAUSE, "a pause session reaches Configure Input Devices");
     /* The pause menu keeps its compact 1x font scale: no pause page is zoomed past its box, and a page outside the
      * pause session is never zoomed. */
-    menu_context_with_owner(MENU_PAUSE, 0, 1, 1);
-    Test_Check(PAUSE_PANEL_ZOOM == 1.0f && native_menu_zoom() == 1.0f,
+    UI_MenuContextWithOwner(MENU_PAUSE, 0, 1, 1);
+    Test_Check(PAUSE_PANEL_ZOOM == 1.0f && UI_MenuZoom() == 1.0f,
                "the pause root draws at 1x font scale");
-    menu_context_with_owner(MENU_PAUSE, 0, 31, 1);
-    Test_Check(native_menu_zoom() == 1.0f, "the pause confirmation draws at 1x font scale");
-    menu_context_with_owner(MENU_PAUSE, 0, 4, 1);
-    Test_Check(native_menu_zoom() == 1.0f, "a pause options page, which declares no zoom, draws at 1x");
-    menu_context_with_owner(MENU_MAIN, 3, 3, 1);
-    Test_Check(native_menu_zoom() == 1.0f, "a frontend page is never zoomed");
-    menu_context_with_owner(MENU_MAIN, 3, 20018, 1);
-    state = menu_presentation();
+    UI_MenuContextWithOwner(MENU_PAUSE, 0, 31, 1);
+    Test_Check(UI_MenuZoom() == 1.0f, "the pause confirmation draws at 1x font scale");
+    UI_MenuContextWithOwner(MENU_PAUSE, 0, 4, 1);
+    Test_Check(UI_MenuZoom() == 1.0f, "a pause options page, which declares no zoom, draws at 1x");
+    UI_MenuContextWithOwner(MENU_MAIN, 3, 3, 1);
+    Test_Check(UI_MenuZoom() == 1.0f, "a frontend page is never zoomed");
+    UI_MenuContextWithOwner(MENU_MAIN, 3, 20018, 1);
+    state = UI_MenuPresentation();
     Test_Check(state.context == MENU_MAIN, "a screen with no pause part ends the pause session");
-    menu_context(0, -1);
+    UI_MenuContext(0, -1);
 }
 
 static void presentation_report_tracks_screen_owner(void)
 {
     start(0);
-    menu_context_with_owner(MENU_MAIN, 3, 10, 2);
-    MenuPresentation state = menu_presentation();
+    UI_MenuContextWithOwner(MENU_MAIN, 3, 10, 2);
+    MenuPresentation state = UI_MenuPresentation();
     Test_Check(state.context == MENU_MAIN && state.owner == 10 && state.enhanced && state.remastered_look &&
-               menu_screen() == 3,
+               UI_MenuScreen() == 3,
                "the render report distinguishes trial owner from stack depth");
-    menu_context_with_owner(MENU_MAIN, 1, 24, 2);
-    Test_Check(menu_title_rock_backdrop(), "Press Any Button requests the title rock backdrop in Enhanced Menus");
-    menu_context_with_owner(MENU_MAIN, 1, 1, 2);
-    Test_Check(menu_title_rock_backdrop(), "Title screen requests the title rock backdrop in Enhanced Menus");
-    menu_context_with_owner(MENU_MAIN, 1, 2, 2);
-    Test_Check(!menu_title_rock_backdrop(), "logo screen on black does not request the title rock backdrop");
-    menu_context_with_owner(MENU_MAIN, 3, 20002, 2);
-    state = menu_presentation();
-    Test_Check(state.context == MENU_MAIN && state.owner == 20002 && menu_screen() == 3 &&
-               !menu_title_rock_backdrop(),
+    UI_MenuContextWithOwner(MENU_MAIN, 1, 24, 2);
+    Test_Check(UI_TitleRockBackdrop(), "Press Any Button requests the title rock backdrop in Enhanced Menus");
+    UI_MenuContextWithOwner(MENU_MAIN, 1, 1, 2);
+    Test_Check(UI_TitleRockBackdrop(), "Title screen requests the title rock backdrop in Enhanced Menus");
+    UI_MenuContextWithOwner(MENU_MAIN, 1, 2, 2);
+    Test_Check(!UI_TitleRockBackdrop(), "logo screen on black does not request the title rock backdrop");
+    UI_MenuContextWithOwner(MENU_MAIN, 3, 20002, 2);
+    state = UI_MenuPresentation();
+    Test_Check(state.context == MENU_MAIN && state.owner == 20002 && UI_MenuScreen() == 3 &&
+               !UI_TitleRockBackdrop(),
                "switching pages at the same depth reports the new native owner");
-    Test_Check(menu_solid_backdrop() == (mwui_enhanced_menus() != 0),
+    Test_Check(UI_MenuSolidBackdrop() == (mwui_enhanced_menus() != 0),
                "frontend Video options is a solid backdrop exactly when Enhanced Menus is on");
-    menu_context_with_owner(MENU_PAUSE, 0, 1, 1);
-    Test_Check(menu_pause_root() && !menu_title_rock_backdrop(),
+    UI_MenuContextWithOwner(MENU_PAUSE, 0, 1, 1);
+    Test_Check(UI_MenuPauseRoot() && !UI_TitleRockBackdrop(),
                "the pause root is reported on owner 1 without the title rock backdrop");
-    menu_context(MENU_PAUSE, -1);
-    Test_Check(menu_pause_root(), "the pause root is reported before a page attaches");
-    menu_context_with_owner(MENU_PAUSE, 3, 20002, 1);
-    state = menu_presentation();
-    Test_Check(state.context == MENU_PAUSE && state.owner == 20002 && !menu_pause_root(),
+    UI_MenuContext(MENU_PAUSE, -1);
+    Test_Check(UI_MenuPauseRoot(), "the pause root is reported before a page attaches");
+    UI_MenuContextWithOwner(MENU_PAUSE, 3, 20002, 1);
+    state = UI_MenuPresentation();
+    Test_Check(state.context == MENU_PAUSE && state.owner == 20002 && !UI_MenuPauseRoot(),
                "the same native owner can render over the pause world");
-    Test_Check(!menu_solid_backdrop(),
+    Test_Check(!UI_MenuSolidBackdrop(),
                "pause Video options never forces a solid backdrop over the live 3D window");
-    Test_Check(menu_in_pause(), "a pause page draws no rock inset over its window view");
-    menu_context_with_owner(MENU_MAIN, 3, 20002, 2);
-    Test_Check(!menu_in_pause(), "a frontend page keeps its rock inset");
-    menu_context_with_owner(MENU_PAUSE, 3, 20002, 1);
-    menu_context_with_owner(MENU_MAIN, 1, 22, 1);
-    state = menu_presentation();
-    Test_Check(state.context == MENU_PAUSE && state.owner == 22 && menu_current() == MENU_MAIN &&
-               !menu_pause_root(),
+    Test_Check(UI_MenuInPause(), "a pause page draws no rock inset over its window view");
+    UI_MenuContextWithOwner(MENU_MAIN, 3, 20002, 2);
+    Test_Check(!UI_MenuInPause(), "a frontend page keeps its rock inset");
+    UI_MenuContextWithOwner(MENU_PAUSE, 3, 20002, 1);
+    UI_MenuContextWithOwner(MENU_MAIN, 1, 22, 1);
+    state = UI_MenuPresentation();
+    Test_Check(state.context == MENU_PAUSE && state.owner == 22 && UI_MenuCurrent() == MENU_MAIN &&
+               !UI_MenuPauseRoot(),
                "the pause ancestor preserves live world presentation after releasing the root widgets");
-    Test_Check(!menu_solid_backdrop(),
+    Test_Check(!UI_MenuSolidBackdrop(),
                "the pause Tabbed options page never forces a solid backdrop over the live 3D window");
-    Test_Check(menu_rock_backdrop() == (mwui_enhanced_menus() != 0),
+    Test_Check(UI_MenuRockBackdrop() == (mwui_enhanced_menus() != 0),
                "the pause Tabbed options page is also a rock backdrop when Enhanced Menus is on");
-    menu_context_with_owner(MENU_MAIN, 2, 20, 1);
-    Test_Check(menu_rock_backdrop() && !menu_solid_backdrop() &&
-                   menu_container_kind() == SCREEN_CONTAINER_SPLIT_RAIL,
+    UI_MenuContextWithOwner(MENU_MAIN, 2, 20, 1);
+    Test_Check(UI_MenuRockBackdrop() && !UI_MenuSolidBackdrop() &&
+                   UI_MenuContainerKind() == SCREEN_CONTAINER_SPLIT_RAIL,
                "Arena Select (owner 20) reports split-rail rock container");
-    menu_context_with_owner(MENU_MAIN, 2, 7, 1);
-    Test_Check(menu_rock_backdrop() && menu_container_kind() == SCREEN_CONTAINER_THREE_COLUMN,
+    UI_MenuContextWithOwner(MENU_MAIN, 2, 7, 1);
+    Test_Check(UI_MenuRockBackdrop() && UI_MenuContainerKind() == SCREEN_CONTAINER_THREE_COLUMN,
                "Character Select (owner 7) reports three-column rock container");
-    menu_context_with_owner(MENU_MAIN, 2, 8, 1);
-    Test_Check(menu_rock_backdrop() && menu_container_kind() == SCREEN_CONTAINER_THREE_COLUMN,
+    UI_MenuContextWithOwner(MENU_MAIN, 2, 8, 1);
+    Test_Check(UI_MenuRockBackdrop() && UI_MenuContainerKind() == SCREEN_CONTAINER_THREE_COLUMN,
                "Weapon Loadout (owner 8) reports three-column rock container");
-    menu_context_with_owner(MENU_MAIN, 2, 10, 1);
-    Test_Check(menu_container_kind() == SCREEN_CONTAINER_SPLIT_RAIL,
+    UI_MenuContextWithOwner(MENU_MAIN, 2, 10, 1);
+    Test_Check(UI_MenuContainerKind() == SCREEN_CONTAINER_SPLIT_RAIL,
                "Trial Catalog (owner 10) reports split-rail container");
-    menu_context_with_owner(MENU_MAIN, 2, 19, 1);
-    Test_Check(menu_container_kind() == SCREEN_CONTAINER_NINE_PAGE,
+    UI_MenuContextWithOwner(MENU_MAIN, 2, 19, 1);
+    Test_Check(UI_MenuContainerKind() == SCREEN_CONTAINER_NINE_PAGE,
                "the Controller Pak page (owner 19) stretches to the window as a nine rect");
-    menu_context_with_owner(MENU_MAIN, 2, 29, 1);
-    Test_Check(menu_container_kind() == SCREEN_CONTAINER_NINE_PAGE,
+    UI_MenuContextWithOwner(MENU_MAIN, 2, 29, 1);
+    Test_Check(UI_MenuContainerKind() == SCREEN_CONTAINER_NINE_PAGE,
                "the Controller Pak dialog (owner 29) stretches the same way");
     /* A confirmation drawn over the Pause Bay takes the bay's rails and glass; one over the pause root does not. */
-    menu_context_with_owner(MENU_PAUSE, 0, 1, 1);
-    menu_context_with_owner(MENU_PAUSE, 0, 31, 1);
-    Test_Check(menu_container_kind() == SCREEN_CONTAINER_NONE,
+    UI_MenuContextWithOwner(MENU_PAUSE, 0, 1, 1);
+    UI_MenuContextWithOwner(MENU_PAUSE, 0, 31, 1);
+    Test_Check(UI_MenuContainerKind() == SCREEN_CONTAINER_NONE,
                "the Quit confirmation over the pause root is not a console page");
-    menu_context_with_owner(MENU_PAUSE, 0, 22, 1);
-    menu_context_with_owner(MENU_PAUSE, 0, 31, 1);
-    Test_Check(menu_container_kind() == SCREEN_CONTAINER_SPLIT_RAIL,
+    UI_MenuContextWithOwner(MENU_PAUSE, 0, 22, 1);
+    UI_MenuContextWithOwner(MENU_PAUSE, 0, 31, 1);
+    Test_Check(UI_MenuContainerKind() == SCREEN_CONTAINER_SPLIT_RAIL,
                "the Quit confirmation over the Pause Bay is in the Trial Catalog's split rail family");
-    menu_context_with_owner(MENU_PAUSE, 0, 1, 1);
-    menu_context_with_owner(MENU_PAUSE, 0, 31, 1);
-    Test_Check(menu_container_kind() == SCREEN_CONTAINER_NONE,
+    UI_MenuContextWithOwner(MENU_PAUSE, 0, 1, 1);
+    UI_MenuContextWithOwner(MENU_PAUSE, 0, 31, 1);
+    Test_Check(UI_MenuContainerKind() == SCREEN_CONTAINER_NONE,
                "returning to the pause root closes the Pause Bay family");
-    menu_context_with_owner(MENU_MAIN, 2, 3, 1);
-    Test_Check(menu_rock_backdrop() && menu_container_kind() == SCREEN_CONTAINER_NONE,
+    UI_MenuContextWithOwner(MENU_MAIN, 2, 3, 1);
+    Test_Check(UI_MenuRockBackdrop() && UI_MenuContainerKind() == SCREEN_CONTAINER_NONE,
                "Main Menu (owner 3) is a full screen rock page with no console container");
-    menu_context_with_owner(MENU_PAUSE, 1, 1, 1);
-    Test_Check(!menu_solid_backdrop() && !menu_rock_backdrop() &&
-                   menu_container_kind() == SCREEN_CONTAINER_NONE,
+    UI_MenuContextWithOwner(MENU_PAUSE, 1, 1, 1);
+    Test_Check(!UI_MenuSolidBackdrop() && !UI_MenuRockBackdrop() &&
+                   UI_MenuContainerKind() == SCREEN_CONTAINER_NONE,
                "the pause root is neither a solid backdrop nor a container page");
-    menu_context_with_owner(MENU_MAIN, 1, 24, 2);
-    Test_Check(!menu_rock_backdrop() && menu_container_kind() == SCREEN_CONTAINER_NONE,
+    UI_MenuContextWithOwner(MENU_MAIN, 1, 24, 2);
+    Test_Check(!UI_MenuRockBackdrop() && UI_MenuContainerKind() == SCREEN_CONTAINER_NONE,
                "Title / Press Any Button is Original, not container");
-    menu_context(0, -1);
-    Test_Check(!menu_rock_backdrop() && menu_container_kind() == SCREEN_CONTAINER_NONE,
+    UI_MenuContext(0, -1);
+    Test_Check(!UI_MenuRockBackdrop() && UI_MenuContainerKind() == SCREEN_CONTAINER_NONE,
                "gameplay reports no rock backdrop or container");
     /* Pause Tabbed Options return video mode restore rule (Defect 2). */
     Test_Check(match_video_mode(1, 1, 1) == 1 && match_video_mode(2, 1, 1) == 2 &&
@@ -214,49 +214,49 @@ static void presentation_report_tracks_screen_owner(void)
                    "tab inset header computes uniform fit scale <= 1.0 without horizontal squashing");
     }
     /* Team/Weapon wheel suppression while paused in Enhanced Menus (Defect 5). */
-    Test_Check(menu_suppress_team_wheels(1) && !menu_suppress_team_wheels(0),
+    Test_Check(UI_MenuSuppressTeamWheels(1) && !UI_MenuSuppressTeamWheels(0),
                "Enhanced Menus suppresses Team/Weapon wheels while paused and shows them unpaused");
-    menu_context_with_owner(MENU_MAIN, 1, 22, 1);
+    UI_MenuContextWithOwner(MENU_MAIN, 1, 22, 1);
     /* Quitting a match leaves the stale pause root at entries[0] while pushing frontend screens on top. */
-    menu_context_with_owner(MENU_MAIN, 1, 31, 1);
-    state = menu_presentation();
+    UI_MenuContextWithOwner(MENU_MAIN, 1, 31, 1);
+    state = UI_MenuPresentation();
     Test_Check(state.context == MENU_PAUSE && state.owner == 31,
                "pause quit confirmation stays in pause context");
-    menu_context_with_owner(MENU_MAIN, 1, 32, 1);
-    state = menu_presentation();
+    UI_MenuContextWithOwner(MENU_MAIN, 1, 32, 1);
+    state = UI_MenuPresentation();
     Test_Check(state.context == MENU_PAUSE && state.owner == 32,
                "pause restart confirmation stays in pause context");
-    menu_context_with_owner(MENU_MAIN, 2, 20, 1);
-    state = menu_presentation();
+    UI_MenuContextWithOwner(MENU_MAIN, 2, 20, 1);
+    state = UI_MenuPresentation();
     Test_Check(state.context == MENU_MAIN && state.owner == 20,
                "quitting to scenario setup drops stale pause root context");
-    menu_context_with_owner(MENU_MAIN, 5, 3, 1);
-    state = menu_presentation();
+    UI_MenuContextWithOwner(MENU_MAIN, 5, 3, 1);
+    state = UI_MenuPresentation();
     Test_Check(state.context == MENU_MAIN && state.owner == 3,
                "backing out to main menu with stale pause root renders as main menu");
-    menu_context_with_owner(MENU_MAIN, 6, 20001, 1);
-    state = menu_presentation();
+    UI_MenuContextWithOwner(MENU_MAIN, 6, 20001, 1);
+    state = UI_MenuPresentation();
     Test_Check(state.context == MENU_MAIN && state.owner == 20001,
                "opening options from post quit main menu stays in main menu context");
-    menu_context(0, -1);
-    state = menu_presentation();
-    Test_Check(state.context == 0 && state.owner == -1 && menu_screen() == -1 && !menu_pause_root(),
+    UI_MenuContext(0, -1);
+    state = UI_MenuPresentation();
+    Test_Check(state.context == 0 && state.owner == -1 && UI_MenuScreen() == -1 && !UI_MenuPauseRoot(),
                "leaving the menu clears the owner and depth");
     MwuiOptions options;
     options_default(&options);
     options.enhanced_menus = 0;
-    menu_configure(&options, 0, &caps);
-    menu_context_with_owner(MENU_MAIN, 1, 3, 2);
-    state = menu_presentation();
+    UI_MenuConfigure(&options, 0, &caps);
+    UI_MenuContextWithOwner(MENU_MAIN, 1, 3, 2);
+    state = UI_MenuPresentation();
     Test_Check(state.context == MENU_MAIN && state.owner == 3 && state.enhanced,
                "Enhanced Menus stays permanently on even if legacy options carried 0");
-    menu_context_with_owner(MENU_MAIN, 2, 20, 1);
-    Test_Check(menu_rock_backdrop() && menu_suppress_team_wheels(1),
+    UI_MenuContextWithOwner(MENU_MAIN, 2, 20, 1);
+    Test_Check(UI_MenuRockBackdrop() && UI_MenuSuppressTeamWheels(1),
                "Enhanced Menus stays active on rock backdrops and team wheels");
     options.enhanced_menus = 1;
     options.remastered_look = 0;
-    menu_configure(&options, 0, &caps);
-    state = menu_presentation();
+    UI_MenuConfigure(&options, 0, &caps);
+    state = UI_MenuPresentation();
     Test_Check(state.enhanced && !state.remastered_look, "the console can be disabled independently");
 }
 
@@ -301,7 +301,7 @@ static Host host;
 
 static void open_screen(void)
 {
-    menu_context(MENU_PAUSE, -1);
+    UI_MenuContext(MENU_PAUSE, -1);
     (void)sample(L | R, 0);
     (void)sample(0, 0);
 }
@@ -337,7 +337,7 @@ static void seam_tests(void)
     tap(DOWN);
     tap(RIGHT);
     Test_Check(host.applies == 0 && host.records == 0, "nothing is applied or saved before the take");
-    unsigned what = menu_take(&now);
+    unsigned what = UI_MenuTake(&now);
     Test_Check(host.applies == 1 && host.records == 1 && host.stored.display.fullscreen == N64C_WIN_BORDERLESS,
                "a successful request is recorded by the host");
     Test_Check((what & DO_WINDOW) && now.display.fullscreen == N64C_WIN_BORDERLESS, "and the change is in force");
@@ -345,17 +345,17 @@ static void seam_tests(void)
     /* refusal: the prior options stay, the host records nothing, the screen shows why */
     host.refuse = true;
     tap(RIGHT);
-    what = menu_take(&now);
+    what = UI_MenuTake(&now);
     Test_Check(host.applies == 2 && host.records == 1 && !(what & DO_WINDOW), "a refused request records nothing and is not reported done");
     Test_Check(now.display.width == 640 && now.display.height == 480 && now.display.fullscreen == N64C_WIN_BORDERLESS,
                "the prior display settings are kept");
-    Test_Check(menu_text(text, sizeof text, &line, &scale) > 0 && strstr(text, "DISPLAY REFUSED 640X480") != NULL,
+    Test_Check(UI_MenuText(text, sizeof text, &line, &scale) > 0 && strstr(text, "DISPLAY REFUSED 640X480") != NULL,
                "the error is shown");
     Test_Check(strstr(text, "RESOLUTION  640x480") != NULL, "and so is the prior resolution, not the refused one");
     host.refuse = false;
     tap(RIGHT);
-    Test_Check((menu_take(&now) & DO_WINDOW) && now.display.fullscreen == WIN_FULLSCREEN && host.records == 2, "the next change applies again");
-    Test_Check(menu_text(text, sizeof text, &line, &scale) > 0 && strstr(text, "NOT APPLIED") == NULL, "and clears the error");
+    Test_Check((UI_MenuTake(&now) & DO_WINDOW) && now.display.fullscreen == WIN_FULLSCREEN && host.records == 2, "the next change applies again");
+    Test_Check(UI_MenuText(text, sizeof text, &line, &scale) > 0 && strstr(text, "NOT APPLIED") == NULL, "and clears the error");
 
     /* the scale the render target really got is what is kept */
     start(1);
@@ -363,9 +363,9 @@ static void seam_tests(void)
     open_screen();
     tap(DOWN);
     tap(LEFT);
-    Test_Check((menu_take(&now) & DO_SCALE) && now.display.render_scale == 50 && host.stored.display.render_scale == 50,
+    Test_Check((UI_MenuTake(&now) & DO_SCALE) && now.display.render_scale == 50 && host.stored.display.render_scale == 50,
                "the effective render scale is kept, not the request");
-    Test_Check(menu_text(text, sizeof text, &line, &scale) > 0 && strstr(text, "< 0.5X >") != NULL, "and shown");
+    Test_Check(UI_MenuText(text, sizeof text, &line, &scale) > 0 && strstr(text, "< 0.5X >") != NULL, "and shown");
     host.effective_scale = 0;
 
     /* no host: the screen refuses and says so; whatever happened, no options file */
@@ -375,10 +375,10 @@ static void seam_tests(void)
     tap(DOWN);
     tap(RIGHT);
     int applies = host.applies;
-    what = menu_take(&now);
+    what = UI_MenuTake(&now);
     Test_Check(host.applies == applies && !(what & DO_WINDOW) && now.display.fullscreen == WIN_WINDOWED,
                "without a host a change is refused");
-    Test_Check(menu_text(text, sizeof text, &line, &scale) > 0 && strstr(text, "NO OPTIONS HOST") != NULL, "and the screen says why");
+    Test_Check(UI_MenuText(text, sizeof text, &line, &scale) > 0 && strstr(text, "NO OPTIONS HOST") != NULL, "and the screen says why");
     Test_Check(access("options.cfg", F_OK) != 0, "no options.cfg is written, with a host or without");
     (void)settings_bind(&host, host_load, host_request, host_observe);
 }
@@ -406,21 +406,21 @@ static void presentation_tests(void)
     open_screen();
     for (int i = 0; i < 5; i++) tap(DOWN); /* resume, window, resolution, scale, unlock, cap */
     tap(RIGHT);
-    unsigned what = menu_take(&now);
+    unsigned what = UI_MenuTake(&now);
     Test_Check((what & DO_PRESENTATION) && now.presentation.cap_policy == CAP_FIXED && now.presentation.cap_hz == 30 &&
                    host.stored.presentation.cap_hz == 30 && host.stored.presentation.cap_policy == CAP_FIXED,
                "right on the frame cap row takes the first fixed rate, and the host holds it");
-    Test_Check(menu_text(text, sizeof text, &line, &scale) > 0 && strstr(text, "FRAME CAP  < 30 FPS >") != NULL, "and the screen shows it");
+    Test_Check(UI_MenuText(text, sizeof text, &line, &scale) > 0 && strstr(text, "FRAME CAP  < 30 FPS >") != NULL, "and the screen shows it");
     tap(LEFT);
     tap(LEFT);
-    (void)menu_take(&now);
+    (void)UI_MenuTake(&now);
     Test_Check(now.presentation.cap_policy == N64C_CAP_MAX && now.presentation.cap_hz == 0, "left from auto wraps to max");
-    Test_Check(menu_text(text, sizeof text, &line, &scale) > 0 && strstr(text, "FRAME CAP  < MAX >") != NULL, "and the screen shows max");
+    Test_Check(UI_MenuText(text, sizeof text, &line, &scale) > 0 && strstr(text, "FRAME CAP  < MAX >") != NULL, "and the screen shows max");
 
     /* vsync the window can honour: the host's effective value is what the screen keeps */
     tap(DOWN); /* vsync */
     tap(A);
-    what = menu_take(&now);
+    what = UI_MenuTake(&now);
     Test_Check((what & DO_PRESENTATION) && now.presentation.vsync == 1 && host.stored.presentation.vsync == 1, "A on vsync switches it on");
 
     /* a window with adaptive vsync adds a third mode: off, on, adaptive, then off again; without it, only off and on */
@@ -429,15 +429,15 @@ static void presentation_tests(void)
     open_screen();
     for (int i = 0; i < 6; i++) tap(DOWN); /* vsync */
     tap(A);
-    what = menu_take(&now);
+    what = UI_MenuTake(&now);
     Test_Check(now.presentation.vsync == 1 && now.presentation.vrr == 0, "A on vsync with adaptive offered: on");
     tap(A);
-    what = menu_take(&now);
+    what = UI_MenuTake(&now);
     Test_Check((what & DO_PRESENTATION) && now.presentation.vsync == 1 && now.presentation.vrr == 1 &&
-                   menu_text(text, sizeof text, &line, &scale) > 0 && strstr(text, "ADAPTIVE") != NULL,
+                   UI_MenuText(text, sizeof text, &line, &scale) > 0 && strstr(text, "ADAPTIVE") != NULL,
                "the next step is adaptive and the screen shows it");
     tap(A);
-    what = menu_take(&now);
+    what = UI_MenuTake(&now);
     Test_Check(now.presentation.vsync == 0 && now.presentation.vrr == 0, "and the step after is off, vrr cleared");
     caps.vrr_available = 0;
     start(0);
@@ -445,7 +445,7 @@ static void presentation_tests(void)
     for (int i = 0; i < 6; i++) tap(DOWN);
     tap(A);
     tap(A);
-    what = menu_take(&now);
+    what = UI_MenuTake(&now);
     Test_Check(now.presentation.vsync == 0 && now.presentation.vrr == 0, "without adaptive vsync the modes are off and on only");
 
     /* a window that cannot wait or draw extra pictures refuses on the screen, and the host never hears of it */
@@ -456,16 +456,16 @@ static void presentation_tests(void)
     const int applies = host.applies;
     for (int i = 0; i < 6; i++) tap(DOWN); /* vsync */
     tap(A);
-    what = menu_take(&now);
+    what = UI_MenuTake(&now);
     Test_Check(!(what & DO_PRESENTATION) && now.presentation.vsync == 0 && host.applies == applies &&
-                   menu_text(text, sizeof text, &line, &scale) > 0 && strstr(text, "CANNOT WAIT FOR THE DISPLAY") != NULL,
+                   UI_MenuText(text, sizeof text, &line, &scale) > 0 && strstr(text, "CANNOT WAIT FOR THE DISPLAY") != NULL,
                "vsync the window cannot honour is refused on the screen and never reaches the host");
     tap(UP);
     tap(UP); /* unlock */
     tap(A);
-    what = menu_take(&now);
+    what = UI_MenuTake(&now);
     Test_Check(!(what & DO_PRESENTATION) && now.presentation.unlock == 0 && host.applies == applies &&
-                   strstr((menu_text(text, sizeof text, &line, &scale), text), "CANNOT DRAW EXTRA PICTURES") != NULL,
+                   strstr((UI_MenuText(text, sizeof text, &line, &scale), text), "CANNOT DRAW EXTRA PICTURES") != NULL,
                "and so is an unlock the window cannot draw");
     caps.vsync_available = caps.unlock_available = 1;
 
@@ -503,7 +503,7 @@ static void lifetime_tests(void)
     open_screen();
     tap(DOWN);
     tap(RIGHT);
-    (void)menu_take(&now);
+    (void)UI_MenuTake(&now);
     Test_Check(pre.applies == 1 && pre.records == 1 && own.applies == 0, "and so does the request");
     Test_Check(settings_load(&back) && pre.loads == 2 && own.loads == 0, "the host is still bound after the game's main returns");
 
@@ -549,7 +549,7 @@ static void ask_tests(void)
     Test_Check(options_answer(NULL, 0) == N64C_ASK_PENDING && host.applies == 0, "a posted request waits for the take");
     options_now(&now);
     Test_Check(now.display.fullscreen == WIN_WINDOWED, "and is not in force before it");
-    Test_Check((menu_take(&now) & DO_WINDOW) && host.applies == 1 && host.records == 1 &&
+    Test_Check((UI_MenuTake(&now) & DO_WINDOW) && host.applies == 1 && host.records == 1 &&
                    host.stored.display.fullscreen == WIN_FULLSCREEN && now.display.fullscreen == WIN_FULLSCREEN,
                "the take applies and saves it through the host");
     Test_Check(options_answer(error, sizeof error) == ASK_APPLIED && !error[0], "and the answer is applied");
@@ -559,23 +559,23 @@ static void ask_tests(void)
     host.refuse = true;
     want.display.fullscreen = N64C_WIN_BORDERLESS;
     options_ask(&want, DO_WINDOW);
-    Test_Check(menu_take(&now) == 0 && now.display.fullscreen == WIN_FULLSCREEN && host.records == 1,
+    Test_Check(UI_MenuTake(&now) == 0 && now.display.fullscreen == WIN_FULLSCREEN && host.records == 1,
                "a refused request changes nothing");
     Test_Check(options_answer(error, sizeof error) == N64C_ASK_REFUSED && strstr(error, "the display refused") != NULL,
                "and the answer carries the host's message");
     host.refuse = false;
     options_ask(&want, DO_WINDOW);
     Test_Check(options_answer(error, sizeof error) == N64C_ASK_PENDING && !error[0], "a new request clears the old answer");
-    Test_Check((menu_take(&now) & DO_WINDOW) && now.display.fullscreen == N64C_WIN_BORDERLESS &&
+    Test_Check((UI_MenuTake(&now) & DO_WINDOW) && now.display.fullscreen == N64C_WIN_BORDERLESS &&
                    options_answer(NULL, 0) == ASK_APPLIED, "and applies");
-    Test_Check(menu_take(&now) == 0 && host.applies == 3, "a request is applied once");
+    Test_Check(UI_MenuTake(&now) == 0 && host.applies == 3, "a request is applied once");
     options_now(&want);
     const unsigned priorWidth = want.display.width, priorHeight = want.display.height;
     want.display.width = 1234;
     want.display.height = 567;
     host.refuse = true;
     options_ask(&want, DO_WINDOW);
-    Test_Check(menu_take(&now) == 0 && options_answer(NULL, 0) == N64C_ASK_REFUSED,
+    Test_Check(UI_MenuTake(&now) == 0 && options_answer(NULL, 0) == N64C_ASK_REFUSED,
                "the host can refuse an edited size");
     options_now(&want);
     Test_Check(want.display.width == priorWidth && want.display.height == priorHeight &&
@@ -585,14 +585,14 @@ static void ask_tests(void)
     Test_Check(want.display.aspect_ratio == ASPECT_AUTO, "aspect ratio defaults to AUTO");
     want.display.aspect_ratio = ASPECT_4_3;
     options_ask(&want, DO_WINDOW);
-    Test_Check((menu_take(&now) & DO_WINDOW) && now.display.aspect_ratio == ASPECT_4_3 &&
+    Test_Check((UI_MenuTake(&now) & DO_WINDOW) && now.display.aspect_ratio == ASPECT_4_3 &&
                    options_answer(NULL, 0) == ASK_APPLIED, "aspect ratio 4:3 reaches the host");
     options_default(&now);
     Test_Check(settings_load(&now) && now.display.aspect_ratio == ASPECT_4_3, "reload keeps 4:3 aspect ratio");
     want.display.aspect_ratio = ASPECT_21_9;
     host.refuse = true;
     options_ask(&want, DO_WINDOW);
-    Test_Check(menu_take(&now) == 0 && now.display.aspect_ratio == ASPECT_4_3 &&
+    Test_Check(UI_MenuTake(&now) == 0 && now.display.aspect_ratio == ASPECT_4_3 &&
                    host.stored.display.aspect_ratio == ASPECT_4_3 &&
                    options_answer(NULL, 0) == N64C_ASK_REFUSED, "refusal preserves applied and stored aspect ratio");
     settings_unbind();
@@ -612,54 +612,54 @@ static void hud_round_trip_tests(void)
     options.show_fps = 1;
     options_ask(&options, DO_SHOW_FPS);
     hud_frame_rate_sample(75);
-    Test_Check(menu_take(&now) == DO_SHOW_FPS && now.show_fps == 1 &&
+    Test_Check(UI_MenuTake(&now) == DO_SHOW_FPS && now.show_fps == 1 &&
                host.stored.show_fps == 1 && mwui_show_fps() == 1 && mwui_hud_frame_rate() == 75,
                "enabling show_fps commits through the host and exposes the HUD frame rate");
     options_default(&options);
     Test_Check(options.show_fps == 0 && settings_load(&options) && options.show_fps == 1,
                "the host reloads its stored show_fps option over the off default");
-    menu_configure(&options, 0, &caps);
+    UI_MenuConfigure(&options, 0, &caps);
     Test_Check(mwui_show_fps() == 1 && mwui_hud_frame_rate() == 75,
                "the show_fps getter and HUD rate see the reloaded enabled value");
     options.show_fps = 0;
     host.refuse = true;
     options_ask(&options, DO_SHOW_FPS);
-    Test_Check(menu_take(&now) == 0 && mwui_show_fps() == 1 &&
+    Test_Check(UI_MenuTake(&now) == 0 && mwui_show_fps() == 1 &&
                options_answer(NULL, 0) == N64C_ASK_REFUSED, "show_fps save failure leaves the old value");
     host.refuse = false;
     options_ask(&options, DO_SHOW_FPS);
-    Test_Check(menu_take(&now) == DO_SHOW_FPS && host.stored.show_fps == 0 &&
+    Test_Check(UI_MenuTake(&now) == DO_SHOW_FPS && host.stored.show_fps == 0 &&
                !mwui_show_fps() && mwui_hud_frame_rate() == -1,
                "disabling show_fps round trips as 0 and hides the HUD frame rate");
     options.hud_corners = 0;
     options_ask(&options, DO_HUD);
-    Test_Check(menu_take(&now) == DO_HUD && now.hud_corners == 0 &&
+    Test_Check(UI_MenuTake(&now) == DO_HUD && now.hud_corners == 0 &&
                host.stored.hud_corners == 0 && mwui_hud_corners() == 0, "CENTRE stores the host value 0");
     options_default(&options);
     Test_Check(settings_load(&options) && options.hud_corners == 0, "the host reloads its stored HUD option");
-    menu_configure(&options, 0, &caps);
+    UI_MenuConfigure(&options, 0, &caps);
     Test_Check(mwui_hud_corners() == 0, "the HUD getter sees the reloaded value");
     options.hud_corners = 1;
     host.refuse = true;
     options_ask(&options, DO_HUD);
-    Test_Check(menu_take(&now) == 0 && mwui_hud_corners() == 0 &&
+    Test_Check(UI_MenuTake(&now) == 0 && mwui_hud_corners() == 0 &&
                options_answer(NULL, 0) == N64C_ASK_REFUSED, "HUD save failure leaves the old value");
     host.refuse = false;
     options_ask(&options, DO_HUD);
-    Test_Check(menu_take(&now) == DO_HUD && host.stored.hud_corners == 1 &&
+    Test_Check(UI_MenuTake(&now) == DO_HUD && host.stored.hud_corners == 1 &&
                mwui_hud_corners() == 1, "CORNERS round trips as 1");
     options.player_hud_corners[0] = 1;
     options.player_hud_corners[1] = 0;
     options.player_hud_corners[2] = 1;
     options.player_hud_corners[3] = 0;
     options_ask(&options, DO_HUD);
-    Test_Check(menu_take(&now) == DO_HUD && hud_corners_for(0) == 1 &&
+    Test_Check(UI_MenuTake(&now) == DO_HUD && hud_corners_for(0) == 1 &&
                    hud_corners_for(1) == 0 && hud_corners_for(2) == 1 && hud_corners_for(3) == 0 &&
                    hud_corners_for(-1) == 1 && hud_corners_for(4) == 1,
                "per-player HUD layout stores independently per port with P1 fallback");
     settings_unbind();
     options_ask(NULL, DO_QUIT);
-    Test_Check(menu_take(&now) == DO_QUIT && menu_take(&now) == 0,
+    Test_Check(UI_MenuTake(&now) == DO_QUIT && UI_MenuTake(&now) == 0,
                "quit is a one-shot action independent of the config host");
 }
 
@@ -694,131 +694,131 @@ static void pointer_queue_transitions(void)
     const MenuPointer back = {0, 0, POINTER_BACK};
     const MenuPointer drag = {0.5f, 0.5f, POINTER_STEP_RIGHT};
     MenuPointer received;
-    menu_context(MENU_MAIN, 3);
-    menu_pointer_target(3, &first, 0);
-    unsigned epoch = menu_pointer_epoch();
-    Test_Check(menu_pointer_submit(confirm, epoch), "the first confirm is queued");
-    Test_Check(menu_pointer_submit(confirm, epoch) && menu_pointer_submit(drag, epoch),
+    UI_MenuContext(MENU_MAIN, 3);
+    UI_PointerTarget(3, &first, 0);
+    unsigned epoch = UI_PointerEpoch();
+    Test_Check(UI_PointerSubmit(confirm, epoch), "the first confirm is queued");
+    Test_Check(UI_PointerSubmit(confirm, epoch) && UI_PointerSubmit(drag, epoch),
                "later arrivals can be waiting at dispatch");
-    Test_Check(menu_pointer_take(&received) && received.action == POINTER_CONFIRM,
+    Test_Check(UI_PointerTake(&received) && received.action == POINTER_CONFIRM,
                "the first confirm reaches the screen");
-    Test_Check(!menu_pointer_take(&received) && !menu_pointer_submit(confirm, epoch),
+    Test_Check(!UI_PointerTake(&received) && !UI_PointerSubmit(confirm, epoch),
                "dispatch clears queued events and invalidates an unfinished gesture");
 
-    epoch = menu_pointer_epoch();
-    Test_Check(menu_pointer_submit(back, epoch) && menu_pointer_submit(confirm, epoch),
+    epoch = UI_PointerEpoch();
+    Test_Check(UI_PointerSubmit(back, epoch) && UI_PointerSubmit(confirm, epoch),
                "a confirm can be queued behind back");
-    Test_Check(menu_pointer_take(&received) && received.action == POINTER_BACK &&
-               !menu_pointer_take(&received), "back discards the confirm behind it");
+    Test_Check(UI_PointerTake(&received) && received.action == POINTER_BACK &&
+               !UI_PointerTake(&received), "back discards the confirm behind it");
 
-    epoch = menu_pointer_epoch();
-    Test_Check(menu_pointer_submit(confirm, epoch), "an input can precede the closing signal");
-    menu_pointer_target(3, &first, 1);
-    Test_Check(!menu_pointer_take(&received), "closing drops the queued confirm");
-    epoch = menu_pointer_epoch();
-    Test_Check(!menu_pointer_submit(confirm, epoch) && !menu_pointer_submit(back, epoch) &&
-               !menu_pointer_submit(drag, epoch), "closing rejects fresh input");
+    epoch = UI_PointerEpoch();
+    Test_Check(UI_PointerSubmit(confirm, epoch), "an input can precede the closing signal");
+    UI_PointerTarget(3, &first, 1);
+    Test_Check(!UI_PointerTake(&received), "closing drops the queued confirm");
+    epoch = UI_PointerEpoch();
+    Test_Check(!UI_PointerSubmit(confirm, epoch) && !UI_PointerSubmit(back, epoch) &&
+               !UI_PointerSubmit(drag, epoch), "closing rejects fresh input");
 
-    menu_pointer_target(4, &second, 0);
-    Test_Check(!menu_pointer_submit(confirm, menu_pointer_epoch()),
+    UI_PointerTarget(4, &second, 0);
+    Test_Check(!UI_PointerSubmit(confirm, UI_PointerEpoch()),
                "the new rendered screen waits for the game context");
-    menu_context(MENU_MAIN, 4);
-    Test_Check(!menu_pointer_submit(confirm, epoch), "a gesture started during the fade expires");
-    Test_Check(menu_pointer_submit(confirm, menu_pointer_epoch()),
+    UI_MenuContext(MENU_MAIN, 4);
+    Test_Check(!UI_PointerSubmit(confirm, epoch), "a gesture started during the fade expires");
+    Test_Check(UI_PointerSubmit(confirm, UI_PointerEpoch()),
                "a fresh click reaches the new screen");
-    menu_pointer_target(4, &first, 0);
-    Test_Check(!menu_pointer_take(&received), "a replacement at the same stack index also clears the queue");
+    UI_PointerTarget(4, &first, 0);
+    Test_Check(!UI_PointerTake(&received), "a replacement at the same stack index also clears the queue");
 }
 
 static void input_context_transitions(void)
 {
     start(0);
-    const unsigned playing = menu_input_serial();
-    menu_context(MENU_PAUSE, 3);
-    const unsigned paused = menu_input_serial();
+    const unsigned playing = UI_MenuInputSerial();
+    UI_MenuContext(MENU_PAUSE, 3);
+    const unsigned paused = UI_MenuInputSerial();
     Test_Check(paused != playing, "opening pause invalidates the gameplay sample");
-    menu_context(MENU_PAUSE, 4);
-    const unsigned submenu = menu_input_serial();
+    UI_MenuContext(MENU_PAUSE, 4);
+    const unsigned submenu = UI_MenuInputSerial();
     Test_Check(submenu != paused, "moving between menu pages invalidates the input sample");
-    menu_context(0, -1);
-    Test_Check(menu_input_serial() != submenu, "closing pause invalidates the menu sample");
+    UI_MenuContext(0, -1);
+    Test_Check(UI_MenuInputSerial() != submenu, "closing pause invalidates the menu sample");
 }
 
 static void title_context_transitions(void)
 {
     start(0);
-    menu_context_with_owner(MENU_PAUSE, 1, 22, 1);
-    menu_title_press(menu_input_serial());
-    Test_Check(!menu_title_active() && !menu_title_take(), "pause never accepts the title press");
-    const unsigned before = menu_input_serial();
-    menu_context_with_owner(MENU_MAIN, 1, 24, 2);
-    const unsigned prompt = menu_input_serial();
-    Test_Check(prompt != before && menu_title_active(), "the prompt has its own input context");
-    menu_title_press(before);
-    Test_Check(!menu_title_take(), "a delayed press from the previous screen is discarded");
-    menu_context_with_owner(MENU_MAIN, 1, 24, 2);
-    Test_Check(menu_input_serial() == prompt, "reporting the same screen preserves the sample");
-    menu_title_press(prompt);
-    Test_Check(menu_title_take() && !menu_title_take(), "the frontend takes a fresh press once");
-    menu_title_press(prompt);
-    Test_Check(!menu_title_take(), "the title consumes additional presses during the transition");
-    menu_context_with_owner(MENU_MAIN, 2, 3, 2);
-    Test_Check(!menu_title_active() && menu_input_serial() != prompt, "main menu invalidates the title sample");
+    UI_MenuContextWithOwner(MENU_PAUSE, 1, 22, 1);
+    UI_TitlePress(UI_MenuInputSerial());
+    Test_Check(!UI_TitleActive() && !UI_TitleTake(), "pause never accepts the title press");
+    const unsigned before = UI_MenuInputSerial();
+    UI_MenuContextWithOwner(MENU_MAIN, 1, 24, 2);
+    const unsigned prompt = UI_MenuInputSerial();
+    Test_Check(prompt != before && UI_TitleActive(), "the prompt has its own input context");
+    UI_TitlePress(before);
+    Test_Check(!UI_TitleTake(), "a delayed press from the previous screen is discarded");
+    UI_MenuContextWithOwner(MENU_MAIN, 1, 24, 2);
+    Test_Check(UI_MenuInputSerial() == prompt, "reporting the same screen preserves the sample");
+    UI_TitlePress(prompt);
+    Test_Check(UI_TitleTake() && !UI_TitleTake(), "the frontend takes a fresh press once");
+    UI_TitlePress(prompt);
+    Test_Check(!UI_TitleTake(), "the title consumes additional presses during the transition");
+    UI_MenuContextWithOwner(MENU_MAIN, 2, 3, 2);
+    Test_Check(!UI_TitleActive() && UI_MenuInputSerial() != prompt, "main menu invalidates the title sample");
 }
 
 static void sequence_context_transitions(void)
 {
     start(0);
-    menu_context_with_owner(MENU_MAIN, 0, 2, 2);
-    menu_boot_start();
-    Test_Check(menu_title_active() && !mwui_enhanced_menus(), "boot uses the cartridge cadence");
-    Test_Check(!menu_boot_take(1), "the first logo waits for a press");
-    const unsigned logo = menu_input_serial();
-    menu_title_press(logo);
-    Test_Check(!menu_sequence_pending() && !menu_title_take(),
+    UI_MenuContextWithOwner(MENU_MAIN, 0, 2, 2);
+    UI_BootStart();
+    Test_Check(UI_TitleActive() && !mwui_enhanced_menus(), "boot uses the cartridge cadence");
+    Test_Check(!UI_BootTake(1), "the first logo waits for a press");
+    const unsigned logo = UI_MenuInputSerial();
+    UI_TitlePress(logo);
+    Test_Check(!UI_SequencePending() && !UI_TitleTake(),
                "the logo press is available only to the current boot step");
-    Test_Check(menu_boot_take(1) && !menu_boot_take(1), "one press advances one logo");
-    menu_title_press(logo);
-    Test_Check(!menu_boot_take(4) && menu_input_serial() != logo, "another logo requires a new press");
-    menu_title_press(menu_input_serial());
-    Test_Check(!menu_boot_take(-1), "a natural fade discards an unconsumed logo press");
-    menu_title_press(menu_input_serial());
-    Test_Check(!menu_boot_take(4), "a press during a fade cannot advance the new step");
-    menu_title_press(menu_input_serial());
-    menu_sequence_end();
-    menu_context_with_owner(MENU_MAIN, 1, 24, 2);
-    Test_Check(!menu_title_take(), "reaching the prompt always discards the boot press");
+    Test_Check(UI_BootTake(1) && !UI_BootTake(1), "one press advances one logo");
+    UI_TitlePress(logo);
+    Test_Check(!UI_BootTake(4) && UI_MenuInputSerial() != logo, "another logo requires a new press");
+    UI_TitlePress(UI_MenuInputSerial());
+    Test_Check(!UI_BootTake(-1), "a natural fade discards an unconsumed logo press");
+    UI_TitlePress(UI_MenuInputSerial());
+    Test_Check(!UI_BootTake(4), "a press during a fade cannot advance the new step");
+    UI_TitlePress(UI_MenuInputSerial());
+    UI_SequenceEnd();
+    UI_MenuContextWithOwner(MENU_MAIN, 1, 24, 2);
+    Test_Check(!UI_TitleTake(), "reaching the prompt always discards the boot press");
 
-    menu_context(0, -1);
-    menu_sequence_begin();
-    menu_title_press(menu_input_serial());
-    Test_Check(menu_sequence_pending() && menu_sequence_take() && !menu_sequence_take(),
+    UI_MenuContext(0, -1);
+    UI_SequenceBegin();
+    UI_TitlePress(UI_MenuInputSerial());
+    Test_Check(UI_SequencePending() && UI_SequenceTake() && !UI_SequenceTake(),
                "attract takes its own press once");
-    menu_sequence_end();
-    menu_context_with_owner(MENU_MAIN, 1, 24, 2);
-    Test_Check(!menu_title_take(), "attract returns to a fresh prompt");
+    UI_SequenceEnd();
+    UI_MenuContextWithOwner(MENU_MAIN, 1, 24, 2);
+    Test_Check(!UI_TitleTake(), "attract returns to a fresh prompt");
 
     /* A mode that waits for a press without the sequence on joins it, and the press after that is taken once. */
-    menu_context(0, -1);
-    menu_sequence_end();
-    Test_Check(!menu_sequence_enter_take() && menu_title_active(), "joining the sequence takes no press");
-    menu_title_press(menu_input_serial());
-    Test_Check(menu_sequence_enter_take() && !menu_sequence_enter_take(), "the next press is taken once");
-    menu_sequence_end();
+    UI_MenuContext(0, -1);
+    UI_SequenceEnd();
+    Test_Check(!UI_SequenceEnterTake() && UI_TitleActive(), "joining the sequence takes no press");
+    UI_TitlePress(UI_MenuInputSerial());
+    Test_Check(UI_SequenceEnterTake() && !UI_SequenceEnterTake(), "the next press is taken once");
+    UI_SequenceEnd();
 
-    /* The transition table of menu.h: a change of active-ness opens a new input window, a repeat event does not. */
-    menu_context(0, -1);
-    menu_sequence_end();
-    unsigned window = menu_input_serial();
-    menu_sequence_end();
-    Test_Check(menu_input_serial() == window, "end from inactive changes nothing");
-    menu_sequence_begin();
-    Test_Check(menu_input_serial() != window, "begin from inactive opens a new input window");
-    window = menu_input_serial();
-    menu_sequence_begin();
-    Test_Check(menu_input_serial() == window, "begin from active changes nothing");
-    menu_sequence_end();
-    Test_Check(menu_input_serial() != window, "end from active opens a new input window");
+    /* The transition table of ui_menu.h: a change of active-ness opens a new input window, a repeat event does not. */
+    UI_MenuContext(0, -1);
+    UI_SequenceEnd();
+    unsigned window = UI_MenuInputSerial();
+    UI_SequenceEnd();
+    Test_Check(UI_MenuInputSerial() == window, "end from inactive changes nothing");
+    UI_SequenceBegin();
+    Test_Check(UI_MenuInputSerial() != window, "begin from inactive opens a new input window");
+    window = UI_MenuInputSerial();
+    UI_SequenceBegin();
+    Test_Check(UI_MenuInputSerial() == window, "begin from active changes nothing");
+    UI_SequenceEnd();
+    Test_Check(UI_MenuInputSerial() != window, "end from active opens a new input window");
 }
 
 static void hover_after_activation(void)
@@ -829,19 +829,19 @@ static void hover_after_activation(void)
     const MenuPointer old_hover = {0.5f, 0.55f, POINTER_HOVER};
     const MenuPointer new_hover = {0.5f, 0.65f, POINTER_HOVER};
     MenuPointer received;
-    menu_context(MENU_MAIN, 2);
-    menu_pointer_target(2, &page, 0);
-    unsigned epoch = menu_pointer_epoch();
-    Test_Check(menu_pointer_submit(confirm, epoch) && menu_pointer_submit(old_hover, epoch) &&
-               menu_pointer_submit(new_hover, epoch), "a click and subsequent movement can arrive together");
-    Test_Check(menu_pointer_take(&received) && received.action == POINTER_CONFIRM, "dispatch keeps the click first");
-    Test_Check(menu_pointer_take(&received) && received.action == POINTER_HOVER && received.y == new_hover.y,
+    UI_MenuContext(MENU_MAIN, 2);
+    UI_PointerTarget(2, &page, 0);
+    unsigned epoch = UI_PointerEpoch();
+    Test_Check(UI_PointerSubmit(confirm, epoch) && UI_PointerSubmit(old_hover, epoch) &&
+               UI_PointerSubmit(new_hover, epoch), "a click and subsequent movement can arrive together");
+    Test_Check(UI_PointerTake(&received) && received.action == POINTER_CONFIRM, "dispatch keeps the click first");
+    Test_Check(UI_PointerTake(&received) && received.action == POINTER_HOVER && received.y == new_hover.y,
                "the current page receives the latest hover after a click");
-    epoch = menu_pointer_epoch();
-    Test_Check(menu_pointer_submit(confirm, epoch) && menu_pointer_submit(new_hover, epoch) &&
-               menu_pointer_take(&received), "a second click has subsequent movement too");
-    menu_pointer_target(2, &next_page, 0);
-    Test_Check(!menu_pointer_take(&received), "changing pages discards hover from the former page");
+    epoch = UI_PointerEpoch();
+    Test_Check(UI_PointerSubmit(confirm, epoch) && UI_PointerSubmit(new_hover, epoch) &&
+               UI_PointerTake(&received), "a second click has subsequent movement too");
+    UI_PointerTarget(2, &next_page, 0);
+    Test_Check(!UI_PointerTake(&received), "changing pages discards hover from the former page");
 }
 
 static void pause_tab_pointer_frame(void)
@@ -859,32 +859,32 @@ static void pause_tab_pointer_frame(void)
         start(0);
         const int width = displays[i].width, height = displays[i].height;
         const MenuRect pause = displays[i].pause;
-        menu_context_with_owner(MENU_PAUSE, 0, 1, 1);
-        menu_pointer_view(POINTER_GAME, pause, width, height, RASTER_PICTURE);
-        menu_context_with_owner(MENU_MAIN, 1, 22, 1);
-        menu_pointer_view(POINTER_GAME, (MenuRect){0}, width, height, RASTER_PICTURE);
-        menu_pointer_view(POINTER_GAME, displays[i].tab, width, height, N64C_RASTER_FRONTEND);
+        UI_MenuContextWithOwner(MENU_PAUSE, 0, 1, 1);
+        UI_PointerView(POINTER_GAME, pause, width, height, RASTER_PICTURE);
+        UI_MenuContextWithOwner(MENU_MAIN, 1, 22, 1);
+        UI_PointerView(POINTER_GAME, (MenuRect){0}, width, height, RASTER_PICTURE);
+        UI_PointerView(POINTER_GAME, displays[i].tab, width, height, N64C_RASTER_FRONTEND);
         const MenuPointer click = {
             pause.x + pause.width * 183 / 284, pause.y + pause.height * 110 / 222, POINTER_CONFIRM
         };
-        MenuPointer mapped = menu_pointer_map(POINTER_GAME, click, width, height);
+        MenuPointer mapped = UI_PointerMap(POINTER_GAME, click, width, height);
         float across;
         const MenuRect video = {93, 104, 180, 12};
         const MenuRect menu = {0, 0, 284, 222};
-        Test_Check(menu_pointer_hit(mapped.x * 284, mapped.y * 222, video, menu, &across) &&
+        Test_Check(UI_PointerHit(mapped.x * 284, mapped.y * 222, video, menu, &across) &&
                    across > 0.49f && across < 0.51f, "Pause Tab Options maps the drawn row");
 
-        menu_context_with_owner(MENU_MAIN, 2, 20002, 1);
-        menu_pointer_view(POINTER_GAME, displays[i].tab, width + 240, height, N64C_RASTER_FRONTEND);
+        UI_MenuContextWithOwner(MENU_MAIN, 2, 20002, 1);
+        UI_PointerView(POINTER_GAME, displays[i].tab, width + 240, height, N64C_RASTER_FRONTEND);
         MenuPointer resized = click;
         resized.x += 120;
-        mapped = menu_pointer_map(POINTER_GAME, resized, width + 240, height);
-        Test_Check(menu_pointer_hit(mapped.x * 284, mapped.y * 222, video, menu, &across),
+        mapped = UI_PointerMap(POINTER_GAME, resized, width + 240, height);
+        Test_Check(UI_PointerHit(mapped.x * 284, mapped.y * 222, video, menu, &across),
                    "A nested pause page keeps the picture after a drawable resize");
 
-        menu_context_with_owner(MENU_MAIN, 2, 3, 2);
-        menu_pointer_view(POINTER_GAME, (MenuRect){0, 0, width, height}, width, height, RASTER_PICTURE);
-        const MenuRect current = menu_pointer_rect(POINTER_GAME);
+        UI_MenuContextWithOwner(MENU_MAIN, 2, 3, 2);
+        UI_PointerView(POINTER_GAME, (MenuRect){0, 0, width, height}, width, height, RASTER_PICTURE);
+        const MenuRect current = UI_PointerRect(POINTER_GAME);
         Test_Check(current.x == 0 && current.width == 1, "A frontend page uses its own picture");
     }
 }
@@ -902,27 +902,27 @@ static void pause_root_zoom_pointer(void)
         start(0);
         const int width = sizes[i].width, height = sizes[i].height;
         const MenuRect surface = {0, 0, (float)width, (float)height};
-        menu_context_with_owner(MENU_PAUSE, 0, 1, 1);
-        menu_pointer_zoom(1.75f);
-        menu_pointer_view(POINTER_GAME, surface, width, height, RASTER_PICTURE);
+        UI_MenuContextWithOwner(MENU_PAUSE, 0, 1, 1);
+        UI_PointerZoom(1.75f);
+        UI_PointerView(POINTER_GAME, surface, width, height, RASTER_PICTURE);
         /* A widget the game put at 0.40 across and 0.60 down shows at the centre plus 1.75 times its offset. */
         MenuPointer click = {width * (0.5f + (0.40f - 0.5f) * 1.75f), height * (0.5f + (0.60f - 0.5f) * 1.75f),
                                  POINTER_CONFIRM};
-        MenuPointer mapped = menu_pointer_map(POINTER_GAME, click, width, height);
-        Test_Check(near_to(mapped.x, 0.40f) && near_to(mapped.y, 0.60f) && menu_pointer_inside(mapped),
+        MenuPointer mapped = UI_PointerMap(POINTER_GAME, click, width, height);
+        Test_Check(near_to(mapped.x, 0.40f) && near_to(mapped.y, 0.60f) && UI_PointerInside(mapped),
                    "A zoomed pause root maps a click back to the widget the game placed");
         /* The cartridge's row pitch grows with the zoom: the second row's picture is 1.75 times farther down. */
         click.y = height * (0.5f + (0.70f - 0.5f) * 1.75f);
-        mapped = menu_pointer_map(POINTER_GAME, click, width, height);
+        mapped = UI_PointerMap(POINTER_GAME, click, width, height);
         Test_Check(near_to(mapped.y, 0.70f), "Every row of the zoomed pause root maps to its own place");
         /* The window's centre is the same place with or without the zoom. */
         click = (MenuPointer){width * 0.5f, height * 0.5f, POINTER_HOVER};
-        mapped = menu_pointer_map(POINTER_GAME, click, width, height);
+        mapped = UI_PointerMap(POINTER_GAME, click, width, height);
         Test_Check(near_to(mapped.x, 0.5f) && near_to(mapped.y, 0.5f), "The zoom keeps the picture centre");
-        menu_pointer_zoom(1.0f);
-        menu_pointer_view(POINTER_GAME, surface, width, height, RASTER_PICTURE);
+        UI_PointerZoom(1.0f);
+        UI_PointerView(POINTER_GAME, surface, width, height, RASTER_PICTURE);
         click = (MenuPointer){width * 0.40f, height * 0.60f, POINTER_HOVER};
-        mapped = menu_pointer_map(POINTER_GAME, click, width, height);
+        mapped = UI_PointerMap(POINTER_GAME, click, width, height);
         Test_Check(near_to(mapped.x, 0.40f) && near_to(mapped.y, 0.60f), "Without the zoom the map is the plain rectangle");
 
         /* Pause Quit Game confirmation (owner 31) and Restart confirmation (owner 32) keep pause context and 1.75x pointer map. */
@@ -932,19 +932,19 @@ static void pause_root_zoom_pointer(void)
             {MENU_MAIN, 0, 32, 32},
         };
         for (size_t c = 0; c < sizeof confirms / sizeof *confirms; ++c) {
-            menu_context_with_owner(confirms[c].flags, confirms[c].screen, confirms[c].owner, confirms[c].root);
-            const MenuPresentation pres = menu_presentation();
+            UI_MenuContextWithOwner(confirms[c].flags, confirms[c].screen, confirms[c].owner, confirms[c].root);
+            const MenuPresentation pres = UI_MenuPresentation();
             Test_Check(pres.context == MENU_PAUSE && pres.owner == confirms[c].owner,
                        "Pause confirmation submenu keeps pause presentation context and owner");
-            menu_pointer_zoom(1.75f);
-            menu_pointer_view(POINTER_GAME, surface, width, height, RASTER_PICTURE);
+            UI_PointerZoom(1.75f);
+            UI_PointerView(POINTER_GAME, surface, width, height, RASTER_PICTURE);
             click = (MenuPointer){width * (0.5f + (0.40f - 0.5f) * 1.75f),
                                       height * (0.5f + (0.60f - 0.5f) * 1.75f), POINTER_CONFIRM};
-            mapped = menu_pointer_map(POINTER_GAME, click, width, height);
-            Test_Check(near_to(mapped.x, 0.40f) && near_to(mapped.y, 0.60f) && menu_pointer_inside(mapped),
+            mapped = UI_PointerMap(POINTER_GAME, click, width, height);
+            Test_Check(near_to(mapped.x, 0.40f) && near_to(mapped.y, 0.60f) && UI_PointerInside(mapped),
                        "Zoomed pause confirmation maps pointer clicks back to widget coordinates");
         }
-        menu_pointer_zoom(1.0f);
+        UI_PointerZoom(1.0f);
     }
 }
 
@@ -952,44 +952,44 @@ static void pause_root_zoom_pointer(void)
 static void pak_wide_pointer_bounds(void)
 {
     start(0);
-    menu_pointer_motion();
+    UI_PointerMotion();
     const float wide_extend = mwui_pak_extend(4.0f / 3.0f);
     const float margin = wide_extend / PAK_FRAME_W;
     const MenuPointer left_pillar = {-margin * 0.5f, 0.25f, POINTER_CONFIRM};
     const MenuPointer right_pillar = {1.0f + margin * 0.5f, 0.25f, POINTER_CONFIRM};
     const MenuPointer past_left = {-margin - 0.05f, 0.25f, POINTER_CONFIRM};
 
-    Test_Check(menu_pointer_pak_extend_get() == 0.0f, "pak extend starts at zero");
-    Test_Check(!menu_pointer_inside(left_pillar) && !menu_pointer_accepts(left_pillar),
+    Test_Check(UI_PointerPakExtendGet() == 0.0f, "pak extend starts at zero");
+    Test_Check(!UI_PointerInside(left_pillar) && !UI_PointerAccepts(left_pillar),
                "4:3 pointer rejects clicks outside the 4:3 frame");
 
-    menu_pointer_pak_extend(wide_extend);
-    Test_Check(near_to(menu_pointer_pak_extend_get(), wide_extend), "16:9 pak extend is stored");
-    Test_Check(menu_pointer_inside(left_pillar) && menu_pointer_accepts(left_pillar),
+    UI_PointerPakExtend(wide_extend);
+    Test_Check(near_to(UI_PointerPakExtendGet(), wide_extend), "16:9 pak extend is stored");
+    Test_Check(UI_PointerInside(left_pillar) && UI_PointerAccepts(left_pillar),
                "16:9 Controller Pak accepts clicks in the widened left quarter");
-    Test_Check(menu_pointer_inside(right_pillar) && menu_pointer_accepts(right_pillar),
+    Test_Check(UI_PointerInside(right_pillar) && UI_PointerAccepts(right_pillar),
                "16:9 Controller Pak accepts clicks in the widened right quarter");
-    Test_Check(!menu_pointer_inside(past_left), "clicks past the widened edge are still outside");
+    Test_Check(!UI_PointerInside(past_left), "clicks past the widened edge are still outside");
 
-    menu_pointer_pak_extend(0.0f);
-    Test_Check(!menu_pointer_inside(left_pillar), "clearing pak extend restores 4:3 bounds");
-    menu_pointer_pad_input();
+    UI_PointerPakExtend(0.0f);
+    Test_Check(!UI_PointerInside(left_pillar), "clearing pak extend restores 4:3 bounds");
+    UI_PointerPadInput();
 }
 
 /* The cursor is hidden at start, shown by mouse motion and hidden at once by pad input. It runs before any test arms it. */
 static void cursor_state_machine(void)
 {
-    Test_Check(!menu_pointer_cursor_visible() && !menu_pointer_armed(), "the cursor starts hidden");
-    menu_pointer_motion();
-    Test_Check(menu_pointer_cursor_visible() && menu_pointer_armed(), "mouse motion shows the cursor");
-    menu_pointer_pad_input();
-    Test_Check(!menu_pointer_cursor_visible() && !menu_pointer_armed(),
+    Test_Check(!UI_PointerCursorVisible() && !UI_PointerArmed(), "the cursor starts hidden");
+    UI_PointerMotion();
+    Test_Check(UI_PointerCursorVisible() && UI_PointerArmed(), "mouse motion shows the cursor");
+    UI_PointerPadInput();
+    Test_Check(!UI_PointerCursorVisible() && !UI_PointerArmed(),
                "pad, dpad, hat or stick input hides the cursor immediately");
-    menu_pointer_pad_input();
-    Test_Check(!menu_pointer_cursor_visible(), "repeated pad input keeps it hidden");
-    menu_pointer_motion();
-    Test_Check(menu_pointer_cursor_visible(), "motion shows it again after pad input");
-    menu_pointer_pad_input();
+    UI_PointerPadInput();
+    Test_Check(!UI_PointerCursorVisible(), "repeated pad input keeps it hidden");
+    UI_PointerMotion();
+    Test_Check(UI_PointerCursorVisible(), "motion shows it again after pad input");
+    UI_PointerPadInput();
 }
 
 /* Axis rest, drift and jitter are noise. Only a push from rest hides the cursor. */
@@ -997,33 +997,33 @@ static void axis_noise_immunity(void)
 {
     const int threshold = 16000;
     AxisPush trigger = {0}, stick = {0}, other_pad_stick = {0}; /* one state for each axis of each pad */
-    menu_pointer_motion();
+    UI_PointerMotion();
     /* An axis that rests past the threshold, like an uncalibrated trigger at -32768, never hides it. */
     for (int i = 0; i < 10; ++i)
-        Test_Check(!menu_pointer_pad_axis(&trigger, i & 1 ? -32768 : -32000, threshold) &&
-                   menu_pointer_cursor_visible(), "an axis resting past the threshold is noise");
+        Test_Check(!UI_PointerPadAxis(&trigger, i & 1 ? -32768 : -32000, threshold) &&
+                   UI_PointerCursorVisible(), "an axis resting past the threshold is noise");
     /* Drift and jitter under the threshold never hide it. */
     for (int v = -15000; v <= 15000; v += 1000)
-        Test_Check(!menu_pointer_pad_axis(&stick, v, threshold) && menu_pointer_cursor_visible(),
+        Test_Check(!UI_PointerPadAxis(&stick, v, threshold) && UI_PointerCursorVisible(),
                    "drift under the threshold is noise");
-    Test_Check(!menu_pointer_pad_axis(&stick, 0, threshold), "rest settles the axis");
-    Test_Check(!menu_pointer_pad_axis(&stick, threshold - 1, threshold) && menu_pointer_cursor_visible(),
+    Test_Check(!UI_PointerPadAxis(&stick, 0, threshold), "rest settles the axis");
+    Test_Check(!UI_PointerPadAxis(&stick, threshold - 1, threshold) && UI_PointerCursorVisible(),
                "just under the threshold is not a push");
     /* A push from rest hides it once, and jitter at the threshold edge does not retrigger it. */
-    Test_Check(menu_pointer_pad_axis(&stick, -threshold, threshold) && !menu_pointer_cursor_visible(),
+    Test_Check(UI_PointerPadAxis(&stick, -threshold, threshold) && !UI_PointerCursorVisible(),
                "a push from rest hides the cursor");
-    menu_pointer_motion();
-    Test_Check(!menu_pointer_pad_axis(&stick, threshold + 500, threshold) &&
-               !menu_pointer_pad_axis(&stick, threshold - 500, threshold) &&
-               !menu_pointer_pad_axis(&stick, threshold + 500, threshold) && menu_pointer_cursor_visible(),
+    UI_PointerMotion();
+    Test_Check(!UI_PointerPadAxis(&stick, threshold + 500, threshold) &&
+               !UI_PointerPadAxis(&stick, threshold - 500, threshold) &&
+               !UI_PointerPadAxis(&stick, threshold + 500, threshold) && UI_PointerCursorVisible(),
                "a held stick jittering at the edge leaves the shown cursor alone");
-    Test_Check(!menu_pointer_pad_axis(&stick, 0, threshold) && menu_pointer_pad_axis(&stick, 20000, threshold) &&
-               !menu_pointer_cursor_visible(), "a new push after rest hides it again");
+    Test_Check(!UI_PointerPadAxis(&stick, 0, threshold) && UI_PointerPadAxis(&stick, 20000, threshold) &&
+               !UI_PointerCursorVisible(), "a new push after rest hides it again");
     /* Another pad or axis is its own state; two axes never share one. */
-    menu_pointer_motion();
-    Test_Check(!menu_pointer_pad_axis(&other_pad_stick, 20000, threshold) && menu_pointer_cursor_visible(),
+    UI_PointerMotion();
+    Test_Check(!UI_PointerPadAxis(&other_pad_stick, 20000, threshold) && UI_PointerCursorVisible(),
                "an axis of another pad that has not rested is noise");
-    menu_pointer_pad_input();
+    UI_PointerPadInput();
 }
 
 static void pointer_bounds_and_visibility(void)
@@ -1037,37 +1037,37 @@ static void pointer_bounds_and_visibility(void)
                                        {2.0f, 2.0f, POINTER_BACK}, {0.5f, 1.5f, POINTER_WHEEL_UP},
                                        {-1, -1, POINTER_CONFIRM}, {1.1f, 0.5f, POINTER_STEP_RIGHT}};
     MenuPointer received;
-    menu_context(MENU_MAIN, 2);
-    menu_pointer_target(2, &page, 0);
-    unsigned epoch = menu_pointer_epoch();
+    UI_MenuContext(MENU_MAIN, 2);
+    UI_PointerTarget(2, &page, 0);
+    unsigned epoch = UI_PointerEpoch();
     for (size_t i = 0; i < sizeof outside / sizeof *outside; ++i)
-        Test_Check(!menu_pointer_submit(outside[i], epoch), "a click outside the menu bounds is rejected");
-    Test_Check(!menu_pointer_take(&received), "no outside click reaches the menu");
-    Test_Check(menu_pointer_submit((MenuPointer){1.5f, 0.5f, POINTER_HOVER}, epoch) &&
-               menu_pointer_take(&received) && received.action == POINTER_HOVER,
+        Test_Check(!UI_PointerSubmit(outside[i], epoch), "a click outside the menu bounds is rejected");
+    Test_Check(!UI_PointerTake(&received), "no outside click reaches the menu");
+    Test_Check(UI_PointerSubmit((MenuPointer){1.5f, 0.5f, POINTER_HOVER}, epoch) &&
+               UI_PointerTake(&received) && received.action == POINTER_HOVER,
                "hover tracking is not a click and stays allowed");
-    epoch = menu_pointer_epoch();
-    Test_Check(menu_pointer_submit(inside, epoch) && menu_pointer_take(&received) &&
+    epoch = UI_PointerEpoch();
+    Test_Check(UI_PointerSubmit(inside, epoch) && UI_PointerTake(&received) &&
                received.action == POINTER_CONFIRM, "a click inside the bounds activates while the cursor is visible");
-    epoch = menu_pointer_epoch();
-    Test_Check(menu_pointer_submit(edge, epoch) && menu_pointer_take(&received), "the menu's own edge is inside");
-    epoch = menu_pointer_epoch();
-    Test_Check(menu_pointer_submit((MenuPointer){0.5f, 0.5f, POINTER_BACK}, epoch) &&
-               menu_pointer_take(&received) && received.action == POINTER_BACK,
+    epoch = UI_PointerEpoch();
+    Test_Check(UI_PointerSubmit(edge, epoch) && UI_PointerTake(&received), "the menu's own edge is inside");
+    epoch = UI_PointerEpoch();
+    Test_Check(UI_PointerSubmit((MenuPointer){0.5f, 0.5f, POINTER_BACK}, epoch) &&
+               UI_PointerTake(&received) && received.action == POINTER_BACK,
                "a back click inside the bounds still works");
 
-    epoch = menu_pointer_epoch();
-    Test_Check(menu_pointer_submit((MenuPointer){0.5f, 0.5f, POINTER_HOVER}, epoch), "hover queues");
-    menu_pointer_pad_input();
-    Test_Check(!menu_pointer_take(&received), "pad input drops the pending hover");
-    Test_Check(!menu_pointer_submit(inside, epoch), "a click while the cursor is hidden is rejected");
-    Test_Check(!menu_pointer_submit((MenuPointer){0.5f, 0.5f, POINTER_BACK}, epoch) &&
-               !menu_pointer_submit((MenuPointer){0.5f, 0.5f, POINTER_WHEEL_DOWN}, epoch) &&
-               !menu_pointer_submit((MenuPointer){0.5f, 0.5f, POINTER_HOVER}, epoch),
+    epoch = UI_PointerEpoch();
+    Test_Check(UI_PointerSubmit((MenuPointer){0.5f, 0.5f, POINTER_HOVER}, epoch), "hover queues");
+    UI_PointerPadInput();
+    Test_Check(!UI_PointerTake(&received), "pad input drops the pending hover");
+    Test_Check(!UI_PointerSubmit(inside, epoch), "a click while the cursor is hidden is rejected");
+    Test_Check(!UI_PointerSubmit((MenuPointer){0.5f, 0.5f, POINTER_BACK}, epoch) &&
+               !UI_PointerSubmit((MenuPointer){0.5f, 0.5f, POINTER_WHEEL_DOWN}, epoch) &&
+               !UI_PointerSubmit((MenuPointer){0.5f, 0.5f, POINTER_HOVER}, epoch),
                "back, wheel and hover are rejected while hidden");
-    Test_Check(!menu_pointer_take(&received), "nothing reaches the menu while hidden");
-    menu_pointer_motion();
-    Test_Check(menu_pointer_submit(inside, epoch) && menu_pointer_take(&received),
+    Test_Check(!UI_PointerTake(&received), "nothing reaches the menu while hidden");
+    UI_PointerMotion();
+    Test_Check(UI_PointerSubmit(inside, epoch) && UI_PointerTake(&received),
                "mouse motion makes clicks work again");
 }
 
@@ -1076,16 +1076,16 @@ static void options_pointer_rules(void)
 {
     start(0);
     open_screen();
-    Test_Check(menu_is_open(), "the options page is open");
-    menu_pointer_pad_input();
-    menu_pointer_options((MenuPointer){0.5f, 0.5f, POINTER_BACK});
-    Test_Check(menu_is_open(), "a back click while the cursor is hidden does nothing");
-    menu_pointer_motion();
-    menu_pointer_options((MenuPointer){1.5f, 0.5f, POINTER_BACK});
-    menu_pointer_options((MenuPointer){0.5f, -0.5f, POINTER_BACK});
-    Test_Check(menu_is_open(), "a back click outside the page does nothing");
-    menu_pointer_options((MenuPointer){0.5f, 0.5f, POINTER_BACK});
-    Test_Check(!menu_is_open(), "a back click inside the page while visible closes it");
+    Test_Check(UI_MenuIsOpen(), "the options page is open");
+    UI_PointerPadInput();
+    UI_PointerOptions((MenuPointer){0.5f, 0.5f, POINTER_BACK});
+    Test_Check(UI_MenuIsOpen(), "a back click while the cursor is hidden does nothing");
+    UI_PointerMotion();
+    UI_PointerOptions((MenuPointer){1.5f, 0.5f, POINTER_BACK});
+    UI_PointerOptions((MenuPointer){0.5f, -0.5f, POINTER_BACK});
+    Test_Check(UI_MenuIsOpen(), "a back click outside the page does nothing");
+    UI_PointerOptions((MenuPointer){0.5f, 0.5f, POINTER_BACK});
+    Test_Check(!UI_MenuIsOpen(), "a back click inside the page while visible closes it");
 }
 
 /* The counter the match HUD draws is the measured rate, and a playing movie fixes it so the movie's display list does not
@@ -1118,7 +1118,7 @@ static void weapon_models_selection_tests(void)
 
     now.weapon_models = WEAPON_MODELS_ORIGINAL;
     options_ask(&now, DO_WEAPON_MODELS);
-    Test_Check((menu_take(&now) & DO_WEAPON_MODELS) != 0 &&
+    Test_Check((UI_MenuTake(&now) & DO_WEAPON_MODELS) != 0 &&
                mwui_weapon_models() == WEAPON_MODELS_ORIGINAL,
                "ORIGINAL weapon models commits through options seam");
     Test_Check(use_hd_weapon_models(1) == 1 && use_hd_weapon_models(2) == 0 &&
@@ -1127,7 +1127,7 @@ static void weapon_models_selection_tests(void)
 
     now.weapon_models = WEAPON_MODELS_LOW;
     options_ask(&now, DO_WEAPON_MODELS);
-    Test_Check((menu_take(&now) & DO_WEAPON_MODELS) != 0 &&
+    Test_Check((UI_MenuTake(&now) & DO_WEAPON_MODELS) != 0 &&
                mwui_weapon_models() == WEAPON_MODELS_LOW,
                "LOW weapon models commits through options seam");
     Test_Check(use_hd_weapon_models(1) == 0 && use_hd_weapon_models(2) == 0 &&
@@ -1149,12 +1149,12 @@ static void three_player_layout_selection_tests(void)
                "3 player layout defaults to CENTRE");
     now.three_player_layout = THREE_PLAYER_CLASSIC;
     options_ask(&now, DO_THREE_PLAYER_LAYOUT);
-    Test_Check((menu_take(&now) & DO_THREE_PLAYER_LAYOUT) != 0 &&
+    Test_Check((UI_MenuTake(&now) & DO_THREE_PLAYER_LAYOUT) != 0 &&
                    mwui_three_player_layout() == THREE_PLAYER_CLASSIC && !mwui_three_player_centred(),
                "CLASSIC 3 player layout commits through the options seam");
     now.three_player_layout = THREE_PLAYER_CENTRE;
     options_ask(&now, DO_THREE_PLAYER_LAYOUT);
-    Test_Check((menu_take(&now) & DO_THREE_PLAYER_LAYOUT) != 0 && mwui_three_player_centred(),
+    Test_Check((UI_MenuTake(&now) & DO_THREE_PLAYER_LAYOUT) != 0 && mwui_three_player_centred(),
                "CENTRE 3 player layout commits back through the options seam");
     settings_unbind();
 }
@@ -1169,20 +1169,20 @@ static void three_player_layout_selection_tests(void)
  * beside the opening sound of the screen behind (back to the Main Menu, YES or NO on APPLY CHANGES?). */
 static void screen_leave_silences_focus_tick(void)
 {
-    Test_Check(menu_focus_tick_audible(), "a focus that moves ticks");
-    menu_screen_leave(1);
-    Test_Check(!menu_focus_tick_audible(), "the focus leave of a screen on its way out ticks nothing");
-    menu_screen_leave(1);
-    menu_screen_leave(0);
-    Test_Check(!menu_focus_tick_audible(), "a leave inside a leave stays silent until the outer one ends");
-    menu_screen_leave(0);
-    Test_Check(menu_focus_tick_audible(), "the tick is back once the screen has left");
-    menu_screen_leave(0);
-    Test_Check(menu_focus_tick_audible(), "an end with no start never makes the tick count go negative");
-    menu_screen_leave(1);
-    Test_Check(!menu_focus_tick_audible(), "the next screen to leave is silent again");
-    menu_screen_leave(0);
-    Test_Check(menu_focus_tick_audible(), "and ticks return after it");
+    Test_Check(UI_MenuFocusTickAudible(), "a focus that moves ticks");
+    UI_MenuScreenLeave(1);
+    Test_Check(!UI_MenuFocusTickAudible(), "the focus leave of a screen on its way out ticks nothing");
+    UI_MenuScreenLeave(1);
+    UI_MenuScreenLeave(0);
+    Test_Check(!UI_MenuFocusTickAudible(), "a leave inside a leave stays silent until the outer one ends");
+    UI_MenuScreenLeave(0);
+    Test_Check(UI_MenuFocusTickAudible(), "the tick is back once the screen has left");
+    UI_MenuScreenLeave(0);
+    Test_Check(UI_MenuFocusTickAudible(), "an end with no start never makes the tick count go negative");
+    UI_MenuScreenLeave(1);
+    Test_Check(!UI_MenuFocusTickAudible(), "the next screen to leave is silent again");
+    UI_MenuScreenLeave(0);
+    Test_Check(UI_MenuFocusTickAudible(), "and ticks return after it");
 }
 
 static void launch_defaults_tests(void)
@@ -1205,10 +1205,10 @@ int main(void)
     cursor_state_machine();
     axis_noise_immunity();
     hud_frame_rate_follows_the_movie();
-    Test_Check(menu_title_active(), "the first host event already belongs to boot");
-    menu_sequence_begin();
-    Test_Check(!menu_boot_take(0), "starting the game waits for a press on a visible step");
-    menu_sequence_end();
+    Test_Check(UI_TitleActive(), "the first host event already belongs to boot");
+    UI_SequenceBegin();
+    Test_Check(!UI_BootTake(0), "starting the game waits for a press on a visible step");
+    UI_SequenceEnd();
     advanced_video_parse_tests();
     input_context_transitions();
     title_context_transitions();
@@ -1219,21 +1219,21 @@ int main(void)
     MwuiOptions now;
     /* a scripted driver reaches rows by the layout's own positions */
     start(0);
-    Test_Check(menu_position(ROW_UNLOCK) == 4 && menu_position(N64C_ROW_QUIT) == 7, "desktop: unlock row 4, quit row 7");
+    Test_Check(UI_MenuPosition(ROW_UNLOCK) == 4 && UI_MenuPosition(N64C_ROW_QUIT) == 7, "desktop: unlock row 4, quit row 7");
     start(1);
-    Test_Check(menu_position(ROW_UNLOCK) == 2 && menu_position(N64C_ROW_QUIT) == 5 &&
-                   menu_position(N64C_ROW_WINDOW) == -1, "phone: unlock row 2, quit row 5, no window row");
+    Test_Check(UI_MenuPosition(ROW_UNLOCK) == 2 && UI_MenuPosition(N64C_ROW_QUIT) == 5 &&
+                   UI_MenuPosition(N64C_ROW_WINDOW) == -1, "phone: unlock row 2, quit row 5, no window row");
     /* the screen opens only inside a game menu */
     start(0);
     IN_PadState pad = sample(L | R, 0);
-    Test_Check(!menu_is_open() && pad.button == (L | R), "L+R outside a game menu belongs to the game");
+    Test_Check(!UI_MenuIsOpen() && pad.button == (L | R), "L+R outside a game menu belongs to the game");
     (void)sample(0, 0);
-    menu_context(MENU_PAUSE, -1);
+    UI_MenuContext(MENU_PAUSE, -1);
     char text[512];
     int line, scale;
-    Test_Check(menu_text(text, sizeof text, &line, &scale) == 0, "a closed screen draws nothing, even inside a game menu");
+    Test_Check(UI_MenuText(text, sizeof text, &line, &scale) == 0, "a closed screen draws nothing, even inside a game menu");
     pad = sample(L | R, 0);
-    Test_Check(menu_is_open(), "L+R inside the pause menu opens it");
+    Test_Check(UI_MenuIsOpen(), "L+R inside the pause menu opens it");
     Test_Check(pad.button == 0 && pad.stick_x == 0 && pad.stick_y == 0, "the game reads a neutral pad while it is open");
     (void)sample(0, 0);
     pad = sample(L | 0x0002, 0); /* L and C-down: not navigation */
@@ -1242,73 +1242,73 @@ int main(void)
 
     /* a finger resting on B as the chord lands (a phone's L+R) is not a press: the screen stays open */
     tap(B);
-    Test_Check(!menu_is_open(), "B closes the screen");
+    Test_Check(!UI_MenuIsOpen(), "B closes the screen");
     pad = sample(L | R | B, 0);
-    Test_Check(menu_is_open(), "opening with B down beside the chord does not close it again");
+    Test_Check(UI_MenuIsOpen(), "opening with B down beside the chord does not close it again");
     (void)sample(0, 0);
-    Test_Check(menu_is_open(), "and it stays open when the fingers lift");
+    Test_Check(UI_MenuIsOpen(), "and it stays open when the fingers lift");
 
     /* navigation: rows are resume, window mode, resolution, render scale, unlock, cap, vsync, quit (desktop) */
-    Test_Check(menu_text(text, sizeof text, &line, &scale) > 0 && line == 2, "resume is highlighted first");
+    Test_Check(UI_MenuText(text, sizeof text, &line, &scale) > 0 && line == 2, "resume is highlighted first");
     tap(DOWN);
     tap(RIGHT);
-    unsigned what = menu_take(&now);
+    unsigned what = UI_MenuTake(&now);
     Test_Check((what & DO_WINDOW) && now.display.fullscreen == N64C_WIN_BORDERLESS, "right on window mode asks for borderless");
     tap(DOWN);
     tap(RIGHT);
-    what = menu_take(&now);
+    what = UI_MenuTake(&now);
     Test_Check(what == 0, "the resolution readout leaves the window unchanged");
     tap(DOWN);
     tap(RIGHT);
-    what = menu_take(&now);
+    what = UI_MenuTake(&now);
     Test_Check((what & DO_SCALE) && now.display.render_scale == 150, "right on Native selects 1.5X");
     tap(LEFT);
-    what = menu_take(&now);
+    what = UI_MenuTake(&now);
     Test_Check((what & DO_SCALE) && now.display.render_scale == 100, "left on 1.5X returns to Native");
-    menu_render_size(3840, 2160);
-    menu_text(text, sizeof text, &line, &scale);
+    UI_MenuRenderSize(3840, 2160);
+    UI_MenuText(text, sizeof text, &line, &scale);
     Test_Check(strstr(text, "1X NATIVE > 3840X2160") != NULL, "the fallback video menu displays actual render dimensions");
     tap(DOWN);
     tap(A);
-    what = menu_take(&now);
+    what = UI_MenuTake(&now);
     Test_Check((what & DO_PRESENTATION) && now.presentation.unlock == 1, "A on the unlock row switches it on");
-    Test_Check(menu_take(&now) == 0, "a change is reported once");
+    Test_Check(UI_MenuTake(&now) == 0, "a change is reported once");
     Test_Check(host.stored.presentation.unlock == 1 && host.stored.display.fullscreen == N64C_WIN_BORDERLESS,
                "every change reaches the host's apply, which holds the options");
     /* a request is applied AND saved or it is nothing: the host fails its save, answers false, the unlock stays as it was */
     host.refuse = true;
     tap(A);
-    what = menu_take(&now);
+    what = UI_MenuTake(&now);
     Test_Check(!(what & DO_PRESENTATION) && now.presentation.unlock == 1 && host.stored.presentation.unlock == 1,
                "a request whose save failed leaves the unlock, the screen and the host's archive as they were");
-    Test_Check(menu_text(text, sizeof text, &line, &scale) > 0 && strstr(text, "FRAMERATE UNLOCK  < ON >") != NULL,
+    Test_Check(UI_MenuText(text, sizeof text, &line, &scale) > 0 && strstr(text, "FRAMERATE UNLOCK  < ON >") != NULL,
                "and the screen still shows it on");
     host.refuse = false;
 
-    Test_Check(menu_position(ROW_RESUME) == 0 && menu_position(N64C_ROW_WINDOW) == 1 &&
-               menu_position(MWUI_ROW_RESOLUTION) == 2 && menu_position(N64C_ROW_SCALE) == 3 &&
-               menu_position(ROW_UNLOCK) == 4 && menu_position(N64C_ROW_CAP) == 5 &&
-               menu_position(ROW_VSYNC) == 6 && menu_position(N64C_ROW_QUIT) == 7,
+    Test_Check(UI_MenuPosition(ROW_RESUME) == 0 && UI_MenuPosition(N64C_ROW_WINDOW) == 1 &&
+               UI_MenuPosition(MWUI_ROW_RESOLUTION) == 2 && UI_MenuPosition(N64C_ROW_SCALE) == 3 &&
+               UI_MenuPosition(ROW_UNLOCK) == 4 && UI_MenuPosition(N64C_ROW_CAP) == 5 &&
+               UI_MenuPosition(ROW_VSYNC) == 6 && UI_MenuPosition(N64C_ROW_QUIT) == 7,
                "the desktop screen has the 8 rows in order");
-    Test_Check(menu_text(text, sizeof text, &line, &scale) > 0 && strstr(text, "CONTROLS") == NULL,
+    Test_Check(UI_MenuText(text, sizeof text, &line, &scale) > 0 && strstr(text, "CONTROLS") == NULL,
                "the screen text has no CONTROLS row");
     tap(DOWN); /* cap */
     tap(DOWN); /* vsync */
     tap(DOWN); /* quit */
     tap(A);
-    Test_Check(menu_take(&now) == 0, "the first A on quit only arms it");
-    Test_Check(menu_text(text, sizeof text, &line, &scale) > 0 && strstr(text, "AGAIN"), "the row asks for a second press");
+    Test_Check(UI_MenuTake(&now) == 0, "the first A on quit only arms it");
+    Test_Check(UI_MenuText(text, sizeof text, &line, &scale) > 0 && strstr(text, "AGAIN"), "the row asks for a second press");
     tap(A);
-    Test_Check((menu_take(&now) & DO_QUIT) && !menu_is_open(), "the second A quits");
+    Test_Check((UI_MenuTake(&now) & DO_QUIT) && !UI_MenuIsOpen(), "the second A quits");
 
     /* closing: a button held through the close is not seen by the game until released */
     start(0);
-    menu_context(MENU_MAIN, -1);
+    UI_MenuContext(MENU_MAIN, -1);
     (void)sample(0, 1); /* the keyboard hotkey opens too */
-    Test_Check(menu_is_open(), "the hotkey opens it");
+    Test_Check(UI_MenuIsOpen(), "the hotkey opens it");
     (void)sample(0, 0);
     (void)sample(B, 0); /* B closes, still held */
-    Test_Check(!menu_is_open(), "B closes it");
+    Test_Check(!UI_MenuIsOpen(), "B closes it");
     pad = sample(B, 0);
     Test_Check(pad.button == 0, "the held B is hidden from the game");
     pad = sample(0, 0);
@@ -1318,17 +1318,17 @@ int main(void)
 
     /* a phone has render scale instead of window mode and resolution */
     start(1);
-    Test_Check(menu_position(N64C_ROW_QUIT) == 5, "the phone screen has 6 rows");
-    menu_context(MENU_MAIN, -1);
+    Test_Check(UI_MenuPosition(N64C_ROW_QUIT) == 5, "the phone screen has 6 rows");
+    UI_MenuContext(MENU_MAIN, -1);
     (void)sample(L | R, 0);
     (void)sample(0, 0);
     tap(DOWN);
     tap(LEFT);
-    what = menu_take(&now);
+    what = UI_MenuTake(&now);
     Test_Check((what & DO_SCALE) && now.display.render_scale == 75, "left on render scale lowers it a step");
 
     /* leaving the game menu closes the screen and a closed screen passes the pad */
-    menu_context(0, -1);
+    UI_MenuContext(0, -1);
     pad = sample(L | R, 0);
     (void)pad;
     seam_tests();

@@ -73,7 +73,7 @@ typedef struct N64cUiImage {
     /* The edges of the image whose colour fades smoothly to black (N64C_UI_EDGE_*), 0 for none: the Machine Console
      * Frame's rails end in the dark of the screen instead of a straight metal cut. */
     unsigned fade_edges;
-    /* Semantic menu role (N64C_MENU_ROLE_* in code/ui/menu_layout.h), 0 for normal UI images. */
+    /* Semantic menu role (N64C_MENU_ROLE_* in code/ui/ui_layout.h), 0 for normal UI images. */
     unsigned role;
 } N64cUiImage;
 

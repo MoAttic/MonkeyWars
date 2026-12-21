@@ -4,7 +4,7 @@
 #include "framerate_settings.h"
 #include "ui/binding_menu.h"
 #include "input/native_input.h"
-#include "ui/menu.h"
+#include "ui/ui_menu.h"
 #include "render/native_ui_filter.h"
 #include "ui/notice.h"
 #include "update_check.h"

@@ -2,7 +2,7 @@
 #ifndef NATIVE_BOOT_FRAME_H
 #define NATIVE_BOOT_FRAME_H
 #include "n64c_os.h"
-#include "ui/menu.h"
+#include "ui/ui_menu.h"
 #include <stdbool.h>
 #include <stdint.h>
 /* window_width/height 0: offscreen software rendering at width x height; otherwise a window of window_width x
@@ -37,7 +37,7 @@ void n64c_presentation_caps(PresentationCaps *caps);
 bool n64c_presentation_apply(const PresentationSettings *requested,PresentationSettings *effective,char *error,size_t capacity);
 /* The starting presentation after n64c_boot_frame_start: an unavailable saved vsync is logged and startup retries with vsync off. */
 void n64c_boot_frame_presentation(const PresentationSettings *start);
-/* The options screen's starting state (menu.h) after n64c_boot_frame_start of a live run: applies the starting window
+/* The options screen's starting state (ui_menu.h) after n64c_boot_frame_start of a live run: applies the starting window
  * mode, render scale and widescreen, learns the display's sizes, reads back what the window really is and hands that, with the
  * presentation in force, to the settings host (settings_observe), then configures the screen with it. */
 void n64c_boot_frame_options(const MwuiOptions *now);

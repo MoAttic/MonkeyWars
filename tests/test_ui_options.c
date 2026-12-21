@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The options pages against mocked game menu code and the real settings seam (menu.c with a bound test host):
+/* The options pages against mocked game menu code and the real settings seam (ui_menu.c with a bound test host):
  * the nodes a page is built of (rows copied from the look's archive page, placed, captioned and linked), the widgets
  * its create event asks the game for, where A and B lead, a list row's request and the host's answer, and the
  * gateway. The mocked archive page has the main options page's ids and row order. */
@@ -306,7 +306,7 @@ void *Node_ReadArchiveEntryCopy(s32 index)
 typedef struct { int mode; } MockFade;
 /* The sounds the game would play, in order: the fade widget plays 3703 as it opens and 3702 as it closes
  * (SmpSlider_SetTransitionMode), and the rest is SoundElement_PlayFlatSound. The tick of a focus that moved (3700) is the
- * button and list widgets' own and is covered where the screen manager runs (menu_screen_leave). */
+ * button and list widgets' own and is covered where the screen manager runs (UI_MenuScreenLeave). */
 static int sfx_trace[256], sfx_count;
 static void sfx_play(s32 sound)
 {
@@ -800,7 +800,7 @@ bool In_NativeBindingMenuTakeClear(void)
     controls.clear = false;
     return clear;
 }
-void native_controls_ask(const ControlEdit *edit, unsigned what)
+void UI_ControlsAsk(const ControlEdit *edit, unsigned what)
 {
     check(what == DO_CONTROLS, "the page sends a controls request through the settings seam");
     controls.edit = *edit;
@@ -823,7 +823,7 @@ void In_NativeBindingMenuLabel(const NativeBind *bind, char *label, size_t capac
     else
         snprintf(label, capacity, "%s", name);
 }
-unsigned native_menu_take(MwuiOptions *now)
+unsigned UI_BindingTake(MwuiOptions *now)
 {
     if (controls.answer == N64C_ASK_PENDING) {
         const ControlEdit *edit = &controls.edit;
@@ -861,7 +861,7 @@ unsigned native_menu_take(MwuiOptions *now)
             controls.answer = ASK_APPLIED;
         }
     }
-    return (menu_take)(now);
+    return (UI_MenuTake)(now);
 }
 
 static void host_focus(int row);
@@ -1178,7 +1178,7 @@ static void root_tests(void)
     int i, ok;
 
     options_default(&defaults);
-    menu_configure(&defaults, 0, &(PresentationCaps){1, 1, 60, 0});
+    UI_MenuConfigure(&defaults, 0, &(PresentationCaps){1, 1, 60, 0});
     check(UI_Options_IsPage(OPT_PAGE_ROOT) && UI_Options_IsPage(OPT_PAGE_VIDEO) &&
               UI_Options_IsPage(OPT_PAGE_SOUND) && UI_Options_IsPage(OPT_PAGE_SOUND_OUTPUT) &&
               UI_Options_IsPage(OPT_PAGE_BINDINGS) && (int)OPT_PAGE_SOUND != (int)OPT_PAGE_SOUND_OUTPUT &&
@@ -1360,7 +1360,7 @@ static void video_tests(void)
 
     host.applies = 0;
     options_all_off(&now);
-    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
+    UI_MenuConfigure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
     stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_VIDEO, 0);
     open_page(OPT_PAGE_VIDEO);
     OptLive *vl = host_live_of(OPT_PAGE_VIDEO);
@@ -1387,7 +1387,7 @@ static void video_tests(void)
     check(options_answer(NULL, 0) == N64C_ASK_PENDING && host.applies == 0, "a moved list asks the host for its value");
     frame();
     check(list_at(0)->selected == WIN_FULLSCREEN && host.applies == 0, "and shows it while the host has not answered");
-    check(menu_take(&now) == DO_WINDOW && host.applies == 1 && host.stored.display.fullscreen == WIN_FULLSCREEN,
+    check(UI_MenuTake(&now) == DO_WINDOW && host.applies == 1 && host.stored.display.fullscreen == WIN_FULLSCREEN,
           "the host's next take applies and saves it");
     frame();
     options_now(&now);
@@ -1397,7 +1397,7 @@ static void video_tests(void)
     host.refuse = true;
     player_moves(list_at(0), N64C_WIN_BORDERLESS);
     frame();
-    check(menu_take(&now) == 0 && host.applies == 2, "a request the host refuses");
+    check(UI_MenuTake(&now) == 0 && host.applies == 2, "a request the host refuses");
     frame();
     check(list_at(0)->selected == WIN_FULLSCREEN && host.stored.display.fullscreen == WIN_FULLSCREEN,
           "puts the row back on the value in force");
@@ -1407,7 +1407,7 @@ static void video_tests(void)
     frame();
     player_moves(list_at(0), WIN_WINDOWED);
     frame();
-    check(menu_take(&now) == DO_WINDOW && host.applies == 3 && now.display.fullscreen == WIN_WINDOWED,
+    check(UI_MenuTake(&now) == DO_WINDOW && host.applies == 3 && now.display.fullscreen == WIN_WINDOWED,
           "two moves before a take are one request: the last");
     frame();
     check(list_at(0)->selected == WIN_WINDOWED, "and the row shows it");
@@ -1415,7 +1415,7 @@ static void video_tests(void)
     options_now(&want);
     want.display.fullscreen = N64C_WIN_BORDERLESS;
     options_ask(&want, DO_WINDOW); /* a change made elsewhere */
-    (void)menu_take(&now);
+    (void)UI_MenuTake(&now);
     frame();
     check(list_at(0)->selected == N64C_WIN_BORDERLESS, "a change made elsewhere reaches the row");
 
@@ -1509,7 +1509,7 @@ static void pak_tests(void)
     now.enable_all_cheats = 0;
     now.enable_all_unlocks = 0;
     now.brightness = 80;
-    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
+    UI_MenuConfigure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
     settings_video_caps(VIDEO_ASPECT_RATIO);
     frag_tag_fix_set(1);
     for (int i = 0; i < 2; ++i)
@@ -1544,13 +1544,13 @@ static void pak_tests(void)
                   mwui_three_player_centred(),
               "3 PLAYER LAYOUT defaults to CENTRE with CENTRE and CLASSIC choices");
         step(three, 1);
-        check((menu_take(&now) & DO_THREE_PLAYER_LAYOUT) != 0 &&
+        check((UI_MenuTake(&now) & DO_THREE_PLAYER_LAYOUT) != 0 &&
                   now.three_player_layout == THREE_PLAYER_CLASSIC &&
                   mwui_three_player_layout() == THREE_PLAYER_CLASSIC && !mwui_three_player_centred(),
               "stepping 3 PLAYER LAYOUT once selects CLASSIC (player 3 bottom left)");
         frame();
         step(three, 1);
-        check((menu_take(&now) & DO_THREE_PLAYER_LAYOUT) != 0 &&
+        check((UI_MenuTake(&now) & DO_THREE_PLAYER_LAYOUT) != 0 &&
                   now.three_player_layout == THREE_PLAYER_CENTRE && mwui_three_player_centred(),
               "stepping 3 PLAYER LAYOUT again wraps back to CENTRE");
         frame();
@@ -1606,7 +1606,7 @@ static void resolution_tests(void)
     now.display.width = 1920;
     now.display.height = 1080;
     now.display.render_scale = 75;
-    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
+    UI_MenuConfigure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
     stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_VIDEO, 0);
     open_page(OPT_PAGE_VIDEO);
     MockList *list = list_at(VIDEO_RESOLUTION);
@@ -1631,33 +1631,33 @@ static void resolution_tests(void)
     focused = OPT_ROW_ID + VIDEO_RESOLUTION;
     send(OPT_PAGE_VIDEO, UI_Options_PageData(OPT_PAGE_VIDEO), EVENT_ACCEPT);
     step(list, 1);
-    check(menu_take(&now) == 0, "the automatic output size cannot be stepped");
+    check(UI_MenuTake(&now) == 0, "the automatic output size cannot be stepped");
     step(list_at(VIDEO_MODE), 1);
-    check(menu_take(&now) == DO_WINDOW, "Display Mode enters fullscreen");
+    check(UI_MenuTake(&now) == DO_WINDOW, "Display Mode enters fullscreen");
     frame();
     check(list->widget.count == 1 && !strcmp(list->widget.entries[list->selected], "AUTO 1920X1080"),
           "fullscreen also shows the automatic output size");
     step(list_at(VIDEO_MODE), 1);
-    check(menu_take(&now) == DO_WINDOW, "Display Mode enters windowed");
+    check(UI_MenuTake(&now) == DO_WINDOW, "Display Mode enters windowed");
     frame();
     check(list->widget.count == 3 && !strcmp(list->widget.entries[list->selected], "1920X1080"),
           "switching to Windowed enables stepping without reopening Video Options");
-    menu_drawable_size(1440, 850);
+    UI_MenuDrawableSize(1440, 850);
     frame();
     check(!strcmp(list->widget.entries[list->selected], "1440X850"),
           "a manual window resize updates the output size");
     step(list, 1);
-    check(options_answer(NULL, 0) == N64C_ASK_PENDING && menu_take(&now) == DO_WINDOW &&
+    check(options_answer(NULL, 0) == N64C_ASK_PENDING && UI_MenuTake(&now) == DO_WINDOW &&
           now.display.width == 1600 && now.display.height == 900 && now.display.render_scale == 75,
           "a right step applies the next output size and preserves the saved renderer setting");
     frame();
     step(list, -1);
-    check(menu_take(&now) == DO_WINDOW && now.display.width == 1280 && now.display.height == 720,
+    check(UI_MenuTake(&now) == DO_WINDOW && now.display.width == 1280 && now.display.height == 720,
           "a left step applies the previous output size");
     frame();
     host.refuse = true;
     step(list, -1);
-    check(menu_take(&now) == 0, "a rejected window size stays out of the settings");
+    check(UI_MenuTake(&now) == 0, "a rejected window size stays out of the settings");
     frame();
     check(!strcmp(list->widget.entries[list->selected], "1280X720"), "the resolution row shows the applied size after refusal");
     host.refuse = false;
@@ -1666,13 +1666,13 @@ static void resolution_tests(void)
     options_all_off(&now);
     check(settings_load(&now) && now.display.width == 1280 && now.display.height == 720,
           "reloading through the settings host returns the accepted resolution");
-    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
+    UI_MenuConfigure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
     stack_is(3, 1, GAME_PAGE_TAB_OPTIONS, OPT_PAGE_VIDEO, 0);
     open_page(OPT_PAGE_VIDEO);
     list = list_at(VIDEO_RESOLUTION);
     check(!strcmp(list->widget.entries[list->selected], "1280X720"), "Pause shows the resolution saved by the frontend");
     step(list, -1);
-    check(menu_take(&now) == DO_WINDOW && now.display.width == 960 && now.display.height == 720,
+    check(UI_MenuTake(&now) == DO_WINDOW && now.display.width == 960 && now.display.height == 720,
           "the same Resolution row applies a step from Pause");
     frame();
     close_page(OPT_PAGE_VIDEO);
@@ -1711,7 +1711,7 @@ static void video_value_tests(void)
     int i, hardware_caps = 1;
 
     options_all_off(&now);
-    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
+    UI_MenuConfigure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
     stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_VIDEO, 0);
     open_page(OPT_PAGE_VIDEO);
     check(!disabled(VIDEO_RESOLUTION), "RESOLUTION is readable without display modes");
@@ -1732,7 +1732,7 @@ static void video_value_tests(void)
               "a disabled video control has a named Unsupported value");
         step(list, 1);
     }
-    check(options_answer(NULL, 0) == ASK_NONE && menu_take(&now) == 0,
+    check(options_answer(NULL, 0) == ASK_NONE && UI_MenuTake(&now) == 0,
           "dim rows never send a request");
     {
         MockList *ar = list_at(VIDEO_ASPECT);
@@ -1742,11 +1742,11 @@ static void video_value_tests(void)
             ok &= !strcmp(ar->widget.entries[a], ar_labels[a]);
         check(ok, "ASPECT RATIO lists AUTO, 4:3, 16:9, 16:10, 21:9 with AUTO default");
         step(ar, 1);
-        check(menu_take(&now) == DO_ASPECT_RATIO && now.display.aspect_ratio == ASPECT_4_3,
+        check(UI_MenuTake(&now) == DO_ASPECT_RATIO && now.display.aspect_ratio == ASPECT_4_3,
               "stepping ASPECT RATIO selects 4:3");
         frame();
         step(ar, -1);
-        check(menu_take(&now) == DO_ASPECT_RATIO && now.display.aspect_ratio == ASPECT_AUTO,
+        check(UI_MenuTake(&now) == DO_ASPECT_RATIO && now.display.aspect_ratio == ASPECT_AUTO,
               "stepping ASPECT RATIO back returns to AUTO");
         frame();
     }
@@ -1754,14 +1754,14 @@ static void video_value_tests(void)
 
     settings_video_caps(features);
     for (i = 0; i <= 1; i++) {
-        menu_configure(&now, 0, &(PresentationCaps){i, !i, 60, 0});
+        UI_MenuConfigure(&now, 0, &(PresentationCaps){i, !i, 60, 0});
         open_page(OPT_PAGE_VIDEO);
         hardware_caps &= disabled(VIDEO_RATE) == !i && disabled(VIDEO_VSYNC) == i;
         close_page(OPT_PAGE_VIDEO);
     }
     check(hardware_caps, "window caps can independently veto FRAME RATE and VSYNC");
 
-    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
+    UI_MenuConfigure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
     open_page(OPT_PAGE_VIDEO);
     for (i = 0; i < (int)(sizeof rows / sizeof rows[0]); i++) {
         const int row = rows[i].row;
@@ -1776,7 +1776,7 @@ static void video_value_tests(void)
         for (j = 1; j <= rows[i].count; j++) {
             const int next = (rows[i].initial + j) % rows[i].count;
             step(list, 1);
-            asked &= menu_take(&now) == rows[i].what;
+            asked &= UI_MenuTake(&now) == rows[i].what;
             frame();
             cycled &= list->selected == next && !strcmp(list->widget.entries[next], rows[i].labels[next]) &&
                       video_value_is(row, next, &now);
@@ -1788,7 +1788,7 @@ static void video_value_tests(void)
 
         host.refuse = true;
         step(list, -1);
-        refused = menu_take(&now) == 0 && options_answer(error, sizeof error) == N64C_ASK_REFUSED &&
+        refused = UI_MenuTake(&now) == 0 && options_answer(error, sizeof error) == N64C_ASK_REFUSED &&
                   !strcmp(error, "the display refused mode 0");
         frame();
         snprintf(name, sizeof name, "%s restores the selection and keeps the host's refusal reason", rows[i].name);
@@ -1797,11 +1797,11 @@ static void video_value_tests(void)
     }
     step(list_at(VIDEO_RATE), 1);
     step(list_at(VIDEO_VSYNC), 1);
-    check(menu_take(&now) == DO_PRESENTATION && video_value_is(VIDEO_RATE, 1, &now) &&
+    check(UI_MenuTake(&now) == DO_PRESENTATION && video_value_is(VIDEO_RATE, 1, &now) &&
               video_value_is(VIDEO_VSYNC, 0, &now),
           "a pending FRAME RATE request reaches the host first");
     frame();
-    check(menu_take(&now) == DO_PRESENTATION && video_value_is(VIDEO_RATE, 1, &now) &&
+    check(UI_MenuTake(&now) == DO_PRESENTATION && video_value_is(VIDEO_RATE, 1, &now) &&
               video_value_is(VIDEO_VSYNC, 1, &now),
           "the waiting VSYNC request preserves the applied FRAME RATE");
     frame();
@@ -1830,7 +1830,7 @@ static void set_window_mode(int mode)
     options_now(&now);
     now.display.fullscreen = mode;
     options_ask(&now, DO_WINDOW);
-    menu_take(&now);
+    UI_MenuTake(&now);
     frame();
 }
 
@@ -1849,13 +1849,13 @@ static void monitor_row_tests(void)
     snprintf(topology.adapter[1], sizeof topology.adapter[1], "Software Rasterizer");
 
     options_all_off(&now);
-    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
+    UI_MenuConfigure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
     settings_output_topology(&topology);
     open_page(OPT_PAGE_VIDEO);
     frame();
     check(disabled(VIDEO_MONITOR), "MONITOR is greyed while the window mode is windowed");
     step(list_at(VIDEO_MONITOR), 1);
-    check(menu_take(&now) == 0 && options_answer(NULL, 0) == ASK_NONE,
+    check(UI_MenuTake(&now) == 0 && options_answer(NULL, 0) == ASK_NONE,
           "a greyed MONITOR row sends no request");
 
     set_window_mode(N64C_WIN_BORDERLESS);
@@ -1887,10 +1887,10 @@ static void monitor_row_tests(void)
           "MONITOR lists the connected monitors by number and name");
     check(monitor->selected == 0, "MONITOR shows the saved display");
     step(monitor, 1);
-    check(menu_take(&now) == DO_OUTPUT && now.output.monitor == 1, "stepping MONITOR asks the host for the next monitor");
+    check(UI_MenuTake(&now) == DO_OUTPUT && now.output.monitor == 1, "stepping MONITOR asks the host for the next monitor");
     frame();
     step(monitor, 1);
-    check(menu_take(&now) == DO_OUTPUT && now.output.monitor == 0, "stepping past the last monitor wraps to the first");
+    check(UI_MenuTake(&now) == DO_OUTPUT && now.output.monitor == 0, "stepping past the last monitor wraps to the first");
     frame();
     close_page(OPT_PAGE_VIDEO);
 
@@ -1898,7 +1898,7 @@ static void monitor_row_tests(void)
     options_now(&now);
     now.output.monitor = 5;
     options_ask(&now, DO_OUTPUT);
-    menu_take(&now);
+    UI_MenuTake(&now);
     open_page(OPT_PAGE_VIDEO);
     frame();
     check(list_at(VIDEO_MONITOR)->selected == 1, "a disconnected saved monitor shows the primary monitor");
@@ -1912,7 +1912,7 @@ static void monitor_row_tests(void)
               !strcmp(renderer->widget.entries[3], "SOFTWARE"),
           "RENDERER lists Auto and the backends the machine offers");
     step(renderer, 3);
-    check(menu_take(&now) == DO_OUTPUT && now.output.renderer == N64C_RENDERER_SOFTWARE,
+    check(UI_MenuTake(&now) == DO_OUTPUT && now.output.renderer == N64C_RENDERER_SOFTWARE,
           "choosing SOFTWARE writes the renderer");
     frame();
     MockList *adapter = list_at(VIDEO_ADAPTER);
@@ -1921,11 +1921,11 @@ static void monitor_row_tests(void)
               !strcmp(adapter->widget.entries[2], "SOFTWARE RASTERIZER"),
           "GPU ADAPTER lists Auto and the enumerated adapters");
     step(adapter, 1);
-    check(menu_take(&now) == DO_OUTPUT && !strcmp(now.output.adapter, "Discrete GPU 9000"),
+    check(UI_MenuTake(&now) == DO_OUTPUT && !strcmp(now.output.adapter, "Discrete GPU 9000"),
           "choosing an adapter writes its own name");
     frame();
     step(adapter, -1);
-    check(menu_take(&now) == DO_OUTPUT && now.output.adapter[0] == 0, "choosing AUTO clears the adapter");
+    check(UI_MenuTake(&now) == DO_OUTPUT && now.output.adapter[0] == 0, "choosing AUTO clears the adapter");
     frame();
     close_page(OPT_PAGE_VIDEO);
 
@@ -1970,7 +1970,7 @@ static void sound_volume_tests(void)
 {
     MwuiOptions now;
     options_all_off(&now);
-    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
+    UI_MenuConfigure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
     volume[0] = 200;
     volume[1] = 100;
     stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_SOUND, 0);
@@ -2010,7 +2010,7 @@ static void sound_volume_tests(void)
     check(volume[0] == 51 && volume[1] == 100 && volume_writes[0] == 1 && volume_writes[1] == 0 &&
               !strcmp(host_text(sound, "val.0"), "20%"),
           "moving the Music bar writes the game's music volume live");
-    check(menu_take(&now) == DO_GAME_SETTINGS && now.game.value[GAME_MUSIC_VOLUME] == 51 &&
+    check(UI_MenuTake(&now) == DO_GAME_SETTINGS && now.game.value[GAME_MUSIC_VOLUME] == 51 &&
               now.game.chosen == 1u << GAME_MUSIC_VOLUME,
           "the host archives the Music level as the player's choice");
     frame();
@@ -2018,12 +2018,12 @@ static void sound_volume_tests(void)
     frame();
     check(volume[0] == 51 && volume[1] == 255 && volume_writes[1] == 1 && !strcmp(host_text(sound, "val.1"), "100%"),
           "moving the Sound bar writes the game's effects volume live");
-    check(menu_take(&now) == DO_GAME_SETTINGS && now.game.value[N64C_GAME_SOUND_VOLUME] == 255 &&
+    check(UI_MenuTake(&now) == DO_GAME_SETTINGS && now.game.value[N64C_GAME_SOUND_VOLUME] == 255 &&
               now.game.value[GAME_MUSIC_VOLUME] == 51 &&
               now.game.chosen == ((1u << GAME_MUSIC_VOLUME) | (1u << N64C_GAME_SOUND_VOLUME)),
           "the host archives the Sound level beside the Music level");
     frame();
-    check(volume_writes[0] == 1 && volume_writes[1] == 1 && menu_take(&now) == 0,
+    check(volume_writes[0] == 1 && volume_writes[1] == 1 && UI_MenuTake(&now) == 0,
           "a bar at rest writes nothing and asks nothing");
     volume[0] = 128;
     frame();
@@ -2035,7 +2035,7 @@ static void sound_volume_tests(void)
     send(OPT_PAGE_SOUND, UI_Options_PageData(OPT_PAGE_SOUND), EVENT_ACCEPT);
     check(sound->host_level[SOUND_EFFECTS] == 0, "A on a full bar wraps it to zero");
     frame();
-    check(volume[1] == 0 && menu_take(&now) == DO_GAME_SETTINGS && now.game.value[N64C_GAME_SOUND_VOLUME] == 0,
+    check(volume[1] == 0 && UI_MenuTake(&now) == DO_GAME_SETTINGS && now.game.value[N64C_GAME_SOUND_VOLUME] == 0,
           "the wrapped Sound bar writes the game and the host archives it");
     frame();
 
@@ -2054,7 +2054,7 @@ static void sound_volume_tests(void)
     send(OPT_PAGE_SOUND, UI_Options_PageData(OPT_PAGE_SOUND), EVENT_LEFT);
     check(sound->host_level[SOUND_MUSIC] == 9, "left turns a focused bar down one level");
     frame();
-    menu_take(&now);
+    UI_MenuTake(&now);
 
     /* The pointer jumps a bar to the click and scrubs it while held. The track is where the scene put it. */
     {
@@ -2062,14 +2062,14 @@ static void sound_volume_tests(void)
         const int music = OPT_ROW_ID + SOUND_MUSIC;
         check(UI_SceneTrack(music, &x0, &x1) && x1 > x0 && sound_row_y(music, &y),
               "the Music bar has a track and a row to hit");
-        check(menu_pointer_slide_level(10.0f, 10.0f, 64.0f, 100) == 0 && menu_pointer_slide_level(74.0f, 10.0f, 64.0f, 100) == 100 &&
-                  menu_pointer_slide_level(42.0f, 10.0f, 64.0f, 100) == 50 && menu_pointer_slide_level(42.0f, 10.0f, 64.0f, 255) == 128,
+        check(UI_PointerSlideLevel(10.0f, 10.0f, 64.0f, 100) == 0 && UI_PointerSlideLevel(74.0f, 10.0f, 64.0f, 100) == 100 &&
+                  UI_PointerSlideLevel(42.0f, 10.0f, 64.0f, 100) == 50 && UI_PointerSlideLevel(42.0f, 10.0f, 64.0f, 255) == 128,
               "a pointer maps to the nearest level, both ends clamp");
         check(UI_Options_HostPointer(x1 - 0.0005f, y, POINTER_PRESS) == 1 && sound->host_level[SOUND_MUSIC] == 255,
               "a press at the 100 percent end of the Music bar jumps it to 100 percent at once");
         UI_Options_HostPointer(x1, y, POINTER_RELEASE);
         frame();
-        check(menu_take(&now) == DO_GAME_SETTINGS && now.game.value[GAME_MUSIC_VOLUME] == 255,
+        check(UI_MenuTake(&now) == DO_GAME_SETTINGS && now.game.value[GAME_MUSIC_VOLUME] == 255,
               "the jump is archived by the host like any other move");
         UI_Options_HostPointer(x0 + 0.0005f, y, POINTER_PRESS);
         check(sound->host_level[SOUND_MUSIC] == 0, "a press at the empty end jumps the Music bar to 0");
@@ -2108,7 +2108,7 @@ static void sound_volume_tests(void)
         UI_Options_HostPointer(bx0, y, POINTER_RELEASE);
         UI_Options_HostPointer(bx0 + (bx1 - bx0) * 0.9f, y, POINTER_DRAG); /* released: no drag follows */
         frame();
-        menu_take(&now);
+        UI_MenuTake(&now);
         check(volume[0] == 128 && !strcmp(host_text(sound, "val.0"), "50%"), "the middle of the track is 50 percent");
     }
 
@@ -2163,7 +2163,7 @@ static void sound_options_tests(void)
     sound_volume_tests();
 
     options_all_off(&now);
-    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
+    UI_MenuConfigure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
     stack_is(3, 3, OPT_PAGE_SOUND, OPT_PAGE_SOUND_OUTPUT, 0);
     open_page(OPT_PAGE_SOUND_OUTPUT);
     OptLive *out = host_live_of(OPT_PAGE_SOUND_OUTPUT);
@@ -2182,7 +2182,7 @@ static void sound_options_tests(void)
               !strcmp(device->entries[2], "USB HEADSET") && device->index == 0,
           "AUDIO DEVICE lists Auto and the live playback devices");
     host_step(OPT_PAGE_SOUND_OUTPUT, SOUND_DEVICE, 2);
-    check(menu_take(&now) == DO_OUTPUT && !strcmp(now.output.audio_device, "USB Headset"),
+    check(UI_MenuTake(&now) == DO_OUTPUT && !strcmp(now.output.audio_device, "USB Headset"),
           "choosing an audio device writes its exact name");
     frame();
 
@@ -2191,7 +2191,7 @@ static void sound_options_tests(void)
               !strcmp(layout->entries[2], "STEREO") && !strcmp(layout->entries[3], "5.1") && !strcmp(layout->entries[4], "7.1"),
           "SPEAKER LAYOUT lists Auto, Mono, Stereo, 5.1 and 7.1");
     host_step(OPT_PAGE_SOUND_OUTPUT, SOUND_LAYOUT, 3);
-    check(menu_take(&now) == DO_OUTPUT && now.output.speaker_layout == N64C_LAYOUT_5_1, "choosing 5.1 writes speaker_layout");
+    check(UI_MenuTake(&now) == DO_OUTPUT && now.output.speaker_layout == N64C_LAYOUT_5_1, "choosing 5.1 writes speaker_layout");
     frame();
 
     OptList *spatial = host_list(OPT_PAGE_SOUND_OUTPUT, SOUND_SPATIAL);
@@ -2199,7 +2199,7 @@ static void sound_options_tests(void)
               !strcmp(spatial->entries[2], "SURROUND"),
           "SPATIAL AUDIO lists Off, Binaural HRTF and Surround");
     host_step(OPT_PAGE_SOUND_OUTPUT, SOUND_SPATIAL, 1);
-    check(menu_take(&now) == DO_OUTPUT && now.output.spatial == N64C_SPATIAL_HRTF, "choosing Binaural HRTF writes spatial");
+    check(UI_MenuTake(&now) == DO_OUTPUT && now.output.spatial == N64C_SPATIAL_HRTF, "choosing Binaural HRTF writes spatial");
     frame();
 
     /* Go Back leaves Audio Output for Sound Options. */
@@ -2248,7 +2248,7 @@ static void sound_options_tests(void)
     check(list->count == 2 && !strcmp(list->entries[1], "BLUETOOTH EARBUDS") && list->index == 0,
           "plugging in a new audio device while Sound Options is open makes it selectable without reopening");
     host_step(OPT_PAGE_SOUND_OUTPUT, SOUND_DEVICE, 1);
-    check(menu_take(&now) == DO_OUTPUT && !strcmp(now.output.audio_device, "Bluetooth Earbuds"),
+    check(UI_MenuTake(&now) == DO_OUTPUT && !strcmp(now.output.audio_device, "Bluetooth Earbuds"),
           "selecting a freshly hotplugged audio device sends its exact name");
     frame();
 
@@ -2272,7 +2272,7 @@ static void list_event_tests(void)
 {
     MwuiOptions now;
     options_all_off(&now);
-    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
+    UI_MenuConfigure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
     settings_video_caps(VIDEO_FRAME_RATE | MWUI_VIDEO_VSYNC);
     stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_VIDEO, 0);
     open_page(OPT_PAGE_VIDEO);
@@ -2284,11 +2284,11 @@ static void list_event_tests(void)
     MockList *rate = list_at(VIDEO_RATE), *vsync = list_at(VIDEO_VSYNC);
     player_moves(rate, 1);
     player_moves(vsync, 1); /* inside the same frame */
-    check(menu_take(&now) == DO_PRESENTATION && video_value_is(VIDEO_RATE, 1, &now) &&
+    check(UI_MenuTake(&now) == DO_PRESENTATION && video_value_is(VIDEO_RATE, 1, &now) &&
               video_value_is(VIDEO_VSYNC, 0, &now),
           "two moves in one frame: the first reaches the host at its move");
     frame();
-    check(menu_take(&now) == DO_PRESENTATION && video_value_is(VIDEO_RATE, 1, &now) &&
+    check(UI_MenuTake(&now) == DO_PRESENTATION && video_value_is(VIDEO_RATE, 1, &now) &&
               video_value_is(VIDEO_VSYNC, 1, &now),
           "and the second is asked once the first is answered, with the first kept");
     frame();
@@ -2307,18 +2307,18 @@ static void frame_rate_other_tests(void)
         now.presentation.unlock = 1;
         now.presentation.cap_policy = automatic ? CAP_AUTO : CAP_FIXED;
         now.presentation.cap_hz = automatic ? 0 : 75;
-        menu_configure(&now, 0, &caps);
+        UI_MenuConfigure(&now, 0, &caps);
         stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_VIDEO, 0);
         open_page(OPT_PAGE_VIDEO);
         MockList *rate = list_at(VIDEO_RATE);
         check(rate->widget.count == 5 && !strcmp(rate->widget.entries[rate->selected], automatic ? "AUTO" : "75 FPS"),
               "a cap the menu has no entry for is shown as it is");
         frame();
-        check(menu_take(&now) == 0 && now.presentation.cap_policy == (automatic ? CAP_AUTO : CAP_FIXED) &&
+        check(UI_MenuTake(&now) == 0 && now.presentation.cap_policy == (automatic ? CAP_AUTO : CAP_FIXED) &&
                   now.presentation.cap_hz == (automatic ? 0u : 75u),
               "and nothing is asked or changed by showing it");
         step(rate, 1); /* from the extra entry to the first */
-        check(menu_take(&now) == DO_PRESENTATION && video_value_is(VIDEO_RATE, 0, &now),
+        check(UI_MenuTake(&now) == DO_PRESENTATION && video_value_is(VIDEO_RATE, 0, &now),
               "stepping off it chooses a listed rate");
         frame();
         check(rate->widget.count == 4 && rate->selected == 0, "and the extra entry is gone once it is not in force");
@@ -2415,7 +2415,7 @@ static void brightness_tests(void)
     options_all_off(&now);
     check(now.brightness == N64C_BRIGHTNESS_DEFAULT && N64C_BRIGHTNESS_DEFAULT == 50,
           "fresh default brightness is 50 percent neutral picture");
-    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
+    UI_MenuConfigure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
     stack_is(2, 3, GAME_PAGE_TAB_OPTIONS, 0, 0);
     open_page(OPT_PAGE_VIDEO);
     stack_is(3, 3, GAME_PAGE_TAB_OPTIONS, OPT_PAGE_VIDEO, 0);
@@ -2426,28 +2426,28 @@ static void brightness_tests(void)
               label_is(OPT_ROW_ID + VIDEO_BRIGHTNESS, "BRIGHTNESS:"),
           "Video Options creates the brightness slider at 50 percent default with half filled range");
     frame();
-    check(options_answer(NULL, 0) == ASK_NONE && menu_take(&now) == 0,
+    check(options_answer(NULL, 0) == ASK_NONE && UI_MenuTake(&now) == 0,
           "opening Video Options at default brightness makes no spurious host request");
 
     slider.value = 25;
     frame();
     check(!strcmp(percent_text(pct_id), "25%") && options_answer(NULL, 0) == N64C_ASK_PENDING,
           "moving brightness below 50 percent updates the label and asks the host");
-    check((menu_take(&now) & DO_BRIGHTNESS) != 0 && now.brightness == 25 && mwui_brightness() == 25,
+    check((UI_MenuTake(&now) & DO_BRIGHTNESS) != 0 && now.brightness == 25 && mwui_brightness() == 25,
           "the host commits darker brightness 25 percent");
     frame();
 
     slider.value = 85;
     frame();
     check(!strcmp(percent_text(pct_id), "85%") &&
-              (menu_take(&now) & DO_BRIGHTNESS) != 0 && now.brightness == 85 && mwui_brightness() == 85,
+              (UI_MenuTake(&now) & DO_BRIGHTNESS) != 0 && now.brightness == 85 && mwui_brightness() == 85,
           "moving brightness above 50 percent commits brighter 85 percent");
     frame();
 
     host.refuse = true;
     slider.value = 100;
     frame();
-    check(menu_take(&now) == 0 && mwui_brightness() == 85, "a refused brightness save leaves 85 percent in force");
+    check(UI_MenuTake(&now) == 0 && mwui_brightness() == 85, "a refused brightness save leaves 85 percent in force");
     frame();
     check(slider.value == 85 && !strcmp(percent_text(pct_id), "85%"),
           "a refused brightness request restores the slider and percent label");
@@ -2457,7 +2457,7 @@ static void brightness_tests(void)
     options_now(&external);
     external.brightness = 40;
     options_ask(&external, DO_BRIGHTNESS);
-    (void)menu_take(&now);
+    (void)UI_MenuTake(&now);
     frame();
     check(slider.value == 40 && !strcmp(percent_text(pct_id), "40%"),
           "an external brightness change syncs the slider and percent label");
@@ -2497,7 +2497,7 @@ static void overlay_gateway_tests(s32 gateway)
     options_now(&now);
     now.brightness = 68;
     options_ask(&now, DO_BRIGHTNESS);
-    (void)menu_take(&now);
+    (void)UI_MenuTake(&now);
     gateway_root = Node_ReadArchiveEntryCopy(gateway);
     stack_is(2, compact ? 10 : 1, gateway, 0, 0);
     check(UI_Options_Gateway(gateway) == gateway, "the gateway keeps its game screen");
@@ -2619,12 +2619,12 @@ static void overlay_gateway_tests(s32 gateway)
     i = host.applies;
     player_moves(list_at(0), (list_at(0)->selected + 1) % 3);
     frame();
-    check((menu_take(&now) & DO_WINDOW) && host.applies == i + 1 &&
+    check((UI_MenuTake(&now) & DO_WINDOW) && host.applies == i + 1 &&
               now.display.fullscreen == list_at(0)->selected,
           "the compact window mode reaches the real settings seam");
     slider.value = 23;
     frame();
-    check((menu_take(&now) & DO_BRIGHTNESS) != 0 && now.brightness == 23 && mwui_brightness() == 23,
+    check((UI_MenuTake(&now) & DO_BRIGHTNESS) != 0 && now.brightness == 23 && mwui_brightness() == 23,
           "Video Options commits brightness through the host settings seam in either pause gateway");
     host_opens();
     focused = 80;
@@ -2700,7 +2700,7 @@ static void advanced_video_tests(void)
 {
     MwuiOptions now;
     options_all_off(&now);
-    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
+    UI_MenuConfigure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
     settings_video_caps(VIDEO_ADVANCED);
     settings_video_msaa_caps(VIDEO_MSAA_4X);
 
@@ -2729,20 +2729,20 @@ static void advanced_video_tests(void)
           !strcmp(wm->widget.entries[1], "ORIGINAL") && !strcmp(wm->widget.entries[2], "LOW") &&
           wm->selected == WEAPON_MODELS_HIGH, "advanced video shows original defaults and Weapon Detail");
     step(texture, 1);
-    check(menu_take(&now) == DO_ADVANCED_VIDEO && now.advanced_video.value[TEXTURE_FILTER] == N64C_FILTER_BILINEAR,
+    check(UI_MenuTake(&now) == DO_ADVANCED_VIDEO && now.advanced_video.value[TEXTURE_FILTER] == N64C_FILTER_BILINEAR,
           "the filter sends an advanced video request");
     frame();
     step(msaa, 1);
-    check(menu_take(&now) == DO_ADVANCED_VIDEO && now.advanced_video.value[N64C_MSAA] == 4 &&
+    check(UI_MenuTake(&now) == DO_ADVANCED_VIDEO && now.advanced_video.value[N64C_MSAA] == 4 &&
           !strcmp(msaa->widget.entries[msaa->selected], "4X"), "the MSAA row cycles past unsupported sample counts");
     frame();
     MockList *dyn = list_at(ADV_DYN_LIGHT);
     step(dyn, 1);
-    check(menu_take(&now) == DO_ADVANCED_VIDEO && now.advanced_video.value[DYNAMIC_LIGHTING] == 1 &&
+    check(UI_MenuTake(&now) == DO_ADVANCED_VIDEO && now.advanced_video.value[DYNAMIC_LIGHTING] == 1 &&
           !strcmp(dyn->widget.entries[dyn->selected], "ON"), "Dynamic Lighting toggles ON");
     frame();
     step(dyn, 1);
-    check(menu_take(&now) == DO_ADVANCED_VIDEO && now.advanced_video.value[DYNAMIC_LIGHTING] == 0 &&
+    check(UI_MenuTake(&now) == DO_ADVANCED_VIDEO && now.advanced_video.value[DYNAMIC_LIGHTING] == 0 &&
           !strcmp(dyn->widget.entries[dyn->selected], "OFF"), "Dynamic Lighting toggles OFF");
     frame();
     /* Lighting Mode (Classic, Hybrid, Enhanced) and Shadow Quality (Off, Low, Medium, High) default to Hybrid and Off and
@@ -2756,11 +2756,11 @@ static void advanced_video_tests(void)
           !strcmp(shadow->widget.entries[3], "HIGH") && shadow->selected == SHADOW_QUALITY_OFF,
           "Shadow Quality lists Off, Low, Medium, High and starts on Off");
     step(mode, 1);
-    check(menu_take(&now) == DO_ADVANCED_VIDEO &&
+    check(UI_MenuTake(&now) == DO_ADVANCED_VIDEO &&
           now.advanced_video.value[N64C_LIGHTING_MODE] == LIGHTING_ENHANCED, "Lighting Mode steps to Enhanced");
     frame();
     step(shadow, 1);
-    check(menu_take(&now) == DO_ADVANCED_VIDEO &&
+    check(UI_MenuTake(&now) == DO_ADVANCED_VIDEO &&
           now.advanced_video.value[SHADOW_QUALITY] == N64C_SHADOW_QUALITY_LOW, "Shadow Quality steps to Low");
     check(advanced_video_clamp(N64C_LIGHTING_MODE, 99) == LIGHTING_ENHANCED &&
           advanced_video_clamp(N64C_LIGHTING_MODE, -3) == LIGHTING_CLASSIC &&
@@ -2769,19 +2769,19 @@ static void advanced_video_tests(void)
           "Lighting Mode and Shadow Quality clamp and parse to their spans");
     frame();
     step(wm, 1);
-    check((menu_take(&now) & DO_WEAPON_MODELS) != 0 &&
+    check((UI_MenuTake(&now) & DO_WEAPON_MODELS) != 0 &&
               now.weapon_models == WEAPON_MODELS_ORIGINAL &&
               mwui_weapon_models() == WEAPON_MODELS_ORIGINAL,
           "stepping WEAPON DETAIL in Video Graphics selects ORIGINAL");
     frame();
     step(wm, 1);
-    check((menu_take(&now) & DO_WEAPON_MODELS) != 0 &&
+    check((UI_MenuTake(&now) & DO_WEAPON_MODELS) != 0 &&
               now.weapon_models == WEAPON_MODELS_LOW &&
               mwui_weapon_models() == WEAPON_MODELS_LOW,
           "stepping WEAPON DETAIL again selects LOW");
     frame();
     step(wm, 1);
-    check((menu_take(&now) & DO_WEAPON_MODELS) != 0 &&
+    check((UI_MenuTake(&now) & DO_WEAPON_MODELS) != 0 &&
               now.weapon_models == WEAPON_MODELS_HIGH &&
               mwui_weapon_models() == WEAPON_MODELS_HIGH,
           "stepping WEAPON DETAIL wraps back to HIGH");
@@ -2794,27 +2794,27 @@ static void advanced_video_tests(void)
           "Field of View is a slider that starts at ORIGINAL");
     slider_extra.value = 11;
     frame();
-    int all_fovs = menu_take(&now) == DO_PLAYER_FOV && now.advanced_video.value[MWUI_FOV] == 70;
+    int all_fovs = UI_MenuTake(&now) == DO_PLAYER_FOV && now.advanced_video.value[MWUI_FOV] == 70;
     for (int p = 0; p < MWUI_PLAYER_SLOTS; ++p) all_fovs &= now.player_fov[p] == 70;
     check(all_fovs && !strcmp(percent_text(OPT_SLIDER_TEXT_ID + OPT_VIDEO_FOV), "70 DEG"),
           "moving Field of View to level 11 sets every player to 70 degrees and labels it");
     frame();
     slider_extra.value = 12;
     frame();
-    check(menu_take(&now) == DO_PLAYER_FOV && now.player_fov[0] == 71 &&
+    check(UI_MenuTake(&now) == DO_PLAYER_FOV && now.player_fov[0] == 71 &&
               !strcmp(percent_text(OPT_SLIDER_TEXT_ID + OPT_VIDEO_FOV), "71 DEG"),
           "one level is one degree");
     frame();
     slider_extra.value = 0;
     frame();
-    check(menu_take(&now) == DO_PLAYER_FOV && now.player_fov[0] == 0 && now.player_fov[3] == 0 &&
+    check(UI_MenuTake(&now) == DO_PLAYER_FOV && now.player_fov[0] == 0 && now.player_fov[3] == 0 &&
               !strcmp(percent_text(OPT_SLIDER_TEXT_ID + OPT_VIDEO_FOV), "ORIGINAL"),
           "the bottom of the bar is ORIGINAL for every player");
     frame();
     host.refuse = true;
     slider_extra.value = 30;
     frame();
-    check(menu_take(&now) == 0 && now.player_fov[0] == 0, "a refused FOV request leaves the original in force");
+    check(UI_MenuTake(&now) == 0 && now.player_fov[0] == 0, "a refused FOV request leaves the original in force");
     frame();
     check(slider_extra.value == 0 && !strcmp(percent_text(OPT_SLIDER_TEXT_ID + OPT_VIDEO_FOV), "ORIGINAL"),
           "a refused FOV request restores the bar and its label");
@@ -2824,7 +2824,7 @@ static void advanced_video_tests(void)
     /* A saved angle of 65 shows on its own level. */
     now.player_fov[0] = 65;
     now.advanced_video.value[MWUI_FOV] = 65;
-    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
+    UI_MenuConfigure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
     stack_is(2, 3, OPT_PAGE_ROOT, 0, 0);
     open_page(OPT_PAGE_VIDEO);
     stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_VIDEO, 0);
@@ -2832,13 +2832,13 @@ static void advanced_video_tests(void)
           "Video Options shows a previously saved angle of 65 on its own level");
     close_page(OPT_PAGE_VIDEO);
     options_all_off(&now);
-    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
+    UI_MenuConfigure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
 
     /* Player Settings page: HUD LAYOUT across PLAYER 1..4, and no Field of View of its own. It is a host page with the tab
      * selector at the top of its scene. */
     UI_ControlOptions_SetSelectedPlayer(0);
     options_all_off(&now);
-    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
+    UI_MenuConfigure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
     stack_is(2, OPT_PAGE_CONTROL, 0, 0, 0);
     open_page(OPT_PAGE_PLAYER_SETTINGS);
     stack_is(3, OPT_PAGE_CONTROL, OPT_PAGE_PLAYER_SETTINGS, 0, 0);
@@ -2856,13 +2856,13 @@ static void advanced_video_tests(void)
     check(UI_ControlOptions_SelectedPlayer() == 1 && !strcmp(host_text(settings, "tab"), "PLAYER 2"),
           "Player Settings selector advances to PLAYER 2 and shares SelectedPlayer");
     host_step(OPT_PAGE_PLAYER_SETTINGS, OPT_PLAYER_HUD, 1); /* P2 HUD -> CENTRE (was 1 CORNERS from options_default) */
-    check(menu_take(&now) == DO_HUD && hud_corners_for(1) == 0 && hud_corners_for(0) == 1,
+    check(UI_MenuTake(&now) == DO_HUD && hud_corners_for(1) == 0 && hud_corners_for(0) == 1,
           "Player 2 HUD Layout updates independently of Player 1");
     frame();
     close_page(OPT_PAGE_PLAYER_SETTINGS);
     UI_ControlOptions_SetSelectedPlayer(0);
     options_all_off(&now);
-    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
+    UI_MenuConfigure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
 
     stack_is(2, 10, GAME_PAGE_COMPACT_OPTIONS, 0, 0);
     open_page(OPT_PAGE_VIDEO);
@@ -2890,7 +2890,7 @@ static void interface_video_tests(void)
     MwuiOptions now;
     options_all_off(&now);
     check(now.show_fps == 0, "FPS counter defaults to OFF");
-    menu_configure(&now, 0, &caps);
+    UI_MenuConfigure(&now, 0, &caps);
     check(!mwui_show_fps(), "committed FPS counter starts OFF");
     for (int pause = 0; pause <= 1; ++pause) {
         if (pause) stack_is(2, 1, GAME_PAGE_TAB_OPTIONS, 0, 0);
@@ -2919,11 +2919,11 @@ static void interface_video_tests(void)
                   list_at(VIDEO_CURSOR)->selected == !pause,
               "Video Options < INTERFACE > holds FPS counter and Menu cursor in both contexts");
         step(list_at(VIDEO_FPS), 1);
-        check(menu_take(&now) == DO_SHOW_FPS && mwui_show_fps() == !pause &&
+        check(UI_MenuTake(&now) == DO_SHOW_FPS && mwui_show_fps() == !pause &&
                   host.stored.show_fps == !pause, "FPS counter commits through the host");
         frame();
         step(list_at(VIDEO_CURSOR), 1);
-        check(menu_take(&now) == DO_MENU_CURSOR && menu_cursor_stylized() == pause,
+        check(UI_MenuTake(&now) == DO_MENU_CURSOR && UI_MenuCursorStylized() == pause,
               "Menu cursor commits through the host");
         frame();
         send(owner, UI_Options_PageData(owner), EVENT_BACK);
@@ -2961,7 +2961,7 @@ static void binding_input(int row, int event)
 }
 
 #include "binding_menu/test_binding_action_names.h"
-#include "ui/menu_pointer.h"
+#include "ui/ui_pointer.h"
 
 static void binding_pointer_focus(int row)
 {
@@ -2985,7 +2985,7 @@ static void binding_navigation(void *context, int event, int pressed)
 
 static void binding_pointer(enum PointerAction action, int hit)
 {
-    menu_pointer_dispatch(action, hit, focused, UI_Options_PointerValueRow(owner, hit),
+    UI_PointerDispatch(action, hit, focused, UI_Options_PointerValueRow(owner, hit),
                                binding_pointer_focus, binding_navigation, NULL);
 }
 
@@ -3127,7 +3127,7 @@ static void binding_cell_tests(int page)
     check(!s_bindings.capturing && controls.edit.kind == CONTROL_CLEAR && controls.edit.slot == prim_slot &&
               controls.edit.action == action && !strcmp(controls.edit.scheme, "kbm"),
           "an expired countdown asks to clear exactly the capturing slot");
-    (void)menu_take(&now);
+    (void)UI_MenuTake(&now);
     frame();
     check(kbm[action][prim_slot].kind == NATIVE_BIND_NONE && !s_bindings.asking,
           "the expired cell is cleared to NONE instead of keeping the old binding");
@@ -3144,7 +3144,7 @@ static void binding_cell_tests(int page)
     controls.result = (NativeBind){NATIVE_BIND_MOUSE_BUTTON, 0, 3 /* SDL_BUTTON_RIGHT */};
     controls.polling = 1;
     frame();
-    (void)menu_take(&now);
+    (void)UI_MenuTake(&now);
     frame();
     const int right_slot = controls.edit.slot;
     check(controls.edit.kind == CONTROL_BIND && kbm[action][right_slot].kind == NATIVE_BIND_MOUSE_BUTTON &&
@@ -3161,7 +3161,7 @@ static void binding_cell_tests(int page)
     check(controls.starts == starts && !s_bindings.capturing && controls.edit.kind == CONTROL_CLEAR &&
               controls.edit.slot == right_slot,
           "the clear key empties the focused slot without entering capture");
-    (void)menu_take(&now);
+    (void)UI_MenuTake(&now);
     frame();
     check(kbm[action][right_slot].kind == NATIVE_BIND_NONE, "the clear key leaves the slot at NONE");
     host_focus(first);
@@ -3201,7 +3201,7 @@ static void binding_pad_cell_tests(int page)
     check(controls.edit.kind == CONTROL_CLEAR && !strcmp(controls.edit.scheme, "pad:p2:1") &&
               controls.edit.action == action && controls.edit.slot == pad_primary + 1,
           "Pad X clears the focused Secondary pad slot");
-    (void)menu_take(&now);
+    (void)UI_MenuTake(&now);
     frame();
     const NativePadScheme *scheme = native_binds_pad_find(&controls.current, "pad:p2:1");
     check(scheme && scheme->map.slot[action][1].kind == NATIVE_BIND_NONE, "the cleared pad slot reads NONE");
@@ -3219,7 +3219,7 @@ static void binding_pad_cell_tests(int page)
     check(controls.edit.kind == CONTROL_CLEAR && controls.edit.slot == pad_primary &&
               !strcmp(controls.edit.scheme, "pad:p2:1"),
           "the pad countdown clears its slot at zero");
-    (void)menu_take(&now);
+    (void)UI_MenuTake(&now);
     frame();
     scheme = native_binds_pad_find(&controls.current, "pad:p2:1");
     check(scheme && scheme->map.slot[action][0].kind == NATIVE_BIND_NONE && !s_bindings.asking,
@@ -3245,7 +3245,7 @@ static void binding_single_device_tests(void)
         native_look_scheme(selected_player, BIND_PC);
         stack_is(2, OPT_PAGE_CONTROL_SETTINGS, page, 0, 0);
         open_page(page);
-        menu_pointer_pad_input();
+        UI_PointerPadInput();
         frame();
         OptLive *live = host_live_of(page);
         const char *player = pad ? "PLAYER 2" : "PLAYER 1";
@@ -3272,7 +3272,7 @@ static void binding_single_device_tests(void)
         controls.result = pad ? (NativeBind){NATIVE_BIND_PAD_BUTTON, 0, 9} : (NativeBind){NATIVE_BIND_KEY, 0, 2};
         controls.polling = 1;
         frame();
-        (void)menu_take(&now);
+        (void)UI_MenuTake(&now);
         frame();
         const int bound_slot = controls.edit.slot;
         snprintf(message, sizeof message, "%s alone rebinds the Secondary cell", name);
@@ -3285,7 +3285,7 @@ static void binding_single_device_tests(void)
         snprintf(message, sizeof message, "%s alone selects Primary and clears it", name);
         check(s_bindings.slot == 0 && controls.edit.kind == CONTROL_CLEAR && controls.edit.action == action &&
                   controls.edit.slot != bound_slot && !s_bindings.capturing, message);
-        (void)menu_take(&now);
+        (void)UI_MenuTake(&now);
         frame();
 
         /* RESET DEFAULTS and its YES. */
@@ -3301,7 +3301,7 @@ static void binding_single_device_tests(void)
         close_page(OPT_PAGE_BINDINGS_RESET);
         owner = page;
         stack_is(2, OPT_PAGE_CONTROL_SETTINGS, page, 0, 0);
-        (void)menu_take(&now);
+        (void)UI_MenuTake(&now);
         frame();
 
         /* Go Back: Esc or B anywhere. */
@@ -3313,7 +3313,7 @@ static void binding_single_device_tests(void)
         frame();
         close_page(page);
     }
-    menu_pointer_pad_input();
+    UI_PointerPadInput();
     selected_player = 0;
     controls.current = controls.defaults;
     native_look_scheme(0, BIND_NORMAL);
@@ -3415,7 +3415,7 @@ static void binding_tests(void)
             frame();
             for (int i = 0; i < s_bindings.count; ++i) {
                 const int action = s_bindings.action;
-                check(!(visited & (1u << action)) && native_binding_category(layout, action) == group,
+                check(!(visited & (1u << action)) && UI_BindingCategory(layout, action) == group,
                       "moving down reaches each action in its category exactly once");
                 visited |= 1u << action;
                 if (i + 1 < s_bindings.count) {
@@ -3473,7 +3473,7 @@ static void binding_tests(void)
     controls.result = (NativeBind){NATIVE_BIND_KEY, 0, 2};
     controls.polling = 1;
     frame();
-    (void)menu_take(&now);
+    (void)UI_MenuTake(&now);
     frame();
     check(!strcmp(controls.edit.scheme, "kbm") && controls.current.player[0].slot[NATIVE_ACT_STICK_UP][1].code == 2,
           "captured keyboard input applies to kbm scheme");
@@ -3490,14 +3490,14 @@ static void binding_tests(void)
     controls.polling = 1;
     frame();
     controls.error = "bindings: conflict with MOVE BACK";
-    (void)menu_take(&now);
+    (void)UI_MenuTake(&now);
     frame();
     check(!strcmp(binding_word("b.status"), "BINDINGS: CONFLICT WITH MOVE BACK") &&
               controls.current.player[0].slot[NATIVE_ACT_STICK_UP][1].code == 2, "conflict identifies the incumbent");
     controls.error = NULL;
     controls.clear = true;
     frame();
-    (void)menu_take(&now);
+    (void)UI_MenuTake(&now);
     frame();
     check(controls.edit.kind == CONTROL_CLEAR && !strcmp(controls.edit.scheme, "kbm") &&
               !controls.current.player[0].slot[NATIVE_ACT_STICK_UP][1].kind,
@@ -3508,7 +3508,7 @@ static void binding_tests(void)
     controls.result = (NativeBind){NATIVE_BIND_MOUSE_BUTTON, 0, 5};
     controls.polling = 1;
     frame();
-    (void)menu_take(&now);
+    (void)UI_MenuTake(&now);
     frame();
     check(!strcmp(controls.edit.scheme, "kbm") && controls.edit.slot == 4 && !strcmp(binding_cell(1, 0), "MOUSE 5"),
           "mouse capture applies directly inside unified KBM without an input selector");
@@ -3535,7 +3535,7 @@ static void binding_tests(void)
     close_page(OPT_PAGE_BINDINGS_RESET);
     owner = page;
     stack_is(2, OPT_PAGE_CONTROL_SETTINGS, page, 0, 0);
-    (void)menu_take(&now);
+    (void)UI_MenuTake(&now);
     frame();
     const NativePadScheme *p2_after = native_binds_pad_find(&controls.current, "pad:p2:1");
     check(p2_after && p2_after->map.slot[NATIVE_ACT_STICK_UP][0].code == 3,
@@ -3558,7 +3558,7 @@ static void binding_tests(void)
     close_page(OPT_PAGE_BINDINGS_RESET);
     owner = page;
     stack_is(2, OPT_PAGE_CONTROL_SETTINGS, page, 0, 0);
-    (void)menu_take(&now);
+    (void)UI_MenuTake(&now);
     frame();
     NativePadMap pad_defaults;
     native_binds_pad_defaults(&pad_defaults);
@@ -3616,7 +3616,7 @@ static void game_tests(void)
 
     options_default(&options);
     const PresentationCaps caps = {0};
-    menu_configure(&options, 0, &caps);
+    UI_MenuConfigure(&options, 0, &caps);
     for (i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
         controller_mode = cases[i].mode;
         bot_seats[7] = cases[i].bot;
@@ -3658,12 +3658,12 @@ static void game_tests(void)
     player_moves(list_at(1), 1);
     frame();
     check(blood_color == 2 && two_player_layout == 0 &&
-              native_menu_take(&options) == DO_GAME_SETTINGS &&
+              UI_BindingTake(&options) == DO_GAME_SETTINGS &&
               host.stored.game.value[GAME_BLOOD_COLOR] == 2 &&
               host.stored.game.chosen == 1u << GAME_BLOOD_COLOR,
           "Blood Color writes the game byte at once and the host archives it, the layout move waits its turn");
     frame();
-    check(two_player_layout == 1 && native_menu_take(&options) == DO_GAME_SETTINGS &&
+    check(two_player_layout == 1 && UI_BindingTake(&options) == DO_GAME_SETTINGS &&
               host.stored.game.value[N64C_GAME_TWO_PLAYER_LAYOUT] == 1 &&
               host.stored.game.value[GAME_BLOOD_COLOR] == 2 &&
               host.stored.game.chosen == ((1u << GAME_BLOOD_COLOR) | (1u << N64C_GAME_TWO_PLAYER_LAYOUT)),
@@ -3672,7 +3672,7 @@ static void game_tests(void)
     player_moves(list_at(GAME_N64_FRAG_ROW), 1);
     frame();
     check(UI_Options_FragTagBug() == 0 &&
-              native_menu_take(&options) == DO_FRAG_TAG_BUG &&
+              UI_BindingTake(&options) == DO_FRAG_TAG_BUG &&
               UI_Options_FragTagBug() == 1, "an accepted Frag Tag request changes the score rule");
     frame();
     check(list_at(GAME_N64_FLYOVER_ROW)->widget.count == 2 && !strcmp(list_at(GAME_N64_FLYOVER_ROW)->widget.entries[0], "OFF") &&
@@ -3681,16 +3681,16 @@ static void game_tests(void)
               !disabled(GAME_N64_FLYOVER_ROW),
           "Flyover Running starts off so the players stand idle, and is editable");
     step(list_at(GAME_N64_FLYOVER_ROW), 1);
-    check(native_menu_take(&options) == DO_FLYOVER_RUN && options.flyover_run && host.stored.flyover_run &&
+    check(UI_BindingTake(&options) == DO_FLYOVER_RUN && options.flyover_run && host.stored.flyover_run &&
               UI_Options_FlyoverRun() == 1, "turning Flyover Running on commits through the host and restores the N64 run");
     step(list_at(GAME_N64_FLYOVER_ROW), 1);
-    check(native_menu_take(&options) == DO_FLYOVER_RUN && !options.flyover_run && !host.stored.flyover_run &&
+    check(UI_BindingTake(&options) == DO_FLYOVER_RUN && !options.flyover_run && !host.stored.flyover_run &&
               UI_Options_FlyoverRun() == 0, "turning Flyover Running off commits through the host and stands idle again");
     frame();
     check(list_at(GAME_SKIP_INTRO_ROW)->selected == 0 && !strcmp(list_at(GAME_SKIP_INTRO_ROW)->widget.entries[0], "OFF") &&
               !strcmp(list_at(GAME_SKIP_INTRO_ROW)->widget.entries[1], "ON"), "Skip Intro starts off");
     step(list_at(GAME_SKIP_INTRO_ROW), 1);
-    check(native_menu_take(&options) == DO_SKIP_INTRO && options.skip_intro &&
+    check(UI_BindingTake(&options) == DO_SKIP_INTRO && options.skip_intro &&
               host.stored.skip_intro, "Skip Intro commits through the host");
     frame();
     check(!strcmp(list_at(GAME_MOD_ROW)->widget.entries[RES_CURRENT], "VANILLA"), "Mod Pack in General starts at Vanilla");
@@ -3705,7 +3705,7 @@ static void game_tests(void)
     check(!blocks, "the game page releases its archive and rows");
 
     options_default(&options);
-    menu_configure(&options, 0, &caps);
+    UI_MenuConfigure(&options, 0, &caps);
     frag_tag_fix_set(0);
     open_page(OPT_PAGE_GAME);
     check(UI_Options_FragTagBug() == 1 && list_at(GAME_N64_FRAG_ROW)->selected == 1 &&
@@ -3713,7 +3713,7 @@ static void game_tests(void)
     player_moves(list_at(GAME_N64_FRAG_ROW), 0);
     frame();
     check(UI_Options_FragTagBug() == 1 && list_at(GAME_N64_FRAG_ROW)->selected == 1 &&
-              native_menu_take(&options) == 0 && options.frag_tag_bug == 0,
+              UI_BindingTake(&options) == 0 && options.frag_tag_bug == 0,
           "a locked Frag Tag row keeps both the effective rule and the saved choice");
     close_page(OPT_PAGE_GAME);
     frag_tag_fix_set(1);
@@ -3763,7 +3763,7 @@ static void game_layout_tests(void)
         MwuiOptions options;
         options_default(&options);
         options.language = language;
-        menu_configure(&options, 0, &caps);
+        UI_MenuConfigure(&options, 0, &caps);
         /* bit 0: no Frag Tag fix cart. bit 1: no de cart. bit 2: the de cart is the base. bit 3: several carts to
          * choose a base among. */
         for (unsigned missing_carts = 0; missing_carts < 16; ++missing_carts) {
@@ -3781,12 +3781,12 @@ static void game_layout_tests(void)
                   "Game Options shows its selector and Go Back for every cartridge combination");
             if (!missing_carts && !language) {
                 step(list_at(5), 1); /* LANGUAGE: in k_game_locale_rows */
-                menu_take(&options);
+                UI_MenuTake(&options);
                 frame();
                 check(caption_is(80, "GO BACK", 195, ALIGN_CENTRE),
                       "changing the language keeps the shared Go Back wording");
                 options_default(&options);
-                menu_configure(&options, 0, &caps);
+                UI_MenuConfigure(&options, 0, &caps);
             }
             close_page(OPT_PAGE_GAME);
         }
@@ -3831,7 +3831,7 @@ static void frontend_mark_tests(void)
         MwuiOptions options;
         options_default(&options);
         options.language = language;
-        menu_configure(&options, 0, &caps);
+        UI_MenuConfigure(&options, 0, &caps);
         check(frontend_mark(28, &mark), "the string a prompt lives in has a mark");
         check(mark.glyph == PROMPT_CONFIRM, "the mark is the confirm prompt");
         check(language == 0 ? mark.from == 10 && mark.to == 13 && mark.word_to == mark.word_from
@@ -3859,7 +3859,7 @@ static void language_row_tests(void)
     for (size_t count = 0; count <= 3; ++count) {
         test_languages(count);
         options_default(&options);
-        menu_configure(&options, 0, &caps);
+        UI_MenuConfigure(&options, 0, &caps);
         open_page(OPT_PAGE_GAME);
         const int listed = label_is(OPT_ROW_ID + 5, "LANGUAGE:");
         check(listed == (count > 0), "the language row shows with a language found and only then");
@@ -3885,7 +3885,7 @@ static void language_row_tests(void)
     static const char *const custom_names[] = {"ENGLISH", "FRANCAIS", "PORTUGUES", "KLINGON"};
     languages_set(custom_codes, custom_names, 4);
     options_default(&options);
-    menu_configure(&options, 0, &caps);
+    UI_MenuConfigure(&options, 0, &caps);
     open_page(OPT_PAGE_GAME);
     check(label_is(OPT_ROW_ID + 5, "LANGUAGE:") && list_at(5)->widget.count == 4 &&
               !strcmp(list_at(5)->widget.entries[2], "PORTUGUES") && !strcmp(list_at(5)->widget.entries[3], "KLINGON"),
@@ -3894,7 +3894,7 @@ static void language_row_tests(void)
     check(language_index("pt-BR") == 2 && !strcmp(language_code(3), "tlh"),
           "a mod's tag is a saved choice like any other");
     options.language = 2;
-    menu_configure(&options, 0, &caps);
+    UI_MenuConfigure(&options, 0, &caps);
     check(!strcmp(language_current(), "pt-BR"), "the menu follows the committed language live");
     languages_set(NULL, NULL, 0);
     check(language_count() == 0 && !strcmp(language_current(), "en"),
@@ -3933,7 +3933,7 @@ static void spanish_language_tests(void)
     frontend_translation_set(extracted_translation, NULL);
     languages_set(k_extracted_codes, k_extracted_names, 4);
     options_default(&options);
-    menu_configure(&options, 0, &caps);
+    UI_MenuConfigure(&options, 0, &caps);
     open_page(OPT_PAGE_GAME);
     check(language_count() == 4 && !language_labels[4] && !strcmp(language_code(3), "es") &&
               language_index("es") == 3 && language_index("fr") == 1,
@@ -3955,10 +3955,10 @@ static void spanish_language_tests(void)
     for (size_t i = 0; i < sizeof picks / sizeof picks[0]; ++i) {
         player_moves(list_at(LANGUAGE_ROW), picks[i].choice);
         frame();
-        check(native_menu_take(&options) == DO_LANGUAGE && options.language == picks[i].choice &&
+        check(UI_BindingTake(&options) == DO_LANGUAGE && options.language == picks[i].choice &&
                   host.stored.language == picks[i].choice,
               "choosing a language commits through the host");
-        menu_configure(&options, 0, &caps);
+        UI_MenuConfigure(&options, 0, &caps);
         check(!strcmp(language_current(), picks[i].code) &&
                   !strcmp(frontend_any_button_prompt(), picks[i].prompt) &&
                   list_at(LANGUAGE_ROW)->selected == picks[i].choice,
@@ -3968,7 +3968,7 @@ static void spanish_language_tests(void)
 
     /* A saved Spanish choice opens the page on ESPANOL, and a Spanish tag a pack lacks is English's. */
     options.language = language_index("es");
-    menu_configure(&options, 0, &caps);
+    UI_MenuConfigure(&options, 0, &caps);
     open_page(OPT_PAGE_GAME);
     check(list_at(LANGUAGE_ROW)->selected == 3 && !strcmp(language_current(), "es"),
           "a saved Spanish choice opens the Language row on ESPANOL");
@@ -4003,7 +4003,7 @@ static void game_section_membership_tests(void)
     base_versions_set(ids, labels, 3, 1);
     frag_tag_fix_set(1);
     options_default(&options);
-    menu_configure(&options, 0, &caps);
+    UI_MenuConfigure(&options, 0, &caps);
     bot_seats[7] = 1;
     controller_mode = 0;
     open_page(OPT_PAGE_GAME);
@@ -4044,7 +4044,7 @@ static void base_version_tests(void)
           "the base versions keep their ids, labels, the running one and a fallback to it");
     options_default(&options);
     options.base_version = 1;
-    menu_configure(&options, 0, &caps);
+    UI_MenuConfigure(&options, 0, &caps);
     open_page(OPT_PAGE_GAME);
     check(label_is(OPT_ROW_ID + GAME_BASE_VERSION_ROW, "BASE VERSION:") && list_at(GAME_BASE_VERSION_ROW)->widget.count == 3 &&
               list_at(GAME_BASE_VERSION_ROW)->selected == 1 &&
@@ -4053,14 +4053,14 @@ static void base_version_tests(void)
               !disabled(GAME_BASE_VERSION_ROW),
           "Base Version lists every cart present, starts on the saved one and is editable");
     step(list_at(GAME_BASE_VERSION_ROW), 1);
-    check(native_menu_take(&options) == DO_BASE_VERSION && options.base_version == 2 &&
+    check(UI_BindingTake(&options) == DO_BASE_VERSION && options.base_version == 2 &&
               host.stored.base_version == 2,
           "a Base Version choice commits through the host");
     close_page(OPT_PAGE_GAME);
 
     censored_models_set(CENSORED_BASE);
     options_default(&options);
-    menu_configure(&options, 0, &caps);
+    UI_MenuConfigure(&options, 0, &caps);
     open_page(OPT_PAGE_GAME);
     check(label_is(OPT_ROW_ID + GAME_BASE_VERSION_ROW + 4, "CENSORED MODELS:") &&
               disabled(GAME_BASE_VERSION_ROW + 4) && list_at(GAME_BASE_VERSION_ROW + 4)->selected == 1,
@@ -4170,7 +4170,7 @@ static void main_menu_tests(void)
             OptElement *first;
             int tagged_elsewhere = 0;
             now.enhanced_menus = enhanced[i];
-            menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
+            UI_MenuConfigure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
             OptRoot *root = build_main_menu(6, 60, 104, &panel, &pattern, &first);
             for (OptNode *node = panel->child; node; node = node->next)
                 tagged_elsewhere |= (node->flags & WIDGET_FLAG_PANEL_SHADOW) != 0;
@@ -4187,9 +4187,9 @@ static void main_menu_tests(void)
     /* Quit Game has no confirmation page. It asks the host to quit at once, one time, and opens no screen. */
     stack_is(1, 3, 0, 0, 0);
     switches = switch_asked = returns = 0;
-    check(native_menu_take(&now) == 0, "no quit is pending before Quit Game is chosen");
+    check(UI_BindingTake(&now) == 0, "no quit is pending before Quit Game is chosen");
     UI_Options_QuitGame();
-    check(native_menu_take(&now) == DO_QUIT && native_menu_take(&now) == 0 &&
+    check(UI_BindingTake(&now) == DO_QUIT && UI_BindingTake(&now) == 0 &&
               !switches && !returns && !blocks,
           "Quit Game requests one host quit with no confirmation screen");
     check(!UI_Options_IsPage(20014), "the old exit confirmation page no longer exists");
@@ -4395,7 +4395,7 @@ static void gateway_tests(void)
 {
     MwuiOptions now;
     options_all_off(&now);
-    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
+    UI_MenuConfigure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
     stack_is(1, 3, 0, 0, 0);
     check(UI_Options_Gateway(4) == OPT_PAGE_ROOT, "the main menu's switch to page 4 opens the options page");
     check(UI_Options_Gateway(6) == 6 && UI_Options_Gateway(OPT_PAGE_VIDEO) == OPT_PAGE_VIDEO && UI_Options_Gateway(-1) == -1,
@@ -4407,12 +4407,12 @@ static void gateway_tests(void)
     stack_is(2, 3, OPT_PAGE_ROOT, 0, 0);
     check(UI_Options_Gateway(4) == OPT_PAGE_ROOT, "a switch to page 4 from the options page that is not its own goes to the options page");
     now.enhanced_menus = 0;
-    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
+    UI_MenuConfigure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
     stack_is(1, 3, 0, 0, 0);
     check(UI_Options_Gateway(4) == OPT_PAGE_ROOT, "Enhanced Menus stays permanently on for GAME_PAGE_OPTIONS");
     check(UI_Options_Gateway(GAME_PAGE_CHEATS) == GAME_PAGE_CHEATS, "screen 28 stays intact");
     now.enhanced_menus = 1;
-    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
+    UI_MenuConfigure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
 }
 
 /* GitHub #11: the options screens keep a 3D map preview in the cinema viewport, and a full screen Options page on top
@@ -5313,7 +5313,7 @@ static void click_accept_wrap_tests(void)
         options_all_off(&now);
         now.display.fullscreen = WIN_FULLSCREEN;
         now.brightness = BRIGHTNESS_MAX;
-        menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
+        UI_MenuConfigure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
         settings_video_caps(VIDEO_ADVANCED | VIDEO_FRAME_RATE | MWUI_VIDEO_VSYNC | VIDEO_ASPECT_RATIO);
         open_page(OPT_PAGE_VIDEO);
 
@@ -5330,7 +5330,7 @@ static void click_accept_wrap_tests(void)
         focused = OPT_ROW_ID + 0;
         send(OPT_PAGE_VIDEO, UI_Options_PageData(OPT_PAGE_VIDEO), EVENT_ACCEPT);
         check(list_at(0)->selected == 0, "A on ROW_LIST at upper limit wraps to first value");
-        (void)menu_take(&now);
+        (void)UI_MenuTake(&now);
         frame();
 
         /* BRIGHTNESS slider at BRIGHTNESS_MAX (100) wraps to 0 on A, then increments to 1. It is on the Graphics tab. */
@@ -5340,12 +5340,12 @@ static void click_accept_wrap_tests(void)
         host_focus(focused);
         send(OPT_PAGE_VIDEO, UI_Options_PageData(OPT_PAGE_VIDEO), EVENT_ACCEPT);
         frame();
-        check((menu_take(&now) & DO_BRIGHTNESS) != 0 && now.brightness == 0,
+        check((UI_MenuTake(&now) & DO_BRIGHTNESS) != 0 && now.brightness == 0,
               "A on ROW_SLIDER at max wraps to 0");
         frame();
         send(OPT_PAGE_VIDEO, UI_Options_PageData(OPT_PAGE_VIDEO), EVENT_ACCEPT);
         frame();
-        check((menu_take(&now) & DO_BRIGHTNESS) != 0 && now.brightness == 1,
+        check((UI_MenuTake(&now) & DO_BRIGHTNESS) != 0 && now.brightness == 1,
               "A on ROW_SLIDER at 0 increments to 1");
         close_page(OPT_PAGE_VIDEO);
     }
@@ -5526,7 +5526,7 @@ static void dec8_options_polish_tests(void)
     {
         MwuiOptions bright_now;
         options_default(&bright_now);
-        menu_configure(&bright_now, 0, &(PresentationCaps){1, 1, 60, 0});
+        UI_MenuConfigure(&bright_now, 0, &(PresentationCaps){1, 1, 60, 0});
     }
     open_page(OPT_PAGE_VIDEO);
     check(!strcmp(percent_text(OPT_SLIDER_TEXT_ID + OPT_VIDEO_GRAPHICS_FIRST), "50%"),
@@ -5724,7 +5724,7 @@ static void main_menu_hover_and_click_tests(void)
     open_page(OPT_PAGE_ROOT);
     focused = OPT_ROW_ID; /* VIDEO OPTIONS is visually highlighted */
     switches = switch_asked = returns = 0;
-    menu_pointer_dispatch(POINTER_CONFIRM, -1, focused, POINTER_LIST,
+    UI_PointerDispatch(POINTER_CONFIRM, -1, focused, POINTER_LIST,
                                binding_pointer_focus, binding_navigation, NULL);
     fade.mode = FADE_CLOSED;
     frame();
@@ -5755,7 +5755,7 @@ static void german_archive_without_blood_row_test(void)
         archive_page4_variant = v;
         run_cart(v == 1 ? "de" : "eu-x");
         options_default(&options);
-        menu_configure(&options, 0, &caps);
+        UI_MenuConfigure(&options, 0, &caps);
         open_page(OPT_PAGE_TRIALS);
         check(host_live_of(OPT_PAGE_TRIALS) != NULL, "Trials menu builds on DE and EU-X");
         close_page(OPT_PAGE_TRIALS);
@@ -6121,7 +6121,7 @@ static void cart_table_tests(void)
     MwuiOptions now;
     options_all_off(&now);
     now.enhanced_menus = 1;
-    menu_configure(&now, 0, &(PresentationCaps){0});
+    UI_MenuConfigure(&now, 0, &(PresentationCaps){0});
     for (size_t i = 0; i < OPT_COUNT(k_carts); ++i) {
         run_cart(k_carts[i].id);
         cart_gateway_tests(&k_carts[i]);
@@ -6216,7 +6216,7 @@ static void widescreen_frame_tests(void)
     const int saved_glyph = glyph_width;
     MwuiOptions now;
     options_all_off(&now);
-    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
+    UI_MenuConfigure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
     settings_video_caps(VIDEO_ADVANCED | VIDEO_FRAME_RATE | MWUI_VIDEO_VSYNC | VIDEO_ASPECT_RATIO);
     glyph_width = saved_glyph;
 
@@ -6489,7 +6489,7 @@ static void long_name_layout_tests(void)
     }
     check(strlen(forty_eight) == 48, "the stress name is 48 characters");
     options_all_off(&now);
-    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
+    UI_MenuConfigure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
     settings_video_caps(VIDEO_ADVANCED | VIDEO_FRAME_RATE | MWUI_VIDEO_VSYNC | VIDEO_ASPECT_RATIO);
     settings_output_topology(&topology);
 
@@ -6521,7 +6521,7 @@ static void go_back_commit_tests(void)
 {
     MwuiOptions options;
     options_default(&options);
-    menu_configure(&options, 0, &(PresentationCaps){0});
+    UI_MenuConfigure(&options, 0, &(PresentationCaps){0});
     controller_mode = bot_seats[7] = 0;
     blood_color = two_player_layout = 0;
     stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_GAME, 0);
@@ -6533,11 +6533,11 @@ static void go_back_commit_tests(void)
     frame();
     check(returns == 0 && blood_color == 1 && two_player_layout == 0,
           "B waits for the Blood Color request the host has not answered");
-    check(native_menu_take(&options) == DO_GAME_SETTINGS, "the host answers Blood Color");
+    check(UI_BindingTake(&options) == DO_GAME_SETTINGS, "the host answers Blood Color");
     frame();
     check(returns == 0 && two_player_layout == 1,
           "the 2 Player Layout move that waited is asked before the page leaves, never dropped");
-    check(native_menu_take(&options) == DO_GAME_SETTINGS &&
+    check(UI_BindingTake(&options) == DO_GAME_SETTINGS &&
               host.stored.game.value[GAME_BLOOD_COLOR] == 1 &&
               host.stored.game.value[N64C_GAME_TWO_PLAYER_LAYOUT] == 1,
           "the host keeps both changes the player made before B");
@@ -6582,13 +6582,13 @@ static void go_back_commit_tests(void)
     check(blocks == 0, "the Game Options page frees its rows after Go Back");
 
     options.game = (GameSettings){{40, 50, 2, 1}, (1u << GAME_SETTINGS) - 1};
-    menu_configure(&options, 0, &(PresentationCaps){0});
+    UI_MenuConfigure(&options, 0, &(PresentationCaps){0});
     volume[0] = volume[1] = blood_color = two_player_layout = 0;
     UI_Options_RestoreGameSettings();
     check(volume[0] == 40 && volume[1] == 50 && blood_color == 2 && two_player_layout == 1,
           "the host's archived Music, Sound, Blood Color and 2 Player Layout go back into the game");
     options.game.chosen = 1u << GAME_BLOOD_COLOR;
-    menu_configure(&options, 0, &(PresentationCaps){0});
+    UI_MenuConfigure(&options, 0, &(PresentationCaps){0});
     volume[0] = 7;
     blood_color = 0;
     UI_Options_RestoreGameSettings();
@@ -6630,7 +6630,7 @@ static const char *back_text(void)
 static void take_frame(MwuiOptions *now)
 {
     for (int i = 0; i < 4; ++i) {
-        (void)menu_take(now);
+        (void)UI_MenuTake(now);
         frame();
     }
 }
@@ -6660,7 +6660,7 @@ static void apply_changes_sfx_tests(void)
 {
     MwuiOptions options;
     options_default(&options);
-    menu_configure(&options, 0, &(PresentationCaps){0});
+    UI_MenuConfigure(&options, 0, &(PresentationCaps){0});
     s_session.open = 0;
     commit_host.hold = false;
     commit_host.dirty = 0;
@@ -6731,7 +6731,7 @@ static void apply_changes_sfx_tests(void)
     }
 }
 
-/* Every Options page shares one dirty and APPLY CHANGES? flow (the Options session of menu.h): GO BACK shows an
+/* Every Options page shares one dirty and APPLY CHANGES? flow (the Options session of ui_menu.h): GO BACK shows an
  * asterisk while the settings differ from the saved ones, Go Back with none leaves with a commit that writes nothing,
  * and Go Back with some asks APPLY CHANGES? on the standard confirmation page: B keeps the page, NO discards and puts the
  * game's own record back, and YES commits. */
@@ -6739,7 +6739,7 @@ static void apply_changes_tests(void)
 {
     MwuiOptions options;
     options_default(&options);
-    menu_configure(&options, 0, &(PresentationCaps){0});
+    UI_MenuConfigure(&options, 0, &(PresentationCaps){0});
     s_session.open = 0;
     commit_host.hold = false;
     commit_host.dirty = 0;
@@ -6934,7 +6934,7 @@ static void options_submenus_back_audit_tests(void)
     MwuiOptions options;
     options_default(&options);
     options.enhanced_menus = 1;
-    menu_configure(&options, 0, &(PresentationCaps){1, 1, 60, 0});
+    UI_MenuConfigure(&options, 0, &(PresentationCaps){1, 1, 60, 0});
 
     /* 1. Every archive screen's Back rows in k_carts resolve both unwrapped (acquire) and wrapped in KIND_BUTTON. */
     for (size_t c = 0; c < OPT_COUNT(k_carts); ++c) {

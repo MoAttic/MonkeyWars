@@ -11,7 +11,7 @@
 #include "runner_native.h"
 #include "runner_rig.h"
 #include "input/native_cont.h"
-#include "ui/menu.h"
+#include "ui/ui_menu.h"
 #include "ui/screens.h"
 #include "os/n64c_host.h"
 #include <SDL3/SDL.h>
@@ -386,7 +386,7 @@ static void pad_input(int port, IN_PadState *pad, void *user)
     (void)user;
     if (port == 0) {
         RunnerView view = {RUNNER_OWNER_NONE, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0};
-        const MenuPresentation shown = menu_presentation();
+        const MenuPresentation shown = UI_MenuPresentation();
         view.owner = shown.owner;
         atomic_store(&run.owner, shown.owner);
         view.match = shown.in_match;

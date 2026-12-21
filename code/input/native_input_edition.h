@@ -7,7 +7,7 @@
 #define NATIVE_INPUT_EDITION_H
 #ifdef NATIVE_INPUT_SDL3
 #include "native_input.h"
-#include "ui/menu_pointer.h"
+#include "ui/ui_pointer.h"
 #include <pthread.h>
 
 enum { STICK_MAX = 80, MAX_WHEEL_PENDING = 2, MAX_MENU_WHEEL_STEPS = 8 };

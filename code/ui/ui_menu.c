@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The options screen (menu.h): model, settings file and pad steering. Host layer only; no SDL, no guest state.
- * The native menu hooks live in menu_native.c behind menu_edition.h. */
-#include "menu_edition.h"
-#include "menu_pointer.h"
+/* The options screen (ui_menu.h): model, settings file and pad steering. Host layer only; no SDL, no guest state.
+ * The native menu hooks live in ui_frontend.c behind ui_edition.h. */
+#include "ui_edition.h"
+#include "ui_pointer.h"
 #include "design.h"
 #include "gfx/n64c_world_scale.h"
 #include <ctype.h>
@@ -55,7 +55,7 @@ void options_default(MwuiOptions *o)
 {
     *o = (MwuiOptions){.display = {.fullscreen = WIN_WINDOWED, .width = DESIGN_DEFAULT_WINDOW_W, .height = DESIGN_DEFAULT_WINDOW_H, .render_scale = 100, .aspect_ratio = ASPECT_AUTO},
                        .presentation = {.unlock = 1, .vsync = 1, .cap_policy = CAP_AUTO, .cap_hz = 0}};
-    menu_ed_default_options(o);
+    UI_EditionDefaultOptions(o);
 }
 
 bool settings_bind(void *context, SettingsLoadFn load, SettingsRequestFn request, SettingsObserveFn observe)
@@ -72,7 +72,7 @@ void settings_unbind(void)
 {
     pthread_mutex_lock(&menu_lock);
     memset(&host, 0, sizeof host);
-    menu_ed_unbound_locked();
+    UI_EditionUnboundLocked();
     pthread_mutex_unlock(&menu_lock);
 }
 
@@ -118,19 +118,19 @@ static void sync_player_from_scalar(MwuiOptions *o)
     }
 }
 
-void menu_configure(const MwuiOptions *now, int phone, const PresentationCaps *window)
+void UI_MenuConfigure(const MwuiOptions *now, int phone, const PresentationCaps *window)
 {
     pthread_mutex_lock(&menu_lock);
     caps = *window;
     opts = *now;
     opts.enhanced_menus = 1;
     sync_player_from_scalar(&opts);
-    menu_committed = opts;
+    UI_MenuCommitted = opts;
     render_width = render_height = 0;
     menu_error[0] = 0;
     changes = 0;
     mobile = phone;
-    menu_ed_configure_locked();
+    UI_EditionConfigureLocked();
     is_open = selected = quit_armed = 0;
     menu_menus = todo = held = suppress = 0;
     pointer_count = pointer_option_lines = 0;
@@ -144,12 +144,12 @@ void menu_configure(const MwuiOptions *now, int phone, const PresentationCaps *w
     pthread_mutex_unlock(&menu_lock);
 }
 
-void menu_drawable_size(u32 width, u32 height)
+void UI_MenuDrawableSize(u32 width, u32 height)
 {
     if (!width || !height) return;
     pthread_mutex_lock(&menu_lock);
-    menu_committed.display.width = width;
-    menu_committed.display.height = height;
+    UI_MenuCommitted.display.width = width;
+    UI_MenuCommitted.display.height = height;
     if (!(changes & DO_WINDOW)) {
         opts.display.width = width;
         opts.display.height = height;
@@ -157,7 +157,7 @@ void menu_drawable_size(u32 width, u32 height)
     pthread_mutex_unlock(&menu_lock);
 }
 
-void menu_render_size(u32 width, u32 height)
+void UI_MenuRenderSize(u32 width, u32 height)
 {
     pthread_mutex_lock(&menu_lock);
     render_width = width;
@@ -165,7 +165,7 @@ void menu_render_size(u32 width, u32 height)
     pthread_mutex_unlock(&menu_lock);
 }
 
-void menu_get_render_size(u32 *width, u32 *height)
+void UI_MenuGetRenderSize(u32 *width, u32 *height)
 {
     pthread_mutex_lock(&menu_lock);
     *width = render_width;
@@ -176,25 +176,25 @@ void menu_get_render_size(u32 *width, u32 *height)
 void options_now(MwuiOptions *now)
 {
     pthread_mutex_lock(&menu_lock);
-    *now = menu_committed;
+    *now = UI_MenuCommitted;
     pthread_mutex_unlock(&menu_lock);
 }
 
 void (options_ask)(const MwuiOptions *wanted, unsigned what)
 {
     pthread_mutex_lock(&menu_lock);
-    if (menu_ed_ask_defers_all(&what, &todo)) {
+    if (UI_EditionAskDefersAll(&what, &todo)) {
         pthread_mutex_unlock(&menu_lock);
         return;
     }
     opts = *wanted;
-    if (opts.hud_corners != menu_committed.hud_corners &&
-        !memcmp(opts.player_hud_corners, menu_committed.player_hud_corners, sizeof opts.player_hud_corners))
+    if (opts.hud_corners != UI_MenuCommitted.hud_corners &&
+        !memcmp(opts.player_hud_corners, UI_MenuCommitted.player_hud_corners, sizeof opts.player_hud_corners))
         opts.player_hud_corners[0] = opts.hud_corners;
     else
         opts.hud_corners = opts.player_hud_corners[0];
-    if (opts.advanced_video.value[MWUI_FOV] != menu_committed.advanced_video.value[MWUI_FOV] &&
-        !memcmp(opts.player_fov, menu_committed.player_fov, sizeof opts.player_fov))
+    if (opts.advanced_video.value[MWUI_FOV] != UI_MenuCommitted.advanced_video.value[MWUI_FOV] &&
+        !memcmp(opts.player_fov, UI_MenuCommitted.player_fov, sizeof opts.player_fov))
         opts.player_fov[0] = opts.advanced_video.value[MWUI_FOV];
     else
         opts.advanced_video.value[MWUI_FOV] = opts.player_fov[0];
@@ -222,7 +222,7 @@ bool options_reload(void)
     ask_serial++;
     pthread_mutex_unlock(&menu_lock);
     MwuiOptions now;
-    const unsigned what = (menu_take)(&now);
+    const unsigned what = (UI_MenuTake)(&now);
     pthread_mutex_lock(&menu_lock);
     todo |= what; /* the next take hands the caller what this one applied */
     const int state = ask_state;
@@ -240,33 +240,33 @@ int options_answer(char *error, size_t capacity)
 }
 
 
-int menu_host_bound_locked(void)
+int UI_MenuHostBoundLocked(void)
 {
     return host.request != NULL;
 }
 
-PresentationCaps menu_window_caps_locked(void)
+PresentationCaps UI_MenuWindowCapsLocked(void)
 {
     return caps;
 }
 
-void menu_pointer_view(enum PointerPage page, MenuRect rect, int width, int height,
+void UI_PointerView(enum PointerPage page, MenuRect rect, int width, int height,
                             enum PointerRaster raster)
 {
     if (width <= 0 || height <= 0) rect = (MenuRect){0};
     else {
-        rect = menu_ed_pointer_view(page, rect, width, height, raster);
+        rect = UI_EditionPointerView(page, rect, width, height, raster);
         rect = (MenuRect){rect.x / width, rect.y / height, rect.width / width, rect.height / height};
     }
     pointer_views[page] = rect;
 }
 
-MenuRect menu_pointer_rect(enum PointerPage page)
+MenuRect UI_PointerRect(enum PointerPage page)
 {
     return pointer_views[page];
 }
 
-MenuPointer menu_pointer_map(enum PointerPage page, MenuPointer pointer, int width, int height)
+MenuPointer UI_PointerMap(enum PointerPage page, MenuPointer pointer, int width, int height)
 {
     const MenuRect rect = pointer_views[page];
     if (width <= 0 || height <= 0 || rect.width <= 0 || rect.height <= 0)
@@ -276,9 +276,9 @@ MenuPointer menu_pointer_map(enum PointerPage page, MenuPointer pointer, int wid
     return pointer;
 }
 
-int menu_pointer_inside(MenuPointer pointer)
+int UI_PointerInside(MenuPointer pointer)
 {
-    const float margin = menu_ed_pointer_x_margin();
+    const float margin = UI_EditionPointerXMargin();
     return pointer.x >= -margin && pointer.x < 1.0f + margin && pointer.y >= 0 && pointer.y < 1;
 }
 
@@ -287,9 +287,9 @@ static int in_cells(MenuRect rect, float x, float y)
     return rect.width > 0 && x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height;
 }
 
-int menu_pointer_delta(enum PointerAction action)
+int UI_PointerDelta(enum PointerAction action)
 {
-    const int step = menu_ed_pointer_step_delta(action);
+    const int step = UI_EditionPointerStepDelta(action);
     if (step) return step;
     if (action == POINTER_WHEEL_UP || action == POINTER_STEP_RIGHT) return 1;
     if (action == POINTER_WHEEL_DOWN || action == POINTER_STEP_LEFT) return -1;
@@ -298,21 +298,21 @@ int menu_pointer_delta(enum PointerAction action)
 
 static int pointer_on_slider; /* the game saw the pointer rest on a slider row at its last hit */
 
-void menu_invalidate_pointer_locked(void)
+void UI_MenuInvalidatePointerLocked(void)
 {
     pointer_count = 0;
     pointer_on_slider = 0;
     ++pointer_epoch;
 }
 
-void menu_pointer_slider_hover(int on)
+void UI_PointerSliderHover(int on)
 {
     pthread_mutex_lock(&menu_lock);
     pointer_on_slider = on != 0;
     pthread_mutex_unlock(&menu_lock);
 }
 
-int menu_pointer_slider_hovered(void)
+int UI_PointerSliderHovered(void)
 {
     pthread_mutex_lock(&menu_lock);
     const int on = pointer_on_slider;
@@ -320,19 +320,19 @@ int menu_pointer_slider_hovered(void)
     return on;
 }
 
-void menu_pointer_target(int screen, const void *root, int blocked)
+void UI_PointerTarget(int screen, const void *root, int blocked)
 {
     pthread_mutex_lock(&menu_lock);
-    if (pointer_screen != screen || pointer_root != root) menu_ed_pointer_retargeted_locked();
+    if (pointer_screen != screen || pointer_root != root) UI_EditionPointerRetargetedLocked();
     if (pointer_screen != screen || pointer_root != root || pointer_blocked != blocked)
-        menu_invalidate_pointer_locked();
+        UI_MenuInvalidatePointerLocked();
     pointer_screen = screen;
     pointer_root = root;
     pointer_blocked = blocked;
     pthread_mutex_unlock(&menu_lock);
 }
 
-unsigned menu_pointer_epoch(void)
+unsigned UI_PointerEpoch(void)
 {
     pthread_mutex_lock(&menu_lock);
     const unsigned epoch = pointer_epoch;
@@ -344,27 +344,27 @@ unsigned menu_pointer_epoch(void)
  * clicks until the next motion. A click acts only while armed and inside the menu's own bounds. */
 static int pointer_armed, pointer_cursor;
 
-void menu_pointer_motion(void)
+void UI_PointerMotion(void)
 {
     pthread_mutex_lock(&menu_lock);
     pointer_armed = pointer_cursor = 1;
     pthread_mutex_unlock(&menu_lock);
 }
 
-void menu_pointer_pad_input(void)
+void UI_PointerPadInput(void)
 {
     pthread_mutex_lock(&menu_lock);
     const int was_active = pointer_armed || pointer_cursor;
     pointer_armed = pointer_cursor = 0;
     pointer_on_slider = 0;
     pthread_mutex_unlock(&menu_lock);
-    if (was_active) menu_pointer_cancel_hover();
+    if (was_active) UI_PointerCancelHover();
 }
 
 /* A pad axis hides the cursor only when it is pushed: it must rise from rest to the button threshold. An axis that rests
  * past the threshold (an uncalibrated trigger at -32768) or that jitters around it never hides the cursor, and it must
  * fall back under half the threshold before it can count again. The state of each axis of each pad is the caller's. */
-int menu_pointer_pad_axis(AxisPush *axis, int value, int threshold)
+int UI_PointerPadAxis(AxisPush *axis, int value, int threshold)
 {
     const int mag = value < 0 ? -value : value;
     int push = 0;
@@ -374,11 +374,11 @@ int menu_pointer_pad_axis(AxisPush *axis, int value, int threshold)
     } else if (mag >= threshold && axis->settled && !axis->high) {
         axis->high = push = 1;
     }
-    if (push) menu_pointer_pad_input();
+    if (push) UI_PointerPadInput();
     return push;
 }
 
-int menu_pointer_cursor_visible(void)
+int UI_PointerCursorVisible(void)
 {
     pthread_mutex_lock(&menu_lock);
     const int visible = pointer_cursor;
@@ -386,7 +386,7 @@ int menu_pointer_cursor_visible(void)
     return visible;
 }
 
-int menu_pointer_armed(void)
+int UI_PointerArmed(void)
 {
     pthread_mutex_lock(&menu_lock);
     const int armed = pointer_armed;
@@ -394,17 +394,17 @@ int menu_pointer_armed(void)
     return armed;
 }
 
-int menu_pointer_accepts(MenuPointer pointer)
+int UI_PointerAccepts(MenuPointer pointer)
 {
-    if (!menu_pointer_armed()) return 0;
+    if (!UI_PointerArmed()) return 0;
     /* A held slider follows the cursor past the menu's edge and is let go wherever the button comes up. */
     return pointer.action == POINTER_HOVER || pointer.action == POINTER_DRAG ||
-           pointer.action == POINTER_RELEASE || menu_pointer_inside(pointer);
+           pointer.action == POINTER_RELEASE || UI_PointerInside(pointer);
 }
 
-int menu_pointer_submit(MenuPointer pointer, unsigned epoch)
+int UI_PointerSubmit(MenuPointer pointer, unsigned epoch)
 {
-    if (!menu_pointer_accepts(pointer)) return 0;
+    if (!UI_PointerAccepts(pointer)) return 0;
     pthread_mutex_lock(&menu_lock);
     int queued = 0;
     if (menu_menus && !is_open && epoch == pointer_epoch && !pointer_blocked &&
@@ -425,7 +425,7 @@ int menu_pointer_submit(MenuPointer pointer, unsigned epoch)
     return queued;
 }
 
-int menu_pointer_take(MenuPointer *pointer)
+int UI_PointerTake(MenuPointer *pointer)
 {
     pthread_mutex_lock(&menu_lock);
     const int ready = pointer_count != 0;
@@ -435,10 +435,10 @@ int menu_pointer_take(MenuPointer *pointer)
         --pointer_count;
         if (pointer->action == POINTER_CONFIRM || pointer->action == POINTER_BACK) {
             const unsigned last = (pointer_head + pointer_count + POINTER_QUEUE_CAPACITY - 1) % POINTER_QUEUE_CAPACITY;
-            const int moved = menu_ed_keeps_hover_after_click() && pointer_count &&
+            const int moved = UI_EditionKeepsHoverAfterClick() && pointer_count &&
                               pointer_queue[last].action == POINTER_HOVER;
             const MenuPointer hover = pointer_queue[last];
-            menu_invalidate_pointer_locked();
+            UI_MenuInvalidatePointerLocked();
             /* Keep movement after the click if it leaves the same page active. */
             if (moved) {
                 pointer_queue[pointer_head] = hover;
@@ -454,28 +454,28 @@ static void discard_pointer(int hover_only)
 {
     pthread_mutex_lock(&menu_lock);
     const unsigned last = (pointer_head + pointer_count + POINTER_QUEUE_CAPACITY - 1) % POINTER_QUEUE_CAPACITY;
-    if (!hover_only) menu_invalidate_pointer_locked();
+    if (!hover_only) UI_MenuInvalidatePointerLocked();
     else if (pointer_count && pointer_queue[last].action == POINTER_HOVER) --pointer_count;
     pthread_mutex_unlock(&menu_lock);
 }
 
-void menu_pointer_clear(void) { discard_pointer(0); }
-void menu_pointer_cancel_hover(void) { discard_pointer(1); }
+void UI_PointerClear(void) { discard_pointer(0); }
+void UI_PointerCancelHover(void) { discard_pointer(1); }
 
 static int row_at(int index)
 {
-    return menu_ed_row_at(mobile, index);
+    return UI_EditionRowAt(mobile, index);
 }
 
-static int row_count(void) { return menu_ed_row_count(mobile); }
-int menu_position(MenuRow row)
+static int row_count(void) { return UI_EditionRowCount(mobile); }
+int UI_MenuPosition(MenuRow row)
 {
     for (int i = 0; i < row_count(); i++)
         if (row_at(i) == (int)row) return i;
     return -1;
 }
 
-/* A change waits for the next menu_take, which applies it and only then saves. */
+/* A change waits for the next UI_MenuTake, which applies it and only then saves. */
 static void changed(unsigned what)
 {
     changes |= what;
@@ -492,7 +492,7 @@ static void adjust(int row, int delta)
     } else if (row == N64C_ROW_SCALE) {
         int choice = n64c_world_scale_index(opts.display.render_scale) + delta;
         if (choice < 0) choice = 0;
-        const int top = menu_ed_scale_top();
+        const int top = UI_EditionScaleTop();
         opts.display.render_scale = n64c_world_scale_choice(choice > top ? top : choice);
         changed(DO_SCALE);
     } else if (row == ROW_UNLOCK) {
@@ -530,7 +530,7 @@ static void adjust(int row, int delta)
 static void close_screen(void)
 {
     is_open = quit_armed = 0;
-    menu_invalidate_pointer_locked();
+    UI_MenuInvalidatePointerLocked();
     suppress = held;   /* whatever closed it is still down: the game must not see it */
     suppress_stick = 1;
 }
@@ -555,9 +555,9 @@ static void press(unsigned button)
     }
 }
 
-void menu_pointer_options(MenuPointer pointer)
+void UI_PointerOptions(MenuPointer pointer)
 {
-    if (!menu_pointer_accepts(pointer)) return;
+    if (!UI_PointerAccepts(pointer)) return;
     pthread_mutex_lock(&menu_lock);
     if (is_open) {
         /* The picture is the text's cell grid with a cell of margin at each side. */
@@ -570,7 +570,7 @@ void menu_pointer_options(MenuPointer pointer)
             press(PAD_B);
         } else if (row >= 0) {
             const int value = pointer_option_widget[row].left.width > 0;
-            const int delta = menu_pointer_delta(pointer.action);
+            const int delta = UI_PointerDelta(pointer.action);
             const int wheel = pointer.action == POINTER_WHEEL_UP || pointer.action == POINTER_WHEEL_DOWN;
             if ((!delta || value) && selected != row) {
                 quit_armed = 0;
@@ -589,7 +589,7 @@ void menu_pointer_options(MenuPointer pointer)
     pthread_mutex_unlock(&menu_lock);
 }
 
-void menu_filter(IN_PadState *pad, int hotkey)
+void UI_MenuFilter(IN_PadState *pad, int hotkey)
 {
     pthread_mutex_lock(&menu_lock);
     const unsigned raw = pad->button;
@@ -607,7 +607,7 @@ void menu_filter(IN_PadState *pad, int hotkey)
     if (!is_open) {
         if (menu_menus && open_now) {
             is_open = 1;
-            menu_invalidate_pointer_locked();
+            UI_MenuInvalidatePointerLocked();
             pointer_option_lines = 0;
             selected = quit_armed = repeat_count = 0;
             held = now; /* what is down as it opens (a finger resting on B beside the L+R chord) is not a press */
@@ -644,7 +644,7 @@ void menu_filter(IN_PadState *pad, int hotkey)
     pthread_mutex_unlock(&menu_lock);
 }
 
-int menu_is_open(void)
+int UI_MenuIsOpen(void)
 {
     pthread_mutex_lock(&menu_lock);
     const int open = is_open;
@@ -652,7 +652,7 @@ int menu_is_open(void)
     return open;
 }
 
-int menu_is_mobile(void)
+int UI_MenuIsMobile(void)
 {
 #if defined(__ANDROID__)
     return 1;
@@ -664,7 +664,7 @@ int menu_is_mobile(void)
 #endif
 }
 
-unsigned menu_current(void)
+unsigned UI_MenuCurrent(void)
 {
     pthread_mutex_lock(&menu_lock);
     const unsigned now = menu_menus;
@@ -672,7 +672,7 @@ unsigned menu_current(void)
     return now;
 }
 
-int menu_screen(void)
+int UI_MenuScreen(void)
 {
     pthread_mutex_lock(&menu_lock);
     const int now = menu_screen_index;
@@ -682,7 +682,7 @@ int menu_screen(void)
 
 static const char *const mode_labels[] = {"WINDOWED", "BORDERLESS", "FULLSCREEN"};
 
-size_t menu_text(char *buf, size_t cap, int *selected_line, int *scale)
+size_t UI_MenuText(char *buf, size_t cap, int *selected_line, int *scale)
 {
     pthread_mutex_lock(&menu_lock);
     size_t n = 0;
@@ -718,7 +718,7 @@ size_t menu_text(char *buf, size_t cap, int *selected_line, int *scale)
             if (opts.presentation.cap_policy == CAP_FIXED) snprintf(choice, sizeof choice, "%u FPS", (unsigned)opts.presentation.cap_hz);
             else snprintf(choice, sizeof choice, "%s", opts.presentation.cap_policy == N64C_CAP_MAX ? "MAX" : "AUTO");
             break;
-        default: label = menu_ed_row_label(row_at(i), quit_armed); break;
+        default: label = UI_EditionRowLabel(row_at(i), quit_armed); break;
         }
         if (i == selected) *selected_line = 2 + i;
         char head[96];
@@ -738,7 +738,7 @@ size_t menu_text(char *buf, size_t cap, int *selected_line, int *scale)
         for (const char *c = menu_error; *c && n + 1 < cap; c++) buf[n++] = *c == '\n' ? ' ' : (char)toupper((unsigned char)*c);
         buf[n < cap ? n : cap - 1] = 0;
     }
-    if (n < cap) n += menu_ed_footer(buf + n, cap - n);
+    if (n < cap) n += UI_EditionFooter(buf + n, cap - n);
     pointer_option_lines = 1;
     pointer_option_columns = 0;
     for (size_t i = 0, columns = 0; i < n && i + 1 < cap; ++i) {
@@ -758,7 +758,7 @@ size_t menu_text(char *buf, size_t cap, int *selected_line, int *scale)
     return n >= cap ? cap - 1 : n;
 }
 
-unsigned menu_take(MwuiOptions *now)
+unsigned UI_MenuTake(MwuiOptions *now)
 {
     pthread_mutex_lock(&menu_lock);
     unsigned what = todo;
@@ -780,12 +780,12 @@ unsigned menu_take(MwuiOptions *now)
             effective.enhanced_menus = 1;
             effective.hud_corners = effective.player_hud_corners[0];
             effective.advanced_video.value[MWUI_FOV] = effective.player_fov[0];
-            menu_committed = effective;
+            UI_MenuCommitted = effective;
             if (!memcmp(&opts, &requested, sizeof opts)) opts = effective; /* none made meanwhile */
             menu_error[0] = 0;
             what |= asked;
         } else {
-            opts = menu_committed; /* the prior options stay in force and on screen */
+            opts = UI_MenuCommitted; /* the prior options stay in force and on screen */
             changes = 0;
             snprintf(menu_error, sizeof menu_error, "%s", error[0] ? error : "the host refused the change");
         }
@@ -793,7 +793,7 @@ unsigned menu_take(MwuiOptions *now)
         if (!ok) { if (ask_state == N64C_ASK_PENDING) ask_state = N64C_ASK_REFUSED; }
         else if (asking && serial == ask_serial) ask_state = ASK_APPLIED;
     }
-    *now = menu_committed;
+    *now = UI_MenuCommitted;
     pthread_mutex_unlock(&menu_lock);
     return what;
 }

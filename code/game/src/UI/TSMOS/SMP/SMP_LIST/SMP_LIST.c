@@ -36,12 +36,12 @@ extern void SmpSlider_IncrementSliderItem(struct SliderStepRecord *menu);
 
 /* Calls Cache_FreeMemory with the arguments it was given and returns zero. */
 
-extern int menu_focus_tick_audible(void); /* no tick while a screen leaves the stack: the focus did not move */
+extern int UI_MenuFocusTickAudible(void); /* no tick while a screen leaves the stack: the focus did not move */
 s32 SmpList_ResetEntryCommands(struct CommandListMenu *commandListMenu) {
     struct LinkedCommandEntry *p;
 
     commandListMenu->state = 2;
-    if (menu_focus_tick_audible()) SoundElement_PlayFlatSound(3700);
+    if (UI_MenuFocusTickAudible()) SoundElement_PlayFlatSound(3700);
 #if __SIZEOF_POINTER__ > 4
     p = GUEST_GET(commandListMenu->entries, struct LinkedCommandEntry *);
 #else

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "ui/menu.h"
+#include "ui/ui_menu.h"
 
 /* Keep the host and guest SDK declarations in separate translation units. */
 void Test_ConfigureBootOptions(int enable_skip)
@@ -8,7 +8,7 @@ void Test_ConfigureBootOptions(int enable_skip)
     const PresentationCaps caps = {0};
     options_default(&options);
     if (enable_skip) options.skip_intro = 1;
-    menu_configure(&options, 0, &caps);
+    UI_MenuConfigure(&options, 0, &caps);
 }
 
 /* The game frame puts the player's saved game settings back once (code/ui/ui_options_game.c). The boot input test
@@ -18,5 +18,5 @@ void UI_Options_BootGameSettings(void) {}
 void Test_OpenTitlePrompt(void)
 {
     enum { TITLE_SCREEN = 24 };
-    menu_context_with_owner(MENU_MAIN, 1, TITLE_SCREEN, 2);
+    UI_MenuContextWithOwner(MENU_MAIN, 1, TITLE_SCREEN, 2);
 }

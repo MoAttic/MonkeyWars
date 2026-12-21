@@ -70,7 +70,7 @@ void List_PrependIntrusive(void *list, void *node) { (void)list; (void)node; }
 s32 Cinema_IsSequenceInWindow(void) { return 0; }
 s32 Cinema_IsSequenceActive(void) { return 0; }
 s32 Cinema_GetPlaybackPauseState(void) { return 0; }
-/* The committed 3 PLAYER LAYOUT (ui/menu.h): the test sets it before each layout. */
+/* The committed 3 PLAYER LAYOUT (ui/ui_menu.h): the test sets it before each layout. */
 static int three_player_centred = 1;
 int mwui_three_player_centred(void) { return three_player_centred; }
 

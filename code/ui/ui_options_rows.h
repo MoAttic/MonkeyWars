@@ -83,7 +83,7 @@ enum {
     OPT_EXTRA_STRIPES = 16
 };
 static const char options_back_caption[] = "GO BACK";
-/* GO BACK while the settings differ from the saved ones (the Options session of menu.h). */
+/* GO BACK while the settings differ from the saved ones (the Options session of ui_menu.h). */
 static const char options_back_dirty_caption[] = "GO BACK*";
 
 /* Size panel height (and extend its background gradients + scanline stripes) to fit content with padding.

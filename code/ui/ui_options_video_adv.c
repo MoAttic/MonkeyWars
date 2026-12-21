@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "ui/menu.h"
+#include "ui/ui_menu.h"
 #include "render/native_display.h"
 #include "ui_options_rows.h"
 #include <stdio.h>

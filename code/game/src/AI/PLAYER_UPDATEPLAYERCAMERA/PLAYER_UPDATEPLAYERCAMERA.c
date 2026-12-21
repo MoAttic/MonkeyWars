@@ -13,7 +13,7 @@
 #include "TYPES.H"
 #include "COMMON/KILL_LINE.H"
 #include "PORT/SPLIT_TEXT_SCALE.H"
-extern int menu_suppress_team_wheels(int clock_paused);
+extern int UI_MenuSuppressTeamWheels(int clock_paused);
 #include "COMMON/MATH_HELPERS.H"
 #include "stddef.h"
 #include "COMMON/HOST_LIBC.H"
@@ -162,7 +162,7 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
         if (view->flags == 0) {
             Playerai_DrawAnimatedSprite(player->effect, view);
         }
-        if (!menu_suppress_team_wheels(g_gameSession.clockPaused)) {
+        if (!UI_MenuSuppressTeamWheels(g_gameSession.clockPaused)) {
 #if __SIZEOF_POINTER__ > 4
         TeamSelect_DrawWeaponWheelSprites(player->strokes, view, player);
 #else

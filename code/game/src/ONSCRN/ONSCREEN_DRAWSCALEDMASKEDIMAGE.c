@@ -714,8 +714,8 @@ void OnScreen_DrawScaledIntensityTexture(void *pTexture, f32 XPos, f32 YPos, int
         glyph.height = TextureHeight;
         glyph.fx = XPos;
         glyph.fy = YPos;
-        glyph.fw = TextureWidth * ScaleX;
-        glyph.fh = TextureHeight * ScaleY;
+        glyph.fw = (f32)TextureWidth * ScaleX;
+        glyph.fh = (f32)TextureHeight * ScaleY;
         glyph.xl = xl;
         glyph.yl = yl;
         glyph.xh = xh;

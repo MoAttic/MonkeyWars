@@ -20,7 +20,10 @@ typedef enum CommandKind : uint32_t {
     CMD_STOP,
     CMD_GAIN,
     CMD_MUSIC_PLAY,
-    CMD_MUSIC_STOP
+    CMD_MUSIC_STOP,
+    CMD_PAN,
+    CMD_PITCH,
+    CMD_MUSIC_FADE
 } CommandKind;
 
 typedef struct CmdPlay {
@@ -36,8 +39,13 @@ typedef struct CmdPlay {
 typedef struct CmdVoice {
     int32_t slot;
     int32_t id;
-    float gain;
+    float value; /* gain, pan or pitch by command kind */
 } CmdVoice;
+
+typedef struct CmdFade {
+    float target;
+    uint32_t milliseconds;
+} CmdFade;
 
 typedef struct CmdMusic {
     S_MidiSong *song;
@@ -53,7 +61,8 @@ typedef struct Voice {
     int64_t pan_l, pan_r;
     bool loop;
     uint64_t pos;  /* source frame in 32.32 fixed point */
-    uint64_t step; /* source frames per output frame, 32.32 */
+    uint64_t base_step; /* source frames per output frame at pitch 1, 32.32 */
+    uint64_t step;      /* source frames per output frame, 32.32 */
 } Voice;
 
 struct S_Mixer {
@@ -66,7 +75,9 @@ struct S_Mixer {
     Voice voices[MOTECH_AUDIO_MAX_VOICES];       /* audio side only */
     S_MidiPlayer *player;
     S_MidiSong *song;
-    int64_t music_gain; /* Q12 */
+    float music_level;  /* audio side, linear */
+    float music_target; /* audio side, linear */
+    float music_step;   /* audio side, linear change per output frame */
 };
 
 /**
@@ -262,8 +273,74 @@ int S_MixerSetGain(S_Mixer *mixer, int voice, float gain)
     const int slot = find_slot(mixer, voice);
     if (slot < 0)
         return MOTECH_ERR_NOT_FOUND;
-    const CmdVoice set = {.slot = slot, .id = voice, .gain = gain};
+    const CmdVoice set = {.slot = slot, .id = voice, .value = gain};
     return post(mixer, CMD_GAIN, &set, sizeof set);
+}
+
+/**
+ * Sets the pan of a voice.
+ *
+ * @param mixer The mixer.
+ * @param voice The voice id.
+ * @param pan The pan from -1 left to 1 right.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+int S_MixerSetPan(S_Mixer *mixer, int voice, float pan)
+{
+    if (!mixer || !isfinite(pan))
+        return MOTECH_ERR_INVALID;
+    const int slot = find_slot(mixer, voice);
+    if (slot < 0)
+        return MOTECH_ERR_NOT_FOUND;
+    const CmdVoice set = {.slot = slot, .id = voice, .value = pan};
+    return post(mixer, CMD_PAN, &set, sizeof set);
+}
+
+/**
+ * Sets the pitch of a voice.
+ *
+ * @param mixer The mixer.
+ * @param voice The voice id.
+ * @param pitch The playback rate multiplier, above 0.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+int S_MixerSetPitch(S_Mixer *mixer, int voice, float pitch)
+{
+    if (!mixer || !isfinite(pitch) || !(pitch > 0.0f))
+        return MOTECH_ERR_INVALID;
+    const int slot = find_slot(mixer, voice);
+    if (slot < 0)
+        return MOTECH_ERR_NOT_FOUND;
+    const CmdVoice set = {.slot = slot, .id = voice, .value = pitch};
+    return post(mixer, CMD_PITCH, &set, sizeof set);
+}
+
+/**
+ * Tells whether a voice id is live.
+ *
+ * @param mixer The mixer.
+ * @param voice The voice id.
+ * @return True while the voice plays.
+ */
+bool S_MixerVoiceActive(const S_Mixer *mixer, int voice)
+{
+    return mixer && find_slot(mixer, voice) >= 0;
+}
+
+/**
+ * Ramps the song gain through the ring.
+ *
+ * @param mixer The mixer.
+ * @param gain The target gain, 0 to 1.
+ * @param milliseconds The ramp time, 0 for at once.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+int S_MixerMusicFade(S_Mixer *mixer, float gain, uint32_t milliseconds)
+{
+    if (!mixer || !isfinite(gain) || gain < 0.0f || gain > 1.0f)
+        return MOTECH_ERR_INVALID;
+    const CmdFade fade = {.target = gain, .milliseconds = milliseconds};
+    return post(mixer, CMD_MUSIC_FADE, &fade, sizeof fade);
 }
 
 /**
@@ -330,6 +407,7 @@ static void apply(S_Mixer *m, const S_Command *command)
                      .pan_l = pan > 0.0f ? to_q12(1.0f - pan) : UNITY,
                      .pan_r = pan < 0.0f ? to_q12(1.0f + pan) : UNITY,
                      .loop = play.loop != 0,
+                     .base_step = ((uint64_t)play.pcm->sample_rate << 32) / m->rate,
                      .step = ((uint64_t)play.pcm->sample_rate << 32) / m->rate};
         break;
     }
@@ -344,7 +422,37 @@ static void apply(S_Mixer *m, const S_Command *command)
         CmdVoice set;
         memcpy(&set, command->payload, sizeof set);
         if (m->voices[set.slot].id == set.id)
-            m->voices[set.slot].gain = to_q12(set.gain);
+            m->voices[set.slot].gain = to_q12(set.value);
+        break;
+    }
+    case CMD_PAN: {
+        CmdVoice set;
+        memcpy(&set, command->payload, sizeof set);
+        if (m->voices[set.slot].id == set.id) {
+            const float pan = set.value < -1.0f ? -1.0f : (set.value > 1.0f ? 1.0f : set.value);
+            m->voices[set.slot].pan_l = pan > 0.0f ? to_q12(1.0f - pan) : UNITY;
+            m->voices[set.slot].pan_r = pan < 0.0f ? to_q12(1.0f + pan) : UNITY;
+        }
+        break;
+    }
+    case CMD_PITCH: {
+        CmdVoice set;
+        memcpy(&set, command->payload, sizeof set);
+        if (m->voices[set.slot].id == set.id)
+            m->voices[set.slot].step = (uint64_t)((double)m->voices[set.slot].base_step * (double)set.value);
+        break;
+    }
+    case CMD_MUSIC_FADE: {
+        CmdFade fade;
+        memcpy(&fade, command->payload, sizeof fade);
+        const double frames = (double)fade.milliseconds * (double)m->rate / 1000.0;
+        m->music_target = fade.target;
+        if (frames < 1.0) {
+            m->music_level = fade.target;
+            m->music_step = 0.0f;
+        } else {
+            m->music_step = fabsf(fade.target - m->music_level) / (float)frames;
+        }
         break;
     }
     case CMD_MUSIC_PLAY: {
@@ -352,7 +460,9 @@ static void apply(S_Mixer *m, const S_Command *command)
         memcpy(&music, command->payload, sizeof music);
         retire_song(m);
         m->song = music.song;
-        m->music_gain = to_q12(music.gain);
+        m->music_level = music.gain;
+        m->music_target = music.gain;
+        m->music_step = 0.0f;
         (void)S_MidiPlayerStart(m->player, m->song, music.loop != 0);
         break;
     }
@@ -415,6 +525,23 @@ static void mix_voices(S_Mixer *m, int32_t *acc, size_t frames)
 }
 
 /**
+ * Moves the song gain toward its fade target by a number of frames.
+ *
+ * @param m The mixer.
+ * @param frames The frames just mixed.
+ */
+static void advance_music_gain(S_Mixer *m, size_t frames)
+{
+    if (m->music_level == m->music_target)
+        return;
+    const float delta = m->music_step * (float)frames;
+    if (m->music_level < m->music_target)
+        m->music_level = m->music_level + delta > m->music_target ? m->music_target : m->music_level + delta;
+    else
+        m->music_level = m->music_level - delta < m->music_target ? m->music_target : m->music_level - delta;
+}
+
+/**
  * Mixes interleaved stereo frames.
  *
  * @param mixer The mixer.
@@ -431,15 +558,16 @@ int S_MixerMix(S_Mixer *mixer, int16_t *out, size_t frames)
         apply(mixer, &command);
     const int64_t master = to_q12(mixer->volume->value);
     const int64_t music = to_q12(mixer->music_volume->value);
-    const int32_t music_q12 = (int32_t)(mixer->music_gain * master / UNITY * music / UNITY);
     int32_t acc[CHUNK_FRAMES * 2];
     for (size_t done = 0; done < frames;) {
         const size_t n = frames - done < CHUNK_FRAMES ? frames - done : CHUNK_FRAMES;
         memset(acc, 0, n * 2u * sizeof acc[0]);
         mix_voices(mixer, acc, n);
+        const int32_t music_q12 = (int32_t)(to_q12(mixer->music_level) * master / UNITY * music / UNITY);
         S_MidiRender(mixer->player, acc, n, music_q12);
         for (size_t i = 0; i < n * 2u; i++)
             out[done * 2u + i] = clip16(acc[i]);
+        advance_music_gain(mixer, n);
         done += n;
     }
     return (int)frames;

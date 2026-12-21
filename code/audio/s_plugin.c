@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "audio/s_events.h"
 #include "audio/s_midi.h"
 #include "audio/s_mixer.h"
 #include "audio/s_out_sdl.h"
@@ -191,6 +192,76 @@ int S_PlayFile(const char *wav_path, float gain, float pan, bool loop)
 }
 
 /**
+ * Stops a live voice.
+ *
+ * @param voice The voice id.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+int S_VoiceStop(int voice)
+{
+    return state.mixer ? S_MixerStop(state.mixer, voice) : MOTECH_ERR_CONTRACT;
+}
+
+/**
+ * Sets the gain of a live voice.
+ *
+ * @param voice The voice id.
+ * @param gain The linear gain.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+int S_VoiceGain(int voice, float gain)
+{
+    return state.mixer ? S_MixerSetGain(state.mixer, voice, gain) : MOTECH_ERR_CONTRACT;
+}
+
+/**
+ * Sets the pan of a live voice.
+ *
+ * @param voice The voice id.
+ * @param pan The pan.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+int S_VoicePan(int voice, float pan)
+{
+    return state.mixer ? S_MixerSetPan(state.mixer, voice, pan) : MOTECH_ERR_CONTRACT;
+}
+
+/**
+ * Sets the playback rate of a live voice.
+ *
+ * @param voice The voice id.
+ * @param pitch The rate multiplier.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+int S_VoicePitch(int voice, float pitch)
+{
+    return state.mixer ? S_MixerSetPitch(state.mixer, voice, pitch) : MOTECH_ERR_CONTRACT;
+}
+
+/**
+ * Tells whether a voice plays.
+ *
+ * @param voice The voice id.
+ * @return True while the voice plays.
+ */
+bool S_VoiceActive(int voice)
+{
+    return state.mixer && S_MixerVoiceActive(state.mixer, voice);
+}
+
+/**
+ * Ramps the music gain.
+ *
+ * @param gain The target gain.
+ * @param milliseconds The ramp time.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+int S_MusicFade(float gain, uint32_t milliseconds)
+{
+    return state.mixer ? S_MixerMusicFade(state.mixer, gain, milliseconds) : MOTECH_ERR_CONTRACT;
+}
+
+/**
  * Starts a MIDI song from the pack.
  *
  * @param midi_path The virtual path, for example music/title.mid.
@@ -342,6 +413,7 @@ int S_Open(const MoTechHost *host)
     if (!host->log || !host->cvar_register || !host->cmd_register || !host->pack_read || !host->pack_free)
         return MOTECH_ERR_CONTRACT;
     state.host = host;
+    S_EventsAttach(host);
     const MoTechCvar *volume = host->cvar_register(host, MOTECH_CVAR_S_VOLUME, "0.8", MOTECH_CVAR_ARCHIVE);
     const MoTechCvar *music = host->cvar_register(host, MOTECH_CVAR_S_MUSICVOLUME, "0.25", MOTECH_CVAR_ARCHIVE);
     if (!volume || !music) {
@@ -379,6 +451,7 @@ int S_Open(const MoTechHost *host)
  */
 void S_Close(void)
 {
+    S_EventsDetach();
     S_OutSdlClose(state.device);
     state.device = nullptr;
     S_MixerDestroy(state.mixer);

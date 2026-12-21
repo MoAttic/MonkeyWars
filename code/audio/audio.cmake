@@ -5,6 +5,8 @@ include_guard(GLOBAL)
 
 set(rw_audio_dir "${CMAKE_CURRENT_LIST_DIR}")
 add_library(rw_audio STATIC
+    "${rw_audio_dir}/s_cues.c"
+    "${rw_audio_dir}/s_events.c"
     "${rw_audio_dir}/s_midi.c"
     "${rw_audio_dir}/s_mixer.c"
     "${rw_audio_dir}/s_out_sdl.c"

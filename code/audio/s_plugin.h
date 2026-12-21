@@ -56,6 +56,44 @@ void S_Close(void);
 int S_PlayFile(const char *wav_path, float gain, float pan, bool loop);
 
 /**
+ * Stops a live voice.
+ * @param voice Voice id.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a stale id, or MOTECH_ERR_CONTRACT while closed.
+ */
+int S_VoiceStop(int voice);
+
+/**
+ * Sets the gain of a live voice.
+ * @param voice Voice id.
+ * @param gain Linear gain, 0 to 1.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID, MOTECH_ERR_NOT_FOUND or MOTECH_ERR_CONTRACT while closed.
+ */
+int S_VoiceGain(int voice, float gain);
+
+/**
+ * Sets the pan of a live voice.
+ * @param voice Voice id from S_PlayFile or the play_pcm table call.
+ * @param pan Pan from -1 left to 1 right.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID, MOTECH_ERR_NOT_FOUND or MOTECH_ERR_CONTRACT while closed.
+ */
+int S_VoicePan(int voice, float pan);
+
+/**
+ * Sets the playback rate of a live voice.
+ * @param voice Voice id.
+ * @param pitch Rate multiplier above 0.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID, MOTECH_ERR_NOT_FOUND or MOTECH_ERR_CONTRACT while closed.
+ */
+int S_VoicePitch(int voice, float pitch);
+
+/**
+ * Tells whether a voice is still playing.
+ * @param voice Voice id.
+ * @return True while the voice plays, false for a finished, stopped or unknown id.
+ */
+bool S_VoiceActive(int voice);
+
+/**
  * Starts streaming a MIDI music track from the mounted VFS.
  * @param midi_path Virtual pack path to the MIDI sequence file.
  * @param gain Linear playback gain multiplier.

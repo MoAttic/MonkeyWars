@@ -61,6 +61,41 @@ int S_MixerStop(S_Mixer *mixer, int voice);
 int S_MixerSetGain(S_Mixer *mixer, int voice, float gain);
 
 /**
+ * Sets the pan of a voice.
+ * @param mixer The mixer.
+ * @param voice The voice id.
+ * @param pan Pan from -1 left to 1 right.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID or MOTECH_ERR_NOT_FOUND.
+ */
+int S_MixerSetPan(S_Mixer *mixer, int voice, float pan);
+
+/**
+ * Sets the playback rate of a voice.
+ * @param mixer The mixer.
+ * @param voice The voice id.
+ * @param pitch Rate multiplier above 0, 1 is the recorded pitch.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID or MOTECH_ERR_NOT_FOUND.
+ */
+int S_MixerSetPitch(S_Mixer *mixer, int voice, float pitch);
+
+/**
+ * Tells whether a voice id is live.
+ * @param mixer The mixer.
+ * @param voice The voice id.
+ * @return True while the voice plays.
+ */
+bool S_MixerVoiceActive(const S_Mixer *mixer, int voice);
+
+/**
+ * Ramps the song gain.
+ * @param mixer The mixer.
+ * @param gain Target linear gain, 0 to 1.
+ * @param milliseconds Ramp time, 0 for at once.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID or MOTECH_ERR_FULL when the ring is full.
+ */
+int S_MixerMusicFade(S_Mixer *mixer, float gain, uint32_t milliseconds);
+
+/**
  * Starts a song. The mixer takes the song and frees it when it is replaced or stopped.
  * @param mixer The mixer.
  * @param song The parsed song.

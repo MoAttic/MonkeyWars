@@ -8,11 +8,15 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "motech/engine.h"
 #include "motech/status.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+constexpr int S_EVENT_PLAYERS = 8;
+constexpr float S_EVENT_RANGE = 2000.0f;
 
 /**
  * Spatial and gain parameters for one audio event voice.
@@ -33,6 +37,17 @@ typedef struct S_EventSource {
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an unknown cue, or MOTECH_ERR_INVALID.
  */
 int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice);
+
+/**
+ * Starts the cue an animation event names. The caller passes the cue and gain of one Pack_AnimEvent when the
+ * clip reaches its frame, so weapon cues come from the model and not from code.
+ * @param cue Pack_AnimEvent cue.
+ * @param event_gain Pack_AnimEvent gain, multiplied into the cue gain.
+ * @param source Gain, pitch, player, and spatial coordinates.
+ * @param voice Optional destination receiving the allocated voice handle.
+ * @return Same codes as S_EventPlay.
+ */
+int S_EventAnim(uint32_t cue, float event_gain, const S_EventSource *source, uint32_t *voice);
 
 /**
  * Stops a playing event voice.
@@ -59,8 +74,8 @@ int S_EventSet(uint32_t voice, const S_EventSource *source);
 /**
  * Plays a numbered music track from data/audio/cues.json via S_MusicPlay.
  * @param track Numeric music track identifier.
- * @param gain Linear track gain from 0.0 to 1.0.
- * @param loop True to loop playback continuously.
+ * @param gain Linear gain from 0.0 to 1.0, multiplied into the track gain.
+ * @param loop True to loop playback continuously. The track loops when this or its loop field is true.
  * @return MOTECH_OK or MOTECH_ERR_NOT_FOUND.
  */
 int S_MusicTrack(uint32_t track, float gain, bool loop);
@@ -69,7 +84,7 @@ int S_MusicTrack(uint32_t track, float gain, bool loop);
  * Ramps the active music track gain over a duration in milliseconds.
  * @param gain Target linear gain from 0.0 to 1.0.
  * @param milliseconds Fade duration in milliseconds.
- * @return MOTECH_OK or MOTECH_ERR_INVALID.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID, MOTECH_ERR_FULL or MOTECH_ERR_CONTRACT while the plugin is closed.
  */
 int S_MusicFade(float gain, uint32_t milliseconds);
 
@@ -80,6 +95,34 @@ int S_MusicFade(float gain, uint32_t milliseconds);
  * @param forward Unit-length world-space forward direction.
  */
 void S_ListenerSet(int player, const float position[3], const float forward[3]);
+
+/**
+ * Gives the event layer the host that serves data/audio/cues.json. S_Open calls it. The table loads on the
+ * first event call and a missing file fails that call with MOTECH_ERR_NOT_FOUND and a host log line.
+ * @param host The engine host table, kept by pointer.
+ */
+void S_EventsAttach(const MoTechHost *host);
+
+/**
+ * Drops the host, the loaded table, the voice records and every listener. S_Close calls it.
+ */
+void S_EventsDetach(void);
+
+/**
+ * Computes the stereo pan of a source for a listener. The right axis is forward turned a quarter turn about +Y.
+ * @param listener Listener position.
+ * @param forward Listener forward direction.
+ * @param position Source position.
+ * @return Pan from -1 left to 1 right, 0 for a source on the listener.
+ */
+float S_EventPan(const float listener[3], const float forward[3], const float position[3]);
+
+/**
+ * Computes the distance falloff gain, 1 at the listener and 0 at S_EVENT_RANGE or further.
+ * @param distance Distance from the listener.
+ * @return Linear factor from 0 to 1.
+ */
+float S_EventFalloff(float distance);
 
 #ifdef __cplusplus
 }

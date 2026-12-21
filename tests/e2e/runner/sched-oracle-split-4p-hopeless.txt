@@ -1,1 +1,1 @@
-sched trace live retrace=860 hash=3a66cf08c06d65f4 lines=7540 game=f3a6a9f7e6ec264e game_lines=4099
+sched trace live retrace=860 hash=bfe1e5c278f020fa lines=9644 game=11d01801dc7dbf1e game_lines=4095

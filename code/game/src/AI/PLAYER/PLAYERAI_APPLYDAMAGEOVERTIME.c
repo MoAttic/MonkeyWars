@@ -32,6 +32,7 @@ extern void *Scene_FindActorDefinition(Shared_World *world, s32 selection, s32 m
 extern unsigned char g_playerWeaponClassMode[];
 #define g_playerWeaponClassMode STORAGE_VIEW(g_playerWeaponClassMode, s32)
 extern int use_hd_weapon_models(int player_weapon_class_mode);
+extern int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode);
 
 
 
@@ -154,7 +155,7 @@ void Playerai_UpdateHeldWeaponModel(Player *actor) {
 
     if (actor->computer != 0) {
         if (g_gameSettings.counters.transitionActive == 0) {
-            modelOffset = 23;
+            modelOffset = use_hd_actor_weapon_models(1, g_playerWeaponClassMode) ? 0 : 23;
             goto after;
         }
     }

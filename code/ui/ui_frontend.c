@@ -545,6 +545,12 @@ int use_hd_weapon_models(int player_weapon_class_mode)
     return player_weapon_class_mode == 1;
 }
 
+int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode)
+{
+    if (!computer) return use_hd_weapon_models(player_weapon_class_mode);
+    return mwui_weapon_models() == WEAPON_MODELS_HIGH;
+}
+
 int mwui_three_player_layout(void)
 {
     pthread_mutex_lock(&menu_lock);

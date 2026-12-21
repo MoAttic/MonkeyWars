@@ -1283,6 +1283,7 @@ void Playerai_InitializeMovementAndAim(void *playerObject) {
 extern unsigned char g_playerWeaponClassMode[];
 #define g_playerWeaponClassMode STORAGE_VIEW(g_playerWeaponClassMode, s32)
 extern int use_hd_weapon_models(int player_weapon_class_mode);
+extern int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode);
 CQuatern Gobjinst_BuildActorAimQuaternion(void *actor);
 int Playerai_GetWeaponFireMode(AimPlayer *aimPlayer, s32 weaponId);
 void Player_GetPlayerViewTranslation(void *player, f32 *origin);
@@ -1345,12 +1346,12 @@ void Playerai_DispatchWeaponFireEffect(AimPlayer *aimPlayer, s32 effect) {
 #endif
 #if __SIZEOF_POINTER__ > 4
         N64cGuestPtr *gentries;
-        if (!aimPlayer->controlled && use_hd_weapon_models(g_playerWeaponClassMode)) gentries=&table->weaponClass;
+        if (use_hd_actor_weapon_models(aimPlayer->controlled != 0, g_playerWeaponClassMode)) gentries=&table->weaponClass;
         else gentries=table->computerClasses;
         if (containsFire(gentries,effect)) goto fire;
 #else
 #line 879
-        if (!aimPlayer->controlled && use_hd_weapon_models(g_playerWeaponClassMode)) entries=&table->weaponClass;
+        if (use_hd_actor_weapon_models(aimPlayer->controlled != 0, g_playerWeaponClassMode)) entries=&table->weaponClass;
         else entries=table->computerClasses;
         if (containsFire(entries,effect)) goto fire;
 #endif

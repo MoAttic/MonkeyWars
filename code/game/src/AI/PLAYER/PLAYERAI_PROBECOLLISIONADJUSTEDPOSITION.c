@@ -22,6 +22,7 @@ extern unsigned char g_controllerProfiles[];
 #undef g_playerWeaponClassMode
 extern unsigned char g_playerWeaponClassMode[];
 #define g_playerWeaponClassMode STORAGE_VIEW(g_playerWeaponClassMode, s32)
+extern int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode);
 
 typedef struct CollisionInfo CollisionInfo;
 
@@ -122,7 +123,8 @@ s32 Playerai_HasWeaponClassType(Player *player, s32 weaponId, s32 classType) {
         N64cGuestPtr *gentry;
         N64cGuestPtr *gscan;
         if (player->computer != 0) {
-            gentry = resource->computerClasses;
+            if (use_hd_actor_weapon_models(1, g_playerWeaponClassMode)) gentry = &resource->weaponClass;
+            else gentry = resource->computerClasses;
         } else if (g_playerWeaponClassMode != 1) {
             gentry = resource->computerClasses;
         } else {
@@ -142,7 +144,8 @@ s32 Playerai_HasWeaponClassType(Player *player, s32 weaponId, s32 classType) {
 #else
 #line 98
     if (player->computer != 0) {
-        entry = resource->computerClasses;
+        if (use_hd_actor_weapon_models(1, g_playerWeaponClassMode)) entry = &resource->weaponClass;
+        else entry = resource->computerClasses;
         goto scan_setup;
     }
     if (g_playerWeaponClassMode != 1) {

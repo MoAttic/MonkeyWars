@@ -45,6 +45,7 @@ extern void Player_ReleaseObjectHandles(void *);
 extern unsigned char g_playerWeaponClassMode[];
 #define g_playerWeaponClassMode STORAGE_VIEW(g_playerWeaponClassMode, struct WeaponGlobalRuntimeView)
 extern int use_hd_weapon_models(int player_weapon_class_mode);
+extern int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode);
 
 /* 80231F5C_5.CPP */
 void Weapon_SpawnTargetPlayerFireEffect(void *aiTarget, s32 unused1, s32 effect) {
@@ -689,8 +690,7 @@ void Weapon_InitializeChargeAndStartupCues(Shared_ActorView *actorView, WeaponFi
 #endif
 #line 494
     fireState->cueTimer = 0;
-    if ((cueOwner->remote == 0) &&
-        use_hd_weapon_models(g_playerWeaponClassMode.classMode)) {
+    if (use_hd_actor_weapon_models(cueOwner->remote != 0, g_playerWeaponClassMode.classMode)) {
 #if __SIZEOF_POINTER__ > 4
         Playerai_DispatchWeaponFireEffect(GUEST_GET(actorView->self, struct AimPlayer *), 1017);
 #else
@@ -788,8 +788,7 @@ void Weapon_EnterChargeStateWithCues(Shared_ActorView *actor, WeaponFireState *f
         Player_SetPlayerState(player, player, 2);
     } else {
         fireState->cueTimer = g_weaponChargeEntryCueAndRate[0];
-        if ((((Shared_ActorView *)player)->remote == 0) &&
-            use_hd_weapon_models(g_playerWeaponClassMode.classMode)) {
+        if (use_hd_actor_weapon_models(((Shared_ActorView *)player)->remote != 0, g_playerWeaponClassMode.classMode)) {
 #if __SIZEOF_POINTER__ > 4
             Playerai_DispatchWeaponFireEffect(GUEST_GET(actor->self, struct AimPlayer *), 1019);
 #else

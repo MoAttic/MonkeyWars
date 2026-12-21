@@ -74,6 +74,7 @@ extern unsigned char g_actorParticleEffectSystem[];
 extern unsigned char g_playerWeaponClassMode[];
 #define g_playerWeaponClassMode STORAGE_VIEW(g_playerWeaponClassMode, s32)
 extern int use_hd_weapon_models(int player_weapon_class_mode);
+extern int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode);
 #if __SIZEOF_POINTER__ > 4
 void TeamSelect_DrawWeaponWheelSprites(void *, void *, void *);
 #else
@@ -1715,7 +1716,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
 #line 1398
   if ((player->views1450.view1450_0.computerControlled != 0) && (g_gameSettings.counters.transitionActive == 0))
   {
-    offset = 23;
+    offset = use_hd_actor_weapon_models(1, g_playerWeaponClassMode) ? 0 : 23;
   }
   else
   {

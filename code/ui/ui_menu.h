@@ -340,6 +340,9 @@ enum { WEAPON_MODELS_HIGH = 0, WEAPON_MODELS_ORIGINAL = 1, WEAPON_MODELS_LOW = 2
 int mwui_brightness(void);
 int mwui_weapon_models(void);
 int use_hd_weapon_models(int player_weapon_class_mode);
+/* The same decision for one actor. A human follows use_hd_weapon_models. A bot (computer nonzero) gets the high detail model and
+ * effects only when Weapon Detail is High: Original and Low keep the cartridge's low poly bots in every split screen. */
+int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode);
 /* Three player split screen: CENTRE puts the third view in the middle of the bottom half, CLASSIC keeps the cartridge's
  * quadrant for each enabled slot (the third view bottom left, the bottom right quadrant empty). */
 enum { THREE_PLAYER_CENTRE = 0, THREE_PLAYER_CLASSIC = 1, THREE_PLAYER_MAX = THREE_PLAYER_CLASSIC };

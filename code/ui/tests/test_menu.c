@@ -1115,6 +1115,9 @@ static void weapon_models_selection_tests(void)
     Test_Check(use_hd_weapon_models(1) == 1 && use_hd_weapon_models(2) == 1 &&
                use_hd_weapon_models(4) == 1,
                "HIGH uses HD weapon models in 1P and 2 to 4 player split screen");
+    Test_Check(use_hd_actor_weapon_models(1, 1) == 1 && use_hd_actor_weapon_models(1, 2) == 1 &&
+               use_hd_actor_weapon_models(1, 4) == 1 && use_hd_actor_weapon_models(0, 2) == 1,
+               "HIGH gives bots the HD weapon models and effects as well as humans");
 
     now.weapon_models = WEAPON_MODELS_ORIGINAL;
     options_ask(&now, DO_WEAPON_MODELS);
@@ -1124,6 +1127,10 @@ static void weapon_models_selection_tests(void)
     Test_Check(use_hd_weapon_models(1) == 1 && use_hd_weapon_models(2) == 0 &&
                use_hd_weapon_models(4) == 0,
                "ORIGINAL uses HD in 1P and low poly in 2 to 4 player split screen");
+    Test_Check(use_hd_actor_weapon_models(1, 1) == 0 && use_hd_actor_weapon_models(1, 2) == 0 &&
+               use_hd_actor_weapon_models(1, 4) == 0 && use_hd_actor_weapon_models(0, 1) == 1 &&
+               use_hd_actor_weapon_models(0, 2) == 0,
+               "ORIGINAL keeps low poly bots everywhere and humans as before");
 
     now.weapon_models = WEAPON_MODELS_LOW;
     options_ask(&now, DO_WEAPON_MODELS);
@@ -1133,6 +1140,9 @@ static void weapon_models_selection_tests(void)
     Test_Check(use_hd_weapon_models(1) == 0 && use_hd_weapon_models(2) == 0 &&
                use_hd_weapon_models(4) == 0,
                "LOW uses low poly weapon models in 1P and split screen");
+    Test_Check(use_hd_actor_weapon_models(1, 1) == 0 && use_hd_actor_weapon_models(1, 2) == 0 &&
+               use_hd_actor_weapon_models(0, 1) == 0 && use_hd_actor_weapon_models(0, 4) == 0,
+               "LOW keeps low poly bots and humans");
     settings_unbind();
 }
 

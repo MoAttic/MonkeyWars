@@ -2,8 +2,10 @@
 // The native UI placement (ui/ui_place.h) on 4:3, 16:9, 20:9 and 21:9 targets and at sizes from a postage
 // stamp to 100 thousand pixels wide: the same layout scaled, with no size cap anywhere.
 #include "ui/ui_place.h"
+#include "ui/hud.h"
 
 #include <cmath>
+#include <initializer_list>
 #include <cstdio>
 
 namespace {
@@ -395,8 +397,41 @@ void test_4p_divider()
     }
 }
 
+static void test_flash_panels()
+{
+    for (const Shape& shape : kShapes)
+        for (float ref_h : {240.0f, 360.0f})
+            for (int players = 1; players <= 4; ++players)
+                for (int slot = 0; slot < players; ++slot) {
+                    const float w = players > 2 ? 240 : 480, h = players > 1 ? ref_h / 2 : ref_h;
+                    const float x = players > 2 ? (slot % 2) * w : 0;
+                    const float y = players > 2 ? (slot / 2) * h : slot * h;
+                    for (float dx : {-118.0f, 74.0f}) {
+                        const HudCorner corner = hud_flash_corner(x, y, w, h, 480, ref_h, dx, 64);
+                        R_ListPlace place{};
+                        place.image_width = 480;
+                        place.panel_known = place.hud_panel = players > 1;
+                        place.panel_left = x;
+                        place.panel_right = x + w;
+                        place.hud_anchor = dx < 0 ? R_PLACE_LEFT : R_PLACE_RIGHT;
+                        float rect[4] = {corner.x * 320 / 480, corner.y * 240 / ref_h,
+                                         (corner.x + 16 * corner.sx) * 320 / 480,
+                                         (corner.y + 16 * corner.sy) * 240 / ref_h};
+                        float uv[4] = {0, 0, 1, 1};
+                        const float target = shape.aspect * 1080;
+                        check(R::UiItemPlace(&place, false, target, 1080, rect, uv), "flash placed");
+                        check(std::fabs((rect[2] - rect[0]) * 1.5f - (rect[3] - rect[1])) < 0.01f,
+                              "flash aspect in output pixels");
+                        check(rect[0] >= target * x / 480 - 0.01f && rect[2] <= target * (x + w) / 480 + 0.01f &&
+                              rect[1] >= 1080 * y / ref_h - 0.01f && rect[3] <= 1080 * (y + h) / ref_h + 0.01f,
+                              "flash stays inside player panel");
+                    }
+                }
+}
+
 int main()
 {
+    test_flash_panels();
     test_4p_divider();
     test_backdrop_span_pieces();
     test_backdrop_full_bleed();

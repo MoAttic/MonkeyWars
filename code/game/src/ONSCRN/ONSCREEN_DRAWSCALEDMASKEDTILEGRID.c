@@ -313,6 +313,18 @@ void OnScreen_DrawTextWithShadow(s32 text, f32 x, f32 y, f32 width, f32 height, 
 
 extern void Text_DrawTileGrid(void *handle, s32 index, int initialX, s16 initialY, f32 scaleX, f32 scaleY, s32 scaled);
 extern void Text_DrawTileGridF(void *, s32, f32, f32, f32, f32, s32, u32, int, int);
+extern void OnScreen_DrawFlashGrid(void *, s32, const HudCorner *, u32);
+void OnScreen_DrawFlashCorner(s32 index, const HudCorner *corner, u32 tint) {
+    if (!g_screenImageResourcesEnabled)
+        return;
+    const s32 handle = Scene_StartWorldEffect(&g_world, 520, 0, 1);
+    if (!handle)
+        __builtin_trap();
+    void *resource = GUEST_PTR(handle, void *);
+    OnScreen_DrawFlashGrid(resource, index, corner, tint);
+    Cache_UnlockResource(0, resource);
+}
+
 s32 OnScreen_DrawSpriteResource(s32 resourceId, s32 index, f32 x, f32 y, f32 scaleX, f32 scaleY, s32 scaled, u32 rgba) {
     s32 resourceHandle;
     if (g_screenImageResourcesEnabled == 0

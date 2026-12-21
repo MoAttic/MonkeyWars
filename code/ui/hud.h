@@ -19,13 +19,34 @@ void hud_frame_rate_sample(int rate);
  * recorded, so the digit count must not follow the host's wall clock. */
 enum { HUD_MOVIE_FRAME_RATE = 60 };
 /* Flash art is authored on a 320 by 240 canvas with vertically compressed texels. */
-typedef struct { float x, y, sx, sy; } HudCorner;
-static inline HudCorner hud_flash_corner(float x, float y, float width, float height, float dx, float dy) {
-    const float sx = width / 320.0f, sy = height / 240.0f;
-    const float scale = sx < sy ? sx : sy;
-    HudCorner corner = {x + width * (0.5f + dx / 320.0f), y + height * (0.5f + dy / 240.0f),
-                        scale, scale * 1.5f};
+typedef struct {
+    float x, y, sx, sy;
+    float left, top, right, bottom;
+} HudCorner;
+
+static inline HudCorner hud_flash_corner(float x, float y, float width, float height,
+                                         float ref_w, float ref_h, float dx, float dy) {
+    /* Match the presenter's conversion to 320 by 240 before fitting the panel. */
+    const float scale = width / ref_w < height / ref_h ? width / ref_w : height / ref_h;
+    const float sx = scale * ref_w / 320.0f, sy = scale * ref_h / 240.0f;
+    const float left = dx < 0 ? x : x + width;
+    const float top = dy < 0 ? y : y + height;
+    HudCorner corner = {left + (dx < 0 ? dx + 160 : dx - 160) * sx,
+                        top + (dy < 0 ? dy + 120 : dy - 120) * sy,
+                        sx, sy * 1.5f, x, y, x + width, y + height};
     return corner;
+}
+
+static inline uint32_t hud_damage_tint(float fade) {
+    return 0xfd000000u | (uint32_t)fade;
+}
+
+/* The game subtracts twelve before drawing, so fade ranges from zero through 243. */
+static inline uint32_t hud_hurt_tint(int toxic, float fade) {
+    const uint32_t r = toxic ? 253.0f - (128.0f - fade * 0.512f) : fade * 1.012f;
+    const uint32_t g = toxic ? 198.0f - fade * 0.792f : 105.0f - fade * 0.42f;
+    const uint32_t b = toxic ? 34.0f - fade * 0.136f : 179.0f - fade * 0.716f;
+    return (r << 24) | (g << 16) | (b << 8) | 250u;
 }
 /* The rate the match HUD draws: the measured one, or the fixed one while a movie plays. */
 static inline int hud_frame_rate_for(int measured, int movie_playing)

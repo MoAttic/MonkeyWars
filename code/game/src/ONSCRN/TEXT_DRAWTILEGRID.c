@@ -10,8 +10,8 @@
 
 void OnScreen_GetImageEntry(OnScreenImageTableView **handle, s32 index, void **out, u8 *tag);
 
-void Text_DrawTileGridF(void *handle, s32 index, f32 start, f32 y, f32 sx, f32 sy, s32 scaled,
-                        u32 rgba, int language, int code) {
+static void draw_grid(void *handle, s32 index, f32 start, f32 y, f32 sx, f32 sy, s32 scaled,
+                        u32 rgba, int language, int code, const HudCorner *corner) {
     void *resource = NULL;
     u8 intensity = 0;
     if (!handle)
@@ -33,13 +33,27 @@ void Text_DrawTileGridF(void *handle, s32 index, f32 start, f32 y, f32 sx, f32 s
             h = (float)height * sy;
             if (language >= 0 && intensity && !row && !col)
                 R_FontRemember(language, (unsigned)code, tile->pixels, width, height);
-            UI_DrawTile(tile->pixels, intensity ? NULL : tile->pixels + area * 2, width, height,
-                        x, y, w, h, rgba, (float)g_hudReferenceViewportWidth, (float)g_hudReferenceViewportHeight);
+            const u8 *mask = intensity ? NULL : tile->pixels + area * 2;
+            if (corner)
+                UI_DrawFlashTile(intensity ? tile->pixels : mask, width, height, x, y, corner, rgba,
+                                 g_hudReferenceViewportWidth, g_hudReferenceViewportHeight);
+            else
+                UI_DrawTile(tile->pixels, mask, width, height, x, y, w, h, rgba,
+                            g_hudReferenceViewportWidth, g_hudReferenceViewportHeight);
             x += w;
             tile = (TextureTileBlock *)((u8 *)(tile + 1) + area / 2 + (intensity ? 0 : area * 2));
         }
         y += h;
     }
+}
+
+void Text_DrawTileGridF(void *handle, s32 index, f32 start, f32 y, f32 sx, f32 sy, s32 scaled,
+                        u32 rgba, int language, int code) {
+    draw_grid(handle, index, start, y, sx, sy, scaled, rgba, language, code, NULL);
+}
+
+void OnScreen_DrawFlashGrid(void *handle, s32 index, const HudCorner *corner, u32 tint) {
+    draw_grid(handle, index, corner->x, corner->y, corner->sx, corner->sy, 1, tint, -1, 0, corner);
 }
 
 void Text_DrawTileGrid(void *handle, s32 index, s32 x, s16 y, f32 sx, f32 sy, s32 scaled) {

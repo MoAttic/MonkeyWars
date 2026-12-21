@@ -99,20 +99,15 @@ f32 Menu_MeasureLine(char *, f32, f32);
 static inline CGameStatus *hudRules(void) {
     return &g_gameSettings.counters;
 }
-static u32 flash_channel(float value) {
-    return value < 0 ? 0u : value > 255 ? 255u : (u32)value;
-}
-
-static void draw_flash(Shared_HudView *view, float red, float green, float blue, float alpha) {
-    const u32 tint = (flash_channel(red) << 24) | (flash_channel(green) << 16) |
-                     (flash_channel(blue) << 8) | flash_channel(alpha);
+static void draw_flash(Shared_HudView *view, u32 tint) {
     int k;
     for (k = 0; k < 4; ++k) {
         const float dx = g_hudSpriteVerticalOffsets[k + 4];
         const HudCorner corner = hud_flash_corner(view->x, view->y, view->width, view->height,
+                                                  g_hudReferenceViewportWidth, g_hudReferenceViewportHeight,
                                                   dx, g_hudSpriteHorizontalOffsets[k + 4]);
         HUD_ANCHOR_BEGIN(HUD_ANCHOR_FLASH_FROM_CENTRE(dx));
-        OnScreen_DrawSpriteResource(520, k, corner.x, corner.y, corner.sx, corner.sy, 1, tint);
+        OnScreen_DrawFlashCorner(k, &corner, tint);
         HUD_ANCHOR_END();
     }
 }
@@ -142,9 +137,6 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
     s32 i;
     s32 ammo;
     s32 j;
-    s32 r;
-    s32 g;
-    s32 b;
     s32 score;
     s32 frames;
     s16 **res;
@@ -217,28 +209,7 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
             flashFade = player->flashAlpha - 12.0f;
             fade = (flashFade < 0.0f) ? 0.0f : flashFade;
             player->flashAlpha = fade;
-            if (player->fxFlags & 0x4000) {
-                if (fade != 0.0f) {
-                    r = 253.0f - (128.0f - fade * 0.512f);
-                    g = 198.0f - fade * 0.792f;
-                    b = 34.0f - fade * 0.136f;
-                } else {
-                    r = 125;
-                    g = 198;
-                    b = 34;
-                }
-            } else {
-                if (fade != 0.0f) {
-                    r = fade * 1.012f;
-                    g = 105.0f - fade * 0.42f;
-                    b = 179.0f - fade * 0.716f;
-                } else {
-                    r = 0;
-                    g = 105;
-                    b = 179;
-                }
-            }
-            draw_flash(view, r, g, b, 250);
+            draw_flash(view, hud_hurt_tint(player->fxFlags & 0x4000, fade));
             player->flashState = 0;
         }
         if (player->flashState == 2) {
@@ -246,7 +217,7 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
             fade2 = (flashFade2 < 0.0f) ? 0.0f : flashFade2;
             player->flashAlpha = fade2;
             if (fade2 > 0.0f) {
-                draw_flash(view, 253, 0, 0, fade2);
+                draw_flash(view, hud_damage_tint(fade2));
             } else {
                 player->flashState = 0;
             }

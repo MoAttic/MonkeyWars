@@ -4,14 +4,11 @@
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
-#include "gbi.h"
+#include "RENDER/NATIVE_EFFECT.H"
 #include "TYPES.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "particle/PARTICLE_BUILDMATRIX.H"
-
-
-
 
 struct Shared_AnimInfo;
 
@@ -26,7 +23,6 @@ extern N64cGuestPtr g_displayListCursor;
 #line 22
 extern Gfx *g_displayListCursor;
 #endif
-#include "COMMON/DISPLAY.H"
 extern float g_frameElapsedTime;
 extern s32 g_lightingBufferIndex;
 extern struct CollisionInfo g_defaultProbeMotionSettings;
@@ -45,16 +41,10 @@ extern unsigned char g_particleSpriteVertices[];
 
 void *Textload_RequestTextureVariation(s32 *, s32);
 void Textload_ReadTextureAnimationInfo(void *, struct Shared_AnimInfo *);
-#if defined(VERSION_US_REV1)
-void Textload_LoadTextureFrameTiles(s32 *, void *, s32, s32, s32, s32, s32, s32, s32);
-#else
-void Textload_LoadTextureFrame(s32 *, void *, s32, s32, s32, s32, s32, s32, s32);
-#endif
+extern int g_geometryAntialiasingEnabled;
 Shared_ParticleInstance *Gsky_FindScreenMessage(GameplayCamera *);
 s32 Unicol_MoveActorWithCollision(Shared_ParticleInstance *, CVector3, void *);
 int Map_ReserveEntries(void *, s32);
-void Geometry_SetCombineMode(u32);
-s32 Geometry_SetModePreset(s32);
 void Cache_UnlockResource(void *, void *);
 s32 Graphu64_NextRandom(void);
 
@@ -104,14 +94,6 @@ static inline s32 Particle_GetNonnegativeScaledSpriteSize(f32 value, f32 div) {
 static inline f32 lesser(f32 a, f32 b) { return a > b ? b : a; }
 static inline f32 greater(f32 a, f32 b) { return a < b ? b : a; }
 
-#if __SIZEOF_POINTER__ > 4
-/* The sprite quad as a native draw (renderer/r_model_capture.h, renderer/r_queue.h). */
-extern void R_CaptureViewModelview(const void *record);
-extern void R_CaptureMaterialScale(unsigned int scale_s, unsigned int scale_t);
-extern unsigned long long R_CaptureModelSubmitVertices(const void *records, unsigned int count,
-                                                       const unsigned short *indices, unsigned int index_count);
-extern void R_QueueDraw(const void *at, unsigned long long id);
-#endif
 void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
     struct Shared_AnimInfo info;
     u8 env[3];
@@ -139,15 +121,6 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
     u8 *envFrom;
     u8 *primFrom;
 
-#if __SIZEOF_POINTER__ > 4
-    if (g_displayListCapacityUsRev1 - (GUEST_WORD(u32, GUEST_GET(g_displayListCursor, Gfx *)) - (u32)GUEST_GET(g_gameSession.ring.current, Frame *)->commands) / sizeof(Gfx) < 3000) {
-#else
-#line 116
-    if (g_displayListCapacityUsRev1 - ((u32)g_displayListCursor - (u32)g_gameSession.ring.current->commands) / sizeof(Gfx) < 3000) {
-#endif
-#line 117
-        return;
-    }
     if (particle->time < 0.0f) {
         return;
     }
@@ -290,13 +263,7 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
         dist = -dist;
     }
     if (g_playerWeaponClassMode == 1) {
-#if __SIZEOF_POINTER__ > 4
         R_CaptureViewModelview(&particle->mtx[g_lightingBufferIndex]);
-        gSPMatrix(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), &particle->mtx[g_lightingBufferIndex], G_MTX_LOAD);
-#else
-#line 237
-        gSPMatrix(g_displayListCursor++, &particle->mtx[g_lightingBufferIndex], G_MTX_LOAD);
-#endif
     } else {
         mtx = GUEST_PTR(Map_ReserveEntries(&g_actorMatrixPool, 1), void *);
         if (mtx == 0) {
@@ -304,13 +271,7 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
             return;
         }
         Particle_BuildMatrix(particle, mtx, view, dist);
-#if __SIZEOF_POINTER__ > 4
         R_CaptureViewModelview(mtx);
-        gSPMatrix(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), GUEST_WORD(u32, mtx), G_MTX_LOAD);
-#else
-#line 245
-        gSPMatrix(g_displayListCursor++, (u32)mtx, G_MTX_LOAD);
-#endif
 #line 246
     }
 
@@ -329,11 +290,7 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
     shiftT = 1 << (((desc->flags & 0x200) ? 7 : 6) + info.frame->shiftT);
 #endif
 #line 251
-#if defined(VERSION_US_REV1)
-    Textload_LoadTextureFrameTiles(&particle->model, model, frame, 0, shiftS, shiftT, 1, 1, 0);
-#else
-    Textload_LoadTextureFrame(&particle->model, model, frame, 0, shiftS, shiftT, 1, 1, 0);
-#endif
+    Textload_BindEffectFrame(model, frame, shiftS, shiftT, 1);
 #if __SIZEOF_POINTER__ > 4
     switch (GUEST_GET(info.frame, struct Shared_AnimFrame *)->kind) {
 #else
@@ -343,34 +300,21 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
 #line 257
         case 0:
         case 1:
-            Geometry_SetCombineMode(24);
+            R_CaptureMaterialCombine(24);
             break;
         case 3:
-            Geometry_SetCombineMode(29);
+            R_CaptureMaterialCombine(29);
             break;
+        default:
+            abort();
     }
-    if (textured) {
-        Geometry_SetModePreset(15);
-        {
-#if __SIZEOF_POINTER__ > 4
-            { R_CaptureMaterialScale((unsigned int)shiftS, (unsigned int)shiftT); gSPTextureL(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), shiftS, shiftT, 0, 0xFF, 0, G_ON); }
-#else
-#line 268
-            gSPTextureL(g_displayListCursor++, shiftS, shiftT, 0, 0xFF, 0, G_ON);
-#endif
-        }
-#if __SIZEOF_POINTER__ > 4
-    } else if ((desc->flags & 0x400) && GUEST_GET(desc->fade, struct Shared_ParticleFade *)->modeSelector != 4) {
-#else
-#line 270
-    } else if ((desc->flags & 0x400) && desc->fade->modeSelector != 4) {
-#endif
-#line 271
-        Geometry_SetModePreset(15);
+    if (textured || ((desc->flags & 0x400) && GUEST_GET(desc->fade, struct Shared_ParticleFade *)->modeSelector != 4)) {
+        R_CaptureMaterialRender(0x00504E50, 0);
     } else if (desc->flags & 0x4000) {
-        Geometry_SetModePreset(!(g_gameSettings & 0x200) ? 13 : 17);
+        R_CaptureMaterialRender((g_gameSettings & 0x200) ? 0x00553078 : 0x00504B50, 0);
     } else {
-        Geometry_SetModePreset((g_gameSettings & 0x200) ? 18 : 19);
+        R_CaptureMaterialRender((g_gameSettings & 0x200) ?
+                                (g_geometryAntialiasingEnabled ? 0x00553048 : 0x0F0A7008) : 0x00504340, 0);
     }
 
     alpha = 0xFF;
@@ -435,87 +379,30 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
         switch (mode) {
             case 0:
             default:
-#if __SIZEOF_POINTER__ > 4
-                { gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), env[0], env[1], env[2], 255); }
-#else
-#line 316
-                gDPSetEnvColor(g_displayListCursor++, env[0], env[1], env[2], 255);
-#endif
+                R_CaptureMaterialEnv(env[0], env[1], env[2], 255);
                 break;
             case 2:
-#if __SIZEOF_POINTER__ > 4
-                { gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), env[0], env[0], env[2], 255); }
-#else
-#line 319
-                gDPSetEnvColor(g_displayListCursor++, env[0], env[0], env[2], 255);
-#endif
+                R_CaptureMaterialEnv(env[0], env[0], env[2], 255);
                 break;
             case 1:
-#if __SIZEOF_POINTER__ > 4
-                { gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), env[1], env[0], env[2], 255); }
-#else
-#line 322
-                gDPSetEnvColor(g_displayListCursor++, env[1], env[0], env[2], 255);
-#endif
+                R_CaptureMaterialEnv(env[1], env[0], env[2], 255);
                 break;
         }
     }
     alpha = (alpha > 255 ? 255 : alpha) < 0 ? 0 : (alpha > 255 ? 255 : alpha);
-#if __SIZEOF_POINTER__ > 4
-    gSPVertex(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), &g_particleSpriteVertices, 4, 0);
-#else
-#line 327
-    gSPVertex(g_displayListCursor++, &g_particleSpriteVertices, 4, 0);
-#endif
-    if (textured) {
-#if __SIZEOF_POINTER__ > 4
-        { R_CaptureMaterialScale((unsigned int)shiftS, (unsigned int)shiftT); gSPTextureL(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), shiftS, shiftT, 0, 0xFF, 0, G_ON); }
-#else
-#line 329
-        gSPTextureL(g_displayListCursor++, shiftS, shiftT, 0, 0xFF, 0, G_ON);
-#endif
-        }
     particle->alpha = (alpha * particle->opacity) >> 8;
     switch (mode) {
         case 0:
         default:
-#if __SIZEOF_POINTER__ > 4
-            { gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, prim[0], prim[1], prim[2], (u32)particle->alpha); }
-#else
-#line 335
-            gDPSetPrimColor(g_displayListCursor++, 0, 0, prim[0], prim[1], prim[2], (u32)particle->alpha);
-#endif
+            R_CaptureMaterialPrim(prim[0], prim[1], prim[2], (u32)particle->alpha);
             break;
         case 2:
-#if __SIZEOF_POINTER__ > 4
-            { gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, prim[0], prim[0], prim[2], (u32)particle->alpha); }
-#else
-#line 338
-            gDPSetPrimColor(g_displayListCursor++, 0, 0, prim[0], prim[0], prim[2], (u32)particle->alpha);
-#endif
+            R_CaptureMaterialPrim(prim[0], prim[0], prim[2], (u32)particle->alpha);
             break;
         case 1:
-#if __SIZEOF_POINTER__ > 4
-            { gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, prim[1], prim[0], prim[2], (u32)particle->alpha); }
-#else
-#line 341
-            gDPSetPrimColor(g_displayListCursor++, 0, 0, prim[1], prim[0], prim[2], (u32)particle->alpha);
-#endif
+            R_CaptureMaterialPrim(prim[1], prim[0], prim[2], (u32)particle->alpha);
             break;
     }
-#if __SIZEOF_POINTER__ > 4
-    {
-        static const unsigned short quad[6] = {0, 1, 2, 0, 2, 3};
-        unsigned long long nativeId = R_CaptureModelSubmitVertices(&g_particleSpriteVertices, 4, quad, 6);
-        if (nativeId != 0) {
-            R_QueueDraw(GUEST_GET(g_displayListCursor, Gfx *), nativeId);
-        } else {
-        gSP2Triangles(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 1, 2, 0, 2, 3, 0, 0);
-        }
-    }
-#else
-#line 344
-    gSP2Triangles(g_displayListCursor++, 0, 1, 2, 0, 2, 3, 0, 0);
-#endif
+    SubmitParticleQuad(GUEST_GET(g_displayListCursor, const void *), &g_particleSpriteVertices);
     Cache_UnlockResource(0, model);
 }

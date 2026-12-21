@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "renderer/r_model_capture.h"
 #include "renderer/r_render.h"
 #include "renderer/r_glyph.h"
 #include "renderer/r_sky_data.h"
@@ -295,8 +296,7 @@ int main(void) {
     check(scratch.capacity == 0 && !scratch.vertices, "release leaves the scratch zeroed");
     R_RenderReset();
 
-    /* A sky fan the game hands over becomes one stored mesh draw on the guest's own matrices. */
-    check(R_SkyFanNativeSubmit != NULL, "the renderer installs the sky fan submit");
+    R_CaptureViewReset();
     {
         static const uint8_t texels[16] = {255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255};
         R_SkyVertex tri[3] = {{0, 0, 0, 0, 0, 255, 255, 255, 128},
@@ -312,10 +312,16 @@ int main(void) {
         fan.scale_s = 0.5f;
         fan.scale_t = 1.0f;
         fan.combine = 33;
+        check(!R_SkyFanNativeSubmit(&fan), "sky requires a camera");
+        const uint32_t projection[16] = {2u << 16};
+        const uint32_t model[16] = {3u << 16};
+        R_CaptureViewProjection(projection);
+        R_CaptureViewModelview(model);
         const uint64_t id = R_SkyFanNativeSubmit(&fan);
         check(id != 0, "a sky fan is stored as a draw");
         const R_Draw *stored = R_RenderDrawAcquire(id);
-        check(stored != NULL && stored->use_guest_matrices, "the fan draws on the guest's matrices");
+        check(stored && !stored->use_guest_matrices && stored->projection[0] == 2 && stored->model[0] == 3,
+              "sky snapshots both camera matrices");
         check(stored->vertex_count == 3 && stored->index_count == 3, "one triangle is three vertices");
         /* s of 64 over a 2 texel image at 32 per texel is 1.0, times the 0.5 gSPTexture scale */
         check(fabsf(stored->vertices[1].uv[0] - 0.5f) < 1e-5f && fabsf(stored->vertices[2].uv[1] - 1.0f) < 1e-5f,

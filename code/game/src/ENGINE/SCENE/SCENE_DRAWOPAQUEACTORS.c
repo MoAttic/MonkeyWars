@@ -9,7 +9,6 @@
 #include "COMMON/SCENERECAT10C0.H"
 #include "SCENE/SCENE_UPDATEANDDRAWWORLD.H"
 #include "TYPES.H"
-#include "gbi.h"
 #include "ENGINE/SCENE_DRAWOPAQUEACTORS.H"
 #include "RENDER/SETN64_GETPACKSECTION.H"
 
@@ -36,21 +35,6 @@ void *Scene_GetStridedWorldRecord(struct Shared_World *object, int index) {
     return base + (index * stride + 8);
 }
 
-/* Draws a scene's object list inside a Geometry_BeginModelBatch and Geometry_FlushModelBatch pass: writes four G_MOVEWORD commands setting the words at 4, 0xC, 0x14 and 0x1C to 5, 5, 0xFFFB and 0xFFFB, then draws each object through Gobjinst_DrawVisibleCachedActor unless its flag 4 is set, in which case it is deferred to the scene's 64-entry late list. */
-
-
-
-
-
-
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_displayListCursor;
-#else
-#line 46
-extern Gfx *g_displayListCursor;
-#endif
-
-
 extern void Gobjinst_DrawVisibleCachedActor(LevelActor *object, void *camera);
 
 void Scene_DrawOpaqueActors(SceneActorUpdateLists *scene, void *camera) {
@@ -62,30 +46,6 @@ void Scene_DrawOpaqueActors(SceneActorUpdateLists *scene, void *camera) {
 
     Geometry_BeginModelBatch();
     count = scene->count;
-#if __SIZEOF_POINTER__ > 4
-    gSPMoveWord(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_MW_CLIP, 4, 5);
-#else
-#line 60
-    gSPMoveWord(g_displayListCursor++, G_MW_CLIP, 4, 5);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gSPMoveWord(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_MW_CLIP, 12, 5);
-#else
-#line 61
-    gSPMoveWord(g_displayListCursor++, G_MW_CLIP, 12, 5);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gSPMoveWord(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_MW_CLIP, 20, 0xFFFB);
-#else
-#line 62
-    gSPMoveWord(g_displayListCursor++, G_MW_CLIP, 20, 0xFFFB);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gSPMoveWord(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_MW_CLIP, 28, 0xFFFB);
-#else
-#line 63
-    gSPMoveWord(g_displayListCursor++, G_MW_CLIP, 28, 0xFFFB);
-#endif
 #if __SIZEOF_POINTER__ > 4
     {
         N64cGuestPtr *gobjects = scene->objects;
@@ -128,36 +88,6 @@ extern void Particle_DrawRenderList(void *world, void *view);
 extern void Particle_DrawRenderListPass(void *world, void *view, ParticlePass pass);
 
 void Scene_DrawWorldParticlesPass(void *world, void *view, ParticlePass pass) {
-    Gfx *cmd;
-
-#if __SIZEOF_POINTER__ > 4
-    cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 72
-    cmd = g_displayListCursor++;
-#endif
-    gSPMoveWord(cmd, G_MW_CLIP, 4, 1);
-#if __SIZEOF_POINTER__ > 4
-    cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 74
-    cmd = g_displayListCursor++;
-#endif
-    gSPMoveWord(cmd, G_MW_CLIP, 12, 1);
-#if __SIZEOF_POINTER__ > 4
-    cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 76
-    cmd = g_displayListCursor++;
-#endif
-    gSPMoveWord(cmd, G_MW_CLIP, 20, 0xFFFF);
-#if __SIZEOF_POINTER__ > 4
-    cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 78
-    cmd = g_displayListCursor++;
-#endif
-    gSPMoveWord(cmd, G_MW_CLIP, 28, 0xFFFF);
     Geometry_BeginModelBatch();
     Particle_DrawRenderListPass((char *)world + 6920, view, pass);
     Geometry_FlushModelBatch();
@@ -217,8 +147,6 @@ int Scene_GetModelIdAtIndex(void *world, int modelIndex) {
 }
 
 /* Changes an object's model when the requested model id is present in the resource bank, then rebuilds its model data. */
-
-
 
 extern void Gobjinst_LoadModel(ObjectSceneChangeInstanceModel *,void *,s32,s32);
 static inline s32 find(SceneModelIdTable *table,u16 id) {
@@ -296,12 +224,6 @@ u32 Scene_GetModelSectionTwoIndex(Shared_World *world, s32 modelId) {
 #line 166
 }
 
-
-
-
-
-
-
 s32 Scene_GetModelSectionTwoRecord(void *world, s32 modelId) {
 #if __SIZEOF_POINTER__ > 4
     void *sections = GUEST_GET(((Shared_World *)world)->modelSections, void *);
@@ -330,9 +252,6 @@ s32 Scene_GetModelSectionTwoRecord(void *world, s32 modelId) {
 }
 
 extern s32 SetN64_GetPackSectionSize(s32 *table, s32 index);
-
-
-
 
 void Scene_SetSecondaryLevelBit(struct Shared_World *world, s32 index, s32 bitIndex, s32 enabled) {
     void *table;
@@ -372,10 +291,6 @@ void Scene_SetSecondaryLevelBit(struct Shared_World *world, s32 index, s32 bitIn
 void Scene_EmptyHandlerAfterSetSecondaryLevelBit(void) {
 }
 
-
-
-
-
 void Scene_SetCurrentSecondaryLevelBit(struct Shared_World *world, s32 bitIndex, s32 enabled) {
     void *secondaryLevels;
     s32 levelIndex;
@@ -414,10 +329,6 @@ void Scene_SetCurrentSecondaryLevelBit(struct Shared_World *world, s32 bitIndex,
     }
     base2[idx2 >> 3] &= ~mask;
 }
-
-
-
-
 
 s32 Scene_TestCurrentSecondaryLevelBit(struct Shared_World *world, s32 bitIndex) {
     void *secondaryLevels;

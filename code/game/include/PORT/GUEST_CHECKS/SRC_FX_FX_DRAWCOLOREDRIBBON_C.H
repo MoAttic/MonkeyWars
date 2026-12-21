@@ -51,7 +51,6 @@ GUEST_RECORD_AT(struct FxActor, owner, 300)
 GUEST_RECORD_AT(struct FxActor, pad130, 304)
 GUEST_RECORD_AT(struct FxActor, references, 473)
 GUEST_RECORD_SIZE(struct VertexArena, 29996)
-GUEST_RECORD_AT(struct VertexArena, displayList, 0)
-GUEST_RECORD_AT(struct VertexArena, pad4, 4)
+GUEST_RECORD_AT(struct VertexArena, pad, 0)
 GUEST_RECORD_AT(struct VertexArena, ribbons, 29992)
 #endif

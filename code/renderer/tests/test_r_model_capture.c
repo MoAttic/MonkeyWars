@@ -505,9 +505,11 @@ static void test_submit_part(void) {
     /* two rows under two matrices, as a ribbon segment: the second row's records follow the first row's indices */
     uint8_t far_bone[64];
     identity_record(far_bone, 1000);
-    const R_CaptureVertexRun rows[2] = {{base + 8, 3, bone}, {base + 8, 3, far_bone}};
-    const uint16_t strip[6] = {0, 3, 4, 0, 4, 1};
-    const Stored ribbon = take_stored(R_CaptureModelSubmitRuns(rows, 2, strip, 6));
+    check(!R_CaptureRibbon(base + 8, base + 8, bone, far_bone, 1, false), "a ribbon needs two columns");
+    const Stored loop = take_stored(R_CaptureRibbon(base + 8, base + 8, bone, far_bone, 3, true));
+    check(loop.found && loop.draw.index_count == 18, "closed ribbon joins the last column to the first");
+    const Stored ribbon = take_stored(R_CaptureRibbon(base + 8, base + 8, bone, far_bone, 3, false));
+    check(ribbon.found && ribbon.draw.index_count == 12, "open ribbon leaves the last edge open");
     check(ribbon.found && ribbon.draw.vertex_count == 6 && fabsf(ribbon.v[0].position[0] + ribbon.draw.model[12] - 5.0f) < 1e-3f &&
               fabsf(ribbon.v[3].position[0] + ribbon.draw.model[12] - 1000.0f) < 1e-2f,
           "each run is posed by its own matrix");

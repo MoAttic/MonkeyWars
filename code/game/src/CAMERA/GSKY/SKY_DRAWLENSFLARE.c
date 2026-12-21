@@ -5,8 +5,7 @@
 #include "TYPES.H"
 #include "include_asm.h"
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
-#include "COMMON/GFX.H"
-#include "gbi.h"
+#include <stdlib.h>
 #include "COMMON/DESCRIPTORRECAT29.H"
 #include "GFX/TEXT/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
 #include "COMMON/LENS_FLARE.H"
@@ -45,16 +44,8 @@ void Sky_InitializeLensFlareState(LensFlareEffectState *effectState) {
 /* 80238670.CPP */
 typedef struct ClipView FlareActor;
 extern s32 g_hudReferenceViewportWidth;
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_displayListCursor;
-#else
-#line 45
-extern Gfx *g_displayListCursor;
-#endif
 extern f32 Gu_Sqrtf(f32);
-#if __SIZEOF_POINTER__ > 4
 extern s32 OnScreen_DrawFlareSpriteNative(s32 resourceId, s16 x, s16 y, f32 scaleX, f32 scaleY, const u8 env[4]);
-#endif
 void Sky_DrawLensFlare(FlareActor *actor, f32 x, f32 y, f32 intensity, s32 special, s32 unused) {
     FlareRadii radii = k_lensFlareRadii;
     FlareAlphas alphas = k_lensFlareAlphas;
@@ -63,16 +54,8 @@ void Sky_DrawLensFlare(FlareActor *actor, f32 x, f32 y, f32 intensity, s32 speci
     R_SkyFlareQuad quads[R_SKY_FLARE_MAX_QUADS];
     size_t quadCount;
     size_t quadIndex;
-    Gfx *gfx;
     s32 i;
     if (intensity == 0.0f || actor->hidden) return;
-#if __SIZEOF_POINTER__ > 4
-    gfx = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 58
-    gfx = g_displayListCursor++;
-#endif
-    gDPSetTextureFilter(gfx, G_TF_BILERP);
     input.x = x;
     input.y = y;
     input.intensity = intensity;
@@ -88,17 +71,10 @@ void Sky_DrawLensFlare(FlareActor *actor, f32 x, f32 y, f32 intensity, s32 speci
     }
     quadCount = R_SkyFlareBuild(&input, quads);
     for (quadIndex = 0; quadIndex < quadCount; quadIndex++) {
-        const u8 env[4] = {(u8)quads[quadIndex].env[0], (u8)quads[quadIndex].env[1],
-                           (u8)quads[quadIndex].env[2], (u8)(u32)quads[quadIndex].env_alpha};
-#if __SIZEOF_POINTER__ > 4
-        if (R_WorldMode && R_SkyFlareNativeTile &&
-            OnScreen_DrawFlareSpriteNative(quads[quadIndex].resource, quads[quadIndex].x, quads[quadIndex].y,
-                                           quads[quadIndex].size, quads[quadIndex].size, env))
-            continue;
-#endif
-        const u32 tint = ((u32)env[0] << 24) | ((u32)env[1] << 16) | ((u32)env[2] << 8) | env[3];
-        OnScreen_DrawSpriteResource(quads[quadIndex].resource, 0, quads[quadIndex].x, quads[quadIndex].y,
-                                    quads[quadIndex].size, quads[quadIndex].size, 1, tint);
+        const R_SkyFlareQuad *quad = &quads[quadIndex];
+        const u8 env[4] = {(u8)quad->env[0], (u8)quad->env[1], (u8)quad->env[2], (u8)(u32)quad->env_alpha};
+        if (!OnScreen_DrawFlareSpriteNative(quad->resource, quad->x, quad->y, quad->size, quad->size, env))
+            abort();
     }
 }
 
@@ -140,7 +116,6 @@ typedef struct FlareSourceList { N64cGuestPtr first; } FlareSourceList;
 typedef struct FlareSourceList { FlareSource *first; } FlareSourceList;
 #endif
 extern FlareSourceList g_lensFlareSources;
-extern s32 Geometry_SetModePreset(s32);
 extern void Graphu64_ProjectPoint(void *, void *, CVector3 *);
 
 /* Same body as Gsky_ProjectToScreen: project a world point through the view matrix to screen pixels. */
@@ -155,26 +130,10 @@ static inline void ProjectToScreen(FlareActor *view, CVector3 *point, f32 *scree
 
 /* Draws the lens flares of every lit flare source the view can see. */
 void Gsky_DrawObjectFlares(FlareActor *view) {
-#if __SIZEOF_POINTER__ <= 4
-#line 148
-    Gfx **gfx = &g_displayListCursor;
-#endif
-    Gfx *g;
     FlareSource *source;
     f32 x, y;
     s32 mask = 8 << view->index;
 
-    Geometry_SetModePreset(26);
-#if __SIZEOF_POINTER__ > 4
-    g = GUEST_GET(g_displayListCursor, Gfx *);
-    gDPSetTextureFilter(g++, G_TF_BILERP);
-    GUEST_SET(g_displayListCursor, g);
-#else
-#line 156
-    g = *gfx;
-    gDPSetTextureFilter(g++, G_TF_BILERP);
-    *gfx = g;
-#endif
 #if __SIZEOF_POINTER__ > 4
     for (source = GUEST_GET(g_lensFlareSources.first, FlareSource *); source != 0; source = GUEST_GET(source->next, FlareSource *)) {
 #else

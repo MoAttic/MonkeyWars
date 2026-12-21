@@ -130,11 +130,6 @@ bool Com_InitWithDefaults(Com_Context *common, const char *data_directory,
         Com_Print(common, "Cvar_Get: couldn't register com_expansionPak");
         return false;
     }
-    /* r_nativeWorld: native world rendering mode (2 draws native meshes and skies directly; 0/1 kept for test runneres). */
-    if (!Com_CvarRegister(&common->cvars, "r_nativeWorld", "2", COM_CVAR_ARCHIVE)) {
-        Com_Print(common, "Cvar_Get: couldn't register r_nativeWorld");
-        return false;
-    }
     if (!Com_CommandRegisterHelp(&common->commands, "echo", "echo <text> : print text to the console", echo_command, common) ||
         !Com_CommandRegisterHelp(&common->commands, "set", "set <variable> <value> : set a variable", set_command,
                                  common) ||

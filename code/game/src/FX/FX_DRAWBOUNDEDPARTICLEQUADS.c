@@ -4,11 +4,10 @@
 #include "COMMON/GAME_SESSION.H"
 #include "RENDER/ANIMATION_FRAME_AND_RIBBON_VIEWS.H"
 #include "abi.h"
-#include "RENDER/DRAW_MATRIX_SCRATCH.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
-#include "gbi.h"
+#include "RENDER/NATIVE_EFFECT.H"
 #include "COMMON/S1.H"
 #include "COMMON/GEOMETRY_BLEND_AND_INSTANCE_VIEWS.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
@@ -20,17 +19,10 @@
 #include "LISTS/LISTS.H"
 #include "SYSTEM/LIST.H"
 #include "renderer/r_interp.h"
-#if __SIZEOF_POINTER__ > 4
-/* The vertex triangles drawn natively (renderer/r_model_capture.h, renderer/r_queue.h). */
-extern void R_CaptureMaterialUntextured(void);
 extern void R_CaptureMaterialIntensity(const void *texels, unsigned int width, unsigned int height);
 extern void R_CaptureMaterialCombine(unsigned int mode);
 extern void R_CaptureMaterialRender(unsigned int c1, unsigned int c2);
 extern void R_CaptureMaterialScale(unsigned int scale_s, unsigned int scale_t);
-extern unsigned long long R_CaptureModelSubmitVertices(const void *records, unsigned int count,
-                                                       const unsigned short *indices, unsigned int index_count);
-extern void R_QueueDraw(const void *at, unsigned long long id);
-#endif
 
 
 extern void Graphu64_CrossVectors(CVector3 *out, CVector3 *a, CVector3 *b);
@@ -38,30 +30,11 @@ extern void Graphu64_CrossVectors(CVector3 *out, CVector3 *a, CVector3 *b);
 
 extern void Graphu64_ScaleVector(CVector3 *out, CVector3 *in, f32 scale);
 
-/* Draws the scene's ten particle lists unless the free list holds exactly 100 particles: sets the render state and the shared particle texture g_materialIntensityMaskTexture (a 16x16 texture drawn in grey at alpha 200 through g_particleQuadRenderSetup), then for every particle inside the view box ending at g_cameraVolumeBoundsMinZ + 4 loads its matrix and draws the shared quad g_particleQuadVertices, while particles outside it are unlinked (List_RemoveIntrusive) and returned to the free list (List_AppendIntrusive); finally restores the render state through Geometry_InvalidateMaterialKeys and TextLoad_ResetTextureCache. */
-
-
-
-
-
-
-
-
-
-
-
 extern unsigned char g_cameraVolumeBoundsMinZ[];
 #define g_cameraVolumeBoundsMinZ STORAGE_VIEW(g_cameraVolumeBoundsMinZ, f32)
 
 extern unsigned char g_materialIntensityMaskTexture[256];
 #define g_materialIntensityMaskTexture STORAGE_VIEW(g_materialIntensityMaskTexture, char)
-
-extern char g_particleQuadRenderSetup;
-
-
-
-
-extern char g_particleQuadRenderRestoreList;
 
 void Fx_UpdateAttachedEffects(void *);
 
@@ -124,6 +97,19 @@ CQuatern *Fx_BuildUpAxisQuaternion(CQuatern *out, u32 bx, u32 by, u32 bz) {
     return out;
 }
 
+static void BeginParticleQuads(u32 red, u32 green, u32 blue, u32 alpha) {
+    R_CaptureMaterialIntensity(&g_materialIntensityMaskTexture, 16, 16);
+    R_CaptureMaterialCombine(34);
+    R_CaptureMaterialRender(0xC8104B50u, 0);
+    R_CaptureMaterialScale(0x8000u, 0x8000u);
+    R_CaptureMaterialPrim(red, green, blue, alpha);
+}
+
+static void DrawParticleQuad(const void *matrix) {
+    R_CaptureViewModelview(matrix);
+    SubmitParticleQuad(GUEST_GET(g_displayListCursor, const void *), g_particleQuadVertices);
+}
+
 void Fx_DrawBoundedParticleQuads(ParticleQuadPoolScene *scene) {
     Particle *particle;
     Particle *next;
@@ -135,79 +121,7 @@ void Fx_DrawBoundedParticleQuads(ParticleQuadPoolScene *scene) {
     if (scene->free.count == 100) {
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 123
-    gDPPipeSync(g_displayListCursor++);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPSetCycleType(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_CYC_2CYCLE);
-#else
-#line 124
-    gDPSetCycleType(g_displayListCursor++, G_CYC_2CYCLE);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPSetTextureImage(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_I, G_IM_SIZ_16b, 1, GUEST_WORD(u32, &g_materialIntensityMaskTexture));
-#else
-#line 125
-    gDPSetTextureImage(g_displayListCursor++, G_IM_FMT_I, G_IM_SIZ_16b, 1, (u32)&g_materialIntensityMaskTexture);
-#endif
-#line 126
-#if __SIZEOF_POINTER__ > 4
-    gDPSetTile(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_I, G_IM_SIZ_16b, 0, 0, G_TX_LOADTILE, 0, G_TX_CLAMP, 0, 0, G_TX_CLAMP, 0, 0);
-#else
-#line 126
-    gDPSetTile(g_displayListCursor++, G_IM_FMT_I, G_IM_SIZ_16b, 0, 0, G_TX_LOADTILE, 0, G_TX_CLAMP, 0, 0, G_TX_CLAMP, 0, 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPLoadSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 127
-    gDPLoadSync(g_displayListCursor++);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPLoadBlock(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TX_LOADTILE, 0, 0, 127, 1024);
-#else
-#line 128
-    gDPLoadBlock(g_displayListCursor++, G_TX_LOADTILE, 0, 0, 127, 1024);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 129
-    gDPPipeSync(g_displayListCursor++);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPSetTile(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_I, G_IM_SIZ_8b, 2, 0, G_TX_RENDERTILE, 0, G_TX_CLAMP, 0, 0, G_TX_CLAMP, 0, 0);
-#else
-#line 130
-    gDPSetTile(g_displayListCursor++, G_IM_FMT_I, G_IM_SIZ_8b, 2, 0, G_TX_RENDERTILE, 0, G_TX_CLAMP, 0, 0, G_TX_CLAMP, 0, 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPSetTileSize(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TX_RENDERTILE, 0, 0, 60, 60);
-#else
-#line 131
-    gDPSetTileSize(g_displayListCursor++, G_TX_RENDERTILE, 0, 0, 60, 60);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, 255, 255, 255, 200);
-#else
-#line 132
-    gDPSetPrimColor(g_displayListCursor++, 0, 0, 255, 255, 255, 200);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    /* the material g_particleQuadRenderSetup sets, told to the native capture (renderer/r_model_capture.h) */
-    R_CaptureMaterialIntensity(&g_materialIntensityMaskTexture, 16, 16);
-    R_CaptureMaterialCombine(34);
-    R_CaptureMaterialRender(0xC8104B50u, 0);
-    R_CaptureMaterialScale(0x8000u, 0x8000u);
-    gSPDisplayList(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), GUEST_WORD(u32, &g_particleQuadRenderSetup));
-#else
-#line 133
-    gSPDisplayList(g_displayListCursor++, (u32)&g_particleQuadRenderSetup);
-#endif
-#line 134
+    BeginParticleQuads(255, 255, 255, 200);
     for (i = 0; i < 10; i++) {
         max = (&g_cameraVolumeBoundsMinZ + 1);
         list = &scene->lists[i];
@@ -238,21 +152,7 @@ void Fx_DrawBoundedParticleQuads(ParticleQuadPoolScene *scene) {
             } else {
                 R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)particle, R_INTERP_FX_QUAD, (uint32_t)i, 0,
                                                 (uintptr_t)transform, transform, R_INTERP_FLAG_NONE);
-#if __SIZEOF_POINTER__ > 4
-                gSPMatrix(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), GUEST_WORD(u32, transform), G_MTX_LOAD);
-                gSPVertex(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), GUEST_WORD(u32, &g_particleQuadVertices), 4, 0);
-#else
-#line 150
-                gSPMatrix(g_displayListCursor++, (u32)transform, G_MTX_LOAD);
-                gSPVertex(g_displayListCursor++, (u32)&g_particleQuadVertices, 4, 0);
-#endif
-#line 152
-#if __SIZEOF_POINTER__ > 4
-                { static const unsigned short tris_[6] = {0, 1, 2, 2, 3, 0}; unsigned long long drawId_; drawId_ = R_CaptureModelSubmitVertices(GUEST_PTR(GUEST_WORD(u32, &g_particleQuadVertices), const void *), 4, tris_, 6); if (drawId_ != 0) { R_QueueDraw(GUEST_GET(g_displayListCursor, Gfx *), drawId_); } else { gSP2Triangles(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 1, 2, 0, 2, 3, 0, 0); } }
-#else
-#line 152
-                gSP2Triangles(g_displayListCursor++, 0, 1, 2, 0, 2, 3, 0, 0);
-#endif
+                DrawParticleQuad(transform);
             }
             particle = next;
         }
@@ -262,114 +162,8 @@ void Fx_DrawBoundedParticleQuads(ParticleQuadPoolScene *scene) {
 }
 
 void Fx_DrawRedParticleQuad(u32 matrixAddress) {
-    DrawMatrixScratch local;
-    Gfx *cmd;
-
-    local.matrix[0] = 0.0f;
-    local.matrix[1] = 0.0f;
-    local.matrix[2] = 0.0f;
-    local.matrix[4] = 0.0f;
-    local.matrix[6] = 0.0f;
-    local.matrix[5] = g_particleQuadMatrixAxisScale;
-
-#if __SIZEOF_POINTER__ > 4
-    cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 172
-    cmd = g_displayListCursor++;
-#endif
-    gDPPipeSync(cmd);
-#if __SIZEOF_POINTER__ > 4
-    cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 174
-    cmd = g_displayListCursor++;
-#endif
-    gDPSetCycleType(cmd, G_CYC_2CYCLE);
-#if __SIZEOF_POINTER__ > 4
-    cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 176
-    cmd = g_displayListCursor++;
-#endif
-    gDPSetTextureImage(cmd, G_IM_FMT_I, G_IM_SIZ_16b, 1, &g_materialIntensityMaskTexture);
-#if __SIZEOF_POINTER__ > 4
-    cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 178
-    cmd = g_displayListCursor++;
-#endif
-    gDPSetTile(cmd, G_IM_FMT_I, G_IM_SIZ_16b, 0, 0, G_TX_LOADTILE, 0, G_TX_CLAMP, 0, 0, G_TX_CLAMP, 0, 0);
-#if __SIZEOF_POINTER__ > 4
-    cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 180
-    cmd = g_displayListCursor++;
-#endif
-    gDPLoadSync(cmd);
-#if __SIZEOF_POINTER__ > 4
-    cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 182
-    cmd = g_displayListCursor++;
-#endif
-    gDPLoadBlock(cmd, G_TX_LOADTILE, 0, 0, 127, 1024);
-#if __SIZEOF_POINTER__ > 4
-    cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 184
-    cmd = g_displayListCursor++;
-#endif
-    gDPPipeSync(cmd);
-#if __SIZEOF_POINTER__ > 4
-    cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 186
-    cmd = g_displayListCursor++;
-#endif
-    gDPSetTile(cmd, G_IM_FMT_I, G_IM_SIZ_8b, 2, 0, G_TX_RENDERTILE, 0, G_TX_CLAMP, 0, 0, G_TX_CLAMP, 0, 0);
-#if __SIZEOF_POINTER__ > 4
-    cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 188
-    cmd = g_displayListCursor++;
-#endif
-    gDPSetTileSize(cmd, G_TX_RENDERTILE, 0, 0, 60, 60);
-#if __SIZEOF_POINTER__ > 4
-    cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 190
-    cmd = g_displayListCursor++;
-#endif
-    gDPSetPrimColor(cmd, 255, 255, 200, 0, 0, 150);
-#if __SIZEOF_POINTER__ > 4
-    cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 192
-    cmd = g_displayListCursor++;
-#endif
-    gSPDisplayList(cmd, &g_particleQuadRenderRestoreList);
-#if __SIZEOF_POINTER__ > 4
-    cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 194
-    cmd = g_displayListCursor++;
-#endif
-    gSPMatrix(cmd, matrixAddress, G_MTX_LOAD);
-#if __SIZEOF_POINTER__ > 4
-    cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 196
-    cmd = g_displayListCursor++;
-#endif
-    gSPVertex(cmd, &g_particleQuadVertices, 4, 0);
-#if __SIZEOF_POINTER__ > 4
-    cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 198
-    cmd = g_displayListCursor++;
-#endif
-    gSP2Triangles(cmd, 0, 1, 2, 0, 2, 3, 0, 0);
+    BeginParticleQuads(200, 0, 0, 150);
+    DrawParticleQuad(GUEST_PTR(matrixAddress, const void *));
 
     Geometry_InvalidateMaterialKeys();
     TextLoad_ResetTextureCache();

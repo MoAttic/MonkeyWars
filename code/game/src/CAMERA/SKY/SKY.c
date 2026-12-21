@@ -2,8 +2,7 @@
 #include "COMMON/DESCRIPTORRECAT29.H"
 #include "SCHED/SKY_POSTSCREENMESSAGE.H"
 #include "COMMON/RESIDENTSTATE.H"
-#include "COMMON/GFX.H"
-#include "gbi.h"
+#include "RENDER/NATIVE_EFFECT.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/APPROACHLOCATION.H"
@@ -11,8 +10,6 @@
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "COMMON/GAMEPLAY_REACTIONS.H"
 #include "COMMON/FRUSTUM.H"
-#include "TEXTURE/TEXTLOAD_LOADTEXTUREFRAME.H"
-#include "TEXTURE/TEXTLOAD_LOADTEXTUREFRAMETILES.H"
 #include "TEXTURE/TEXTLOAD_REQUESTTEXTUREVARIATION.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/VECTOR4F.H"
@@ -24,9 +21,6 @@
 #include "GSKY/SKY.H"
 #include "renderer/r_sky_data.h"
 #include "RENDER/SETN64_GETPACKSECTION.H"
-#if __SIZEOF_POINTER__ > 4
-#include "renderer/r_queue.h"
-#endif
 
 /* 8023A284_4.CPP */
 extern void Cache_UnlockResource(void *, CacheResourceNode *);
@@ -43,9 +37,8 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, ClipView *view) {
     u8 *frame;
     f32 phase, fadeRange, fadeOffset;
     s32 format;
-    s32 i, face;
+    s32 i;
     f32 scale, distance, fade, depth, t;
-    UnitVtx *vertex;
 
     resource = Textload_RequestTextureVariation(object->texture, -1);
     if (resource != 0) {
@@ -69,38 +62,10 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, ClipView *view) {
             scale = descriptor->textureScale * (object->textureScale * 768.0f);
             scaleS = (s32)((f32)(1u << (u32)frame[2]) * scale);
             scaleT = (s32)((f32)(1u << (u32)frame[3]) * scale);
-#if __SIZEOF_POINTER__ > 4
-            gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 62
-            gDPPipeSync(g_displayListCursor++);
-#endif
             frameIndex = (s32)phase % animation.frameCount;
-#if defined(VERSION_US_REV1)
-            Textload_LoadTextureFrameTiles(object->texture, resource,
-#else
-            Textload_LoadTextureFrame(object->texture, resource,
-#endif
-                frameIndex, 0,
-                scaleS, scaleT, 0, 0, 15);
-#if __SIZEOF_POINTER__ > 4
-            frame = GUEST_GET(animation.frames, u8 *);
-#else
-#line 73
-            frame = animation.frames;
-#endif
-#line 74
             format = frame[0];
             switch (format) {
-            case 2:
-            default:
-                Geometry_SetCombineMode(32);
-#if __SIZEOF_POINTER__ > 4
-                gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), descriptor->envRed, descriptor->envGreen, descriptor->envBlue, 255);
-#else
-#line 79
-                gDPSetEnvColor(g_displayListCursor++, descriptor->envRed, descriptor->envGreen, descriptor->envBlue, 255);
-#endif
+            case 2: case 3:
                 center[0] = descriptor->red;
                 center[1] = descriptor->green;
                 center[2] = descriptor->blue;
@@ -109,10 +74,11 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, ClipView *view) {
                 rim[2] = descriptor->blue;
                 break;
             case 0: case 1:
-                Geometry_SetCombineMode(33);
                 center[0] = 255; center[1] = 255; center[2] = 255;
                 rim[0] = 255; rim[1] = 255; rim[2] = 255;
                 break;
+            default:
+                abort();
             }
             depth = object->depth;
             distance = view->fan[0].y - depth;
@@ -140,9 +106,7 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, ClipView *view) {
             {
                 R_SkyFanInput fanInput;
                 R_SkyVertex built[3 * R_SKY_FAN_MAX_TRIANGLES];
-                uint8_t builtFace[R_SKY_FAN_MAX_TRIANGLES];
                 size_t built_triangles;
-                size_t triangleIndex;
                 for (i = 0; i < 5; i++) {
                     fanInput.points[i].x = points[i].x;
                     fanInput.points[i].y = points[i].y;
@@ -157,47 +121,12 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, ClipView *view) {
                 fanInput.fade = fade;
                 fanInput.offset_s = object->offsetS;
                 fanInput.offset_t = object->offsetT;
-                built_triangles = R_SkyFanBuild(&fanInput, built, builtFace);
-                for (triangleIndex = 0; triangleIndex < built_triangles; triangleIndex++) {
-                    face = builtFace[triangleIndex];
-                    for (i = 0; i < 3; i++) {
-                        vertex = i + &object->vertices[g_lightingBufferIndex][face * 3];
-                        vertex->flag = 0;
-                        vertex->x = built[triangleIndex * 3 + i].x;
-                        vertex->y = built[triangleIndex * 3 + i].y;
-                        vertex->z = built[triangleIndex * 3 + i].z;
-                        vertex->s = built[triangleIndex * 3 + i].s;
-                        vertex->t = built[triangleIndex * 3 + i].t;
-                        vertex->r = built[triangleIndex * 3 + i].r;
-                        vertex->g = built[triangleIndex * 3 + i].g;
-                        vertex->b = built[triangleIndex * 3 + i].b;
-                        vertex->a = built[triangleIndex * 3 + i].a;
-                    }
-#if __SIZEOF_POINTER__ > 4
-                    /* r_nativeWorld 2 draws the fan natively in place of these commands. */
-                    if (R_WorldMode == 2 && R_SkyFanNativeSubmit)
-                        continue;
-                    gSPVertex(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), &object->vertices[g_lightingBufferIndex][face * 3], 3, 0);
-#else
-#line 186
-                    gSPVertex(g_displayListCursor++, &object->vertices[g_lightingBufferIndex][face * 3], 3, 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-                    gSP1Triangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 1, 2, 0);
-#else
-#line 187
-                    gSP1Triangle(g_displayListCursor++, 0, 1, 2, 0);
-#endif
-                }
-#if __SIZEOF_POINTER__ > 4
-                /* r_nativeWorld 1 or 2: the same fan as one native mesh draw on the matrices the list loaded, placed
-                 * here in the list. The texels come from the frame pack the guest loaded them from. */
-                if (R_WorldMode != 0 && R_SkyFanNativeSubmit && built_triangles != 0) {
-                    void *pack = GUEST_GET(*(N64cGuestPtr *)resource, void *);
+                built_triangles = R_SkyFanBuild(&fanInput, built, NULL);
+                if (built_triangles != 0) {
+                    void *pack = GUEST_GET(*(GUEST_PTR_FIELD(void *) *)resource, void *);
                     void *textures = SetN64_GetPackSection(pack, 1);
                     void *entries = SetN64_GetPackSection(pack, 2);
                     R_SkyFanSubmit native;
-                    uint64_t nativeId;
                     native.vertices = built;
                     native.triangles = built_triangles;
                     native.texels = (const uint8_t *)SetN64_GetPackSection(textures, frameIndex);
@@ -211,10 +140,8 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, ClipView *view) {
                     native.env[0] = descriptor->envRed;
                     native.env[1] = descriptor->envGreen;
                     native.env[2] = descriptor->envBlue;
-                    nativeId = R_SkyFanNativeSubmit(&native);
-                    R_QueueDraw(GUEST_GET(g_displayListCursor, Gfx *), nativeId);
+                    SubmitEffect(GUEST_GET(g_displayListCursor, const void *), R_SkyFanNativeSubmit(&native));
                 }
-#endif
             }
         }
         Cache_UnlockResource(0, resource);
@@ -472,80 +399,7 @@ void Sky_DrawDepthSortedSceneEffects(Scene *scene, ClipView *view) {
     if (scene->count == 0 || view->hidden != 0) {
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 386
-    gDPPipeSync(g_displayListCursor++);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gSPMatrix(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), (u32)((GUEST_WORD(u32, &g_skyEffectProjectionMatrix))), G_MTX_LOAD);
-#else
-#line 387
-    gSPMatrix(g_displayListCursor++, (u32)(((u32)&g_skyEffectProjectionMatrix)), G_MTX_LOAD);
-#endif
-#line 388
-#if __SIZEOF_POINTER__ > 4
-    gSPMoveWord(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_MW_CLIP, 4, (u32)((2)));
-#else
-#line 388
-    gSPMoveWord(g_displayListCursor++, G_MW_CLIP, 4, (u32)((2)));
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gSPMoveWord(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_MW_CLIP, 12, (u32)((2)));
-#else
-#line 389
-    gSPMoveWord(g_displayListCursor++, G_MW_CLIP, 12, (u32)((2)));
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gSPMoveWord(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_MW_CLIP, 20, (u32)((0xFFFE)));
-#else
-#line 390
-    gSPMoveWord(g_displayListCursor++, G_MW_CLIP, 20, (u32)((0xFFFE)));
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gSPMoveWord(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_MW_CLIP, 28, (u32)((0xFFFE)));
-#else
-#line 391
-    gSPMoveWord(g_displayListCursor++, G_MW_CLIP, 28, (u32)((0xFFFE)));
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gSPGeometryMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_FOG, 0);
-#else
-#line 392
-    gSPGeometryMode(g_displayListCursor++, G_FOG, 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPSetCycleType(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_CYC_1CYCLE);
-#else
-#line 393
-    gDPSetCycleType(g_displayListCursor++, G_CYC_1CYCLE);
-#endif
-    Geometry_SetModePreset(13);
-#if __SIZEOF_POINTER__ > 4
-    gSPGeometryMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_CULL_BACK | G_LIGHTING | G_TEXTURE_GEN, 0);
-#else
-#line 395
-    gSPGeometryMode(g_displayListCursor++, G_CULL_BACK | G_LIGHTING | G_TEXTURE_GEN, 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gSPGeometryMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, G_SHADE | G_SHADING_SMOOTH);
-#else
-#line 396
-    gSPGeometryMode(g_displayListCursor++, 0, G_SHADE | G_SHADING_SMOOTH);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPSetTexturePersp(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TP_PERSP);
-#else
-#line 397
-    gDPSetTexturePersp(g_displayListCursor++, G_TP_PERSP);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPSetTextureFilter(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TF_BILERP);
-#else
-#line 398
-    gDPSetTextureFilter(g_displayListCursor++, G_TF_BILERP);
-#endif
+    R_CaptureViewModelview(&g_skyEffectProjectionMatrix);
     nearCount = 0;
     farCount = 0;
 #if __SIZEOF_POINTER__ > 4

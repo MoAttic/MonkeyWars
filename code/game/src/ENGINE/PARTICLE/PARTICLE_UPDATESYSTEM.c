@@ -16,13 +16,6 @@ extern char g_actorParticleScene, g_dynamicLightPool;
 
 /* Sets an actor's field 0x14C to 1 when something is near it: a world object from g_world_AchieveUpdateresultsscreen whose field 0x174 is positive within 256 units, a player from the g_transientPlayerList list other than the actor's owner whose field 0x5E4 is positive within 256 units, or another actor of type 0xC or 0x22 from the given list within 512 units (all compared as squared distances). */
 
-
-
-
-
-
-
-
 #if __SIZEOF_POINTER__ > 4
 extern N64cGuestPtr g_transientPlayerList;
 #else
@@ -457,7 +450,6 @@ void Particle_UpdateSystem(CParticleSystem_t *world) {
 #include "TYPES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
-#include "gbi.h"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "particle/PARTICLE_BUILDMATRIX.H"
 /* A particle on the world's render list; the list links through next. */
@@ -481,12 +473,6 @@ typedef struct ParticleDrawWorld {
     IntrusiveList free;
     IntrusiveList render;
 } ParticleDrawWorld;
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_displayListCursor;
-#else
-#line 341
-extern Gfx *g_displayListCursor;
-#endif
 extern GUEST_PTR_FIELD(void *) g_gameplayCameraList;
 #define g_gameplayCameraList STORAGE_VIEW(g_gameplayCameraList, GlobalsMenuSetOptionsSceneSelection)
 #undef g_playerWeaponClassMode
@@ -546,31 +532,6 @@ void Particle_DrawRenderListPass(ParticleDrawWorld *world, GameplayCamera *view,
     if (world->render.head != 0) {
 #endif
 #line 318
-#if __SIZEOF_POINTER__ > 4
-        gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 318
-        gDPPipeSync(g_displayListCursor++);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        gDPSetAlphaDither(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_AD_NOISE);
-#else
-#line 319
-        gDPSetAlphaDither(g_displayListCursor++, G_AD_NOISE);
-#endif
-        Geometry_SetColorDither(128);
-#if __SIZEOF_POINTER__ > 4
-        gDPSetCycleType(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_CYC_1CYCLE);
-#else
-#line 321
-        gDPSetCycleType(g_displayListCursor++, G_CYC_1CYCLE);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        gSPGeometryMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0x60400, 0);
-#else
-#line 322
-        gSPGeometryMode(g_displayListCursor++, 0x60400, 0);
-#endif
 #if __SIZEOF_POINTER__ > 4
         for (node = GUEST_GET(world->render.head, DrawParticle *); node != 0; node = GUEST_GET(node->next, DrawParticle *)) {
 #else
@@ -756,25 +717,6 @@ void Particle_DrawRenderListPass(ParticleDrawWorld *world, GameplayCamera *view,
                 }
             } while (0);
         }
-#if __SIZEOF_POINTER__ > 4
-        gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 396
-        gDPPipeSync(g_displayListCursor++);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        gDPSetCycleType(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_CYC_2CYCLE);
-#else
-#line 397
-        gDPSetCycleType(g_displayListCursor++, G_CYC_2CYCLE);
-#endif
-        Geometry_SetColorDither(0);
-#if __SIZEOF_POINTER__ > 4
-        gDPSetAlphaDither(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_AD_NOTPATTERN);
-#else
-#line 399
-        gDPSetAlphaDither(g_displayListCursor++, G_AD_NOTPATTERN);
-#endif
     }
 }
 void Particle_DrawRenderList(ParticleDrawWorld *world, GameplayCamera *view) {

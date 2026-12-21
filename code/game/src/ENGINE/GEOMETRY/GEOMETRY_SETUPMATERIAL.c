@@ -291,11 +291,6 @@ void Geometry_SetCombineMode(u32 mode) {
  }
 }
 
-
-
-
-
-
 s32 Geometry_SetModePreset(s32 tailEnum) {
 
     if (g_geometryPreviousCombineMode == tailEnum) {
@@ -645,115 +640,25 @@ sw_mode_default:
     return 1;
 }
 
-extern Gfx g_geometryDefaultMaterialDisplayList[], g_geometryAlternateMaterialDisplayList[];
+#include "RENDER/NATIVE_EFFECT.H"
 extern void TextLoad_ResetTextureCache(void);
-#if __SIZEOF_POINTER__ > 4
 extern unsigned char g_particleQuadVertices[4 * 16]; /* the shared particle quad (EFFECTCONTRIBUTION.H), as records */
 extern void R_CaptureMaterialIntensity(const void *texels, unsigned int width, unsigned int height);
 extern void R_CaptureMaterialZbuffer(_Bool on);
-extern void R_CaptureMaterialScale(unsigned int scale_s, unsigned int scale_t);
-extern void R_CaptureViewModelview(const void *record);
-extern unsigned long long R_CaptureModelSubmitVertices(const void *records, unsigned int count,
-                                                       const unsigned short *indices, unsigned int index_count);
-extern void R_QueueDraw(const void *at, unsigned long long id);
-#endif
-/* Emits a 16 by 16 intensity texture, white tint, matrix and the selected pass list. */
 void Geometry_DrawIntensityMask(void *matrix, s32 pass, u32 alpha) {
-    Gfx *list;
-#if __SIZEOF_POINTER__ > 4
-    {
-        /* The mask natively (renderer/r_model_capture.h), as the cartridge's two mask lists draw it: the 16 by 16 I8 mask,
-         * clamped, at G_TEXTURE scale 0.5; colour 0 with the alpha of the texel times the primitive (combine mode 34);
-         * forced blend in the translucent depth mode (default list) or the decal one (alternate list), with G_ZBUFFER off;
-         * on the shared particle quad's four vertices, triangles 0 1 2 and 0 2 3. */
-        static const unsigned short quad[6] = {0, 1, 2, 0, 2, 3};
-        unsigned long long nativeId;
-        R_CaptureMaterialIntensity(g_materialIntensityMaskTexture, 16, 16);
-        R_CaptureMaterialCombine(34);
-        R_CaptureMaterialRender(pass != 0 ? 0xC8104E50u : 0xC8104B50u, 0);
-        R_CaptureMaterialPrim(255, 255, 255, alpha);
-        R_CaptureMaterialScale(0x8000u, 0x8000u);
-        R_CaptureMaterialZbuffer(0);
-        R_CaptureViewModelview(matrix);
-        nativeId = R_CaptureModelSubmitVertices(g_particleQuadVertices, 4, quad, 6);
-        R_CaptureMaterialZbuffer(1);
-        if (nativeId != 0) {
-            R_QueueDraw(GUEST_GET(g_displayListCursor, Gfx *), nativeId);
-            g_geometryPreviousCombineMode = -1;
-            g_geometryPreviousModePreset = -1;
-            TextLoad_ResetTextureCache();
-            return;
-        }
-    }
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPSetTextureImage(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_I, G_IM_SIZ_16b, 1, g_materialIntensityMaskTexture);
-#else
-#line 268
-    gDPSetTextureImage(g_displayListCursor++, G_IM_FMT_I, G_IM_SIZ_16b, 1, g_materialIntensityMaskTexture);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPSetTile(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_I, G_IM_SIZ_16b, 0, 0, G_TX_LOADTILE, 0, G_TX_CLAMP, 0, 0, G_TX_CLAMP, 0, 0);
-#else
-#line 269
-    gDPSetTile(g_displayListCursor++, G_IM_FMT_I, G_IM_SIZ_16b, 0, 0, G_TX_LOADTILE, 0, G_TX_CLAMP, 0, 0, G_TX_CLAMP, 0, 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPLoadSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 270
-    gDPLoadSync(g_displayListCursor++);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPLoadBlock(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TX_LOADTILE, 0, 0, 127, 1024);
-#else
-#line 271
-    gDPLoadBlock(g_displayListCursor++, G_TX_LOADTILE, 0, 0, 127, 1024);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 272
-    gDPPipeSync(g_displayListCursor++);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPSetTile(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_I, G_IM_SIZ_8b, 2, 0, G_TX_RENDERTILE, 0, G_TX_CLAMP, 0, 0, G_TX_CLAMP, 0, 0);
-#else
-#line 273
-    gDPSetTile(g_displayListCursor++, G_IM_FMT_I, G_IM_SIZ_8b, 2, 0, G_TX_RENDERTILE, 0, G_TX_CLAMP, 0, 0, G_TX_CLAMP, 0, 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPSetTileSize(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TX_RENDERTILE, 0, 0, 15 << 2, 15 << 2);
-#else
-#line 274
-    gDPSetTileSize(g_displayListCursor++, G_TX_RENDERTILE, 0, 0, 15 << 2, 15 << 2);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, 255, 255, 255, alpha);
-#else
-#line 275
-    gDPSetPrimColor(g_displayListCursor++, 0, 0, 255, 255, 255, alpha);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gSPMatrix(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), matrix, G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
-#else
-#line 276
-    gSPMatrix(g_displayListCursor++, matrix, G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
-#endif
-    list = g_geometryDefaultMaterialDisplayList;
-#if __SIZEOF_POINTER__ > 4
-    gSPDisplayList(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), ({ if (pass != 0) list = g_geometryAlternateMaterialDisplayList; list; }));
-#else
-#line 278
-    gSPDisplayList(g_displayListCursor++, ({ if (pass != 0) list = g_geometryAlternateMaterialDisplayList; list; }));
-#endif
+    R_CaptureMaterialIntensity(g_materialIntensityMaskTexture, 16, 16);
+    R_CaptureMaterialCombine(34);
+    R_CaptureMaterialRender(pass ? 0xC8104E50u : 0xC8104B50u, 0);
+    R_CaptureMaterialPrim(255, 255, 255, alpha);
+    R_CaptureMaterialScale(0x8000u, 0x8000u);
+    R_CaptureMaterialZbuffer(0);
+    R_CaptureViewModelview(matrix);
+    SubmitParticleQuad(GUEST_GET(g_displayListCursor, const void *), g_particleQuadVertices);
+    R_CaptureMaterialZbuffer(1);
     g_geometryPreviousCombineMode = -1;
     g_geometryPreviousModePreset = -1;
     TextLoad_ResetTextureCache();
 }
-
-
-
 
 struct Shared_GfxMaterial {
     u32 flags;

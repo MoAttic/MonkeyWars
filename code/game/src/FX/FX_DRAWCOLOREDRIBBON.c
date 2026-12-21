@@ -6,8 +6,7 @@
 #include "TYPES.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
-#include "gbi.h"
-#include "COMMON/GFX.H"
+#include "RENDER/NATIVE_EFFECT.H"
 #include "RENDER/RIBBON_DRAW.H"
 #include "COMMON/SELF.H"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
@@ -31,8 +30,7 @@ void Fx_DrawColoredRibbon(VertexArena *pool, RibbonActor *actor, GameplayCamera 
     Morph *morph = &storage;
     RibbonClockNode *clock, *next;
     Vtx *vertices;
-    u32 count, i;
-    s32 edges;
+    u32 count;
 #if __SIZEOF_POINTER__ > 4
     GUEST_SET(morph->blends, GUEST_GET(actor->track, struct CROMSwoosh_t *)->blends);
 #else
@@ -84,16 +82,9 @@ void Fx_DrawColoredRibbon(VertexArena *pool, RibbonActor *actor, GameplayCamera 
     count = actor->track->count;
 #endif
 #line 37
-    edges = count - 1;
     R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)clock, R_INTERP_RIBBON, 0, (uint64_t)(uintptr_t)actor,
                                     (uintptr_t)&clock->matrix[g_lightingBufferIndex],
                                     &clock->matrix[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
-#if __SIZEOF_POINTER__ > 4
-    gSPMatrix(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), &clock->matrix[g_lightingBufferIndex], G_MTX_LOAD);
-#else
-#line 38
-    gSPMatrix(g_displayListCursor++, &clock->matrix[g_lightingBufferIndex], G_MTX_LOAD);
-#endif
     while (clock != 0 && next != 0 && 0.0f < clock->time && 0.0f < next->time) {
 #if __SIZEOF_POINTER__ > 4
         vertices = GUEST_PTR(Fx_AllocateRibbonVertices(pool, count), Vtx *);
@@ -104,21 +95,10 @@ void Fx_DrawColoredRibbon(VertexArena *pool, RibbonActor *actor, GameplayCamera 
 #line 41
         if (vertices == 0) break;
         Linked_BuildColoredRibbonVertices(actor, clock, vertices, &storage);
-#if __SIZEOF_POINTER__ > 4
-        gSPVertex(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), vertices, count, 0);
-#else
-#line 43
-        gSPVertex(g_displayListCursor++, vertices, count, 0);
-#endif
+        const void *first = vertices;
         R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)next, R_INTERP_RIBBON, 0, (uint64_t)(uintptr_t)actor,
                                         (uintptr_t)&next->matrix[g_lightingBufferIndex],
                                         &next->matrix[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
-#if __SIZEOF_POINTER__ > 4
-        gSPMatrix(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), &next->matrix[g_lightingBufferIndex], G_MTX_LOAD);
-#else
-#line 44
-        gSPMatrix(g_displayListCursor++, &next->matrix[g_lightingBufferIndex], G_MTX_LOAD);
-#endif
 #if __SIZEOF_POINTER__ > 4
         vertices = GUEST_PTR(Fx_AllocateRibbonVertices(pool, count), Vtx *);
 #else
@@ -128,42 +108,10 @@ void Fx_DrawColoredRibbon(VertexArena *pool, RibbonActor *actor, GameplayCamera 
 #line 46
         if (vertices == 0) return;
         Linked_BuildColoredRibbonVertices(actor, next, vertices, &storage);
-#if __SIZEOF_POINTER__ > 4
-        gSPVertex(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), vertices, count, count);
-#else
-#line 48
-        gSPVertex(g_displayListCursor++, vertices, count, count);
-#endif
-        i = 0;
-        while ((s32)i < edges) {
-#if __SIZEOF_POINTER__ > 4
-            { Gfx *cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 51
-            { Gfx *cmd = g_displayListCursor++;
-#endif
-              cmd->words.w0 = (((i * 2 & 255) << 16) | (((count + i) * 2 & 255) << 8) | ((count + i + 1) * 2 & 255)) | ((u32)G_TRI2 << 24);
-              cmd->words.w1 = ((i * 2 & 255) << 16) | (((count + i + 1) * 2 & 255) << 8) | ((i + 1) * 2 & 255);
-            }
-            i++;
-        }
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(actor->track, struct CROMSwoosh_t *)->closed) {
-#else
-#line 57
-        if (actor->track->closed) {
-#endif
-#line 58
-#if __SIZEOF_POINTER__ > 4
-            { Gfx *cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 58
-            { Gfx *cmd = g_displayListCursor++;
-#endif
-              cmd->words.w0 = (((i * 2 & 255) << 16) | (((count + i) * 2 & 255) << 8) | (count * 2 & 255)) | ((u32)G_TRI2 << 24);
-              cmd->words.w1 = ((i * 2 & 255) << 16) | ((count * 2 & 255) << 8);
-            }
-        }
+        SubmitEffect(GUEST_GET(g_displayListCursor, const void *),
+                     R_CaptureRibbon(first, vertices, &clock->matrix[g_lightingBufferIndex],
+                                     &next->matrix[g_lightingBufferIndex], count,
+                                     GUEST_GET(actor->track, struct CROMSwoosh_t *)->closed));
         clock = next;
 #if __SIZEOF_POINTER__ > 4
         next = GUEST_GET(clock->next, RibbonClockNode *);
@@ -178,10 +126,6 @@ void Fx_DrawColoredRibbon(VertexArena *pool, RibbonActor *actor, GameplayCamera 
 
 /* Partial storage views: the named fields are the ones this routine accesses.
    The prefix and intervening bytes retain the observed node and descriptor layout. */
-
-
-
-
 
 /* Selects a frame using clamping, looping, ping-pong or random playback. */
 s32 Fx_SelectAnimationFrame(AnimationFrameState *state,
@@ -611,19 +555,15 @@ extern void TextLoad_ResetTextureCache(void);
 extern void Linked_UpdateLinkedNodeTransforms(RibbonActor *ribbon);
 extern void Linked_UpdateRibbonMatrices(RibbonActor *ribbon, GameplayCamera *camera);
 extern void Linked_DrawTexturedRibbon(VertexArena *pool, RibbonActor *ribbon, GameplayCamera *camera);
-/* The ribbon arena keeps its built display list at 0 and its ribbon list at 0x7528 (SwooshAttachmentOwnerView/Root752C
- * view the same list). */
 #if __SIZEOF_POINTER__ > 4
 struct VertexArena {
-    N64cGuestPtr displayList; /* 0x0 */
-    u8 pad4[0x7528 - 0x4];
+    u8 pad[0x7528];
     N64cGuestPtr ribbons; /* 0x7528 */
 };
 #else
 #line 316
 struct VertexArena {
-    Gfx *displayList; /* 0x0 */
-    u8 pad4[0x7528 - 0x4];
+    u8 pad[0x7528];
     RibbonActor *ribbons; /* 0x7528 */
 };
 #endif
@@ -650,71 +590,9 @@ void Fx_DrawLinkedGeometry(VertexArena *pool, GameplayCamera *camera) {
     RibbonActor *ribbon;
     Geometry_InvalidateMaterialKeys();
     TextLoad_ResetTextureCache();
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(pool->displayList, Gfx *) != 0) {
-#else
-#line 344
-    if (pool->displayList != 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-        gSPDisplayList(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), GUEST_GET(pool->displayList, Gfx *));
-#else
-#line 345
-        gSPDisplayList(g_displayListCursor++, pool->displayList);
-#endif
-        return;
-    }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(pool->displayList, GUEST_GET(g_displayListCursor, Gfx *));
-#else
-#line 348
-    pool->displayList = g_displayListCursor;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gSPBranchList(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0);
-#else
-#line 349
-    gSPBranchList(g_displayListCursor++, 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 350
-    gDPPipeSync(g_displayListCursor++);
-#endif
-    Geometry_SetModePreset(14);
-    Geometry_SetCombineMode(28);
-    /* 0x80 has no F3DEX2 geometry-mode name. */
-#if __SIZEOF_POINTER__ > 4
-    gSPGeometryMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_CULL_BACK | G_FOG | G_LIGHTING | G_TEXTURE_GEN | 0x80, 0);
-#else
-#line 354
-    gSPGeometryMode(g_displayListCursor++, G_CULL_BACK | G_FOG | G_LIGHTING | G_TEXTURE_GEN | 0x80, 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gSPGeometryMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, G_SHADE | G_SHADING_SMOOTH);
-#else
-#line 355
-    gSPGeometryMode(g_displayListCursor++, 0, G_SHADE | G_SHADING_SMOOTH);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPSetCycleType(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_CYC_1CYCLE);
-#else
-#line 356
-    gDPSetCycleType(g_displayListCursor++, G_CYC_1CYCLE);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPSetTexturePersp(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TP_PERSP);
-#else
-#line 357
-    gDPSetTexturePersp(g_displayListCursor++, G_TP_PERSP);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gSPTexture(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, 0, G_TX_RENDERTILE, G_OFF);
-#else
-#line 358
-    gSPTexture(g_displayListCursor++, 0, 0, 0, G_TX_RENDERTILE, G_OFF);
-#endif
+    R_CaptureMaterialRender(g_geometryAntialiasingEnabled ? 0x005049D8 : 0x00504A50, 0);
+    R_CaptureMaterialCombine(28);
+    R_CaptureMaterialUntextured();
 #if __SIZEOF_POINTER__ > 4
     for (ribbon = GUEST_GET(pool->ribbons, RibbonActor *); ribbon != 0; ribbon = GUEST_GET(ribbon->next, RibbonActor *)) {
 #else
@@ -733,24 +611,6 @@ void Fx_DrawLinkedGeometry(VertexArena *pool, GameplayCamera *camera) {
 #line 363
         if (ribbon->layer > 0) Render_DrawLinkedRibbon(pool, ribbon, camera);
     }
-#if __SIZEOF_POINTER__ > 4
-    gSPEndDisplayList(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 365
-    gSPEndDisplayList(g_displayListCursor++);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gSPBranchList(((Gfx *)n64c_guest_postinc(&pool->displayList, (long)sizeof(Gfx))), GUEST_GET(g_displayListCursor, Gfx *));
-#else
-#line 366
-    gSPBranchList(pool->displayList++, g_displayListCursor);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gSPDisplayList(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), GUEST_GET(pool->displayList, Gfx *));
-#else
-#line 367
-    gSPDisplayList(g_displayListCursor++, pool->displayList);
-#endif
 }
 /* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)

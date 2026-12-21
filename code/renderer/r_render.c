@@ -4,6 +4,7 @@
 #include "r_glyph.h"
 #include "r_report.h"
 #include "r_sky.h"
+#include "r_model_capture.h"
 #include "renderer/r_translate.h"
 #include "renderer/r_tags.h"
 #include <math.h>
@@ -814,9 +815,7 @@ void R_RenderRecordStats(const R_RenderStats *stats) {
     pthread_mutex_unlock(&g_native_render_lock);
 }
 
-/* A sky fan as a native draw. The fan's vertices are the guest's own, in the space its model view matrix takes, so the
- * draw uses the matrices the list loaded (use_guest_matrices) and the game gives no matrix. */
-static uint64_t sky_fan_submit(const R_SkyFanSubmit *fan) {
+uint64_t R_SkyFanNativeSubmit(const R_SkyFanSubmit *fan) {
     if (!fan || !fan->triangles || !fan->texels)
         return 0;
     if (fan->log2_width < 0 || fan->log2_height < 0 || fan->log2_width > R_SKY_FRAME_MAX_LOG2 ||
@@ -864,7 +863,8 @@ static uint64_t sky_fan_submit(const R_SkyFanSubmit *fan) {
     draw.indices = mesh.indices;
     draw.index_count = mesh.index_count;
     draw.material = material;
-    draw.use_guest_matrices = true;
+    if (!R_CaptureApplyView(&draw))
+        return 0;
     const uint64_t id = R_RenderSubmitDraw(&draw);
     if (id != 0) {
         /* A scene that draws a sky fan is found by this line, so the parity runs can pick it. */
@@ -876,10 +876,6 @@ static uint64_t sky_fan_submit(const R_SkyFanSubmit *fan) {
     return id;
 }
 
-/* The game finds the sky fan submit through a pointer, so its own unit tests link without the renderer. */
-__attribute__((constructor)) static void install_sky_fan_submit(void) {
-    R_SkyFanNativeSubmit = sky_fan_submit;
-}
 
 /* A lens flare tile as a native texture rectangle. The I4 intensity becomes a grey texture with the intensity in all four
  * channels, which the rectangle's colour (env rgb and env alpha) multiplies: the guest combiner with a black prim. */

@@ -899,6 +899,37 @@ void R_CaptureViewModelview(const void *record) {
 
 static int recording;
 
+bool R_CaptureApplyView(R_Draw *draw) {
+    if (!view.projection_set || !view.modelview_set)
+        return false;
+    memcpy(draw->projection, view.projection, sizeof draw->projection);
+    memcpy(draw->model, view.modelview, sizeof draw->model);
+    apply_view(draw);
+    return true;
+}
+
+uint64_t R_CaptureRibbon(const void *first, const void *second, const void *m0, const void *m1,
+                         uint32_t count, bool closed) {
+    if (count < 2 || count > (UINT16_MAX + 1u) / 2u || !m0 || !m1)
+        return 0;
+    const R_CaptureVertexRun rows[] = {{first, count, m0}, {second, count, m1}};
+    const uint32_t edges = closed ? count : count - 1;
+    uint16_t *indices = malloc(6 * edges * sizeof *indices);
+    if (!indices)
+        return 0;
+    for (uint32_t i = 0; i < edges; ++i) {
+        const uint32_t next = (i + 1) % count;
+        uint16_t *quad = indices + 6 * i;
+        quad[0] = quad[3] = (uint16_t)i;
+        quad[1] = (uint16_t)(count + i);
+        quad[2] = quad[4] = (uint16_t)(count + next);
+        quad[5] = (uint16_t)next;
+    }
+    const uint64_t id = R_CaptureModelSubmitRuns(rows, 2, indices, 6 * edges);
+    free(indices);
+    return id;
+}
+
 uint64_t R_CaptureModelSubmitVertices(const void *records, uint32_t count, const uint16_t *indices, uint32_t index_count) {
     const R_CaptureVertexRun run = {records, count, NULL};
     return R_CaptureModelSubmitRuns(&run, 1, indices, index_count);

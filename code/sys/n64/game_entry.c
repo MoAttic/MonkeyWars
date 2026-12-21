@@ -36,7 +36,6 @@
 static Com_Context *mod_context;
 
 static void record_crash_settings(const Com_Context *common);
-extern int R_WorldMode; /* code/renderer/r_sky_data.h: the r_nativeWorld setting */
 
 /* Makes a cvar the player's choice and writes the config. A failed write puts the cvar back as it was. */
 static bool save_archived(Com_Context *common, const char *name, const char *value) {
@@ -1099,13 +1098,6 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
             args[args_count++] = "--cpak";
             args[args_count++] = (char *)card_value;
             fprintf(stderr, "boot-config: %s=%s\n", COM_CONTROLLER_PAK, card_value);
-        }
-        {
-            /* The native world and glyph modes default to 2, also when upgrading an older saved config. */
-            const float native_world = Com_CvarNumber(&common->cvars, "r_nativeWorld");
-            R_WorldMode = native_world >= 1.0f && native_world < 2.0f ? 1 : 2;
-            if (R_WorldMode)
-                fprintf(stderr, "boot-config: r_nativeWorld=%d\n", R_WorldMode);
         }
         console_install(common);
         if (!In_BindCommandsInit(&bind_commands, common, &settings.bindings))

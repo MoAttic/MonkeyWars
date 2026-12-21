@@ -2,9 +2,7 @@
 #include "TYPES.H"
 #include "gbi.h"
 
-#if defined(VERSION_US_REV1)
-/* Preserve the original SDK shift expression used by the texture commands. */
-/* Command packing uses the clean libgfxd gbi.h interface above. */
+#include "RENDER/NATIVE_EFFECT.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "COMMON/RESIDENTSTATE.H"
@@ -14,10 +12,18 @@ extern void Cache_MarkResourceInUse(s32 heap, void **resource);
 extern Gfx g_textureFrameDefaultDisplayList[], g_textureFrameWrappedDisplayList[], g_textureFrameAlternateDisplayList[], g_textureFramePaletteDisplayList[], g_enemyConstantWordsBlock5[];
 
 
-#if __SIZEOF_POINTER__ > 4
 extern void R_CaptureMaterialTexture(const void *pack, unsigned int frame, unsigned int palette, unsigned int wrap_s, unsigned int wrap_t);
-extern void R_CaptureMaterialScale(unsigned int scale_s, unsigned int scale_t);
-#endif
+
+void Textload_BindEffectFrame(void *resource, u32 frame, u32 scaleS, u32 scaleT, u32 wrap) {
+    Cache_MarkResourceInUse(0, resource);
+    const void *pack = GUEST_GET(*(GUEST_PTR_FIELD(void *) *)resource, const void *);
+    if (!pack)
+        abort();
+    R_CaptureMaterialTexture(pack, frame, 0, wrap, wrap);
+    R_CaptureMaterialScale(scaleS, scaleT);
+}
+
+#if defined(VERSION_US_REV1)
 void Textload_LoadTextureFrameTiles(s32 *output, void **resource, s32 frame, s32 secondary, s32 scaleS, s32 scaleT, s32 wrapS, s32 wrapT, s32 mode) {
     s32 *texture;
     s32 *palette;

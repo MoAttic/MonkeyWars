@@ -13,7 +13,7 @@
 #include "COMMON/PROPGEOMETRY.H"
 #include "COMMON/OBJRECAT18V6.H"
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
-#include "gbi.h"
+#include "RENDER/NATIVE_EFFECT.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "COMMON/RESIDENTSTATE.H"
 #include "RENDER/RIBBON_DRAW.H"
@@ -32,25 +32,6 @@ extern f32 Gu_Sqrtf(f32);
 
 /* Interpolates morph vertex positions and shades between two key frames. */
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 /* Rebuilds one morphing mesh's vertices from its two key frames. The blend weight eases in and out
    of the clock's position in the actor's track, and again of the actor's own position in it while
    that is still inside the track; every vertex is then the first frame's position carried that far
@@ -62,25 +43,6 @@ extern f32 Gu_Sqrtf(f32);
    that it lives across that call, and the first shade is reached through its own pointer, which is
    what keeps the blend cursor itself in a register rather than the whole record being addressed
    four bytes on. */
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 extern void Fx_FreeRibbonSegment(s32, StateSmpUpdateRibbonLifetime *, Nodes *);
 
@@ -769,23 +731,11 @@ extern float g_texturedRibbonTextureCoordinateScale, g_ribbonTextureCoordinateOf
 
 void *Textload_RequestTextureVariation(s32 *, s32);
 void Textload_ReadTextureAnimationInfo(void *, struct Shared_AnimInfo *);
-#if defined(VERSION_US_REV1)
-void Textload_LoadTextureFrameTiles(s32 *, void *, s32, s32, s32, s32, s32, s32, s32);
-#else
-void Textload_LoadTextureFrame(s32 *, void *, s32, s32, s32, s32, s32, s32, s32);
-#endif
 void Cache_UnlockResource(void *, void *);
 s32 Fx_SelectAnimationFrame(AnimationFrameState *state, AnimationFrameDefinition *definition, s32 *frame_count);
 /* Draws a textured ribbon: spaces the texture along the tail by length, picks the animation frame, sets the
  * combiner and colours (greyscale on a monochrome camera), then emits two vertex rows per clock node and the
  * triangle strip between them. */
-#if __SIZEOF_POINTER__ > 4
-/* The ribbon segment as one native draw over two posed rows (renderer/r_model_capture.h R_CaptureVertexRun). */
-typedef struct { const void *records; unsigned int count; const void *matrix; } R_CaptureRibbonRun;
-extern unsigned long long R_CaptureModelSubmitRuns(const R_CaptureRibbonRun *runs, unsigned int run_count,
-                                                   const unsigned short *indices, unsigned int index_count);
-extern void R_QueueDraw(const void *at, unsigned long long id);
-#endif
 void Linked_DrawTexturedRibbon(VertexArena *pool, RibbonActor *actor, GameplayCamera *camera) {
     struct Shared_AnimInfo info;
     Morph storage;
@@ -797,7 +747,7 @@ void Linked_DrawTexturedRibbon(VertexArena *pool, RibbonActor *actor, GameplayCa
     f32 offset;
     f32 period;
     u32 grey;
-    s32 count, edges, i, used, frame;
+    s32 count, used, frame;
 
 #if __SIZEOF_POINTER__ > 4
     track = GUEST_GET(actor->track, struct CROMSwoosh_t *);
@@ -881,12 +831,6 @@ void Linked_DrawTexturedRibbon(VertexArena *pool, RibbonActor *actor, GameplayCa
     period = g_ribbonTexturePeriod;
     while (actor->phase >= period) actor->phase -= period;
 #if __SIZEOF_POINTER__ > 4
-    gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 590
-    gDPPipeSync(g_displayListCursor++);
-#endif
-#if __SIZEOF_POINTER__ > 4
     switch (GUEST_GET(info.frame, struct Shared_AnimFrame *)->kind) {
 #else
 #line 591
@@ -894,43 +838,25 @@ void Linked_DrawTexturedRibbon(VertexArena *pool, RibbonActor *actor, GameplayCa
 #endif
 #line 592
     case 3:
-        Geometry_SetCombineMode(41);
+        R_CaptureMaterialCombine(41);
         if (camera->monochrome) {
             grey = track->env[0] + track->env[1] + track->env[2];
-#if __SIZEOF_POINTER__ > 4
-            { gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, grey / 3, 255); }
-#else
-#line 596
-            gDPSetEnvColor(g_displayListCursor++, 0, 0, grey / 3, 255);
-#endif
+            R_CaptureMaterialEnv(0, 0, grey / 3, 255);
             grey = track->prim[0] + track->prim[1] + track->prim[2];
-#if __SIZEOF_POINTER__ > 4
-            { gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, 0, 0, grey / 3, 255); }
-#else
-#line 598
-            gDPSetPrimColor(g_displayListCursor++, 0, 0, 0, 0, grey / 3, 255);
-#endif
+            R_CaptureMaterialPrim(0, 0, grey / 3, 255);
         } else {
-#if __SIZEOF_POINTER__ > 4
-            { gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), track->env[0], track->env[1], track->env[2], 255); }
-#else
-#line 600
-            gDPSetEnvColor(g_displayListCursor++, track->env[0], track->env[1], track->env[2], 255);
-#endif
-#if __SIZEOF_POINTER__ > 4
-            { gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, track->prim[0], track->prim[1], track->prim[2], 255); }
-#else
-#line 601
-            gDPSetPrimColor(g_displayListCursor++, 0, 0, track->prim[0], track->prim[1], track->prim[2], 255);
-#endif
+            R_CaptureMaterialEnv(track->env[0], track->env[1], track->env[2], 255);
+            R_CaptureMaterialPrim(track->prim[0], track->prim[1], track->prim[2], 255);
         }
         break;
     case 0:
     case 1:
-        Geometry_SetCombineMode(40);
+        R_CaptureMaterialCombine(40);
         break;
+    default:
+        abort();
     }
-    Geometry_SetModePreset(13);
+    R_CaptureMaterialRender(0x00504B50, 0);
 #if __SIZEOF_POINTER__ > 4
     clock = GUEST_GET(actor->clock, RibbonClockNode *);
 #else
@@ -947,27 +873,12 @@ void Linked_DrawTexturedRibbon(VertexArena *pool, RibbonActor *actor, GameplayCa
 #endif
 #line 613
     frame = Fx_SelectAnimationFrame((AnimationFrameState *)actor, (AnimationFrameDefinition *)track, &info.count);
-#if defined(VERSION_US_REV1)
-    Textload_LoadTextureFrameTiles(&actor->model, model, frame, 0, 0xFFFF, 0xFFFF, 0, 0, 0);
-#else
-    Textload_LoadTextureFrame(&actor->model, model, frame, 0, 0xFFFF, 0xFFFF, 0, 0, 0);
-#endif
-    edges = count - 1;
+    Textload_BindEffectFrame(model, frame, 0xFFFF, 0xFFFF, 0);
     R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)clock, R_INTERP_RIBBON, 1, (uint64_t)(uintptr_t)actor,
                                     (uintptr_t)&clock->matrix[g_lightingBufferIndex],
                                     &clock->matrix[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
-#if __SIZEOF_POINTER__ > 4
-    gSPMatrix(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), &clock->matrix[g_lightingBufferIndex], G_MTX_LOAD);
-#else
-#line 620
-    gSPMatrix(g_displayListCursor++, &clock->matrix[g_lightingBufferIndex], G_MTX_LOAD);
-#endif
     while (clock != 0 && next != 0 && 0.0f < clock->time && 0.0f < next->time && used + count * 2 < 32) {
         f32 scale;
-#if __SIZEOF_POINTER__ > 4
-        void *nativeFirst; /* the clock row of the segment, for the native draw */
-#endif
-        int nativeDrawn = 0;
 #if __SIZEOF_POINTER__ > 4
         vertices = GUEST_PTR(Fx_AllocateRibbonVertices(pool, count), Vtx *);
 #else
@@ -977,25 +888,11 @@ void Linked_DrawTexturedRibbon(VertexArena *pool, RibbonActor *actor, GameplayCa
 #line 624
         if (vertices == 0) break;
         Linked_BuildTexturedRibbonVertices(actor, clock, vertices, clock->offset, &storage);
-#if __SIZEOF_POINTER__ > 4
-        nativeFirst = vertices;
-#endif
+        const void *first = vertices;
         used += count;
-#if __SIZEOF_POINTER__ > 4
-        gSPVertex(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), vertices, count, 0);
-#else
-#line 627
-        gSPVertex(g_displayListCursor++, vertices, count, 0);
-#endif
         R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)next, R_INTERP_RIBBON, 1, (uint64_t)(uintptr_t)actor,
                                         (uintptr_t)&next->matrix[g_lightingBufferIndex],
                                         &next->matrix[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
-#if __SIZEOF_POINTER__ > 4
-        gSPMatrix(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), &next->matrix[g_lightingBufferIndex], G_MTX_LOAD);
-#else
-#line 628
-        gSPMatrix(g_displayListCursor++, &next->matrix[g_lightingBufferIndex], G_MTX_LOAD);
-#endif
 #if __SIZEOF_POINTER__ > 4
         vertices = GUEST_PTR(Fx_AllocateRibbonVertices(pool, count), Vtx *);
 #else
@@ -1008,69 +905,10 @@ void Linked_DrawTexturedRibbon(VertexArena *pool, RibbonActor *actor, GameplayCa
         while (clock->offset < scale) scale -= period;
         Linked_BuildTexturedRibbonVertices(actor, next, vertices, scale, &storage);
         used += count;
-#if __SIZEOF_POINTER__ > 4
-        gSPVertex(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), vertices, count, count);
-#else
-#line 635
-        gSPVertex(g_displayListCursor++, vertices, count, count);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        {
-            /* the segment natively (renderer/r_model_capture.h): the same triangles over the clock row and the next row */
-            R_CaptureRibbonRun runs[2];
-            unsigned short tris[6 * 32 + 6];
-            unsigned int n = 0;
-            unsigned long long nativeId;
-            int k;
-            runs[0].records = nativeFirst;
-            runs[0].count = (unsigned int)count;
-            runs[0].matrix = &clock->matrix[g_lightingBufferIndex];
-            runs[1].records = vertices;
-            runs[1].count = (unsigned int)count;
-            runs[1].matrix = &next->matrix[g_lightingBufferIndex];
-            for (k = 0; k < edges; k++) {
-                tris[n++] = (unsigned short)k; tris[n++] = (unsigned short)(count + k); tris[n++] = (unsigned short)(count + k + 1);
-                tris[n++] = (unsigned short)k; tris[n++] = (unsigned short)(count + k + 1); tris[n++] = (unsigned short)(k + 1);
-            }
-            if (GUEST_GET(actor->track, struct CROMSwoosh_t *)->closed) {
-                tris[n++] = (unsigned short)edges; tris[n++] = (unsigned short)(count + edges); tris[n++] = (unsigned short)count;
-                tris[n++] = (unsigned short)edges; tris[n++] = (unsigned short)count; tris[n++] = 0;
-            }
-            nativeId = R_CaptureModelSubmitRuns(runs, 2, tris, n);
-            if (nativeId != 0) {
-                R_QueueDraw(GUEST_GET(g_displayListCursor, Gfx *), nativeId);
-                nativeDrawn = 1;
-            }
-        }
-#endif
-        if (!nativeDrawn) {
-        for (i = 0; i < edges; i++) {
-#if __SIZEOF_POINTER__ > 4
-            Gfx *cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 637
-            Gfx *cmd = g_displayListCursor++;
-#endif
-            cmd->words.w0 = (((i * 2 & 255) << 16) | (((count + i) * 2 & 255) << 8) | ((count + i + 1) * 2 & 255)) | ((u32)G_TRI2 << 24);
-            cmd->words.w1 = ((i * 2 & 255) << 16) | (((count + i + 1) * 2 & 255) << 8) | ((i + 1) * 2 & 255);
-        }
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(actor->track, struct CROMSwoosh_t *)->closed) {
-#else
-#line 641
-        if (actor->track->closed) {
-#endif
-#line 642
-#if __SIZEOF_POINTER__ > 4
-            Gfx *cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 642
-            Gfx *cmd = g_displayListCursor++;
-#endif
-            cmd->words.w0 = (((i * 2 & 255) << 16) | (((count + i) * 2 & 255) << 8) | (count * 2 & 255)) | ((u32)G_TRI2 << 24);
-            cmd->words.w1 = ((i * 2 & 255) << 16) | ((count * 2 & 255) << 8);
-        }
-        }
+        SubmitEffect(GUEST_GET(g_displayListCursor, const void *),
+                     R_CaptureRibbon(first, vertices, &clock->matrix[g_lightingBufferIndex],
+                                     &next->matrix[g_lightingBufferIndex], count,
+                                     GUEST_GET(actor->track, struct CROMSwoosh_t *)->closed));
         clock = next;
 #if __SIZEOF_POINTER__ > 4
         next = GUEST_GET(clock->next, RibbonClockNode *);

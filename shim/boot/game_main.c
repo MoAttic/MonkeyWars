@@ -641,10 +641,7 @@ static void publish_languages(const InstI18nLocale *locale)
     languages_set(codes,names,count);
 }
 
-/* The world textures the installer wrote as PNG files, which the native material capture looks a texture up in. The
- * PNG reads and inflates run on the shared worker pool (R_ImageCache): a texture the capture asks for the first time
- * answers not yet, its material keeps the display list for that frame, and a later frame takes the decoded picture.
- * With com_workerThreads 0 the decode runs inside the ask, as it always did. */
+/* Capture retains the registered texture. Its first draw needs the decoded pixels in this frame. */
 static InstTexturePack *world_textures;
 static R_ImageCache *world_images;
 
@@ -690,7 +687,12 @@ static bool world_texture_lookup(void *user,const uint8_t info[4],const uint8_t 
     ask.palette_size=palette ? palette_size : 0;
     const R_ImagePart parts[3]={{&ask,sizeof ask},{frame,frame_size},{palette,(size_t)ask.palette_size}};
     R_DecodedImage image;
-    if (R_ImageCacheRequest(world_images,parts,3,&image)!=R_IMAGE_READY) return false;
+    R_ImageStatus status=R_ImageCacheRequest(world_images,parts,3,&image);
+    if (status==R_IMAGE_PENDING) {
+        R_ImageCacheWait(world_images);
+        status=R_ImageCacheRequest(world_images,parts,3,&image);
+    }
+    if (status!=R_IMAGE_READY) return false;
     *width=image.width;
     *height=image.height;
     *rgba=image.rgba;
@@ -713,7 +715,7 @@ static void open_world_textures(const char *dir)
         fprintf(stderr,"world-textures: %zu frames and %zu palettes from %s\n",inst_texture_pack_frames(world_textures),
                 inst_texture_pack_palettes(world_textures),dir);
     else
-        fprintf(stderr,"world-textures: no world texture files under %s, textured native draws keep their lists\n",
+        fprintf(stderr,"world-textures: cannot open world textures under %s\n",
                 dir ? dir : "(none)");
 }
 

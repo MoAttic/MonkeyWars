@@ -4,6 +4,7 @@
    PpDecom_QuickSortRecords. On 64 bit, near and far must be N64cGuestPtr arrays matching stride 4. */
 #define _GNU_SOURCE
 #include <assert.h>
+#include <stdlib.h>
 #include <fenv.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -13,7 +14,13 @@
 #include "COMMON/DESCRIPTORRECAT29.H"
 #include "SCHED/SKY_POSTSCREENMESSAGE.H"
 #include "TYPES.H"
-#include "gbi.h"
+#include "COMMON/MTX.H"
+#include "renderer/r_sky_data.h"
+
+uint64_t R_SkyFanNativeSubmit(const R_SkyFanSubmit *fan) {
+    (void)fan;
+    abort();
+}
 
 #if __SIZEOF_POINTER__ <= 4
 #error "this test covers the 64 bit guest pointer path"
@@ -25,7 +32,6 @@ extern void Sky_DrawDepthSortedSceneEffects(Scene *scene, ClipView *view);
 #define LAYER_COUNT 6
 
 static struct {
-    Gfx dl[64];
     Scene scene;
     ClipView view;
     SkyLayerRuntimeView layers[LAYER_COUNT];
@@ -49,13 +55,13 @@ unsigned int n64c_guest_word(const void *host) {
 N64cGuestPtr g_displayListCursor;
 Mtx g_skyEffectProjectionMatrix;
 
-static int mode_preset_calls;
+static int matrix_calls;
 static int draw_count;
 static f32 drawn_depths[LAYER_COUNT];
 
-void Geometry_SetModePreset(s32 preset) {
-    assert(preset == 13);
-    mode_preset_calls++;
+void R_CaptureViewModelview(const void *matrix) {
+    assert(matrix == &g_skyEffectProjectionMatrix);
+    matrix_calls++;
 }
 
 void *Textload_RequestTextureVariation(s32 *texture, s32 variant) {
@@ -117,7 +123,6 @@ int main(void) {
     int i;
 
     memset(&arena, 0, sizeof arena);
-    GUEST_SET(g_displayListCursor, &arena.dl[0]);
 
     arena.view.hidden = 0;
     arena.view.depth = 50.0f;
@@ -137,7 +142,7 @@ int main(void) {
     poison_stack_with_snan();
     Sky_DrawDepthSortedSceneEffects(&arena.scene, &arena.view);
 
-    assert(mode_preset_calls == 1);
+    assert(matrix_calls == 1);
     assert(draw_count == LAYER_COUNT);
     for (i = 0; i < LAYER_COUNT; ++i) {
         assert(drawn_depths[i] == expected_depths[i]);

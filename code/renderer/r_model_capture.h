@@ -207,6 +207,10 @@ typedef struct {
     const void *matrix;
 } R_CaptureVertexRun;
 /* R_CaptureModelSubmitVertices over runs laid one after another: index k names the k-th record across all runs. */
+bool R_CaptureApplyView(R_Draw *draw);
+uint64_t R_CaptureRibbon(const void *first, const void *second, const void *m0, const void *m1,
+                         uint32_t count, bool closed);
+
 uint64_t R_CaptureModelSubmitRuns(const R_CaptureVertexRun *runs, uint32_t run_count, const uint16_t *indices,
                                   uint32_t index_count);
 

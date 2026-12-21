@@ -6,8 +6,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-int R_WorldMode;
-uint64_t (*R_SkyFanNativeSubmit)(const R_SkyFanSubmit *fan);
 int (*R_SkyFlareNativeTile)(const R_SkyFlareTile *tile, uint64_t parts[4]);
 
 int R_SkyFanBelow(float fan_centre_y, float fan_rim_y_sum) {

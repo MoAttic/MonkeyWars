@@ -1,10 +1,8 @@
 #include "include_asm.h"
 #include "COMMON/SHAREDTRACKOBJECTPREFIX.H"
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
-#include "PORT/RENDER_SPAN.H"
+#include "renderer/r_queue.h"
 #include "TYPES.H"
-#include "COMMON/GFX.H"
-#include "gbi.h"
 #include "COMMON/TRIPLE.H"
 
 /* Draw the inset viewport border with black bands and a one-pixel outline. */
@@ -17,136 +15,18 @@ extern Gfx *g_displayListCursor;
 #endif
 
 void Track_DrawLetterboxBorder(s32 inset) {
-    f32 left;
-    f32 top;
-    f32 width;
-    f32 height;
-    Geometry_InvalidateMaterialKeys();
-    left = 0.0f;
-    top = (f32)inset;
-#if __SIZEOF_POINTER__ > 4
-    gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 21
-    gDPPipeSync(g_displayListCursor++);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPSetCycleType(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_CYC_1CYCLE);
-#else
-#line 22
-    gDPSetCycleType(g_displayListCursor++, G_CYC_1CYCLE);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPSetCombineLERP(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, 0, PRIMITIVE, 0, 0, 0, PRIMITIVE, 0, 0, 0, PRIMITIVE, 0, 0, 0, PRIMITIVE);
-#else
-#line 23
-    gDPSetCombineLERP(g_displayListCursor++, 0, 0, 0, PRIMITIVE, 0, 0, 0, PRIMITIVE, 0, 0, 0, PRIMITIVE, 0, 0, 0, PRIMITIVE);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_RM_XLU_SURF, G_RM_XLU_SURF2);
-#else
-#line 24
-    gDPSetRenderMode(g_displayListCursor++, G_RM_XLU_SURF, G_RM_XLU_SURF2);
-#endif
-    width = (f32)g_hudReferenceViewportWidth;
-#if __SIZEOF_POINTER__ > 4
-    gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, 0, 0, 0, 0);
-#else
-#line 26
-    gDPSetPrimColor(g_displayListCursor++, 0, 0, 0, 0, 0, 0);
-#endif
-    height = (f32)(g_hudReferenceViewportHeight - inset * 2);
-#if __SIZEOF_POINTER__ > 4
-    R_FILL_INVISIBLE(gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), left, top, (width - 1.0f), (top + (2.0f))));
-#else
-#line 28
-    gDPFillRectangle(g_displayListCursor++, left, top, (width - 1.0f), (top + (2.0f)));
-#endif
-#if __SIZEOF_POINTER__ > 4
-    R_FILL_INVISIBLE(gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), left, ((top + height) - (2.0f)), ((left + width) - (1.0f)), ((top + height) - (1.0f))));
-#else
-#line 29
-    gDPFillRectangle(g_displayListCursor++, left, ((top + height) - (2.0f)), ((left + width) - (1.0f)), ((top + height) - (1.0f)));
-#endif
-#if __SIZEOF_POINTER__ > 4
-    R_FILL_INVISIBLE(gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), left, top, (left + (2.0f)), ((top + height) - 1.0f)));
-#else
-#line 30
-    gDPFillRectangle(g_displayListCursor++, left, top, (left + (2.0f)), ((top + height) - 1.0f));
-#endif
-#if __SIZEOF_POINTER__ > 4
-    R_FILL_INVISIBLE(gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), ((left + width) - (2.0f)), top, ((left + width) - (1.0f)), ((top + height) - (1.0f))));
-#else
-#line 31
-    gDPFillRectangle(g_displayListCursor++, ((left + width) - (2.0f)), top, ((left + width) - (1.0f)), ((top + height) - (1.0f)));
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 32
-    gDPPipeSync(g_displayListCursor++);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPSetCycleType(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_CYC_FILL);
-#else
-#line 33
-    gDPSetCycleType(g_displayListCursor++, G_CYC_FILL);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPSetCombineLERP(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, 0, SHADE, 0, 0, 0, SHADE, 0, 0, 0, SHADE, 0, 0, 0, SHADE);
-#else
-#line 34
-    gDPSetCombineLERP(g_displayListCursor++, 0, 0, 0, SHADE, 0, 0, 0, SHADE, 0, 0, 0, SHADE, 0, 0, 0, SHADE);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0);
-#else
-#line 35
-    gDPSetRenderMode(g_displayListCursor++, 0, 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPSetFillColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0x10001);
-#else
-#line 36
-    gDPSetFillColor(g_displayListCursor++, 0x10001);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    R_FILL_BLACK_INCLUSIVE(left, top, ((left + width) - 1.0f), top, gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), left, top, ((left + width) - 1.0f), top));
-#else
-#line 37
-    gDPFillRectangle(g_displayListCursor++, left, top, ((left + width) - 1.0f), top);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    R_FILL_BLACK_INCLUSIVE(left, ((top + height) - (1.0f)), ((left + width) - (1.0f)), ((top + height) - (1.0f)), gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), left, ((top + height) - (1.0f)), ((left + width) - (1.0f)), ((top + height) - (1.0f))));
-#else
-#line 38
-    gDPFillRectangle(g_displayListCursor++, left, ((top + height) - (1.0f)), ((left + width) - (1.0f)), ((top + height) - (1.0f)));
-#endif
-#if __SIZEOF_POINTER__ > 4
-    R_FILL_BLACK_INCLUSIVE(left, top, left, ((top + height) - (1.0f)), gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), left, top, left, ((top + height) - (1.0f))));
-#else
-#line 39
-    gDPFillRectangle(g_displayListCursor++, left, top, left, ((top + height) - (1.0f)));
-#endif
-#if __SIZEOF_POINTER__ > 4
-    R_FILL_BLACK_INCLUSIVE(((left + width) - (1.0f)), top, (left + width), ((top + height) - (1.0f)), gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), ((left + width) - (1.0f)), top, (left + width), ((top + height) - (1.0f))));
-#else
-#line 40
-    gDPFillRectangle(g_displayListCursor++, ((left + width) - (1.0f)), top, (left + width), ((top + height) - (1.0f)));
-#endif
+    const s32 w = g_hudReferenceViewportWidth;
+    const s32 bottom = g_hudReferenceViewportHeight - inset;
+    const void *at = GUEST_GET(g_displayListCursor, const void *);
+    if (w <= 0 || inset < 0 || bottom <= inset)
+        return;
+    R_QueueFill(at, 0, 0, 0, 255, 0, inset, w, inset + 1);
+    R_QueueFill(at, 0, 0, 0, 255, 0, bottom - 1, w, bottom);
+    R_QueueFill(at, 0, 0, 0, 255, 0, inset, 1, bottom);
+    R_QueueFill(at, 0, 0, 0, 255, w - 1, inset, w, bottom);
 }
 
-#include "COMMON/GFX.H"
-#include "gbi.h"
-#include "COMMON/SHAREDTRACKOBJECTPREFIX.H"
-#include "COMMON/TRIPLE.H"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
-
-#define MENU_CLAMP_PIXEL(value) \
-    ({ s32 edge = (value); if (edge < 0) edge = 0; edge; })
-#define MENU_CLAMP_HEIGHT(value) \
-    ({ f32 edge = (value); if (!(edge >= 0.0f)) edge = 0.0f; edge; })
-
 /* Fade letterbox bands around the active track and draw the viewport border. */
 void Track_DrawLetterboxBands(void) {
     f32 fade = 1.0f;
@@ -191,47 +71,13 @@ void Track_DrawLetterboxBands(void) {
         fade = 1.0f - fade;
     }
     height = height * fade;
-#if __SIZEOF_POINTER__ > 4
-    gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 73
-    gDPPipeSync(g_displayListCursor++);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPSetCycleType(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_CYC_1CYCLE);
-#else
-#line 74
-    gDPSetCycleType(g_displayListCursor++, G_CYC_1CYCLE);
-#endif
-    Geometry_SetModePreset(19);
-    Geometry_SetCombineMode(25);
-#if __SIZEOF_POINTER__ > 4
-    gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 255, 255, 0, 0, 0, 255);
-#else
-#line 77
-    gDPSetPrimColor(g_displayListCursor++, 255, 255, 0, 0, 0, 255);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    /* The two black bars of the letterbox as native fills in the list (the prim colour above is opaque black). */
-    if (UI_FillWanted(0, 0, MENU_CLAMP_PIXEL(g_hudReferenceViewportWidth), MENU_CLAMP_PIXEL((s32)height))) {
-        R_FILL_RECT(0, 0, 0, 255, 0, 0, MENU_CLAMP_PIXEL(g_hudReferenceViewportWidth), MENU_CLAMP_PIXEL((s32)height));
-    } else
-    gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, MENU_CLAMP_PIXEL(g_hudReferenceViewportWidth), MENU_CLAMP_PIXEL((s32)height));
-#else
-#line 78
-    gDPFillRectangle(g_displayListCursor++, 0, 0, MENU_CLAMP_PIXEL(g_hudReferenceViewportWidth), MENU_CLAMP_PIXEL((s32)height));
-#endif
-#if __SIZEOF_POINTER__ > 4
-    if (UI_FillWanted(0, (u32)MENU_CLAMP_HEIGHT((f32)g_hudReferenceViewportHeight - height), MENU_CLAMP_PIXEL(g_hudReferenceViewportWidth), MENU_CLAMP_PIXEL(g_hudReferenceViewportHeight))) {
-        R_FILL_RECT(0, 0, 0, 255, 0, (u32)MENU_CLAMP_HEIGHT((f32)g_hudReferenceViewportHeight - height), MENU_CLAMP_PIXEL(g_hudReferenceViewportWidth), MENU_CLAMP_PIXEL(g_hudReferenceViewportHeight));
-    } else
-    gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, (u32)MENU_CLAMP_HEIGHT((f32)g_hudReferenceViewportHeight - height), MENU_CLAMP_PIXEL(g_hudReferenceViewportWidth), MENU_CLAMP_PIXEL(g_hudReferenceViewportHeight));
-#else
-#line 79
-    gDPFillRectangle(g_displayListCursor++, 0, (u32)MENU_CLAMP_HEIGHT((f32)g_hudReferenceViewportHeight - height), MENU_CLAMP_PIXEL(g_hudReferenceViewportWidth), MENU_CLAMP_PIXEL(g_hudReferenceViewportHeight));
-#endif
-    Track_DrawLetterboxBorder((s32)height);
+    const s32 w = g_hudReferenceViewportWidth;
+    const s32 h = g_hudReferenceViewportHeight;
+    const s32 inset = height > 0 ? (s32)height : 0;
+    if (inset > 0) {
+        const void *at = GUEST_GET(g_displayListCursor, const void *);
+        R_QueueFill(at, 0, 0, 0, 255, 0, 0, w, inset);
+        R_QueueFill(at, 0, 0, 0, 255, 0, h - inset, w, h);
+    }
+    Track_DrawLetterboxBorder(inset);
 }
-
-#undef MENU_CLAMP_PIXEL
-#undef MENU_CLAMP_HEIGHT

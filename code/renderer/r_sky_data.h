@@ -116,16 +116,8 @@ enum { R_SKY_FLARE_MAX_QUADS = 7 };
 /* Returns the number of sprites, 0 to 7. */
 size_t R_SkyFlareBuild(const R_SkyFlareInput *in, R_SkyFlareQuad out[R_SKY_FLARE_MAX_QUADS]);
 
-/* The native draw of the sky owners, behind the r_nativeWorld setting (R_WorldMode).
- * 0 keeps the guest draws alone, which is the picture the hashes cover.
- * 1 also submits the native draw after the guest's.
- * 2 draws the native one in place of the guest's, to diff the two pictures. */
-extern int R_WorldMode;
 
-/* One sky fan: the triangles the guest drew and the frame the guest loaded for them. The texels and palette point at
- * the cartridge's bytes in the order it stores them (R_SkyDecodeFrame). scale_s and scale_t are the gSPTexture
- * scales over 65536. The submit function returns the id of a stored draw, or 0 when it drew nothing. It is set by the
- * renderer when it opens and is null in the game's own unit tests. */
+/* Frame bytes are in cartridge order. Texture scales are fractions of 65536. */
 typedef struct {
     const R_SkyVertex *vertices;
     size_t triangles;
@@ -140,7 +132,7 @@ typedef struct {
     uint8_t env[3];
 } R_SkyFanSubmit;
 
-extern uint64_t (*R_SkyFanNativeSubmit)(const R_SkyFanSubmit *fan);
+uint64_t R_SkyFanNativeSubmit(const R_SkyFanSubmit *fan);
 
 /* One I4 intensity tile of a lens flare sprite and the texture rectangle the guest draws it as. The rectangle is in
  * the RDP screen in quarter pixels, dsdx and dtdy are the texture steps with 10 fraction bits. The pixels are the

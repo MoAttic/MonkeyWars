@@ -42,6 +42,20 @@ for removed in INSTALLER_PACKAGE_ID GAME_PACKAGE_ID GAME_ICON_PNG INSTALLER_ICON
 done
 grep -Fq 'SHIMMY_ANDROID_EXTRACTOR(validate, extract)' "$ROOT/code/sys/android/android_installer_jni.c"
 grep -Fq '%s/game/packs' "$ROOT/code/sys/android/android_game.c"
+# The native library takes the one video body with the GLES3 device, the shared shader text and no ROM picker.
+CMAKE_ANDROID="$ANDROID_DIR/android.cmake"
+grep -Fq 'code/sys/android/android_entry.c' "$CMAKE_ANDROID"
+for removed in sys_video_gles.c android_main.c rom_pick tests/iface RAGE_ANDROID_GAME; do
+    ! grep -Fq -- "$removed" "$CMAKE_ANDROID" || { echo "FAIL: android.cmake keeps removed $removed" >&2; exit 1; }
+done
+[ ! -e "$ROOT/code/sys/android/sys_video_gles.c" ]
+grep -Fq 'sys_gpu_gles3.c' "$ROOT/cmake/slices.cmake"
+grep -Fq 'prologue_es3.glsl' "$ROOT/cmake/shaders.cmake"
+! grep -Fq 'RomPick' "$ROOT/code/sys/android/android_game.c"
+# No stage body names a platform's version: the prologue gives it.
+for body in triangle.vert triangle.frag seal.vert seal.frag; do
+    ! grep -Eq '^[[:space:]]*#version' "$ROOT/code/sys/shaders/$body" || { echo "FAIL: $body has a version line" >&2; exit 1; }
+done
 
 # 3. A fake cmake records the native builds and the packaging call.
 fixture() {

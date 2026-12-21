@@ -1,0 +1,1327 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module The Android GPU device: OpenGL ES 3.0 over the same shader bodies the desktop device compiles to SPIR-V.
+ *
+ * Clip depth arrives as 0 to 1 and is mapped to GL's -1 to 1 by the prologue's RW_CLIP, which also flips clip y, so a frame
+ * is the same picture as the SDL_GPU device draws. Textures keep UV (0,0) at the first row. Frames render into an
+ * offscreen target of the window size times the render scale (or a fixed size), optionally multisampled, resolved into a
+ * plain target, and filtered to the window. A capture reads the resolved target, so it is the same on every screen. GLES
+ * 3.0 has no storage buffers, so the lights and shadow casters are RGBA32F data textures read with texelFetch, and the
+ * normals of a lit pass are a vertex stream. Neither list has a fixed count.
+ *
+ * The GL context is current on one thread at a time. bind_thread and unbind_thread hand it over (r_smp), and a call
+ * made on a thread that holds nothing takes the context for the length of the call and gives it back.
+ */
+#include "sys_gpu.h"
+#include "sys_local.h"
+#include "sys_video_policy.h"
+#include "renderer/r_present.h"
+#include "renderer/r_public.h"
+#include "seal_frag.h"
+#include "seal_vert.h"
+#include "triangle_frag.h"
+#include "triangle_vert.h"
+#include <GLES3/gl3.h>
+#include <math.h>
+#include <stdatomic.h>
+#include <stdio.h>
+#include <string.h>
+
+static SDL_Window *window;
+static SDL_GLContext context;
+/* The thread the context is current on, 0 when none. */
+static _Atomic SDL_ThreadID context_owner;
+static GLuint program, vao, vertex_buffer, index_buffer, normal_buffer, camera_block, material_block;
+static GLuint samplers[3][3][2];
+/* target_fbo holds the resolved colour (and a depth renderbuffer for the unsampled case). msaa_fbo holds the multisampled
+ * colour and depth the passes draw into when MSAA is on. */
+static GLuint target_fbo, target_color, target_depth;
+/* The world seal (sys_world_seal.h): its program, and the copy of the colour target it reads while it writes the target.
+ * A single sampled target keeps its depth in a texture the seal samples (target_depth_texture); a multisampled one
+ * resolves partly covered pixels itself and keeps the renderbuffer. */
+static GLuint seal_program, seal_copy;
+static GLint seal_color_location, seal_depth_location;
+static bool target_depth_texture;
+static GLuint msaa_fbo, msaa_color_rb, msaa_depth_rb;
+static GLuint white_texture;
+static GLuint light_texture, caster_texture;
+static GLsizei light_rows, caster_rows;
+enum { kDataWidth = 1024 };
+static GLuint *textures;
+static size_t texture_count;
+static GLint color_location, light_location, caster_location;
+static int target_width, target_height, target_samples;
+static bool target_ready;
+static int max_texture_size = 4096, max_samples = 1;
+static int swap_interval = 1;
+static R_RenderStats last_stats;
+static bool has_stats;
+/* An armed capture: a pixel pack buffer filled inside the frame, read once its fence has signalled. */
+static GLuint armed_pbo;
+static GLsync armed_sync;
+static int armed_width, armed_height;
+static bool armed_request;
+/* Per pass offsets, kept across frames so a frame allocates nothing. */
+static uint32_t *pass_scratch;
+static size_t pass_scratch_capacity;
+
+/**
+ * Names the GL error in a failed step and records it.
+ *
+ * @param stage The step that failed.
+ * @return Always false.
+ */
+static bool gl_fail(const char *stage) {
+    char named[200];
+    (void)snprintf(named, sizeof named, "%s (gl 0x%x)", stage, (unsigned)glGetError());
+    return Sys_VideoFail(named);
+}
+
+/**
+ * Makes the context current on the calling thread.
+ *
+ * @return True when current here.
+ */
+static bool context_take(void) {
+    if (!context || !SDL_GL_MakeCurrent(window, context))
+        return Sys_VideoFail("make the GL context current");
+    atomic_store(&context_owner, SDL_GetCurrentThreadID());
+    return true;
+}
+
+/**
+ * Releases the context from the calling thread.
+ */
+static void context_release(void) {
+    if (!context)
+        return;
+    (void)SDL_GL_MakeCurrent(window, NULL);
+    atomic_store(&context_owner, 0);
+}
+
+/**
+ * Holds the context for the length of one device call. A thread that already owns it keeps it, a thread that owns
+ * nothing takes it and gives it back at the end, and a context held by another thread is a defect of the caller.
+ */
+typedef struct {
+    bool temporary;
+} ContextHold;
+
+/**
+ * Begins a hold.
+ *
+ * @param hold Receives whether the context was taken for this call only.
+ * @return True when the context is current on this thread.
+ */
+static bool hold_begin(ContextHold *hold) {
+    hold->temporary = false;
+    if (!context)
+        return Sys_VideoFail("the GL context does not exist");
+    const SDL_ThreadID owner = atomic_load(&context_owner);
+    if (owner == SDL_GetCurrentThreadID())
+        return true;
+    if (owner != 0)
+        return Sys_VideoFail("the GL context is held by another thread");
+    if (!context_take())
+        return false;
+    hold->temporary = true;
+    return true;
+}
+
+/**
+ * Ends a hold, giving the context back when it was taken for the call.
+ *
+ * @param hold The hold.
+ */
+static void hold_end(const ContextHold *hold) {
+    if (hold->temporary)
+        context_release();
+}
+
+/**
+ * Compiles one embedded shader.
+ *
+ * @param type GL_VERTEX_SHADER or GL_FRAGMENT_SHADER.
+ * @param bytes The shader text, not null terminated.
+ * @param size Its length.
+ * @return The shader, or 0 with the log written.
+ */
+static GLuint compile(GLenum type, const unsigned char *bytes, size_t size) {
+    GLuint shader = glCreateShader(type);
+    const char *source = (const char *)bytes;
+    const GLint length = (GLint)size;
+    glShaderSource(shader, 1, &source, &length);
+    glCompileShader(shader);
+    GLint ok = 0;
+    glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
+    if (!ok) {
+        char log[1024];
+        glGetShaderInfoLog(shader, sizeof(log), NULL, log);
+        Sys_Log(log);
+        glDeleteShader(shader);
+        return 0;
+    }
+    return shader;
+}
+
+/**
+ * Links a program from two embedded shaders.
+ *
+ * @param vertex_bytes The vertex stage text.
+ * @param vertex_size Its length.
+ * @param fragment_bytes The fragment stage text.
+ * @param fragment_size Its length.
+ * @return The program, or 0 with the log written.
+ */
+static GLuint link_program(const unsigned char *vertex_bytes, size_t vertex_size, const unsigned char *fragment_bytes,
+                           size_t fragment_size) {
+    GLuint vertex = compile(GL_VERTEX_SHADER, vertex_bytes, vertex_size);
+    GLuint fragment = compile(GL_FRAGMENT_SHADER, fragment_bytes, fragment_size);
+    if (!vertex || !fragment) {
+        if (vertex)
+            glDeleteShader(vertex);
+        if (fragment)
+            glDeleteShader(fragment);
+        return 0;
+    }
+    GLuint linked_program = glCreateProgram();
+    glAttachShader(linked_program, vertex);
+    glAttachShader(linked_program, fragment);
+    glLinkProgram(linked_program);
+    glDeleteShader(vertex);
+    glDeleteShader(fragment);
+    GLint linked = 0;
+    glGetProgramiv(linked_program, GL_LINK_STATUS, &linked);
+    if (!linked) {
+        char log[1024];
+        glGetProgramInfoLog(linked_program, sizeof(log), NULL, log);
+        Sys_Log(log);
+        glDeleteProgram(linked_program);
+        return 0;
+    }
+    return linked_program;
+}
+
+/**
+ * Deletes the render targets.
+ */
+static void delete_target(void) {
+    if (target_color)
+        glDeleteTextures(1, &target_color);
+    if (target_depth && target_depth_texture)
+        glDeleteTextures(1, &target_depth);
+    else if (target_depth)
+        glDeleteRenderbuffers(1, &target_depth);
+    if (seal_copy)
+        glDeleteTextures(1, &seal_copy);
+    seal_copy = 0;
+    target_depth_texture = false;
+    if (msaa_color_rb)
+        glDeleteRenderbuffers(1, &msaa_color_rb);
+    if (msaa_depth_rb)
+        glDeleteRenderbuffers(1, &msaa_depth_rb);
+    target_color = target_depth = msaa_color_rb = msaa_depth_rb = 0;
+    target_ready = false;
+}
+
+/**
+ * Makes the resolved target, the seal's copy and the multisampled target.
+ *
+ * @param width Target width.
+ * @param height Target height.
+ * @param msaa Sample count.
+ * @return True when the targets are complete.
+ */
+static bool target_held(uint32_t width, uint32_t height, uint32_t msaa) {
+    if (width > (uint32_t)max_texture_size || height > (uint32_t)max_texture_size)
+        return Sys_VideoFail("render target larger than the device allows");
+    delete_target();
+    if (!target_fbo)
+        glGenFramebuffers(1, &target_fbo);
+    if (!msaa_fbo)
+        glGenFramebuffers(1, &msaa_fbo);
+    glGenTextures(1, &target_color);
+    glBindTexture(GL_TEXTURE_2D, target_color);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, (GLsizei)width, (GLsizei)height, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    glBindFramebuffer(GL_FRAMEBUFFER, target_fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target_color, 0);
+    if (msaa == 1 && seal_program) {
+        /* The world seal samples this depth and reads a copy of the colour. */
+        glGenTextures(1, &target_depth);
+        glBindTexture(GL_TEXTURE_2D, target_depth);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, (GLsizei)width, (GLsizei)height, 0, GL_DEPTH_COMPONENT,
+                     GL_UNSIGNED_INT, NULL);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, target_depth, 0);
+        target_depth_texture = true;
+        glGenTextures(1, &seal_copy);
+        glBindTexture(GL_TEXTURE_2D, seal_copy);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, (GLsizei)width, (GLsizei)height, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    } else {
+        glGenRenderbuffers(1, &target_depth);
+        glBindRenderbuffer(GL_RENDERBUFFER, target_depth);
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, (GLsizei)width, (GLsizei)height);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, target_depth);
+    }
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+        delete_target();
+        return Sys_VideoFail("offscreen target incomplete");
+    }
+    if (msaa > 1) {
+        glGenRenderbuffers(1, &msaa_color_rb);
+        glBindRenderbuffer(GL_RENDERBUFFER, msaa_color_rb);
+        glRenderbufferStorageMultisample(GL_RENDERBUFFER, (GLsizei)msaa, GL_RGBA8, (GLsizei)width, (GLsizei)height);
+        glGenRenderbuffers(1, &msaa_depth_rb);
+        glBindRenderbuffer(GL_RENDERBUFFER, msaa_depth_rb);
+        glRenderbufferStorageMultisample(GL_RENDERBUFFER, (GLsizei)msaa, GL_DEPTH_COMPONENT24, (GLsizei)width,
+                                         (GLsizei)height);
+        glBindFramebuffer(GL_FRAMEBUFFER, msaa_fbo);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, msaa_color_rb);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, msaa_depth_rb);
+        if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+            delete_target();
+            return Sys_VideoFail("multisampled target incomplete");
+        }
+    }
+    target_width = (int)width;
+    target_height = (int)height;
+    target_samples = (int)msaa;
+    if (glGetError() != GL_NO_ERROR) {
+        delete_target();
+        return gl_fail("create render target");
+    }
+    target_ready = true;
+    return true;
+}
+
+/**
+ * Makes the render targets for a size and a sample count.
+ *
+ * @param width Target width.
+ * @param height Target height.
+ * @param msaa Sample count.
+ * @return True when made.
+ */
+static bool gpu_target(uint32_t width, uint32_t height, uint32_t msaa) {
+    ContextHold hold;
+    if (!hold_begin(&hold))
+        return false;
+    const bool ok = target_held(width, height, msaa);
+    hold_end(&hold);
+    return ok;
+}
+
+/**
+ * Deletes the texture set and the white texture.
+ */
+static void release_textures(void) {
+    if (textures && texture_count)
+        glDeleteTextures((GLsizei)texture_count, textures);
+    SDL_free(textures);
+    textures = NULL;
+    texture_count = 0;
+    if (white_texture)
+        glDeleteTextures(1, &white_texture);
+    white_texture = 0;
+}
+
+/**
+ * Uploads one RGBA8 image as a texture.
+ *
+ * @param rgba The pixels.
+ * @param width Width.
+ * @param height Height.
+ * @return The texture name.
+ */
+static GLuint upload_image(const unsigned char *rgba, int width, int height) {
+    GLuint texture = 0;
+    glGenTextures(1, &texture);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+    return texture;
+}
+
+/**
+ * Replaces the texture set with mesh's textures, keeping the first keep that the current set already holds.
+ *
+ * @param mesh The mesh whose textures are the new set.
+ * @param keep How many leading textures stay.
+ * @return True when replaced.
+ */
+static bool upload_held(const R_Mesh *mesh, size_t keep) {
+    if (keep > mesh->texture_count || keep > texture_count) {
+        Sys_Log("video: kept textures are not in the current set");
+        return false;
+    }
+    GLuint *next = NULL;
+    if (mesh->texture_count) {
+        next = (GLuint *)SDL_calloc(mesh->texture_count, sizeof(*next));
+        if (!next)
+            return Sys_VideoFail("allocate texture handles");
+    }
+    for (size_t i = 0; i < keep; ++i)
+        next[i] = textures[i];
+    for (size_t i = keep; i < mesh->texture_count; ++i)
+        next[i] = upload_image(mesh->textures[i].rgba8, (int)mesh->textures[i].width, (int)mesh->textures[i].height);
+    const unsigned char white[4] = {255, 255, 255, 255};
+    GLuint next_white = upload_image(white, 1, 1);
+    if (glGetError() != GL_NO_ERROR) {
+        if (mesh->texture_count > keep)
+            glDeleteTextures((GLsizei)(mesh->texture_count - keep), next + keep);
+        glDeleteTextures(1, &next_white);
+        SDL_free(next);
+        return gl_fail("upload textures");
+    }
+    /* The kept textures move to the new set, so release_textures must not delete them. */
+    for (size_t i = 0; i < keep; ++i)
+        textures[i] = 0;
+    release_textures();
+    textures = next;
+    texture_count = mesh->texture_count;
+    white_texture = next_white;
+    return true;
+}
+
+/**
+ * Replaces the texture set under the context.
+ *
+ * @param mesh The mesh whose textures are the new set.
+ * @param keep How many leading textures stay.
+ * @return True when replaced.
+ */
+static bool gpu_upload(const R_Mesh *mesh, size_t keep) {
+    ContextHold hold;
+    if (!hold_begin(&hold))
+        return false;
+    const bool ok = upload_held(mesh, keep);
+    hold_end(&hold);
+    return ok;
+}
+
+/**
+ * Makes a nearest sampled data texture.
+ *
+ * @return The texture name.
+ */
+static GLuint make_data_texture(void) {
+    GLuint texture = 0;
+    glGenTextures(1, &texture);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    return texture;
+}
+
+/**
+ * Makes the context, the programs, the buffers and the samplers on the window, and leaves the context current here.
+ *
+ * @param win The window made with SDL_WINDOW_OPENGL.
+ * @param headless True when there is no GL surface to make.
+ * @param error Receives the reason on failure.
+ * @param size The size of error.
+ * @return True when the device is ready, or when headless.
+ */
+static bool gpu_open(SDL_Window *win, bool headless, char *error, size_t size) {
+    if (error && size)
+        error[0] = '\0';
+    window = win;
+    if (headless)
+        return true;
+    context = SDL_GL_CreateContext(window);
+    if (!context)
+        return Sys_VideoFail("create GLES3 context");
+    atomic_store(&context_owner, SDL_GetCurrentThreadID());
+    (void)SDL_GL_SetSwapInterval(1);
+    char message[512];
+    (void)snprintf(message, sizeof(message), "video: GL_RENDERER=%s GL_VERSION=%s", (const char *)glGetString(GL_RENDERER),
+                   (const char *)glGetString(GL_VERSION));
+    Sys_Log(message);
+    GLint limit = 0;
+    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &limit);
+    if (limit > 0)
+        max_texture_size = limit;
+    glGetIntegerv(GL_MAX_RENDERBUFFER_SIZE, &limit);
+    if (limit > 0 && limit < max_texture_size)
+        max_texture_size = limit;
+    glGetIntegerv(GL_MAX_SAMPLES, &limit);
+    max_samples = limit > 0 ? limit : 1;
+    program = link_program(triangle_vert, sizeof(triangle_vert), triangle_frag, sizeof(triangle_frag));
+    if (!program)
+        return Sys_VideoFail("compile and link the mesh program");
+    const GLuint camera_index = glGetUniformBlockIndex(program, "Camera");
+    const GLuint material_index = glGetUniformBlockIndex(program, "Material");
+    if (camera_index == GL_INVALID_INDEX || material_index == GL_INVALID_INDEX)
+        return Sys_VideoFail("find the mesh uniform blocks");
+    glUniformBlockBinding(program, camera_index, 0);
+    glUniformBlockBinding(program, material_index, 1);
+    color_location = glGetUniformLocation(program, "color_texture");
+    light_location = glGetUniformLocation(program, "light_data");
+    caster_location = glGetUniformLocation(program, "caster_data");
+    /* The world seal is an addition: a driver that refuses it draws every frame unsealed. */
+    seal_program = link_program(seal_vert, sizeof(seal_vert), seal_frag, sizeof(seal_frag));
+    if (seal_program) {
+        seal_color_location = glGetUniformLocation(seal_program, "color_image");
+        seal_depth_location = glGetUniformLocation(seal_program, "depth_image");
+    } else {
+        Sys_Log("video: the world seal program was refused, frames draw unsealed");
+    }
+    glGenVertexArrays(1, &vao);
+    glGenBuffers(1, &vertex_buffer);
+    glGenBuffers(1, &index_buffer);
+    glGenBuffers(1, &normal_buffer);
+    glGenBuffers(1, &camera_block);
+    glGenBuffers(1, &material_block);
+    glBindVertexArray(vao);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, index_buffer);
+    glEnableVertexAttribArray(0);
+    glEnableVertexAttribArray(1);
+    glEnableVertexAttribArray(2);
+    light_texture = make_data_texture();
+    caster_texture = make_data_texture();
+    static const GLint wrap[3] = {GL_REPEAT, GL_CLAMP_TO_EDGE, GL_MIRRORED_REPEAT};
+    for (int u = 0; u < 3; ++u)
+        for (int v = 0; v < 3; ++v)
+            for (int filter = 0; filter < 2; ++filter) {
+                GLuint sampler = 0;
+                glGenSamplers(1, &sampler);
+                const GLint quality = filter == R_FILTER_LINEAR ? GL_LINEAR : GL_NEAREST;
+                glSamplerParameteri(sampler, GL_TEXTURE_MIN_FILTER, quality);
+                glSamplerParameteri(sampler, GL_TEXTURE_MAG_FILTER, quality);
+                glSamplerParameteri(sampler, GL_TEXTURE_WRAP_S, wrap[u]);
+                glSamplerParameteri(sampler, GL_TEXTURE_WRAP_T, wrap[v]);
+                samplers[u][v][filter] = sampler;
+            }
+    return glGetError() == GL_NO_ERROR || gl_fail("create pipeline state");
+}
+
+/**
+ * Uploads count RGBA32F texels into a kDataWidth wide data texture, growing it by rows when it is too small.
+ *
+ * @param texture The data texture.
+ * @param rows_held The rows it has now, updated.
+ * @param texels The texels, four floats each.
+ * @param count The texel count.
+ * @return True when uploaded.
+ */
+static bool upload_data_texture(GLuint texture, GLsizei *rows_held, const float *texels, uint64_t count) {
+    const uint64_t rows64 = count ? (count + kDataWidth - 1u) / kDataWidth : 1u;
+    if (rows64 > (uint64_t)max_texture_size)
+        return Sys_VideoFail("light data larger than a texture");
+    const GLsizei rows = (GLsizei)rows64;
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    if (rows > *rows_held) {
+        GLsizei grown = *rows_held ? *rows_held : 1;
+        while (grown < rows)
+            grown *= 2;
+        if (grown > max_texture_size)
+            grown = max_texture_size;
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, kDataWidth, grown, 0, GL_RGBA, GL_FLOAT, NULL);
+        *rows_held = grown;
+    }
+    if (!count)
+        return true;
+    const GLsizei full_rows = (GLsizei)(count / kDataWidth);
+    const GLsizei rest = (GLsizei)(count % kDataWidth);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    if (full_rows)
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, kDataWidth, full_rows, GL_RGBA, GL_FLOAT, texels);
+    if (rest)
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, full_rows, rest, 1, GL_RGBA, GL_FLOAT,
+                        texels + (size_t)full_rows * kDataWidth * 4u);
+    return true;
+}
+
+/**
+ * Gives the source blend factor of a blend mode.
+ *
+ * @param mode An R_BLEND value.
+ * @param color True for the colour factor, false for the alpha factor.
+ * @return The GL factor.
+ */
+static GLenum blend_factor_src(uint32_t mode, bool color) {
+    switch (mode) {
+    case R_BLEND_ALPHA:
+    case R_BLEND_ADDITIVE: return color ? GL_SRC_ALPHA : GL_ONE;
+    case R_BLEND_PREMULTIPLIED: return GL_ONE;
+    case R_BLEND_MULTIPLY:
+    case R_BLEND_MODULATE2X: return color ? GL_DST_COLOR : GL_ZERO;
+    case R_BLEND_SCREEN: return color ? GL_ONE_MINUS_DST_COLOR : GL_ZERO;
+    default: return GL_ONE;
+    }
+}
+
+/**
+ * Gives the destination blend factor of a blend mode.
+ *
+ * @param mode An R_BLEND value.
+ * @param color True for the colour factor, false for the alpha factor.
+ * @return The GL factor.
+ */
+static GLenum blend_factor_dst(uint32_t mode, bool color) {
+    switch (mode) {
+    case R_BLEND_ALPHA:
+    case R_BLEND_PREMULTIPLIED: return GL_ONE_MINUS_SRC_ALPHA;
+    case R_BLEND_ADDITIVE: return GL_ONE;
+    case R_BLEND_MULTIPLY: return color ? GL_ZERO : GL_ONE;
+    case R_BLEND_MODULATE2X: return color ? GL_SRC_COLOR : GL_ONE;
+    case R_BLEND_SCREEN: return GL_ONE;
+    default: return GL_ZERO;
+    }
+}
+
+/**
+ * Seals one run of world passes on the single sampled target (sys_world_seal.h): the colour is copied, the depth texture
+ * is taken off the framebuffer so sampling it is no feedback loop, and the seal writes the target inside the run's
+ * scissor. The mesh program and its data textures are bound again after it.
+ *
+ * @param run The run.
+ * @param width Target width.
+ * @param height Target height.
+ */
+static void encode_seal(const SysSealRange *run, int width, int height) {
+    enum { COLOR_UNIT = 0, DEPTH_UNIT = 1, LIGHT_UNIT = 1, FULL_SCREEN_TRIANGLE = 3 };
+    glActiveTexture(GL_TEXTURE0 + COLOR_UNIT);
+    glBindTexture(GL_TEXTURE_2D, seal_copy);
+    glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+    glBindSampler(COLOR_UNIT, 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, 0, 0);
+    glActiveTexture(GL_TEXTURE0 + DEPTH_UNIT);
+    glBindTexture(GL_TEXTURE_2D, target_depth);
+    glBindSampler(DEPTH_UNIT, 0);
+    glUseProgram(seal_program);
+    glUniform1i(seal_color_location, COLOR_UNIT);
+    glUniform1i(seal_depth_location, DEPTH_UNIT);
+    glDisable(GL_DEPTH_TEST);
+    glDepthMask(GL_FALSE);
+    glDisable(GL_BLEND);
+    glDisable(GL_CULL_FACE);
+    glViewport(0, 0, width, height);
+    glScissor(run->x0, height - run->y1, run->x1 - run->x0, run->y1 - run->y0);
+    glDrawArrays(GL_TRIANGLES, 0, FULL_SCREEN_TRIANGLE);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, target_depth, 0);
+    glUseProgram(program);
+    glActiveTexture(GL_TEXTURE0 + LIGHT_UNIT);
+    glBindTexture(GL_TEXTURE_2D, light_texture);
+    glActiveTexture(GL_TEXTURE0 + COLOR_UNIT);
+}
+
+/**
+ * Draws the frame into the target under the context.
+ *
+ * @param commands The frame.
+ * @param seals The runs of world passes to seal.
+ * @param seal_count The runs.
+ * @return True when drawn.
+ */
+static bool draw_held(const R_CommandList *commands, const SysSealRange *seals, size_t seal_count) {
+    const uint64_t start_ns = Sys_Nanoseconds();
+    if (!target_ready)
+        return Sys_VideoFail("draw without a render target");
+    R_Pass clear_pass;
+    const R_Pass *passes = commands->passes;
+    size_t pass_count = commands->pass_count;
+    if (pass_count == 0) {
+        /* A frame with no pass shows its clear colour. */
+        R_PassInit(&clear_pass);
+        clear_pass.clear_flags = R_CLEAR_ALL;
+        memcpy(clear_pass.clear_color, commands->clear, sizeof(clear_pass.clear_color));
+        passes = &clear_pass;
+        pass_count = 1;
+    }
+    const int width = target_width, height = target_height;
+    const bool multisampled = target_samples > 1;
+    /* The pass arrays live across frames and grow, so a frame allocates nothing. */
+    if (pass_count > SIZE_MAX / (4u * sizeof(uint32_t)))
+        return Sys_VideoFail("pass count overflows");
+    if (pass_scratch_capacity < pass_count) {
+        size_t next = pass_scratch_capacity ? pass_scratch_capacity : 64u;
+        while (next < pass_count)
+            next *= 2u;
+        uint32_t *grown = (uint32_t *)SDL_realloc(pass_scratch, next * 4u * sizeof(uint32_t));
+        if (!grown)
+            return Sys_VideoFail("allocate pass offsets");
+        pass_scratch = grown;
+        pass_scratch_capacity = next;
+    }
+    uint32_t *offsets = pass_scratch;
+    memset(offsets, 0, pass_count * 4u * sizeof(uint32_t));
+    /* Per pass byte offsets into the frame's vertex, index and normal buffers. They are orphaned each frame, so the GPU
+     * never waits on the last frame's copy. */
+    uint32_t *vertex_offsets = offsets;
+    uint32_t *index_offsets = offsets + pass_count;
+    uint32_t *normal_offsets = offsets + pass_count * 2;
+    uint64_t vertex_total = 0, index_total = 0, normal_total = 0;
+    const R_LightSet *light_set_of_frame = NULL;
+    for (size_t p = 0; p < pass_count; ++p) {
+        vertex_offsets[p] = (uint32_t)vertex_total;
+        index_offsets[p] = (uint32_t)index_total;
+        normal_offsets[p] = (uint32_t)normal_total;
+        if (!passes[p].has_mesh)
+            continue;
+        vertex_total += (uint64_t)passes[p].mesh.vertex_count * sizeof(R_Vertex);
+        index_total += (uint64_t)passes[p].mesh.index_count * sizeof(uint32_t);
+        if (passes[p].lit) {
+            if (light_set_of_frame && light_set_of_frame != passes[p].lights)
+                return Sys_VideoFail("the lit passes of one frame must share one light set");
+            light_set_of_frame = passes[p].lights;
+            normal_total += (uint64_t)passes[p].mesh.vertex_count * 3u * sizeof(float);
+        }
+    }
+    if (vertex_total > INT32_MAX || index_total > INT32_MAX || normal_total > INT32_MAX)
+        return Sys_VideoFail("mesh upload larger than a GL buffer");
+    glBindVertexArray(vao);
+    glBindBuffer(GL_ARRAY_BUFFER, vertex_buffer);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)vertex_total, NULL, GL_STREAM_DRAW);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, index_buffer);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)index_total, NULL, GL_STREAM_DRAW);
+    glBindBuffer(GL_ARRAY_BUFFER, normal_buffer);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(normal_total ? normal_total : 4u), NULL, GL_STREAM_DRAW);
+    for (size_t p = 0; p < pass_count; ++p) {
+        if (!passes[p].has_mesh)
+            continue;
+        const R_Mesh *mesh = &passes[p].mesh;
+        glBindBuffer(GL_ARRAY_BUFFER, vertex_buffer);
+        if (mesh->vertex_count)
+            glBufferSubData(GL_ARRAY_BUFFER, vertex_offsets[p], (GLsizeiptr)(mesh->vertex_count * sizeof(R_Vertex)),
+                            mesh->vertices);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, index_buffer);
+        if (mesh->index_count)
+            glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, index_offsets[p], (GLsizeiptr)(mesh->index_count * sizeof(uint32_t)),
+                            mesh->indices);
+        if (passes[p].lit && mesh->vertex_count) {
+            glBindBuffer(GL_ARRAY_BUFFER, normal_buffer);
+            glBufferSubData(GL_ARRAY_BUFFER, normal_offsets[p], (GLsizeiptr)(mesh->vertex_count * 3u * sizeof(float)),
+                            mesh->normals);
+        }
+    }
+    if (light_set_of_frame) {
+        if (!upload_data_texture(light_texture, &light_rows, (const float *)light_set_of_frame->lights,
+                                 (uint64_t)light_set_of_frame->light_count * 3u) ||
+            !upload_data_texture(caster_texture, &caster_rows, (const float *)light_set_of_frame->casters,
+                                 (uint64_t)light_set_of_frame->caster_count))
+            return false;
+    } else if (!light_rows || !caster_rows) {
+        if (!upload_data_texture(light_texture, &light_rows, NULL, 0) ||
+            !upload_data_texture(caster_texture, &caster_rows, NULL, 0))
+            return false;
+    }
+    glUseProgram(program);
+    glUniform1i(color_location, 0);
+    glUniform1i(light_location, 1);
+    glUniform1i(caster_location, 2);
+    glBindBufferBase(GL_UNIFORM_BUFFER, 0, camera_block);
+    glBindBufferBase(GL_UNIFORM_BUFFER, 1, material_block);
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, light_texture);
+    glBindSampler(1, 0);
+    glActiveTexture(GL_TEXTURE2);
+    glBindTexture(GL_TEXTURE_2D, caster_texture);
+    glBindSampler(2, 0);
+    glActiveTexture(GL_TEXTURE0);
+    glBindFramebuffer(GL_FRAMEBUFFER, multisampled ? msaa_fbo : target_fbo);
+    glEnable(GL_SCISSOR_TEST);
+    /* The runs of world passes the seal follows: none on a multisampled target or with no seal program. */
+    const bool seal_on = !multisampled && target_depth_texture && seal_copy && seal_program;
+    const SysSealRange *seal_ranges = seal_on ? seals : NULL;
+    const size_t seal_range_count = seal_on ? seal_count : 0;
+    size_t next_seal = 0;
+    GLuint bound_texture = 0, bound_sampler = 0;
+    float bound_uniforms[56];
+    bool have_uniforms = false;
+    for (size_t p = 0; p < pass_count; ++p) {
+        const R_Pass *p_desc = &passes[p];
+        R_PassTarget plan;
+        R_ResolvePassTarget(p_desc, p, (uint32_t)width, (uint32_t)height, &plan);
+        /* GL's origin is the bottom left and the passes state theirs at the top left. */
+        glViewport((GLint)plan.viewport_x, (GLint)((float)height - plan.viewport_y - plan.viewport_h),
+                   (GLsizei)plan.viewport_w, (GLsizei)plan.viewport_h);
+        glDepthRangef(plan.min_depth, plan.max_depth);
+        if (plan.clear_color || plan.clear_depth) {
+            glDisable(GL_SCISSOR_TEST);
+            glDepthMask(GL_TRUE);
+            glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+            GLbitfield mask = 0;
+            if (plan.clear_color) {
+                glClearColor(plan.color[0] * sys_brightness, plan.color[1] * sys_brightness,
+                             plan.color[2] * sys_brightness, plan.color[3]);
+                mask |= GL_COLOR_BUFFER_BIT;
+            }
+            if (plan.clear_depth) {
+                glClearDepthf(p_desc->clear_depth);
+                mask |= GL_DEPTH_BUFFER_BIT;
+            }
+            glClear(mask);
+            glEnable(GL_SCISSOR_TEST);
+        }
+        glScissor((GLint)plan.scissor_x, (GLint)((int64_t)height - plan.scissor_y - (int64_t)plan.scissor_h),
+                  (GLsizei)plan.scissor_w, (GLsizei)plan.scissor_h);
+        if (!p_desc->has_mesh)
+            continue;
+        const R_Mesh *mesh = &p_desc->mesh;
+        const R_LightSet *light_set = p_desc->lit ? p_desc->lights : NULL;
+        const uint32_t lights_used =
+            light_set ? (uint32_t)(p_desc->weapon_pass ? light_set->light_count : light_set->world_light_count) : 0u;
+        const uint32_t casters_used = light_set ? (uint32_t)light_set->caster_count : 0u;
+        glBindBuffer(GL_ARRAY_BUFFER, vertex_buffer);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(R_Vertex),
+                              (const void *)((size_t)vertex_offsets[p] + offsetof(R_Vertex, position)));
+        glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, sizeof(R_Vertex),
+                              (const void *)((size_t)vertex_offsets[p] + offsetof(R_Vertex, color)));
+        glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(R_Vertex),
+                              (const void *)((size_t)vertex_offsets[p] + offsetof(R_Vertex, uv)));
+        if (light_set) {
+            glBindBuffer(GL_ARRAY_BUFFER, normal_buffer);
+            glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (const void *)(size_t)normal_offsets[p]);
+            glEnableVertexAttribArray(3);
+        } else {
+            glDisableVertexAttribArray(3);
+            glVertexAttrib3f(3, 0.0f, 0.0f, 0.0f);
+        }
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, index_buffer);
+        /* The camera block, in the layout of the shared vertex body: projection, fog parameters, model, light flags. The
+         * normal offsets are the desktop device's, a GLES stream is already at the pass's first vertex. */
+        float camera_uniforms[40] = {0};
+        memcpy(camera_uniforms, p_desc->projection.matrix, sizeof(p_desc->projection.matrix));
+        camera_uniforms[16] = p_desc->fog.near_plane;
+        camera_uniforms[17] = p_desc->fog.far_plane;
+        camera_uniforms[18] = p_desc->fog.mode == R_FOG_VERTEX_FACTOR ? 1.0f : 0.0f;
+        camera_uniforms[19] = p_desc->fog.enabled ? 1.0f : 0.0f;
+        memcpy(camera_uniforms + 20, p_desc->model, sizeof(p_desc->model));
+        camera_uniforms[36] = light_set ? 1.0f : 0.0f;
+        glBindBuffer(GL_UNIFORM_BUFFER, camera_block);
+        glBufferData(GL_UNIFORM_BUFFER, (GLsizeiptr)sizeof(camera_uniforms), camera_uniforms, GL_STREAM_DRAW);
+        glBindBufferBase(GL_UNIFORM_BUFFER, 0, camera_block);
+        for (size_t i = 0; i < mesh->batch_count; ++i) {
+            const R_Batch *batch = &mesh->batches[i];
+            const R_Material *material = &mesh->materials[batch->material_index];
+            const R_DrawState state = p_desc->draw_state_count > 0 ? p_desc->draw_states[batch->draw_state_index]
+                                                                   : R_DrawStateFromMaterial(material);
+            glEnable(GL_DEPTH_TEST);
+            glDepthFunc(GL_LESS);
+            if (!state.depth_test)
+                glDisable(GL_DEPTH_TEST);
+            glDepthMask(state.depth_write ? GL_TRUE : GL_FALSE);
+            if (state.cull_mode == R_CULL_NONE) {
+                glDisable(GL_CULL_FACE);
+            } else {
+                glEnable(GL_CULL_FACE);
+                glCullFace(state.cull_mode == R_CULL_FRONT ? GL_FRONT : GL_BACK);
+            }
+            if (state.blend_mode == R_BLEND_NONE) {
+                glDisable(GL_BLEND);
+            } else {
+                glEnable(GL_BLEND);
+                glBlendFuncSeparate(blend_factor_src(state.blend_mode, true), blend_factor_dst(state.blend_mode, true),
+                                    blend_factor_src(state.blend_mode, false), blend_factor_dst(state.blend_mode, false));
+                glBlendEquation(GL_FUNC_ADD);
+            }
+            const uint32_t pass_filter = Sys_EffectiveTextureFilter(sys_texture_filter, p_desc->texture_filter);
+            uint32_t sampler_filter = state.sampler.filter;
+            float three_point = 0.0f;
+            if (sampler_filter == R_FILTER_LINEAR && pass_filter == R_TEXFILTER_THREE_POINT) {
+                sampler_filter = R_FILTER_NEAREST;
+                three_point = 1.0f;
+            } else if (pass_filter == R_TEXFILTER_POINT) {
+                sampler_filter = R_FILTER_NEAREST;
+            }
+            const float fog_mode_flag =
+                !p_desc->fog.enabled ? 0.0f : (p_desc->fog.mode == R_FOG_VERTEX_FACTOR ? 2.0f : 1.0f);
+            const uint32_t shift_s = state.tile_shift_s, shift_t = state.tile_shift_t;
+            const float scale_s =
+                shift_s == 0 ? 1.0f : shift_s <= 10 ? ldexpf(1.0f, -(int)shift_s) : ldexpf(1.0f, 16 - (int)shift_s);
+            const float scale_t =
+                shift_t == 0 ? 1.0f : shift_t <= 10 ? ldexpf(1.0f, -(int)shift_t) : ldexpf(1.0f, 16 - (int)shift_t);
+            /* The material block, in the layout of the shared fragment body. */
+            float uniforms[56] = {state.alpha_cutoff,
+                                  (float)state.alpha_compare,
+                                  p_desc->fog.near_plane,
+                                  p_desc->fog.far_plane,
+                                  p_desc->fog.color[0],
+                                  p_desc->fog.color[1],
+                                  p_desc->fog.color[2],
+                                  fog_mode_flag,
+                                  (float)state.combiner_mode,
+                                  three_point,
+                                  state.glyph_shadow_strength,
+                                  sys_brightness,
+                                  light_set ? 1.0f : 0.0f,
+                                  0.0f,
+                                  0.0f,
+                                  light_set && p_desc->weapon_pass ? 1.0f : 0.0f,
+                                  light_set ? light_set->camera[0] : 0.0f,
+                                  light_set ? light_set->camera[1] : 0.0f,
+                                  light_set ? light_set->camera[2] : 0.0f,
+                                  0.0f,
+                                  (float)(lights_used & 0xFFFFu),
+                                  (float)(lights_used >> 16),
+                                  (float)(casters_used & 0xFFFFu),
+                                  (float)(casters_used >> 16),
+                                  (float)p_desc->fog.mix,
+                                  state.two_cycle ? 1.0f : 0.0f,
+                                  scale_s,
+                                  scale_t};
+            memcpy(uniforms + 28, state.prim_color, sizeof(state.prim_color));
+            memcpy(uniforms + 32, state.env_color, sizeof(state.env_color));
+            for (size_t k = 0; k < R_COMBINE_SLOTS; ++k)
+                uniforms[36 + k] = (float)state.combine[k];
+            memcpy(uniforms + 52, state.tint_color, sizeof(state.tint_color));
+            uniforms[55] = state.tint_amount;
+            /* A batch that repeats the last one's uniforms, texture and sampler sets nothing again. */
+            if (!have_uniforms || memcmp(bound_uniforms, uniforms, sizeof(uniforms)) != 0) {
+                glBindBuffer(GL_UNIFORM_BUFFER, material_block);
+                glBufferData(GL_UNIFORM_BUFFER, (GLsizeiptr)sizeof(uniforms), uniforms, GL_STREAM_DRAW);
+                glBindBufferBase(GL_UNIFORM_BUFFER, 1, material_block);
+                memcpy(bound_uniforms, uniforms, sizeof(uniforms));
+                have_uniforms = true;
+            }
+            const GLuint texture = material->texture_index == R_TEXTURE_NONE ? white_texture : textures[material->texture_index];
+            const GLuint sampler = samplers[state.sampler.wrap_u][state.sampler.wrap_v][sampler_filter];
+            if (texture != bound_texture) {
+                glActiveTexture(GL_TEXTURE0);
+                glBindTexture(GL_TEXTURE_2D, texture);
+                bound_texture = texture;
+            }
+            if (sampler != bound_sampler) {
+                glBindSampler(0, sampler);
+                bound_sampler = sampler;
+            }
+            glDrawElements(GL_TRIANGLES, (GLsizei)batch->index_count, GL_UNSIGNED_INT,
+                           (const void *)((size_t)index_offsets[p] + (size_t)batch->first_index * sizeof(uint32_t)));
+        }
+        /* A run of world passes ends here: seal its T junction gaps before the weapon's depth clear or the HUD draws. */
+        if (next_seal < seal_range_count && seal_ranges[next_seal].last_pass == p) {
+            encode_seal(&seal_ranges[next_seal], width, height);
+            ++next_seal;
+            bound_texture = seal_copy;
+            bound_sampler = 0;
+            have_uniforms = false;
+            glBindBufferBase(GL_UNIFORM_BUFFER, 0, camera_block);
+            glBindBufferBase(GL_UNIFORM_BUFFER, 1, material_block);
+        }
+    }
+    glDisable(GL_SCISSOR_TEST);
+    glDepthMask(GL_TRUE);
+    if (multisampled) {
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, msaa_fbo);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, target_fbo);
+        glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        const GLenum discard[2] = {GL_COLOR_ATTACHMENT0, GL_DEPTH_ATTACHMENT};
+        glInvalidateFramebuffer(GL_READ_FRAMEBUFFER, 2, discard);
+    }
+    /* An armed capture reads the resolved frame into a pixel pack buffer, which does not wait for the GPU. A fence says
+     * when the copy is done. */
+    if (armed_request && !armed_pbo) {
+        const uint64_t bytes = (uint64_t)width * (uint64_t)height * 4u;
+        if (bytes <= INT32_MAX) {
+            glGenBuffers(1, &armed_pbo);
+            glBindBuffer(GL_PIXEL_PACK_BUFFER, armed_pbo);
+            glBufferData(GL_PIXEL_PACK_BUFFER, (GLsizeiptr)bytes, NULL, GL_STREAM_READ);
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, target_fbo);
+            glPixelStorei(GL_PACK_ALIGNMENT, 1);
+            glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+            armed_sync = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+            glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+            armed_width = width;
+            armed_height = height;
+        }
+        armed_request = false;
+    }
+    /* The frame stays in the render target. present blits it to the window and swaps, once, so a draw never waits for the
+     * display. */
+    glBindFramebuffer(GL_FRAMEBUFFER, target_fbo);
+    if (glGetError() != GL_NO_ERROR)
+        return gl_fail("draw frame");
+    R_ComputeStats(commands, &last_stats);
+    const uint64_t end_ns = Sys_Nanoseconds();
+    last_stats.frame_us = end_ns >= start_ns ? (end_ns - start_ns) / 1000u : 0u;
+    has_stats = true;
+    return true;
+}
+
+/**
+ * Draws the frame into the target.
+ *
+ * @param commands The frame.
+ * @param seals The runs of world passes to seal.
+ * @param seal_count The runs.
+ * @return True when drawn.
+ */
+static bool gpu_draw(const R_CommandList *commands, const SysSealRange *seals, size_t seal_count) {
+    ContextHold hold;
+    if (!hold_begin(&hold))
+        return false;
+    const bool ok = draw_held(commands, seals, seal_count);
+    hold_end(&hold);
+    return ok;
+}
+
+/**
+ * Packs RGBA rows from the bottom (GL order) into RGB rows from the top.
+ *
+ * @param packed Receives the RGB rows.
+ * @param rgba The RGBA rows.
+ * @param width Width.
+ * @param height Height.
+ */
+static void pack_rgb_top_down(unsigned char *packed, const unsigned char *rgba, int width, int height) {
+    const size_t row = (size_t)width * 4u;
+    size_t at = 0;
+    for (int y = height - 1; y >= 0; --y)
+        for (int x = 0; x < width; ++x, at += 3u)
+            memcpy(packed + at, rgba + (size_t)y * row + (size_t)x * 4u, 3u);
+}
+
+/**
+ * Reads the resolved frame as tightly packed RGB rows from the top, in memory the caller frees with SDL_free.
+ *
+ * @param rgb Receives the pixels.
+ * @param width Receives the width.
+ * @param height Receives the height.
+ * @return True when read.
+ */
+static bool gpu_read_pixels(unsigned char **rgb, uint32_t *width, uint32_t *height) {
+    if (!rgb || !width || !height || !target_ready)
+        return false;
+    ContextHold hold;
+    if (!hold_begin(&hold))
+        return false;
+    const size_t row = (size_t)target_width * 4u;
+    unsigned char *rgba = SDL_malloc(row * (size_t)target_height);
+    unsigned char *packed = SDL_malloc((size_t)target_width * (size_t)target_height * 3u);
+    bool ok = false;
+    if (rgba && packed) {
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, target_fbo);
+        glPixelStorei(GL_PACK_ALIGNMENT, 1);
+        glReadPixels(0, 0, target_width, target_height, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+        ok = glGetError() == GL_NO_ERROR;
+        if (ok) {
+            pack_rgb_top_down(packed, rgba, target_width, target_height);
+            *rgb = packed;
+            *width = (uint32_t)target_width;
+            *height = (uint32_t)target_height;
+            packed = NULL;
+        }
+    }
+    SDL_free(rgba);
+    SDL_free(packed);
+    hold_end(&hold);
+    return ok;
+}
+
+/**
+ * Shows the last rendered target in the window, scaled, and swaps.
+ *
+ * @param mode The present mode: vsync waits for the display, immediate does not.
+ * @return True when shown.
+ */
+static bool gpu_present(Sys_PresentMode mode) {
+    if (!target_ready)
+        return false;
+    ContextHold hold;
+    if (!hold_begin(&hold))
+        return false;
+    bool ok = false;
+    int window_width = 0, window_height = 0;
+    const int wanted_interval = mode == SYS_PRESENT_VSYNC ? 1 : 0;
+    if (!SDL_GetWindowSizeInPixels(window, &window_width, &window_height) || window_width < 1 || window_height < 1) {
+        (void)Sys_VideoFail("window size");
+    } else if (wanted_interval != swap_interval && !SDL_GL_SetSwapInterval(wanted_interval)) {
+        (void)Sys_VideoFail("set the swap interval");
+    } else {
+        swap_interval = wanted_interval;
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, target_fbo);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+        glViewport(0, 0, window_width, window_height);
+        glBlitFramebuffer(0, 0, target_width, target_height, 0, 0, window_width, window_height, GL_COLOR_BUFFER_BIT,
+                          Sys_ScaleLinear(target_width == window_width && target_height == window_height, sys_world_smooth)
+                              ? GL_LINEAR
+                              : GL_NEAREST);
+        glBindFramebuffer(GL_FRAMEBUFFER, target_fbo);
+        ok = SDL_GL_SwapWindow(window) || Sys_VideoFail("swap window");
+    }
+    hold_end(&hold);
+    return ok;
+}
+
+/**
+ * Gives the stats of the last drawn frame.
+ *
+ * @param out Receives them.
+ * @return True when a frame was drawn.
+ */
+static bool gpu_stats(R_RenderStats *out) {
+    if (!out || !has_stats)
+        return false;
+    *out = last_stats;
+    return true;
+}
+
+/**
+ * Names the device.
+ *
+ * @return The name.
+ */
+static const char *gpu_name(void) {
+    return "OpenGL ES 3.0";
+}
+
+/**
+ * Says whether the window can present with the mode. The context swaps at its swap interval: one waits for the display,
+ * zero does not and is what a variable refresh display follows. Mailbox is not an interval, so this device does not offer
+ * it.
+ *
+ * @param mode The mode.
+ * @return True for vsync and immediate on an open context.
+ */
+static bool gpu_present_supported(Sys_PresentMode mode) {
+    return context && (mode == SYS_PRESENT_VSYNC || mode == SYS_PRESENT_IMMEDIATE);
+}
+
+/**
+ * Says whether the targets can have the sample count.
+ *
+ * @param samples 2, 4 or 8.
+ * @return True when the context allows it.
+ */
+static bool gpu_msaa_supported(uint32_t samples) {
+    return context && (GLint)samples <= max_samples;
+}
+
+/**
+ * A GL driver queues its own frames and offers no count to set.
+ *
+ * @param frames Unused.
+ * @return Always false.
+ */
+static bool gpu_frames_in_flight(uint32_t frames) {
+    (void)frames;
+    return false;
+}
+
+/**
+ * Describes the context: its texture limit, whether it is a software rasteriser, and its version and renderer strings.
+ *
+ * @param out Receives the description.
+ * @return True when described.
+ */
+static bool gpu_info(Sys_GpuInfo *out) {
+    if (!out || !context)
+        return false;
+    *out = (Sys_GpuInfo){.max_texture = (uint32_t)max_texture_size};
+    ContextHold hold;
+    if (!hold_begin(&hold))
+        return false;
+    const char *version = (const char *)glGetString(GL_VERSION);
+    const char *renderer = (const char *)glGetString(GL_RENDERER);
+    (void)snprintf(out->renderer, sizeof(out->renderer), "%s", version ? version : "");
+    (void)snprintf(out->adapter, sizeof(out->adapter), "%s", renderer ? renderer : "");
+    out->software = renderer && (strstr(renderer, "llvmpipe") || strstr(renderer, "SwiftShader") || strstr(renderer, "softpipe"));
+    hold_end(&hold);
+    return true;
+}
+
+/**
+ * Asks the next drawn frame to be copied for a later non waiting read.
+ *
+ * @return True when asked.
+ */
+static bool gpu_arm_capture(void) {
+    if (!context || armed_pbo)
+        return false;
+    armed_request = true;
+    return true;
+}
+
+/**
+ * Says whether an armed capture is asked for or waiting.
+ *
+ * @return True when pending.
+ */
+static bool gpu_capture_pending(void) {
+    return armed_request || armed_pbo != 0;
+}
+
+/**
+ * Reads the armed capture when the GPU has finished it. It never waits: false means not ready or nothing armed.
+ *
+ * @param out_rgb Receives the pixels.
+ * @param out_w Receives the width.
+ * @param out_h Receives the height.
+ * @return True when read.
+ */
+static bool gpu_read_armed(unsigned char **out_rgb, uint32_t *out_w, uint32_t *out_h) {
+    if (!out_rgb || !out_w || !out_h || !armed_pbo || !armed_sync)
+        return false;
+    ContextHold hold;
+    if (!hold_begin(&hold))
+        return false;
+    bool ok = false;
+    const GLenum state = glClientWaitSync(armed_sync, 0, 0);
+    if (state == GL_ALREADY_SIGNALED || state == GL_CONDITION_SATISFIED) {
+        const size_t bytes = (size_t)armed_width * (size_t)armed_height * 4u;
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, armed_pbo);
+        const unsigned char *mapped = glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, (GLsizeiptr)bytes, GL_MAP_READ_BIT);
+        unsigned char *packed = mapped ? SDL_malloc((size_t)armed_width * (size_t)armed_height * 3u) : NULL;
+        if (packed) {
+            pack_rgb_top_down(packed, mapped, armed_width, armed_height);
+            *out_rgb = packed;
+            *out_w = (uint32_t)armed_width;
+            *out_h = (uint32_t)armed_height;
+            ok = true;
+        }
+        if (mapped)
+            glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+        glDeleteSync(armed_sync);
+        glDeleteBuffers(1, &armed_pbo);
+        armed_sync = NULL;
+        armed_pbo = 0;
+    }
+    hold_end(&hold);
+    return ok;
+}
+
+/**
+ * Makes the context current on the calling thread, for the render thread of r_smp.
+ *
+ * @return True when current here.
+ */
+static bool gpu_bind_thread(void) {
+    if (!context)
+        return true;
+    const SDL_ThreadID owner = atomic_load(&context_owner);
+    if (owner == SDL_GetCurrentThreadID())
+        return true;
+    if (owner != 0)
+        return Sys_VideoFail("the GL context is held by another thread");
+    return context_take();
+}
+
+/**
+ * Releases the context from the calling thread when it holds it.
+ */
+static void gpu_unbind_thread(void) {
+    if (context && atomic_load(&context_owner) == SDL_GetCurrentThreadID())
+        context_release();
+}
+
+/**
+ * Deletes every GL object, the context, and every setting the device held.
+ */
+static void gpu_close(void) {
+    if (context) {
+        ContextHold hold;
+        if (hold_begin(&hold)) {
+            release_textures();
+            for (int u = 0; u < 3; ++u)
+                for (int v = 0; v < 3; ++v)
+                    for (int filter = 0; filter < 2; ++filter)
+                        glDeleteSamplers(1, &samplers[u][v][filter]);
+            if (armed_sync)
+                glDeleteSync(armed_sync);
+            if (armed_pbo)
+                glDeleteBuffers(1, &armed_pbo);
+            glDeleteBuffers(1, &vertex_buffer);
+            glDeleteBuffers(1, &index_buffer);
+            glDeleteBuffers(1, &normal_buffer);
+            glDeleteBuffers(1, &camera_block);
+            glDeleteBuffers(1, &material_block);
+            glDeleteVertexArrays(1, &vao);
+            if (program)
+                glDeleteProgram(program);
+            if (seal_program)
+                glDeleteProgram(seal_program);
+            glDeleteTextures(1, &light_texture);
+            glDeleteTextures(1, &caster_texture);
+            delete_target();
+            if (target_fbo)
+                glDeleteFramebuffers(1, &target_fbo);
+            if (msaa_fbo)
+                glDeleteFramebuffers(1, &msaa_fbo);
+            hold_end(&hold);
+        }
+        (void)SDL_GL_MakeCurrent(window, NULL);
+        SDL_GL_DestroyContext(context);
+    }
+    context = NULL;
+    window = NULL;
+    atomic_store(&context_owner, 0);
+    program = vao = vertex_buffer = index_buffer = normal_buffer = camera_block = material_block = 0;
+    seal_program = 0;
+    light_texture = caster_texture = 0;
+    light_rows = caster_rows = 0;
+    target_fbo = target_color = target_depth = msaa_fbo = msaa_color_rb = msaa_depth_rb = 0;
+    target_width = target_height = 0;
+    target_samples = 0;
+    target_ready = false;
+    swap_interval = 1;
+    armed_sync = NULL;
+    armed_pbo = 0;
+    armed_request = false;
+    SDL_free(pass_scratch);
+    pass_scratch = NULL;
+    pass_scratch_capacity = 0;
+    memset(samplers, 0, sizeof(samplers));
+    last_stats = (R_RenderStats){0};
+    has_stats = false;
+}
+
+static const Sys_GpuDevice gles3_device = {.open = gpu_open,
+                                           .close = gpu_close,
+                                           .bind_thread = gpu_bind_thread,
+                                           .unbind_thread = gpu_unbind_thread,
+                                           .target = gpu_target,
+                                           .upload = gpu_upload,
+                                           .draw = gpu_draw,
+                                           .present = gpu_present,
+                                           .read_pixels = gpu_read_pixels,
+                                           .stats = gpu_stats,
+                                           .name = gpu_name,
+                                           .present_supported = gpu_present_supported,
+                                           .msaa_supported = gpu_msaa_supported,
+                                           .frames_in_flight = gpu_frames_in_flight,
+                                           .info = gpu_info,
+                                           .arm_capture = gpu_arm_capture,
+                                           .capture_pending = gpu_capture_pending,
+                                           .read_armed = gpu_read_armed};
+
+/**
+ * Returns the Android OpenGL ES 3.0 device.
+ *
+ * @return The static device table.
+ */
+const Sys_GpuDevice *Sys_GpuGles3(void) {
+    return &gles3_device;
+}
+
+/**
+ * Returns the device this platform is built with, which on Android is OpenGL ES 3.0.
+ *
+ * @return The static device table.
+ */
+const Sys_GpuDevice *Sys_GpuBackend(void) {
+    return Sys_GpuGles3();
+}
+
+/**
+ * Gives the window flags OpenGL ES 3.0 needs, and sets the context attributes SDL reads when the window is made: an ES
+ * 3.0 profile with no depth on the window itself, since the frame draws into its own target.
+ *
+ * @return A resizable fullscreen OpenGL window.
+ */
+uint64_t Sys_GpuWindowFlags(void) {
+    (void)SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+    (void)SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+    (void)SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+    (void)SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 0);
+    return SDL_WINDOW_RESIZABLE | SDL_WINDOW_OPENGL | SDL_WINDOW_FULLSCREEN;
+}

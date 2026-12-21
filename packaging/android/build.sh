@@ -16,7 +16,7 @@
 #   RAGE_PROFILE   ON builds a Tracy capture library (OFF by default)
 #   --sign MODE    debug (default, a throwaway key) or release
 #   --version V    the package version, required for release
-#   --native-only  build libmain.so, libSDL3.so, libmwinstaller.so, monkeywars_glow_icon.png, fast3d-shaders.o2r and
+#   --native-only  build libmain.so, libSDL3.so, libmwinstaller.so, monkeywars_glow_icon.png and
 #                  native-shadow-licenses for the requested ABIs, copy SDL's Java sources into <native>-<abi>/sdl3-java
 #                  and the pinned Shimmy cmake/ and android/ folders into <native>-<abi>/shimmy, and exit
 #   --package-only skip cmake and ninja: package the APK from the native-<abi> directories --native-only runs left

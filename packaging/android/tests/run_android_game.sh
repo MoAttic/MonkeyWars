@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Run the actual Android game launcher with SDL and a stand-in for the game entry and ROM picker.
+# Run the actual Android game launcher with SDL and a stand-in for the game entry.
 set -eu
 root=$(cd "$(dirname "$0")/../../.." && pwd)
 work=$(mktemp -d "${TMPDIR:?set TMPDIR to the caller's scratch directory}/android-game.XXXXXX")
@@ -21,19 +21,9 @@ ${CC:-cc} -std=c2x -Wall -Wextra -Wpedantic -Werror \
     -I"$root" -I"$root/code" -I"$shimmy/include" "$root/packaging/android/tests/android_game_test.c" \
     "$root/code/sys/android/android_game.c" "$root/packaging/native/inst_paths.c" "$root/packaging/native/inst_manifest.c" \
     $(pkg-config --cflags --libs sdl3) -o android_game_test
-mkdir -p normal profile/profile profile-expansion-off/profile
-./android_game_test "$work/normal" normal
-for mode in profile profile-expansion-off; do
-    value=on
-    [ "$mode" != profile-expansion-off ] || value=off
-    printf 'RAGE_PROFILE_PAK=%s\n' "$value" > "$mode/profile/env"
-    if ./android_game_test "$work/$mode" "$mode"; then
-        cat "$mode/profile/run.log"
-    else
-        cat "$mode/profile/run.log" >&2
-        exit 1
-    fi
-done
+# No packs: the launcher ends with code 1 before the engine, the crash reporter and any ROM picker.
+mkdir -p missing
+./android_game_test "$work/missing" missing
 # First-run setup pack link path: <storage>/game/packs linked into user/packs while preserving saves.
 mkdir -p bundled/game/packs/us-rev1 bundled/user/saves
 printf 'us-rev1\n' > bundled/game/packs/ROMS

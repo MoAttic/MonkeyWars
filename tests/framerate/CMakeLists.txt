@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The frame rate cvars and the HUD readout against the real engine libraries.
+# The frame rate unlock, the display cvars and the r_smp default against the real MoTech engine and engine libraries.
 add_executable(test_framerate test_framerate.c)
 target_include_directories(test_framerate PRIVATE "${PROJECT_SOURCE_DIR}/code")
 target_link_libraries(test_framerate PRIVATE rw_engine)

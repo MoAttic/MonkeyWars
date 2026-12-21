@@ -1,6 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Unified GPU device vtable underneath the single sys_video.c body (SDL_GPU and GLES3).
+ * @module The GPU device under the one sys_video.c body.
+ *
+ * sys_video.c owns the window, the render target sizes, the frame loop, the loading bar, the display and the capture
+ * files, and drives one Sys_GpuDevice. sys_gpu_sdl.c is the desktop device (SDL_GPU over SPIR-V). sys_gpu_gles3.c is the
+ * Android device (OpenGL ES 3.0 over the same shader bodies). One of them is built into a platform, and it answers
+ * Sys_GpuBackend. The shared body never names a platform.
  */
 #ifndef SYS_GPU_H
 #define SYS_GPU_H
@@ -20,33 +25,119 @@ extern "C" {
 struct SDL_Window;
 
 /**
- * Low-level GPU backend device table driven by sys_video.c.
+ * What the device says about itself, for the display report and the topology.
+ */
+typedef struct Sys_GpuInfo {
+    uint32_t max_texture; /* the largest texture edge, 0 when the device does not say */
+    bool software;        /* the device is a software rasteriser */
+    char renderer[128];   /* the driver or API version */
+    char adapter[128];    /* the adapter name, empty when the device names none */
+} Sys_GpuInfo;
+
+/**
+ * One GPU device. Every call but bind_thread and unbind_thread runs on the thread that owns the device, and a failed
+ * call has already said why through Sys_VideoFail. A device that needs its context current on the calling thread takes
+ * it for the length of a call when no thread holds it, so a frame thread and a render thread (r_smp) hand it over
+ * through bind_thread and unbind_thread.
  */
 typedef struct Sys_GpuDevice {
+    /** Makes the device for window, or for no surface when headless. */
     bool (*open)(struct SDL_Window *window, bool headless, char *error, size_t size);
+    /** Releases every GPU object and the device. */
     void (*close)(void);
+    /** Makes the device current on the calling thread. */
     bool (*bind_thread)(void);
+    /** Releases the device from the calling thread. */
     void (*unbind_thread)(void);
+    /** Makes the colour and depth targets for the size and the sample count. */
     bool (*target)(uint32_t width, uint32_t height, uint32_t msaa);
+    /** Replaces the texture set with mesh's textures, keeping the first keep. */
     bool (*upload)(const R_Mesh *mesh, size_t keep);
+    /** Draws the frame into the target. The seals are the runs of world passes to seal, none when the frame is not sealed. */
     bool (*draw)(const R_CommandList *commands, const SysSealRange *seals, size_t seal_count);
+    /** Shows the target in the window with the present mode. */
     bool (*present)(Sys_PresentMode mode);
+    /** Reads the target as tightly packed RGB rows from the top, in memory freed with SDL_free. */
     bool (*read_pixels)(unsigned char **rgb, uint32_t *width, uint32_t *height);
+    /** Gives the stats of the last drawn frame. */
     bool (*stats)(R_RenderStats *out);
+    /** Names the device for the log. */
     const char *(*name)(void);
+    /** Says whether the window can present with the mode. */
+    bool (*present_supported)(Sys_PresentMode mode);
+    /** Says whether the targets can have samples samples. */
+    bool (*msaa_supported)(uint32_t samples);
+    /** Sets how many frames the device queues, false when it has no such setting. */
+    bool (*frames_in_flight)(uint32_t frames);
+    /** Fills the device's description. */
+    bool (*info)(Sys_GpuInfo *out);
+    /** Asks the next drawn frame to be copied for a later non waiting read. */
+    bool (*arm_capture)(void);
+    /** Says whether an armed capture is asked for or waiting. */
+    bool (*capture_pending)(void);
+    /** Reads the armed capture when the device finished it, never waiting. */
+    bool (*read_armed)(unsigned char **rgb, uint32_t *width, uint32_t *height);
 } Sys_GpuDevice;
 
 /**
- * Returns the desktop SDL_GPU backend device table (sys_gpu_sdl.c).
- * @return Pointer to the static SDL_GPU Sys_GpuDevice table.
+ * Returns the desktop SDL_GPU device (sys_gpu_sdl.c).
+ * @return The static device table.
  */
 const Sys_GpuDevice *Sys_GpuSdl(void);
 
 /**
- * Returns the Android OpenGL ES 3.0 backend device table (sys_gpu_gles3.c).
- * @return Pointer to the static GLES3 Sys_GpuDevice table.
+ * Returns the Android OpenGL ES 3.0 device (sys_gpu_gles3.c).
+ * @return The static device table.
  */
 const Sys_GpuDevice *Sys_GpuGles3(void);
+
+/**
+ * Returns the device this platform is built with. sys_gpu_sdl.c answers it on the desktop and sys_gpu_gles3.c on Android.
+ * @return The static device table.
+ */
+const Sys_GpuDevice *Sys_GpuBackend(void);
+
+/**
+ * Gives the SDL window flags the device needs, and sets any attribute SDL needs before the window exists.
+ * @return The SDL_WindowFlags to create the window with.
+ */
+uint64_t Sys_GpuWindowFlags(void);
+
+/**
+ * Records a failed video step: logs it with the SDL error, keeps it for Sys_GetLastError and answers false.
+ * @param stage The step that failed.
+ * @return Always false, so a caller can return it.
+ */
+bool Sys_VideoFail(const char *stage);
+
+/**
+ * Names the stage the video path is in, for the hang report.
+ * @param stage A string that outlives the stage.
+ */
+void Sys_VideoStageSet(const char *stage);
+
+/**
+ * Says whether the loading bar frames are drawing, which do not wait for a swapchain image or a frame in flight.
+ * @return True during the prewarm.
+ */
+bool Sys_VideoPrewarming(void);
+
+/**
+ * Tells the shared body this draw or present took nothing and shows no new frame, because the device had no room yet.
+ */
+void Sys_VideoFrameSkipped(void);
+
+/**
+ * Makes the device current on the calling thread. r_smp calls it on the render thread before a draw.
+ * @return True when the device is current here, or needs no binding.
+ */
+bool Sys_VideoBindThread(void);
+
+/**
+ * Releases the device from the calling thread. r_smp calls it on the render thread after a draw, and on the frame
+ * thread when it hands the device over.
+ */
+void Sys_VideoUnbindThread(void);
 
 #ifdef __cplusplus
 }

@@ -1,21 +1,32 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#version 450
-layout(location = 0) in vec4 vertex_color;
-layout(location = 1) in vec2 vertex_uv;
-layout(location = 2) in float vertex_depth;
-layout(location = 3) in float vertex_fog;
-layout(location = 4) in vec3 vertex_world;
-layout(location = 5) in vec3 vertex_normal;
-layout(set = 2, binding = 0) uniform sampler2D color_texture;
+/* The mesh fragment stage, one body for both devices. The prologue in front of it (prologue_spirv.glsl or
+ * prologue_es3.glsl) gives the version line and the placement macros. */
+RW_VARYING_IN(0) vec4 vertex_color;
+RW_VARYING_IN(1) vec2 vertex_uv;
+RW_VARYING_IN(2) float vertex_depth;
+RW_VARYING_IN(3) float vertex_fog;
+RW_VARYING_IN(4) vec3 vertex_world;
+RW_VARYING_IN(5) vec3 vertex_normal;
+RW_SAMPLER(2, 0) sampler2D color_texture;
 /* The frame's point lights, three vec4 each (position and one over radius, colour and intensity, falloff and shadow flags
  * and wrap and spec scale), and its shadow casters, one vec4 each (position and radius). Neither has a fixed count. */
+#if RW_SHADER_SPIRV
 layout(set = 2, binding = 1, std430) readonly buffer Lights {
     vec4 data[];
 } lights;
 layout(set = 2, binding = 2, std430) readonly buffer Casters {
     vec4 data[];
 } casters;
-layout(set = 3, binding = 0, std140) uniform Material {
+vec4 light_at(int index) { return lights.data[index]; }
+vec4 caster_at(int index) { return casters.data[index]; }
+#else
+/* GLES 3.0 has no storage buffers: both lists are RGBA32F data textures, 1024 texels a row, read with texelFetch. */
+uniform sampler2D light_data;
+uniform sampler2D caster_data;
+vec4 light_at(int index) { return texelFetch(light_data, ivec2(index & 1023, index >> 10), 0); }
+vec4 caster_at(int index) { return texelFetch(caster_data, ivec2(index & 1023, index >> 10), 0); }
+#endif
+RW_UNIFORM_BLOCK(3, 0) Material {
     vec4 parameters;
     vec4 fog_color;
     vec4 combiner;
@@ -28,7 +39,7 @@ layout(set = 3, binding = 0, std140) uniform Material {
     vec4 comb[4];     /* the legacy combiner selectors A B C D: cycle 0 colour, cycle 0 alpha, cycle 1 colour, cycle 1 alpha */
     vec4 tint;        /* rgb the tint colour, a the amount: a constant mix of the colour after the combiner */
 } material;
-layout(location = 0) out vec4 output_color;
+RW_FRAG_OUT(0) vec4 output_color;
 /* The legacy three point filter, as the interpreter has it. The sampler is by point when this runs. */
 vec4 three_point_tap(vec2 coord, vec2 off, vec2 size) { return texture(color_texture, coord - off / size); }
 vec4 filter3point(vec2 coord) {
@@ -97,7 +108,7 @@ vec3 apply_lights(vec3 baseColor, vec3 worldPos, vec3 worldNrm) {
     if (!weaponPass) {
         bool reached = false;
         for (int i = 0; i < lightCount; ++i) {
-            vec4 posRad = lights.data[i * 3];
+            vec4 posRad = light_at(i * 3);
             vec3 toLight = posRad.xyz - worldPos;
             float reach = posRad.w;
             if (dot(toLight, toLight) * reach * reach < 1.0) {
@@ -115,9 +126,9 @@ vec3 apply_lights(vec3 baseColor, vec3 worldPos, vec3 worldNrm) {
     vec3 litFlash = vec3(0.0);
     float backShadow = 1.0;
     for (int i = 0; i < lightCount; ++i) {
-        vec4 posRad = lights.data[i * 3];
-        vec4 colInt = lights.data[i * 3 + 1];
-        vec4 lp = lights.data[i * 3 + 2];
+        vec4 posRad = light_at(i * 3);
+        vec4 colInt = light_at(i * 3 + 1);
+        vec4 lp = light_at(i * 3 + 2);
         vec3 Lvec = posRad.xyz - worldPos;
         float invRad = posRad.w;
         float dist2 = dot(Lvec, Lvec);
@@ -138,7 +149,7 @@ vec3 apply_lights(vec3 baseColor, vec3 worldPos, vec3 worldNrm) {
                 float shadow = 1.0;
                 if (castShadow > 0.5 && !weaponPass && casterCount > 0) {
                     for (int c = 0; c < casterCount; ++c) {
-                        vec4 caster = casters.data[c];
+                        vec4 caster = caster_at(c);
                         vec3 oc = caster.xyz - worldPos;
                         float proj = dot(oc, L);
                         if (proj > 2.0 && proj < dist - 2.0) {
@@ -259,7 +270,7 @@ float pixel_noise() {
 void main() {
     if (material.combiner.x > 3.5 && material.combiner.x < 4.5) {
         /* No alpha compare and no fog on a glyph: the guest draws it in blend mode 21 with fog off. */
-        const vec4 glyph = glyph_color();
+        vec4 glyph = glyph_color();
         output_color = vec4(glyph.rgb * material.combiner.w, glyph.a);
         return;
     }

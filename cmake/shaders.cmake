@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Compiles shared GLSL stage bodies with prologue_spirv.glsl (desktop SPIR-V) or prologue_es3.glsl (Android GLES3).
+# Compiles the shared GLSL stage bodies in code/sys/shaders. Each body has no version line. The prologue in front of it is
+# prologue_spirv.glsl for glslangValidator on the desktop (SPIR-V for SDL_GPU) and prologue_es3.glsl on Android, where the
+# joined text is embedded for GLES 3.0. Both targets write generated/<shader>_<stage>.h with the symbol <shader>_<stage>.
 set(shader_dir "${CMAKE_CURRENT_SOURCE_DIR}/code/sys/shaders")
 set(shader_gen "${CMAKE_CURRENT_BINARY_DIR}/generated")
 set(shader_headers)
@@ -11,28 +13,33 @@ else()
     set(shader_prologue "${shader_dir}/prologue_spirv.glsl")
 endif()
 
+# The prologue and a body are joined when CMake configures, and CMake configures again when either changes.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${shader_prologue}")
+file(READ "${shader_prologue}" shader_prologue_text)
+file(MAKE_DIRECTORY "${shader_gen}")
+
 foreach(stage vert frag)
     foreach(shader triangle seal)
         set(body "${shader_dir}/${shader}.${stage}")
-        set(combined "${shader_gen}/${shader}.${stage}.glsl")
+        set(joined "${shader_gen}/${shader}.${stage}.glsl")
         set(output "${shader_gen}/${shader}_${stage}.h")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${body}")
+        file(READ "${body}" shader_body_text)
+        file(WRITE "${joined}" "${shader_prologue_text}\n${shader_body_text}")
         if(RAGE_ANDROID)
-            add_custom_command(OUTPUT "${output}"
-                COMMAND ${CMAKE_COMMAND} -E make_directory "${shader_gen}"
-                COMMAND ${CMAKE_COMMAND} -E cat "${shader_prologue}" "${body}" > "${combined}"
-                COMMAND ${CMAKE_COMMAND} "-DINPUT=${combined}" "-DOUTPUT=${output}"
-                    "-DSYMBOL=${shader}_${stage}" -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake"
-                DEPENDS "${shader_prologue}" "${body}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake" VERBATIM)
+            set(embedded "${joined}")
         else()
-            set(spv "${shader_gen}/${shader}.${stage}.spv")
-            add_custom_command(OUTPUT "${output}"
-                COMMAND ${CMAKE_COMMAND} -E make_directory "${shader_gen}"
-                COMMAND ${CMAKE_COMMAND} -E cat "${shader_prologue}" "${body}" > "${combined}"
-                COMMAND ${GLSLANG_VALIDATOR} -S "${stage}" -V "${combined}" -o "${spv}"
-                COMMAND ${CMAKE_COMMAND} "-DINPUT=${spv}" "-DOUTPUT=${output}"
-                    "-DSYMBOL=${shader}_${stage}" -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake"
-                DEPENDS "${shader_prologue}" "${body}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake" VERBATIM)
+            set(embedded "${shader_gen}/${shader}.${stage}.spv")
         endif()
+        set(compile_commands)
+        if(NOT RAGE_ANDROID)
+            set(compile_commands COMMAND ${GLSLANG_VALIDATOR} -S "${stage}" -V "${joined}" -o "${embedded}")
+        endif()
+        add_custom_command(OUTPUT "${output}"
+            ${compile_commands}
+            COMMAND ${CMAKE_COMMAND} "-DINPUT=${embedded}" "-DOUTPUT=${output}" "-DSYMBOL=${shader}_${stage}"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake"
+            DEPENDS "${joined}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake" VERBATIM)
         list(APPEND shader_headers "${output}")
     endforeach()
 endforeach()

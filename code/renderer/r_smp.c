@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "r_smp.h"
 #include "renderer/r_framequeue.h"
+#include "sys/sys_gpu.h"
 #include "sys/sys_thread.h"
 #include <stdatomic.h>
 #include <stdio.h>
@@ -8,7 +9,12 @@
 /* The frame thread owns the write side of the queue and every call into the platform but Sys_Draw. The render thread
  * owns the read side and Sys_Draw. The fence counts the packets drawn, so a drain is a wait for the fence to reach the
  * last packet published. A draw the platform refused is kept and returned by the next render call, as a frame late as
- * the draw itself was. */
+ * the draw itself was.
+ *
+ * The GPU device is current on one thread at a time. The frame thread lets go of it when the render thread starts and
+ * after the platform's init (Sys_VideoUnbindThread), the render thread takes it for each draw and gives it back
+ * (Sys_VideoBindThread and Sys_VideoUnbindThread), and every other platform call takes it for its own length, so one body
+ * serves a device with no context (SDL_GPU) and one whose context follows a thread (OpenGL ES). */
 
 static struct {
     const R_HostSys *inner;
@@ -31,10 +37,13 @@ static int render_main(void *context) {
     (void)context;
     const R_FramePacket *packet;
     while ((packet = R_FrameQueueBeginRead(smp.queue, R_FRAMEQUEUE_FOREVER)) != NULL) {
-        if (!smp.inner->render(&packet->list)) {
+        const bool bound = Sys_VideoBindThread();
+        if (!bound || !smp.inner->render(&packet->list)) {
             atomic_store(&smp.refused, true);
             atomic_fetch_add(&smp.stats_failed, 1);
         }
+        if (bound)
+            Sys_VideoUnbindThread();
         const uint64_t sequence = packet->sequence;
         R_FrameQueueEndRead(smp.queue, packet);
         atomic_fetch_add(&smp.stats_drawn, 1);
@@ -66,6 +75,7 @@ static void stop_thread(void) {
     R_FrameQueueDestroy(smp.queue);
     smp.queue = NULL;
     Sys_FenceClose(&smp.drawn);
+    (void)Sys_VideoBindThread(); /* the frame thread draws and presents on its own again */
 }
 
 /**
@@ -91,7 +101,10 @@ static bool smp_render(const R_CommandList *commands) {
 
 static bool smp_init(const Sys_Config *config) {
     drain();
-    return smp.inner->init(config);
+    const bool ok = smp.inner->init(config);
+    if (ok)
+        Sys_VideoUnbindThread(); /* the device was made on this thread, the render thread takes it for each draw */
+    return ok;
 }
 static void smp_shutdown(void) {
     stop_thread();
@@ -225,10 +238,6 @@ const R_HostSys *R_SmpSys(const R_HostSys *sys, bool smp_on) {
     stop_thread();
     if (!sys || !smp_on || !sys->render)
         return sys;
-#ifdef __ANDROID__
-    fprintf(stderr, "r_smp: GLES context stays on the frame thread, drawing on the frame thread\n");
-    return sys;
-#endif
     smp.inner = sys;
     atomic_store(&smp.refused, false);
     smp.published = 0;
@@ -243,6 +252,7 @@ const R_HostSys *R_SmpSys(const R_HostSys *sys, bool smp_on) {
         fprintf(stderr, "r_smp: the render thread did not start, drawing on the frame thread\n");
         return sys;
     }
+    Sys_VideoUnbindThread(); /* a device made before this call is current here, and the render thread needs it */
     smp.table = *sys;
     SMP_WRAP(init);
     SMP_WRAP(shutdown);

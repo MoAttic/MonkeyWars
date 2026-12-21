@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The world seal of the GPU backends (sys_video.c and the GLES3 backend share it).
+/* The world seal of the GPU devices (sys_video.c finds the runs, and sys_gpu_sdl.c and sys_gpu_gles3.c draw them).
  *
  * The cartridge clears a 3D view with a fill rectangle in the fog colour and draws level meshes that meet at T junctions
  * whose vertices sit a fraction of a pixel off the long edge. The RDP writes a partly covered pixel under its coverage
@@ -10,7 +10,7 @@
  * full screen pass cut to that run's scissor: a pixel whose depth lies behind the surfaces on both sides of it along one
  * axis, by more than the step those two surfaces make plus one 16 bit depth unit, is a gap, and it takes the colour of
  * those surfaces. Up to two pixels across are sealed. A real edge, where one side is farther, a concave crease and a
- * wide opening are left as they are. The shaders (shaders/seal.frag and the GLES3 copy) apply the rule below; this
+ * wide opening are left as they are. The shader (shaders/seal.frag, one body for both devices) applies the rule below; this
  * header is its plain C statement for the unit test. Nothing here has a fixed count. */
 #ifndef SYS_WORLD_SEAL_H
 #define SYS_WORLD_SEAL_H

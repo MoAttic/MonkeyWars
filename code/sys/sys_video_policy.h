@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The video rules both backends (sys_video.c on SDL_GPU, android/sys_video_gles.c on GLES) share, as plain functions with
+/* The video rules both GPU devices (sys_gpu_sdl.c on SDL_GPU, sys_gpu_gles3.c on GLES) and sys_video.c share, as plain functions with
  * no SDL and no device, so tests/sys_hooks proves them without a window: the brightness range, the texture filter a draw
  * is sampled with, the filter that scales the render target to the window, and the SDL window state of each window mode. */
 #ifndef SYS_VIDEO_POLICY_H

@@ -4,15 +4,15 @@
  *     verified game packs into <storage>/game/packs/ (DATA_DIR=game, DATA_MARKER_FILE=packs/ROMS);
  *     Android_RunGame links <user>/packs to it (preserving saves and settings in <user>/) and boots
  *     directly into the game.
- *   - Launching the game Activity directly without setup data falls back to RomPick (SAF document picker).
- *   - The renderer's shader archive travels in the APK as assets/shaders/fast3d-shaders.o2r and is copied
- *     next to the user tree; SDL_GetBasePath answers with that folder for the renderer.
+ *   - Launching the game Activity directly without setup data is a refusal: the game reads no cartridge, so there is
+ *     nothing to pick and no packs to boot, and the run ends with a log line that says to run the setup.
+ *   - The mesh shaders are text embedded in the library (shaders.cmake, prologue_es3.glsl), so no shader file travels
+ *     in the APK. SDL_GetBasePath answers with the program folder under the app storage.
  *   - Shimmy's capture writes a native crash's record into the app's shimmy_crashes folder, the one
  *     ShimmyCrash uses for Java exceptions. Shimmy's SDL game Activity shows it in
  *     ShimmyCrashReportActivity on the next start. */
 #define _XOPEN_SOURCE 700
 #include "android_game.h"
-#include "rom_pick.h"
 #include "sys/sys_crash.h"
 #include "sys/sys_engine.h"
 #include "packaging/native/inst.h"
@@ -90,59 +90,6 @@ static int run_game(int argc, char **argv) {
 }
 
 
-#ifdef DBG_PROFILE
-/* One-shot, app-private capture request. The adb adapter supplies a ROM, movie and
- * environment; the normal installer/game entry still verifies and extracts the ROM.
- * No profile request or cartridge is packaged in the APK. */
-static int run_profile(const char *storage, bool *requested) {
-    char path[INST_PATH + 32], line[4096];
-    (void)snprintf(path, sizeof(path), "%s/profile/env", storage);
-    FILE *f = fopen(path, "r");
-    *requested = f != NULL;
-    if (!f)
-        return 0;
-    (void)remove(path);
-    bool valid = true;
-    while (fgets(line, sizeof(line), f)) {
-        char *end = strchr(line, '\n');
-        char *value = strchr(line, '=');
-        if (!end || !value || value == line || value > end) {
-            valid = false;
-            break;
-        }
-        *end = '\0';
-        *value++ = '\0';
-        if (SDL_setenv_unsafe(line, value, 1) != 0) {
-            valid = false;
-            break;
-        }
-    }
-    valid = valid && !ferror(f);
-    fclose(f);
-    if (!valid) {
-        SDL_Log("profile: invalid environment request");
-        return 2;
-    }
-    char user[INST_PATH + 32], rom[INST_PATH + 32];
-    (void)snprintf(user, sizeof(user), "%s/profile/user", storage);
-    (void)snprintf(rom, sizeof(rom), "%s/profile/rom.z64", storage);
-    (void)snprintf(path, sizeof(path), "%s/profile/run.log", storage);
-    if (!freopen(path, "w", stdout) || !freopen(path, "a", stderr))
-        return 2;
-    setvbuf(stdout, NULL, _IONBF, 0);
-    setvbuf(stderr, NULL, _IONBF, 0);
-    /* Use the default Controller Pak in this run's private user folder. */
-    char *args[9] = {"ragewars", "--user-dir", user, "--rom", rom, "--no-dialog"};
-    int argc = 6;
-    const char *pak = getenv("RAGE_PROFILE_PAK");
-    if (pak && strcmp(pak, "off") == 0) {
-        args[argc++] = "--pak";
-        args[argc++] = "off";
-    }
-    return run_game(argc, args);
-}
-#endif
-
 /* The renderer finds its shader archive by SDL_GetBasePath; the library's own definition wins over SDL's
  * (bionic resolves a library's references in the library itself before its dependencies). */
 const char *SDL_GetBasePath(void) {
@@ -206,33 +153,13 @@ int Android_RunGame(const char *storage) {
         return 1;
     }
     (void)SDL_CreateDirectory(program_dir);
-#ifdef DBG_PROFILE
-    bool requested;
-    const int profile_rc = run_profile(storage, &requested);
-    if (requested)
-        return profile_rc;
-#endif
     bool present;
     if (!link_setup_packs(storage, user, &present)) {
-        if (present) {
+        if (present)
             SDL_Log("game: cannot link the first-run setup packs");
-            return 1;
-        }
-        RomPick rom;
-        if (!RomPick_Init(&rom, &inst_game, storage)) {
-            SDL_Log("game: cannot prepare game data: %s", rom.message);
-            return 1;
-        }
-        for (unsigned waited = 0; rom.state != ROM_PICK_READY; ++waited) {
-            /* Direct Activity launch fallback: ask through the document picker when no setup packs exist. */
-            if (rom.state == ROM_PICK_NONE || rom.state == ROM_PICK_REJECTED)
-                (void)RomPick_Open(&rom, NULL);
-            RomPick_Poll(&rom, &inst_game);
-            SDL_Delay(100);
-            if (waited % 100 == 99)
-                SDL_Log("game: waiting for the ROM (%s)", rom.message);
-        }
-        SDL_Log("game: %s", rom.message);
+        else
+            SDL_Log("game: no game packs in %s/game/packs, run the first-run setup", storage);
+        return 1;
     }
     /* Android has no console: the renderer's logger (spdlog) writes to stdout, so it goes to a file beside the game log. */
     char logs[INST_PATH + 64], logs_dir[INST_PATH + 32], session_log[INST_PATH + 64];

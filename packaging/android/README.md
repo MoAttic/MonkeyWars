@@ -36,6 +36,7 @@ input details.
 
 Run the packager regressions with
 `sh packaging/android/tests/run_tests.sh`.
-`TMPDIR="$scratch" packaging/android/tests/run_rom_pick.sh` (SDL3 development
-files required) exercises first selection, stored pack, damage, cancellation,
-unsupported ROM and retry with mocked installer/dialog seams and real SDL IO.
+`TMPDIR="$scratch" packaging/android/tests/run_android_game.sh` (SDL3 development
+files required) runs the real launcher against a stand in game entry. It proves the
+bundled pack link keeps saves, and that a start with no packs ends with code 1 and never
+asks for a ROM.

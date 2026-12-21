@@ -2,8 +2,10 @@
 # Android shell and standalone installer native libraries, included from the top CMakeLists (RAGE_ANDROID=ON) once
 # the engine libraries exist.
 #   - main (libmain.so): the game library Shimmy's SDL game Activity loads next to libSDL3.so.
-#     The platform seam is the desktop Sys_* layer with code/sys/android/sys_video_gles.c (OpenGL ES 3.0)
-#     replacing sys_video.c (SDL_GPU). The rw-iface test (tests/iface/rw_iface.c) joins the same library.
+#     The platform seam is the desktop Sys_* layer. code/sys/sys_video.c is the one video body, and its GPU device is
+#     code/sys/sys_gpu_gles3.c (OpenGL ES 3.0) in place of code/sys/sys_gpu_sdl.c (SDL_GPU), over the shared shader
+#     bodies cmake/shaders.cmake embeds as text. The r_smp render thread takes the GL context through the device's
+#     bind_thread, so r_smp 1 runs here as it does on the desktop.
 #   - mwinstaller (libmwinstaller.so): the N64 ROM callbacks of Shimmy's Android installer (shimmy/android_jni.h),
 #     linking only rage_install to verify ROMs, lay the packs and decode Sprite 507.
 # packaging/android/build.sh hands SDL's Java sources and the pinned Shimmy recorded here to packaging/android/apk.cmake.
@@ -20,24 +22,9 @@ file(WRITE "${CMAKE_BINARY_DIR}/sdl3-source-dir.txt" "${sdl3_SOURCE_DIR}")
 # cmake/install.cmake declares.
 file(WRITE "${CMAKE_BINARY_DIR}/shimmy-source-dir.txt" "${shimmy_SOURCE_DIR}")
 # The library already exists (cmake/game.cmake builds the game and every slice into it) and the shell's sources join it;
-# the game starts from the shell's main() (rage_game_main, android_main.c). The OpenGL ES backend is a unit of rw_renderer.
-set_source_files_properties(code/sys/android/android_main.c PROPERTIES COMPILE_DEFINITIONS RAGE_ANDROID_GAME=1)
-target_sources(main PRIVATE
-    code/sys/android/android_game.c code/sys/android/android_main.c code/sys/android/rom_pick.c
-    tests/iface/rw_iface.c tests/iface/core_clock.c)
-# The embedded test uses its own copy of the core with a deterministic clock.
-set(iface_core_definitions RW_IFACE_EMBEDDED=1)
-foreach(symbol Init Shutdown StartTicks WaitTick Alloc Free Log Error Assert AssertFailed Nanoseconds Sleep
-        SetBrightness GetBrightness SetTextureFilter GetTextureFilter SetWorldSmooth GetWorldSmooth)
-    list(APPEND iface_core_definitions "Sys_${symbol}=Iface_Sys_${symbol}")
-endforeach()
-foreach(variable brightness texture_filter world_smooth)
-    list(APPEND iface_core_definitions "sys_${variable}=iface_sys_${variable}")
-endforeach()
-set_source_files_properties(tests/iface/rw_iface.c tests/iface/core_clock.c PROPERTIES
-    COMPILE_DEFINITIONS "${iface_core_definitions}")
-set_property(SOURCE tests/iface/rw_iface.c APPEND PROPERTY COMPILE_DEFINITIONS
-    main=rw_iface_main "IFACE_DATA_DIR=\"\"")
+# the game starts from android_entry.c's main() (Android_RunGame, android_game.c), which boots Sys_Main from the packs the
+# first-run setup extracted. The OpenGL ES device (sys_gpu_gles3.c) is a unit of rw_renderer.
+target_sources(main PRIVATE code/sys/android/android_game.c code/sys/android/android_entry.c)
 target_include_directories(main PRIVATE code code/sys)
 target_link_libraries(main PRIVATE GLESv3 log android)
 

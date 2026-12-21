@@ -16,12 +16,16 @@ set(world_units
 set_source_files_properties("${camera_unit}" ${world_units} PROPERTIES
     INCLUDE_DIRECTORIES "${root}/code/game/include"
     COMPILE_OPTIONS "-w")
-add_executable(test_camera_far test_camera_far.c "${camera_unit}" ${world_units} "${root}/code/renderer/r_math.c" "${root}/code/renderer/r_interp.c")
+# The renderer is the real one: the lens, the view math and the interpolation come from rw_renderer, and no test unit
+# carries a copy of them.
+add_executable(test_camera_far test_camera_far.c "${camera_unit}" ${world_units})
 set_source_files_properties(test_camera_split.c PROPERTIES
     COMPILE_OPTIONS "-Wno-incompatible-pointer-types")
 # The test's own stubs come first and win over the cartridge copies the layout reaches.
-add_executable(test_camera_split test_camera_split.c "${camera_unit}" "${root}/code/renderer/r_interp.c")
+add_executable(test_camera_split test_camera_split.c "${camera_unit}")
 target_link_options(test_camera_split PRIVATE -Wl,--allow-multiple-definition)
+target_link_libraries(test_camera_far PRIVATE rw_engine)
+target_link_libraries(test_camera_split PRIVATE rw_engine)
 
 foreach(name camera_split camera_far)
     set(target test_${name})

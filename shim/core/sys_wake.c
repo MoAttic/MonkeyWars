@@ -1,17 +1,17 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The quit wake: see n64c_wake.h. A self pipe, because the waits already poll descriptors and a pipe needs no signal mask
+/* The quit wake: see sys_wake.h. A self pipe, because the waits already poll descriptors and a pipe needs no signal mask
  * in any thread (a signalfd would, and SDL and the audio device start threads this code never sees). */
-#include "n64c_wake.h"
+#include "sys_wake.h"
 #include <stdatomic.h>
 
 static atomic_int requested;
 
 #ifdef _WIN32
-int n64c_wake_install(void) { return -1; }
-int n64c_wake_fd(void) { return -1; }
-int n64c_wake_requested(void) { return atomic_load(&requested); }
-void n64c_wake_request(void) { atomic_store(&requested, 1); }
-void n64c_wake_reset(void) { atomic_store(&requested, 0); }
+int Sys_WakeInstall(void) { return -1; }
+int Sys_WakeFd(void) { return -1; }
+int Sys_WakeRequested(void) { return atomic_load(&requested); }
+void Sys_WakeRequest(void) { atomic_store(&requested, 1); }
+void Sys_WakeReset(void) { atomic_store(&requested, 0); }
 #else
 #include <errno.h>
 #include <fcntl.h>
@@ -21,10 +21,10 @@ void n64c_wake_reset(void) { atomic_store(&requested, 0); }
 static int pipe_fd[2] = {-1, -1};
 static atomic_int installed;
 
-int n64c_wake_fd(void) { return pipe_fd[0]; }
-int n64c_wake_requested(void) { return atomic_load(&requested); }
+int Sys_WakeFd(void) { return pipe_fd[0]; }
+int Sys_WakeRequested(void) { return atomic_load(&requested); }
 
-void n64c_wake_request(void)
+void Sys_WakeRequest(void)
 {
     int saved = errno;
     atomic_store(&requested, 1);
@@ -39,7 +39,7 @@ void n64c_wake_request(void)
 static void on_signal(int number)
 {
     (void)number;
-    n64c_wake_request();
+    Sys_WakeRequest();
 }
 
 static int make_pipe(void)
@@ -56,7 +56,7 @@ static int make_pipe(void)
     return 0;
 }
 
-int n64c_wake_install(void)
+int Sys_WakeInstall(void)
 {
     if (make_pipe()) return -1;
     struct sigaction action = {0};
@@ -68,7 +68,7 @@ int n64c_wake_install(void)
     return 0;
 }
 
-void n64c_wake_reset(void)
+void Sys_WakeReset(void)
 {
     if (atomic_exchange(&installed, 0)) {
         struct sigaction action = {0};

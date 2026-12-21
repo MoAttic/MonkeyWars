@@ -5,7 +5,7 @@
 #include <stdint.h>
 #include "../n64c_os.h"
 #include "../core/n64c_internal.h"
-#include "../core/n64c_wake.h"
+#include "../core/sys_wake.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -123,12 +123,12 @@ static void burst_reader(void *p)
         if (osGetTime() != start) unchanged = 0;
     L("B%d ", unchanged);
 }
-/* wake_spinner: a thread reading the clock indefinitely yields immediately to the host when n64c_wake_request fires */
+/* wake_spinner: a thread reading the clock indefinitely yields immediately to the host when Sys_WakeRequest fires */
 static void wake_spinner(void *p)
 {
     (void)p;
     for (int i = 0; ; i++) {
-        if (i == 16) n64c_wake_request();
+        if (i == 16) Sys_WakeRequest();
         (void)osGetTime();
     }
 }
@@ -302,14 +302,14 @@ int main(void)
     expect("halt_reset", "h0");
     /* G: a quit wake returns the baton to the host even from a clock-spinning guest thread, with no alarm backstop */
     n64c_init(&cfg);
-    n64c_wake_reset();
+    Sys_WakeReset();
     static OSThread wth;
     osCreateThread(&wth, 14, wake_spinner, 0, 0, 10);
     osStartThread(&wth);
     n64c_run_idle();
-    L("W%d ", n64c_wake_requested());
+    L("W%d ", Sys_WakeRequested());
     n64c_shutdown();
-    n64c_wake_reset();
+    Sys_WakeReset();
     expect("wake_unwinds_spinner", "W1 ");
     printf(fails ? "FAILED %d\n" : "all passed\n", fails);
     return fails != 0;

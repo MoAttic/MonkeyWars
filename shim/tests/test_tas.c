@@ -5,7 +5,7 @@
  * newest wins, a press released before the poll still counts once, and every poll is recorded. */
 #include "../../code/input/in_cont.h"
 #include "../../code/debug/dbg_tas.h"
-#include "../core/n64c_wake.h"
+#include "../core/sys_wake.h"
 #include <poll.h>
 #include <signal.h>
 #include <stddef.h>
@@ -516,7 +516,7 @@ static void take_at_gate(const char *movie)
 }
 
 int Dbg_TasPeCodeRange(const void *image, uintptr_t *lo, uintptr_t *hi); /* dbg_tas.c, not in the header */
-/* SIGTERM while the guest sits in a hold (n64c_wake.h). The held poll comes back at the signal: no datagram, no timer, no
+/* SIGTERM while the guest sits in a hold (sys_wake.h). The held poll comes back at the signal: no datagram, no timer, no
  * "run". With movie NULL the hold is the poll gate (HOLD_AT 2), else a take with no live pad yet. The child installs the
  * wake as the game does, reports the hold on its stderr, and exits 0 only when poll 3 returned with the quit seen. An
  * alarm turns a hold that ignored the signal into a failed test instead of a hung one. */
@@ -544,7 +544,7 @@ static void quit_while_held(const char *movie)
         setenv("NATIVE_TAS_RECORD", log, 1);
         if (dup2(errp[1], 2) < 0) _Exit(7);
         close(errp[0]); close(errp[1]);
-        if (n64c_wake_install()) _Exit(6);
+        if (Sys_WakeInstall()) _Exit(6);
         alarm(30);
         IN_ContSetInput(NULL, NULL);
         IN_PadState pads[MAXCONTROLLERS];
@@ -553,7 +553,7 @@ static void quit_while_held(const char *movie)
             n64c_cont_start_read_data(NULL);
             n64c_cont_get_read_data(pads);
             if (i == 2) { /* the unwind a quit takes: n64c_shutdown closes the controllers, which writes the Controller Pak whole */
-                int ok = n64c_wake_requested() && Dbg_TasPollCount() <= 3;
+                int ok = Sys_WakeRequested() && Dbg_TasPollCount() <= 3;
                 n64c_cont_close();
                 _Exit(ok ? 0 : 5);
             }
@@ -583,7 +583,7 @@ static void quit_cuts_pacing_sleep(void)
 {
     pid_t child = fork();
     if (child == 0) {
-        if (n64c_wake_install()) _Exit(2);
+        if (Sys_WakeInstall()) _Exit(2);
         alarm(30);
         struct timespec due, start;
         clock_gettime(CLOCK_MONOTONIC, &start);
@@ -593,7 +593,7 @@ static void quit_cuts_pacing_sleep(void)
         n64c_host_sleep_until(&due);
         struct timespec end;
         clock_gettime(CLOCK_MONOTONIC, &end);
-        _Exit(n64c_wake_requested() && end.tv_sec - start.tv_sec < 5 ? 0 : 3);
+        _Exit(Sys_WakeRequested() && end.tv_sec - start.tv_sec < 5 ? 0 : 3);
     }
     int status = 0;
     CHECK(waitpid(child, &status, 0) == child);
@@ -607,10 +607,10 @@ static void quit_second_signal(void)
     CHECK(pipe(up) == 0 && pipe(down) == 0);
     pid_t child = fork();
     if (child == 0) {
-        if (n64c_wake_install() || n64c_wake_fd() < 0 || n64c_wake_requested()) _Exit(2);
+        if (Sys_WakeInstall() || Sys_WakeFd() < 0 || Sys_WakeRequested()) _Exit(2);
         if (write(down[1], "i", 1) != 1) _Exit(5);
-        struct pollfd w = {.fd = n64c_wake_fd(), .events = POLLIN};
-        while (!n64c_wake_requested()) (void)poll(&w, 1, -1);
+        struct pollfd w = {.fd = Sys_WakeFd(), .events = POLLIN};
+        while (!Sys_WakeRequested()) (void)poll(&w, 1, -1);
         if (alarm(0) != 0) _Exit(6);                     /* no wall-clock backstop alarm is armed */
         if (poll(&w, 1, 0) != 1) _Exit(3);               /* the pipe stays readable for every later wait */
         if (write(up[1], "r", 1) != 1) _Exit(4);

@@ -35,7 +35,7 @@
 #include "../core/n64c_memory.h"
 #include "../core/pack_cart.h"
 #include "../core/n64c_system.h"
-#include "../core/n64c_wake.h"
+#include "../core/sys_wake.h"
 #include "os/n64c_host.h"
 #include "sched_glue.h"
 #include "trace.h"
@@ -1521,11 +1521,11 @@ static int program(int argc,char **argv)
             Mods_Mount(st->assets.dir);
         }
     }
-    /* SIGTERM and SIGINT end the run the way closing the window does, whatever it waits on (n64c_wake.h). SDL's own handler
+    /* SIGTERM and SIGINT end the run the way closing the window does, whatever it waits on (sys_wake.h). SDL's own handler
      * would only queue a quit event that the window thread sees after a held gate lets the guest go. */
 #ifndef _WIN32
     SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS,"1");
-    if (n64c_wake_install()) fprintf(stderr,"%s: no quit signal handler, SIGTERM ends the run without saving\n",inst_game.game);
+    if (Sys_WakeInstall()) fprintf(stderr,"%s: no quit signal handler, SIGTERM ends the run without saving\n",inst_game.game);
 #endif
     /* A host bound before native_game_main (settings or controls) keeps its binding through the run and after it; only when none
      * is bound does this program bind its flags-only host, for this run, and unbind what it bound. */

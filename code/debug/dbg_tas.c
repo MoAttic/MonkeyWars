@@ -41,7 +41,7 @@
 #include "../../shim/core/n64c_memory.h"
 #include "../../shim/core/n64c_internal.h"
 #include "tas_state.h"
-#include "../../shim/core/n64c_wake.h"
+#include "../../shim/core/sys_wake.h"
 #include "../../shim/os/n64c_host.h"
 #include <stdint.h>
 #include <stdatomic.h>
@@ -122,11 +122,11 @@ static void live_open(const char *path)
     fprintf(stderr, "n64c-tas: live input on %s\n", path);
 }
 
-/* Blocks until the socket has a datagram or a quit was asked (n64c_wake.h): the self pipe's end is polled beside the socket,
+/* Blocks until the socket has a datagram or a quit was asked (sys_wake.h): the self pipe's end is polled beside the socket,
  * so the wake is a descriptor, not a timer or a flag read on a timer. The caller drains the socket and checks the quit. */
 static void gate_wait(void)
 {
-    struct pollfd wait[2] = {{.fd = live, .events = POLLIN}, {.fd = n64c_wake_fd(), .events = POLLIN}};
+    struct pollfd wait[2] = {{.fd = live, .events = POLLIN}, {.fd = Sys_WakeFd(), .events = POLLIN}};
     while (poll(wait, 2, -1) < 0 && errno == EINTR) {}
 }
 
@@ -660,7 +660,7 @@ static void gate_hold(void)
     atomic_fetch_add(&gate_epoch, 1);
     fprintf(stderr, "n64c-tas: held at poll %ld\n", polls);
     fflush(stderr);
-    while (gate_until >= 0 && polls >= gate_until && !n64c_wake_requested()) {
+    while (gate_until >= 0 && polls >= gate_until && !Sys_WakeRequested()) {
         gate_wait();
         live_drain();
     }
@@ -677,7 +677,7 @@ static void take_hold(void)
     atomic_fetch_add(&gate_epoch, 1);
     fprintf(stderr, "n64c-tas: held for live input at poll %ld\n", polls);
     fflush(stderr);
-    while (take_waiting && !n64c_wake_requested()) {
+    while (take_waiting && !Sys_WakeRequested()) {
         gate_wait();
         live_drain();
     }
@@ -695,7 +695,7 @@ void Dbg_TasPoll(IN_PadState *pad)
     }
     if (live >= 0) live_drain();
     for (;;) { /* a take drained while the gate holds is held for its first pad in this same poll, and the reverse */
-        if (n64c_wake_requested()) { /* a quit was asked: no hold stands, the run goes on to the frame loop that closes it */
+        if (Sys_WakeRequested()) { /* a quit was asked: no hold stands, the run goes on to the frame loop that closes it */
             if (gate_until >= 0 || take_waiting) {
                 fprintf(stderr, "n64c-tas: quit asked, hold released at poll %ld\n", polls);
                 fflush(stderr);

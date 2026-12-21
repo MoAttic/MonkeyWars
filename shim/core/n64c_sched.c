@@ -8,7 +8,7 @@
 #include "n64c_memory.h"
 #include "n64c_guestq.h"
 #include "n64c_system.h"
-#include "n64c_wake.h"
+#include "sys_wake.h"
 #include "../os/n64c_host.h"
 #include "../../code/debug/dbg_hook.h"
 #include "../../code/input/in_si.h"
@@ -214,7 +214,7 @@ static void run_native_task(HostThread *n)
          * dispatching thread is not running its own code, so the baton is nobody's again, as it is while a step runs. */
         if (baton != NULL && baton == self()) baton = NULL;
         if (got != 0) break; /* its queue is empty: it waits on it now */
-        if (n64c_wake_requested() || quitting) {
+        if (Sys_WakeRequested() || quitting) {
             runq_insert(n);
             break;
         }
@@ -240,7 +240,7 @@ static void dispatch(void)
     for (;;) {
         /* A retrace or quit wake returns the baton to the host cleanly between guest steps. */
         n = NULL;
-        if (!n64c_wake_requested() && !(frame_due && !preempting)) {
+        if (!Sys_WakeRequested() && !(frame_due && !preempting)) {
             HostThread **p = &runq;
             /* The host driver cannot run a native task: it passes over one and leaves it runnable. */
             while (*p && (*p)->native && !self()) {
@@ -1005,7 +1005,7 @@ static OSTime clock_read(void)
     HostThread *h = self();
     if (h) {
         pthread_mutex_lock(&big);
-        if (baton == h && n64c_wake_requested()) {
+        if (baton == h && Sys_WakeRequested()) {
             runq_insert(h);
             switch_away(h);
         }
@@ -1084,7 +1084,7 @@ void n64c_clock_advance_to(OSTime t)
 {
     for (;;) {
         pthread_mutex_lock(&big);
-        if (n64c_wake_requested()) {
+        if (Sys_WakeRequested()) {
             pthread_mutex_unlock(&big);
             return;
         }
@@ -1211,7 +1211,7 @@ void n64c_sched_run_idle(void)
 {
     pthread_mutex_lock(&big);
     frame_due = 0;
-    while ((runq_has_guest_thread() || runq_has_native()) && !halted && !frame_due && !n64c_wake_requested()) {
+    while ((runq_has_guest_thread() || runq_has_native()) && !halted && !frame_due && !Sys_WakeRequested()) {
         if (!runq_has_guest_thread())
             wake_pump();
         dispatch();

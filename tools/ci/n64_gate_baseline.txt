@@ -1437,8 +1437,8 @@
 30 shim/core/n64c_system.h
 12 shim/core/n64c_trace_hash.h
 30 shim/core/n64c_vi.c
-13 shim/core/n64c_wake.c
-8 shim/core/n64c_wake.h
+13 shim/core/sys_wake.c
+8 shim/core/sys_wake.h
 40 shim/core/n64compat_glue.c
 66 shim/core/pack_cart.c
 9 shim/core/pack_cart.h

@@ -6,7 +6,7 @@
 #if defined(__linux__)
 #include <errno.h>
 #include "stack_place.h"
-#include "../core/n64c_wake.h"
+#include "../core/sys_wake.h"
 #include <fcntl.h>
 #include <poll.h>
 #include <signal.h>
@@ -35,7 +35,7 @@ int n64c_host_traced(void)
 
 void n64c_host_sleep_until(const struct timespec *due)
 {
-    /* The pacing wait is cut short by a quit (n64c_wake.h): poll the wake pipe's read end for the time left, so a window
+    /* The pacing wait is cut short by a quit (sys_wake.h): poll the wake pipe's read end for the time left, so a window
      * that ran ahead of its clock (a seek to a poll, then a hold) does not sleep through SIGTERM. A readable pipe returns
      * at once, and the frame loop then closes. */
     for (;;) {
@@ -45,7 +45,7 @@ void n64c_host_sleep_until(const struct timespec *due)
         left.tv_nsec=due->tv_nsec-now.tv_nsec;
         if (left.tv_nsec<0) { left.tv_sec--;left.tv_nsec+=1000000000l; }
         if (left.tv_sec<0) return;
-        struct pollfd wake={.fd=n64c_wake_fd(),.events=POLLIN};
+        struct pollfd wake={.fd=Sys_WakeFd(),.events=POLLIN};
         if (ppoll(&wake,1,&left,NULL)>0 && (wake.revents&POLLIN)) return;
     }
 }

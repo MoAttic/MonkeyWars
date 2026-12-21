@@ -26,7 +26,7 @@
 void n64c_sched_trace(void (*sink)(const char *line, void *user), void *user);
 #include "../../code/debug/dbg_diag.h"
 #include "../../code/debug/dbg_tas.h"
-#include "../core/n64c_wake.h"
+#include "../core/sys_wake.h"
 #include "../../code/debug/dbg_hook.h"
 #include "../../code/debug/dbg_prof.h"
 #include "../../code/audio/snd_sdl.h"
@@ -94,7 +94,7 @@ static void window_event(void *user,const void *event)
 static int poll_events(void)
 {
     if (!R_HostEvents(frame.host,NULL)) return 0;
-    if (n64c_wake_requested()) { R_HostQuit(frame.host);return 0; }
+    if (Sys_WakeRequested()) { R_HostQuit(frame.host);return 0; }
     if (!R_HostPaused(frame.host) && input_hooks.update) input_hooks.update();
     return 1;
 }
@@ -324,7 +324,7 @@ static long long wall_ns(void)
 
 static void sleep_ns(uint64_t deadline_ns)
 {
-    if (!deadline_ns || n64c_wake_requested()) return;
+    if (!deadline_ns || Sys_WakeRequested()) return;
     if (vclock.on) {
         if ((long long)deadline_ns>vclock.now_ns) vclock.now_ns=(long long)deadline_ns;
         return;
@@ -336,7 +336,7 @@ static void sleep_ns(uint64_t deadline_ns)
 /* Hold a drawn picture until its slot. A swap that waits for the display gets no deadline (0): the display paces it. */
 static void wait_swap(long long deadline)
 {
-    if (!deadline || n64c_wake_requested()) return;
+    if (!deadline || Sys_WakeRequested()) return;
     sleep_ns((uint64_t)deadline);
 }
 static N64cFrameConsoleText console_text;
@@ -1063,7 +1063,7 @@ int n64c_boot_frame_retrace(u32 retrace,u32 width,u32 height)
     n64c_trace_hash_reset(&oracle.all);
     n64c_trace_hash_reset(&oracle.game);
     n64c_sched_trace(sched_oracle_sink,&oracle);
-    while (n64c_vi_retrace_count()<retrace && !n64c_wake_requested()) {
+    while (n64c_vi_retrace_count()<retrace && !Sys_WakeRequested()) {
         const int alive=run_guest_tick(0);
         if (alive<0) { n64c_sched_trace(NULL,NULL);return 0; }
         if (!alive) {
@@ -1595,7 +1595,7 @@ int n64c_boot_frame_live(void)
             }
         }
         if (frame.closed || bg_seen) continue;
-        if (n64c_wake_requested()) continue;
+        if (Sys_WakeRequested()) continue;
 
         if (!pace) {
             /* A fast movie has no display interval. Present its requested menu picture

@@ -18,6 +18,9 @@
 #include "SYSTEM/TEXTLOAD_RESETTEXTURECACHE.H"
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
 #include "RENDER/SETN64_GETPACKSECTION.H"
+#if __SIZEOF_POINTER__ > 4
+extern _Bool n64c_native_model_remember(const void *packed, const void *expanded); /* render/native_model.h */
+#endif
 
 #if __SIZEOF_POINTER__ > 4
 extern N64cGuestPtr g_displayListCursor;
@@ -495,6 +498,11 @@ void Geometry_ExpandModelCommands(s32 unused, struct CacheResourceBlockView **re
                 sentinelData->words.w1 = 0;
                 dst->offsets[4] = offset;
             }
+#if __SIZEOF_POINTER__ > 4
+            /* The native mesh of the model, decoded from the packed commands while they are still here
+             * (render/native_model.h): the draws find it by the expanded pack. */
+            n64c_native_model_remember(old, dst);
+#endif
         }
         Cache_ReplaceResourceBlock(0, res, allocation);
     }

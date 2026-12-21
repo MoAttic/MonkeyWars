@@ -1,4 +1,0 @@
-# Verbatim boot-log record of the TLB miss every movie takes on the shared boot path.
-# Provenance: a linux-gcc-game-release build of revision 8adf986b9549fd3e65e53816a0f348dd3d952c7a playing each of ten
-# baseline movies with `decomp tas play <movie> --port`. This is the first fault line of all ten, identical in each.
-n64c-fault: TLB-miss-00800004 load at host pc 0x80ffe57

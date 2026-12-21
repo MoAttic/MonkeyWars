@@ -9,71 +9,11 @@
 #include "n64c_memory.h"
 #include "../../code/assets/asset_handle.h"
 #include "n64c_internal.h"
-#include "n64c_mmio.h"
 #include "../../code/debug/dbg_diag.h"
 #include "../os/n64c_host.h"
 #include <stdio.h>
 #include <stdlib.h>
 
-/* The ARM word of an A32 single data transfer (LDR/STR, word): what the CPU executed when it faulted on a register
- * page. Pure, so the decoder runs in the host test. Refused (0): other encodings (halfword, byte, doubleword,
- * multiple, VFP, Thumb), condition 1111, a base or transfer register that is the PC. */
-int n64c_memory_decode_arm(u32 insn,N64cArmTransfer *out)
-{
-    if (((insn>>26)&3u)!=1u || (insn>>28)==0xFu) return 0;       /* load/store word or byte, not the NV space */
-    const unsigned I=(insn>>25)&1u,P=(insn>>24)&1u,U=(insn>>23)&1u,B=(insn>>22)&1u,W=(insn>>21)&1u,L=(insn>>20)&1u;
-    const unsigned rn=(insn>>16)&15u,rt=(insn>>12)&15u;
-    if (B || rn==15u || rt==15u) return 0;
-    out->load=(int)L;
-    out->rt=rt;
-    out->rn=rn;
-    out->up=(int)U;
-    out->pre=(int)P;
-    out->writeback=(int)(!P || W);
-    out->register_offset=(int)I;
-    out->immediate=insn&0xFFFu;
-    out->rm=insn&15u;
-    out->shift_type=(insn>>5)&3u;
-    out->shift_amount=(insn>>7)&31u;
-    if (I && (out->rm==15u || (insn&0x10u))) return 0;            /* register-shifted register forms do not exist here */
-    if (!P && W) return 0;                                       /* LDRT/STRT: unprivileged transfer */
-    if (out->writeback && (rn==rt)) return 0;                    /* unpredictable */
-    return 1;
-}
-/* The offset the instruction added to (or subtracted from) the base: an immediate, or Rm shifted by an immediate. */
-u32 n64c_memory_arm_offset(const N64cArmTransfer *t,const u32 regs[16])
-{
-    if (!t->register_offset) return t->immediate;
-    u32 v=regs[t->rm];
-    const unsigned n=t->shift_amount;
-    switch (t->shift_type) {
-    case 0: return v<<n;                                          /* LSL */
-    case 1: return n ? v>>n : 0;                                  /* LSR #32 is 0 */
-    case 2: return n ? (u32)((int32_t)v>>n) : (u32)((int32_t)v>>31); /* ASR #32 is the sign */
-    default: return n ? (v>>n)|(v<<(32-n)) : v;                   /* ROR (RRX with carry is never emitted for MMIO) */
-    }
-}
-/* A64 32-bit word load/store (LDR/STR/LDUR/STUR Wt, [Xn, ...]): size=10, V=0, opc in {0 (STR), 1 (LDR)}. */
-int n64c_memory_decode_arm64(u32 insn,N64cArm64Transfer *out)
-{
-    if ((insn&0xFE000000u)!=0xB8000000u) return 0;
-    const unsigned opc=(insn>>22)&3u;
-    if (opc>1u) return 0;
-    out->load=(int)opc;
-    out->rt=insn&31u;
-    out->rn=(insn>>5)&31u;
-    out->writeback=0;
-    out->imm=0;
-    if ((insn&0xFF000000u)==0xB9000000u) return 1;               /* unsigned immediate offset */
-    if (insn&(1u<<21)) return ((insn&0x00000C00u)==0x00000800u); /* register offset */
-    const unsigned mode=(insn>>10)&3u;
-    if (mode==0u) return 1;                                      /* unscaled LDUR/STUR */
-    if (mode==2u) return 0;                                      /* unprivileged LDTR/STTR */
-    out->writeback=1;                                            /* post-index (1) or pre-index (3) */
-    out->imm=((int32_t)((insn>>12)&0x1FFu)<<23)>>23;
-    if (out->rn==31u || (out->load && out->rn==out->rt)) return 0;
-    return 1;
-}
 #ifdef N64C_HOST_NATIVE
 #include <errno.h>
 #include <signal.h>
@@ -83,7 +23,6 @@ int n64c_memory_decode_arm64(u32 insn,N64cArm64Transfer *out)
 #include <unistd.h>
 
 enum { PAGE_BYTES=4096, MAX_MAPS=12, TLB_ENTRIES=32 };
-static const u32 devices[]={0x04400000,0x04500000,0x04600000,0x04800000};
 typedef struct { void *base; size_t bytes; } Mapping;
 static Mapping maps[MAX_MAPS];
 static unsigned map_count;
@@ -169,14 +108,6 @@ static void redirect(void *context)
     *(uintptr_t *)top=0; /* dispatch never returns */
     n64c_host_redirect(context,top,(void (*)(void))dispatch);
 }
-static int device_page(uintptr_t address,u32 *physical)
-{
-    if (address<0x80000000u || address>=0xC0000000u) return 0;
-    *physical=(u32)address & 0x1FFFFFFFu;
-    for (unsigned i=0;i<sizeof devices/sizeof devices[0];i++)
-        if (*physical>=devices[i] && *physical<devices[i]+PAGE_BYTES) return 1;
-    return 0;
-}
 /* A guest KUSEG address the guest maps through the TLB (osMapTLB): below the host image, where the host itself
  * maps nothing, and above the lowest 64 KiB that the host never maps (Linux vm.mmap_min_addr, the Windows null
  * region), so a null-pointer access stays a host fault. */
@@ -223,130 +154,6 @@ static int guest_code_fetch(const N64cHostFault *fault)
     if (fault->pc!=fault->address || !ram_size) return 0;
     return guest_virtual(fault->address) || (fault->address>=0x80000000u && fault->address<0xC0000000u);
 }
-/* Decode the one native mov that faulted on a register page: 8B/89 mov r32,r/m32 and r/m32,r32, C7 /0 mov
- * r/m32,imm32, A1/A3 mov eax,moffs32 and moffs32,eax. The address is the fault's, so only the length, the direction
- * and the register are read; anything else (prefixes, byte or 16-bit access, read-modify-write) is refused. */
-int n64c_memory_decode_mov(const unsigned char *code,unsigned *length,unsigned *reg,unsigned *write,u32 *immediate)
-{
-    unsigned n=0;
-    unsigned rex=0,addr32=0;
-#if defined(__x86_64__)
-    if (code[n]==0x67) { addr32=1; n++; }
-    if ((code[n]&0xF0u)==0x40u) { rex=code[n++]; if (rex&8u) return 0; }
-#else
-    (void)rex; (void)addr32;
-#endif
-    const unsigned char op=code[n++];
-    *immediate=0;
-    if (op==0xA1 || op==0xA3) {
-#if defined(__x86_64__)
-        *length=n+(addr32 ? 4u : 8u);
-#else
-        *length=n+4u;
-#endif
-        *reg=0; *write=op==0xA3;
-        return 1;
-    }
-    if (op!=0x8B && op!=0x89 && op!=0xC7) return 0;
-    const unsigned char modrm=code[n++];
-    const unsigned mod=modrm>>6,rm=modrm&7;
-    if (mod==3) return 0;
-    if (rm==4) {
-        const unsigned char sib=code[n++];
-        if (mod==0 && (sib&7)==5) n+=4;
-    } else if (mod==0 && rm==5) n+=4;
-    if (mod==1) n+=1;
-    else if (mod==2) n+=4;
-    *reg=((modrm>>3)&7u)|((rex&4u) ? 8u : 0u);
-    *write=op!=0x8B;
-    if (op==0xC7) {
-        if (((modrm>>3)&7u)!=0) return 0;
-        memcpy(immediate,code+n,4);
-        n+=4;
-    }
-    *length=n;
-    return 1;
-}
-#if defined(__arm__)
-/* The decoded ARM transfer of the faulting instruction, kept for mmio_finish. */
-static _Thread_local N64cArmTransfer arm_transfer;
-static int decode_mov(const N64cHostFault *fault,unsigned *length,unsigned *reg,unsigned *write,u32 *value)
-{
-    N64cArmTransfer t;
-    if (!n64c_memory_decode_arm(*(const u32 *)fault->pc,&t)) return 0; /* the decoded instruction says whether it stores */
-    arm_transfer=t;
-    *length=4;
-    *reg=t.rt;
-    *write=(unsigned)!t.load;
-    if (*write) *value=n64c_host_reg(fault->context,t.rt);
-    return 1;
-}
-#elif defined(__aarch64__)
-static _Thread_local N64cArm64Transfer arm64_transfer;
-static int decode_mov(const N64cHostFault *fault,unsigned *length,unsigned *reg,unsigned *write,u32 *value)
-{
-    N64cArm64Transfer t;
-    if (!n64c_memory_decode_arm64(*(const u32 *)fault->pc,&t)) return 0;
-    arm64_transfer=t;
-    *length=4;
-    *reg=t.rt;
-    *write=(unsigned)!t.load;
-    if (*write) *value=n64c_host_reg(fault->context,t.rt);
-    return 1;
-}
-#else
-static int decode_mov(const N64cHostFault *fault,unsigned *length,unsigned *reg,unsigned *write,u32 *value)
-{
-    const unsigned char *code=(const unsigned char *)fault->pc;
-    u32 immediate;
-    if (!n64c_memory_decode_mov(code,length,reg,write,&immediate) || (int)*write!=fault->write) return 0;
-    unsigned off=0;
-#if defined(__x86_64__)
-    if (code[off]==0x67) off++;
-    if ((code[off]&0xF0u)==0x40u) off++;
-#endif
-    if (*write) *value=code[off]==0xC7 ? immediate : n64c_host_reg(fault->context,*reg);
-    return 1;
-}
-#endif
-static _Noreturn void mmio_decode_stop(const N64cHostFault *fault)
-{
-    const unsigned char *code=(const unsigned char *)fault->pc;
-    static const char hex[]="0123456789abcdef";
-    char line[]="boot-missing: MMIO-instruction 000000000000\n";
-    for (int i=0;i<6;i++) {
-        line[sizeof line-14+2*i]=hex[code[i]>>4];
-        line[sizeof line-13+2*i]=hex[code[i]&15];
-    }
-    named_stop(line,sizeof line-1);
-}
-/* The component call is done: a read lands in the register, and the saved context moves past the instruction. */
-static void mmio_finish(u32 value)
-{
-#if defined(__arm__)
-    const N64cArmTransfer *t=&arm_transfer;
-    if (t->writeback) { /* pre-indexed with writeback: the base becomes the address; post-indexed: the offset is added */
-        u32 snapshot[16];
-        for (unsigned i=0;i<16;i++) snapshot[i]=n64c_host_reg(&transaction.saved,i);
-        const u32 offset=n64c_memory_arm_offset(t,snapshot);
-        const u32 base=snapshot[t->rn];
-        n64c_host_set_reg(&transaction.saved,t->rn,t->up ? base+offset : base-offset);
-    }
-    if (!transaction.write) n64c_host_set_reg(&transaction.saved,t->rt,value);
-#elif defined(__aarch64__)
-    const N64cArm64Transfer *t=&arm64_transfer;
-    if (t->writeback && t->rn<31u) {
-        const u32 base=n64c_host_reg(&transaction.saved,t->rn);
-        n64c_host_set_reg(&transaction.saved,t->rn,(u32)(base+(u32)t->imm));
-    }
-    if (!transaction.write && t->rt<31u) n64c_host_set_reg(&transaction.saved,t->rt,value);
-#else
-    if (!transaction.write) {
-        n64c_host_set_reg(&transaction.saved,transaction.reg,value);
-    }
-#endif
-    n64c_host_set_pc(&transaction.saved,n64c_host_pc(&transaction.saved)+transaction.length);
-}
 /* A debugger holds the process (the tile runs under gdb). It stops on every signal the handlers below take
  * on purpose, so the supervisor passes SIGSEGV and SIGUSR2 through; a genuine host fault then dies in
  * the default action with no stop. Traced runs name that fault at the stop function instead. */
@@ -362,22 +169,6 @@ int n64c_memory_on_fault(const N64cHostFault *fault)
         n64c_host_describe("code-pointer call from",fault,1);
         if (Dbg_DiagCodePointer && Dbg_DiagCodePointer((u32)fault->address,context)) return 1;
         code_pointer_stop((u32)fault->address);
-    }
-    u32 physical;
-    if (transaction.stage==0 && device_page(fault->address,&physical)) {
-        unsigned length,reg,write;
-        u32 value=0;
-        if ((physical & 3u) || !decode_mov(fault,&length,&reg,&write,&value)) mmio_decode_stop(fault);
-        transaction.error=errno;
-        transaction.physical=physical;
-        transaction.write=(int)write;
-        transaction.length=length;
-        transaction.reg=reg;
-        transaction.value=value;
-        n64c_host_ctx_copy(&transaction.saved,context);
-        transaction.stage=5;
-        redirect(context);
-        return 1;
     }
     if (transaction.stage==0 && guest_virtual(fault->address)) {
         if (!n64c_sched_on_guest()) {
@@ -409,14 +200,7 @@ int n64c_memory_on_resume(void *context)
 static _Noreturn __attribute__((no_instrument_function)) void dispatch(void)
 {
     int ok;
-    if (transaction.stage==5) {
-        u32 value=transaction.value;
-        ok=transaction.write ? n64c_mmio_write(transaction.physical,value) : n64c_mmio_read(transaction.physical,&value);
-        if (ok) {
-            mmio_finish(value);
-            transaction.stage=3;
-        }
-    } else if (transaction.stage==6) {
+    if (transaction.stage==6) {
         /* TLB miss: MIPS exception code TLBL (2) for a load, TLBS (3) for a store, in Cause bits 2..6. The guest's
          * fault service maps the page (osMapTLB) and restarts the thread; the access then runs again. A pager
          * does this on purpose (the audio control bank is demand-paged at 0x00800000), so a miss the guest maps
@@ -440,17 +224,13 @@ static _Noreturn __attribute__((no_instrument_function)) void dispatch(void)
     } else ok=0;
     if (!ok) {
         char subject[32];
-        snprintf(subject,sizeof subject,"MMIO-%08x",transaction.physical);
-        if (!Dbg_DiagStop || !Dbg_DiagStop(subject,transaction.stage==5)) {
+        snprintf(subject,sizeof subject,"fault-stage-%d",transaction.stage);
+        if (!Dbg_DiagStop || !Dbg_DiagStop(subject,0)) {
             fprintf(stderr,"boot-missing: %s\n",subject);
             fflush(stderr);
             _Exit(78);
         }
-        /* Run-on: a register read the model refuses reads 0, a refused write is dropped. */
-        if (transaction.stage==5) {
-            mmio_finish(0);
-            transaction.stage=3;
-        } else fault_stop();
+        fault_stop();
     }
     n64c_host_resume(); /* the resume restores the saved context: the original native instruction is past */
 }
@@ -546,7 +326,7 @@ int n64c_memory_open(const N64cMemoryConfig *config)
         n64c_host_page_size()!=PAGE_BYTES) return 0;
     const size_t granule=n64c_host_granule();
     size_t cart_bytes=((size_t)config->rom_bytes+granule-1u)&~(granule-1u);
-    size_t total=(size_t)config->rdram_bytes+cart_bytes+sizeof devices/sizeof devices[0]*granule;
+    size_t total=(size_t)config->rdram_bytes+cart_bytes;
     if (!n64c_host_fault_install()) return 0;
     if (!n64c_host_store_create(total)) { n64c_host_fault_uninstall();return 0; }
     store_open=1;
@@ -557,11 +337,8 @@ int n64c_memory_open(const N64cMemoryConfig *config)
         ok=ok && n64c_host_protect((void *)(uintptr_t)0x90000000u,cart_bytes,N64C_PROT_READ)==0 &&
             n64c_host_protect((void *)(uintptr_t)0xB0000000u,cart_bytes,N64C_PROT_READ)==0;
     }
-    for (unsigned i=0;ok && i<sizeof devices/sizeof devices[0];i++)
-        ok=map_pair(devices[i],granule,N64C_PROT_NONE,(size_t)config->rdram_bytes+cart_bytes+i*granule);
     if (!ok) { n64c_memory_close(); return 0; }
     ram_size=config->rdram_bytes;
-    n64c_mmio_reset();
     static int exit_hook;
     if (!exit_hook) exit_hook=atexit(report_unserved)==0; /* a thread the guest never restarts: its miss is named at exit */
     n64c_memory_thread_arm();
@@ -616,7 +393,6 @@ int n64c_memory_open(const N64cMemoryConfig *config)
     if (!arena_block) return 0;
     arena_ram=(unsigned char *)(((uintptr_t)arena_block+ARENA_ALIGN-1u)&~(uintptr_t)(ARENA_ALIGN-1u));
     arena_size=config->rdram_bytes;
-    n64c_mmio_reset();
     return 1;
 }
 void n64c_memory_close(void)

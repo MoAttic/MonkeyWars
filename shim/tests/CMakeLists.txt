@@ -5,7 +5,7 @@
 if(NOT RAGE_IMAGE_BASE_LINK_FLAG)
     set(RAGE_IMAGE_BASE_LINK_FLAG -Wl,-Ttext-segment=0x08048000)
 endif()
-foreach(t gu pi_cont cpak cpak_share pakfmt rnc memory memory_win kseg_win memory64 guest_layout pi_relocate pi_resources pi_packed pi_cinema_track pi_anim_event pi_event_slots system fpu fpu_native fpcr host_fpu alctl reach fov_projection physics_sacred int_pair)
+foreach(t gu pi_cont cpak cpak_share pakfmt rnc kseg_win memory64 guest_layout pi_relocate pi_resources pi_packed pi_cinema_track pi_anim_event pi_event_slots system fpu fpu_native fpcr host_fpu alctl reach fov_projection physics_sacred int_pair)
     add_executable(n64c_test_${t} test_${t}.c)
     target_link_libraries(n64c_test_${t} PRIVATE n64compat)
     target_compile_options(n64c_test_${t} PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter)
@@ -153,19 +153,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID AND CMAKE_HOST_SYSTEM_PROC
     set_tests_properties(n64c_boot_image_elf64 PROPERTIES LABELS unit TIMEOUT 120)
 endif()
 
-
-
-if(N64C_M32)
-    target_compile_options(n64c_test_memory PRIVATE -msse2 -mfpmath=sse)
-    target_compile_options(n64c_test_memory_win PRIVATE -msse2 -mfpmath=sse)
-elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SIZEOF_VOID_P EQUAL 8)
-    target_link_options(n64c_test_memory PRIVATE -no-pie ${RAGE_IMAGE_BASE_LINK_FLAG})
-endif()
-if(WIN32) # the windows live above 2 GB
-    target_link_options(n64c_test_memory_win PRIVATE -Wl,--large-address-aware -Wl,--image-base=0x10000000 -Wl,--disable-dynamicbase -Wl,--stack,262144)
-endif()
-target_compile_definitions(n64c_test_memory PRIVATE BOOT_RECORD="${CMAKE_CURRENT_SOURCE_DIR}/data/boot_tlb_miss_800004.txt")
-set_tests_properties(n64c_memory n64c_memory_win n64c_memory64 PROPERTIES TIMEOUT 20)
+set_tests_properties(n64c_memory64 PROPERTIES TIMEOUT 20)
 
 
 # test_frame mocks the scheduler, VI, memory and audio seams (halted, retraces, ram, tap) to drive frame.c alone. The

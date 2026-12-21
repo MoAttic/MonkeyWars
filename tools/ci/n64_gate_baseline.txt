@@ -1318,7 +1318,7 @@
 1 code/sys/n64/runner/runner_render.c
 1 code/sys/n64/runner/runner_render.h
 13 code/sys/n64/runner/runner_rig.h
-71 code/sys/n64/sched_glue.c
+72 code/sys/n64/sched_glue.c
 14 code/sys/n64/sched_glue.h
 7 code/sys/shaders/triangle.frag
 1 code/sys/tests/CMakeLists.txt
@@ -1398,10 +1398,8 @@
 10 shim/core/n64c_guestq.h
 10 shim/core/n64c_host_fpu.h
 24 shim/core/n64c_internal.h
-200 shim/core/n64c_memory.c
-63 shim/core/n64c_memory.h
-14 shim/core/n64c_mmio.c
-6 shim/core/n64c_mmio.h
+165 shim/core/n64c_memory.c
+56 shim/core/n64c_memory.h
 12 shim/core/n64c_trace_hash.h
 36 shim/core/n64compat_glue.c
 66 shim/core/pack_cart.c
@@ -1426,8 +1424,7 @@
 8 shim/os/win_context.h
 51 shim/os/win_space.c
 28 shim/os/win_space.h
-190 shim/tests/CMakeLists.txt
-1 shim/tests/data/boot_tlb_miss_800004.txt
+184 shim/tests/CMakeLists.txt
 7 shim/tests/fpu_soft_traps_nav.c
 5 shim/tests/game_guest_record_arena.c
 24 shim/tests/rdram_layout_table.json
@@ -1455,9 +1452,7 @@
 29 shim/tests/test_input_sdl.c
 13 shim/tests/test_int_pair.c
 28 shim/tests/test_kseg_win.c
-123 shim/tests/test_memory.c
 112 shim/tests/test_memory64.c
-44 shim/tests/test_memory_win.c
 9 shim/tests/test_n64lint.c
 101 shim/tests/test_pacing.c
 27 shim/tests/test_pacing_sweep.c

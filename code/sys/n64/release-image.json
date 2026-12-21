@@ -2,16 +2,11 @@
   "version": "us-rev1",
   "release_image_sha256": "f84387309adb7011066a7253cde03212a0d048b35b1d332980dbbb0ec21866b1",
   "exclude": [
-    "g_audioWorkerEntry",
-    "g_audioDmaInitializerEntry",
     "osAiSetFrequency",
     "osAiGetStatus",
     "osAiGetLength",
     "osAiSetNextBuffer",
-    "func_802B7400_de",
-    "Audiomgr_RunAudioWorker",
-    "Audiomgr_InitializeDmaState",
-    "Audiomgr_RenderAudioFrame"
+    "func_802B7400_de"
   ],
   "objects": [
     {"symbol":"g_materialIntensityMaskTexture","guest":"0x800D14B0","rom":"0xD20B0","bytes":256,"kind":"raw","evidence":"US rev 1 symbol_addrs.txt and splat.yaml pin the 16x16 intensity texture used by geometry and particles"},

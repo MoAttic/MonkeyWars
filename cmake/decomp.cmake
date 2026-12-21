@@ -234,7 +234,6 @@ if(RAGE_NO_SDK_AUDIO)
         COMMAND_ERROR_IS_FATAL ANY)
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${decomp_manifest}" "${release_facts}")
     set(decomp_manifest "${audio_release_manifest}")
-    list(FILTER decomp_inputs EXCLUDE REGEX "/src/ENGINE/AUDIO/AUDIOMGR/(AUDIOMGR|AUDIOMGR_WORKER_DMA_AND_FRAME)[.]c$")
 endif()
 # The boot closure (sources, stops) is read at configure time: a manifest edit reconfigures.
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${decomp_manifest}"

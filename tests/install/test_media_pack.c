@@ -106,8 +106,11 @@ int main(int argc, char **argv) {
     size_t songs = list(dir, ".mid", &names, &other);
     char **json;
     size_t json_count = list(dir, ".json", &json, &other);
-    printf("media pack: %zu mid files and %zu json files, %zu other files in audio/sequence\n", songs, json_count, other);
-    Test_Check(songs == SONGS && json_count == SONGS && !other, "all 9 songs are mid and json files and nothing else is there");
+    char **everything;
+    size_t entries = list(dir, "", &everything, &other);
+    printf("media pack: %zu mid files and %zu json files among %zu files in audio/sequence\n", songs, json_count, entries);
+    Test_Check(songs == SONGS && json_count == SONGS && entries == 2 * SONGS,
+               "all 9 songs are mid and json files and nothing else is there");
     numbered(names, songs, ".mid", "sequence");
     numbered(json, json_count, ".json", "sequence");
     char path[1200];

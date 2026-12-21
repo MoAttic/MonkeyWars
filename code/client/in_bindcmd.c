@@ -111,7 +111,7 @@ void In_BindFormatControl(int device, const Com_BindControl *control, char *out,
 
 static bool get(void *context, int player, int device, int slot, int action, Com_BindControl *out) {
     const In_BindCommands *commands = context;
-    if (player < 0 || player >= NATIVE_PLAYERS || action < 0 || action >= NATIVE_ACT_COUNT || slot < 0 ||
+    if (player < 0 || player >= NATIVE_PLAYERS || action < 0 || action >= IN_ACT_COUNT || slot < 0 ||
         slot >= NATIVE_SLOTS_PER_DEVICE || device < 0 || device >= NATIVE_DEV_COUNT)
         return false;
     const NativeBind bind = commands->bindings->live->player[player].slot[action][device * NATIVE_SLOTS_PER_DEVICE + slot];
@@ -152,7 +152,7 @@ static bool set(void *context, int player, int device, int slot, int action, con
 static bool clear_device(void *context, int player, int device, char *err, size_t err_size) {
     In_BindCommands *commands = context;
     NativeBinds candidate = *commands->bindings->live;
-    for (int action = 0; action < NATIVE_ACT_COUNT; ++action)
+    for (int action = 0; action < IN_ACT_COUNT; ++action)
         for (int slot = 0; slot < NATIVE_SLOTS_PER_DEVICE; ++slot)
             (void)IN_BindsSet(&candidate, player, action, device * NATIVE_SLOTS_PER_DEVICE + slot, (NativeBind){0});
     candidate.device_override[player] |= 1u << device;
@@ -166,7 +166,7 @@ bool In_BindCommandsInit(In_BindCommands *commands, Com_Context *common, In_Bind
     const Com_BindOps ops = {.players = NATIVE_PLAYERS,
                              .devices = NATIVE_DEV_COUNT,
                              .slots = NATIVE_SLOTS_PER_DEVICE,
-                             .actions = NATIVE_ACT_COUNT,
+                             .actions = IN_ACT_COUNT,
                              .device_name = device_name,
                              .action_name = action_name,
                              .parse = In_BindParseControl,

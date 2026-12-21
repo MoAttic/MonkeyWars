@@ -7,22 +7,22 @@ static int failures, checks;
 #define CHECK(x) do { ++checks; if (!(x)) { \
     printf("FAIL %s:%d: %s\n", __func__, __LINE__, #x); ++failures; } } while (0)
 
-static NativeKeyboardTuning tuning(void)
+static IN_KeyboardTuning tuning(void)
 {
-    NativeKeyboardTuning t;
+    IN_KeyboardTuning t;
     IN_KeyboardDefaults(&t);
     return t;
 }
 
 static void defaults(void)
 {
-    const NativeKeyboardTuning t = tuning();
+    const IN_KeyboardTuning t = tuning();
     CHECK(IN_KeyboardValid(&t));
-    CHECK(t.walk_mode == NATIVE_WALK_HOLD && t.walk_speed == 50 && t.wheel_key == NATIVE_WHEEL_KEY_HOLD);
-    CHECK(t.wheel_pick == NATIVE_WHEEL_PICK_MOUSE && t.wheel_cursor_speed == 8 && t.number_keys == 1);
-    CHECK(t.wheel_select == NATIVE_WHEEL_SELECT_RELEASE);
+    CHECK(t.walk_mode == IN_WALK_HOLD && t.walk_speed == 50 && t.wheel_key == IN_WHEEL_KEY_HOLD);
+    CHECK(t.wheel_pick == IN_WHEEL_PICK_MOUSE && t.wheel_cursor_speed == 8 && t.number_keys == 1);
+    CHECK(t.wheel_select == IN_WHEEL_SELECT_RELEASE);
     CHECK(IN_WheelCursorGain(&t) == 1.f);
-    NativeKeyboardTuning bad = t;
+    IN_KeyboardTuning bad = t;
     bad.walk_speed = 24;
     CHECK(!IN_KeyboardValid(&bad));
     bad = t;
@@ -36,7 +36,7 @@ static void defaults(void)
     CHECK(!IN_KeyboardValid(&bad));
     bad.wheel_cursor_speed = 33;
     CHECK(!IN_KeyboardValid(&bad));
-    NativeKeyboardTuning fast = t;
+    IN_KeyboardTuning fast = t;
     fast.wheel_cursor_speed = 16;
     CHECK(IN_WheelCursorGain(&fast) == 2.f);
     fast.wheel_cursor_speed = 1;
@@ -45,8 +45,8 @@ static void defaults(void)
 
 static void walk_hold(void)
 {
-    NativeKeyboardTuning t = tuning();
-    NativeWalkLatch w = {0};
+    IN_KeyboardTuning t = tuning();
+    IN_WalkLatch w = {0};
     CHECK(IN_WalkLevel(&w, &t, 0, 80) == 80);
     CHECK(IN_WalkLevel(&w, &t, 1, 80) == 40);
     CHECK(IN_WalkLevel(&w, &t, 1, 80) == 40);
@@ -61,9 +61,9 @@ static void walk_hold(void)
 
 static void walk_toggle(void)
 {
-    NativeKeyboardTuning t = tuning();
-    t.walk_mode = NATIVE_WALK_TOGGLE;
-    NativeWalkLatch w = {0};
+    IN_KeyboardTuning t = tuning();
+    t.walk_mode = IN_WALK_TOGGLE;
+    IN_WalkLatch w = {0};
     CHECK(IN_WalkLevel(&w, &t, 0, 80) == 80);
     CHECK(IN_WalkLevel(&w, &t, 1, 80) == 40); /* press latches */
     CHECK(IN_WalkLevel(&w, &t, 1, 80) == 40); /* a held key does not flip it again */
@@ -72,21 +72,21 @@ static void walk_toggle(void)
     CHECK(IN_WalkLevel(&w, &t, 1, 80) == 80); /* next press unlatches */
     CHECK(IN_WalkLevel(&w, &t, 0, 80) == 80);
     CHECK(IN_WalkLevel(&w, &t, 1, 80) == 40);
-    t.walk_mode = NATIVE_WALK_HOLD; /* the caller resets the latch on a mode change, hold mode ignores it */
-    w = (NativeWalkLatch){0};
+    t.walk_mode = IN_WALK_HOLD; /* the caller resets the latch on a mode change, hold mode ignores it */
+    w = (IN_WalkLatch){0};
     CHECK(IN_WalkLevel(&w, &t, 0, 80) == 80);
 }
 
-static NativeWheelStep step(NativeWheelKey *w, const NativeKeyboardTuning *t, int key, int click, int cancel)
+static IN_WheelStep step(IN_WheelKey *w, const IN_KeyboardTuning *t, int key, int click, int cancel)
 {
     return IN_WheelKeyStep(w, t, key, click, cancel);
 }
 
 static void wheel_hold_release(void)
 {
-    const NativeKeyboardTuning t = tuning();
-    NativeWheelKey w = {0};
-    NativeWheelStep s = step(&w, &t, 0, 0, 0);
+    const IN_KeyboardTuning t = tuning();
+    IN_WheelKey w = {0};
+    IN_WheelStep s = step(&w, &t, 0, 0, 0);
     CHECK(!s.held && !s.cancel);
     s = step(&w, &t, 1, 0, 0);
     CHECK(s.held && !s.cancel && !s.click_used);
@@ -102,11 +102,11 @@ static void wheel_hold_release(void)
 
 static void wheel_hold_click(void)
 {
-    NativeKeyboardTuning t = tuning();
-    t.wheel_select = NATIVE_WHEEL_SELECT_CLICK;
-    NativeWheelKey w = {0};
+    IN_KeyboardTuning t = tuning();
+    t.wheel_select = IN_WHEEL_SELECT_CLICK;
+    IN_WheelKey w = {0};
     CHECK(step(&w, &t, 1, 0, 0).held);
-    NativeWheelStep s = step(&w, &t, 1, 1, 0); /* the click picks */
+    IN_WheelStep s = step(&w, &t, 1, 1, 0); /* the click picks */
     CHECK(!s.held && !s.cancel && s.click_used);
     s = step(&w, &t, 1, 0, 0); /* key still down: stays shut */
     CHECK(!s.held);
@@ -119,14 +119,14 @@ static void wheel_hold_click(void)
 
 static void wheel_toggle(void)
 {
-    NativeKeyboardTuning t = tuning();
-    t.wheel_key = NATIVE_WHEEL_KEY_TOGGLE;
-    NativeWheelKey w = {0};
+    IN_KeyboardTuning t = tuning();
+    t.wheel_key = IN_WHEEL_KEY_TOGGLE;
+    IN_WheelKey w = {0};
     CHECK(step(&w, &t, 1, 0, 0).held);
     CHECK(step(&w, &t, 1, 0, 0).held); /* still down, no edge */
     CHECK(step(&w, &t, 0, 0, 0).held); /* release keeps it open */
     CHECK(step(&w, &t, 0, 0, 0).held);
-    NativeWheelStep s = step(&w, &t, 1, 0, 0); /* second press picks */
+    IN_WheelStep s = step(&w, &t, 1, 0, 0); /* second press picks */
     CHECK(!s.held && !s.cancel && !s.click_used);
     CHECK(!step(&w, &t, 1, 0, 0).held); /* held down: does not reopen */
     CHECK(!step(&w, &t, 0, 0, 0).held);
@@ -145,16 +145,16 @@ static void wheel_toggle(void)
 
 static void wheel_cancel_and_off(void)
 {
-    NativeKeyboardTuning t = tuning();
-    NativeWheelKey w = {0};
+    IN_KeyboardTuning t = tuning();
+    IN_WheelKey w = {0};
     CHECK(step(&w, &t, 1, 0, 0).held);
-    NativeWheelStep s = step(&w, &t, 1, 0, 1); /* escape in hold mode */
+    IN_WheelStep s = step(&w, &t, 1, 0, 1); /* escape in hold mode */
     CHECK(!s.held && s.cancel);
     CHECK(!step(&w, &t, 1, 0, 0).held); /* key still down: stays shut */
     CHECK(!step(&w, &t, 0, 0, 0).held);
     CHECK(step(&w, &t, 1, 0, 0).held);
 
-    t.wheel_key = NATIVE_WHEEL_KEY_OFF; /* turning it off while open closes it as a cancel */
+    t.wheel_key = IN_WHEEL_KEY_OFF; /* turning it off while open closes it as a cancel */
     s = step(&w, &t, 1, 0, 0);
     CHECK(!s.held && s.cancel);
     s = step(&w, &t, 1, 0, 0);

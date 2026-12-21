@@ -35,8 +35,8 @@ bool NativeConsole_RequestMatch(const Com_MatchSpec *spec, char *err, size_t err
     (void)err_size;
     return false;
 }
-void IN_SetConsoleOffer(NativeInputConsoleOffer offer) { (void)offer; }
-void IN_SetConsoleOpen(NativeInputConsoleOpen query) { (void)query; }
+void IN_SetConsoleOffer(IN_InputConsoleOffer offer) { (void)offer; }
+void IN_SetConsoleOpen(IN_InputConsoleOpen query) { (void)query; }
 void n64c_boot_frame_set_console_text(N64cFrameConsoleText source) { (void)source; }
 void n64c_boot_frame_set_console_view(N64cFrameConsoleView view) { (void)view; }
 /* The game calls the award and cheat commands read: no profile is in use and every cheat is locked. The cheat calls are

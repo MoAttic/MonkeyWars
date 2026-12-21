@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The input rig of the debug flavour (in_rig.h). Linked only when RAGE_DEBUG_SWITCHES is on, in place of
- * in_rig_off.c. It also holds the input log (NATIVE_INPUT_LOG). */
-#ifdef NATIVE_INPUT_SDL3
+ * in_rig_off.c. It also holds the input log (IN_INPUT_LOG). */
+#ifdef IN_INPUT_SDL3
 #include "../debug/dbg_switches.h"
 #include "in_input.h"
 #include "in_rig.h"
@@ -30,7 +30,7 @@ static void vpad_plug(int slot, const char *kind)
     desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
     desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
     desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
-    desc.name = "n64c virtual pad";
+    desc.name = "virtual pad";
     for (size_t i = 0; kind && i < sizeof vpad_makes / sizeof *vpad_makes; ++i) {
         if (strcmp(kind, vpad_makes[i].kind)) continue;
         desc.name = vpad_makes[i].name;
@@ -78,7 +78,7 @@ static void vpad_load_script(const char *path)
 
 void IN_RigStart(void)
 {
-    const char *virt = n64c_debug_env(NativeDebugVirtualPads), *script = n64c_debug_env(NativeDebugVpadScript);
+    const char *virt = n64c_debug_env(IN_DebugVirtualPads), *script = n64c_debug_env(IN_DebugVpadScript);
     if (virt && atoi(virt) > 0) vpad_attach(atoi(virt));
     if (script && *script) vpad_load_script(script);
 }
@@ -101,7 +101,7 @@ void IN_RigTick(void)
     }
 }
 
-static struct { long poll; int code, down; } key_script[NATIVE_RIG_KEYS_MAX];
+static struct { long poll; int code, down; } key_script[IN_RIG_KEYS_MAX];
 static int key_script_count, key_script_next, key_script_state;
 static bool key_script_down[SDL_SCANCODE_COUNT];
 
@@ -109,10 +109,10 @@ int IN_RigKeys(long poll, int has_focus, bool *held, int count, int *pressed, in
 {
     if (key_script_state == 0) {
         key_script_state = -1;
-        const char *path = n64c_debug_env(NativeDebugKeyScript);
+        const char *path = n64c_debug_env(IN_DebugKeyScript);
         FILE *f = path && *path ? fopen(path, "r") : NULL;
         char line[64];
-        while (f && key_script_count < NATIVE_RIG_KEYS_MAX && fgets(line, sizeof line, f)) {
+        while (f && key_script_count < IN_RIG_KEYS_MAX && fgets(line, sizeof line, f)) {
             long at;
             int code, down;
             if (sscanf(line, "%ld %d %d", &at, &code, &down) != 3 || code <= 0 || code >= SDL_SCANCODE_COUNT) continue;
@@ -138,10 +138,10 @@ int IN_RigKeys(long poll, int has_focus, bool *held, int count, int *pressed, in
     return fresh;
 }
 
-/* The input log (NATIVE_INPUT_LOG): each line prints when the thing it reports changes, or at the event it names. */
+/* The input log (IN_INPUT_LOG): each line prints when the thing it reports changes, or at the event it names. */
 static bool log_on(void)
 {
-    return n64c_debug_env(NativeDebugInputLog) != NULL;
+    return n64c_debug_env(IN_DebugInputLog) != NULL;
 }
 void IN_RigLogPorts(const int *present, SDL_Gamepad *const *pads, int count)
 {

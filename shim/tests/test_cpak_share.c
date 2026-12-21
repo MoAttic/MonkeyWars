@@ -24,7 +24,7 @@ static int slurp(const char *p, unsigned char *out)
     FILE *f = fopen(p, "rb");
     if (!f)
         return -1;
-    size_t n = fread(out, 1, NATIVE_CPAK_BYTES + 1, f);
+    size_t n = fread(out, 1, IN_CPAK_BYTES + 1, f);
     fclose(f);
     return (int)n;
 }
@@ -35,7 +35,7 @@ static void start(const char *p)
 }
 int main(void)
 {
-    static unsigned char before[NATIVE_CPAK_BYTES + 1], after[NATIVE_CPAK_BYTES + 1], blank[NATIVE_CPAK_BYTES];
+    static unsigned char before[IN_CPAK_BYTES + 1], after[IN_CPAK_BYTES + 1], blank[IN_CPAK_BYTES];
     IN_CpakFormat(blank);
     rmdir(tmp);
     remove(tmp);
@@ -46,7 +46,7 @@ int main(void)
     /* a missing file is a new card: formatted, saved whole, no staging file left */
     start(path);
     CHECK(IN_ContPakPresent(0));
-    CHECK(slurp(path, after) == NATIVE_CPAK_BYTES && !memcmp(after, blank, sizeof blank));
+    CHECK(slurp(path, after) == IN_CPAK_BYTES && !memcmp(after, blank, sizeof blank));
     CHECK(access(tmp, F_OK) != 0);
 
     /* a write is held in memory and the file follows at the flush, as the whole card */
@@ -55,7 +55,7 @@ int main(void)
     image[0x1000] = 0x5A;
     CHECK(IN_ContPakCommit(0x1000, 32) == 0);
     CHECK(IN_ContPakFlush(1) == 0);
-    CHECK(slurp(path, after) == NATIVE_CPAK_BYTES && after[0x1000] == 0x5A);
+    CHECK(slurp(path, after) == IN_CPAK_BYTES && after[0x1000] == 0x5A);
     CHECK(access(tmp, F_OK) != 0);
 
     /* the poll hands the card to the writer thread and returns: the forced flush that follows waits for the file, and a
@@ -66,22 +66,22 @@ int main(void)
     image[0x1801] = 0x43;
     CHECK(IN_ContPakCommit(0x1801, 1) == 0);
     CHECK(IN_ContPakFlush(1) == 0);
-    CHECK(slurp(path, after) == NATIVE_CPAK_BYTES && after[0x1800] == 0x42 && after[0x1801] == 0x43);
+    CHECK(slurp(path, after) == IN_CPAK_BYTES && after[0x1800] == 0x42 && after[0x1801] == 0x43);
     CHECK(access(tmp, F_OK) != 0);
 
     /* the share refuses the staging file mid game: the old file stays whole, the card stays in memory */
-    CHECK(slurp(path, before) == NATIVE_CPAK_BYTES);
+    CHECK(slurp(path, before) == IN_CPAK_BYTES);
     CHECK(mkdir(tmp, 0777) == 0); /* a directory in the staging name fails the open for any user */
     image[0x2000] = 0x77;
     CHECK(IN_ContPakCommit(0x2000, 32) == 0);
     CHECK(IN_ContPakFlush(1) == -1);
-    CHECK(slurp(path, after) == NATIVE_CPAK_BYTES && !memcmp(before, after, NATIVE_CPAK_BYTES));
+    CHECK(slurp(path, after) == IN_CPAK_BYTES && !memcmp(before, after, IN_CPAK_BYTES));
     CHECK(IN_ContPakImage(0)[0x2000] == 0x77);
     /* the poll does not repeat a save that failed on this card, whatever the share does meanwhile: the share is back,
      * yet the poll makes no try and the file stays as it was */
     CHECK(rmdir(tmp) == 0);
     CHECK(IN_ContPakFlush(0) == -1);
-    CHECK(slurp(path, after) == NATIVE_CPAK_BYTES && !memcmp(before, after, NATIVE_CPAK_BYTES));
+    CHECK(slurp(path, after) == IN_CPAK_BYTES && !memcmp(before, after, IN_CPAK_BYTES));
     CHECK(access(tmp, F_OK) != 0);
     /* a change to the card is the next try, with no wait to run out: the decision is made from the change counts alone */
     CHECK(!IN_ContPakSaveDue(1, 7, 7, 0)); /* failed on this very change: the poll waits for the card to move */
@@ -92,7 +92,7 @@ int main(void)
     CHECK(IN_ContPakCommit(0x2001, 1) == 0);
     CHECK(IN_ContPakFlush(0) == -1); /* handed to the writer; -1 while the failure stays on record */
     CHECK(IN_ContPakFlush(1) == 0);
-    CHECK(slurp(path, after) == NATIVE_CPAK_BYTES && after[0x1000] == 0x5A && after[0x2000] == 0x77 && after[0x2001] == 0x78);
+    CHECK(slurp(path, after) == IN_CPAK_BYTES && after[0x1000] == 0x5A && after[0x2000] == 0x77 && after[0x2001] == 0x78);
     CHECK(access(tmp, F_OK) != 0);
     /* a forced flush tries a failed card again with no change: the reset and the shutdown never skip it */
     CHECK(mkdir(tmp, 0777) == 0);
@@ -101,7 +101,7 @@ int main(void)
     CHECK(IN_ContPakFlush(1) == -1);
     CHECK(rmdir(tmp) == 0);
     CHECK(IN_ContPakFlush(1) == 0);
-    CHECK(slurp(path, after) == NATIVE_CPAK_BYTES && after[0x2002] == 0x79);
+    CHECK(slurp(path, after) == IN_CPAK_BYTES && after[0x2002] == 0x79);
 
     /* a flush with nothing changed does not touch the file */
     CHECK(remove(path) == 0);
@@ -111,7 +111,7 @@ int main(void)
     image[0x3000] = 0x33;
     CHECK(IN_ContPakCommit(0x3000, 32) == 0);
     n64c_shutdown();
-    CHECK(slurp(path, after) == NATIVE_CPAK_BYTES && after[0x3000] == 0x33 && after[0x2000] == 0x77);
+    CHECK(slurp(path, after) == IN_CPAK_BYTES && after[0x3000] == 0x33 && after[0x2000] == 0x77);
 
     /* a stale staging file from a run that died is overwritten, never read as the card */
     {
@@ -128,14 +128,14 @@ int main(void)
     n64c_shutdown();
 
     /* an error that is not "no such file" never makes a blank card: the slot stays empty, nothing is created */
-    CHECK(slurp(path, before) == NATIVE_CPAK_BYTES);
+    CHECK(slurp(path, before) == IN_CPAK_BYTES);
     {
         char under[128];
         snprintf(under, sizeof under, "%s/not-a-folder", path); /* the card file used as a folder: ENOTDIR */
         start(under);
         CHECK(!IN_ContPakPresent(0));
         n64c_shutdown();
-        CHECK(slurp(path, after) == NATIVE_CPAK_BYTES && !memcmp(before, after, NATIVE_CPAK_BYTES));
+        CHECK(slurp(path, after) == IN_CPAK_BYTES && !memcmp(before, after, IN_CPAK_BYTES));
     }
     /* a folder that is not there (the share is not mounted): no card, no crash, nothing made */
     start("n64c_test_share/gone/pak.mpk");

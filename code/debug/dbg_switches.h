@@ -14,8 +14,8 @@ typedef enum {
     NativeDebugFpsUnlock,
     NativeDebugFpsUnlockCheck,
     NativeDebugInput,
-    NativeDebugInputLog,
-    NativeDebugKeyScript,
+    IN_DebugInputLog,
+    IN_DebugKeyScript,
     NativeDebugLayoutGate,
     NativeDebugMissingSweep,
     NativeDebugModsTrace,
@@ -47,8 +47,8 @@ typedef enum {
     NativeDebugTlbTrace,
     NativeDebugView,
     NativeDebugViewFps,
-    NativeDebugVirtualPads,
-    NativeDebugVpadScript,
+    IN_DebugVirtualPads,
+    IN_DebugVpadScript,
 } NativeDebugSwitch;
 
 /* Returns NULL in package builds, which omit the environment names entirely. */

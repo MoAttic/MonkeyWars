@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The input rig (in_rig.c) in a build with RAGE_DEBUG_SWITCHES off: no virtual pad, no key script. */
-#ifdef NATIVE_INPUT_SDL3
+#ifdef IN_INPUT_SDL3
 #include "in_rig.h"
 
 void IN_RigStart(void) {}

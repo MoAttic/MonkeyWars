@@ -2,7 +2,7 @@
 /* The Enhanced edition of the input adapter: the context of the input (game, title, menu, options, capture), the mouse
  * processing, the pad tuning, the weapon wheel and the menu pointer of the native pages. Linked only into an Enhanced
  * build. The shared core is in_input.c, the seam is in_edition.h. */
-#ifdef NATIVE_INPUT_SDL3
+#ifdef IN_INPUT_SDL3
 #include <stdint.h>
 #include "in_edition.h"
 #include "in_rig.h"
@@ -20,7 +20,7 @@
 #include <string.h>
 
 /* Each port plays from one pad's gamepad settings, read from the controls store once per update. Window thread only. */
-static NativePadTuning pad_tuning[NATIVE_PLAYERS];
+static IN_PadTuning pad_tuning[NATIVE_PLAYERS];
 static int move_dead_raw(int port) { return IN_PadprocDeadRaw(pad_tuning[port].move_dead_zone); }
 static int look_dead_raw(int port) { return IN_PadprocDeadRaw(pad_tuning[port].look_dead_zone); }
 static int trigger_raw(int port) { return IN_PadprocTriggerRaw(pad_tuning[port].trigger_threshold); }
@@ -32,7 +32,7 @@ static void refresh_pad_tuning(void)
         const char *id = IN_PortPadId(p);
         const N64cStoredPad *stored = *id ? N64cControls_FindPad(&store, id) : NULL;
         const N64cGamepadSettings *g = stored ? &stored->settings : &store.gamepad_default;
-        pad_tuning[p] = (NativePadTuning){g->look_sensitivity, g->look_vertical_ratio, g->invert_y, g->look_invert_x,
+        pad_tuning[p] = (IN_PadTuning){g->look_sensitivity, g->look_vertical_ratio, g->invert_y, g->look_invert_x,
                                         g->look_curve, g->move_dead_zone, g->move_sensitivity, g->move_invert_x,
                                         g->move_invert_y, g->look_dead_zone, g->outer_dead_zone, g->dead_zone_shape,
                                         g->trigger_threshold, g->stick_layout, g->vibration, g->vibration_strength};
@@ -73,11 +73,11 @@ static double mouse_carry_x, mouse_carry_y; /* the fraction of a count not yet h
    the Control Options design, section 6. mouse_cfg is the settings store read once per update. */
 static double look_moved_x, look_moved_y;
 static N64cMouseSettings mouse_cfg;
-static NativeMouseState mouse_state;
+static IN_MouseState mouse_state;
 static Uint64 mouse_frame_ns;
 static int mouse_raw_applied = -1;
 static bool mouse_capture_suppress;
-static NativeWheelKey wheel_key[NATIVE_PLAYERS];
+static IN_WheelKey wheel_key[NATIVE_PLAYERS];
 
 /* ---- the seam: start, stop and the pad table ---- */
 int IN_EdHeadlessConfig(void) { return 1; }
@@ -161,7 +161,7 @@ static void reset_weapon_input(int port)
     pthread_mutex_lock(&IN_In.snapshot_mutex);
     weapon_input[port] = (N64cWeaponInput){.serial = weapon_input[port].serial + 1};
     pthread_mutex_unlock(&IN_In.snapshot_mutex);
-    wheel_key[port] = (NativeWheelKey){0};
+    wheel_key[port] = (IN_WheelKey){0};
 }
 
 void IN_EdPadDropped(int port)
@@ -208,7 +208,7 @@ static void reset_mouse_motion_buffer(void)
     mouse_carry_x = mouse_carry_y = 0;
     look_pixels_x = look_pixels_y = 0;
     look_moved_x = look_moved_y = 0;
-    mouse_state = (NativeMouseState){0};
+    mouse_state = (IN_MouseState){0};
 }
 
 /* A refused grab is reported by name. The state stays off, so the next focus or click asks again. Mobile never asks for
@@ -245,11 +245,11 @@ static void prepare_mouse(bool game)
     const double seconds = IN_MouseFrameSeconds(mouse_frame_ns, now);
     mouse_frame_ns = now;
     if (!game) {
-        mouse_state = (NativeMouseState){0};
+        mouse_state = (IN_MouseState){0};
         look_moved_x = look_moved_y = 0;
         return;
     }
-    const NativeMouseTune tune = {mouse_cfg.vertical_ratio, mouse_cfg.acceleration, mouse_cfg.accel_strength,
+    const IN_MouseTune tune = {mouse_cfg.vertical_ratio, mouse_cfg.acceleration, mouse_cfg.accel_strength,
                                 mouse_cfg.smoothing};
     const NativeMouseLook moved = IN_MouseProcess(&mouse_state, &tune, look_pixels_x, look_pixels_y, seconds);
     look_moved_x = moved.x;
@@ -326,7 +326,7 @@ static void drain_input(void)
     IN_In.mouse_dx = IN_In.mouse_dy = 0;
     look_pixels_x = look_pixels_y = 0;
     look_moved_x = look_moved_y = 0;
-    mouse_state = (NativeMouseState){0};
+    mouse_state = (IN_MouseState){0};
     IN_WheelReset();
     menu_gesture.active = 0;
     IN_In.menu_activation.at = 0;
@@ -379,7 +379,7 @@ void IN_EdStartBeforeDevices(void)
     IN_In.mouse_dx = IN_In.mouse_dy = 0;
     look_pixels_x = look_pixels_y = 0;
     for (int p = 0; p < NATIVE_PLAYERS; ++p) IN_LookClear(p);
-    mouse_state = (NativeMouseState){0};
+    mouse_state = (IN_MouseState){0};
     look_moved_x = look_moved_y = 0;
     mouse_frame_ns = 0;
     mouse_raw_applied = -1;
@@ -426,12 +426,12 @@ int IN_EdCaptureWheel(const SDL_Event *event, NativeBind *out)
     return 1;
 }
 
-int IN_EdKeyboardDefault(NativeKeyboardTuning *out)
+int IN_EdKeyboardDefault(IN_KeyboardTuning *out)
 {
     /* No host override: the settings store is the source. */
     N64cControlSettings controls;
     IN_ControlsGet(&controls);
-    *out = (NativeKeyboardTuning){controls.keyboard.walk_mode, controls.keyboard.walk_speed,
+    *out = (IN_KeyboardTuning){controls.keyboard.walk_mode, controls.keyboard.walk_speed,
                                 controls.keyboard.wheel_key, controls.keyboard.wheel_pick,
                                 controls.keyboard.wheel_cursor_speed, controls.keyboard.wheel_select,
                                 controls.keyboard.number_keys};
@@ -441,13 +441,13 @@ int IN_EdKeyboardDefault(NativeKeyboardTuning *out)
 unsigned IN_EdMenuButton(int action)
 {
     switch (action) {
-    case NATIVE_ACT_MENU_UP: return NATIVE_PAD_UP;
-    case NATIVE_ACT_MENU_DOWN: return NATIVE_PAD_DOWN;
-    case NATIVE_ACT_MENU_LEFT: return NATIVE_PAD_LEFT;
-    case NATIVE_ACT_MENU_RIGHT: return NATIVE_PAD_RIGHT;
-    case NATIVE_ACT_MENU_CONFIRM: return NATIVE_PAD_A;
-    case NATIVE_ACT_MENU_BACK: return NATIVE_PAD_B;
-    case NATIVE_ACT_MENU_PAUSE: return NATIVE_PAD_START;
+    case NATIVE_ACT_MENU_UP: return IN_PAD_UP;
+    case IN_ACT_MENU_DOWN: return IN_PAD_DOWN;
+    case IN_ACT_MENU_LEFT: return IN_PAD_LEFT;
+    case IN_ACT_MENU_RIGHT: return IN_PAD_RIGHT;
+    case NATIVE_ACT_MENU_CONFIRM: return IN_PAD_A;
+    case NATIVE_ACT_MENU_BACK: return IN_PAD_B;
+    case NATIVE_ACT_MENU_PAUSE: return IN_PAD_START;
     default: return 0;
     }
 }
@@ -495,8 +495,8 @@ static int pointer_action(int code)
 {
     const NativeBind input = {NATIVE_BIND_MOUSE_BUTTON, 0, (short)code};
     static const int actions[] = {NATIVE_ACT_MENU_BACK, NATIVE_ACT_MENU_CONFIRM,
-                                  NATIVE_ACT_MENU_UP, NATIVE_ACT_MENU_DOWN,
-                                  NATIVE_ACT_MENU_LEFT, NATIVE_ACT_MENU_RIGHT};
+                                  NATIVE_ACT_MENU_UP, IN_ACT_MENU_DOWN,
+                                  IN_ACT_MENU_LEFT, IN_ACT_MENU_RIGHT};
     for (size_t i = 0; i < sizeof actions / sizeof *actions; ++i)
         for (int p = 0; p < NATIVE_PLAYERS; ++p)
             for (int s = NATIVE_DEV_MOUSE * NATIVE_SLOTS_PER_DEVICE; s < NATIVE_SLOT_COUNT; ++s)
@@ -567,9 +567,9 @@ static int menu_pointer_event(const SDL_Event *event)
         enum PointerAction direction;
         switch (action) {
         case NATIVE_ACT_MENU_UP: direction = POINTER_WHEEL_UP; break;
-        case NATIVE_ACT_MENU_DOWN: direction = POINTER_WHEEL_DOWN; break;
-        case NATIVE_ACT_MENU_LEFT: direction = POINTER_STEP_LEFT; break;
-        case NATIVE_ACT_MENU_RIGHT: direction = POINTER_STEP_RIGHT; break;
+        case IN_ACT_MENU_DOWN: direction = POINTER_WHEEL_DOWN; break;
+        case IN_ACT_MENU_LEFT: direction = POINTER_STEP_LEFT; break;
+        case IN_ACT_MENU_RIGHT: direction = POINTER_STEP_RIGHT; break;
         case NATIVE_ACT_MENU_CONFIRM: direction = POINTER_CONFIRM; steps = 1; break;
         case NATIVE_ACT_MENU_BACK: direction = POINTER_BACK; steps = 1; break;
         default: return 0;
@@ -834,7 +834,7 @@ void IN_Event(const SDL_Event *event)
             weapon_number_key = key - SDL_SCANCODE_1 + 1;
     }
     const int devices = IN_EventDevices(event);
-    if (devices == NATIVE_EVENT_OPEN) {
+    if (devices == IN_EVENT_OPEN) {
         if (event->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && IN_In.capture.state != 1) {
             IN_PadPress(event);
         } else if (event->type == SDL_EVENT_GAMEPAD_BUTTON_UP) {
@@ -934,24 +934,24 @@ static DirectionLevel direction_level(const InputSample *sample, const NativeBin
     return result;
 }
 
-static NativeStick radial_stick(float x, float y, float deadzone)
+static IN_Stick radial_stick(float x, float y, float deadzone)
 {
     const float length = sqrtf(x * x + y * y);
-    if (deadzone >= 1.0f || length <= deadzone) return (NativeStick){0};
+    if (deadzone >= 1.0f || length <= deadzone) return (IN_Stick){0};
     const float magnitude = (fminf(length, 1.0f) - deadzone) / (1.0f - deadzone);
     const float scale = magnitude / length;
-    return (NativeStick){x * scale, y * scale};
+    return (IN_Stick){x * scale, y * scale};
 }
 
 /* The move or look stick of a port. The pad's dead zones, shape and curve shape the analog part. The keys and buttons
  * stay linear. The vertical ratio and invert are applied by the caller after the merge. */
-static NativeStick stick_vector(const DirectionLevel directions[4], int port, bool look)
+static IN_Stick stick_vector(const DirectionLevel directions[4], int port, bool look)
 {
     const float ax = directions[3].axis - directions[2].axis, ay = directions[0].axis - directions[1].axis;
-    const NativePadVec shaped = look ? IN_PadprocLookShape(&pad_tuning[port], ax, ay)
+    const IN_PadVec shaped = look ? IN_PadprocLookShape(&pad_tuning[port], ax, ay)
                                    : IN_PadprocMove(&pad_tuning[port], ax, ay);
-    const NativeStick analog = {shaped.x, shaped.y};
-    const NativeStick digital = radial_stick(directions[3].digital - directions[2].digital,
+    const IN_Stick analog = {shaped.x, shaped.y};
+    const IN_Stick digital = radial_stick(directions[3].digital - directions[2].digital,
                                           directions[0].digital - directions[1].digital, 0);
     return radial_stick(fabsf(digital.x) > fabsf(analog.x) ? digital.x : analog.x,
                         fabsf(digital.y) > fabsf(analog.y) ? digital.y : analog.y, 0);
@@ -1041,10 +1041,10 @@ static IN_PadState sample_menu(const InputSample *sample, const NativePlayerBind
         }
         if (IN_ActionLevel(sample, slots, action, STICK_MAX)) pad.button |= (uint16_t)IN_ActionButton(action);
     }
-    if (sample->port == 0 && android_back_down(sample)) pad.button |= NATIVE_PAD_B;
+    if (sample->port == 0 && android_back_down(sample)) pad.button |= IN_PAD_B;
     /* Frontend menus (Trial Catalog OPTIONS, Character SKIN, Equipment DEFAULT, Arena OPTIONS, Bot RANK) draw
      * PROMPT_OPTION (TAB on keyboard, North face button on standard pads, C-Up on N64) and listen for menu
-     * button event 10 with control 0 (NATIVE_PAD_CUP). Emit NATIVE_PAD_CUP when those inputs are not rebound to another
+     * button event 10 with control 0 (IN_PAD_CUP). Emit IN_PAD_CUP when those inputs are not rebound to another
      * menu action. */
     {
         const bool kbm = sample->port == kbm_target_port();
@@ -1063,7 +1063,7 @@ static IN_PadState sample_menu(const InputSample *sample, const NativePlayerBind
                 break;
             }
         }
-        if (IN_ActionLevel(sample, slots, NATIVE_ACT_CUP, STICK_MAX)) pad.button |= NATIVE_PAD_CUP;
+        if (IN_ActionLevel(sample, slots, NATIVE_ACT_CUP, STICK_MAX)) pad.button |= IN_PAD_CUP;
     }
     if (cheat_buttons) {
         /* The Cheats screen declares it needs raw buttons (screens.h). It unlocks on DOWN + L + R + CLEFT + CRIGHT (0x433). Emit L, R, CLEFT
@@ -1077,10 +1077,10 @@ static IN_PadState sample_menu(const InputSample *sample, const NativePlayerBind
              {{NATIVE_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER}, {0}}},
             {NATIVE_ACT_R, {NATIVE_BIND_KEY, 0, SDL_SCANCODE_S},
              {{NATIVE_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER}, {0}}},
-            {NATIVE_ACT_CLEFT, {NATIVE_BIND_KEY, 0, SDL_SCANCODE_J},
+            {IN_ACT_CLEFT, {NATIVE_BIND_KEY, 0, SDL_SCANCODE_J},
              {{NATIVE_BIND_PAD_AXIS, -1, SDL_GAMEPAD_AXIS_RIGHTX},
               {NATIVE_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_WEST}}},
-            {NATIVE_ACT_CRIGHT, {NATIVE_BIND_KEY, 0, SDL_SCANCODE_L},
+            {IN_ACT_CRIGHT, {NATIVE_BIND_KEY, 0, SDL_SCANCODE_L},
              {{NATIVE_BIND_PAD_AXIS, 1, SDL_GAMEPAD_AXIS_RIGHTX}, {0}}},
         };
         const bool kbm = sample->port == kbm_target_port();
@@ -1109,23 +1109,23 @@ static WheelSource wheel_source(const InputSample *sample, const NativePlayerBin
                          IN_ActionLevel(sample, gamepad, NATIVE_ACT_A, STICK_MAX) != 0};
 }
 
-static bool sample_weapon_input(int port, IN_PadState *pad, NativeModernInput *modern, NativeStick aim, NativeMouseLook pixels,
+static bool sample_weapon_input(int port, IN_PadState *pad, NativeModernInput *modern, IN_Stick aim, NativeMouseLook pixels,
                                 WheelSource source, bool click, bool cancel)
 {
-    const NativeKeyboardTuning *tuning = &IN_In.keyboard_tuning;
-    const NativeWheelStep step = IN_WheelKeyStep(&wheel_key[port], tuning, source.kbm, click, cancel);
+    const IN_KeyboardTuning *tuning = &IN_In.keyboard_tuning;
+    const IN_WheelStep step = IN_WheelKeyStep(&wheel_key[port], tuning, source.kbm, click, cancel);
     const bool held = step.held || source.pad;
     IN_RigLogWheel(port, source.kbm, held, tuning->wheel_key);
-    const bool keys = step.held && tuning->wheel_pick == NATIVE_WHEEL_PICK_KEYS;
-    pad->button &= ~NATIVE_PAD_A;
+    const bool keys = step.held && tuning->wheel_pick == IN_WHEEL_PICK_KEYS;
+    pad->button &= ~IN_PAD_A;
     /* An open toggle wheel and the click that picked do not also fire. */
-    if (step.click_used || (step.held && tuning->wheel_key == NATIVE_WHEEL_KEY_TOGGLE)) pad->button &= NATIVE_PAD_START;
-    NativeStick pick = aim;
+    if (step.click_used || (step.held && tuning->wheel_key == IN_WHEEL_KEY_TOGGLE)) pad->button &= IN_PAD_START;
+    IN_Stick pick = aim;
     if (keys) {
         /* The direction of the movement keys, whatever walk speed scales them to. */
         const float length = hypotf(modern->move.x, modern->move.y);
-        pick = length > 0 ? (NativeStick){modern->move.x / length, modern->move.y / length} : (NativeStick){0};
-        modern->move = (NativeStick){0};
+        pick = length > 0 ? (IN_Stick){modern->move.x / length, modern->move.y / length} : (IN_Stick){0};
+        modern->move = (IN_Stick){0};
         pad->stick_x = pad->stick_y = 0;
     }
     const float gain = IN_WheelCursorGain(tuning);
@@ -1137,7 +1137,7 @@ static bool sample_weapon_input(int port, IN_PadState *pad, NativeModernInput *m
     input->held = held;
     input->cancel = (input->cancel && !opening) || step.cancel;
     if (held) {
-        pad->button &= ~(NATIVE_PAD_LEFT | NATIVE_PAD_RIGHT);
+        pad->button &= ~(IN_PAD_LEFT | IN_PAD_RIGHT);
         input->direct = 0;
         if (!keys) {
             input->mouse_x += pixels.x * gain;
@@ -1164,7 +1164,7 @@ void IN_Update(void)
         IN_MenuCursor(0); /* the console is typed into: no arrow, the pointer is not in use */
         for (int p = 0; p < NATIVE_PLAYERS; ++p) {
             if (weapon_input[p].active) reset_weapon_input(p);
-            IN_ModernInputSample(p, (NativeStick){0}, (NativeStick){0}, (NativeMouseLook){0});
+            IN_ModernInputSample(p, (IN_Stick){0}, (IN_Stick){0}, (NativeMouseLook){0});
             IN_Publish(p, (IN_PadState){0}, -1, false);
         }
         IN_FrameEnd();
@@ -1206,7 +1206,7 @@ void IN_Update(void)
     for (int p = 0; p < NATIVE_PLAYERS; ++p) {
         IN_PadState pad = {0};
         NativeModernInput modern = {0};
-        NativeStick wheel_stick = {0};
+        IN_Stick wheel_stick = {0};
         NativeMouseLook wheel_pixels = {0};
         WheelSource wheel_from = {0};
         const NativePlayerBinds *player = &effective.player[p];
@@ -1221,23 +1221,23 @@ void IN_Update(void)
             int digital = IN_InputWalkLevel(&sample, player);
             int level[NATIVE_ACT_LOOK_UP];
             for (int a = 0; a < NATIVE_ACT_LOOK_UP; ++a) {
-                if (sample.scheme == 2 && a >= NATIVE_ACT_STICK_UP) {
+                if (sample.scheme == 2 && a >= IN_ACT_STICK_UP) {
                     level[a] = 0;
                     continue;
                 }
                 level[a] = IN_ActionLevel(&sample, player->slot[a], a, digital);
                 if (IN_ActionButton(a) && level[a]) pad.button |= (uint16_t)IN_ActionButton(a);
             }
-            pad.stick_x = (int8_t)IN_ClampStick(level[NATIVE_ACT_STICK_RIGHT] - level[NATIVE_ACT_STICK_LEFT]);
-            pad.stick_y = (int8_t)IN_ClampStick(level[NATIVE_ACT_STICK_UP] - level[NATIVE_ACT_STICK_DOWN]);
+            pad.stick_x = (int8_t)IN_ClampStick(level[IN_ACT_STICK_RIGHT] - level[IN_ACT_STICK_LEFT]);
+            pad.stick_y = (int8_t)IN_ClampStick(level[IN_ACT_STICK_UP] - level[IN_ACT_STICK_DOWN]);
             if (IN_ActionLevel(&sample, player->slot[NATIVE_ACT_MENU_PAUSE], NATIVE_ACT_MENU_PAUSE, digital))
-                pad.button |= NATIVE_PAD_START;
+                pad.button |= IN_PAD_START;
             if (p == 0 && android_back_down(&sample))
-                pad.button |= NATIVE_PAD_START;
+                pad.button |= IN_PAD_START;
             if (sample.scheme == 2) {
                 DirectionLevel move[4], aim[4];
                 for (int i = 0; i < 4; ++i) {
-                    const NativeBind *move_slots = player->slot[NATIVE_ACT_STICK_UP + i];
+                    const NativeBind *move_slots = player->slot[IN_ACT_STICK_UP + i];
                     move[i] = direction_level(&sample, move_slots, NULL);
                     aim[i] = direction_level(&sample, player->slot[NATIVE_ACT_LOOK_UP + i], move_slots);
                 }
@@ -1248,24 +1248,24 @@ void IN_Update(void)
                 modern.move.y *= (float)digital / STICK_MAX;
                 wheel_stick = stick_vector(aim, p, true);
                 wheel_pixels = (NativeMouseLook){aim[3].pixels - aim[2].pixels, aim[1].pixels - aim[0].pixels};
-                const NativePadVec scaled = IN_PadprocLookScale(&pad_tuning[p], (NativePadVec){wheel_stick.x, wheel_stick.y});
+                const IN_PadVec scaled = IN_PadprocLookScale(&pad_tuning[p], (IN_PadVec){wheel_stick.x, wheel_stick.y});
                 const float gain = IN_PadprocLookGain(&pad_tuning[p]);
-                modern.aim = (NativeStick){scaled.x * gain, scaled.y * gain};
+                modern.aim = (IN_Stick){scaled.x * gain, scaled.y * gain};
                 modern.mouse = (NativeMouseLook){aim[3].mouse - aim[2].mouse, aim[1].mouse - aim[0].mouse};
             }
         }
         if (modern.has_sample) {
             /* Use Item sends the cartridge's L bit. Modern has no L or D-Up action. */
-            const bool use_item = (pad.button & NATIVE_PAD_DOWN) != 0;
-            pad.button &= ~(NATIVE_PAD_L | NATIVE_PAD_UP | NATIVE_PAD_DOWN);
-            if (use_item) pad.button |= NATIVE_PAD_L;
+            const bool use_item = (pad.button & IN_PAD_DOWN) != 0;
+            pad.button &= ~(IN_PAD_L | IN_PAD_UP | IN_PAD_DOWN);
+            if (use_item) pad.button |= IN_PAD_L;
             pad.stick_x = (int8_t)lroundf(modern.move.x * STICK_MAX);
             pad.stick_y = (int8_t)lroundf(modern.move.y * STICK_MAX);
             if (sample_weapon_input(p, &pad, &modern, wheel_stick, wheel_pixels, wheel_from,
                                     (mouse_pressed & SDL_BUTTON_LMASK) != 0,
                                     IN_In.key_pressed[SDL_SCANCODE_ESCAPE] ||
                                         IN_In.key_pressed[SDL_SCANCODE_AC_BACK])) {
-                modern.aim = (NativeStick){0};
+                modern.aim = (IN_Stick){0};
                 modern.mouse = (NativeMouseLook){0};
             }
             IN_ModernInputSample(p, modern.move, modern.aim, modern.mouse);

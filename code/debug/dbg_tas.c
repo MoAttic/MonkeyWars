@@ -74,7 +74,7 @@ static struct ts_polls state_at;
 static FILE *state_hash;
 static const char *state_dir;
 static int live = -1;
-static int pads = 1; /* NATIVE_PADS: controllers the guest sees (1..MAXCONTROLLERS); a movie line holds that many pads */
+static int pads = 1; /* IN_PADS: controllers the guest sees (1..MAXCONTROLLERS); a movie line holds that many pads */
 static IN_PadState live_pad[MAXCONTROLLERS];
 static unsigned live_held[MAXCONTROLLERS];
 static int live_fresh[MAXCONTROLLERS];

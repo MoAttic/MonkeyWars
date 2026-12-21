@@ -10,7 +10,7 @@
 enum {
     LEGACY_ACTIONS = NATIVE_ACT_LOOK_UP,
     LEGACY_TEXT = LEGACY_ACTIONS * NATIVE_SLOTS_PER_DEVICE * 3,
-    BIND_TEXT = 1 + NATIVE_ACT_COUNT * NATIVE_SLOTS_PER_DEVICE * 2,
+    BIND_TEXT = 1 + IN_ACT_COUNT * NATIVE_SLOTS_PER_DEVICE * 2,
     PAD_AXIS_BASE = 0x100,
     MOUSE_LOOK_BASE = 0x200
 };
@@ -19,7 +19,7 @@ static const char hex[] = "0123456789abcdef";
 static const char base64[] = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_";
 static const char *const devices[] = {"keyboard", "gamepad", "mouse"};
 static const int device_ids[] = {NATIVE_DEV_KEYBOARD, NATIVE_DEV_GAMEPAD, NATIVE_DEV_MOUSE};
-/* The version of the controls store (NATIVE_BINDS_VERSION). 0 is a store written before it existed, which marked no device as
+/* The version of the controls store (IN_BINDS_VERSION). 0 is a store written before it existed, which marked no device as
  * edited unless it had the w prefix. */
 static const char version_cvar[] = "in_controlsVersion";
 
@@ -69,13 +69,13 @@ static void format_field(const NativeBinds *map, int player, int device, char ou
     bool override = (map->device_override[player] & (1u << device)) != 0;
     bool legacy = device != NATIVE_DEV_MOUSE && !override;
     int first = device * NATIVE_SLOTS_PER_DEVICE;
-    for (int action = LEGACY_ACTIONS; action < NATIVE_ACT_COUNT; ++action)
+    for (int action = LEGACY_ACTIONS; action < IN_ACT_COUNT; ++action)
         for (int slot = 0; slot < NATIVE_SLOTS_PER_DEVICE; ++slot)
             if (map->player[player].slot[action][first + slot].kind != NATIVE_BIND_NONE)
                 legacy = false;
     size_t used = 0;
     if (!legacy) out[used++] = override ? 'w' : 'v';
-    int actions = legacy ? LEGACY_ACTIONS : NATIVE_ACT_COUNT;
+    int actions = legacy ? LEGACY_ACTIONS : IN_ACT_COUNT;
     for (int action = 0; action < actions; ++action)
         for (int slot = 0; slot < NATIVE_SLOTS_PER_DEVICE; ++slot) {
             unsigned value = encode(map->player[player].slot[action][first + slot]);
@@ -104,7 +104,7 @@ static bool parse_field(NativeBinds *map, int player, int device, const char *te
     }
     const char *digits = legacy ? hex : base64;
     unsigned radix = legacy ? 16 : 64;
-    for (int action = 0; action < NATIVE_ACT_COUNT; ++action)
+    for (int action = 0; action < IN_ACT_COUNT; ++action)
         for (int slot = 0; slot < NATIVE_SLOTS_PER_DEVICE; ++slot) {
             unsigned value = 0;
             if (!legacy || action < LEGACY_ACTIONS) {
@@ -184,10 +184,10 @@ static bool validate_archive(void *context, const char *value) {
 static bool validate_version(void *context, const char *text) {
     int version;
     (void)context;
-    return number(text, NATIVE_BINDS_VERSION, &version);
+    return number(text, IN_BINDS_VERSION, &version);
 }
 static bool validate_tuning(void *context, const char *text) {
-    const NativeTuningRange *rule = context;
+    const IN_TuningRange *rule = context;
     int value;
     return number(text, (unsigned)rule->maximum, &value) && value >= rule->minimum;
 }
@@ -197,11 +197,11 @@ static bool validate_tuning(void *context, const char *text) {
 static bool migrate_archive(In_Bindings *bindings, NativeBinds *next) {
     const Com_Cvar *var = Com_CvarFind(&bindings->common->cvars, version_cvar);
     int version;
-    if (!var || !number(var->value, NATIVE_BINDS_VERSION, &version)) {
+    if (!var || !number(var->value, IN_BINDS_VERSION, &version)) {
         Com_Print(bindings->common, "bindings: unknown controls store version; live bindings unchanged");
         return false;
     }
-    if (version == NATIVE_BINDS_VERSION)
+    if (version == IN_BINDS_VERSION)
         return true;
     IN_BindsMigrateUnversioned(next);
     Com_Cvars staged = bindings->common->cvars;
@@ -216,7 +216,7 @@ static bool migrate_archive(In_Bindings *bindings, NativeBinds *next) {
                 return false;
             }
         }
-    snprintf(text, sizeof text, "%d", NATIVE_BINDS_VERSION);
+    snprintf(text, sizeof text, "%d", IN_BINDS_VERSION);
     if (!Com_CvarSet(&staged, version_cvar, text)) {
         Com_Print(bindings->common, "bindings: could not migrate the controls store; live bindings unchanged");
         return false;
@@ -237,7 +237,7 @@ static bool read_archive(In_Bindings *bindings, NativeBinds *next) {
             }
         }
     for (int i = 0; i < NATIVE_TUNE_COUNT; ++i) {
-        const NativeTuningRange *rule = &IN_TuningRanges[i];
+        const IN_TuningRange *rule = &IN_TuningRanges[i];
         const Com_Cvar *var = Com_CvarFind(&bindings->common->cvars, rule->cvar);
         int value;
         if (!var || !number(var->value, (unsigned)rule->maximum, &value) ||
@@ -290,7 +290,7 @@ bool In_BindingsRequest(void *context, const NativeBinds *requested, char *error
      * window-thread callback publishes nothing until the atomic file write holds. */
     Com_Context staged = *bindings->common;
     for (int player = 0; player < NATIVE_PLAYERS; ++player) {
-        for (int action = 0; action < NATIVE_ACT_COUNT; ++action)
+        for (int action = 0; action < IN_ACT_COUNT; ++action)
             for (int slot = 0; slot < NATIVE_SLOT_COUNT; ++slot) {
                 NativeBind bind = requested->player[player].slot[action][slot];
                 int device = IN_BindSlotDevice(slot);
@@ -309,7 +309,7 @@ bool In_BindingsRequest(void *context, const NativeBinds *requested, char *error
     }
     {
         char text[COM_VALUE];
-        snprintf(text, sizeof text, "%d", NATIVE_BINDS_VERSION);
+        snprintf(text, sizeof text, "%d", IN_BINDS_VERSION);
         if (!Com_CvarSet(&staged.cvars, version_cvar, text))
             return refuse_request(error, capacity, "bindings: archive refused version");
     }
@@ -399,7 +399,7 @@ static void command(void *context, const Com_Command *cmd) {
     for (int d = 0; d < NATIVE_DEV_COUNT; ++d)
         if (!strcmp(cmd->argv[2], devices[d]))
             device = d;
-    for (int a = 0; a < NATIVE_ACT_COUNT; ++a)
+    for (int a = 0; a < IN_ACT_COUNT; ++a)
         if (!strcmp(cmd->argv[3], IN_ActionName(a)))
             action = a;
     if (device < 0 || action < 0 || (!clearing && !control(device, cmd->argv[5], &bind)))
@@ -452,7 +452,7 @@ bool In_BindingsInit(In_Bindings *bindings, Com_Context *common, NativeBinds *li
             return false;
     }
     for (int i = 0; i < NATIVE_TUNE_COUNT; ++i) {
-        const NativeTuningRange *rule = &IN_TuningRanges[i];
+        const IN_TuningRange *rule = &IN_TuningRanges[i];
         char text[COM_VALUE];
         snprintf(text, sizeof text, "%d", rule->initial);
         Com_Cvar *var = Com_CvarRegister(&vars, rule->cvar, text, COM_CVAR_ARCHIVE);

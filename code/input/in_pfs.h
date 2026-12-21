@@ -2,8 +2,8 @@
 /* Controller Pak file system and Rumble Pak surface. Written from the public libultra API documentation. The card
  * is the image the port configures (in_cpak.h); with none in the slot every operation reports what the hardware
  * reports then. */
-#ifndef NATIVE_PFS_H
-#define NATIVE_PFS_H
+#ifndef IN_PFS_H
+#define IN_PFS_H
 #include <stdint.h>
 #include "../../shim/n64c_os.h"
 #ifdef __cplusplus

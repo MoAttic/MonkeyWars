@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* native_cont: serial interface adapter. Controllers come from a port-supplied source (live device or recorded
+/* in_cont: serial interface adapter. Controllers come from a port-supplied source (live device or recorded
  * input script); EEPROM and the Controller Pak are plain files. Absent files mean absent hardware, which is
  * what the oracle reports (no Pak). */
 #include <stdint.h>
@@ -11,7 +11,7 @@
 #include "in_si.h"
 #include "../debug/dbg_tas.h"
 #include "../afile/fs_async.h"
-#ifdef NATIVE_INPUT_SDL3
+#ifdef IN_INPUT_SDL3
 #include "in_input.h"
 #endif
 #include <errno.h>
@@ -27,9 +27,9 @@
 #include <unistd.h>
 #endif
 
-static NativeInputFn input_fn;
+static IN_InputFn input_fn;
 static void *input_user;
-static NativePortFn presence_fn;
+static IN_PortFn presence_fn;
 static void *presence_user;
 static IN_PadState latched[MAXCONTROLLERS];
 static uint8_t serial_packet[64];
@@ -41,9 +41,9 @@ static int eeprom_present, eeprom_16k;
 enum { CMD_STATUS = 0x00, CMD_READ = 0x01, CMD_ONE = 0xFD, CMD_NONE = 0xFE, CMD_RESET = 0xFF };
 static uint8_t last_cmd = CMD_NONE;
 static int cont_initialized; /* libultra's __osContinitialized: the settle and SI exchange run once per boot */
-static uint8_t pak_ram[NATIVE_CPAK_BYTES];
+static uint8_t pak_ram[IN_CPAK_BYTES];
 static int pak_ok;
-static uint8_t pak_dex_header[NATIVE_CPAK_DEX_HEADER]; /* the DexDrive header the file came with, kept in front of every save */
+static uint8_t pak_dex_header[IN_CPAK_DEX_HEADER]; /* the DexDrive header the file came with, kept in front of every save */
 static int pak_dex;                              /* the file is a DexDrive .n64 container */
 static int pak_on(int channel);
 static int pak_dirty;       /* the card in memory is newer than the file */
@@ -108,9 +108,9 @@ int IN_ContPakFlush(int force)
         return -1;
     if (pak_dex) {
         /* the writer takes its own copy, so the joined file can sit in a static buffer */
-        static uint8_t joined[NATIVE_CPAK_DEX_BYTES];
-        memcpy(joined, pak_dex_header, NATIVE_CPAK_DEX_HEADER);
-        memcpy(joined + NATIVE_CPAK_DEX_HEADER, pak_ram, sizeof pak_ram);
+        static uint8_t joined[IN_CPAK_DEX_BYTES];
+        memcpy(joined, pak_dex_header, IN_CPAK_DEX_HEADER);
+        memcpy(joined + IN_CPAK_DEX_HEADER, pak_ram, sizeof pak_ram);
         pak_job = FS_AsyncSubmit(pak_path, joined, sizeof joined, NULL, 0, FS_ASYNC_UNCHECKED, FS_AsyncReplace);
     } else
         pak_job = FS_AsyncSubmit(pak_path, pak_ram, sizeof pak_ram, NULL, 0, FS_ASYNC_UNCHECKED, FS_AsyncReplace);
@@ -131,16 +131,16 @@ static void pak_open(void)
     FILE *f = fopen(pak_path, "rb");
     if (f) {
         /* a raw .mpk is exactly 32 KiB; a DexDrive .n64 is its magic, a 4160 byte header and the same 32 KiB */
-        static uint8_t file[NATIVE_CPAK_DEX_BYTES];
+        static uint8_t file[IN_CPAK_DEX_BYTES];
         size_t got = fread(file, 1, sizeof file, f);
         int more = fgetc(f);
         int bad = ferror(f);
         fclose(f);
         pak_dex = !bad && got == sizeof file && more == EOF &&
-                  !memcmp(file, NATIVE_CPAK_DEX_MAGIC, NATIVE_CPAK_DEX_MAGIC_BYTES);
+                  !memcmp(file, IN_CPAK_DEX_MAGIC, IN_CPAK_DEX_MAGIC_BYTES);
         if (pak_dex) {
-            memcpy(pak_dex_header, file, NATIVE_CPAK_DEX_HEADER);
-            memcpy(pak_ram, file + NATIVE_CPAK_DEX_HEADER, sizeof pak_ram);
+            memcpy(pak_dex_header, file, IN_CPAK_DEX_HEADER);
+            memcpy(pak_ram, file + IN_CPAK_DEX_HEADER, sizeof pak_ram);
             pak_ok = 1;
             return;
         }
@@ -169,12 +169,12 @@ static void pak_open(void)
     pak_ok = 1;
 }
 
-void IN_ContSetInput(NativeInputFn fn, void *user)
+void IN_ContSetInput(IN_InputFn fn, void *user)
 {
     input_fn = fn;
     input_user = user;
 }
-void IN_ContSetPresence(NativePortFn fn, void *user)
+void IN_ContSetPresence(IN_PortFn fn, void *user)
 {
     presence_fn = fn;
     presence_user = user;
@@ -185,7 +185,7 @@ static int port_present(int port)
 }
 void IN_ContReset(const N64cConfig *cfg)
 {
-#ifdef NATIVE_INPUT_SDL3
+#ifdef IN_INPUT_SDL3
     IN_Stop();
 #endif
     (void)IN_ContPakFlush(1);
@@ -212,7 +212,7 @@ void IN_ContReset(const N64cConfig *cfg)
 }
 void n64c_cont_close(void)
 {
-#ifdef NATIVE_INPUT_SDL3
+#ifdef IN_INPUT_SDL3
     IN_Stop();
 #endif
     (void)IN_ContPakFlush(1);
@@ -223,7 +223,7 @@ void n64c_cont_close(void)
 static int pak_on(int channel) { return channel == 0 && pak_path[0] && pak_ok; }
 int IN_ContRumblePresent(int channel)
 {
-#ifdef NATIVE_INPUT_SDL3
+#ifdef IN_INPUT_SDL3
     return IN_RumblePresent(channel);
 #else
     (void)channel;
@@ -232,7 +232,7 @@ int IN_ContRumblePresent(int channel)
 }
 int IN_ContRumble(int channel, int on)
 {
-#ifdef NATIVE_INPUT_SDL3
+#ifdef IN_INPUT_SDL3
     return IN_Rumble(channel, on);
 #else
     (void)on;
@@ -241,7 +241,7 @@ int IN_ContRumble(int channel, int on)
 }
 int IN_ContRumbleLevel(int channel, float level)
 {
-#ifdef NATIVE_INPUT_SDL3
+#ifdef IN_INPUT_SDL3
     return IN_RumbleLevel(channel, level);
 #else
     (void)level;
@@ -252,7 +252,7 @@ int IN_ContPakPresent(int channel) { return pak_on(channel) || IN_ContRumblePres
 static void query(OSContStatus *s)
 {
     for (int i = 0; i < MAXCONTROLLERS; i++) {
-        int present = port_present(i); /* scripted: standard controllers on the first NATIVE_PADS ports (default 1) */
+        int present = port_present(i); /* scripted: standard controllers on the first IN_PADS ports (default 1) */
         s[i].type = present ? 0x0005 : 0;
         /* a standard controller answers its pak bits as the status packet does (pif reply below): 1 with a pak, 2 without */
         s[i].status = !present ? 0 : IN_ContPakPresent(i) ? CONT_CARD_ON : CONT_CARD_PULL;
@@ -262,7 +262,7 @@ static void query(OSContStatus *s)
 static OSContStatus last_status[MAXCONTROLLERS];
 /* A packet exchange on the serial bus takes the console's time, and its end is the SI interrupt: the PIF takes the
  * 64-byte request in 64 us (6000 cycles of the bus clock), then answers the read in 256 us plus 320 us for each
- * controller that talks. The numbers are those of the oracle's SI adapter (CakeTaste64 hosts/n64recomp/si_adapter.cpp),
+ * controller that talks. The numbers are those of the oracle's SI adapter (the reference SI adapter),
  * so the interrupt lands at the same virtual time on both sides. */
 enum { SI_WRITE_NS = 64000, SI_READ_NS = 256000, SI_READ_PORT_NS = 320000 };
 static OSTime si_ticks(uint32_t ns) { return (OSTime)ns * OS_CPU_COUNTER / 1000000000u; }
@@ -421,7 +421,7 @@ int32_t n64c_cont_start_read_data(OSMesgQueue *mq)
 void n64c_cont_get_read_data(IN_PadState *pad) { memcpy(pad, latched, sizeof latched); }
 void IN_ContConsumeButtons(int port, uint16_t buttons)
 {
-#ifdef NATIVE_INPUT_SDL3
+#ifdef IN_INPUT_SDL3
     IN_ConsumeButtons(port, buttons);
 #else
     (void)port;
@@ -506,12 +506,12 @@ static void pak_packet(uint8_t *command, uint8_t *reply, int write)
     int good = IN_CpakAddressCrc(block) == (field & 0x1F);
     uint8_t data[32];
     if (write) {
-        if (good && block < NATIVE_CPAK_BYTES / 32)
+        if (good && block < IN_CPAK_BYTES / 32)
             good = (memcpy(pak_ram + block * 32u, command + 3, 32), IN_ContPakCommit(block * 32u, 32) == 0);
         reply[0] = (uint8_t)(IN_CpakDataCrc(command + 3) ^ (good ? 0 : 0xFF));
     } else {
         memset(data, 0, sizeof data);
-        if (good && block < NATIVE_CPAK_BYTES / 32)
+        if (good && block < IN_CPAK_BYTES / 32)
             memcpy(data, pak_ram + block * 32u, 32);
         memcpy(reply, data, 32);
         reply[32] = (uint8_t)(IN_CpakDataCrc(data) ^ (good ? 0 : 0xFF));

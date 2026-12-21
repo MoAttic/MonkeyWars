@@ -45,7 +45,7 @@ static void OldConsume(Old *o, uint16_t buttons) {
 static void TestMatchesOldRules(void) {
     uint64_t seed = 99, consumes = 0;
     Old old = {0};
-    NativePressLatch latch = {0};
+    IN_PressLatch latch = {0};
     uint16_t snapshot = 0, last_read = 0;
     for (uint32_t step = 0; step < 1000000; ++step) {
         const uint64_t op = Mix(&seed) % 10;
@@ -81,7 +81,7 @@ typedef struct {
 static Outcome Run(uint32_t period, uint32_t phase, uint64_t seed, uint32_t retraces) {
     enum { A = 0x8000 };
     Outcome out = {0};
-    NativePressLatch latch = {0};
+    IN_PressLatch latch = {0};
     uint16_t snapshot = 0;
     uint32_t until = 0, gap = 1 + (uint32_t)(Mix(&seed) % 5);
     int pressed = 0, waiting_for_commit = 0;
@@ -150,7 +150,7 @@ static void TestZeroLossAtEveryRate(void) {
 }
 
 static void TestFrameNumber(void) {
-    NativePressLatch latch = {0};
+    IN_PressLatch latch = {0};
     CHECK(latch.frame == 0);
     IN_PressLatchPublish(&latch, 0, 1, 1);
     (void)IN_PressLatchRead(&latch);

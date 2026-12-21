@@ -160,12 +160,12 @@ bool Mods_Saving(void) { return mod_pending >= 0; }
 void Mods_Follow(const char *fs_game) { mod_selected = fs_game && !strcmp(fs_game, mod_ids[1]); }
 
 /* ---- the input adapter: the shim's own assignment rules over the devices the test plugs in ---- */
-static NativeAssign assign;
+static IN_Assign assign;
 static NativeBinds window_binds;
 static void *assign_context;
-static NativeInputAssignLoadFn __attribute__((unused)) assign_load_fn;
-static NativeInputAssignRequestFn assign_request_fn;
-static const char *device_names[NATIVE_ASSIGN_DEVICES];
+static IN_InputAssignLoadFn __attribute__((unused)) assign_load_fn;
+static IN_InputAssignRequestFn assign_request_fn;
+static const char *device_names[IN_ASSIGN_DEVICES];
 static NativeBind next_capture;
 static int capture_state; /* 0 idle, 1 waiting: the next poll reads next_capture */
 
@@ -173,10 +173,10 @@ static int capture_state; /* 0 idle, 1 waiting: the next poll reads next_capture
  * (In_BindingMenuRequest, which saves) and a refusal puts the last accepted table back. */
 static NativeBinds window_committed;
 static void *controls_context;
-static NativeInputLoadFn controls_load;
-static NativeInputRequestFn controls_request;
+static IN_InputLoadFn controls_load;
+static IN_InputRequestFn controls_request;
 NativeBinds *IN_Binds(void) { return &window_binds; }
-bool IN_HostBind(void *context, NativeInputLoadFn load, NativeInputRequestFn request)
+bool IN_HostBind(void *context, IN_InputLoadFn load, IN_InputRequestFn request)
 {
     if (!context || !load || !request) return false;
     controls_context = context;
@@ -203,7 +203,7 @@ bool IN_BindsCommit(char *error, size_t capacity)
     window_binds = window_committed;
     return false;
 }
-bool IN_AssignBind(void *context, NativeInputAssignLoadFn load, NativeInputAssignRequestFn request)
+bool IN_AssignBind(void *context, IN_InputAssignLoadFn load, IN_InputAssignRequestFn request)
 {
     assign_context = context;
     assign_load_fn = load;
@@ -215,7 +215,7 @@ bool IN_AssignBind(void *context, NativeInputAssignLoadFn load, NativeInputAssig
 }
 void Persist_AddDevice(const char *id, const char *name, int player)
 {
-    if (!strcmp(id, NATIVE_ASSIGN_KBM)) IN_AssignSetKbmPresent(&assign, 1);
+    if (!strcmp(id, IN_ASSIGN_KBM)) IN_AssignSetKbmPresent(&assign, 1);
     else IN_AssignConnect(&assign, id);
     const int at = IN_AssignFind(&assign, id);
     if (at >= 0) device_names[at] = name;
@@ -223,7 +223,7 @@ void Persist_AddDevice(const char *id, const char *name, int player)
 }
 static bool assign_staged;
 /* An edit the host refuses puts the table back, as the shim's assign_commit does. */
-static bool assign_commit(const NativeAssign *before, char *error, size_t capacity)
+static bool assign_commit(const IN_Assign *before, char *error, size_t capacity)
 {
     if (assign_staged) return true;
     NativeAssignStore store;
@@ -235,13 +235,13 @@ static bool assign_commit(const NativeAssign *before, char *error, size_t capaci
 void IN_AssignStage(bool staged) { assign_staged = staged; }
 bool IN_AssignSave(char *error, size_t capacity)
 {
-    const NativeAssign before = assign;
+    const IN_Assign before = assign;
     assign_staged = false;
     return assign_commit(&before, error, capacity);
 }
 bool IN_InputAssignPlayerPlug(int player, bool on, char *error, size_t capacity)
 {
-    const NativeAssign before = assign;
+    const IN_Assign before = assign;
     if (!IN_AssignPlayerPlug(&assign, player, on)) {
         snprintf(error, capacity, "cannot change player %d plug state", player);
         return false;
@@ -250,7 +250,7 @@ bool IN_InputAssignPlayerPlug(int player, bool on, char *error, size_t capacity)
 }
 bool IN_InputAssignPlayerGive(int player, const char *id, char *error, size_t capacity)
 {
-    const NativeAssign before = assign;
+    const IN_Assign before = assign;
     if (!IN_AssignPlayerGive(&assign, player, id)) {
         snprintf(error, capacity, "cannot assign input to player %d", player);
         return false;
@@ -259,7 +259,7 @@ bool IN_InputAssignPlayerGive(int player, const char *id, char *error, size_t ca
 }
 bool IN_InputAssignSet(const char *id, int player, char *error, size_t capacity)
 {
-    const NativeAssign before = assign;
+    const IN_Assign before = assign;
     if (!IN_AssignSet(&assign, id, player)) {
         snprintf(error, capacity, "no such input");
         return false;
@@ -268,13 +268,13 @@ bool IN_InputAssignSet(const char *id, int player, char *error, size_t capacity)
 }
 bool IN_InputAssignAuto(char *error, size_t capacity)
 {
-    const NativeAssign before = assign;
+    const IN_Assign before = assign;
     IN_AssignAuto(&assign);
     return assign_commit(&before, error, capacity);
 }
 bool IN_InputAssignPlug(const char *id, int on, char *error, size_t capacity)
 {
-    const NativeAssign before = assign;
+    const IN_Assign before = assign;
     if (!IN_AssignPlug(&assign, id, on)) {
         snprintf(error, capacity, "no such input");
         return false;
@@ -291,10 +291,10 @@ bool IN_AssignDefaults(const char *id, char *error, size_t capacity)
 int IN_Devices(NativeInputDevice *out, int capacity)
 {
     int count = 0;
-    for (int i = 0; i < NATIVE_ASSIGN_DEVICES && count < capacity; ++i) {
-        const NativeAssignDevice *dev = &assign.dev[i];
+    for (int i = 0; i < IN_ASSIGN_DEVICES && count < capacity; ++i) {
+        const IN_AssignDevice *dev = &assign.dev[i];
         if (!dev->id[0] || !dev->connected) continue;
-        int choices[NATIVE_ASSIGN_PLAYERS];
+        int choices[IN_ASSIGN_PLAYERS];
         const int offered = IN_AssignChoices(&assign, dev->id, choices);
         out[count] = (NativeInputDevice){.player = dev->owner};
         snprintf(out[count].id, sizeof out[count].id, "%s", dev->id);

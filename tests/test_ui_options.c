@@ -3331,14 +3331,14 @@ static void binding_tests(void)
     memset(&controls.defaults, 0, sizeof controls.defaults);
     IN_BindsDefaults(&controls.defaults);
     controls.defaults.device_override[0] = (1u << NATIVE_DEV_KEYBOARD) | (1u << NATIVE_DEV_MOUSE);
-    controls.defaults.player[0].slot[NATIVE_ACT_STICK_UP][0] = (NativeBind){NATIVE_BIND_KEY, 0, 1};
-    controls.defaults.player[0].slot[NATIVE_ACT_STICK_UP][1] = (NativeBind){0};
-    controls.defaults.player[0].slot[NATIVE_ACT_MENU_DOWN][4] = (NativeBind){NATIVE_BIND_MOUSE_BUTTON, 0, 5};
+    controls.defaults.player[0].slot[IN_ACT_STICK_UP][0] = (NativeBind){NATIVE_BIND_KEY, 0, 1};
+    controls.defaults.player[0].slot[IN_ACT_STICK_UP][1] = (NativeBind){0};
+    controls.defaults.player[0].slot[IN_ACT_MENU_DOWN][4] = (NativeBind){NATIVE_BIND_MOUSE_BUTTON, 0, 5};
     (void)IN_BindsPadSet(&controls.defaults, "pad:p2:1", 1, NATIVE_ACT_CUP, 0, (NativeBind){0});
     (void)IN_BindsPadSet(&controls.defaults, "pad:p2:1", 1, NATIVE_ACT_LOOK_UP, 0, (NativeBind){0});
-    (void)IN_BindsPadSet(&controls.defaults, "pad:p2:1", 1, NATIVE_ACT_STICK_UP, 0,
+    (void)IN_BindsPadSet(&controls.defaults, "pad:p2:1", 1, IN_ACT_STICK_UP, 0,
                              (NativeBind){NATIVE_BIND_PAD_AXIS, -1, 3});
-    (void)IN_BindsPadSet(&controls.defaults, "pad:p2:1", 1, NATIVE_ACT_STICK_UP, 1, (NativeBind){0});
+    (void)IN_BindsPadSet(&controls.defaults, "pad:p2:1", 1, IN_ACT_STICK_UP, 1, (NativeBind){0});
     controls.current = controls.defaults;
 
     /* Unplugged player skipping: only PLAYER 1 plugged in ignores Left/Right on PLAYER 1. */
@@ -3463,7 +3463,7 @@ static void binding_tests(void)
 
     /* A press on the Secondary socket captures into Secondary of the selected player. */
     binding_input(BIND_SECOND_ID, EVENT_ACCEPT);
-    check(controls.player == 0 && controls.action == NATIVE_ACT_STICK_UP && s_bindings.slot == 1 &&
+    check(controls.player == 0 && controls.action == IN_ACT_STICK_UP && s_bindings.slot == 1 &&
               UI_Options_PointerFocusLocked(page),
           "a press captures the selected player and secondary slot");
     binding_input(BIND_SECOND_ID, EVENT_BACK);
@@ -3475,14 +3475,14 @@ static void binding_tests(void)
     frame();
     (void)UI_MenuTake(&now);
     frame();
-    check(!strcmp(controls.edit.scheme, "kbm") && controls.current.player[0].slot[NATIVE_ACT_STICK_UP][1].code == 2,
+    check(!strcmp(controls.edit.scheme, "kbm") && controls.current.player[0].slot[IN_ACT_STICK_UP][1].code == 2,
           "captured keyboard input applies to kbm scheme");
 
     /* Duplicate bind inside kbm scheme shows '! ' conflict mark. */
-    controls.current.player[0].slot[NATIVE_ACT_STICK_DOWN][1] = (NativeBind){NATIVE_BIND_KEY, 0, 2};
+    controls.current.player[0].slot[IN_ACT_STICK_DOWN][1] = (NativeBind){NATIVE_BIND_KEY, 0, 2};
     frame();
     check(strncmp(binding_cell(1, 0), "! ", 2) == 0, "in scheme conflict marks both cells");
-    controls.current.player[0].slot[NATIVE_ACT_STICK_DOWN][1] = (NativeBind){0};
+    controls.current.player[0].slot[IN_ACT_STICK_DOWN][1] = (NativeBind){0};
     frame();
 
     binding_input(BIND_SECOND_ID, EVENT_ACCEPT);
@@ -3493,14 +3493,14 @@ static void binding_tests(void)
     (void)UI_MenuTake(&now);
     frame();
     check(!strcmp(binding_word("b.status"), "BINDINGS: CONFLICT WITH MOVE BACK") &&
-              controls.current.player[0].slot[NATIVE_ACT_STICK_UP][1].code == 2, "conflict identifies the incumbent");
+              controls.current.player[0].slot[IN_ACT_STICK_UP][1].code == 2, "conflict identifies the incumbent");
     controls.error = NULL;
     controls.clear = true;
     frame();
     (void)UI_MenuTake(&now);
     frame();
     check(controls.edit.kind == CONTROL_CLEAR && !strcmp(controls.edit.scheme, "kbm") &&
-              !controls.current.player[0].slot[NATIVE_ACT_STICK_UP][1].kind,
+              !controls.current.player[0].slot[IN_ACT_STICK_UP][1].kind,
           "clear shortcut erases the focused kbm slot");
 
     /* Without any INPUT selector, capturing a mouse button on a KBM cell binds mouse directly and replaces cleanly. */
@@ -3538,11 +3538,11 @@ static void binding_tests(void)
     (void)UI_MenuTake(&now);
     frame();
     const NativePadScheme *p2_after = IN_BindsPadFind(&controls.current, "pad:p2:1");
-    check(p2_after && p2_after->map.slot[NATIVE_ACT_STICK_UP][0].code == 3,
+    check(p2_after && p2_after->map.slot[IN_ACT_STICK_UP][0].code == 3,
           "resetting kbm leaves pad:p2:1 untouched");
 
     /* Focused scheme reset on PLAYER 2 gamepad touches pad:p2:1 only and leaves kbm untouched. */
-    controls.current.player[0].slot[NATIVE_ACT_STICK_UP][1] = (NativeBind){NATIVE_BIND_KEY, 0, 4};
+    controls.current.player[0].slot[IN_ACT_STICK_UP][1] = (NativeBind){NATIVE_BIND_KEY, 0, 4};
     binding_input(SECTION_ROW, EVENT_RIGHT);
     check(!strcmp(host_text(bl, "tab"), "PLAYER 2") && s_bindings.is_pad, "switching to PLAYER 2 focuses its gamepad scheme");
     binding_pad_cell_tests(page);
@@ -3563,14 +3563,14 @@ static void binding_tests(void)
     NativePadMap pad_defaults;
     IN_BindsPadDefaults(&pad_defaults);
     p2_after = IN_BindsPadFind(&controls.current, "pad:p2:1");
-    check(p2_after && p2_after->map.slot[NATIVE_ACT_STICK_UP][0].code == pad_defaults.slot[NATIVE_ACT_STICK_UP][0].code &&
+    check(p2_after && p2_after->map.slot[IN_ACT_STICK_UP][0].code == pad_defaults.slot[IN_ACT_STICK_UP][0].code &&
               p2_after->map.slot[NATIVE_ACT_DLEFT][0].kind == NATIVE_BIND_PAD_BUTTON &&
               p2_after->map.slot[NATIVE_ACT_DLEFT][0].code == 2 /* SDL_GAMEPAD_BUTTON_WEST */ &&
               p2_after->map.slot[NATIVE_ACT_DRIGHT][0].kind == NATIVE_BIND_PAD_BUTTON &&
               p2_after->map.slot[NATIVE_ACT_DRIGHT][0].code == 1 /* SDL_GAMEPAD_BUTTON_EAST */ &&
               p2_after->map.slot[NATIVE_ACT_A][0].kind == NATIVE_BIND_PAD_AXIS &&
               p2_after->map.slot[NATIVE_ACT_A][0].code == 4 /* SDL_GAMEPAD_AXIS_LEFT_TRIGGER */ &&
-              controls.current.player[0].slot[NATIVE_ACT_STICK_UP][1].code == 4,
+              controls.current.player[0].slot[IN_ACT_STICK_UP][1].code == 4,
           "resetting pad:p2:1 restores gamepad defaults with WEST prev, EAST next, L2 wheel and leaves kbm untouched");
 
     host_opens();

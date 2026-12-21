@@ -2,19 +2,19 @@
 /* The input test rig of the debug flavour (dbg_public.h): virtual gamepads a headless run plugs in and presses by input frame,
  * and a script that holds keyboard keys by guest controller poll. A build with RAGE_DEBUG_SWITCHES off links the empty
  * stand-ins (in_rig_off.c), so the input code is the same with or without a rig. */
-#ifndef NATIVE_INPUT_RIG_H
-#define NATIVE_INPUT_RIG_H
+#ifndef IN_INPUT_RIG_H
+#define IN_INPUT_RIG_H
 #include <stdbool.h>
-#ifdef NATIVE_INPUT_SDL3
+#ifdef IN_INPUT_SDL3
 #include <SDL3/SDL_gamepad.h>
 #endif
 #ifdef __cplusplus
 extern "C" {
 #endif
 /* The most lines a key script holds, so the most keys one call can press. */
-enum { NATIVE_RIG_KEYS_MAX = 64 };
-/* Once as live input starts: NATIVE_VIRTUAL_PADS=N attaches N SDL virtual gamepads, so a headless run (Xvfb) has one pad per
- * port, and NATIVE_VPAD_SCRIPT=FILE presses their buttons. A line is "FRAME PORT BUTTON down|up" (BUTTON is an SDL gamepad
+enum { IN_RIG_KEYS_MAX = 64 };
+/* Once as live input starts: IN_VIRTUAL_PADS=N attaches N SDL virtual gamepads, so a headless run (Xvfb) has one pad per
+ * port, and IN_VPAD_SCRIPT=FILE presses their buttons. A line is "FRAME PORT BUTTON down|up" (BUTTON is an SDL gamepad
  * button name: a, b, start, dpup ...), applied when the input frame count reaches FRAME, or "FRAME PORT plug [xbox|ps5|switch]"
  * and "FRAME PORT unplug" to hot-plug that port's pad (the make a plug names gives the pad that make's name and USB ids). */
 void IN_RigStart(void);
@@ -22,13 +22,13 @@ void IN_RigStart(void);
 void IN_RigStop(void);
 /* Once per input update: the script lines due at this input frame are applied. */
 void IN_RigTick(void);
-/* NATIVE_KEY_SCRIPT=FILE, lines "POLL SCANCODE 1|0": the script holds or releases a keyboard key from guest controller poll POLL
+/* IN_KEY_SCRIPT=FILE, lines "POLL SCANCODE 1|0": the script holds or releases a keyboard key from guest controller poll POLL
  * on, so a movie run can hold a key the pad movie cannot carry. Answers -1 when no script is loaded. Else it sets held[code]
  * for each of the count keys the script holds now, stores in pressed (at most cap) the codes it pressed since the last call
  * and answers how many. has_focus is only logged. */
 int IN_RigKeys(long poll, int has_focus, bool *held, int count, int *pressed, int cap);
-#ifdef NATIVE_INPUT_SDL3
-/* The input log, NATIVE_INPUT_LOG=1: one stderr line where the input code changes the ports present, opens a pad, drains its
+#ifdef IN_INPUT_SDL3
+/* The input log, IN_INPUT_LOG=1: one stderr line where the input code changes the ports present, opens a pad, drains its
  * queue, sees a pad button, steps the weapon wheel or moves the keyboard and mouse to a port. A change-only line prints once
  * per change. The input code calls them and decides nothing from the log. */
 void IN_RigLogPorts(const int *present, SDL_Gamepad *const *pads, int count);

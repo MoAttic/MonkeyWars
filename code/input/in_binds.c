@@ -15,7 +15,7 @@ const char *IN_ActionName(int action)
 {
     return action >= 0 && action < NATIVE_ALL_ACT_COUNT ? action_names[action] : "?";
 }
-const NativeTuningRange IN_TuningRanges[NATIVE_TUNE_COUNT] = {
+const IN_TuningRange IN_TuningRanges[NATIVE_TUNE_COUNT] = {
     [NATIVE_TUNE_MOUSE_SENSITIVITY] = {"in_mouseSensitivity", N64C_RANGE_SENSITIVITY_MIN, N64C_RANGE_SENSITIVITY_MAX, 8},
     [NATIVE_TUNE_MOUSE_INVERT] = {"in_mouseInvert", 0, N64C_RANGE_SWITCH_MAX, 0},
     [NATIVE_TUNE_DEADZONE] = {"in_deadzone", 0, N64C_RANGE_DEAD_ZONE_MAX, 24},
@@ -24,16 +24,16 @@ const NativeTuningRange IN_TuningRanges[NATIVE_TUNE_COUNT] = {
     [NATIVE_TUNE_RUMBLE] = {"in_rumble", 0, N64C_RANGE_SWITCH_MAX, 1},
 };
 /* The dead zone setting is linear in raw axis units, on the scale where its factory setting (the tuning table's initial)
- * is the factory dead zone NATIVE_DEADZONE_FACTORY_RAW, so the factory setting keeps the raw value the controls always had
+ * is the factory dead zone IN_DEADZONE_FACTORY_RAW, so the factory setting keeps the raw value the controls always had
  * and every other setting lies on the same line. */
 int IN_DeadzoneFromPercent(int percent)
 {
-    return percent * NATIVE_DEADZONE_FACTORY_RAW / IN_TuningRanges[NATIVE_TUNE_DEADZONE].initial;
+    return percent * IN_DEADZONE_FACTORY_RAW / IN_TuningRanges[NATIVE_TUNE_DEADZONE].initial;
 }
 int IN_DeadzoneToPercent(int raw)
 {
     const int unit = IN_TuningRanges[NATIVE_TUNE_DEADZONE].initial;
-    return (raw * unit + NATIVE_DEADZONE_FACTORY_RAW / 2) / NATIVE_DEADZONE_FACTORY_RAW;
+    return (raw * unit + IN_DEADZONE_FACTORY_RAW / 2) / IN_DEADZONE_FACTORY_RAW;
 }
 int IN_BindsTuningGet(const NativeBinds *binds, NativeInputTuning setting)
 {
@@ -200,7 +200,7 @@ int IN_BindsPlayerHasDevice(const NativeBinds *binds, int player, int device)
 int IN_BindsHasMouse(const NativeBinds *binds)
 {
     for (int p = 0; p < NATIVE_PLAYERS; ++p)
-        for (int a = 0; a <= NATIVE_ACT_WALK; ++a)
+        for (int a = 0; a <= IN_ACT_WALK; ++a)
             for (int s = NATIVE_DEV_MOUSE * NATIVE_SLOTS_PER_DEVICE; s < NATIVE_SLOT_COUNT; ++s)
                 if (binds->player[p].slot[a][s].kind != NATIVE_BIND_NONE) return 1;
     return 0;
@@ -232,7 +232,7 @@ size_t IN_BindsFormat(const NativeBinds *binds, char *buf, size_t cap)
 #define EMIT(...) do { int w_ = snprintf(line, sizeof line, __VA_ARGS__); \
     if (n + (size_t)w_ + 1 <= cap) { memcpy(buf + n, line, (size_t)w_ + 1); } \
     n += (size_t)w_; } while (0)
-    EMIT("# monkeywars controls: one line per N64 input, slots keyboard1 keyboard2 pad1 pad2 mouse1 mouse2\n");
+    EMIT("# monkeywars controls: one line per game input, slots keyboard1 keyboard2 pad1 pad2 mouse1 mouse2\n");
     EMIT("# key:<scancode> btn:<button> axis:<axis>+|- mouse:<button> look:x|y+|- none\n");
     EMIT("deadzone = %d\nbutton_threshold = %d\nmouse_sensitivity = %d\n", binds->deadzone, binds->button_threshold,
          binds->mouse_sensitivity);

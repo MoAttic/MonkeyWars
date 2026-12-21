@@ -706,7 +706,7 @@ static void pad_defaults(void)
     keyboard[SDL_SCANCODE_LEFT] = true;
     CHECK(sample_port(1).stick_x == -80 && read_port(0, NULL).stick_x == -80);
     keyboard[SDL_SCANCODE_X] = true; devices[0].buttons[SDL_GAMEPAD_BUTTON_EAST] = true;
-    CHECK(sample_port(0).button == NATIVE_PAD_RIGHT && read_port(1, NULL).button == NATIVE_PAD_A);
+    CHECK(sample_port(0).button == IN_PAD_RIGHT && read_port(1, NULL).button == IN_PAD_A);
     memset(keyboard, 0, sizeof keyboard); memset(devices[0].buttons, 0, sizeof devices[0].buttons);
     memset(devices[0].axes, 0, sizeof devices[0].axes);
     const struct { SDL_GamepadAxis axis; int raw; u16 bit; } acases[] = {
@@ -725,11 +725,11 @@ static void pad_defaults(void)
 /* Assigns every connected gamepad sequentially to players 1..N with KBM turned off, for gamepad-focused tests. */
 static void plug_in_pads(void)
 {
-    NativeInputDevice rows[NATIVE_ASSIGN_DEVICES];
-    const int count = IN_Devices(rows, NATIVE_ASSIGN_DEVICES);
-    IN_InputAssignPlug(NATIVE_ASSIGN_KBM, 0, NULL, 0);
+    NativeInputDevice rows[IN_ASSIGN_DEVICES];
+    const int count = IN_Devices(rows, IN_ASSIGN_DEVICES);
+    IN_InputAssignPlug(IN_ASSIGN_KBM, 0, NULL, 0);
     for (int i = 0; i < count; ++i) {
-        if (!strcmp(rows[i].id, NATIVE_ASSIGN_KBM)) continue;
+        if (!strcmp(rows[i].id, IN_ASSIGN_KBM)) continue;
         IN_InputAssignPlug(rows[i].id, 1, NULL, 0);
     }
 }
@@ -755,8 +755,8 @@ static void four_ports(void)
     for (int i = 0; i < 4; ++i) devices[i].buttons[SDL_GAMEPAD_BUTTON_SOUTH + (i & 1)] = true; /* R,DRIGHT,R,DRIGHT */
     devices[2].axes[SDL_GAMEPAD_AXIS_LEFTX] = 32767;
     IN_Update();
-    CHECK(read_port(0, NULL).button == NATIVE_PAD_R && read_port(1, NULL).button == NATIVE_PAD_RIGHT);
-    CHECK(read_port(2, NULL).button == NATIVE_PAD_R && read_port(2, NULL).stick_x == 80 && read_port(3, NULL).button == NATIVE_PAD_RIGHT);
+    CHECK(read_port(0, NULL).button == IN_PAD_R && read_port(1, NULL).button == IN_PAD_RIGHT);
+    CHECK(read_port(2, NULL).button == IN_PAD_R && read_port(2, NULL).stick_x == 80 && read_port(3, NULL).button == IN_PAD_RIGHT);
     CHECK(read_port(0, NULL).stick_x == 0 && read_port(1, NULL).stick_x == 0);
     for (int i = 0; i < 5; ++i) { memset(devices[i].buttons, 0, sizeof devices[i].buttons); memset(devices[i].axes, 0, sizeof devices[i].axes); }
     /* Inside a match the roster is fixed. Unplug player 2's pad: its port reports no controller on the next read, the
@@ -798,8 +798,8 @@ static void missed_removal_promotes_spare(void)
     devices[2].connected = true;   /* plugged in, no added event */
     devices[1].connected = false;  /* pulled, no removed event */
     IN_Update();
-    NativeInputDevice rows[NATIVE_ASSIGN_DEVICES];
-    const int count = IN_Devices(rows, NATIVE_ASSIGN_DEVICES);
+    NativeInputDevice rows[IN_ASSIGN_DEVICES];
+    const int count = IN_Devices(rows, IN_ASSIGN_DEVICES);
     int found = 0;
     for (int i = 0; i < count; ++i) found |= !strcmp(rows[i].id, "pad:33:1");
     CHECK(found && present_bits() == 0x1); /* the new pad is a device now; it plays nobody until plugged in */
@@ -833,7 +833,7 @@ static void keyboard_on_player_four(void)
 /* The stored default holds the Modern mouse group. A test that builds its own mouse table starts from an empty one. */
 static void clear_mouse_group(NativeBinds *b)
 {
-    for (int action = 0; action < NATIVE_ACT_COUNT; ++action)
+    for (int action = 0; action < IN_ACT_COUNT; ++action)
         for (int slot = 0; slot < NATIVE_SLOTS_PER_DEVICE; ++slot)
             b->player[0].slot[action][NATIVE_DEV_MOUSE * NATIVE_SLOTS_PER_DEVICE + slot] = (NativeBind){0};
 }
@@ -843,8 +843,8 @@ static void mouse(void)
     NativeBinds *b = IN_Binds();
     clear_mouse_group(b);
     CHECK(!edit_bind(b, 0, NATIVE_ACT_A, 4, (NativeBind){NATIVE_BIND_KEY, 0, 4})); /* a key does not fit a mouse slot */
-    CHECK(edit_bind(b, 0, NATIVE_ACT_STICK_LEFT, 4, (NativeBind){NATIVE_BIND_MOUSE_LOOK, -1, 0}));
-    CHECK(edit_bind(b, 0, NATIVE_ACT_STICK_RIGHT, 4, (NativeBind){NATIVE_BIND_MOUSE_LOOK, 1, 0}));
+    CHECK(edit_bind(b, 0, IN_ACT_STICK_LEFT, 4, (NativeBind){NATIVE_BIND_MOUSE_LOOK, -1, 0}));
+    CHECK(edit_bind(b, 0, IN_ACT_STICK_RIGHT, 4, (NativeBind){NATIVE_BIND_MOUSE_LOOK, 1, 0}));
     CHECK(edit_bind(b, 0, NATIVE_ACT_A, 4, (NativeBind){NATIVE_BIND_MOUSE_BUTTON, 0, 1}));
     CHECK(edit_bind(b, 0, NATIVE_ACT_CUP, 5, (NativeBind){NATIVE_BIND_MOUSE_LOOK, -1, 1}));
     CHECK(IN_Start(window, 0));
@@ -947,13 +947,13 @@ static void bind_store_migration(void)
     CHECK(out.slot[NATIVE_ACT_B][1].kind == NATIVE_BIND_NONE);
     /* A scheme that is not one is refused where it enters, and a table asked for one stops the game with a name. */
     CHECK(IN_LookScheme(0, 1) && IN_LookCurrentScheme(0) == 1);
-    CHECK(!IN_LookScheme(0, NATIVE_SCHEMES) && !IN_LookScheme(0, -1) && !IN_LookScheme(NATIVE_PLAYERS, 0) &&
+    CHECK(!IN_LookScheme(0, IN_SCHEMES) && !IN_LookScheme(0, -1) && !IN_LookScheme(NATIVE_PLAYERS, 0) &&
           IN_LookCurrentScheme(0) == 1);
     CHECK(IN_LookScheme(0, 0));
     fflush(stdout);
     const pid_t stopped = fork();
     if (stopped == 0) {
-        IN_BindsPlayerEffective(&unflagged, 0, NATIVE_SCHEMES, &out);
+        IN_BindsPlayerEffective(&unflagged, 0, IN_SCHEMES, &out);
         _exit(0);
     }
     int stop_status = 0;
@@ -1014,7 +1014,7 @@ static void relative_mouse_recovery(void)
     /* Synthetic warp motion on the capture frame is suppressed; the next frame's motion passes 1:1. */
     mouse_motion(300.0f, -200.0f);
     IN_PadState pad = sample();
-    CHECK(pad.stick_x == 0 && pad.stick_y == 0 && pad.button == NATIVE_PAD_Z);
+    CHECK(pad.stick_x == 0 && pad.stick_y == 0 && pad.button == IN_PAD_Z);
     motion = IN_ModernInputRead(0).mouse;
     CHECK(motion.x == 0 && motion.y == 0);
     mouse_motion(3.25f, -2.5f);
@@ -1035,9 +1035,9 @@ static void relative_mouse_recovery(void)
     check_neutral(sample());
     mouse_mask = SDL_BUTTON_LMASK;
     IN_Event(&click);
-    CHECK((sample().button & NATIVE_PAD_Z) != 0);
+    CHECK((sample().button & IN_PAD_Z) != 0);
     mouse_mask = 0;
-    IN_ContConsumeButtons(0, NATIVE_PAD_Z);
+    IN_ContConsumeButtons(0, IN_PAD_Z);
     check_neutral(sample());
 
     /* A menu click whose mouse-up is dropped across the menu-to-match transition must also clear once released. */
@@ -1051,9 +1051,9 @@ static void relative_mouse_recovery(void)
     check_neutral(sample());
     mouse_mask = SDL_BUTTON_LMASK;
     IN_Event(&click);
-    CHECK((sample().button & NATIVE_PAD_Z) != 0);
+    CHECK((sample().button & IN_PAD_Z) != 0);
     mouse_mask = 0;
-    IN_ContConsumeButtons(0, NATIVE_PAD_Z);
+    IN_ContConsumeButtons(0, IN_PAD_Z);
     IN_Stop();
     CHECK(!relative_on && IN_LookCurrentScheme(0) == 2);
     CHECK(IN_Start(window, 0));
@@ -1078,9 +1078,9 @@ static void first_run_mouse_fire(void)
     SDL_Event click = {.button = {.type = SDL_EVENT_MOUSE_BUTTON_DOWN, .button = SDL_BUTTON_LEFT}};
     mouse_mask = SDL_BUTTON_LMASK;
     IN_Event(&click);
-    CHECK((sample().button & NATIVE_PAD_Z) != 0);
+    CHECK((sample().button & IN_PAD_Z) != 0);
     mouse_mask = 0;
-    IN_ContConsumeButtons(0, NATIVE_PAD_Z);
+    IN_ContConsumeButtons(0, IN_PAD_Z);
     IN_Stop();
 }
 
@@ -1094,9 +1094,9 @@ static void first_run_key_fire(void)
     CHECK(IN_Start(window, 0));
     UI_MenuContext(0, -1);
     keyboard[SDL_SCANCODE_LCTRL] = true;
-    CHECK((sample().button & NATIVE_PAD_Z) != 0);
+    CHECK((sample().button & IN_PAD_Z) != 0);
     keyboard[SDL_SCANCODE_LCTRL] = false;
-    CHECK((sample().button & NATIVE_PAD_Z) == 0);
+    CHECK((sample().button & IN_PAD_Z) == 0);
     IN_Stop();
 }
 
@@ -1115,14 +1115,14 @@ static void first_run_pad_fire(void)
     CHECK(present_bits() == 0x3);
     CHECK(IN_PortPadId(0)[0] == 0 && IN_PortPadId(1)[0] != 0);
     devices[0].buttons[SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER] = true; /* R1 is fire on player 2 */
-    CHECK((sample_port(1).button & NATIVE_PAD_Z) != 0 && (read_port(0, NULL).button & NATIVE_PAD_Z) == 0);
+    CHECK((sample_port(1).button & IN_PAD_Z) != 0 && (read_port(0, NULL).button & IN_PAD_Z) == 0);
     devices[0].buttons[SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER] = false;
     devices[0].axes[SDL_GAMEPAD_AXIS_RIGHT_TRIGGER] = 32767; /* R2 is alt fire on player 2 */
-    CHECK((sample_port(1).button & NATIVE_PAD_B) != 0);
+    CHECK((sample_port(1).button & IN_PAD_B) != 0);
     devices[0].axes[SDL_GAMEPAD_AXIS_RIGHT_TRIGGER] = 0;
-    CHECK((sample_port(1).button & (NATIVE_PAD_Z | NATIVE_PAD_B)) == 0);
+    CHECK((sample_port(1).button & (IN_PAD_Z | IN_PAD_B)) == 0);
     keyboard[SDL_SCANCODE_LCTRL] = true; /* keyboard fires on player 1 only */
-    CHECK((sample_port(0).button & NATIVE_PAD_Z) != 0 && (read_port(1, NULL).button & NATIVE_PAD_Z) == 0);
+    CHECK((sample_port(0).button & IN_PAD_Z) != 0 && (read_port(1, NULL).button & IN_PAD_Z) == 0);
     keyboard[SDL_SCANCODE_LCTRL] = false;
     IN_Stop();
 
@@ -1138,10 +1138,10 @@ static void first_run_pad_fire(void)
     CHECK(present_bits() == 0x1);
     CHECK(IN_PortPadId(0)[0] != 0 && IN_PortPadId(1)[0] == 0);
     devices[0].buttons[SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER] = true;
-    CHECK((sample().button & NATIVE_PAD_Z) != 0);
+    CHECK((sample().button & IN_PAD_Z) != 0);
     devices[0].buttons[SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER] = false;
     devices[0].axes[SDL_GAMEPAD_AXIS_RIGHT_TRIGGER] = 32767;
-    CHECK((sample().button & NATIVE_PAD_B) != 0);
+    CHECK((sample().button & IN_PAD_B) != 0);
     devices[0].axes[SDL_GAMEPAD_AXIS_RIGHT_TRIGGER] = 0;
     fake_keyboard_present = fake_mouse_present = true;
     IN_Stop();
@@ -1255,13 +1255,13 @@ static void pc_look_and_walk(void)
     wheel.type = SDL_EVENT_MOUSE_WHEEL;
     wheel.wheel.y = 2.0f;
     IN_Event(&wheel);
-    CHECK(sample().button == NATIVE_PAD_LEFT);
+    CHECK(sample().button == IN_PAD_LEFT);
     CHECK(sample().button == 0);
-    CHECK(sample().button == NATIVE_PAD_LEFT);
+    CHECK(sample().button == IN_PAD_LEFT);
     CHECK(sample().button == 0);
     wheel.wheel.y = -1.0f;
     IN_Event(&wheel);
-    CHECK(sample().button == NATIVE_PAD_RIGHT);
+    CHECK(sample().button == IN_PAD_RIGHT);
     clear_mouse_group(b);
     b->device_override[0] |= 1u << NATIVE_DEV_MOUSE;
     mouse_motion(3, 4);
@@ -1287,10 +1287,10 @@ static void pc_button_defaults(void)
     check_neutral(sample());
 
     const struct { SDL_Scancode key; u16 button; } keys[] = {
-        {SDL_SCANCODE_TAB, 0}, {SDL_SCANCODE_SPACE, NATIVE_PAD_R},
-        {SDL_SCANCODE_E, NATIVE_PAD_L}, {SDL_SCANCODE_Q, NATIVE_PAD_RIGHT},
-        {SDL_SCANCODE_F, NATIVE_PAD_LEFT}, {SDL_SCANCODE_ESCAPE, NATIVE_PAD_START},
-        {SDL_SCANCODE_LCTRL, NATIVE_PAD_Z},
+        {SDL_SCANCODE_TAB, 0}, {SDL_SCANCODE_SPACE, IN_PAD_R},
+        {SDL_SCANCODE_E, IN_PAD_L}, {SDL_SCANCODE_Q, IN_PAD_RIGHT},
+        {SDL_SCANCODE_F, IN_PAD_LEFT}, {SDL_SCANCODE_ESCAPE, IN_PAD_START},
+        {SDL_SCANCODE_LCTRL, IN_PAD_Z},
     };
     for (size_t i = 0; i < sizeof keys / sizeof *keys; ++i) {
         keyboard[keys[i].key] = true;
@@ -1298,9 +1298,9 @@ static void pc_button_defaults(void)
         keyboard[keys[i].key] = false;
     }
     mouse_mask = SDL_BUTTON_LMASK;
-    CHECK(sample().button == NATIVE_PAD_Z);
+    CHECK(sample().button == IN_PAD_Z);
     mouse_mask = SDL_BUTTON_RMASK;
-    CHECK(sample().button == NATIVE_PAD_B);
+    CHECK(sample().button == IN_PAD_B);
     mouse_mask = 0;
 
     const struct { SDL_Scancode key; int x, y; } move[] = {
@@ -1316,12 +1316,12 @@ static void pc_button_defaults(void)
 
     const struct { SDL_GamepadButton key; u16 button; } buttons[] = {
         /* The pad default is by button position and the same in every layout. */
-        {SDL_GAMEPAD_BUTTON_SOUTH, NATIVE_PAD_R}, {SDL_GAMEPAD_BUTTON_EAST, NATIVE_PAD_RIGHT},
-        {SDL_GAMEPAD_BUTTON_WEST, NATIVE_PAD_LEFT}, {SDL_GAMEPAD_BUTTON_NORTH, 0},
-        {SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, NATIVE_PAD_R}, {SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, NATIVE_PAD_Z},
-        {SDL_GAMEPAD_BUTTON_DPAD_LEFT, NATIVE_PAD_LEFT}, {SDL_GAMEPAD_BUTTON_DPAD_RIGHT, NATIVE_PAD_RIGHT},
-        {SDL_GAMEPAD_BUTTON_DPAD_DOWN, NATIVE_PAD_L}, {SDL_GAMEPAD_BUTTON_DPAD_UP, 0},
-        {SDL_GAMEPAD_BUTTON_START, NATIVE_PAD_START},
+        {SDL_GAMEPAD_BUTTON_SOUTH, IN_PAD_R}, {SDL_GAMEPAD_BUTTON_EAST, IN_PAD_RIGHT},
+        {SDL_GAMEPAD_BUTTON_WEST, IN_PAD_LEFT}, {SDL_GAMEPAD_BUTTON_NORTH, 0},
+        {SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, IN_PAD_R}, {SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, IN_PAD_Z},
+        {SDL_GAMEPAD_BUTTON_DPAD_LEFT, IN_PAD_LEFT}, {SDL_GAMEPAD_BUTTON_DPAD_RIGHT, IN_PAD_RIGHT},
+        {SDL_GAMEPAD_BUTTON_DPAD_DOWN, IN_PAD_L}, {SDL_GAMEPAD_BUTTON_DPAD_UP, 0},
+        {SDL_GAMEPAD_BUTTON_START, IN_PAD_START},
     };
     for (size_t i = 0; i < sizeof buttons / sizeof *buttons; ++i) {
         devices[0].buttons[buttons[i].key] = true;
@@ -1329,7 +1329,7 @@ static void pc_button_defaults(void)
         devices[0].buttons[buttons[i].key] = false;
     }
     devices[0].axes[SDL_GAMEPAD_AXIS_RIGHT_TRIGGER] = 32767;
-    CHECK(sample_port(1).button == NATIVE_PAD_B);
+    CHECK(sample_port(1).button == IN_PAD_B);
     devices[0].axes[SDL_GAMEPAD_AXIS_RIGHT_TRIGGER] = 0;
     devices[0].axes[SDL_GAMEPAD_AXIS_LEFT_TRIGGER] = 32767;
     CHECK(sample_port(1).button == 0 && n64c_weapon_input_take(1).held);
@@ -1380,23 +1380,23 @@ static void pc_stick_vectors(void)
         const float expected = quarter * 0.25f;
         devices[0].axes[SDL_GAMEPAD_AXIS_LEFTX] = (Sint16)lroundf(deadzone + (32767 - deadzone) * expected);
         sample();
-        const NativeStick move = IN_ModernInputRead(0).move;
+        const IN_Stick move = IN_ModernInputRead(0).move;
         CHECK(fabsf(move.x - expected) < 0.00005f && move.y == 0);
     }
     devices[0].axes[SDL_GAMEPAD_AXIS_LEFTY] = -32768;
     sample();
-    const NativeStick diagonal = IN_ModernInputRead(0).move;
+    const IN_Stick diagonal = IN_ModernInputRead(0).move;
     CHECK(fabsf(diagonal.x - sqrtf(0.5f)) < 0.00001f && diagonal.x == diagonal.y);
     devices[0].axes[SDL_GAMEPAD_AXIS_LEFTX] = devices[0].axes[SDL_GAMEPAD_AXIS_LEFTY] = 0;
     /* Assign KBM to Player 1 to verify diagonal WASD + walk speed scaling, then swap Pad 0 back. */
-    CHECK(IN_InputAssignPlug(NATIVE_ASSIGN_KBM, 1, NULL, 0));
-    CHECK(IN_InputAssignSet(NATIVE_ASSIGN_KBM, 1, NULL, 0));
+    CHECK(IN_InputAssignPlug(IN_ASSIGN_KBM, 1, NULL, 0));
+    CHECK(IN_InputAssignSet(IN_ASSIGN_KBM, 1, NULL, 0));
     keyboard[SDL_SCANCODE_W] = keyboard[SDL_SCANCODE_D] = true;
     sample();
     CHECK(IN_ModernInputRead(0).move.x == diagonal.x);
     keyboard[SDL_SCANCODE_LSHIFT] = true;
     sample();
-    const NativeStick walk = IN_ModernInputRead(0).move;
+    const IN_Stick walk = IN_ModernInputRead(0).move;
     CHECK(fabsf(walk.x - diagonal.x * 0.5f) < 0.00001f && walk.x == walk.y);
     keyboard[SDL_SCANCODE_W] = keyboard[SDL_SCANCODE_D] = keyboard[SDL_SCANCODE_LSHIFT] = false;
     CHECK(IN_InputAssignSet("pad:11:1", 1, NULL, 0));
@@ -1569,14 +1569,14 @@ static void menu_game_contexts(void)
 
     NativeBinds *map = IN_Binds();
     IN_BindsPlayerSchemeDefaults(map, 0, 2);
-    CHECK(edit_bind(map, 0, NATIVE_ACT_STICK_LEFT, 0, (NativeBind){NATIVE_BIND_KEY, 0, SDL_SCANCODE_F6}));
+    CHECK(edit_bind(map, 0, IN_ACT_STICK_LEFT, 0, (NativeBind){NATIVE_BIND_KEY, 0, SDL_SCANCODE_F6}));
     CHECK(edit_bind(map, 0, NATIVE_ACT_R, 0, (NativeBind){NATIVE_BIND_KEY, 0, SDL_SCANCODE_F7}));
     CHECK(edit_bind(map, 0, NATIVE_ACT_Z, 4, (NativeBind){NATIVE_BIND_MOUSE_BUTTON, 0, SDL_BUTTON_MIDDLE}));
-    CHECK(IN_InputAssignPlug(NATIVE_ASSIGN_KBM, 1, NULL, 0));
-    CHECK(IN_InputAssignSet(NATIVE_ASSIGN_KBM, 1, NULL, 0));
+    CHECK(IN_InputAssignPlug(IN_ASSIGN_KBM, 1, NULL, 0));
+    CHECK(IN_InputAssignSet(IN_ASSIGN_KBM, 1, NULL, 0));
     keyboard[SDL_SCANCODE_F6] = true;
     CHECK(sample().stick_x == -80);
-    CHECK(IN_InputAssignPlug(NATIVE_ASSIGN_KBM, 0, NULL, 0));
+    CHECK(IN_InputAssignPlug(IN_ASSIGN_KBM, 0, NULL, 0));
     UI_MenuContext(MENU_PAUSE, 3);
     check_neutral(read_channel()); /* Context changed before the next SDL sample. */
     check_neutral(sample());
@@ -1588,10 +1588,10 @@ static void menu_game_contexts(void)
         Sint16 level;
         u16 button;
     } directions[] = {
-        {SDL_SCANCODE_W, SDL_SCANCODE_UP, SDL_GAMEPAD_BUTTON_DPAD_UP, SDL_GAMEPAD_AXIS_LEFTY, -25000, NATIVE_PAD_UP},
-        {SDL_SCANCODE_S, SDL_SCANCODE_DOWN, SDL_GAMEPAD_BUTTON_DPAD_DOWN, SDL_GAMEPAD_AXIS_LEFTY, 25000, NATIVE_PAD_DOWN},
-        {SDL_SCANCODE_A, SDL_SCANCODE_LEFT, SDL_GAMEPAD_BUTTON_DPAD_LEFT, SDL_GAMEPAD_AXIS_LEFTX, -25000, NATIVE_PAD_LEFT},
-        {SDL_SCANCODE_D, SDL_SCANCODE_RIGHT, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, SDL_GAMEPAD_AXIS_LEFTX, 25000, NATIVE_PAD_RIGHT},
+        {SDL_SCANCODE_W, SDL_SCANCODE_UP, SDL_GAMEPAD_BUTTON_DPAD_UP, SDL_GAMEPAD_AXIS_LEFTY, -25000, IN_PAD_UP},
+        {SDL_SCANCODE_S, SDL_SCANCODE_DOWN, SDL_GAMEPAD_BUTTON_DPAD_DOWN, SDL_GAMEPAD_AXIS_LEFTY, 25000, IN_PAD_DOWN},
+        {SDL_SCANCODE_A, SDL_SCANCODE_LEFT, SDL_GAMEPAD_BUTTON_DPAD_LEFT, SDL_GAMEPAD_AXIS_LEFTX, -25000, IN_PAD_LEFT},
+        {SDL_SCANCODE_D, SDL_SCANCODE_RIGHT, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, SDL_GAMEPAD_AXIS_LEFTX, 25000, IN_PAD_RIGHT},
     };
     for (size_t i = 0; i < sizeof directions / sizeof *directions; ++i) {
         keyboard[directions[i].movement] = true;
@@ -1608,23 +1608,23 @@ static void menu_game_contexts(void)
         devices[0].axes[directions[i].axis] = 0;
     }
     keyboard[SDL_SCANCODE_RETURN] = true;
-    CHECK(sample().button == NATIVE_PAD_A);
+    CHECK(sample().button == IN_PAD_A);
     keyboard[SDL_SCANCODE_RETURN] = false;
     keyboard[SDL_SCANCODE_BACKSPACE] = true;
-    CHECK(sample().button == NATIVE_PAD_B);
+    CHECK(sample().button == IN_PAD_B);
     keyboard[SDL_SCANCODE_BACKSPACE] = false;
     keyboard[SDL_SCANCODE_ESCAPE] = true;
-    CHECK(sample().button == NATIVE_PAD_B);
+    CHECK(sample().button == IN_PAD_B);
     keyboard[SDL_SCANCODE_ESCAPE] = false;
     devices[0].buttons[SDL_GAMEPAD_BUTTON_EAST] = true;
-    CHECK(sample().button == NATIVE_PAD_B);
+    CHECK(sample().button == IN_PAD_B);
     devices[0].buttons[SDL_GAMEPAD_BUTTON_EAST] = false;
     devices[0].buttons[SDL_GAMEPAD_BUTTON_START] = true;
-    CHECK(sample().button == NATIVE_PAD_START);
+    CHECK(sample().button == IN_PAD_START);
     devices[0].buttons[SDL_GAMEPAD_BUTTON_START] = false;
     check_neutral(sample());
     devices[0].axes[SDL_GAMEPAD_AXIS_LEFTY] = -25000;
-    CHECK(sample().button == NATIVE_PAD_UP);
+    CHECK(sample().button == IN_PAD_UP);
     keyboard[SDL_SCANCODE_SPACE] = true;
     keyboard[SDL_SCANCODE_F7] = true;
     devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = true;
@@ -1632,7 +1632,7 @@ static void menu_game_contexts(void)
     devices[0].axes[SDL_GAMEPAD_AXIS_RIGHTX] = 32767;
     mouse_mask = SDL_BUTTON_MMASK;
     const IN_PadState menu = sample();
-    CHECK(menu.button == (NATIVE_PAD_UP | NATIVE_PAD_A) && !menu.stick_x && !menu.stick_y);
+    CHECK(menu.button == (IN_PAD_UP | IN_PAD_A) && !menu.stick_x && !menu.stick_y);
     UI_MenuContext(0, -1);
     check_neutral(read_channel());
     check_neutral(sample());
@@ -1646,10 +1646,10 @@ static void menu_game_contexts(void)
     check_neutral(sample());
     clear_devices();
     check_neutral(sample());
-    CHECK(IN_InputAssignPlug(NATIVE_ASSIGN_KBM, 1, NULL, 0));
+    CHECK(IN_InputAssignPlug(IN_ASSIGN_KBM, 1, NULL, 0));
     keyboard[SDL_SCANCODE_F7] = true;
     mouse_mask = SDL_BUTTON_MMASK;
-    CHECK(sample().button == (NATIVE_PAD_R | NATIVE_PAD_Z));
+    CHECK(sample().button == (IN_PAD_R | IN_PAD_Z));
     IN_Stop();
 }
 
@@ -1665,7 +1665,7 @@ static void keyboard_returns_in_match(void)
     CHECK(edit_bind(map, 0, NATIVE_ACT_Z, 0, (NativeBind){NATIVE_BIND_KEY, 0, SDL_SCANCODE_F7}));
     IN_MatchLock(1);
     keyboard[SDL_SCANCODE_F7] = true;
-    CHECK(sample().button == NATIVE_PAD_Z);
+    CHECK(sample().button == IN_PAD_Z);
     keyboard[SDL_SCANCODE_F7] = false;
     check_neutral(sample());
     fake_keyboard_present = fake_mouse_present = false;
@@ -1677,15 +1677,15 @@ static void keyboard_returns_in_match(void)
     event(SDL_EVENT_KEYBOARD_ADDED, 0);
     check_neutral(sample());
     keyboard[SDL_SCANCODE_F7] = true;
-    CHECK(sample().button == NATIVE_PAD_Z);
+    CHECK(sample().button == IN_PAD_Z);
     keyboard[SDL_SCANCODE_F7] = false;
     IN_MatchLock(0);
     IN_Stop();
 }
 
 /* The keyboard tuning the host gives (the settings store's keyboard fields). */
-static NativeKeyboardTuning host_keyboard;
-static void keyboard_from_host(NativeKeyboardTuning *out) { *out = host_keyboard; }
+static IN_KeyboardTuning host_keyboard;
+static void keyboard_from_host(IN_KeyboardTuning *out) { *out = host_keyboard; }
 
 static void mouse_click(void)
 {
@@ -1713,12 +1713,12 @@ static void wayland_pointer_only_game(void)
     keyboard[SDL_SCANCODE_LCTRL] = false;
     for (int i = 0; i < 3; ++i) {
         mouse_click();
-        CHECK(sample().button == NATIVE_PAD_Z && relative_on);
+        CHECK(sample().button == IN_PAD_Z && relative_on);
         check_neutral(sample());
     }
     SDL_Event wheel = {.wheel = {.type = SDL_EVENT_MOUSE_WHEEL, .y = 1.0f}};
     IN_Event(&wheel);
-    CHECK(sample().button == NATIVE_PAD_LEFT);
+    CHECK(sample().button == IN_PAD_LEFT);
     check_neutral(sample());
 
     event(SDL_EVENT_DID_ENTER_BACKGROUND, 0);
@@ -1727,7 +1727,7 @@ static void wayland_pointer_only_game(void)
     CHECK(!relative_on);
     event(SDL_EVENT_DID_ENTER_FOREGROUND, 0);
     mouse_click();
-    CHECK(sample().button == NATIVE_PAD_Z);
+    CHECK(sample().button == IN_PAD_Z);
 
     /* Pointer focus cannot replace ordinary desktop keyboard focus. */
     fake_keyboard_present = true;
@@ -1788,7 +1788,7 @@ static void keyboard_wheel_modes(void)
     CHECK(n64c_weapon_input_take(0).direct == 3);
 
     /* OFF: Tab opens nothing. */
-    host_keyboard.wheel_key = NATIVE_WHEEL_KEY_OFF;
+    host_keyboard.wheel_key = IN_WHEEL_KEY_OFF;
     keyboard[SDL_SCANCODE_TAB] = true;
     key_event(SDL_SCANCODE_TAB, false);
     check_neutral(sample());
@@ -1797,7 +1797,7 @@ static void keyboard_wheel_modes(void)
     check_neutral(sample());
 
     /* TOGGLE: press opens, release keeps it, the second press picks. */
-    host_keyboard.wheel_key = NATIVE_WHEEL_KEY_TOGGLE;
+    host_keyboard.wheel_key = IN_WHEEL_KEY_TOGGLE;
     keyboard[SDL_SCANCODE_TAB] = true;
     key_event(SDL_SCANCODE_TAB, false);
     check_neutral(sample());
@@ -1840,8 +1840,8 @@ static void keyboard_wheel_modes(void)
     CHECK(!n64c_weapon_input_take(0).cancel);
 
     /* HOLD with select on click: the click picks, a plain release cancels. */
-    host_keyboard.wheel_key = NATIVE_WHEEL_KEY_HOLD;
-    host_keyboard.wheel_select = NATIVE_WHEEL_SELECT_CLICK;
+    host_keyboard.wheel_key = IN_WHEEL_KEY_HOLD;
+    host_keyboard.wheel_select = IN_WHEEL_SELECT_CLICK;
     keyboard[SDL_SCANCODE_TAB] = true;
     key_event(SDL_SCANCODE_TAB, false);
     check_neutral(sample());
@@ -1862,10 +1862,10 @@ static void keyboard_wheel_modes(void)
     check_neutral(sample());
     input = n64c_weapon_input_take(0);
     CHECK(!input.held && input.cancel);
-    host_keyboard.wheel_select = NATIVE_WHEEL_SELECT_RELEASE;
+    host_keyboard.wheel_select = IN_WHEEL_SELECT_RELEASE;
 
     /* Picked by the movement keys: they aim the wheel and the player stands still. The mouse does nothing. */
-    host_keyboard.wheel_pick = NATIVE_WHEEL_PICK_KEYS;
+    host_keyboard.wheel_pick = IN_WHEEL_PICK_KEYS;
     keyboard[SDL_SCANCODE_TAB] = true;
     key_event(SDL_SCANCODE_TAB, false);
     keyboard[SDL_SCANCODE_D] = true;
@@ -1886,8 +1886,8 @@ static void keyboard_wheel_modes(void)
     /* The pad L2 trigger still holds the wheel in any key mode. */
     plug_in_pads();
     check_neutral(sample()); /* Poll the newly assigned pad before pressing L2. */
-    host_keyboard.wheel_key = NATIVE_WHEEL_KEY_TOGGLE;
-    host_keyboard.wheel_pick = NATIVE_WHEEL_PICK_MOUSE;
+    host_keyboard.wheel_key = IN_WHEEL_KEY_TOGGLE;
+    host_keyboard.wheel_pick = IN_WHEEL_PICK_MOUSE;
     devices[0].axes[SDL_GAMEPAD_AXIS_LEFT_TRIGGER] = 32767;
     check_neutral(sample());
     CHECK(n64c_weapon_input_take(0).held);
@@ -1914,7 +1914,7 @@ static void walk_speed_from_host(void)
     CHECK(sample().stick_y == 60);
     host_keyboard.walk_speed = 25;
     CHECK(sample().stick_y == 20);
-    host_keyboard.walk_mode = NATIVE_WALK_TOGGLE; /* switching mode starts with the latch off */
+    host_keyboard.walk_mode = IN_WALK_TOGGLE; /* switching mode starts with the latch off */
     CHECK(sample().stick_y == 20);
     keyboard[SDL_SCANCODE_LSHIFT] = false;
     CHECK(sample().stick_y == 20);
@@ -2000,8 +2000,8 @@ static void modern_weapon_input(void)
     devices[0].axes[SDL_GAMEPAD_AXIS_LEFT_TRIGGER] = 0;
     check_neutral(sample());
     CHECK(!n64c_weapon_input_take(0).held);
-    CHECK(IN_InputAssignPlug(NATIVE_ASSIGN_KBM, 1, NULL, 0));
-    CHECK(IN_InputAssignSet(NATIVE_ASSIGN_KBM, 1, NULL, 0));
+    CHECK(IN_InputAssignPlug(IN_ASSIGN_KBM, 1, NULL, 0));
+    CHECK(IN_InputAssignSet(IN_ASSIGN_KBM, 1, NULL, 0));
     check_neutral(sample());
     UI_MenuContext(MENU_MAIN, 3);
     key_event(SDL_SCANCODE_3, false);
@@ -2031,12 +2031,12 @@ static void pause_options_input_at_title_depth(void)
     check_neutral(sample());
     keyboard[SDL_SCANCODE_DOWN] = true;
     key_event(SDL_SCANCODE_DOWN, false);
-    CHECK(sample().button == NATIVE_PAD_DOWN);
+    CHECK(sample().button == IN_PAD_DOWN);
     keyboard[SDL_SCANCODE_DOWN] = false;
     check_neutral(sample());
     keyboard[SDL_SCANCODE_RETURN] = true;
     key_event(SDL_SCANCODE_RETURN, false);
-    CHECK(sample().button == NATIVE_PAD_A);
+    CHECK(sample().button == IN_PAD_A);
     CHECK(!UI_TitleTake());
     IN_Stop();
 }
@@ -2113,11 +2113,11 @@ static void no_f10_or_back_overlay(void)
     devices[0].connected = true;
     CHECK(IN_Start(window, 0));
     keyboard[SDL_SCANCODE_X] = true;
-    CHECK(sample().button == NATIVE_PAD_A);
+    CHECK(sample().button == IN_PAD_A);
     key_event(SDL_SCANCODE_F10, false);
-    CHECK(sample().button == NATIVE_PAD_A);
+    CHECK(sample().button == IN_PAD_A);
     pad_button_event(SDL_GAMEPAD_BUTTON_BACK);
-    CHECK(sample().button == NATIVE_PAD_A);
+    CHECK(sample().button == IN_PAD_A);
     keyboard[SDL_SCANCODE_X] = false;
     /* Neither F1 nor L+R opens a host options overlay in Main or Pause menus. */
     const unsigned menus[] = {MENU_MAIN, MENU_PAUSE};
@@ -2219,7 +2219,7 @@ static void binds_model(void)
         "STICK-LEFT = key:80 none axis:0- none none none\nSTICK-RIGHT = key:79 none axis:0+ none none none\n";
     IN_BindsDefaults(&b);
     CHECK(IN_BindsParse(&b, legacy, err, sizeof err));
-    CHECK(b.player[0].slot[NATIVE_ACT_A][0].code == 27 && b.player[0].slot[NATIVE_ACT_WALK][0].kind == NATIVE_BIND_NONE);
+    CHECK(b.player[0].slot[NATIVE_ACT_A][0].code == 27 && b.player[0].slot[IN_ACT_WALK][0].kind == NATIVE_BIND_NONE);
     CHECK(b.deadzone == 8000 && b.look_sensitivity == 16 && b.rumble == 1);
     for (int percent = 0; percent <= 50; ++percent)
         CHECK(IN_DeadzoneToPercent(IN_DeadzoneFromPercent(percent)) == percent);
@@ -2255,7 +2255,7 @@ static void finger(Uint32 type, long long id, float x, float y)
     IN_Event(&event);
 }
 
-/* Proof hook: NATIVE_VIRTUAL_PADS gives a headless run one pad per port; NATIVE_VPAD_SCRIPT presses their buttons by input frame. */
+/* Proof hook: IN_VIRTUAL_PADS gives a headless run one pad per port; IN_VPAD_SCRIPT presses their buttons by input frame. */
 static void virtual_pads(void)
 {
     const char *path = "n64c_vpad_script.txt";
@@ -2267,8 +2267,8 @@ static void virtual_pads(void)
     }
     fresh();
     virtual_attached = 0;
-    setenv("NATIVE_VIRTUAL_PADS", "4", 1);
-    setenv("NATIVE_VPAD_SCRIPT", path, 1);
+    setenv("IN_VIRTUAL_PADS", "4", 1);
+    setenv("IN_VPAD_SCRIPT", path, 1);
     CHECK(IN_Start(window, 0));
     CHECK(virtual_attached == 4 && present_bits() == 0xF);
     plug_in_pads();
@@ -2276,13 +2276,13 @@ static void virtual_pads(void)
     IN_Update();
     CHECK(read_port(0, NULL).button == 0 && read_port(3, NULL).button == 0);
     IN_Update();
-    CHECK(read_port(0, NULL).button == NATIVE_PAD_R && read_port(3, NULL).button == NATIVE_PAD_RIGHT && read_port(1, NULL).button == 0);
+    CHECK(read_port(0, NULL).button == IN_PAD_R && read_port(3, NULL).button == IN_PAD_RIGHT && read_port(1, NULL).button == 0);
     IN_Update();
-    CHECK(read_port(0, NULL).button == 0 && read_port(3, NULL).button == NATIVE_PAD_RIGHT);
+    CHECK(read_port(0, NULL).button == 0 && read_port(3, NULL).button == IN_PAD_RIGHT);
     IN_Stop();
     CHECK(!devices[0].connected && !devices[3].connected);
-    unsetenv("NATIVE_VIRTUAL_PADS");
-    unsetenv("NATIVE_VPAD_SCRIPT");
+    unsetenv("IN_VIRTUAL_PADS");
+    unsetenv("IN_VPAD_SCRIPT");
     remove(path);
 }
 /* A plug line names the pad's make, and the virtual pad reports that make's USB ids (an unknown name is a plain pad). */
@@ -2297,7 +2297,7 @@ static void virtual_makes(void)
     }
     fresh();
     virtual_ids_count = 0;
-    setenv("NATIVE_VPAD_SCRIPT", path, 1);
+    setenv("IN_VPAD_SCRIPT", path, 1);
     CHECK(IN_Start(window, 0));
     CHECK(virtual_ids_count == 0); /* nothing is attached before the script's frame */
     IN_Update();
@@ -2311,7 +2311,7 @@ static void virtual_makes(void)
     CHECK(input_family_detect(GPAD_TYPE_PS5, virtual_ids[1][0], virtual_ids[1][1], 0) == INPUT_FAMILY_PS4);
     CHECK(input_family_detect(GPAD_TYPE_NINTENDO_SWITCH_PRO, virtual_ids[2][0], virtual_ids[2][1], 0) == INPUT_FAMILY_SWITCH);
     IN_Stop();
-    unsetenv("NATIVE_VPAD_SCRIPT");
+    unsetenv("IN_VPAD_SCRIPT");
     remove(path);
 }
 /* The script's plug/unplug lines: a pad leaves and returns mid-run (SDL reports each as a gamepad event on its next pump). */
@@ -2326,8 +2326,8 @@ static void virtual_hotplug(void)
     }
     fresh();
     virtual_attached = 0;
-    setenv("NATIVE_VIRTUAL_PADS", "4", 1);
-    setenv("NATIVE_VPAD_SCRIPT", path, 1);
+    setenv("IN_VIRTUAL_PADS", "4", 1);
+    setenv("IN_VPAD_SCRIPT", path, 1);
     CHECK(IN_Start(window, 0) && present_bits() == 0xF);
     plug_in_pads();
     IN_Update();
@@ -2341,10 +2341,10 @@ static void virtual_hotplug(void)
     event(SDL_EVENT_GAMEPAD_ADDED, 22);
     CHECK(present_bits() == 0xF);
     IN_Update(); /* frame 4: the new pad answers the script */
-    CHECK(read_port(1, NULL).button == NATIVE_PAD_R && read_port(0, NULL).button == 0);
+    CHECK(read_port(1, NULL).button == IN_PAD_R && read_port(0, NULL).button == 0);
     IN_Stop();
-    unsetenv("NATIVE_VIRTUAL_PADS");
-    unsetenv("NATIVE_VPAD_SCRIPT");
+    unsetenv("IN_VIRTUAL_PADS");
+    unsetenv("IN_VPAD_SCRIPT");
     remove(path);
 }
 /* Device registry and player assignment, driven with virtual pads. Every fake pad has the same GUID, so the ids are
@@ -2367,15 +2367,15 @@ static void start_virtual(int pads, const char *script)
     char count[8];
     snprintf(count, sizeof count, "%d", pads);
     virtual_attached = 0;
-    setenv("NATIVE_VIRTUAL_PADS", count, 1);
-    if (script) setenv("NATIVE_VPAD_SCRIPT", script, 1);
+    setenv("IN_VIRTUAL_PADS", count, 1);
+    if (script) setenv("IN_VPAD_SCRIPT", script, 1);
     CHECK(IN_Start(window, 0));
 }
 static void end_virtual(const char *script)
 {
     IN_Stop();
-    unsetenv("NATIVE_VIRTUAL_PADS");
-    unsetenv("NATIVE_VPAD_SCRIPT");
+    unsetenv("IN_VIRTUAL_PADS");
+    unsetenv("IN_VPAD_SCRIPT");
     if (script) remove(script);
     memset(keyboard, 0, sizeof keyboard);
 }
@@ -2478,14 +2478,14 @@ static void identify(void)
     {
         for (int player = 0; player <= NATIVE_PLAYERS; ++player) {
             int beats = 0;
-            for (int frame = 0; frame < NATIVE_CADENCE_PERIOD_FRAMES; ++frame) beats += IN_CadenceBeat(frame, player);
+            for (int frame = 0; frame < IN_CADENCE_PERIOD_FRAMES; ++frame) beats += IN_CadenceBeat(frame, player);
             CHECK(beats == (player > 1 ? player : 1)); /* PLAYER N beats N times, one beat for player 0 or 1 */
             CHECK(IN_CadenceBeat(0, player));
         }
-        CHECK(IN_CadenceBeat(NATIVE_CADENCE_GAP_FRAMES, 2) && !IN_CadenceBeat(NATIVE_CADENCE_GAP_FRAMES, 1));
+        CHECK(IN_CadenceBeat(IN_CADENCE_GAP_FRAMES, 2) && !IN_CadenceBeat(IN_CADENCE_GAP_FRAMES, 1));
         CHECK(!IN_CadenceBeat(1, 4) && !IN_CadenceBeat(-1, 4) &&
-              !IN_CadenceBeat(NATIVE_CADENCE_PERIOD_FRAMES, 4));
-        CHECK(NATIVE_CADENCE_GAP_FRAMES * (NATIVE_PLAYERS - 1) + NATIVE_CADENCE_LED_FRAMES < NATIVE_CADENCE_PERIOD_FRAMES);
+              !IN_CadenceBeat(IN_CADENCE_PERIOD_FRAMES, 4));
+        CHECK(IN_CADENCE_GAP_FRAMES * (NATIVE_PLAYERS - 1) + IN_CADENCE_LED_FRAMES < IN_CADENCE_PERIOD_FRAMES);
 
         CHECK(IN_InputAssignPlug("pad:11:2", 0, err, sizeof err)); /* pad 1 unplugged (owner 0) still beats when shown */
         const int hb_r0 = rumble_asks, hb_l0 = led_asks, hb_p0 = lamp_asks;
@@ -2496,7 +2496,7 @@ static void identify(void)
         /* pad 0 (player 1, blue) shown for PLAYER 3: three beats at frames 0, 14 and 28 */
         IN_FocusHeartbeat("pad:11:1", 3);
         IN_Update();
-        CHECK(rumble_asks == hb_r0 + 1 && rumble_pad == 0 && rumble_ms == NATIVE_CADENCE_RUMBLE_MS);
+        CHECK(rumble_asks == hb_r0 + 1 && rumble_pad == 0 && rumble_ms == IN_CADENCE_RUMBLE_MS);
         CHECK(led_asks == hb_l0 + 1 && led_pad == 0 && led_rgb[0] == 255 && led_rgb[1] == 190 && led_rgb[2] == 32);
         for (int frame = 0; frame < 13; ++frame) IN_Update();
         CHECK(rumble_asks == hb_r0 + 1); /* the standing light came back between beats */
@@ -2505,7 +2505,7 @@ static void identify(void)
         CHECK(rumble_asks == hb_r0 + 2 && led_asks == hb_l0 + 3 && led_rgb[0] == 255);
         for (int frame = 0; frame < 14; ++frame) IN_Update();
         CHECK(rumble_asks == hb_r0 + 3 && led_asks == hb_l0 + 5 && led_rgb[0] == 255);
-        for (int frame = 0; frame < NATIVE_CADENCE_PERIOD_FRAMES - 29; ++frame) IN_Update();
+        for (int frame = 0; frame < IN_CADENCE_PERIOD_FRAMES - 29; ++frame) IN_Update();
         CHECK(rumble_asks == hb_r0 + 3 && led_asks == hb_l0 + 6 && led_rgb[2] == 255); /* no fourth beat */
         IN_Update();
         CHECK(rumble_asks == hb_r0 + 4 && led_asks == hb_l0 + 7); /* the next period starts */
@@ -2514,13 +2514,13 @@ static void identify(void)
         IN_FocusHeartbeat("pad:11:1", 2);
         CHECK(rumble_asks == hb_r0 + 5 && rumble_ms == 0 && led_asks == hb_l0 + 8);
         IN_Update();
-        CHECK(rumble_asks == hb_r0 + 6 && rumble_ms == NATIVE_CADENCE_RUMBLE_MS);
+        CHECK(rumble_asks == hb_r0 + 6 && rumble_ms == IN_CADENCE_RUMBLE_MS);
 
         /* Immediate stop mid-beat: rumble stops (ms == 0) and the standing LED comes back at once */
         IN_FocusHeartbeat(NULL, 0);
         CHECK(rumble_asks == hb_r0 + 7 && rumble_pad == 0 && rumble_ms == 0);
         CHECK(led_asks == hb_l0 + 10 && led_pad == 0 && led_rgb[0] == 0 && led_rgb[1] == 0 && led_rgb[2] == 255);
-        for (int frame = 0; frame < 2 * NATIVE_CADENCE_PERIOD_FRAMES; ++frame) IN_Update();
+        for (int frame = 0; frame < 2 * IN_CADENCE_PERIOD_FRAMES; ++frame) IN_Update();
         CHECK(rumble_asks == hb_r0 + 7 && led_asks == hb_l0 + 10);
 
         /* An unplugged gamepad with player lamps also beats and stops at once when the keyboard is shown instead */
@@ -2544,8 +2544,8 @@ static void identify(void)
         devices[3].custom_name = "Razer Kishi";
         CHECK(IN_RefreshDevices());
         CHECK(gamepad_updates == updates_before + 2 && opens == opens_before + 1 && closes == closes_before);
-        NativeInputDevice rows[NATIVE_ASSIGN_DEVICES];
-        int count = IN_Devices(rows, NATIVE_ASSIGN_DEVICES);
+        NativeInputDevice rows[IN_ASSIGN_DEVICES];
+        int count = IN_Devices(rows, IN_ASSIGN_DEVICES);
         bool found_kishi = false;
         for (int i = 0; i < count; ++i)
             if (!strcmp(rows[i].name, "Razer Kishi")) found_kishi = true;
@@ -2554,7 +2554,7 @@ static void identify(void)
         devices[3].connected = false;
         CHECK(IN_RefreshDevices());
         CHECK(gamepad_updates == updates_before + 3 && closes == closes_before + 1);
-        count = IN_Devices(rows, NATIVE_ASSIGN_DEVICES);
+        count = IN_Devices(rows, IN_ASSIGN_DEVICES);
         found_kishi = false;
         for (int i = 0; i < count; ++i)
             if (!strcmp(rows[i].name, "Razer Kishi")) found_kishi = true;
@@ -2633,7 +2633,7 @@ static void four_streams_input(const char *const expect_id[4])
     IN_Update();
     for (int p = 0; p < 4; ++p) {
         IN_PadState pad = read_port(p, NULL);
-        CHECK(pad.button == NATIVE_PAD_R && (p % 2 ? pad.stick_x < 0 : pad.stick_x > 0));
+        CHECK(pad.button == IN_PAD_R && (p % 2 ? pad.stick_x < 0 : pad.stick_x > 0));
     }
     for (int i = 0; i < 4; ++i) { hold_south(i, false); devices[i].axes[SDL_GAMEPAD_AXIS_LEFTX] = 0; }
 }
@@ -2644,7 +2644,7 @@ static void four_mixed_virtual_pads(void)
     fresh();
     CHECK(IN_Start(window, 0));
     connect_stream_pads(4);
-    CHECK(IN_InputAssignPlug(NATIVE_ASSIGN_KBM, 0, NULL, 0));
+    CHECK(IN_InputAssignPlug(IN_ASSIGN_KBM, 0, NULL, 0));
     CHECK(present_bits() == 0x7); /* KBM off compacts pads 0..2 to 1..3; pad 3 waits off until enabled */
     for (int i = 0; i < 4; ++i) CHECK(IN_InputAssignSet(ids[i], i + 1, NULL, 0));
     CHECK(present_bits() == 0xF);
@@ -2652,7 +2652,7 @@ static void four_mixed_virtual_pads(void)
     /* One press on one pad reaches only its own port, with no other press mixed in. */
     for (int i = 0; i < 4; ++i) {
         hold_south(i, true); IN_Update();
-        for (int p = 0; p < 4; ++p) CHECK(read_port(p, NULL).button == (p == i ? NATIVE_PAD_R : 0));
+        for (int p = 0; p < 4; ++p) CHECK(read_port(p, NULL).button == (p == i ? IN_PAD_R : 0));
         hold_south(i, false);
     }
     /* Outside a match a pad that drops lets the others close up, and its return takes the next free player. */
@@ -2668,7 +2668,7 @@ static void four_mixed_virtual_pads(void)
     fresh();
     CHECK(IN_Start(window, 0));
     connect_stream_pads(4);
-    CHECK(IN_InputAssignPlug(NATIVE_ASSIGN_KBM, 0, NULL, 0));
+    CHECK(IN_InputAssignPlug(IN_ASSIGN_KBM, 0, NULL, 0));
     for (int i = 0; i < 4; ++i) CHECK(IN_InputAssignSet(ids[i], i + 1, NULL, 0));
     IN_MatchLock(1);
     devices[1].connected = false; event(SDL_EVENT_GAMEPAD_REMOVED, 22);
@@ -2676,15 +2676,15 @@ static void four_mixed_virtual_pads(void)
     CHECK(!strcmp(IN_PortPadId(0), ids[0]) && !strcmp(IN_PortPadId(2), ids[2]) &&
           !strcmp(IN_PortPadId(3), ids[3]));
     hold_south(0, true); hold_south(2, true); hold_south(3, true); IN_Update();
-    CHECK(read_port(0, NULL).button == NATIVE_PAD_R && read_port(2, NULL).button == NATIVE_PAD_R &&
-          read_port(3, NULL).button == NATIVE_PAD_R && port_errno(1) == CONT_ERR_NO_CONTROLLER);
+    CHECK(read_port(0, NULL).button == IN_PAD_R && read_port(2, NULL).button == IN_PAD_R &&
+          read_port(3, NULL).button == IN_PAD_R && port_errno(1) == CONT_ERR_NO_CONTROLLER);
     /* A pad of a third kind joins mid match: it takes no port. */
     devices[4].connected = true; guid_byte[4] = 0xC3; event(SDL_EVENT_GAMEPAD_ADDED, 55);
     CHECK(present_bits() == 0xD && !strcmp(IN_PortPadId(1), ""));
     devices[1].connected = true; event(SDL_EVENT_GAMEPAD_ADDED, 22);
     CHECK(present_bits() == 0xF && !strcmp(IN_PortPadId(1), ids[1]));
     hold_south(1, true); IN_Update();
-    for (int p = 0; p < 4; ++p) CHECK(read_port(p, NULL).button == NATIVE_PAD_R);
+    for (int p = 0; p < 4; ++p) CHECK(read_port(p, NULL).button == IN_PAD_R);
     /* The two identical pads leave together and return in the other order: each still ends on a port, none shared. */
     for (int i = 0; i < 4; ++i) hold_south(i, false);
     devices[2].connected = false; event(SDL_EVENT_GAMEPAD_REMOVED, 33);
@@ -2694,7 +2694,7 @@ static void four_mixed_virtual_pads(void)
     devices[2].connected = true; event(SDL_EVENT_GAMEPAD_ADDED, 33);
     CHECK(present_bits() == 0xF);
     hold_south(2, true); IN_Update();
-    { int pressed = 0; for (int p = 0; p < 4; ++p) pressed += read_port(p, NULL).button == NATIVE_PAD_R; CHECK(pressed == 1); }
+    { int pressed = 0; for (int p = 0; p < 4; ++p) pressed += read_port(p, NULL).button == IN_PAD_R; CHECK(pressed == 1); }
     hold_south(2, false);
     IN_MatchLock(0);
     CHECK(present_bits() == 0xF);
@@ -2713,7 +2713,7 @@ static void four_mixed_virtual_pads(void)
     devices[1].connected = true; event(SDL_EVENT_GAMEPAD_ADDED, 22);
     CHECK(present_bits() == 0xF && !strcmp(IN_PortPadId(2), "pad:a1:2"));
     hold_south(1, true); IN_Update();
-    CHECK(read_port(2, NULL).button == NATIVE_PAD_R && read_port(0, NULL).button == 0 &&
+    CHECK(read_port(2, NULL).button == IN_PAD_R && read_port(0, NULL).button == 0 &&
           read_port(1, NULL).button == 0 && read_port(3, NULL).button == 0);
     hold_south(1, false);
     IN_MatchLock(0);
@@ -2734,9 +2734,9 @@ static void assignment(void)
     CHECK(device_row(1).player == 2 && !strcmp(device_row(1).id, "pad:11:1") && !strcmp(device_row(1).name, "Pad Eleven"));
     keyboard[SDL_SCANCODE_X] = true; /* A on the keyboard */
     IN_Update();
-    CHECK(read_port(0, NULL).button == NATIVE_PAD_A && read_port(1, NULL).button == 0);
+    CHECK(read_port(0, NULL).button == IN_PAD_A && read_port(1, NULL).button == 0);
     IN_Update(); /* frame 2: the pad presses East (Next Weapon / D-Right) */
-    CHECK(read_port(0, NULL).button == NATIVE_PAD_A && read_port(1, NULL).button == NATIVE_PAD_RIGHT);
+    CHECK(read_port(0, NULL).button == IN_PAD_A && read_port(1, NULL).button == IN_PAD_RIGHT);
     end_virtual(script);
 
     /* The same pad unplugged and plugged again returns to player 2, and the port reads absent in between. */
@@ -2756,7 +2756,7 @@ static void assignment(void)
     event(SDL_EVENT_GAMEPAD_ADDED, 11);
     CHECK(present_bits() == 0x3 && device_row(1).player == 2 && !strcmp(device_row(1).id, "pad:11:1"));
     IN_Update(); /* frame 4 */
-    CHECK(read_port(1, NULL).button == NATIVE_PAD_RIGHT && read_port(0, NULL).button == 0);
+    CHECK(read_port(1, NULL).button == IN_PAD_RIGHT && read_port(0, NULL).button == 0);
     end_virtual(script);
 
     /* Two identical pads in auto mode with KBM: KBM plays player 1, pad 1 plays player 2, pad 2 plays player 3.
@@ -2770,7 +2770,7 @@ static void assignment(void)
     CHECK(device_row(1).player == 3 && device_row(2).player == 2 && present_bits() == 0x7);
     pad_press(0, SDL_GAMEPAD_BUTTON_EAST, true); /* first pad: East on player 3 (port 2) */
     IN_Update();
-    CHECK(read_port(2, NULL).button == NATIVE_PAD_RIGHT && read_port(1, NULL).button == 0);
+    CHECK(read_port(2, NULL).button == IN_PAD_RIGHT && read_port(1, NULL).button == 0);
     pad_press(0, SDL_GAMEPAD_BUTTON_EAST, false);
     IN_Update();
     read_port(2, NULL);
@@ -2782,7 +2782,7 @@ static void assignment(void)
           assign_host_state.store.pad_count == 2);
     pad_press(0, SDL_GAMEPAD_BUTTON_EAST, true);
     IN_Update();
-    CHECK(read_port(1, NULL).button == NATIVE_PAD_RIGHT && read_port(2, NULL).button == 0);
+    CHECK(read_port(1, NULL).button == IN_PAD_RIGHT && read_port(2, NULL).button == 0);
     pad_press(0, SDL_GAMEPAD_BUTTON_EAST, false);
     /* A refused save puts the assignment back. */
     assign_host_state.refuse = true;
@@ -2802,7 +2802,7 @@ static void assignment(void)
     end_virtual(NULL);
     assign_host_state.store.pad_count = -1; /* the host has no file: the shim keeps its own choices for the run */
     virtual_attached = 0;
-    setenv("NATIVE_VIRTUAL_PADS", "2", 1);
+    setenv("IN_VIRTUAL_PADS", "2", 1);
     CHECK(IN_Start(window, 0));
     CHECK(device_row(0).player == 3 && device_row(1).player == 2 && device_row(2).player == 1 && present_bits() == 0x7);
     end_virtual(NULL);
@@ -2830,21 +2830,21 @@ static void assignment(void)
     CHECK(!strcmp(IN_LastPad(), "pad:11:2"));
     CHECK(IN_InputAssignSet("pad:11:2", 3, err, sizeof err) && present_bits() == 0x7);
     IN_Update();
-    CHECK(read_port(2, NULL).button == NATIVE_PAD_RIGHT && read_port(1, NULL).button == 0);
+    CHECK(read_port(2, NULL).button == IN_PAD_RIGHT && read_port(1, NULL).button == 0);
     pad_press(1, SDL_GAMEPAD_BUTTON_EAST, false);
     /* KBM follows peer swap, gap refusal, turn-off compaction, and lowest-free turn-on rules. */
     keyboard[SDL_SCANCODE_X] = true;
     CHECK(!IN_InputAssignSet("kbm", 4, err, sizeof err)); /* gap refused */
     CHECK(IN_InputAssignSet("kbm", 3, err, sizeof err)); /* peer swap with pad:11:2 */
     IN_Update();
-    CHECK(read_port(2, NULL).button == NATIVE_PAD_A && read_port(0, NULL).button == 0);
+    CHECK(read_port(2, NULL).button == IN_PAD_A && read_port(0, NULL).button == 0);
     CHECK(IN_InputAssignSet("kbm", 0, err, sizeof err)); /* turning KBM off leaves pads on 1 and 2 */
     IN_Update();
     CHECK(read_port(0, NULL).button == 0 && read_port(2, NULL).button == 0 && present_bits() == 0x3);
     CHECK(!IN_InputAssignSet("kbm", 2, err, sizeof err)); /* off KBM cannot steal pad 2's seat */
     CHECK(IN_InputAssignSet("kbm", 3, err, sizeof err)); /* off KBM takes lowest free player (3) */
     IN_Update();
-    CHECK(read_port(2, NULL).button == NATIVE_PAD_A);
+    CHECK(read_port(2, NULL).button == IN_PAD_A);
     end_virtual(NULL);
 
     /* A match fixes the roster: the page is read only, an unplugged pad's port reads absent and a new pad waits. */
@@ -3068,7 +3068,7 @@ static void guest_menu_pointer(void)
         for (int step = 0; step < 3; ++step) guest_pointer_step();
         CHECK(guest_event == MENU_RIGHT && guest_presses == 7 && guest_releases == 7);
         key_event(SDL_SCANCODE_DOWN, false); CHECK(!cursor_visible); /* a key press hides the cursor like a pad press */
-        CHECK(sample().button == NATIVE_PAD_DOWN);
+        CHECK(sample().button == IN_PAD_DOWN);
         check_neutral(sample());
         pointer_click(SDL_BUTTON_LEFT, x, window_height * 0.375f); CHECK(!cursor_visible);
         MenuPointer key_hidden_click;
@@ -3137,9 +3137,9 @@ static void guest_menu_pointer(void)
             IN_Event(&release);
             IN_Update();
             IN_Update(); /* SI has yet to read the tap. */
-            CHECK(poll_port(0).button == NATIVE_PAD_A);
-            CHECK(poll_port(0).button == NATIVE_PAD_A);
-            IN_ContConsumeButtons(0, NATIVE_PAD_A);
+            CHECK(poll_port(0).button == IN_PAD_A);
+            CHECK(poll_port(0).button == IN_PAD_A);
+            IN_ContConsumeButtons(0, IN_PAD_A);
             CHECK(read_channel().button == 0);
             CHECK(!cursor_visible && !UI_PointerTake(&pointer)); /* the key hid the cursor and dropped its hover */
         }
@@ -3473,7 +3473,7 @@ static void title_any_button(void)
         devices[0].buttons[SDL_GAMEPAD_BUTTON_BACK] = false;
         check_neutral(sample());
         key_event(SDL_SCANCODE_RETURN, false);
-        CHECK(sample().button == NATIVE_PAD_A);
+        CHECK(sample().button == IN_PAD_A);
     }
     const int main_page = 0, submenu = 1;
     const float x = window_width * 0.5f, y = window_height * 0.5f;
@@ -3630,13 +3630,13 @@ static void menu_back_and_pause_keys(void)
     UI_MenuContext(MENU_PAUSE, 3);
     check_neutral(sample());
     keyboard[SDL_SCANCODE_ESCAPE] = true;
-    CHECK(sample().button == NATIVE_PAD_B);
+    CHECK(sample().button == IN_PAD_B);
     keyboard[SDL_SCANCODE_ESCAPE] = false;
     CHECK(edit_bind(IN_Binds(), 0, NATIVE_ACT_MENU_PAUSE, 0, (NativeBind){NATIVE_BIND_KEY, 0, SDL_SCANCODE_F8}));
     keyboard[SDL_SCANCODE_F8] = true;
-    CHECK(sample().button == NATIVE_PAD_START);
+    CHECK(sample().button == IN_PAD_START);
     keyboard[SDL_SCANCODE_ESCAPE] = true;
-    CHECK(sample().button == (NATIVE_PAD_START | NATIVE_PAD_B));
+    CHECK(sample().button == (IN_PAD_START | IN_PAD_B));
     keyboard[SDL_SCANCODE_F8] = keyboard[SDL_SCANCODE_ESCAPE] = false;
     IN_Stop();
 }
@@ -3652,14 +3652,14 @@ static void backspace_navigation(void)
     const SDL_Event release = {.key = {.type = SDL_EVENT_KEY_UP, .scancode = SDL_SCANCODE_BACKSPACE}};
     UI_MenuContext(0, -1);
     key_event(SDL_SCANCODE_BACKSPACE, false);
-    CHECK(sample().button == NATIVE_PAD_A);
+    CHECK(sample().button == IN_PAD_A);
     IN_Event(&release);
-    IN_ContConsumeButtons(0, NATIVE_PAD_A);
+    IN_ContConsumeButtons(0, IN_PAD_A);
     CHECK(sample().button == 0);
     mouse_mask = SDL_BUTTON_LMASK;
-    CHECK(sample().button == NATIVE_PAD_Z);
+    CHECK(sample().button == IN_PAD_Z);
     mouse_mask = 0;
-    IN_ContConsumeButtons(0, NATIVE_PAD_Z);
+    IN_ContConsumeButtons(0, IN_PAD_Z);
     CHECK(sample().button == 0);
 
     UI_MenuContext(MENU_MAIN, 3);
@@ -3671,7 +3671,7 @@ static void backspace_navigation(void)
     key_event(SDL_SCANCODE_BACKSPACE, false);
     keyboard[SDL_SCANCODE_BACKSPACE] = true;
     key_event(SDL_SCANCODE_BACKSPACE, false);
-    CHECK(!UI_PointerTake(&pointer) && sample().button == NATIVE_PAD_B);
+    CHECK(!UI_PointerTake(&pointer) && sample().button == IN_PAD_B);
     CHECK(IN_CaptureBegin(NATIVE_DEV_KEYBOARD));
     keyboard[SDL_SCANCODE_BACKSPACE] = false;
     IN_Event(&release);
@@ -3688,9 +3688,9 @@ static void backspace_navigation(void)
     CHECK(sample().button == 0); /* A press that starts in the menu stays consumed until mouse-up. */
     pointer_button(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT, 800, 300);
     pointer_button(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT, 800, 300);
-    CHECK(sample().button == NATIVE_PAD_Z);
+    CHECK(sample().button == IN_PAD_Z);
     mouse_mask = 0;
-    IN_ContConsumeButtons(0, NATIVE_PAD_Z);
+    IN_ContConsumeButtons(0, IN_PAD_Z);
 
     UI_MenuContext(0, -1);
     IN_Stop();
@@ -3809,7 +3809,7 @@ static void gamepad_tap(void)
     /* SDL has processed the corresponding release by the end of the batch. */
     press.type = SDL_EVENT_GAMEPAD_BUTTON_UP;
     IN_Event(&press);
-    CHECK(sample().button == NATIVE_PAD_START);
+    CHECK(sample().button == IN_PAD_START);
     check_neutral(sample());
     IN_Stop();
 }
@@ -3831,22 +3831,22 @@ static void prompt_a_timing(int hold_updates)
     keyboard[confirm] = hold_updates != 0;
     if (!keyboard[confirm]) IN_Event(&release);
     IN_Update();
-    IN_ContConsumeButtons(0, NATIVE_PAD_A); /* An older sample cannot acknowledge this tap. */
-    CHECK(poll_port(0).button == NATIVE_PAD_A);
+    IN_ContConsumeButtons(0, IN_PAD_A); /* An older sample cannot acknowledge this tap. */
+    CHECK(poll_port(0).button == IN_PAD_A);
     for (int update = 0; update < hold_updates; ++update) {
         IN_Update();
-        CHECK(poll_port(0).button == NATIVE_PAD_A);
+        CHECK(poll_port(0).button == IN_PAD_A);
     }
     keyboard[confirm] = false;
     if (hold_updates) IN_Event(&release);
     IN_Update();
-    CHECK(poll_port(0).button == NATIVE_PAD_A);
-    CHECK(poll_port(0).button == NATIVE_PAD_A);
+    CHECK(poll_port(0).button == IN_PAD_A);
+    CHECK(poll_port(0).button == IN_PAD_A);
     u16 previous = 0;
     int a_edges = 0;
     for (int frame = 0; frame < 3; ++frame) {
         const u16 current = poll_port(0).button;
-        a_edges += (current & ~previous & NATIVE_PAD_A) != 0;
+        a_edges += (current & ~previous & IN_PAD_A) != 0;
         IN_ContConsumeButtons(0, current);
         previous = current;
     }
@@ -3897,24 +3897,24 @@ static void switch_magic_ns_and_aliased_trigger(void)
     IN_Event(&south_up);
     CHECK(UI_TitleTake());
 
-    /* Main Menu: NORTH never asserts NATIVE_PAD_A; SOUTH asserts NATIVE_PAD_A. */
+    /* Main Menu: NORTH never asserts IN_PAD_A; SOUTH asserts IN_PAD_A. */
     UI_MenuContext(MENU_MAIN, 3);
     check_neutral(sample());
     devices[0].buttons[SDL_GAMEPAD_BUTTON_NORTH] = true;
-    CHECK((sample().button & NATIVE_PAD_A) == 0);
+    CHECK((sample().button & IN_PAD_A) == 0);
     devices[0].buttons[SDL_GAMEPAD_BUTTON_NORTH] = false;
     devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = true;
-    CHECK((sample().button & NATIVE_PAD_A) != 0);
+    CHECK((sample().button & IN_PAD_A) != 0);
     devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = false;
 
-    /* Pause Menu: NORTH never asserts NATIVE_PAD_A; SOUTH asserts NATIVE_PAD_A. */
+    /* Pause Menu: NORTH never asserts IN_PAD_A; SOUTH asserts IN_PAD_A. */
     UI_MenuContext(MENU_PAUSE, 3);
     check_neutral(sample());
     devices[0].buttons[SDL_GAMEPAD_BUTTON_NORTH] = true;
-    CHECK((sample().button & NATIVE_PAD_A) == 0);
+    CHECK((sample().button & IN_PAD_A) == 0);
     devices[0].buttons[SDL_GAMEPAD_BUTTON_NORTH] = false;
     devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = true;
-    CHECK((sample().button & NATIVE_PAD_A) != 0);
+    CHECK((sample().button & IN_PAD_A) != 0);
     devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = false;
 
     /* Digital trigger in gameplay: fires only while held, stops immediately on release. */
@@ -3922,13 +3922,13 @@ static void switch_magic_ns_and_aliased_trigger(void)
     devices[0].axes[SDL_GAMEPAD_AXIS_RIGHT_TRIGGER] = 0;
     check_neutral(sample());
     devices[0].axes[SDL_GAMEPAD_AXIS_RIGHT_TRIGGER] = 32767;
-    CHECK((sample().button & NATIVE_PAD_B) != 0); /* R2 is alt fire */
+    CHECK((sample().button & IN_PAD_B) != 0); /* R2 is alt fire */
     devices[0].axes[SDL_GAMEPAD_AXIS_RIGHT_TRIGGER] = 0;
-    CHECK((sample().button & NATIVE_PAD_B) == 0);
+    CHECK((sample().button & IN_PAD_B) == 0);
     devices[0].buttons[SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER] = true; /* R1 is fire */
-    CHECK((sample().button & NATIVE_PAD_Z) != 0);
+    CHECK((sample().button & IN_PAD_Z) != 0);
     devices[0].buttons[SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER] = false;
-    CHECK((sample().button & NATIVE_PAD_Z) == 0);
+    CHECK((sample().button & IN_PAD_Z) == 0);
     IN_Stop();
 
     /* Defensive guard: if an unmapped 4-axis pad aliases lefttrigger/righttrigger onto
@@ -3943,9 +3943,9 @@ static void switch_magic_ns_and_aliased_trigger(void)
     IN_LookScheme(0, 2);
     UI_MenuContext(0, -1);
     check_neutral(sample());
-    CHECK((sample().button & (NATIVE_PAD_Z | NATIVE_PAD_B)) == 0 && !n64c_weapon_input_take(0).held);
+    CHECK((sample().button & (IN_PAD_Z | IN_PAD_B)) == 0 && !n64c_weapon_input_take(0).held);
     devices[0].axes[SDL_GAMEPAD_AXIS_RIGHT_TRIGGER] = 32767;
-    CHECK((sample().button & (NATIVE_PAD_Z | NATIVE_PAD_B)) == 0 && !n64c_weapon_input_take(0).held);
+    CHECK((sample().button & (IN_PAD_Z | IN_PAD_B)) == 0 && !n64c_weapon_input_take(0).held);
     devices[0].alias_triggers_to_right_stick = false;
     IN_Stop();
 
@@ -3987,44 +3987,44 @@ static void switch_magic_ns_and_aliased_trigger(void)
     UI_MenuContext(MENU_MAIN, 3);
     check_neutral(sample());
     devices[0].buttons[SDL_GAMEPAD_BUTTON_NORTH] = true;
-    CHECK((sample().button & (NATIVE_PAD_A | NATIVE_PAD_B)) == 0);
+    CHECK((sample().button & (IN_PAD_A | IN_PAD_B)) == 0);
     devices[0].buttons[SDL_GAMEPAD_BUTTON_NORTH] = false;
     devices[0].buttons[SDL_GAMEPAD_BUTTON_EAST] = true;
-    CHECK(sample().button == NATIVE_PAD_A);
+    CHECK(sample().button == IN_PAD_A);
     devices[0].buttons[SDL_GAMEPAD_BUTTON_EAST] = false;
     devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = true;
-    CHECK(sample().button == NATIVE_PAD_B);
+    CHECK(sample().button == IN_PAD_B);
     devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = false;
 
     devices[1].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = true;
     IN_Update();
-    CHECK(poll_port(1).button == NATIVE_PAD_A);
-    IN_ContConsumeButtons(1, NATIVE_PAD_A);
+    CHECK(poll_port(1).button == IN_PAD_A);
+    IN_ContConsumeButtons(1, IN_PAD_A);
     devices[1].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = false;
     devices[1].buttons[SDL_GAMEPAD_BUTTON_EAST] = true;
     IN_Update();
-    CHECK(poll_port(1).button == NATIVE_PAD_B);
-    IN_ContConsumeButtons(1, NATIVE_PAD_B);
+    CHECK(poll_port(1).button == IN_PAD_B);
+    IN_ContConsumeButtons(1, IN_PAD_B);
     devices[1].buttons[SDL_GAMEPAD_BUTTON_EAST] = false;
 
     /* Pause Menu on Switch pad: East=Accept, South=Back, North=unbound. */
     UI_MenuContext(MENU_PAUSE, 3);
     check_neutral(sample());
     devices[0].buttons[SDL_GAMEPAD_BUTTON_NORTH] = true;
-    CHECK((sample().button & (NATIVE_PAD_A | NATIVE_PAD_B)) == 0);
+    CHECK((sample().button & (IN_PAD_A | IN_PAD_B)) == 0);
     devices[0].buttons[SDL_GAMEPAD_BUTTON_NORTH] = false;
     devices[0].buttons[SDL_GAMEPAD_BUTTON_EAST] = true;
-    CHECK(sample().button == NATIVE_PAD_A);
+    CHECK(sample().button == IN_PAD_A);
     devices[0].buttons[SDL_GAMEPAD_BUTTON_EAST] = false;
     devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = true;
-    CHECK(sample().button == NATIVE_PAD_B);
+    CHECK(sample().button == IN_PAD_B);
     devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = false;
 
     /* Explicit user rebind overrides the Switch default swap. */
     CHECK(IN_BindsPadSet(IN_Binds(), IN_PortPadId(0), 0, NATIVE_ACT_MENU_CONFIRM, 0,
                              (NativeBind){NATIVE_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_WEST}));
     devices[0].buttons[SDL_GAMEPAD_BUTTON_WEST] = true;
-    CHECK(sample().button == NATIVE_PAD_A);
+    CHECK(sample().button == IN_PAD_A);
     devices[0].buttons[SDL_GAMEPAD_BUTTON_WEST] = false;
 
     devices[0].nintendo_face = false;
@@ -4057,10 +4057,10 @@ static void nintendo_swap_is_factory_only(void)
         }
         const bool as_factory = stored == 0 || stored == 3;
         devices[0].buttons[east] = true;
-        CHECK(sample().button == (as_factory ? NATIVE_PAD_A : NATIVE_PAD_B));
+        CHECK(sample().button == (as_factory ? IN_PAD_A : IN_PAD_B));
         devices[0].buttons[east] = false;
         devices[0].buttons[south] = true;
-        CHECK(sample().button == (as_factory ? NATIVE_PAD_B : NATIVE_PAD_A));
+        CHECK(sample().button == (as_factory ? IN_PAD_B : IN_PAD_A));
         devices[0].buttons[south] = false;
         devices[0].nintendo_face = false;
         IN_Stop();
@@ -4081,30 +4081,30 @@ static void pad_schemes_per_pad(void)
     snprintf(pad_b, sizeof pad_b, "%s", IN_PortPadId(1));
     CHECK(*pad_a && *pad_b && strcmp(pad_a, pad_b));
     devices[0].buttons[SDL_GAMEPAD_BUTTON_NORTH] = devices[1].buttons[SDL_GAMEPAD_BUTTON_NORTH] = true;
-    CHECK(sample_port(0).button == NATIVE_PAD_CUP && sample_port(1).button == NATIVE_PAD_CUP);
+    CHECK(sample_port(0).button == IN_PAD_CUP && sample_port(1).button == IN_PAD_CUP);
     /* Pad B puts the A button on north and leaves the C up button. Pad A and the keyboard stay as they were. */
     NativeBinds *b = IN_Binds();
     const NativeBinds before = *b;
     CHECK(IN_BindsPadSet(b, pad_b, 1, NATIVE_ACT_CUP, 1, (NativeBind){0}));
     CHECK(IN_BindsPadSet(b, pad_b, 1, NATIVE_ACT_A, 1, (NativeBind){NATIVE_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_NORTH}));
     CHECK(!memcmp(b->player, before.player, sizeof b->player) && b->pad_count == 1);
-    CHECK(sample_port(0).button == NATIVE_PAD_CUP);
-    CHECK(sample_port(1).button == NATIVE_PAD_A);
+    CHECK(sample_port(0).button == IN_PAD_CUP);
+    CHECK(sample_port(1).button == IN_PAD_A);
     devices[0].buttons[SDL_GAMEPAD_BUTTON_NORTH] = devices[1].buttons[SDL_GAMEPAD_BUTTON_NORTH] = false;
-    CHECK(IN_InputAssignPlug(NATIVE_ASSIGN_KBM, 1, NULL, 0)); /* KBM takes player 3 (port 2) */
+    CHECK(IN_InputAssignPlug(IN_ASSIGN_KBM, 1, NULL, 0)); /* KBM takes player 3 (port 2) */
     keyboard[SDL_SCANCODE_X] = true;
-    CHECK(sample_port(2).button == NATIVE_PAD_A); /* the keyboard keeps its own binds on its assigned port */
+    CHECK(sample_port(2).button == IN_PAD_A); /* the keyboard keeps its own binds on its assigned port */
     keyboard[SDL_SCANCODE_X] = false;
     /* The scheme belongs to pad B, not to port 2: with pad A gone, pad B compacts to port 0 with its own scheme. */
     devices[0].connected = false; event(SDL_EVENT_GAMEPAD_REMOVED, devices[0].id);
     IN_Update();
     CHECK(!strcmp(IN_PortPadId(0), pad_b));
     devices[1].buttons[SDL_GAMEPAD_BUTTON_NORTH] = true;
-    CHECK(sample_port(0).button == NATIVE_PAD_A);
+    CHECK(sample_port(0).button == IN_PAD_A);
     devices[1].buttons[SDL_GAMEPAD_BUTTON_NORTH] = false;
     CHECK(IN_BindsPadReset(b, pad_b));
     devices[1].buttons[SDL_GAMEPAD_BUTTON_NORTH] = true;
-    CHECK(sample_port(0).button == NATIVE_PAD_CUP);
+    CHECK(sample_port(0).button == IN_PAD_CUP);
     devices[1].buttons[SDL_GAMEPAD_BUTTON_NORTH] = false;
     IN_Stop();
 }
@@ -4124,18 +4124,18 @@ static void cheats_screen_menu_combo(void)
 
         /* Individual gamepad cheat buttons on Screen 28. */
         devices[0].buttons[SDL_GAMEPAD_BUTTON_LEFT_SHOULDER] = true;
-        CHECK(sample().button == NATIVE_PAD_L);
+        CHECK(sample().button == IN_PAD_L);
         devices[0].buttons[SDL_GAMEPAD_BUTTON_LEFT_SHOULDER] = false;
         devices[0].buttons[SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER] = true;
-        CHECK(sample().button == NATIVE_PAD_R);
+        CHECK(sample().button == IN_PAD_R);
         devices[0].buttons[SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER] = false;
         devices[0].buttons[SDL_GAMEPAD_BUTTON_WEST] = true;
-        CHECK(sample().button == NATIVE_PAD_CLEFT);
+        CHECK(sample().button == IN_PAD_CLEFT);
         devices[0].buttons[SDL_GAMEPAD_BUTTON_WEST] = false;
         devices[0].axes[SDL_GAMEPAD_AXIS_RIGHTX] = -32767;
-        CHECK(sample().button == NATIVE_PAD_CLEFT);
+        CHECK(sample().button == IN_PAD_CLEFT);
         devices[0].axes[SDL_GAMEPAD_AXIS_RIGHTX] = 32767;
-        CHECK(sample().button == NATIVE_PAD_CRIGHT);
+        CHECK(sample().button == IN_PAD_CRIGHT);
         devices[0].axes[SDL_GAMEPAD_AXIS_RIGHTX] = 0;
         check_neutral(sample());
 
@@ -4169,10 +4169,10 @@ static void cheats_screen_menu_combo(void)
 
         /* Normal menu navigation on Screen 28 stays intact. */
         keyboard[SDL_SCANCODE_RETURN] = true;
-        CHECK(sample().button == NATIVE_PAD_A);
+        CHECK(sample().button == IN_PAD_A);
         keyboard[SDL_SCANCODE_RETURN] = false;
         devices[0].buttons[SDL_GAMEPAD_BUTTON_EAST] = true;
-        CHECK(sample().button == NATIVE_PAD_B);
+        CHECK(sample().button == IN_PAD_B);
         devices[0].buttons[SDL_GAMEPAD_BUTTON_EAST] = false;
         check_neutral(sample());
 
@@ -4185,7 +4185,7 @@ static void cheats_screen_menu_combo(void)
         devices[0].buttons[SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER] = true;
         devices[0].buttons[SDL_GAMEPAD_BUTTON_WEST] = true;
         devices[0].axes[SDL_GAMEPAD_AXIS_RIGHTX] = 32767;
-        CHECK(sample().button == NATIVE_PAD_DOWN);
+        CHECK(sample().button == IN_PAD_DOWN);
         devices[0].buttons[SDL_GAMEPAD_BUTTON_DPAD_DOWN] = false;
         devices[0].buttons[SDL_GAMEPAD_BUTTON_LEFT_SHOULDER] = false;
         devices[0].buttons[SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER] = false;
@@ -4197,7 +4197,7 @@ static void cheats_screen_menu_combo(void)
         keyboard[SDL_SCANCODE_S] = true;
         keyboard[SDL_SCANCODE_J] = true;
         keyboard[SDL_SCANCODE_L] = true;
-        CHECK(sample().button == NATIVE_PAD_DOWN);
+        CHECK(sample().button == IN_PAD_DOWN);
         keyboard[SDL_SCANCODE_DOWN] = false;
         keyboard[SDL_SCANCODE_A] = false;
         keyboard[SDL_SCANCODE_S] = false;
@@ -4330,7 +4330,7 @@ static void button_icon_families(void)
     CHECK(!IN_InputAssignSet("pad:a1:1", 0, err, sizeof err));
     CHECK(input_menu_family() != INPUT_FAMILY_KBM);
     CHECK(input_player_family(0) != INPUT_FAMILY_KBM && !strcmp(IN_PortPadId(0), "pad:a1:1"));
-    CHECK(IN_InputAssignPlug(NATIVE_ASSIGN_KBM, 1, err, sizeof err));
+    CHECK(IN_InputAssignPlug(IN_ASSIGN_KBM, 1, err, sizeof err));
     CHECK(IN_InputAssignSet("pad:a1:1", 0, err, sizeof err));
     CHECK(input_menu_family() == INPUT_FAMILY_KBM);
     CHECK(input_player_family(0) == INPUT_FAMILY_KBM);
@@ -4408,7 +4408,7 @@ static void menu_prompts_follow_player_one(void)
     CHECK(input_menu_family() == INPUT_FAMILY_PS4);
     key_event(SDL_SCANCODE_SPACE, false);
     CHECK(input_menu_family() == INPUT_FAMILY_PS4);
-    CHECK(IN_InputAssignSet(NATIVE_ASSIGN_KBM, 1, err, sizeof err));
+    CHECK(IN_InputAssignSet(IN_ASSIGN_KBM, 1, err, sizeof err));
     CHECK(input_menu_family() == INPUT_FAMILY_KBM);
     IN_Stop();
     for (int i = 0; i < 5; ++i) {
@@ -4472,14 +4472,14 @@ static void peer_connect_order_prompts_and_owner19_confirm(void)
     keyboard[SDL_SCANCODE_RETURN] = true;
     IN_Update();
     CHECK(read_port(0, NULL).button == 0);
-    CHECK(read_port(1, NULL).button == NATIVE_PAD_A);
+    CHECK(read_port(1, NULL).button == IN_PAD_A);
     keyboard[SDL_SCANCODE_RETURN] = false;
     check_neutral(sample_port(0));
     check_neutral(sample_port(1));
 
     devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = true;
     IN_Update();
-    CHECK(read_port(0, NULL).button == NATIVE_PAD_A);
+    CHECK(read_port(0, NULL).button == IN_PAD_A);
     CHECK(read_port(1, NULL).button == 0);
     devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = false;
     UI_MenuContext(0, -1);
@@ -4513,7 +4513,7 @@ static void peer_connect_order_prompts_and_owner19_confirm(void)
     /* Pressing Return confirms Player 1 on owner 19; Player 2 gamepad confirms Player 2 only. */
     keyboard[SDL_SCANCODE_RETURN] = true;
     IN_Update();
-    CHECK(read_port(0, NULL).button == NATIVE_PAD_A);
+    CHECK(read_port(0, NULL).button == IN_PAD_A);
     CHECK(read_port(1, NULL).button == 0);
     keyboard[SDL_SCANCODE_RETURN] = false;
     check_neutral(sample_port(0));
@@ -4522,7 +4522,7 @@ static void peer_connect_order_prompts_and_owner19_confirm(void)
     devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = true;
     IN_Update();
     CHECK(read_port(0, NULL).button == 0);
-    CHECK(read_port(1, NULL).button == NATIVE_PAD_A);
+    CHECK(read_port(1, NULL).button == IN_PAD_A);
     CHECK(input_menu_family() == INPUT_FAMILY_KBM);
     devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = false;
     UI_MenuContext(0, -1);
@@ -4585,16 +4585,16 @@ static void wheel_burst_and_reversal(void)
 
     /* Rapid integer wheel burst: never queues a multi second backlog. */
     for (int i = 0; i < 40; ++i) send_wheel(1.0f, SDL_MOUSEWHEEL_NORMAL);
-    CHECK(sample().button == NATIVE_PAD_LEFT);
+    CHECK(sample().button == IN_PAD_LEFT);
     CHECK(sample().button == 0);
-    CHECK(sample().button == NATIVE_PAD_LEFT);
+    CHECK(sample().button == IN_PAD_LEFT);
     for (int i = 0; i < 8; ++i) CHECK(sample().button == 0);
 
     /* Single huge delta is capped identically. */
     send_wheel(-25.0f, SDL_MOUSEWHEEL_NORMAL);
-    CHECK(sample().button == NATIVE_PAD_RIGHT);
+    CHECK(sample().button == IN_PAD_RIGHT);
     CHECK(sample().button == 0);
-    CHECK(sample().button == NATIVE_PAD_RIGHT);
+    CHECK(sample().button == IN_PAD_RIGHT);
     for (int i = 0; i < 6; ++i) CHECK(sample().button == 0);
 
     /* High resolution fractional scroll accumulates until one full detent. */
@@ -4603,14 +4603,14 @@ static void wheel_burst_and_reversal(void)
     send_wheel(0.25f, SDL_MOUSEWHEEL_NORMAL);
     CHECK(sample().button == 0);
     send_wheel(0.25f, SDL_MOUSEWHEEL_NORMAL);
-    CHECK(sample().button == NATIVE_PAD_LEFT);
+    CHECK(sample().button == IN_PAD_LEFT);
     CHECK(sample().button == 0);
 
     /* Rapid high resolution burst caps cleanly and drops excess fractional residue. */
     for (int i = 0; i < 40; ++i) send_wheel(0.25f, SDL_MOUSEWHEEL_NORMAL);
-    CHECK(sample().button == NATIVE_PAD_LEFT);
+    CHECK(sample().button == IN_PAD_LEFT);
     CHECK(sample().button == 0);
-    CHECK(sample().button == NATIVE_PAD_LEFT);
+    CHECK(sample().button == IN_PAD_LEFT);
     CHECK(sample().button == 0);
     send_wheel(0.25f, SDL_MOUSEWHEEL_NORMAL);
     CHECK(sample().button == 0);
@@ -4618,21 +4618,21 @@ static void wheel_burst_and_reversal(void)
     /* Fine 1/120 detent ticks sum cleanly to one swap despite float rounding. */
     send_wheel(-0.25f, SDL_MOUSEWHEEL_NORMAL); /* opposite sign clears prior +0.25f residue */
     for (int i = 0; i < 120; ++i) send_wheel(1.0f / 120.0f, SDL_MOUSEWHEEL_NORMAL);
-    CHECK(sample().button == NATIVE_PAD_LEFT);
+    CHECK(sample().button == IN_PAD_LEFT);
     CHECK(sample().button == 0);
 
     /* Opposite direction within the same frame cancels queued burst ticks immediately. */
     send_wheel(10.0f, SDL_MOUSEWHEEL_NORMAL);
     send_wheel(-1.0f, SDL_MOUSEWHEEL_NORMAL);
-    CHECK(sample().button == NATIVE_PAD_RIGHT);
+    CHECK(sample().button == IN_PAD_RIGHT);
     CHECK(sample().button == 0);
     CHECK(sample().button == 0);
 
     /* Opposite direction mid drain cancels remaining ticks and fires reversed direction immediately. */
     send_wheel(2.0f, SDL_MOUSEWHEEL_NORMAL);
-    CHECK(sample().button == NATIVE_PAD_LEFT);
+    CHECK(sample().button == IN_PAD_LEFT);
     send_wheel(-1.0f, SDL_MOUSEWHEEL_NORMAL);
-    CHECK(sample().button == NATIVE_PAD_RIGHT);
+    CHECK(sample().button == IN_PAD_RIGHT);
     CHECK(sample().button == 0);
     CHECK(sample().button == 0);
 
@@ -4641,14 +4641,14 @@ static void wheel_burst_and_reversal(void)
     send_wheel(-0.5f, SDL_MOUSEWHEEL_NORMAL);
     CHECK(sample().button == 0);
     send_wheel(-0.5f, SDL_MOUSEWHEEL_NORMAL);
-    CHECK(sample().button == NATIVE_PAD_RIGHT);
+    CHECK(sample().button == IN_PAD_RIGHT);
     CHECK(sample().button == 0);
 
     /* Flipped wheel direction maps and reverses cleanly. */
     send_wheel(2.0f, SDL_MOUSEWHEEL_FLIPPED);
-    CHECK(sample().button == NATIVE_PAD_RIGHT);
+    CHECK(sample().button == IN_PAD_RIGHT);
     send_wheel(-1.0f, SDL_MOUSEWHEEL_FLIPPED);
-    CHECK(sample().button == NATIVE_PAD_LEFT);
+    CHECK(sample().button == IN_PAD_LEFT);
     CHECK(sample().button == 0);
 
     /* Touch emulated mouse wheel is ignored. */
@@ -4755,7 +4755,7 @@ static void rapid_mouse_clicks(void)
     /* Single frame rapid click fires immediately and clears on the next frame. */
     send_mouse_button(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT);
     send_mouse_button(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT);
-    CHECK(sample().button == NATIVE_PAD_Z);
+    CHECK(sample().button == IN_PAD_Z);
     CHECK(sample().button == 0);
 
     /* Burst of rapid clicks in one poll batch fires once without queuing delayed shots. */
@@ -4763,24 +4763,24 @@ static void rapid_mouse_clicks(void)
         send_mouse_button(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT);
         send_mouse_button(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT);
     }
-    CHECK(sample().button == NATIVE_PAD_Z);
+    CHECK(sample().button == IN_PAD_Z);
     for (int i = 0; i < 4; ++i) CHECK(sample().button == 0);
 
     /* Alternating rapid clicks across frames fire on every click without dropping or sticking. */
     for (int i = 0; i < 6; ++i) {
         send_mouse_button(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT);
         send_mouse_button(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT);
-        CHECK(sample().button == NATIVE_PAD_Z);
+        CHECK(sample().button == IN_PAD_Z);
         CHECK(sample().button == 0);
     }
 
     /* Dropped mouse up when physically released does not block the next click. */
     mouse_mask = 0;
     send_mouse_button(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT);
-    CHECK(sample().button == NATIVE_PAD_Z);
+    CHECK(sample().button == IN_PAD_Z);
     send_mouse_button(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT);
     send_mouse_button(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT);
-    CHECK(sample().button == NATIVE_PAD_Z);
+    CHECK(sample().button == IN_PAD_Z);
     CHECK(sample().button == 0);
 
     /* Simultaneous rapid left and right clicks fire both immediately and clear cleanly. */
@@ -4788,7 +4788,7 @@ static void rapid_mouse_clicks(void)
     send_mouse_button(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_RIGHT);
     send_mouse_button(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT);
     send_mouse_button(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_RIGHT);
-    CHECK(sample().button == (NATIVE_PAD_Z | NATIVE_PAD_B));
+    CHECK(sample().button == (IN_PAD_Z | IN_PAD_B));
     CHECK(sample().button == 0);
 
     /* Rapid click on a non polling 60 Hz retrace reaches the next 30 Hz guest poll once. */
@@ -4796,7 +4796,7 @@ static void rapid_mouse_clicks(void)
     send_mouse_button(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT);
     IN_Update(); /* Retrace 1: guest does not poll. */
     IN_Update(); /* Retrace 2: mouse already released, guest polls now. */
-    CHECK(read_channel().button == NATIVE_PAD_Z);
+    CHECK(read_channel().button == IN_PAD_Z);
     IN_Update(); /* Retrace 3 */
     IN_Update(); /* Retrace 4 */
     CHECK(read_channel().button == 0);
@@ -4929,21 +4929,21 @@ static void menu_option_cup_shortcut(void)
     plug_in_pads();
     for (size_t si = 0; si < sizeof schemes / sizeof *schemes; ++si) {
         IN_LookScheme(0, schemes[si]);
-        /* Screen 10 (Trial Catalog) draws OPTIONS TAB and listens for menu button event 10, control 0 (NATIVE_PAD_CUP). */
+        /* Screen 10 (Trial Catalog) draws OPTIONS TAB and listens for menu button event 10, control 0 (IN_PAD_CUP). */
         UI_MenuContextWithOwner(MENU_MAIN, 2, 10, 3);
         check_neutral(sample());
         check_neutral(sample());
 
-        /* Keyboard TAB emits NATIVE_PAD_CUP without asserting A or B. */
+        /* Keyboard TAB emits IN_PAD_CUP without asserting A or B. */
         keyboard[SDL_SCANCODE_TAB] = true;
         key_event(SDL_SCANCODE_TAB, false);
-        CHECK(sample().button == NATIVE_PAD_CUP);
+        CHECK(sample().button == IN_PAD_CUP);
         keyboard[SDL_SCANCODE_TAB] = false;
         check_neutral(sample());
 
-        /* Gamepad North (Y on Xbox, Triangle on PS, X on Switch) emits NATIVE_PAD_CUP without asserting A or B. */
+        /* Gamepad North (Y on Xbox, Triangle on PS, X on Switch) emits IN_PAD_CUP without asserting A or B. */
         devices[0].buttons[SDL_GAMEPAD_BUTTON_NORTH] = true;
-        CHECK(sample().button == NATIVE_PAD_CUP);
+        CHECK(sample().button == IN_PAD_CUP);
         devices[0].buttons[SDL_GAMEPAD_BUTTON_NORTH] = false;
         check_neutral(sample());
     }
@@ -4953,7 +4953,7 @@ static void menu_option_cup_shortcut(void)
     CHECK(IN_BindsPadSet(IN_Binds(), IN_PortPadId(0), 0, NATIVE_ACT_MENU_CONFIRM, 0,
                              (NativeBind){NATIVE_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_NORTH}));
     devices[0].buttons[SDL_GAMEPAD_BUTTON_NORTH] = true;
-    CHECK(sample().button == NATIVE_PAD_A);
+    CHECK(sample().button == IN_PAD_A);
     devices[0].buttons[SDL_GAMEPAD_BUTTON_NORTH] = false;
     check_neutral(sample());
 
@@ -4963,7 +4963,7 @@ static void menu_option_cup_shortcut(void)
 
 static void headless_wayland_kbm_event_connects(void)
 {
-    NativeInputDevice rows[NATIVE_ASSIGN_DEVICES];
+    NativeInputDevice rows[IN_ASSIGN_DEVICES];
     NameKey taken;
 
     /* Gamepad-only sessions without real keyboard or mouse events keep keyboard and mouse disconnected. */
@@ -4973,7 +4973,7 @@ static void headless_wayland_kbm_event_connects(void)
     devices[0].connected = true;
     CHECK(IN_Start(window, 0));
     CHECK(IN_In.assign.dev[0].connected == 0);
-    CHECK(IN_Devices(rows, NATIVE_ASSIGN_DEVICES) == 1 && !strcmp(rows[0].id, "pad:11:1"));
+    CHECK(IN_Devices(rows, IN_ASSIGN_DEVICES) == 1 && !strcmp(rows[0].id, "pad:11:1"));
 
     pad_button_event(SDL_GAMEPAD_BUTTON_SOUTH);
     const SDL_Event touch_click = {.button = {.type = SDL_EVENT_MOUSE_BUTTON_DOWN,
@@ -4996,7 +4996,7 @@ static void headless_wayland_kbm_event_connects(void)
     IN_Event(&still_mouse);
     IN_Event(&android_back);
     CHECK(IN_In.assign.dev[0].connected == 0);
-    CHECK(IN_Devices(rows, NATIVE_ASSIGN_DEVICES) == 1 && !strcmp(rows[0].id, "pad:11:1"));
+    CHECK(IN_Devices(rows, IN_ASSIGN_DEVICES) == 1 && !strcmp(rows[0].id, "pad:11:1"));
     IN_Stop();
 
     /* Headless Wayland: SDL_HasKeyboard and SDL_HasMouse stay false, while real SDL_EVENT_KEY_DOWN arrives.
@@ -5018,7 +5018,7 @@ static void headless_wayland_kbm_event_connects(void)
 
     IN_Event(&key_m);
     CHECK(IN_In.assign.dev[0].connected == 1);
-    CHECK(IN_Devices(rows, NATIVE_ASSIGN_DEVICES) == 1 && !strcmp(rows[0].id, NATIVE_ASSIGN_KBM) &&
+    CHECK(IN_Devices(rows, IN_ASSIGN_DEVICES) == 1 && !strcmp(rows[0].id, IN_ASSIGN_KBM) &&
           rows[0].player == 1);
     CHECK(name_entry_screen_up());
 
@@ -5079,8 +5079,8 @@ static void headless_wayland_kbm_event_connects(void)
 static void name_entry_key_held_past_the_entry(void)
 {
     const struct { SDL_Scancode code; SDL_Keycode key; unsigned button; } ends[] = {
-        {SDL_SCANCODE_RETURN, SDLK_RETURN, NATIVE_PAD_A},
-        {SDL_SCANCODE_ESCAPE, SDLK_ESCAPE, NATIVE_PAD_B},
+        {SDL_SCANCODE_RETURN, SDLK_RETURN, IN_PAD_A},
+        {SDL_SCANCODE_ESCAPE, SDLK_ESCAPE, IN_PAD_B},
     };
     for (size_t i = 0; i < sizeof ends / sizeof *ends; ++i) {
         const SDL_Event down = {.key = {.type = SDL_EVENT_KEY_DOWN, .scancode = ends[i].code, .key = ends[i].key}};
@@ -5129,7 +5129,7 @@ static void android_back_and_escape_routing(void)
     const SDL_Event keycode_only_back_up = {.key = {.type = SDL_EVENT_KEY_UP,
                                                     .scancode = SDL_SCANCODE_UNKNOWN,
                                                     .key = SDLK_AC_BACK}};
-    NativeInputDevice rows[NATIVE_ASSIGN_DEVICES];
+    NativeInputDevice rows[IN_ASSIGN_DEVICES];
     NameKey taken;
     NativeBind got = {0};
 
@@ -5143,7 +5143,7 @@ static void android_back_and_escape_routing(void)
     CHECK(IN_In.assign.dev[0].connected == 0);
     CHECK(input_menu_family() == INPUT_FAMILY_XBOX);
 
-    /* Gameplay (both Modern and Classic schemes): Android Back emits NATIVE_PAD_START without latching KBM
+    /* Gameplay (both Modern and Classic schemes): Android Back emits IN_PAD_START without latching KBM
      * or switching menu prompt family away from the gamepad. */
     static const int schemes[] = {2, 0};
     for (size_t i = 0; i < sizeof schemes / sizeof *schemes; ++i) {
@@ -5152,30 +5152,30 @@ static void android_back_and_escape_routing(void)
         check_neutral(sample());
         IN_Event(&back_down);
         IN_Event(&back_up);
-        CHECK(sample().button == NATIVE_PAD_START);
+        CHECK(sample().button == IN_PAD_START);
         check_neutral(sample());
         CHECK(IN_In.assign.dev[0].connected == 0);
-        CHECK(IN_Devices(rows, NATIVE_ASSIGN_DEVICES) == 1 && !strcmp(rows[0].id, "pad:11:1"));
+        CHECK(IN_Devices(rows, IN_ASSIGN_DEVICES) == 1 && !strcmp(rows[0].id, "pad:11:1"));
         CHECK(input_menu_family() == INPUT_FAMILY_XBOX);
 
         /* Keycode-only SDLK_AC_BACK tap also toggles Pause with zero KBM latch. */
         IN_Event(&keycode_only_back_down);
         IN_Event(&keycode_only_back_up);
-        CHECK(sample().button == NATIVE_PAD_START);
+        CHECK(sample().button == IN_PAD_START);
         check_neutral(sample());
         CHECK(IN_In.assign.dev[0].connected == 0);
         CHECK(input_menu_family() == INPUT_FAMILY_XBOX);
     }
 
     /* Holding Android Back across the gameplay -> Pause Menu transition is drained until released,
-     * then a fresh press in Pause Menu, Pause Options, and Main Menu acts as Menu Back (NATIVE_PAD_B)
+     * then a fresh press in Pause Menu, Pause Options, and Main Menu acts as Menu Back (IN_PAD_B)
      * with zero KBM latch and zero quit. */
     IN_LookScheme(0, 2);
     UI_MenuContext(0, -1);
     check_neutral(sample());
     keyboard[SDL_SCANCODE_AC_BACK] = true;
     IN_Event(&back_down);
-    CHECK(sample().button == NATIVE_PAD_START);
+    CHECK(sample().button == IN_PAD_START);
     UI_MenuContextWithOwner(MENU_PAUSE, 0, 1, 1);
     check_neutral(sample()); /* held across context change stays blocked */
     keyboard[SDL_SCANCODE_AC_BACK] = false;
@@ -5184,24 +5184,24 @@ static void android_back_and_escape_routing(void)
 
     IN_Event(&back_down);
     IN_Event(&back_up);
-    CHECK(sample().button == NATIVE_PAD_B);
+    CHECK(sample().button == IN_PAD_B);
     check_neutral(sample());
     CHECK(IN_In.assign.dev[0].connected == 0);
     CHECK(input_menu_family() == INPUT_FAMILY_XBOX);
 
-    /* Tabbed Pause Options (owner 22, root 1) and Main Menu: Android Back sends NATIVE_PAD_B. */
+    /* Tabbed Pause Options (owner 22, root 1) and Main Menu: Android Back sends IN_PAD_B. */
     UI_MenuContextWithOwner(MENU_MAIN, 1, 22, 1);
     check_neutral(sample());
     IN_Event(&back_down);
     IN_Event(&back_up);
-    CHECK(sample().button == NATIVE_PAD_B);
+    CHECK(sample().button == IN_PAD_B);
     check_neutral(sample());
 
     UI_MenuContext(MENU_MAIN, 2);
     check_neutral(sample());
     IN_Event(&keycode_only_back_down);
     IN_Event(&keycode_only_back_up);
-    CHECK(sample().button == NATIVE_PAD_B);
+    CHECK(sample().button == IN_PAD_B);
     check_neutral(sample());
     CHECK(IN_In.assign.dev[0].connected == 0);
     CHECK(input_menu_family() == INPUT_FAMILY_XBOX);
@@ -5240,14 +5240,14 @@ static void android_back_and_escape_routing(void)
         check_neutral(sample());
         IN_Event(&esc_down);
         IN_Event(&esc_up);
-        CHECK(sample().button == NATIVE_PAD_START);
+        CHECK(sample().button == IN_PAD_START);
         check_neutral(sample());
     }
     UI_MenuContextWithOwner(MENU_PAUSE, 0, 1, 1);
     check_neutral(sample());
     IN_Event(&esc_down);
     IN_Event(&esc_up);
-    CHECK(sample().button == NATIVE_PAD_B);
+    CHECK(sample().button == IN_PAD_B);
     check_neutral(sample());
 
     UI_MenuContext(MENU_MAIN, 2);
@@ -5667,7 +5667,7 @@ static void mobile_skips_pointer_capture_and_ignores_fingers(void)
     CHECK(!UI_PointerTake(&got));
     IN_Event(&pad_a_down);
     IN_Event(&pad_a_up);
-    CHECK(sample().button == NATIVE_PAD_A);
+    CHECK(sample().button == IN_PAD_A);
 
     UI_MenuContextWithOwner(MENU_PAUSE, 0, 1, 1);
     check_neutral(sample());
@@ -5677,7 +5677,7 @@ static void mobile_skips_pointer_capture_and_ignores_fingers(void)
     CHECK(!UI_PointerTake(&got));
     IN_Event(&pad_a_down);
     IN_Event(&pad_a_up);
-    CHECK(sample().button == NATIVE_PAD_A);
+    CHECK(sample().button == IN_PAD_A);
 
     devices[0].type = SDL_GAMEPAD_TYPE_UNKNOWN;
     UI_MenuContext(0, -1);
@@ -5712,7 +5712,7 @@ static void gamepad_weapon_wheel_and_face_cycle(void)
           defaults.slot[NATIVE_ACT_R][0].code == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);
     CHECK(defaults.slot[NATIVE_ACT_R][1].kind == NATIVE_BIND_PAD_BUTTON &&
           defaults.slot[NATIVE_ACT_R][1].code == SDL_GAMEPAD_BUTTON_SOUTH);
-    CHECK(defaults.slot[NATIVE_ACT_CLEFT][1].kind == NATIVE_BIND_NONE);
+    CHECK(defaults.slot[IN_ACT_CLEFT][1].kind == NATIVE_BIND_NONE);
 
     NativeBinds scheme2;
     IN_BindsDefaults(&scheme2);
@@ -5737,23 +5737,23 @@ static void gamepad_weapon_wheel_and_face_cycle(void)
 
     /* Nintendo Switch pad in gameplay: WEST = Prev Weapon, EAST = Next Weapon, SOUTH = Jump, L2 = Wheel. */
     devices[0].buttons[SDL_GAMEPAD_BUTTON_WEST] = true;
-    CHECK(sample_port(0).button == NATIVE_PAD_LEFT);
+    CHECK(sample_port(0).button == IN_PAD_LEFT);
     devices[0].buttons[SDL_GAMEPAD_BUTTON_WEST] = false;
     devices[0].buttons[SDL_GAMEPAD_BUTTON_EAST] = true;
-    CHECK(sample_port(0).button == NATIVE_PAD_RIGHT);
+    CHECK(sample_port(0).button == IN_PAD_RIGHT);
     devices[0].buttons[SDL_GAMEPAD_BUTTON_EAST] = false;
     devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = true;
-    CHECK(sample_port(0).button == NATIVE_PAD_R);
+    CHECK(sample_port(0).button == IN_PAD_R);
     devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = false;
 
     /* Nintendo Switch pad in menus: EAST = Confirm, SOUTH = Back (unaffected by gameplay WEST/EAST). */
     UI_MenuContext(MENU_MAIN, 3);
     check_neutral(sample());
     devices[0].buttons[SDL_GAMEPAD_BUTTON_EAST] = true;
-    CHECK(sample_port(0).button == NATIVE_PAD_A);
+    CHECK(sample_port(0).button == IN_PAD_A);
     devices[0].buttons[SDL_GAMEPAD_BUTTON_EAST] = false;
     devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = true;
-    CHECK(sample_port(0).button == NATIVE_PAD_B);
+    CHECK(sample_port(0).button == IN_PAD_B);
     devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = false;
     UI_MenuContext(0, -1);
     IN_Update();
@@ -5824,7 +5824,7 @@ static void gamepad_weapon_wheel_and_face_cycle(void)
     devices[2].buttons[SDL_GAMEPAD_BUTTON_WEST] = true;
     devices[3].buttons[SDL_GAMEPAD_BUTTON_EAST] = true;
     IN_Update();
-    CHECK(read_port(2, NULL).button == NATIVE_PAD_LEFT && read_port(3, NULL).button == NATIVE_PAD_RIGHT);
+    CHECK(read_port(2, NULL).button == IN_PAD_LEFT && read_port(3, NULL).button == IN_PAD_RIGHT);
     devices[2].buttons[SDL_GAMEPAD_BUTTON_WEST] = false;
     devices[3].buttons[SDL_GAMEPAD_BUTTON_EAST] = false;
 
@@ -5854,7 +5854,7 @@ static void kbm_peer_ordering_and_lifecycle(void)
 {
     MwuiOptions opts;
     const PresentationCaps caps = {1, 1, 60, 0};
-    NativeInputDevice rows[NATIVE_ASSIGN_DEVICES];
+    NativeInputDevice rows[IN_ASSIGN_DEVICES];
     char err[160];
     options_default(&opts);
 
@@ -5863,10 +5863,10 @@ static void kbm_peer_ordering_and_lifecycle(void)
     UI_MenuConfigure(&opts, 0, &caps);
     fake_keyboard_present = fake_mouse_present = false;
     CHECK(IN_Start(window, 0));
-    CHECK(IN_Devices(rows, NATIVE_ASSIGN_DEVICES) == 0);
+    CHECK(IN_Devices(rows, IN_ASSIGN_DEVICES) == 0);
     CHECK(IN_In.assign.dev[0].connected == 0);
-    CHECK(!IN_InputAssignPlug(NATIVE_ASSIGN_KBM, 1, err, sizeof err));
-    CHECK(!IN_InputAssignSet(NATIVE_ASSIGN_KBM, 1, err, sizeof err));
+    CHECK(!IN_InputAssignPlug(IN_ASSIGN_KBM, 1, err, sizeof err));
+    CHECK(!IN_InputAssignSet(IN_ASSIGN_KBM, 1, err, sizeof err));
     /* Undetected KBM never leaks keyboard input even in menus. */
     UI_MenuContext(MENU_MAIN, 2);
     keyboard[SDL_SCANCODE_RETURN] = true;
@@ -5879,11 +5879,11 @@ static void kbm_peer_ordering_and_lifecycle(void)
     fake_keyboard_present = true;
     event(SDL_EVENT_KEYBOARD_ADDED, 0);
     CHECK(IN_In.assign.dev[0].connected == 1);
-    CHECK(IN_Devices(rows, NATIVE_ASSIGN_DEVICES) == 1 && !strcmp(rows[0].id, NATIVE_ASSIGN_KBM) &&
+    CHECK(IN_Devices(rows, IN_ASSIGN_DEVICES) == 1 && !strcmp(rows[0].id, IN_ASSIGN_KBM) &&
           rows[0].player == 1);
     fake_keyboard_present = false;
     event(SDL_EVENT_KEYBOARD_REMOVED, 0);
-    CHECK(IN_In.assign.dev[0].connected == 0 && IN_Devices(rows, NATIVE_ASSIGN_DEVICES) == 0);
+    CHECK(IN_In.assign.dev[0].connected == 0 && IN_Devices(rows, IN_ASSIGN_DEVICES) == 0);
     focus = window;
 
     UI_MenuContextWithOwner(MENU_MAIN, 1, 24, 2); /* Title screen */
@@ -5904,31 +5904,31 @@ static void kbm_peer_ordering_and_lifecycle(void)
     fake_keyboard_present = fake_mouse_present = true;
     devices[0].connected = devices[1].connected = true;
     CHECK(IN_Start(window, 0));
-    CHECK(IN_Devices(rows, NATIVE_ASSIGN_DEVICES) == 2);
+    CHECK(IN_Devices(rows, IN_ASSIGN_DEVICES) == 2);
     CHECK(!strcmp(rows[0].id, "pad:11:1") && rows[0].player == 1);
     CHECK(!strcmp(rows[1].id, "pad:11:2") && rows[1].player == 2);
     key_event(SDL_SCANCODE_W, false);
-    CHECK(IN_Devices(rows, NATIVE_ASSIGN_DEVICES) == 3);
-    CHECK(!strcmp(rows[0].id, NATIVE_ASSIGN_KBM) && rows[0].player == 3);
+    CHECK(IN_Devices(rows, IN_ASSIGN_DEVICES) == 3);
+    CHECK(!strcmp(rows[0].id, IN_ASSIGN_KBM) && rows[0].player == 3);
     CHECK(!strcmp(rows[1].id, "pad:11:1") && rows[1].player == 1);
     CHECK(!strcmp(rows[2].id, "pad:11:2") && rows[2].player == 2);
 
     /* Peer swaps across ports 1..4, turn off/on, and unplug compaction. */
-    CHECK(IN_InputAssignSet(NATIVE_ASSIGN_KBM, 1, err, sizeof err)); /* swaps with pad:11:1 */
-    CHECK(IN_Devices(rows, NATIVE_ASSIGN_DEVICES) == 3);
-    CHECK(!strcmp(rows[0].id, NATIVE_ASSIGN_KBM) && rows[0].player == 1);
+    CHECK(IN_InputAssignSet(IN_ASSIGN_KBM, 1, err, sizeof err)); /* swaps with pad:11:1 */
+    CHECK(IN_Devices(rows, IN_ASSIGN_DEVICES) == 3);
+    CHECK(!strcmp(rows[0].id, IN_ASSIGN_KBM) && rows[0].player == 1);
     CHECK(!strcmp(rows[1].id, "pad:11:1") && rows[1].player == 3);
     CHECK(!strcmp(rows[2].id, "pad:11:2") && rows[2].player == 2);
     /* Turn KBM off -> pad:11:2 compacts to 1, pad:11:1 compacts to 2; KBM stays first with player 0. */
-    CHECK(IN_InputAssignPlug(NATIVE_ASSIGN_KBM, 0, err, sizeof err));
-    CHECK(IN_Devices(rows, NATIVE_ASSIGN_DEVICES) == 3);
-    CHECK(!strcmp(rows[0].id, NATIVE_ASSIGN_KBM) && rows[0].player == 0);
+    CHECK(IN_InputAssignPlug(IN_ASSIGN_KBM, 0, err, sizeof err));
+    CHECK(IN_Devices(rows, IN_ASSIGN_DEVICES) == 3);
+    CHECK(!strcmp(rows[0].id, IN_ASSIGN_KBM) && rows[0].player == 0);
     CHECK(!strcmp(rows[1].id, "pad:11:1") && rows[1].player == 2);
     CHECK(!strcmp(rows[2].id, "pad:11:2") && rows[2].player == 1);
     /* Turn KBM back on -> takes lowest free player (3), never steals 1. */
-    CHECK(IN_InputAssignPlug(NATIVE_ASSIGN_KBM, 1, err, sizeof err));
-    CHECK(IN_Devices(rows, NATIVE_ASSIGN_DEVICES) == 3);
-    CHECK(!strcmp(rows[0].id, NATIVE_ASSIGN_KBM) && rows[0].player == 3);
+    CHECK(IN_InputAssignPlug(IN_ASSIGN_KBM, 1, err, sizeof err));
+    CHECK(IN_Devices(rows, IN_ASSIGN_DEVICES) == 3);
+    CHECK(!strcmp(rows[0].id, IN_ASSIGN_KBM) && rows[0].player == 3);
     /* Connect 2 more pads (4 pads total); KBM unplugged while 4 pads active, then reconnects as 5th (player 0)
      * and STILL appears first in the device list. */
     IN_Stop();
@@ -5938,11 +5938,11 @@ static void kbm_peer_ordering_and_lifecycle(void)
     fake_keyboard_present = fake_mouse_present = false;
     for (int i = 0; i < 4; ++i) devices[i].connected = true;
     CHECK(IN_Start(window, 0));
-    CHECK(IN_Devices(rows, NATIVE_ASSIGN_DEVICES) == 4 && present_bits() == 0xF);
+    CHECK(IN_Devices(rows, IN_ASSIGN_DEVICES) == 4 && present_bits() == 0xF);
     fake_keyboard_present = true;
     event(SDL_EVENT_KEYBOARD_ADDED, 0);
-    CHECK(IN_Devices(rows, NATIVE_ASSIGN_DEVICES) == 5);
-    CHECK(!strcmp(rows[0].id, NATIVE_ASSIGN_KBM) && rows[0].player == 0 && rows[0].choices == 0);
+    CHECK(IN_Devices(rows, IN_ASSIGN_DEVICES) == 5);
+    CHECK(!strcmp(rows[0].id, IN_ASSIGN_KBM) && rows[0].player == 0 && rows[0].choices == 0);
     CHECK(!strcmp(rows[1].id, "pad:11:1") && rows[1].player == 1);
     CHECK(!strcmp(rows[4].id, "pad:11:4") && rows[4].player == 4);
     IN_Stop();
@@ -6008,10 +6008,10 @@ int main(void)
     gamepad_tap();
     prompt_a_timing(0);
     prompt_a_timing(6);
-    press_timing(SDL_SCANCODE_RETURN, NATIVE_PAD_START, 0, 5000);
-    press_timing(SDL_SCANCODE_X, NATIVE_PAD_A, 0, 22000);
-    press_timing(SDL_SCANCODE_ESCAPE, NATIVE_PAD_START, 2, 5000);
-    press_timing(SDL_SCANCODE_Q, NATIVE_PAD_RIGHT, 2, 70000);
+    press_timing(SDL_SCANCODE_RETURN, IN_PAD_START, 0, 5000);
+    press_timing(SDL_SCANCODE_X, IN_PAD_A, 0, 22000);
+    press_timing(SDL_SCANCODE_ESCAPE, IN_PAD_START, 2, 5000);
+    press_timing(SDL_SCANCODE_Q, IN_PAD_RIGHT, 2, 70000);
     CHECK(inits - 1 == quits); /* exactly one unsuccessful init */
     printf("input_sdl: %d checks, %d failures (binds, mapping, SI, deadzone, policy, focus, 4-port hotplug, mouse, rebinding, page, controls seam)\n",
            checks, failures);

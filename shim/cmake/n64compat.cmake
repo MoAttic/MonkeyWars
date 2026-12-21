@@ -60,7 +60,7 @@ if(TARGET rw_native_controls)
 endif()
 if(TARGET SDL3::SDL3-static)
     target_link_libraries(n64compat PRIVATE SDL3::SDL3-static)
-    target_compile_definitions(n64compat PRIVATE NATIVE_AUDIO_SDL3 NATIVE_INPUT_SDL3)
+    target_compile_definitions(n64compat PRIVATE NATIVE_AUDIO_SDL3 IN_INPUT_SDL3)
 endif()
 target_compile_features(n64compat PRIVATE c_std_11)
 # The shim is built 32-bit so structure sizes and pointer width match the original; 64-bit follows later.

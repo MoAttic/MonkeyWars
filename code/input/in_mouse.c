@@ -46,8 +46,8 @@ int IN_MouseWholeCounts(double *remainder, double delta)
 }
 
 /* Feel kept: with acceleration off and smoothing 0 the look is the delta itself, 1 to 1 and linear. There is no clamp, no
- * decay and no stick curve on this path. The N64 stick damping (state7EC, Graphu64_DecayToZero) is never applied to it. */
-NativeMouseLook IN_MouseProcess(NativeMouseState *state, const NativeMouseTune *tune, double dx, double dy,
+ * decay and no stick curve on this path. The console stick damping (state7EC, Graphu64_DecayToZero) is never applied to it. */
+NativeMouseLook IN_MouseProcess(IN_MouseState *state, const IN_MouseTune *tune, double dx, double dy,
                                  double seconds)
 {
     if (tune->acceleration && seconds > 0) {

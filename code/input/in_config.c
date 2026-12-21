@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Port-wide factory bindings: no game identity or game logic belongs here. */
-#ifdef NATIVE_INPUT_SDL3
+#ifdef IN_INPUT_SDL3
 #include "in_input.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -33,14 +33,14 @@ static void menu_defaults(NativeBinds *binds, int player)
                 if (keys[i][slot]) put(binds, player, action, slot, key(keys[i][slot]));
     }
     put(binds, player, NATIVE_ACT_MENU_UP, 3, axis(SDL_GAMEPAD_AXIS_LEFTY, -1));
-    put(binds, player, NATIVE_ACT_MENU_DOWN, 3, axis(SDL_GAMEPAD_AXIS_LEFTY, 1));
-    put(binds, player, NATIVE_ACT_MENU_LEFT, 3, axis(SDL_GAMEPAD_AXIS_LEFTX, -1));
-    put(binds, player, NATIVE_ACT_MENU_RIGHT, 3, axis(SDL_GAMEPAD_AXIS_LEFTX, 1));
+    put(binds, player, IN_ACT_MENU_DOWN, 3, axis(SDL_GAMEPAD_AXIS_LEFTY, 1));
+    put(binds, player, IN_ACT_MENU_LEFT, 3, axis(SDL_GAMEPAD_AXIS_LEFTX, -1));
+    put(binds, player, IN_ACT_MENU_RIGHT, 3, axis(SDL_GAMEPAD_AXIS_LEFTX, 1));
     if (player != 0) return;
     put(binds, player, NATIVE_ACT_MENU_CONFIRM, 4, (NativeBind){NATIVE_BIND_MOUSE_BUTTON, 0, SDL_BUTTON_LEFT});
     put(binds, player, NATIVE_ACT_MENU_BACK, 4, (NativeBind){NATIVE_BIND_MOUSE_BUTTON, 0, SDL_BUTTON_RIGHT});
     put(binds, player, NATIVE_ACT_MENU_UP, 4, (NativeBind){NATIVE_BIND_MOUSE_BUTTON, 0, NATIVE_MOUSE_WHEEL_UP});
-    put(binds, player, NATIVE_ACT_MENU_DOWN, 4, (NativeBind){NATIVE_BIND_MOUSE_BUTTON, 0, NATIVE_MOUSE_WHEEL_DOWN});
+    put(binds, player, IN_ACT_MENU_DOWN, 4, (NativeBind){NATIVE_BIND_MOUSE_BUTTON, 0, NATIVE_MOUSE_WHEEL_DOWN});
 }
 void IN_BindsPlayerSchemeDefaults(NativeBinds *binds, int player, int scheme)
 {
@@ -48,18 +48,18 @@ void IN_BindsPlayerSchemeDefaults(NativeBinds *binds, int player, int scheme)
     binds->device_override[player] = 0;
     if (player == 0 && scheme == 2) {
         static const struct { int action; SDL_Scancode code; } keys[] = {
-            {NATIVE_ACT_STICK_UP, SDL_SCANCODE_W}, {NATIVE_ACT_STICK_DOWN, SDL_SCANCODE_S},
-            {NATIVE_ACT_STICK_LEFT, SDL_SCANCODE_A}, {NATIVE_ACT_STICK_RIGHT, SDL_SCANCODE_D},
+            {IN_ACT_STICK_UP, SDL_SCANCODE_W}, {IN_ACT_STICK_DOWN, SDL_SCANCODE_S},
+            {IN_ACT_STICK_LEFT, SDL_SCANCODE_A}, {IN_ACT_STICK_RIGHT, SDL_SCANCODE_D},
             {NATIVE_ACT_R, SDL_SCANCODE_SPACE},
             {NATIVE_ACT_A, SDL_SCANCODE_TAB}, {NATIVE_ACT_DRIGHT, SDL_SCANCODE_Q},
             {NATIVE_ACT_DDOWN, SDL_SCANCODE_E},
-            {NATIVE_ACT_START, SDL_SCANCODE_ESCAPE}, {NATIVE_ACT_WALK, SDL_SCANCODE_LSHIFT},
+            {NATIVE_ACT_START, SDL_SCANCODE_ESCAPE}, {IN_ACT_WALK, SDL_SCANCODE_LSHIFT},
         };
         for (size_t i = 0; i < sizeof keys / sizeof *keys; ++i)
             put(binds, player, keys[i].action, 0, key(keys[i].code));
         put(binds, player, NATIVE_ACT_LOOK_UP, 4, (NativeBind){NATIVE_BIND_MOUSE_LOOK, -1, 1});
-        put(binds, player, NATIVE_ACT_LOOK_DOWN, 4, (NativeBind){NATIVE_BIND_MOUSE_LOOK, 1, 1});
-        put(binds, player, NATIVE_ACT_LOOK_LEFT, 4, (NativeBind){NATIVE_BIND_MOUSE_LOOK, -1, 0});
+        put(binds, player, IN_ACT_LOOK_DOWN, 4, (NativeBind){NATIVE_BIND_MOUSE_LOOK, 1, 1});
+        put(binds, player, IN_ACT_LOOK_LEFT, 4, (NativeBind){NATIVE_BIND_MOUSE_LOOK, -1, 0});
         put(binds, player, NATIVE_ACT_LOOK_RIGHT, 4, (NativeBind){NATIVE_BIND_MOUSE_LOOK, 1, 0});
         put(binds, player, NATIVE_ACT_Z, 4, (NativeBind){NATIVE_BIND_MOUSE_BUTTON, 0, SDL_BUTTON_LEFT});
         put(binds, player, NATIVE_ACT_DLEFT, 1, key(SDL_SCANCODE_F));
@@ -70,17 +70,17 @@ void IN_BindsPlayerSchemeDefaults(NativeBinds *binds, int player, int scheme)
         put(binds, player, NATIVE_ACT_DRIGHT, 4, (NativeBind){NATIVE_BIND_MOUSE_BUTTON, 0, NATIVE_MOUSE_WHEEL_DOWN});
     } else if (player == 0) { /* the keyboard belongs to player 1 until another player binds keys */
         static const struct { int action, slot; SDL_Scancode code; } keys[] = {
-            {NATIVE_ACT_STICK_LEFT, 0, SDL_SCANCODE_LEFT}, {NATIVE_ACT_STICK_RIGHT, 0, SDL_SCANCODE_RIGHT},
-            {NATIVE_ACT_STICK_UP, 0, SDL_SCANCODE_UP}, {NATIVE_ACT_STICK_DOWN, 0, SDL_SCANCODE_DOWN},
+            {IN_ACT_STICK_LEFT, 0, SDL_SCANCODE_LEFT}, {IN_ACT_STICK_RIGHT, 0, SDL_SCANCODE_RIGHT},
+            {IN_ACT_STICK_UP, 0, SDL_SCANCODE_UP}, {IN_ACT_STICK_DOWN, 0, SDL_SCANCODE_DOWN},
             {NATIVE_ACT_A, 0, SDL_SCANCODE_X}, {NATIVE_ACT_B, 0, SDL_SCANCODE_C}, {NATIVE_ACT_Z, 0, SDL_SCANCODE_Z},
             {NATIVE_ACT_START, 0, SDL_SCANCODE_RETURN}, {NATIVE_ACT_L, 0, SDL_SCANCODE_A}, {NATIVE_ACT_R, 0, SDL_SCANCODE_S},
-            {NATIVE_ACT_CUP, 0, SDL_SCANCODE_I}, {NATIVE_ACT_CDOWN, 0, SDL_SCANCODE_K},
-            {NATIVE_ACT_CLEFT, 0, SDL_SCANCODE_J}, {NATIVE_ACT_CRIGHT, 0, SDL_SCANCODE_L},
+            {NATIVE_ACT_CUP, 0, SDL_SCANCODE_I}, {IN_ACT_CDOWN, 0, SDL_SCANCODE_K},
+            {IN_ACT_CLEFT, 0, SDL_SCANCODE_J}, {IN_ACT_CRIGHT, 0, SDL_SCANCODE_L},
             {NATIVE_ACT_DUP, 0, SDL_SCANCODE_T}, {NATIVE_ACT_DDOWN, 0, SDL_SCANCODE_G},
             {NATIVE_ACT_DLEFT, 0, SDL_SCANCODE_F}, {NATIVE_ACT_DRIGHT, 0, SDL_SCANCODE_H}};
         for (size_t i = 0; i < sizeof keys / sizeof *keys; ++i)
             put(binds, 0, keys[i].action, keys[i].slot, key(keys[i].code));
-        if (scheme == 1) put(binds, 0, NATIVE_ACT_WALK, 0, key(SDL_SCANCODE_LSHIFT));
+        if (scheme == 1) put(binds, 0, IN_ACT_WALK, 0, key(SDL_SCANCODE_LSHIFT));
     }
     put(binds, player, NATIVE_ACT_A, 2, btn(SDL_GAMEPAD_BUTTON_SOUTH));
     put(binds, player, NATIVE_ACT_B, 2, btn(SDL_GAMEPAD_BUTTON_EAST));
@@ -91,18 +91,18 @@ void IN_BindsPlayerSchemeDefaults(NativeBinds *binds, int player, int scheme)
     put(binds, player, NATIVE_ACT_START, 2, btn(SDL_GAMEPAD_BUTTON_START));
     put(binds, player, scheme == 2 ? NATIVE_ACT_LOOK_UP : NATIVE_ACT_CUP, 2, axis(SDL_GAMEPAD_AXIS_RIGHTY, -1));
     put(binds, player, NATIVE_ACT_CUP, 3, btn(SDL_GAMEPAD_BUTTON_NORTH));
-    put(binds, player, scheme == 2 ? NATIVE_ACT_LOOK_DOWN : NATIVE_ACT_CDOWN, 2, axis(SDL_GAMEPAD_AXIS_RIGHTY, 1));
-    put(binds, player, scheme == 2 ? NATIVE_ACT_LOOK_LEFT : NATIVE_ACT_CLEFT, 2, axis(SDL_GAMEPAD_AXIS_RIGHTX, -1));
-    put(binds, player, NATIVE_ACT_CLEFT, 3, btn(SDL_GAMEPAD_BUTTON_WEST));
-    put(binds, player, scheme == 2 ? NATIVE_ACT_LOOK_RIGHT : NATIVE_ACT_CRIGHT, 2, axis(SDL_GAMEPAD_AXIS_RIGHTX, 1));
+    put(binds, player, scheme == 2 ? IN_ACT_LOOK_DOWN : IN_ACT_CDOWN, 2, axis(SDL_GAMEPAD_AXIS_RIGHTY, 1));
+    put(binds, player, scheme == 2 ? IN_ACT_LOOK_LEFT : IN_ACT_CLEFT, 2, axis(SDL_GAMEPAD_AXIS_RIGHTX, -1));
+    put(binds, player, IN_ACT_CLEFT, 3, btn(SDL_GAMEPAD_BUTTON_WEST));
+    put(binds, player, scheme == 2 ? NATIVE_ACT_LOOK_RIGHT : IN_ACT_CRIGHT, 2, axis(SDL_GAMEPAD_AXIS_RIGHTX, 1));
     put(binds, player, NATIVE_ACT_DUP, 2, btn(SDL_GAMEPAD_BUTTON_DPAD_UP));
     put(binds, player, NATIVE_ACT_DDOWN, 2, btn(SDL_GAMEPAD_BUTTON_DPAD_DOWN));
     put(binds, player, NATIVE_ACT_DLEFT, 2, btn(SDL_GAMEPAD_BUTTON_DPAD_LEFT));
     put(binds, player, NATIVE_ACT_DRIGHT, 2, btn(SDL_GAMEPAD_BUTTON_DPAD_RIGHT));
-    put(binds, player, NATIVE_ACT_STICK_UP, 2, axis(SDL_GAMEPAD_AXIS_LEFTY, -1));
-    put(binds, player, NATIVE_ACT_STICK_DOWN, 2, axis(SDL_GAMEPAD_AXIS_LEFTY, 1));
-    put(binds, player, NATIVE_ACT_STICK_LEFT, 2, axis(SDL_GAMEPAD_AXIS_LEFTX, -1));
-    put(binds, player, NATIVE_ACT_STICK_RIGHT, 2, axis(SDL_GAMEPAD_AXIS_LEFTX, 1));
+    put(binds, player, IN_ACT_STICK_UP, 2, axis(SDL_GAMEPAD_AXIS_LEFTY, -1));
+    put(binds, player, IN_ACT_STICK_DOWN, 2, axis(SDL_GAMEPAD_AXIS_LEFTY, 1));
+    put(binds, player, IN_ACT_STICK_LEFT, 2, axis(SDL_GAMEPAD_AXIS_LEFTX, -1));
+    put(binds, player, IN_ACT_STICK_RIGHT, 2, axis(SDL_GAMEPAD_AXIS_LEFTX, 1));
     if (scheme == 2) {
         put(binds, player, NATIVE_ACT_A, 2, axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER, 1));
         put(binds, player, NATIVE_ACT_A, 3, (NativeBind){0});
@@ -115,7 +115,7 @@ void IN_BindsPlayerSchemeDefaults(NativeBinds *binds, int player, int scheme)
         put(binds, player, NATIVE_ACT_L, 2, (NativeBind){0});
         put(binds, player, NATIVE_ACT_L, 3, (NativeBind){0});
         put(binds, player, NATIVE_ACT_CUP, 3, (NativeBind){0});
-        put(binds, player, NATIVE_ACT_CLEFT, 3, (NativeBind){0});
+        put(binds, player, IN_ACT_CLEFT, 3, (NativeBind){0});
         put(binds, player, NATIVE_ACT_DUP, 2, (NativeBind){0});
         put(binds, player, NATIVE_ACT_DLEFT, 2, btn(SDL_GAMEPAD_BUTTON_WEST));
         put(binds, player, NATIVE_ACT_DLEFT, 3, btn(SDL_GAMEPAD_BUTTON_DPAD_LEFT));
@@ -142,7 +142,7 @@ void IN_BindsPlayerDefaults(NativeBinds *binds, int player)
     free(modern);
 }
 
-/* The default of a pad, by button position and the same for every layout. Jump is L1 and South (the N64 R button), fire
+/* The default of a pad, by button position and the same for every layout. Jump is L1 and South (the console R button), fire
  * is R1 (Z), alt fire / weapon mode is R2 (B), weapon wheel / weapon select is L2 (A), previous weapon is West and
  * D-Pad Left (D-Left), and next weapon is East and D-Pad Right (D-Right). The slots 0 and 1 are the two gamepad slots.
  * North keeps its C-Up slot, C-Left stays on the right stick only, and L stays free. */
@@ -177,7 +177,7 @@ void IN_BindsPadDefaults(NativePadMap *out)
     out->slot[NATIVE_ACT_B][0] = axis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, 1);
     out->slot[NATIVE_ACT_A][0] = axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER, 1);
     out->slot[NATIVE_ACT_A][1] = none;
-    out->slot[NATIVE_ACT_CLEFT][1] = none;
+    out->slot[IN_ACT_CLEFT][1] = none;
     out->slot[NATIVE_ACT_DLEFT][0] = btn(SDL_GAMEPAD_BUTTON_WEST);
     out->slot[NATIVE_ACT_DLEFT][1] = btn(SDL_GAMEPAD_BUTTON_DPAD_LEFT);
     out->slot[NATIVE_ACT_DRIGHT][0] = btn(SDL_GAMEPAD_BUTTON_EAST);
@@ -234,7 +234,7 @@ int IN_BindsPadIsPreviousDefaults(const NativePadMap *map)
     old.slot[NATIVE_ACT_B][1] = axis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, 1);
     old.slot[NATIVE_ACT_A][0] = btn(SDL_GAMEPAD_BUTTON_SOUTH);
     old.slot[NATIVE_ACT_A][1] = none;
-    old.slot[NATIVE_ACT_CLEFT][1] = btn(SDL_GAMEPAD_BUTTON_WEST);
+    old.slot[IN_ACT_CLEFT][1] = btn(SDL_GAMEPAD_BUTTON_WEST);
     old.slot[NATIVE_ACT_DLEFT][0] = btn(SDL_GAMEPAD_BUTTON_DPAD_LEFT);
     old.slot[NATIVE_ACT_DLEFT][1] = none;
     old.slot[NATIVE_ACT_DRIGHT][0] = btn(SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
@@ -265,7 +265,7 @@ void IN_BindsComposePad(const NativeBinds *binds, const char *pad_id, int port, 
         return;
     }
     /* The PC layout looks with the look actions, which the map holds as their own binds. Right stick axes on C buttons
-     * and the factory North/Y on C-Up belong to the N64 layouts, so the PC layout does not play them. */
+     * and the factory North/Y on C-Up belong to the console layouts, so the PC layout does not play them. */
     for (int c = 0; c < 4; ++c)
         for (int slot = 0; slot < NATIVE_SLOTS_PER_DEVICE; ++slot) {
             NativeBind *bind = &out->slot[NATIVE_ACT_CUP + c][first + slot];
@@ -287,7 +287,7 @@ static NativePadScheme *scheme_of(NativeBinds *binds, const char *id, int port, 
         if (start) base = *start;
         else pad_start(binds, id, port, &base);
         if (binds->pad_count >= NATIVE_BIND_PADS) { /* the oldest scheme goes, and the log names whose */
-            fprintf(stderr, "native_binds: %d pad schemes held, the scheme of %s is dropped for %s\n", NATIVE_BIND_PADS,
+            fprintf(stderr, "in_binds: %d pad schemes held, the scheme of %s is dropped for %s\n", NATIVE_BIND_PADS,
                     binds->pad[0].id, id);
             memmove(&binds->pad[0], &binds->pad[1], sizeof binds->pad[0] * (NATIVE_BIND_PADS - 1));
             --binds->pad_count;
@@ -344,8 +344,8 @@ int IN_BindsPadSet(NativeBinds *binds, const char *id, int port, int action, int
 void IN_BindsPlayerEffective(const NativeBinds *binds, int player, int scheme, NativePlayerBinds *out)
 {
     /* IN_LookScheme takes only a real scheme, so every caller that reads it back holds one. */
-    if (scheme < 0 || scheme >= NATIVE_SCHEMES) {
-        fprintf(stderr, "native_binds: control scheme %d is not one of the %d\n", scheme, NATIVE_SCHEMES);
+    if (scheme < 0 || scheme >= IN_SCHEMES) {
+        fprintf(stderr, "in_binds: control scheme %d is not one of the %d\n", scheme, IN_SCHEMES);
         abort();
     }
     *out = binds->player[player];
@@ -355,7 +355,7 @@ void IN_BindsPlayerEffective(const NativeBinds *binds, int player, int scheme, N
     const size_t size = sizeof(NativeBind) * NATIVE_SLOTS_PER_DEVICE;
     for (int first = 0; first < NATIVE_SLOT_COUNT; first += NATIVE_SLOTS_PER_DEVICE) {
         if (binds->device_override[player] & (1u << IN_BindSlotDevice(first))) continue;
-        for (int action = 0; action <= NATIVE_ACT_WALK; ++action)
+        for (int action = 0; action <= IN_ACT_WALK; ++action)
             memcpy(&out->slot[action][first], &factory.player[player].slot[action][first], size);
     }
 }
@@ -380,7 +380,7 @@ static int is_old_modern_keyboard(const NativePlayerBinds *stored, const NativeP
     old.slot[NATIVE_ACT_L][0] = (NativeBind){NATIVE_BIND_KEY, 0, SDL_SCANCODE_LCTRL};
     old.slot[NATIVE_ACT_DLEFT][1] = (NativeBind){0};
     old.slot[NATIVE_ACT_Z][1] = (NativeBind){0};
-    return device_matches(stored, &old, NATIVE_DEV_KEYBOARD, NATIVE_ACT_WALK);
+    return device_matches(stored, &old, NATIVE_DEV_KEYBOARD, IN_ACT_WALK);
 }
 
 void IN_BindsMigrateUnversioned(NativeBinds *binds)
@@ -402,8 +402,8 @@ void IN_BindsMigrateUnversioned(NativeBinds *binds)
             if (device == NATIVE_DEV_GAMEPAD) /* the gamepad slots hold every action, menu actions included */
                 unedited = device_matches(stored, &normal.player[player], device, NATIVE_ALL_ACT_COUNT - 1);
             else
-                unedited = device_matches(stored, &normal.player[player], device, NATIVE_ACT_WALK) ||
-                           device_matches(stored, &classic.player[player], device, NATIVE_ACT_WALK);
+                unedited = device_matches(stored, &normal.player[player], device, IN_ACT_WALK) ||
+                           device_matches(stored, &classic.player[player], device, IN_ACT_WALK);
             if (!unedited) binds->device_override[player] |= 1u << device;
         }
     }
@@ -412,7 +412,7 @@ void IN_BindsMigrateUnversioned(NativeBinds *binds)
 void IN_BindsDefaults(NativeBinds *binds)
 {
     memset(binds, 0, sizeof *binds);
-    binds->button_threshold = NATIVE_BUTTON_THRESHOLD_FACTORY_RAW;
+    binds->button_threshold = IN_BUTTON_THRESHOLD_FACTORY_RAW;
     for (int i = 0; i < NATIVE_TUNE_COUNT; ++i)
         IN_BindsTuningSet(binds, i, IN_TuningRanges[i].initial);
     for (int p = 0; p < NATIVE_PLAYERS; ++p) IN_BindsPlayerDefaults(binds, p);

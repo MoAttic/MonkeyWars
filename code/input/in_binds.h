@@ -1,21 +1,21 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Per-player controller bindings: the data model behind Game Bindings. Pure C, no SDL calls: a bind names a
- * host input by number, in_input.c samples it. Each N64 input holds two slots per device (keyboard, gamepad,
- * mouse) for each of the four N64 ports. The text form is what the host archives in its config (in_input.h: the controls seam). */
-#ifndef NATIVE_BINDS_H
-#define NATIVE_BINDS_H
+ * host input by number, in_input.c samples it. Each game input holds two slots per device (keyboard, gamepad,
+ * mouse) for each of the four player ports. The text form is what the host archives in its config (in_input.h: the controls seam). */
+#ifndef IN_BINDS_H
+#define IN_BINDS_H
 #include <stddef.h>
 #ifdef __cplusplus
 extern "C" {
 #endif
 typedef enum {
     NATIVE_ACT_A, NATIVE_ACT_B, NATIVE_ACT_Z, NATIVE_ACT_L, NATIVE_ACT_R, NATIVE_ACT_START,
-    NATIVE_ACT_CUP, NATIVE_ACT_CDOWN, NATIVE_ACT_CLEFT, NATIVE_ACT_CRIGHT,
+    NATIVE_ACT_CUP, IN_ACT_CDOWN, IN_ACT_CLEFT, IN_ACT_CRIGHT,
     NATIVE_ACT_DUP, NATIVE_ACT_DDOWN, NATIVE_ACT_DLEFT, NATIVE_ACT_DRIGHT,
-    NATIVE_ACT_STICK_UP, NATIVE_ACT_STICK_DOWN, NATIVE_ACT_STICK_LEFT, NATIVE_ACT_STICK_RIGHT,
-    NATIVE_ACT_LOOK_UP, NATIVE_ACT_LOOK_DOWN, NATIVE_ACT_LOOK_LEFT, NATIVE_ACT_LOOK_RIGHT, NATIVE_ACT_WALK,
-    NATIVE_ACT_COUNT,
-    NATIVE_ACT_MENU_UP = NATIVE_ACT_COUNT, NATIVE_ACT_MENU_DOWN, NATIVE_ACT_MENU_LEFT, NATIVE_ACT_MENU_RIGHT,
+    IN_ACT_STICK_UP, IN_ACT_STICK_DOWN, IN_ACT_STICK_LEFT, IN_ACT_STICK_RIGHT,
+    NATIVE_ACT_LOOK_UP, IN_ACT_LOOK_DOWN, IN_ACT_LOOK_LEFT, NATIVE_ACT_LOOK_RIGHT, IN_ACT_WALK,
+    IN_ACT_COUNT,
+    NATIVE_ACT_MENU_UP = IN_ACT_COUNT, IN_ACT_MENU_DOWN, IN_ACT_MENU_LEFT, IN_ACT_MENU_RIGHT,
     NATIVE_ACT_MENU_CONFIRM, NATIVE_ACT_MENU_BACK, NATIVE_ACT_MENU_PAUSE,
     NATIVE_ALL_ACT_COUNT
 } NativeAction;
@@ -24,7 +24,7 @@ typedef enum {
     NATIVE_BIND_NONE, NATIVE_BIND_KEY /* code = scancode */, NATIVE_BIND_PAD_BUTTON /* code = button */,
     NATIVE_BIND_PAD_AXIS /* code = axis, dir = side */, NATIVE_BIND_MOUSE_BUTTON /* code = button 1.. */,
     NATIVE_BIND_MOUSE_LOOK /* code = 0 x or 1 y, dir = side */
-} NativeBindKind;
+} IN_BindKind;
 /* Wheel directions share the mouse slots, outside SDL's button-number range. */
 enum { NATIVE_MOUSE_WHEEL_UP = 256, NATIVE_MOUSE_WHEEL_DOWN };
 enum { NATIVE_DEV_KEYBOARD, NATIVE_DEV_GAMEPAD, NATIVE_DEV_MOUSE, NATIVE_DEV_COUNT };
@@ -38,7 +38,7 @@ typedef struct { NativeBind slot[NATIVE_ALL_ACT_COUNT][NATIVE_SLOT_COUNT]; } Nat
 /* One gamepad's scheme: two gamepad slots per action. A pad with no entry plays the position defaults. */
 enum { NATIVE_BIND_PADS = 16, NATIVE_BIND_ID_MAX = 96 };
 /* The control schemes a player plays, by number: 0 NORMAL, 1 ARCADE, 2 PC. */
-enum { NATIVE_SCHEMES = 3 };
+enum { IN_SCHEMES = 3 };
 typedef struct { NativeBind slot[NATIVE_ALL_ACT_COUNT][NATIVE_SLOTS_PER_DEVICE]; } NativePadMap;
 typedef struct {
     char id[NATIVE_BIND_ID_MAX]; /* "pad:<GUID>:<n>" (in_assign.h), empty: unused entry */
@@ -66,13 +66,13 @@ typedef enum {
 typedef struct {
     const char *cvar;
     int minimum, maximum, initial;
-} NativeTuningRange;
-extern const NativeTuningRange IN_TuningRanges[NATIVE_TUNE_COUNT];
+} IN_TuningRange;
+extern const IN_TuningRange IN_TuningRanges[NATIVE_TUNE_COUNT];
 /* Raw SDL axis units. The factory stick dead zone, the value of the factory setting of the dead zone slider. */
-enum { NATIVE_DEADZONE_FACTORY_RAW = 8000 };
+enum { IN_DEADZONE_FACTORY_RAW = 8000 };
 /* The raw value past which a pad axis counts as a pressed button: a little under half of the 32767 full range, as it has
  * always been. The store keeps it (button_threshold); the code reads it from there. */
-enum { NATIVE_BUTTON_THRESHOLD_FACTORY_RAW = 16000 };
+enum { IN_BUTTON_THRESHOLD_FACTORY_RAW = 16000 };
 int IN_DeadzoneFromPercent(int percent);
 int IN_DeadzoneToPercent(int raw);
 int IN_BindsTuningGet(const NativeBinds *binds, NativeInputTuning setting);
@@ -88,12 +88,12 @@ const char *IN_ActionName(int action);
 void IN_BindsDefaults(NativeBinds *binds);
 void IN_BindsPlayerDefaults(NativeBinds *binds, int player);
 void IN_BindsPlayerSchemeDefaults(NativeBinds *binds, int player, int scheme);
-/* The store of the host carries a version (NATIVE_BINDS_VERSION). A store of no version marked no device as edited, so what the
+/* The store of the host carries a version (IN_BINDS_VERSION). A store of no version marked no device as edited, so what the
  * player had changed was told by comparing it to the factory tables of the releases then. This does that comparison once:
  * every device whose slots equal no such table gets its device_override flag. It never clears a flag. After it the flag is
  * the only truth and the factory tables may change. The host calls it when the store it read has a version below
- * NATIVE_BINDS_VERSION and writes the store again. */
-enum { NATIVE_BINDS_VERSION = 1 };
+ * IN_BINDS_VERSION and writes the store again. */
+enum { IN_BINDS_VERSION = 1 };
 void IN_BindsMigrateUnversioned(NativeBinds *binds);
 /* The table a player plays: the stored slots of a device flagged in device_override, the factory table of the scheme for
  * every other device. */
@@ -106,7 +106,7 @@ void IN_BindsBackTakesPause(NativePlayerBinds *table);
  * decides the factory menu confirm and back of a pad that has no scheme the player made. */
 int IN_PadLabelSwap(const char *pad_id);
 /* Gamepad schemes. The default of a pad is by button position (Control Options design 2, section 6): L1 and South jump
- * (the N64 R button), R1 fire (Z), R2 alt fire (B), L2 weapon wheel / select (A), West and D-Pad Left previous weapon
+ * (the console R button), R1 fire (Z), R2 alt fire (B), L2 weapon wheel / select (A), West and D-Pad Left previous weapon
  * (D-Left), East and D-Pad Right next weapon (D-Right), sticks, remaining d-pad and Start as before. The map names
  * every action, menu actions included. */
 void IN_BindsPadDefaults(NativePadMap *out);

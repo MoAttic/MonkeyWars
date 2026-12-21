@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Serial interface access lock and the cross-file hooks of the SI, controller and Pak adapters. */
-#ifndef NATIVE_SI_H
-#define NATIVE_SI_H
+#ifndef IN_SI_H
+#define IN_SI_H
 #include <stdint.h>
 #include "../../shim/n64c_os.h"
 #ifdef __cplusplus
@@ -16,7 +16,7 @@ int IN_ContPakPresent(int channel);
 int IN_ContRumblePresent(int channel);
 /* Motor delivery: nonzero on success, including a host without a rumble device. */
 int IN_ContRumble(int channel, int on);
-/* The card image (NATIVE_CPAK_BYTES) in the slot, NULL when none; after changing bytes of it, commit that range to
+/* The card image (IN_CPAK_BYTES) in the slot, NULL when none; after changing bytes of it, commit that range to
  * the file (0, or -1 when the file cannot be written). */
 uint8_t *IN_ContPakImage(int channel);
 int IN_ContPakCommit(uint32_t offset, uint32_t length);

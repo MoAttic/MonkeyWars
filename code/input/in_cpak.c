@@ -20,18 +20,18 @@ int IN_CpakIdOk(const uint8_t *id)
 }
 void IN_CpakIndexSeal(uint8_t *image)
 {
-    uint8_t *index = image + NATIVE_CPAK_PAGE;
+    uint8_t *index = image + IN_CPAK_PAGE;
     uint8_t sum = 0;
-    for (unsigned i = NATIVE_CPAK_FIRST_DATA_PAGE; i < NATIVE_CPAK_PAGES; i++)
+    for (unsigned i = IN_CPAK_FIRST_DATA_PAGE; i < IN_CPAK_PAGES; i++)
         sum = (uint8_t)(sum + index[i * 2 + 1]);
     index[0] = 0;
     index[1] = sum;
-    memcpy(image + 2 * NATIVE_CPAK_PAGE, index, NATIVE_CPAK_PAGE);
+    memcpy(image + 2 * IN_CPAK_PAGE, index, IN_CPAK_PAGE);
 }
 void IN_CpakFormat(uint8_t *image)
 {
     static const unsigned id_at[4] = {0x20, 0x60, 0x80, 0xC0};
-    memset(image, 0, NATIVE_CPAK_BYTES);
+    memset(image, 0, IN_CPAK_BYTES);
     for (int b = 0; b < 4; b++) {
         uint8_t *id = image + id_at[b];
         for (int i = 0; i < 24; i++)
@@ -44,11 +44,11 @@ void IN_CpakFormat(uint8_t *image)
         put16(id + 0x1C, sum);
         put16(id + 0x1E, inverted);
     }
-    uint8_t *index = image + NATIVE_CPAK_PAGE;
-    for (unsigned i = 1; i < NATIVE_CPAK_FIRST_DATA_PAGE; i++)
-        put16(index + i * 2, NATIVE_CPAK_INDEX_END);
-    for (unsigned i = NATIVE_CPAK_FIRST_DATA_PAGE; i < NATIVE_CPAK_PAGES; i++)
-        put16(index + i * 2, NATIVE_CPAK_INDEX_FREE);
+    uint8_t *index = image + IN_CPAK_PAGE;
+    for (unsigned i = 1; i < IN_CPAK_FIRST_DATA_PAGE; i++)
+        put16(index + i * 2, IN_CPAK_INDEX_END);
+    for (unsigned i = IN_CPAK_FIRST_DATA_PAGE; i < IN_CPAK_PAGES; i++)
+        put16(index + i * 2, IN_CPAK_INDEX_FREE);
     IN_CpakIndexSeal(image);
 }
 uint8_t IN_CpakDataCrc(const uint8_t *bytes)

@@ -8,15 +8,15 @@
 
 static int failures, checks;
 #define CHECK(x) do { ++checks; if (!(x)) { printf("FAIL %s:%d: %s\n", __func__, __LINE__, #x); ++failures; } } while (0)
-#define KBM NATIVE_ASSIGN_KBM
+#define KBM IN_ASSIGN_KBM
 #define BIT(p) (1u << (p))
 
-static int own(const NativeAssign *a, const char *id) { return IN_AssignOwner(a, id); }
+static int own(const IN_Assign *a, const char *id) { return IN_AssignOwner(a, id); }
 
 /* The numbers PLAYER offers for one input, as a mask with bit p for player p. */
-static unsigned offered(const NativeAssign *a, const char *id)
+static unsigned offered(const IN_Assign *a, const char *id)
 {
-    int out[NATIVE_ASSIGN_PLAYERS] = {0};
+    int out[IN_ASSIGN_PLAYERS] = {0};
     const int count = IN_AssignChoices(a, id, out);
     unsigned mask = 0;
     for (int i = 0; i < count; ++i) mask |= BIT(out[i]);
@@ -24,13 +24,13 @@ static unsigned offered(const NativeAssign *a, const char *id)
 }
 
 /* Exclusivity (at most one device per player, KBM and pads alike) and density (1 up to k with no gap). */
-static void rules_hold(const NativeAssign *a)
+static void rules_hold(const IN_Assign *a)
 {
     unsigned used = 0;
-    for (int i = 0; i < NATIVE_ASSIGN_DEVICES; ++i) {
-        const NativeAssignDevice *d = &a->dev[i];
+    for (int i = 0; i < IN_ASSIGN_DEVICES; ++i) {
+        const IN_AssignDevice *d = &a->dev[i];
         if (!d->id[0] || !d->connected || !d->owner) continue;
-        CHECK(d->owner >= 1 && d->owner <= NATIVE_ASSIGN_PLAYERS);
+        CHECK(d->owner >= 1 && d->owner <= IN_ASSIGN_PLAYERS);
         CHECK(!(used & BIT(d->owner))); /* every player holds at most one device */
         used |= BIT(d->owner);
     }
@@ -42,7 +42,7 @@ static void rules_hold(const NativeAssign *a)
 /* Init and import start with KBM disconnected and owner 0 (never assumed default). */
 static void init_starts_disconnected(void)
 {
-    NativeAssign a;
+    IN_Assign a;
     IN_AssignInit(&a);
     CHECK(a.auto_mode == 1);
     CHECK(a.dev[0].connected == 0 && a.dev[0].owner == 0);
@@ -66,7 +66,7 @@ static void init_starts_disconnected(void)
 
 static void ids_distinct(void)
 {
-    NativeAssign a;
+    IN_Assign a;
     IN_AssignInit(&a);
     char one[NATIVE_ASSIGN_ID_MAX], two[NATIVE_ASSIGN_ID_MAX], three[NATIVE_ASSIGN_ID_MAX];
     IN_AssignPadId(&a, "03000000aa", one, sizeof one);
@@ -82,7 +82,7 @@ static void ids_distinct(void)
     CHECK(!strcmp(one, "pad:03000000aa:1")); /* the first one returns as itself */
 
     /* A table full of one guid still leaves a free number, the one after the last connected pad. */
-    NativeAssign full;
+    IN_Assign full;
     char id[NATIVE_ASSIGN_ID_MAX];
     IN_AssignInit(&full);
     for (int k = 1; k <= NATIVE_ASSIGN_PADS; ++k) {
@@ -97,7 +97,7 @@ static void ids_distinct(void)
 static void r1_default(void)
 {
     /* KBM detected first, then pads A, B, C, D: KBM=1, A=2, B=3, C=4, D=0 (5th device starts off). */
-    NativeAssign a;
+    IN_Assign a;
     IN_AssignInit(&a);
     IN_AssignSetKbmPresent(&a, 1);
     CHECK(a.auto_mode && own(&a, KBM) == 1 && IN_AssignKbmPort(&a) == 0);
@@ -128,7 +128,7 @@ static void r1_default(void)
     rules_hold(&a);
 
     /* KBM undetected + 2 pads: pads take 1 and 2, KBM holds no player and offers nothing. */
-    NativeAssign n;
+    IN_Assign n;
     IN_AssignInit(&n);
     CHECK(own(&n, KBM) == 0 && IN_AssignKbmPort(&n) == -1);
     IN_AssignConnect(&n, "pad:A:1");
@@ -149,7 +149,7 @@ static void r1_default(void)
 /* R2: every player holds at most one device (KBM and gamepads never share a player). */
 static void r2_one_device_per_player(void)
 {
-    NativeAssign a;
+    IN_Assign a;
     NativeAssignStore store;
     memset(&store, 0, sizeof store);
     store.kbm_player = 1;
@@ -173,7 +173,7 @@ static void r2_one_device_per_player(void)
 /* R3: the players in use are always 1 up to k. */
 static void r3_no_gap(void)
 {
-    NativeAssign a;
+    IN_Assign a;
     NativeAssignStore store;
     memset(&store, 0, sizeof store);
     store.kbm_player = 1;
@@ -212,8 +212,8 @@ static void r3_no_gap(void)
 /* R4: what PLAYER offers (identical for KBM and gamepads). */
 static void r4_choices(void)
 {
-    NativeAssign a;
-    int out[NATIVE_ASSIGN_PLAYERS];
+    IN_Assign a;
+    int out[IN_ASSIGN_PLAYERS];
     IN_AssignInit(&a);
     IN_AssignSetKbmPresent(&a, 1);
     IN_AssignConnect(&a, "pad:A:1");
@@ -224,7 +224,7 @@ static void r4_choices(void)
     CHECK(IN_AssignChoices(&a, KBM, out) == 2 && out[0] == 1 && out[1] == 2);
     CHECK(IN_AssignChoices(&a, "pad:ghost:1", out) == 0);
     /* two pads and no KBM offer 1 and 2 */
-    NativeAssign n;
+    IN_Assign n;
     IN_AssignInit(&n);
     IN_AssignConnect(&n, "pad:A:1");
     IN_AssignConnect(&n, "pad:B:1");
@@ -237,7 +237,7 @@ static void r4_choices(void)
     CHECK(offered(&n, "pad:A:1") == (BIT(1) | BIT(2) | BIT(3) | BIT(4)));
     CHECK(offered(&n, "pad:C:1") == (BIT(1) | BIT(2) | BIT(3) | BIT(4)));
     /* KBM turned off with 2 pads on 1 and 2: KBM (off) offers only 3, identical to an off pad */
-    NativeAssign k;
+    IN_Assign k;
     IN_AssignInit(&k);
     IN_AssignSetKbmPresent(&k, 1);
     IN_AssignConnect(&k, "pad:A:1");
@@ -258,7 +258,7 @@ static void r4_choices(void)
 /* R5: any two active devices (KBM or gamepad) swap when assigned to each other's player. */
 static void r5_swap(void)
 {
-    NativeAssign a;
+    IN_Assign a;
     IN_AssignInit(&a);
     IN_AssignSetKbmPresent(&a, 1);
     IN_AssignConnect(&a, "pad:A:1");
@@ -286,7 +286,7 @@ static void r5_swap(void)
 /* R6: turning ON takes the lowest free player (identical for KBM and gamepads). */
 static void r6_turn_on(void)
 {
-    NativeAssign a;
+    IN_Assign a;
     IN_AssignInit(&a);
     IN_AssignSetKbmPresent(&a, 1);
     IN_AssignConnect(&a, "pad:A:1");
@@ -307,7 +307,7 @@ static void r6_turn_on(void)
 /* R7: turning OFF leaves the player and every higher player moves down (identical for KBM and gamepads). */
 static void r7_turn_off(void)
 {
-    NativeAssign a;
+    IN_Assign a;
     IN_AssignInit(&a);
     IN_AssignSetKbmPresent(&a, 1);
     IN_AssignConnect(&a, "pad:A:1");
@@ -332,7 +332,7 @@ static void r7_turn_off(void)
 /* R8: unplugging and replugging (identical for KBM and gamepads). */
 static void r8_cable(void)
 {
-    NativeAssign a;
+    IN_Assign a;
     IN_AssignInit(&a);
     IN_AssignSetKbmPresent(&a, 1);
     IN_AssignConnect(&a, "pad:A:1");
@@ -361,7 +361,7 @@ static void r8_cable(void)
     CHECK(own(&a, "pad:X:1") == 0);
     rules_hold(&a);
     /* an unknown pad that is unplugged leaves no trace; a chosen one stays */
-    NativeAssign u;
+    IN_Assign u;
     IN_AssignInit(&u);
     IN_AssignConnect(&u, "pad:A:1");
     IN_AssignConnect(&u, "pad:N:1");
@@ -383,7 +383,7 @@ static void r8_cable(void)
 /* R8, inside a match: the roster is fixed, returning devices reclaim their seats, new devices wait. */
 static void r8_match_roster(void)
 {
-    NativeAssign a;
+    IN_Assign a;
     IN_AssignInit(&a);
     IN_AssignConnect(&a, "pad:A:1");
     IN_AssignConnect(&a, "pad:B:1");
@@ -407,7 +407,7 @@ static void r8_match_roster(void)
     CHECK(own(&a, "pad:N:1") == 0); /* two pads are plugged in already in manual mode, so it stays off */
     rules_hold(&a);
     /* a known pad for a port that was empty at the start waits for next match */
-    NativeAssign e;
+    IN_Assign e;
     IN_AssignInit(&e);
     IN_AssignConnect(&e, "pad:A:1");
     IN_AssignConnect(&e, "pad:B:1");
@@ -423,7 +423,7 @@ static void r8_match_roster(void)
 /* Inside a match KBM follows the exact same drop-out/return/wait rules as any gamepad. */
 static void r8_kbm_returns_in_match(void)
 {
-    NativeAssign a;
+    IN_Assign a;
     IN_AssignInit(&a);
     IN_AssignSetKbmPresent(&a, 1);
     IN_AssignLock(&a, 1);
@@ -437,7 +437,7 @@ static void r8_kbm_returns_in_match(void)
     rules_hold(&a);
 
     /* zero devices at match start: KBM arriving mid-match claims player 1 (same as a gamepad arriving with empty P1) */
-    NativeAssign b;
+    IN_Assign b;
     IN_AssignInit(&b);
     IN_AssignLock(&b, 1);
     IN_AssignSetKbmPresent(&b, 1);
@@ -445,7 +445,7 @@ static void r8_kbm_returns_in_match(void)
     IN_AssignLock(&b, 0);
     rules_hold(&b);
 
-    NativeAssign bp;
+    IN_Assign bp;
     IN_AssignInit(&bp);
     IN_AssignLock(&bp, 1);
     IN_AssignConnect(&bp, "pad:A:1");
@@ -454,7 +454,7 @@ static void r8_kbm_returns_in_match(void)
     rules_hold(&bp);
 
     /* absent at start while a pad plays player 1: KBM waits for the next match, then takes player 2 on unlock */
-    NativeAssign c;
+    IN_Assign c;
     IN_AssignInit(&c);
     IN_AssignConnect(&c, "pad:A:1");
     IN_AssignLock(&c, 1);
@@ -465,7 +465,7 @@ static void r8_kbm_returns_in_match(void)
     rules_hold(&c);
 
     /* Pad A drops out mid-match: KBM arriving does not steal Pad A's reserved P1 seat */
-    NativeAssign r;
+    IN_Assign r;
     IN_AssignInit(&r);
     IN_AssignConnect(&r, "pad:A:1");
     IN_AssignLock(&r, 1);
@@ -479,7 +479,7 @@ static void r8_kbm_returns_in_match(void)
     rules_hold(&r);
 
     /* KBM explicitly turned off before the match stays off when it reconnects mid-match */
-    NativeAssign d;
+    IN_Assign d;
     IN_AssignInit(&d);
     IN_AssignSetKbmPresent(&d, 1);
     IN_AssignConnect(&d, "pad:A:1"); /* Player 1 is never unplugged: a pad moves down to play it */
@@ -493,7 +493,7 @@ static void r8_kbm_returns_in_match(void)
 /* R9: at most 4 active players across KBM and gamepads combined. */
 static void r9_five_devices(void)
 {
-    NativeAssign a;
+    IN_Assign a;
     IN_AssignInit(&a);
     const char *ids[5] = {"pad:A:1", "pad:B:1", "pad:C:1", "pad:D:1", "pad:E:1"};
     for (int i = 0; i < 5; ++i) IN_AssignConnect(&a, ids[i]);
@@ -507,7 +507,7 @@ static void r9_five_devices(void)
     rules_hold(&a);
 
     /* the fifth device in a file with stored choices is OFF as well */
-    NativeAssign b;
+    IN_Assign b;
     NativeAssignStore store;
     memset(&store, 0, sizeof store);
     store.kbm_player = NATIVE_ASSIGN_UNSET;
@@ -525,7 +525,7 @@ static void r9_five_devices(void)
 /* The store: schema 2 with no new member. 0 is OFF, 1 to 4 is ON, no entry follows the default. */
 static void store_round_trip(void)
 {
-    NativeAssign a, b;
+    IN_Assign a, b;
     NativeAssignStore store, again;
     IN_AssignInit(&a);
     IN_AssignSetKbmPresent(&a, 1);
@@ -616,7 +616,7 @@ static void player_first_contiguous_rule(void)
 
     /* The table: every combination of P2..P4 reached from four connected pads keeps the rule, and the plugged mask always
      * holds player 1, with an input or with none. */
-    NativeAssign empty;
+    IN_Assign empty;
     IN_AssignInit(&empty);
     CHECK(IN_AssignPluggedPlayers(&empty) == 0x1 && IN_AssignPlayerDevice(&empty, 1) == -1);
     CHECK(!IN_AssignPlayerPlug(&empty, 1, 0)); /* Player 1 is never unplugged, even with no input */
@@ -624,7 +624,7 @@ static void player_first_contiguous_rule(void)
     CHECK(!IN_AssignPlayerPlug(&empty, 2, 1)); /* no spare input */
 
     for (unsigned higher = 0; higher < 8; ++higher) {
-        NativeAssign a;
+        IN_Assign a;
         IN_AssignInit(&a);
         const char *ids[4] = {"pad:A:1", "pad:B:1", "pad:C:1", "pad:D:1"};
         for (int i = 0; i < 4; ++i) IN_AssignConnect(&a, ids[i]);
@@ -644,7 +644,7 @@ static void player_first_contiguous_rule(void)
         /* a player that cannot be chosen is refused both ways */
         for (int player = 2; player <= 4; ++player)
             if (!IN_AssignPlayerSelectable(plugged, player)) {
-                NativeAssign before = a;
+                IN_Assign before = a;
                 CHECK(!IN_AssignPlayerPlug(&a, player, 1) && !IN_AssignPlayerGive(&a, player, ids[3]));
                 CHECK(!memcmp(&before, &a, sizeof a));
             }
@@ -653,7 +653,7 @@ static void player_first_contiguous_rule(void)
 
     /* Plug in and hand over: PLAYER 2 takes the oldest spare input, INPUT swaps or hands over, and the players stay
      * contiguous whatever is asked. */
-    NativeAssign a;
+    IN_Assign a;
     IN_AssignInit(&a);
     IN_AssignConnect(&a, "pad:A:1");
     IN_AssignConnect(&a, "pad:B:1");

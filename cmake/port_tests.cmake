@@ -141,7 +141,7 @@ if(BUILD_TESTING AND TARGET n64compat AND TARGET rw_com_config AND TARGET shimmy
         endif()
         target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}" code code/ui code/sys/n64
             "${N64C_SHIM_DIR}" "${N64C_SHIM_DIR}/boot" $<TARGET_PROPERTY:shimmy,INTERFACE_INCLUDE_DIRECTORIES>)
-        target_compile_definitions(${target} PRIVATE NATIVE_INPUT_SDL3)
+        target_compile_definitions(${target} PRIVATE IN_INPUT_SDL3)
         target_link_libraries(${target} PRIVATE rw_com_config n64compat rw_cpu_budget SDL3::SDL3-static
             Threads::Threads)
         if(TARGET rw_n64_platform)
@@ -176,7 +176,7 @@ function(rage_settings_tests)
         add_executable(test_bindings "${PROJECT_SOURCE_DIR}/tests/common/test_bindings.c"
             "${PROJECT_SOURCE_DIR}/code/client/in_bindings.c" "${PROJECT_SOURCE_DIR}/code/input/in_binds.c"
             "${PROJECT_SOURCE_DIR}/code/input/in_config.c")
-        target_compile_definitions(test_bindings PRIVATE NATIVE_INPUT_SDL3)
+        target_compile_definitions(test_bindings PRIVATE IN_INPUT_SDL3)
         target_include_directories(test_bindings PRIVATE "${N64C_SHIM_DIR}" "${PROJECT_SOURCE_DIR}/code")
         target_link_libraries(test_bindings PRIVATE rw_common SDL3::SDL3-static)
         rw_warnings(test_bindings)
@@ -186,7 +186,7 @@ function(rage_settings_tests)
         add_executable(test_controls_store_v2 "${PROJECT_SOURCE_DIR}/tests/common/test_controls_store_v2.c"
             "${PROJECT_SOURCE_DIR}/code/client/in_bindings.c" "${PROJECT_SOURCE_DIR}/code/input/in_binds.c"
             "${PROJECT_SOURCE_DIR}/code/input/in_config.c")
-        target_compile_definitions(test_controls_store_v2 PRIVATE NATIVE_INPUT_SDL3)
+        target_compile_definitions(test_controls_store_v2 PRIVATE IN_INPUT_SDL3)
         target_include_directories(test_controls_store_v2 PRIVATE "${N64C_SHIM_DIR}" "${PROJECT_SOURCE_DIR}/code")
         target_link_libraries(test_controls_store_v2 PRIVATE rw_common SDL3::SDL3-static)
         rw_warnings(test_controls_store_v2)

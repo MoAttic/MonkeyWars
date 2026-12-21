@@ -14,7 +14,7 @@
 
 extern void **Cache_RequestLevelSection(void *handle, s32 sectionSelector, s32 resourceKey, void *world, void *resourceTag, void *loadTag);
 
-static int native_binds;
+static int in_binds;
 static int node_acquires;
 static int guest_requests;
 static u32 requested_size;
@@ -31,7 +31,7 @@ unsigned int native_scene_section_handle(unsigned int key, const void *ramDirect
     (void)key;
     (void)ramDirectory;
     (void)section;
-    native_binds++;
+    in_binds++;
     if (sizeOut) *sizeOut = 24;
     return 0x70000001u;
 }
@@ -75,7 +75,7 @@ void *Cache_RequestResource(s32 unused, u32 key, u32 source, u32 size, u32 mode,
 
 int main(void) {
     void **node = Cache_RequestLevelSection((void *)0x10, 9, 0x77, 0, 0, 0);
-    assert(native_binds == 0 && "the 64 bit build must not serve a level section from the native heap");
+    assert(in_binds == 0 && "the 64 bit build must not serve a level section from the native heap");
     assert(node_acquires == 0);
     assert(guest_requests == 1 && "the section goes through the guest cache request");
     assert(located_selector == 9);

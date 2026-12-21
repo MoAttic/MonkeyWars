@@ -10,19 +10,19 @@
  * stream and the input latch (qcommon com_inputlatch.h) use for this port.
  *
  * Pure bit logic with no host dependency, so the unit test runs it against the rules it replaced. */
-#ifndef NATIVE_PRESS_LATCH_H
-#define NATIVE_PRESS_LATCH_H
+#ifndef IN_PRESS_LATCH_H
+#define IN_PRESS_LATCH_H
 #include <stdint.h>
 
 typedef struct {
     uint16_t pending; /* presses not yet consumed by the game */
     uint16_t sampled; /* the pending presses the last read handed out */
     uint64_t frame;   /* game frames committed: consume calls */
-} NativePressLatch;
+} IN_PressLatch;
 
 /* A new pad state. `before` is the buttons of the snapshot it replaces. Presses are kept when accept is set, otherwise
  * the latch is cleared (a port that takes no input). */
-static inline void IN_PressLatchPublish(NativePressLatch *latch, uint16_t before, uint16_t now, int accept)
+static inline void IN_PressLatchPublish(IN_PressLatch *latch, uint16_t before, uint16_t now, int accept)
 {
     if (accept) {
         latch->pending = (uint16_t)(latch->pending | (now & ~before));
@@ -33,14 +33,14 @@ static inline void IN_PressLatchPublish(NativePressLatch *latch, uint16_t before
 }
 
 /* The buttons a read adds to the snapshot's: every press still pending. */
-static inline uint16_t IN_PressLatchRead(NativePressLatch *latch)
+static inline uint16_t IN_PressLatchRead(IN_PressLatch *latch)
 {
     latch->sampled = latch->pending;
     return latch->sampled;
 }
 
 /* The game's commit: it acted on `buttons`. Only presses the last read handed out are consumed. */
-static inline void IN_PressLatchConsume(NativePressLatch *latch, uint16_t buttons)
+static inline void IN_PressLatchConsume(IN_PressLatch *latch, uint16_t buttons)
 {
     const uint16_t consumed = (uint16_t)(buttons & latch->sampled);
     latch->pending = (uint16_t)(latch->pending & ~consumed);

@@ -147,8 +147,8 @@ Uint64 SDL_GetTicks(void) { return window_ticks; }
 
 /* The shim's device table and the controls store, as the window thread and the settings file hold them. */
 static struct {
-    NativeInputAssignLoadFn load;
-    NativeInputAssignRequestFn request;
+    IN_InputAssignLoadFn load;
+    IN_InputAssignRequestFn request;
     int bound, locks, lock_state, sets, autos, buzzes, devices, plugs, plug_on, defaults, refreshes;
     char set_id[NATIVE_ASSIGN_ID_MAX], buzz_id[NATIVE_ASSIGN_ID_MAX], plug_id[NATIVE_ASSIGN_ID_MAX],
         defaults_id[NATIVE_ASSIGN_ID_MAX], heartbeat_id[NATIVE_ASSIGN_ID_MAX];
@@ -160,7 +160,7 @@ static struct {
 } shim_assign;
 /* A store holds every value in its range, as the real one does. */
 static N64cControlSettings controls_store = {.mouse = {.sensitivity = 8}, .gamepad_default = {.look_sensitivity = 16}};
-bool IN_AssignBind(void *context, NativeInputAssignLoadFn load, NativeInputAssignRequestFn request)
+bool IN_AssignBind(void *context, IN_InputAssignLoadFn load, IN_InputAssignRequestFn request)
 {
     (void)context;
     shim_assign.load = load;
@@ -602,13 +602,13 @@ int main(void)
           native_request((ControlEdit){.kind = CONTROL_BIND, .player = 0, .action = NATIVE_ACT_Z, .slot = 5, .bind = replacement}, error) == ASK_APPLIED,
           "capture saves a gameplay mouse binding");
     /* Atomic cross-device KBM replacement clears the old keyboard slot while storing a mouse bind. */
-    check(native_request((ControlEdit){.kind = CONTROL_BIND, .player = 0, .action = NATIVE_ACT_STICK_UP,
+    check(native_request((ControlEdit){.kind = CONTROL_BIND, .player = 0, .action = IN_ACT_STICK_UP,
                                            .slot = 5, .has_replace = 1, .replace_slot = 0,
                                            .bind = {NATIVE_BIND_MOUSE_BUTTON, 0, 4}, .scheme = "kbm"},
                          error) == ASK_APPLIED &&
-          window_binds.player[0].slot[NATIVE_ACT_STICK_UP][0].kind == NATIVE_BIND_NONE &&
-          window_binds.player[0].slot[NATIVE_ACT_STICK_UP][5].kind == NATIVE_BIND_MOUSE_BUTTON &&
-          window_binds.player[0].slot[NATIVE_ACT_STICK_UP][5].code == 4,
+          window_binds.player[0].slot[IN_ACT_STICK_UP][0].kind == NATIVE_BIND_NONE &&
+          window_binds.player[0].slot[IN_ACT_STICK_UP][5].kind == NATIVE_BIND_MOUSE_BUTTON &&
+          window_binds.player[0].slot[IN_ACT_STICK_UP][5].code == 4,
           "cross-device KBM replacement atomically clears old keyboard slot and writes mouse slot");
     check(native_request((ControlEdit){.kind = CONTROL_CLEAR, .player = 0, .action = NATIVE_ACT_MENU_CONFIRM},
                          error) == ASK_APPLIED, "editor clears a menu slot");
@@ -655,9 +655,9 @@ int main(void)
           "the page shows the scheme of the pad on each player");
     check(native_request((ControlEdit){.kind = CONTROL_BIND, .player = 2, .action = NATIVE_ACT_CUP, .slot = 3, .bind = home}, error) == N64C_ASK_REFUSED,
           "a player with no pad has no gamepad scheme to edit");
-    check(native_request((ControlEdit){.kind = CONTROL_BIND, .player = 1, .action = NATIVE_ACT_CLEFT, .slot = 2,
+    check(native_request((ControlEdit){.kind = CONTROL_BIND, .player = 1, .action = IN_ACT_CLEFT, .slot = 2,
                                            .bind = {NATIVE_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_TOUCHPAD}}, error) == ASK_APPLIED &&
-              IN_BindsPadFind(&window_binds, "pad:bb:1")->map.slot[NATIVE_ACT_CLEFT][0].code == SDL_GAMEPAD_BUTTON_TOUCHPAD &&
+              IN_BindsPadFind(&window_binds, "pad:bb:1")->map.slot[IN_ACT_CLEFT][0].code == SDL_GAMEPAD_BUTTON_TOUCHPAD &&
               IN_BindsPadFind(&window_binds, "pad:bb:1")->map.slot[NATIVE_ACT_Z][1].kind == NATIVE_BIND_NONE,
           "rebinding a held pad button inside one pad scheme auto-clears the old slot");
     NativeBinds after_edit = window_binds;
@@ -711,9 +711,9 @@ int main(void)
           "SDL_GAMEPAD_BUTTON_BACK binds and serializes cleanly without invalid pad control");
     ControlEdit pad_a_edit = {.kind = CONTROL_BIND, .player = 0, .action = NATIVE_ACT_Z, .slot = 3,
                                   .bind = home, .scheme = "pad:aa:1"};
-    ControlEdit pad_b_edit = {.kind = CONTROL_BIND, .player = 1, .action = NATIVE_ACT_CDOWN, .slot = 3,
+    ControlEdit pad_b_edit = {.kind = CONTROL_BIND, .player = 1, .action = IN_ACT_CDOWN, .slot = 3,
                                   .bind = home, .scheme = "pad:bb:1"};
-    ControlEdit pad_off_edit = {.kind = CONTROL_BIND, .player = 0, .action = NATIVE_ACT_CLEFT, .slot = 3,
+    ControlEdit pad_off_edit = {.kind = CONTROL_BIND, .player = 0, .action = IN_ACT_CLEFT, .slot = 3,
                                     .bind = home, .scheme = "pad:cc:1"};
     check(native_request(pad_a_edit, error) == ASK_APPLIED &&
               native_request(pad_b_edit, error) == ASK_APPLIED &&
@@ -735,14 +735,14 @@ int main(void)
     const NativePadScheme *after_pad_reset_a = IN_BindsPadFind(&window_binds, "pad:aa:1");
     const NativePadScheme *after_pad_reset_b = IN_BindsPadFind(&window_binds, "pad:bb:1");
     check(after_pad_reset_a && !memcmp(&after_pad_reset_a->map, &position, sizeof position) &&
-              after_pad_reset_b && after_pad_reset_b->map.slot[NATIVE_ACT_CDOWN][1].code == SDL_GAMEPAD_BUTTON_MISC1 &&
+              after_pad_reset_b && after_pad_reset_b->map.slot[IN_ACT_CDOWN][1].code == SDL_GAMEPAD_BUTTON_MISC1 &&
               window_binds.player[0].slot[NATIVE_ACT_B][1].code == SDL_SCANCODE_Y,
           "resetting pad A restores pad A only and leaves pad B and kbm untouched");
     ControlEdit kbm_reset = {.kind = CONTROL_RESET, .scheme = "kbm"};
     check(native_request(kbm_reset, error) == ASK_APPLIED, "focused kbm reset applies");
     after_pad_reset_b = IN_BindsPadFind(&window_binds, "pad:bb:1");
     check(window_binds.player[0].slot[NATIVE_ACT_B][1].kind == NATIVE_BIND_NONE &&
-              after_pad_reset_b && after_pad_reset_b->map.slot[NATIVE_ACT_CDOWN][1].code == SDL_GAMEPAD_BUTTON_MISC1,
+              after_pad_reset_b && after_pad_reset_b->map.slot[IN_ACT_CDOWN][1].code == SDL_GAMEPAD_BUTTON_MISC1,
           "resetting kbm restores kbm only and leaves pad schemes untouched");
 
     /* LOOK is a binding of its own: editing it changes the look slot and never reaches into the C button slots. */
@@ -813,7 +813,7 @@ int main(void)
     prior.slot[NATIVE_ACT_B][0] = (NativeBind){NATIVE_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_EAST};
     prior.slot[NATIVE_ACT_B][1] = (NativeBind){NATIVE_BIND_PAD_AXIS, 1, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER};
     prior.slot[NATIVE_ACT_A][0] = (NativeBind){NATIVE_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_SOUTH};
-    prior.slot[NATIVE_ACT_CLEFT][1] = (NativeBind){NATIVE_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_WEST};
+    prior.slot[IN_ACT_CLEFT][1] = (NativeBind){NATIVE_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_WEST};
     prior.slot[NATIVE_ACT_DLEFT][0] = (NativeBind){NATIVE_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_DPAD_LEFT};
     prior.slot[NATIVE_ACT_DLEFT][1] = (NativeBind){0};
     prior.slot[NATIVE_ACT_DRIGHT][0] = (NativeBind){NATIVE_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_DPAD_RIGHT};
@@ -853,8 +853,8 @@ static void replace(In_BindingMenu *menu, int player, int action, int slot, Nati
     check(In_BindingMenuPoll(menu) == 1 && menu->pending, "replacement pending");
 }
 static void *registered_context;
-static NativeInputLoadFn registered_load;
-static NativeInputRequestFn registered_request;
+static IN_InputLoadFn registered_load;
+static IN_InputRequestFn registered_request;
 static bool refuse_registration;
 static unsigned games, unbinds, watches;
 static NativeBinds window_binds;
@@ -875,7 +875,7 @@ MenuPresentation UI_MenuPresentation(void) { return (MenuPresentation){0}; }
 unsigned UI_MenuCurrent(void) { return 0; }
 int UI_MenuMatchRunning(void) { return 0; }
 bool mwui_console_is_open(void) { return false; }
-bool IN_AssignBind(void *context, NativeInputAssignLoadFn load, NativeInputAssignRequestFn request) {
+bool IN_AssignBind(void *context, IN_InputAssignLoadFn load, IN_InputAssignRequestFn request) {
     (void)context; (void)load; (void)request; return true;
 }
 void IN_MatchLock(int locked) { (void)locked; }
@@ -1122,7 +1122,7 @@ bool n64c_presentation_apply(const PresentationSettings *requested,
     *effective = *requested;
     return true;
 }
-bool IN_HostBind(void *context, NativeInputLoadFn load, NativeInputRequestFn request) {
+bool IN_HostBind(void *context, IN_InputLoadFn load, IN_InputRequestFn request) {
     check(context && load == In_BindingMenuLoad && request == In_BindingMenuRequest,
           "entry registers menu adapter callbacks");
     if (refuse_registration)

@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Hand-written host input adapter. SDL is sampled by the window owner; guest SI
  * reads only the last complete snapshot, never pumps a window from a guest thread.
- * Four N64 ports: port N reads the Nth gamepad that was plugged in (hot-plug aware) plus whichever keyboard and
+ * Four player ports: port N reads the Nth gamepad that was plugged in (hot-plug aware) plus whichever keyboard and
  * mouse binds that player holds (in_binds.h). */
-#ifndef NATIVE_INPUT_H
-#define NATIVE_INPUT_H
+#ifndef IN_INPUT_H
+#define IN_INPUT_H
 #include <stdint.h>
 #include "in_binds.h"
 #include "in_assign.h"
@@ -22,12 +22,12 @@ int IN_RumblePresent(int port);
 int IN_Rumble(int port, int on);
 int IN_RumbleLevel(int port, float level);
 enum {
-    NATIVE_PAD_A = 0x8000, NATIVE_PAD_B = 0x4000, NATIVE_PAD_Z = 0x2000,
-    NATIVE_PAD_START = 0x1000, NATIVE_PAD_UP = 0x0800, NATIVE_PAD_DOWN = 0x0400,
-    NATIVE_PAD_LEFT = 0x0200, NATIVE_PAD_RIGHT = 0x0100,
-    NATIVE_PAD_L = 0x0020, NATIVE_PAD_R = 0x0010,
-    NATIVE_PAD_CUP = 0x0008, NATIVE_PAD_CDOWN = 0x0004,
-    NATIVE_PAD_CLEFT = 0x0002, NATIVE_PAD_CRIGHT = 0x0001
+    IN_PAD_A = 0x8000, IN_PAD_B = 0x4000, IN_PAD_Z = 0x2000,
+    IN_PAD_START = 0x1000, IN_PAD_UP = 0x0800, IN_PAD_DOWN = 0x0400,
+    IN_PAD_LEFT = 0x0200, IN_PAD_RIGHT = 0x0100,
+    IN_PAD_L = 0x0020, IN_PAD_R = 0x0010,
+    IN_PAD_CUP = 0x0008, IN_PAD_CDOWN = 0x0004,
+    IN_PAD_CLEFT = 0x0002, IN_PAD_CRIGHT = 0x0001
 };
 /* Bit of the SI button word for an action; 0 for the four stick directions. */
 unsigned IN_ActionButton(int action);
@@ -47,10 +47,10 @@ NativeBinds *IN_Binds(void);
  * and outlives Sys_GameMain and every IN_Start/stop: the host binds before calling it, the game's boot binds its
  * flags-only host only when none is bound, and only IN_HostUnbind removes a binding. With none bound the Controls
  * page refuses every change. There is no file fallback. */
-typedef bool (*NativeInputLoadFn)(void *context, NativeBinds *binds);
-typedef bool (*NativeInputRequestFn)(void *context, const NativeBinds *requested, char *error, size_t capacity);
+typedef bool (*IN_InputLoadFn)(void *context, NativeBinds *binds);
+typedef bool (*IN_InputRequestFn)(void *context, const NativeBinds *requested, char *error, size_t capacity);
 /* False, with nothing changed, when a callback is missing or a host is already bound. */
-bool IN_HostBind(void *context, NativeInputLoadFn load, NativeInputRequestFn request);
+bool IN_HostBind(void *context, IN_InputLoadFn load, IN_InputRequestFn request);
 void IN_HostUnbind(void);
 /* Keeps the edit made to the live table: asks the host. True: the host accepted and saved it. False: the table is back to
  * the last accepted one and error says why. */
@@ -64,9 +64,9 @@ bool IN_BindsReset(int player /* -1 = all */, char *error, size_t capacity);
  *   request: when an edit is made, with the choices to keep. True only when the host saved them. On false the shim puts the
  *            assignment back and reports the reason.
  * Both run on the window thread. The context is borrowed until IN_AssignUnbind. */
-typedef bool (*NativeInputAssignLoadFn)(void *context, NativeAssignStore *store);
-typedef bool (*NativeInputAssignRequestFn)(void *context, const NativeAssignStore *store, char *error, size_t capacity);
-bool IN_AssignBind(void *context, NativeInputAssignLoadFn load, NativeInputAssignRequestFn request);
+typedef bool (*IN_InputAssignLoadFn)(void *context, NativeAssignStore *store);
+typedef bool (*IN_InputAssignRequestFn)(void *context, const NativeAssignStore *store, char *error, size_t capacity);
+bool IN_AssignBind(void *context, IN_InputAssignLoadFn load, IN_InputAssignRequestFn request);
 void IN_AssignUnbind(void);
 /* One connected input as the assign page lists it: the keyboard and mouse first, then pads in connect order. player is
  * 0 for NONE, 1 to 4 otherwise. Returns how many were written. Window thread only. */
@@ -95,8 +95,8 @@ unsigned IN_LastPadSerial(void);
 /* Keyboard behavior (walk mode and speed, weapon wheel key). The host gives a function that fills the tuning, called
  * once per IN_Update on the window thread. A value out of range, or no source, leaves the factory values with
  * the old walk toggle of the binds. The host copies the settings store's keyboard fields in. */
-typedef void (*NativeKeyboardSourceFn)(NativeKeyboardTuning *out);
-void IN_KeyboardSource(NativeKeyboardSourceFn source);
+typedef void (*IN_KeyboardSourceFn)(IN_KeyboardTuning *out);
+void IN_KeyboardSource(IN_KeyboardSourceFn source);
 /* TEST VIBRATION: the pad with this id rumbles 300 ms where SDL reports a rumble motor and shows the menu gold for 600 ms
  * where it reports a colour light (a pad with player lamps only blinks them). The count runs in input frames. Nothing is
  * asked of a capability the pad does not report. Returns 1 when the pad was asked for something, else 0. */
@@ -105,11 +105,11 @@ int IN_Identify(const char *id);
  * player is 1..4 to pulse that player's assigned gamepad at a regular interval, or 0 to stop and restore standing LEDs.
  * Window thread only. */
 void IN_ConfigurePulsePlayer(int player);
-/* The cadence that names a player on its pad: every NATIVE_CADENCE_PERIOD_FRAMES input frames, PLAYER N rumbles and blinks
- * its light N times, NATIVE_CADENCE_GAP_FRAMES apart (one beat for player 0 or 1). */
-enum { NATIVE_CADENCE_PERIOD_FRAMES = 96, NATIVE_CADENCE_GAP_FRAMES = 14, NATIVE_CADENCE_RUMBLE_MS = 90,
-       NATIVE_CADENCE_LED_FRAMES = 7 };
-/* 1 when frame (0 up to NATIVE_CADENCE_PERIOD_FRAMES - 1 of the period) starts a beat of player's cadence. */
+/* The cadence that names a player on its pad: every IN_CADENCE_PERIOD_FRAMES input frames, PLAYER N rumbles and blinks
+ * its light N times, IN_CADENCE_GAP_FRAMES apart (one beat for player 0 or 1). */
+enum { IN_CADENCE_PERIOD_FRAMES = 96, IN_CADENCE_GAP_FRAMES = 14, IN_CADENCE_RUMBLE_MS = 90,
+       IN_CADENCE_LED_FRAMES = 7 };
+/* 1 when frame (0 up to IN_CADENCE_PERIOD_FRAMES - 1 of the period) starts a beat of player's cadence. */
 int IN_CadenceBeat(int frame, int player);
 /* The cadence rumble and LED identification of the input Select Players shows for PLAYER player (1..4): the pad with this
  * id beats player's cadence. NULL, "" or "kbm" stops rumble and restores the standing light at once. Window thread only. */
@@ -137,7 +137,7 @@ void IN_BackgroundPause(void);
 void IN_BackgroundResume(void);
 void IN_Stop(void);
 int IN_Axis(int raw, int deadzone);
-/* Gamepad owning an N64 port (NULL name = none) and the port's presence as the guest sees it. */
+/* Gamepad owning a player port (NULL name = none) and the port's presence as the guest sees it. */
 const char *IN_PadName(int port);
 int IN_PortPresent(int port);
 /* Standardized button prompt family for a player port (0..3) from that player's assigned device,
@@ -149,7 +149,7 @@ void IN_ConsumeButtons(int port, uint16_t buttons);
 /* The game frame number of a port: how many times the game has committed its input there (each consume call). It keys
  * the port's recorded command stream; 0 for a port that does not exist. Thread-safe. */
 uint64_t IN_GameFrame(int port);
-/* Rebinding: wait for the next input of one device (NATIVE_DEV_*). Escape cancels. While waiting the game sees
+/* Rebinding: wait for the next input of one device (IN_DEV_*). Escape cancels. While waiting the game sees
  * neutral pads. poll returns 0 waiting, 1 captured (*out set), -1 cancelled
  * or idle. */
 int IN_CaptureBegin(int device);
@@ -163,19 +163,19 @@ int IN_Capturing(void);
 void IN_BindLabel(const NativeBind *bind, char *out, size_t cap);
 /* Optional telemetry callback invoked on gamepad connect, disconnect, or assignment changes.
  * step_event is a short human-readable event description or NULL for a snapshot-only refresh. */
-typedef void (*NativeInputEventHook)(const char *step_event);
-void IN_SetEventHook(NativeInputEventHook hook);
+typedef void (*IN_InputEventHook)(const char *step_event);
+void IN_SetEventHook(IN_InputEventHook hook);
 /* The in game console takes key downs and typed text before the game sees them. The host installs it (NULL removes it);
  * it answers nonzero for an event it took, which the game then never sees. Window thread. */
-typedef int (*NativeInputConsoleOffer)(const SDL_Event *event);
-void IN_SetConsoleOffer(NativeInputConsoleOffer offer);
+typedef int (*IN_InputConsoleOffer)(const SDL_Event *event);
+void IN_SetConsoleOffer(IN_InputConsoleOffer offer);
 /* Offers an event to the console. Answers nonzero when the console took it. */
 int IN_ConsoleOffer(const SDL_Event *event);
 /* Whether the console is open, asked every update. While it answers nonzero the keyboard state the poll reads is never
  * sampled for the game or the menus: the pads publish neutral, and the keys held meanwhile stay blocked until released
  * after the console closes. The host installs it (NULL removes it). */
-typedef int (*NativeInputConsoleOpen)(void);
-void IN_SetConsoleOpen(NativeInputConsoleOpen query);
+typedef int (*IN_InputConsoleOpen)(void);
+void IN_SetConsoleOpen(IN_InputConsoleOpen query);
 int IN_ConsoleOpen(void);
 /* Format connected input peripherals (keyboard/mouse, gamepads with player/type/VID:PID). */
 size_t IN_FormatPeripherals(char *out, size_t cap);

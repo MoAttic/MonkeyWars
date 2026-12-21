@@ -18,12 +18,12 @@ const char *n64c_debug_env(NativeDebugSwitch option)
         [NativeDebugFpsUnlock] = "N64C_FPS_UNLOCK",
         [NativeDebugFpsUnlockCheck] = "N64C_FPS_UNLOCK_CHECK",
         [NativeDebugInput] = "NATIVE_INPUT",
-        [NativeDebugInputLog] = "NATIVE_INPUT_LOG",
-        [NativeDebugKeyScript] = "NATIVE_KEY_SCRIPT",
+        [IN_DebugInputLog] = "IN_INPUT_LOG",
+        [IN_DebugKeyScript] = "IN_KEY_SCRIPT",
         [NativeDebugLayoutGate] = "NATIVE_LAYOUT_GATE",
         [NativeDebugMissingSweep] = "NATIVE_MISSING_SWEEP",
         [NativeDebugModsTrace] = "RAGE_MODS_TRACE",
-        [NativeDebugPads] = "NATIVE_PADS",
+        [NativeDebugPads] = "IN_PADS",
         [NativeDebugPiCuts] = "NATIVE_PI_CUTS",
         [NativeDebugQuickMatchSeed] = "RAGE_QUICKMATCH_SEED",
         [NativeDebugReachRows] = "N64C_REACH_ROWS",
@@ -51,8 +51,8 @@ const char *n64c_debug_env(NativeDebugSwitch option)
         [NativeDebugTlbTrace] = "NATIVE_TLB_TRACE",
         [NativeDebugView] = "N64C_VIEW",
         [NativeDebugViewFps] = "N64C_VIEW_FPS",
-        [NativeDebugVirtualPads] = "NATIVE_VIRTUAL_PADS",
-        [NativeDebugVpadScript] = "NATIVE_VPAD_SCRIPT",
+        [IN_DebugVirtualPads] = "IN_VIRTUAL_PADS",
+        [IN_DebugVpadScript] = "IN_VPAD_SCRIPT",
     };
     return getenv(names[option]);
 #else

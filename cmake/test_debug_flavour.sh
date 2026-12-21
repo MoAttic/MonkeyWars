@@ -67,9 +67,9 @@ END {
 # 4. Product files hold no rig code.
 for rel in \
     code/audio/s_audio_runtime.c code/audio/s_reverb.c code/audio/s_reverb.h \
-    code/input/in_input.c code/input/in_native.c \
+    code/input/in_input.c code/input/in_host.c \
     code/assets/ui_archive_host.c; do
-    if grep -Eq 'N64cDebugReleaseAudio|TAP_LEAD_MS|dry_capture|mute_output|fopen\(|NativeDebugKeyScript|now_ms\(' "$ROOT/$rel"; then
+    if grep -Eq 'N64cDebugReleaseAudio|TAP_LEAD_MS|dry_capture|mute_output|fopen\(|IN_DebugKeyScript|now_ms\(' "$ROOT/$rel"; then
         echo "FAIL: $rel holds banned rig token" >&2
         exit 1
     fi

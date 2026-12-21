@@ -159,7 +159,7 @@ static void five_regions_roundtrip(void)
     OSPfs pfs;
     OSPfsState st;
     u8 name[16] = "RAGE WARS";
-    u8 payload[7 * 256], back[7 * 256], disk[NATIVE_CPAK_BYTES];
+    u8 payload[7 * 256], back[7 * 256], disk[IN_CPAK_BYTES];
     s32 file = -1;
     FILE *f;
 
@@ -184,7 +184,7 @@ static void five_regions_roundtrip(void)
         fclose(f);
     CHECK(IN_CpakIdOk(disk + 0x20) && IN_CpakIdOk(disk + 0x60) && IN_CpakIdOk(disk + 0x80) &&
           IN_CpakIdOk(disk + 0xC0));
-    CHECK(memcmp(disk + NATIVE_CPAK_PAGE, disk + 2 * NATIVE_CPAK_PAGE, NATIVE_CPAK_PAGE) == 0);
+    CHECK(memcmp(disk + IN_CPAK_PAGE, disk + 2 * IN_CPAK_PAGE, IN_CPAK_PAGE) == 0);
 
     /* Reopen in a fresh session and verify all five regions' notes read back byte-for-byte. */
     n64c_init(&cfg);
@@ -221,7 +221,7 @@ static void five_regions_roundtrip(void)
  * 4160 byte header in front; a truncated one is refused and a raw .mpk stays exactly 32 KiB. */
 static void dexdrive(void)
 {
-    static u8 file[NATIVE_CPAK_DEX_BYTES], back[NATIVE_CPAK_DEX_BYTES + 1];
+    static u8 file[IN_CPAK_DEX_BYTES], back[IN_CPAK_DEX_BYTES + 1];
     const char *dex_path = "n64c_test_cpak_dex.n64";
     N64cConfig cfg = {.pak_path = dex_path};
     OSMesgQueue mq; OSMesg buf[4]; OSPfs pfs; OSPfsState st;
@@ -230,16 +230,16 @@ static void dexdrive(void)
     size_t len;
     FILE *f;
 
-    memset(file, 0xA5, NATIVE_CPAK_DEX_HEADER);
-    memcpy(file, NATIVE_CPAK_DEX_MAGIC, NATIVE_CPAK_DEX_MAGIC_BYTES);
-    for (unsigned i = NATIVE_CPAK_DEX_MAGIC_BYTES; i < NATIVE_CPAK_DEX_HEADER; i++)
+    memset(file, 0xA5, IN_CPAK_DEX_HEADER);
+    memcpy(file, IN_CPAK_DEX_MAGIC, IN_CPAK_DEX_MAGIC_BYTES);
+    for (unsigned i = IN_CPAK_DEX_MAGIC_BYTES; i < IN_CPAK_DEX_HEADER; i++)
         file[i] = (u8)(i * 7u + 3u);
-    IN_CpakFormat(file + NATIVE_CPAK_DEX_HEADER);
+    IN_CpakFormat(file + IN_CPAK_DEX_HEADER);
     f = fopen(dex_path, "wb"); fwrite(file, 1, sizeof file, f); fclose(f);
 
     n64c_init(&cfg);
     CHECK(IN_ContPakPresent(0));
-    CHECK(!memcmp(IN_ContPakImage(0), file + NATIVE_CPAK_DEX_HEADER, NATIVE_CPAK_BYTES));
+    CHECK(!memcmp(IN_ContPakImage(0), file + IN_CPAK_DEX_HEADER, IN_CPAK_BYTES));
     osCreateMesgQueue(&mq, buf, 4);
     CHECK(osPfsInitPak(&mq, &pfs, 0) == 0);
     for (size_t i = 0; i < sizeof payload; i++)
@@ -252,10 +252,10 @@ static void dexdrive(void)
     len = f ? fread(back, 1, sizeof back, f) : 0;
     if (f)
         fclose(f);
-    CHECK(len == NATIVE_CPAK_DEX_BYTES);
-    CHECK(!memcmp(back, file, NATIVE_CPAK_DEX_HEADER));
-    CHECK(memcmp(back + NATIVE_CPAK_DEX_HEADER, file + NATIVE_CPAK_DEX_HEADER, NATIVE_CPAK_BYTES) != 0);
-    CHECK(IN_CpakIdOk(back + NATIVE_CPAK_DEX_HEADER + 0x20));
+    CHECK(len == IN_CPAK_DEX_BYTES);
+    CHECK(!memcmp(back, file, IN_CPAK_DEX_HEADER));
+    CHECK(memcmp(back + IN_CPAK_DEX_HEADER, file + IN_CPAK_DEX_HEADER, IN_CPAK_BYTES) != 0);
+    CHECK(IN_CpakIdOk(back + IN_CPAK_DEX_HEADER + 0x20));
 
     n64c_init(&cfg);
     osCreateMesgQueue(&mq, buf, 4);
@@ -305,7 +305,7 @@ static void serial(void)
 }
 int main(void)
 {
-    u8 image[NATIVE_CPAK_BYTES], image2[NATIVE_CPAK_BYTES];
+    u8 image[IN_CPAK_BYTES], image2[IN_CPAK_BYTES];
     FILE *f;
     remove(path);
     /* a fresh card is always the same bytes (replays start from identical images) and is internally consistent */

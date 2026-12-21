@@ -131,7 +131,7 @@ code/input/in_input.c 42
 code/input/in_keyboard.c 1
 code/input/in_look.c 1
 code/input/in_look_math.h 2
-code/input/in_native.c 43
+code/input/in_host.c 43
 code/input/in_pakfmt.c 19
 code/input/in_pfs.c 32
 code/input/in_press_latch.h 4

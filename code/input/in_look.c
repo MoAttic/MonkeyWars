@@ -10,12 +10,12 @@ static struct {
     int scheme;
     NativeModernInput input;
     NativeMouseLook step;
-    NativeLateLatch late;
+    IN_LateLatch late;
 } look[NATIVE_PLAYERS];
 /* The game thread alone reads and writes these. */
-static NativeTurnTrack turn_track[NATIVE_PLAYERS];
+static IN_TurnTrack turn_track[NATIVE_PLAYERS];
 
-NativeTurnTrack *IN_TurnTracker(int player)
+IN_TurnTrack *IN_TurnTracker(int player)
 {
     return (unsigned)player < NATIVE_PLAYERS ? &turn_track[player] : NULL;
 }
@@ -59,7 +59,7 @@ NativeMouseLook IN_LookLateOffset(int player, double alpha)
     NativeMouseLook offset = {0};
     if ((unsigned)player < NATIVE_PLAYERS) {
         pthread_mutex_lock(&look_lock);
-        const NativeLateOffset shown = IN_LateLatchPicture(&look[player].late, alpha);
+        const IN_LateOffset shown = IN_LateLatchPicture(&look[player].late, alpha);
         pthread_mutex_unlock(&look_lock);
         offset = (NativeMouseLook){shown.x, shown.y};
     }
@@ -103,7 +103,7 @@ static void clear_look(int player)
 {
     look[player].input = (NativeModernInput){0};
     look[player].step = (NativeMouseLook){0};
-    look[player].late = (NativeLateLatch){0};
+    look[player].late = (IN_LateLatch){0};
 }
 
 void IN_LookClear(int player)
@@ -115,8 +115,8 @@ void IN_LookClear(int player)
 
 int IN_LookScheme(int player, int scheme)
 {
-    if (player < 0 || player >= NATIVE_PLAYERS || scheme < 0 || scheme >= NATIVE_SCHEMES) {
-        fprintf(stderr, "native_look: scheme %d for player %d refused\n", scheme, player);
+    if (player < 0 || player >= NATIVE_PLAYERS || scheme < 0 || scheme >= IN_SCHEMES) {
+        fprintf(stderr, "in_look: scheme %d for player %d refused\n", scheme, player);
         return 0;
     }
     pthread_mutex_lock(&look_lock);
@@ -137,7 +137,7 @@ int IN_LookCurrentScheme(int player)
     return scheme;
 }
 
-void IN_ModernInputSample(int player, NativeStick move, NativeStick aim, NativeMouseLook mouse)
+void IN_ModernInputSample(int player, IN_Stick move, IN_Stick aim, NativeMouseLook mouse)
 {
     pthread_mutex_lock(&look_lock);
     if (look[player].scheme == 2) {

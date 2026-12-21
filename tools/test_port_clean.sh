@@ -85,9 +85,9 @@ i9_hooks() { # header, source, hook name prefix: every hook the header declares 
         grep -Eq "${h}\(" "$2" || bad "I9: $(basename "$2") missing $h"
     done
 }
-i9_hooks "$ROOT/code/input/in_edition.h" "$ROOT/code/input/in_native.c" IN_Ed
+i9_hooks "$ROOT/code/input/in_edition.h" "$ROOT/code/input/in_host.c" IN_Ed
 i9_hooks "$ROOT/code/ui/ui_edition.h" "$ROOT/code/ui/ui_frontend.c" UI_Edition
-[ -f "$ROOT/code/input/in_native.c" ] || bad "I9: missing code/input/in_native.c"
+[ -f "$ROOT/code/input/in_host.c" ] || bad "I9: missing code/input/in_host.c"
 [ -f "$ROOT/code/ui/ui_frontend.c" ] || bad "I9: missing code/ui/ui_frontend.c"
 
 # B10: single frame pacing in shim/boot/frame.c (and no per-tick GL context unbind ping-pong).

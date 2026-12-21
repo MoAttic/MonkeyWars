@@ -7,15 +7,15 @@
 
 #define NEAR(a, b) (fabs((a) - (b)) < 1e-9)
 
-static NativeMouseTune factory(void)
+static IN_MouseTune factory(void)
 {
-    return (NativeMouseTune){.vertical_ratio = 100, .acceleration = 0, .accel_strength = 30, .smoothing = 0};
+    return (IN_MouseTune){.vertical_ratio = 100, .acceleration = 0, .accel_strength = 30, .smoothing = 0};
 }
 
 static void off_is_exactly_one(void)
 {
-    NativeMouseState state = {0};
-    NativeMouseTune tune = factory();
+    IN_MouseState state = {0};
+    IN_MouseTune tune = factory();
     /* The defaults pass motion through bit for bit, at any frame time. */
     const double dts[] = {0.0, 0.001, 1.0 / 240, 1.0 / 60, 0.1};
     for (size_t i = 0; i < sizeof dts / sizeof *dts; ++i) {
@@ -38,8 +38,8 @@ static void accel_curve(void)
     Test_Check(NEAR(IN_MouseAccelGain(30, 400000), 1.60), "the gain stops at 1 + 2 * strength / 100");
     Test_Check(NEAR(IN_MouseAccelGain(100, 1e9), 3.0), "the largest gain is 3");
 
-    NativeMouseState state = {0};
-    NativeMouseTune tune = factory();
+    IN_MouseState state = {0};
+    IN_MouseTune tune = factory();
     tune.acceleration = 1;
     /* 20 counts in 10 ms is 2000 counts per second, gain 1.3. Gain follows the speed of the whole vector. */
     NativeMouseLook out = IN_MouseProcess(&state, &tune, 12.0, 16.0, 0.010);
@@ -55,8 +55,8 @@ static void accel_curve(void)
 
 static void vertical_ratio(void)
 {
-    NativeMouseState state = {0};
-    NativeMouseTune tune = factory();
+    IN_MouseState state = {0};
+    IN_MouseTune tune = factory();
     const int ratios[] = {25, 50, 100, 150, 200};
     for (size_t i = 0; i < sizeof ratios / sizeof *ratios; ++i) {
         tune.vertical_ratio = ratios[i];
@@ -72,15 +72,15 @@ static void smoothing(void)
     Test_Check(NEAR(IN_MouseSmoothWindow(100), 0.050), "100 is 50 ms");
     Test_Check(NEAR(IN_MouseSmoothWindow(50), 0.025), "50 is 25 ms");
 
-    NativeMouseState state = {0};
-    NativeMouseTune tune = factory();
+    IN_MouseState state = {0};
+    IN_MouseTune tune = factory();
     tune.smoothing = 100;
     /* A step of motion reaches 1 - 1 / e of its size after one window, and the rest later. */
     const double window = 0.050;
     NativeMouseLook out = IN_MouseProcess(&state, &tune, 10.0, 0.0, window);
     Test_Check(NEAR(out.x, 10.0 * (1.0 - exp(-1.0))), "one window of time reaches 63 percent of a step");
     /* A burst then rest at a steady frame rate: the filter releases it all, so the total displacement is kept. */
-    NativeMouseState burst = {0};
+    IN_MouseState burst = {0};
     double total = IN_MouseProcess(&burst, &tune, 10.0, -4.0, 1.0 / 240).x;
     double total_y = burst.y;
     for (int i = 0; i < 4000; ++i) {
@@ -98,7 +98,7 @@ static void smoothing(void)
 
     /* Smoothing a constant stream converges on it, and frame size does not change the end value. */
     tune.smoothing = 50;
-    NativeMouseState fine = {0}, coarse = {0};
+    IN_MouseState fine = {0}, coarse = {0};
     NativeMouseLook a = {0}, b = {0};
     for (int i = 0; i < 480; ++i) a = IN_MouseProcess(&fine, &tune, 2.0, -2.0, 1.0 / 240);
     for (int i = 0; i < 120; ++i) b = IN_MouseProcess(&coarse, &tune, 8.0, -8.0, 1.0 / 60);
@@ -106,8 +106,8 @@ static void smoothing(void)
     Test_Check(NEAR(b.x, 8.0) && NEAR(b.y, -8.0), "a steady stream at another frame rate comes out at its level");
 
     /* The window sets how fast the output follows: the larger window lags more after the same first frame. */
-    NativeMouseState low = {0}, high = {0};
-    NativeMouseTune low_tune = factory(), high_tune = factory();
+    IN_MouseState low = {0}, high = {0};
+    IN_MouseTune low_tune = factory(), high_tune = factory();
     low_tune.smoothing = 20;
     high_tune.smoothing = 80;
     const double first_low = IN_MouseProcess(&low, &low_tune, 10.0, 0, 1.0 / 60).x;
@@ -120,8 +120,8 @@ static void smoothing(void)
 static void order(void)
 {
     /* Acceleration comes before smoothing, the ratio comes last. */
-    NativeMouseState state = {0};
-    NativeMouseTune tune = {.vertical_ratio = 50, .acceleration = 1, .accel_strength = 100, .smoothing = 50};
+    IN_MouseState state = {0};
+    IN_MouseTune tune = {.vertical_ratio = 50, .acceleration = 1, .accel_strength = 100, .smoothing = 50};
     const double dt = 1.0 / 60;
     const double speed = sqrt(30.0 * 30.0 + 40.0 * 40.0) / dt;
     const double gain = IN_MouseAccelGain(100, speed);
@@ -139,8 +139,8 @@ static void frame_time(void)
     Test_Check(NEAR(IN_MouseFrameSeconds(1000000000ull, 1016666667ull), 1.0 / 60), "a normal frame is its elapsed time");
     Test_Check(NEAR(IN_MouseFrameSeconds(1000000000ull, 3000000000ull), 2.0), "a two second hitch is two seconds, not zero");
 
-    NativeMouseState state = {0};
-    NativeMouseTune tune = factory();
+    IN_MouseState state = {0};
+    IN_MouseTune tune = factory();
     tune.smoothing = 100;
     const NativeMouseLook out =
         IN_MouseProcess(&state, &tune, 10.0, 0.0, IN_MouseFrameSeconds(1000000000ull, 3000000000ull));
@@ -167,8 +167,8 @@ static void raw_one_to_one(void)
     const double speeds[] = {40.0, 900.0, 6000.0}; /* counts per second: slow, normal, flick */
     for (size_t r = 0; r < sizeof rates / sizeof *rates; ++r) {
         for (size_t s = 0; s < sizeof speeds / sizeof *speeds; ++s) {
-            NativeMouseState state = {0};
-            const NativeMouseTune tune = factory();
+            IN_MouseState state = {0};
+            const IN_MouseTune tune = factory();
             const double dt = 1.0 / rates[r];
             const int frames = (int)rates[r]; /* one second */
             double in_total = 0, out_total = 0;
@@ -187,8 +187,8 @@ static void raw_one_to_one(void)
             Test_Check(rest.x == 0 && rest.y == 0, "no motion gives no turn, no tail");
         }
         /* The turn is linear in the motion: twice the counts is twice the turn, a sign flip is a flip. */
-        NativeMouseState state = {0};
-        const NativeMouseTune tune = factory();
+        IN_MouseState state = {0};
+        const IN_MouseTune tune = factory();
         const double dt = 1.0 / rates[r];
         const NativeMouseLook one = IN_MouseProcess(&state, &tune, 3.0, 2.0, dt);
         const NativeMouseLook two = IN_MouseProcess(&state, &tune, 6.0, 4.0, dt);
@@ -199,8 +199,8 @@ static void raw_one_to_one(void)
     /* One second of the same motion gives the same total at both rates. */
     double total[2] = {0, 0};
     for (int r = 0; r < 2; ++r) {
-        NativeMouseState state = {0};
-        const NativeMouseTune tune = factory();
+        IN_MouseState state = {0};
+        const IN_MouseTune tune = factory();
         const int frames = (int)rates[r];
         for (int i = 0; i < frames; ++i)
             total[r] += IN_MouseProcess(&state, &tune, 1200.0 / frames, 0, 1.0 / rates[r]).x;

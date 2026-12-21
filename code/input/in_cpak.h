@@ -6,26 +6,26 @@
  *   page 3, 4   note table (16 notes of 32 bytes)
  *   page 5..127 data pages
  * Standard .mpk files are this image, so saves from other emulators and tools load as they are. */
-#ifndef NATIVE_CPAK_H
-#define NATIVE_CPAK_H
+#ifndef IN_CPAK_H
+#define IN_CPAK_H
 #include <stdint.h>
 #include "../../shim/n64c_os.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
-#define NATIVE_CPAK_BYTES 0x8000u
-#define NATIVE_CPAK_PAGE 256u
-#define NATIVE_CPAK_PAGES 128u
-#define NATIVE_CPAK_FIRST_DATA_PAGE 5u
-#define NATIVE_CPAK_NOTES 16u
-#define NATIVE_CPAK_NOTE_BYTES 32u
+#define IN_CPAK_BYTES 0x8000u
+#define IN_CPAK_PAGE 256u
+#define IN_CPAK_PAGES 128u
+#define IN_CPAK_FIRST_DATA_PAGE 5u
+#define IN_CPAK_NOTES 16u
+#define IN_CPAK_NOTE_BYTES 32u
 /* DexDrive .n64 container: the ASCII magic at offset 0, a 4160 byte header, then the 32 KiB card image. */
-#define NATIVE_CPAK_DEX_MAGIC "123-456-STD"
-#define NATIVE_CPAK_DEX_MAGIC_BYTES 11u
-#define NATIVE_CPAK_DEX_HEADER 4160u
-#define NATIVE_CPAK_DEX_BYTES (NATIVE_CPAK_DEX_HEADER + NATIVE_CPAK_BYTES)
-#define NATIVE_CPAK_INDEX_END 0x0001u  /* last page of a file */
-#define NATIVE_CPAK_INDEX_FREE 0x0003u /* unused page */
+#define IN_CPAK_DEX_MAGIC "123-456-STD"
+#define IN_CPAK_DEX_MAGIC_BYTES 11u
+#define IN_CPAK_DEX_HEADER 4160u
+#define IN_CPAK_DEX_BYTES (IN_CPAK_DEX_HEADER + IN_CPAK_BYTES)
+#define IN_CPAK_INDEX_END 0x0001u  /* last page of a file */
+#define IN_CPAK_INDEX_FREE 0x0003u /* unused page */
 /* Fill a blank card: fixed serial (replays must start from identical bytes), valid id blocks, all data pages free. */
 void IN_CpakFormat(uint8_t *image);
 /* Index table: sum of the low bytes of entries 5..127 into entry 0. Call after any change, then copy to page 2. */

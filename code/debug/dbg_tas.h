@@ -11,7 +11,7 @@ extern "C" {
 /* Called once per guest controller poll with the pads (an array of Dbg_TasPads() entries) after the live
  * input source; replays or records them per NATIVE_TAS_PLAY / NATIVE_TAS_RECORD. */
 void Dbg_TasPoll(IN_PadState *pad);
-/* Controllers the guest sees: NATIVE_PADS (1..4, default 1). A movie line and a recorded line hold that many
+/* Controllers the guest sees: IN_PADS (1..4, default 1). A movie line and a recorded line hold that many
  * "BUTTONS X Y" triples; live datagrams may end in a pad index ("SEQ BUTTONS X Y [PAD]"). */
 int Dbg_TasPads(void);
 /* With NATIVE_INPUT, the SEQ of the newest live input a poll applied (0 before any). */

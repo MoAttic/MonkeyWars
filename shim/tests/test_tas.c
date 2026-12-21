@@ -246,7 +246,7 @@ static void take_at(const char *movie)
     close(go[0]); close(go[1]); close(ready[0]); close(ready[1]);
 }
 
-/* NATIVE_PADS=2: the guest sees two controllers, a movie line holds two triples, a recording writes both, and a live
+/* IN_PADS=2: the guest sees two controllers, a movie line holds two triples, a recording writes both, and a live
  * datagram ending in a pad index drives that pad alone. */
 static void two_pads(void)
 {
@@ -260,7 +260,7 @@ static void two_pads(void)
     CHECK(pipe(go) == 0 && pipe(ready) == 0);
     pid_t child = fork();
     if (child == 0) {
-        setenv("NATIVE_PADS", "2", 1);
+        setenv("IN_PADS", "2", 1);
         setenv("NATIVE_TAS_PLAY", movie, 1);
         setenv("NATIVE_TAS_RECORD", log, 1);
         setenv("NATIVE_INPUT", sock, 1);

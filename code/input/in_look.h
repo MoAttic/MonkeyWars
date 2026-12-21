@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#ifndef NATIVE_LOOK_H
-#define NATIVE_LOOK_H
+#ifndef IN_LOOK_H
+#define IN_LOOK_H
 
 #include "in_look_math.h"
 
@@ -30,10 +30,10 @@ typedef struct {
 
 typedef struct {
     float x, y;
-} NativeStick;
+} IN_Stick;
 
 typedef struct {
-    NativeStick move, aim; /* Movement levels and look rate in sensitivity units. */
+    IN_Stick move, aim; /* Movement levels and look rate in sensitivity units. */
     NativeMouseLook mouse; /* Relative pixel displacement scaled by mouse sensitivity. */
     int has_sample;
 } NativeModernInput;
@@ -59,7 +59,7 @@ int IN_LookLatePrimary(NativeMouseLook *offset, double alpha);
 
 /* The smoothed turn per player (in_look_math.h) the standing state reads, and the spring scale the aim marker reads. The game
  * thread alone uses them. */
-NativeTurnTrack *IN_TurnTracker(int player);
+IN_TurnTrack *IN_TurnTracker(int player);
 float IN_TurnSpringScaleNow(void);
 
 /* Report the active profile's scheme for WALK and look routing (0 NORMAL, 1 ARCADE, 2 PC). Returns 0 and changes nothing,

@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The seam inside the native SDL3 input adapter. in_input.c is the core: devices, assignment, binds host,
  * rebinding, rumble, name entry and the pad table the guest reads. Native sampling and event handling live in
- * in_native.c (cmake/n64compat.cmake). Window thread only, unless a hook says it runs with the snapshot lock
+ * in_host.c (cmake/n64compat.cmake). Window thread only, unless a hook says it runs with the snapshot lock
  * held. */
-#ifndef NATIVE_INPUT_EDITION_H
-#define NATIVE_INPUT_EDITION_H
-#ifdef NATIVE_INPUT_SDL3
+#ifndef IN_INPUT_EDITION_H
+#define IN_INPUT_EDITION_H
+#ifdef IN_INPUT_SDL3
 #include "in_input.h"
 #include "ui/ui_pointer.h"
 #include <pthread.h>
@@ -46,8 +46,8 @@ typedef struct {
 typedef struct {
     SDL_Window *window;
     NativeBinds binds;
-    NativeAssign assign;
-    PadDevice pad_devices[NATIVE_ASSIGN_DEVICES];
+    IN_Assign assign;
+    PadDevice pad_devices[IN_ASSIGN_DEVICES];
     SDL_Gamepad *pads[NATIVE_PLAYERS];
     bool key_pressed[SDL_SCANCODE_COUNT];
     bool pad_pressed[NATIVE_PLAYERS][SDL_GAMEPAD_BUTTON_COUNT];
@@ -62,14 +62,14 @@ typedef struct {
     int menu_cursor_scale;
     int wheel_pending[2], wheel_pressed[2];
     float wheel_accum;
-    struct { int scheme, toggle; NativeWalkLatch latch; } walk[NATIVE_PLAYERS];
-    NativeKeyboardTuning keyboard_tuning; /* the values of this update, filled by IN_RefreshKeyboardTuning */
+    struct { int scheme, toggle; IN_WalkLatch latch; } walk[NATIVE_PLAYERS];
+    IN_KeyboardTuning keyboard_tuning; /* the values of this update, filled by IN_RefreshKeyboardTuning */
     struct { int device, kbm, allow_motion, state; NativeBind result; int look_x, look_y; } capture; /* state: 0 idle 1 waiting 2 got 3 cancelled */
-} NativeInputCore;
-extern NativeInputCore IN_In;
+} IN_InputCore;
+extern IN_InputCore IN_In;
 
 /* What the core did with a device event, for the edition's own chain after it. */
-enum { NATIVE_EVENT_OPEN, NATIVE_EVENT_TAKEN };
+enum { IN_EVENT_OPEN, IN_EVENT_TAKEN };
 
 /* ---- the core's services to an edition ---- */
 void IN_Publish(int port, IN_PadState pad, int is_present, bool accept_presses);
@@ -88,8 +88,8 @@ int IN_SendMenuPointer(enum PointerPage page, MenuPointer pointer, unsigned epoc
                                  int height, int steps);
 int IN_NameEntryScancode(int code);
 int IN_NameEntryOfferKey(const SDL_Event *event);
-/* Pads and keyboard and mouse presence and the last pad's press: NATIVE_EVENT_TAKEN when the core took the event,
- * NATIVE_EVENT_OPEN when it is the edition's. */
+/* Pads and keyboard and mouse presence and the last pad's press: IN_EVENT_TAKEN when the core took the event,
+ * IN_EVENT_OPEN when it is the edition's. */
 void IN_NoteKbmEvent(const SDL_Event *event);
 bool IN_IsAndroidBack(const SDL_Event *event);
 bool IN_IsSystemKey(const SDL_Event *event);
@@ -140,7 +140,7 @@ void IN_EdCaptureBegin(void);
 int IN_EdCaptureCancels(int device, SDL_Scancode scancode);
 int IN_EdCaptureWheel(const SDL_Event *event, NativeBind *out);
 /* Keys and buttons. */
-int IN_EdKeyboardDefault(NativeKeyboardTuning *out); /* 1: the edition filled the keyboard settings */
+int IN_EdKeyboardDefault(IN_KeyboardTuning *out); /* 1: the edition filled the keyboard settings */
 unsigned IN_EdMenuButton(int action);
 int IN_EdKeyBlocked(int scancode);
 #endif

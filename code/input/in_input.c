@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Original native SDL3 adapter, using only SDL's public device API. This is the shared core: devices, assignment, the
  * binds host, rebinding, rumble, name entry and the pad table the guest reads. Native sampling and event handling live
- * in in_native.c, joined to this file by in_edition.h. */
-#ifdef NATIVE_INPUT_SDL3
+ * in in_host.c, joined to this file by in_edition.h. */
+#ifdef IN_INPUT_SDL3
 #include <stdint.h>
 #include "in_input.h"
 #include "in_edition.h"
@@ -22,7 +22,7 @@
 #include <string.h>
 
 enum { LOOK_CAPTURE_PIXELS = 24 };
-NativeInputCore IN_In = {.snapshot_mutex = PTHREAD_MUTEX_INITIALIZER};
+IN_InputCore IN_In = {.snapshot_mutex = PTHREAD_MUTEX_INITIALIZER};
 /* TEST VIBRATION (design revision 2, section 5): 300 ms of rumble and 600 ms of light, counted in input frames at 60 a
  * second so no timer thread runs. Periodic configure pulse repeats every 90 frames (1.5 s) with a 150 ms rumble and
  * 300 ms LED blink while a player is being configured. */
@@ -41,17 +41,17 @@ static int assign_ready;
 static bool keyboard_seen, mouse_seen; /* Event-only devices can leave independently. */
 static char last_pad[NATIVE_ASSIGN_ID_MAX];
 static unsigned last_pad_serial; /* counts the pad button presses, so a repeat on the same pad is seen */
-static NativeInputEventHook input_event_hook;
+static IN_InputEventHook input_event_hook;
 static void notify_input_event(const char *step_event)
 {
     if (input_event_hook) input_event_hook(step_event);
 }
-void IN_SetEventHook(NativeInputEventHook hook) { input_event_hook = hook; }
-static NativeInputConsoleOffer console_offer;
-void IN_SetConsoleOffer(NativeInputConsoleOffer offer) { console_offer = offer; }
+void IN_SetEventHook(IN_InputEventHook hook) { input_event_hook = hook; }
+static IN_InputConsoleOffer console_offer;
+void IN_SetConsoleOffer(IN_InputConsoleOffer offer) { console_offer = offer; }
 int IN_ConsoleOffer(const SDL_Event *event) { return console_offer && event && console_offer(event); }
-static NativeInputConsoleOpen console_open_query;
-void IN_SetConsoleOpen(NativeInputConsoleOpen query) { console_open_query = query; }
+static IN_InputConsoleOpen console_open_query;
+void IN_SetConsoleOpen(IN_InputConsoleOpen query) { console_open_query = query; }
 int IN_ConsoleOpen(void) { return console_open_query && console_open_query(); }
 static const char *gamepad_type_label(SDL_GamepadType type)
 {
@@ -194,28 +194,28 @@ static int binds_ready;
 static NativeBinds committed; /* the table the host last accepted (or loaded); a refused edit goes back to it */
 typedef struct {
     void *context;
-    NativeInputLoadFn load;
-    NativeInputRequestFn request;
+    IN_InputLoadFn load;
+    IN_InputRequestFn request;
 } ControlsHost;
 static ControlsHost host; /* the bound controls host; request == NULL: none */
 static pthread_mutex_t host_mutex = PTHREAD_MUTEX_INITIALIZER;
 typedef struct {
     void *context;
-    NativeInputAssignLoadFn load;
-    NativeInputAssignRequestFn request;
+    IN_InputAssignLoadFn load;
+    IN_InputAssignRequestFn request;
 } AssignHost;
 static AssignHost assign_host; /* request == NULL: none */
 static IN_PadState snapshot[NATIVE_PLAYERS];
-static NativePressLatch press[NATIVE_PLAYERS]; /* presses kept until the game commits them (in_press_latch.h) */
-static NativeKeyboardSourceFn keyboard_source;
+static IN_PressLatch press[NATIVE_PLAYERS]; /* presses kept until the game commits them (in_press_latch.h) */
+static IN_KeyboardSourceFn keyboard_source;
 
-void IN_KeyboardSource(NativeKeyboardSourceFn source) { keyboard_source = source; }
+void IN_KeyboardSource(IN_KeyboardSourceFn source) { keyboard_source = source; }
 
 void IN_RefreshKeyboardTuning(void)
 {
     IN_KeyboardDefaults(&IN_In.keyboard_tuning);
-    IN_In.keyboard_tuning.walk_mode = IN_In.binds.walk_toggle ? NATIVE_WALK_TOGGLE : NATIVE_WALK_HOLD;
-    NativeKeyboardTuning from_host;
+    IN_In.keyboard_tuning.walk_mode = IN_In.binds.walk_toggle ? IN_WALK_TOGGLE : IN_WALK_HOLD;
+    IN_KeyboardTuning from_host;
     if (keyboard_source) keyboard_source(&from_host);
     else if (!IN_EdKeyboardDefault(&from_host)) return;
     if (IN_KeyboardValid(&from_host)) IN_In.keyboard_tuning = from_host;
@@ -234,20 +234,20 @@ int IN_Axis(int raw, int deadzone)
 }
 unsigned IN_ActionButton(int action)
 {
-    static const unsigned bits[NATIVE_ACT_COUNT] = {
-        NATIVE_PAD_A, NATIVE_PAD_B, NATIVE_PAD_Z, NATIVE_PAD_L, NATIVE_PAD_R, NATIVE_PAD_START,
-        NATIVE_PAD_CUP, NATIVE_PAD_CDOWN, NATIVE_PAD_CLEFT, NATIVE_PAD_CRIGHT,
-        NATIVE_PAD_UP, NATIVE_PAD_DOWN, NATIVE_PAD_LEFT, NATIVE_PAD_RIGHT, 0, 0, 0, 0,
+    static const unsigned bits[IN_ACT_COUNT] = {
+        IN_PAD_A, IN_PAD_B, IN_PAD_Z, IN_PAD_L, IN_PAD_R, IN_PAD_START,
+        IN_PAD_CUP, IN_PAD_CDOWN, IN_PAD_CLEFT, IN_PAD_CRIGHT,
+        IN_PAD_UP, IN_PAD_DOWN, IN_PAD_LEFT, IN_PAD_RIGHT, 0, 0, 0, 0,
     };
     if (action < 0) return 0;
-    return action < NATIVE_ACT_COUNT ? bits[action] : IN_EdMenuButton(action);
+    return action < IN_ACT_COUNT ? bits[action] : IN_EdMenuButton(action);
 }
 NativeBinds *IN_Binds(void)
 {
     if (!binds_ready) { IN_BindsDefaults(&IN_In.binds); committed = IN_In.binds; binds_ready = 1; }
     return &IN_In.binds;
 }
-bool IN_HostBind(void *context, NativeInputLoadFn load, NativeInputRequestFn request)
+bool IN_HostBind(void *context, IN_InputLoadFn load, IN_InputRequestFn request)
 {
     if (!load || !request) return false;
     pthread_mutex_lock(&host_mutex);
@@ -299,7 +299,7 @@ static void load_config(void)
     NativeBinds work = *b;
     if (h.load(h.context, &work)) *b = committed = work;
 }
-bool IN_AssignBind(void *context, NativeInputAssignLoadFn load, NativeInputAssignRequestFn request)
+bool IN_AssignBind(void *context, IN_InputAssignLoadFn load, IN_InputAssignRequestFn request)
 {
     if (!load || !request) return false;
     pthread_mutex_lock(&host_mutex);
@@ -410,7 +410,7 @@ const char *IN_PadName(int port)
 {
     return port >= 0 && port < NATIVE_PLAYERS && IN_In.pads[port] ? SDL_GetGamepadName(IN_In.pads[port]) : NULL;
 }
-static int sdl_gamepad_type_to_n64c(SDL_GamepadType type)
+static int sdl_gamepad_type_to_family(SDL_GamepadType type)
 {
     switch (type) {
     case SDL_GAMEPAD_TYPE_STANDARD: return GPAD_TYPE_STANDARD;
@@ -529,7 +529,7 @@ static void remove_pad(int device)
 }
 int IN_DeviceOfInstance(SDL_JoystickID instance)
 {
-    for (int i = 1; i < NATIVE_ASSIGN_DEVICES; ++i)
+    for (int i = 1; i < IN_ASSIGN_DEVICES; ++i)
         if (IN_In.pad_devices[i].pad && IN_In.pad_devices[i].instance == instance) return i;
     return -1;
 }
@@ -550,7 +550,7 @@ static void open_pad(SDL_JoystickID instance)
     PadDevice *d = &IN_In.pad_devices[device];
     *d = (PadDevice){.instance = instance, .pad = pad, .shown_owner = -1};
     d->nintendo_confirm = SDL_GetGamepadButtonLabel(pad, SDL_GAMEPAD_BUTTON_EAST) == SDL_GAMEPAD_BUTTON_LABEL_A;
-    d->family = input_family_detect(sdl_gamepad_type_to_n64c(SDL_GetGamepadType(pad)),
+    d->family = input_family_detect(sdl_gamepad_type_to_family(SDL_GetGamepadType(pad)),
                                          SDL_GetGamepadVendor(pad), SDL_GetGamepadProduct(pad),
                                          d->nintendo_confirm ? 1 : 0);
     IN_EdPadOpened(d, id, IN_In.assign.dev[device].owner);
@@ -606,7 +606,7 @@ static bool pad_can(SDL_Gamepad *pad, const char *capability)
 static void reconcile_pads(void)
 {
     int removed = 0;
-    for (int i = 1; i < NATIVE_ASSIGN_DEVICES; ++i)
+    for (int i = 1; i < IN_ASSIGN_DEVICES; ++i)
         if (IN_In.pad_devices[i].pad && !SDL_GamepadConnected(IN_In.pad_devices[i].pad)) {
             remove_pad(i);
             ++removed;
@@ -631,7 +631,7 @@ static void pad_show_player(const PadDevice *d, int owner)
 /* Sets the standing light of every pad whose player changed since it was last shown. */
 static void refresh_standing(void)
 {
-    for (int i = 1; assign_ready && i < NATIVE_ASSIGN_DEVICES; ++i) {
+    for (int i = 1; assign_ready && i < IN_ASSIGN_DEVICES; ++i) {
         PadDevice *d = &IN_In.pad_devices[i];
         if (!d->pad || d->identify_frames > 0 || d->shown_owner == IN_In.assign.dev[i].owner) continue;
         d->shown_owner = IN_In.assign.dev[i].owner;
@@ -642,7 +642,7 @@ static void refresh_standing(void)
  * for the first half and lit for the second. The standing state returns at the end. */
 static void identify_tick(void)
 {
-    for (int i = 1; assign_ready && i < NATIVE_ASSIGN_DEVICES; ++i) {
+    for (int i = 1; assign_ready && i < IN_ASSIGN_DEVICES; ++i) {
         PadDevice *d = &IN_In.pad_devices[i];
         if (!d->pad || d->identify_frames <= 0) continue;
         --d->identify_frames;
@@ -683,7 +683,7 @@ static void pulse_tick(void)
 }
 static void heartbeat_stop_device(int device)
 {
-    if (device <= 0 || device >= NATIVE_ASSIGN_DEVICES) return;
+    if (device <= 0 || device >= IN_ASSIGN_DEVICES) return;
     PadDevice *d = &IN_In.pad_devices[device];
     if (!d->pad) return;
     if (heartbeat_active && pad_can(d->pad, SDL_PROP_GAMEPAD_CAP_RUMBLE_BOOLEAN))
@@ -704,27 +704,27 @@ static void heartbeat_tick(void)
         return;
     }
     const int frame = heartbeat_frame;
-    heartbeat_frame = (heartbeat_frame + 1) % NATIVE_CADENCE_PERIOD_FRAMES;
+    heartbeat_frame = (heartbeat_frame + 1) % IN_CADENCE_PERIOD_FRAMES;
     if (!IN_CadenceBeat(frame, heartbeat_player)) return;
     PadDevice *d = &IN_In.pad_devices[device];
     if (pad_can(d->pad, SDL_PROP_GAMEPAD_CAP_RUMBLE_BOOLEAN))
-        (void)SDL_RumbleGamepad(d->pad, 0xA000, 0xA000, NATIVE_CADENCE_RUMBLE_MS);
+        (void)SDL_RumbleGamepad(d->pad, 0xA000, 0xA000, IN_CADENCE_RUMBLE_MS);
     if (pad_can(d->pad, SDL_PROP_GAMEPAD_CAP_RGB_LED_BOOLEAN)) {
         SDL_SetGamepadLED(d->pad, 255, 190, 32); /* menu gold blink, then the player's own colour */
-        d->identify_frames = NATIVE_CADENCE_LED_FRAMES;
-        d->identify_half = NATIVE_CADENCE_LED_FRAMES / 2;
+        d->identify_frames = IN_CADENCE_LED_FRAMES;
+        d->identify_half = IN_CADENCE_LED_FRAMES / 2;
     } else if (pad_can(d->pad, SDL_PROP_GAMEPAD_CAP_PLAYER_LED_BOOLEAN)) {
         SDL_SetGamepadPlayerIndex(d->pad, -1);
-        d->identify_frames = NATIVE_CADENCE_LED_FRAMES;
-        d->identify_half = NATIVE_CADENCE_LED_FRAMES / 2;
+        d->identify_frames = IN_CADENCE_LED_FRAMES;
+        d->identify_half = IN_CADENCE_LED_FRAMES / 2;
     }
     heartbeat_active = true;
 }
 int IN_CadenceBeat(int frame, int player)
 {
     const int beats = player > 1 ? (player < NATIVE_PLAYERS ? player : NATIVE_PLAYERS) : 1;
-    if (frame < 0 || frame >= NATIVE_CADENCE_PERIOD_FRAMES || frame % NATIVE_CADENCE_GAP_FRAMES) return 0;
-    return frame / NATIVE_CADENCE_GAP_FRAMES < beats;
+    if (frame < 0 || frame >= IN_CADENCE_PERIOD_FRAMES || frame % IN_CADENCE_GAP_FRAMES) return 0;
+    return frame / IN_CADENCE_GAP_FRAMES < beats;
 }
 void IN_PulseReset(void)
 {
@@ -741,7 +741,7 @@ void IN_PulseReset(void)
 }
 void IN_FocusHeartbeat(const char *id, int player)
 {
-    const char *wanted = (id && id[0] && strcmp(id, NATIVE_ASSIGN_KBM) != 0) ? id : "";
+    const char *wanted = (id && id[0] && strcmp(id, IN_ASSIGN_KBM) != 0) ? id : "";
     if (!strcmp(heartbeat_id, wanted) && (!wanted[0] || heartbeat_player == player)) return;
     if (heartbeat_id[0] && assign_ready) {
         const int prev = IN_AssignFind(&IN_In.assign, heartbeat_id);
@@ -758,7 +758,7 @@ bool IN_RefreshDevices(void)
     SDL_UpdateGamepads();
     int count = 0;
     SDL_JoystickID *ids = SDL_GetGamepads(&count);
-    for (int i = 1; i < NATIVE_ASSIGN_DEVICES; ++i) {
+    for (int i = 1; i < IN_ASSIGN_DEVICES; ++i) {
         if (!IN_In.pad_devices[i].pad) continue;
         bool found = false;
         for (int j = 0; ids && j < count; ++j) {
@@ -818,7 +818,7 @@ int IN_Identify(const char *id)
 /* ---- the assign page's seam ---- */
 static unsigned device_choices(const char *id)
 {
-    int offered[NATIVE_ASSIGN_PLAYERS];
+    int offered[IN_ASSIGN_PLAYERS];
     unsigned mask = 0;
     const int count = IN_AssignChoices(&IN_In.assign, id, offered);
     for (int i = 0; i < count; ++i) mask |= 1u << (offered[i] - 1);
@@ -827,18 +827,18 @@ static unsigned device_choices(const char *id)
 int IN_Devices(NativeInputDevice *out, int capacity)
 {
     int count = 0;
-    char raw[NATIVE_ASSIGN_DEVICES][64];
+    char raw[IN_ASSIGN_DEVICES][64];
     if (!assign_ready || !out || capacity <= 0) return 0;
     if (IN_In.assign.dev[0].connected) { /* listed only when SDL reports a keyboard or a mouse */
-        snprintf(out[count].id, sizeof out[count].id, "%s", NATIVE_ASSIGN_KBM);
+        snprintf(out[count].id, sizeof out[count].id, "%s", IN_ASSIGN_KBM);
         snprintf(out[count].name, sizeof out[count].name, "KEYBOARD AND MOUSE");
         out[count].player = IN_In.assign.dev[0].owner;
-        out[count++].choices = device_choices(NATIVE_ASSIGN_KBM);
+        out[count++].choices = device_choices(IN_ASSIGN_KBM);
     }
     const int first_pad = count;
     for (long after = 0; count < capacity;) {
         int next = -1;
-        for (int i = 1; i < NATIVE_ASSIGN_DEVICES; ++i)
+        for (int i = 1; i < IN_ASSIGN_DEVICES; ++i)
             if (IN_In.pad_devices[i].pad && IN_In.assign.dev[i].connected && IN_In.assign.dev[i].order > after &&
                 (next < 0 || IN_In.assign.dev[i].order < IN_In.assign.dev[next].order))
                 next = i;
@@ -865,7 +865,7 @@ const char *IN_LastPad(void) { return last_pad; }
 int IN_PadLabelSwap(const char *pad_id)
 {
     if (!assign_ready) return 0;
-    for (int i = 1; i < NATIVE_ASSIGN_DEVICES; ++i)
+    for (int i = 1; i < IN_ASSIGN_DEVICES; ++i)
         if (IN_In.pad_devices[i].pad && !strcmp(IN_In.assign.dev[i].id, pad_id)) return IN_In.pad_devices[i].nintendo_confirm;
     return 0;
 }
@@ -899,7 +899,7 @@ bool IN_AssignSave(char *error, size_t capacity)
 }
 /* Keeps the edit made to the live table: asks the host, or while staged marks it for the save on Go Back. On a refusal
  * the table goes back to what it was. */
-static bool assign_commit(const NativeAssign *before, char *error, size_t capacity)
+static bool assign_commit(const IN_Assign *before, char *error, size_t capacity)
 {
     pthread_mutex_lock(&host_mutex);
     const AssignHost h = assign_host;
@@ -932,7 +932,7 @@ bool IN_InputAssignPlug(const char *id, int on, char *error, size_t capacity)
             snprintf(error, capacity, "%s", IN_In.assign.locked ? "the assignment is read only inside a match" : "no such input");
         return false;
     }
-    const NativeAssign before = IN_In.assign;
+    const IN_Assign before = IN_In.assign;
     if (!IN_AssignPlug(&IN_In.assign, id, on)) {
         if (error && capacity) snprintf(error, capacity, "no player is free");
         return false;
@@ -959,7 +959,7 @@ bool IN_InputAssignSet(const char *id, int player, char *error, size_t capacity)
             snprintf(error, capacity, "%s", IN_In.assign.locked ? "the assignment is read only inside a match" : "no such input");
         return false;
     }
-    const NativeAssign before = IN_In.assign;
+    const IN_Assign before = IN_In.assign;
     if (!IN_AssignSet(&IN_In.assign, id, player)) {
         if (error && capacity) snprintf(error, capacity, "player %d is not available", player);
         return false;
@@ -974,7 +974,7 @@ bool IN_InputAssignPlayerPlug(int player, bool on, char *error, size_t capacity)
         if (error && capacity) snprintf(error, capacity, "the assignment is read only inside a match");
         return false;
     }
-    const NativeAssign before = IN_In.assign;
+    const IN_Assign before = IN_In.assign;
     if (!IN_AssignPlayerPlug(&IN_In.assign, player, on)) {
         if (error && capacity)
             snprintf(error, capacity, "%s", player == 1 && !on ? "player 1 is always plugged in"
@@ -990,7 +990,7 @@ bool IN_InputAssignPlayerGive(int player, const char *id, char *error, size_t ca
         if (error && capacity) snprintf(error, capacity, "the assignment is read only inside a match");
         return false;
     }
-    const NativeAssign before = IN_In.assign;
+    const IN_Assign before = IN_In.assign;
     if (!IN_AssignPlayerGive(&IN_In.assign, player, id)) {
         if (error && capacity) snprintf(error, capacity, "player %d cannot take that input", player);
         return false;
@@ -1004,7 +1004,7 @@ bool IN_InputAssignAuto(char *error, size_t capacity)
         if (error && capacity) snprintf(error, capacity, "the assignment is read only inside a match");
         return false;
     }
-    const NativeAssign before = IN_In.assign;
+    const IN_Assign before = IN_In.assign;
     IN_AssignAuto(&IN_In.assign);
     return assign_commit(&before, error, capacity);
 }
@@ -1064,7 +1064,7 @@ void IN_Stop(void)
         drop_pad(p);
         IN_Publish(p, (IN_PadState){0}, 0, false);
     }
-    for (int i = 1; i < NATIVE_ASSIGN_DEVICES; ++i) close_device(i);
+    for (int i = 1; i < IN_ASSIGN_DEVICES; ++i) close_device(i);
     if (assign_ready) IN_AssignExport(&IN_In.assign, &assign_kept);
     last_pad[0] = 0;
     IN_In.capture.state = 0;
@@ -1110,7 +1110,7 @@ int IN_Start(SDL_Window *window, int headless)
     IN_EdStartBeforeDevices();
     discover();
     IN_EdStartAfterDevices();
-    IN_RefreshPresence(); /* pads already plugged in at launch are present for the game's first n64c_cont_init */
+    IN_RefreshPresence(); /* pads already plugged in at launch are present for the game's first controller init */
     name_entry_tick(IN_AssignKbmPort(&IN_In.assign));
     IN_ContSetPresence(port_present, NULL);
     IN_ContSetInput(read_pad, NULL);
@@ -1443,9 +1443,9 @@ int IN_EventDevices(const SDL_Event *event)
         notify_input_event("Keyboard or mouse changed");
         name_entry_tick(IN_AssignKbmPort(&IN_In.assign));
     } else {
-        return NATIVE_EVENT_OPEN;
+        return IN_EVENT_OPEN;
     }
-    return NATIVE_EVENT_TAKEN;
+    return IN_EVENT_TAKEN;
 }
 
 /* A pad button went down on the pad that plays a port. The sample after this one sees it, however short the press. */
@@ -1515,7 +1515,7 @@ void IN_WheelUpdate(bool active)
 }
 int IN_ActionLevel(const InputSample *sample, const NativeBind slots[NATIVE_SLOT_COUNT], int action, int digital)
 {
-    int stick = action >= NATIVE_ACT_STICK_UP && action <= NATIVE_ACT_STICK_RIGHT;
+    int stick = action >= IN_ACT_STICK_UP && action <= IN_ACT_STICK_RIGHT;
     int best = 0;
     for (int s = 0; s < NATIVE_SLOT_COUNT; ++s) {
         const NativeBind *bind = &slots[s];
@@ -1546,7 +1546,7 @@ int IN_InputWalkLevel(const InputSample *sample, const NativePlayerBinds *player
         IN_In.walk[p].toggle = IN_In.keyboard_tuning.walk_mode;
     }
     if (sample->scheme == 0) return STICK_MAX;
-    const int down = IN_ActionLevel(sample, player->slot[NATIVE_ACT_WALK], NATIVE_ACT_WALK, STICK_MAX) != 0;
+    const int down = IN_ActionLevel(sample, player->slot[IN_ACT_WALK], IN_ACT_WALK, STICK_MAX) != 0;
     return IN_WalkLevel(&IN_In.walk[p].latch, &IN_In.keyboard_tuning, down, STICK_MAX);
 }
 
@@ -1558,9 +1558,9 @@ static bool rig_keys_merged[SDL_SCANCODE_COUNT];
 void IN_RigKeysApply(InputSample *sample)
 {
     bool held[SDL_SCANCODE_COUNT] = {false};
-    int pressed[NATIVE_RIG_KEYS_MAX];
+    int pressed[IN_RIG_KEYS_MAX];
     const int fresh = IN_RigKeys(Dbg_TasPollCount(), sample->has_focus, held, SDL_SCANCODE_COUNT, pressed,
-                                          NATIVE_RIG_KEYS_MAX);
+                                          IN_RIG_KEYS_MAX);
     if (fresh < 0) return;
     for (int i = 0; i < fresh; ++i) {
         if (IN_EdKeyBlocked(pressed[i])) continue;
@@ -1653,7 +1653,7 @@ size_t IN_FormatPeripherals(char *out, size_t cap)
     int pad_count = 0;
     for (long after = 0;;) {
         int next = -1;
-        for (int i = 1; i < NATIVE_ASSIGN_DEVICES; ++i)
+        for (int i = 1; i < IN_ASSIGN_DEVICES; ++i)
             if (IN_In.pad_devices[i].pad && IN_In.assign.dev[i].connected &&
                 IN_In.assign.dev[i].order > after &&
                 (next < 0 || IN_In.assign.dev[i].order < IN_In.assign.dev[next].order))

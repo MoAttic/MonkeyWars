@@ -411,9 +411,9 @@ static void binding_contexts(void) {
         check(!IN_BindsConflict(&edited, 0, game_actions[i], slots[i], NULL, NULL) &&
               !IN_BindsConflict(&edited, 0, menu_actions[i], slots[i], NULL, NULL), "contexts may share a control");
     }
-    check(IN_BindsSet(&edited, 0, NATIVE_ACT_MENU_DOWN, 1, key) &&
-          IN_BindsConflict(&edited, 0, NATIVE_ACT_MENU_DOWN, 1, NULL, NULL), "menu conflicts stay in the menu");
-    check(IN_BindsSet(&edited, 0, NATIVE_ACT_MENU_DOWN, 1, (NativeBind){0}), "clear a menu binding");
+    check(IN_BindsSet(&edited, 0, IN_ACT_MENU_DOWN, 1, key) &&
+          IN_BindsConflict(&edited, 0, IN_ACT_MENU_DOWN, 1, NULL, NULL), "menu conflicts stay in the menu");
+    check(IN_BindsSet(&edited, 0, IN_ACT_MENU_DOWN, 1, (NativeBind){0}), "clear a menu binding");
     check(In_BindingsRequest(&host, &edited, error, sizeof(error)), "archive gameplay bindings");
     Com_Shutdown(&common);
 
@@ -443,7 +443,7 @@ static void pad_look(void) {
     NativePadMap map;
     IN_BindsPadDefaults(&map);
     check(IN_BindEqual(&map.slot[NATIVE_ACT_LOOK_UP][0], &stick_y) && IN_BindEqual(&map.slot[NATIVE_ACT_CUP][0], &stick_y) &&
-              IN_BindEqual(&map.slot[NATIVE_ACT_LOOK_RIGHT][0], &stick_x) && IN_BindEqual(&map.slot[NATIVE_ACT_CRIGHT][0], &stick_x),
+              IN_BindEqual(&map.slot[NATIVE_ACT_LOOK_RIGHT][0], &stick_x) && IN_BindEqual(&map.slot[IN_ACT_CRIGHT][0], &stick_x),
           "the pad default holds the right stick as look and as the C buttons");
 
     NativeBinds *binds = calloc(1, sizeof *binds);
@@ -454,7 +454,7 @@ static void pad_look(void) {
               !port->slot[NATIVE_ACT_CUP][2].kind,
           "the PC layout plays the look bind as set and does not move the C stick into the look slot left free");
     IN_BindsComposePad(binds, "pad:A:1", 0, 0, port);
-    check(IN_BindEqual(&port->slot[NATIVE_ACT_CUP][2], &stick_y) && IN_BindEqual(&port->slot[NATIVE_ACT_CRIGHT][2], &stick_x),
+    check(IN_BindEqual(&port->slot[NATIVE_ACT_CUP][2], &stick_y) && IN_BindEqual(&port->slot[IN_ACT_CRIGHT][2], &stick_x),
           "the other layouts play the C stick");
     free(port);
     free(binds);
@@ -497,11 +497,11 @@ static void pad_schemes(void) {
                   classic_pad.slot[NATIVE_ACT_CUP][3].code == SDL_GAMEPAD_BUTTON_NORTH,
               "Modern Dual-Stick leaves Y unbound on C-Up while Classic keeps it");
     }
-    check(!map.slot[NATIVE_ACT_CLEFT][1].kind, "C-Left secondary slot is clear for West");
+    check(!map.slot[IN_ACT_CLEFT][1].kind, "C-Left secondary slot is clear for West");
     check(!map.slot[NATIVE_ACT_L][0].kind && !map.slot[NATIVE_ACT_L][1].kind, "no default collides on L");
     check(map.slot[NATIVE_ACT_START][0].code == SDL_GAMEPAD_BUTTON_START &&
               map.slot[NATIVE_ACT_DUP][0].code == SDL_GAMEPAD_BUTTON_DPAD_UP &&
-              map.slot[NATIVE_ACT_STICK_LEFT][0].kind == NATIVE_BIND_PAD_AXIS &&
+              map.slot[IN_ACT_STICK_LEFT][0].kind == NATIVE_BIND_PAD_AXIS &&
               map.slot[NATIVE_ACT_CUP][0].code == SDL_GAMEPAD_AXIS_RIGHTY, "sticks, d-pad and start as before");
     check(!IN_BindsPadIsPreviousDefaults(&map), "current defaults are not detected as previous defaults");
     NativePadMap prev = map;
@@ -509,7 +509,7 @@ static void pad_schemes(void) {
     prev.slot[NATIVE_ACT_B][0] = (NativeBind){NATIVE_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_EAST};
     prev.slot[NATIVE_ACT_B][1] = (NativeBind){NATIVE_BIND_PAD_AXIS, 1, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER};
     prev.slot[NATIVE_ACT_A][0] = south;
-    prev.slot[NATIVE_ACT_CLEFT][1] = (NativeBind){NATIVE_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_WEST};
+    prev.slot[IN_ACT_CLEFT][1] = (NativeBind){NATIVE_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_WEST};
     prev.slot[NATIVE_ACT_DLEFT][0] = (NativeBind){NATIVE_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_DPAD_LEFT};
     prev.slot[NATIVE_ACT_DLEFT][1] = none;
     prev.slot[NATIVE_ACT_DRIGHT][0] = (NativeBind){NATIVE_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_DPAD_RIGHT};
@@ -558,7 +558,7 @@ static void pad_schemes(void) {
               !memcmp(binds.device_override, before.device_override, sizeof binds.device_override),
           "the keyboard and mouse and every player table are unchanged");
     check(!IN_BindsPadSet(&binds, "pad:B:1", 1, NATIVE_ACT_Z, 2, north) &&
-              !IN_BindsPadSet(&binds, "pad:B:1", 1, NATIVE_ACT_COUNT + 50, 0, north) &&
+              !IN_BindsPadSet(&binds, "pad:B:1", 1, IN_ACT_COUNT + 50, 0, north) &&
               !IN_BindsPadSet(&binds, "pad:B:1", 1, NATIVE_ACT_Z, 0, (NativeBind){NATIVE_BIND_KEY, 0, 4}) &&
               !IN_BindsPadSet(&binds, "", 1, NATIVE_ACT_Z, 0, north) && binds.pad_count == 1,
           "a bad slot, action, key or id changes nothing");
@@ -612,7 +612,7 @@ static void pad_schemes(void) {
     check(!port.slot[NATIVE_ACT_CUP][2].kind && port.slot[NATIVE_ACT_LOOK_UP][2].kind == NATIVE_BIND_PAD_AXIS &&
               port.slot[NATIVE_ACT_LOOK_UP][2].code == SDL_GAMEPAD_AXIS_RIGHTY && port.slot[NATIVE_ACT_LOOK_UP][2].dir == -1 &&
               port.slot[NATIVE_ACT_LOOK_RIGHT][2].code == SDL_GAMEPAD_AXIS_RIGHTX &&
-              port.slot[NATIVE_ACT_STICK_LEFT][2].kind == NATIVE_BIND_PAD_AXIS && port.slot[NATIVE_ACT_R][2].kind == NATIVE_BIND_PAD_BUTTON,
+              port.slot[IN_ACT_STICK_LEFT][2].kind == NATIVE_BIND_PAD_AXIS && port.slot[NATIVE_ACT_R][2].kind == NATIVE_BIND_PAD_BUTTON,
           "the PC layout looks with the right stick and moves with the left");
 
     /* Reset makes one scheme the position defaults. */
@@ -697,7 +697,7 @@ static void store_migration(void) {
     check(IN_BindsSet(&old, 0, NATIVE_ACT_A, 0, (NativeBind){NATIVE_BIND_KEY, 0, 28}) &&
           IN_BindsSet(&old, 1, NATIVE_ACT_Z, 2, (NativeBind){NATIVE_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_NORTH}) &&
           IN_BindsSet(&old, 2, NATIVE_ACT_A, 0, (NativeBind){NATIVE_BIND_KEY, 0, 29}) &&
-          IN_BindsSet(&old, 2, NATIVE_ACT_WALK, 0, (NativeBind){NATIVE_BIND_KEY, 0, SDL_SCANCODE_LSHIFT}),
+          IN_BindsSet(&old, 2, IN_ACT_WALK, 0, (NativeBind){NATIVE_BIND_KEY, 0, SDL_SCANCODE_LSHIFT}),
           "an old store holds three edits");
     size_t used = 0;
     config[0] = '\0';
@@ -775,8 +775,8 @@ int main(void) {
     check(live.player[0].slot[NATIVE_ACT_A][2].code == SDL_GAMEPAD_BUTTON_WEST,
           "new pad button replaces south");
     execute(&common, "bind 2 gamepad STICK-UP 2 axis:5+");
-    check(live.player[1].slot[NATIVE_ACT_STICK_UP][3].code == 5 &&
-              live.player[1].slot[NATIVE_ACT_STICK_UP][3].dir == 1,
+    check(live.player[1].slot[IN_ACT_STICK_UP][3].code == 5 &&
+              live.player[1].slot[IN_ACT_STICK_UP][3].dir == 1,
           "axis side and secondary slot supported on another port");
     char before[COM_COMMAND_QUEUE], after[COM_COMMAND_QUEUE];
     archive(&common, before);
@@ -815,7 +815,7 @@ int main(void) {
     check(live.player[0].slot[NATIVE_ACT_A][0].kind == NATIVE_BIND_NONE &&
               live.player[0].slot[NATIVE_ACT_A][2].kind == NATIVE_BIND_NONE,
           "unbind removes both device contributions");
-    check(live.player[1].slot[NATIVE_ACT_STICK_UP][3].code == 5,
+    check(live.player[1].slot[IN_ACT_STICK_UP][3].code == 5,
           "unbind preserves unrelated ports and slots");
     NativeBinds unbound = live;
     execute(&common, "writeconfig " COM_CONFIG);

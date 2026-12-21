@@ -6,14 +6,14 @@
 static int near(float a, float b) { return fabsf(a - b) < 1e-4f; }
 
 /* A stick with the dead zones given in percent, as the rows state them. */
-static NativePadVec stick(float x, float y, int dead, int outer, int shape, int curve)
+static IN_PadVec stick(float x, float y, int dead, int outer, int shape, int curve)
 {
     return IN_PadprocStick(x, y, (float)dead / 100.0f, (float)outer / 100.0f, shape, curve);
 }
 
 static void defaults_match_the_old_raw_values(void)
 {
-    const NativePadTuning t = IN_PadprocDefaults();
+    const IN_PadTuning t = IN_PadprocDefaults();
     Test_Check(IN_PadprocDeadRaw(t.move_dead_zone) == 8000, "default move dead zone is raw 8000");
     Test_Check(IN_PadprocDeadRaw(t.look_dead_zone) == 8000, "default look dead zone is raw 8000");
     Test_Check(IN_PadprocTriggerRaw(t.trigger_threshold) == 16000, "default trigger threshold is raw 16000");
@@ -23,19 +23,19 @@ static void defaults_match_the_old_raw_values(void)
     Test_Check(IN_PadprocDeadRaw(12) == 4000 && IN_PadprocDeadRaw(50) == 16666, "dead zone on the factory line");
     Test_Check(IN_PadprocDeadRaw(50) < 32767, "the largest dead zone stays inside the axis");
     Test_Check(IN_PadprocTriggerRaw(5) == 1600 && IN_PadprocTriggerRaw(95) == 30400, "trigger ends");
-    Test_Check(IN_PadprocDeadRaw(NATIVE_PAD_FACTORY_DEAD_ZONE) == NATIVE_DEADZONE_FACTORY_RAW &&
-                   IN_PadprocTriggerRaw(NATIVE_PAD_FACTORY_TRIGGER_THRESHOLD) == NATIVE_BUTTON_THRESHOLD_FACTORY_RAW,
+    Test_Check(IN_PadprocDeadRaw(IN_PAD_FACTORY_DEAD_ZONE) == IN_DEADZONE_FACTORY_RAW &&
+                   IN_PadprocTriggerRaw(IN_PAD_FACTORY_TRIGGER_THRESHOLD) == IN_BUTTON_THRESHOLD_FACTORY_RAW,
                "the factory rows are the factory raw values");
 }
 
 static void curves(void)
 {
     Test_Check(near(IN_PadprocCurve(0.0f, 1), 0.0f) && near(IN_PadprocCurve(1.0f, 2), 1.0f), "curve ends are fixed");
-    Test_Check(near(IN_PadprocCurve(0.5f, NATIVE_PAD_CURVE_LINEAR), 0.5f), "linear");
-    Test_Check(near(IN_PadprocCurve(0.25f, NATIVE_PAD_CURVE_PRECISE), 0.125f), "precise is m to the 1.5");
-    Test_Check(near(IN_PadprocCurve(0.5f, NATIVE_PAD_CURVE_DYNAMIC), 0.25f), "dynamic is m squared below 0.6");
-    Test_Check(near(IN_PadprocCurve(0.6f, NATIVE_PAD_CURVE_DYNAMIC), 0.36f), "dynamic at the knee");
-    Test_Check(near(IN_PadprocCurve(0.8f, NATIVE_PAD_CURVE_DYNAMIC), 0.68f), "dynamic eases linearly above the knee");
+    Test_Check(near(IN_PadprocCurve(0.5f, IN_PAD_CURVE_LINEAR), 0.5f), "linear");
+    Test_Check(near(IN_PadprocCurve(0.25f, IN_PAD_CURVE_PRECISE), 0.125f), "precise is m to the 1.5");
+    Test_Check(near(IN_PadprocCurve(0.5f, IN_PAD_CURVE_DYNAMIC), 0.25f), "dynamic is m squared below 0.6");
+    Test_Check(near(IN_PadprocCurve(0.6f, IN_PAD_CURVE_DYNAMIC), 0.36f), "dynamic at the knee");
+    Test_Check(near(IN_PadprocCurve(0.8f, IN_PAD_CURVE_DYNAMIC), 0.68f), "dynamic eases linearly above the knee");
     for (int c = 0; c < 3; ++c) {
         float last = 0.0f;
         for (int i = 1; i <= 100; ++i) {
@@ -48,52 +48,52 @@ static void curves(void)
 
 static void radial_dead_zones(void)
 {
-    NativePadVec v = stick(0.2f, 0.0f, 24, 0, NATIVE_PAD_SHAPE_RADIAL, 0);
+    IN_PadVec v = stick(0.2f, 0.0f, 24, 0, IN_PAD_SHAPE_RADIAL, 0);
     Test_Check(v.x == 0.0f && v.y == 0.0f, "inside the radial dead zone is zero");
-    v = stick(0.24f, 0.0f, 24, 0, NATIVE_PAD_SHAPE_RADIAL, 0);
+    v = stick(0.24f, 0.0f, 24, 0, IN_PAD_SHAPE_RADIAL, 0);
     Test_Check(v.x == 0.0f, "the dead zone edge is zero");
-    v = stick(1.0f, 0.0f, 24, 0, NATIVE_PAD_SHAPE_RADIAL, 0);
+    v = stick(1.0f, 0.0f, 24, 0, IN_PAD_SHAPE_RADIAL, 0);
     Test_Check(near(v.x, 1.0f), "full push is full");
-    v = stick(0.62f, 0.0f, 24, 0, NATIVE_PAD_SHAPE_RADIAL, 0);
+    v = stick(0.62f, 0.0f, 24, 0, IN_PAD_SHAPE_RADIAL, 0);
     Test_Check(near(v.x, 0.5f), "midpoint of the live range");
-    v = stick(0.6f, 0.8f, 0, 0, NATIVE_PAD_SHAPE_RADIAL, 0);
+    v = stick(0.6f, 0.8f, 0, 0, IN_PAD_SHAPE_RADIAL, 0);
     Test_Check(near(v.x, 0.6f) && near(v.y, 0.8f), "radial keeps the direction");
-    v = stick(1.0f, 1.0f, 0, 0, NATIVE_PAD_SHAPE_RADIAL, 0);
+    v = stick(1.0f, 1.0f, 0, 0, IN_PAD_SHAPE_RADIAL, 0);
     Test_Check(near(sqrtf(v.x * v.x + v.y * v.y), 1.0f), "a corner is clamped to the unit circle");
-    v = stick(-0.62f, 0.0f, 24, 0, NATIVE_PAD_SHAPE_RADIAL, 0);
+    v = stick(-0.62f, 0.0f, 24, 0, IN_PAD_SHAPE_RADIAL, 0);
     Test_Check(near(v.x, -0.5f), "negative side");
 }
 
 static void axial_dead_zones(void)
 {
-    NativePadVec v = stick(0.2f, 0.9f, 24, 0, NATIVE_PAD_SHAPE_AXIAL, 0);
+    IN_PadVec v = stick(0.2f, 0.9f, 24, 0, IN_PAD_SHAPE_AXIAL, 0);
     Test_Check(v.x == 0.0f && near(v.y, (0.9f - 0.24f) / 0.76f), "axial kills one axis and keeps the other");
-    v = stick(-0.3f, -0.62f, 24, 0, NATIVE_PAD_SHAPE_AXIAL, 0);
+    v = stick(-0.3f, -0.62f, 24, 0, IN_PAD_SHAPE_AXIAL, 0);
     Test_Check(near(v.x, -(0.3f - 0.24f) / 0.76f) && near(v.y, -0.5f), "axial signs");
-    v = stick(0.2f, 0.2f, 24, 0, NATIVE_PAD_SHAPE_AXIAL, 0);
+    v = stick(0.2f, 0.2f, 24, 0, IN_PAD_SHAPE_AXIAL, 0);
     Test_Check(v.x == 0.0f && v.y == 0.0f, "the axial diagonal 0.2 on both is dead");
-    v = stick(0.2f, 0.2f, 24, 0, NATIVE_PAD_SHAPE_RADIAL, 0);
+    v = stick(0.2f, 0.2f, 24, 0, IN_PAD_SHAPE_RADIAL, 0);
     Test_Check(v.x > 0.0f && near(v.x, v.y), "the radial diagonal has length 0.28 and is live");
 }
 
 static void outer_dead_zone(void)
 {
-    NativePadVec v = stick(0.9f, 0.0f, 0, 10, NATIVE_PAD_SHAPE_RADIAL, 0);
+    IN_PadVec v = stick(0.9f, 0.0f, 0, 10, IN_PAD_SHAPE_RADIAL, 0);
     Test_Check(near(v.x, 1.0f), "above 1 minus outer is full");
-    v = stick(0.45f, 0.0f, 0, 10, NATIVE_PAD_SHAPE_RADIAL, 0);
+    v = stick(0.45f, 0.0f, 0, 10, IN_PAD_SHAPE_RADIAL, 0);
     Test_Check(near(v.x, 0.5f), "the live range ends at 1 minus outer");
-    v = stick(0.5f, 0.0f, 20, 20, NATIVE_PAD_SHAPE_AXIAL, 0);
+    v = stick(0.5f, 0.0f, 20, 20, IN_PAD_SHAPE_AXIAL, 0);
     Test_Check(near(v.x, 0.5f), "both dead zones together");
-    v = stick(0.5f, 0.0f, 50, 20, NATIVE_PAD_SHAPE_RADIAL, 0);
+    v = stick(0.5f, 0.0f, 50, 20, IN_PAD_SHAPE_RADIAL, 0);
     Test_Check(v.x >= 0.0f && v.x <= 1.0f, "dead zones that nearly meet stay in range");
 }
 
 static void look(void)
 {
-    NativePadTuning t = IN_PadprocDefaults();
+    IN_PadTuning t = IN_PadprocDefaults();
     t.look_dead_zone = 0;
     t.move_dead_zone = 0;
-    NativePadVec v = IN_PadprocLook(&t, 0.0f, 1.0f);
+    IN_PadVec v = IN_PadprocLook(&t, 0.0f, 1.0f);
     Test_Check(near(v.x, 0.0f) && near(v.y, 1.0f), "defaults leave full push alone");
     t.look_vertical_ratio = 50;
     v = IN_PadprocLook(&t, 0.0f, 1.0f);
@@ -126,11 +126,11 @@ static void look(void)
     v = IN_PadprocMove(&t, 0.4f, 0.6f);
     Test_Check(near(v.x, -0.4f) && near(v.y, -0.6f), "move invert flips x and y");
     t.move_invert_x = t.move_invert_y = 0;
-    t.look_curve = NATIVE_PAD_CURVE_PRECISE;
+    t.look_curve = IN_PAD_CURVE_PRECISE;
     v = IN_PadprocLook(&t, 0.25f, 0.0f);
     Test_Check(near(v.x, 0.125f), "look uses the curve");
     Test_Check(near(IN_PadprocMove(&t, 0.25f, 0.0f).x, 0.25f), "move ignores the look curve");
-    t.look_curve = NATIVE_PAD_CURVE_LINEAR;
+    t.look_curve = IN_PAD_CURVE_LINEAR;
     t.look_dead_zone = 40;
     Test_Check(IN_PadprocLook(&t, 0.3f, 0.0f).x == 0.0f && near(IN_PadprocMove(&t, 0.3f, 0.0f).x, 0.3f),
                "look and move dead zones are separate");
@@ -142,7 +142,7 @@ static void look(void)
 
 static void vibration(void)
 {
-    NativePadTuning t = IN_PadprocDefaults();
+    IN_PadTuning t = IN_PadprocDefaults();
     Test_Check(near(IN_PadprocRumble(&t), 1.0f), "default is full strength");
     t.vibration_strength = 40;
     Test_Check(near(IN_PadprocRumble(&t), 0.4f), "strength is a fraction");

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#ifndef NATIVE_MOUSE_H
-#define NATIVE_MOUSE_H
+#ifndef IN_MOUSE_H
+#define IN_MOUSE_H
 
 #include "in_look.h"
 
@@ -15,12 +15,12 @@ typedef struct {
     int acceleration;   /* 0 off, 1 on. Off means a gain of exactly 1 */
     int accel_strength; /* 0..100 */
     int smoothing;      /* 0..100 percent, 0 off, 100 is a 50 ms exponential window */
-} NativeMouseTune;
+} IN_MouseTune;
 
 /* The smoothing filter memory. All zero is the reset state. */
 typedef struct {
     double x, y;
-} NativeMouseState;
+} IN_MouseState;
 
 /* Convert a stored mouse sensitivity (tenths: 1..320 for 0.1..32.0) to look units per count. */
 double IN_MouseSensitivityScale(int sensitivity);
@@ -43,7 +43,7 @@ int IN_MouseWholeCounts(double *remainder, double delta);
 /* One frame. dx and dy are the counts since the last frame, seconds is the frame time. The order is acceleration,
    smoothing, vertical ratio. A zero or negative frame time applies no acceleration and no smoothing. Sensitivity
    and invert belong to the caller. */
-NativeMouseLook IN_MouseProcess(NativeMouseState *state, const NativeMouseTune *tune, double dx, double dy,
+NativeMouseLook IN_MouseProcess(IN_MouseState *state, const IN_MouseTune *tune, double dx, double dy,
                                  double seconds);
 
 #ifdef __cplusplus

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#ifndef NATIVE_CONTROL_LABELS_H
-#define NATIVE_CONTROL_LABELS_H
+#ifndef IN_CONTROL_LABELS_H
+#define IN_CONTROL_LABELS_H
 #include "in_binds.h"
 
 enum { BIND_NORMAL, BIND_ARCADE, BIND_PC };
@@ -18,31 +18,31 @@ enum {
 
 static inline int UI_BindingCategory(int layout, int action)
 {
-    if (action >= NATIVE_ACT_MENU_UP && action <= NATIVE_ACT_MENU_RIGHT) return BIND_MENU_NAV;
+    if (action >= NATIVE_ACT_MENU_UP && action <= IN_ACT_MENU_RIGHT) return BIND_MENU_NAV;
     if (action == NATIVE_ACT_DDOWN && layout != BIND_PC) return BIND_MENU_NAV;
     if (action >= NATIVE_ACT_MENU_CONFIRM || action == NATIVE_ACT_START) return BIND_MENU_ACTIONS;
-    if (action >= NATIVE_ACT_CUP && action <= NATIVE_ACT_CRIGHT) {
+    if (action >= NATIVE_ACT_CUP && action <= IN_ACT_CRIGHT) {
         if (layout == BIND_PC) return BIND_LOOK_STEP;
-        return layout == BIND_ARCADE && action <= NATIVE_ACT_CDOWN ? BIND_CAMERA : BIND_MOVEMENT;
+        return layout == BIND_ARCADE && action <= IN_ACT_CDOWN ? BIND_CAMERA : BIND_MOVEMENT;
     }
-    if (action >= NATIVE_ACT_STICK_UP && action <= NATIVE_ACT_STICK_RIGHT)
-        return layout == BIND_PC || (layout == BIND_ARCADE && action <= NATIVE_ACT_STICK_DOWN) ?
+    if (action >= IN_ACT_STICK_UP && action <= IN_ACT_STICK_RIGHT)
+        return layout == BIND_PC || (layout == BIND_ARCADE && action <= IN_ACT_STICK_DOWN) ?
             BIND_MOVEMENT : BIND_CAMERA;
     if (action == NATIVE_ACT_DUP || (action >= NATIVE_ACT_LOOK_UP && action <= NATIVE_ACT_LOOK_RIGHT))
         return BIND_CAMERA;
-    if (action == NATIVE_ACT_WALK || action == NATIVE_ACT_R) return BIND_MOVEMENT;
+    if (action == IN_ACT_WALK || action == NATIVE_ACT_R) return BIND_MOVEMENT;
     return BIND_COMBAT;
 }
 
 /* The order a bindings page lists its actions in. An action's number is not its place: jump closes the Movement page. */
 static const unsigned char IN_BindingDisplayOrder[] = {
     NATIVE_ACT_A, NATIVE_ACT_B, NATIVE_ACT_Z, NATIVE_ACT_L, NATIVE_ACT_START,
-    NATIVE_ACT_CUP, NATIVE_ACT_CDOWN, NATIVE_ACT_CLEFT, NATIVE_ACT_CRIGHT,
+    NATIVE_ACT_CUP, IN_ACT_CDOWN, IN_ACT_CLEFT, IN_ACT_CRIGHT,
     NATIVE_ACT_DUP, NATIVE_ACT_DDOWN, NATIVE_ACT_DLEFT, NATIVE_ACT_DRIGHT,
-    NATIVE_ACT_STICK_UP, NATIVE_ACT_STICK_DOWN, NATIVE_ACT_STICK_LEFT, NATIVE_ACT_STICK_RIGHT,
-    NATIVE_ACT_LOOK_UP, NATIVE_ACT_LOOK_DOWN, NATIVE_ACT_LOOK_LEFT, NATIVE_ACT_LOOK_RIGHT,
-    NATIVE_ACT_WALK, NATIVE_ACT_R,
-    NATIVE_ACT_MENU_UP, NATIVE_ACT_MENU_DOWN, NATIVE_ACT_MENU_LEFT, NATIVE_ACT_MENU_RIGHT,
+    IN_ACT_STICK_UP, IN_ACT_STICK_DOWN, IN_ACT_STICK_LEFT, IN_ACT_STICK_RIGHT,
+    NATIVE_ACT_LOOK_UP, IN_ACT_LOOK_DOWN, IN_ACT_LOOK_LEFT, NATIVE_ACT_LOOK_RIGHT,
+    IN_ACT_WALK, NATIVE_ACT_R,
+    NATIVE_ACT_MENU_UP, IN_ACT_MENU_DOWN, IN_ACT_MENU_LEFT, IN_ACT_MENU_RIGHT,
     NATIVE_ACT_MENU_CONFIRM, NATIVE_ACT_MENU_BACK, NATIVE_ACT_MENU_PAUSE,
 };
 _Static_assert(sizeof IN_BindingDisplayOrder == NATIVE_ALL_ACT_COUNT, "the display order names every action once");
@@ -64,13 +64,13 @@ static inline const char *UI_ControlActionLabel(int layout, int action)
     static const char *const digital_look[] = {"LOOK UP STEP", "LOOK DOWN STEP", "TURN LEFT STEP", "TURN RIGHT STEP"};
     if (layout == BIND_PC) {
         if (action == NATIVE_ACT_L || action == NATIVE_ACT_DUP ||
-            (action >= NATIVE_ACT_CUP && action <= NATIVE_ACT_CRIGHT))
+            (action >= NATIVE_ACT_CUP && action <= IN_ACT_CRIGHT))
             return NULL;
         if (action == NATIVE_ACT_DDOWN) return "USE ITEM";
     }
     if (action >= NATIVE_ACT_A && action <= NATIVE_ACT_START)
         return common[action - NATIVE_ACT_A];
-    if (action >= NATIVE_ACT_CUP && action <= NATIVE_ACT_CRIGHT) {
+    if (action >= NATIVE_ACT_CUP && action <= IN_ACT_CRIGHT) {
         const int col = action - NATIVE_ACT_CUP;
         if (layout == BIND_PC) return digital_look[col];
         if (layout == BIND_ARCADE && col < 2) return aim[col];
@@ -78,13 +78,13 @@ static inline const char *UI_ControlActionLabel(int layout, int action)
     }
     if (action >= NATIVE_ACT_DUP && action <= NATIVE_ACT_DRIGHT)
         return navigation[action - NATIVE_ACT_DUP];
-    if (action >= NATIVE_ACT_STICK_UP && action <= NATIVE_ACT_STICK_RIGHT) {
-        const int col = action - NATIVE_ACT_STICK_UP;
+    if (action >= IN_ACT_STICK_UP && action <= IN_ACT_STICK_RIGHT) {
+        const int col = action - IN_ACT_STICK_UP;
         return layout == BIND_PC || (layout == BIND_ARCADE && col < 2) ? move[col] : aim[col];
     }
     if (action >= NATIVE_ACT_LOOK_UP && action <= NATIVE_ACT_LOOK_RIGHT && layout == BIND_PC)
         return look[action - NATIVE_ACT_LOOK_UP];
-    if (action == NATIVE_ACT_WALK && layout != BIND_NORMAL) return "WALK";
+    if (action == IN_ACT_WALK && layout != BIND_NORMAL) return "WALK";
     return NULL;
 }
 
@@ -92,7 +92,7 @@ static inline const char *UI_ControlActionLabel(int layout, int action)
 static inline void IN_ControlHideInactive(NativePlayerBinds *player, int layout)
 {
     const NativeBind empty = {0};
-    for (int action = 0; action < NATIVE_ACT_COUNT; ++action) {
+    for (int action = 0; action < IN_ACT_COUNT; ++action) {
         if (UI_ControlActionLabel(layout, action)) continue;
         for (int slot = 0; slot < NATIVE_SLOT_COUNT; ++slot)
             player->slot[action][slot] = empty;

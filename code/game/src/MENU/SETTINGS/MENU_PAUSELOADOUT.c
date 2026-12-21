@@ -1,79 +1,11 @@
+/**
+ * @module What the pause bay and the options pages read from the game settings: the blood and screen layout bytes, the
+ * game mode, the seated bots and the loadout of the seat the pause bay shows.
+ */
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/MENU_OPTIONS_AND_RESULTS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "TYPES.H"
-#include "FRONTEND/MENU_COMMITOPTIONSPAGE.H"
-
-/* Refreshes the option block g_gameSettings from the menu g_optionsPage points to: the bytes at 0x1B, 0x1F
-   and 0x580 from the selections SmpButton_GetListSelection reports for its items at 0xC, 0x10 and 0x14, and the
-   word at 0x10 from the position SmpSlider_GetSliderItem reports for its item at 8. */
-
-
-
-
-
-extern void *g_optionsPage;
-
-extern s32 SmpButton_GetListSelection(void *);
-
-extern s32 SmpSlider_GetSliderItem(void *);
-
-/* Refreshes the option block g_gameSettings from the menu g_gameOptionsScreenState points to: the bytes at 0x1B and 0x580
-   from the selections SmpButton_GetListSelection reports for its items at 4 and 8, and the word at 0x10 from
-   the position SmpSlider_GetSliderItem reports for its item at 0. */
-
-
-
-
-
-
-
-extern void *g_gameOptionsScreenState;
-
-/* Refreshes the option block g_gameSettings from the menu g_optionsShortcutScreen points to: the bytes at 0x1B and 0x580
-   from the selections SmpButton_GetListSelection reports for its items at 0x54 and 0x58, and the word at 0x10 from
-   the position SmpSlider_GetSliderItem reports for its item at 0x50. */
-
-
-
-
-
-
-
-extern void *g_optionsShortcutScreen;
-
-void Menu_CommitOptionsPage(void) {
-    Shared_Game *options;
-    s32 value;
-
-#if defined(VERSION_DE)
-    value = SmpButton_GetListSelection(((void *)(((OptionsCommitContext *)(g_optionsPage))->twoPlayerScreenList)));
-    options = &g_gameSettings;
-    options->twoPlayerScreenPreference = value;
-#else
-    value = SmpButton_GetListSelection(((void *)(((OptionsCommitContext *)(g_optionsPage))->bloodModeList)));
-    options = &g_gameSettings;
-    options->bloodMode = value;
-    options->twoPlayerScreenPreference = SmpButton_GetListSelection(((void *)(((OptionsCommitContext *)(g_optionsPage))->twoPlayerScreenList)));
-#endif
-#line 58
-    options->resolution = SmpButton_GetListSelection(((void *)(((OptionsCommitContext *)(g_optionsPage))->resolutionList)));
-#line 59
-    options->lightingGamma = SmpSlider_GetSliderItem(((void *)(((OptionsCommitContext *)(g_optionsPage))->gammaSlider)));
-#line 60
-}
-
-void Menu_CommitCompactOptionsPage(void) {
-    g_gameSettings.lightingGamma = SmpSlider_GetSliderItem(((void *)(((CompactOptionsCommitContext *)(g_gameOptionsScreenState))->gammaSlider)));
-#line 65
-}
-
-void Menu_CommitTabOptionsPage(void) {
-    g_gameSettings.lightingGamma = SmpSlider_GetSliderItem(((void *)(((TabOptionsCommitContext *)(g_optionsShortcutScreen))->gammaSlider)));
-#line 88
-}
-
-#include "PORT/UI_OPTIONS.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/RESULTSOPTIONSSCREEN.H"
@@ -85,30 +17,44 @@ extern struct Model *Scene_FindActorDefinition(Shared_World *, s32, s32);
 extern s32 Player_HasProfileUnlockFlag(char *, s32);
 extern unsigned char g_localPlayerProfiles[];
 
+/** The blood color byte of the game settings. */
 int UI_Options_GetBloodColor(void) {
     return g_gameSettings.bloodMode;
 }
 
+/** Sets the blood color byte of the game settings. */
 void UI_Options_SetBloodColor(int value) {
     g_gameSettings.bloodMode = value;
 }
 
+/** The two player screen layout byte of the game settings. */
 int UI_Options_GetTwoPlayerLayout(void) {
     return g_gameSettings.twoPlayerScreenPreference;
 }
 
+/** Sets the two player screen layout byte of the game settings. */
 void UI_Options_SetTwoPlayerLayout(int value) {
     g_gameSettings.twoPlayerScreenPreference = value;
 }
 
+/** The game mode: the controller mode byte of the game settings. */
 int UI_Options_GameMode(void) {
     return g_gameSettings.controllerMode;
 }
 
+/** Whether slot holds an enabled bot. */
 int UI_Options_IsBotSeated(int slot) {
     return g_gameSettings.slots[slot].enabled == 1 && g_gameSettings.slots[slot].controller == 1;
 }
 
+/**
+ * Appends a weapon icon to a list once.
+ * @param weapons_out The list.
+ * @param count How many icons it holds.
+ * @param max_weapons The most it takes.
+ * @param icon The icon to add, negative for none.
+ * @return The new count.
+ */
 static int pause_loadout_append_icon(int *weapons_out, int count, int max_weapons, int icon) {
     int i;
     if (icon < 0 || count >= max_weapons) {
@@ -123,11 +69,13 @@ static int pause_loadout_append_icon(int *weapons_out, int count, int max_weapon
     return count + 1;
 }
 
-/* The seat the pause page shows: the first enabled human, else the first enabled seat, else seat 0. */
+/**
+ * The seat the pause page shows.
+ * @return The first enabled human, else the first enabled seat, else seat 0.
+ */
 static int pause_loadout_player(void) {
     int player = -1;
     int i;
-
     for (i = 0; i < 8; i++) {
         if (g_gameSettings.playerSettings[i].enabled == 1 && g_gameSettings.slots[i].controller == 0) {
             player = i;
@@ -148,16 +96,27 @@ static int pause_loadout_player(void) {
     return player;
 }
 
+/**
+ * The character of the seat the pause page shows.
+ * @param row_out Receives the character row, or nullptr.
+ * @return The character key, or -1 when it has no row.
+ */
 int UI_Options_GetPauseCharacter(int *row_out) {
     const int character = (int)g_gameSettings.playerSettings[pause_loadout_player()].character;
     const int row = Key_FindKeyIndex(character);
-
     if (row_out) {
         *row_out = row;
     }
     return row >= 0 ? character : -1;
 }
 
+/**
+ * The portrait and weapon icons of the seat the pause page shows.
+ * @param portrait_out Receives the portrait, or -1.
+ * @param weapons_out Receives the weapon icons.
+ * @param max_weapons The most icons it takes.
+ * @return How many icons were written.
+ */
 int UI_Options_GetPauseLoadout(int *portrait_out, int *weapons_out, int max_weapons) {
     const int player = pause_loadout_player();
     int i;

@@ -5,12 +5,10 @@
  * the real measure, advance, glyph and masked rectangle code with strings full of narrow glyphs (I, i, l, f, t, r)
  * at the 4:3 scale and at a widescreen scale, and at fractional start positions. The test knows no string. */
 #include "COMMON/FONT_STYLE_AND_GLYPH_OPERATIONS.H"
-#include "COMMON/GFX.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/TEXTURE.H"
 #include "COMMON/WORLD.H"
 #include "GFX/TEXTURE_TILE_TYPES.H"
-#include "gbi.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -19,7 +17,7 @@ extern void Onscrn_DrawTextF(void *text, f32 x, f32 y, s32 alpha, s32 centred, s
 extern f32 Menu_GetGlyphAdvance(s32 ch, u8 next_ch, f32 scale, f32 special_advance);
 
 static struct {
-    Gfx dl_buf[1024];
+    unsigned long long dl_buf[1024];
     union {
         TextureTileGrid grid;
         u8 raw[2048];
@@ -49,7 +47,7 @@ void *guest_pointer(u32 word)
 }
 N64cGuestPtr g_displayListCursor;
 #else
-Gfx *g_displayListCursor = dl_buf;
+void *g_displayListCursor = dl_buf;
 #endif
 #undef g_tutorialStatusBars
 _Alignas(FontStyle) unsigned char g_tutorialStatusBars[sizeof(FontStyle)];
@@ -109,7 +107,7 @@ static int collect_texrects(TexRect *out, int max_out)
     int count = tile_count < max_out ? tile_count : max_out;
     memcpy(out, tiles, (size_t)count * sizeof(*out));
     tile_count = 0;
-    return GUEST_GET(g_displayListCursor, Gfx *) == dl_buf ? count : -1;
+    return GUEST_GET(g_displayListCursor, void *) == dl_buf ? count : -1;
 }
 
 static int failures;

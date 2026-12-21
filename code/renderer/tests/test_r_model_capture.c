@@ -4,6 +4,7 @@
  * packs it refuses, the fixed point matrix and the CPU pose. */
 #include "renderer/r_model_capture.h"
 #include "renderer/r_render.h"
+#include "renderer/r_queue.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -511,8 +512,17 @@ static void test_submit_part(void) {
     if (kept_model)
         R_CaptureDrawPart(base, kept_model->parts[0].record, bone, 1, false, NULL);
     R_CaptureReplayEnd();
-    check(R_CaptureReplaySubmit(scene_key, base) == 1, "the replay draws its part natively each frame");
-    check(R_CaptureReplaySubmit(scene_key, base) == 1, "and again on the next frame");
+    for (unsigned frame = 1; frame <= 2; ++frame) {
+        R_QueueBegin(base);
+        R_QueueFrameTarget(1, frame, 320);
+        check(R_CaptureReplaySubmit(scene_key, base) == 1, "replay draws once per frame");
+        R_Scene scene = {0};
+        check(R_QueueTakeScene(base, &scene) && scene.items.count == 1 &&
+              scene.items.items[0].kind == R_LIST_DRAW && scene.items.items[0].draw != 0,
+              "the replay submitted a native draw to this scene");
+        R_ListFree(&scene.items);
+    }
+    R_QueueReset();
     R_CaptureReplayBegin(scene_key);
     R_CaptureMaterialCombine(R_CAPTURE_MODEL_COMBINE_MODES); /* a mode past the table: not drawn natively */
     (void)R_CaptureModelSubmitPart(expanded, 0, bone, 1, false, NULL);

@@ -9,8 +9,6 @@
 #include <string.h>
 
 #include "TYPES.H"
-#include "gbi.h"
-#include "COMMON/GFX.H"
 
 #if __SIZEOF_POINTER__ <= 4
 #error "this test covers the 64 bit path"
@@ -24,7 +22,7 @@ static int spans_opened;
 static int wheel_draws;
 static int wheel_anchor_seen;
 
-static Gfx list[64];
+static unsigned long long list[64];
 N64cGuestPtr g_displayListCursor;
 static unsigned char arena[sizeof list];
 

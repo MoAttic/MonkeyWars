@@ -12,7 +12,6 @@
 
 #include "COMMON/ENTRYRECATE.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
-#include "COMMON/GFX.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 #include "COMMON/PICKUP_DEFINITIONS.H"
@@ -32,7 +31,7 @@ extern s32 Pickup_CanCollect(void *prop, ActorPickupCanCollect *actor);
 
 /* Minimal guest pointer table plus a contiguous display-list range for n64c_guest_postinc.
  * Any truncated 64-bit host pointer passed to guest_pointer fails immediately. */
-static Gfx dl_buf[64];
+static unsigned long long dl_buf[64];
 enum { DL_GUEST_BASE = 0x80010000u, PTR_GUEST_BASE = 0x80020000u };
 
 static const void *guest_table[64];

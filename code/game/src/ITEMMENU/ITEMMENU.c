@@ -3,8 +3,6 @@
 #include "COMMON/OBJRECAT18V6.H"
 #include "SYSTEM/TIMED_EFFECT_AND_ITEM_MENU_VIEWS.H"
 #include "COMMON/SHAREDPLAYER.H"
-#include "gbi.h"
-#include "COMMON/GFX.H"
 #include "COMMON/MATH_HELPERS.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "TYPES.H"

@@ -8,7 +8,6 @@
 
 #include "COMMON/DISPLAY.H"
 #include "COMMON/EFFECTRENDER.H"
-#include "COMMON/GFX.H"
 #include "COMMON/LONE/FRONTEND_VIEWPORT_WIDTH.H"
 #include "COMMON/RECTANGLE_DRAW.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -1162,7 +1161,6 @@ int main(void) {
                             .colors = {0xC8000000u, 0xC8000000u, 0xC8000000u, 0xC8000000u}};
         sm_dldc args = {.alpha = 255, .XScale = 1, .YScale = 1};
         GUEST_SET(g_currentTaskFrame, &arena.frame);
-        arena.frame.commands = GUEST_BASE;
         enhancedMenus = 1;
         gradDrawCount = 0; fullWideCount = 0;
         Widget_DrawGradientWidget(&box, args);
@@ -1635,7 +1633,6 @@ int main(void) {
         drawCount = pageLoadCount = 0;
         menuFontCount = 0;
         menuFontBegin = menuFontEnd = 0;
-        arena.frame.commands = GUEST_BASE;
         GUEST_SET(g_currentTaskFrame, &arena.frame);
         GUEST_SET(g_displayListCursor, &arena.low[8]);
         Widget_DrawTextWidget(&row.text, args);

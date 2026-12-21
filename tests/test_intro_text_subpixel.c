@@ -2,12 +2,10 @@
 /* Native glyphs are observed at submission. Express them in the same test units as
  * menu widget rectangles so the animation checks can compare consecutive frames. */
 #include "COMMON/FONT_STYLE_AND_GLYPH_OPERATIONS.H"
-#include "COMMON/GFX.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/TEXTURE.H"
 #include "COMMON/WORLD.H"
 #include "GFX/TEXTURE_TILE_TYPES.H"
-#include "gbi.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -17,7 +15,7 @@ extern void Onscrn_DrawText(void *text, s32 x, s32 y, s32 alpha, s32 centred, s3
 #include "MENU/GFX/RECT.H"
 
 static struct {
-    Gfx dl_buf[1024];
+    unsigned long long dl_buf[1024];
     Texture dummy_bound_image;
     union {
         TextureTileGrid grid;
@@ -50,7 +48,7 @@ void *guest_pointer(u32 word)
 }
 N64cGuestPtr g_displayListCursor;
 #else
-Gfx *g_displayListCursor = dl_buf;
+void *g_displayListCursor = dl_buf;
 #endif
 #undef g_tutorialStatusBars
 _Alignas(FontStyle) unsigned char g_tutorialStatusBars[sizeof(FontStyle)];
@@ -204,16 +202,6 @@ static int collect_texrects(TexRect *out, int max_out)
     int count = tile_count < max_out ? tile_count : max_out;
     memcpy(out, tiles, (size_t)count * sizeof(*out));
     tile_count = 0;
-    Gfx *end = GUEST_GET(g_displayListCursor, Gfx *);
-    for (Gfx *p = dl_buf; p < end; ++p) {
-        if ((p->words.w0 >> 24) == G_TEXRECT && count < max_out) {
-            out[count].xh = (int)((p->words.w0 >> 12) & 0xFFF);
-            out[count].yh = (int)(p->words.w0 & 0xFFF);
-            out[count].xl = (int)((p->words.w1 >> 12) & 0xFFF);
-            out[count].yl = (int)(p->words.w1 & 0xFFF);
-            ++count;
-        }
-    }
     return count;
 }
 

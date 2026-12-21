@@ -85,17 +85,9 @@ int n64c_parse_speed(const char *text,u32 *speed);
 int n64c_parse_pak(const char *text,u32 profile_bytes,u32 *ram);
 /* Runs offscreen to the given retrace and logs the scheduler trace hashes. 1 when the run reached it. */
 int n64c_boot_frame_retrace(u32 retrace,u32 width,u32 height);
-/* The guest display lists the run has interpreted so far: the graphics tasks and the GBI commands in them. A draw that
- * leaves the guest display lists for native submission lowers the commands of each task. */
-void n64c_boot_frame_gbi(unsigned long long *tasks,unsigned long long *commands);
 /* Before the live loop: run it on a virtual clock that moves one 1/picture_hz step per picture drawn and jumps to the
  * deadline of each sleep, so the pictures shown per game tick do not depend on the host's speed. 0 keeps the wall clock. */
 void n64c_frame_virtual_clock(unsigned picture_hz);
-/* The commands the display list walker made for the tasks (G_MODIFYVTX and lines become lists of their own). The
- * renderer runs them besides the commands the game wrote. */
-unsigned long long n64c_boot_frame_gbi_generated(void);
-/* The same commands by opcode, as the game wrote them: what a slice that converts a draw lowers. */
-void n64c_boot_frame_gbi_ops(unsigned long long ops[256]);
 void n64c_boot_frame_close(void);
 /* Optional crash telemetry hooks for activity, auto-generated repro steps, peripheral refreshes and the hang watchdog's
  * heartbeat (frame_done: one frame of the loop completed, held or played). */

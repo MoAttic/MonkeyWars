@@ -226,7 +226,7 @@ extern char s_audioHeapText[11];    /* "audio heap" */
 /* Rebuilds the render buffers held by the record: releases every handle it holds and clears it, then
    claims the frame buffers at the top of RDRAM (three 0x54600-byte buffers below the 1 MB z-buffer when
    the expansion pak gives 6 MB or more; otherwise the count in g_renderFrameBufferCount plus one 0x1ECC0-byte buffer,
-   the extra one holding the z-buffer, below 4 MB), clears them, allocates the display lists, the RSP fifo
+   the extra one holding the z-buffer, below 4 MB), clears them, allocates the audio heap
    and the audio heap, publishes their addresses in the render globals and marks the record ready. */
 int Note_AllocateRenderBuffers(struct RenderBufferResources *record) {
     u32 megabyte = 0x100000;
@@ -239,36 +239,6 @@ int Note_AllocateRenderBuffers(struct RenderBufferResources *record) {
     s32 j;
     s32 k;
 
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(record->displayLists, void *)!= NULL) {
-#else
-#line 242
-    if (record->displayLists != NULL) {
-#endif
-#line 243
-#if __SIZEOF_POINTER__ > 4
-        Cache_ReleaseResource(NULL, GUEST_GET(record->displayLists, Handle *));
-#else
-#line 243
-        Cache_ReleaseResource(NULL, record->displayLists);
-#endif
-#line 244
-    }
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(record->fifo, void *)!= NULL) {
-#else
-#line 245
-    if (record->fifo != NULL) {
-#endif
-#line 246
-#if __SIZEOF_POINTER__ > 4
-        Cache_ReleaseResource(NULL, GUEST_GET(record->fifo, Handle *));
-#else
-#line 246
-        Cache_ReleaseResource(NULL, record->fifo);
-#endif
-#line 247
-    }
 #if __SIZEOF_POINTER__ > 4
     if (GUEST_GET(record->zBuffer, void *)!= NULL) {
 #else
@@ -451,53 +421,13 @@ int Note_AllocateRenderBuffers(struct RenderBufferResources *record) {
 #endif
 
 #if __SIZEOF_POINTER__ > 4
-    GUEST_SET(record->displayLists, Cache_AllocateResource(0, (g_displayListCapacityUsRev1 + g_secondaryDisplayListCapacity) * 2 * sizeof(Gfx), 35, s_displayListsText));
-#else
-#line 299
-    record->displayLists = Cache_AllocateResource(0, (g_displayListCapacityUsRev1 + g_secondaryDisplayListCapacity) * 2 * sizeof(Gfx), 35, s_displayListsText);
-#endif
-#line 300
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(record->fifo, Cache_AllocateResource(0, 0x8000, 35, s_fifoText));
-#else
-#line 300
-    record->fifo = Cache_AllocateResource(0, 0x8000, 35, s_fifoText);
-#endif
-#line 301
-#if __SIZEOF_POINTER__ > 4
     GUEST_SET(record->audioHeap, Cache_AllocateResource(0, 0x22000, 35, s_audioHeapText));
 #else
 #line 301
     record->audioHeap = Cache_AllocateResource(0, 0x22000, 35, s_audioHeapText);
 #endif
 #line 302
-    g_graphicsMicrocodeTextSize = 0x8000;
     g_audioContextHeapBytes = 0x22000;
-#if __SIZEOF_POINTER__ > 4
-    {
-        Gfx *first = GUEST_GET(GUEST_GET(record->displayLists, struct CacheResourceBlockView *)->data, Gfx *);
-        Gfx *secondary = first + g_displayListCapacityUsRev1;
-        Gfx *alternate = secondary + g_secondaryDisplayListCapacity;
-        g_displayListBufferZero = n64c_guest_word(first);
-        g_secondaryDisplayListBufferZero = n64c_guest_word(secondary);
-        g_displayListBufferOne = n64c_guest_word(alternate);
-        g_secondaryDisplayListBufferOne = n64c_guest_word(alternate + g_displayListCapacityUsRev1);
-    }
-#else
-#line 304
-    g_displayListBufferZero = record->displayLists->data;
-    g_secondaryDisplayListBufferZero = g_displayListBufferZero + g_displayListCapacityUsRev1;
-    g_displayListBufferOne = g_secondaryDisplayListBufferZero + g_secondaryDisplayListCapacity;
-    g_secondaryDisplayListBufferOne = g_displayListBufferOne + g_displayListCapacityUsRev1;
-#endif
-#line 308
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_graphicsMicrocodeDataSize, GUEST_GET(GUEST_GET(record->fifo, struct CacheResourceBlockView *)->data, u64 *));
-#else
-#line 308
-    g_graphicsMicrocodeDataSize = record->fifo->data;
-#endif
-#line 309
 #if __SIZEOF_POINTER__ > 4
     GUEST_SET(g_audioContextHeapBuffer, GUEST_GET(GUEST_GET(record->audioHeap, struct CacheResourceBlockView *)->data, u8 *));
 #else

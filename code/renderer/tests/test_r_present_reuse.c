@@ -3,7 +3,6 @@
  * and the handle of every texture rectangle are kept from frame to frame. The test counts every malloc, calloc and
  * realloc (the link wraps them) over a run of frames after a warm up, and prints the time a frame takes. The same file
  * builds against the present before the reuse, where the count is not zero, which is the before number of the card. */
-#include "renderer/r_translate.h"
 #include "renderer/r_list.h"
 #include "renderer/r_list_present.h"
 #include "renderer/r_render.h"
@@ -42,7 +41,7 @@ static void check(int ok, const char *what) {
     }
 }
 
-enum { OP_ENDDL = 0xDF, TEXTURES = 4, TEXRECTS = 64, FILLS = 16, DRAWS = 16, WARM = 5, FRAMES = 200 };
+enum { TEXTURES = 4, TEXRECTS = 64, FILLS = 16, DRAWS = 16, WARM = 5, FRAMES = 200 };
 
 static bool fake_update(void *user, const R_Mesh *resources, size_t keep) {
     (void)user;
@@ -56,10 +55,6 @@ static bool fake_render(void *user, const R_CommandList *commands) {
     return R_Validate(commands);
 }
 
-static void put(uintptr_t *list, size_t at, uintptr_t w0, uintptr_t w1) {
-    list[at * 2] = w0;
-    list[at * 2 + 1] = w1;
-}
 
 static double now_ms(void) {
     struct timespec ts;
@@ -99,36 +94,19 @@ int main(void) {
         R_DrawFree(built);
     }
 
-    const size_t words = (size_t)FILLS * 2u + (size_t)TEXRECTS * R_TAG_TEXRECT_PARTS + DRAWS + 1u;
-    uintptr_t *dl = calloc(words * 2u, sizeof *dl);
-    if (!dl)
-        return EXIT_FAILURE;
-    size_t at = 0;
-    for (int i = 0; i < FILLS; ++i) {
-        put(dl, at++, R_TRANSLATE_MARKER,
-            (uintptr_t)R_TagFillColorMarker(R_TagFillColorW0((uint8_t)(i * 9), 90, 160),
-                                                 R_TagFillColorW1(255)));
-        put(dl, at++, R_TRANSLATE_MARKER,
-            (uintptr_t)R_TagFillRectMarker(R_TagFillRectW0((uint16_t)(i * 4), 0), R_TagFillRectW1(320, 240)));
-    }
+    R_List list = {0};
+    for (int i = 0; i < FILLS; ++i)
+        R_ListAppend(&list, (R_ListItem){.kind = R_LIST_FILL, .r = i * 9, .g = 90, .b = 160, .a = 255,
+                                        .left = i * 4, .right = 320, .bottom = 240, .place.panel_slot = -1});
     for (int i = 0; i < TEXRECTS; ++i) {
-        R_TagTexRect rect = {.texture = texture[i % TEXTURES], .left = 400 + i * 8, .top = 320, .right = 464 + i * 8,
+        R_TexRect rect = {.texture = texture[i % TEXTURES], .left = 400 + i * 8, .top = 320, .right = 464 + i * 8,
                               .bottom = 352, .s = 0, .t = 0, .dsdx = 512, .dtdy = 512, .rgba = 0xffffffffu, .flags = 0};
-        uint64_t part[R_TAG_TEXRECT_PARTS];
-        R_TagTexrectPack(&rect, part);
-        for (unsigned p = 0; p < R_TAG_TEXRECT_PARTS; ++p)
-            put(dl, at++, R_TRANSLATE_MARKER,
-                (uintptr_t)R_TagTexrectMarker(R_TagTexrectW0(part[p]), R_TagTexrectW1(p, part[p])));
+        R_ListAppend(&list, (R_ListItem){.kind = R_LIST_TEXRECT, .rect = rect, .place.panel_slot = -1});
     }
     for (int i = 0; i < DRAWS; ++i) {
         const uint64_t id = draw_ids[i];
-        put(dl, at++, R_TRANSLATE_MARKER, (uintptr_t)R_TagDrawMarker(R_TagDrawW0(id), R_TagDrawW1(id)));
+        R_ListAppend(&list, (R_ListItem){.kind = R_LIST_DRAW, .draw = id, .place.panel_slot = -1});
     }
-    put(dl, at++, (uintptr_t)OP_ENDDL << 24, 0);
-
-    R_List list;
-    memset(&list, 0, sizeof list);
-    check(R_ListWalk(dl, &list), "the list is read");
     check(list.count == (size_t)FILLS + TEXRECTS + DRAWS, "the list holds every fill, rectangle and draw");
 
     R_PresentStats stats;
@@ -152,7 +130,7 @@ int main(void) {
     check(elapsed / FRAMES < 20.0, "a menu frame builds in well under a frame at 60 Hz");
 
     R_ListFree(&list);
-    free(dl);
+
     R_PresentClose(present);
     return failures ? EXIT_FAILURE : EXIT_SUCCESS;
 }

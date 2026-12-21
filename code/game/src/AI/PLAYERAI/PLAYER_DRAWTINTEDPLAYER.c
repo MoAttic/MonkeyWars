@@ -3,7 +3,6 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
 #include "COMMON/MODEL_RENDER.H"
-#include "COMMON/GFX.H"
 #include "COMMON/OBJRECV5.H"
 #include "COMMON/GAMEPLAY_REACTION_RULES.H"
 #include "abi.h"

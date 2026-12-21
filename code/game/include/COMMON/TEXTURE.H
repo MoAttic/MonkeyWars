@@ -18,7 +18,6 @@ extern void XMath_ShutdownMath(void);
 
 struct SwizzledImageView;
 
-struct Command;
 
 extern int g_primitiveRenderFlagSelect30000;
 

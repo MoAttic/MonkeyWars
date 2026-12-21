@@ -1253,7 +1253,7 @@ actor_found:
 
 extern s32 g_lightingBufferIndex;
 extern s32 g_hudReferenceViewportWidth;
-extern GUEST_PTR_FIELD(Gfx *) g_displayListCursor;
+extern GUEST_PTR_FIELD(void *) g_displayListCursor;
 #undef g_playerWeaponClassMode
 extern unsigned char g_playerWeaponClassMode[];
 #define g_playerWeaponClassMode STORAGE_VIEW(g_playerWeaponClassMode, SharedCameraRenderView)
@@ -1266,7 +1266,7 @@ extern s32 GetMenuScreenOwner(void);
 extern void SetN64_ClearDepthRect(void *, s32, s32, s32, s32, s32);
 extern s32 Cinema_IsSequenceInWindow(void);
 extern u32 Cinema_GetSequenceProperty(void);
-#include "renderer/r_tags.h"
+#include "renderer/r_texrect.h"
 #include "renderer/r_lights.h"
 #line 1204
 extern void Defs_SetupPointLights(void *);
@@ -1442,9 +1442,7 @@ void Camera_DrawWorldViewLayers(char *view, char *world) {
                 R_CaptureViewProjection(GUEST_PTR(weaponMatrix, void *));
             }
         }
-        R_QueueWeapon(R_LIST_CURSOR(), 1);
         Playerai_DrawViewPlayer(&g_playerViewRenderContext, view);
-        R_QueueWeapon(R_LIST_CURSOR(), 0);
         if (weaponMatrix != 0) {
             const ParticlePass weaponPass = {PARTICLE_PASS_WEAPON, weaponProjection->fovy};
             Scene_DrawWorldParticlesPass(world, view, weaponPass);
@@ -1952,11 +1950,11 @@ void Camera_DrawActiveViews(Race *race, s32 world)
          * split views seal in place over each view's own viewport and scissor. */
         if (racer != &g_playerWeaponClassMode.view && racer->effect == 0)
 #if __SIZEOF_POINTER__ > 4
-            R_MarkWorldRange(GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, const void *), world_begin, R_LIST_CURSOR(),
+            R_MarkWorldRange(GUEST_GET(g_currentTaskFrame, Frame *), world_begin, R_LIST_CURSOR(),
                                  racer, racer->projectionMatrices[g_lightingBufferIndex]);
 #else
 #line 1696
-            R_MarkWorldRange(GUEST_PTR(g_currentTaskFrame->commands, const void *), world_begin, g_displayListCursor,
+            R_MarkWorldRange(g_currentTaskFrame, world_begin, g_displayListCursor,
                                  racer, racer->projectionMatrices[g_lightingBufferIndex]);
 #endif
         if (racer->effect != 0) {

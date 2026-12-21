@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-int (*R_SkyFlareNativeTile)(const R_SkyFlareTile *tile, uint64_t parts[4]);
+int (*R_SkyFlareNativeTile)(const R_SkyFlareTile *tile, R_TexRect *out);
 
 int R_SkyFanBelow(float fan_centre_y, float fan_rim_y_sum) {
     return fan_centre_y < fan_rim_y_sum * 0.25f;

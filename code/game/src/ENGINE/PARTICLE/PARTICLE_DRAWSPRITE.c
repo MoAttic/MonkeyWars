@@ -21,7 +21,7 @@ struct Shared_AnimInfo;
 extern N64cGuestPtr g_displayListCursor;
 #else
 #line 22
-extern Gfx *g_displayListCursor;
+extern void *g_displayListCursor;
 #endif
 extern float g_frameElapsedTime;
 extern s32 g_lightingBufferIndex;

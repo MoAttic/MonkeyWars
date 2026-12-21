@@ -5,7 +5,6 @@
 
 #include "COMMON/DISPLAY.H"
 #include "COMMON/EFFECTRENDER.H"
-#include "COMMON/GFX.H"
 #include "COMMON/LONE/FRONTEND_VIEWPORT_WIDTH.H"
 #include "COMMON/RECTANGLE_DRAW.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -29,7 +28,7 @@ s32 g_textClipTop, g_textClipRight, g_textClipBottom;
 s32 g_frontendViewportWidth = 320, g_frontendViewportHeight = 240;
 s32 g_widgetTextBatchMode, g_frontendRenderStateInitialized;
 struct CacheResourceBlockView g_frontendClipBounds;
-Gfx *g_displayListCursor;
+void *g_displayListCursor;
 Frame *g_currentTaskFrame;
 static f32 gradX, gradY, gradW, gradH;
 static s32 gradDrawCount;
@@ -40,7 +39,7 @@ static int gradClipWhole[GRAD_RECORDS]; /* the gradient drew under the whole vie
 static f32 imgRectY, imgRectH;
 struct PakMenuController *g_pakProfileScreenState;
 static Frame taskFrame;
-static Gfx taskCmds[4];
+static unsigned long long taskCmds[4];
 static int fullWideCount;
 static int menuFontCount;
 static int edgeCalls, edgeSide, edgeX, edgeAlpha;
@@ -744,7 +743,7 @@ int main(void) {
                     .width = 284, .height = 183, .scaleX = 1, .scaleY = 1}
         };
         sm_dldc args = {.alpha = 255, .XScale = 1, .YScale = 1};
-        static Gfx artCmds[16];
+        static unsigned long long artCmds[16];
         g_displayListCursor = artCmds;
         artCalls = 0;
         w.img.image = R_MENU_ART_ROCK_IMAGE;

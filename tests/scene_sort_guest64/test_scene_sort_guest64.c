@@ -12,7 +12,6 @@
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/WORLD.H"
 #include "TYPES.H"
-#include "gbi.h"
 
 #if __SIZEOF_POINTER__ <= 4
 #error "this test covers the 64 bit guest pointer path"
@@ -29,7 +28,7 @@ typedef struct TestStaticBounds {
 } TestStaticBounds;
 
 static struct {
-    Gfx dl[64];
+    unsigned long long dl[64];
     Shared_World world;
     LevelActor objects[OBJ_COUNT];
 } arena;

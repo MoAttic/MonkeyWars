@@ -4,8 +4,6 @@
  * right Frag Tag monkey and CTF flag icons), smaller than the match timer. The layout comes from the screen size and
  * the HUD reference size alone: it is the same whatever the video mode or weapon class, and reads no view. */
 #include "COMMON/FONT_STYLE_AND_GLYPH_OPERATIONS.H"
-#include "COMMON/GFX.H"
-#include "gbi.h"
 #include "../test_check.h"
 #include <math.h>
 #include <stdint.h>
@@ -14,7 +12,7 @@
 
 #include "PORT/FRAME_RATE_HUD.H"
 
-static Gfx dl_buf[256];
+static unsigned long long dl_buf[256];
 #if __SIZEOF_POINTER__ > 4
 u32 n64c_guest_word(const void *host) {
     uintptr_t a = (uintptr_t)host, b = (uintptr_t)dl_buf;
@@ -30,7 +28,7 @@ void *guest_pointer(u32 word) {
 }
 N64cGuestPtr g_displayListCursor;
 #else
-Gfx *g_displayListCursor = dl_buf;
+void *g_displayListCursor = dl_buf;
 #endif
 
 #undef g_tutorialStatusBars

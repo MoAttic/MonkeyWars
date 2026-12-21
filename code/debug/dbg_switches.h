@@ -9,7 +9,6 @@ typedef enum {
     NativeDebugCallsPolls,
     DBG_CrashHang,
     DBG_FaultFrame,
-    NativeDebugFirstGfxDl,
     NativeDebugFpsTrace,
     NativeDebugFpsUnlock,
     NativeDebugFpsUnlockCheck,

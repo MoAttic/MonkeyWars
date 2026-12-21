@@ -413,8 +413,6 @@ s32 Frontend_DispatchEquipmentEvent(void *eventTarget, s32 eventId, s32 eventCod
     return 0;
 }
 
-#include "gbi.h"
-#include "COMMON/GFX.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "COMMON/TRIPLE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -476,12 +474,12 @@ void Frontend_DrawMenuImage(MenuImage *menu) {
             N64Eng_SetClipBounds((u32)clipLeft, (u32)clipTop, (u32)clipRight, (u32)clipBottom);
 #if __SIZEOF_POINTER__ > 4
             if (GUEST_GET_WORD(g_currentTaskFrame)) {
-                R_MarkFullWideRange(GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, const void *),
+                R_MarkFullWideRange(GUEST_GET(g_currentTaskFrame, Frame *),
                                          wideBegin, GUEST_GET(g_displayListCursor, const void *));
             }
 #else
             if (g_currentTaskFrame) {
-                R_MarkFullWideRange(GUEST_PTR(g_currentTaskFrame->commands, const void *),
+                R_MarkFullWideRange(g_currentTaskFrame,
                                          wideBegin, g_displayListCursor);
             }
 #endif
@@ -505,33 +503,22 @@ void Frontend_DrawMenuImage(MenuImage *menu) {
             b = 1.0810812f;
             break;
         }
-#if __SIZEOF_POINTER__ > 4
-        gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), (u8)menu->red, (u8)menu->green, (u8)menu->blue, 0xFF);
-#else
-#line 341
-        gDPSetEnvColor(g_displayListCursor++, (u8)menu->red, (u8)menu->green, (u8)menu->blue, 0xFF);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, 0xE0, 0, 0, 0xFF);
-#else
-#line 342
-        gDPSetPrimColor(g_displayListCursor++, 0, 0, 0xE0, 0, 0, 0xFF);
-#endif
+        const u32 tint = ((u32)(u8)menu->red << 24) | ((u32)(u8)menu->green << 16) | ((u32)(u8)menu->blue << 8) | 255u;
         {
 #if __SIZEOF_POINTER__ > 4
             const void *wideBegin = GUEST_GET(g_displayListCursor, const void *);
             OnScreen_DrawSpriteResource(menu->image, frame, (s16)(s32)screen[169], (s16)(s32)screen[170],
-                             a * 9.0f, b * 4.0f, 1, 0xffffffffu);
+                             a * 9.0f, b * 4.0f, 1, tint);
             if (GUEST_GET_WORD(g_currentTaskFrame)) {
-                R_MarkFullWideRange(GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, const void *),
+                R_MarkFullWideRange(GUEST_GET(g_currentTaskFrame, Frame *),
                                          wideBegin, GUEST_GET(g_displayListCursor, const void *));
             }
 #else
             const void *wideBegin = g_displayListCursor;
             OnScreen_DrawSpriteResource(menu->image, frame, (s16)(s32)screen[169], (s16)(s32)screen[170],
-                             a * 9.0f, b * 4.0f, 1, 0xffffffffu);
+                             a * 9.0f, b * 4.0f, 1, tint);
             if (g_currentTaskFrame) {
-                R_MarkFullWideRange(GUEST_PTR(g_currentTaskFrame->commands, const void *),
+                R_MarkFullWideRange(g_currentTaskFrame,
                                          wideBegin, g_displayListCursor);
             }
 #endif

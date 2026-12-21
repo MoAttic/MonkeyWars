@@ -57,12 +57,9 @@ static struct {
     int closed,window; /* window: a live run with a visible window (vsync means something there) */
     int input;         /* the game's input is started */
     u64 commands;
-    u64 ops[256]; /* the commands of every graphics task, by opcode */
-    u64 generated; /* the commands the walker made for the tasks (r_translate.h), which the renderer also runs */
     void *presented;
     uint8_t *ram;
     R_Host *host;
-    R_GuestMem memory;
 } frame;
 /* The platform the host runs on: the real one, or a test's fake (n64c_boot_frame_set_sys). */
 static const R_HostSys *host_sys;
@@ -127,8 +124,6 @@ static void task_stop(const char *subject,const char *message)
     fprintf(stderr,"boot-frame: %s\n",message);
     _Exit(78);
 }
-/* Capture the first submitted list before the renderer or SP completion can release it.
- * Oracle DL files contain little-endian 32-bit words, including unmodified addresses. */
 #if __SIZEOF_POINTER__ > 4
 static void task_data(const OSTask *task, u32 *dl_word, void **host_ptr, u32 *size)
 {
@@ -161,7 +156,6 @@ static void first_graphics(const OSTask *task)
     fprintf(stderr,"boot-gfx: first submit seq=%u retrace=%u data=0x%08x bytes=%u audio_before=%u\n",
             frame.submitted,Boot_DisplayRetraces(),dl_word,data_size,audio_count());
     if (Dbg_TraceEvent) Dbg_TraceEvent("first graphics submission");
-    n64c_frame_rig_first_gfx(data_ptr,data_size);
 }
 static void graphics(OSTask *task,void *user)
 {
@@ -171,37 +165,25 @@ static void graphics(OSTask *task,void *user)
     u32 dl_word = 0, data_size = 0;
     void *data_ptr = NULL;
     task_data(task, &dl_word, &data_ptr, &data_size);
-    if (!task || !data_ptr || !data_size || data_size%8) {
+    if (!task || !data_ptr || data_size != 0) {
         task_stop("gfx-task-invalid","invalid graphics task");
         return;
     }
-    R_TranslateStats stats;
     NATIVE_ZONE(zg,"gfx-submit");
-    /* Every task is drawn natively: translated, its items drawn on the render target and kept for interpolation. */
-    const u32 dl=dl_word;
     /* The camera culls for the picture the window shows: the target's Hor+ and Vert+ widening, kept current as it resizes. */
     u32 target_w=0,target_h=0;
     R_HostTarget(frame.host,&target_w,&target_h);
     n64c_gu_set_cull_window(target_w,target_h);
-    int commands=R_HostRunTask(frame.host,&frame.memory,dl,&stats);
+    int commands=R_HostPresentScene(frame.host,data_ptr);
     NATIVE_ZONE_END(zg);
     if (commands<=0) {
         if (R_HostPaused(frame.host)) return;
         task_stop("gfx-task-refused","graphics renderer refused task");
         return;
     }
-    if (stats.unknown) {
-        char subject[32],message[64];
-        snprintf(subject,sizeof subject,"gfx-opcode-0x%02x",stats.unknown_op);
-        snprintf(message,sizeof message,"unhandled graphics opcode 0x%02x",stats.unknown_op);
-        task_stop(subject,message);
-        return;
-    }
     if (!frame.tasks && Dbg_TraceEvent) Dbg_TraceEvent("first graphics task");
     frame.tasks++;
     frame.commands+=(u32)commands;
-    for (int op=0;op<256;op++) __atomic_fetch_add(&frame.ops[op],stats.by_op[op],__ATOMIC_RELAXED);
-    __atomic_fetch_add(&frame.generated,stats.generated,__ATOMIC_RELAXED);
 }
 /* A retrace passed while the game waited (a load): the sound is fed and the window shows the picture it holds. */
 static void wait_service(void)
@@ -689,7 +671,6 @@ int n64c_boot_frame_start(u32 width,u32 height,u32 ram_bytes,u32 window_width,u3
     (void)R_HostEventHook(frame.host,window_event,NULL);
     publish_topology();
     n64c_gu_set_cull_window(target_w,target_h); /* the first camera culls for the window before any frame draws */
-    frame.memory=(R_GuestMem){base,ram_bytes-1,0};
     n64c_set_task_handler(M_GFXTASK,graphics,NULL);
     n64c_set_task_handler(M_AUDTASK,unsupported_task,NULL);
     n64c_set_present(present,NULL);
@@ -1366,19 +1347,6 @@ static void fps_report(const char *why,u32 speed)
 void Boot_RunEnded(void)
 {
     fps_report("ended",live_speed);
-}
-void n64c_boot_frame_gbi(unsigned long long *tasks,unsigned long long *commands)
-{
-    if (tasks) *tasks=__atomic_load_n(&frame.tasks,__ATOMIC_RELAXED);
-    if (commands) *commands=__atomic_load_n(&frame.commands,__ATOMIC_RELAXED);
-}
-unsigned long long n64c_boot_frame_gbi_generated(void)
-{
-    return __atomic_load_n(&frame.generated,__ATOMIC_RELAXED);
-}
-void n64c_boot_frame_gbi_ops(unsigned long long ops[256])
-{
-    for (int op=0;op<256;op++) ops[op]=__atomic_load_n(&frame.ops[op],__ATOMIC_RELAXED);
 }
 int n64c_boot_frame_live(void)
 {

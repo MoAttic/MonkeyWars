@@ -17,8 +17,6 @@
 #include "COMMON/OBJECTRECAT28.H"
 #include "abi.h"
 #include "TYPES.H"
-#include "COMMON/GFX.H"
-#include "gbi.h"
 
 #if __SIZEOF_POINTER__ <= 4
 #error "this test covers the 64 bit guest pointer path"
@@ -33,7 +31,7 @@ extern void Preview_DrawMenuModelItem(MenuModelItem *item);
 /* The guest display list lives in one arena so a 4 byte guest word maps to a host pointer and back. */
 static struct {
     char low[0x100];
-    Gfx list[16];
+    unsigned long long list[16];
 } arena;
 
 void *guest_pointer(unsigned int word) {
@@ -97,8 +95,8 @@ s32 Model_SetPreviewModel(void *preview, s32 model) { (void)preview; return mode
 void Model_SetPreviewRenderFlags(struct ObjectB8 *preview, s32 flags) { (void)preview; (void)flags; }
 
 static int listWordIsZero(int index) {
-    static const char zero[sizeof(Gfx)];
-    return memcmp(&arena.list[index], zero, sizeof(Gfx)) == 0;
+    static const char zero[sizeof(unsigned long long)];
+    return memcmp(&arena.list[index], zero, sizeof(unsigned long long)) == 0;
 }
 
 int main(void) {
@@ -110,7 +108,7 @@ int main(void) {
     int i;
 
     assert(sizeof(N64cGuestPtr) == 4);
-    assert(sizeof(Gfx) == 8);
+    assert(sizeof(unsigned long long) == 8);
     assert((char *)&g_cursorBlock.guard - (char *)&g_displayListCursor == 4);
 
     item.model = 3;

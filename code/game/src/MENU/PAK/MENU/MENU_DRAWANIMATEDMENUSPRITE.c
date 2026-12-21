@@ -4,8 +4,6 @@
 #include "COMMON/LONE/G_LANGUAGEINDEX.H"
 #include "MENU/OBJECT1C8.H"
 #include "COMMON/ITEMRECAT20V1.H"
-#include "gbi.h"
-#include "COMMON/GFX.H"
 #include "COMMON/FONT_STYLE_AND_GLYPH_OPERATIONS.H"
 #include "TYPES.H"
 #include "COMMON/CACHE_RELEASERESOURCE.H"
@@ -189,7 +187,6 @@ s32 Menu_GetMirroredMenuFrame(struct MenuItemCountView *object) {
 
 void Menu_DrawAnimatedMenuSprite(MenuSpriteElement *e) {
     s32 frame;
-    Gfx *gfx;
     Shared_HudView *o;
     f32 w;
     f32 h;
@@ -209,22 +206,8 @@ void Menu_DrawAnimatedMenuSprite(MenuSpriteElement *e) {
         o = e->owner;
 #endif
 #line 168
-#if __SIZEOF_POINTER__ > 4
-        gfx = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 168
-        gfx = g_displayListCursor++;
-#endif
         w = o->width;
         h = o->height;
-        gDPSetEnvColor(gfx, 255, 0, 0, 255);
-#if __SIZEOF_POINTER__ > 4
-        gfx = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 172
-        gfx = g_displayListCursor++;
-#endif
-        gDPSetPrimColor(gfx, 0, 0, 224, 0, 0, 255);
 #if __SIZEOF_POINTER__ > 4
         OnScreen_DrawSpriteResource(103, frame, GUEST_GET(e->owner, struct Shared_HudView *)->x, GUEST_GET(e->owner, struct Shared_HudView *)->y,
 #else
@@ -232,7 +215,7 @@ void Menu_DrawAnimatedMenuSprite(MenuSpriteElement *e) {
         OnScreen_DrawSpriteResource(103, frame, e->owner->x, e->owner->y,
 #endif
 #line 175
-                      w / (f32)g_hudReferenceViewportWidth * 5.0f, h / (f32)g_hudReferenceViewportHeight * 4.0f, 1, 0xffffffffu);
+                      w / (f32)g_hudReferenceViewportWidth * 5.0f, h / (f32)g_hudReferenceViewportHeight * 4.0f, 1, 0xff0000ffu);
     }
 }
 

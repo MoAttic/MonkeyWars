@@ -3,7 +3,6 @@
 #include "COMMON/RESOURCE_CACHE.H"
 #include "include_asm.h"
 #include "TYPES.H"
-#include "COMMON/GFX.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/BOOT_MEMORY_AND_THREAD_BOUNDARIES.H"
 #include "COMMON/CONTROLLER_MOTOR_STATE.H"

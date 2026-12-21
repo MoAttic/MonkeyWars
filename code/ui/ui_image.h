@@ -2,6 +2,7 @@
 #ifndef UI_IMAGE_H
 #define UI_IMAGE_H
 
+#include "renderer/r_texrect.h"
 #include "renderer/r_marks.h"
 #include <stdbool.h>
 #include <stdint.h>
@@ -10,10 +11,7 @@
 extern "C" {
 #endif
 
-/* Native menu images. The game hands the bound menu image (its pixels, palette and the rectangle it draws) and gets
- * back the textured rectangle packet (renderer/r_tags.h) to queue (R_QueueTexrectWords) at the place of its
- * display list where the guest's own texture load and rectangle would go. Nothing here is capped: the image is decoded whole, so the
- * 4 KiB texture memory chunking the cartridge needs is not reproduced. */
+/* Native menu images are decoded whole. */
 
 /* The native menu image switch. Off until RW_UI_IMAGES=1 or UI_ImagesSetEnabled(true). */
 void UI_ImagesSetEnabled(bool on);
@@ -25,14 +23,6 @@ bool UI_ImagesActive(void);
 
 /* The menu image switch controls background images, gradients and fills. HUD tiles and text submit independently. */
 bool UI_ImagesPart(const char *name);
-
-/* Whether the game submits its placement spans to the native queue (renderer/r_queue.h): while the native menu switch is
- * on or the native shadow runs, the two readers of them. */
-bool UI_SpansWanted(void);
-
-/* Whether the game writes a fill rectangle (its edges as the guest's fill takes them) as a native fill in its list: the
- * native menu switch is on and the edges fit the tag's 10 bits. */
-bool UI_FillWanted(int left, int top, int right, int bottom);
 
 /* Pixel types of a menu image, as the game names them: 4 bit palette, 8 bit palette, 16 bit colour. */
 enum { UI_PIXEL_CI4 = 4, UI_PIXEL_CI8 = 8, UI_PIXEL_RGBA16 = 16, UI_PIXEL_RGBA8 = 32 /* already decoded, 4 bytes a texel */ };
@@ -103,9 +93,8 @@ void UI_ImageFillClear(uint8_t *rgba, int width, int height, const uint8_t *unde
  * packet alpha is the primitive alpha and the texture alpha does the cut out. The flag clear gives alpha 1. */
 uint32_t UI_ImageTint(uint32_t color, bool prim_alpha);
 
-/* Registers the image and writes the four parts of the packet as w0, w1 pairs into words[8]. False when the image or
- * rectangle cannot be carried (the caller then keeps the guest rectangle). */
-bool UI_ImagePacket(const UI_Image *image, uint32_t words[8]);
+/* Register the image and return a native rectangle in reference pixels. */
+bool UI_ImageRect(const UI_Image *image, R_TexRect *out);
 
 /* Decodes and caches the authentic ROM 010 metallic medallion bar image for portrait Container reflow. */
 void UI_SetMedallionBar(const UI_Image *image);

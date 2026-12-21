@@ -7,7 +7,6 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
-#include "gbi.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -33,7 +32,7 @@ extern void Particle_DrawRenderListPass(ParticleDrawWorld *world, GameplayCamera
 extern void Particle_DrawRenderList(ParticleDrawWorld *world, GameplayCamera *view);
 
 static struct {
-    Gfx dl_buf[256];
+    unsigned long long dl_buf[256];
     ParticleDrawWorld world;
     GameplayCamera view1, view2;
     struct Player player1, player2;
@@ -71,7 +70,7 @@ void *guest_pointer(u32 word)
 }
 N64cGuestPtr g_displayListCursor;
 #else
-Gfx *g_displayListCursor = dl_buf;
+void *g_displayListCursor = dl_buf;
 #endif
 GlobalsMenuSetOptionsSceneSelection g_gameplayCameraList;
 s32 g_playerWeaponClassMode = 1;

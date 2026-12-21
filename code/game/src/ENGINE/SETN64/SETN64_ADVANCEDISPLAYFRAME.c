@@ -1,7 +1,5 @@
 #include "n64c_guest_os.h"
 #include "COMMON/SESSIONHANDLERROW.H"
-#include "gbi.h"
-#include "COMMON/GFX.H"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
 #include "COMMON/INTEGERSTATEB0.H"
 #include "TYPES.H"
@@ -45,7 +43,7 @@ void SetN64_StartGameThreadAndIdle(s32 *gameSession, s32 threadArgument) {
 }
 
 void SetN64_AdvanceDisplayFrame(Display *display) {
- unsigned int index; Frame *frame;
+ unsigned int index;
  index=++g_gameFrameCounter%g_renderFrameBufferCount;
  g_gameLoopFrameCount++;
  g_lightingBufferIndex^=1;
@@ -55,26 +53,4 @@ void SetN64_AdvanceDisplayFrame(Display *display) {
 #line 57
  display->current=&display->frames[index];
 #endif
-#line 58
-#if __SIZEOF_POINTER__ > 4
- GUEST_GET(display->current, Frame *)->commands = GUEST_WORD(unsigned int, displayListBuffer(g_lightingBufferIndex ? g_displayListBufferOne : g_displayListBufferZero));
-#else
-#line 58
- display->current->commands = g_lightingBufferIndex ? g_displayListBufferOne : g_displayListBufferZero;
-#endif
-#line 59
-#if __SIZEOF_POINTER__ > 4
- frame = GUEST_GET(display->current, Frame *);
-#else
-#line 59
- frame = display->current;
-#endif
-#line 60
-#if __SIZEOF_POINTER__ > 4
- frame->secondCommands = GUEST_WORD(unsigned int, displayListBuffer(g_lightingBufferIndex ? g_secondaryDisplayListBufferZero : g_secondaryDisplayListBufferOne));
-#else
-#line 60
- frame->secondCommands = g_lightingBufferIndex ? g_secondaryDisplayListBufferZero : g_secondaryDisplayListBufferOne;
-#endif
-#line 61
 }

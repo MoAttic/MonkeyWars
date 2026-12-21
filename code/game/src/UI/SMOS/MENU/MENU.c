@@ -750,14 +750,14 @@ void Menu_DrawScreenStack(void) {
     pointerOwner = target.owner;
     /* Enhanced Menus: the screens' draws are the menu section the renderer may grade. */
 #if __SIZEOF_POINTER__ > 4
-    R_MarkMenuSection(GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, const void *), GUEST_GET(g_displayListCursor, Gfx *), 1);
+    R_MarkMenuSection(GUEST_GET(g_currentTaskFrame, Frame *), GUEST_GET(g_displayListCursor, void *), 1);
     /* The pause panel's zoom goes into the list with the section, for the native list walker (PORT/RENDER_SPAN.H). */
     if (UI_MenuZoom() != 1.0f) {
         R_SPAN(R_MARK_MENU_ZOOM_BEGIN, R_SpanFixed(UI_MenuZoom()));
     }
 #else
 #line 260
-    R_MarkMenuSection(GUEST_PTR(g_currentTaskFrame->commands, const void *), g_displayListCursor, 1);
+    R_MarkMenuSection(g_currentTaskFrame, g_displayListCursor, 1);
 #endif
     if (g_screenManager->current >= index) {
         offset = index * 28;
@@ -765,7 +765,7 @@ void Menu_DrawScreenStack(void) {
             index++;
             N64Eng_RenderNoop();
 #if __SIZEOF_POINTER__ > 4
-            R_MarkMenuPage(GUEST_GET(GUEST_GET(g_screenManager->screens, ScreenEntry *)[index - 1].primary, Element *), GUEST_GET(g_displayListCursor, Gfx *));
+            R_MarkMenuPage(GUEST_GET(GUEST_GET(g_screenManager->screens, ScreenEntry *)[index - 1].primary, Element *), GUEST_GET(g_displayListCursor, void *));
 #else
 #line 266
             R_MarkMenuPage(GUEST_GET(GUEST_GET(g_screenManager->screens, ScreenEntry *)[index - 1].primary, Element *), g_displayListCursor);
@@ -797,10 +797,10 @@ void Menu_DrawScreenStack(void) {
     if (UI_MenuZoom() != 1.0f) {
         R_SPAN(R_MARK_MENU_ZOOM_END, 0);
     }
-    R_MarkMenuSection(GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, const void *), GUEST_GET(g_displayListCursor, Gfx *), 0);
+    R_MarkMenuSection(GUEST_GET(g_currentTaskFrame, Frame *), GUEST_GET(g_displayListCursor, void *), 0);
 #else
 #line 282
-    R_MarkMenuSection(GUEST_PTR(g_currentTaskFrame->commands, const void *), g_displayListCursor, 0);
+    R_MarkMenuSection(g_currentTaskFrame, g_displayListCursor, 0);
 #endif
     DispatchScreenRangeEvent(0, 3594, 1, 0, delta);
     g_menuElementLoadCount = 0;

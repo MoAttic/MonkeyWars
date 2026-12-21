@@ -97,7 +97,6 @@ static void runner_render_add(RunnerRenderTotals *totals, const RunnerRenderFram
     totals->frame.texrects += frame->texrects;
     totals->frame.draws += frame->draws;
     totals->frame.passes += frame->passes;
-    totals->frame.foreign += frame->foreign;
     totals->frame.skipped_unsupported += frame->skipped_unsupported;
     totals->frame.skipped_missing += frame->skipped_missing;
 }
@@ -631,32 +630,14 @@ static void write_report(void)
     fputs(", \"gpu\": ", f);
     runner_json_series(f, &run.gpu_series);
     fputc('}', f);
-    unsigned long long gbi_tasks = 0, gbi_commands = 0;
-    n64c_boot_frame_gbi(&gbi_tasks, &gbi_commands);
-    const unsigned long long gbi_generated = n64c_boot_frame_gbi_generated();
-    fprintf(f,
-            ",\n \"gbi\": {\"tasks\": %llu, \"commands\": %llu, \"commands_per_task\": %.1f, \"generated\": %llu, "
-            "\"run_per_task\": %.1f}",
-            gbi_tasks, gbi_commands, gbi_tasks ? (double)gbi_commands / (double)gbi_tasks : 0.0, gbi_generated,
-            gbi_tasks ? (double)(gbi_commands + gbi_generated) / (double)gbi_tasks : 0.0);
-    unsigned long long gbi_ops[256];
-    n64c_boot_frame_gbi_ops(gbi_ops);
-    fprintf(f, ",\n \"gbi_ops\": {");
-    for (int op = 0, first = 1; op < 256; ++op) {
-        if (!gbi_ops[op])
-            continue;
-        fprintf(f, "%s\"0x%02x\": %llu", first ? "" : ", ", op, gbi_ops[op]);
-        first = 0;
-    }
-    fprintf(f, "}");
     /* What the renderer drew over the measured window (runner_render.h), summed over the pictures shown. All zero,
      * with available 0, in a run that has no renderer installed. */
     fprintf(f, ",\n \"render\": {\"available\": %d, \"pictures\": %llu, \"items\": %llu, \"fills\": %llu, "
-               "\"texrects\": %llu, \"draws\": %llu, \"passes\": %llu, \"foreign\": %llu, "
+               "\"texrects\": %llu, \"draws\": %llu, \"passes\": %llu, "
                "\"skipped_unsupported\": %llu, \"skipped_missing\": %llu}",
             run.render_totals.pictures ? 1 : 0, run.render_totals.pictures, run.render_totals.frame.items,
             run.render_totals.frame.fills, run.render_totals.frame.texrects, run.render_totals.frame.draws,
-            run.render_totals.frame.passes, run.render_totals.frame.foreign,
+            run.render_totals.frame.passes,
             run.render_totals.frame.skipped_unsupported, run.render_totals.frame.skipped_missing);
     const double pictures = stats.frames ? (double)stats.frames : 1.0;
     /* The CPU the process spent over the same window, by picture and by game frame: the cost of one picture that
@@ -788,11 +769,6 @@ void n64c_frame_rig_live_close(void)
     }
 }
 
-void n64c_frame_rig_first_gfx(void *data_ptr, u32 data_size)
-{
-    (void)data_ptr;
-    (void)data_size;
-}
 void n64c_frame_rig_view(int force) { (void)force; }
 int n64c_frame_rig_traces_cursor(void) { return 0; }
 /* The game's own picture of the frame, hashed (FNV-1a over the pixels read at PIXEL_W x PIXEL_H). */

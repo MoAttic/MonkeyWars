@@ -46,7 +46,7 @@ void R_FrameInterpClose(R_FrameInterp *interp);
 /* The size of the target a draw lands on, in pixels. Only the placement of the 2D items reads it. */
 void R_FrameInterpSetTarget(R_FrameInterp *interp, uint32_t width, uint32_t height);
 
-/* The translator's hooks (R_TranslateHooks.matrix_bound and build_tick) that tell the interpolation which engine sample each
+/* The frame timing hooks that tell the interpolation which engine sample each
  * matrix operand of the list holds, and the lookup the model capture reads it back with. matrix_bound runs while a list is
  * translated, so the user pointer of the translation's hooks is the interpolation. */
 void R_FrameInterpMatrixBound(void *interp, const uintptr_t cmd[2], uintptr_t guest_addr);
@@ -57,7 +57,6 @@ bool R_FrameInterpMatrixSample(void *interp, const void *matrix, R_InterpFactor 
 void R_FrameInterpGroupBegin(R_FrameInterp *interp);
 /* A task of the group, with the root its translation returned and the physical address of the colour image it drew. */
 void R_FrameInterpList(R_FrameInterp *interp, const R_List *scene, uint32_t surface);
-void R_FrameInterpTask(R_FrameInterp *interp, const uintptr_t *root, uint32_t surface);
 /* After the tasks: 0 when none ran, else 1, plus 2 when the group is kept for interpolation (one task, moving matrices).
  * A group that is not kept leaves no frame behind, of its image or of any other: the picture the game drew last is the one
  * the window shows, and an older frame must not be replayed over it. */

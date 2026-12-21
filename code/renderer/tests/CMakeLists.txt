@@ -51,7 +51,7 @@ endif()
 # The renderer units that run against the compat library, with the shim's fake host and platform. They are declared here so
 # a build without the library skips them.
 if(TARGET n64compat)
-    foreach(t render marks sources model_capture queue list present present_mesh frame_interp pause overlay_text console shadow
+    foreach(t render marks model_capture queue list present present_mesh frame_interp pause overlay_text console
               host sky glyph_digits)
         add_executable(r_test_${t} test_r_${t}.c)
         target_link_libraries(r_test_${t} PRIVATE n64compat m)
@@ -64,14 +64,6 @@ if(TARGET n64compat)
     target_compile_options(r_test_trials_present PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter)
     add_test(NAME r_test_trials_present COMMAND r_test_trials_present)
     set_tests_properties(r_test_trials_present PROPERTIES TIMEOUT 5)
-    # Guest threads run on stacks at a fixed address, so the image is not position independent (see the shim tests).
-    add_executable(r_test_translate test_r_translate.c)
-    target_link_libraries(r_test_translate PRIVATE n64compat)
-    target_compile_options(r_test_translate PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter)
-    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID)
-        target_link_options(r_test_translate PRIVATE -no-pie)
-    endif()
-    add_test(NAME r_test_translate COMMAND r_test_translate)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID)
         # The link wraps malloc, calloc and realloc so the test counts the allocations of a steady frame.
         add_executable(r_test_present_reuse test_r_present_reuse.c)

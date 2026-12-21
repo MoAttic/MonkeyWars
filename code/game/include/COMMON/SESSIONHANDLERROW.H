@@ -5,7 +5,6 @@
 #define COMMON_SESSIONHANDLERROW_H
 #include "TYPES.H"
 #include "COMMON/ITEMRECAT20V1.H"
-#include "COMMON/GFX.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/WORLDSORTENTRY.H"
@@ -53,7 +52,7 @@ extern char g_gameSchedulerMessages[];
 extern N64cGuestPtr g_displayListCursor;
 #else
 #line 53
-extern Gfx *g_displayListCursor;
+extern void *g_displayListCursor;
 #endif
 extern s32 g_schedulerThreadPriority;
 extern u32 g_renderFrameBufferCount;

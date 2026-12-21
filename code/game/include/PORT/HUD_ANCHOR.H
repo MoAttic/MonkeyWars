@@ -13,10 +13,10 @@
 #include "PORT/RENDER_SPAN.H"
 
 #if __SIZEOF_POINTER__ > 4
-#define HUD_LIST_ROOT() GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, const void *)
-#define HUD_LIST_CURSOR() GUEST_GET(g_displayListCursor, Gfx *)
+#define HUD_LIST_ROOT() GUEST_GET(g_currentTaskFrame, Frame *)
+#define HUD_LIST_CURSOR() GUEST_GET(g_displayListCursor, void *)
 #else
-#define HUD_LIST_ROOT() GUEST_PTR(g_currentTaskFrame->commands, const void *)
+#define HUD_LIST_ROOT() g_currentTaskFrame
 #define HUD_LIST_CURSOR() g_displayListCursor
 #endif
 

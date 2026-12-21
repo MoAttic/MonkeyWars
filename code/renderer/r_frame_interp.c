@@ -237,11 +237,6 @@ static void scan_factors(Frame *f, const R_InterpFactor *list, size_t count) {
     }
 }
 
-void R_FrameInterpTask(R_FrameInterp *interp, const uintptr_t *root, uint32_t surface) {
-    R_List scene = {0};
-    R_FrameInterpList(interp, R_ListWalk(root, &scene) ? &scene : NULL, surface);
-    R_ListFree(&scene);
-}
 
 void R_FrameInterpList(R_FrameInterp *interp, const R_List *scene, uint32_t surface) {
     if (!interp)

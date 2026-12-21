@@ -7,7 +7,6 @@
 #include <string.h>
 
 #include "TYPES.H"
-#include "gbi.h"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/LISTHEADER.H"
@@ -156,7 +155,7 @@ f32 g_turretAimSine;
 static struct { s32 count; u8 pad[128]; } fake_part_table;
 static struct { s32 count; u8 entries[64]; } fake_effect_block;
 static N64cGuestPtr fake_mem_handle;
-static Gfx fake_dl[32];
+static unsigned long long fake_dl[32];
 static u32 fake_out_buf[64];
 
 /* Stubs for GOBJINST_BUILDACTORPOSE.c. */

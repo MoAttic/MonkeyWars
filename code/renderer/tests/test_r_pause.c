@@ -5,7 +5,6 @@
  * - a picture the game drew that cannot glide (the pause page over a frozen world) is the picture the window shows, and
  *   an older gliding frame of another colour image is never replayed over it
  * - a gliding picture the game draws after it is shown again from its own two ticks, not from the older frame. */
-#include "renderer/r_translate.h"
 #include "renderer/r_frame_interp.h"
 #include "renderer/r_list_present.h"
 #include "renderer/r_render.h"
@@ -25,7 +24,7 @@ static void check(int ok, const char *what) {
     }
 }
 
-enum { OP_ENDDL = 0xDF, REPLAYS = 4096 };
+enum { REPLAYS = 4096 };
 
 typedef struct {
     int renders;
@@ -49,10 +48,6 @@ static bool fake_render(void *user, const R_CommandList *commands) {
     return R_Validate(commands);
 }
 
-static void put(uintptr_t *list, size_t at, uintptr_t w0, uintptr_t w1) {
-    list[at * 2] = w0;
-    list[at * 2 + 1] = w1;
-}
 
 static void translation(float m[16], float x) {
     memset(m, 0, 16 * sizeof(float));
@@ -90,12 +85,10 @@ static uint64_t store_draw(R_MaterialHandle material, const R_InterpFactor *f) {
 
 /* One group of one task whose list is the one draw. Returns the group's result. */
 static int run_group(R_FrameInterp *interp, uint64_t id, uint32_t surface) {
-    uintptr_t list[4];
-    memset(list, 0, sizeof list);
-    put(list, 0, R_TRANSLATE_MARKER, (uintptr_t)R_TagDrawMarker(R_TagDrawW0(id), R_TagDrawW1(id)));
-    put(list, 1, (uintptr_t)OP_ENDDL << 24, 0);
+    R_ListItem item = {.kind = R_LIST_DRAW, .draw = id, .place.panel_slot = -1};
+    R_List list = {.items = &item, .count = 1};
     R_FrameInterpGroupBegin(interp);
-    R_FrameInterpTask(interp, list, surface);
+    R_FrameInterpList(interp, &list, surface);
     return R_FrameInterpGroupEnd(interp);
 }
 

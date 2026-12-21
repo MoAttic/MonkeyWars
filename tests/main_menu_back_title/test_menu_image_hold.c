@@ -10,7 +10,6 @@
 #include <string.h>
 
 #include "COMMON/GAME_SESSION.H"
-#include "COMMON/GFX.H"
 #include "FRONTEND/MENUIMAGE.H"
 #include "TYPES.H"
 
@@ -20,7 +19,7 @@ extern void Frontend_DrawMenuImage(void *menu);
 
 static struct {
     _Alignas(8) Frame frame;
-    _Alignas(8) Gfx commands[64];
+    _Alignas(8) unsigned long long commands[64];
 } arena;
 
 void *guest_pointer(unsigned int word) {
@@ -101,7 +100,7 @@ s32 OnScreen_DrawSpriteResource(s32 resourceId, s32 index, f32 x, f32 y, f32 sx,
     sprite_calls++;
     last_sprite_id = resourceId;
     last_sprite_frame = index;
-    (void)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx));
+    (void)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(unsigned long long));
     return 1;
 }
 void Rect_DrawGradientRectangle(f32 x, f32 y, s32 unused, f32 w, f32 h, s32 c0, s32 c1, s32 c2, s32 c3) {
@@ -119,7 +118,7 @@ void Rect_DrawGradientRectangle(f32 x, f32 y, s32 unused, f32 w, f32 h, s32 c0, 
     rect_clip_t = clip_t;
     rect_clip_r = clip_r;
     rect_clip_b = clip_b;
-    (void)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx));
+    (void)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(unsigned long long));
 }
 void R_MarkFullWideRange(const void *root, const void *begin, const void *end) {
     wide_calls++;
@@ -186,7 +185,6 @@ void Equip_ActivateEquipmentPanel(s32 p) { (void)p; }
 
 static void reset_state(void) {
     memset(&arena, 0, sizeof arena);
-    arena.frame.commands = n64c_guest_word(arena.commands);
     GUEST_SET(g_currentTaskFrame, &arena.frame);
     GUEST_SET(g_displayListCursor, arena.commands);
     sprite_calls = rect_calls = wide_calls = bind_calls = 0;
@@ -241,7 +239,7 @@ int main(void) {
     assert(rect_clip_l == 0 && rect_clip_t == 0 && rect_clip_r == 319 && rect_clip_b == 239);
     assert(clip_l == 10 && clip_t == 20 && clip_r == 100 && clip_b == 110);
     assert(wide_calls == 1);
-    assert(last_wide_root == arena.commands && last_wide_begin == arena.commands &&
+    assert(last_wide_root == &arena.frame && last_wide_begin == arena.commands &&
            last_wide_end == &arena.commands[1]);
 
     /* Non-whoosh sprite ids still draw through OnScreen_DrawSpriteResource at frame 12. */

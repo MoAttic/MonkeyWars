@@ -1,7 +1,5 @@
 #include "include_asm.h"
 #include "TYPES.H"
-#include "COMMON/GFX.H"
-#include "gbi.h"
 #include "COMMON/FONT_STYLE_AND_GLYPH_OPERATIONS.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/WORLD.H"

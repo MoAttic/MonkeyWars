@@ -6,7 +6,6 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 extern void R_CaptureScissor(unsigned, unsigned, unsigned, unsigned);
-#include "COMMON/GFX.H"
 #include "COMMON/SHAREDTRACKOBJECTPREFIX.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "COMMON/INTEGERSTATE530.H"

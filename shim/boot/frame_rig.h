@@ -29,8 +29,6 @@ void n64c_frame_rig_unlock(PresentationSettings *presentation);
 void n64c_frame_rig_live_open(void);
 /* Once as the live loop ends. */
 void n64c_frame_rig_live_close(void);
-/* The first graphics task's display list (host pointer and bytes), written to a file when N64C_FIRST_GFX_DL names one. */
-void n64c_frame_rig_first_gfx(void *data_ptr,u32 data_size);
 /* The viewer's picture (N64C_VIEW), when it is due or force. */
 void n64c_frame_rig_view(int force);
 /* The viewer's interval, from the unlock state, before each frame. */

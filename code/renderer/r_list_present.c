@@ -78,7 +78,7 @@ static void layout_sources_from_list(MenuLayout *layout, const R_List *list) {
         const R_ListItem *it = &list->items[i];
         if (it->kind != R_LIST_TEXRECT)
             continue;
-        const int role = (int)R_TagTexrectRole(it->rect.flags);
+        const int role = (int)it->rect.role;
         if (role != MENU_ROLE_RAIL_LEFT && role != MENU_ROLE_RAIL_RIGHT && role != MENU_ROLE_ROCK)
             continue;
         R_Texture texture;
@@ -725,17 +725,6 @@ static void destroy_frame(FrameDraws *f) {
     memset(f, 0, sizeof *f);
 }
 
-bool R_PresentFrame(R_Present *present, const uintptr_t *root, uint32_t target_width,
-                               uint32_t target_height, const float clear[4], R_PresentStats *stats) {
-    R_List list;
-    memset(&list, 0, sizeof list);
-    const bool walked = R_ListWalk(root, &list);
-    if (!walked && stats)
-        memset(stats, 0, sizeof *stats);
-    const bool drawn = R_PresentList(present, &list, walked, target_width, target_height, clear, stats);
-    R_ListFree(&list);
-    return drawn;
-}
 
 static bool console_sink(void *user, R_Draw *draw) { return add_owned(user, draw); }
 
@@ -1106,7 +1095,6 @@ bool R_PresentList(R_Present *present, const R_List *list_in, bool list_ok, uint
     bool emitted_glass_fx = false;
     size_t backdrop_end = 0; /* the draws up to and including the first rectangle that covers the whole target or glass */
     stats->items = list.count;
-    stats->foreign = list.foreign;
     for (size_t i = 0; ok && i < list.count; ++i) {
         const R_ListItem *item = &list.items[i];
         if (item->kind == R_LIST_DRAW) {
@@ -1269,7 +1257,7 @@ bool R_PresentList(R_Present *present, const R_List *list_in, bool list_ok, uint
             quad.color[3] = (float)(item->rect.rgba & 0xffu) / 255.0f;
             float rect[4] = {quad.x, quad.y, quad.x + quad.width, quad.y + quad.height};
             float uv[4] = {quad.src_x, quad.src_y, quad.src_x + quad.src_width, quad.src_y + quad.src_height};
-            const int role = (int)R_TagTexrectRole(item->rect.flags);
+            const int role = (int)item->rect.role;
             const bool is_rock = use_container && (role == MENU_ROLE_ROCK || item->place.backdrop);
             const bool placed = use_container
                                     ? UI_LayoutPlace2d(&menu_layout, role, is_rock,

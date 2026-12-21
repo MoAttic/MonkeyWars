@@ -40,7 +40,7 @@ static int span_count;
 static int open_span = -1;
 void R_MarkBorderBegin(int side, const void *root, const void *cursor) {
     assert(open_span < 0 && span_count < MAX_SPANS);
-    assert(root == (const void *)list);
+    assert(root == &frame);
     spans[span_count].side = side;
     assert(cursor == (const void *)list);
     open_span = span_count++;
@@ -66,7 +66,6 @@ void R_QueueFill(const void *at, unsigned int r, unsigned int g, unsigned int b,
     spans[open_span].right = right;
     spans[open_span].bottom = bottom;
 }
-void R_QueueWeapon(const void *at, _Bool begin) { (void)at; (void)begin; }
 void R_CaptureViewProjection(const void *record) { (void)record; }
 int main(void) {
     /* A 480 wide full screen view at the screen's left edge: x 0, y 0, width 480, height 360 (the fields are named
@@ -74,7 +73,6 @@ int main(void) {
     static RacerViewport racer;
 
     memset(list, 0, sizeof list);
-    frame.commands = n64c_guest_word(list);
     GUEST_SET(g_currentTaskFrame, &frame);
     GUEST_SET(g_displayListCursor, list);
     ((View *)&racer)->viewport[2] = 0.0f;

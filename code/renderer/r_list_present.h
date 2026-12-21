@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-/* The standalone present of a frame, with no Fast3D in it: the list the game built (what R_Translate returns) is
+/* The standalone present of a frame, with no Fast3D in it: the native scene is
  * walked for the tags the game wrote for the native renderer (r_list.h), each becomes a native draw, the draws
  * become the passes of one renderer command list (R_BuildPasses), and a backend draws it. The backend is the three
  * calls of the platform's video (Sys_UpdateRenderResources, Sys_Render, Sys_CaptureFrame), handed in so the unit tests
@@ -39,7 +39,6 @@ typedef struct {
     size_t depth_clears; /* mid frame depth fills the passes honour: a later pass clears depth and keeps the colour */
     size_t draws;
     size_t passes;     /* passes drawn */
-    size_t foreign;    /* guest commands in the list the native renderer does not draw */
     size_t skipped_unsupported;    /* draws that need the guest's own matrices or the frame's lights */
     size_t skipped_missing;        /* draws, textures or materials that were not there or were refused */} R_PresentStats;
 
@@ -52,12 +51,6 @@ void R_PresentClose(R_Present *present);
 /* Walks the list at root and draws the frame on a target of target_width by target_height, cleared to clear (black when
  * NULL). False when the backend refused the frame or memory ran out. stats may be NULL. A frame with nothing to draw is
  * drawn as the clear colour. */
-bool R_PresentFrame(R_Present *present, const uintptr_t *root, uint32_t target_width,
-                               uint32_t target_height, const float clear[4], R_PresentStats *stats);
-
-/* Draws the items of a list the caller already holds (R_ListWalk made it, or the frame interpolation kept it)
- * as R_PresentFrame draws the items of a root. list_ok false is a list that could not be read in full and
- * draws nothing. The list is only read: the caller frees it. */
 bool R_PresentList(R_Present *present, const R_List *list, bool list_ok, uint32_t target_width,
                               uint32_t target_height, const float clear[4], R_PresentStats *stats);
 

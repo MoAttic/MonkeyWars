@@ -3,8 +3,7 @@
 #include "renderer/r_render.h"
 #include "renderer/r_glyph.h"
 #include "renderer/r_sky_data.h"
-#include "renderer/r_translate.h"
-#include "renderer/r_tags.h"
+#include "renderer/r_texrect.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -377,11 +376,10 @@ int main(void) {
         tile.env[3] = 200;
         R_RenderSetWidescreen(false);
         check(R_SkyFlareNativeTile(&tile, NULL) == 1, "a flare tile is drawable on a 4:3 picture");
-        uint64_t parts[R_TAG_TEXRECT_PARTS];
-        check(R_SkyFlareNativeTile(&tile, parts) == 1, "a flare tile packs");
-        const R_TagTexRect rect = R_TagTexrectUnpack(parts);
+        R_TexRect rect = {0};
+        check(R_SkyFlareNativeTile(&tile, &rect) == 1, "a flare tile builds a native rectangle");
         check(rect.left == 40 && rect.top == 80 && rect.right == 56 && rect.bottom == 96 && rect.dsdx == 1024 &&
-                  rect.dtdy == 512 && rect.rgba == 0xff8040c8u && (rect.flags & (uint32_t)R_TAG_TEXRECT_FILTER_LINEAR),
+                  rect.dtdy == 512 && rect.rgba == 0xff8040c8u && (rect.flags & (uint32_t)R_RECT_FILTER_LINEAR),
               "the packet keeps the rectangle, step and env colour");
         R_Texture texture;
         check(R_TextureStoreGet(rect.texture, &texture) && texture.width == 4 && texture.height == 4,
@@ -392,7 +390,7 @@ int main(void) {
                   px[60] == 9 * 17 && px[61] == 9 * 17,
               "the nibbles become grey texels, high nibble first, in every channel");
         R_RenderSetWidescreen(true);
-        check(R_SkyFlareNativeTile(&tile, NULL) == 0, "a widescreen picture keeps the guest flare");
+        check(R_SkyFlareNativeTile(&tile, &rect) == 1, "widescreen uses the native flare");
         R_RenderSetWidescreen(false);
         tile.pixels = NULL;
         check(R_SkyFlareNativeTile(&tile, NULL) == 0, "a tile without pixels is refused");

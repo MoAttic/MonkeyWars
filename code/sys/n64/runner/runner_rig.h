@@ -16,7 +16,6 @@ int n64c_frame_rig_speed(u32 *speed);
 void n64c_frame_rig_unlock(PresentationSettings *presentation);
 void n64c_frame_rig_live_open(void);
 void n64c_frame_rig_live_close(void);
-void n64c_frame_rig_first_gfx(void *data_ptr, u32 data_size);
 void n64c_frame_rig_view(int force);
 void n64c_frame_rig_interval(void);
 int n64c_frame_rig_traces_cursor(void);

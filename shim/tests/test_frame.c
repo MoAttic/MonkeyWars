@@ -22,7 +22,7 @@ static N64cTaskFn tasks[3];
 static R_PresentFn presenter;
 static unsigned char ram[4096];
 static u32 retraces;
-static int scenario,dump_test;
+static int scenario;
 void n64c_set_task_handler(u32 kind,N64cTaskFn fn,void *user) { (void)user;tasks[kind]=fn; }
 void n64c_set_present(R_PresentFn fn,void *user) { (void)user;presenter=fn; }
 void *n64c_memory_ram(u32 address,u32 size) { return ((!address && size==sizeof ram) || (address && address<=sizeof ram && size<=sizeof ram-address)) ? ram+address : NULL; }
@@ -81,13 +81,10 @@ static int input_start_hook(void *window,int headless)
 }
 static Sys_AudioDeviceHook audio_device_hook;
 void R_HostClose(R_Host *f) { CHECK(!f || (f==HOST && renderer));renderer=0;audio_device_hook=NULL; }
-int R_HostRunTask(R_Host *f,const R_GuestMem *m,uint32_t address,R_TranslateStats *st)
+int R_HostPresentScene(R_Host *f, const void *key)
 {
-    CHECK(f==HOST && m->base==ram && !m->replay && m->mask==sizeof ram-1 && address==0x100);
-    if (dump_test) memset(ram+0x100,0xA5,32); /* completion may recycle the list */
-    *st=(R_TranslateStats){.commands=4};
-    if (scenario==6) { st->unknown=1;st->unknown_op=0x42; }
-    return scenario==5 ? 0 : 4;
+    CHECK(f==HOST && key);
+    return scenario==5 || scenario==6 ? 0 : 4;
 }
 bool R_HostRead(R_Host *f,uint32_t *out,uint32_t w,uint32_t h)
 {
@@ -423,7 +420,7 @@ int n64c_frame(void)
         si_button=host_button;
     }
     if (scenario!=2) {
-        OSTask task={.type=M_GFXTASK,.data_ptr=(void *)(uintptr_t)0x100,.data_size=32};
+        OSTask task={.type=M_GFXTASK,.data_ptr=(void *)(uintptr_t)0x100,.data_size=0};
         if (scenario==7) task.data_size=3;
         if (scenario>=8 && scenario<=11) task.type=M_AUDTASK;
         if (scenario==9) task.data_size=3;
@@ -877,7 +874,6 @@ int main(int argc,char **argv)
     CHECK(argc==2);
     /* The fixture owns its output paths, timing, and expected stop behavior. */
     const char *const inherited[]={
-        "N64C_FIRST_GFX_DL",
         "N64C_VIEW",
         "N64C_VIEW_FPS",
         "N64C_FPS_UNLOCK_CHECK",
@@ -940,22 +936,7 @@ int main(int argc,char **argv)
     CHECK(n64c_boot_frame_retrace(3,8,6));
     expected_win_w=expected_win_h=0;
     n64c_boot_frame_host(NULL,NULL,0);
-    char dlpath[sizeof output+sizeof "/first.dl"];
-    snprintf(dlpath,sizeof dlpath,"%s/first.dl",output);
-    CHECK(setenv("N64C_FIRST_GFX_DL",dlpath,1)==0);
-    uint32_t commands[8]={0xdb060000,0,0xde000000,0x800d0f10,0xdf000000,0,0,0};
-    memcpy(ram+0x100,commands,sizeof commands);dump_test=1;
     start(0);CHECK(n64c_boot_frame_retrace(3,2,2));
-    FILE *dl=fopen(dlpath,"rb");CHECK(dl!=NULL);
-    unsigned char dumped[33];size_t bytes=fread(dumped,1,sizeof dumped,dl);CHECK(fclose(dl)==0);
-    CHECK(bytes==32);
-    for (unsigned i=0;i<32;i++) CHECK(dumped[i]==(unsigned char)(commands[i/4]>>(8*(i%4))));
-    CHECK(ram[0x100]==0xA5); /* snapshot precedes parsing and only the first task is written */
-    pid_t duplicate=fork();CHECK(duplicate>=0);
-    if (!duplicate) { start(0);(void)n64c_boot_frame_retrace(3,2,2);_Exit(1); }
-    int duplicate_status;CHECK(waitpid(duplicate,&duplicate_status,0)==duplicate);
-    CHECK(WIFEXITED(duplicate_status) && WEXITSTATUS(duplicate_status)==78);
-    CHECK(unlink(dlpath)==0);CHECK(unsetenv("N64C_FIRST_GFX_DL")==0);dump_test=0;
     for (int mode=1;mode<=4;mode++) {
         /* mode 4 only fails the picture read, which a retrace run no longer makes */
         start(mode);CHECK(!n64c_boot_frame_retrace(3,2,2)==(mode!=4));
@@ -1174,7 +1155,7 @@ int main(int argc,char **argv)
     CHECK(n64c_frame()==1 && render_progress==1);
     presenter((void *)(uintptr_t)0xa0000300,NULL);
     CHECK(render_progress==1);
-    OSTask more={.type=M_GFXTASK,.data_ptr=(void *)(uintptr_t)0x100,.data_size=32};
+    OSTask more={.type=M_GFXTASK,.data_ptr=(void *)(uintptr_t)0x100,.data_size=0};
     tasks[M_GFXTASK](&more,NULL);
     CHECK(render_progress==1); /* rendering alone cannot release the watchdog */
     CHECK(n64c_frame()==1 && render_progress==2);

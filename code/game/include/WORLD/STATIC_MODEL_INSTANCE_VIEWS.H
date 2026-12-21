@@ -4,7 +4,6 @@
 #define WORLD_STATIC_MODEL_INSTANCE_VIEWS_H
 #include "TYPES.H"
 #include "COMMON/SHAREDPLAYER.H"
-#include "COMMON/GFX.H"
 #include "COMMON/MANAGER.H"
 struct Access_s32_50 {
     char pad[0x50];
@@ -90,7 +89,7 @@ struct StaticObject {
     N64cGuestPtr cached;
 #else
 #line 63
-    Gfx *cached;
+    void *cached;
 #endif
 #line 64
 };

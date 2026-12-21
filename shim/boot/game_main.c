@@ -30,7 +30,6 @@
 #include "../core/n64c_internal.h"
 #include "ui/ui_menu.h"
 #include "renderer/r_model_capture.h"
-#include "renderer/r_sources.h"
 #include "ui/ui_filter.h"
 #include "../core/n64c_memory.h"
 #include "../core/pack_cart.h"
@@ -721,9 +720,6 @@ static void open_world_textures(const char *dir)
 
 static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const char *user)
 {
-    /* the guest triangle source count starts with the boot; the call also links its unit, which the gbi.h macros reach
-     * only through weak references (renderer/r_sources.h) */
-    R_SourceReset();
     /* the world textures lie in the folder of the pack in use: on the pack installer path the assets name none */
     open_world_textures(pack ? inst_pack_dir(pack) : assets->dir[0] ? assets->dir : NULL);
     const InstCartSelection base_cart={.dump=pack ? inst_ragewars_pack_dump(pack) : assets->dump};

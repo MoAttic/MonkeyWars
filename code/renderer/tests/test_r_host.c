@@ -1,9 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The native host (renderer/r_host.h) on the fake platform of r_host_fake.h, over a real translation: a task is
- * translated, its target comes from the queue, it is drawn on the render target, remembered by that image and
- * shown by the present of that image. Events, lifecycle, display, capture, picture settings and the stop text go through
+/* The native host (renderer/r_host.h) on a fake platform. A queued scene is drawn and presented by surface.
+ * Events, lifecycle, display, capture, picture settings and the stop text go through
  * the table. This test calls every host function once, which is the set a frame loop on the host can use. */
-#include "renderer/r_translate.h"
 #include "renderer/r_queue.h"
 #include "r_host_fake.h"
 #include "renderer/r_overlay_text.h"
@@ -19,10 +17,6 @@ static void check(int ok, const char *what) {
     }
 }
 
-static void command(uint32_t *memory, uint32_t physical, uint32_t w0, uint32_t w1) {
-    memory[physical / 4] = w0;
-    memory[physical / 4 + 1] = w1;
-}
 
 static int hook_calls, hook_paused, events_seen;
 static const void *last_event;
@@ -80,27 +74,19 @@ int main(void) {
     R_DrawFree(built);
     check(draw_id != 0, "store the quad draw");
 
-    uint32_t memory[1024];
-    memset(memory, 0, sizeof memory);
-    R_QueueBegin((uint8_t *)memory + 0x100);
-    R_QueueFrameTarget(0x800, 1);
-    command(memory, 0x100, 0xE7000000u, 0);
-    command(memory, 0x108, R_TagFillColorW0(200, 100, 50), R_TagFillColorW1(255));
-    command(memory, 0x110, R_TagFillRectW0(20, 30), R_TagFillRectW1(120, 130));
-    command(memory, 0x118, R_TagDrawW0(draw_id), R_TagDrawW1(draw_id));
-    command(memory, 0x120, 0xDF000000u, 0);
-    const R_GuestMem mem = {.base = (const uint8_t *)memory, .mask = sizeof memory - 1, .replay = 0};
-
-    R_TranslateStats stats;
+    int key = 0;
+    R_QueueBegin(&key);
+    R_QueueFrameTarget(0x800, 1, 320);
+    R_QueueFill(&key, 200, 100, 50, 255, 20, 30, 120, 130);
+    R_QueueDraw(&key, draw_id);
     R_HostGroupBegin(host);
-    const int commands = R_HostRunTask(host, &mem, 0x80000100u, &stats);
-    check(commands > 0, "the task is translated and drawn");
+    check(R_HostPresentScene(host, &key) == 3, "the scene draws both items over a clear");
     check(R_HostSurface(host) == 0x800, "the queued surface is used");
     check(host_fake.renders == 1 && host_fake.passes == 2, "the fill and the stored draw are two passes");
     check(host_fake.presents == 0, "a task draws and shows nothing, so it spends no swapchain frame");
     check(R_HostLast(host, &last) && last.fills == 1 && last.draws == 1 && last.passes == 2,
           "the last task's stats are kept for the runner");
-    check(R_HostForeign(host) <= 1 && R_HostUnsupported(host) == 0,
+    check(R_HostUnsupported(host) == 0,
           "the native frame has no unsupported draws");
     check(R_HostGroupEnd(host) == 1, "a still frame is not kept for interpolation");
     check(R_HostInterpSelect(host, 0x800, 0) == 0, "a still frame has no interpolation");
@@ -109,10 +95,7 @@ int main(void) {
     check(R_HostPresent(host, 0x800) && host_fake.presents == 1, "the image drawn is shown");
     check(!R_HostPresent(host, 0x3000) && host_fake.presents == 1, "an image no task drew is not shown");
 
-    /* A task that names no colour image is drawn and has no surface to show. */
-    command(memory, 0x100, 0xE7000000u, 0);
-    check(R_HostRunTask(host, &mem, 0x80000100u, NULL) > 0 && R_HostSurface(host) == 0,
-          "a list with no colour image has no surface");
+    check(!R_HostPresentScene(host, &key), "the scene can only be presented once");
 
     /* A picture read back is the last one drawn, scaled to the size asked, bytes red green blue opaque. */
     check(R_HostRead(host, pixels, 2, 2) && host_fake.frees == 1, "the picture reads back and the capture is freed");
@@ -121,9 +104,11 @@ int main(void) {
     check(first[0] == 1 && first[1] == 2 && first[2] == 3 && first[3] == 0xff, "the first pixel is the capture's");
     uint32_t big[16];
     check(R_HostRead(host, big, 4, 4), "the picture reads back at another size");
-    check(R_HostRunTask(host, NULL, 0, NULL) == 0, "no memory is no task");
+    check(!R_HostPresentScene(host, NULL), "a scene requires a key");
     host_fake.refuse_render = true;
-    check(R_HostRunTask(host, &mem, 0x80000100u, NULL) == 0, "a frame the renderer refuses is no task");
+    R_QueueBegin(&key);
+    R_QueueFrameTarget(0x800, 2, 320);
+    check(!R_HostPresentScene(host, &key), "a refused frame fails");
     host_fake.refuse_render = false;
 
     /* Window capture, as raw bytes and as pixels. */

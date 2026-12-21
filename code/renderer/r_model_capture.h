@@ -55,7 +55,11 @@ typedef struct {
     size_t part_count;
     uint32_t bone_count;      /* one more than the highest bone a vertex uses, 0 when none was selected */
     size_t records_used;      /* section 0 records the loads consumed */
+    const uint8_t *rgba;
+    uint32_t width, height;
 } R_CaptureModel;
+
+bool R_CaptureModelRememberOverride(const void *expanded);
 
 /* What stopped a decode, for the caller's report. */
 typedef enum {
@@ -135,7 +139,7 @@ void R_CaptureModelRenderMode(uint32_t mode_word, bool zbuffer, R_DrawState *sta
  * Geometry_SetupMaterial decides a part's look through Geometry_SetCombineMode, Geometry_SetModePreset, the texture frame
  * loader and its primitive and environment colours. Each of those also reports its choice here, so the native draw takes
  * exactly the game's decision without a display list. The state lives on the game thread that builds the frame.
- * The gbi.h command macros report every other mode, primitive colour and environment colour command the game writes
+ * The game supplies every other mode, primitive colour and environment colour command the game writes
  * (R_CaptureOtherMode, R_CapturePrim, R_CaptureEnv), wherever it writes them. The R_CaptureMaterial forms set the
  * same state for a draw the game makes natively with no command at all. */
 void R_CaptureMaterialCombine(uint32_t mode);
@@ -174,7 +178,7 @@ typedef struct {
 bool R_CaptureMaterialBuild(R_CaptureMaterial *out);
 
 /* ---- the view the game loaded for the draws that follow, captured where it loads it.
- * The gbi.h command macros report every load as the game writes it: a matrix (64 byte fixed point record, projection or
+ * The game supplies every load as the game writes it: a matrix (64 byte fixed point record, projection or
  * modelview, loaded or multiplied), a viewport (16 byte record, scale then translate, s16 x4 each, quarter pixels), a
  * scissor (quarter pixels) and the width of the colour image they are measured on (the menu surface 284 by 222, any
  * other 4:3). R_CaptureViewProjection loads a projection record directly, and R_CaptureViewReset forgets the view (the
@@ -222,8 +226,7 @@ size_t R_CaptureReplaySubmit(const void *key, const void *at);
  * record poses every vertex whatever bone it names, and 0 reads as many records as the model selects (the game's matrix
  * array of segment 1). A part is lit when lit is set or lights were captured for its model: its colour bytes are then a
  * signed normal, and each vertex is shaded on the CPU as the RSP does, the ambient plus the directional colour times
- * the clamped cosine of the posed normal and the light direction. Returns 0, and the caller keeps the part's display
- * list, when no model or projection is kept, a lit part has no captured lights, the material is not modelled, or the
+ * the clamped cosine of the posed normal and the light direction. Returns 0 when no model or projection is kept, a lit part has no captured lights, the material is not modelled, or the
  * model selects a bone past bone_count. */
 /* vertex_base, when not NULL, is another vertex buffer laid out as section 0 (an eight byte header, then the records): the
  * part's positions and colours come from its records (a baked lit copy, or the game's own moved vertices), and its

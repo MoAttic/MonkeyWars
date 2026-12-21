@@ -3,8 +3,6 @@
 #include "COMMON/FONT_STYLE_AND_GLYPH_OPERATIONS.H"
 #include "GFX/OVERLAY_SCRIPT_AND_TEXT_TABLE_VIEWS.H"
 #include "TYPES.H"
-#include "COMMON/GFX.H"
-#include "gbi.h"
 #include "abi.h"
 #if __SIZEOF_POINTER__ > 4
 #include <stdlib.h>

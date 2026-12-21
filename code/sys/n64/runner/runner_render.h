@@ -11,7 +11,6 @@
 /* What the renderer did with the last graphics task (R_PresentStats). */
 typedef struct {
     size_t items, fills, texrects, draws, passes;
-    size_t foreign;             /* guest commands in the list the renderer does not draw */
     size_t skipped_unsupported; /* draws that need the guest's own matrices or the frame's lights */
     size_t skipped_missing;     /* draws, textures or materials that were not there or were refused */
 } RunnerRenderFrame;
@@ -20,7 +19,7 @@ typedef struct {
 typedef struct {
     unsigned long long pictures;
     struct {
-        unsigned long long items, fills, texrects, draws, passes, foreign, skipped_unsupported, skipped_missing;
+        unsigned long long items, fills, texrects, draws, passes, skipped_unsupported, skipped_missing;
     } frame;
 } RunnerRenderTotals;
 

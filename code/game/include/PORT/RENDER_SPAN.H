@@ -1,28 +1,14 @@
 #ifndef PORT_RENDER_SPAN_H
 #define PORT_RENDER_SPAN_H
-/* The placement spans the game submits to the native renderer (renderer/r_queue.h): a HUD element's anchor, a view
-   border, a split screen panel with its span, a menu zoom section with its factor. Each goes to the native submission
-   queue at the place of the display list cursor, and nothing is written into the list. They are submitted only while a
-   reader wants them (the native menu switch or the native shadow, UI_SpansWanted).
-
-   Including files need Gfx and g_displayListCursor, as HUD_ANCHOR.H does. */
+/* Placement updates affect subsequent native items on the current frame. */
 #include <stdint.h>
-#include "renderer/r_tags.h"
+#include "renderer/r_texrect.h"
 #include "renderer/r_item_place.h"
 #include "renderer/r_queue.h"
 
-extern _Bool UI_SpansWanted(void);
+#define R_LIST_CURSOR() ((const void *)GUEST_GET(g_displayListCursor, void *))
 
-/* The host address of the next command slot of the list being built: where a native submission belongs. */
-#define R_LIST_CURSOR() ((const void *)GUEST_GET(g_displayListCursor, Gfx *))
-
-/* A macro and not a function so it reads the includer's own g_displayListCursor where it is used. */
-#define R_SpanTag(kind_, data_)                                                                                  \
-    do {                                                                                                              \
-        if (UI_SpansWanted()) {                                                                             \
-            R_QueueSpan(R_LIST_CURSOR(), (kind_), (data_));                                           \
-        }                                                                                                             \
-    } while (0)
+#define R_SpanTag(kind_, data_) R_QueueSpan(R_LIST_CURSOR(), (kind_), (data_))
 
 /* A pixel position as the quarter pixels (12 bits) a panel tag holds. */
 static inline unsigned R_SpanQuarter(float pixels) {
@@ -42,32 +28,9 @@ static inline unsigned R_SpanFixed(float factor) {
     return factor > 0.0f ? (unsigned)(factor * 65536.0f + 0.5f) : 0u;
 }
 
-/* A colour fill the renderer draws natively at this place in the list (R_QueueFill), for a fill the game would
-   write as a set fill colour and a fill rectangle. UI_FillWanted says whether the edges fit the native screen
-   and the native menu switch is on. The edges are the ones the guest's fill rectangle takes. */
-extern _Bool UI_FillWanted(int left, int top, int right, int bottom);
 #define R_FILL_RECT(r_, g_, b_, a_, left_, top_, right_, bottom_)                                                \
     R_QueueFill(R_LIST_CURSOR(), (r_), (g_), (b_), (a_), (left_), (top_), (right_), (bottom_))
 extern _Bool UI_ImagesPart(const char *name);
-/* A fill the game writes with an alpha of 0 (a view's edge mask in a blended pass): it changes no pixel, so with the native
-   menu switch on it is not written at all. guest_ is the fill's own statement. */
-#define R_FILL_INVISIBLE(guest_)                                                                                 \
-    do {                                                                                                              \
-        if (!UI_ImagesPart("fill")) {                                                                           \
-            guest_;                                                                                                   \
-        }                                                                                                             \
-    } while (0)
-/* An opaque black fill rectangle the guest writes in fill cycle (its right and bottom edge included): a native fill that
-   ends one past them, or guest_, the fill's own statement, when the native fill is not wanted. */
-#define R_FILL_BLACK_INCLUSIVE(x0_, y0_, x1_, y1_, guest_)                                                       \
-    do {                                                                                                              \
-        int fillL_ = (int)(x0_), fillT_ = (int)(y0_), fillR_ = (int)(x1_) + 1, fillB_ = (int)(y1_) + 1;       \
-        if (UI_FillWanted(fillL_, fillT_, fillR_, fillB_)) {                                        \
-            R_FILL_RECT(0, 0, 0, 255, fillL_, fillT_, fillR_, fillB_);                                   \
-        } else {                                                                                                      \
-            guest_;                                                                                                   \
-        }                                                                                                             \
-    } while (0)
 /* The 8 bit channel a 5551 colour word holds for an 8 bit channel value: the top 5 bits, widened by repeating them. */
 #define R_RGB5_TO_8(v_) ((((v_) >> 3) << 3) | (((v_) >> 3) >> 2))
 

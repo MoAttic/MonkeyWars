@@ -2,6 +2,7 @@
 #ifndef R_SKY_DATA_H
 #define R_SKY_DATA_H
 
+#include "r_texrect.h"
 #include <stddef.h>
 #include <stdint.h>
 
@@ -147,11 +148,8 @@ typedef struct {
     uint8_t env[4];
 } R_SkyFlareTile;
 
-/* With parts null, answers whether the renderer can draw the tile natively now (false on a widescreen picture, where
- * the interpreter places a texture rectangle by its own rules, or for an empty tile). With parts set, registers the
- * texture and fills the four packet parts of r_tags.h (R_TagTexRect) the game writes as tagged no-ops. Null in
- * the game's own unit tests. */
-extern int (*R_SkyFlareNativeTile)(const R_SkyFlareTile *tile, uint64_t parts[4]);
+/* A null output checks tile bounds without registering a texture. */
+extern int (*R_SkyFlareNativeTile)(const R_SkyFlareTile *tile, R_TexRect *out);
 
 #ifdef __cplusplus
 }

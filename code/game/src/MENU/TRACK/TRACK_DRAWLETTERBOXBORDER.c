@@ -11,7 +11,7 @@ void Geometry_InvalidateMaterialKeys(void);
 extern N64cGuestPtr g_displayListCursor;
 #else
 #line 11
-extern Gfx *g_displayListCursor;
+extern void *g_displayListCursor;
 #endif
 
 void Track_DrawLetterboxBorder(s32 inset) {

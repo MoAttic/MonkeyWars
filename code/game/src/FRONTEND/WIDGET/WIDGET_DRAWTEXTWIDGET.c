@@ -605,12 +605,12 @@ void Widget_FlushTextBatches(void) {
     }
 #if __SIZEOF_POINTER__ > 4
     if (GUEST_GET_WORD(g_currentTaskFrame)) {
-        R_MarkMenuFontRange(GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, const void *),
+        R_MarkMenuFontRange(GUEST_GET(g_currentTaskFrame, Frame *),
                                  fontBatchStart, GUEST_GET(g_displayListCursor, const void *));
     }
 #else
     if (g_currentTaskFrame) {
-        R_MarkMenuFontRange(GUEST_PTR(g_currentTaskFrame->commands, const void *),
+        R_MarkMenuFontRange(g_currentTaskFrame,
                                  fontBatchStart, g_displayListCursor);
     }
 #endif
@@ -1111,12 +1111,12 @@ void Widget_DrawGradientWidget(WidgetLayout *widget, sm_dldc args) {
         if (pauseBackdrop) {
 #if __SIZEOF_POINTER__ > 4
             if (GUEST_GET_WORD(g_currentTaskFrame)) {
-                R_MarkFullWideRange(GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, const void *),
+                R_MarkFullWideRange(GUEST_GET(g_currentTaskFrame, Frame *),
                                          firstCommand, GUEST_GET(g_displayListCursor, const void *));
             }
 #else
             if (g_currentTaskFrame) {
-                R_MarkFullWideRange(GUEST_PTR(g_currentTaskFrame->commands, const void *),
+                R_MarkFullWideRange(g_currentTaskFrame,
                                          firstCommand, g_displayListCursor);
             }
 #endif

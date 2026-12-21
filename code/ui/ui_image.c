@@ -1,8 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "ui_image.h"
 #include "renderer/r_render.h"
-#include "renderer/r_shadow.h"
-#include "renderer/r_tags.h"
+#include "renderer/r_texrect.h"
 #include <math.h>
 #include <stdatomic.h>
 #include <stdio.h>
@@ -27,12 +26,6 @@ bool UI_ImagesPart(const char *name) {
     (void)name; /* every part is native while the switch is on: no guest command draws a part any more */
     return UI_ImagesActive();
 }
-
-bool UI_FillWanted(int left, int top, int right, int bottom) {
-    return UI_ImagesPart("fill") && R_RenderFillInListExact(left, top, right, bottom);
-}
-
-bool UI_SpansWanted(void) { return UI_ImagesActive() || R_ShadowActive(); }
 
 /* One 5551 colour from its two cartridge order bytes. Quirk, an old cartridge one erased: the RDP widens 5 bits to 8 by
  * shifting, which leaves white at 248. The widened value repeats the top bits so white is 255. */
@@ -173,8 +166,8 @@ uint32_t UI_ImageTint(uint32_t color, bool prim_alpha) {
     return (color >> 16u & 0xffu) << 24u | (color >> 8u & 0xffu) << 16u | (color & 0xffu) << 8u | a;
 }
 
-bool UI_ImagePacket(const UI_Image *image, uint32_t words[8]) {
-    if (!image || !words)
+bool UI_ImageRect(const UI_Image *image, R_TexRect *out) {
+    if (!image || !out)
         return false;
     /* The packet's rectangle is in the draw handler's reference (R_REF_WIDTH by R_REF_HEIGHT). The
      * game's rectangle is in its own surface, 284 by 222 for a menu. The placement depends only on where an edge lies
@@ -260,7 +253,7 @@ bool UI_ImagePacket(const UI_Image *image, uint32_t words[8]) {
                     image->mask_component, image->prim_alpha, image->swizzled, (unsigned)image->color);
     }
     free(rgba);
-    R_TagTexRect packet = {.texture = id,
+    R_TexRect packet = {.texture = id,
                             .left = (uint32_t)(left * 4.0f),
                             .top = (uint32_t)(top * 4.0f),
                             .right = (uint32_t)(right * 4.0f),
@@ -271,14 +264,8 @@ bool UI_ImagePacket(const UI_Image *image, uint32_t words[8]) {
                             .dtdy = (int32_t)dtdy,
                             .rgba = UI_ImageTint(image->color, image->prim_alpha),
                             /* Look kept: menu art is drawn bilinear, as the cartridge's rectangle filter does. */
-                            .flags = R_TagTexrectWithRole(R_TAG_TEXRECT_FILTER_LINEAR, image->role)};
-    uint64_t part[R_TAG_TEXRECT_PARTS];
-    R_TagTexrectPack(&packet, part);
-    for (unsigned i = 0; i < R_TAG_TEXRECT_PARTS; ++i) {
-        const size_t at = (size_t)i << 1u;
-        words[at] = R_TagTexrectW0(part[i]);
-        words[at | 1u] = R_TagTexrectW1(i, part[i]);
-    }
+                            .flags = R_RECT_FILTER_LINEAR, .role = image->role};
+    *out = packet;
     return true;
 }
 

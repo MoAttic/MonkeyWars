@@ -11,39 +11,22 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* What the translation's hooks share: the interpolation they feed and the colour image the list named. */
-typedef struct {
-    R_FrameInterp *interp;
-    uint32_t surface;
-} TranslateContext;
-
-typedef struct {
-    R_TranslateMarker marker;
-    size_t order;
-} OrderedMarker;
-
 struct R_Host {
-    /* The marker lists of a task, kept from task to task and only grown, so a steady task allocates none. */
-    OrderedMarker *ordered;
-    size_t ordered_capacity;
-    R_TranslateMarker *flat;
-    size_t flat_capacity;
     R_HostSys sys;
-    TranslateContext translate;
+    uint32_t surface;
     R_HostEventHookFn event;
     void *event_user;
     bool sys_open;
     bool quit;
     R_Present *present;
     R_FrameInterp *interp;
-    R_TranslateArena arena;
     uint32_t target_w, target_h;
     uint32_t *drawn; /* the colour images a task drew, by physical address */
     size_t drawn_count, drawn_capacity;
     bool have_picture;
     R_PresentStats last;
     bool have_last;
-    size_t foreign, unsupported;
+    size_t unsupported;
     atomic_int paused;
     atomic_uint_fast64_t epoch;
     R_HostLifecycleHookFn lifecycle;
@@ -81,10 +64,6 @@ static void on_lifecycle(void *context, Sys_LifecycleEvent event, uint64_t epoch
     atomic_store(&host->epoch, epoch);
     if (host->lifecycle)
         host->lifecycle(host->lifecycle_user, paused);
-}
-
-static void hook_matrix_bound(void *user, const uintptr_t cmd[2], uintptr_t guest_addr) {
-    R_FrameInterpMatrixBound(((TranslateContext *)user)->interp, cmd, guest_addr);
 }
 
 static void on_event(void *context, const void *event) {
@@ -127,7 +106,6 @@ R_Host *R_HostOpen(const R_HostSys *sys, const R_HostConfig *config) {
         R_HostClose(host);
         return NULL;
     }
-    host->translate.interp = host->interp;
     /* The model capture keeps the factors of the matrices that move only through this lookup. Without it every frame is a
      * still frame and the present waits for the 60 Hz retrace. */
     R_RenderSetMatrixSample(R_FrameInterpMatrixSample, host->interp);
@@ -150,12 +128,9 @@ void R_HostClose(R_Host *host) {
         R_RenderSetMatrixSample(NULL, NULL);
     R_FrameInterpClose(host->interp);
     R_PresentClose(host->present);
-    R_TranslateArenaFree(&host->arena);
     if (host->sys_open)
         host->sys.shutdown();
     free(host->drawn);
-    free(host->ordered);
-    free(host->flat);
     free(host);
 }
 
@@ -266,159 +241,28 @@ static bool remember_surface(R_Host *host, uint32_t surface) {
     return true;
 }
 
-uint32_t R_HostSurface(const R_Host *host) { return host ? host->translate.surface : 0; }
+uint32_t R_HostSurface(const R_Host *host) { return host ? host->surface : 0; }
 
-static int cmp_ordered_marker(const void *a, const void *b) {
-    const OrderedMarker *x = a, *y = b;
-    if (x->marker.phys != y->marker.phys)
-        return x->marker.phys < y->marker.phys ? -1 : 1;
-    return x->order < y->order ? -1 : x->order > y->order ? 1 : 0;
-}
-
-static bool push_marker(OrderedMarker **list, size_t *count, size_t *cap, uint32_t phys, uintptr_t w0, uintptr_t w1) {
-    if (*count == *cap) {
-        const size_t next = *cap ? *cap * 2 : 32;
-        OrderedMarker *grown = realloc(*list, next * sizeof *grown);
-        if (!grown)
-            return false;
-        *list = grown;
-        *cap = next;
-    }
-    (*list)[*count] = (OrderedMarker){.marker = {.phys = phys, .w0 = w0, .w1 = w1}, .order = *count};
-    (*count)++;
-    return true;
-}
-
-/* Where the queued native items of a root land: after the span markers at the same address, as the tags they replace
- * followed the span's own marker. */
-typedef struct {
-    OrderedMarker **list;
-    size_t *count, *cap;
-    uint32_t dl_phys, mask;
-} QueueEmit;
-
-static void emit_queued(void *user, size_t offset, uintptr_t w0, uintptr_t w1) {
-    QueueEmit *q = user;
-    if (offset > q->mask)
-        return;
-    (void)push_marker(q->list, q->count, q->cap, (q->dl_phys + (uint32_t)offset) & 0x1FFFFFFFu, w0, w1);
-}
-
-static uint32_t clamp_q12(float v) {
-    if (v <= 0.0f)
-        return 0u;
-    const float q = v * 4.0f + 0.5f;
-    return q >= 4095.0f ? 4095u : (uint32_t)q;
-}
-
-/* The sorted markers of the list, in the host's scratch: valid until the next task. */
-static R_TranslateMarker *collect_markers(R_Host *host, const R_GuestMem *mem, uint32_t dl, size_t *out_count) {
-    *out_count = 0;
-    if (!mem || !mem->base || mem->replay)
-        return NULL;
-    const uint32_t dl_phys = dl & 0x1FFFFFFFu;
-    const void *root_host = mem->base + (dl_phys & mem->mask);
-    OrderedMarker *ordered = host->ordered;
-    size_t count = 0, cap = host->ordered_capacity;
-    unsigned panel_slot = 0;
-    for (int set = 0; set < (int)R_MARKERS_SETS; ++set) {
-        R_MarkerSection *sections = NULL;
-        const size_t n = R_MarkersTake((R_MarkerSet)set, root_host, &sections);
-        for (size_t i = 0; i < n; ++i) {
-            const R_MarkerSection *s = &sections[i];
-            const uint32_t p0 = dl_phys + (uint32_t)s->begin;
-            const uint32_t p1 = p0 + (uint32_t)s->source_size;
-            if (set == R_MARKERS_FULL_WIDE) {
-                (void)push_marker(&ordered, &count, &cap, p0, R_TRANSLATE_MARKER, R_MARK_FULL_WIDE_BEGIN);
-                (void)push_marker(&ordered, &count, &cap, p1, R_TRANSLATE_MARKER, R_MARK_FULL_WIDE_END);
-            } else if (set == R_MARKERS_HUD) {
-                if (s->panel == R_MARKER_PANEL_BEGIN) {
-                    const uint32_t kind = R_MARK_PANEL_BEGIN_BASE + (panel_slot++ % R_MARK_PANEL_SLOTS);
-                    const uint32_t data = clamp_q12(s->panel_left) | (clamp_q12(s->panel_right) << 12);
-                    (void)push_marker(&ordered, &count, &cap, p0, R_TagSpanW0(kind, data),
-                                      R_TagSpanW1(kind, data));
-                } else if (s->panel == R_MARKER_PANEL_END) {
-                    (void)push_marker(&ordered, &count, &cap, p0, R_TRANSLATE_MARKER, R_MARK_PANEL_END);
-                } else if (s->begin_marker && s->end_marker) {
-                    (void)push_marker(&ordered, &count, &cap, p0, R_TRANSLATE_MARKER, s->begin_marker);
-                    (void)push_marker(&ordered, &count, &cap, p1, R_TRANSLATE_MARKER, s->end_marker);
-                }
-            }
-        }
-        R_MarkersFree(sections, n);
-    }
-    QueueEmit queued = {&ordered, &count, &cap, dl_phys, mem->mask};
-    const size_t taken = R_QueueTake(root_host, emit_queued, &queued);
-    static unsigned long tasks;
-    if (++tasks <= 8 || tasks % 600 == 0) /* the first tasks and then a count: what the native queue hands each root */
-        fprintf(stderr, "r-queue: task %lu root %p took %zu items, %zu pending, %zu dropped\n", tasks, root_host,
-                taken, R_QueuePending(), R_QueueDropped());
-    host->ordered = ordered; /* push_marker may have grown it */
-    host->ordered_capacity = cap;
-    if (!count)
-        return NULL;
-    qsort(ordered, count, sizeof *ordered, cmp_ordered_marker);
-    if (host->flat_capacity < count) {
-        R_TranslateMarker *bigger = realloc(host->flat, count * sizeof *bigger);
-        if (!bigger)
-            return NULL;
-        host->flat = bigger;
-        host->flat_capacity = count;
-    }
-    for (size_t i = 0; i < count; ++i)
-        host->flat[i] = ordered[i].marker;
-    *out_count = count;
-    return host->flat;
-}
-
-int R_HostRunTask(R_Host *host, const R_GuestMem *mem, uint32_t dl, R_TranslateStats *stats) {
-    R_TranslateStats local;
-    memset(&local, 0, sizeof local);
-    if (!host || !mem)
+int R_HostPresentScene(R_Host *host, const void *key) {
+    R_Scene scene = {0};
+    if (!host || !R_QueueTakeScene(key, &scene))
         return 0;
-    R_TranslateArenaReset(&host->arena);
-    host->translate.surface = 0;
-    uint32_t tick16 = 0;
-    if (mem->base && !mem->replay &&
-        R_QueueTakeFrameTarget(mem->base + ((dl & 0x1FFFFFFFu) & mem->mask), &host->translate.surface, &tick16))
-        R_FrameInterpBuildTick(host->interp, tick16); /* before the translation binds the frame's matrices */
-    size_t marker_count = 0;
-    R_TranslateMarker *markers = collect_markers(host, mem, dl, &marker_count);
-    R_TranslateHooks hooks;
-    memset(&hooks, 0, sizeof hooks);
-    hooks.user = &host->translate;
-    hooks.matrix_bound = hook_matrix_bound;
-    hooks.markers = markers;
-    hooks.marker_count = marker_count;
-    const uintptr_t *root = R_Translate(mem, dl, &host->arena, &local, &hooks);
-    if (stats)
-        *stats = local;
-    if (!root)
-        return 0;
+    host->surface = scene.surface;
     R_HostTarget(host, &host->target_w, &host->target_h);
-    if (!host->target_w || !host->target_h)
-        return 0;
+    R_FrameInterpBuildTick(host->interp, scene.tick);
     R_FrameInterpSetTarget(host->interp, host->target_w, host->target_h);
-    const uint32_t surface = host->translate.surface;
-    R_List scene = {0};
-    bool walked = R_ListWalk(root, &scene);
-    if (mem->base && !mem->replay)
-        walked = R_QueueAppendUI(mem->base + ((dl & 0x1FFFFFFFu) & mem->mask), &scene) && walked;
-    R_FrameInterpList(host->interp, walked ? &scene : NULL, surface);
-    R_PresentStats drawn;
-    memset(&drawn, 0, sizeof drawn);
-    const bool presented = R_PresentList(host->present, &scene, walked, host->target_w, host->target_h, NULL, &drawn);
-    R_ListFree(&scene);
-    if (!presented)
+    R_FrameInterpList(host->interp, &scene.items, scene.surface);
+    R_PresentStats drawn = {0};
+    const bool ok = R_PresentList(host->present, &scene.items, true, host->target_w, host->target_h, NULL, &drawn);
+    const int count = (int)scene.items.count;
+    R_ListFree(&scene.items);
+    if (!ok || !remember_surface(host, scene.surface))
         return 0;
     host->last = drawn;
     host->have_last = true;
-    host->foreign += drawn.foreign;
     host->unsupported += drawn.skipped_unsupported;
     host->have_picture = true;
-    if (surface && !remember_surface(host, surface))
-        return 0;
-    return local.commands ? (int)local.commands : 1;
+    return count + 1; /* Include the frame clear, even for an empty scene. */
 }
 
 bool R_HostLast(const R_Host *host, R_PresentStats *stats) {
@@ -429,7 +273,6 @@ bool R_HostLast(const R_Host *host, R_PresentStats *stats) {
     return true;
 }
 
-size_t R_HostForeign(const R_Host *host) { return host ? host->foreign : 0; }
 
 size_t R_HostUnsupported(const R_Host *host) { return host ? host->unsupported : 0; }
 

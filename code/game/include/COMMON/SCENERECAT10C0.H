@@ -4,7 +4,6 @@
 #define COMMON_SCENERECAT10C0_H
 #include "TYPES.H"
 #include "COMMON/VECTOR4F.H"
-#include "COMMON/GFX.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -38,7 +37,7 @@ struct SceneSceneDrawCachedOpaqueGeometry {
     N64cGuestPtr lists[2];
 #else
 #line 29
-    Gfx *lists[2];
+    void *lists[2];
 #endif
 #line 30
 };

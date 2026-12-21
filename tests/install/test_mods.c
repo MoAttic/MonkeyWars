@@ -187,11 +187,10 @@ int main(int argc, char **argv)
           "weapon quad prism triangulates to 8 triangles (24 vertices)");
     const uint32_t w_sec2 = (uint32_t)read_i32(weapon_pack, 12);
     const uint32_t w_part0 = w_sec2 + (uint32_t)read_i32(weapon_pack, w_sec2 + 4);
-    const uint32_t w_dl = w_part0 + (uint32_t)read_i32(weapon_pack, w_part0 + 8);
-    check((read_u32(weapon_pack, w_dl) >> 24) == 0xE7u && read_u32(weapon_pack, w_dl + 8) == 0xD7000002u &&
-              read_u32(weapon_pack, w_dl + 12) == 0xFFFFFFFFu && (read_u32(weapon_pack, w_dl + 16) >> 24) == 0xFDu &&
-              read_u32(weapon_pack, w_dl + 72) == 0xE3001001u && read_u32(weapon_pack, w_dl + 76) == 0u,
-          "textured weapon display list emits PipeSync, full-scale gSPTexture, G_SETTIMG, and G_TT_NONE");
+    const uint32_t image = w_part0 + (uint32_t)read_i32(weapon_pack, w_part0 + 8);
+    const uint32_t pixels = read_u32(weapon_pack, image) * read_u32(weapon_pack, image + 4);
+    check(pixels && read_u32(weapon_pack, 8) - w_sec0 >= 8 + 24 * 16 + pixels * 4,
+          "weapon stores the whole RGBA image after its vertices");
     free(weapon_pack);
 
     /* Character model override (model.2 at ROM offset 5..7) with two bones (bone_0 and bone_1). */
@@ -205,12 +204,12 @@ int main(int argc, char **argv)
     const uint32_t c_sec2 = (uint32_t)read_i32(char_pack, 12);
     const uint32_t c_part0 = c_sec2 + (uint32_t)read_i32(char_pack, c_sec2 + 4);
     const uint32_t c_mat = c_part0 + (uint32_t)read_i32(char_pack, c_part0 + 4);
-    const uint32_t c_dl = c_part0 + (uint32_t)read_i32(char_pack, c_part0 + 8);
+    const uint32_t first = read_u32(char_pack, 4) + 8;
     check(read_i32(char_pack, c_mat) == 4, "double_sided sets cull-disable material flag");
-    check(read_u32(char_pack, c_dl) == 0xDA380003u && read_u32(char_pack, c_dl + 4) == 0x01000000u,
-          "character display list binds bone 0 in Segment 1");
-    check(read_u32(char_pack, c_dl + 24) == 0xDA380003u && read_u32(char_pack, c_dl + 28) == 0x01000040u,
-          "character display list binds bone 1 in Segment 1");
+    uint16_t bone0, bone1;
+    memcpy(&bone0, char_pack + first + 6, 2);
+    memcpy(&bone1, char_pack + first + 3 * 16 + 6, 2);
+    check(bone0 == 0 && bone1 == 1, "native triangles carry their bone indices");
     check(Mods_ModelOverrideSize(5, 1, 0, 8, 8, 8, 16, 1) == 0,
           "character model referencing bone 1 on a 1-bone skeleton falls back cleanly");
     free(char_pack);

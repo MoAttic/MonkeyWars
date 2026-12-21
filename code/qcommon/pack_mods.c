@@ -33,7 +33,7 @@ enum {
     model_max_triangles = 4096,
     model_max_tex_dim = 64,
     model_max_texels = 2048,
-    batch_vertices = 30 /* 10 triangles a gSPVertex load: the F3DEX2 vertex buffer is 32 */
+    batch_vertices = 30
 };
 
 typedef struct { float x, y, z; } Vec3;
@@ -64,7 +64,7 @@ typedef struct {
     uint32_t total_triangles;
     int tex_w;
     int tex_h;
-    uint8_t *tex_rgba16; /* big-endian RGBA16 */
+    uint8_t *tex_rgba;
     size_t tex_size;
 } ModModel;
 
@@ -108,12 +108,6 @@ typedef struct {
     uint8_t a;
 } Pack_Vtx;
 _Static_assert(sizeof(Pack_Vtx) == 16, "Vtx must be 16 bytes");
-
-typedef struct {
-    uint32_t w0;
-    uint32_t w1;
-} Pack_Gfx;
-_Static_assert(sizeof(Pack_Gfx) == 8, "Gfx must be 8 bytes");
 
 typedef struct {
     int32_t flags;
@@ -192,7 +186,7 @@ static void FreeModel(ModModel *model)
         return;
     free(model->source_path);
     free(model->batches);
-    free(model->tex_rgba16);
+    free(model->tex_rgba);
     free(model);
 }
 
@@ -511,15 +505,7 @@ static float *try_decode_music_stem(const char *stem, unsigned rate, size_t *fra
 /* ---- models ---- */
 static bool is_pow2(int v) { return v > 0 && (v & (v - 1)) == 0; }
 
-static uint32_t log2_pow2(int v)
-{
-    uint32_t r = 0;
-    while ((1 << r) < v)
-        ++r;
-    return r;
-}
-
-static bool load_rgba16_png(const char *path, int *out_w, int *out_h, uint8_t **out_texels, size_t *out_size)
+static bool load_rgba_png(const char *path, int *out_w, int *out_h, uint8_t **out_texels, size_t *out_size)
 {
     size_t size = 0;
     void *bytes = Mods_Read(path, model_tex_limit, &size);
@@ -539,23 +525,9 @@ static bool load_rgba16_png(const char *path, int *out_w, int *out_h, uint8_t **
         free(rgba);
         return false;
     }
-    const size_t texels_size = (size_t)width * (size_t)height * 2;
-    uint8_t *texels = malloc(texels_size);
-    if (!texels) {
-        free(rgba);
-        return false;
-    }
-    for (size_t i = 0; i < (size_t)width * (size_t)height; ++i) {
-        const uint8_t *pixel = rgba + i * 4u;
-        const uint16_t packed = (uint16_t)((((unsigned)pixel[0] >> 3) << 11) | (((unsigned)pixel[1] >> 3) << 6) |
-                                           (((unsigned)pixel[2] >> 3) << 1) | (pixel[3] >= 128 ? 1u : 0u));
-        texels[i * 2u] = (uint8_t)((unsigned)packed >> 8);
-        texels[i * 2u + 1u] = (uint8_t)((unsigned)packed & 0xFFu);
-    }
-    free(rgba);
     free(*out_texels);
-    *out_texels = texels;
-    *out_size = texels_size;
+    *out_texels = rgba;
+    *out_size = (size_t)width * height * 4;
     *out_w = width;
     *out_h = height;
     return true;
@@ -759,7 +731,7 @@ static size_t AccessorIndex(const Accessor *a, size_t i)
 
 static bool FiniteVec3(Vec3 v) { return isfinite(v.x) && isfinite(v.y) && isfinite(v.z); }
 
-/* One triangle list of a mesh. glTF has v down the picture, the display lists here have it up. */
+/* One triangle list of a mesh. glTF has v down the picture, the meshes here have it up. */
 static bool AddPrimitive(Mesh *mesh, const Com_Json *root, const uint8_t *bin, size_t bin_size, const Com_Json *primitive,
                          uint8_t bone, const char *path)
 {
@@ -1035,7 +1007,7 @@ static bool load_texture(const char *dir, const char *glb_path, const char *expl
             tex_path = Concat("Textures/", explicit_texture, (const char *)NULL);
         }
         const bool loaded =
-            tex_path && load_rgba16_png(tex_path, &model->tex_w, &model->tex_h, &model->tex_rgba16, &model->tex_size);
+            tex_path && load_rgba_png(tex_path, &model->tex_w, &model->tex_h, &model->tex_rgba, &model->tex_size);
         free(tex_path);
         if (!loaded)
             Log("mods: rejecting %s due to missing or invalid texture %s\n", glb_path, explicit_texture);
@@ -1044,7 +1016,7 @@ static bool load_texture(const char *dir, const char *glb_path, const char *expl
     char *auto_tex = Concat(dir, "/texture.png", (const char *)NULL);
     bool loaded = auto_tex != NULL;
     if (auto_tex && Com_FsLocate(&search, auto_tex) >= 0 &&
-        !load_rgba16_png(auto_tex, &model->tex_w, &model->tex_h, &model->tex_rgba16, &model->tex_size)) {
+        !load_rgba_png(auto_tex, &model->tex_w, &model->tex_h, &model->tex_rgba, &model->tex_size)) {
         Log("mods: rejecting %s due to invalid texture %s\n", glb_path, auto_tex);
         loaded = false;
     }
@@ -1176,41 +1148,6 @@ static const ModModel *find_model_override(uint32_t rom_offset)
 }
 
 static uint32_t align8(uint32_t v) { return (v + 7u) & ~7u; }
-
-static uint32_t model_dl_command_count(const ModModel *m, int extra)
-{
-    uint32_t cmds = 0;
-    if (m->tex_size)
-        cmds += 11; /* texture load + LUT off + combine */
-    uint32_t prev_bone = UINT32_MAX;
-    for (size_t i = 0; i < m->batch_count; ++i) {
-        const ModModelBatch *b = &m->batches[i];
-        if (extra && b->bone != prev_bone) {
-            ++cmds; /* gSPMatrix */
-            prev_bone = b->bone;
-        }
-        ++cmds; /* gSPVertex */
-        const uint32_t tri_count = b->count / 3;
-        cmds += (tri_count + 1) / 2; /* gSP2Triangles + optional gSP1Triangle */
-    }
-    if (m->tex_size)
-        cmds += 3; /* pipe sync + texture off + restore combine */
-    ++cmds;        /* gSPEndDisplayList */
-    return cmds;
-}
-
-static uint32_t cc_w0(uint32_t a0, uint32_t c0, uint32_t aa0, uint32_t ac0, uint32_t a1, uint32_t c1)
-{
-    return (0xFCu << 24) | ((a0 & 15u) << 20) | ((c0 & 31u) << 15) | ((aa0 & 7u) << 12) | ((ac0 & 7u) << 9) |
-           ((a1 & 15u) << 5) | (c1 & 31u);
-}
-
-static uint32_t cc_w1(uint32_t b0, uint32_t b1, uint32_t aa1, uint32_t ac1, uint32_t d0, uint32_t ab0, uint32_t ad0,
-                      uint32_t d1, uint32_t ab1, uint32_t ad1)
-{
-    return ((b0 & 15u) << 28) | ((b1 & 15u) << 24) | ((aa1 & 7u) << 21) | ((ac1 & 7u) << 18) | ((d0 & 7u) << 15) |
-           ((ab0 & 7u) << 12) | ((ad0 & 7u) << 9) | ((d1 & 7u) << 6) | ((ab1 & 7u) << 3) | (ad1 & 7u);
-}
 
 /* The folder mod.json maps a model id to, or NULL. */
 static const char *manifest_model_dir(const char *id)
@@ -1600,9 +1537,7 @@ uint32_t Mods_ModelOverrideSize(uint32_t rom_offset, int extra, int sentinel, ui
         !m->tex_size ? align8(sec0_vtx) : align8(align8(sec0_vtx) + (uint32_t)m->tex_size);
     size += sec0_len;
     size += align8(len1);
-    /* Section 2: Pack(1 part) -> Pack(2 sections: 32B MeshMaterial + Gfx display list). */
-    const uint32_t dl_bytes = model_dl_command_count(m, extra) * (uint32_t)sizeof(Pack_Gfx);
-    const uint32_t part_bytes = 16u + (uint32_t)sizeof(Pack_MeshMaterial) + align8(dl_bytes);
+    const uint32_t part_bytes = 16u + (uint32_t)sizeof(Pack_MeshMaterial) + 8u;
     const uint32_t sec2_len = 16u + part_bytes;
     size += sec2_len;
     if (extra)
@@ -1627,17 +1562,6 @@ static int8_t clamp_s8(float f)
 {
     const long n = lroundf(f * 127.f);
     return (int8_t)(n < -127L ? -127L : 127L < n ? 127L : n);
-}
-
-typedef struct {
-    uint8_t *at;
-} Emitter;
-
-static void emit(Emitter *gfx, uint32_t w0, uint32_t w1)
-{
-    const Pack_Gfx command = {w0, w1};
-    memcpy(gfx->at, &command, sizeof command);
-    gfx->at += sizeof command;
 }
 
 /* The scale and offset that fit the model to the bounds of the original model's Section 0 vertices. */
@@ -1725,7 +1649,7 @@ int Mods_ModelOverrideBuild(uint32_t rom_offset, void *dst, uint32_t dst_size, i
             nv.ob[0] = clamp_s16(p.x);
             nv.ob[1] = clamp_s16(p.y);
             nv.ob[2] = clamp_s16(p.z);
-            nv.flag = 0;
+            nv.flag = extra ? batch->bone : 0;
             nv.tc[0] = clamp_s16(v->uv.u * u_scale);
             nv.tc[1] = clamp_s16((1.f - v->uv.v) * v_scale);
             nv.n[0] = clamp_s8(v->normal.x);
@@ -1742,7 +1666,7 @@ int Mods_ModelOverrideBuild(uint32_t rom_offset, void *dst, uint32_t dst_size, i
     uint32_t sec0_len = align8(sec0_vtx);
     if (m->tex_size) {
         tex_rel_offset = align8(sec0_vtx);
-        memcpy(base + sec0_start + tex_rel_offset, m->tex_rgba16, m->tex_size);
+        memcpy(base + sec0_start + tex_rel_offset, m->tex_rgba, m->tex_size);
         sec0_len = align8(tex_rel_offset + (uint32_t)m->tex_size);
     }
     offset += sec0_len;
@@ -1753,16 +1677,16 @@ int Mods_ModelOverrideBuild(uint32_t rom_offset, void *dst, uint32_t dst_size, i
         memcpy(base + offset, sec1, len1);
     offset += align8(len1);
 
-    /* Section 2: Pack of 1 part -> Pack of [MeshMaterial, F3DEX2 Gfx list]. */
+    /* A single triangle mesh with material and image dimensions. */
     write_i32(base, 12u, (int32_t)offset);
     const uint32_t sec2_start = offset;
     write_i32(base, sec2_start + 0, 1);  /* 1 part */
     write_i32(base, sec2_start + 4, 16); /* part 0 offset */
 
     const uint32_t part_start = sec2_start + 16u;
-    write_i32(base, part_start + 0, 2);                                       /* material + display list */
+    write_i32(base, part_start + 0, 2);                                       /* material + image dimensions */
     write_i32(base, part_start + 4, 16);                                      /* section 0: MeshMaterial */
-    write_i32(base, part_start + 8, 16 + (int32_t)sizeof(Pack_MeshMaterial));   /* section 1: Gfx */
+    write_i32(base, part_start + 8, 16 + (int32_t)sizeof(Pack_MeshMaterial));   /* section 1: image dimensions */
 
     Pack_MeshMaterial mat = {0};
     mat.flags = m->double_sided ? 4 : 0;
@@ -1772,67 +1696,10 @@ int Mods_ModelOverrideBuild(uint32_t rom_offset, void *dst, uint32_t dst_size, i
     }
     memcpy(base + part_start + 16u, &mat, sizeof mat);
 
-    uint8_t *const dl_start = base + part_start + 16u + sizeof(Pack_MeshMaterial);
-    Emitter gfx = {dl_start};
-
-    if (m->tex_size) {
-        const uint32_t w = (uint32_t)m->tex_w;
-        const uint32_t h = (uint32_t)m->tex_h;
-        const uint32_t masks = log2_pow2(m->tex_w);
-        const uint32_t maskt = log2_pow2(m->tex_h);
-        const uint32_t line = (w * 2u + 7u) >> 3;
-        const uint32_t row_words = (w * 2u) / 8u > 1u ? (w * 2u) / 8u : 1u;
-        const uint32_t dxt = (2048u + row_words - 1u) / row_words;
-        emit(&gfx, 0xE7000000u, 0u);                                                        /* gDPPipeSync */
-        emit(&gfx, 0xD7000002u, 0xFFFFFFFFu);                                               /* gSPTexture ON */
-        emit(&gfx, (0xFDu << 24) | (2u << 19), 0x02000000u + tex_rel_offset);               /* gDPSetTextureImage */
-        emit(&gfx, (0xF5u << 24) | (2u << 19), (7u << 24) | (maskt << 14) | (masks << 4));  /* gDPSetTile LOADTILE */
-        emit(&gfx, 0xE6000000u, 0u);                                                        /* gDPLoadSync */
-        emit(&gfx, 0xF3000000u, (7u << 24) | ((w * h - 1u) << 12) | (dxt & 0xFFFu));        /* gDPLoadBlock */
-        emit(&gfx, 0xE7000000u, 0u);                                                        /* gDPPipeSync */
-        emit(&gfx, (0xF5u << 24) | (2u << 19) | (line << 9), (maskt << 14) | (masks << 4)); /* gDPSetTile RENDERTILE */
-        emit(&gfx, 0xF2000000u, (((w - 1u) << 2) << 12) | ((h - 1u) << 2));                 /* gDPSetTileSize */
-        emit(&gfx, 0xE3001001u, 0u);                                                        /* gDPSetTextureLUT */
-        /* TEXEL0 * SHADE, alpha = PRIMITIVE (2-cycle, matching Geometry_SetCombineMode(13)) */
-        emit(&gfx, cc_w0(1, 4, 7, 7, 31, 31), cc_w1(31, 31, 7, 7, 7, 7, 3, 0, 7, 0));
-    }
-
-    uint32_t prev_bone = UINT32_MAX;
-    uint32_t vtx_offset = 0;
-    for (size_t b = 0; b < m->batch_count; ++b) {
-        const ModModelBatch *batch = &m->batches[b];
-        if (extra && batch->bone != prev_bone) {
-            emit(&gfx, 0xDA380003u, 0x01000000u + (uint32_t)batch->bone * 64u);
-            prev_bone = batch->bone;
-        }
-        const uint32_t count = batch->count;
-        emit(&gfx, (0x01u << 24) | (count << 12) | (count << 1), 0x02000000u + 8u + vtx_offset * 16u);
-        const uint32_t tri_count = count / 3u;
-        for (uint32_t t = 0; t < tri_count;) {
-            const uint32_t v0 = t * 3u, v1 = v0 + 1u, v2 = v0 + 2u;
-            if (t + 1u < tri_count) {
-                const uint32_t u0 = (t + 1u) * 3u, u1 = u0 + 1u, u2 = u0 + 2u;
-                emit(&gfx, (0x06u << 24) | ((v0 * 2u) << 16) | ((v1 * 2u) << 8) | (v2 * 2u),
-                     ((u0 * 2u) << 16) | ((u1 * 2u) << 8) | (u2 * 2u));
-                t += 2u;
-            } else {
-                emit(&gfx, (0x05u << 24) | ((v0 * 2u) << 16) | ((v1 * 2u) << 8) | (v2 * 2u), 0u);
-                t += 1u;
-            }
-        }
-        vtx_offset += count;
-    }
-
-    if (m->tex_size) {
-        emit(&gfx, 0xE7000000u, 0u); /* gDPPipeSync */
-        emit(&gfx, 0xD7000000u, 0u); /* gSPTexture OFF */
-        /* Restore combine mode 19 (PRIMITIVE * SHADE, PRIMITIVE) so Geometry_SetupMaterial cache stays in sync. */
-        emit(&gfx, cc_w0(3, 4, 7, 7, 31, 31), cc_w1(31, 31, 7, 7, 7, 7, 3, 0, 7, 0));
-    }
-    emit(&gfx, 0xDF000000u, 0u); /* gSPEndDisplayList */
-
-    const uint32_t dl_bytes = (uint32_t)(gfx.at - dl_start);
-    const uint32_t part_bytes = 16u + (uint32_t)sizeof(Pack_MeshMaterial) + align8(dl_bytes);
+    const uint32_t image = part_start + 16u + sizeof(Pack_MeshMaterial);
+    write_i32(base, image, m->tex_w);
+    write_i32(base, image + 4u, m->tex_h);
+    const uint32_t part_bytes = image + 8u - part_start;
     write_i32(base, part_start + 12, (int32_t)part_bytes);
     const uint32_t sec2_len = 16u + part_bytes;
     write_i32(base, sec2_start + 8, (int32_t)sec2_len);

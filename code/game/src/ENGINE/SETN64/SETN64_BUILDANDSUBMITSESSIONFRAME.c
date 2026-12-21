@@ -1,7 +1,5 @@
 #include "TYPES.H"
 #include "COMMON/GAME_SESSION.H"
-#include "COMMON/GFX.H"
-#include "gbi.h"
 
 /* Builds and submits the current frame, records its timing, and advances the fade transition. */
 #include "COMMON/SESSIONHANDLERROW.H"
@@ -34,7 +32,7 @@
 #include "n64c_guest_os.h"
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "renderer/r_interp.h"
-#include "renderer/r_tags.h"
+#include "renderer/r_texrect.h"
 #include "PORT/RENDER_SPAN.H"
 #line 35
 extern void Camera_UpdateViewportLayoutAndBounds(RaceViewportState *);
@@ -58,8 +56,6 @@ void SetN64_BuildAndSubmitSessionFrame(TimingWorld *world) {
     f32 elapsed;
     s32 alpha;
     u32 previousMode;
-    u32 listBytes;
-    u32 maxListBytes;
     u64 start;
     u64 end;
     u64 duration;
@@ -77,13 +73,14 @@ void SetN64_BuildAndSubmitSessionFrame(TimingWorld *world) {
     g_currentTaskFrame = g_gameSession.ring.current;
 #endif
 #line 65
+    GUEST_GET(g_currentTaskFrame, Frame *)->resourceSlot = g_lightingBufferIndex;
     Cache_SelectResourceSlot(0, g_lightingBufferIndex);
     TextLoad_ResetTextureCache();
     Geometry_InitializeModelRenderState();
     SetN64_BeginFrameDisplayList(world);
-    /* The frame names the tick it is built on: the renderer may translate it on a later tick. */
+    /* The frame names the tick it is built on: the host may present it on a later tick. */
     R_QueueFrameTarget(GUEST_WORD(u32, GUEST_GET(g_currentTaskFrame, Frame *)->colorImage) & 0x1FFFFFFFu,
-                       R_InterpTick(R_InterpGlobal()));
+                       R_InterpTick(R_InterpGlobal()), g_hudReferenceViewportWidth);
     Defs_ToggleSavedFlag();
     Control_TrackControllerPakChanges();
     Camera_UpdateViewportLayoutAndBounds(&world->viewport);
@@ -99,12 +96,7 @@ void SetN64_BuildAndSubmitSessionFrame(TimingWorld *world) {
         draw(world);
     }
 #line 77
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_currentTaskFrame, Frame *)->dual == 0) {
-#else
-#line 77
-    if (g_currentTaskFrame->dual == 0) {
-#endif
+    {
         color[0] = 0;
         color[1] = 0;
         color[2] = 0;
@@ -131,42 +123,7 @@ void SetN64_BuildAndSubmitSessionFrame(TimingWorld *world) {
         g_selectionMessageStage--;
     }
 #if __SIZEOF_POINTER__ > 4
-    /* The host's overlay text (options screen, console) is the last item of the frame's list, over everything. */
     Onscrn_DrawHostOverlay((f32)g_hudReferenceViewportWidth, (f32)g_hudReferenceViewportHeight);
-    gDPFullSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 109
-    gDPFullSync(g_displayListCursor++);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gSPEndDisplayList(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 110
-    gSPEndDisplayList(g_displayListCursor++);
-#endif
-    maxListBytes = g_maximumDisplayListBytes;
-#if __SIZEOF_POINTER__ > 4
-    listBytes = (u8 *)GUEST_GET(g_displayListCursor, Gfx *) - GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, u8 *);
-#else
-#line 112
-    listBytes = (u8 *)g_displayListCursor - (u8 *)g_currentTaskFrame->commands;
-#endif
-#line 113
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_currentTaskFrame, Frame *)->commandBytes = listBytes;
-#else
-#line 113
-    g_currentTaskFrame->commandBytes = listBytes;
-#endif
-    if (maxListBytes < listBytes) {
-        maxListBytes = listBytes;
-    }
-    g_maximumDisplayListBytes = maxListBytes;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_currentTaskFrame, Frame *)->dual = 0;
-#else
-#line 118
-    g_currentTaskFrame->dual = 0;
 #endif
 #if __SIZEOF_POINTER__ > 4
     GUEST_GET(g_currentTaskFrame, Frame *)->ticks = (s32) g_frameTimingTicks;

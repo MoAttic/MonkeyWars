@@ -2,8 +2,6 @@
 /* The numbers are the layout of the Linux i386 ABI of the US rev 1 build, so no other ABI is held to them. */
 #if defined(VERSION_US_REV1) && (defined(__i386__) || defined(__x86_64__)) && !defined(_WIN32)
 #include "../GUEST_CHECKS.H"
-GUEST_RECORD_SIZE(struct Command, 8)
-GUEST_RECORD_AT(struct Command, words, 0)
 GUEST_RECORD_SIZE(struct SwizzledImageView, 28)
 GUEST_RECORD_AT(struct SwizzledImageView, pad0, 0)
 GUEST_RECORD_AT(struct SwizzledImageView, width, 8)

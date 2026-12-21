@@ -4,24 +4,20 @@
 #define COMMON_DISPLAY_H
 #include "TYPES.H"
 #include "COMMON/ITEMRECAT20V1.H"
-#include "COMMON/GFX.H"
 #include "COMMON/SCHEDULER_TASK.H"
-/* One frame of the three-frame display ring, 0x140 bytes: its RSP task (and a second one when dual), the message
-   the scheduler sends back when the frame is done, its color image and its display lists. */
+/* A ring frame keeps the cache slot until the scheduler completes its native scene. */
 typedef struct Frame Frame;
 struct Frame {
     char pad0[0x14];
     CVector3 direction; /* 0x014: SetN64_SetFrameDirection */
     OSScTask_s task; /* 0x020 */
-    OSScTask_s secondTask; /* 0x088 */
+    char pad088[0x68];
     OSScMsg done; /* 0x0F0: type 2 */
     GUEST_FIELD(void *) colorImage; /* 0x110 */
-    GUEST_FIELD(Gfx *) commands; /* 0x114 */
-    GUEST_FIELD(Gfx *) secondCommands; /* 0x118 */
-    u32 commandBytes; /* 0x11C */
-    u32 secondCommandBytes; /* 0x120 */
+    u32 resourceSlot; /* 0x114 */
+    char pad118[0xC];
     u32 ticks; /* 0x124: retrace count when the frame was built */
-    s32 dual; /* 0x128: the frame also sends secondTask */
+    char pad128[4];
     GUEST_FIELD(Frame *) previous; /* 0x12C */
     GUEST_FIELD(Frame *) next; /* 0x130 */
     char pad134[0xC];
@@ -41,16 +37,16 @@ struct Display {
 #if __SIZEOF_POINTER__ > 4
 /* manual-region: frame-layout */
 /* sched_glue.c reads the three frames of the session as the guest record: 0x140 bytes each, with the buffer, the
- * display list and the duration at these offsets. */
+ * resource slot and the duration at these offsets. */
 _Static_assert(sizeof(Frame) == 0x140, "frame descriptor size");
 _Static_assert(__builtin_offsetof(Frame, colorImage) == 0x110, "frame colorImage offset");
-_Static_assert(__builtin_offsetof(Frame, commands) == 0x114, "frame commands offset");
+_Static_assert(__builtin_offsetof(Frame, resourceSlot) == 0x114, "frame resource slot offset");
 _Static_assert(__builtin_offsetof(Frame, ticks) == 0x124, "frame ticks offset");
 #endif
 #line 33
 /* g_currentRenderFrame is the session's ring.current (g_gameSession + 0x3C0 in every version). Code reads it as
  * g_gameSession.ring.current; this scalar name stays only where the ROM schedules the load as a plain scalar
- * (MIXED: Camera_DrawActiveViews, SetN64_DrawIntroBackdrop, SetN64_DrawMode4Backdrop move it across Gfx stores). */
+ * (MIXED: Camera_DrawActiveViews, SetN64_DrawIntroBackdrop, SetN64_DrawMode4Backdrop move it while building the frame). */
 #if __SIZEOF_POINTER__ > 4
 extern N64cGuestPtr g_currentRenderFrame;
 #else
@@ -63,26 +59,6 @@ extern N64cGuestPtr g_currentTaskFrame;
 #line 54
 extern Frame *g_currentTaskFrame; /* the frame being built */
 #endif
-#if __SIZEOF_POINTER__ > 4
-#include "PORT/GUEST_ADDRESS.H"
-extern u32 g_displayListBufferZero, g_displayListBufferOne;
-extern u32 g_secondaryDisplayListBufferOne, g_secondaryDisplayListBufferZero;
-static inline Gfx *displayListBuffer(u32 address) {
-    return n64c_guest_to_host(address, sizeof(Gfx));
-}
-#else
-#line 38
-extern Gfx *g_displayListBufferZero, *g_displayListBufferOne; /* command buffers, alternating per frame */
-extern Gfx *g_secondaryDisplayListBufferOne, *g_secondaryDisplayListBufferZero; /* second command buffers */
-#endif
-#line 40
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_graphicsMicrocodeDataSize;
-#else
-#line 68
-extern u64 *g_graphicsMicrocodeDataSize; /* RSP output buffer */
-#endif
-extern s32 g_graphicsMicrocodeTextSize; /* its size */
 #if __SIZEOF_POINTER__ > 4
 extern u32 g_schedulerFramebufferSchedule[];
 #else

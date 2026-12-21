@@ -79,7 +79,6 @@ static inline void *n64c_guest_set_ret(N64cGuestPtr *p, void *val) {
 /* A view pads each member up to its recorded offset. A pointer member that is 8 bytes wide leaves no room for that, so
  * the padding is zero and the view keeps its members in order. The game headers state these three themselves
  * (code/game/include/PORT/GUEST_LAYOUT.H) for a build that does not take this file first. */
-#define GUEST_WORD_DL(type, host) GUEST_WORD(type, host)
 #ifndef GUEST_FIELD
 #define GUEST_FIELD(...) unsigned int
 #define GUEST_PAD(size) ((long)(size) > 0 ? (long)(size) : 0)
@@ -123,8 +122,6 @@ static inline void *n64c_guest_set_ret(N64cGuestPtr *p, void *val) {
 #define GUEST_PTR(word, ...) ((__VA_ARGS__)(word))
 #define GUEST_CALLBACK(word, ...) ((__VA_ARGS__)(word))
 #define GUEST_TOKEN(type, function) ((type)(function))
-/* A display list builder of gbi.h: the expansion is the very text the macro had, so the preprocessed unit does not move. */
-#define GUEST_WORD_DL(type, host) (type)(host)
 #ifndef GUEST_FIELD
 #define GUEST_FIELD(...) __VA_ARGS__
 #define GUEST_PAD(size) (size)

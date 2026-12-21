@@ -5,8 +5,7 @@
 #include "r_report.h"
 #include "r_sky.h"
 #include "r_model_capture.h"
-#include "renderer/r_translate.h"
-#include "renderer/r_tags.h"
+#include "renderer/r_texrect.h"
 #include <math.h>
 #include <pthread.h>
 #include <stdatomic.h>
@@ -89,7 +88,7 @@ static uint64_t store_draw(R_Draw *owned) {
             g_slot_cap = cap;
         }
     }
-    if (g_slot_end < g_slot_cap && g_next_draw_id <= R_TAG_DRAW_ID_MAX) {
+    if (g_slot_end < g_slot_cap && g_next_draw_id != 0) {
         id = g_next_draw_id++;
         g_slots[g_slot_end++] = (DrawSlot){.id = id, .draw = owned};
     }
@@ -879,15 +878,13 @@ uint64_t R_SkyFanNativeSubmit(const R_SkyFanSubmit *fan) {
 
 /* A lens flare tile as a native texture rectangle. The I4 intensity becomes a grey texture with the intensity in all four
  * channels, which the rectangle's colour (env rgb and env alpha) multiplies: the guest combiner with a black prim. */
-static int flare_tile(const R_SkyFlareTile *tile, uint64_t parts[4]) {
+static int flare_tile(const R_SkyFlareTile *tile, R_TexRect *out) {
     if (!tile || !tile->pixels || !tile->width || !tile->height || (tile->width & 1u))
-        return 0;
-    if (atomic_load(&g_widescreen))
         return 0;
     if (tile->right > 0xfffu || tile->bottom > 0xfffu || tile->left > 0xfffu || tile->top > 0xfffu ||
         tile->width > 0x7fffu || tile->height > 0x7fffu)
         return 0;
-    if (!parts)
+    if (!out)
         return 1;
     const size_t pixels = (size_t)tile->width * tile->height;
     uint8_t *rgba = malloc(pixels * 4u);
@@ -902,7 +899,7 @@ static int flare_tile(const R_SkyFlareTile *tile, uint64_t parts[4]) {
     free(rgba);
     if (!texture)
         return 0;
-    R_TagTexRect rect;
+    R_TexRect rect = {0};
     rect.texture = texture;
     rect.left = tile->left;
     rect.top = tile->top;
@@ -913,8 +910,8 @@ static int flare_tile(const R_SkyFlareTile *tile, uint64_t parts[4]) {
     rect.dsdx = tile->dsdx;
     rect.dtdy = tile->dtdy;
     rect.rgba = (uint32_t)tile->env[0] << 24 | (uint32_t)tile->env[1] << 16 | (uint32_t)tile->env[2] << 8 | tile->env[3];
-    rect.flags = R_TAG_TEXRECT_FILTER_LINEAR;
-    R_TagTexrectPack(&rect, parts);
+    rect.flags = R_RECT_FILTER_LINEAR;
+    *out = rect;
     static atomic_ullong tiles;
     const unsigned long long count = atomic_fetch_add(&tiles, 1) + 1;
     if (count == 1 || count % 1000 == 0)

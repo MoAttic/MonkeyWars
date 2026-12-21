@@ -9,7 +9,6 @@
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"
 extern void R_CaptureScissor(unsigned, unsigned, unsigned, unsigned);
-#include "COMMON/GFX.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "COMMON/INTEGERSTATE530.H"
 #include "COMMON/RESULTSOPTIONSSCREEN.H"

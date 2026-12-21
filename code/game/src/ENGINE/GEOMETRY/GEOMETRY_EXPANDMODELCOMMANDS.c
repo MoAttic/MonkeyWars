@@ -16,6 +16,7 @@
 #include "SYSTEM/TEXTLOAD_RESETTEXTURECACHE.H"
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
 #include "RENDER/SETN64_GETPACKSECTION.H"
+extern _Bool R_CaptureModelRememberOverride(const void *expanded);
 extern _Bool R_CaptureModelRemember(const void *packed, const void *expanded); /* renderer/r_model_capture.h */
 extern void R_CaptureMaterialLights(const void *ambient, const void *directional);
 #include "RENDER/NATIVE_MODEL.H"
@@ -109,6 +110,7 @@ void Geometry_ExpandModelCommands(s32 unused, struct CacheResourceBlockView **re
                                                 mod_sec3, (u32)mod_len3,
                                                 mod_sec4, (u32)mod_len4,
                                                 mod_sec5, (u32)mod_len5, mod_bones)) {
+                        if (!R_CaptureModelRememberOverride(mod_dst)) abort();
                         Cache_ReplaceResourceBlock(0, res, mod_alloc);
                         return;
                     }

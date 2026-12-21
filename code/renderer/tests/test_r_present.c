@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The standalone present (renderer/r_list_present.h) on a fake backend: a frame's tags become the passes of one command
  * list, in list order. The draws it cannot make yet and the guest commands are counted and not drawn. */
-#include "renderer/r_translate.h"
 #include "renderer/r_list_present.h"
 #include "renderer/r_render.h"
 #include <stdio.h>
@@ -17,7 +16,7 @@ static void check(int ok, const char *what) {
     }
 }
 
-enum { OP_ENDDL = 0xDF };
+
 
 typedef struct {
     int updates, renders, captures;
@@ -49,14 +48,7 @@ static bool fake_capture(void *user, const char *path) {
     return path && path[0];
 }
 
-static void put(uintptr_t *list, size_t at, uintptr_t w0, uintptr_t w1) {
-    list[at * 2] = w0;
-    list[at * 2 + 1] = w1;
-}
 
-static void put_draw(uintptr_t *list, size_t at, uint64_t id) {
-    put(list, at, R_TRANSLATE_MARKER, (uintptr_t)R_TagDrawMarker(R_TagDrawW0(id), R_TagDrawW1(id)));
-}
 
 static int place_calls, place_fills;
 static float place_target_w, place_target_h;
@@ -110,32 +102,23 @@ int main(void) {
     R_DrawFree(built);
     check(quad_id != 0 && guest_id != 0 && quad_id != guest_id, "store a quad draw and a guest matrix draw");
 
-    R_TagTexRect rect = {.texture = texture, .left = 400, .top = 320, .right = 464, .bottom = 352, .s = 0, .t = 0,
+    R_TexRect rect = {.texture = texture, .left = 400, .top = 320, .right = 464, .bottom = 352, .s = 0, .t = 0,
                           .dsdx = 512, .dtdy = 512, .rgba = 0xffffffffu, .flags = 0};
-    uint64_t part[R_TAG_TEXRECT_PARTS];
-    R_TagTexrectPack(&rect, part);
-
-    uintptr_t list[32];
-    memset(list, 0, sizeof list);
-    size_t at = 0;
-    put(list, at++, R_TRANSLATE_MARKER,
-        (uintptr_t)R_TagFillColorMarker(R_TagFillColorW0(40, 90, 160), R_TagFillColorW1(255)));
-    put(list, at++, R_TRANSLATE_MARKER,
-        (uintptr_t)R_TagFillRectMarker(R_TagFillRectW0(0, 0), R_TagFillRectW1(320, 240)));
-    put(list, at++, (uintptr_t)0xE7000000u, 0); /* a guest command: counted, not drawn */
-    for (unsigned i = 0; i < R_TAG_TEXRECT_PARTS; ++i)
-        put(list, at++, R_TRANSLATE_MARKER,
-            (uintptr_t)R_TagTexrectMarker(R_TagTexrectW0(part[i]), R_TagTexrectW1(i, part[i])));
-    put_draw(list, at++, quad_id);
-    put_draw(list, at++, guest_id);
-    put_draw(list, at++, 0x7fffffffffull); /* a draw the store never held */
-    put(list, at++, (uintptr_t)OP_ENDDL << 24, 0);
+    R_ListItem items[] = {
+        {.kind = R_LIST_FILL, .r = 40, .g = 90, .b = 160, .a = 255, .right = 320, .bottom = 240},
+        {.kind = R_LIST_TEXRECT, .rect = rect},
+        {.kind = R_LIST_DRAW, .draw = quad_id},
+        {.kind = R_LIST_DRAW, .draw = guest_id},
+        {.kind = R_LIST_DRAW, .draw = 0x7fffffffffull}
+    };
+    for (size_t i = 0; i < 5; ++i) items[i].place.panel_slot = -1;
+    R_List list = {.items = items, .count = 5};
 
     R_PresentStats stats;
-    check(R_PresentFrame(present, list, 640, 480, NULL, &stats), "the frame is presented");
+    check(R_PresentList(present, &list, true, 640, 480, NULL, &stats), "the frame is presented");
     check(stats.items == 5 && stats.fills == 1 && stats.texrects == 1 && stats.draws == 1,
           "a fill, a rectangle and a draw are made into draws");
-    check(stats.skipped_unsupported == 1 && stats.skipped_missing == 1 && stats.foreign == 1,
+    check(stats.skipped_unsupported == 1 && stats.skipped_missing == 1,
           "the guest matrix draw, the missing draw and the guest command are counted");
     check(stats.passes == 3 && fake.last_passes == 3, "three draws are three passes");
     check(fake.renders == 1 && fake.updates == 1 && fake.last_keep == 0 && fake.last_table == 1,
@@ -144,33 +127,33 @@ int main(void) {
     check(!R_PresentCapture(present, ""), "an empty path is refused by the backend");
 
     /* The same frame again: drawn again, with the stored draws held and put back each time. */
-    check(R_PresentFrame(present, list, 640, 480, NULL, &stats) && fake.renders == 2 && stats.passes == 3,
+    check(R_PresentList(present, &list, true, 640, 480, NULL, &stats) && fake.renders == 2 && stats.passes == 3,
           "the same frame draws again");
     R_RenderReleaseBefore(R_RenderNextDrawId());
-    check(R_PresentFrame(present, list, 640, 480, NULL, &stats) && stats.draws == 0 && stats.skipped_missing == 3 &&
+    check(R_PresentList(present, &list, true, 640, 480, NULL, &stats) && stats.draws == 0 && stats.skipped_missing == 3 &&
               stats.passes == 2,
           "released draws are missing and the rest still draws");
 
     /* An empty frame is the clear colour: no passes, still drawn. */
-    uintptr_t empty[2] = {(uintptr_t)OP_ENDDL << 24, 0};
+    R_List empty = {0};
     const float blue[4] = {0, 0, 1, 1};
-    check(R_PresentFrame(present, empty, 640, 480, blue, &stats) && stats.passes == 0 && stats.items == 0,
+    check(R_PresentList(present, &empty, true, 640, 480, blue, &stats) && stats.passes == 0 && stats.items == 0,
           "an empty list draws the clear colour");
-    check(R_PresentFrame(present, NULL, 640, 480, NULL, &stats) && stats.items == 0, "no list is an empty frame");
+    check(R_PresentList(present, &empty, true, 640, 480, NULL, &stats) && stats.items == 0, "no list is an empty frame");
 
     /* A backend that refuses the frame, and a target with no size. */
     fake.refuse_render = 1;
-    check(!R_PresentFrame(present, list, 640, 480, NULL, &stats), "a refused frame is reported");
+    check(!R_PresentList(present, &list, true, 640, 480, NULL, &stats), "a refused frame is reported");
     fake.refuse_render = 0;
-    check(!R_PresentFrame(present, list, 0, 480, NULL, &stats), "an empty target is refused");
-    check(!R_PresentFrame(NULL, list, 640, 480, NULL, &stats), "no present is refused");
+    check(!R_PresentList(present, &list, true, 0, 480, NULL, &stats), "an empty target is refused");
+    check(!R_PresentList(NULL, &list, true, 640, 480, NULL, &stats), "no present is refused");
 
     /* The placement hook: it is asked once for the fill and once for the rectangle with the target size, and what it
      * answers is what is drawn. A hook that moves everything by 10 pixels and refuses the fill. */
     place_calls = place_fills = 0;
     R_PresentSetPlace(test_place);
     R_RenderReleaseBefore(R_RenderNextDrawId());
-    check(R_PresentFrame(present, list, 1280, 720, NULL, &stats), "a frame with a placement hook is presented");
+    check(R_PresentList(present, &list, true, 1280, 720, NULL, &stats), "a frame with a placement hook is presented");
     check(place_calls == 2 && place_fills == 1 && place_target_w == 1280.0f && place_target_h == 720.0f,
           "the hook is asked for the fill and the rectangle with the target size");
     check(stats.fills == 0 && stats.texrects == 1 && stats.skipped_missing >= 1,
@@ -185,35 +168,21 @@ int main(void) {
         if (again) {
             const uint64_t id = R_RenderSubmitDraw(again);
             R_DrawFree(again);
-            uintptr_t zl[32];
-            memset(zl, 0, sizeof zl);
-            size_t zat = 0;
-            put_draw(zl, zat++, id);
-            put(zl, zat++, 0xFE000000u, 0x00300000u);      /* G_SETZIMG */
-            put(zl, zat++, 0xFF000000u | 319u, 0x00300000u); /* G_SETCIMG on the depth image */
-            put(zl, zat++, 0xF6000000u, 0);                /* G_FILLRECT: the depth clear */
-            put(zl, zat++, 0xFF000000u | 319u, 0x00200000u);
-            put_draw(zl, zat++, id);
-            put_draw(zl, zat++, id);
-            put(zl, zat++, (uintptr_t)OP_ENDDL << 24, 0);
+            R_ListItem draw = {.kind = R_LIST_DRAW, .draw = id, .place.panel_slot = -1};
+            R_ListItem clear = {.kind = R_LIST_DEPTH_CLEAR};
+            R_ListItem group[] = {draw, clear, draw, draw};
+            R_List zl = {.items = group, .count = 4};
             memset(fake.pass_flags, 0, sizeof fake.pass_flags);
-            check(R_PresentFrame(present, zl, 640, 480, NULL, &stats), "a frame with a depth fill is presented");
+            check(R_PresentList(present, &zl, true, 640, 480, NULL, &stats), "a frame with a depth fill is presented");
             check(stats.depth_clears == 1 && stats.draws == 3 && stats.passes == 3, "one depth clear, three draws, three passes");
             check(fake.pass_flags[0] == R_CLEAR_ALL, "the first pass clears colour and depth");
             check(fake.pass_flags[1] == R_CLEAR_DEPTH, "the pass after the depth fill clears the depth and keeps the colour");
             check(fake.pass_flags[2] == R_CLEAR_NONE, "the next pass keeps both");
             /* A fill with no draw after it clears nothing, and one before the first draw leaves the first pass alone. */
-            uintptr_t tail[16];
-            memset(tail, 0, sizeof tail);
-            size_t tat = 0;
-            put(tail, tat++, 0xFE000000u, 0x00300000u);
-            put(tail, tat++, 0xFF000000u | 319u, 0x00300000u);
-            put(tail, tat++, 0xF6000000u, 0);
-            put_draw(tail, tat++, id);
-            put(tail, tat++, 0xF6000000u, 0);
-            put(tail, tat++, (uintptr_t)OP_ENDDL << 24, 0);
+            R_ListItem ends[] = {clear, draw, clear};
+            R_List tail = {.items = ends, .count = 3};
             memset(fake.pass_flags, 0, sizeof fake.pass_flags);
-            check(R_PresentFrame(present, tail, 640, 480, NULL, &stats) && stats.passes == 1 &&
+            check(R_PresentList(present, &tail, true, 640, 480, NULL, &stats) && stats.passes == 1 &&
                       fake.pass_flags[0] == R_CLEAR_ALL,
                   "a depth fill before the first draw or after the last adds no pass and no second clear");
         }

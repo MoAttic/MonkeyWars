@@ -6,7 +6,7 @@
 #include "renderer/r_queue.h"
 #include <math.h>
 #include "renderer/r_render.h"
-#include "renderer/r_tags.h"
+#include "renderer/r_texrect.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -18,14 +18,6 @@ static void check(int cond, const char *msg) {
     }
 }
 
-static R_TagTexRect unpack(const uint32_t words[8]) {
-    uint64_t part[R_TAG_TEXRECT_PARTS];
-    for (unsigned i = 0; i < R_TAG_TEXRECT_PARTS; ++i) {
-        check(R_TagIsTexrect(words[i * 2 + 1]), "part carries the texture rectangle tag");
-        part[i] = (uint64_t)(words[i * 2] & 0xffffffu) | (uint64_t)(words[i * 2 + 1] & 0xfffffu) << 24;
-    }
-    return R_TagTexrectUnpack(part);
-}
 
 int main(void) {
     /* A palette of white, red (alpha clear), and a 5551 colour: entry 2 is r 16 g 8 b 31 alpha set. */
@@ -115,14 +107,13 @@ int main(void) {
                          .v0 = 0.0f,
                          .u1 = 1.0f,
                          .v1 = 1.0f};
-    uint32_t words[8];
-    check(UI_ImagePacket(&image, words), "packet built");
-    R_TagTexRect rect = unpack(words);
+    R_TexRect rect;
+    check(UI_ImageRect(&image, &rect), "packet built");
     check(rect.left == 40 && rect.top == 80 && rect.right == 72 && rect.bottom == 96, "edges in quarter pixels");
     check(rect.s == 0 && rect.t == 0, "texture starts at the corner");
     check(rect.dsdx == 512 && rect.dtdy == 512, "half a texel a pixel at twice the size");
     check(rect.rgba == 0xffffffc0u, "tint carries the primitive alpha");
-    check((rect.flags & R_TAG_TEXRECT_FILTER_LINEAR) != 0, "menu art is bilinear");
+    check((rect.flags & R_RECT_FILTER_LINEAR) != 0, "menu art is bilinear");
     R_Texture texture;
     check(R_TextureStoreGet(rect.texture, &texture) && texture.width == 4 && texture.height == 2,
           "the registered texture is the whole image");
@@ -130,8 +121,8 @@ int main(void) {
     UI_Image mirrored = image;
     mirrored.u0 = 1.0f;
     mirrored.u1 = 0.0f;
-    uint32_t reversed[8];
-    check(UI_ImagePacket(&mirrored, reversed) && unpack(reversed).dsdx == -512,
+    R_TexRect reversed;
+    check(UI_ImageRect(&mirrored, &reversed) && reversed.dsdx == -512,
           "horizontal mirroring keeps a signed texture step");
 
     /* The same packet becomes a sprite list the renderer draws. */
@@ -166,8 +157,7 @@ int main(void) {
     image.y0 = 0.0f;
     image.x1 = 284.0f;
     image.y1 = 222.0f;
-    check(UI_ImagePacket(&image, words), "packet for a menu surface built");
-    rect = unpack(words);
+    check(UI_ImageRect(&image, &rect), "packet for a menu surface built");
     check(rect.left == 0 && rect.top == 0 && rect.right == 320 * 4 && rect.bottom == 240 * 4,
           "the whole menu surface is the whole reference");
     image.surface_w = 0.0f;
@@ -179,9 +169,9 @@ int main(void) {
 
     /* Refusals leave the guest rectangle. */
     image.x1 = image.x0;
-    check(!UI_ImagePacket(&image, words), "an empty rectangle is refused");
+    check(!UI_ImageRect(&image, &rect), "an empty rectangle is refused");
     image.x1 = 5000.0f;
-    check(!UI_ImagePacket(&image, words), "an edge past 12 bits is refused");
+    check(!UI_ImageRect(&image, &rect), "an edge past 12 bits is refused");
     /* The under image fills the clear texels of its window and nothing else: a 4 by 3 image with clear texels at (1,1),
      * (2,1) and (0,0), under a 2 by 2 image at (1,1) whose texels are opaque but the last, which is clear. */
     {
@@ -242,18 +232,20 @@ int main(void) {
                             .width = 4, .height = 1, .stride = 4, .rows = 1, .mask_component = true,
                             .prim_alpha = true, .color = 0xffffffffu, .x0 = 0, .y0 = 0, .x1 = 4, .y1 = 1,
                             .u0 = 0, .v0 = 0, .u1 = 1, .v1 = 1, .under = &under, .under_x = 1, .under_y = 0};
-        uint32_t words[8];
-        check(UI_ImagePacket(&base, words), "a packet with an under image is built");
+        R_TexRect rect;
+        check(UI_ImageRect(&base, &rect), "a packet with an under image is built");
         under.pixel_type = UI_PIXEL_RGBA8;
-        check(UI_ImagePacket(&base, words), "an under image already decoded is ignored, not refused");
+        check(UI_ImageRect(&base, &rect), "an under image already decoded is ignored, not refused");
     }
     const uint8_t white[] = {255, 255, 255, 255}, mask[] = {255};
-    R_List scene = {0};
+    R_Scene frame = {0};
     R_QueueBegin(white);
+    R_QueueFrameTarget(1, 0, 320);
     UI_DrawTile(white, mask, 2, 1, 12.125f, 20, 7.25f, 8, 0xfd000080u, 320, 240);
     UI_DrawTile(white, mask, 2, 1, 12.125f, 20, 7.25f, 8, 0x7dc622fau, 320, 240);
     UI_DrawTile(white, mask, 2, 1, 12.125f, 20, 7.25f, 8, 0x0069b3fau, 320, 240);
-    check(R_QueueAppendUI(white, &scene) && scene.count == 3, "masked draws arrive without scene commands");
+    check(R_QueueTakeScene(white, &frame) && frame.items.count == 3, "masked draws arrive without scene commands");
+    R_List scene = frame.items;
     const int expected[3][4] = {{253, 0, 0, 128}, {125, 198, 34, 250}, {0, 105, 179, 250}};
     for (size_t i = 0; i < scene.count; ++i) {
         const R_Draw *draw = R_RenderDrawAcquire(scene.items[i].draw);

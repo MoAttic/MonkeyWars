@@ -17,9 +17,7 @@ struct SwizzledImageView {
 #endif
 #line 11
 };
-struct Command {
-    unsigned words[2];
-};
+
 union Vtx10 {
     Vtx_t v;
     Vtx_tn n;

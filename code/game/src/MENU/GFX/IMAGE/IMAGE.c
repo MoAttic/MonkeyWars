@@ -5,37 +5,6 @@
 #include "TYPES.H"
 #include "MENU/GFX/IMAGE.H"
 
-extern void *ESmem_AllocateFrameHeapHigh(int);
-extern void guMtxF2L(void *, void *);
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_displayListCursor;
-#else
-#line 9
-extern union Gfx *g_displayListCursor;
-#define g_displayListCursor STORAGE_VIEW(g_displayListCursor, struct Command *)
-#endif
-
-void Image_EmitMatrix(void *source) {
-    void *allocation = ESmem_AllocateFrameHeapHigh(64);
-    struct Command *command;
-
-    guMtxF2L(source, allocation);
-#if __SIZEOF_POINTER__ > 4
-    command = ((struct Command *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(struct Command)));
-#else
-#line 16
-    command = g_displayListCursor++;
-#endif
-    command->words[0] = 0xDA380003;
-#if __SIZEOF_POINTER__ > 4
-    command->words[1] = GUEST_WORD(unsigned, allocation);
-#else
-#line 18
-    command->words[1] = (unsigned)allocation;
-#endif
-#line 19
-}
-
 /* Rewrites an image's pixel rows in place when row fixing is enabled (g_imageSwizzleEnabled): the row length
    in 8-byte pixel groups comes from the image width and the bit depth reported by Frontend_GetImagePixelType
    (4, 8 or 16 bits), odd rows swap the two words of each group and even rows are copied to the

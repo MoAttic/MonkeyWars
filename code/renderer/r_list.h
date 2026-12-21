@@ -2,7 +2,7 @@
 #ifndef R_LIST_H
 #define R_LIST_H
 
-#include "renderer/r_tags.h"
+#include "renderer/r_texrect.h"
 #include "r_item_place.h"
 #include "r_marks.h"
 #include <stdbool.h>
@@ -13,19 +13,13 @@
 extern "C" {
 #endif
 
-/* The native walker of a frame's display list: it reads the list R_Translate returns (pairs of pointer wide words,
- * calls into other lists as G_DL pairs) in the order the RSP would run it, and keeps only what the game wrote for the
- * native renderer, the tagged draws of r_tags.h, in that order. It has no Fast3D in it. Guest GBI it passes is
- * counted and not drawn: that count is how much of the picture the native renderer does not draw yet.
- * A list is read as the translator wrote it, ending at its G_ENDDL, so a caller hands it the root it got back.
- * Nothing here has a fixed count: the items and the call stack grow as the list needs. */
+/* Native items are stored in submission order. */
 
 typedef enum {
     R_LIST_DRAW = 1, /* a native mesh or quad draw held by id (R_RenderSubmitDraw) */
-    R_LIST_FILL = 2, /* a colour fill: a colour tag and the rectangle tag after it, in whole pixels of the colour image */
-    R_LIST_TEXRECT = 3, /* a textured rectangle packet of four tags */
-    R_LIST_DEPTH_CLEAR = 4 /* the game filled the depth image (G_SETCIMG on the depth image, then G_FILLRECT): the draws
-                               * after it test against a cleared depth buffer, and the colour is kept */
+    R_LIST_FILL = 2, /* a colour fill in whole pixels */
+    R_LIST_TEXRECT = 3, /* a textured rectangle */
+    R_LIST_DEPTH_CLEAR = 4
 } R_ListKind;
 
 typedef struct {
@@ -33,7 +27,7 @@ typedef struct {
     uint64_t draw;        /* R_LIST_DRAW: the stored draw's id */
     uint8_t r, g, b, a;   /* R_LIST_FILL */
     int32_t left, top, right, bottom; /* R_LIST_FILL, whole pixels */
-    R_TagTexRect rect;   /* R_LIST_TEXRECT */
+    R_TexRect rect;   /* R_LIST_TEXRECT */
     R_ListPlace place;  /* the HUD, border, panel and zoom spans the item was written inside (r_item_place.h) */
 } R_ListItem;
 
@@ -41,9 +35,6 @@ typedef struct {
     R_ListItem *items;
     size_t count;
     size_t capacity;
-    size_t foreign;   /* guest GBI commands passed over: drawn by the interpreter and not by the native renderer */
-    size_t tags;      /* tag commands read, whole packets counted once */
-    size_t malformed; /* tags that did not make a whole item: a rectangle with no colour before it, a part out of order */
 } R_List;
 
 static inline void R_ListSpan(R_ListPlace *p, uint64_t payload, uint32_t data) {
@@ -112,9 +103,7 @@ static inline void R_ListSpan(R_ListPlace *p, uint64_t payload, uint32_t data) {
     }
 }
 
-/* Appends the items of the list at root to out, which starts zeroed. False when memory ran out (out then holds what was
- * read). Call R_ListFree when done. */
-bool R_ListWalk(const uintptr_t *root, R_List *out);
+void R_ListAppend(R_List *list, R_ListItem item);
 void R_ListFree(R_List *list);
 
 #ifdef __cplusplus

@@ -2,7 +2,6 @@
 /* The native frame interpolation (renderer/r_frame_interp.h) on a fake backend: a kept frame draws at alpha 0, one half and 1
  * with the engine's matrices set that far between two ticks, a camera cut shows no smear, a paused game shows the same
  * picture again, and a frame with no moving matrix is not kept. */
-#include "renderer/r_translate.h"
 #include "renderer/r_frame_interp.h"
 #include "renderer/r_list_present.h"
 #include "renderer/r_render.h"
@@ -25,7 +24,7 @@ static int near_to(float a, float b) {
     return fabsf(a - b) < 1e-3f;
 }
 
-enum { OP_ENDDL = 0xDF };
+
 
 typedef struct {
     int renders, presents, reads;
@@ -62,14 +61,7 @@ static bool fake_read(void *user, uint32_t *rgba, uint32_t w, uint32_t h) {
     return true;
 }
 
-static void put(uintptr_t *list, size_t at, uintptr_t w0, uintptr_t w1) {
-    list[at * 2] = w0;
-    list[at * 2 + 1] = w1;
-}
 
-static void put_draw(uintptr_t *list, size_t at, uint64_t id) {
-    put(list, at, R_TRANSLATE_MARKER, (uintptr_t)R_TagDrawMarker(R_TagDrawW0(id), R_TagDrawW1(id)));
-}
 
 static void translation(float m[16], float x, float y) {
     memset(m, 0, 16 * sizeof(float));
@@ -118,12 +110,10 @@ static uint64_t store_draw(R_MaterialHandle material, const R_InterpFactor *fact
 
 /* One group of one task whose list is the one draw. Returns the group's result. */
 static int run_group(R_FrameInterp *interp, uint64_t id, uint32_t surface) {
-    uintptr_t list[4];
-    memset(list, 0, sizeof list);
-    put_draw(list, 0, id);
-    put(list, 1, (uintptr_t)OP_ENDDL << 24, 0);
+    R_ListItem item = {.kind = R_LIST_DRAW, .draw = id, .place.panel_slot = -1};
+    R_List list = {.items = &item, .count = 1};
     R_FrameInterpGroupBegin(interp);
-    R_FrameInterpTask(interp, list, surface);
+    R_FrameInterpList(interp, &list, surface);
     return R_FrameInterpGroupEnd(interp);
 }
 

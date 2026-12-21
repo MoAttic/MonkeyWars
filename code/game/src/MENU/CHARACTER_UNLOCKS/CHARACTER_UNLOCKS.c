@@ -9,7 +9,6 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SELECTIONSCREENSTATE.H"
 extern void R_CaptureScissor(unsigned, unsigned, unsigned, unsigned);
-#include "COMMON/GFX.H"
 #include "TYPES.H"
 #include "FRONTEND/WIDGET_FINDWIDGETATPOINT.H"
 #include "FRONTEND/FRONTEND_DRAWMODELPREVIEW.H"

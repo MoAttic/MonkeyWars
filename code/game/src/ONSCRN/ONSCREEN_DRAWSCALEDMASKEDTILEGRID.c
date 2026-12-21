@@ -15,8 +15,7 @@
 #include "COMMON/LONE/SCREEN_IMAGE_RESOURCES_ENABLED.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/SHAREDPLAYER.H"
-#include "gbi.h"
-#include "COMMON/GFX.H"
+#include "renderer/r_queue.h"
 #include "COMMON/MATH_HELPERS.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/WORLDSORTENTRY.H"
@@ -28,7 +27,7 @@
 #include "ONSCRN/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
 #include "GFX/TEXTURE_TILE_TYPES.H"
 #include "renderer/r_sky_data.h"
-#include "renderer/r_tags.h"
+#include "renderer/r_texrect.h"
 #include "renderer/r_queue.h"
 
 /* 802A8A94_4.CPP */
@@ -177,7 +176,7 @@ void OnScreen_GetImageEntry(OnScreenImageTableView **handle, s32 index, void **o
 extern N64cGuestPtr g_displayListCursor;
 #else
 #line 168
-extern Gfx *g_displayListCursor;
+extern void *g_displayListCursor;
 #endif
 
 extern s32 Scene_StartWorldEffect(void *world, s32 id, s32 flags, s32 extra);
@@ -218,22 +217,6 @@ void OnScreen_GetImageDimensions(s32 resourceId, s32 frameIndex, s32 *widthOutpu
 #if defined(VERSION_EU_X)
 void OnScreen_SetupFillMode(void) {
 
-    Gfx *gfx;
-
-#if __SIZEOF_POINTER__ > 4
-    gfx = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 202
-    gfx = g_displayListCursor++;
-#endif
-    gDPPipeSync(gfx);
-#if __SIZEOF_POINTER__ > 4
-    gfx = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 204
-    gfx = g_displayListCursor++;
-#endif
-    gDPSetCycleType(gfx, G_CYC_1CYCLE);
     Geometry_SetModePreset(21);
     Geometry_SetCombineMode(25);
 }
@@ -242,24 +225,10 @@ void OnScreen_SetupFillMode(void) {
 #if defined(VERSION_EU_X)
 void OnScreen_FillRectangle(s32 x0,s32 y0,s32 x1,s32 y1,u8 r,u8 g,u8 b,u8 a) {
 
-#if __SIZEOF_POINTER__ > 4
- gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 214
- gDPPipeSync(g_displayListCursor++);
-#endif
-#if __SIZEOF_POINTER__ > 4
- gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 255, 255, r, g, b, a);
-#else
-#line 215
- gDPSetPrimColor(g_displayListCursor++, 255, 255, r, g, b, a);
-#endif
-#if __SIZEOF_POINTER__ > 4
- gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), ((x0))>((0))?((x0)):((0)), ((y0))>((0))?((y0)):((0)), ((x1))>((0))?((x1)):((0)), ((y1))>((0))?((y1)):((0)));
-#else
-#line 216
- gDPFillRectangle(g_displayListCursor++, ((x0))>((0))?((x0)):((0)), ((y0))>((0))?((y0)):((0)), ((x1))>((0))?((x1)):((0)), ((y1))>((0))?((y1)):((0)));
-#endif
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (a && x1 > x0 && y1 > y0)
+        R_QueueFill(GUEST_GET(g_displayListCursor, const void *), r, g, b, a, x0, y0, x1, y1);
 }
 #endif
 
@@ -334,46 +303,16 @@ void OnScreen_GetImageDimensions(s32 resourceId, s32 frameIndex, s32 *outWidth, 
 
 void OnScreen_SetupFillMode(void) {
 
-    Gfx *gfx;
-
-#if __SIZEOF_POINTER__ > 4
-    gfx = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 270
-    gfx = g_displayListCursor++;
-#endif
-    gDPPipeSync(gfx);
-#if __SIZEOF_POINTER__ > 4
-    gfx = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 272
-    gfx = g_displayListCursor++;
-#endif
-    gDPSetCycleType(gfx, G_CYC_1CYCLE);
     Geometry_SetModePreset(21);
     Geometry_SetCombineMode(25);
 }
 
 void OnScreen_FillRectangle(s32 x0,s32 y0,s32 x1,s32 y1,u8 r,u8 g,u8 b,u8 a) {
 
-#if __SIZEOF_POINTER__ > 4
- gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 280
- gDPPipeSync(g_displayListCursor++);
-#endif
-#if __SIZEOF_POINTER__ > 4
- gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 255, 255, r, g, b, a);
-#else
-#line 281
- gDPSetPrimColor(g_displayListCursor++, 255, 255, r, g, b, a);
-#endif
-#if __SIZEOF_POINTER__ > 4
- gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), ((x0))>((0))?((x0)):((0)), ((y0))>((0))?((y0)):((0)), ((x1))>((0))?((x1)):((0)), ((y1))>((0))?((y1)):((0)));
-#else
-#line 282
- gDPFillRectangle(g_displayListCursor++, ((x0))>((0))?((x0)):((0)), ((y0))>((0))?((y0)):((0)), ((x1))>((0))?((x1)):((0)), ((y1))>((0))?((y1)):((0)));
-#endif
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (a && x1 > x0 && y1 > y0)
+        R_QueueFill(GUEST_GET(g_displayListCursor, const void *), r, g, b, a, x0, y0, x1, y1);
 }
 
 /** Store six words into the global record. */
@@ -476,9 +415,9 @@ s32 OnScreen_DrawFlareSpriteNative(s32 resourceId, s16 x, s16 y, f32 scaleX, f32
                     if (pass == 0) {
                         if (!R_SkyFlareNativeTile(&native, 0)) { done = -1; break; }
                     } else {
-                        u64 parts[R_TAG_TEXRECT_PARTS];
-                        if (!R_SkyFlareNativeTile(&native, parts)) { done = -1; break; }
-                        R_QueueTexrect(GUEST_GET(g_displayListCursor, Gfx *), parts);
+                        R_TexRect rect;
+                        if (!R_SkyFlareNativeTile(&native, &rect)) { done = -1; break; }
+                        R_QueueTexrect(GUEST_GET(g_displayListCursor, void *), rect);
                         done = 1;
                     }
                     px += (f32)width * scaleX;

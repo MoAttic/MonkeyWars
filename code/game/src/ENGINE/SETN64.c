@@ -2,7 +2,6 @@
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
 #include "COMMON/GAME_SESSION.H"
 #include "TYPES.H"
-#include "COMMON/GFX.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "RENDER/SESSION_HANDLER_AND_RENDER_STATE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -302,7 +301,7 @@ extern void R_CaptureViewport(const void *);
 extern void R_CaptureScissor(unsigned, unsigned, unsigned, unsigned);
 void SetN64_BeginFrameDisplayList(void *world) {
     UnitVp *viewport;
-    const void *root = GUEST_PTR(GUEST_GET(g_gameSession.ring.current, Frame *)->commands, const void *);
+    Frame *root = GUEST_GET(g_gameSession.ring.current, Frame *);
     GUEST_SET(g_displayListCursor, root);
     R_QueueBegin(root);
     R_CaptureViewReset();
@@ -319,76 +318,25 @@ void SetN64_BeginFrameDisplayList(void *world) {
     R_CaptureScissor(0, 0, (SCREEN_WD - 1) * 4, (SCREEN_HT - 1) * 4);
 }
 
-/* rspboot text is 0xD0 bytes: it ends where the first graphics microcode text (g_graphicsMicrocodeText) starts. */
-extern u64 rspbootTextStart[], rspbootTextEnd[], g_graphicsMicrocodeText[], g_graphicsMicrocodeData[], g_alternateGraphicsMicrocodeText[], g_alternateGraphicsMicrocodeData[], g_graphicsTaskYieldBuffer[];
 extern u32 g_gameFrameCounter, g_gameLoopFrameCount;
 #if __SIZEOF_POINTER__ > 4
 extern void Sched_SendSchedulerTask(void *, void *);
 #else
 extern void Sched_SendSchedulerTask(int, int);
 #endif
-/* Fills the frame's graphics task (and the second one when the frame is dual), hands them to the scheduler,
-   then advances the ring and gives the next frame the other pair of command buffers. */
+/* The scheduler carries the frame identity. The native queue owns the draws. */
 void SetN64_SubmitFrameTasks(Display *display, Frame *frame)
 {
     OSScTask_s *task;
     task = &frame->task;
-    {
-        s32 size, bytes;
-        u64 *base;
+    task->list.type = 1;
+    task->list.flags = 0;
 #if __SIZEOF_POINTER__ > 4
-        task->list.data_ptr = GUEST_WORD(unsigned int, GUEST_PTR(frame->commands, u64 *));
+    task->list.data_ptr = GUEST_WORD(unsigned int, frame);
 #else
-#line 292
-        task->list.data_ptr = (u64 *)frame->commands;
+    task->list.data_ptr = (u64 *)frame;
 #endif
-#line 293
-        bytes = frame->commandBytes;
-        size = g_graphicsMicrocodeTextSize;
-        task->list.type = 1;
-#if __SIZEOF_POINTER__ > 4
-        task->list.ucode_boot = GUEST_WORD(unsigned int, rspbootTextStart);
-#else
-#line 296
-        task->list.ucode_boot = rspbootTextStart;
-#endif
-#line 297
-#if __SIZEOF_POINTER__ > 4
-        base = GUEST_GET(g_graphicsMicrocodeDataSize, u64 *);
-#else
-#line 297
-        base = g_graphicsMicrocodeDataSize;
-#endif
-        task->list.ucode_boot_size = (u8 *)rspbootTextEnd - (u8 *)rspbootTextStart;
-        task->list.ucode_size = 0x1000;
-        task->list.ucode_data_size = 0x800;
-#if __SIZEOF_POINTER__ > 4
-        task->list.yield_data_ptr = GUEST_WORD(unsigned int, g_graphicsTaskYieldBuffer);
-        task->list.yield_data_size = 3072;
-        task->list.ucode = GUEST_WORD(unsigned int, g_graphicsMicrocodeText);
-        task->list.ucode_data = GUEST_WORD(unsigned int, g_graphicsMicrocodeData);
-#else
-#line 301
-        task->list.yield_data_ptr = g_graphicsTaskYieldBuffer;
-        task->list.yield_data_size = 3072;
-        task->list.ucode = g_graphicsMicrocodeText;
-        task->list.ucode_data = g_graphicsMicrocodeData;
-#endif
-#line 305
-        task->list.flags = 0;
-        task->list.dram_stack = 0;
-        task->list.dram_stack_size = 0;
-#if __SIZEOF_POINTER__ > 4
-        task->list.output_buff = GUEST_WORD(unsigned int, base);
-        task->list.output_buff_size = GUEST_WORD(unsigned int, (u64 *)((u8 *)base + size));
-#else
-#line 308
-        task->list.output_buff = base;
-        task->list.output_buff_size = (u64 *)((u8 *)base + size);
-#endif
-#line 310
-        task->list.data_size = bytes;
-    }
+    task->list.data_size = 0;
     frame->task.next = 0;
 #if __SIZEOF_POINTER__ > 4
     task->msgQ = GUEST_WORD(unsigned int, &g_gameSchedulerMessageQueue);
@@ -400,85 +348,11 @@ void SetN64_SubmitFrameTasks(Display *display, Frame *frame)
 #endif
 #line 315
     task->framebuffer = frame->colorImage;
-    if (frame->dual) task->flags = 3; else task->flags = 0x23;
-    if (frame->dual) {
-        s32 size, bytes;
-        u64 *base;
-        task = &frame->secondTask;
-#if __SIZEOF_POINTER__ > 4
-        task->list.data_ptr = GUEST_WORD(unsigned int, GUEST_PTR(frame->secondCommands, u64 *));
-#else
-#line 321
-        task->list.data_ptr = (u64 *)frame->secondCommands;
-#endif
-#line 322
-        bytes = frame->secondCommandBytes;
-        size = g_graphicsMicrocodeTextSize;
-        task->list.type = 1;
-#if __SIZEOF_POINTER__ > 4
-        task->list.ucode_boot = GUEST_WORD(unsigned int, rspbootTextStart);
-#else
-#line 325
-        task->list.ucode_boot = rspbootTextStart;
-#endif
-#line 326
-#if __SIZEOF_POINTER__ > 4
-        base = GUEST_GET(g_graphicsMicrocodeDataSize, u64 *);
-#else
-#line 326
-        base = g_graphicsMicrocodeDataSize;
-#endif
-        task->list.ucode_boot_size = (u8 *)rspbootTextEnd - (u8 *)rspbootTextStart;
-        task->list.ucode_size = 0x1000;
-        task->list.ucode_data_size = 0x800;
-#if __SIZEOF_POINTER__ > 4
-        task->list.yield_data_ptr = GUEST_WORD(unsigned int, g_graphicsTaskYieldBuffer);
-        task->list.yield_data_size = 3072;
-        task->list.ucode = GUEST_WORD(unsigned int, g_alternateGraphicsMicrocodeText);
-        task->list.ucode_data = GUEST_WORD(unsigned int, g_alternateGraphicsMicrocodeData);
-#else
-#line 330
-        task->list.yield_data_ptr = g_graphicsTaskYieldBuffer;
-        task->list.yield_data_size = 3072;
-        task->list.ucode = g_alternateGraphicsMicrocodeText;
-        task->list.ucode_data = g_alternateGraphicsMicrocodeData;
-#endif
-#line 334
-        task->list.flags = 0;
-        task->list.dram_stack = 0;
-        task->list.dram_stack_size = 0;
-#if __SIZEOF_POINTER__ > 4
-        task->list.output_buff = GUEST_WORD(unsigned int, base);
-        task->list.output_buff_size = GUEST_WORD(unsigned int, (u64 *)((u8 *)base + size));
-#else
-#line 337
-        task->list.output_buff = base;
-        task->list.output_buff_size = (u64 *)((u8 *)base + size);
-#endif
-#line 339
-        task->list.data_size = bytes;
-        frame->secondTask.next = 0;
-        task->flags = 0x23;
-#if __SIZEOF_POINTER__ > 4
-        task->msgQ = GUEST_WORD(unsigned int, &g_gameSchedulerMessageQueue);
-        task->msg = GUEST_WORD(unsigned int, &frame->done);
-#else
-#line 342
-        task->msgQ = &g_gameSchedulerMessageQueue;
-        task->msg = &frame->done;
-#endif
-#line 344
-        task->framebuffer = frame->colorImage;
-    }
+    task->flags = 0x23;
 #if __SIZEOF_POINTER__ > 4
     Sched_SendSchedulerTask(&g_systemScheduler, &frame->task);
 #else
     Sched_SendSchedulerTask(GUEST_WORD(int, &g_systemScheduler), GUEST_WORD(int, &frame->task));
-#endif
-#if __SIZEOF_POINTER__ > 4
-    if (frame->dual) Sched_SendSchedulerTask(&g_systemScheduler, &frame->secondTask);
-#else
-    if (frame->dual) Sched_SendSchedulerTask(GUEST_WORD(int, &g_systemScheduler), GUEST_WORD(int, &frame->secondTask));
 #endif
     g_gameFrameCounter++;
     g_gameLoopFrameCount++;
@@ -489,19 +363,4 @@ void SetN64_SubmitFrameTasks(Display *display, Frame *frame)
 #line 352
     display->current = &display->frames[g_gameFrameCounter % g_renderFrameBufferCount];
 #endif
-#line 353
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(display->current, Frame *)->commands = GUEST_WORD(unsigned int, displayListBuffer(g_lightingBufferIndex ? g_displayListBufferOne : g_displayListBufferZero));
-#else
-#line 353
-    display->current->commands = g_lightingBufferIndex ? g_displayListBufferOne : g_displayListBufferZero;
-#endif
-#line 354
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(display->current, Frame *)->secondCommands = GUEST_WORD(unsigned int, displayListBuffer(g_lightingBufferIndex ? g_secondaryDisplayListBufferZero : g_secondaryDisplayListBufferOne));
-#else
-#line 354
-    display->current->secondCommands = g_lightingBufferIndex ? g_secondaryDisplayListBufferZero : g_secondaryDisplayListBufferOne;
-#endif
-#line 355
 }

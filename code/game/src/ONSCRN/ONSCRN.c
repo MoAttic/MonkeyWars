@@ -6,8 +6,7 @@
 #include "GFX/TEXT/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
 #include "GFX/OVERLAY_SCRIPT_AND_TEXT_TABLE_VIEWS.H"
 #include "abi.h"
-#include "gbi.h"
-#include "COMMON/GFX.H"
+#include "renderer/r_queue.h"
 #include "COMMON/WORLD.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "SCENE/CACHE_ALLOCATERESOURCEAT.H"
@@ -139,24 +138,10 @@ void OnScreen_DrawStatusBar(Hud *hud, s32 which) {
 
 /* 802A8A94.CPP */
 static inline void rectangle(s32 x0,s32 y0,s32 x1,s32 y1,s32 r,s32 g,s32 b,s32 a) {
-#if __SIZEOF_POINTER__ > 4
-    gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 126
-    gDPPipeSync(g_displayListCursor++);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))),255,255,r,g,b,a);
-#else
-#line 127
-    gDPSetPrimColor(g_displayListCursor++,255,255,r,g,b,a);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), x0>0?x0:0,y0>0?y0:0,x1>0?x1:0,y1>0?y1:0);
-#else
-#line 128
-    gDPFillRectangle(g_displayListCursor++, x0>0?x0:0,y0>0?y0:0,x1>0?x1:0,y1>0?y1:0);
-#endif
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (a && x1 > x0 && y1 > y0)
+        R_QueueFill(GUEST_GET(g_displayListCursor, const void *), r, g, b, a, x0, y0, x1, y1);
 }
 
 /* Draws a signed integer of up to four digits with the font sprite set from Scene_StartWorldEffect: splits the magnitude into thousands, hundreds, tens and ones, draws a leading minus sign through OnScreen_DrawSpriteResource when negative, then draws at least minDigits digits through Text_DrawTileGrid, advancing 13 units per digit (0.7 of that for a one) scaled by the size, laid out right to left when rightAlign is set, and releases the sprite set. */

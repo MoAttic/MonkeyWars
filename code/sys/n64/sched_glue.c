@@ -15,7 +15,6 @@
 #include "ui/ui_menu.h"
 #include <stddef.h>
 
-union Gfx;
 
 /* Every record and global the glue reads is the game's own, in the guest layout: a field that holds an address is a 32-bit
  * guest word (u32), whatever the host pointer width, so the offsets and sizes below hold on i386, LP64 and LLP64 alike
@@ -27,13 +26,13 @@ union Gfx;
 typedef struct GameFrame {
     char pad0[0x110];
     u32 buffer;     /* 0x110: guest address of the frame buffer */
-    u32 commands;   /* 0x114: guest address of the display list */
+    u32 resourceSlot; /* cache slot held until scene completion */
     char pad118[0x0C];
     u32 duration;   /* 0x124: retraces this frame is shown at least */
     char pad128[0x18];
 } GameFrame;
 _Static_assert(offsetof(GameFrame, buffer) == 0x110, "frame buffer offset");
-_Static_assert(offsetof(GameFrame, commands) == 0x114, "frame commands offset");
+_Static_assert(offsetof(GameFrame, resourceSlot) == 0x114, "resource slot offset");
 _Static_assert(offsetof(GameFrame, duration) == 0x124, "frame duration offset");
 _Static_assert(sizeof(GameFrame) == 0x140, "frame descriptor size");
 
@@ -80,7 +79,6 @@ extern u32 g_schedulerRetracesSinceSwap;                /* retraces since the la
 extern u32 g_schedulerPendingFramebuffer;                /* the buffer last given to the VI */
 extern u32 g_displayedFramebufferAndRefreshRate;                /* the buffer shown before it */
 extern u32 g_previousFrameRetraceCount, g_secondPreviousFrameRetraceCount, g_thirdPreviousFrameRetraceCount, g_lastFrameRetraceCount; /* last four frame lengths, newest g_lastFrameRetraceCount */
-extern u32 g_displayListBufferOne;   /* guest address of the display list buffer the alternate frame builds in */
 extern s32 g_resourceLoadPriorityBoost;                /* retraces until a thread priority is restored */
 extern s32 g_resourceLoadIdlePriority;             /* that priority */
 extern s32 g_resourceLoadBusyPriority;             /* the priority a boost gives it */
@@ -290,7 +288,7 @@ void n64c_game_task_event(OSSched *sc, OSScTask *t, N64cScTaskEvent event)
                 g_schedulerAudioDuration = g_schedulerAccumulatedGraphicsRspDuration;
                 g_schedulerTaskDuration = span(g_schedulerAudioTaskStartTime) * g_schedulerTaskFirstDurationScale;
                 frame = frame_of(t);
-                Cache_SendCompletionMessage(0, frame->commands == g_displayListBufferOne);  /* guest words, as the game stores them */
+                Cache_SendCompletionMessage(0, (s32)frame->resourceSlot);
             }
         } else {
             g_schedulerTaskDuration = span(g_schedulerAudioTaskStartTime) * g_schedulerTaskSecondDurationScale;

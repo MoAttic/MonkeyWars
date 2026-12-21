@@ -24,7 +24,7 @@
 extern "C" {
 #endif
 
-/* Explicit semantic role carried by a native textured rectangle packet (R_TagTexRect.flags bits 1..3). */
+/* Explicit semantic role carried by a native textured rectangle packet (R_TexRect.flags bits 1..3). */
 enum {
     MENU_ROLE_NONE = 0,
     MENU_ROLE_ROCK = 1,

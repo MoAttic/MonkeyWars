@@ -13,7 +13,6 @@ const char *dbg_env(NativeDebugSwitch option)
         [NativeDebugCallsPolls] = "NATIVE_CALLS_POLLS",
         [DBG_CrashHang] = "RAGE_CRASH_HANG",
         [DBG_FaultFrame] = "N64C_FAULT_FRAME",
-        [NativeDebugFirstGfxDl] = "N64C_FIRST_GFX_DL",
         [NativeDebugFpsTrace] = "N64C_FPS_TRACE",
         [NativeDebugFpsUnlock] = "N64C_FPS_UNLOCK",
         [NativeDebugFpsUnlockCheck] = "N64C_FPS_UNLOCK_CHECK",

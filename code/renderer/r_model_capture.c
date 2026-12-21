@@ -445,19 +445,66 @@ static pthread_mutex_t kept_lock = PTHREAD_MUTEX_INITIALIZER;
 static KeptModel *kept;
 static size_t kept_count, kept_capacity;
 
-bool R_CaptureModelRemember(const void *packed, const void *expanded) {
-    const uint8_t *in = packed, *out = expanded;
-    const size_t in_bytes = pack_size(in), out_bytes = pack_size(out);
-    const uint8_t *out_parts;
-    size_t out_parts_bytes;
-    if (!in_bytes || !out_bytes || !R_CaptureModelPackSection(out, out_bytes, 2, &out_parts, &out_parts_bytes))
+static bool keep_model(const void *expanded, R_CaptureModel model);
+
+bool R_CaptureModelRememberOverride(const void *expanded) {
+    const uint8_t *vertices, *parts, *part, *image;
+    size_t bytes = pack_size(expanded), vsize, psize, size, isize;
+    uint32_t header[2], dims[2];
+    if (!R_CaptureModelPackSection(expanded, bytes, 0, &vertices, &vsize) || vsize < sizeof header ||
+        !R_CaptureModelPackSection(expanded, bytes, 2, &parts, &psize) ||
+        !R_CaptureModelPackSection(parts, psize, 0, &part, &size) ||
+        !R_CaptureModelPackSection(part, size, 1, &image, &isize) || isize != sizeof dims)
         return false;
+    memcpy(header, vertices, sizeof header);
+    memcpy(dims, image, sizeof dims);
+    uint32_t n = header[1];
+    if (header[0] != RECORD_BYTES || !n || n % 3 || n > (vsize - sizeof header) / RECORD_BYTES ||
+        !!dims[0] != !!dims[1] || dims[0] > 2048 || dims[1] > 2048 ||
+        dims[0] * dims[1] * 4 > vsize - sizeof header - n * RECORD_BYTES)
+        return false;
+    vertices += sizeof header;
+    R_CaptureModel m = {.part_count = 1, .vertex_count = n, .index_count = n, .records_used = n,
+                        .width = dims[0], .height = dims[1], .rgba = dims[0] ? vertices + n * RECORD_BYTES : NULL};
+    m.parts = calloc(1, sizeof *m.parts);
+    m.indices = calloc(n, sizeof *m.indices);
+    m.vertices = calloc(n, sizeof *m.vertices);
+    if (!m.parts || !m.indices || !m.vertices) {
+        R_CaptureModelFree(&m);
+        return false;
+    }
+    m.parts->index_count = n;
+    for (uint32_t i = 0; i < n; ++i) {
+        uint16_t bone;
+        memcpy(&bone, vertices + i * RECORD_BYTES + 6, sizeof bone);
+        read_record(vertices, i, bone, &m.vertices[i]);
+        m.indices[i] = i;
+        if (m.bone_count <= bone)
+            m.bone_count = bone + 1u;
+    }
+    return keep_model(expanded, m);
+}
+
+bool R_CaptureModelRemember(const void *packed, const void *expanded) {
+    const uint8_t *in = packed;
+    const size_t in_bytes = pack_size(in);
     R_CaptureModel model;
     const R_CaptureModelError error = R_CaptureModelDecode(in, in_bytes, &model);
     if (error != R_CAPTURE_MODEL_OK) {
         static unsigned refused;
         if (++refused <= 20) /* the first models the decoder refuses and why (R_CaptureModelError) */
             fprintf(stderr, "r-capture: model %p of %zu bytes refused, error %d\n", packed, in_bytes, (int)error);
+        return false;
+    }
+    return keep_model(expanded, model);
+}
+
+static bool keep_model(const void *expanded, R_CaptureModel model) {
+    const uint8_t *out = expanded, *out_parts;
+    const size_t out_bytes = pack_size(out);
+    size_t out_parts_bytes;
+    if (!R_CaptureModelPackSection(out, out_bytes, 2, &out_parts, &out_parts_bytes)) {
+        R_CaptureModelFree(&model);
         return false;
     }
     /* The materials the draws read are the expanded records: the packed ones go with the packed pack. */
@@ -1131,11 +1178,23 @@ void R_CaptureDrawPart(const void *at, const void *record, const void *bones, ui
 
 uint64_t R_CaptureModelSubmitPart(const void *expanded, uint32_t part, const void *bones, uint32_t bone_count,
                                        bool lit, const void *vertex_base) {
+    const R_CaptureModel *model = R_CaptureModelFind(expanded);
+    const Capture saved = capture;
+    if (!material_override && model && model->rgba) {
+        capture.direct = R_RegisterTexture(model->width, model->height, model->rgba);
+        if (capture.direct == R_TEXTURE_NONE)
+            abort();
+        capture.direct_w = model->width;
+        capture.direct_h = model->height;
+        capture.scale_s = capture.scale_t = 65536;
+        capture.wrap_s = capture.wrap_t = 0;
+        R_CaptureMaterialCombine(13);
+    }
     if (replay_open) {
         replay_record(expanded, part, bones, bone_count, lit, vertex_base);
+        capture = saved;
         return 0;
     }
-    const R_CaptureModel *model = R_CaptureModelFind(expanded);
     R_CaptureModel swapped_model;
     R_CaptureModelVertex *swapped = NULL;
     if (model && vertex_base && model->vertex_count) {
@@ -1143,7 +1202,7 @@ uint64_t R_CaptureModelSubmitPart(const void *expanded, uint32_t part, const voi
          * triangles, bones and texture coordinates */
         swapped = malloc(model->vertex_count * sizeof *swapped);
         if (!swapped)
-            return 0;
+            abort();
         const uint8_t *records = (const uint8_t *)vertex_base + VERTEX_HEADER;
         for (size_t i = 0; i < model->vertex_count; ++i) {
             swapped[i] = model->vertices[i];
@@ -1155,6 +1214,7 @@ uint64_t R_CaptureModelSubmitPart(const void *expanded, uint32_t part, const voi
         model = &swapped_model;
     }
     const uint64_t id = submit_part(model, part, bones, bone_count, lit);
+    capture = saved;
     free(swapped);
     static unsigned long tried, drawn;
     ++tried;

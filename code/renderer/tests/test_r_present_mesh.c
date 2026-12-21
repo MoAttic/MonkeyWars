@@ -4,7 +4,6 @@
  * and later frames, when that memory is reused: each mesh pass holds the stored mesh's own vertices, indices, normals,
  * texture and draw state, in the order the list gave. The backend here is a fake that reads the passes at the moment a
  * real one would encode them. */
-#include "renderer/r_translate.h"
 #include "renderer/r_lights.h"
 #include "renderer/r_list.h"
 #include "renderer/r_list_present.h"
@@ -23,7 +22,7 @@ static void check(int ok, const char *what) {
     }
 }
 
-enum { OP_ENDDL = 0xDF, MESHES = 3, TRIS = 40, VERTS = TRIS * 3 };
+enum { MESHES = 3, TRIS = 40, VERTS = TRIS * 3 };
 
 typedef struct {
     R_Vertex vertices[VERTS];
@@ -79,10 +78,6 @@ static bool fake_render(void *user, const R_CommandList *commands) {
     return true;
 }
 
-static void put(uintptr_t *list, size_t at, uintptr_t w0, uintptr_t w1) {
-    list[at * 2] = w0;
-    list[at * 2 + 1] = w1;
-}
 
 int main(void) {
     const R_PresentBackend backend = {fake_update, fake_render, NULL, NULL};
@@ -168,26 +163,13 @@ int main(void) {
     }
 
     /* Two lists: the three meshes with a fill and a rectangle between them, and the three meshes alone. */
-    uintptr_t dl_a[64], dl_b[64];
-    size_t at = 0;
-    memset(dl_a, 0, sizeof dl_a);
-    memset(dl_b, 0, sizeof dl_b);
-    put(dl_a, at++, R_TRANSLATE_MARKER,
-        (uintptr_t)R_TagFillColorMarker(R_TagFillColorW0(0, 0, 0), R_TagFillColorW1(255)));
-    put(dl_a, at++, R_TRANSLATE_MARKER,
-        (uintptr_t)R_TagFillRectMarker(R_TagFillRectW0(0, 0), R_TagFillRectW1(320, 240)));
-    for (int m = 0; m < MESHES; ++m)
-        put(dl_a, at++, R_TRANSLATE_MARKER, (uintptr_t)R_TagDrawMarker(R_TagDrawW0(ids[m]), R_TagDrawW1(ids[m])));
-    put(dl_a, at++, (uintptr_t)OP_ENDDL << 24, 0);
-    at = 0;
-    for (int m = 0; m < MESHES; ++m)
-        put(dl_b, at++, R_TRANSLATE_MARKER, (uintptr_t)R_TagDrawMarker(R_TagDrawW0(ids[m]), R_TagDrawW1(ids[m])));
-    put(dl_b, at++, (uintptr_t)OP_ENDDL << 24, 0);
-
-    R_List list_a, list_b;
-    memset(&list_a, 0, sizeof list_a);
-    memset(&list_b, 0, sizeof list_b);
-    check(R_ListWalk(dl_a, &list_a) && R_ListWalk(dl_b, &list_b), "the lists are read");
+    R_List list_a = {0}, list_b = {0};
+    R_ListAppend(&list_a, (R_ListItem){.kind = R_LIST_FILL, .a = 255, .right = 320, .bottom = 240, .place.panel_slot = -1});
+    for (int m = 0; m < MESHES; ++m) {
+        R_ListItem item = {.kind = R_LIST_DRAW, .draw = ids[m], .place.panel_slot = -1};
+        R_ListAppend(&list_a, item);
+        R_ListAppend(&list_b, item);
+    }
 
     R_PresentStats stats;
     const float clear[4] = {0, 0, 0, 1};

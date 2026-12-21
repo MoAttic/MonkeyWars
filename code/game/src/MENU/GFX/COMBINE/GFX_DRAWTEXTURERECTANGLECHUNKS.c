@@ -23,7 +23,7 @@ void Combine_BindImageTexture(Texture *tex) {
 }
 
 #include "renderer/r_queue.h"
-extern _Bool UI_ImagePacket(const void *image, u32 words[8]);
+extern _Bool UI_ImageRect(const void *image, R_TexRect *out);
 extern void UI_SetMedallionBar(const void *image);
 
 /* The bound menu image and rectangle for the native seam; mirrors UI_Image in shim/render/ui_image.h. */
@@ -100,7 +100,7 @@ void Combine_SetNativeImageUnderlay(void *under, int texelX, int texelY) {
 static int combine_native_image_rect(f32 x0, f32 y0, f32 x1, f32 y1, f32 u0, f32 v0, f32 u1, f32 v1, u32 color) {
     NativeUiImage image;
     NativeUiImage under;
-    u32 words[8];
+    R_TexRect rect;
     Texture *tex;
 
     if (GUEST_GET_WORD(g_combineBoundImage) == 0) {
@@ -162,10 +162,10 @@ static int combine_native_image_rect(f32 x0, f32 y0, f32 x1, f32 y1, f32 u0, f32
         under.role = 0;
         image.under = &under;
     }
-    if (!UI_ImagePacket(&image, words)) {
+    if (!UI_ImageRect(&image, &rect)) {
         return 0;
     }
-    R_QueueTexrectWords(GUEST_GET(g_displayListCursor, const void *), words);
+    R_QueueTexrect(GUEST_GET(g_displayListCursor, const void *), rect);
     return 1;
 }
 

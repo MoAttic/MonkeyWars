@@ -16,7 +16,6 @@ static bool runner_last(RunnerRenderFrame *out) {
                                 .texrects = stats.texrects,
                                 .draws = stats.draws,
                                 .passes = stats.passes,
-                                .foreign = stats.foreign,
                                 .skipped_unsupported = stats.skipped_unsupported,
                                 .skipped_missing = stats.skipped_missing};
     return true;

@@ -777,9 +777,23 @@ void native_view_modelview(const void *record) {
 static int recording;
 
 uint64_t native_model_submit_vertices(const void *records, uint32_t count, const uint16_t *indices, uint32_t index_count) {
+    const NativeVertexRun run = {records, count, NULL};
+    return native_model_submit_runs(&run, 1, indices, index_count);
+}
+
+uint64_t native_model_submit_runs(const NativeVertexRun *runs, uint32_t run_count, const uint16_t *indices,
+                                  uint32_t index_count) {
     NativeModelMaterial material;
-    if (recording || !records || !count || !indices || !index_count || !view.projection_set || !view.modelview_set ||
-        !native_material_build(&material))
+    uint32_t count = 0;
+    bool needs_modelview = false;
+    for (uint32_t r = 0; runs && r < run_count; ++r) {
+        if (!runs[r].records || !runs[r].count)
+            return 0;
+        count += runs[r].count;
+        needs_modelview |= runs[r].matrix == NULL;
+    }
+    if (recording || !count || !indices || !index_count || !view.projection_set ||
+        (needs_modelview && !view.modelview_set) || !native_material_build(&material))
         return 0;
     for (uint32_t i = 0; i < index_count; ++i)
         if (indices[i] >= count)
@@ -790,9 +804,23 @@ uint64_t native_model_submit_vertices(const void *records, uint32_t count, const
     if (vertices && wide) {
         const float ss = (float)material.tex.scale_s / 65536.0f / material.tex.width;
         const float st = (float)material.tex.scale_t / 65536.0f / material.tex.height;
+        float own[16];
         const float *m = view.modelview;
-        for (uint32_t i = 0; i < count; ++i) {
-            const uint8_t *r = (const uint8_t *)records + (size_t)i * RECORD_BYTES;
+        uint32_t run = 0, in_run = 0;
+        for (uint32_t i = 0; i < count; ++i, ++in_run) {
+            if (i == 0 || in_run == runs[run].count) { /* a new run and the matrix it is posed by */
+                if (i != 0) {
+                    ++run;
+                    in_run = 0;
+                }
+                if (runs[run].matrix) {
+                    native_model_matrix_from_fixed(runs[run].matrix, own);
+                    m = own;
+                } else {
+                    m = view.modelview;
+                }
+            }
+            const uint8_t *r = (const uint8_t *)runs[run].records + (size_t)in_run * RECORD_BYTES;
             int16_t p[3], t[2];
             memcpy(p, r, 6);
             memcpy(t, r + 8, 4);

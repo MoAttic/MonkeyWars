@@ -423,6 +423,15 @@ static void test_submit_part(void) {
     check(loose.found && loose.draw.vertex_count == 3 && loose.v[2].position[0] == 105.0f,
           "loose vertex records are posed by the captured modelview");
     check(native_model_submit_vertices(base + 8, 3, bad, 3) == 0, "an index past the records draws nothing");
+    /* two rows under two matrices, as a ribbon segment: the second row's records follow the first row's indices */
+    uint8_t far_bone[64];
+    identity_record(far_bone, 1000);
+    const NativeVertexRun rows[2] = {{base + 8, 3, bone}, {base + 8, 3, far_bone}};
+    const uint16_t strip[6] = {0, 3, 4, 0, 4, 1};
+    const Stored ribbon = take_stored(native_model_submit_runs(rows, 2, strip, 6));
+    check(ribbon.found && ribbon.draw.vertex_count == 6 && ribbon.v[0].position[0] == 5.0f &&
+              ribbon.v[3].position[0] == 1000.0f,
+          "each run is posed by its own matrix");
     /* a kept list: recorded once with its display list calls, then drawn natively every frame */
     static const char scene_key[1] = {0};
     native_replay_begin(scene_key);

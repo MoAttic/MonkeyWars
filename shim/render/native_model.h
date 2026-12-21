@@ -182,6 +182,18 @@ void native_view_modelview(const void *record);
  * material is not modelled, or a kept list is being recorded. */
 uint64_t native_model_submit_vertices(const void *records, uint32_t count, const uint16_t *indices, uint32_t index_count);
 
+/* A run of vertex records and the matrix record (64 byte fixed point modelview) they are posed by: NULL for the captured
+ * modelview. The game loads one run, changes the matrix and loads the next into the following slots, as a ribbon joins
+ * two posed rows. */
+typedef struct {
+    const void *records;
+    uint32_t count;
+    const void *matrix;
+} NativeVertexRun;
+/* native_model_submit_vertices over runs laid one after another: index k names the k-th record across all runs. */
+uint64_t native_model_submit_runs(const NativeVertexRun *runs, uint32_t run_count, const uint16_t *indices,
+                                  uint32_t index_count);
+
 /* While the game records a display list it keeps and plays again on later frames (the scene cache, the scene's object
  * lists), on is set: native_model_submit_part then draws nothing native, so every part writes its display list call into
  * the kept list and each replay draws it. A native draw is one frame's and would be missing from every replay. Calls

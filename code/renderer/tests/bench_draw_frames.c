@@ -39,7 +39,7 @@ int main(int argc, char **argv) {
         texels[i + 3] = 255;
     }
     const R_TextureHandle texture = R_RegisterTexture(64, 64, texels);
-    R_MaterialDef def = R_MaterialDefault(texture);
+    R_MaterialSpec def = R_MaterialDefault(texture);
     def.state.sampler.filter = R_FILTER_LINEAR;
     const R_MaterialHandle material = R_RegisterMaterial(&def);
     /* One grid of quads shared by every player. Quad i covers a cell of a square grid, its depth stepping with i. */

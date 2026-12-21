@@ -1,68 +1,41 @@
 # Renderer
 
-The native renderer. The game submits meshes, materials, HUD and menu quads here and Fast3D draws only what is still
-a guest display list. Nothing here has a fixed count. Storage grows with the frame.
+The native renderer. The game registers models, textures and materials once and draws them every frame as passes of
+the open frame. Nothing here has a fixed count. Storage grows with the frame.
 
 ## Files
 
-- `r_public.h` is the data model: vertices, meshes, passes, draw states and `R_CommandList` for `Sys_Render`.
-- `r_draw.h` is the Quake 3 style API below. `r_draw.c` holds the registry.
-- `r_ui.h` builds 2D meshes and text. `r_frame.h` prepares viewports, scissors and light for a view.
-- `code/renderer/r_render.h` stores submitted draws and `shim/fast3d` draws them in order with the guest.
+- `r_public.h` is the data model: vertices, meshes, passes, draw states and `R_CommandList` for the platform.
+- `r_draw.h` holds the texture and material registry and the 2D draw builder. `r_draw.c` implements it.
+- `r_model.h` registers a `Pack_Model` and draws parts, static models, ribbons and the sky. `r_model.c` implements it.
+- `r_plugin.h` is the frame: `R_FrameBegin`, `R_FramePass`, `R_FrameEnd` and the MoTech renderer table.
+- `r_interp.h` holds the poses the game publishes per owner and evaluates them at an alpha.
+- `r_lights.h` holds the frame's dynamic point lights and shadow casters.
+- `r_hud.h` is the in match 2D layer. `r_host.h` is the platform host.
 
-## The API
-
-Register once, submit every frame.
-
-```c
-R_TextureHandle t = R_RegisterTexture(w, h, rgba8);    /* copied, cached by content hash */
-R_MaterialDef def = R_MaterialDefault(t);              /* then set combiner, blend, alpha, cull, filter, wrap */
-R_MaterialHandle m = R_RegisterMaterial(&def);         /* equal definitions give the same handle */
-```
-
-A mesh draw carries the model, view and projection matrices (column major), vertices, optional normals, indices, a
-material, fog, a lit flag, and a viewport and scissor.
+## Models
 
 ```c
-R_Draw d; R_DrawInit(&d);
-d.vertices = v; d.vertex_count = nv; d.indices = ix; d.index_count = ni; d.material = m;
-uint64_t id = R_RenderSubmitDraw(&d);       /* copies it, returns an id, 0 if refused */
+R_ModelBindImages(&source);                   /* where material images come from, once at start */
+R_ModelHandle m = R_ModelRegister(&pack);     /* one compact mesh per part, normals derived, images registered */
+R_ViewSet(player, projection, modelview);     /* the view the next draws use */
+R_ModelAlphaSet(alpha);                       /* the picture's place between two ticks */
+R_ModelDraw(m, part, bones, bone_count, &state);
+R_ModelDrawStatic(m, world, &state);
 ```
 
-2D quads for UI and fonts use a design space (for example 320 by 240) with the origin at the top left. A font is a
-glyph atlas texture and one `R_Quad` per glyph.
+A draw with `state.owner` zero draws the matrices it was given. A draw with an owner draws the pose that owner published
+with `R_InterpGlobalRecord` (kind actor bone and the bone as sub for a part, kind simple for a static model, kind ribbon
+for a ribbon), evaluated at the alpha, so the picture is the same at any display rate and for 1 to 32 viewports. An owner
+that published nothing is refused. A paused game replays the same bytes at one alpha.
 
-```c
-uint64_t id = R_RenderSubmitQuads(quads, n, m, 320.0f, 240.0f, &scissor);
-```
-
-Place the draw in the guest list with one tagged no-op, at the place it must draw:
-
-```c
-cmd->words.w0 = R_TagDrawW0(id);
-cmd->words.w1 = R_TagDrawW1(id);
-```
-
-The interpreter draws the draw there into the colour surface and depth buffer the guest draws are drawing into.
-The list names the draw by id, so a replay of the list draws it again. Release draws no replay needs with
-`R_RenderReleaseBefore(mark)` where `mark` came from `R_RenderNextDrawId()` a frame or two ago.
+Lit passes carry the frame's dynamic lights and shadow casters, the world lights first and the viewmodel lights after
+them. `R_ModelWeaponSet(true)` marks the draws that follow as the weapon pass, lit by every light.
 
 ## Conventions
 
-- Depth is the clip depth the interpreter's own draws write, so native and guest draws test against each other.
+- Matrices are column major. Depth is moved from GL clip to GPU clip in the pass.
 - Fog depth in linear mode is clip depth times one half plus one half. Vertex factor mode takes the vertex alpha.
-- `lit` applies the frame's dynamic lights (`r_lights.c`) with the same shader text the interpreter uses. It
-  needs normals and a model matrix that writes the space the lights are in.
-- Viewport and scissor are in surface pixels, or in the design space when `ref_width` is set.
-- No edge or count is capped here. A texture edge only has to be nonzero with a byte size that fits `size_t`, and a
-  viewport or scissor edge has to fit the signed pixel type. The GPU backend refuses what its device cannot make.
-
-## The standalone backend
-
-`R_BuildPasses` makes passes for `Sys_Render` (SDL_GPU), with no interpreter: matrices folded with depth moved
-to GPU clip, viewport, scissor and fog per draw. Upload the registry table with `R_BuildResources` when
-`table_changed`. A pass picks the hardware, the original three point or point filter. `test_draw_gpu.c` reads pixels back.
-
-## Not done yet
-
-The backend refuses draws that need the guest's matrices or dynamic lights, and a new texture re-uploads the table.
+- Viewport and scissor are in surface pixels.
+- Everything a pass points at lives until the next `R_FrameBegin`. A released model is freed then.
+- No edge or count is capped here. The GPU backend refuses what its device cannot make.

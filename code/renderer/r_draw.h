@@ -26,11 +26,11 @@ const R_Texture *R_TextureFromHandle(R_TextureHandle texture);
 typedef struct {
     R_TextureHandle texture; /* R_TEXTURE_NONE draws untextured */
     R_DrawState state;
-} R_MaterialDef;
+} R_MaterialSpec;
 /* R_DrawState defaults for a material: depth tested and written, no cull, opaque, modulate. */
-R_MaterialDef R_MaterialDefault(R_TextureHandle texture);
-R_MaterialHandle R_RegisterMaterial(const R_MaterialDef *def);
-bool R_MaterialFromHandle(R_MaterialHandle material, R_MaterialDef *out);
+R_MaterialSpec R_MaterialDefault(R_TextureHandle texture);
+R_MaterialHandle R_RegisterMaterial(const R_MaterialSpec *def);
+bool R_MaterialFromHandle(R_MaterialHandle material, R_MaterialSpec *out);
 
 /* Drops every texture and material. Handles from before are dead. For shutdown and tests. */
 void R_RegistryClear(void);
@@ -167,17 +167,17 @@ typedef struct {
     float x, y, width, height;
     float src_x, src_y, src_width, src_height;
     float color[4];
-} R_Quad;
+} R_DrawQuad;
 /* Builds an owned draw of count quads in the design space ref_width x ref_height under one material. Depth is
  * off in the draw's own state, so the material should be registered with depth_test false. Later quads cover earlier
  * ones. scissor, when enabled, is in the same design pixels. NULL when invalid. */
-R_Draw *R_DrawFromQuads(const R_Quad *quads, size_t count, R_MaterialHandle material,
+R_Draw *R_DrawFromQuads(const R_DrawQuad *quads, size_t count, R_MaterialHandle material,
                                     float ref_width, float ref_height, const R_Scissor *scissor);
 /* The bytes R_DrawFromQuadsInto takes for count quads, a multiple of 16, or 0 for a count that cannot be built. */
 size_t R_DrawQuadsBytes(size_t count);
 /* R_DrawFromQuads into memory the caller owns: at least R_DrawQuadsBytes(count) bytes, aligned to 16. The
  * result is the memory itself and is never freed with R_DrawFree. NULL when invalid. */
-R_Draw *R_DrawFromQuadsInto(void *memory, const R_Quad *quads, size_t count, R_MaterialHandle material,
+R_Draw *R_DrawFromQuadsInto(void *memory, const R_DrawQuad *quads, size_t count, R_MaterialHandle material,
                                         float ref_width, float ref_height, const R_Scissor *scissor);
 /* Native draws as passes of a renderer command list, for the GPU backend (Sys_Render). Each draw becomes one pass with
  * its own matrices (model, view and projection folded into one, with depth moved from GL clip to GPU clip), viewport,

@@ -2,8 +2,7 @@
 #ifndef R_HOST_H
 #define R_HOST_H
 
-#include "r_frame_interp.h"
-#include "r_list_present.h"
+#include "renderer/r_public.h"
 #include "sys/sys_public.h"
 #include <stdbool.h>
 #include <stddef.h>
@@ -13,14 +12,9 @@
 extern "C" {
 #endif
 
-/* The boot frame loop's host with no Fast3D in it: one window and one native renderer. It owns the platform window, its
- * events, display settings, lifecycle, capture and present (the Sys calls of sys_public.h), and it draws every graphics
- * task the game submits through the native submission queue, the native present and the native frame interpolation.
- *
- * A scene's native items are drawn at once on the render target and kept for
- * interpolation when the picture glides. The surface the task drew (its physical colour image) is remembered, so the VI's
- * present by physical address shows the picture drawn for it, or the interpolated frame of that image at an alpha. A
- * picture read back is the last one drawn.
+/* The platform host of the native renderer: one window. It owns the platform window, its events, display settings,
+ * lifecycle, capture and present (the Sys calls of sys_public.h). Frames are drawn by the plugin (r_plugin.h) through
+ * the render and update_resources calls of the table. A picture read back is the last one presented.
  *
  * The Sys calls come through one table so the unit tests run the module on a fake platform. R_HostGetSys is the
  * table of the real platform (r_host_sys.c). */
@@ -104,34 +98,10 @@ void R_HostTarget(R_Host *host, uint32_t *width, uint32_t *height);
 typedef void (*R_HostLifecycleHookFn)(void *user, int paused);
 void R_HostLifecycleHook(R_Host *host, R_HostLifecycleHookFn hook, void *user);
 
-/* A tick's graphics tasks. group_begin before the tasks and group_end after (the result of R_FrameInterpGroupEnd:
- * 0 none ran, 1 ran, 3 kept for interpolation). */
-void R_HostGroupBegin(R_Host *host);
-int R_HostGroupEnd(R_Host *host);
-
-/* Consume the queued scene once. Return its item count including the clear, or zero on failure. */
-int R_HostPresentScene(R_Host *host, const void *key);
-/* The colour image of the last task, 0 when it named none. */
-uint32_t R_HostSurface(const R_Host *host);
-/* What the last task drew (the runner's diagnostics). False before the first task. */
-bool R_HostLast(const R_Host *host, R_PresentStats *stats);
-/* Unsupported native draws, summed over the tasks run. */
-size_t R_HostUnsupported(const R_Host *host);
-
-/* Shows the picture drawn for the colour image at surface. False when no task drew it or the platform closed. */
-bool R_HostPresent(R_Host *host, uint32_t surface);
-/* True once quit was requested or a real presentation failed. False while merely waiting for the first drawn surface. */
+/* Shows the frame the platform drew last. False, and the host closed, when the platform could not present. */
+bool R_HostPresent(R_Host *host);
+/* True once quit was requested or a real presentation failed. */
 bool R_HostClosed(const R_Host *host);
-
-/* Frame interpolation of the image at surface (R_FrameInterpSelect, draw and present). The serial of the frame, or 0
- * when none is kept for the image. sequence nonzero keeps only a frame with a moving 3D camera. */
-uint64_t R_HostInterpSelect(R_Host *host, uint32_t surface, int sequence);
-bool R_HostInterpDraw(R_Host *host, float alpha);
-/* The mouse turn of the next picture (R_FrameInterpSetLateLook): radians, yaw right and pitch up, read from the window
- * thread's newest mouse delta just before the draw. */
-void R_HostInterpLateLook(R_Host *host, float yaw, float pitch);
-bool R_HostInterpPresent(R_Host *host);
-int R_HostInterpRead(R_Host *host, uint32_t *rgba, uint32_t w, uint32_t h);
 
 /* The last picture drawn as w by h RGBA words with row 0 on top, scaled to the size asked. False when none was drawn. */
 bool R_HostRead(R_Host *host, uint32_t *rgba, uint32_t w, uint32_t h);

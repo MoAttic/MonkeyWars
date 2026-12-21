@@ -666,6 +666,42 @@ bool R_InterpLookupAddrAt(const R_InterpState *state, uintptr_t addr, uint64_t t
     return false;
 }
 
+/**
+ * Finds the sample an owner published for one kind and sub index on the newest tick that recorded it.
+ *
+ * @param state Registry to search.
+ * @param owner Engine identity that recorded the matrix. Zero never matches.
+ * @param kind R_InterpKind the owner recorded under.
+ * @param sub Sub index the owner recorded under, such as a bone index.
+ * @param out Receives the sample, or nullptr to only test.
+ * @return True when the owner recorded that track.
+ */
+bool R_InterpLookupOwner(const R_InterpState *state, uint64_t owner, uint32_t kind, uint32_t sub, R_InterpSample *out)
+{
+    if (!state || !owner || state->track_count == 0 || kind >= R_INTERP_KIND_COUNT) {
+        return false;
+    }
+    const size_t mask = state->track_cap - 1u;
+    size_t slot = (size_t)hash_track(owner, kind, sub) & mask;
+    while (state->tracks[slot].used) {
+        const InterpTrack *t = &state->tracks[slot];
+        if (t->owner == owner && t->kind == kind && t->sub == sub) {
+            if (out) {
+                memcpy(out->prev, t->prev, 16u * sizeof(float));
+                memcpy(out->curr, t->curr, 16u * sizeof(float));
+                out->owner = t->owner;
+                out->kind = t->kind;
+                out->sub = t->sub;
+                out->snapped = t->snapped;
+                out->moved = t->moved;
+            }
+            return true;
+        }
+        slot = (slot + 1u) & mask;
+    }
+    return false;
+}
+
 uint64_t R_InterpTick(const R_InterpState *state)
 {
     return state ? state->tick : 0u;
@@ -1068,6 +1104,11 @@ void R_InterpGlobalRecordPackedFixed(uint64_t owner, uint32_t kind, uint32_t sub
 bool R_InterpGlobalLookupAddr(uintptr_t addr, R_InterpSample *out)
 {
     return R_InterpLookupAddr(R_InterpGlobal(), addr, out);
+}
+
+bool R_InterpGlobalLookupOwner(uint64_t owner, uint32_t kind, uint32_t sub, R_InterpSample *out)
+{
+    return R_InterpLookupOwner(R_InterpGlobal(), owner, kind, sub, out);
 }
 
 bool R_InterpGlobalLookupAddrAt(uintptr_t addr, uint64_t tick, R_InterpSample *out)

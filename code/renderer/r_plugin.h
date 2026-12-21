@@ -38,6 +38,14 @@ const MoTechRendererApi *R_RendererApi(void);
 int R_FrameBegin(uint32_t width, uint32_t height);
 
 /**
+ * Hands out the texture table of the active frame, brought up to the registry, for building a native pass.
+ * @param table Receives the table, indexed by texture handle. The frame re-points every native pass at the final table.
+ * @param count Receives the number of textures in the table.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID outside a frame, or MOTECH_ERR_NOMEM.
+ */
+int R_FrameTextures(const R_Texture **table, size_t *count);
+
+/**
  * Appends one render pass to the active frame recording.
  * @param pass Pass description and draw batches to submit.
  * @return MOTECH_OK on success or a negative MoTechStatus error code.

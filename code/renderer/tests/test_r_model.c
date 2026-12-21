@@ -1,0 +1,606 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module Unit test of the native model, ribbon and sky draws on a fake platform, run with r_smp 0 and again with r_smp 1.
+ *
+ * Covers registration and its refusals, bone placement, the dynamic light and shadow set of lit passes, owner
+ * interpolation for 1 to 32 players with one view each, the freeze of a paused frame and the sky and ribbon draws.
+ */
+#include "renderer/r_interp.h"
+#include "renderer/r_lights.h"
+#include "renderer/r_model.h"
+#include "renderer/r_plugin.h"
+#include "test_check.h"
+
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum { TARGET = 64, PLAYERS = 32 };
+
+static uint32_t size_w, size_h;
+
+/**
+ * Fake platform: records the fixed render size.
+ *
+ * @param width Requested width.
+ * @param height Requested height.
+ * @return Always true.
+ */
+static bool fake_set_render_size(uint32_t width, uint32_t height) {
+    size_w = width;
+    size_h = height;
+    return true;
+}
+
+/**
+ * Fake platform: reports the size last set.
+ *
+ * @param width Receives the width.
+ * @param height Receives the height.
+ * @return Always true.
+ */
+static bool fake_render_target_size(uint32_t *width, uint32_t *height) {
+    *width = size_w;
+    *height = size_h;
+    return true;
+}
+
+/**
+ * Fake platform: accepts every texture upload.
+ *
+ * @param resources Texture table.
+ * @param keep Textures kept from the previous table.
+ * @return Always true.
+ */
+static bool fake_update_resources(const R_Mesh *resources, size_t keep) {
+    (void)resources;
+    (void)keep;
+    return true;
+}
+
+/**
+ * Fake platform: accepts every list that validates.
+ *
+ * @param commands List drawn.
+ * @return True when the list is valid.
+ */
+static bool fake_render(const R_CommandList *commands) { return R_Validate(commands); }
+
+/**
+ * Fake platform: presents nothing.
+ *
+ * @return Always true.
+ */
+static bool fake_present(void) { return true; }
+
+/**
+ * Fake platform: a grey frame of the render size.
+ *
+ * @param rgb Receives the pixels.
+ * @param width Receives the width.
+ * @param height Receives the height.
+ * @return True when memory was available.
+ */
+static bool fake_capture(unsigned char **rgb, uint32_t *width, uint32_t *height) {
+    *rgb = calloc((size_t)size_w * size_h, 3u);
+    *width = size_w;
+    *height = size_h;
+    return *rgb != nullptr;
+}
+
+/**
+ * Fake platform: frees a capture.
+ *
+ * @param rgb Pixels from fake_capture.
+ */
+static void fake_free_capture(unsigned char *rgb) { free(rgb); }
+
+static int image_loads;
+
+/**
+ * Image source: a 2 by 2 image for any path except one that names a missing file.
+ *
+ * @param user Unused.
+ * @param path Pack path asked for.
+ * @param out Receives the image.
+ * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND for the path missing.png.
+ */
+static int image_load(void *user, const char *path, Pack_Image *out) {
+    (void)user;
+    ++image_loads;
+    if (strcmp(path, "images/world/missing.png") == 0)
+        return MOTECH_ERR_NOT_FOUND;
+    out->width = 2;
+    out->height = 2;
+    out->rgba = malloc(16);
+    if (!out->rgba)
+        return MOTECH_ERR_NOMEM;
+    for (int i = 0; i < 16; ++i)
+        out->rgba[i] = (uint8_t)(40 + i);
+    return MOTECH_OK;
+}
+
+/**
+ * Image source: frees the pixels of image_load.
+ *
+ * @param user Unused.
+ * @param image Image to release.
+ */
+static void image_release(void *user, Pack_Image *image) {
+    (void)user;
+    free(image->rgba);
+    *image = (Pack_Image){0};
+}
+
+/**
+ * Writes a column major translation matrix.
+ *
+ * @param m Receives the matrix.
+ * @param x Translation along x.
+ * @param y Translation along y.
+ * @param z Translation along z.
+ */
+static void translation(float m[16], float x, float y, float z) {
+    R_MatrixIdentity(m);
+    m[12] = x;
+    m[13] = y;
+    m[14] = z;
+}
+
+/**
+ * Compares two floats to a tolerance.
+ *
+ * @param a First value.
+ * @param b Second value.
+ * @return True when they differ by less than 1e-4.
+ */
+static bool near(float a, float b) { return fabsf(a - b) < 1e-4f; }
+
+/** Storage of the pack model the tests register, two triangles in two parts. */
+typedef struct Fixture {
+    R_Vertex vertices[4];
+    uint16_t indices[6];
+    Pack_ModelPart parts[2];
+    R_MaterialDef materials[2];
+    Pack_Model model;
+} Fixture;
+
+/**
+ * Fills the fixture: part 0 uses the flat material and bone 0, part 1 the textured material and bone 1.
+ *
+ * @param f Fixture to fill.
+ */
+static void fixture_init(Fixture *f) {
+    *f = (Fixture){0};
+    const float corner[4][3] = {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {1, 1, 0}};
+    for (int i = 0; i < 4; ++i) {
+        memcpy(f->vertices[i].position, corner[i], sizeof corner[i]);
+        f->vertices[i].color[0] = f->vertices[i].color[1] = f->vertices[i].color[2] = f->vertices[i].color[3] = 1.0f;
+        f->vertices[i].uv[0] = corner[i][0];
+        f->vertices[i].uv[1] = corner[i][1];
+    }
+    const uint16_t index[6] = {0, 1, 2, 1, 3, 2};
+    memcpy(f->indices, index, sizeof index);
+    f->parts[0] = (Pack_ModelPart){0, 3, 0, 0};
+    f->parts[1] = (Pack_ModelPart){3, 3, 1, 1};
+    strcpy(f->materials[1].image_path, "images/world/wall.png");
+    f->materials[0].wrap_u = f->materials[0].wrap_v = R_WRAP_REPEAT;
+    f->materials[1].wrap_u = f->materials[1].wrap_v = R_WRAP_CLAMP;
+    f->materials[1].filter = R_FILTER_LINEAR;
+    f->model = (Pack_Model){.vertices = f->vertices,
+                            .vertex_count = 4,
+                            .indices = f->indices,
+                            .index_count = 6,
+                            .parts = f->parts,
+                            .part_count = 2,
+                            .materials = f->materials,
+                            .material_count = 2,
+                            .bone_count = 2};
+}
+
+/**
+ * Builds a draw state that draws opaque with the depth buffer, the whole target and no fog or lights.
+ *
+ * @param owner Interpolation owner, or zero.
+ * @return The state.
+ */
+static R_ModelState plain_state(uint64_t owner) {
+    R_ModelState s = {0};
+    s.view = (R_Viewport){0, 0, TARGET, TARGET, 0.0f, 1.0f, true};
+    memset(s.prim, 255, sizeof s.prim);
+    s.zbuffer = true;
+    s.owner = owner;
+    return s;
+}
+
+/**
+ * Opens a frame.
+ */
+static void frame_open(void) { Test_Check(R_FrameBegin(TARGET, TARGET) == MOTECH_OK, "a frame opens"); }
+
+/**
+ * Closes the frame into a packet.
+ *
+ * @param packet Receives the frame.
+ */
+static void frame_close(R_FramePacket *packet) {
+    Test_Check(R_FrameEnd(packet) == MOTECH_OK, "the frame ends into a packet");
+}
+
+/**
+ * Sets an identity projection and a modelview that moves the world by a translation, as the view of one player.
+ *
+ * @param player Player index.
+ * @param x Modelview translation along x.
+ * @param y Modelview translation along y.
+ */
+static void view_with(int player, float x, float y) {
+    float projection[16], modelview[16];
+    R_MatrixIdentity(projection);
+    translation(modelview, x, y, 0.0f);
+    Test_Check(R_ViewSet(player, projection, modelview) == MOTECH_OK, "a view is set");
+}
+
+/**
+ * Registration, its refusals and the views.
+ */
+static void test_register_and_views(void) {
+    Fixture f;
+    fixture_init(&f);
+    Test_Check(R_ModelRegister(nullptr) == R_MODEL_INVALID, "no model is refused");
+    Pack_Model empty = {0};
+    Test_Check(R_ModelRegister(&empty) == R_MODEL_INVALID, "an empty model is refused");
+    Test_Check(R_ModelRegister(&f.model) == R_MODEL_INVALID, "a textured material with no image source is refused");
+    const R_ModelImageSource source = {image_load, image_release, nullptr};
+    Test_Check(R_ModelBindImages(&(R_ModelImageSource){nullptr, image_release, nullptr}) == MOTECH_ERR_INVALID,
+               "a source without load is refused");
+    Test_Check(R_ModelBindImages(&source) == MOTECH_OK, "an image source binds");
+    strcpy(f.materials[1].image_path, "images/world/missing.png");
+    Test_Check(R_ModelRegister(&f.model) == R_MODEL_INVALID, "a missing image is refused, never a white texture");
+    strcpy(f.materials[1].image_path, "images/world/wall.png");
+    f.parts[1].index_count = 6;
+    Test_Check(R_ModelRegister(&f.model) == R_MODEL_INVALID, "a part past the index array is refused");
+    f.parts[1].index_count = 3;
+    f.indices[5] = 9;
+    Test_Check(R_ModelRegister(&f.model) == R_MODEL_INVALID, "an index past the vertices is refused");
+    f.indices[5] = 2;
+    f.materials[1].blend_mode = 99;
+    Test_Check(R_ModelRegister(&f.model) == R_MODEL_INVALID, "a blend mode out of range is refused");
+    f.materials[1].blend_mode = R_BLEND_NONE;
+
+    const int loads = image_loads;
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    Test_Check(model != R_MODEL_INVALID && image_loads == loads + 1, "a model registers and loads its one image");
+    R_ModelRelease(model);
+    R_ModelRelease(model);
+    R_ModelRelease(R_MODEL_INVALID);
+
+    float projection[16], modelview[16], back_p[16], back_m[16];
+    R_MatrixIdentity(projection);
+    R_MatrixIdentity(modelview);
+    Test_Check(R_ViewSet(-1, projection, modelview) == MOTECH_ERR_INVALID, "a negative player is refused");
+    projection[3] = NAN;
+    Test_Check(R_ViewSet(0, projection, modelview) == MOTECH_ERR_INVALID, "a matrix that is not finite is refused");
+    Test_Check(R_ViewGet(5, back_p, back_m) == MOTECH_ERR_NOT_FOUND, "a player without a view has none");
+    R_MatrixIdentity(projection);
+    modelview[12] = 3.0f;
+    Test_Check(R_ViewSet(5, projection, modelview) == MOTECH_OK && R_ViewGet(5, back_p, back_m) == MOTECH_OK &&
+                   near(back_m[12], 3.0f),
+               "a view reads back");
+    Test_Check(R_ModelAlphaSet(NAN) == MOTECH_ERR_INVALID && R_ModelAlphaSet(1.5f) == MOTECH_ERR_INVALID &&
+                   R_ModelAlphaSet(0.5f) == MOTECH_OK && R_ModelAlphaSet(1.0f) == MOTECH_OK,
+               "alpha takes 0 to 1 only");
+}
+
+/**
+ * Bone placement, the part meshes and the refusals of a draw.
+ */
+static void test_draw_and_refusals(void) {
+    Fixture f;
+    fixture_init(&f);
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    Test_Check(model != R_MODEL_INVALID, "the model registers");
+    view_with(0, 0.0f, 0.0f);
+    float bones[2][16];
+    translation(bones[0], 5.0f, 0.0f, 0.0f);
+    translation(bones[1], 0.0f, 7.0f, 0.0f);
+    R_ModelState s = plain_state(0);
+
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &s) != MOTECH_OK, "a draw outside a frame is refused");
+    frame_open();
+    Test_Check(R_ModelDraw(R_MODEL_INVALID, 0, bones, 2, &s) == MOTECH_ERR_NOT_FOUND, "an unknown model is refused");
+    Test_Check(R_ModelDraw(model, 2, bones, 2, &s) == MOTECH_ERR_INVALID, "a part past the model is refused");
+    Test_Check(R_ModelDraw(model, 1, bones, 1, &s) == MOTECH_ERR_INVALID, "too few bones are refused");
+    Test_Check(R_ModelDraw(model, 0, nullptr, 2, &s) == MOTECH_ERR_INVALID, "no bones are refused");
+    Test_Check(R_ModelDraw(model, 0, bones, 2, nullptr) == MOTECH_ERR_INVALID, "no state is refused");
+    R_ModelState bad = s;
+    bad.blend = (R_BlendMode)99;
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &bad) == MOTECH_ERR_INVALID, "a blend out of range is refused");
+    float broken[2][16];
+    memcpy(broken, bones, sizeof broken);
+    broken[0][12] = INFINITY;
+    Test_Check(R_ModelDraw(model, 0, broken, 2, &s) == MOTECH_ERR_INVALID, "a bone that is not finite is refused");
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "part 0 draws");
+    Test_Check(R_ModelDraw(model, 1, bones, 2, &s) == MOTECH_OK, "part 1 draws");
+    R_FramePacket packet = {0};
+    frame_close(&packet);
+    Test_Check(packet.list.pass_count == 2, "two draws are two passes");
+    const R_Pass *p0 = &packet.list.passes[0], *p1 = &packet.list.passes[1];
+    Test_Check(p0->has_mesh && p0->mesh.index_count == 3 && p0->mesh.vertex_count == 3, "part 0 is a compact mesh");
+    Test_Check(near(p0->projection.matrix[12], 5.0f) && near(p0->projection.matrix[13], 0.0f),
+               "bone 0 places part 0");
+    Test_Check(near(p0->projection.matrix[10], 0.5f) && near(p0->projection.matrix[14], 0.5f),
+               "depth maps from GL clip to GPU clip");
+    Test_Check(near(p1->projection.matrix[13], 7.0f) && near(p1->projection.matrix[12], 0.0f),
+               "bone 1 places part 1");
+    Test_Check(p0->mesh.materials[0].texture_index == R_TEXTURE_NONE && p1->mesh.materials[0].texture_index != R_TEXTURE_NONE &&
+                   p1->mesh.texture_count > p1->mesh.materials[0].texture_index,
+               "the flat and the textured material keep their images");
+    Test_Check(p0->draw_states[0].depth_test && p0->draw_states[0].depth_write, "the depth buffer follows the state");
+    Test_Check(!p0->lit, "with no dynamic light a pass is not lit");
+    Test_Check(p0->viewport.enabled && near(p0->viewport.width, (float)TARGET), "the viewport is the state's");
+    R_FramePacketFree(&packet);
+
+    /* A static draw puts every part under one world matrix. */
+    float world[16];
+    translation(world, 2.0f, 3.0f, 0.0f);
+    frame_open();
+    Test_Check(R_ModelDrawStatic(model, world, &s) == MOTECH_OK, "a static draw");
+    s.blend = R_BLEND_ADDITIVE;
+    s.prim[3] = 128;
+    Test_Check(R_ModelDrawStatic(model, world, &s) == MOTECH_OK, "a static draw with a blend and a tint");
+    frame_close(&packet);
+    Test_Check(packet.list.pass_count == 4, "two parts twice are four passes");
+    Test_Check(near(packet.list.passes[1].projection.matrix[12], 2.0f) && near(packet.list.passes[1].projection.matrix[13], 3.0f),
+               "every part takes the world matrix");
+    const R_DrawState *tinted = &packet.list.passes[2].draw_states[0];
+    Test_Check(tinted->blend_mode == R_BLEND_ADDITIVE && !tinted->depth_write && tinted->combiner_mode == R_COMBINER_GUEST &&
+                   tinted->two_cycle && near(tinted->prim_color[3], 128.0f / 255.0f),
+               "a blend and a primitive colour reach the draw state");
+    R_FramePacketFree(&packet);
+
+    /* A released model refuses draws at once, and its slot is free to reuse once the next frame begins. */
+    frame_open();
+    R_ModelRelease(model);
+    Test_Check(R_ModelDrawStatic(model, nullptr, &s) == MOTECH_ERR_INVALID, "no world matrix is refused");
+    s.blend = R_BLEND_NONE;
+    s.prim[3] = 255;
+    Test_Check(R_ModelDrawStatic(model, world, &s) == MOTECH_ERR_NOT_FOUND, "a released model is not drawn");
+    frame_close(&packet);
+    R_FramePacketFree(&packet);
+    frame_open();
+    Test_Check(R_ModelRegister(&f.model) == model, "the freed slot is reused after the next frame begins");
+    frame_close(&packet);
+    R_FramePacketFree(&packet);
+}
+
+/**
+ * The dynamic point lights and shadow casters of the frame reach lit passes, and the weapon pass sees every light.
+ */
+static void test_lights(void) {
+    Fixture f;
+    fixture_init(&f);
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    view_with(0, 0.0f, 0.0f);
+    float bones[2][16];
+    translation(bones[0], 0.0f, 0.0f, 0.0f);
+    translation(bones[1], 0.0f, 0.0f, 0.0f);
+    const R_ModelState s = plain_state(0);
+
+    R_LightsReset();
+    R_LightsSetEnabled(1);
+    R_LightsBeginFrame();
+    R_LightsSetCamera((const float[3]){0, 0, 10}, (const float[3]){0, 0, -1});
+    R_LightsAdd(1.0f, 1.0f, 2.0f, 200.0f, 1.0f, 0.5f, 0.2f, 1.0f, R_LIGHT_ROCKET | R_LIGHT_SHADOW);
+    R_LightsAdd(0.0f, 0.0f, 3.0f, 100.0f, 1.0f, 1.0f, 1.0f, 1.0f, R_LIGHT_VIEWMODEL | R_LIGHT_MUZZLE);
+    R_LightsAddCaster(0.5f, 0.5f, 0.0f, 32.0f);
+    R_LightsCommitFrame();
+
+    frame_open();
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "a world pass");
+    R_ModelWeaponSet(true);
+    Test_Check(R_ModelDraw(model, 1, bones, 2, &s) == MOTECH_OK, "a weapon pass");
+    R_ModelWeaponSet(false);
+    R_FramePacket packet = {0};
+    frame_close(&packet);
+    Test_Check(packet.list.pass_count == 2, "two passes");
+    const R_Pass *world = &packet.list.passes[0], *weapon = &packet.list.passes[1];
+    Test_Check(world->lit && world->lights && world->mesh.normals && !world->weapon_pass, "the world pass is lit");
+    Test_Check(world->lights->light_count == 2 && world->lights->world_light_count == 1,
+               "the world light comes first and the viewmodel light after it");
+    Test_Check(world->lights->lights[0].shadow == 1.0f, "a shadow light casts");
+    Test_Check(world->lights->lights[1].shadow == 2.0f, "a viewmodel muzzle light is a gun flash");
+    Test_Check(world->lights->caster_count == 1 && near(world->lights->casters[0].radius, 32.0f),
+               "the shadow caster travels with the pass");
+    Test_Check(near(world->lights->camera[2], 10.0f), "the camera of the highlight travels with the pass");
+    Test_Check(weapon->lit && weapon->weapon_pass, "the weapon pass is lit by every light");
+    for (uint32_t i = 0; i < world->mesh.vertex_count; ++i) {
+        const float *n = world->mesh.normals[i];
+        Test_Check(near(sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]), 1.0f) && near(n[2], 1.0f),
+                   "normals are unit and face the triangle");
+    }
+    R_FramePacketFree(&packet);
+
+    /* With dynamic lighting off a pass is not lit. */
+    R_LightsSetEnabled(0);
+    frame_open();
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "a draw with lights off");
+    frame_close(&packet);
+    Test_Check(!packet.list.passes[0].lit, "no lights, no lit pass");
+    R_FramePacketFree(&packet);
+    R_LightsSetEnabled(1);
+    R_LightsReset();
+}
+
+/**
+ * Owner interpolation for 1 to 32 players, each with its own view, and the freeze of a paused frame.
+ */
+static void test_owner_interpolation(void) {
+    Fixture f;
+    fixture_init(&f);
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    R_InterpGlobalReset();
+    for (int tick = 0; tick < 2; ++tick) {
+        R_InterpGlobalBeginTick();
+        for (int p = 1; p <= PLAYERS; ++p)
+            for (uint32_t bone = 0; bone < 2; ++bone) {
+                float pose[16];
+                translation(pose, (float)p * 10.0f + (float)tick * 10.0f, (float)bone, 0.0f);
+                R_InterpGlobalRecord(1000u + (uint64_t)p, R_INTERP_ACTOR_BONE, bone, 1, 0, pose, R_INTERP_FLAG_NONE);
+            }
+    }
+    float given[2][16];
+    translation(given[0], -999.0f, 0.0f, 0.0f);
+    translation(given[1], -999.0f, 0.0f, 0.0f);
+    Test_Check(R_ModelAlphaSet(0.25f) == MOTECH_OK, "alpha is set");
+
+    for (int players = 1; players <= PLAYERS; players = players < 4 ? players + 1 : players * 2) {
+        R_FramePacket packet = {0};
+        frame_open();
+        for (int p = 1; p <= players; ++p) {
+            view_with(p - 1, 0.0f, -(float)p);
+            const R_ModelState s = plain_state(1000u + (uint64_t)p);
+            Test_Check(R_ModelDraw(model, 0, given, 2, &s) == MOTECH_OK, "a tracked part draws");
+        }
+        frame_close(&packet);
+        Test_Check(packet.list.pass_count == (size_t)players, "one pass per player");
+        for (int p = 1; p <= players; ++p) {
+            const float *m = packet.list.passes[p - 1].projection.matrix;
+            Test_Check(near(m[12], (float)p * 10.0f + 2.5f), "the pose is the quarter way between the two ticks");
+            Test_Check(near(m[13], -(float)p), "the pass uses the view of its own player");
+        }
+        R_FramePacketFree(&packet);
+    }
+
+    /* Exact endpoints, and a draw with no published pose is refused. */
+    const R_ModelState s1 = plain_state(1001);
+    R_FramePacket packet = {0};
+    view_with(0, 0.0f, 0.0f);
+    for (int end = 0; end < 2; ++end) {
+        Test_Check(R_ModelAlphaSet((float)end) == MOTECH_OK, "alpha at an end");
+        frame_open();
+        Test_Check(R_ModelDraw(model, 0, given, 2, &s1) == MOTECH_OK, "a draw at an end");
+        frame_close(&packet);
+        Test_Check(near(packet.list.passes[0].projection.matrix[12], 10.0f + (float)end * 10.0f), "the end is exact");
+        R_FramePacketFree(&packet);
+    }
+    frame_open();
+    const R_ModelState nobody = plain_state(777);
+    Test_Check(R_ModelDraw(model, 0, given, 2, &nobody) == MOTECH_ERR_NOT_FOUND, "an owner with no pose is refused");
+    const R_ModelState untracked = plain_state(0);
+    Test_Check(R_ModelDraw(model, 0, given, 2, &untracked) == MOTECH_OK, "owner zero draws the matrices given");
+    frame_close(&packet);
+    Test_Check(near(packet.list.passes[0].projection.matrix[12], -999.0f), "an untracked draw is not interpolated");
+    R_FramePacketFree(&packet);
+
+    /* A paused game runs no tick. The same alpha draws the same bytes on every picture, and a held tick that publishes
+     * the pose again changes nothing. */
+    Test_Check(R_ModelAlphaSet(0.37f) == MOTECH_OK, "a pause alpha");
+    float first[16];
+    for (int picture = 0; picture < 64; ++picture) {
+        if (picture == 32) {
+            for (uint32_t bone = 0; bone < 2; ++bone) {
+                float again[16];
+                translation(again, 20.0f, (float)bone, 0.0f);
+                R_InterpGlobalRecord(1001, R_INTERP_ACTOR_BONE, bone, 1, 0, again, R_INTERP_FLAG_NONE);
+            }
+        }
+        frame_open();
+        Test_Check(R_ModelDraw(model, 0, given, 2, &s1) == MOTECH_OK, "a frozen picture draws");
+        frame_close(&packet);
+        if (picture == 0)
+            memcpy(first, packet.list.passes[0].projection.matrix, sizeof first);
+        Test_Check(memcmp(first, packet.list.passes[0].projection.matrix, sizeof first) == 0,
+                   "a frozen frame replays the same bytes");
+        R_FramePacketFree(&packet);
+    }
+
+    /* A cut owner snaps: no smear between the old place and the new one. */
+    R_InterpGlobalCutOwner(1002);
+    R_InterpGlobalBeginTick();
+    float far_pose[16];
+    translation(far_pose, 5000.0f, 0.0f, 0.0f);
+    R_InterpGlobalRecord(1002, R_INTERP_ACTOR_BONE, 0, 1, 0, far_pose, R_INTERP_FLAG_NONE);
+    Test_Check(R_ModelAlphaSet(0.5f) == MOTECH_OK, "alpha at the middle");
+    frame_open();
+    const R_ModelState cut = plain_state(1002);
+    Test_Check(R_ModelDraw(model, 0, given, 2, &cut) == MOTECH_OK, "a cut owner draws");
+    frame_close(&packet);
+    Test_Check(near(packet.list.passes[0].projection.matrix[12], 5000.0f), "a cut owner shows no smear");
+    R_FramePacketFree(&packet);
+    Test_Check(R_ModelAlphaSet(1.0f) == MOTECH_OK, "alpha back to the newest tick");
+}
+
+/**
+ * The sky and the ribbon.
+ */
+static void test_sky_and_ribbon(void) {
+    view_with(0, 0.0f, -7.0f);
+    const R_ModelState s = plain_state(0);
+    R_Vertex fan[4];
+    memset(fan, 0, sizeof fan);
+    for (int i = 0; i < 4; ++i)
+        fan[i].color[0] = fan[i].color[1] = fan[i].color[2] = fan[i].color[3] = 1.0f;
+    fan[1].position[0] = 1.0f;
+    fan[2].position[1] = 1.0f;
+    fan[3].position[0] = -1.0f;
+    const uint8_t texel[16] = {1, 2, 3, 255, 4, 5, 6, 255, 7, 8, 9, 255, 10, 11, 12, 255};
+    R_RegistryClear();
+    const R_TextureHandle sky = R_RegisterTexture(2, 2, texel);
+    R_MaterialSpec spec = R_MaterialDefault(R_TEXTURE_NONE);
+    spec.state.blend_mode = R_BLEND_ALPHA;
+    const R_MaterialHandle ribbon = R_RegisterMaterial(&spec);
+
+    frame_open();
+    Test_Check(R_SkyDraw(fan, 2, sky, &s) == MOTECH_ERR_INVALID, "a sky of two vertices is refused");
+    Test_Check(R_SkyDraw(fan, 4, sky, &s) == MOTECH_OK, "a sky fan draws");
+    Test_Check(R_RibbonDraw(fan, 4, ribbon, &s) == MOTECH_OK, "a ribbon draws");
+    Test_Check(R_RibbonDraw(fan, 4, R_MATERIAL_INVALID, &s) == MOTECH_ERR_NOT_FOUND, "a ribbon with no material is refused");
+    Test_Check(R_RibbonDraw(fan, 2, ribbon, &s) == MOTECH_ERR_INVALID, "a ribbon of two vertices is refused");
+    R_FramePacket packet = {0};
+    frame_close(&packet);
+    Test_Check(packet.list.pass_count == 2, "a sky and a ribbon are two passes");
+    const R_Pass *dome = &packet.list.passes[0], *strip = &packet.list.passes[1];
+    Test_Check(dome->mesh.index_count == 6 && !dome->draw_states[0].depth_write && !dome->draw_states[0].depth_test,
+               "the sky is a fan that writes no depth");
+    Test_Check(near(dome->projection.matrix[13], 0.0f), "the sky follows the camera, so the view's translation is gone");
+    Test_Check(near(strip->projection.matrix[13], -7.0f), "a ribbon is placed by the whole view");
+    Test_Check(strip->mesh.index_count == 6 && strip->draw_states[0].blend_mode == R_BLEND_ALPHA,
+               "a ribbon strip is two triangles with its material's blend");
+    R_FramePacketFree(&packet);
+}
+
+/**
+ * Runs every check against one binding of the plugin.
+ *
+ * @param smp True to draw on the render thread.
+ */
+static void run(bool smp) {
+    const R_HostSys sys = {.present = fake_present,
+                           .capture_to_memory = fake_capture,
+                           .free_capture = fake_free_capture,
+                           .render_target_size = fake_render_target_size,
+                           .update_resources = fake_update_resources,
+                           .render = fake_render,
+                           .set_render_size = fake_set_render_size};
+    Test_Check(R_PluginBind(&sys, smp) == MOTECH_OK, "the fake platform binds");
+    R_ModelShutdown();
+    test_register_and_views();
+    test_draw_and_refusals();
+    test_lights();
+    test_owner_interpolation();
+    test_sky_and_ribbon();
+    R_ModelShutdown();
+    R_PluginShutdown();
+}
+
+/**
+ * Runs the checks with r_smp 0 and then with r_smp 1.
+ *
+ * @return 0 when every check passed. A failed check exits with a failure status.
+ */
+int main(void) {
+    run(false);
+    run(true);
+    return 0;
+}

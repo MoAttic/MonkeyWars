@@ -1,60 +1,32 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "r_host.h"
 
-#include "r_queue.h"
-#include "r_render.h"
-
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+/** One platform host: the copied table, the window event hook, the quit flag and the lifecycle state. */
 struct R_Host {
     R_HostSys sys;
-    uint32_t surface;
     R_HostEventHookFn event;
     void *event_user;
     bool sys_open;
     bool quit;
-    R_Present *present;
-    R_FrameInterp *interp;
-    uint32_t target_w, target_h;
-    uint32_t *drawn; /* the colour images a task drew, by physical address */
-    size_t drawn_count, drawn_capacity;
     bool have_picture;
-    R_PresentStats last;
-    bool have_last;
-    size_t unsupported;
     atomic_int paused;
     atomic_uint_fast64_t epoch;
     R_HostLifecycleHookFn lifecycle;
     void *lifecycle_user;
 };
 
-static bool backend_update(void *user, const R_Mesh *resources, size_t keep) {
-    const R_Host *host = user;
-    return host->sys.update_resources(resources, keep);
-}
-
-static bool backend_render(void *user, const R_CommandList *commands) {
-    const R_Host *host = user;
-    return host->sys.render(commands);
-}
-
-static bool backend_capture(void *user, const char *path) {
-    const R_Host *host = user;
-    return host->sys.capture_file && host->sys.capture_file(path);
-}
-
-static bool display_present(void *user) {
-    const R_Host *host = user;
-    return host->sys.present();
-}
-
-static bool display_read(void *user, uint32_t *rgba, uint32_t w, uint32_t h) {
-    return R_HostRead(user, rgba, w, h);
-}
-
+/**
+ * Records a lifecycle change the platform raised, on the window thread.
+ *
+ * @param context The R_Host the hook was set for.
+ * @param event What happened to the window or surface.
+ * @param epoch Lifecycle epoch the platform advanced to.
+ */
 static void on_lifecycle(void *context, Sys_LifecycleEvent event, uint64_t epoch) {
     R_Host *host = context;
     const int paused = event == SYS_LIFECYCLE_SUSPEND || event == SYS_LIFECYCLE_SURFACE_LOST;
@@ -94,21 +66,6 @@ R_Host *R_HostOpen(const R_HostSys *sys, const R_HostConfig *config) {
     host->sys_open = true;
     if (host->sys.set_lifecycle_hook)
         host->sys.set_lifecycle_hook(on_lifecycle, host);
-    const R_PresentBackend backend = {backend_update, backend_render, backend_capture, host};
-    host->present = R_PresentOpen(&backend);
-    if (host->present) {
-        const R_FrameInterpDisplay display = {display_present, display_read, host};
-        host->interp = R_FrameInterpOpen(host->present, &display);
-    }
-    if (!host->interp) {
-        R_HostClose(host);
-        return NULL;
-    }
-    /* The model capture keeps the factors of the matrices that move only through this lookup. Without it every frame is a
-     * still frame and the present waits for the 60 Hz retrace. */
-    R_RenderSetMatrixSample(R_FrameInterpMatrixSample, host->interp);
-    R_HostTarget(host, &host->target_w, &host->target_h);
-    R_FrameInterpSetTarget(host->interp, host->target_w, host->target_h);
     return host;
 }
 
@@ -121,14 +78,8 @@ void R_HostClose(R_Host *host) {
         host->sys.set_audio_device_hook(NULL, NULL);
     if (host->sys_open && host->sys.set_event_hook)
         host->sys.set_event_hook(NULL, NULL);
-    /* The lookup points into the interpolation, so it goes first, and only when it is this host's. */
-    if (host->interp && R_RenderMatrixSampleUser() == host->interp)
-        R_RenderSetMatrixSample(NULL, NULL);
-    R_FrameInterpClose(host->interp);
-    R_PresentClose(host->present);
     if (host->sys_open)
         host->sys.shutdown();
-    free(host->drawn);
     free(host);
 }
 
@@ -163,11 +114,7 @@ bool R_HostDisplay(R_Host *host, const Sys_DisplayRequest *request, float *appli
         error[0] = '\0';
     if (!host || !request || !host->sys.apply_display)
         return false;
-    if (!host->sys.apply_display(request, applied_scale, error, error_size))
-        return false;
-    R_HostTarget(host, &host->target_w, &host->target_h);
-    R_FrameInterpSetTarget(host->interp, host->target_w, host->target_h);
-    return true;
+    return host->sys.apply_display(request, applied_scale, error, error_size);
 }
 
 bool R_HostInfo(R_Host *host, Sys_DisplayInfo *info) {
@@ -216,107 +163,24 @@ void R_HostLifecycleHook(R_Host *host, R_HostLifecycleHookFn hook, void *user) {
     host->lifecycle_user = user;
 }
 
-void R_HostGroupBegin(R_Host *host) {
-    if (host)
-        R_FrameInterpGroupBegin(host->interp);
-}
-
-int R_HostGroupEnd(R_Host *host) { return host ? R_FrameInterpGroupEnd(host->interp) : 0; }
-
-static bool remember_surface(R_Host *host, uint32_t surface) {
-    for (size_t i = 0; i < host->drawn_count; ++i)
-        if (host->drawn[i] == surface)
-            return true;
-    if (host->drawn_count == host->drawn_capacity) {
-        const size_t capacity = host->drawn_capacity ? host->drawn_capacity * 2 : 8;
-        uint32_t *grown = realloc(host->drawn, capacity * sizeof *grown);
-        if (!grown)
-            return false;
-        host->drawn = grown;
-        host->drawn_capacity = capacity;
+/**
+ * Shows the frame the platform drew last.
+ *
+ * @param host Host to present on.
+ * @return True when the platform presented. False, with the host closed, when it could not.
+ */
+bool R_HostPresent(R_Host *host) {
+    if (!host)
+        return false;
+    if (!host->sys.present()) {
+        host->quit = true;
+        return false;
     }
-    host->drawn[host->drawn_count++] = surface;
-    return true;
-}
-
-uint32_t R_HostSurface(const R_Host *host) { return host ? host->surface : 0; }
-
-int R_HostPresentScene(R_Host *host, const void *key) {
-    R_Scene scene = {0};
-    if (!host || !R_QueueTakeScene(key, &scene))
-        return 0;
-    host->surface = scene.surface;
-    R_HostTarget(host, &host->target_w, &host->target_h);
-    R_FrameInterpBuildTick(host->interp, scene.tick);
-    R_FrameInterpSetTarget(host->interp, host->target_w, host->target_h);
-    R_FrameInterpList(host->interp, &scene.items, scene.surface);
-    R_PresentStats drawn = {0};
-    const bool ok = R_PresentList(host->present, &scene.items, true, host->target_w, host->target_h, NULL, &drawn);
-    const int count = (int)scene.items.count;
-    R_ListFree(&scene.items);
-    if (!ok || !remember_surface(host, scene.surface))
-        return 0;
-    host->last = drawn;
-    host->have_last = true;
-    host->unsupported += drawn.skipped_unsupported;
     host->have_picture = true;
-    return count + 1; /* Include the frame clear, even for an empty scene. */
-}
-
-bool R_HostLast(const R_Host *host, R_PresentStats *stats) {
-    if (!host || !host->have_last)
-        return false;
-    if (stats)
-        *stats = host->last;
     return true;
-}
-
-
-size_t R_HostUnsupported(const R_Host *host) { return host ? host->unsupported : 0; }
-
-bool R_HostPresent(R_Host *host, uint32_t surface) {
-    if (!host || !host->have_picture)
-        return false;
-    for (size_t i = 0; i < host->drawn_count; ++i)
-        if (host->drawn[i] == surface) {
-            if (!host->sys.present()) {
-                host->quit = true;
-                return false;
-            }
-            return true;
-        }
-    return false;
 }
 
 bool R_HostClosed(const R_Host *host) { return !host || host->quit; }
-
-uint64_t R_HostInterpSelect(R_Host *host, uint32_t surface, int sequence) {
-    return host ? R_FrameInterpSelect(host->interp, surface, sequence) : 0;
-}
-
-void R_HostInterpLateLook(R_Host *host, float yaw, float pitch) {
-    if (host)
-        R_FrameInterpSetLateLook(host->interp, yaw, pitch);
-}
-
-bool R_HostInterpDraw(R_Host *host, float alpha) {
-    if (!host)
-        return false;
-    R_HostTarget(host, &host->target_w, &host->target_h);
-    R_FrameInterpSetTarget(host->interp, host->target_w, host->target_h);
-    if (!R_FrameInterpDraw(host->interp, alpha))
-        return false;
-    host->have_picture = true;
-    return true;
-}
-
-bool R_HostInterpPresent(R_Host *host) {
-    return host && R_FrameInterpPresent(host->interp) != 0;
-}
-
-int R_HostInterpRead(R_Host *host, uint32_t *rgba, uint32_t w, uint32_t h) {
-    return host ? R_FrameInterpRead(host->interp, rgba, w, h) : 0;
-}
 
 /* Packs a capture of sw by sh bytes red, green, blue into w by h RGBA words, each taken from the nearest source pixel. */
 static void rgb_to_rgba(const unsigned char *rgb, uint32_t sw, uint32_t sh, uint32_t *rgba, uint32_t w, uint32_t h) {
@@ -363,7 +227,7 @@ bool R_HostCaptureRgba(R_Host *host, uint32_t *rgba, uint32_t w, uint32_t h) {
 }
 
 bool R_HostCaptureFile(R_Host *host, const char *path) {
-    return host && path && host->have_picture && R_PresentCapture(host->present, path);
+    return host && path && host->have_picture && host->sys.capture_file && host->sys.capture_file(path);
 }
 
 bool R_HostCapturePending(R_Host *host) {

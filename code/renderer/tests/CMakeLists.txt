@@ -10,7 +10,7 @@ foreach(module interp draw aspect present pause_freeze)
 endforeach()
 
 # The renderer units of the native build: the frame queue, the image cache and the GPU device targets.
-foreach(module renderer ui_draw interp_camera state)
+foreach(module renderer interp_camera)
     add_executable(r_test_${module} test_${module}.c)
     target_link_libraries(r_test_${module} PRIVATE rw_engine)
     target_include_directories(r_test_${module} PRIVATE "${PROJECT_SOURCE_DIR}/tests")
@@ -44,9 +44,16 @@ add_test(NAME r_test_imagecache COMMAND r_test_imagecache)
 add_executable(r_test_gpu test_gpu.c)
 target_link_libraries(r_test_gpu PRIVATE rw_engine)
 rw_warnings(r_test_gpu)
-add_executable(r_test_transition_capture test_transition_capture.c)
-target_link_libraries(r_test_transition_capture PRIVATE rw_engine)
-rw_warnings(r_test_transition_capture)
+# Native models, ribbons and sky on a fake platform. Each binary binds the plugin with r_smp 0 and again with r_smp 1.
+# The host on a fake platform: events, lifecycle, display, present and capture.
+# The HUD text path: glyph advances through r_font, r_glyph and r_hud, run at r_smp 0 and 1 inside the binary.
+foreach(module r_model r_host hud_text)
+    add_executable(r_test_${module} test_${module}.c)
+    target_link_libraries(r_test_${module} PRIVATE rw_engine)
+    target_include_directories(r_test_${module} PRIVATE "${PROJECT_SOURCE_DIR}/tests")
+    rw_warnings(r_test_${module})
+    add_test(NAME r_test_${module} COMMAND r_test_${module})
+endforeach()
 add_custom_target(check-gpu
     COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test_gpu.sh"
         "$<TARGET_FILE:r_test_gpu>" "${CMAKE_CURRENT_BINARY_DIR}/gpu"

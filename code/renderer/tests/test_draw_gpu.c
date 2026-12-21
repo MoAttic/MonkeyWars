@@ -117,9 +117,9 @@ int main(int argc, char **argv) {
     /* A 2 x 2 texture, red and green over blue and yellow, on a quad. Texel centres are a quarter in from each edge. */
     const uint8_t texels[16] = {255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 0, 255};
     const R_TextureHandle texture = R_RegisterTexture(2, 2, texels);
-    R_MaterialDef nearest_def = R_MaterialDefault(texture);
+    R_MaterialSpec nearest_def = R_MaterialDefault(texture);
     nearest_def.state.sampler.wrap_u = nearest_def.state.sampler.wrap_v = R_WRAP_CLAMP;
-    R_MaterialDef linear_def = nearest_def;
+    R_MaterialSpec linear_def = nearest_def;
     linear_def.state.sampler.filter = R_FILTER_LINEAR;
     const R_MaterialHandle nearest = R_RegisterMaterial(&nearest_def), linear = R_RegisterMaterial(&linear_def);
     check(texture != R_TEXTURE_NONE && nearest != R_MATERIAL_NONE && linear != R_MATERIAL_NONE, "register a texture");
@@ -154,7 +154,7 @@ int main(int argc, char **argv) {
     }
 
     /* Depth between draws: a near red quad in the middle drawn first, then a far blue quad over the whole centre. */
-    const R_MaterialHandle flat = R_RegisterMaterial(&(R_MaterialDef){.texture = R_TEXTURE_NONE,
+    const R_MaterialHandle flat = R_RegisterMaterial(&(R_MaterialSpec){.texture = R_TEXTURE_NONE,
                                                                       .state = R_MaterialDefault(R_TEXTURE_NONE).state});
     const float red[4] = {1, 0, 0, 1}, blue[4] = {0, 0, 1, 1};
     Quad near_quad, far_quad;
@@ -198,7 +198,7 @@ int main(int argc, char **argv) {
      * GPU, still draws beside it in the same frame. */
     const uint8_t cyan[16] = {0, 255, 255, 255, 0, 255, 255, 255, 0, 255, 255, 255, 0, 255, 255, 255};
     const R_TextureHandle second = R_RegisterTexture(2, 2, cyan);
-    R_MaterialDef cyan_def = R_MaterialDefault(second);
+    R_MaterialSpec cyan_def = R_MaterialDefault(second);
     cyan_def.state.sampler.wrap_u = cyan_def.state.sampler.wrap_v = R_WRAP_CLAMP;
     const R_MaterialHandle cyan_material = R_RegisterMaterial(&cyan_def);
     check(second != R_TEXTURE_NONE && cyan_material != R_MATERIAL_NONE, "register a second texture");
@@ -278,7 +278,7 @@ int main(int argc, char **argv) {
             memset(glyph_texels + ((size_t)y * 16 + x) * 4, (int)(level * 17u), 4);
         }
     const R_TextureHandle glyph_texture = R_RegisterTexture(16, 8, glyph_texels);
-    R_MaterialDef back_def = R_MaterialDefault(R_TEXTURE_NONE);
+    R_MaterialSpec back_def = R_MaterialDefault(R_TEXTURE_NONE);
     back_def.state.depth_test = back_def.state.depth_write = false;
     const R_MaterialHandle back_material = R_RegisterMaterial(&back_def);
     check(glyph_texture != R_TEXTURE_NONE && back_material != R_MATERIAL_NONE, "register the glyph image");
@@ -289,15 +289,15 @@ int main(int argc, char **argv) {
         const float fade = (float)golden->env_alpha / 255.0f;
         /* The guest's sprite shadow strength: 0.28 times the fade, at most 0.65, and none for the black shadow pass. */
         const float strength = black || fade <= 0.01f ? 0.0f : fminf(0.65f, 0.28f * fade);
-        R_MaterialDef glyph_def = R_MaterialDefault(glyph_texture);
+        R_MaterialSpec glyph_def = R_MaterialDefault(glyph_texture);
         glyph_def.state.depth_test = glyph_def.state.depth_write = false;
         glyph_def.state.blend_mode = R_BLEND_PREMULTIPLIED;
         glyph_def.state.combiner_mode = R_COMBINER_GLYPH;
         glyph_def.state.glyph_shadow_strength = strength;
         glyph_def.state.sampler.wrap_u = glyph_def.state.sampler.wrap_v = R_WRAP_CLAMP;
         const R_MaterialHandle glyph_material = R_RegisterMaterial(&glyph_def);
-        const R_Quad back = {.x = 0, .y = 0, .width = SIZE, .height = SIZE, .color = {40.0f / 255.0f, 90.0f / 255.0f, 160.0f / 255.0f, 1.0f}};
-        const R_Quad glyph = {.x = 100,
+        const R_DrawQuad back = {.x = 0, .y = 0, .width = SIZE, .height = SIZE, .color = {40.0f / 255.0f, 90.0f / 255.0f, 160.0f / 255.0f, 1.0f}};
+        const R_DrawQuad glyph = {.x = 100,
                               .y = 80,
                               .width = (float)(16u * golden->scale),
                               .height = (float)(8u * golden->scale),

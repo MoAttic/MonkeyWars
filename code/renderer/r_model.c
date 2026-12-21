@@ -1,0 +1,1002 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module Native model, ribbon and sky submission over R_FramePass, with R_Interp owner interpolation.
+ *
+ * R_ModelRegister copies a Pack_Model into one compact mesh per part, derives smooth normals for the dynamic lights and
+ * registers the material images. Every draw becomes one R_Pass of the open frame. A draw whose owner is not zero reads the
+ * poses the game published for that owner (R_InterpGlobalRecord) and evaluates them at the alpha of R_ModelAlphaSet, so
+ * the picture is the same at any display rate and for any number of viewports. The frame's dynamic point lights and shadow
+ * casters of r_lights.c travel with every lit pass. All storage a pass points at lives until the next R_FrameBegin.
+ */
+#include "renderer/r_model.h"
+
+#include "renderer/r_interp.h"
+#include "renderer/r_lights.h"
+#include "renderer/r_plugin.h"
+#include "sys/sys_engine.h"
+
+#include <math.h>
+#include <pthread.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/** Largest number of vertices a single model, ribbon or sky draw may hold, so every index fits in 32 bits. */
+#define R_MODEL_LIMIT UINT32_MAX
+
+/** One part of a registered model: a compact mesh with its own vertices, indices and normals. */
+typedef struct ModelPart {
+    R_Vertex *vertices;
+    float (*normals)[3];
+    uint32_t *indices;
+    uint32_t vertex_count;
+    uint32_t index_count;
+    uint32_t material;
+    uint32_t bone;
+} ModelPart;
+
+/** One registered model. */
+typedef struct Model {
+    bool used;
+    bool retired; /* released, kept until the next frame begins because the open frame may still point into it */
+    ModelPart *parts;
+    uint32_t part_count;
+    R_Material *materials;
+    R_DrawState *states;
+    uint32_t material_count;
+    uint32_t bone_count;
+} Model;
+
+/** The matrices one player view was set to. */
+typedef struct View {
+    int player;
+    float projection[16];
+    float modelview[16];
+} View;
+
+/** The storage a pass of the frame points at, besides the arena of the frame. */
+typedef struct DrawSlot {
+    R_Material material;
+    R_Batch batch;
+    R_DrawState state;
+} DrawSlot;
+
+/** One block of the frame arena. */
+typedef struct Chunk {
+    unsigned char *base;
+    size_t size;
+    size_t used;
+} Chunk;
+
+/** The dynamic lights of the frame as the lit passes read them. */
+typedef struct FrameLights {
+    R_LightSet set;
+    R_PointLight lights[R_MAX_DYNAMIC_LIGHTS];
+    R_ShadowCaster casters[R_MAX_SHADOW_CASTERS];
+    bool ready;
+} FrameLights;
+
+/** Everything one draw needs to become a pass. */
+typedef struct DrawArgs {
+    const R_Vertex *vertices;
+    const float (*normals)[3];
+    const uint32_t *indices;
+    uint32_t vertex_count;
+    uint32_t index_count;
+    const R_Material *material;
+    const R_DrawState *base;
+    const float *world;     /* model matrix, column major, the space the lights are in */
+    bool sky;               /* the view keeps its rotation and loses its translation, and nothing writes depth */
+    const R_ModelState *state;
+} DrawArgs;
+
+static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+static Model *models;
+static size_t model_count, model_capacity;
+static View *views;
+static size_t view_count, view_capacity;
+static int active_player = -1;
+static R_ModelImageSource images;
+static float frame_alpha = 1.0f;
+static bool weapon_pass;
+static Chunk *chunks;
+static size_t chunk_count, chunk_capacity, chunk_current;
+static FrameLights frame_lights;
+
+/**
+ * Reports a failure through the host log and returns its status.
+ *
+ * @param status MoTechStatus code to return.
+ * @param message What was refused and why.
+ * @return status, unchanged.
+ */
+static int fail(int status, const char *message) {
+    const MoTechHost *host = Sys_Host();
+    if (host && host->log)
+        host->log(host, MOTECH_LOG_ERROR, message);
+    else
+        fprintf(stderr, "renderer: %s\n", message);
+    return status;
+}
+
+/**
+ * Checks that every float of an array is finite.
+ *
+ * @param values First float.
+ * @param count Number of floats.
+ * @return True when all are finite.
+ */
+static bool all_finite(const float *values, size_t count) {
+    for (size_t i = 0; i < count; ++i)
+        if (!isfinite(values[i]))
+            return false;
+    return true;
+}
+
+/**
+ * Takes bytes from the frame arena, which lives until the next R_FrameBegin. The arena keeps its blocks between frames.
+ *
+ * @param bytes Size wanted.
+ * @return Memory aligned to 16 bytes, or nullptr when memory ran out.
+ */
+static void *arena_alloc(size_t bytes) {
+    if (bytes > SIZE_MAX - 15u)
+        return nullptr;
+    bytes = (bytes + 15u) & ~(size_t)15u;
+    while (chunk_current < chunk_count) {
+        Chunk *chunk = &chunks[chunk_current];
+        if (chunk->size - chunk->used >= bytes) {
+            void *memory = chunk->base + chunk->used;
+            chunk->used += bytes;
+            return memory;
+        }
+        ++chunk_current;
+    }
+    if (chunk_count == chunk_capacity) {
+        const size_t next = chunk_capacity ? chunk_capacity * 2 : 8;
+        Chunk *bigger = realloc(chunks, next * sizeof *bigger);
+        if (!bigger)
+            return nullptr;
+        chunks = bigger;
+        chunk_capacity = next;
+    }
+    const size_t size = bytes > ((size_t)1 << 16) ? bytes : ((size_t)1 << 16);
+    unsigned char *base = malloc(size);
+    if (!base)
+        return nullptr;
+    chunks[chunk_count] = (Chunk){base, size, bytes};
+    chunk_current = chunk_count++;
+    return base;
+}
+
+/**
+ * Frees the storage of one model.
+ *
+ * @param model Model to empty. The slot becomes free.
+ */
+static void model_free(Model *model) {
+    for (uint32_t i = 0; i < model->part_count; ++i) {
+        free(model->parts[i].vertices);
+        free(model->parts[i].normals);
+        free(model->parts[i].indices);
+    }
+    free(model->parts);
+    free(model->materials);
+    free(model->states);
+    *model = (Model){0};
+}
+
+/**
+ * Builds area weighted unit vertex normals of a triangle list. A vertex no triangle reaches faces +z.
+ *
+ * @param vertices Vertices of the mesh.
+ * @param vertex_count Number of vertices.
+ * @param indices Triangle list.
+ * @param index_count Number of indices, a multiple of 3.
+ * @param normals Receives vertex_count normals, which the caller zeroed.
+ */
+static void derive_normals(const R_Vertex *vertices, uint32_t vertex_count, const uint32_t *indices,
+                           uint32_t index_count, float (*normals)[3]) {
+    for (uint32_t t = 0; t + 2 < index_count; t += 3) {
+        const float *a = vertices[indices[t]].position;
+        const float *b = vertices[indices[t + 1]].position;
+        const float *c = vertices[indices[t + 2]].position;
+        const float e1[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]};
+        const float e2[3] = {c[0] - a[0], c[1] - a[1], c[2] - a[2]};
+        /* The cross product's length is twice the area, so a bigger face weighs more. */
+        const float n[3] = {e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2],
+                            e1[0] * e2[1] - e1[1] * e2[0]};
+        for (uint32_t k = 0; k < 3; ++k)
+            for (int axis = 0; axis < 3; ++axis)
+                normals[indices[t + k]][axis] += n[axis];
+    }
+    for (uint32_t i = 0; i < vertex_count; ++i) {
+        const float len = sqrtf(normals[i][0] * normals[i][0] + normals[i][1] * normals[i][1] +
+                                normals[i][2] * normals[i][2]);
+        if (len > 1e-12f) {
+            for (int axis = 0; axis < 3; ++axis)
+                normals[i][axis] /= len;
+        } else {
+            normals[i][0] = 0.0f;
+            normals[i][1] = 0.0f;
+            normals[i][2] = 1.0f;
+        }
+    }
+}
+
+/**
+ * Checks one pack material against the enums the draw state takes.
+ *
+ * @param material Pack material.
+ * @return True when every field is in range and the image path ends inside its buffer.
+ */
+static bool material_ok(const R_MaterialDef *material) {
+    return memchr(material->image_path, '\0', sizeof material->image_path) != nullptr &&
+           material->wrap_u <= R_WRAP_MIRROR && material->wrap_v <= R_WRAP_MIRROR &&
+           material->filter <= R_FILTER_LINEAR && material->alpha_mode <= R_ALPHA_BLEND &&
+           material->blend_mode <= R_BLEND_SCREEN && material->cull_mode <= R_CULL_BACK &&
+           isfinite(material->alpha_cutoff) && material->alpha_cutoff >= 0.0f && material->alpha_cutoff <= 1.0f;
+}
+
+/**
+ * Loads and registers the image of a pack material.
+ *
+ * @param path Pack path of the image, empty for an untextured material.
+ * @param texture Receives the texture handle, or R_TEXTURE_NONE for an empty path.
+ * @return MOTECH_OK, MOTECH_ERR_CONTRACT without a bound source, the failure of the load, or MOTECH_ERR_NOMEM.
+ */
+static int material_texture(const char *path, R_TextureHandle *texture) {
+    *texture = R_TEXTURE_NONE;
+    if (path[0] == '\0')
+        return MOTECH_OK;
+    if (!images.load || !images.release)
+        return fail(MOTECH_ERR_CONTRACT, "a model has a textured material and no image source is bound");
+    Pack_Image image = {0};
+    const int status = images.load(images.user, path, &image);
+    if (status != MOTECH_OK)
+        return fail(status < 0 ? status : MOTECH_ERR_IO, "a material image could not be loaded");
+    int result = MOTECH_OK;
+    if (!image.rgba || image.width == 0 || image.height == 0) {
+        result = fail(MOTECH_ERR_INVALID, "a material image has no pixels");
+    } else {
+        *texture = R_RegisterTexture(image.width, image.height, image.rgba);
+        if (*texture == R_TEXTURE_NONE)
+            result = fail(MOTECH_ERR_NOMEM, "the texture registry refused a material image");
+    }
+    images.release(images.user, &image);
+    return result;
+}
+
+/**
+ * Checks the shape of a pack model: every part, index and material reference must land inside its array.
+ *
+ * @param model Pack model.
+ * @return True when the model can be registered.
+ */
+static bool pack_model_ok(const Pack_Model *model) {
+    if (!model->vertices || !model->indices || !model->parts || !model->materials || model->vertex_count == 0 ||
+        model->index_count == 0 || model->part_count == 0 || model->material_count == 0)
+        return false;
+    for (uint32_t i = 0; i < model->index_count; ++i)
+        if (model->indices[i] >= model->vertex_count)
+            return false;
+    for (uint32_t i = 0; i < model->vertex_count; ++i) {
+        const R_Vertex *v = &model->vertices[i];
+        if (!all_finite(v->position, 3) || !all_finite(v->color, 4) || !all_finite(v->uv, 2))
+            return false;
+    }
+    for (uint32_t i = 0; i < model->part_count; ++i) {
+        const Pack_ModelPart *part = &model->parts[i];
+        if (part->index_count == 0 || part->index_count % 3 != 0 || part->first_index > model->index_count ||
+            part->index_count > model->index_count - part->first_index || part->material >= model->material_count ||
+            (model->bone_count != 0 && part->bone >= model->bone_count))
+            return false;
+    }
+    for (uint32_t i = 0; i < model->material_count; ++i)
+        if (!material_ok(&model->materials[i]))
+            return false;
+    return true;
+}
+
+/**
+ * Copies one part of a pack model into a compact mesh with its own normals.
+ *
+ * @param model Pack model.
+ * @param source Part to copy.
+ * @param remap Scratch of model->vertex_count entries.
+ * @param out Receives the compact part.
+ * @return True on success. On failure out holds nothing to free.
+ */
+static bool part_build(const Pack_Model *model, const Pack_ModelPart *source, uint32_t *remap, ModelPart *out) {
+    memset(remap, 0xff, (size_t)model->vertex_count * sizeof *remap);
+    uint32_t used = 0;
+    for (uint32_t i = 0; i < source->index_count; ++i) {
+        const uint32_t v = model->indices[source->first_index + i];
+        if (remap[v] == UINT32_MAX)
+            remap[v] = used++;
+    }
+    R_Vertex *vertices = malloc((size_t)used * sizeof *vertices);
+    float (*normals)[3] = calloc(used, sizeof *normals);
+    uint32_t *indices = malloc((size_t)source->index_count * sizeof *indices);
+    if (!vertices || !normals || !indices) {
+        free(vertices);
+        free(normals);
+        free(indices);
+        return false;
+    }
+    for (uint32_t v = 0; v < model->vertex_count; ++v)
+        if (remap[v] != UINT32_MAX)
+            vertices[remap[v]] = model->vertices[v];
+    for (uint32_t i = 0; i < source->index_count; ++i)
+        indices[i] = remap[model->indices[source->first_index + i]];
+    derive_normals(vertices, used, indices, source->index_count, normals);
+    *out = (ModelPart){vertices, normals, indices, used, source->index_count, source->material, source->bone};
+    return true;
+}
+
+/**
+ * Registers a loaded Pack_Model for native 3D rendering.
+ *
+ * @param model Loaded pack model geometry and materials. Nothing of it is kept.
+ * @return Non-zero R_ModelHandle, or R_MODEL_INVALID when the model is malformed, an image is missing or memory ran out.
+ */
+R_ModelHandle R_ModelRegister(const Pack_Model *model) {
+    if (!model || !pack_model_ok(model)) {
+        (void)fail(MOTECH_ERR_INVALID, "the pack model is missing data or refers outside its arrays");
+        return R_MODEL_INVALID;
+    }
+    Model built = {.part_count = model->part_count, .material_count = model->material_count,
+                   .bone_count = model->bone_count};
+    built.parts = calloc(model->part_count, sizeof *built.parts);
+    built.materials = calloc(model->material_count, sizeof *built.materials);
+    built.states = calloc(model->material_count, sizeof *built.states);
+    uint32_t *remap = malloc((size_t)model->vertex_count * sizeof *remap);
+    bool ok = built.parts && built.materials && built.states && remap;
+    uint32_t parts_done = 0;
+    for (uint32_t i = 0; ok && i < model->material_count; ++i) {
+        const R_MaterialDef *pack = &model->materials[i];
+        R_TextureHandle texture = R_TEXTURE_NONE;
+        if (material_texture(pack->image_path, &texture) != MOTECH_OK) {
+            ok = false;
+            break;
+        }
+        built.materials[i] = (R_Material){.texture_index = texture,
+                                          .wrap_u = pack->wrap_u,
+                                          .wrap_v = pack->wrap_v,
+                                          .filter = pack->filter,
+                                          .alpha_mode = pack->alpha_mode,
+                                          .alpha_cutoff = pack->alpha_cutoff};
+        built.states[i] = R_DrawStateFromMaterial(&built.materials[i]);
+        built.states[i].cull_mode = pack->cull_mode;
+        if (pack->blend_mode != R_BLEND_NONE)
+            built.states[i].blend_mode = pack->blend_mode;
+    }
+    for (uint32_t i = 0; ok && i < model->part_count; ++i) {
+        ok = part_build(model, &model->parts[i], remap, &built.parts[i]);
+        if (ok)
+            ++parts_done;
+    }
+    free(remap);
+    if (!ok) {
+        built.part_count = parts_done;
+        model_free(&built);
+        (void)fail(MOTECH_ERR_NOMEM, "the model could not be registered");
+        return R_MODEL_INVALID;
+    }
+    built.used = true;
+    pthread_mutex_lock(&lock);
+    size_t slot = model_count;
+    for (size_t i = 0; i < model_count; ++i)
+        if (!models[i].used) {
+            slot = i;
+            break;
+        }
+    if (slot == model_count) {
+        if (model_count == model_capacity) {
+            const size_t next = model_capacity ? model_capacity * 2 : 16;
+            Model *bigger = next < R_MODEL_LIMIT ? realloc(models, next * sizeof *bigger) : nullptr;
+            if (!bigger) {
+                pthread_mutex_unlock(&lock);
+                model_free(&built);
+                (void)fail(MOTECH_ERR_NOMEM, "no room for another model");
+                return R_MODEL_INVALID;
+            }
+            models = bigger;
+            model_capacity = next;
+        }
+        ++model_count;
+    }
+    models[slot] = built;
+    pthread_mutex_unlock(&lock);
+    return (R_ModelHandle)(slot + 1u);
+}
+
+/**
+ * Looks up a live model. The caller holds the lock.
+ *
+ * @param handle Handle from R_ModelRegister.
+ * @return The model, or nullptr for an unknown, zero or released handle.
+ */
+static Model *model_at(R_ModelHandle handle) {
+    if (handle == R_MODEL_INVALID || handle > model_count)
+        return nullptr;
+    Model *model = &models[handle - 1u];
+    return model->used && !model->retired ? model : nullptr;
+}
+
+/**
+ * Releases a registered render model handle. Its storage stays until the next R_FrameBegin, because passes of the open
+ * frame may still point into it. An unknown or released handle does nothing.
+ *
+ * @param model Handle previously returned by R_ModelRegister.
+ */
+void R_ModelRelease(R_ModelHandle model) {
+    pthread_mutex_lock(&lock);
+    Model *found = model_at(model);
+    if (found)
+        found->retired = true;
+    pthread_mutex_unlock(&lock);
+}
+
+/**
+ * Starts a frame: the frame's draw storage and the lights of the last frame are dropped, and the models released since
+ * are freed.
+ */
+void R_ModelFrameBegin(void) {
+    pthread_mutex_lock(&lock);
+    for (size_t i = 0; i < chunk_count; ++i)
+        chunks[i].used = 0;
+    chunk_current = 0;
+    frame_lights.ready = false;
+    for (size_t i = 0; i < model_count; ++i)
+        if (models[i].used && models[i].retired)
+            model_free(&models[i]);
+    pthread_mutex_unlock(&lock);
+}
+
+/**
+ * Releases every model, the stored views and the frame storage, and clears the image source, the alpha and the weapon flag.
+ */
+void R_ModelShutdown(void) {
+    pthread_mutex_lock(&lock);
+    for (size_t i = 0; i < model_count; ++i)
+        if (models[i].used)
+            model_free(&models[i]);
+    free(models);
+    models = nullptr;
+    model_count = model_capacity = 0;
+    free(views);
+    views = nullptr;
+    view_count = view_capacity = 0;
+    active_player = -1;
+    for (size_t i = 0; i < chunk_count; ++i)
+        free(chunks[i].base);
+    free(chunks);
+    chunks = nullptr;
+    chunk_count = chunk_capacity = chunk_current = 0;
+    images = (R_ModelImageSource){0};
+    frame_alpha = 1.0f;
+    weapon_pass = false;
+    frame_lights.ready = false;
+    pthread_mutex_unlock(&lock);
+}
+
+/**
+ * Binds the source of material images.
+ *
+ * @param source Source to bind, or nullptr to unbind. The struct is copied.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID when a source lacks load or release.
+ */
+int R_ModelBindImages(const R_ModelImageSource *source) {
+    if (source && (!source->load || !source->release))
+        return fail(MOTECH_ERR_INVALID, "an image source needs both load and release");
+    pthread_mutex_lock(&lock);
+    images = source ? *source : (R_ModelImageSource){0};
+    pthread_mutex_unlock(&lock);
+    return MOTECH_OK;
+}
+
+/**
+ * Sets the interpolation fraction of every model draw.
+ *
+ * @param alpha Fraction from 0 to 1 between the previous and the newest simulation tick.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for a value that is not finite or lies outside 0 to 1.
+ */
+int R_ModelAlphaSet(float alpha) {
+    if (!isfinite(alpha) || alpha < 0.0f || alpha > 1.0f)
+        return fail(MOTECH_ERR_INVALID, "the interpolation alpha is outside 0 to 1");
+    pthread_mutex_lock(&lock);
+    frame_alpha = alpha;
+    pthread_mutex_unlock(&lock);
+    return MOTECH_OK;
+}
+
+/**
+ * Marks the following draws as the first person weapon.
+ *
+ * @param weapon True to start the weapon pass, false to end it.
+ */
+void R_ModelWeaponSet(bool weapon) {
+    pthread_mutex_lock(&lock);
+    weapon_pass = weapon;
+    pthread_mutex_unlock(&lock);
+}
+
+/**
+ * Finds the stored view of a player. The caller holds the lock.
+ *
+ * @param player Player index.
+ * @return The view, or nullptr when the player never set one.
+ */
+static View *view_of(int player) {
+    for (size_t i = 0; i < view_count; ++i)
+        if (views[i].player == player)
+            return &views[i];
+    return nullptr;
+}
+
+/**
+ * Sets the projection and modelview of one player view, and makes that player the active view of the draws.
+ *
+ * @param player Zero-based player viewport index.
+ * @param projection Column-major 4x4 projection matrix.
+ * @param modelview Column-major 4x4 modelview matrix.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for a negative player, a missing matrix or a value that is not finite.
+ */
+int R_ViewSet(int player, const float projection[16], const float modelview[16]) {
+    if (player < 0 || !projection || !modelview || !all_finite(projection, 16) || !all_finite(modelview, 16))
+        return fail(MOTECH_ERR_INVALID, "a view needs a player index and two finite matrices");
+    pthread_mutex_lock(&lock);
+    View *view = view_of(player);
+    if (!view) {
+        if (view_count == view_capacity) {
+            const size_t next = view_capacity ? view_capacity * 2 : 8;
+            View *bigger = realloc(views, next * sizeof *bigger);
+            if (!bigger) {
+                pthread_mutex_unlock(&lock);
+                return fail(MOTECH_ERR_NOMEM, "no memory for the view");
+            }
+            views = bigger;
+            view_capacity = next;
+        }
+        view = &views[view_count++];
+        view->player = player;
+    }
+    memcpy(view->projection, projection, sizeof view->projection);
+    memcpy(view->modelview, modelview, sizeof view->modelview);
+    active_player = player;
+    pthread_mutex_unlock(&lock);
+    return MOTECH_OK;
+}
+
+/**
+ * Reads back the matrices R_ViewSet stored for a player.
+ *
+ * @param player Zero-based player viewport index.
+ * @param projection Receives the column-major projection, or nullptr.
+ * @param modelview Receives the column-major modelview, or nullptr.
+ * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND when the player never set a view.
+ */
+int R_ViewGet(int player, float projection[16], float modelview[16]) {
+    pthread_mutex_lock(&lock);
+    const View *view = view_of(player);
+    if (view) {
+        if (projection)
+            memcpy(projection, view->projection, sizeof view->projection);
+        if (modelview)
+            memcpy(modelview, view->modelview, sizeof view->modelview);
+    }
+    pthread_mutex_unlock(&lock);
+    return view ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
+}
+
+/**
+ * Packs the frame's dynamic lights and shadow casters once per frame, the world lights first and the viewmodel lights
+ * after them, so a pass that is not the weapon pass takes the first world_light_count. The caller holds the lock.
+ */
+static void lights_fill(void) {
+    if (frame_lights.ready)
+        return;
+    R_LightFrame lf;
+    memset(&frame_lights, 0, sizeof frame_lights);
+    memset(&lf, 0, sizeof lf);
+    R_LightsSnapshot(&lf);
+    size_t at = 0, world = 0;
+    if (lf.enabled && lf.count > 0) {
+        const size_t count = lf.count < R_MAX_DYNAMIC_LIGHTS ? (size_t)lf.count : (size_t)R_MAX_DYNAMIC_LIGHTS;
+        for (int pass = 0; pass < 2; ++pass) {
+            for (size_t i = 0; i < count; ++i) {
+                const R_DynamicLight *light = &lf.lights[i];
+                if (((light->flags & R_LIGHT_VIEWMODEL) != 0) != (pass == 1))
+                    continue;
+                R_PointLight *p = &frame_lights.lights[at++];
+                memcpy(p->position, light->pos, sizeof p->position);
+                p->inv_radius = 1.0f / (light->radius > 1.0f ? light->radius : 1.0f);
+                memcpy(p->color, light->color, sizeof p->color);
+                p->intensity = light->intensity;
+                p->falloff = light->falloff > 0.0f ? light->falloff : R_LIGHT_FALLOFF_DEFAULT;
+                /* 1 casts a shadow, plus 2 for a gun flash (a viewmodel light of the muzzle kind). */
+                p->shadow = ((light->flags & R_LIGHT_SHADOW) ? 1.0f : 0.0f) +
+                            ((light->flags & (R_LIGHT_VIEWMODEL | R_LIGHT_MUZZLE)) ==
+                                     (R_LIGHT_VIEWMODEL | R_LIGHT_MUZZLE)
+                                 ? 2.0f
+                                 : 0.0f);
+                p->wrap = light->wrap;
+                p->spec_scale = light->spec_scale;
+            }
+            if (pass == 0)
+                world = at;
+        }
+    }
+    frame_lights.set.lights = frame_lights.lights;
+    frame_lights.set.light_count = at;
+    frame_lights.set.world_light_count = world;
+    size_t casters = 0;
+    if (lf.enabled && lf.caster_count > 0) {
+        casters = lf.caster_count < R_MAX_SHADOW_CASTERS ? (size_t)lf.caster_count : (size_t)R_MAX_SHADOW_CASTERS;
+        for (size_t i = 0; i < casters; ++i)
+            frame_lights.casters[i] = lf.casters[i];
+    }
+    frame_lights.set.casters = frame_lights.casters;
+    frame_lights.set.caster_count = casters;
+    memcpy(frame_lights.set.camera, lf.camera_pos, sizeof frame_lights.set.camera);
+    frame_lights.ready = true;
+}
+
+/**
+ * Turns a pose into the matrix to draw with. An owner of zero draws the given matrix as it is. A tracked owner draws the
+ * poses it published, evaluated at the alpha of the frame, so the given matrix is not read.
+ *
+ * @param owner Engine identity of the draw, or zero for an untracked draw.
+ * @param kind R_InterpKind the owner published the pose under.
+ * @param sub Sub index the owner published the pose under.
+ * @param given Matrix the caller passed, column major.
+ * @param out Receives the matrix to draw with.
+ * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND when a tracked owner published no such pose.
+ */
+static int pose_for(uint64_t owner, uint32_t kind, uint32_t sub, const float given[16], float out[16]) {
+    if (owner == 0) {
+        memcpy(out, given, 16u * sizeof(float));
+        return MOTECH_OK;
+    }
+    R_InterpSample sample;
+    if (!R_InterpGlobalLookupOwner(owner, kind, sub, &sample))
+        return fail(MOTECH_ERR_NOT_FOUND, "the owner of a model draw published no pose");
+    R_InterpEvalMatrix(sample.prev, sample.curr, frame_alpha, kind, out);
+    return MOTECH_OK;
+}
+
+/**
+ * Builds the pass of one draw and records it in the open frame. The caller holds the lock.
+ *
+ * @param args What to draw.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND without a view, MOTECH_ERR_INVALID for a pass the renderer refuses or no open
+ *         frame, or MOTECH_ERR_NOMEM.
+ */
+static int submit(const DrawArgs *args) {
+    const R_ModelState *s = args->state;
+    const View *view = active_player >= 0 ? view_of(active_player) : nullptr;
+    if (!view)
+        return fail(MOTECH_ERR_NOT_FOUND, "no view was set before the draw");
+    const R_Texture *table = nullptr;
+    size_t table_count = 0;
+    int status = R_FrameTextures(&table, &table_count);
+    if (status != MOTECH_OK)
+        return status;
+    DrawSlot *slot = arena_alloc(sizeof *slot);
+    if (!slot)
+        return fail(MOTECH_ERR_NOMEM, "no memory for the draw");
+    slot->material = *args->material;
+    slot->batch = (R_Batch){.first_index = 0, .index_count = args->index_count, .material_index = 0,
+                            .draw_state_index = 0};
+    slot->state = *args->base;
+    R_DrawState *ds = &slot->state;
+    ds->depth_test = ds->depth_write = s->zbuffer && !args->sky;
+    if (s->blend != R_BLEND_NONE) {
+        ds->blend_mode = s->blend;
+        ds->depth_write = false;
+    }
+    for (int i = 0; i < 4; ++i) {
+        ds->prim_color[i] = (float)s->prim[i] / 255.0f;
+        ds->env_color[i] = (float)s->env[i] / 255.0f;
+    }
+    if (s->prim[0] != 255 || s->prim[1] != 255 || s->prim[2] != 255 || s->prim[3] != 255) {
+        /* texel times shade in the first cycle, times the primitive colour in the second, in colour and in alpha */
+        const bool textured = args->material->texture_index != R_TEXTURE_NONE;
+        ds->combiner_mode = R_COMBINER_GUEST;
+        ds->two_cycle = true;
+        /* In an alpha slot a colour input reads its alpha, so both channels use the same selectors. */
+        for (uint32_t channel = 0; channel < 2; ++channel) {
+            ds->combine[R_COMBINE_SLOT(0, channel, 0)] = textured ? R_CI_TEXEL : R_CI_ONE;
+            ds->combine[R_COMBINE_SLOT(0, channel, 1)] = R_CI_ZERO;
+            ds->combine[R_COMBINE_SLOT(0, channel, 2)] = R_CI_SHADE;
+            ds->combine[R_COMBINE_SLOT(0, channel, 3)] = R_CI_ZERO;
+            ds->combine[R_COMBINE_SLOT(1, channel, 0)] = R_CI_COMBINED;
+            ds->combine[R_COMBINE_SLOT(1, channel, 1)] = R_CI_ZERO;
+            ds->combine[R_COMBINE_SLOT(1, channel, 2)] = R_CI_PRIM;
+            ds->combine[R_COMBINE_SLOT(1, channel, 3)] = R_CI_ZERO;
+        }
+    }
+
+    float modelview[16], model_view[16], clip[16], fix[16], folded[16];
+    memcpy(modelview, view->modelview, sizeof modelview);
+    if (args->sky) {
+        modelview[12] = modelview[13] = modelview[14] = 0.0f;
+    }
+    R_MatrixMultiply(model_view, modelview, args->world);
+    R_MatrixMultiply(clip, view->projection, model_view);
+    /* GL clip depth runs from -w to w. The GPU backend's runs from 0 to w. */
+    R_MatrixIdentity(fix);
+    fix[10] = 0.5f;
+    fix[14] = 0.5f;
+    R_MatrixMultiply(folded, fix, clip);
+
+    R_Pass pass;
+    R_PassInit(&pass);
+    pass.viewport = s->view;
+    pass.scissor = s->scissor;
+    pass.fog = s->fog;
+    pass.lighting = s->lights;
+    pass.clear_flags = s->preview ? R_CLEAR_DEPTH : R_CLEAR_NONE;
+    memcpy(pass.projection.matrix, folded, sizeof folded);
+    pass.mesh = (R_Mesh){.vertices = args->vertices,
+                         .vertex_count = args->vertex_count,
+                         .indices = args->indices,
+                         .index_count = args->index_count,
+                         .textures = table,
+                         .texture_count = table_count,
+                         .materials = &slot->material,
+                         .material_count = 1,
+                         .batches = &slot->batch,
+                         .batch_count = 1};
+    pass.has_mesh = true;
+    pass.draw_states = &slot->state;
+    pass.draw_state_count = 1;
+    if (args->normals) {
+        lights_fill();
+        if (frame_lights.set.light_count > 0) {
+            pass.lit = true;
+            pass.weapon_pass = weapon_pass;
+            memcpy(pass.model, args->world, sizeof pass.model);
+            pass.lights = &frame_lights.set;
+            pass.mesh.normals = args->normals;
+        }
+    }
+    status = R_FramePass(&pass);
+    return status;
+}
+
+/**
+ * Checks the draw state every draw needs.
+ *
+ * @param state Draw state, or nullptr.
+ * @return True when it is present and its colors and enums are in range.
+ */
+static bool state_ok(const R_ModelState *state) {
+    return state && state->blend <= R_BLEND_SCREEN && R_ValidateViewport(&state->view) &&
+           R_ValidateScissor(&state->scissor) && R_ValidateFog(&state->fog) && R_ValidateLight(&state->lights);
+}
+
+/**
+ * Draws one part of a registered model with the bone matrix of the part. The caller holds the lock.
+ *
+ * @param model Live model.
+ * @param part Index of the part.
+ * @param world Matrix the part is drawn with, column major.
+ * @param state Draw state.
+ * @return MOTECH_OK or the failure of submit.
+ */
+static int draw_part(const Model *model, uint32_t part, const float world[16], const R_ModelState *state) {
+    const ModelPart *p = &model->parts[part];
+    const DrawArgs args = {.vertices = p->vertices,
+                           .normals = (const float(*)[3])p->normals,
+                           .indices = p->indices,
+                           .vertex_count = p->vertex_count,
+                           .index_count = p->index_count,
+                           .material = &model->materials[p->material],
+                           .base = &model->states[p->material],
+                           .world = world,
+                           .sky = false,
+                           .state = state};
+    return submit(&args);
+}
+
+/**
+ * Draws one skinned or articulated part of a registered model. The part is placed by the matrix of its bone. A state with
+ * an owner draws the pose the owner published for that bone (R_INTERP_ACTOR_BONE, sub = bone) at the alpha of
+ * R_ModelAlphaSet, and the bones the caller passed only have to cover the part's bone.
+ *
+ * @param model Registered model handle.
+ * @param part Part index within the model.
+ * @param bones Array of column-major 4x4 bone matrices, which are the final skinning matrices.
+ * @param bone_count Number of matrices in bones.
+ * @param state Draw state, lighting, fog, and interpolation owner key.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a bad argument or a refused pass, MOTECH_ERR_NOT_FOUND for an unknown model,
+ *         a missing view or an owner that published no pose, or MOTECH_ERR_NOMEM.
+ */
+int R_ModelDraw(R_ModelHandle model, uint32_t part, const float (*bones)[16], uint32_t bone_count,
+                const R_ModelState *state) {
+    if (!state_ok(state) || !bones)
+        return fail(MOTECH_ERR_INVALID, "a model draw needs a state and bones");
+    pthread_mutex_lock(&lock);
+    const Model *m = model_at(model);
+    int status = MOTECH_OK;
+    if (!m) {
+        status = fail(MOTECH_ERR_NOT_FOUND, "the model handle is not registered");
+    } else if (part >= m->part_count) {
+        status = fail(MOTECH_ERR_INVALID, "the part index is outside the model");
+    } else if (m->parts[part].bone >= bone_count) {
+        status = fail(MOTECH_ERR_INVALID, "the bones do not cover the bone of the part");
+    } else if (!all_finite(bones[m->parts[part].bone], 16)) {
+        status = fail(MOTECH_ERR_INVALID, "a bone matrix is not finite");
+    } else {
+        float world[16];
+        status = pose_for(state->owner, R_INTERP_ACTOR_BONE, m->parts[part].bone, bones[m->parts[part].bone], world);
+        if (status == MOTECH_OK)
+            status = draw_part(m, part, world, state);
+    }
+    pthread_mutex_unlock(&lock);
+    return status;
+}
+
+/**
+ * Draws all parts of a static registered model under one world transform. A state with an owner draws the pose the owner
+ * published (R_INTERP_SIMPLE, sub 0) at the alpha of R_ModelAlphaSet.
+ *
+ * @param model Registered model handle.
+ * @param world Column-major 4x4 world transform matrix.
+ * @param state Draw state, lighting, fog, and interpolation owner key.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a bad argument or a refused pass, MOTECH_ERR_NOT_FOUND for an unknown model,
+ *         a missing view or an owner that published no pose, or MOTECH_ERR_NOMEM.
+ */
+int R_ModelDrawStatic(R_ModelHandle model, const float world[16], const R_ModelState *state) {
+    if (!state_ok(state) || !world || !all_finite(world, 16))
+        return fail(MOTECH_ERR_INVALID, "a static model draw needs a state and a finite world matrix");
+    pthread_mutex_lock(&lock);
+    const Model *m = model_at(model);
+    int status = MOTECH_OK;
+    float pose[16] = {0};
+    if (!m)
+        status = fail(MOTECH_ERR_NOT_FOUND, "the model handle is not registered");
+    else
+        status = pose_for(state->owner, R_INTERP_SIMPLE, 0, world, pose);
+    for (uint32_t i = 0; status == MOTECH_OK && m && i < m->part_count; ++i)
+        status = draw_part(m, i, pose, state);
+    pthread_mutex_unlock(&lock);
+    return status;
+}
+
+/**
+ * Copies caller vertices into the frame arena with the triangle list of a strip or a fan.
+ *
+ * @param vertices Caller vertices.
+ * @param count Number of vertices, at least 3.
+ * @param fan True for a fan around vertex 0, false for a strip.
+ * @param out_vertices Receives the arena copy.
+ * @param out_indices Receives the arena index list.
+ * @param out_index_count Receives the number of indices.
+ * @return True on success.
+ */
+static bool strip_copy(const R_Vertex *vertices, uint32_t count, bool fan, R_Vertex **out_vertices,
+                       uint32_t **out_indices, uint32_t *out_index_count) {
+    const size_t triangles = (size_t)count - 2u;
+    R_Vertex *copy = arena_alloc((size_t)count * sizeof *copy);
+    uint32_t *indices = arena_alloc(triangles * 3u * sizeof *indices);
+    if (!copy || !indices)
+        return false;
+    memcpy(copy, vertices, (size_t)count * sizeof *copy);
+    for (size_t t = 0; t < triangles; ++t) {
+        if (fan) {
+            indices[t * 3 + 0] = 0;
+            indices[t * 3 + 1] = (uint32_t)t + 1u;
+            indices[t * 3 + 2] = (uint32_t)t + 2u;
+        } else {
+            /* Every second triangle of a strip flips so all of them keep one winding. */
+            indices[t * 3 + 0] = (uint32_t)t;
+            indices[t * 3 + 1] = (uint32_t)t + 1u + (uint32_t)(t & 1u);
+            indices[t * 3 + 2] = (uint32_t)t + 2u - (uint32_t)(t & 1u);
+        }
+    }
+    *out_vertices = copy;
+    *out_indices = indices;
+    *out_index_count = (uint32_t)(triangles * 3u);
+    return true;
+}
+
+/**
+ * Checks the vertices of a ribbon or a sky fan.
+ *
+ * @param vertices Caller vertices.
+ * @param count Number of vertices.
+ * @return True when there are at least three and all are finite.
+ */
+static bool strip_ok(const R_Vertex *vertices, uint32_t count) {
+    if (!vertices || count < 3 || (size_t)count > SIZE_MAX / sizeof(R_Vertex) / 4u)
+        return false;
+    for (uint32_t i = 0; i < count; ++i)
+        if (!all_finite(vertices[i].position, 3) || !all_finite(vertices[i].color, 4) || !all_finite(vertices[i].uv, 2))
+            return false;
+    return true;
+}
+
+/**
+ * Draws a dynamic particle or effect ribbon strip. With an owner the vertices are in the owner's space and the owner's
+ * published pose (R_INTERP_RIBBON, sub 0) places them. Without one the vertices are in world space.
+ *
+ * @param vertices Vertex array forming the ribbon as a triangle strip.
+ * @param count Number of vertices, at least 3.
+ * @param material Registered material handle.
+ * @param state Draw state, fog, and interpolation owner key.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a bad argument or a refused pass, MOTECH_ERR_NOT_FOUND for an unknown material,
+ *         a missing view or an owner that published no pose, or MOTECH_ERR_NOMEM.
+ */
+int R_RibbonDraw(const R_Vertex *vertices, uint32_t count, R_MaterialHandle material, const R_ModelState *state) {
+    if (!state_ok(state) || !strip_ok(vertices, count))
+        return fail(MOTECH_ERR_INVALID, "a ribbon needs a state and at least three finite vertices");
+    R_MaterialSpec spec;
+    if (!R_MaterialFromHandle(material, &spec))
+        return fail(MOTECH_ERR_NOT_FOUND, "the ribbon material is not registered");
+    const R_Material surface = {.texture_index = spec.texture,
+                                .wrap_u = spec.state.sampler.wrap_u,
+                                .wrap_v = spec.state.sampler.wrap_v,
+                                .filter = spec.state.sampler.filter,
+                                .alpha_mode = R_ALPHA_OPAQUE,
+                                .alpha_cutoff = spec.state.alpha_cutoff};
+    pthread_mutex_lock(&lock);
+    R_Vertex *copy = nullptr;
+    uint32_t *indices = nullptr;
+    uint32_t index_count = 0;
+    float identity[16], pose[16];
+    R_MatrixIdentity(identity);
+    int status = pose_for(state->owner, R_INTERP_RIBBON, 0, identity, pose);
+    if (status == MOTECH_OK && !strip_copy(vertices, count, false, &copy, &indices, &index_count))
+        status = fail(MOTECH_ERR_NOMEM, "no memory for the ribbon");
+    if (status == MOTECH_OK) {
+        const DrawArgs args = {.vertices = copy, .normals = nullptr, .indices = indices, .vertex_count = count,
+                               .index_count = index_count, .material = &surface, .base = &spec.state, .world = pose,
+                               .sky = false, .state = state};
+        status = submit(&args);
+    }
+    pthread_mutex_unlock(&lock);
+    return status;
+}
+
+/**
+ * Draws a native sky fan with a registered sky texture. The sky keeps the rotation of the view and none of its
+ * translation, and writes no depth, so draw it before the world.
+ *
+ * @param fan Vertex array forming the sky as a triangle fan around vertex 0.
+ * @param count Number of vertices, at least 3.
+ * @param texture Registered sky texture handle, or R_TEXTURE_NONE for a flat sky.
+ * @param state Draw state and fog.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a bad argument or a refused pass, MOTECH_ERR_NOT_FOUND without a view, or
+ *         MOTECH_ERR_NOMEM.
+ */
+int R_SkyDraw(const R_Vertex *fan, uint32_t count, R_TextureHandle texture, const R_ModelState *state) {
+    if (!state_ok(state) || !strip_ok(fan, count))
+        return fail(MOTECH_ERR_INVALID, "a sky needs a state and at least three finite vertices");
+    const R_Material surface = {.texture_index = texture,
+                                .wrap_u = R_WRAP_REPEAT,
+                                .wrap_v = R_WRAP_CLAMP,
+                                .filter = R_FILTER_LINEAR,
+                                .alpha_mode = R_ALPHA_OPAQUE,
+                                .alpha_cutoff = 0.0f};
+    const R_DrawState base = R_DrawStateFromMaterial(&surface);
+    pthread_mutex_lock(&lock);
+    R_Vertex *copy = nullptr;
+    uint32_t *indices = nullptr;
+    uint32_t index_count = 0;
+    float identity[16];
+    R_MatrixIdentity(identity);
+    int status = MOTECH_OK;
+    if (!strip_copy(fan, count, true, &copy, &indices, &index_count))
+        status = fail(MOTECH_ERR_NOMEM, "no memory for the sky");
+    if (status == MOTECH_OK) {
+        const DrawArgs args = {.vertices = copy, .normals = nullptr, .indices = indices, .vertex_count = count,
+                               .index_count = index_count, .material = &surface, .base = &base, .world = identity,
+                               .sky = true, .state = state};
+        status = submit(&args);
+    }
+    pthread_mutex_unlock(&lock);
+    return status;
+}

@@ -14,7 +14,7 @@ typedef struct {
     uint64_t hash;
 } TextureEntry;
 typedef struct {
-    R_MaterialDef def;
+    R_MaterialSpec def;
     uint64_t hash;
 } MaterialEntry;
 typedef struct {
@@ -159,14 +159,14 @@ const R_Texture *R_TextureFromHandle(R_TextureHandle texture) {
     return found;
 }
 
-R_MaterialDef R_MaterialDefault(R_TextureHandle texture) {
-    R_MaterialDef def = {.texture = texture};
+R_MaterialSpec R_MaterialDefault(R_TextureHandle texture) {
+    R_MaterialSpec def = {.texture = texture};
     def.state = R_DrawStateFromMaterial(&(R_Material){.texture_index = texture});
     return def;
 }
 
 /* A definition hashed and compared field by field, so padding never matters. */
-static uint64_t material_hash(const R_MaterialDef *def) {
+static uint64_t material_hash(const R_MaterialSpec *def) {
     uint64_t hash = 1469598103934665603ull;
     const R_DrawState *s = &def->state;
     hash = fnv_u32(hash, def->texture);
@@ -196,7 +196,7 @@ static uint64_t material_hash(const R_MaterialDef *def) {
     return hash;
 }
 
-static bool material_equal(const R_MaterialDef *a, const R_MaterialDef *b) {
+static bool material_equal(const R_MaterialSpec *a, const R_MaterialSpec *b) {
     if (a->state.tile_shift_s != b->state.tile_shift_s || a->state.tile_shift_t != b->state.tile_shift_t ||
         a->state.two_cycle != b->state.two_cycle || a->state.tint_amount != b->state.tint_amount ||
         memcmp(a->state.tint_color, b->state.tint_color, sizeof(a->state.tint_color)) ||
@@ -220,7 +220,7 @@ static bool material_match(uint32_t entry, const void *key) {
     return material_equal(&materials[entry]->def, key);
 }
 
-R_MaterialHandle R_RegisterMaterial(const R_MaterialDef *def) {
+R_MaterialHandle R_RegisterMaterial(const R_MaterialSpec *def) {
     if (!def || !R_ValidateDrawState(&def->state))
         return R_MATERIAL_NONE;
     const uint64_t hash = material_hash(def);
@@ -263,7 +263,7 @@ done:
     return handle;
 }
 
-bool R_MaterialFromHandle(R_MaterialHandle material, R_MaterialDef *out) {
+bool R_MaterialFromHandle(R_MaterialHandle material, R_MaterialSpec *out) {
     bool found = false;
     pthread_mutex_lock(&lock);
     if (material < material_count) {
@@ -472,7 +472,7 @@ size_t R_DrawQuadsBytes(size_t count) {
     return (head + count * 4 * sizeof(R_Vertex) + count * 6 * sizeof(uint32_t) + 15u) & ~(size_t)15u;
 }
 
-R_Draw *R_DrawFromQuads(const R_Quad *quads, size_t count, R_MaterialHandle material,
+R_Draw *R_DrawFromQuads(const R_DrawQuad *quads, size_t count, R_MaterialHandle material,
                                     float ref_width, float ref_height, const R_Scissor *scissor) {
     const size_t bytes = R_DrawQuadsBytes(count);
     void *block = bytes ? malloc(bytes) : NULL;
@@ -482,9 +482,9 @@ R_Draw *R_DrawFromQuads(const R_Quad *quads, size_t count, R_MaterialHandle mate
     return draw;
 }
 
-R_Draw *R_DrawFromQuadsInto(void *memory, const R_Quad *quads, size_t count, R_MaterialHandle material,
+R_Draw *R_DrawFromQuadsInto(void *memory, const R_DrawQuad *quads, size_t count, R_MaterialHandle material,
                                         float ref_width, float ref_height, const R_Scissor *scissor) {
-    R_MaterialDef def;
+    R_MaterialSpec def;
     if (!memory || !quads || !R_DrawQuadsBytes(count) || !isfinite(ref_width) || !isfinite(ref_height) ||
         ref_width <= 0.0f || ref_height <= 0.0f || !R_MaterialFromHandle(material, &def))
         return NULL;
@@ -499,7 +499,7 @@ R_Draw *R_DrawFromQuadsInto(void *memory, const R_Quad *quads, size_t count, R_M
     uint32_t *indices = (uint32_t *)((unsigned char *)memory + head + count * 4 * sizeof(R_Vertex));
     {
         for (size_t i = 0; i < count; ++i) {
-            const R_Quad *q = &quads[i];
+            const R_DrawQuad *q = &quads[i];
             const float x0 = 2.0f * q->x / ref_width - 1.0f;
             const float x1 = 2.0f * (q->x + q->width) / ref_width - 1.0f;
             const float y0 = 1.0f - 2.0f * q->y / ref_height;
@@ -758,7 +758,7 @@ bool R_BuildPasses(R_CommandList *list, R_Build *build, const R_Draw *const *dra
     build->table_changed = false;
     /* A draw the backend cannot yet make faithfully refuses the whole list, before the list is touched. */
     for (size_t i = 0; i < count; ++i) {
-        R_MaterialDef def;
+        R_MaterialSpec def;
         if (draws[i] && draws[i]->depth_clear)
             continue; /* a marker holds no mesh */
         if (!draws[i] || !R_ValidateDraw(draws[i]) || draws[i]->use_guest_matrices || (draws[i]->lit && !build->lights) ||
@@ -780,7 +780,7 @@ bool R_BuildPasses(R_CommandList *list, R_Build *build, const R_Draw *const *dra
             clear_depth_next = true;
             continue;
         }
-        R_MaterialDef def;
+        R_MaterialSpec def;
         if (!R_MaterialFromHandle(draw->material, &def) ||
             (def.texture != R_TEXTURE_NONE && def.texture >= build->table_count))
             goto fail;

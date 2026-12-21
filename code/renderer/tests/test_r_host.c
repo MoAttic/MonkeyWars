@@ -1,11 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The native host (renderer/r_host.h) on a fake platform. A queued scene is drawn and presented by surface.
+/* The native host (renderer/r_host.h) on a fake platform. The frame is presented and read back.
  * Events, lifecycle, display, capture, picture settings and the stop text go through
  * the table. This test calls every host function once, which is the set a frame loop on the host can use. */
-#include "renderer/r_queue.h"
 #include "r_host_fake.h"
-#include "renderer/r_render.h"
-#include "renderer/r_interp.h"
 
 static int failures;
 
@@ -52,63 +49,21 @@ int main(void) {
     R_HostTarget(host, &w, &h);
     check(w == 640 && h == 480, "the target is the platform's");
 
-    /* Nothing drawn yet. */
-    check(!R_HostPresent(host, 0x800) && !R_HostClosed(host), "no picture, no present, host stays open");
+    /* Nothing presented yet, so nothing reads back. */
     uint32_t pixels[4];
+    check(!R_HostClosed(host), "a fresh host is open");
     check(!R_HostRead(host, pixels, 2, 2), "no picture, no read back");
-    R_PresentStats last;
-    check(!R_HostLast(host, &last) && R_HostSurface(host) == 0, "no task, no stats and no surface");
+    check(!R_HostCaptureFile(host, "none.ppm"), "no picture, no capture file");
 
-    uint32_t id_texels[4] = {0xff0000ffu, 0xff00ff00u, 0xffff0000u, 0xff00ffffu};
-    const R_TextureHandle texture = R_RegisterTexture(2, 2, (const uint8_t *)id_texels);
-    R_MaterialDef def = R_MaterialDefault(texture);
-    def.state.depth_test = def.state.depth_write = false;
-    const R_MaterialHandle material = R_RegisterMaterial(&def);
-    const R_Quad quad = {.x = 100, .y = 100, .width = 32, .height = 32, .src_width = 2, .src_height = 2, .color = {1, 1, 1, 1}};
-    R_Draw *built = R_DrawFromQuads(&quad, 1, material, 320, 240, NULL);
-    check(built != NULL, "build a quad draw");
-    if (!built)
-        return EXIT_FAILURE;
-    const uint64_t draw_id = R_RenderSubmitDraw(built);
-    R_DrawFree(built);
-    check(draw_id != 0, "store the quad draw");
+    check(R_HostPresent(host) && host_fake.presents == 1, "the frame is shown");
 
-    int key = 0;
-    R_QueueBegin(&key);
-    R_QueueFrameTarget(0x800, 1, 320, 240);
-    R_QueueFill(&key, 200, 100, 50, 255, 20, 30, 120, 130);
-    R_QueueDraw(&key, draw_id);
-    R_HostGroupBegin(host);
-    check(R_HostPresentScene(host, &key) == 3, "the scene draws both items over a clear");
-    check(R_HostSurface(host) == 0x800, "the queued surface is used");
-    check(host_fake.renders == 1 && host_fake.passes == 2, "the fill and the stored draw are two passes");
-    check(host_fake.presents == 0, "a task draws and shows nothing, so it spends no swapchain frame");
-    check(R_HostLast(host, &last) && last.fills == 1 && last.draws == 1 && last.passes == 2,
-          "the last task's stats are kept for the runner");
-    check(R_HostUnsupported(host) == 0,
-          "the native frame has no unsupported draws");
-    check(R_HostGroupEnd(host) == 1, "a still frame is not kept for interpolation");
-    check(R_HostInterpSelect(host, 0x800, 0) == 0, "a still frame has no interpolation");
-
-    /* The present is by the image the task drew. */
-    check(R_HostPresent(host, 0x800) && host_fake.presents == 1, "the image drawn is shown");
-    check(!R_HostPresent(host, 0x3000) && host_fake.presents == 1, "an image no task drew is not shown");
-
-    check(!R_HostPresentScene(host, &key), "the scene can only be presented once");
-
-    /* A picture read back is the last one drawn, scaled to the size asked, bytes red green blue opaque. */
+    /* A picture read back is the last one presented, scaled to the size asked, bytes red green blue opaque. */
     check(R_HostRead(host, pixels, 2, 2) && host_fake.frees == 1, "the picture reads back and the capture is freed");
     unsigned char first[4];
     memcpy(first, &pixels[0], 4);
     check(first[0] == 1 && first[1] == 2 && first[2] == 3 && first[3] == 0xff, "the first pixel is the capture's");
     uint32_t big[16];
     check(R_HostRead(host, big, 4, 4), "the picture reads back at another size");
-    check(!R_HostPresentScene(host, NULL), "a scene requires a key");
-    host_fake.refuse_render = true;
-    R_QueueBegin(&key);
-    R_QueueFrameTarget(0x800, 2, 320, 240);
-    check(!R_HostPresentScene(host, &key), "a refused frame fails");
-    host_fake.refuse_render = false;
 
     /* Window capture, as raw bytes and as pixels. */
     unsigned char *rgb = NULL;
@@ -230,35 +185,15 @@ int main(void) {
               "the optional ops are false when the platform has none");
         R_HostClose(plain);
     }
-    R_RenderReset();
 
-    /* An open host hands the model capture the interpolation's matrix lookup, so moving matrices keep their factors and the
-     * frames glide. A host that closes takes it back, and another host's lookup is left alone. */
-    check(R_RenderMatrixSampleUser() == NULL, "no lookup before a host opens");
-    R_Host *glide = R_HostOpen(&host_fake_table, &config);
-    check(glide != NULL, "a host opens for the lookup check");
-    if (glide) {
-        void *interp = R_RenderMatrixSampleUser();
-        check(interp != NULL, "an open host sets the matrix lookup");
-        float m0[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-        float m1[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-        m1[12] = 40.0f;
-        const uintptr_t owner = 0x55;
-        R_InterpGlobalReset();
-        R_InterpGlobalBeginTick();
-        R_InterpGlobalRecord(owner, R_INTERP_SIMPLE, 0, 0, 0x4321, m0, 0);
-        R_InterpGlobalBeginTick();
-        R_InterpGlobalRecord(owner, R_INTERP_SIMPLE, 0, 0, 0x4321, m1, 0);
-        const int operand = 0;
-        const uintptr_t cmd[2] = {0, (uintptr_t)&operand};
-        R_HostGroupBegin(glide);
-        R_FrameInterpMatrixBound(interp, cmd, 0x4321);
-        R_InterpFactor sample;
-        check(R_FrameInterpMatrixSample(interp, &operand, &sample) && sample.moved && sample.curr[12] > sample.prev[12],
-              "the lookup the host set gives a moving matrix a moved factor, so frames are interpolated");
-        R_HostGroupEnd(glide);
-        R_HostClose(glide);
-        check(R_RenderMatrixSampleUser() == NULL, "a closed host takes the lookup back");
+    /* A platform that cannot present closes the host. */
+    R_Host *dying = R_HostOpen(&host_fake_table, &config);
+    check(dying != NULL, "a host opens for the present check");
+    if (dying) {
+        R_HostSys refusing = host_fake_table;
+        refusing.present = NULL;
+        check(R_HostOpen(&refusing, &config) == NULL, "a table with no present is refused");
+        R_HostClose(dying);
     }
 
     if (failures) {

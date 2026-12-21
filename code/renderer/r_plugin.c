@@ -12,6 +12,7 @@
 
 #include "renderer/r_draw.h"
 #include "renderer/r_host.h"
+#include "renderer/r_model.h"
 #include "renderer/r_smp.h"
 #include "sys/sys_engine.h"
 
@@ -33,6 +34,8 @@ static struct {
     bool smp;
     bool in_frame;
     bool have_picture; /* a frame was drawn and can be read back */
+    bool upload_pending; /* the texture table changed and the platform has not seen it */
+    size_t upload_first; /* first texture the platform must take when upload_pending */
     uint32_t width, height;
     uint32_t picture_width, picture_height;
     MoTechColor clear;
@@ -232,7 +235,7 @@ static int material_for(const MoTechImage *image, R_MaterialHandle *material) {
         if (texture == R_TEXTURE_NONE)
             return fail(MOTECH_ERR_NOMEM, "the texture registry refused the image");
     }
-    R_MaterialDef def = R_MaterialDefault(texture);
+    R_MaterialSpec def = R_MaterialDefault(texture);
     def.state.depth_test = false;
     def.state.depth_write = false;
     def.state.blend_mode = R_BLEND_ALPHA;
@@ -341,6 +344,7 @@ int R_FrameBegin(uint32_t width, uint32_t height) {
     if (!frame.sys->render_target_size(&actual_w, &actual_h) || actual_w != width || actual_h != height)
         return fail(MOTECH_ERR_CONTRACT, "the platform render target does not have the requested size");
     drop_recording();
+    R_ModelFrameBegin();
     frame.width = width;
     frame.height = height;
     frame.clear = (MoTechColor){0, 0, 0, 0};
@@ -370,6 +374,31 @@ int R_FramePass(const R_Pass *pass) {
 }
 
 /**
+ * Records that the pass builder rebuilt the texture table, so the next build of the frame uploads the new textures.
+ * Several changes in one frame upload from the lowest first new texture.
+ */
+static void note_table_change(void) {
+    if (!frame.build.table_changed)
+        return;
+    frame.upload_first = frame.upload_pending && frame.upload_first < frame.build.first_new ? frame.upload_first
+                                                                                              : frame.build.first_new;
+    frame.upload_pending = true;
+}
+
+/**
+ * Brings the texture table of the frame up to the registry.
+ *
+ * @return MOTECH_OK, or MOTECH_ERR_NOMEM when the table could not be built.
+ */
+static int sync_table(void) {
+    R_CommandList none = {0};
+    if (!R_BuildPasses(&none, &frame.build, nullptr, 0, frame.width, frame.height, nullptr, R_TEXFILTER_HARDWARE))
+        return fail(MOTECH_ERR_NOMEM, "the texture table could not be built");
+    note_table_change();
+    return MOTECH_OK;
+}
+
+/**
  * Turns the recording into one command list and uploads the textures it needs.
  *
  * @return MOTECH_OK with frame.commands ready to draw, MOTECH_ERR_CONTRACT when the list was refused, or
@@ -379,19 +408,50 @@ static int build_commands(void) {
     const float clear[4] = {(float)frame.clear.r / 255.0f, (float)frame.clear.g / 255.0f,
                             (float)frame.clear.b / 255.0f, (float)frame.clear.a / 255.0f};
     R_BeginKeep(&frame.commands, clear);
-    for (size_t i = 0; i < frame.pass_count; ++i)
+    /* The table goes up to the registry first. A native pass recorded earlier in the frame may hold an older table, which
+     * the sync can free, so every native pass is pointed at the final table before the list sees it. */
+    int status = sync_table();
+    if (status != MOTECH_OK)
+        return status;
+    for (size_t i = 0; i < frame.pass_count; ++i) {
+        if (frame.passes[i].has_mesh) {
+            frame.passes[i].mesh.textures = frame.build.table;
+            frame.passes[i].mesh.texture_count = frame.build.table_count;
+        }
         if (!R_SubmitPass(&frame.commands, &frame.passes[i]))
             return fail(MOTECH_ERR_CONTRACT, "a native pass was refused by the command list");
-    if (frame.draw_count == 0)
-        return MOTECH_OK;
-    if (!R_BuildPasses(&frame.commands, &frame.build, (const R_Draw *const *)frame.draws, frame.draw_count,
-                       frame.width, frame.height, clear, R_TEXFILTER_HARDWARE))
-        return fail(MOTECH_ERR_CONTRACT, "the 2D draws were refused by the pass builder");
-    if (frame.build.table_changed) {
-        const R_Mesh resources = R_BuildResources(&frame.build);
-        if (!frame.sys->update_resources(&resources, frame.build.first_new))
-            return fail(MOTECH_ERR_IO, "the platform refused the texture upload");
     }
+    if (frame.draw_count != 0) {
+        if (!R_BuildPasses(&frame.commands, &frame.build, (const R_Draw *const *)frame.draws, frame.draw_count,
+                           frame.width, frame.height, clear, R_TEXFILTER_HARDWARE))
+            return fail(MOTECH_ERR_CONTRACT, "the 2D draws were refused by the pass builder");
+        note_table_change();
+    }
+    if (frame.upload_pending) {
+        const R_Mesh resources = R_BuildResources(&frame.build);
+        if (!frame.sys->update_resources(&resources, frame.upload_first))
+            return fail(MOTECH_ERR_IO, "the platform refused the texture upload");
+        frame.upload_pending = false;
+    }
+    return MOTECH_OK;
+}
+
+/**
+ * Hands out the texture table of the frame, brought up to the registry, for the native passes of the frame.
+ *
+ * @param table Receives the table, indexed by texture handle. It stays valid until the next call of this function or the
+ *        end of the frame. The frame re-points every native pass at the final table, which only ever grows.
+ * @param count Receives the number of textures in the table.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID outside a frame or without outputs, or the failure of the table build.
+ */
+int R_FrameTextures(const R_Texture **table, size_t *count) {
+    if (need_frame() != MOTECH_OK || !table || !count)
+        return MOTECH_ERR_INVALID;
+    const int status = sync_table();
+    if (status != MOTECH_OK)
+        return status;
+    *table = frame.build.table;
+    *count = frame.build.table_count;
     return MOTECH_OK;
 }
 

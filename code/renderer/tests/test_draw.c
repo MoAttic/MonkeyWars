@@ -64,14 +64,14 @@ int main(void) {
     Test_Check(R_RegistryTextureCount() == MANY + 4, "only distinct content is stored");
     free(handles);
 
-    R_MaterialDef def = R_MaterialDefault(ta);
+    R_MaterialSpec def = R_MaterialDefault(ta);
     const R_MaterialHandle m0 = R_RegisterMaterial(&def);
     Test_Check(m0 != R_MATERIAL_NONE && R_RegisterMaterial(&def) == m0, "equal materials register once");
     def.state.blend_mode = R_BLEND_ALPHA;
     def.state.depth_write = false;
     const R_MaterialHandle m1 = R_RegisterMaterial(&def);
     Test_Check(m1 != m0 && m1 != R_MATERIAL_NONE, "another blend is another material");
-    R_MaterialDef back;
+    R_MaterialSpec back;
     Test_Check(R_MaterialFromHandle(m1, &back) && back.texture == ta && back.state.blend_mode == R_BLEND_ALPHA &&
                    !back.state.depth_write,
                "material reads back");
@@ -131,7 +131,7 @@ int main(void) {
     }
 
     /* Quads: one draw, two triangles each, pixel to clip mapping, top left origin. */
-    const R_Quad quads[2] = {{.x = 0, .y = 0, .width = 160, .height = 120, .src_x = 0, .src_y = 0, .src_width = 4,
+    const R_DrawQuad quads[2] = {{.x = 0, .y = 0, .width = 160, .height = 120, .src_x = 0, .src_y = 0, .src_width = 4,
                               .src_height = 4, .color = {1, 1, 1, 1}},
                              {.x = 160, .y = 120, .width = 160, .height = 120, .src_x = 2, .src_y = 2,
                               .src_width = 2, .src_height = 2, .color = {1, 0, 0, 1}}};
@@ -180,11 +180,11 @@ int main(void) {
     {
         R_Vertex pv[3] = {{{0, 0, 0}, {1, 1, 1, 1}, {0, 0}}, {{1, 0, 0}, {1, 1, 1, 1}, {1, 0}}, {{0, 1, 0}, {1, 1, 1, 1}, {0, 1}}};
         const uint32_t pi[3] = {0, 1, 2};
-        R_MaterialDef textured = R_MaterialDefault(tb);
+        R_MaterialSpec textured = R_MaterialDefault(tb);
         textured.state.cull_mode = R_CULL_BACK;
         textured.state.blend_mode = R_BLEND_ALPHA;
         const R_MaterialHandle mt = R_RegisterMaterial(&textured);
-        const R_MaterialHandle mp = R_RegisterMaterial(&(R_MaterialDef){.texture = R_TEXTURE_NONE,
+        const R_MaterialHandle mp = R_RegisterMaterial(&(R_MaterialSpec){.texture = R_TEXTURE_NONE,
                                                                         .state = R_MaterialDefault(R_TEXTURE_NONE).state});
         R_Draw d[2];
         for (int i = 0; i < 2; ++i) {
@@ -285,7 +285,7 @@ int main(void) {
         const float ln[3][3] = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}};
         const uint32_t li[3] = {0, 1, 2};
         const R_MaterialHandle lit_material = R_RegisterMaterial(
-            &(R_MaterialDef){.texture = R_TEXTURE_NONE, .state = R_MaterialDefault(R_TEXTURE_NONE).state});
+            &(R_MaterialSpec){.texture = R_TEXTURE_NONE, .state = R_MaterialDefault(R_TEXTURE_NONE).state});
         R_Draw ld;
         R_DrawInit(&ld);
         ld.vertices = lv;
@@ -336,7 +336,7 @@ int main(void) {
         R_Vertex dv[3] = {{{0, 0, 0}, {1, 1, 1, 1}, {0, 0}}, {{1, 0, 0}, {1, 1, 1, 1}, {1, 0}}, {{0, 1, 0}, {1, 1, 1, 1}, {0, 1}}};
         const uint32_t di[3] = {0, 1, 2};
         const R_MaterialHandle dm = R_RegisterMaterial(
-            &(R_MaterialDef){.texture = R_TEXTURE_NONE, .state = R_MaterialDefault(R_TEXTURE_NONE).state});
+            &(R_MaterialSpec){.texture = R_TEXTURE_NONE, .state = R_MaterialDefault(R_TEXTURE_NONE).state});
         R_Draw d0;
         R_DrawInit(&d0);
         d0.vertices = dv;
@@ -378,7 +378,7 @@ int main(void) {
             {{1, 1, 5}, {0.3f, 0.3f, 0.3f, 1}, {1, 1}}, {{0, 1, 5}, {0.3f, 0.3f, 0.3f, 1}, {0, 1}}};
         const uint32_t wi[12] = {0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7};
         const R_MaterialHandle world_material = R_RegisterMaterial(
-            &(R_MaterialDef){.texture = R_TEXTURE_NONE, .state = R_MaterialDefault(R_TEXTURE_NONE).state});
+            &(R_MaterialSpec){.texture = R_TEXTURE_NONE, .state = R_MaterialDefault(R_TEXTURE_NONE).state});
         R_Draw wd;
         R_DrawInit(&wd);
         wd.vertices = wv;
@@ -447,7 +447,7 @@ int main(void) {
     {
         R_Vertex rv[3] = {{{0, 0, 0}, {1, 1, 1, 1}, {0, 0}}, {{1, 0, 0}, {1, 1, 1, 1}, {1, 0}}, {{0, 1, 0}, {1, 1, 1, 1}, {0, 1}}};
         const uint32_t ri[3] = {0, 1, 2};
-        const R_MaterialHandle flat = R_RegisterMaterial(&(R_MaterialDef){.texture = R_TEXTURE_NONE,
+        const R_MaterialHandle flat = R_RegisterMaterial(&(R_MaterialSpec){.texture = R_TEXTURE_NONE,
                                                                          .state = R_MaterialDefault(R_TEXTURE_NONE).state});
         R_Draw rd;
         R_DrawInit(&rd);
@@ -512,7 +512,7 @@ int main(void) {
         fill(first_texels, 4, 4, 21);
         fill(second_texels, 4, 4, 22);
         const R_TextureHandle t1 = R_RegisterTexture(4, 4, first_texels);
-        R_MaterialDef after_clear = R_MaterialDefault(t1);
+        R_MaterialSpec after_clear = R_MaterialDefault(t1);
         rd.material = R_RegisterMaterial(&after_clear);
         rd.scissor.enabled = false;
         R_CommandList clear_list = {0};

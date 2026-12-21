@@ -58,7 +58,7 @@ static bool square(uint32_t w, uint32_t h, bool use_viewport, R_Viewport design_
     d.vertex_count = 3;
     d.indices = idx;
     d.index_count = 3;
-    d.material = R_RegisterMaterial(&(R_MaterialDef){.texture = R_TEXTURE_NONE, .state = R_MaterialDefault(R_TEXTURE_NONE).state});
+    d.material = R_RegisterMaterial(&(R_MaterialSpec){.texture = R_TEXTURE_NONE, .state = R_MaterialDefault(R_TEXTURE_NONE).state});
     d.ref_width = kRefWidth;
     d.ref_height = kRefHeight;
     if (use_viewport)
@@ -101,7 +101,7 @@ static bool framed(uint32_t w, uint32_t h, bool with_viewport) {
     d.vertex_count = 3;
     d.indices = idx;
     d.index_count = 3;
-    d.material = R_RegisterMaterial(&(R_MaterialDef){.texture = R_TEXTURE_NONE, .state = R_MaterialDefault(R_TEXTURE_NONE).state});
+    d.material = R_RegisterMaterial(&(R_MaterialSpec){.texture = R_TEXTURE_NONE, .state = R_MaterialDefault(R_TEXTURE_NONE).state});
     d.ref_width = kRefWidth;
     d.ref_height = kRefHeight;
     d.fit_frame = true;
@@ -145,7 +145,7 @@ static bool edge_clip(uint32_t w, uint32_t h, bool weapon, float *cx, float *cy)
     d.vertex_count = 3;
     d.indices = idx;
     d.index_count = 3;
-    d.material = R_RegisterMaterial(&(R_MaterialDef){.texture = R_TEXTURE_NONE, .state = R_MaterialDefault(R_TEXTURE_NONE).state});
+    d.material = R_RegisterMaterial(&(R_MaterialSpec){.texture = R_TEXTURE_NONE, .state = R_MaterialDefault(R_TEXTURE_NONE).state});
     d.ref_width = kRefWidth;
     d.ref_height = kRefHeight;
     d.weapon = weapon;
@@ -186,7 +186,7 @@ static bool edge_pass(const EdgeCase *c, uint32_t w, uint32_t h, R_Pass *out) {
     d.vertex_count = 3;
     d.indices = idx;
     d.index_count = 3;
-    d.material = R_RegisterMaterial(&(R_MaterialDef){.texture = R_TEXTURE_NONE, .state = R_MaterialDefault(R_TEXTURE_NONE).state});
+    d.material = R_RegisterMaterial(&(R_MaterialSpec){.texture = R_TEXTURE_NONE, .state = R_MaterialDefault(R_TEXTURE_NONE).state});
     d.ref_width = 1280.0f;
     d.ref_height = 960.0f;
     d.fit_frame = c->fit;

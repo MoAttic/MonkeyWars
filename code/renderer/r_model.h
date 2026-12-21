@@ -9,7 +9,9 @@
 #include <stdint.h>
 
 #include "assets/pack_model.h"
+#include "assets/pack_texture.h"
 #include "motech/status.h"
+#include "renderer/r_draw.h"
 #include "renderer/r_public.h"
 
 #ifdef __cplusplus
@@ -18,17 +20,23 @@ extern "C" {
 
 /** Opaque handle to a registered renderable model. */
 typedef uint32_t R_ModelHandle;
-/** Opaque handle to a registered material. */
-typedef uint32_t R_MaterialHandle;
-/** Opaque handle to a registered texture. */
-typedef uint32_t R_TextureHandle;
 
-/** Invalid handle sentinel for models, materials, and textures. */
-enum {
-    R_MODEL_INVALID = 0u,
-    R_MATERIAL_INVALID = 0u,
-    R_TEXTURE_INVALID = 0u
-};
+/** Invalid handle sentinels. The material and texture sentinels are the registry's own R_MATERIAL_NONE and R_TEXTURE_NONE. */
+#define R_MODEL_INVALID 0u
+#define R_MATERIAL_INVALID R_MATERIAL_NONE
+#define R_TEXTURE_INVALID R_TEXTURE_NONE
+
+/**
+ * Where R_ModelRegister reads the image of a material from. The composition root binds one over the mounted pack.
+ */
+typedef struct R_ModelImageSource {
+    /** Loads the pack image at path into out. Returns MOTECH_OK or a negative MoTechStatus. */
+    int (*load)(void *user, const char *path, Pack_Image *out);
+    /** Releases the pixels load allocated. */
+    void (*release)(void *user, Pack_Image *image);
+    /** Passed to both calls. */
+    void *user;
+} R_ModelImageSource;
 
 /**
  * Per-draw render state for native models, ribbons, and sky domes.
@@ -108,6 +116,45 @@ int R_SkyDraw(const R_Vertex *fan, uint32_t count, R_TextureHandle texture, cons
  * @return MOTECH_OK or MOTECH_ERR_INVALID.
  */
 int R_ViewSet(int player, const float projection[16], const float modelview[16]);
+
+/**
+ * Reads back the matrices R_ViewSet stored for a player.
+ * @param player Zero-based player viewport index.
+ * @param projection Receives the column-major projection, or nullptr.
+ * @param modelview Receives the column-major modelview, or nullptr.
+ * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND when the player never set a view.
+ */
+int R_ViewGet(int player, float projection[16], float modelview[16]);
+
+/**
+ * Binds the source of material images. Without one, a model with a textured material is refused.
+ * @param source Source to bind, or nullptr to unbind. The struct is copied.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID when a source lacks load or release.
+ */
+int R_ModelBindImages(const R_ModelImageSource *source);
+
+/**
+ * Sets the interpolation fraction every model draw uses until the next call. 1 draws the newest tick exactly.
+ * @param alpha Fraction from 0 to 1 between the previous and the newest simulation tick.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for a value that is not finite or lies outside 0 to 1.
+ */
+int R_ModelAlphaSet(float alpha);
+
+/**
+ * Marks the following draws as the first person weapon, lit by every light and not only the world lights.
+ * @param weapon True to start the weapon pass, false to end it.
+ */
+void R_ModelWeaponSet(bool weapon);
+
+/**
+ * Starts a frame: releases the frame's draw storage and the models released during the last frame. Called by R_FrameBegin.
+ */
+void R_ModelFrameBegin(void);
+
+/**
+ * Releases every model, the stored views and the draw storage, and clears the bound image source.
+ */
+void R_ModelShutdown(void);
 
 #ifdef __cplusplus
 }

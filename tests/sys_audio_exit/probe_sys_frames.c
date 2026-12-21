@@ -4,6 +4,7 @@
  * skips when no device opens. */
 #include "renderer/r_public.h"
 #include "sys/sys_pipeline_states.h"
+#include "sys/sys_progress_bar.h"
 #include "sys/sys_public.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,7 +27,9 @@ int main(void) {
         if (file && fscanf(file, "P6 %u %u %u", &w, &h, &top) == 3 && fgetc(file) != EOF && w > 0 && h > 0) {
             unsigned char *rgb = malloc((size_t)w * h * 3u);
             if (rgb && fread(rgb, 3, (size_t)w * h, file) == (size_t)w * h) {
-                const unsigned char *bar = rgb + ((size_t)(h - h * 8 / 100 - 8) * w + w / 2) * 3u;
+                /* The middle of the boot bar's track, wherever the bar puts it on this target. */
+                const SysBarRect track = sys_progress_boot_track(w, h);
+                const unsigned char *bar = rgb + ((size_t)(track.y + (int32_t)(track.height / 2u)) * w + w / 2) * 3u;
                 const unsigned char *backdrop = rgb + ((size_t)(h / 4) * w + w / 2) * 3u;
                 bar_ok = bar[0] > 200 && bar[1] > 120 && bar[2] < 120 && !backdrop[0] && !backdrop[1] && !backdrop[2];
                 printf("probe: bar pixel %u %u %u, backdrop %u %u %u\n", bar[0], bar[1], bar[2], backdrop[0], backdrop[1],

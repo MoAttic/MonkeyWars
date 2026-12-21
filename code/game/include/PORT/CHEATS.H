@@ -19,6 +19,8 @@ int Cheat_Total(void);
 int Cheat_Locked(int i);
 /* The controller's buttons as the Cheats screen sees them: the unlock code opens every cheat. Nonzero when it did. */
 int Cheat_Enter(unsigned buttons);
+/* The buttons held on the controllers now, taken as the code. Nonzero when they were it. */
+int Cheat_Poll(void);
 /* The code is cleared, as when the screen opens. */
 void Cheat_Reset(void);
 /* The credits roll: line i of the text, or NULL past its end. */

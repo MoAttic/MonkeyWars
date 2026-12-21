@@ -237,6 +237,5 @@ s32 Menu_OpenRuleToggleScreen(void *window) {
 #endif
 #line 108
     Menu_RefreshExtraOptionLocks();
-    NativeOptions_AttachCheatsRows(window);
     return 0;
 }

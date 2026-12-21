@@ -4,6 +4,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/LONE/G_LANGUAGEINDEX.H"
+#include "COMMON/PAKQUEUESTATE.H"
 #include "TYPES.H"
 #include "PORT/CHEATS.H"
 
@@ -75,6 +76,10 @@ int Cheat_Enter(unsigned buttons) {
     return 1;
 }
 
+int Cheat_Poll(void) {
+    return Cheat_Enter((unsigned)g_combinedControllerProfile.buttons);
+}
+
 void Cheat_Reset(void) {
     s_coded = 0;
 }
@@ -86,7 +91,7 @@ const char *Credits_Line(int i) {
         return 0;
     }
 #if __SIZEOF_POINTER__ > 4
-    text = GUEST_GET(GUEST_GET(CREDITS_LINES, N64cGuestPtr *)[i], char *);
+    text = GUEST_GET(GUEST_GET(CREDITS_LINES, __typeof__(CREDITS_LINES) *)[i], char *);
 #else
     text = CREDITS_LINES[i];
 #endif

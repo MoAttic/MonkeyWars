@@ -147,7 +147,6 @@ void Menu_ScrollOptionsKeypad(void) {
 }
 
 s32 Menu_DestroyExtraOptionsMenu(void) {
-    NativeOptions_DetachCheatsRows();
 #if __SIZEOF_POINTER__ > 4
     Cache_FreeMemory(GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *));
 #else
@@ -180,11 +179,6 @@ s32 Menu_UpdateExtraOptionsMenu(void) {
             Menu_ScrollOptionsKeypad();
             return 0;
         }
-#if __SIZEOF_POINTER__ > 4
-        NativeOptions_UpdateCheatsRows(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->title, void *));
-#else
-        NativeOptions_UpdateCheatsRows(GUEST_PTR(g_extraOptionsScreen->dialog, void *));
-#endif
         if (g_combinedControllerProfile.buttons != 0x433) {
             return 0;
         }
@@ -198,13 +192,6 @@ s32 Menu_UpdateExtraOptionsMenu(void) {
         return 0;
     case 4:
         MarkMenuEventHandled();
-#if __SIZEOF_POINTER__ > 4
-        if (NativeOptions_HoldCheatsLeave(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->title, void *)))
-            return 0;
-#else
-        if (NativeOptions_HoldCheatsLeave(GUEST_PTR(g_extraOptionsScreen->dialog, void *)))
-            return 0;
-#endif
         if (Menu_GetPreviousScreenOwner(0) >= 0) {
             Menu_ReturnToPreviousScreen();
             return 0;

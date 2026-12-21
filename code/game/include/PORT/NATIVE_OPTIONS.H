@@ -31,6 +31,8 @@ enum {
     OPT_PAGE_QUICKMATCH_PLAYERS = 20027, /* Quickmatch human player count menu */
     OPT_PAGE_SOUND = 20028,         /* Sound Options: the music and sound volume bars, and the way into the output page */
     OPT_PAGE_SOUND_OUTPUT = 20029,  /* Audio Output: device, speaker layout, spatial audio */
+    OPT_PAGE_CHEATS = 20032,        /* Cheats: the cart's four cheats, the two port rows, Credits */
+    OPT_PAGE_CREDITS = 20033,       /* the credits roll */
     OPT_PAGE_MULTIPLAYER = 20018,
     OPT_PAGE_TRIALS = 20020,
     OPT_PAGE_TRIAL_INPUT = 20021,
@@ -218,15 +220,6 @@ static inline int NativeOptions_IsTabBotParent(int owner) {
 int NativeControlOptions_Gateway(int id);
 int NativeControlOptions_SelectedPlayer(void);
 void NativeControlOptions_SetSelectedPlayer(int player);
-
-/* Cheats menu (screen 28): attach ENABLE ALL CHEATS and ENABLE ALL UNLOCKS rows, sync live, and detach on close. The
- * update is given the screen's transition widget: a screen made again under an APPLY CHANGES? answer closes with it. */
-void NativeOptions_AttachCheatsRows(void *window);
-void NativeOptions_UpdateCheatsRows(void *fade);
-void NativeOptions_DetachCheatsRows(void);
-/* The Cheats screen's Back fade has ended. Nonzero holds the screen while APPLY CHANGES? is asked and answered, as on
- * every Options page. fade is the screen's transition widget, opened again when the question is put away with B. */
-int NativeOptions_HoldCheatsLeave(void *fade);
 
 /* The game's music (0) and sound effects (1) volume, a byte from 0 to 255 in the saved game settings. The setter is
  * live: it plays the effect click and starts or stops the music as the cartridge's own volume screen does. */

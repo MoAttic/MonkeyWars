@@ -90,6 +90,9 @@ extern void Menu_ReturnToPreviousScreen(void);
 extern s32 Menu_GetPreviousScreenOwner(s32 back); /* -1 the open screen, 0 the one under it, ...; -1 below the stack */
 extern unsigned int Menu_GetScreenStackDepth(void);
 extern void *Node_GetScreenData(s32 id);
+extern void Node_AcquireArchiveEntry(s32 id);
+extern void Node_ReleaseReferencedBuffer(s32 id);
+#include "../game/include/PORT/CHEATS.H"
 extern s32 Node_MeasureTextPrefix(s32 font, u8 *text, s32 length);
 extern char *Node_GetStringByIndex(s32 id); /* the running language's menu string */
 extern void Random_SetMenuChoiceResult(s32 result);
@@ -193,13 +196,14 @@ static const OptLook *resolve_look(const OptPage *page, const OptLook *base)
 #include "native_options_game.c"
 #include "native_options_assign.c"
 #include "native_options_configure.c"
+#include "native_options_cheats.c"
 
 static const OptRow k_root_rows[] = {
     {.kind = ROW_OPEN, .caption = "VIDEO OPTIONS", .opens = OPT_PAGE_VIDEO},
     {.kind = ROW_OPEN, .caption = "SOUND OPTIONS", .opens = OPT_PAGE_SOUND},
     {.kind = ROW_OPEN, .caption = "PLAYER OPTIONS", .opens = OPT_PAGE_CONTROL},
     {.kind = ROW_OPEN, .caption = "GAME OPTIONS", .opens = OPT_PAGE_GAME},
-    {.kind = ROW_OPEN, .caption = "CHEATS", .opens = GAME_PAGE_CHEATS},
+    {.kind = ROW_OPEN, .caption = "CHEATS", .opens = OPT_PAGE_CHEATS},
     {.kind = ROW_BACK},
 };
 
@@ -317,6 +321,14 @@ static void configure_hook_destroy(OptLive *live);
 static int configure_hook_value_row(int row);
 static int configure_hook_edge_arrows(int row);
 static int configure_hook_settling(void);
+static void cheats_prepare(void);
+static int cheats_host_row(const OptPage *page, OptLive *live, int row, HostRow *out);
+static void cheats_frame(OptLive *live);
+static int cheats_row_locked(const OptRow *row);
+static void credits_create(const OptPage *page, OptLive *live);
+static void credits_frame(OptLive *live);
+static int credits_host_view(const OptPage *page, OptLive *live, MwuiNode *out, int n, int buffer);
+static const char *credits_host_word(OptLive *live, const char *key);
 static int game_hook_gate(OptLive *live);
 static int game_hook_row_locked(const OptRow *row);
 static int game_row_shown(const OptSections *sections, int slot, int current);
@@ -403,6 +415,10 @@ static const OptPageHooks k_configure_hooks = {.frame = configure_frame, .accept
     .host_slide = configure_host_slide, .host = 1};
 static const OptPageHooks k_game_hooks = {.gate = game_hook_gate, .overlay_child = 1, .sections = &k_game_sections,
     .rows_now = game_rows_now, .row_locked = game_hook_row_locked, .host = 1};
+static const OptPageHooks k_cheats_hooks = {.prepare = cheats_prepare, .frame = cheats_frame,
+    .host_row = cheats_host_row, .row_locked = cheats_row_locked, .host = 1};
+static const OptPageHooks k_credits_hooks = {.create = credits_create, .frame = credits_frame,
+    .host_view = credits_host_view, .host_word = credits_host_word, .host_min_w = 224, .host = 1};
 static const OptPageHooks k_bindings_reset_hooks = {.confirmed = bindings_reset_confirmed, .prompt = "RESET BINDINGS?"};
 static void apply_changes_answered(int answer);
 static const OptPageHooks k_apply_changes_hooks = {.answered = apply_changes_answered, .prompt = "APPLY CHANGES?"};
@@ -427,6 +443,8 @@ static const OptPage k_pages[] = {
     {OPT_PAGE_GAME, "game", &k_main_look, k_game_cart_base_rows, sizeof k_game_cart_base_rows / sizeof k_game_cart_base_rows[0], &k_game_hooks},
     {OPT_PAGE_GAME, "game", &k_main_look, k_game_locale_rows, sizeof k_game_locale_rows / sizeof k_game_locale_rows[0], &k_game_hooks},
     {OPT_PAGE_GAME, "game", &k_main_look, k_game_locale_base_rows, sizeof k_game_locale_base_rows / sizeof k_game_locale_base_rows[0], &k_game_hooks},
+    {OPT_PAGE_CHEATS, "cheats", &k_main_look, k_cheats_rows, CHEATS_ROWS, &k_cheats_hooks},
+    {OPT_PAGE_CREDITS, "credits", &k_main_look, k_credits_rows, CREDITS_ROWS, &k_credits_hooks},
     {OPT_PAGE_BINDINGS_RESET, "bindings reset", NULL, NULL, 0, &k_bindings_reset_hooks},
     {OPT_PAGE_APPLY_CHANGES, "apply changes", NULL, NULL, 0, &k_apply_changes_hooks},
 };
@@ -596,48 +614,6 @@ static OptNode *need(const OptPage *page, OptRoot *root, int id, int kind)
     return node;
 }
 
-static size_t node_size(const OptPage *page, const OptNode *node)
-{
-    switch (node->kind) {
-    case KIND_GROUP: return sizeof(OptNode);
-    case KIND_IMAGE: return sizeof(OptImage);
-    case KIND_TEXT: return sizeof(OptText);
-    case KIND_GRADIENT: return sizeof(OptGradient);
-    case KIND_CHOICE: return sizeof(OptChoice);
-    case KIND_ELEMENT: return sizeof(OptElement);
-    }
-    refuse(page, "a row holds a node of unknown kind", node->kind);
-    return 0;
-}
-
-static size_t tree_size(const OptPage *page, const OptNode *node)
-{
-    size_t size = node_size(page, node);
-    const OptNode *child;
-    for (child = opt_child(node); child; child = opt_next(child)) size += tree_size(page, child);
-    return size;
-}
-
-/* Copies node and everything under it into *room, which it advances; the copy has no parent and no next. */
-static OptNode *copy_tree(const OptPage *page, const OptNode *from, OptNode *parent, u8 **room)
-{
-    size_t size = node_size(page, from);
-    OptNode *node = (OptNode *)(void *)*room;
-    OptNodePtr *tail = &node->child;
-    const OptNode *child;
-    memcpy(node, from, size);
-    *room += size;
-    opt_set_parent(node, parent);
-    opt_set_next(node, NULL);
-    opt_set_child(node, NULL);
-    for (child = opt_child(from); child; child = opt_next(child)) {
-        OptNode *copied = copy_tree(page, child, node, room);
-        *tail = opt_node_set(copied);
-        tail = &copied->next;
-    }
-    return node;
-}
-
 static void take_out(OptNode *node)
 {
     OptNodePtr *at = &opt_parent(node)->child;
@@ -762,6 +738,8 @@ static void set_button_caption(OptText *caption, const char *text, s16 width)
 #include "native_options_assign.c"
 #define CONFIGURE_RUNTIME 1
 #include "native_options_configure.c"
+#define CHEATS_RUNTIME 1
+#include "native_options_cheats.c"
 
 static int section_enabled_count(const SectionSpec *spec)
 {
@@ -2476,9 +2454,6 @@ static int options_apply_waiting(s32 screen)
     return 1;
 }
 
-/* Nonzero while screen asked APPLY CHANGES? and the question is open: the screen keeps its session while it waits. */
-static int options_apply_open(s32 screen) { return s_apply_screen == screen && s_apply_answer == APPLY_WAITING; }
-
 /* The step's answer: hold the screen, leave it, or stay on it (APPLY CHANGES? was put away with B). */
 enum { LEAVE_WAIT, LEAVE_GO, LEAVE_STAY };
 
@@ -3393,7 +3368,7 @@ static bool covers_options_preview(const OptPage *page, const OptLive *live)
     switch (page->id) {
     case OPT_PAGE_ROOT: case OPT_PAGE_VIDEO: case OPT_PAGE_SOUND: case OPT_PAGE_SOUND_OUTPUT: case OPT_PAGE_BINDINGS:
     case OPT_PAGE_CONTROL: case OPT_PAGE_CONTROL_ASSIGN: case OPT_PAGE_PLAYER_SETTINGS: case OPT_PAGE_CONTROL_SETTINGS:
-    case OPT_PAGE_GAME:
+    case OPT_PAGE_GAME: case OPT_PAGE_CHEATS: case OPT_PAGE_CREDITS:
         return true;
     }
     return false;
@@ -3542,340 +3517,6 @@ s32 NativeOptions_Gateway(s32 id)
         return k_gateways[i].page;
     }
     return id;
-}
-
-extern void Menu_RefreshExtraOptionLocks(void);
-
-enum { CHEATS_ALL_CHEATS_ROW = 3600, CHEATS_ALL_CHEATS_VAL = 3601,
-       CHEATS_ALL_UNLOCKS_ROW = 3602, CHEATS_ALL_UNLOCKS_VAL = 3603 };
-
-static struct {
-    void *alloc;
-    void *window;
-    OptList *lists[2];
-    int shown[2];
-    int asked;
-    unsigned waiting; /* the lists the player moved while a request was unanswered */
-    OptImage stripes[OPT_EXTRA_STRIPES];
-    int back_dirty;   /* what GO BACK shows: 1 with its asterisk, 0 without, -1 not shown yet */
-    OptLeave leave;   /* the closed screen on its way out of the session (NativeOptions_HoldCheatsLeave) */
-    int ended;        /* the session's end was served: the screen leaves with nothing more to post */
-} s_cheats;
-static int s_cheats_list[2] = {0, 1}; /* what each list's observer is given back: which list it is */
-
-/* The player moved cheats list k: it is asked of the host at once, or when the answer to the request before it is in. */
-static void cheats_changed(int k, int chosen)
-{
-    if (chosen == s_cheats.shown[k]) return;
-    if (s_cheats.asked >= 0) {
-        s_cheats.waiting |= 1u << k;
-        return;
-    }
-    MwuiOptions now;
-    options_now(&now);
-    if (k == 0) now.enable_all_cheats = chosen;
-    else now.enable_all_unlocks = chosen;
-    options_ask(&now, k == 0 ? DO_ENABLE_ALL_CHEATS : DO_ENABLE_ALL_UNLOCKS);
-    s_cheats.asked = k;
-    s_cheats.shown[k] = chosen;
-    if (k == 0) Menu_RefreshExtraOptionLocks();
-}
-
-static void cheats_moved(void *list, int index, void *context)
-{
-    (void)list;
-    cheats_changed(*(const int *)context, index);
-}
-
-static OptNode *opt_unwrap_element(OptNode *node)
-{
-    if (!node) return NULL;
-    OptNode *child = opt_child(node);
-    return child && child->kind == KIND_ELEMENT ? child : node;
-}
-
-/* A cheats row's caption and value text. The value is the text with the id the cart's table names for it, and the
- * caption is the row's one other text. A row with no named value is a button with its caption alone. */
-static void opt_split_cheats_texts(OptNode *row, int value_id, OptText **out_cap, OptText **out_val)
-{
-    OptNode *inner = opt_unwrap_element(row);
-    OptText *cap = NULL;
-    OptText *val = NULL;
-    for (OptNode *child = opt_child(inner); child; child = opt_next(child)) {
-        if (child->kind != KIND_TEXT) continue;
-        if (value_id > 0 && child->id == value_id) val = (OptText *)(void *)child;
-        else if (!cap) cap = (OptText *)(void *)child;
-    }
-    *out_cap = cap;
-    *out_val = val;
-}
-
-/* The rows of the cheats screen the layout orders: the cart's cheats, the port's two, then Credits and Back. */
-enum { CHEATS_MAX_ROWS = 4 + 2 + 2 };
-
-void NativeOptions_AttachCheatsRows(void *window)
-{
-    if (!mwui_enhanced_menus() || !window) return;
-    const OptCart *cart = running_cart("cheats screen");
-    const OptCheatsIds *ids = cart->cheats;
-    OptRoot *root = (OptRoot *)window;
-    OptNode *panel = cart_need("cheats screen", cart,opt_child(&root->node), ids->panel);
-    OptNode *tpl_outer = cart_need("cheats screen", cart,opt_child(&root->node), ids->cheats[0].row);
-    OptNode *container = opt_parent(tpl_outer);
-    OptNode *tpl = opt_unwrap_element(tpl_outer);
-    const OptPage dummy = {GAME_PAGE_CHEATS, "cheats", NULL, NULL, 0, NULL};
-    const size_t one_size = tree_size(&dummy, tpl);
-    u8 *at = Cache_AllocateMemory((s32)(2 * one_size));
-    if (!at) return;
-    s_cheats.alloc = at;
-    s_cheats.window = window;
-    s_cheats.asked = -1;
-    s_cheats.back_dirty = -1;
-    s_cheats.leave = (OptLeave){.screen = GAME_PAGE_CHEATS};
-    if (options_apply_waiting(GAME_PAGE_CHEATS)) s_cheats.leave.state = BACK_ASKING;
-    options_session_stage(); /* the screen's two settings are staged, and leaving it asks APPLY CHANGES? as a page does */
-
-    static const char *const k_extra_caps[2] = {"ENABLE ALL CHEATS:", "ENABLE ALL UNLOCKS:"};
-    const int row_ids[2] = {CHEATS_ALL_CHEATS_ROW, CHEATS_ALL_UNLOCKS_ROW};
-    const int val_ids[2] = {CHEATS_ALL_CHEATS_VAL, CHEATS_ALL_UNLOCKS_VAL};
-
-    MwuiOptions now;
-    options_now(&now);
-    const int initial[2] = {now.enable_all_cheats != 0, now.enable_all_unlocks != 0};
-
-    for (int k = 0; k < 2; ++k) {
-        OptNode *node = copy_tree(&dummy, tpl, NULL, &at);
-        node->id = (s16)row_ids[k];
-        if (node->w != panel->w) widen_node_tree(node, node->w, panel->w);
-        node->offset_x = 0;
-        node->x = 0;
-        node->flags |= NODE_VISIBLE | NODE_LINKED;
-        node->flags &= (u16)~NODE_DISABLED;
-        ((OptElement *)(void *)node)->linked_id = 0;
-        OptText *cap = caption_of(node);
-        if (cap) opt_set_text(cap, k_extra_caps[k]);
-        cart_need("cheats screen", cart,opt_child(node), ids->cheats[0].value)->id = (s16)val_ids[k];
-        put_last(container, node);
-        s_cheats.lists[k] = SmpButton_CreateListWidget(row_ids[k], val_ids[k]);
-        SmpButton_ObserveList(s_cheats.lists[k], cheats_moved, &s_cheats_list[k]);
-        SmpButton_AppendListText(s_cheats.lists[k], (u8 *)(size_t)"OFF");
-        SmpButton_AppendListText(s_cheats.lists[k], (u8 *)(size_t)"ON");
-        s_cheats.shown[k] = initial[k];
-        SmpButton_SelectListEntry(s_cheats.lists[k], initial[k]);
-    }
-
-    /* Each ordered row with the id of its value text: 0 for a button. */
-    OptNode *ordered[CHEATS_MAX_ROWS];
-    int value_of[CHEATS_MAX_ROWS];
-    size_t count = 0;
-    for (size_t i = 0; i < OPT_COUNT(ids->cheats); ++i) {
-        value_of[count] = ids->cheats[i].value;
-        ordered[count++] = cart_need("cheats screen", cart,opt_child(panel), ids->cheats[i].row);
-    }
-    for (int k = 0; k < 2; ++k) {
-        value_of[count] = val_ids[k];
-        ordered[count++] = cart_need("cheats screen", cart,opt_child(panel), row_ids[k]);
-    }
-    OptNode *enter = cart_need("cheats screen", cart,opt_child(panel), ids->enter);
-    value_of[count] = 0;
-    ordered[count++] = enter;
-    OptNode *back = cart_need("cheats screen", cart,opt_child(panel), ids->back);
-    value_of[count] = 0;
-    ordered[count++] = back;
-
-    /* The heading is the one child of the rows' container that no row of the table names. */
-    OptNode *heading = NULL;
-    for (OptNode *c = opt_child(container); c; c = opt_next(c)) {
-        size_t named = 0;
-        while (named < count && ordered[named] != c) ++named;
-        if (named < count) continue;
-        if (heading) {
-            fprintf(stderr, "boot-options: cheats screen refused: cart %s has two unnamed rows, %d and %d\n",
-                    cart->id, heading->id, c->id);
-            abort();
-        }
-        heading = c;
-    }
-    if (!heading) {
-        fprintf(stderr, "boot-options: cheats screen refused: cart %s has no heading row\n", cart->id);
-        abort();
-    }
-    OptNode *wrapper = heading->kind == KIND_TEXT ? NULL : heading;
-    if (wrapper) {
-        wrapper->offset_x = 0;
-        wrapper->offset_y = 0;
-        wrapper->x = 0;
-        wrapper->w = panel->w;
-    }
-    OptText *ht = (OptText *)(void *)(wrapper ? opt_child(wrapper) : heading);
-    ht->node.offset_x = 0;
-    ht->node.x = 0;
-    ht->node.w = panel->w;
-    ht->node.scale_x = 1.0f;
-    ht->align = (u8)((ht->align & ~ALIGN_MASK) | ALIGN_CENTRE);
-
-    /* Normalize every row container to panel width and x=0 so ALL WEAPONS aligns flush left with the other rows.
-     * The label and value columns keep the panel padding on both sides, the same space the rows keep above and below. */
-    const OptColumnLayout col = options_justify_columns(panel->w, (panel->w - 2 * OPT_PANEL_PADDING) * 2 / 3,
-                                                        (panel->w - 2 * OPT_PANEL_PADDING) / 4, OPT_COLUMN_GAP,
-                                                        OPT_PANEL_PADDING);
-    for (size_t i = 0; i < count; ++i) {
-        OptNode *row = ordered[i];
-        OptNode *inner = opt_unwrap_element(row);
-        if (row->w != panel->w) widen_node_tree(row, row->w, panel->w);
-        row->offset_x = 0;
-        row->offset_y = 0;
-        row->x = 0;
-        inner->offset_x = 0;
-        inner->offset_y = 0;
-        inner->x = 0;
-        inner->y = 0;
-        inner->w = panel->w;
-        OptText *cap = NULL;
-        OptText *val = NULL;
-        opt_split_cheats_texts(row, value_of[i], &cap, &val);
-        if (value_of[i] > 0 && !val) {
-            fprintf(stderr, "boot-options: cheats screen refused: cart %s row %d has no value text %d\n", cart->id,
-                    row->id, value_of[i]);
-            abort();
-        }
-        if (!val) {
-            if (cap) {
-                cap->node.offset_x = 0;
-                cap->node.offset_y = 0;
-                cap->node.x = 0;
-                cap->node.y = 0;
-                cap->node.w = inner->w;
-                cap->node.scale_x = 1.0f;
-                cap->align = (u8)((cap->align & ~ALIGN_MASK) | ALIGN_CENTRE);
-            }
-        } else {
-            if (cap) {
-                cap->node.offset_x = 0;
-                cap->node.offset_y = 0;
-                cap->node.x = (s16)col.label_x;
-                cap->node.y = 0;
-                cap->node.w = (s16)col.label_w;
-                cap->node.scale_x = 1.0f;
-                cap->align &= (u8)~ALIGN_MASK;
-            }
-            val->node.offset_x = 0;
-            val->node.offset_y = 0;
-            val->node.x = (s16)col.value_x;
-            val->node.y = 0;
-            val->node.w = (s16)col.value_w;
-            val->node.scale_x = 1.0f;
-            val->align = (u8)((val->align & ~ALIGN_MASK) | ALIGN_RIGHT);
-        }
-    }
-
-    OptNode *layout[CHEATS_MAX_ROWS + 1];
-    size_t layout_count = 0;
-    layout[layout_count++] = heading;
-    for (size_t i = 0; i < count; ++i) layout[layout_count++] = ordered[i];
-    OptNode *pattern = cart_need("cheats screen", cart,opt_child(panel), ids->stripes);
-    options_layout_slots_pad_bg(panel, pattern, s_cheats.stripes, layout, layout_count,
-                                layout[0]->h > 12 ? layout[0]->h : 12, OPT_ROW_GAP, 12, ids->fade);
-    if (container != panel) {
-        container->offset_x = 0;
-        container->offset_y = 0;
-        container->x = 0;
-        container->y = 0;
-        container->w = panel->w;
-        container->h = panel->h;
-    }
-    link_vertical(ordered, count);
-}
-
-/* The answers to the cheats requests, and the moves that waited for them. Nonzero while one is unanswered. */
-static int cheats_settling(void)
-{
-    char error[96];
-    if (s_cheats.asked >= 0) {
-        const int answer = options_answer(error, sizeof error);
-        if (answer != N64C_ASK_PENDING) s_cheats.asked = -1;
-    }
-    while (s_cheats.asked < 0 && s_cheats.waiting) {
-        const int k = (s_cheats.waiting & 1u) ? 0 : 1;
-        s_cheats.waiting &= ~(1u << k);
-        cheats_changed(k, SmpButton_GetListSelection(s_cheats.lists[k]));
-    }
-    return s_cheats.asked >= 0 || s_cheats.waiting;
-}
-
-/* GO BACK of the Cheats screen shows an asterisk while the settings differ from the saved ones. */
-static void cheats_back_show(void)
-{
-    const int dirty = In_NativeSettingsDirty(NULL);
-    if (s_cheats.leave.ending || s_cheats.ended || dirty == s_cheats.back_dirty) return;
-    archive_back_show(s_cheats.window, GAME_PAGE_CHEATS, dirty ? options_back_dirty_caption : options_back_caption);
-    s_cheats.back_dirty = dirty;
-}
-
-/* The cartridge closed the Cheats screen (its Back fade has ended) and would leave it now. As on an Options page, the
- * screen first waits for its changes to be answered and for a take after that. Nothing changed: it leaves. Otherwise it
- * asks APPLY CHANGES?: YES saves, NO puts the saved settings back, and B opens the screen again with its changes kept.
- * Nonzero while the screen must not leave yet. */
-int NativeOptions_HoldCheatsLeave(void *fade)
-{
-    if (!s_cheats.alloc || s_cheats.ended) return 0;
-    const int step = options_leave_step(&s_cheats.leave, cheats_settling(), "Cheats");
-    if (step == LEAVE_GO) {
-        s_cheats.ended = 1;
-        return 0;
-    }
-    if (step == LEAVE_STAY && fade) SmpSlider_SetTransitionMode(fade, FADE_OPENING);
-    return 1;
-}
-
-void NativeOptions_UpdateCheatsRows(void *fade)
-{
-    if (!s_cheats.alloc) return;
-    /* Made again under an APPLY CHANGES? answer of YES or NO: the screen closes and its hold takes the answer. */
-    if (s_cheats.leave.state == BACK_ASKING && !s_cheats.leave.ending && fade) {
-        SmpSlider_SetTransitionMode(fade, FADE_CLOSING);
-        return;
-    }
-    MwuiOptions now;
-    if (!s_cheats.leave.ending && !s_cheats.ended) options_session_stage();
-    cheats_back_show();
-    (void)cheats_settling(); /* the moves that waited for an answer are asked one request at a time */
-    options_now(&now);
-    for (int k = 0; k < 2; ++k) { /* a setting that changed behind the page */
-        if (!s_cheats.lists[k]) continue;
-        const int current = k == 0 ? (now.enable_all_cheats != 0) : (now.enable_all_unlocks != 0);
-        if (s_cheats.asked != k && s_cheats.shown[k] != current) {
-            s_cheats.shown[k] = current;
-            SmpButton_SelectListEntry(s_cheats.lists[k], current);
-            if (k == 0) Menu_RefreshExtraOptionLocks();
-        }
-    }
-}
-
-void NativeOptions_DetachCheatsRows(void)
-{
-    if (s_cheats.alloc) {
-        /* The cartridge closes its screen without waiting for the host. A move still unanswered, or one waiting behind
-         * it, is posted as one complete request of both lists as they show: it replaces the unanswered one, so no move
-         * is lost. Then the staged changes are committed: the window thread applies the request and saves them all at
-         * its next take. A screen that ended the session on its way out (NativeOptions_HoldCheatsLeave) posts nothing. */
-        /* A screen that asked APPLY CHANGES? keeps its session while the question is open: the game made it go. */
-        const int asking = options_apply_open(GAME_PAGE_CHEATS) || s_cheats.leave.state == BACK_ASKING;
-        if (!s_cheats.ended && !asking && (s_cheats.asked >= 0 || s_cheats.waiting)) {
-            MwuiOptions now;
-            options_now(&now);
-            if (s_cheats.lists[0]) now.enable_all_cheats = SmpButton_GetListSelection(s_cheats.lists[0]) != 0;
-            if (s_cheats.lists[1]) now.enable_all_unlocks = SmpButton_GetListSelection(s_cheats.lists[1]) != 0;
-            options_ask(&now, DO_ENABLE_ALL_CHEATS | DO_ENABLE_ALL_UNLOCKS);
-        }
-        if (!s_cheats.ended && !asking) {
-            In_NativeSettingsCommit();
-            options_session_ended(SETTINGS_COMMIT);
-        }
-        Cache_FreeMemory(s_cheats.alloc);
-        memset(&s_cheats, 0, sizeof s_cheats);
-        s_cheats.asked = -1;
-    }
 }
 
 static struct {

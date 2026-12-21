@@ -1017,8 +1017,27 @@ static int caption_is(int id, const char *text, int w, int align)
            caption->align == align;
 }
 
-static int cheats_lock_refreshes;
-void Menu_RefreshExtraOptionLocks(void) { ++cheats_lock_refreshes; }
+/* The game's cheat state, as the Cheats page asks it. */
+static int fake_cheat_on[CHEAT_COUNT], fake_cheat_locked[CHEAT_COUNT], fake_cheat_polls, fake_cheat_resets, fake_screen_28_held;
+int Cheat_IsOn(int i) { return i >= 0 && i < CHEAT_COUNT && fake_cheat_on[i]; }
+void Cheat_Set(int i, int on)
+{
+    if (i >= 0 && i < CHEAT_COUNT && !fake_cheat_locked[i]) fake_cheat_on[i] = on != 0;
+}
+int Cheat_Need(int i) { return 6 + 2 * i; }
+int Cheat_Total(void) { return 0; }
+int Cheat_Locked(int i) { return i < 0 || i >= CHEAT_COUNT || fake_cheat_locked[i]; }
+int Cheat_Enter(unsigned buttons) { return buttons == 0x433; }
+int Cheat_Poll(void) { ++fake_cheat_polls; return 0; }
+void Cheat_Reset(void) { ++fake_cheat_resets; }
+const char *Credits_Line(int i)
+{
+    static const char *const lines[] = {"ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EIGHT", "NINE", "TEN",
+                                        "ELEVEN", "TWELVE"};
+    return i >= 0 && i < (int)(sizeof lines / sizeof *lines) ? lines[i] : NULL;
+}
+void Node_AcquireArchiveEntry(s32 id) { fake_screen_28_held += id == GAME_PAGE_CHEATS; }
+void Node_ReleaseReferencedBuffer(s32 id) { fake_screen_28_held -= id == GAME_PAGE_CHEATS; }
 
 static int label_is(int id, const char *text)
 {
@@ -1253,7 +1272,7 @@ static void root_tests(void)
     host_focus(3004);
     send(OPT_PAGE_ROOT, NativeOptions_PageData(OPT_PAGE_ROOT), EVENT_ACCEPT);
     host_closes();
-    check(switch_asked == GAME_PAGE_CHEATS && switch_opened == GAME_PAGE_CHEATS, "CHEATS opens screen 28");
+    check(switch_asked == OPT_PAGE_CHEATS && switch_opened == OPT_PAGE_CHEATS, "CHEATS opens the Cheats page");
     close_page(OPT_PAGE_ROOT);
 
     open_page(OPT_PAGE_ROOT);
@@ -5514,88 +5533,6 @@ static void dec8_options_polish_tests(void)
           "Video Brightness slider shows 50% on its track in the scene");
     close_page(OPT_PAGE_VIDEO);
 
-    /* 4. Cheats menu (screen 28) hosts ENABLE ALL CHEATS and ENABLE ALL UNLOCKS with live lock refresh. */
-    {
-        MwuiOptions now;
-        options_all_off(&now);
-        now.enhanced_menus = 1;
-        menu_configure(&now, 0, &(PresentationCaps){0});
-        OptRoot *cheats_root = Cache_AllocateMemory(16384);
-        page_at = (u8 *)cheats_root;
-        add(NULL, KIND_ROOT, GAME_PAGE_CHEATS, sizeof(OptRoot), 0, 0, 284, 222);
-        OptNode *cpanel = add(&cheats_root->node, KIND_GROUP, 936, sizeof(OptNode), 44, 51, 195, 120);
-        OptNode *cgrad = add(cpanel, KIND_GRADIENT, 937, sizeof(OptGradient), 0, 0, 195, 120);
-        OptNode *cpat = add(cpanel, KIND_GROUP, 938, sizeof(OptNode), 0, 0, 195, 120);
-        for (int py = 0; py < 120; py += 8) add(cpat, KIND_IMAGE, -1, sizeof(OptImage), 0, py, 195, 8);
-        OptNode *cgroup = add(cpanel, KIND_GROUP, 939, sizeof(OptNode), 0, 12, 195, 108);
-        OptText *chead = (OptText *)(void *)add(cgroup, KIND_TEXT, -1, sizeof(OptText), 0, 0, 195, 12);
-        chead->text = (const u8 *)"CHEATS";
-        OptElement *c_weap = add_row(cgroup, 945, 0, 28, 946, 0);
-        /* Reproduce archive non-negative caption id (947) and right-alignment on ALL WEAPONS (945). */
-        OptText *c_weap_cap = caption_of(&c_weap->node);
-        c_weap_cap->node.id = 947;
-        c_weap_cap->node.x = 40;
-        c_weap_cap->align = ALIGN_RIGHT;
-        add_row(cgroup, 948, 0, 14, 949, 0);
-        add_row(cgroup, 941, 0, 42, 942, 0);
-        add_row(cgroup, 943, 0, 56, 944, 0);
-        add_row(cgroup, 950, 0, 70, 0, 0);
-        add_row(cgroup, 940, 0, 84, 0, 0);
-        gateway_root = cheats_root;
-        owner = GAME_PAGE_CHEATS;
-        list_count = 0;
-        cheats_lock_refreshes = 0;
-        NativeOptions_AttachCheatsRows(cheats_root);
-        OptNode *all_cheats = find(cpanel->child, CHEATS_ALL_CHEATS_ROW);
-        OptNode *all_unlocks = find(cpanel->child, CHEATS_ALL_UNLOCKS_ROW);
-        OptNode *c_back = find(cpanel->child, 940);
-        int stripe_bottom = 0;
-        for (OptNode *st = cpat->child; st; st = st->next)
-            if (st->kind == KIND_IMAGE && (st->flags & NODE_VISIBLE) && st->y + st->h > stripe_bottom)
-                stripe_bottom = st->y + st->h;
-        check(cpanel->h > 120 && cpanel->y == (222 - cpanel->h) / 2 &&
-                  cgrad->h == cpanel->h && cpat->h == cpanel->h && stripe_bottom >= cpanel->h &&
-                  cgroup->y == 0 && cgroup->h == cpanel->h &&
-                  chead->node.y >= 10 && c_back && c_back->y + c_back->h <= cpanel->h - 10,
-              "Cheats menu expands panel height, gradient, and background tiles cleanly around CHEATS heading and GO BACK");
-        const int all_six[6] = {948, 945, 941, 943, CHEATS_ALL_CHEATS_ROW, CHEATS_ALL_UNLOCKS_ROW};
-        const int all_six_vals[6] = {949, 946, 942, 944, CHEATS_ALL_CHEATS_VAL, CHEATS_ALL_UNLOCKS_VAL};
-        int aligned_left = 1;
-        int ref_x = -1;
-        for (int k = 0; k < 6; ++k) {
-            OptNode *r = find(cpanel->child, all_six[k]);
-            OptNode *in = opt_unwrap_element(r);
-            OptText *cap = NULL;
-            OptText *val = NULL;
-            opt_split_cheats_texts(r, all_six_vals[k], &cap, &val);
-            if (!r || !cap || !val || r->x != 0 || r->offset_x != 0 || in->x != 0 || in->offset_x != 0 ||
-                cap->node.offset_x != 0 || (cap->align & ALIGN_MASK) != 0) {
-                aligned_left = 0;
-                break;
-            }
-            if (ref_x < 0) ref_x = cap->node.x;
-            else if (cap->node.x != ref_x) aligned_left = 0;
-        }
-        check(aligned_left && ref_x == OPT_PANEL_PADDING,
-              "ALL WEAPONS aligns flush left with all five other Cheats toggle labels");
-        check(all_cheats && all_unlocks && all_cheats->parent == cgroup && all_unlocks->parent == cgroup &&
-                  list_count == 2 && lists[0].selected == 0 && lists[1].selected == 0,
-              "Cheats menu attaches ENABLE ALL CHEATS and ENABLE ALL UNLOCKS rows inside container");
-        player_moves(&lists[0], 1);
-        NativeOptions_UpdateCheatsRows(&fade);
-        check((menu_take(&now) & DO_ENABLE_ALL_CHEATS) != 0 && now.enable_all_cheats == 1 &&
-                  cheats_lock_refreshes == 1,
-              "toggling ENABLE ALL CHEATS in Cheats menu commits and refreshes cheat locks live");
-        NativeOptions_UpdateCheatsRows(&fade);
-        player_moves(&lists[1], 1);
-        NativeOptions_UpdateCheatsRows(&fade);
-        check((menu_take(&now) & DO_ENABLE_ALL_UNLOCKS) != 0 && now.enable_all_unlocks == 1,
-              "toggling ENABLE ALL UNLOCKS in Cheats menu commits cleanly");
-        NativeOptions_DetachCheatsRows();
-        gateway_root = NULL;
-        Cache_FreeMemory(cheats_root);
-    }
-
     /* 5. Pause Menu hides, unlinks, and compacts away Skip Map when inapplicable. */
     {
         OptRoot *pause_root = Cache_AllocateMemory(8192);
@@ -5982,68 +5919,76 @@ static void cart_gateway_tests(const OptCart *cart)
     }
 }
 
-static void cart_cheats_tests(const OptCart *cart)
+/* The Cheats page on every cart: the cartridge's screen 28 lends its captions once as the page opens, the four cheats
+ * read and write the game's own state, a cheat not yet earned is greyed and does nothing, the buttons held are polled for
+ * the code, the two port rows are host settings and the Credits row opens the roll. */
+static void cheats_page_tests(const OptCart *cart)
 {
+    static const char *const names[] = {"first cheat", "second cheat", "third cheat", "fourth cheat", "credits"};
     const OptCheatsIds *c = cart->cheats;
     OptRoot *root = cart_screen(GAME_PAGE_CHEATS, 32768);
     OptNode *panel = add(&root->node, KIND_GROUP, c->panel, sizeof(OptNode), 46, 41, 195, 147);
-    add(panel, KIND_GRADIENT, c->fade, sizeof(OptGradient), 0, 0, 195, 136);
-    OptNode *pattern = add(panel, KIND_GROUP, c->stripes, sizeof(OptNode), 0, 0, 195, 136);
-    for (int y = 0; y < 136; y += 8) add(pattern, KIND_IMAGE, -1, sizeof(OptImage), 0, y, 195, 8);
     OptNode *group = add(panel, KIND_GROUP, c->panel + 3, sizeof(OptNode), 0, 5, 195, 125);
-    OptNode *heading = add(group, KIND_ELEMENT, -1, sizeof(OptElement), 75, 0, 61, 12);
-    add(heading, KIND_TEXT, -1, sizeof(OptText), 0, 0, 61, 12);
-    /* The cartridge lists its rows in no order the port may rely on: the back row first, the credits row last. */
-    add_row(group, c->back, 113, 74, 0, 0);
-    for (int i = 3; i >= 0; --i) add_row(group, c->cheats[i].row, 71 - 14 * i, 32, c->cheats[i].value, 0);
-    add_row(group, c->enter, 27, 74, 0, 0);
-    /* Node_AcquireArchiveEntry applies Back captions before Menu_OpenRuleToggleScreen wraps enter and back in
-     * KIND_BUTTON widgets, and NativeOptions_UpdateCheatsRows refreshes GO BACK / GO BACK* on every frame after. */
-    NativeOptions_ApplyArchiveBackCaptions(root, GAME_PAGE_CHEATS);
-    game_wraps_button(c->enter);
-    game_wraps_button(c->back);
-    list_count = 0;
-    commit_host.dirty = 0;
-    NativeOptions_AttachCheatsRows(root);
-    NativeOptions_UpdateCheatsRows(NULL);
-    OptText *back_cap = row_caption(on_page(c->back));
-    int back_updates_ok = back_cap && back_cap->text && !strcmp((const char *)back_cap->text, "GO BACK");
-    commit_host.dirty = 1;
-    NativeOptions_UpdateCheatsRows(NULL);
-    back_updates_ok &= back_cap && back_cap->text && !strcmp((const char *)back_cap->text, "GO BACK*");
-    commit_host.dirty = 0;
-    NativeOptions_UpdateCheatsRows(NULL);
-    back_updates_ok &= back_cap && back_cap->text && !strcmp((const char *)back_cap->text, "GO BACK");
-    check(back_updates_ok, "each cart's wrapped Cheats Back row updates cleanly between GO BACK and GO BACK*");
-    OptNode *all = on_page(CHEATS_ALL_CHEATS_ROW), *unlocks = on_page(CHEATS_ALL_UNLOCKS_ROW);
-    int ordered = 1;
-    const int expected[] = {c->cheats[0].row, c->cheats[1].row, c->cheats[2].row, c->cheats[3].row,
-                            CHEATS_ALL_CHEATS_ROW, CHEATS_ALL_UNLOCKS_ROW, c->enter, c->back};
-    for (size_t i = 0; i < sizeof expected / sizeof *expected; ++i) {
-        OptElement *row = row_node(expected[i]);
-        OptElement *next = row_node(expected[(i + 1) % (sizeof expected / sizeof *expected)]);
-        ordered &= row && next && opt_node_get(row->links[1]) == &next->node;
-        if (i + 1 < sizeof expected / sizeof *expected) ordered &= row->node.y < next->node.y;
+    for (int i = 3; i >= 0; --i) {
+        OptElement *row = add_row(group, c->cheats[i].row, 71 - 14 * i, 32, c->cheats[i].value, 0);
+        opt_set_text(row_caption(&row->node), names[i]);
     }
-    /* The Credits row is how the player opens the credits roll: it must stay a visible, panel wide row the cursor can
-     * select from the port's last cheat row, and Back must follow it so leaving the screen never lands on a blank row. */
-    OptElement *credits = row_node(c->enter);
-    OptElement *last_cheat = row_node(CHEATS_ALL_UNLOCKS_ROW);
-    OptElement *after = row_node(c->back);
-    OptNode *credits_inner = credits ? opt_unwrap_element(&credits->node) : NULL;
-    check(credits && last_cheat && after && credits_inner &&
-              opt_node_get(last_cheat->links[1]) == &credits->node &&
-              opt_node_get(credits->links[1]) == &after->node &&
-              credits->node.x == 0 && credits->node.w == panel->w && credits_inner->w == panel->w &&
-              credits->node.y > last_cheat->node.y && credits->node.y < after->node.y,
-          "each cart's Cheats screen keeps the Credits row panel wide and selectable between the port rows and Back");
-    OptNode *text = opt_child(heading);
-    check(all && unlocks && all->parent == group && ordered &&
-              text && text->w == panel->w && (((OptText *)(void *)text)->align & ALIGN_MASK) == ALIGN_CENTRE &&
-              heading->y < row_node(c->cheats[0].row)->node.y,
-          "each cart's Cheats screen finds its rows and heading by its table, orders them, and adds the two port rows");
-    NativeOptions_DetachCheatsRows();
+    opt_set_text(row_caption(&add_row(group, c->enter, 27, 74, 0, 0)->node), names[4]);
+    memset(fake_cheat_on, 0, sizeof fake_cheat_on);
+    memset(fake_cheat_locked, 0, sizeof fake_cheat_locked);
+    fake_cheat_locked[1] = fake_cheat_locked[2] = fake_cheat_locked[3] = 1;
+    fake_cheat_on[0] = 1;
+    fake_cheat_resets = fake_cheat_polls = fake_screen_28_held = 0;
+    commit_host.dirty = 0;
+    open_page(OPT_PAGE_CHEATS);
+    host_opens();
+    OptLive *live = host_live_of(OPT_PAGE_CHEATS);
+    check(live && fake_cheat_resets == 1 && fake_screen_28_held == 0,
+          "the Cheats page clears the code and lets the cartridge's screen go once it has its words");
+    check(live && !strcmp(host_text(live, "row.0"), "FIRST CHEAT") && !strcmp(host_text(live, "row.3"), "FOURTH CHEAT") &&
+              !strcmp(host_text(live, "row.6"), "CREDITS") && !strcmp(host_text(live, "row.4"), "ENABLE ALL CHEATS:") &&
+              !strcmp(host_text(live, "row.5"), "ENABLE ALL UNLOCKS:"),
+          "the Cheats page shows the cartridge's four captions and its Credits row, and the port's two rows");
+    check(live && !strcmp(host_text(live, "val.0"), "ON") && !strcmp(host_text(live, "val.1"), "OFF"),
+          "each cheat shows the game's state");
+    check(live && !(live->disabled_rows & 1u) && (live->disabled_rows & 14u) == 14u,
+          "the cheats the profile has not earned are greyed");
+    frame();
+    check(fake_cheat_polls >= 1, "the page asks the game for the code each frame");
+    focused = OPT_ROW_ID + 0; /* send takes the row the older checks name by this */
+    send(OPT_PAGE_CHEATS, NativeOptions_PageData(OPT_PAGE_CHEATS), EVENT_ACCEPT);
+    frame();
+    check(!fake_cheat_on[0] && !strcmp(host_text(live, "val.0"), "OFF"), "A on a cheat turns it off in the game");
+    send(OPT_PAGE_CHEATS, NativeOptions_PageData(OPT_PAGE_CHEATS), EVENT_ACCEPT);
+    frame();
+    check(fake_cheat_on[0] && !strcmp(host_text(live, "val.0"), "ON"), "A on it again turns it on");
+    fake_cheat_locked[1] = 0; /* the code, or ENABLE ALL CHEATS, opened it */
+    frame();
+    check(!(live->disabled_rows & 2u) && (live->disabled_rows & 12u) == 12u, "a cheat that opens is no longer greyed");
+    frame(); /* the scene takes the row's colour on the tick after the page frees it */
+    focused = OPT_ROW_ID + 1;
+    send(OPT_PAGE_CHEATS, NativeOptions_PageData(OPT_PAGE_CHEATS), EVENT_ACCEPT);
+    frame();
+    check(fake_cheat_on[1], "an opened cheat turns on");
+    close_page(OPT_PAGE_CHEATS);
     cart_screen_free(root);
+}
+
+/* The credits roll shows ten lines of the game's text and goes up a line every few ticks. */
+static void credits_page_tests(void)
+{
+    open_page(OPT_PAGE_CREDITS);
+    host_opens();
+    OptLive *live = host_live_of(OPT_PAGE_CREDITS);
+    check(live && !strcmp(host_text(live, "c.0"), "ONE") && !strcmp(host_text(live, "c.9"), "TEN"),
+          "the credits show ten lines from the first");
+    for (int tick = 0; tick < 40; ++tick) frame();
+    check(live && !strcmp(host_text(live, "c.0"), "TWO") && !strcmp(host_text(live, "c.9"), "ELEVEN"),
+          "the credits go up a line every few ticks");
+    for (int tick = 0; tick < 40 * 8; ++tick) frame();
+    check(live && !strcmp(host_text(live, "c.9"), "") && strcmp(host_text(live, "c.0"), ""),
+          "the roll ends with the last lines shown, and a line past the end is empty");
+    close_page(OPT_PAGE_CREDITS);
 }
 
 /* The pause menu's Skip Map row: a Quickmatch match reads SHUFFLE MATCH inside its row at every glyph width, and any
@@ -6180,121 +6125,13 @@ static void cart_table_tests(void)
     for (size_t i = 0; i < OPT_COUNT(k_carts); ++i) {
         run_cart(k_carts[i].id);
         cart_gateway_tests(&k_carts[i]);
-        cart_cheats_tests(&k_carts[i]);
+        cheats_page_tests(&k_carts[i]);
         cart_pause_tests(&k_carts[i]);
         cart_pause_label_tests(&k_carts[i]);
         cart_sound_tests(&k_carts[i]);
     }
     run_cart("us");
 }
-
-/* Screen 28 of the Original US ROM archive (ROM 0x200000), decoded with code/assets/ui_archive.c. Ids are the archive's
- * and -1 is its unnamed 65535. The panel is 195 x 147 and the heading is an element that wraps its text. */
-static OptNode *real_text(OptNode *parent, int id, int x, int w, int h)
-{
-    return add(parent, KIND_TEXT, id, sizeof(OptText), x, 0, w, h);
-}
-
-static OptNode *real_row(OptNode *group, int id, int y, int h, int caption_x, int caption_w, int value_id, int value_x,
-                         int value_w, int value_first, int choice_y)
-{
-    OptNode *row = add(group, KIND_ELEMENT, id, sizeof(OptElement), 0, y, 195, h);
-    row->flags |= NODE_LINKED;
-    if (value_id && value_first) real_text(row, value_id, value_x, value_w, h);
-    if (caption_w) real_text(row, id == 945 ? 947 : -1, caption_x, caption_w, h);
-    if (value_id && !value_first) real_text(row, value_id, value_x, value_w, h);
-    add(row, KIND_CHOICE, -1, sizeof(OptChoice), 0, choice_y, 195, 8);
-    return row;
-}
-
-static OptRoot *build_real_screen_28(OptNode **panel_out, OptNode **group_out)
-{
-    OptRoot *root = Cache_AllocateMemory(32768);
-    page_at = (u8 *)root;
-    add(NULL, KIND_ROOT, GAME_PAGE_CHEATS, sizeof(OptRoot), 0, 0, 284, 222);
-    OptNode *panel = add(&root->node, KIND_GROUP, 936, sizeof(OptNode), 46, 41, 195, 147);
-    add(panel, KIND_GRADIENT, -1, sizeof(OptGradient), 0, 0, 195, 136);
-    add(panel, KIND_GRADIENT, 937, sizeof(OptGradient), 0, 0, 195, 136);
-    OptNode *pattern = add(panel, KIND_GROUP, 938, sizeof(OptNode), 0, 0, 195, 136);
-    for (int y = 0; y < 136; y += 8) add(pattern, KIND_IMAGE, -1, sizeof(OptImage), 0, y, 195, 8);
-    OptNode *group = add(panel, KIND_GROUP, 939, sizeof(OptNode), 0, 5, 195, 125);
-    OptNode *heading = add(group, KIND_ELEMENT, -1, sizeof(OptElement), 75, 0, 61, 12);
-    real_text(heading, -1, 0, 61, 12);
-    real_row(group, 940, 113, 12, 74, 48, 0, 0, 0, 0, 1);
-    real_row(group, 941, 71, 12, 32, 53, 942, 140, 23, 0, 2);
-    real_row(group, 943, 87, 12, 49, 53, 944, 140, 23, 0, 2);
-    real_row(group, 945, 57, 11, 49, 78, 946, 140, 25, 1, 2);
-    real_row(group, 948, 41, 12, 35, 75, 949, 140, 36, 1, 1);
-    real_row(group, 950, 27, 12, 74, 61, 0, 0, 0, 0, 1);
-    *panel_out = panel;
-    *group_out = group;
-    return root;
-}
-
-/* The owner's screenshot of Cheats: CHEATS flush against the top of the box, a wide empty band under GO BACK, rows
- * tight to the left edge and the values far from the right one. Every margin is measured on the real archive tree. */
-static void cheats_real_screen_28_padding_tests(void)
-{
-    MwuiOptions now;
-    options_all_off(&now);
-    now.enhanced_menus = 1;
-    menu_configure(&now, 0, &(PresentationCaps){0});
-    OptNode *panel, *group;
-    OptRoot *root = build_real_screen_28(&panel, &group);
-    gateway_root = root;
-    owner = GAME_PAGE_CHEATS;
-    list_count = 0;
-    NativeOptions_AttachCheatsRows(root);
-
-    const int ids[9] = {-1, 948, 945, 941, 943, CHEATS_ALL_CHEATS_ROW, CHEATS_ALL_UNLOCKS_ROW, 950, 940};
-    int top = 1 << 20, bottom = 0, left = 1 << 20, right = 0, found = 0, heading_ok = 0, gap_ok = 1, prev_end = -1;
-    for (int k = 0; k < 9; ++k) {
-        OptNode *row = NULL;
-        for (OptNode *c = group->child; c && !row; c = c->next)
-            if (c->id == ids[k] && (ids[k] != -1 || c->kind == KIND_ELEMENT)) row = c;
-        if (!row) continue;
-        ++found;
-        const int y = group->y + row->y, end = y + row->h;
-        if (y < top) top = y;
-        if (end > bottom) bottom = end;
-        if (k > 0 && y < prev_end) gap_ok = 0;
-        prev_end = end;
-        if (k == 0) {
-            OptNode *text = row->child;
-            heading_ok = text && text->kind == KIND_TEXT && row->x == 0 && row->w == panel->w &&
-                         text->x + text->w / 2 == panel->w / 2 && (((OptText *)(void *)text)->align & ALIGN_MASK) == ALIGN_CENTRE;
-            continue;
-        }
-        OptText *cap = NULL, *val = NULL;
-        opt_split_cheats_texts(row, row->id == 945 ? 946 : row->id + 1, &cap, &val);
-        if (row->id == 940 || row->id == 950) continue;
-        if (cap && cap->node.x < left) left = cap->node.x;
-        if (val && val->node.x + val->node.w > right) right = val->node.x + val->node.w;
-    }
-    const int top_margin = top, bottom_margin = panel->h - bottom;
-    const int left_margin = left, right_margin = panel->w - right;
-    check(found == 9 && heading_ok, "real screen 28: the CHEATS heading is found inside its element wrapper and centered");
-    check(gap_ok && top_margin >= OPT_PANEL_PADDING && abs(top_margin - bottom_margin) <= 1,
-          "real screen 28: space above CHEATS equals space below GO BACK and is at least the panel padding");
-    check(left_margin >= OPT_PANEL_PADDING && left_margin == right_margin,
-          "real screen 28: rows keep the same padding on the left and the right");
-    OptNode *gradient = NULL;
-    OptNode *pattern = NULL;
-    for (OptNode *c = panel->child; c; c = c->next) {
-        if (c->id == 937) gradient = c;
-        if (c->id == 938) pattern = c;
-    }
-    int stripe_end = 0;
-    for (OptNode *s = pattern ? pattern->child : NULL; s; s = s->next)
-        if ((s->flags & NODE_VISIBLE) && s->y + s->h > stripe_end) stripe_end = s->y + s->h;
-    check(panel->y == (222 - panel->h) / 2 && gradient && gradient->h == panel->h && pattern && pattern->h == panel->h &&
-              stripe_end >= panel->h,
-          "real screen 28: the panel, gradient and scanlines grow together and stay centered");
-    NativeOptions_DetachCheatsRows();
-    gateway_root = NULL;
-    Cache_FreeMemory(root);
-}
-
 
 /* A page's panel is centred in the 4:3 root, compact (pause) pages included: root coordinates are the same at every aspect
  * and the renderer maps the root's rock onto the target. */
@@ -7176,7 +7013,7 @@ static void options_submenus_back_audit_tests(void)
             close_page(page);
             button_wrapper_count = 0;
         }
-        /* Options -> CHEATS opens screen 28 cleanly on every cart. */
+        /* Options -> CHEATS opens the Cheats page cleanly on every cart. */
         s_session.open = 0;
         commit_host.dirty = 0;
         stack_is(2, 3, OPT_PAGE_ROOT, 0, 0);
@@ -7186,7 +7023,7 @@ static void options_submenus_back_audit_tests(void)
         send(OPT_PAGE_ROOT, NativeOptions_PageData(OPT_PAGE_ROOT), EVENT_ACCEPT);
         host_closes();
         take_frame(&options);
-        check(switch_opened == GAME_PAGE_CHEATS, "Options CHEATS row opens screen 28 on every cart");
+        check(switch_opened == OPT_PAGE_CHEATS, "Options CHEATS row opens the Cheats page on every cart");
         close_page(OPT_PAGE_ROOT);
     }
     archive_page4_variant = 0;
@@ -7248,7 +7085,7 @@ int main(void)
     click_accept_wrap_tests();
     dec8_options_polish_tests();
     main_menu_hover_and_click_tests();
-    cheats_real_screen_28_padding_tests();
+    credits_page_tests();
     german_archive_without_blood_row_test();
     options_submenu_transition_tests();
     go_back_commit_tests();

@@ -8,6 +8,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/LONE/G_LANGUAGEINDEX.H"
+#include "COMMON/PAKQUEUESTATE.H"
 #include "PORT/CHEATS.H"
 #include "TYPES.H"
 
@@ -40,17 +41,15 @@ void *guest_pointer(unsigned int word) {
     return g_arena + (word - ARENA_BASE);
 }
 
-unsigned int n64c_guest_word(const void *host) {
-    const unsigned char *p = (const unsigned char *)host;
-    if (!host) return 0;
-    if (p >= g_arena && p < g_arena + sizeof g_arena) return ARENA_BASE + (unsigned int)(p - g_arena);
-    return 0x80300000u;
+static unsigned int word_of(const void *host) {
+    return ARENA_BASE + (unsigned int)((const unsigned char *)host - g_arena);
 }
-N64cGuestPtr g_creditsLocalizedLines[2];
+__typeof__(g_creditsLocalizedLines[0]) g_creditsLocalizedLines[2];
 #else
 char **g_creditsLocalizedLines[2];
 #endif
 u8 g_languageIndex;
+struct ControllerProfile g_combinedControllerProfile;
 
 static void check(int ok, const char *what) {
     if (!ok) {
@@ -132,19 +131,25 @@ static void test_code(void) {
     for (i = 0; i < CHEAT_COUNT; ++i) check(!Cheat_Locked(i), "the code opens every cheat");
     Cheat_Reset();
     check(Cheat_Locked(0), "opening the screen again clears the code");
+    g_combinedControllerProfile.buttons = 0x430;
+    check(!Cheat_Poll() && Cheat_Locked(0), "the buttons held that are not the code do nothing");
+    g_combinedControllerProfile.buttons = 0x433;
+    check(Cheat_Poll() && !Cheat_Locked(3), "the code held on the controllers opens every cheat");
+    g_combinedControllerProfile.buttons = 0;
+    check(!Cheat_Locked(3), "letting go of the code keeps the cheats open until the screen opens again");
 }
 
 static void test_credits(void) {
 #if __SIZEOF_POINTER__ > 4
-    N64cGuestPtr *lines = (N64cGuestPtr *)arena_alloc(4 * sizeof *lines);
+    __typeof__(g_creditsLocalizedLines[0]) *lines = arena_alloc(4 * sizeof *lines);
     char *one = (char *)arena_alloc(8);
     char *two = (char *)arena_alloc(8);
     strcpy(one, "ONE");
     strcpy(two, "TWO");
-    GUEST_SET(lines[0], one);
-    GUEST_SET(lines[1], two);
-    GUEST_SET(g_creditsLocalizedLines[0], lines);
-    GUEST_SET(g_creditsLocalizedLines[1], lines);
+    lines[0].gword = word_of(one);
+    lines[1].gword = word_of(two);
+    g_creditsLocalizedLines[0].gword = word_of(lines);
+    g_creditsLocalizedLines[1].gword = word_of(lines);
 #else
     static char *lines[4] = {"ONE", "TWO", 0, 0};
     g_creditsLocalizedLines[0] = lines;

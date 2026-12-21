@@ -90,17 +90,10 @@ void Persist_Confirm(int page, int answer);
 int Persist_AppliesAsked(void);
 /* The text GO BACK of the open page shows, and that of the Cheats screen. */
 const char *Persist_BackCaption(void);
-const char *Persist_CheatsBackCaption(void);
 /* The cartridge closed the Cheats screen: nonzero while the port holds it (NativeOptions_HoldCheatsLeave). */
-int Persist_CheatsLeave(void);
 /* The transition mode of the page's fade (FADE_* of native_options.c: 1 opening, 2 closing, 3 open, 4 closed). */
 int Persist_FadeMode(void);
 /* The cartridge's Cheats screen (28) with the port's ENABLE ALL CHEATS (0) and ENABLE ALL UNLOCKS (1) rows. */
-void Persist_OpenCheats(void);
-void Persist_MoveCheat(int k, int index);
-int Persist_CheatShown(int k);
-void Persist_UpdateCheats(void);
-void Persist_CloseCheats(void);
 /* The cartridge's match volume screen (13): opened, its bytes changed by the game, closed. */
 void Persist_OpenMatchVolume(void);
 void Persist_CloseMatchVolume(void);

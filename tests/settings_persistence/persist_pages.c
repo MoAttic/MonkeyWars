@@ -119,7 +119,8 @@ static OptNode *cheats_row(OptNode *group, int id, int y, int value_id, int valu
     OptNode *row = add(group, KIND_ELEMENT, id, sizeof(OptElement), 0, y, 195, 12);
     row->flags |= NODE_LINKED;
     if (value_id && value_first) add(row, KIND_TEXT, value_id, sizeof(OptText), 140, 0, 30, 12);
-    add(row, KIND_TEXT, id == 945 ? 947 : -1, sizeof(OptText), 40, 0, 60, 12);
+    opt_set_text((OptText *)(void *)add(row, KIND_TEXT, id == 945 ? 947 : -1, sizeof(OptText), 40, 0, 60, 12),
+                 id == 950 ? "credits" : "cheat");
     if (value_id && !value_first) add(row, KIND_TEXT, value_id, sizeof(OptText), 140, 0, 30, 12);
     add(row, KIND_CHOICE, -1, sizeof(OptChoice), 0, 1, 195, 8);
     return row;
@@ -181,6 +182,28 @@ void *Node_GetScreenData(s32 id)
     if (cheats_screen && id == GAME_PAGE_CHEATS) return cheats_screen;
     return NativeOptions_PageData(id);
 }
+/* The Cheats page reads its captions from the cartridge's screen 28 as it opens, then lets the screen go. */
+void Node_AcquireArchiveEntry(s32 id)
+{
+    if (id == GAME_PAGE_CHEATS && !cheats_screen) cheats_screen = build_cheats_screen();
+}
+void Node_ReleaseReferencedBuffer(s32 id)
+{
+    if (id != GAME_PAGE_CHEATS || !cheats_screen) return;
+    Cache_FreeMemory(cheats_screen);
+    cheats_screen = NULL;
+}
+/* The game's cheats: four of them, none locked, none on. */
+static int s_cheat_on[4];
+int Cheat_IsOn(int i) { return i >= 0 && i < 4 && s_cheat_on[i]; }
+void Cheat_Set(int i, int on)
+{
+    if (i >= 0 && i < 4) s_cheat_on[i] = on != 0;
+}
+int Cheat_Locked(int i) { return i < 0 || i >= 4; }
+int Cheat_Poll(void) { return 0; }
+void Cheat_Reset(void) {}
+const char *Credits_Line(int i) { (void)i; return NULL; }
 void *SmpFade_CreateFadeWidget(s32 frame, s32 item)
 {
     (void)frame;
@@ -544,11 +567,6 @@ const char *Persist_BackCaption(void)
     if (s_live[page - k_pages].host) return host_text(&s_live[page - k_pages], "row.back"); /* a host page's words are its scene's */
     return caption_text(find(opt_child(&root->node), resolve_look(page, page->look)->back));
 }
-const char *Persist_CheatsBackCaption(void)
-{
-    return cheats_screen ? caption_text(find(opt_child(&cheats_screen->node), 940)) : "(no screen)";
-}
-int Persist_CheatsLeave(void) { return NativeOptions_HoldCheatsLeave(&fade); }
 int Persist_FadeMode(void)
 {
     const OptPage *page = page_of(owner);
@@ -605,33 +623,12 @@ size_t Persist_PageRows(PersistRow *rows, size_t capacity)
         for (int i = 0; i < page->row_count && count < capacity; ++i) {
             const OptRow *row = &page->rows[i];
             const bool host = row->what || row->kind == ROW_FS_GAME || row->kind == ROW_PAK || row->kind == ROW_ASSIGN;
-            rows[count++] = (PersistRow){page->id, i, row_kind(row), row->caption ? row->caption : "", host};
+            /* The cartridge's four cheats are the game's own profile state, saved by the game and not by settings.json. */
+            const PersistKind kind = page->id == OPT_PAGE_CHEATS && i < 4 ? PERSIST_ACTION : row_kind(row);
+            rows[count++] = (PersistRow){page->id, i, kind, row->caption ? row->caption : "", host};
         }
     }
     return count;
-}
-
-/* ---- the Cheats screen of the cart, with the port's two rows ---- */
-void Persist_OpenCheats(void)
-{
-    cheats_screen = build_cheats_screen();
-    owner = GAME_PAGE_CHEATS;
-    list_count = 0;
-    button_wrapper_count = 0;
-    NativeOptions_ApplyArchiveBackCaptions(cheats_screen, GAME_PAGE_CHEATS);
-    SmpButton_WrapButtonWidget(950);
-    SmpButton_WrapButtonWidget(940);
-    NativeOptions_AttachCheatsRows(cheats_screen);
-}
-void Persist_MoveCheat(int k, int index) { player_moves(&lists[k], index); }
-int Persist_CheatShown(int k) { return lists[k].selected; }
-void Persist_UpdateCheats(void) { NativeOptions_UpdateCheatsRows(&fade); }
-void Persist_CloseCheats(void)
-{
-    NativeOptions_DetachCheatsRows();
-    Cache_FreeMemory(cheats_screen);
-    cheats_screen = NULL;
-    button_wrapper_count = 0;
 }
 
 /* ---- the match volume screen (13) of the cart ---- */

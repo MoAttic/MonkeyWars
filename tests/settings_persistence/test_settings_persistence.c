@@ -556,79 +556,17 @@ static void sound_pages(void)
     leave_after("Audio Output", false, "audio", "spatial", "\"surround\"");
 }
 
-/* The cartridge closed the Cheats screen: the port holds it until it may leave, asking APPLY CHANGES? when it must. */
-static bool cheats_leave_until(int asked)
-{
-    bool held = true;
-    for (int i = 0; i < 12 && held && Persist_AppliesAsked() == asked; ++i) {
-        held = Persist_CheatsLeave() != 0;
-        Persist_WindowTick();
-    }
-    return held;
-}
-
-static void cheats_session(void)
-{
-    remember_disk();
-    Persist_OpenCheats();
-    Persist_UpdateCheats();
-    NativeJson *saved = game_state();
-    Persist_Check(!strcmp(Persist_CheatsBackCaption(), "GO BACK"), "Cheats shows GO BACK with nothing changed");
-    const int shown = Persist_CheatShown(0);
-    Persist_MoveCheat(0, !shown);
-    settle();
-    Persist_UpdateCheats();
-    Persist_Check(!strcmp(Persist_CheatsBackCaption(), "GO BACK*") && disk_untouched(),
-                  "Cheats shows GO BACK* once ENABLE ALL CHEATS differs from the saved setting");
-    Persist_MoveCheat(0, shown);
-    settle();
-    Persist_UpdateCheats();
-    Persist_Check(!strcmp(Persist_CheatsBackCaption(), "GO BACK") && state_is(saved, "Cheats"),
-                  "Cheats loses the asterisk once ENABLE ALL CHEATS is the saved setting again");
-    int asked = Persist_AppliesAsked();
-    Persist_Check(!cheats_leave_until(asked) && Persist_AppliesAsked() == asked && disk_untouched(),
-                  "Cheats with nothing changed leaves at once with no question and no write");
-    Persist_CloseCheats();
-
-    Persist_OpenCheats();
-    Persist_MoveCheat(1, !Persist_CheatShown(1));
-    settle();
-    Persist_UpdateCheats();
-    Persist_Check(cheats_leave_until(asked) && Persist_AppliesAsked() == asked + 1 && disk_untouched(),
-                  "the closed Cheats screen with a change asks APPLY CHANGES? before it leaves");
-    Persist_Confirm(PERSIST_PAGE_APPLY_CHANGES, PERSIST_NO);
-    Persist_Check(!cheats_leave_until(asked + 1) && state_is(saved, "Cheats") && disk_untouched(),
-                  "NO on Cheats leaves it with the settings put back as saved and nothing written");
-    Persist_CloseCheats();
-    NativeJson_Free(saved);
-}
-
+/* The Cheats page: ENABLE ALL CHEATS and ENABLE ALL UNLOCKS are host settings that stage until Go Back like any page's. */
 static void cheats_screen(void)
 {
-    cheats_session();
+    list_session("Cheats", OPT_PAGE_CHEATS, "ENABLE ALL CHEATS:");
+    list_session("Cheats unlocks", OPT_PAGE_CHEATS, "ENABLE ALL UNLOCKS:");
     remember_disk();
-    Persist_OpenCheats();
-    Persist_MoveCheat(0, 1);
-    Persist_MoveCheat(1, 1); /* waits behind the first request */
-    Persist_UpdateCheats();
-    Persist_WindowTick();
-    Persist_UpdateCheats();
-    Persist_WindowTick();
-    Persist_UpdateCheats();
-    staged("ENABLE ALL CHEATS:", !strcmp(live_value("g_enableAllCheats"), "1"), live_value("g_enableAllCheats"));
-    staged("ENABLE ALL UNLOCKS:", !strcmp(live_value("g_enableAllUnlocks"), "1"), live_value("g_enableAllUnlocks"));
-    /* Unlocks moved back, still unanswered, then the cartridge closes its screen: it asks first and YES saves. */
-    Persist_MoveCheat(1, 0);
-    const int asked = Persist_AppliesAsked();
-    Persist_Check(cheats_leave_until(asked) && Persist_AppliesAsked() == asked + 1,
-                  "the closed Cheats screen answers its unanswered move, then asks APPLY CHANGES?");
-    Persist_Confirm(PERSIST_PAGE_APPLY_CHANGES, PERSIST_YES);
-    Persist_Check(!cheats_leave_until(asked + 1), "YES on Cheats lets it leave once its changes are saved");
-    Persist_CloseCheats();
-    Persist_WindowTick();
-    Persist_Check(!strcmp(live_value("g_enableAllCheats"), "1") && !strcmp(live_value("g_enableAllUnlocks"), "0"),
-                  "closing Cheats with a move unanswered applies it");
-    Persist_Check(disk_is_game("Cheats"), "leaving Cheats saves its staged changes and they reload from settings.json");
+    open_page(OPT_PAGE_CHEATS);
+    list_row("ENABLE ALL CHEATS:", MOVE_NEXT, 0, (const char *const[]){"g_enableAllCheats"}, 1);
+    list_row("ENABLE ALL UNLOCKS:", MOVE_NEXT, 0, (const char *const[]){"g_enableAllUnlocks"}, 1);
+    Persist_MoveList(Persist_RowOf("ENABLE ALL UNLOCKS:"), 0);
+    leave_after("Cheats", false, "game", "enable_all_cheats", "true");
 }
 
 static void match_volume_screen(void)

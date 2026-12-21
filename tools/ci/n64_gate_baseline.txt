@@ -1328,7 +1328,7 @@
 2 code/ui/menu_pointer.h
 2 code/ui/name_entry.c
 2 code/ui/name_entry.h
-28 code/ui/native_options.c
+27 code/ui/native_options.c
 6 code/ui/native_options_assign.c
 41 code/ui/native_options_configure.c
 1 code/ui/native_options_control.c
@@ -1674,7 +1674,6 @@
 8 tests/camera_split/test_camera_far.c
 2 tests/camera_split/test_camera_split.c
 1 tests/cheat_code/test_cheat_code.c
-2 tests/cheats_go_back/test_cheats_go_back.c
 7 tests/common/CMakeLists.txt
 7 tests/common/test_bindings.c
 11 tests/common/test_console.c

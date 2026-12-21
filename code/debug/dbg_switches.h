@@ -1,56 +1,41 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#ifndef DBG_DEBUG_SWITCHES_H
-#define DBG_DEBUG_SWITCHES_H
+/**
+ * @module The names of the diagnostic environment switches.
+ */
+#ifndef DBG_SWITCHES_H
+#define DBG_SWITCHES_H
 
-typedef enum {
+#include <stdbool.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/** Every diagnostic switch the product knows. */
+typedef enum DbgSwitch {
     Dbg_DebugAmmoLog,
-    NativeDebugCalls,
-    NativeDebugCallsFirst,
-    NativeDebugCallsPolls,
-    DBG_CrashHang,
-    DBG_FaultFrame,
-    NativeDebugFpsTrace,
-    NativeDebugFpsUnlock,
-    NativeDebugFpsUnlockCheck,
-    NativeDebugInput,
+    Dbg_DebugQuickMatchSeed,
     IN_DebugInputLog,
     IN_DebugKeyScript,
-    Dbg_DebugLayoutGate,
-    Dbg_DebugMissingSweep,
-    Dbg_DebugModsTrace,
-    Dbg_DebugPads,
-    Dbg_DebugPiCuts,
-    Dbg_DebugQuickMatchSeed,
-    NativeDebugReachRows,
-    NativeDebugReplay,
-    NativeDebugRunOn,
-    NativeDebugRunOnHang,
-    NativeDebugRunOnLimit,
-    NativeDebugSpeed,
-    Dbg_DebugTasDumpAt,
-    Dbg_DebugTasDumpPath,
-    Dbg_DebugTasExitAfter,
-    Dbg_DebugTasHash,
-    Dbg_DebugTasHostEnd,
-    Dbg_DebugTasHoldAt,
-    Dbg_DebugTasPlay,
-    Dbg_DebugTasRecord,
-    Dbg_DebugTasSkip,
-    Dbg_DebugTasSkipHash,
-    Dbg_DebugTasState,
-    Dbg_DebugTasStateAt,
-    Dbg_DebugTasStateDir,
-    Dbg_DebugTasStateHash,
-    Dbg_DebugTasTakeAt,
-    Dbg_DebugTasTrace,
-    Dbg_DebugTlbTrace,
-    NativeDebugView,
-    NativeDebugViewFps,
     IN_DebugVirtualPads,
     IN_DebugVpadScript,
-} NativeDebugSwitch;
+} DbgSwitch;
 
-/* Returns NULL in package builds, which omit the environment names entirely. */
-const char *dbg_env(NativeDebugSwitch option);
+/**
+ * Tells whether the debug switches are on: the environment names RAGE_DEBUG_SWITCHES with a value other than 0.
+ * @return True when the switches are on.
+ */
+bool Dbg_SwitchesOn(void);
+
+/**
+ * Reads one switch.
+ * @param option The switch.
+ * @return The environment text, or nullptr when the switches are off or the variable is not set.
+ */
+const char *dbg_env(DbgSwitch option);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

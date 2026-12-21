@@ -1,0 +1,323 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "sys_cvars.h"
+
+#include <errno.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+
+#include "motech/status.h"
+
+/** How a cvar value is checked before it is stored. */
+typedef enum SysCvarKind {
+    SYS_KIND_ANY,
+    SYS_KIND_TOGGLE,
+    SYS_KIND_RANGE,
+    SYS_KIND_CHOSEN,
+    SYS_KIND_CHOICE,
+    SYS_KIND_HARDWARE,
+    SYS_KIND_LANGUAGE,
+    SYS_KIND_BASE_VERSION,
+    SYS_KIND_MOD_NAME,
+    SYS_KIND_FPS_CAP
+} SysCvarKind;
+
+/** One row of the cvar table: the name, the default and the check its value passes. */
+typedef struct SysCvarRow {
+    const char *name;
+    const char *def;
+    uint32_t flags;
+    SysCvarKind kind;
+    long min;
+    long max;
+    const char *const *choices;
+} SysCvarRow;
+
+static const char *const renderer_choices[] = {"auto", "opengl", "vulkan", "software", nullptr};
+static const char *const channel_choices[] = {"auto", "mono", "stereo", "5.1", "7.1", nullptr};
+static const char *const spatial_choices[] = {"off", "hrtf", "surround", nullptr};
+
+#define ARCHIVE MOTECH_CVAR_ARCHIVE
+#define TOGGLE(name, def) {name, def, ARCHIVE, SYS_KIND_TOGGLE, 0, 1, nullptr}
+#define RANGE(name, def, lo, hi) {name, def, ARCHIVE, SYS_KIND_RANGE, lo, hi, nullptr}
+#define CHOSEN(name, hi) {name, "", ARCHIVE, SYS_KIND_CHOSEN, 0, hi, nullptr}
+#define CHOICE(name, def, list) {name, def, ARCHIVE, SYS_KIND_CHOICE, 0, 0, list}
+
+/* The table lists every setting the options pages and config.cfg name. Registration runs before config.cfg loads, so a
+ * missing cvar after that point is a defect that is named, never defaulted. */
+static const SysCvarRow table[] = {
+    RANGE(SYS_CVAR_WINDOW_WIDTH, "640", 1, 16384),
+    RANGE(SYS_CVAR_WINDOW_HEIGHT, "480", 1, 16384),
+    RANGE(SYS_CVAR_FULLSCREEN, "2", 0, 2),
+    RANGE(SYS_CVAR_RENDER_SCALE, "100", 1, 200),
+    RANGE(SYS_CVAR_ASPECT_RATIO, "0", 0, 4),
+    TOGGLE(SYS_CVAR_FPS_UNLOCK, "0"),
+    {SYS_CVAR_FPS_CAP, "auto", ARCHIVE, SYS_KIND_FPS_CAP, 0, 0, nullptr},
+    TOGGLE(SYS_CVAR_VSYNC, "1"),
+    TOGGLE(SYS_CVAR_VRR, "0"),
+    CHOICE(SYS_CVAR_RENDERER, "auto", renderer_choices),
+    {SYS_CVAR_ADAPTER, "auto", ARCHIVE, SYS_KIND_HARDWARE, 0, 0, nullptr},
+    RANGE(SYS_CVAR_DISPLAY, "0", 0, SYS_DISPLAY_MAX),
+    {SYS_CVAR_AUDIO_DEVICE, "auto", ARCHIVE, SYS_KIND_HARDWARE, 0, 0, nullptr},
+    CHOICE(SYS_CVAR_AUDIO_CHANNELS, "auto", channel_choices),
+    CHOICE(SYS_CVAR_AUDIO_SPATIAL, "off", spatial_choices),
+    RANGE("r_brightness", "50", 0, 100),
+    RANGE("r_textureFilter", "0", 0, 2),
+    RANGE("r_msaa", "0", 0, 8),
+    RANGE("r_fov", "0", 0, 110),
+    RANGE("r_fov1", "0", 0, 110),
+    RANGE("r_fov2", "0", 0, 110),
+    RANGE("r_fov3", "0", 0, 110),
+    RANGE("r_fov4", "0", 0, 110),
+    TOGGLE("r_renderScaleSmooth", "0"),
+    TOGGLE("r_dynamicLighting", "1"),
+    RANGE("r_lightingMode", "1", 0, 2),
+    RANGE("r_shadowQuality", "0", 0, 3),
+    TOGGLE("r_showFps", "0"),
+    TOGGLE("r_hudCorners", "1"),
+    TOGGLE("r_hudCorners1", "1"),
+    TOGGLE("r_hudCorners2", "1"),
+    TOGGLE("r_hudCorners3", "1"),
+    TOGGLE("r_hudCorners4", "1"),
+    TOGGLE("r_menuRemasteredLook", "1"),
+    TOGGLE("ui_menuCursor", "1"),
+    TOGGLE("ui_smoothFilter", "1"),
+    TOGGLE("ui_enhancedMenus", "1"),
+    RANGE("in_controlScheme", "2", 0, 2),
+    TOGGLE("g_fragTagBug", "0"),
+    TOGGLE("g_flyoverRun", "0"),
+    TOGGLE("g_skipIntro", "0"),
+    {"g_language", "en", ARCHIVE, SYS_KIND_LANGUAGE, 0, 0, nullptr},
+    TOGGLE("g_censoredModels", "0"),
+    {"g_baseVersion", "", ARCHIVE, SYS_KIND_BASE_VERSION, 0, 0, nullptr},
+    TOGGLE("g_enableAllCheats", "0"),
+    TOGGLE("g_enableAllUnlocks", "0"),
+    RANGE("g_weaponModels", "0", 0, 2),
+    RANGE("g_threePlayerLayout", "0", 0, 1),
+    CHOSEN("g_bloodColor", 2),
+    CHOSEN("g_twoPlayerLayout", 1),
+    TOGGLE(SYS_CVAR_EXPANSION_PAK, "1"),
+    {SYS_CVAR_CONTROLLER_PAK, "default", ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
+    {SYS_CVAR_FS_GAME, "", ARCHIVE, SYS_KIND_MOD_NAME, 0, 0, nullptr},
+    RANGE(SYS_CVAR_WORKER_THREADS, "-1", -1, 16),
+    TOGGLE(SYS_CVAR_SMP, "0"),
+    {SYS_CVAR_HANG_SECONDS, "30", 0, SYS_KIND_RANGE, 0, 3600, nullptr},
+};
+
+/**
+ * Checks a whole decimal number: digits alone, no leading zero, an optional leading minus when the range allows it.
+ *
+ * @param text Value text.
+ * @param min Lowest accepted number.
+ * @param max Highest accepted number.
+ * @return True when the text is a number inside the range.
+ */
+static bool number_in_range(const char *text, long min, long max) {
+    const char *at = text;
+    bool negative = false;
+    if (*at == '-' && min < 0) {
+        negative = true;
+        ++at;
+    }
+    size_t digits = 0;
+    long number = 0;
+    for (; at[digits]; ++digits) {
+        if (at[digits] < '0' || at[digits] > '9' || digits >= 9)
+            return false;
+        number = number * 10 + (at[digits] - '0');
+    }
+    if (!digits || (digits > 1 && at[0] == '0'))
+        return false;
+    return (negative ? -number : number) >= min && (negative ? -number : number) <= max;
+}
+
+/**
+ * Tests a device or adapter name: auto, or printable text that fits one cvar value.
+ *
+ * @param text Value text.
+ * @return True when the text is a hardware name.
+ */
+static bool hardware_name(const char *text) {
+    size_t length = 0;
+    for (; text[length]; ++length)
+        if ((unsigned char)text[length] < ' ' || text[length] == 127 || length >= 127)
+            return false;
+    return length > 0;
+}
+
+/**
+ * Tests a BCP 47 language tag such as en, fr or pt-BR: groups of one to eight letters or digits joined by minus.
+ *
+ * @param text Value text.
+ * @return True when the text is a tag. The word auto is not a tag.
+ */
+static bool language_tag(const char *text) {
+    if (!strcasecmp(text, "auto"))
+        return false;
+    if (((text[0] | 0x20) < 'a') || ((text[0] | 0x20) > 'z'))
+        return false;
+    size_t length = 0, group = 0;
+    for (; text[length]; ++length) {
+        const char c = text[length];
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) {
+            if (++group > 8)
+                return false;
+        } else if (c == '-' && group) {
+            group = 0;
+        } else {
+            return false;
+        }
+    }
+    return length > 0 && length < 16 && group > 0;
+}
+
+/**
+ * Tests a cart id or mod folder name: empty, or lowercase letters, digits and minus under 16 characters.
+ *
+ * @param text Value text.
+ * @return True when the text is such a name.
+ */
+static bool base_version_name(const char *text) {
+    size_t length = 0;
+    for (; text[length]; ++length)
+        if (length >= 15 || !((text[length] >= 'a' && text[length] <= 'z') || (text[length] >= '0' && text[length] <= '9') ||
+                              text[length] == '-'))
+            return false;
+    return true;
+}
+
+/**
+ * Tests a mod folder name: empty, or letters, digits, minus, underscore and dot, without a dot start, under 64 bytes.
+ *
+ * @param text Value text.
+ * @return True when the text can be one folder name below mods.
+ */
+static bool mod_name(const char *text) {
+    if (!text[0])
+        return true;
+    if (text[0] == '.' || strlen(text) >= 64)
+        return false;
+    for (const char *at = text; *at; ++at)
+        if (!((*at >= 'a' && *at <= 'z') || (*at >= 'A' && *at <= 'Z') || (*at >= '0' && *at <= '9') || *at == '-' ||
+              *at == '_' || *at == '.'))
+            return false;
+    return true;
+}
+
+/**
+ * Tests a frame cap text.
+ *
+ * @param text Cap text: auto, max or a whole rate in Hz.
+ * @param hz Receives the fixed rate, or 0 for auto and max.
+ * @return True when the text is a cap.
+ */
+bool Sys_FpsCapParse(const char *text, unsigned *hz) {
+    *hz = 0;
+    if (!text || !*text)
+        return false;
+    if (!strcmp(text, "auto") || !strcmp(text, "max"))
+        return true;
+    if (text[strspn(text, "0123456789")])
+        return false;
+    const unsigned long value = strtoul(text, nullptr, 10);
+    if (value < SYS_FPS_CAP_HZ_MIN || value > SYS_FPS_CAP_HZ_MAX)
+        return false;
+    *hz = (unsigned)value;
+    return true;
+}
+
+/**
+ * The validator every registered cvar carries: passes the value to the check its row names.
+ *
+ * @param user The table row of the cvar.
+ * @param value Offered text.
+ * @return True when the cvar may take the value.
+ */
+static bool validate(void *user, const char *value) {
+    const SysCvarRow *row = user;
+    switch (row->kind) {
+    case SYS_KIND_ANY:
+        return true;
+    case SYS_KIND_TOGGLE:
+        return !strcmp(value, "0") || !strcmp(value, "1");
+    case SYS_KIND_RANGE:
+        return number_in_range(value, row->min, row->max);
+    case SYS_KIND_CHOSEN:
+        return !value[0] || number_in_range(value, row->min, row->max);
+    case SYS_KIND_CHOICE:
+        for (const char *const *choice = row->choices; *choice; ++choice)
+            if (!strcmp(*choice, value))
+                return true;
+        return false;
+    case SYS_KIND_HARDWARE:
+        return hardware_name(value);
+    case SYS_KIND_LANGUAGE:
+        return language_tag(value);
+    case SYS_KIND_BASE_VERSION:
+        return base_version_name(value);
+    case SYS_KIND_MOD_NAME:
+        return mod_name(value);
+    case SYS_KIND_FPS_CAP: {
+        unsigned hz;
+        return Sys_FpsCapParse(value, &hz);
+    }
+    }
+    return false;
+}
+
+/**
+ * Registers every cvar of the table with its default, flags and validator.
+ *
+ * @param registry Registry owned by the engine.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID when a cvar or its validator is refused.
+ */
+int Sys_CvarsRegister(MoTechCvarRegistry *registry) {
+    if (!registry)
+        return MOTECH_ERR_INVALID;
+    for (size_t i = 0; i < sizeof table / sizeof *table; ++i) {
+        const SysCvarRow *row = &table[i];
+        if (!motech_cvar_register(registry, row->name, row->def, row->flags)) {
+            fprintf(stderr, "cvars: cannot register %s\n", row->name);
+            return MOTECH_ERR_INVALID;
+        }
+        if (motech_cvar_set_validator(registry, row->name, validate, (void *)row) != MOTECH_OK) {
+            fprintf(stderr, "cvars: the default of %s fails its own check\n", row->name);
+            return MOTECH_ERR_INVALID;
+        }
+    }
+    return MOTECH_OK;
+}
+
+/**
+ * Reads the text of a registered cvar.
+ *
+ * @param registry Registry owned by the engine.
+ * @param name Cvar name.
+ * @return The cvar text, or nullptr after naming the missing cvar on stderr.
+ */
+const char *Sys_CvarText(const MoTechCvarRegistry *registry, const char *name) {
+    const MoTechCvar *cvar = motech_cvar_find(registry, name);
+    if (!cvar)
+        fprintf(stderr, "cvars: %s is not registered\n", name);
+    return cvar ? cvar->string : nullptr;
+}
+
+/**
+ * Reads a registered cvar as a whole number.
+ *
+ * @param registry Registry owned by the engine.
+ * @param name Cvar name.
+ * @param value Receives the integer value.
+ * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND when the cvar was never registered.
+ */
+int Sys_CvarInt(const MoTechCvarRegistry *registry, const char *name, int *value) {
+    const MoTechCvar *cvar = motech_cvar_find(registry, name);
+    if (!cvar) {
+        fprintf(stderr, "cvars: %s is not registered\n", name);
+        return MOTECH_ERR_NOT_FOUND;
+    }
+    *value = cvar->integer;
+    return MOTECH_OK;
+}

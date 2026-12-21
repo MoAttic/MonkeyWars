@@ -7,7 +7,7 @@
  * session log, which each bundle carries as log-tail.txt, and the hang watchdog, which ends a stalled frame loop with
  * SIGABRT so Shimmy captures it like any crash. */
 
-#include "qcommon/com_public.h"
+#include "motech/cvar.h"
 #include "shimmy/crash.h"
 #include <stdbool.h>
 #include <stddef.h>
@@ -40,7 +40,7 @@ bool Sys_CrashDetectHeadless(bool cli_no_dialog, bool cli_offscreen, bool cli_ca
 void Sys_CrashArmThread(void);
 /* The hang watchdog: a hang is no Sys_CrashFrame for `seconds` after the last one. The deadline starts at the first
  * frame. 0 stops it. `traced` answers nonzero while a debugger holds the process, which is then no hang. */
-void Sys_CrashWatchHangs(unsigned seconds, int (*traced)(void));
+void Sys_CrashWatchHangs(unsigned seconds, bool (*traced)(void));
 /* Names what the frame loop was inside when a hang aborts it: `stage` answers a short text, or NULL for none. */
 void Sys_CrashSetStage(const char *(*stage)(void));
 /* One frame of the frame loop completed, held or played. The calling thread is the one a hang aborts. */
@@ -57,9 +57,9 @@ void Sys_CrashRecordStep(const char *step);
 void Sys_CrashSetPeripherals(const char *peripherals);
 void Sys_CrashSetConfigExtra(const char *extra);
 /* The archived settings, secrets redacted (Sys_CrashFormatCvars). */
-void Sys_CrashRecordCvars(const Com_Cvars *vars);
+void Sys_CrashRecordCvars(const MoTechCvarRegistry *vars);
 /* Writes "name = value" lines of the archived cvars; a name holding pass, token, secret or key reads <REDACTED>.
  * Answers the length written. */
-size_t Sys_CrashFormatCvars(const Com_Cvars *vars, char *output, size_t capacity);
+size_t Sys_CrashFormatCvars(const MoTechCvarRegistry *vars, char *output, size_t capacity);
 
 #endif /* SYS_CRASH_H */

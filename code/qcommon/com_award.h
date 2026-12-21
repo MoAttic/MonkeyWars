@@ -14,7 +14,10 @@
  * medal, icon and unlock take the same words. profile is 0 to 3, or all, and is all when left out. */
 #ifndef COM_AWARD_H
 #define COM_AWARD_H
-#include "com_public.h"
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "motech/console.h"
 
 enum { COM_PROFILES = 4 };
 
@@ -43,19 +46,21 @@ typedef struct {
     Com_AwardBank bank;
 } Com_AwardSlot;
 typedef struct Com_AwardConsole {
-    Com_Context *common;
+    MoTechConsole *console;
     Com_AwardStore store;
     void *context;
     Com_AwardSlot slots[COM_AWARD_BANKS];
 } Com_AwardConsole;
+enum { COM_AWARD_LINE = 256 };
 
 /* The bank as a mask, bit n set when award n is held. */
 uint64_t Com_AwardMask(const Com_AwardConsole *console, int profile, Com_AwardBank bank);
 /* Sets the bank to the mask: bits past the bank's count are dropped. False when the profile is not present. */
 bool Com_AwardSetMask(const Com_AwardConsole *console, int profile, Com_AwardBank bank, uint64_t mask);
 
-/* Registers badge, medal, icon and unlock on common's buffer. False, with none registered, when a name is taken or
- * memory runs out. */
-bool Com_AwardConsoleInit(Com_AwardConsole *console, Com_Context *common, const Com_AwardStore *store, void *context);
-void Com_AwardConsoleShutdown(Com_AwardConsole *console);
+/* Registers badge, medal, icon and unlock through motech_console_register. False, with none registered, when a name is
+ * taken or memory runs out. The struct must outlive the registration: the commands carry its address. */
+bool Com_AwardConsoleInit(Com_AwardConsole *award, MoTechConsole *console, const Com_AwardStore *store, void *context);
+/* Removes the commands this struct registered. */
+void Com_AwardConsoleShutdown(Com_AwardConsole *award);
 #endif

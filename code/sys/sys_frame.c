@@ -1,0 +1,387 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "sys_frame.h"
+
+#include <SDL3/SDL_events.h>
+#include <SDL3/SDL_video.h>
+#include <math.h>
+#include <stdatomic.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "motech/status.h"
+#include "sys_crash.h"
+#include "sys_cvars.h"
+#include "sys_process.h"
+#include "sys_public.h"
+
+enum { SYS_ASPECT_MAX = 4, SYS_PAUSED_POLL_NS = 50000000 };
+
+static atomic_bool quit_requested;
+static bool window_open;
+static bool window_offscreen;
+static SysPresentation present_now;
+static int aspect_now;
+
+/**
+ * The SDL event watch that turns a window close or an application quit into a quit request.
+ *
+ * @param user Unused.
+ * @param event The event SDL raised, on any thread.
+ * @return Always true, since a watch never filters.
+ */
+static bool SDLCALL quit_watch(void *user, SDL_Event *event) {
+    (void)user;
+    if (event->type == SDL_EVENT_QUIT || event->type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
+        Sys_FrameRequestQuit();
+    return true;
+}
+
+/**
+ * Asks the frame loop to end after the current frame.
+ */
+void Sys_FrameRequestQuit(void) {
+    atomic_store(&quit_requested, true);
+}
+
+/**
+ * Tests the quit flag, the quit signal and a window close.
+ *
+ * @return True when the loop must end.
+ */
+bool Sys_FrameQuitRequested(void) {
+    return atomic_load(&quit_requested) || Sys_WakeRequested();
+}
+
+/**
+ * Reads the capabilities of the window.
+ *
+ * @param caps Receives the capabilities.
+ * @return True when a window is open and answered.
+ */
+bool Sys_FrameCaps(SysFrameCaps *caps) {
+    Sys_DisplayInfo info;
+    *caps = (SysFrameCaps){0};
+    if (!window_open || !Sys_GetDisplayInfo(&info))
+        return false;
+    *caps = (SysFrameCaps){.refresh_hz = info.refresh_hz,
+                           .vsync_available = !window_offscreen && info.vsync_available,
+                           .vrr_available = !window_offscreen && info.vrr_available,
+                           .software = info.software};
+    return true;
+}
+
+/**
+ * Reads the presentation in force.
+ *
+ * @return The presentation the last apply produced.
+ */
+SysPresentation Sys_FramePresentation(void) {
+    return present_now;
+}
+
+/**
+ * Reads what the window really is: its drawable size, its mode and the render scale it holds.
+ *
+ * @param out Receives the realized display.
+ */
+static void display_realized(SysDisplay *out) {
+    uint32_t width = 0, height = 0;
+    Sys_DisplayInfo info = {0};
+    (void)Sys_VideoSize(&width, &height);
+    (void)Sys_GetDisplayInfo(&info);
+    *out = (SysDisplay){.width = width,
+                        .height = height,
+                        .mode = (int)info.mode,
+                        .render_scale = (int)lroundf(Sys_GetRenderScale() * 100.0f),
+                        .aspect_ratio = aspect_now};
+}
+
+/**
+ * Applies a window mode, size and render scale.
+ *
+ * @param requested Wanted display.
+ * @param effective Receives what the window realized.
+ * @param error Receives the refusal text.
+ * @param capacity Size of the error buffer.
+ * @return True when the window took the change.
+ */
+bool Sys_FrameDisplayApply(const SysDisplay *requested, SysDisplay *effective, char *error, size_t capacity) {
+    if (!window_open) {
+        snprintf(error, capacity, "the window is not open");
+        return false;
+    }
+    if (requested->aspect_ratio < 0 || requested->aspect_ratio > SYS_ASPECT_MAX) {
+        snprintf(error, capacity, "settings: invalid %s", SYS_CVAR_ASPECT_RATIO);
+        return false;
+    }
+    if (requested->mode < SYS_FRAME_WINDOWED || requested->mode > SYS_FRAME_FULLSCREEN || requested->render_scale < 1) {
+        snprintf(error, capacity, "settings: invalid display mode or render scale");
+        return false;
+    }
+    SysDisplay current;
+    display_realized(&current);
+    const bool resize = requested->mode == SYS_FRAME_WINDOWED &&
+                        (requested->width != current.width || requested->height != current.height);
+    if (requested->mode != current.mode || resize || requested->render_scale != current.render_scale) {
+        const Sys_DisplayRequest change = {.mode = (Sys_WindowMode)requested->mode,
+                                           .width = requested->width,
+                                           .height = requested->height,
+                                           .scale = (float)requested->render_scale / 100.0f};
+        float applied = change.scale;
+        if (!Sys_ApplyDisplay(&change, &applied, error, capacity))
+            return false;
+    }
+    aspect_now = requested->aspect_ratio;
+    display_realized(effective);
+    char step[128];
+    static const char *const modes[] = {"windowed", "borderless", "fullscreen"};
+    snprintf(step, sizeof step, "Changed display (%s %ux%u, scale %d%%)", modes[effective->mode % 3], effective->width,
+             effective->height, effective->render_scale);
+    Sys_CrashRecordStep(step);
+    return true;
+}
+
+/**
+ * Selects the swap mode: 0 shows each picture when it is ready, 1 waits for the display, 2 follows a variable refresh
+ * display. A wait mode the window cannot do is refused with -1, so the caller reports it.
+ *
+ * @param mode Wanted mode.
+ * @return The mode the window took, or -1 when it cannot do the one asked.
+ */
+static int set_swap(int mode) {
+    Sys_DisplayInfo info;
+    const bool known = Sys_GetDisplayInfo(&info);
+    if (mode == 2) {
+        if (known && info.vrr_available && Sys_SetPresentMode(SYS_PRESENT_IMMEDIATE))
+            return 2;
+        return -1;
+    }
+    if (mode == 1) {
+        if (known && info.vsync_available && Sys_SetPresentMode(SYS_PRESENT_VSYNC))
+            return 1;
+        return -1;
+    }
+    /* No wait: immediate shows at once and tears, mailbox keeps the newest picture. Both are no wait modes. */
+    if (Sys_SetPresentMode(SYS_PRESENT_IMMEDIATE) || Sys_SetPresentMode(SYS_PRESENT_MAILBOX))
+        return 0;
+    return -1;
+}
+
+/**
+ * Applies the swap mode and the frame cap.
+ *
+ * @param requested Wanted presentation.
+ * @param effective Receives the presentation in force.
+ * @param error Receives the refusal text.
+ * @param capacity Size of the error buffer.
+ * @return True when the window took the change.
+ */
+bool Sys_FramePresentationApply(const SysPresentation *requested, SysPresentation *effective, char *error,
+                                size_t capacity) {
+    if (!window_open) {
+        snprintf(error, capacity, "the window is not open");
+        return false;
+    }
+    if (requested->cap_policy < SYS_CAP_AUTO || requested->cap_policy > SYS_CAP_FIXED ||
+        (requested->cap_policy == SYS_CAP_FIXED &&
+         (requested->cap_hz < SYS_FPS_CAP_HZ_MIN || requested->cap_hz > SYS_FPS_CAP_HZ_MAX)) ||
+        (requested->vrr && !requested->vsync)) {
+        snprintf(error, capacity, "frame cap %d/%u or swap mode vsync %d vrr %d is not valid", requested->cap_policy,
+                 requested->cap_hz, requested->vsync, requested->vrr);
+        return false;
+    }
+    SysPresentation out = *requested;
+    if (!window_offscreen) {
+        const int mode = requested->vsync ? (requested->vrr ? 2 : 1) : 0;
+        if (set_swap(mode) != mode) {
+            snprintf(error, capacity, "Unsupported: %s %d and %s %d on this display", SYS_CVAR_VSYNC, requested->vsync,
+                     SYS_CVAR_VRR, requested->vrr);
+            return false;
+        }
+    } else if (requested->vsync || requested->vrr) {
+        out.vsync = false;
+        out.vrr = false;
+    }
+    present_now = out;
+    *effective = out;
+    return true;
+}
+
+/**
+ * Reads the presentation cvars into a presentation.
+ *
+ * @param cvars Registry that holds them.
+ * @param out Receives the presentation.
+ * @return True when every cvar is registered and holds a valid value.
+ */
+static bool read_presentation(const MoTechCvarRegistry *cvars, SysPresentation *out) {
+    int unlock, vsync, vrr;
+    const char *cap = Sys_CvarText(cvars, SYS_CVAR_FPS_CAP);
+    unsigned hz;
+    if (!cap || Sys_CvarInt(cvars, SYS_CVAR_FPS_UNLOCK, &unlock) || Sys_CvarInt(cvars, SYS_CVAR_VSYNC, &vsync) ||
+        Sys_CvarInt(cvars, SYS_CVAR_VRR, &vrr) || !Sys_FpsCapParse(cap, &hz))
+        return false;
+    *out = (SysPresentation){.unlock = unlock != 0,
+                             .vsync = vsync != 0,
+                             .vrr = vrr != 0,
+                             .cap_policy = !strcmp(cap, "auto") ? SYS_CAP_AUTO : !strcmp(cap, "max") ? SYS_CAP_MAX : SYS_CAP_FIXED,
+                             .cap_hz = hz};
+    return true;
+}
+
+/**
+ * Reads the display cvars into a display.
+ *
+ * @param cvars Registry that holds them.
+ * @param out Receives the display.
+ * @return True when every cvar is registered.
+ */
+static bool read_display(const MoTechCvarRegistry *cvars, SysDisplay *out) {
+    int width, height, mode, scale, aspect;
+    if (Sys_CvarInt(cvars, SYS_CVAR_WINDOW_WIDTH, &width) || Sys_CvarInt(cvars, SYS_CVAR_WINDOW_HEIGHT, &height) ||
+        Sys_CvarInt(cvars, SYS_CVAR_FULLSCREEN, &mode) || Sys_CvarInt(cvars, SYS_CVAR_RENDER_SCALE, &scale) ||
+        Sys_CvarInt(cvars, SYS_CVAR_ASPECT_RATIO, &aspect))
+        return false;
+    *out = (SysDisplay){.width = (unsigned)width,
+                        .height = (unsigned)height,
+                        .mode = mode,
+                        .render_scale = scale,
+                        .aspect_ratio = aspect};
+    return true;
+}
+
+/**
+ * Opens the platform window and applies the display and presentation cvars to it.
+ *
+ * @param engine Engine whose cvars hold the settings.
+ * @param offscreen True to draw into the offscreen video driver.
+ * @return MOTECH_OK, or a negative MoTechStatus with the cause on stderr.
+ */
+int Sys_FrameOpen(MoTechEngine *engine, bool offscreen) {
+    const MoTechCvarRegistry *cvars = motech_engine_cvars(engine);
+    SysDisplay display;
+    SysPresentation presentation;
+    if (!read_display(cvars, &display) || !read_presentation(cvars, &presentation))
+        return MOTECH_ERR_NOT_FOUND;
+    const Sys_Config config = {.application_id = "monkeywars",
+                               .window_title = "MonkeyWars",
+                               .width = (int)display.width,
+                               .height = (int)display.height,
+                               .headless = false,
+                               .offscreen = offscreen};
+    if (!Sys_Init(&config)) {
+        char cause[256];
+        Sys_GetLastError(cause, sizeof cause);
+        fprintf(stderr, "frame: cannot open the window: %s\n", cause);
+        return MOTECH_ERR_IO;
+    }
+    window_open = true;
+    window_offscreen = offscreen;
+    atomic_store(&quit_requested, false);
+    if (!SDL_AddEventWatch(quit_watch, nullptr)) {
+        fprintf(stderr, "frame: cannot watch the window close\n");
+        Sys_FrameClose();
+        return MOTECH_ERR_IO;
+    }
+    aspect_now = display.aspect_ratio;
+    char error[256];
+    SysDisplay effective;
+    if (!offscreen && (display.render_scale != 100 || display.mode != SYS_FRAME_WINDOWED) &&
+        !Sys_FrameDisplayApply(&display, &effective, error, sizeof error)) {
+        fprintf(stderr, "frame: the saved display is refused: %s\n", error);
+        Sys_FrameClose();
+        return MOTECH_ERR_UNSUPPORTED;
+    }
+    SysPresentation applied;
+    if (!Sys_FramePresentationApply(&presentation, &applied, error, sizeof error)) {
+        fprintf(stderr, "frame: the saved presentation is refused: %s\n", error);
+        Sys_FrameClose();
+        return MOTECH_ERR_UNSUPPORTED;
+    }
+    char renderer[64] = "";
+    size_t monitors = 0;
+    (void)Sys_GetTopology(nullptr, 0, &monitors, renderer, sizeof renderer, nullptr, 0);
+    Sys_CrashSetGraphics(SDL_GetCurrentVideoDriver(), renderer);
+    return MOTECH_OK;
+}
+
+/**
+ * Closes the window and stops the platform.
+ */
+void Sys_FrameClose(void) {
+    if (!window_open)
+        return;
+    SDL_RemoveEventWatch(quit_watch, nullptr);
+    Sys_Shutdown();
+    window_open = false;
+}
+
+/**
+ * Picks the pictures a second the loop paces to. Without the unlock one picture shows per simulation tick. With it the
+ * cap policy decides, and a vsync swap that waits for the display paces itself.
+ *
+ * @param fixed_hz Simulation rate of the engine.
+ * @return Pictures a second, or 0 for no wait.
+ */
+static unsigned cap_hz(double fixed_hz) {
+    if (!present_now.unlock)
+        return (unsigned)lround(fixed_hz);
+    if (present_now.cap_policy == SYS_CAP_FIXED)
+        return present_now.cap_hz;
+    if (present_now.cap_policy == SYS_CAP_MAX || present_now.vsync)
+        return 0;
+    SysFrameCaps caps;
+    if (!Sys_FrameCaps(&caps) || !(caps.refresh_hz > 0.0f))
+        return 0;
+    return (unsigned)lroundf(caps.refresh_hz);
+}
+
+/**
+ * Waits for the slot of the next picture. A picture that ran late is shown at once and never pushes later slots back.
+ *
+ * @param deadline Deadline of the previous slot in nanoseconds, 0 before the first.
+ * @param hz Pictures a second, 0 for no wait.
+ * @return The deadline of the slot just waited for.
+ */
+static uint64_t pace(uint64_t deadline, unsigned hz) {
+    if (!hz)
+        return 0;
+    const uint64_t now = Sys_Nanoseconds();
+    const uint64_t period = UINT64_C(1000000000) / hz;
+    deadline = deadline ? deadline + period : now + period;
+    if (deadline < now)
+        deadline = now;
+    Sys_SleepUntil(deadline);
+    return deadline;
+}
+
+/**
+ * Runs the frame loop on the calling thread.
+ *
+ * @param engine Booted engine.
+ * @return MOTECH_OK after a quit, or a negative MoTechStatus when a frame failed.
+ */
+int Sys_FrameRun(MoTechEngine *engine) {
+    const double fixed_hz = 1.0 / motech_engine_fixed_dt(engine);
+    uint64_t deadline = 0;
+    Sys_CrashSetActivity("running");
+    while (!Sys_FrameQuitRequested()) {
+        (void)motech_engine_pump_input(engine);
+        Sys_DisplayInfo info;
+        if (Sys_GetDisplayInfo(&info) && info.paused) {
+            Sys_CrashFrame();
+            Sys_SleepUntil(Sys_Nanoseconds() + SYS_PAUSED_POLL_NS);
+            deadline = 0;
+            continue;
+        }
+        const int ticks = motech_engine_frame(engine);
+        if (ticks < 0) {
+            fprintf(stderr, "frame: the engine frame failed: %s\n", motech_status_name(ticks));
+            return ticks;
+        }
+        Sys_CrashFrame();
+        deadline = pace(deadline, cap_hz(fixed_hz));
+    }
+    return MOTECH_OK;
+}

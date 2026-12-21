@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* libmwinstaller.so: the MonkeyWars N64 ROM callbacks of Shimmy's Android first-run setup (shimmy/android_jni.h).
+/* libmwinstaller.so: the MonkeyWars cartridge ROM callbacks of Shimmy's Android first-run setup (shimmy/android_jni.h).
  * Setup extracts verified packs into job->stage_dir (<filesDir>/game.partial/packs/), which Shimmy commits to
  * <filesDir>/game/packs/ where android_game.c links them for the game. */
 #include "android_installer.h"

@@ -1,0 +1,206 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The engine commands over a MoTech console and fake game calls: quit, cheat, badge, medal, icon, unlock and the match
+ * commands register through motech_console_register, answer on the console and leave nothing behind when removed. */
+#include "motech/engine.h"
+#include "qcommon/com_award.h"
+#include "sys/sys_commands.h"
+#include "test_check.h"
+
+#include <stdio.h>
+#include <string.h>
+
+static int quits;
+
+/** The quit seam the commands call: the real one is in the frame loop. */
+void Sys_FrameRequestQuit(void) {
+    ++quits;
+}
+
+enum { CHEATS = 5 };
+static bool cheat_state[CHEATS];
+static int unlocks_earned = 1;
+
+/**
+ * Fake of Cheat_IsOn.
+ *
+ * @param i Cheat number.
+ * @return Nonzero when the cheat is on.
+ */
+static int fake_is_on(int i) {
+    return cheat_state[i];
+}
+
+/**
+ * Fake of Cheat_Set.
+ *
+ * @param i Cheat number.
+ * @param on Nonzero to turn the cheat on.
+ */
+static void fake_set(int i, int on) {
+    cheat_state[i] = on != 0;
+}
+
+/**
+ * Fake of Cheat_Need: cheat i needs 2 i unlocks.
+ *
+ * @param i Cheat number.
+ * @return Unlocks the cheat needs.
+ */
+static int fake_need(int i) {
+    return i * 2;
+}
+
+/**
+ * Fake of Cheat_Total.
+ *
+ * @return Unlocks earned.
+ */
+static int fake_total(void) {
+    return unlocks_earned;
+}
+
+/**
+ * Fake of Cheat_Locked.
+ *
+ * @param i Cheat number.
+ * @return Nonzero while the cheat needs more unlocks than earned.
+ */
+static int fake_locked(int i) {
+    return fake_need(i) > unlocks_earned;
+}
+
+/**
+ * Fake of Cheat_UnlockAll.
+ */
+static void fake_unlock_all(void) {
+    unlocks_earned = 99;
+}
+
+static uint64_t bank_bits[COM_PROFILES][COM_AWARD_BANKS];
+
+/**
+ * Fake of Award_Present: profiles 0 and 1 are in use.
+ *
+ * @param context Unused.
+ * @param profile Profile number.
+ * @return True when the profile is in use.
+ */
+static bool fake_present(void *context, int profile) {
+    (void)context;
+    return profile < 2;
+}
+
+/**
+ * Fake of Award_Get.
+ *
+ * @param context Unused.
+ * @param profile Profile number.
+ * @param bank Award bank.
+ * @param index Award number.
+ * @return True when the award is held.
+ */
+static bool fake_get(void *context, int profile, Com_AwardBank bank, int index) {
+    (void)context;
+    return bank_bits[profile][bank] >> index & 1;
+}
+
+/**
+ * Fake of Award_Set.
+ *
+ * @param context Unused.
+ * @param profile Profile number.
+ * @param bank Award bank.
+ * @param index Award number.
+ * @param on True to grant.
+ */
+static void fake_award_set(void *context, int profile, Com_AwardBank bank, int index, bool on) {
+    (void)context;
+    if (on)
+        bank_bits[profile][bank] |= (uint64_t)1 << index;
+    else
+        bank_bits[profile][bank] &= ~((uint64_t)1 << index);
+}
+
+static char last[256];
+
+/**
+ * Keeps the last printed console line.
+ *
+ * @param user Unused.
+ * @param text The printed line.
+ */
+static void capture(void *user, const char *text) {
+    (void)user;
+    snprintf(last, sizeof last, "%s", text);
+}
+
+/**
+ * Runs the engine command checks.
+ *
+ * @return Zero when every check held.
+ */
+int main(void) {
+    MoTechEngine *engine = motech_engine_create(nullptr);
+    Test_Check(engine != nullptr, "engine");
+    MoTechConsole *console = motech_engine_console(engine);
+    motech_console_set_output(console, capture, nullptr);
+    const size_t builtin = motech_console_command_count(console);
+
+    const SysCheatOps cheats = {CHEATS, fake_is_on, fake_set, fake_need, fake_total, fake_locked, fake_unlock_all};
+    const Com_AwardStore awards = {fake_present, fake_get, fake_award_set};
+    SysCommandHooks hooks = {.awards = &awards, .cheats = &cheats};
+
+    SysCommandHooks missing = hooks;
+    missing.cheats = nullptr;
+    Test_Check(Sys_CommandsRegister(engine, &missing) == MOTECH_ERR_CONTRACT &&
+                   motech_console_command_count(console) == builtin,
+               "a missing hook is refused and registers nothing");
+
+    Test_Check(Sys_CommandsRegister(engine, &hooks) == MOTECH_OK, "the commands register");
+    Test_Check(motech_console_command_count(console) == builtin + 1 + 1 + 13 + 4, "quit, cheat, 13 match and 4 award commands");
+    Test_Check(Sys_CommandsRegister(engine, &hooks) == MOTECH_ERR_CONTRACT, "a second registration is refused");
+
+    (void)motech_console_exec(console, "quit");
+    Test_Check(quits == 1, "quit asks the frame loop to end");
+    (void)motech_console_exec(console, "quit now");
+    Test_Check(quits == 1 && strstr(last, "usage"), "quit takes no argument");
+
+    (void)motech_console_exec(console, "cheat on 0");
+    Test_Check(cheat_state[0] && !strcmp(last, "cheat 0: on"), "an open cheat turns on");
+    (void)motech_console_exec(console, "cheat on 4");
+    Test_Check(!cheat_state[4] && strstr(last, "locked until 8 unlocks (have 1)"), "a locked cheat stays off and says why");
+    (void)motech_console_exec(console, "cheat toggle 0");
+    Test_Check(!cheat_state[0], "toggle flips an open cheat");
+    (void)motech_console_exec(console, "cheat on 9");
+    Test_Check(strstr(last, "usage: cheat on <0-4|all>"), "a cheat number out of range prints the usage");
+    (void)motech_console_exec(console, "cheat unlock");
+    (void)motech_console_exec(console, "cheat on all");
+    Test_Check(cheat_state[4] && cheat_state[0], "unlock opens every cheat and all turns them on");
+    (void)motech_console_exec(console, "cheat list");
+    Test_Check(strstr(last, "5 cheats, 99 unlocks earned"), "list ends with the totals");
+
+    (void)motech_console_exec(console, "badge grant 3 0");
+    Test_Check(bank_bits[0][COM_AWARD_BADGE] == 8 && strstr(last, "badge profile 0: 0x8 (1 of 36)"), "badge grant sets one bit");
+    (void)motech_console_exec(console, "medal all");
+    Test_Check(bank_bits[0][COM_AWARD_MEDAL] == 0x3fff && bank_bits[1][COM_AWARD_MEDAL] == 0x3fff &&
+                   bank_bits[2][COM_AWARD_MEDAL] == 0,
+               "all sets every medal of every profile in use");
+    (void)motech_console_exec(console, "icon revoke 0 9");
+    Test_Check(strstr(last, "no such profile"), "a profile out of range is refused");
+    (void)motech_console_exec(console, "icon revoke 0 3");
+    Test_Check(strstr(last, "profile 3 is not in use"), "a named profile that is not in use is refused");
+    (void)motech_console_exec(console, "unlock mask ff 1");
+    Test_Check(bank_bits[1][COM_AWARD_UNLOCK] == 0xff, "mask sets the whole bank");
+
+    (void)motech_console_exec(console, "map 0");
+    Test_Check(strstr(last, "no game is running"), "a match command with no start hook says so");
+
+    Sys_CommandsUnregister(engine);
+    Test_Check(motech_console_command_count(console) == builtin && !motech_console_has_command(console, "cheat"),
+               "unregister removes every command");
+    Test_Check(Sys_CommandsRegister(engine, &hooks) == MOTECH_OK, "and they register again");
+    Sys_CommandsUnregister(engine);
+
+    motech_engine_destroy(engine);
+    return 0;
+}

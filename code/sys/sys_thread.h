@@ -8,8 +8,8 @@
 
 /* The OS threading primitives every engine thread is built from: a joinable thread, a mutex, a condition and a
  * completion fence. The engine names no platform thread API outside sys_thread.c, so the job pool (sys_jobs.h), the
- * render queue (renderer/r_framequeue.h), the audio thread (audio/s_thread.h) and the simulation coordinator
- * (qcommon/com_simloop.h) run on any platform this one file runs on.
+ * render queue (renderer/r_framequeue.h) and the audio thread (audio/s_thread.h) run on any platform this one file
+ * runs on.
  *
  * Every object is created and destroyed by its owner. A create returns NULL when the OS has no thread or memory left,
  * and a destroy takes NULL. */

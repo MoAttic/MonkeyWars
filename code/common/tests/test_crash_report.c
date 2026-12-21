@@ -3,7 +3,7 @@
  * settings formatter, real crashes captured in a child (headless, under a filter that kills any new process, the hang
  * watchdog, and the desktop helper copy), and the source invariants that keep one crash handler. */
 #define _GNU_SOURCE
-#include "qcommon/com_public.h"
+#include "motech/cvar.h"
 #include "shimmy/crash.h"
 #include "sys/sys_crash.h"
 
@@ -87,24 +87,25 @@ static void test_headless(void) {
 
 /* ---- 2. The archived settings, secrets redacted ---- */
 static void test_cvars(void) {
-    Com_Cvars vars;
-    memset(&vars, 0, sizeof vars);
-    CHECK(Com_CvarRegister(&vars, "r_windowWidth", "1280", COM_CVAR_ARCHIVE) != NULL);
-    CHECK(Com_CvarRegister(&vars, "auth_token", "do_not_leak", COM_CVAR_ARCHIVE) != NULL);
-    CHECK(Com_CvarRegister(&vars, "cl_runOnly", "1", COM_CVAR_NONE) != NULL);
-    /* A game setting the player never chose is empty: it reads as the cartridge default, never as nothing. */
-    CHECK(Com_CvarRegister(&vars, "s_musicVolume", "", COM_CVAR_ARCHIVE) != NULL);
-    CHECK(Com_CvarRegister(&vars, "s_soundVolume", "", COM_CVAR_ARCHIVE) != NULL);
+    MoTechCvarRegistry *vars = motech_cvar_registry_create();
+    CHECK(vars != NULL);
+    CHECK(motech_cvar_register(vars, "r_windowWidth", "1280", MOTECH_CVAR_ARCHIVE) != NULL);
+    CHECK(motech_cvar_register(vars, "auth_token", "do_not_leak", MOTECH_CVAR_ARCHIVE) != NULL);
+    CHECK(motech_cvar_register(vars, "cl_runOnly", "1", 0) != NULL);
+    /* A game setting the player never chose is empty: it reads as the game default, never as nothing. */
+    CHECK(motech_cvar_register(vars, "g_bloodColor", "", MOTECH_CVAR_ARCHIVE) != NULL);
+    CHECK(motech_cvar_register(vars, "g_twoPlayerLayout", "", MOTECH_CVAR_ARCHIVE) != NULL);
     char out[1024];
-    CHECK(Sys_CrashFormatCvars(&vars, out, sizeof out) > 0);
-    CHECK(strstr(out, "s_musicVolume = <default>\n") != NULL);
-    CHECK(strstr(out, "s_soundVolume = <default>\n") != NULL);
+    CHECK(Sys_CrashFormatCvars(vars, out, sizeof out) > 0);
+    CHECK(strstr(out, "g_bloodColor = <default>\n") != NULL);
+    CHECK(strstr(out, "g_twoPlayerLayout = <default>\n") != NULL);
     CHECK(strstr(out, "r_windowWidth = 1280\n") != NULL);
     CHECK(strstr(out, "auth_token = <REDACTED>\n") != NULL);
     CHECK(strstr(out, "do_not_leak") == NULL);
     CHECK(strstr(out, "cl_runOnly") == NULL);
     char tiny[8];
-    CHECK(Sys_CrashFormatCvars(&vars, tiny, sizeof tiny) == 0 && tiny[0] == '\0');
+    CHECK(Sys_CrashFormatCvars(vars, tiny, sizeof tiny) == 0 && tiny[0] == '\0');
+    motech_cvar_registry_destroy(vars);
 }
 
 #if defined(__linux__)
@@ -462,7 +463,6 @@ static void test_source_invariants(const char *repo_root) {
     CHECK(strstr(adapter, "shimmy_crash_install(") != NULL && strstr(adapter, "shimmy_crash_check_pending(") != NULL &&
           strstr(adapter, "shimmy_crash_helper_main(") != NULL);
     CHECK(strstr(adapter, ".build_commit = config->build_commit") != NULL);
-    check_absent(adapter, "N64cDebug", "code/sys/sys_crash.c");
     check_absent(adapter, "dbg_env", "code/sys/sys_crash.c");
     check_absent(adapter, "shimmy_crash_capture_backtrace(", "code/sys/sys_crash.c");
     check_absent(adapter, "shimmy_crash_collect_modules(", "code/sys/sys_crash.c");
@@ -480,12 +480,14 @@ static void test_source_invariants(const char *repo_root) {
     CHECK(strstr(android_game, ".build_commit = inst_game.version") != NULL);
     free(android_game);
 
-    char *game_main = read_repo_file(repo_root, "shim/boot/game_main.c");
-    CHECK(strstr(game_main, ".frame_done=Sys_CrashFrame") != NULL);
-    CHECK(strstr(game_main, "Sys_CrashWatchHangs(n64c_crash_hang_seconds(") != NULL);
-    CHECK(strstr(game_main, "Boot_SetThreadArm(Sys_CrashArmThread)") != NULL);
-    check_absent(game_main, "Sys_CrashInstall(", "shim/boot/game_main.c");
-    free(game_main);
+    /* The run starts the hang watchdog and arms its thread, and the frame loop beats it once a frame. */
+    char *run_entry = read_repo_file(repo_root, "code/sys/sys_game_entry.c");
+    CHECK(strstr(run_entry, "Sys_CrashWatchHangs((unsigned)seconds, Sys_Traced)") != NULL);
+    CHECK(strstr(run_entry, "Sys_CrashArmThread()") != NULL);
+    free(run_entry);
+    char *frame_loop = read_repo_file(repo_root, "code/sys/sys_frame.c");
+    CHECK(strstr(frame_loop, "Sys_CrashFrame()") != NULL);
+    free(frame_loop);
 
     char *shimmy = read_repo_file(repo_root, "packaging/native/inst_shimmy.c");
     CHECK(strstr(shimmy, "desc->issue_url = INST_SHIMMY_ISSUE_URL;") != NULL);
@@ -508,9 +510,6 @@ static void test_source_invariants(const char *repo_root) {
         "packaging/native/inst_ui.c",
         "packaging/native/inst_uninstall.c",
         "packaging/native/inst_wizard.c",
-        "shim/core/n64c_crash.c",
-        "shim/os/os_crash_posix.c",
-        "shim/os/os_crash_win32.c",
     };
     for (size_t i = 0; i < sizeof retired / sizeof retired[0]; ++i) {
         char path[1024];

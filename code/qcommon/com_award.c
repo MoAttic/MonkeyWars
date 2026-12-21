@@ -47,16 +47,21 @@ bool Com_AwardSetMask(const Com_AwardConsole *console, int profile, Com_AwardBan
     return true;
 }
 
-#if defined(__GNUC__)
-__attribute__((format(printf, 2, 3)))
-#endif
+[[gnu::format(printf, 2, 3)]] static void say(Com_AwardConsole *console, const char *format, ...);
+
+/**
+ * Prints one formatted line on the console.
+ *
+ * @param console The award console.
+ * @param format printf format.
+ */
 static void say(Com_AwardConsole *console, const char *format, ...) {
-    char line[COM_COMMAND_TEXT];
+    char line[COM_AWARD_LINE];
     va_list args;
     va_start(args, format);
     vsnprintf(line, sizeof line, format, args);
     va_end(args);
-    Com_Print(console->common, line);
+    motech_console_print(console->console, line);
 }
 
 static int popcount64(uint64_t value) {
@@ -156,30 +161,39 @@ static bool for_profiles(Com_AwardConsole *console, Com_AwardBank bank, int firs
     return any;
 }
 
-static void award_command(void *context, const Com_Command *command) {
+/**
+ * One award command: badge, medal, icon or unlock, by the bank its slot names.
+ *
+ * @param console The console that ran it, unused: the slot holds the award console.
+ * @param context The Com_AwardSlot of the bank.
+ * @param argc Argument count with the command name.
+ * @param argv Arguments with the command name first.
+ */
+static void award_command(MoTechConsole *console_unused, void *context, int argc, const char *const *argv) {
+    (void)console_unused;
     const Com_AwardSlot *slot = context;
     Com_AwardConsole *console = slot->console;
     const Com_AwardBank bank = slot->bank;
-    const char *verb = command->argc > 1 ? command->argv[1] : "list";
+    const char *verb = argc > 1 ? argv[1] : "list";
     const char *name = banks[bank].name;
     const char *profile_text = NULL;
     uint64_t arg = 0;
     int index = -1, code, first, last;
-    size_t used = 2;
+    int used = 2;
 
     if (!strcmp(verb, "list")) {
         code = 'l';
     } else if (!strcmp(verb, "grant") || !strcmp(verb, "revoke")) {
         code = verb[0] == 'g' ? 'g' : 'r';
-        if (command->argc < 3 || !parse_award(console, bank, command->argv[2], &index)) {
-            if (command->argc < 3)
+        if (argc < 3 || !parse_award(console, bank, argv[2], &index)) {
+            if (argc < 3)
                 say(console, "usage: %s %s <0-%d|all> [profile]", name, verb, banks[bank].count - 1);
             return;
         }
         used = 3;
     } else if (!strcmp(verb, "mask")) {
         code = 'm';
-        if (command->argc < 3 || !parse_mask(command->argv[2], &arg)) {
+        if (argc < 3 || !parse_mask(argv[2], &arg)) {
             say(console, "usage: %s mask <hex> [profile]", name);
             return;
         }
@@ -191,12 +205,12 @@ static void award_command(void *context, const Com_Command *command) {
         say(console, "usage: %s <list|grant|revoke|mask|all|none> ...", name);
         return;
     }
-    if (command->argc > used + 1) {
+    if (argc > used + 1) {
         say(console, "%s: too many arguments", name);
         return;
     }
-    if (command->argc > used)
-        profile_text = command->argv[used];
+    if (argc > used)
+        profile_text = argv[used];
     if (!parse_profiles(console, profile_text, &first, &last))
         return;
     (void)for_profiles(console, bank, first, last, profile_text && strcmp(profile_text, "all"), arg, index, code);
@@ -209,31 +223,42 @@ static const char *const award_help[COM_AWARD_BANKS] = {
     [COM_AWARD_UNLOCK] = "unlock <list|grant|revoke|mask|all|none> [n|hex] [profile] : profile unlocks, bits 0-31",
 };
 
-bool Com_AwardConsoleInit(Com_AwardConsole *console, Com_Context *common, const Com_AwardStore *store, void *context) {
-    if (!console || !common || !store || !store->present || !store->get || !store->set)
+/**
+ * Registers badge, medal, icon and unlock through motech_console_register.
+ *
+ * @param award Award console state, kept alive by the caller.
+ * @param console Console that takes the commands.
+ * @param store The game's award store.
+ * @param context Passed to every store call.
+ * @return True when all four registered, false with none registered otherwise.
+ */
+bool Com_AwardConsoleInit(Com_AwardConsole *award, MoTechConsole *console, const Com_AwardStore *store, void *context) {
+    if (!award || !console || !store || !store->present || !store->get || !store->set)
         return false;
-    *console = (Com_AwardConsole){.common = common, .store = *store, .context = context};
+    *award = (Com_AwardConsole){.console = console, .store = *store, .context = context};
     for (int i = 0; i < COM_AWARD_BANKS; ++i) {
-        console->slots[i] = (Com_AwardSlot){.console = console, .bank = (Com_AwardBank)i};
-        if (Com_CommandFind(&common->commands, banks[i].name))
+        award->slots[i] = (Com_AwardSlot){.console = award, .bank = (Com_AwardBank)i};
+        if (motech_console_has_command(console, banks[i].name))
             return false;
     }
     for (int i = 0; i < COM_AWARD_BANKS; ++i)
-        if (!Com_CommandRegisterHelp(&common->commands, banks[i].name, award_help[i], award_command,
-                                     &console->slots[i])) {
+        if (motech_console_register(console, banks[i].name, award_command, &award->slots[i], award_help[i]) != MOTECH_OK) {
             while (i--)
-                (void)Com_CommandUnregister(&common->commands, banks[i].name);
+                (void)motech_console_unregister(console, banks[i].name);
             return false;
         }
     return true;
 }
 
-void Com_AwardConsoleShutdown(Com_AwardConsole *console) {
-    if (!console || !console->common)
+/**
+ * Removes the award commands from the console.
+ *
+ * @param award Award console state that registered them.
+ */
+void Com_AwardConsoleShutdown(Com_AwardConsole *award) {
+    if (!award || !award->console)
         return;
-    for (int i = 0; i < COM_AWARD_BANKS; ++i) {
-        const Com_CommandEntry *entry = Com_CommandFind(&console->common->commands, banks[i].name);
-        if (entry && entry->context == &console->slots[i])
-            (void)Com_CommandUnregister(&console->common->commands, banks[i].name);
-    }
+    for (int i = 0; i < COM_AWARD_BANKS; ++i)
+        (void)motech_console_unregister(award->console, banks[i].name);
+    award->console = nullptr;
 }

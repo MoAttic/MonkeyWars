@@ -3,34 +3,10 @@
 #include "qcommon/com_matchspec.h"
 #include "client/cl_runner_catalog.h"
 #include "client/cl_match_bridge.h"
-#include "sys/sys_public.h"
 #include "test_check.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-/* Only logging and platform I/O are stubbed; Com_Print is the real one. */
-void Sys_Log(const char *message) { (void)message; }
-void Sys_Free(void *memory) { free(memory); }
-void *Sys_LoadFile(const char *path, size_t maximum, size_t *size) {
-    (void)path;
-    (void)maximum;
-    *size = 0;
-    return NULL;
-}
-bool Sys_ReadFile(const char *path, void *buffer, size_t capacity, size_t *size) {
-    (void)path;
-    (void)buffer;
-    (void)capacity;
-    *size = 0;
-    return false;
-}
-bool Sys_WriteFile(const char *path, const void *buffer, size_t size) {
-    (void)path;
-    (void)buffer;
-    (void)size;
-    return false;
-}
 
 static bool same(const Com_MatchSpec *a, const Com_MatchSpec *b) {
     return !memcmp(a, b, sizeof *a);
@@ -271,25 +247,48 @@ static bool fake_start(void *context, const Com_MatchSpec *spec, char *err, size
     starts->last = *spec;
     return true;
 }
-static const char *last_line(const Com_Context *common) {
-    return common->console[(common->console_line - 1) % COM_CONSOLE_LINES];
+/** A MoTech console over its own cvar registry, with the last printed line kept. */
+typedef struct {
+    MoTechCvarRegistry *cvars;
+    MoTechConsole *console;
+    char last[256];
+} Host;
+static void capture(void *user, const char *text) {
+    Host *host = user;
+    snprintf(host->last, sizeof host->last, "%s", text);
 }
-static void line(Com_Context *common, const char *text) {
-    Test_Check(Com_CommandAppend(&common->commands, text), "queue console line");
-    Com_CommandExecute(&common->commands, COM_COMMAND_QUEUE);
+static void host_open(Host *host) {
+    host->cvars = motech_cvar_registry_create();
+    host->console = motech_console_create(host->cvars);
+    host->last[0] = '\0';
+    Test_Check(host->cvars && host->console, "console and registry are made");
+    motech_console_set_output(host->console, capture, host);
+}
+static void host_close(Host *host) {
+    motech_console_destroy(host->console);
+    motech_cvar_registry_destroy(host->cvars);
+}
+static const char *last_line(const Host *host) {
+    return host->last;
+}
+static void line(Host *host, const char *text) {
+    (void)motech_console_exec(host->console, text);
 }
 
 static void console(void) {
-    Com_Context common = {0};
+    Host common;
+    host_open(&common);
+    const size_t builtin = motech_console_command_count(common.console);
     Com_MatchConsole console;
     Starts starts = {0};
-    Test_Check(Com_MatchConsoleInit(&console, &common, fake_start, &starts), "console registers");
-    Test_Check(common.commands.count == 13 && Com_CommandCompleteCount(&common.commands, "m") == 3 &&
-                   Com_CommandCompleteCount(&common.commands, "") == 13 &&
-                   strstr(Com_CommandHelp(&common.commands, "demo"), "demo"),
-               "its commands complete and carry help");
+    Test_Check(Com_MatchConsoleInit(&console, common.console, fake_start, &starts), "console registers");
+    Test_Check(motech_console_command_count(common.console) == builtin + 13 &&
+                   motech_console_has_command(common.console, "map") &&
+                   strstr(motech_console_help(common.console, "demo"), "demo"),
+               "its commands register and carry help");
     Com_MatchConsole second;
-    Test_Check(!Com_MatchConsoleInit(&second, &common, NULL, NULL) && common.commands.count == 13,
+    Test_Check(!Com_MatchConsoleInit(&second, common.console, nullptr, nullptr) &&
+                   motech_console_command_count(common.console) == builtin + 13,
                "a second console is refused and registers nothing");
 
     line(&common, "map hopeless");
@@ -361,11 +360,12 @@ static void console(void) {
     starts.refuse = false;
 
     Com_MatchConsoleShutdown(&console);
-    Test_Check(common.commands.count == 0 && !Com_CommandFind(&common.commands, "map"), "shutdown unregisters them");
-    Test_Check(Com_MatchConsoleInit(&console, &common, NULL, NULL), "and they register again");
+    Test_Check(motech_console_command_count(common.console) == builtin && !motech_console_has_command(common.console, "map"),
+               "shutdown unregisters them");
+    Test_Check(Com_MatchConsoleInit(&console, common.console, nullptr, nullptr), "and they register again");
     line(&common, "map 0");
     Test_Check(strstr(last_line(&common), "no game is running"), "no game running");
-    Com_CommandBufferFree(&common.commands);
+    host_close(&common);
 }
 
 /* The runner's console scenarios type these lines. Run through the real commands they must give the match each scenario
@@ -377,10 +377,11 @@ static void runner_console_scenarios(void) {
         const RunnerScenario *scenario = runner_scenario_find(ids[i]);
         Test_Check(scenario && runner_scenario_layer(scenario) == RUNNER_LAYER_SLICE && !scenario->gated,
                    "a console scenario is in the default set and holds no frame floor");
-        Com_Context ctx = {0};
+        Host ctx;
+        host_open(&ctx);
         Com_MatchConsole con;
         Starts starts = {0};
-        Test_Check(Com_MatchConsoleInit(&con, &ctx, fake_start, &starts), "console registers");
+        Test_Check(Com_MatchConsoleInit(&con, ctx.console, fake_start, &starts), "console registers");
         size_t typed = 0;
         for (const RunnerStep *step = scenario->steps; step->kind != RUNNER_STEP_END; ++step) {
             if (step->kind != RUNNER_STEP_CONSOLE) continue;
@@ -396,7 +397,7 @@ static void runner_console_scenarios(void) {
                        match.level == want->level && (want->start == RUNNER_ATTRACT || match.kind == want->kind),
                    "the console lines make the match the scenario expects");
         Com_MatchConsoleShutdown(&con);
-        Com_CommandBufferFree(&ctx.commands);
+        host_close(&ctx);
     }
 }
 

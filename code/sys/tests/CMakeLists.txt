@@ -2,10 +2,6 @@
 # Co-located unit tests of the sys layer: the platform lifecycle, the OS thread primitives and the worker pool.
 # cmake/test_discovery.cmake adds this directory after every library exists and labels the tests unit. The window, audio
 # and pipeline tests of the native platform library are declared in the root CMakeLists.txt beside that library.
-if(RAGE_N64COMPAT_ONLY)
-    return()
-endif()
-
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_executable(sys_test_platform test_platform.c)
     target_link_libraries(sys_test_platform PRIVATE rw_platform)

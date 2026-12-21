@@ -1,217 +1,356 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "com_matchspec.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
 
-/* ---- the console */
+#include "com_matchspec.h"
 
-#if defined(__GNUC__)
-__attribute__((format(printf, 2, 3)))
-#endif
-static void say(Com_MatchConsole *console, const char *format, ...) {
-    char line[COM_COMMAND_TEXT];
+enum { LINE = 256, ERR = LINE - 32 };
+
+[[gnu::format(printf, 2, 3)]] static void say(const Com_MatchConsole *match, const char *format, ...);
+
+/**
+ * Prints one formatted line on the console.
+ *
+ * @param match The match console.
+ * @param format printf format.
+ */
+static void say(const Com_MatchConsole *match, const char *format, ...) {
+    char line[LINE];
     va_list args;
     va_start(args, format);
     vsnprintf(line, sizeof line, format, args);
     va_end(args);
-    Com_Print(console->common, line);
+    motech_console_print(match->console, line);
 }
-/* Checks work and, when it holds, makes it the pending spec. */
-static bool commit(Com_MatchConsole *console, const char *command, const Com_MatchSpec *work) {
-    char err[COM_COMMAND_TEXT - 32];
+
+/**
+ * Checks the working spec and, when it holds, makes it the pending spec.
+ *
+ * @param match The match console.
+ * @param command Command name for the refusal line.
+ * @param work Spec to check.
+ * @return True when the spec became the pending one.
+ */
+static bool commit(Com_MatchConsole *match, const char *command, const Com_MatchSpec *work) {
+    char err[ERR];
     if (!Com_MatchSpecValidate(work, err, sizeof err)) {
-        say(console, "%s: %s", command, err);
+        say(match, "%s: %s", command, err);
         return false;
     }
-    console->spec = *work;
+    match->spec = *work;
     return true;
 }
-static void run(Com_MatchConsole *console, const char *command, const Com_MatchSpec *spec) {
-    char err[COM_COMMAND_TEXT - 32];
-    if (!console->start) {
-        say(console, "%s: no game is running", command);
+
+/**
+ * Hands a validated spec to the start callback and says why when it refuses.
+ *
+ * @param match The match console.
+ * @param command Command name for the refusal line.
+ * @param spec Spec to run.
+ */
+static void run(const Com_MatchConsole *match, const char *command, const Com_MatchSpec *spec) {
+    char err[ERR] = "";
+    if (!match->start) {
+        say(match, "%s: no game is running", command);
         return;
     }
-    if (!console->start(console->context, spec, err, sizeof err))
-        say(console, "%s: %s", command, err[0] ? err : "couldn't start the match");
+    if (!match->start(match->context, spec, err, sizeof err))
+        say(match, "%s: %s", command, err[0] ? err : "couldn't start the match");
 }
-/* The one argument of a command, or NULL after printing the usage (argc 1 returns NULL without usage: a query). */
-static const char *single(Com_MatchConsole *console, const Com_Command *command, const char *usage, bool *query) {
-    *query = command->argc == 1;
-    if (command->argc > 2) {
-        say(console, "usage: %s", usage);
-        return NULL;
+
+/**
+ * Reads the one argument of a command.
+ *
+ * @param match The match console.
+ * @param argc Argument count with the command name.
+ * @param argv Arguments with the command name first.
+ * @param usage Usage line printed when there are too many arguments.
+ * @param query Set when there is no argument, which asks for the current value.
+ * @return The argument, or nullptr for a query or after printing the usage.
+ */
+static const char *single(const Com_MatchConsole *match, int argc, const char *const *argv, const char *usage,
+                          bool *query) {
+    *query = argc == 1;
+    if (argc > 2) {
+        say(match, "usage: %s", usage);
+        return nullptr;
     }
-    return command->argc == 2 ? command->argv[1] : NULL;
+    return argc == 2 ? argv[1] : nullptr;
 }
-static void map_command(void *context, const Com_Command *command) {
-    Com_MatchConsole *console = context;
-    bool query;
-    const char *value = single(console, command, "map <arena>", &query);
-    if (query) {
-        say(console, "\"map\" is \"%d %s\"", console->spec.map, Com_MatchLevelName(console->spec.map));
-        return;
-    }
-    char err[COM_COMMAND_TEXT - 32];
-    Com_MatchSpec work = console->spec;
-    if (!value)
-        return;
-    if (!Com_MatchSpecSet(&work, COM_MATCH_FIELD_MAP, value, err, sizeof err)) {
-        say(console, "map: %s", err);
-        return;
-    }
-    if (commit(console, "map", &work))
-        run(console, "map", &console->spec);
-}
-static void mode_command(void *context, const Com_Command *command) {
-    Com_MatchConsole *console = context;
-    bool query;
-    const char *value = single(console, command, "mode <fragtag|bloodlust>", &query);
-    if (query) {
-        say(console, "\"mode\" is \"%d %s\"", console->spec.mode, Com_MatchModeName(console->spec.mode));
-        return;
-    }
-    char err[COM_COMMAND_TEXT - 32];
-    Com_MatchSpec work = console->spec;
-    if (!value)
-        return;
-    if (!Com_MatchSpecSet(&work, COM_MATCH_FIELD_MODE, value, err, sizeof err))
-        say(console, "mode: %s", err);
-    else
-        (void)commit(console, "mode", &work);
-}
-static void players_command(void *context, const Com_Command *command) {
-    Com_MatchConsole *console = context;
-    bool query;
-    const char *value = single(console, command, "players <0-4>", &query);
-    if (query) {
-        say(console, "\"players\" is \"%d\" (bots \"%d\")", console->spec.players, console->spec.bots);
-        return;
-    }
-    char err[COM_COMMAND_TEXT - 32];
-    Com_MatchSpec work = console->spec;
-    if (!value)
-        return;
-    if (!Com_MatchSpecSet(&work, COM_MATCH_FIELD_PLAYERS, value, err, sizeof err)) {
-        say(console, "players: %s", err);
+
+/**
+ * Sets one field of the pending spec from the command argument and commits it.
+ *
+ * @param match The match console.
+ * @param name Command name.
+ * @param value Argument text.
+ * @param field Field the command sets.
+ * @param fill_seats True when the seat counts follow the field (players).
+ */
+static void set_field(Com_MatchConsole *match, const char *name, const char *value, Com_MatchField field,
+                      bool fill_seats) {
+    char err[ERR];
+    Com_MatchSpec work = match->spec;
+    if (!Com_MatchSpecSet(&work, field, value, err, sizeof err)) {
+        say(match, "%s: %s", name, err);
         return;
     }
     /* Quickmatch fills the seats the humans leave; a demo keeps its bot count when it is a demo count. */
-    if (work.players)
-        work.bots = COM_MATCH_SEATS - work.players;
-    else if (work.bots < COM_MATCH_BOTS_MIN)
-        work.bots = COM_MATCH_SEATS;
-    (void)commit(console, "players", &work);
+    if (fill_seats) {
+        if (work.players)
+            work.bots = COM_MATCH_SEATS - work.players;
+        else if (work.bots < COM_MATCH_BOTS_MIN)
+            work.bots = COM_MATCH_SEATS;
+    }
+    (void)commit(match, name, &work);
 }
-static void bots_command(void *context, const Com_Command *command) {
-    Com_MatchConsole *console = context;
+
+/**
+ * The map command: prints or sets the arena and starts the match.
+ *
+ * @param console The console that ran it.
+ * @param user The Com_MatchConsole.
+ * @param argc Argument count.
+ * @param argv Arguments.
+ */
+static void map_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
+    (void)console;
+    Com_MatchConsole *match = user;
     bool query;
-    const char *value = single(console, command, "bots <0-4>", &query);
+    const char *value = single(match, argc, argv, "map <arena>", &query);
     if (query) {
-        say(console, "\"bots\" is \"%d\"", console->spec.bots);
+        say(match, "\"map\" is \"%d %s\"", match->spec.map, Com_MatchLevelName(match->spec.map));
         return;
     }
-    char err[COM_COMMAND_TEXT - 32];
-    Com_MatchSpec work = console->spec;
     if (!value)
         return;
-    if (!Com_MatchSpecSet(&work, COM_MATCH_FIELD_BOTS, value, err, sizeof err))
-        say(console, "bots: %s", err);
-    else
-        (void)commit(console, "bots", &work);
+    char err[ERR];
+    Com_MatchSpec work = match->spec;
+    if (!Com_MatchSpecSet(&work, COM_MATCH_FIELD_MAP, value, err, sizeof err)) {
+        say(match, "map: %s", err);
+        return;
+    }
+    if (commit(match, "map", &work))
+        run(match, "map", &match->spec);
 }
-static void weapons_command(void *context, const Com_Command *command) {
-    Com_MatchConsole *console = context;
+
+/**
+ * The mode command: prints or sets the match mode.
+ *
+ * @param console The console that ran it.
+ * @param user The Com_MatchConsole.
+ * @param argc Argument count.
+ * @param argv Arguments.
+ */
+static void mode_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
+    (void)console;
+    Com_MatchConsole *match = user;
     bool query;
-    const char *value = single(console, command, "weapons <weapon,...>", &query);
+    const char *value = single(match, argc, argv, "mode <fragtag|bloodlust>", &query);
+    if (query)
+        say(match, "\"mode\" is \"%d %s\"", match->spec.mode, Com_MatchModeName(match->spec.mode));
+    else if (value)
+        set_field(match, "mode", value, COM_MATCH_FIELD_MODE, false);
+}
+
+/**
+ * The players command: prints or sets the human seats, the bots fill the rest.
+ *
+ * @param console The console that ran it.
+ * @param user The Com_MatchConsole.
+ * @param argc Argument count.
+ * @param argv Arguments.
+ */
+static void players_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
+    (void)console;
+    Com_MatchConsole *match = user;
+    bool query;
+    const char *value = single(match, argc, argv, "players <0-4>", &query);
+    if (query)
+        say(match, "\"players\" is \"%d\" (bots \"%d\")", match->spec.players, match->spec.bots);
+    else if (value)
+        set_field(match, "players", value, COM_MATCH_FIELD_PLAYERS, true);
+}
+
+/**
+ * Prints or sets a number field of the pending spec: bots, views, skill and the three limits.
+ *
+ * @param match The match console.
+ * @param argc Argument count.
+ * @param argv Arguments.
+ * @param name Command name.
+ * @param usage Usage line.
+ * @param field Field the command sets.
+ * @param current Current value shown by a query.
+ */
+static void number_command(Com_MatchConsole *match, int argc, const char *const *argv, const char *name,
+                           const char *usage, Com_MatchField field, int current) {
+    bool query;
+    const char *value = single(match, argc, argv, usage, &query);
+    if (query)
+        say(match, "\"%s\" is \"%d\"", name, current);
+    else if (value)
+        set_field(match, name, value, field, false);
+}
+
+/**
+ * Prints or sets a seat list field: weapons and characters.
+ *
+ * @param match The match console.
+ * @param argc Argument count.
+ * @param argv Arguments.
+ * @param name Command name.
+ * @param usage Usage line.
+ * @param field Field the command sets.
+ * @param seats Seat values shown by a query.
+ */
+static void seats_command(Com_MatchConsole *match, int argc, const char *const *argv, const char *name,
+                          const char *usage, Com_MatchField field, const int *seats) {
+    bool query;
+    const char *value = single(match, argc, argv, usage, &query);
     if (query) {
         char list[32];
-        (void)Com_MatchSeatsFormat(console->spec.weapons, list, sizeof list);
-        say(console, "\"weapons\" is \"%s\"", list);
-        return;
+        (void)Com_MatchSeatsFormat(seats, list, sizeof list);
+        say(match, "\"%s\" is \"%s\"", name, list);
+    } else if (value) {
+        set_field(match, name, value, field, false);
     }
-    char err[COM_COMMAND_TEXT - 32];
-    Com_MatchSpec work = console->spec;
-    if (!value)
-        return;
-    if (!Com_MatchSpecSet(&work, COM_MATCH_FIELD_WEAPONS, value, err, sizeof err))
-        say(console, "weapons: %s", err);
-    else
-        (void)commit(console, "weapons", &work);
 }
-/* A pending spec number: views and skill, no cross field rule beyond Validate. */
-static void number_command(Com_MatchConsole *console, const Com_Command *command, const char *name, const char *usage,
-                           Com_MatchField field, int current) {
+
+/**
+ * The bots command.
+ *
+ * @param console The console that ran it.
+ * @param user The Com_MatchConsole.
+ * @param argc Argument count.
+ * @param argv Arguments.
+ */
+static void bots_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
+    (void)console;
+    Com_MatchConsole *match = user;
+    number_command(match, argc, argv, "bots", "bots <0-4>", COM_MATCH_FIELD_BOTS, match->spec.bots);
+}
+
+/**
+ * The weapons command.
+ *
+ * @param console The console that ran it.
+ * @param user The Com_MatchConsole.
+ * @param argc Argument count.
+ * @param argv Arguments.
+ */
+static void weapons_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
+    (void)console;
+    Com_MatchConsole *match = user;
+    seats_command(match, argc, argv, "weapons", "weapons <weapon,...>", COM_MATCH_FIELD_WEAPONS, match->spec.weapons);
+}
+
+/**
+ * The characters command.
+ *
+ * @param console The console that ran it.
+ * @param user The Com_MatchConsole.
+ * @param argc Argument count.
+ * @param argv Arguments.
+ */
+static void characters_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
+    (void)console;
+    Com_MatchConsole *match = user;
+    seats_command(match, argc, argv, "characters", "characters <id,...>", COM_MATCH_FIELD_CHARACTERS,
+                  match->spec.characters);
+}
+
+/**
+ * The views command.
+ *
+ * @param console The console that ran it.
+ * @param user The Com_MatchConsole.
+ * @param argc Argument count.
+ * @param argv Arguments.
+ */
+static void views_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
+    (void)console;
+    Com_MatchConsole *match = user;
+    number_command(match, argc, argv, "views", "views <0-4>", COM_MATCH_FIELD_VIEWPORTS, match->spec.viewports);
+}
+
+/**
+ * The skill command.
+ *
+ * @param console The console that ran it.
+ * @param user The Com_MatchConsole.
+ * @param argc Argument count.
+ * @param argv Arguments.
+ */
+static void skill_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
+    (void)console;
+    Com_MatchConsole *match = user;
+    number_command(match, argc, argv, "skill", "skill <0-4>", COM_MATCH_FIELD_DIFFICULTY, match->spec.difficulty);
+}
+
+/**
+ * The timelimit command.
+ *
+ * @param console The console that ran it.
+ * @param user The Com_MatchConsole.
+ * @param argc Argument count.
+ * @param argv Arguments.
+ */
+static void timelimit_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
+    (void)console;
+    Com_MatchConsole *match = user;
+    number_command(match, argc, argv, "timelimit", "timelimit <0-120>", COM_MATCH_FIELD_MINUTES, match->spec.minutes);
+}
+
+/**
+ * The fraglimit command.
+ *
+ * @param console The console that ran it.
+ * @param user The Com_MatchConsole.
+ * @param argc Argument count.
+ * @param argv Arguments.
+ */
+static void fraglimit_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
+    (void)console;
+    Com_MatchConsole *match = user;
+    number_command(match, argc, argv, "fraglimit", "fraglimit <0-999>", COM_MATCH_FIELD_FRAGS, match->spec.frag_limit);
+}
+
+/**
+ * The taglimit command.
+ *
+ * @param console The console that ran it.
+ * @param user The Com_MatchConsole.
+ * @param argc Argument count.
+ * @param argv Arguments.
+ */
+static void taglimit_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
+    (void)console;
+    Com_MatchConsole *match = user;
+    number_command(match, argc, argv, "taglimit", "taglimit <0-999>", COM_MATCH_FIELD_TAGS, match->spec.tag_limit);
+}
+
+/**
+ * The demo command: starts a bots only demo, the next index or the pending spec with no human seat.
+ *
+ * @param console The console that ran it.
+ * @param user The Com_MatchConsole.
+ * @param argc Argument count.
+ * @param argv Arguments.
+ */
+static void demo_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
+    (void)console;
+    Com_MatchConsole *match = user;
     bool query;
-    const char *value = single(console, command, usage, &query);
-    if (query) {
-        say(console, "\"%s\" is \"%d\"", name, current);
+    const char *value = single(match, argc, argv, "demo [index]", &query);
+    if (argc > 2)
         return;
-    }
-    char err[COM_COMMAND_TEXT - 32];
-    Com_MatchSpec work = console->spec;
-    if (!value)
-        return;
-    if (!Com_MatchSpecSet(&work, field, value, err, sizeof err))
-        say(console, "%s: %s", name, err);
-    else
-        (void)commit(console, name, &work);
-}
-static void views_command(void *context, const Com_Command *command) {
-    Com_MatchConsole *console = context;
-    number_command(console, command, "views", "views <0-4>", COM_MATCH_FIELD_VIEWPORTS,
-                   console->spec.viewports);
-}
-static void skill_command(void *context, const Com_Command *command) {
-    Com_MatchConsole *console = context;
-    number_command(console, command, "skill", "skill <0-4>", COM_MATCH_FIELD_DIFFICULTY,
-                   console->spec.difficulty);
-}
-static void timelimit_command(void *context, const Com_Command *command) {
-    Com_MatchConsole *console = context;
-    number_command(console, command, "timelimit", "timelimit <0-120>", COM_MATCH_FIELD_MINUTES,
-                   console->spec.minutes);
-}
-static void fraglimit_command(void *context, const Com_Command *command) {
-    Com_MatchConsole *console = context;
-    number_command(console, command, "fraglimit", "fraglimit <0-999>", COM_MATCH_FIELD_FRAGS,
-                   console->spec.frag_limit);
-}
-static void taglimit_command(void *context, const Com_Command *command) {
-    Com_MatchConsole *console = context;
-    number_command(console, command, "taglimit", "taglimit <0-999>", COM_MATCH_FIELD_TAGS, console->spec.tag_limit);
-}
-static void characters_command(void *context, const Com_Command *command) {
-    Com_MatchConsole *console = context;
-    bool query;
-    const char *value = single(console, command, "characters <id,...>", &query);
-    if (query) {
-        char list[32];
-        (void)Com_MatchSeatsFormat(console->spec.characters, list, sizeof list);
-        say(console, "\"characters\" is \"%s\"", list);
-        return;
-    }
-    char err[COM_COMMAND_TEXT - 32];
-    Com_MatchSpec work = console->spec;
-    if (!value)
-        return;
-    if (!Com_MatchSpecSet(&work, COM_MATCH_FIELD_CHARACTERS, value, err, sizeof err))
-        say(console, "characters: %s", err);
-    else
-        (void)commit(console, "characters", &work);
-}
-static void demo_command(void *context, const Com_Command *command) {
-    Com_MatchConsole *console = context;
-    bool query;
-    const char *value = single(console, command, "demo [index]", &query);
-    Com_MatchSpec work = console->spec;
-    if (command->argc > 2)
-        return;
+    Com_MatchSpec work = match->spec;
     if (value) {
         int index;
         if (!Com_MatchParseInt(value, 0, COM_MATCH_DEMOS - 1, &index) || !Com_MatchSpecDemo((size_t)index, &work)) {
-            say(console, "demo: no such demo \"%s\"", value);
+            say(match, "demo: no such demo \"%s\"", value);
             return;
         }
     } else {
@@ -219,24 +358,35 @@ static void demo_command(void *context, const Com_Command *command) {
         if (work.bots < COM_MATCH_BOTS_MIN)
             work.bots = COM_MATCH_SEATS;
     }
-    char err[COM_COMMAND_TEXT - 32];
+    char err[ERR];
     if (!Com_MatchSpecValidate(&work, err, sizeof err)) {
-        say(console, "demo: %s", err);
+        say(match, "demo: %s", err);
         return;
     }
-    run(console, "demo", &work);
+    run(match, "demo", &work);
 }
-static void matchspec_command(void *context, const Com_Command *command) {
-    Com_MatchConsole *console = context;
-    char line[COM_COMMAND_TEXT];
-    (void)command;
-    if (Com_MatchSpecFormat(&console->spec, line, sizeof line))
-        Com_Print(console->common, line);
+
+/**
+ * The matchspec command: prints the pending spec on one line.
+ *
+ * @param console The console that ran it.
+ * @param user The Com_MatchConsole.
+ * @param argc Argument count, unused.
+ * @param argv Arguments, unused.
+ */
+static void matchspec_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
+    (void)console;
+    (void)argc;
+    (void)argv;
+    const Com_MatchConsole *match = user;
+    char line[LINE];
+    if (Com_MatchSpecFormat(&match->spec, line, sizeof line))
+        motech_console_print(match->console, line);
 }
 
 static const struct {
     const char *name, *help;
-    Com_CommandFn function;
+    MoTechCmdFn function;
 } match_commands[] = {
     {"map", "map <arena> : set the match arena by id or name", map_command},
     {"mode", "mode <fragtag|bloodlust> : set the match mode", mode_command},
@@ -254,29 +404,42 @@ static const struct {
 };
 #define MATCH_COMMANDS (sizeof match_commands / sizeof match_commands[0])
 
-bool Com_MatchConsoleInit(Com_MatchConsole *console, Com_Context *common, Com_MatchStartFn start, void *context) {
-    if (!console || !common)
+/**
+ * Registers the match commands through motech_console_register.
+ *
+ * @param match Match console state, kept alive by the caller.
+ * @param console Console that takes the commands.
+ * @param start Callback that starts a validated match.
+ * @param context Passed to start.
+ * @return True when every command registered, false with none registered otherwise.
+ */
+bool Com_MatchConsoleInit(Com_MatchConsole *match, MoTechConsole *console, Com_MatchStartFn start, void *context) {
+    if (!match || !console)
         return false;
-    *console = (Com_MatchConsole){.common = common, .start = start, .context = context};
-    Com_MatchSpecDefault(&console->spec);
+    *match = (Com_MatchConsole){.console = console, .start = start, .context = context};
+    Com_MatchSpecDefault(&match->spec);
     for (size_t i = 0; i < MATCH_COMMANDS; ++i)
-        if (Com_CommandFind(&common->commands, match_commands[i].name))
+        if (motech_console_has_command(console, match_commands[i].name))
             return false;
     for (size_t i = 0; i < MATCH_COMMANDS; ++i)
-        if (!Com_CommandRegisterHelp(&common->commands, match_commands[i].name, match_commands[i].help,
-                                     match_commands[i].function, console)) {
+        if (motech_console_register(console, match_commands[i].name, match_commands[i].function, match,
+                                    match_commands[i].help) != MOTECH_OK) {
             while (i--)
-                (void)Com_CommandUnregister(&common->commands, match_commands[i].name);
+                (void)motech_console_unregister(console, match_commands[i].name);
             return false;
         }
     return true;
 }
-void Com_MatchConsoleShutdown(Com_MatchConsole *console) {
-    if (!console || !console->common)
+
+/**
+ * Removes the match commands from the console.
+ *
+ * @param match Match console state that registered them.
+ */
+void Com_MatchConsoleShutdown(Com_MatchConsole *match) {
+    if (!match || !match->console)
         return;
-    for (size_t i = 0; i < MATCH_COMMANDS; ++i) {
-        const Com_CommandEntry *entry = Com_CommandFind(&console->common->commands, match_commands[i].name);
-        if (entry && entry->context == console)
-            (void)Com_CommandUnregister(&console->common->commands, match_commands[i].name);
-    }
+    for (size_t i = 0; i < MATCH_COMMANDS; ++i)
+        (void)motech_console_unregister(match->console, match_commands[i].name);
+    match->console = nullptr;
 }

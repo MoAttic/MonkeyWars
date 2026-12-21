@@ -1,0 +1,106 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module The MonkeyWars cvar table: every setting the player archives, registered once on the MoTech cvar registry.
+ */
+#ifndef SYS_CVARS_H
+#define SYS_CVARS_H
+
+#include <stdbool.h>
+#include <stddef.h>
+
+#include "motech/cvar.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/** The config file the engine writes and runs: config.cfg under the user folder. */
+#define SYS_CONFIG_FILE "config.cfg"
+
+/** The Controller Pak card file or off, set with seta in config.cfg. */
+#define SYS_CVAR_CONTROLLER_PAK "com_controllerPak"
+/** The Expansion Pak game flag: 1 for the 8 MB version, 0 for the 4 MB one. */
+#define SYS_CVAR_EXPANSION_PAK "com_expansionPak"
+/** The active mod folder name, empty for the base game. */
+#define SYS_CVAR_FS_GAME "fs_game"
+/** Worker pool size: -1 selects automatic, 0 runs jobs on the caller, otherwise a thread count. */
+#define SYS_CVAR_WORKER_THREADS "com_workerThreads"
+/** 1 presents on its own thread, 0 presents on the simulation thread. */
+#define SYS_CVAR_SMP "r_smp"
+/** Window width in pixels. */
+#define SYS_CVAR_WINDOW_WIDTH "r_windowWidth"
+/** Window height in pixels. */
+#define SYS_CVAR_WINDOW_HEIGHT "r_windowHeight"
+/** Window mode: 0 windowed, 1 borderless, 2 fullscreen. */
+#define SYS_CVAR_FULLSCREEN "r_fullscreen"
+/** Render scale in percent. */
+#define SYS_CVAR_RENDER_SCALE "r_renderScale"
+/** Aspect ratio choice: 0 auto, then the fixed ratios in menu order. */
+#define SYS_CVAR_ASPECT_RATIO "r_aspectRatio"
+/** 1 draws extra interpolated pictures between simulation ticks. */
+#define SYS_CVAR_FPS_UNLOCK "r_fpsUnlock"
+/** Frame cap: auto, max or a whole rate in Hz. */
+#define SYS_CVAR_FPS_CAP "r_fpsCap"
+/** 1 waits for the display refresh when presenting. */
+#define SYS_CVAR_VSYNC "r_vsync"
+/** 1 follows a variable refresh display when vsync is on. */
+#define SYS_CVAR_VRR "r_vrr"
+/** Renderer choice: auto, opengl, vulkan or software. */
+#define SYS_CVAR_RENDERER "r_renderer"
+/** Adapter name or auto. */
+#define SYS_CVAR_ADAPTER "r_adapter"
+/** Monitor index that fullscreen and borderless modes cover. */
+#define SYS_CVAR_DISPLAY "r_display"
+/** Playback device name or auto. */
+#define SYS_CVAR_AUDIO_DEVICE "s_device"
+/** Speaker layout: auto, mono, stereo, 5.1 or 7.1. */
+#define SYS_CVAR_AUDIO_CHANNELS "s_channels"
+/** Spatial processing: off, hrtf or surround. */
+#define SYS_CVAR_AUDIO_SPATIAL "s_spatial"
+/** Seconds of silence from the frame loop before the crash watchdog reports a hang, 0 turns it off. */
+#define SYS_CVAR_HANG_SECONDS "com_hangSeconds"
+
+/** The highest monitor index the display cvar accepts. */
+#define SYS_DISPLAY_MAX 15
+/** The fastest frame cap in Hz a fixed cap accepts. */
+#define SYS_FPS_CAP_HZ_MAX 100000
+/** The slowest frame cap in Hz a fixed cap accepts. */
+#define SYS_FPS_CAP_HZ_MIN 2
+
+/**
+ * Registers every MonkeyWars cvar with its default, flags and validator.
+ * @param registry Registry owned by the engine.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID when a cvar or its validator is refused.
+ */
+[[nodiscard]] int Sys_CvarsRegister(MoTechCvarRegistry *registry);
+
+/**
+ * Reads the text of a cvar that registration created.
+ * @param registry Registry owned by the engine.
+ * @param name Cvar name.
+ * @return The cvar text, or nullptr after printing the name of the missing cvar to stderr.
+ */
+const char *Sys_CvarText(const MoTechCvarRegistry *registry, const char *name);
+
+/**
+ * Reads a cvar as a whole number.
+ * @param registry Registry owned by the engine.
+ * @param name Cvar name.
+ * @param value Receives the integer value.
+ * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND when the cvar was never registered.
+ */
+[[nodiscard]] int Sys_CvarInt(const MoTechCvarRegistry *registry, const char *name, int *value);
+
+/**
+ * Tests a frame cap text: auto, max or a whole rate from SYS_FPS_CAP_HZ_MIN to SYS_FPS_CAP_HZ_MAX.
+ * @param text Cap text.
+ * @param hz Receives the fixed rate, or 0 for auto and max.
+ * @return True when the text is a cap.
+ */
+bool Sys_FpsCapParse(const char *text, unsigned *hz);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

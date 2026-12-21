@@ -19,7 +19,7 @@
 #include <sys/mman.h>
 #endif
 
-/* The alternate stack each armed thread gets, so a guest stack overflow still reaches Shimmy's handler. */
+/* The alternate stack each armed thread gets, so a stack overflow still reaches Shimmy's handler. */
 #define CRASH_ALT_STACK_BYTES (128u * 1024u)
 #define CRASH_TEXT_MAX 8192
 
@@ -78,7 +78,7 @@ static SDL_Mutex *g_watch_lock;
 static SDL_Condition *g_watch_wake;
 static SDL_Thread *g_watch_thread;
 static unsigned g_hang_seconds;
-static int (*g_traced)(void);
+static bool (*g_traced)(void);
 static bool g_watch_stop;
 static atomic_uint_fast64_t g_last_frame_ms;
 #if !defined(_WIN32)
@@ -146,7 +146,7 @@ static void watch_stop(void) {
     g_watch_lock = NULL;
 }
 
-void Sys_CrashWatchHangs(unsigned seconds, int (*traced)(void)) {
+void Sys_CrashWatchHangs(unsigned seconds, bool (*traced)(void)) {
     watch_stop();
     atomic_store(&g_last_frame_ms, 0);
     g_hang_seconds = seconds;
@@ -287,29 +287,47 @@ static bool secret_name(const char *name) {
     return false;
 }
 
-size_t Sys_CrashFormatCvars(const Com_Cvars *vars, char *output, size_t capacity) {
+/** The state of one formatting walk over the cvars. */
+typedef struct CvarDump {
+    char *output;
+    size_t capacity;
+    size_t used;
+    bool full;
+} CvarDump;
+
+/**
+ * Appends one archived cvar to the dump, secrets redacted. Stops quietly when the buffer is full.
+ *
+ * @param user The CvarDump.
+ * @param cvar One cvar of the registry.
+ */
+static void dump_cvar(void *user, const MoTechCvar *cvar) {
+    CvarDump *dump = user;
+    if (dump->full || !cvar->name[0] || !(cvar->flags & MOTECH_CVAR_ARCHIVE))
+        return;
+    /* An empty archived value is a setting the player never chose (the game settings): the game's own value plays, so
+     * say that rather than print nothing. */
+    const char *shown = secret_name(cvar->name) ? "<REDACTED>" : cvar->string[0] ? cvar->string : "<default>";
+    const int n = snprintf(dump->output + dump->used, dump->capacity - dump->used, "%s = %s\n", cvar->name, shown);
+    if (n < 0 || (size_t)n >= dump->capacity - dump->used) {
+        dump->output[dump->used] = '\0';
+        dump->full = true;
+        return;
+    }
+    dump->used += (size_t)n;
+}
+
+size_t Sys_CrashFormatCvars(const MoTechCvarRegistry *vars, char *output, size_t capacity) {
     if (!output || !capacity)
         return 0;
     output[0] = '\0';
-    size_t used = 0;
-    for (size_t i = 0; vars && i < vars->count; ++i) {
-        const Com_Cvar *var = &vars->entries[i];
-        if (!var->name[0] || !(var->flags & COM_CVAR_ARCHIVE))
-            continue;
-        /* An empty archived value is a setting the player never chose (s_musicVolume, s_soundVolume and the other game
-         * settings): the cartridge's own value plays, so say that rather than print nothing. */
-        const char *shown = secret_name(var->name) ? "<REDACTED>" : var->value[0] ? var->value : "<default>";
-        const int n = snprintf(output + used, capacity - used, "%s = %s\n", var->name, shown);
-        if (n < 0 || (size_t)n >= capacity - used) {
-            output[used] = '\0';
-            break;
-        }
-        used += (size_t)n;
-    }
-    return used;
+    CvarDump dump = {.output = output, .capacity = capacity};
+    if (vars)
+        motech_cvar_each(vars, dump_cvar, &dump);
+    return dump.used;
 }
 
-void Sys_CrashRecordCvars(const Com_Cvars *vars) {
+void Sys_CrashRecordCvars(const MoTechCvarRegistry *vars) {
     static char text[CRASH_TEXT_MAX];
     if (Sys_CrashFormatCvars(vars, text, sizeof text))
         put_field(&g_cvars, "settings", text);

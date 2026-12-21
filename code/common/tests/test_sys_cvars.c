@@ -1,0 +1,92 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The cvar table of the engine: every cvar registers with a default its own validator accepts, a refused value leaves the
+ * cvar unchanged, and the threading cvars read back as the settings of the worker pool. */
+#include "motech/cvar.h"
+#include "qcommon/com_threads.h"
+#include "sys/sys_cvars.h"
+#include "test_check.h"
+
+#include <string.h>
+
+/**
+ * Tells whether a cvar accepts a value and keeps the old one when it refuses.
+ *
+ * @param registry Registry that holds the cvar.
+ * @param name Cvar name.
+ * @param value Offered text.
+ * @return True when the cvar took the value.
+ */
+static bool takes(MoTechCvarRegistry *registry, const char *name, const char *value) {
+    char before[128];
+    const MoTechCvar *cvar = motech_cvar_find(registry, name);
+    Test_Check(cvar != nullptr, "the cvar is registered");
+    strncpy(before, cvar->string, sizeof before - 1);
+    before[sizeof before - 1] = '\0';
+    const int status = motech_cvar_set(registry, name, value);
+    if (status == MOTECH_OK)
+        return !strcmp(cvar->string, value);
+    Test_Check(status == MOTECH_ERR_INVALID && !strcmp(cvar->string, before), "a refused value leaves the cvar as it was");
+    return false;
+}
+
+/**
+ * Runs the cvar table checks.
+ *
+ * @return Zero when every check held.
+ */
+int main(void) {
+    MoTechCvarRegistry *registry = motech_cvar_registry_create();
+    Test_Check(registry != nullptr, "registry");
+    Test_Check(Sys_CvarsRegister(registry) == MOTECH_OK, "the table registers");
+    Test_Check(Sys_CvarsRegister(registry) == MOTECH_OK, "a second registration is the same table");
+    Test_Check(Sys_CvarsRegister(nullptr) == MOTECH_ERR_INVALID, "no registry is refused");
+
+    Test_Check(takes(registry, SYS_CVAR_WINDOW_WIDTH, "1280") && !takes(registry, SYS_CVAR_WINDOW_WIDTH, "0") &&
+                   !takes(registry, SYS_CVAR_WINDOW_WIDTH, "0640") && !takes(registry, SYS_CVAR_WINDOW_WIDTH, "wide") &&
+                   !takes(registry, SYS_CVAR_WINDOW_WIDTH, ""),
+               "the window width is a plain positive number");
+    Test_Check(takes(registry, SYS_CVAR_FULLSCREEN, "1") && !takes(registry, SYS_CVAR_FULLSCREEN, "3"), "window mode 0 to 2");
+    Test_Check(takes(registry, SYS_CVAR_VSYNC, "0") && !takes(registry, SYS_CVAR_VSYNC, "2"), "vsync is a toggle");
+    Test_Check(takes(registry, SYS_CVAR_RENDERER, "vulkan") && !takes(registry, SYS_CVAR_RENDERER, "directx"),
+               "the renderer is one of the listed words");
+    Test_Check(takes(registry, SYS_CVAR_AUDIO_CHANNELS, "5.1") && !takes(registry, SYS_CVAR_AUDIO_CHANNELS, "quad"),
+               "the speaker layout is one of the listed words");
+    Test_Check(takes(registry, SYS_CVAR_ADAPTER, "NVIDIA RTX") && !takes(registry, SYS_CVAR_ADAPTER, ""),
+               "an adapter is a printable name");
+    Test_Check(takes(registry, SYS_CVAR_FPS_CAP, "144") && takes(registry, SYS_CVAR_FPS_CAP, "max") &&
+                   !takes(registry, SYS_CVAR_FPS_CAP, "1") && !takes(registry, SYS_CVAR_FPS_CAP, "fast"),
+               "the cap is auto, max or a rate from 2 Hz");
+    Test_Check(takes(registry, "g_language", "pt-BR") && !takes(registry, "g_language", "auto") &&
+                   !takes(registry, "g_language", "7z"),
+               "a language is a tag and auto is no tag");
+    Test_Check(takes(registry, "g_bloodColor", "2") && takes(registry, "g_bloodColor", "") && !takes(registry, "g_bloodColor", "3"),
+               "a game setting is empty or in range");
+    Test_Check(takes(registry, SYS_CVAR_FS_GAME, "my-mod_1.2") && !takes(registry, SYS_CVAR_FS_GAME, "../escape") &&
+                   takes(registry, SYS_CVAR_FS_GAME, ""),
+               "a mod name is one folder name");
+    Test_Check(takes(registry, SYS_CVAR_HANG_SECONDS, "0") && !takes(registry, SYS_CVAR_HANG_SECONDS, "-1"), "hang seconds");
+
+    int value = -1;
+    Test_Check(Sys_CvarInt(registry, SYS_CVAR_FULLSCREEN, &value) == MOTECH_OK && value == 1, "an integer reads back");
+    Test_Check(Sys_CvarInt(registry, "no_such_cvar", &value) == MOTECH_ERR_NOT_FOUND, "a missing cvar is named and refused");
+    Test_Check(Sys_CvarText(registry, "no_such_cvar") == nullptr, "a missing cvar has no text");
+
+    unsigned hz = 7;
+    Test_Check(Sys_FpsCapParse("auto", &hz) && hz == 0 && Sys_FpsCapParse("60", &hz) && hz == 60 &&
+                   !Sys_FpsCapParse("100001", &hz) && !Sys_FpsCapParse(nullptr, &hz),
+               "cap text parses");
+
+    Com_ThreadingSettings settings;
+    Test_Check(Com_ThreadingSettingsRead(registry, &settings) && settings.worker_threads == -1 && !settings.smp,
+               "the defaults are automatic workers and no present thread");
+    Test_Check(takes(registry, SYS_CVAR_SMP, "1") && takes(registry, SYS_CVAR_WORKER_THREADS, "4") &&
+                   Com_ThreadingSettingsRead(registry, &settings) && settings.worker_threads == 4 && settings.smp,
+               "the threading settings follow the cvars");
+    Test_Check(!takes(registry, SYS_CVAR_WORKER_THREADS, "17"), "workers stop at 16");
+
+    MoTechCvarRegistry *bare = motech_cvar_registry_create();
+    Test_Check(!Com_ThreadingSettingsRead(bare, &settings), "unregistered threading cvars are refused");
+    motech_cvar_registry_destroy(bare);
+    motech_cvar_registry_destroy(registry);
+    return 0;
+}

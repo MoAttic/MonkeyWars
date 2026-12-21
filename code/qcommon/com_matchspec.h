@@ -5,7 +5,10 @@
  * Plain data and lookups with no game dependency, so a unit test reads it without the game. */
 #ifndef COM_MATCHSPEC_H
 #define COM_MATCHSPEC_H
-#include "com_public.h"
+#include <stdbool.h>
+#include <stddef.h>
+
+#include "motech/console.h"
 
 enum {
     COM_MATCH_LEVELS = 36,     /* arena ids 0 to 35 */
@@ -95,12 +98,14 @@ bool Com_MatchSpecParse(Com_MatchSpec *spec, const char *text, char *err, size_t
  * names a match to run hands the validated spec to start; start answers false with a reason when it cannot. */
 typedef bool (*Com_MatchStartFn)(void *context, const Com_MatchSpec *spec, char *err, size_t err_size);
 typedef struct {
-    Com_Context *common;
+    MoTechConsole *console;
     Com_MatchSpec spec; /* the pending spec the commands edit */
     Com_MatchStartFn start;
     void *context;
 } Com_MatchConsole;
-/* Registers the commands on common's buffer. False, with none registered, when one name is taken or memory runs out. */
-bool Com_MatchConsoleInit(Com_MatchConsole *console, Com_Context *common, Com_MatchStartFn start, void *context);
-void Com_MatchConsoleShutdown(Com_MatchConsole *console);
+/* Registers the commands through motech_console_register. False, with none registered, when one name is taken or memory
+ * runs out. The struct must outlive the registration: the commands carry its address. */
+bool Com_MatchConsoleInit(Com_MatchConsole *match, MoTechConsole *console, Com_MatchStartFn start, void *context);
+/* Removes the commands this struct registered. */
+void Com_MatchConsoleShutdown(Com_MatchConsole *match);
 #endif

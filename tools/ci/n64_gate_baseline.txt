@@ -1412,7 +1412,7 @@
 2 shim/boot/trace.h
 2 shim/cmake/afile.cmake
 12 shim/cmake/deps.cmake
-31 shim/cmake/n64compat.cmake
+34 shim/cmake/n64compat.cmake
 8 shim/cmake/n64lint.cmake
 10 shim/cmake/native_mixer.cmake
 2 shim/cmake/sources.cmake
@@ -1516,7 +1516,7 @@
 9 shim/render/r_shadow_atlas.c
 8 shim/render/r_shadow_atlas.h
 1 shim/render/r_sky_data.h
-604 shim/tests/CMakeLists.txt
+609 shim/tests/CMakeLists.txt
 4 shim/tests/actor_list.h
 2 shim/tests/anim_clip_pack.h
 1 shim/tests/data/boot_tlb_miss_800004.txt

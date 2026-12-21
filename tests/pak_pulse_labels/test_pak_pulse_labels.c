@@ -21,7 +21,10 @@ enum { PANELS = 4, GUEST_BASE = 0x1000, FIRST_ID = 706, SECOND_ID = 707 };
 #define PANEL_BYTES 2920L
 
 static struct {
-    char menu[PANELS * PANEL_BYTES];
+    union {
+        struct PakMenuController controller;
+        char bytes[PANELS * PANEL_BYTES];
+    } menu;
     struct ResourceSmpFlickerCreateFlickerWidget widget[PANELS][2];
 } arena;
 
@@ -64,7 +67,7 @@ static void set_up(void) {
     g_pakPanelPulseUnsignedThreshold[0] = 120.0f;
     for (panel = 0; panel < PANELS; ++panel) {
         struct EntryPAKInterfacePulseIdlePanelLabels *entry =
-            (struct EntryPAKInterfacePulseIdlePanelLabels *)(arena.menu + panel * PANEL_BYTES);
+            (struct EntryPAKInterfacePulseIdlePanelLabels *)(arena.menu.bytes + panel * PANEL_BYTES);
         entry->window.gword = word_of(arena.widget[panel]);
     }
 }
@@ -76,7 +79,7 @@ static unsigned char expected_alpha(int panel, int phase) {
 }
 
 static void set_phase(int panel, int phase) {
-    ((struct PakMenuController *)arena.menu)->selected[panel] = phase;
+    arena.menu.controller.selected[panel] = phase;
 }
 
 static void test_each_panel_pulses_its_own_widgets(void) {

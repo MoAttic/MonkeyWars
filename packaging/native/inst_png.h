@@ -29,7 +29,7 @@ typedef struct {
     size_t extra_size;
 } InstPng;
 
-enum { INST_PNG_MAX_EXTRA = 1 << 24 };
+enum { INST_PNG_MAX_EXTRA = 16777216 };
 
 /**
  * Gives the bytes in one row of an image.

@@ -90,6 +90,9 @@ if(RAGE_NO_SDK_AUDIO AND CMAKE_BUILD_TYPE STREQUAL "Release" AND NOT MSVC)
     endforeach()
 endif()
 include(CTest)
+# The test layers (slow tests leave unit) apply after every add_test, at the end of this directory. Deferred, so the
+# n64compat only and game builds, which return early below, get them too.
+cmake_language(DEFER CALL include "${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_layers.cmake")
 include(FetchContent)
 include(cmake/deps.cmake)
 include(cmake/shim.cmake)
@@ -715,5 +718,3 @@ if(BUILD_TESTING)
     add_test(NAME n64lint COMMAND n64lint ${n64lint_args})
     set_tests_properties(n64lint PROPERTIES LABELS unit)
 endif()
-# Layer 2: after every add_test, the slice tests leave the unit label.
-include(cmake/test_layers.cmake OPTIONAL)

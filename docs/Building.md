@@ -25,6 +25,18 @@ With your own cartridge copy configured as `-DRAGE_DECOMP_ROM=<rom>`, `ctest -L 
 demos, split screen matches and menu walks of the scenario runner and checks their frame rates
 ([Runner.md](Runner.md)).
 
+Each `unit` test finishes within 100 ms. Longer tests carry `slice` (real frames, crashes, whole installs, long
+sweeps) or `audit` (whole repository scanners and script self tests) instead. `cmake/test_layers.cmake` holds that
+table, and `ctest -L audit` and `ctest -L slice` run those layers.
+
+## The CI script
+
+`JOBS=8 sh tools/ci/ci.sh` runs the whole CI test job without ThinLTO, so relinks stay fast. `--full` adds the release
+ThinLTO in its own build tree, `build/ci-x86_64-lto`. With ccache installed every worktree shares one cache
+(`CCACHE_DIR`, or ccache's own default). These environment variables reach the build when they are set:
+`RAGE_DEPS_DIR` and `RAGE_DEPS_OFFLINE` for pinned dependency sources read in place, `RAGE_DECOMP_ROM` for a USA v1.1
+ROM and `RAGE_INSTALL_ROM_DIR` for a folder of `baserom.<id>.z64` files. Without the ROMs the real ROM tests skip.
+
 ## Release (no tests)
 
 ```sh

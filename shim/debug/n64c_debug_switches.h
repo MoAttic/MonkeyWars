@@ -44,7 +44,6 @@ typedef enum {
     N64cDebugTasStateHash,
     N64cDebugTasTakeAt,
     N64cDebugTasTrace,
-    N64cDebugTasTraceDraws,
     N64cDebugTlbTrace,
     N64cDebugView,
     N64cDebugViewFps,

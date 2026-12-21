@@ -20,7 +20,7 @@ if(TARGET rw_renderer)
 endif()
 # The debug flavour (n64c_debug.h): RAGE_DEBUG_SWITCHES links the units that carry the test rig, and its absence links their
 # empty stand-ins. No other unit changes with the flag.
-set(n64c_debug_units debug/n64c_debug_boot debug/n64c_tas gfx/n64c_dltrace input/n64c_input_rig os/os_crash_hang os/os_fault_frame)
+set(n64c_debug_units debug/n64c_debug_boot debug/n64c_tas input/n64c_input_rig os/os_crash_hang os/os_fault_frame)
 foreach(unit IN LISTS n64c_debug_units)
     if(RAGE_DEBUG_SWITCHES)
         list(REMOVE_ITEM n64compat_sources "${N64C_SHIM_DIR}/${unit}_off.c")

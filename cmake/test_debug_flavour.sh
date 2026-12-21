@@ -11,14 +11,14 @@ count=$(find "$ROOT/code/game" -type f \( -name '*.c' -o -name '*.h' -o -name '*
 [ "$count" -gt 1000 ] || { echo "FAIL: expected >1000 game sources, got $count" >&2; exit 1; }
 
 rig_hits=$(find "$ROOT/code/game" -type f \( -name '*.c' -o -name '*.h' -o -name '*.H' -o -name '*.C' -o -name '*.cpp' -o -name '*.inc' \) -print0 |
-    xargs -0 grep -En 'n64c_tas_|n64c_dltrace_|n64c_debug_env|n64c_match_log_ammo|RAGE_DEBUG_SWITCHES|N64cDebug' || true)
+    xargs -0 grep -En 'n64c_tas_|n64c_debug_env|n64c_match_log_ammo|RAGE_DEBUG_SWITCHES|N64cDebug' || true)
 if [ -n "$rig_hits" ]; then
     printf 'FAIL: game source names the test rig:\n%s\n' "$rig_hits" >&2
     exit 1
 fi
 
 # 2. No product source reads a debug switch.
-UNITS="debug/n64c_debug_boot debug/n64c_tas gfx/n64c_dltrace input/n64c_input_rig os/os_crash_hang os/os_fault_frame boot/frame_rig boot/replay_boot"
+UNITS="debug/n64c_debug_boot debug/n64c_tas input/n64c_input_rig os/os_crash_hang os/os_fault_frame boot/frame_rig boot/replay_boot"
 
 is_allowed_switch_file() {
     rel=$1

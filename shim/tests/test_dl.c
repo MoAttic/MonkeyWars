@@ -4,7 +4,6 @@
  * cut lists, G_LINE3D as two triangles, the colour-image hook, point-sampled 1:1 rectangles and unknown opcodes. Lists are written by hand into a RAM image, word-swapped for replay as the oracle
  * capture stores it. */
 #include "../gfx/n64c_dl.h"
-#include "../gfx/n64c_dltrace.h"
 #include <math.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -804,71 +803,6 @@ static void test_texrect_passthrough(void)
     CHECK(root && op(root + 2) == 0xE4 && op(root + 10) == 0xE4 && st.commands == 9);
     n64c_dl_arena_free(&arena);
 }
-static void test_draw_trace(void)
-{
-    N64cGfxMem mem = begin(0);
-    at = 0x1000;
-    cmd(0xFDu << 24 | 2u << 21 | (32 - 1), 0x00002000u);          /* image: CI 4b, 32 wide, at 0x2000 */
-    cmd(0xF5u << 24 | 2u << 21, 3u << 20);                         /* tile 0: CI 4b, palette 3, tmem 0 */
-    cmd(0xF3u << 24, 7u << 24);                                    /* load block into tile 7 (tmem 0) */
-    cmd(0xF2u << 24, (31u * 4) << 12 | 31u * 4);                   /* tile 0 is 32x32 texels */
-    cmd(0xFAu << 24, 0x11223344u);                                 /* prim color */
-    cmd(0xFCu << 24 | 0x127E24u, 0xFFFFFE38u);                     /* combiner */
-    cmd(0xD7u << 24 | 1u, 0xFFFFFFFFu);                            /* G_TEXTURE on, tile 0 */
-    cmd(0xE200001Cu, 0x00404240u);                                 /* render mode (shift 3, 29 bits) */
-    cmd(0xE2001E01u, 0x00000003u);                                 /* alpha compare: dither */
-    cmd(0xE3000A01u, 0x00100000u);                                 /* cycle type: 2-cycle */
-    cmd(0x05u << 24 | 2u << 16 | 4u << 8 | 6u, 0);                 /* one triangle, vertices never loaded */
-    cmd(0xE4470324u, 0x00000318u);
-    cmd(0xE1000000u, 0);
-    cmd(0xF1000000u, 0x04000400u);
-    cmd(0xED000000u, 0x00780594u); /* scissor 0,0-480,357 */
-    cmd(0xF600859Cu, 0);           /* fill 0,0-2,359: an edge mask */
-    cmd(0xDFu << 24, 0);
-    N64cDlArena arena = {0};
-    N64cDlStats st;
-    FILE *f = tmpfile();
-    CHECK(f != NULL);
-    if (!f)
-        return;
-    n64c_dltrace_begin(f);
-    CHECK(n64c_dl_translate(&mem, 0x1000, &arena, &st, NULL) != NULL);
-    n64c_dltrace_begin(NULL);
-    n64c_dl_arena_free(&arena);
-    char text[4096] = "";
-    rewind(f);
-    text[fread(text, 1, sizeof text - 1, f)] = 0;
-    fclose(f);
-    CHECK(strstr(text, "draw 0 tri1") && strstr(text, "v=unloaded"));
-    /* Fills and the scissor reach the trace (the widescreen sweep reads them per draw). */
-    CHECK(strstr(text, "draw 2 fillrect rect=(0.00,0.00)-(2.00,359.00)") && strstr(text, "scissor=(0.00,0.00)-(480.00,357.00)"));
-    CHECK(strstr(text, "draw 1 texrect rect=(0.00,198.00)-(284.00,201.00)"));
-    CHECK(strstr(text, "img=0x00002000 imgfmt=CI/4b imgwidth=32") && strstr(text, "pal=3") && strstr(text, "texels=32x32"));
-    CHECK(strstr(text, "prim=11223344") && strstr(text, "cc=127e24:fffffe38"));
-    CHECK(strstr(text, "other=100000:00404243")); /* partial othermode sets reach the trace */
-}
-/* Adjacent binary32 coordinates must remain distinct in diagnostic output. */
-static void test_draw_trace_precision(void)
-{
-    N64cTraceVtx v = { .loaded = 1, .clip_known = 1,
-                      .clip = {1.0f, 1.00000011920928955078125f, -0.0f, 0.5f}, .st = {1, 3} };
-    float mv[16] = {0};
-    mv[1] = v.clip[1]; /* retain off-diagonal matrix entries too */
-    FILE *f = tmpfile();
-    CHECK(f != NULL);
-    if (!f)
-        return;
-    n64c_dltrace_begin(f);
-    n64c_dltrace_tris(0x05000000, 1, &v, mv);
-    n64c_dltrace_begin(NULL);
-    rewind(f);
-    char text[2048] = "";
-    text[fread(text, 1, sizeof text - 1, f)] = 0;
-    fclose(f);
-    CHECK(strstr(text, "clip=1,1.00000012,-0,0.5"));
-    CHECK(strstr(text, "mv=(0,1.00000012,0,"));
-    CHECK(strstr(text, "st=0.03125,0.09375"));
-}
 /* Pixel-byte golden: four rows of distinct texels, including a partial final
  * row. Odd rows in the input are already in TMEM's exchanged-word layout. This
  * is the title's CI16-load/CI8-render contract, also exercised as CI4 and RGBA16. */
@@ -1240,8 +1174,6 @@ int main(void)
     test_menu_grade_whole_walk();
     test_copy_operands_and_bindings();
     test_host_extension_boundary();
-    test_draw_trace();
-    test_draw_trace_precision();
     test_texrect_passthrough();
     test_line();
     test_modify_vertex();

@@ -7,7 +7,6 @@
  * bits 0-11; load commands carry 10.2 tile coordinates; G_MTX parameters are stored with G_MTX_PUSH
  * inverted; G_LINE3D vertex indices (times two) in bits 16-23 and 8-15 and the width in bits 0-7. */
 #include "n64c_dl.h"
-#include "n64c_dltrace.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -972,36 +971,6 @@ static void other_mode_h(Ctx *c, uint32_t w0, uint32_t w1)
     c->other_mode_h = (c->other_mode_h & ~mask) | (w1 & mask);
 }
 
-/* Feed one command to the draw trace (n64c_dltrace.h) before the walker changes it. */
-static void trace_command(Ctx *c, uint32_t phys, uint32_t i, uint32_t n, uint32_t w0, uint32_t w1)
-{
-    const uint32_t op = w0 >> 24;
-    if (op == OP_TRI1 || op == 0x06 || op == 0x07) {
-        N64cTraceVtx view[6];
-        const uint32_t pick[6] = {w0 >> 16 & 0xFF, w0 >> 8 & 0xFF, w0 & 0xFF, w1 >> 16 & 0xFF, w1 >> 8 & 0xFF, w1 & 0xFF};
-        const int count = op == OP_TRI1 ? 3 : 6;
-        for (int k = 0; k < count; k++) {
-            const Slot *s = &c->geo.vtx[(pick[k] / 2) % VERTICES];
-            int16_t f[8];
-            memcpy(f, s->rec, sizeof f);
-            view[k] = (N64cTraceVtx){{f[0], f[1], f[2]}, {f[4], f[5]}, {s->clip[0], s->clip[1], s->clip[2], s->clip[3]},
-                                     s->loaded, s->clip_known};
-        }
-        const Geo *g = &c->geo;
-        n64c_dltrace_tris(w0, count, view,
-                          g->mv_size > 0 && g->mv_known[g->mv_size - 1] ? &g->mv[g->mv_size - 1][0][0] : NULL);
-        return;
-    }
-    uint32_t timg = 0, h1 = 0, h2 = 0;
-    if (op == OP_SETTIMG)
-        timg = physical(c, w1);
-    if ((op == OP_TEXRECT || op == OP_TEXRECTFLIP) && i + 2 < n) {
-        h1 = word_at(c, phys + (i + 1) * 8 + 4);
-        h2 = word_at(c, phys + (i + 2) * 8 + 4);
-    }
-    n64c_dltrace_cmd(w0, w1, timg, h1, h2);
-}
-
 /* The first of count markers (ascending by address) at or after phys. A frame of n views has some markers and some
  * lists per view, so every list scanning the markers from the first would cost the square of the view count. */
 static const N64cDlMarker *first_marker_at(const N64cDlMarker *markers, size_t count, uint32_t phys)
@@ -1078,8 +1047,6 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
             c->stats->draws_before_color_image = 1;
             c->stats->writes_inherited_color |= !c->cimg_depth;
         }
-        if (n64c_dltrace_active())
-            trace_command(c, phys, i, n, w0, w1);
         switch (w0 >> 24) {
         case OP_VTX:
             cmd[1] = operand(c, w1, (w0 >> 12 & 0xFF) * 16, vertex_words, 4);
@@ -1200,7 +1167,6 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
                     c->geo.vp_scale[2] = vp[2];
                     c->geo.vp_trans[2] = vp[6];
                     c->geo.vp_known = 1;
-                    n64c_dltrace_viewport(c->geo.vp_scale, c->geo.vp_trans);
                 }
             } else
                 cmd[1] = operand(c, w1, len, byte_words, 1);
@@ -1240,9 +1206,7 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
                     break;
                 }
                 *saved = *c;
-                n64c_dltrace_pause(1); /* the other path of a conditional branch is not what this frame draws */
                 const uintptr_t *target = translate(c, w1, depth + 1);
-                n64c_dltrace_pause(-1);
                 const int branch_failed = c->failed;
                 *c = *saved;
                 c->failed |= branch_failed;
@@ -1395,9 +1359,7 @@ int n64c_dl_copy_rsp_ram(const N64cGfxMem *mem, uint32_t dl, unsigned char *rsp_
     if (!mem->base || mem->replay || !rsp_ram || bytes > capacity || (bytes & 3)) return 0;
     memcpy(rsp_ram, mem->base, (size_t)bytes);
     N64cDlArena arena = {0};
-    n64c_dltrace_pause(1);
     const int ok = translate_root(mem, dl, &arena, stats, NULL, rsp_ram) != NULL && !stats->bad && !stats->unknown;
-    n64c_dltrace_pause(-1);
     n64c_dl_arena_free(&arena);
     return ok;
 }

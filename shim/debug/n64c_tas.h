@@ -14,9 +14,6 @@ void n64c_tas_poll(OSContPad *pad);
 /* Controllers the guest sees: N64C_PADS (1..4, default 1). A movie line and a recorded line hold that many
  * "BUTTONS X Y" triples; live datagrams may end in a pad index ("SEQ BUTTONS X Y [PAD]"). */
 int n64c_tas_pads(void);
-/* N64C_TAS_TRACE_DRAWS=POLL:PATH: the first graphics task at or after controller poll POLL writes its draw trace
- * (n64c_dltrace.h) to PATH. Returns the open file once, when that task is due, else NULL; the caller closes it. */
-FILE *n64c_tas_draw_trace(void);
 /* With N64C_INPUT, the SEQ of the newest live input a poll applied (0 before any). */
 unsigned long n64c_tas_live_seq(void);
 /* 1 once live input (N64C_INPUT) drives the pads: from the start without a movie, else after a "take" or at poll

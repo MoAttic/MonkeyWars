@@ -5,7 +5,6 @@
 
 void n64c_tas_poll(OSContPad *pad) { (void)pad; }
 int n64c_tas_pads(void) { return 1; }
-FILE *n64c_tas_draw_trace(void) { return NULL; }
 unsigned long n64c_tas_live_seq(void) { return 0; }
 unsigned n64c_tas_gate_epoch(void) { return 0; }
 int n64c_tas_gate_seeking(void) { return 0; }

@@ -48,7 +48,6 @@ const char *n64c_debug_env(N64cDebugSwitch option)
         [N64cDebugTasStateHash] = "N64C_TAS_STATE_HASH",
         [N64cDebugTasTakeAt] = "N64C_TAS_TAKE_AT",
         [N64cDebugTasTrace] = "N64C_TAS_TRACE",
-        [N64cDebugTasTraceDraws] = "N64C_TAS_TRACE_DRAWS",
         [N64cDebugTlbTrace] = "N64C_TLB_TRACE",
         [N64cDebugView] = "N64C_VIEW",
         [N64cDebugViewFps] = "N64C_VIEW_FPS",

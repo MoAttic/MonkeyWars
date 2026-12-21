@@ -26,7 +26,6 @@ void n64c_sched_trace(void (*sink)(const char *line, void *user), void *user);
 #include "../debug/n64c_tas.h"
 #include "../core/n64c_wake.h"
 #include "../debug/n64c_hook.h"
-#include "../gfx/n64c_dltrace.h"
 #include "../debug/n64c_prof.h"
 #include "../audio/snd_sdl.h"
 #include "os/n64c_host.h"
@@ -176,8 +175,6 @@ static void graphics_on_host(void *arg)
         return;
     }
     N64cDlStats stats;
-    FILE *draw_trace=n64c_tas_draw_trace();
-    if (draw_trace) n64c_dltrace_begin(draw_trace);
     N64C_ZONE(zg,"gfx-submit");
     /* Every task is drawn natively: translated, its items drawn on the render target and kept for interpolation. */
     const u32 dl=dl_word;
@@ -187,10 +184,6 @@ static void graphics_on_host(void *arg)
     n64c_gu_set_cull_window(target_w,target_h);
     int commands=n64c_native_host_run_task(frame.host,&frame.memory,dl,&stats);
     N64C_ZONE_END(zg);
-    if (draw_trace) {
-        n64c_dltrace_begin(NULL);
-        fclose(draw_trace);
-    }
     if (commands<=0) {
         if (n64c_native_host_paused(frame.host)) return;
         task_stop("gfx-task-refused","graphics renderer refused task");

@@ -5,7 +5,6 @@
  * after its last line the live input source takes over (neutral when there is
  * none), and N64C_TAS_EXIT_AFTER polls later the process exits 0. N64C_TAS_RECORD appends every poll's channel 0 in the
  * same format, flushed per line, so a crash leaves the polls it reached.
- * N64C_TAS_TRACE_DRAWS=POLL:PATH writes the draw trace of the first graphics task from poll POLL (n64c_dltrace.h).
  * N64C_TAS_HASH writes "<poll> <hash>" of all guest RDRAM at every poll and N64C_TAS_DUMP_AT=P with
  * N64C_TAS_DUMP_PATH writes RDRAM at poll P: two runs of one movie must give the same lines, and two dumps
  * at the first differing poll name the addresses that carry run-to-run state (seeds, clocks, host pointers). Both read
@@ -74,8 +73,6 @@ static struct ts_spec state;
 static struct ts_polls state_at;
 static FILE *state_hash;
 static const char *state_dir;
-static long draws_at = -1;
-static const char *draws_path;
 static int live = -1;
 static int pads = 1; /* N64C_PADS: controllers the guest sees (1..MAXCONTROLLERS); a movie line holds that many pads */
 static OSContPad live_pad[MAXCONTROLLERS];
@@ -273,16 +270,6 @@ static void start(void)
         }
         state_dir = n64c_debug_env(N64cDebugTasStateDir);
         ts_polls_parse(n64c_debug_env(N64cDebugTasStateAt), &state_at);
-    }
-    path = n64c_debug_env(N64cDebugTasTraceDraws);
-    if (path && *path) {
-        char *end;
-        draws_at = strtol(path, &end, 10);
-        if (end == path || *end != ':' || !end[1] || draws_at < 0) {
-            fprintf(stderr, "n64c-tas: tas trace draws must be POLL:PATH, got %s\n", path);
-            _Exit(2);
-        }
-        draws_path = end + 1;
     }
     path = n64c_debug_env(N64cDebugInput);
     if (path && *path) {
@@ -776,16 +763,6 @@ void __sanitizer_report_error_summary(const char *summary)
     fflush(stderr);
 }
 
-FILE *n64c_tas_draw_trace(void)
-{
-    if (draws_at < 0 || polls < draws_at)
-        return NULL;
-    draws_at = -1;
-    FILE *file = fopen(draws_path, "w");
-    if (!file)
-        fprintf(stderr, "n64c-tas: cannot write %s\n", draws_path);
-    return file;
-}
 unsigned long n64c_tas_live_seq(void) { return atomic_load(&live_seq); }
 unsigned n64c_tas_gate_epoch(void) { return atomic_load(&gate_epoch); }
 int n64c_tas_gate_seeking(void) { return gate_seeking; }

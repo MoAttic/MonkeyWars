@@ -28,9 +28,8 @@ void n64c_set_present(N64cPresentFn fn,void *user) { (void)user;presenter=fn; }
 void *n64c_memory_ram(u32 address,u32 size) { return ((!address && size==sizeof ram) || (address && address<=sizeof ram && size<=sizeof ram-address)) ? ram+address : NULL; }
 u32 n64c_memory_ram_size(void) { return sizeof ram; }
 u32 n64c_memory_physical(const void *p) { return (u32)(uintptr_t)p & 0x1fffffffu; }
-/* TAS seam stand-in: no movie, no live input, no draw trace due. The real n64c_tas.c reads the scheduler clock,
+/* TAS seam stand-in: no movie and no live input. The real n64c_tas.c reads the scheduler clock,
  * which would link the real scheduler, VI, memory and audio over the stand-ins above. */
-FILE *n64c_tas_draw_trace(void) { return NULL; }
 unsigned long n64c_tas_live_seq(void) { return 0; }
 unsigned n64c_tas_gate_epoch(void) { return 0; }
 int n64c_tas_gate_seeking(void) { return 0; }

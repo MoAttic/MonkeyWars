@@ -903,7 +903,7 @@ static void title_image(void) {
 
 static void manifest(void) {
     InstManifest m;
-    const char *text = "{\n  \"format\": 3,\n  \"game\": \"monkeywars\",\n  \"dump\": {\"id\": \"us-rev1\", \"sha256\": "
+    const char *text = "{\n  \"format\": 4,\n  \"game\": \"monkeywars\",\n  \"dump\": {\"id\": \"us-rev1\", \"sha256\": "
                        "\"5dfbae59e4a3860b740ccbb28f33aad624315e30bfca6d60abd62d12a89e0089\"},\n"
                        "  \"source_order\": \"v64\",\n  \"extracted\": \"2026-10-20T13:05:00Z monkeywars 0.2.0 1b52dd3\",\n"
                        "  \"files\": [\n    {\"path\": \"rom.z64\", \"size\": 8388608, \"sha256\": "
@@ -921,9 +921,9 @@ static void manifest(void) {
     static const char *const bad[] = {
         "",
         "game monkeywars\n",
-        "{\"format\": 3, \"game\": \"monkeywars\"}",
-        "{\"format\": 3, \"game\": \"monkeywars\", \"dump\": {\"id\": \"x\"}}",
-        "{\"format\": 3, \"mystery\": 1}",
+        "{\"format\": 4, \"game\": \"monkeywars\"}",
+        "{\"format\": 4, \"game\": \"monkeywars\", \"dump\": {\"id\": \"x\"}}",
+        "{\"format\": 4, \"mystery\": 1}",
     };
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++)
         Test_Check(inst_manifest_parse(bad[i], &m) == -1, "malformed pack.json refused");

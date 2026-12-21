@@ -779,6 +779,15 @@ s32 Fx_SelectAnimationFrame(AnimationFrameState *state, AnimationFrameDefinition
 /* Draws a textured ribbon: spaces the texture along the tail by length, picks the animation frame, sets the
  * combiner and colours (greyscale on a monochrome camera), then emits two vertex rows per clock node and the
  * triangle strip between them. */
+#if __SIZEOF_POINTER__ > 4
+/* The ribbon segment as one native draw over two posed rows (render/native_model.h NativeVertexRun). */
+typedef struct { const void *records; unsigned int count; const void *matrix; } NativeRibbonRun;
+extern unsigned long long native_model_submit_runs(const NativeRibbonRun *runs, unsigned int run_count,
+                                                   const unsigned short *indices, unsigned int index_count);
+extern void native_queue_draw(const void *at, unsigned long long id);
+extern void native_material_prim(unsigned int r, unsigned int g, unsigned int b, unsigned int a);
+extern void native_material_env(unsigned int r, unsigned int g, unsigned int b, unsigned int a);
+#endif
 void Linked_DrawTexturedRibbon(VertexArena *pool, RibbonActor *actor, GameplayCamera *camera) {
     struct Shared_AnimInfo info;
     Morph storage;
@@ -891,27 +900,27 @@ void Linked_DrawTexturedRibbon(VertexArena *pool, RibbonActor *actor, GameplayCa
         if (camera->monochrome) {
             grey = track->env[0] + track->env[1] + track->env[2];
 #if __SIZEOF_POINTER__ > 4
-            gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, grey / 3, 255);
+            { native_material_env(0, 0, grey / 3, 255); gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, grey / 3, 255); }
 #else
 #line 596
             gDPSetEnvColor(g_displayListCursor++, 0, 0, grey / 3, 255);
 #endif
             grey = track->prim[0] + track->prim[1] + track->prim[2];
 #if __SIZEOF_POINTER__ > 4
-            gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, 0, 0, grey / 3, 255);
+            { native_material_prim(0, 0, grey / 3, 255); gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, 0, 0, grey / 3, 255); }
 #else
 #line 598
             gDPSetPrimColor(g_displayListCursor++, 0, 0, 0, 0, grey / 3, 255);
 #endif
         } else {
 #if __SIZEOF_POINTER__ > 4
-            gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), track->env[0], track->env[1], track->env[2], 255);
+            { native_material_env(track->env[0], track->env[1], track->env[2], 255); gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), track->env[0], track->env[1], track->env[2], 255); }
 #else
 #line 600
             gDPSetEnvColor(g_displayListCursor++, track->env[0], track->env[1], track->env[2], 255);
 #endif
 #if __SIZEOF_POINTER__ > 4
-            gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, track->prim[0], track->prim[1], track->prim[2], 255);
+            { native_material_prim(track->prim[0], track->prim[1], track->prim[2], 255); gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, track->prim[0], track->prim[1], track->prim[2], 255); }
 #else
 #line 601
             gDPSetPrimColor(g_displayListCursor++, 0, 0, track->prim[0], track->prim[1], track->prim[2], 255);
@@ -958,6 +967,10 @@ void Linked_DrawTexturedRibbon(VertexArena *pool, RibbonActor *actor, GameplayCa
     while (clock != 0 && next != 0 && 0.0f < clock->time && 0.0f < next->time && used + count * 2 < 32) {
         f32 scale;
 #if __SIZEOF_POINTER__ > 4
+        void *nativeFirst; /* the clock row of the segment, for the native draw */
+#endif
+        int nativeDrawn = 0;
+#if __SIZEOF_POINTER__ > 4
         vertices = GUEST_PTR(Fx_AllocateRibbonVertices(pool, count), Vtx *);
 #else
 #line 623
@@ -966,6 +979,9 @@ void Linked_DrawTexturedRibbon(VertexArena *pool, RibbonActor *actor, GameplayCa
 #line 624
         if (vertices == 0) break;
         Linked_BuildTexturedRibbonVertices(actor, clock, vertices, clock->offset, &storage);
+#if __SIZEOF_POINTER__ > 4
+        nativeFirst = vertices;
+#endif
         used += count;
 #if __SIZEOF_POINTER__ > 4
         gSPVertex(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), vertices, count, 0);
@@ -1000,6 +1016,36 @@ void Linked_DrawTexturedRibbon(VertexArena *pool, RibbonActor *actor, GameplayCa
 #line 635
         gSPVertex(g_displayListCursor++, vertices, count, count);
 #endif
+#if __SIZEOF_POINTER__ > 4
+        {
+            /* the segment natively (render/native_model.h): the same triangles over the clock row and the next row */
+            NativeRibbonRun runs[2];
+            unsigned short tris[6 * 32 + 6];
+            unsigned int n = 0;
+            unsigned long long nativeId;
+            int k;
+            runs[0].records = nativeFirst;
+            runs[0].count = (unsigned int)count;
+            runs[0].matrix = &clock->matrix[g_lightingBufferIndex];
+            runs[1].records = vertices;
+            runs[1].count = (unsigned int)count;
+            runs[1].matrix = &next->matrix[g_lightingBufferIndex];
+            for (k = 0; k < edges; k++) {
+                tris[n++] = (unsigned short)k; tris[n++] = (unsigned short)(count + k); tris[n++] = (unsigned short)(count + k + 1);
+                tris[n++] = (unsigned short)k; tris[n++] = (unsigned short)(count + k + 1); tris[n++] = (unsigned short)(k + 1);
+            }
+            if (GUEST_GET(actor->track, struct CROMSwoosh_t *)->closed) {
+                tris[n++] = (unsigned short)edges; tris[n++] = (unsigned short)(count + edges); tris[n++] = (unsigned short)count;
+                tris[n++] = (unsigned short)edges; tris[n++] = (unsigned short)count; tris[n++] = 0;
+            }
+            nativeId = native_model_submit_runs(runs, 2, tris, n);
+            if (nativeId != 0) {
+                native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), nativeId);
+                nativeDrawn = 1;
+            }
+        }
+#endif
+        if (!nativeDrawn) {
         for (i = 0; i < edges; i++) {
 #if __SIZEOF_POINTER__ > 4
             Gfx *cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
@@ -1025,6 +1071,7 @@ void Linked_DrawTexturedRibbon(VertexArena *pool, RibbonActor *actor, GameplayCa
 #endif
             cmd->words.w0 = (((i * 2 & 255) << 16) | (((count + i) * 2 & 255) << 8) | (count * 2 & 255)) | (G_TRI2 << 24);
             cmd->words.w1 = ((i * 2 & 255) << 16) | ((count * 2 & 255) << 8);
+        }
         }
         clock = next;
 #if __SIZEOF_POINTER__ > 4

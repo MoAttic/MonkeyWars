@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The archive node ids the Enhanced edition names for its menu pointer and its options screens, checked against the
  * five cartridges' own menu archives. Two tables are read: the pointer ids (PORT/MENU_POINTER_IDS.H) and the
- * Player Options selector of each cart (code/ui/native_options_carts.h). Usage: test_menu_pointer_ids ROM_DIR,
+ * Player Options selector of each cart (code/ui/ui_options_carts.h). Usage: test_menu_pointer_ids ROM_DIR,
  * where ROM_DIR holds baserom.<id>.z64 for us-rev1, us, eu, eu-x and de. An empty ROM_DIR skips the test (exit 77). */
 #include <stdint.h>
 #include <stdio.h>
@@ -11,7 +11,7 @@
 #include "PORT/MENU_POINTER_IDS.H"
 #include "assets/ui_archive.h"
 
-/* What native_options_carts.h needs from native_options.c, enough to read its selector table. */
+/* What ui_options_carts.h needs from ui_options.c, enough to read its selector table. */
 typedef int16_t s16;
 typedef uint8_t u8;
 typedef struct OptLook { int unused; } OptLook;
@@ -21,7 +21,7 @@ static const char *test_cart_id;
 static int test_cart_running(void) { return 0; }
 static const char *base_version_id(int version) { (void)version; return test_cart_id; }
 #define base_version_running test_cart_running
-#include "../../code/ui/native_options_carts.h"
+#include "../../code/ui/ui_options_carts.h"
 
 enum { ARCHIVE_ROM = 0x200000, ROM_BYTES = 0x800000 };
 enum { SCREEN_PLAYER = 5, SCREEN_CHARACTER = 7, SCREEN_EQUIPMENT = 8, SCREEN_BOT = 23 };

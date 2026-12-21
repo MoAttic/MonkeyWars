@@ -5,7 +5,7 @@
 #include "TYPES.H"
 #include "FRONTEND/FRONTEND_DISPATCHCONFIRMATIONEVENT.H"
 #include "COMMON/LONE/RESIDENT_CHOICE_SCREEN.H"
-#include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/UI_OPTIONS.H"
 
 /* 8042E080_86.CPP */
 /* Dispatches event eventId through this file's 12-byte handler table, whose rows hold an event at g_confirmationMenuEventIds, an actor kind at g_confirmationMenuEventActorKinds and a handler at g_confirmationMenuEventHandlers: the first row whose event equals eventId and whose kind equals the actor's halfword kind at 0xC, or is the wildcard 0x7530, receives all five arguments and its result is returned; with no such row, or an empty table, the result is zero. Adapted from N64Eng_DispatchNumericWidgetEvent. */
@@ -92,6 +92,6 @@ s32 Frontend_CreateTimedMenu(struct Pair14 *window) {
     } else if (Frontend_GetScreenMode() == 2) {
         window->first = 105;
     }
-    NativeOptions_TagFullTargetBackdrop(window, PAUSE_RESTART_PANEL_ID);
+    UI_Options_TagFullTargetBackdrop(window, PAUSE_RESTART_PANEL_ID);
     return 0;
 }

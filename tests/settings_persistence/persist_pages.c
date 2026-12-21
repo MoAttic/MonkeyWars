@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The Options pages of the persistence test: code/ui/native_options.c itself, run by a mocked game menu (the archive
+/* The Options pages of the persistence test: code/ui/ui_options.c itself, run by a mocked game menu (the archive
  * pages it copies, the widgets it asks the game for and the screen stack). The settings seam, the host behind it and
  * the controls mailboxes are the real ones (persist_host.c). The guest's own options record (volume, blood colour and
  * split screen bytes) is a byte array here, as the game keeps it in g_gameSettings. */
 #define N64C_OPT_HOST_PTRS 1
-#include "ui/native_options.c"
+#include "ui/ui_options.c"
 #include "persist.h"
 
 /* The cinema viewport behind the options screens: these tests draw nothing, so a full screen page's hold is a no op. */
@@ -180,7 +180,7 @@ static OptNode *find_node(OptNode *node, int id)
 void *Node_GetScreenData(s32 id)
 {
     if (cheats_screen && id == GAME_PAGE_CHEATS) return cheats_screen;
-    return NativeOptions_PageData(id);
+    return UI_Options_PageData(id);
 }
 /* The Cheats page reads its captions from the cartridge's screen 28 as it opens, then lets the screen go. */
 void Node_AcquireArchiveEntry(s32 id)
@@ -355,23 +355,23 @@ void Menu_RefreshExtraOptionLocks(void) {}
 
 /* ---- the game behind the pages ---- */
 static int game_bytes[GAME_SETTINGS] = {200, 160, 1, 0}; /* the cartridge's own record as a start leaves it */
-int NativeOptions_GetVolume(int which) { return game_bytes[which ? N64C_GAME_SOUND_VOLUME : GAME_MUSIC_VOLUME]; }
-void NativeOptions_SetVolume(int which, int value) { NativeOptions_RestoreVolume(which, value); }
-void NativeOptions_RestoreVolume(int which, int value)
+int UI_Options_GetVolume(int which) { return game_bytes[which ? N64C_GAME_SOUND_VOLUME : GAME_MUSIC_VOLUME]; }
+void UI_Options_SetVolume(int which, int value) { UI_Options_RestoreVolume(which, value); }
+void UI_Options_RestoreVolume(int which, int value)
 {
     game_bytes[which ? N64C_GAME_SOUND_VOLUME : GAME_MUSIC_VOLUME] = value < 0 ? 0 : value > 255 ? 255 : value;
 }
-int NativeOptions_GetBloodColor(void) { return game_bytes[GAME_BLOOD_COLOR]; }
-void NativeOptions_SetBloodColor(int value) { game_bytes[GAME_BLOOD_COLOR] = value; }
-int NativeOptions_GetTwoPlayerLayout(void) { return game_bytes[N64C_GAME_TWO_PLAYER_LAYOUT]; }
-void NativeOptions_SetTwoPlayerLayout(int value) { game_bytes[N64C_GAME_TWO_PLAYER_LAYOUT] = value; }
-int NativeOptions_GameMode(void) { return 0; }
-int NativeOptions_IsBotSeated(int slot)
+int UI_Options_GetBloodColor(void) { return game_bytes[GAME_BLOOD_COLOR]; }
+void UI_Options_SetBloodColor(int value) { game_bytes[GAME_BLOOD_COLOR] = value; }
+int UI_Options_GetTwoPlayerLayout(void) { return game_bytes[N64C_GAME_TWO_PLAYER_LAYOUT]; }
+void UI_Options_SetTwoPlayerLayout(int value) { game_bytes[N64C_GAME_TWO_PLAYER_LAYOUT] = value; }
+int UI_Options_GameMode(void) { return 0; }
+int UI_Options_IsBotSeated(int slot)
 {
     (void)slot;
     return 0;
 }
-int NativeOptions_GetPauseLoadout(int *portrait_out, int *weapons_out, int max_weapons)
+int UI_Options_GetPauseLoadout(int *portrait_out, int *weapons_out, int max_weapons)
 {
     (void)weapons_out;
     (void)max_weapons;
@@ -385,8 +385,8 @@ void Frontend_PrepareCustomGame(void) {}
 void Frontend_PrepareOnePlayerTrials(void) {}
 void Frontend_PrepareTwoPlayerTrials(void) {}
 static int selected_player;
-int NativeControlOptions_SelectedPlayer(void) { return selected_player; }
-void NativeControlOptions_SetSelectedPlayer(int player)
+int UI_ControlOptions_SelectedPlayer(void) { return selected_player; }
+void UI_ControlOptions_SetSelectedPlayer(int player)
 {
     if (player >= 0 && player < 4) selected_player = player;
 }
@@ -398,7 +398,7 @@ void Persist_SetGameByte(int setting, int value) { game_bytes[setting] = value; 
 static s32 send(s32 page, void *actor, s32 event, s32 press)
 {
     s32 (*dispatch)(void *, s32, s32, s32, s32) =
-        (s32 (*)(void *, s32, s32, s32, s32))(size_t)NativeOptions_PageDispatcher(page);
+        (s32 (*)(void *, s32, s32, s32, s32))(size_t)UI_Options_PageDispatcher(page);
     return dispatch(actor, event, 0, press, 0);
 }
 
@@ -410,21 +410,21 @@ void Persist_Open(int page)
     stack[1] = OPT_PAGE_ROOT;
     stack[2] = page;
     depth = 3;
-    NativeOptions_AcquirePage(page);
-    send(page, NativeOptions_PageData(page), EVENT_CREATE, 1);
+    UI_Options_AcquirePage(page);
+    send(page, UI_Options_PageData(page), EVENT_CREATE, 1);
 }
 
 void Persist_Close(void)
 {
-    send(owner, NativeOptions_PageData(owner), EVENT_DESTROY, 1);
-    NativeOptions_ReleasePage(owner);
+    send(owner, UI_Options_PageData(owner), EVENT_DESTROY, 1);
+    UI_Options_ReleasePage(owner);
     button_wrapper_count = 0;
 }
 
 /* A frame of the open page. Before the first page opens there is none. */
 void Persist_Frame(void)
 {
-    if (NativeOptions_IsPage(owner)) send(owner, NativeOptions_PageData(owner), EVENT_FRAME, 1);
+    if (UI_Options_IsPage(owner)) send(owner, UI_Options_PageData(owner), EVENT_FRAME, 1);
 }
 
 static const OptPage *open_page(void)
@@ -511,17 +511,17 @@ void Persist_Accept(int row)
     const OptPage *page = open_page();
     focused = (s16)(row == PERSIST_GO_BACK_ROW ? resolve_look(page, page->look)->back : OPT_ROW_ID + row);
     scene_focus(page, focused);
-    send(owner, NativeOptions_PageData(owner), EVENT_ACCEPT, 1);
+    send(owner, UI_Options_PageData(owner), EVENT_ACCEPT, 1);
 }
 
 void Persist_Direction(int row, int right)
 {
     focused = (s16)(OPT_ROW_ID + row);
     scene_focus(open_page(), focused);
-    send(owner, NativeOptions_PageData(owner), right ? EVENT_RIGHT : EVENT_LEFT, 1);
+    send(owner, UI_Options_PageData(owner), right ? EVENT_RIGHT : EVENT_LEFT, 1);
 }
 
-void Persist_Back(void) { send(owner, NativeOptions_PageData(owner), EVENT_BACK, 1); }
+void Persist_Back(void) { send(owner, UI_Options_PageData(owner), EVENT_BACK, 1); }
 void Persist_FadeClosed(void) { fade.mode = FADE_CLOSED; }
 int Persist_Leaves(void) { return leaves; }
 
@@ -533,18 +533,18 @@ void Persist_Confirm(int page, int answer)
     const size_t saved_wrappers = button_wrapper_count;
     owner = page;
     stack[depth++] = page;
-    NativeOptions_AcquirePage(page);
-    send(page, NativeOptions_PageData(page), EVENT_CREATE, 1);
+    UI_Options_AcquirePage(page);
+    send(page, UI_Options_PageData(page), EVENT_CREATE, 1);
     focused = answer == PERSIST_YES ? CONFIRM_YES : CONFIRM_NO;
     if (answer == PERSIST_YES) { /* the question's focus is its scene's: it opens on NO, and up reaches YES */
         MwuiAction moved;
         native_ui_scene_input(MWUI_IN_UP, 0.0f, 0.0f, &moved);
     }
-    send(page, NativeOptions_PageData(page), answer == PERSIST_B ? EVENT_BACK : EVENT_ACCEPT, 1);
+    send(page, UI_Options_PageData(page), answer == PERSIST_B ? EVENT_BACK : EVENT_ACCEPT, 1);
     /* the confirmation answers once its panel has closed, on the seven ticks of the cartridge's curve */
-    for (int tick = 0; tick < MWUI_CLOSE_TICKS; tick++) send(page, NativeOptions_PageData(page), EVENT_FRAME, 1);
-    send(page, NativeOptions_PageData(page), EVENT_DESTROY, 1);
-    NativeOptions_ReleasePage(page);
+    for (int tick = 0; tick < MWUI_CLOSE_TICKS; tick++) send(page, UI_Options_PageData(page), EVENT_FRAME, 1);
+    send(page, UI_Options_PageData(page), EVENT_DESTROY, 1);
+    UI_Options_ReleasePage(page);
     depth--;
     button_wrapper_count = saved_wrappers;
     owner = under;
@@ -562,7 +562,7 @@ static const char *caption_text(OptNode *row)
 const char *Persist_BackCaption(void)
 {
     const OptPage *page = page_of(owner);
-    OptRoot *root = NativeOptions_PageData(owner);
+    OptRoot *root = UI_Options_PageData(owner);
     if (!page || !root) return "(no page)";
     if (s_live[page - k_pages].host) return host_text(&s_live[page - k_pages], "row.back"); /* a host page's words are its scene's */
     return caption_text(find(opt_child(&root->node), resolve_look(page, page->look)->back));
@@ -600,7 +600,7 @@ _Static_assert((int)PERSIST_PAGE_BINDINGS == (int)OPT_PAGE_BINDINGS &&
                    (int)PERSIST_PAGE_APPLY_CHANGES == (int)OPT_PAGE_APPLY_CHANGES &&
                    (int)PERSIST_YES == (int)CONFIRM_ANSWER_YES && (int)PERSIST_NO == (int)CONFIRM_ANSWER_NO &&
                    (int)PERSIST_B == (int)CONFIRM_ANSWER_BACK,
-               "the test names the pages as native_options.c does");
+               "the test names the pages as ui_options.c does");
 
 static PersistKind row_kind(const OptRow *row)
 {
@@ -632,10 +632,10 @@ size_t Persist_PageRows(PersistRow *rows, size_t capacity)
 }
 
 /* ---- the match volume screen (13) of the cart ---- */
-void Persist_OpenMatchVolume(void) { NativeOptions_AttachSoundPercentLabels(13); }
-void Persist_CloseMatchVolume(void) { NativeOptions_DetachSoundPercentLabels(); }
+void Persist_OpenMatchVolume(void) { UI_Options_AttachSoundPercentLabels(13); }
+void Persist_CloseMatchVolume(void) { UI_Options_DetachSoundPercentLabels(); }
 int Persist_Blocks(void) { return blocks; }
-void Persist_SetSelectedPlayer(int player) { NativeControlOptions_SetSelectedPlayer(player); }
+void Persist_SetSelectedPlayer(int player) { UI_ControlOptions_SetSelectedPlayer(player); }
 int Persist_BindingFirstRow(void) { return BIND_FIRST; }
 void Persist_ClearFirstBinding(void)
 {

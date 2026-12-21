@@ -17,7 +17,7 @@ extern _Bool native_pack_ram_records(const void *, int, unsigned int *, unsigned
 #include "RENDER/SETN64_GETPACKSECTION.H"
 #include "COMMON/PLAYERPROFILES.H"
 #include "CINEMA/CINEMA.H"
-#include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/UI_OPTIONS.H"
 
 /* Collects up to 10 light volumes holding a point from the world sector whose x/z extent holds it, returning their
  * count through total (0 outside every sector). */

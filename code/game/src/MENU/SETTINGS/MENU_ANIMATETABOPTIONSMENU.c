@@ -6,7 +6,7 @@
 #include "COMMON/SHARED_MENUREPLY.H"
 #include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
 #include "COMMON/REQUESTRECAT10.H"
-#include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/UI_OPTIONS.H"
 extern int mwui_enhanced_menus(void);
 
 /* Resource ids of this screen are numbered per version: de -10, eu-x 4 relative to us. */
@@ -100,7 +100,7 @@ s32 Menu_AnimateTabOptionsMenu(void) {
             g_cinemaSequenceState->state3C = 0;
 #endif
         }
-        if (NativeOptions_TabSubmenuTransitionActive()) {
+        if (UI_Options_TabSubmenuTransitionActive()) {
             s32 target;
 #if __SIZEOF_POINTER__ > 4
             closingLeftTab = GUEST_GET((((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->leftTab), MenuWidget *);
@@ -113,8 +113,8 @@ s32 Menu_AnimateTabOptionsMenu(void) {
             closingRightTab = (((Shared_OptionsScreen *)(g_optionsShortcutScreen))->rightTab);
             closingRightTab->x = (u16) (closingRightTab->x + (u16)(((Shared_OptionsScreen *)(g_optionsShortcutScreen))->rightStep));
 #endif
-            if (NativeOptions_StepTabSubmenuTransition(&target)) {
-                NativeOptions_TabOptionsFrame(target);
+            if (UI_Options_StepTabSubmenuTransition(&target)) {
+                UI_Options_TabOptionsFrame(target);
                 MarkMenuEventHandled();
                 SmXlate_SwitchScreen(target);
             }
@@ -157,13 +157,13 @@ s32 Menu_AnimateTabOptionsMenu(void) {
 #endif
 #line 55
                 /* The pause rows and the TAB prompt stay hidden while an Options page covers this screen. */
-                NativeOptions_NoteTabSubmenuFocus(Menu_GetFocusedElementId());
+                UI_Options_NoteTabSubmenuFocus(Menu_GetFocusedElementId());
 #if __SIZEOF_POINTER__ > 4
                 Widget_SetWidgetFlag08((GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->prompt, SlotSelectionWidget *)), 0);
 #else
                 Widget_SetWidgetFlag08((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->prompt), 0);
 #endif
-                if (NativeOptions_BeginTabSubmenuTransition(g_selectionMessageReply.value, hasTabs)) {
+                if (UI_Options_BeginTabSubmenuTransition(g_selectionMessageReply.value, hasTabs)) {
 #if __SIZEOF_POINTER__ > 4
                     if (GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->marker, SlotSelectionWidget *) != 0) {
                         Widget_SetWidgetFlag08((GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->marker, SlotSelectionWidget *)), 0);
@@ -176,12 +176,12 @@ s32 Menu_AnimateTabOptionsMenu(void) {
                     SoundElement_PlayFlatSound(3704);
                     return 0;
                 }
-                NativeOptions_TabOptionsFrame(g_selectionMessageReply.value);
+                UI_Options_TabOptionsFrame(g_selectionMessageReply.value);
                 MarkMenuEventHandled();
                 SmXlate_SwitchScreen(g_selectionMessageReply.value);
                 return 0;
             }
-            if (NativeOptions_TakeTabSubmenuReturn(hasTabs)) {
+            if (UI_Options_TakeTabSubmenuReturn(hasTabs)) {
 #if __SIZEOF_POINTER__ > 4
                 Widget_SetWidgetFlag08((GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->pakIcon, SlotSelectionWidget *)), 0);
                 Widget_SetWidgetFlag08((GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->header, SlotSelectionWidget *)), 1);
@@ -199,8 +199,8 @@ s32 Menu_AnimateTabOptionsMenu(void) {
                 }
                 finish = (Shared_OptionsScreen *)g_optionsShortcutScreen;
 #endif
-                NativeOptions_TabOptionsFrame(-1);
-                Menu_SetFocusedElement(NativeOptions_TabSubmenuReturnFocus(tabRes(893)));
+                UI_Options_TabOptionsFrame(-1);
+                Menu_SetFocusedElement(UI_Options_TabSubmenuReturnFocus(tabRes(893)));
                 finish->page = 1;
                 finish->pages = 4;
                 goto block_11;
@@ -224,8 +224,8 @@ s32 Menu_AnimateTabOptionsMenu(void) {
 #else
             Widget_SetWidgetFlag08((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->prompt), 0);
 #endif
-            NativeOptions_TabOptionsFrame(-1);
-            Menu_SetFocusedElement(NativeOptions_TabSubmenuReturnFocus(tabRes(893)));
+            UI_Options_TabOptionsFrame(-1);
+            Menu_SetFocusedElement(UI_Options_TabSubmenuReturnFocus(tabRes(893)));
             goto block_11;
         }
 block_11:

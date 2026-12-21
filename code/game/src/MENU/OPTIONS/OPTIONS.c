@@ -271,7 +271,7 @@ extern void Widget_SetWidgetFlag100(void *, s32);
 extern void Tsmos_DeactivateControllerState(void);
 extern void Frontend_InitMenuImage(Shared_OptionsScreen *, s32, s32, s32, s32);
 extern void Frontend_StartMenuImageTransition(Shared_OptionsScreen *);
-#include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/UI_OPTIONS.H"
 
 s32 Options_OpenOptionsScreen(void *node) {
     Shared_Game *settings;
@@ -446,7 +446,7 @@ s32 Options_OpenOptionsScreen(void *node) {
 #line 168
     Widget_SetWidgetFlag08(pak, 0);
     SmpButton_WrapButtonWidget(887);
-    NativeOptions_WrapGatewayRows(GAME_PAGE_TAB_OPTIONS);
+    UI_Options_WrapGatewayRows(GAME_PAGE_TAB_OPTIONS);
 #if __SIZEOF_POINTER__ > 4
     GUEST_SET_WORD(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->firstList, 0);
 #else
@@ -532,7 +532,7 @@ s32 Options_OpenOptionsScreen(void *node) {
     g_optionsShortcutScreen->prompt = prompt;
 #endif
 #line 236
-    NativeOptions_ResetTabSubmenuTransition();
+    UI_Options_ResetTabSubmenuTransition();
     Widget_SetWidgetFlag08(prompt, 0);
     return 0;
 }
@@ -586,7 +586,7 @@ extern s32 ScenarioSetup_IsCupSelected(void);
 extern void Tsmos_DeactivateControllerState(void);
 extern void Frontend_InitMenuImage(Shared_OptionsScreen *, s32, s32, s32, s32);
 extern void Frontend_StartMenuImageTransition(Shared_OptionsScreen *);
-#include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/UI_OPTIONS.H"
 /* German Options_OpenOptionsScreen: the same options screen without the first (blood) list; the
    widget resource ids are 6..0x14 lower and settings is first taken after the memory-mode labels. */
 s32 Menu_OpenGameOptionsScreen(void *node) {
@@ -861,7 +861,7 @@ s32 Menu_OpenGameOptionsScreen(void *node) {
 #line 651
     g_optionsShortcutScreen->prompt = prompt;
 #endif
-    NativeOptions_ResetTabSubmenuTransition();
+    UI_Options_ResetTabSubmenuTransition();
     Widget_SetWidgetFlag08(prompt, 0);
     return 0;
 }

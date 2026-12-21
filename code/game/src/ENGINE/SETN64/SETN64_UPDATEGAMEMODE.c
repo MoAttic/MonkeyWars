@@ -51,7 +51,7 @@ extern void menu_sequence_begin(void); extern void menu_sequence_end(void);
 extern void Control_DisableAllControllerPaks(void);
 extern void SetN64_ResetMode4Effects(void);
 extern void SmXlate_SwitchScreen(s32 index);
-extern void NativeOptions_BootGameSettings(void);
+extern void UI_Options_BootGameSettings(void);
 
 static int SetN64_SkipBootSequence(GameSession *session) {
     if (g_attractTimeoutEnabled || g_gameSettings.counters.transitionActive ||
@@ -117,7 +117,7 @@ void SetN64_UpdateGameMode(void *session) {
     fn = ((SessionHandlerRow *)g_sessionUpdateHandlers)[field].update;
 #endif
 #line 54
-    NativeOptions_BootGameSettings();
+    UI_Options_BootGameSettings();
     if (SetN64_SkipBootSequence(session)) {
         fn = 0;
     } else {

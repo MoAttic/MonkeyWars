@@ -14,7 +14,7 @@
 #include "COMMON/NUMBERPADSCREEN.H"
 #include "MENU/OPTIONTRANSITION.H"
 #include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
-#include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/UI_OPTIONS.H"
 #include "PORT/MENU_WHOOSH_SOUND.H"
 extern s32 Frontend_GetMenuImageState(s32 *record);
 extern void *Cache_AllocateMemory(s32 size);
@@ -75,7 +75,7 @@ s32 Menu_CreateOptionsImageTransition(void) {
     record[8] = 0;
     Frontend_InitMenuImage(record, 103, 0, 0, 0);
     /* Every entry path to Screen 25 (Quickmatch, Trials and Multiplayer) shows the one host drawn notice. */
-    NativeOptions_LayoutRumbleNotice(Node_GetScreenData(SCREEN_MATCH_START));
+    UI_Options_LayoutRumbleNotice(Node_GetScreenData(SCREEN_MATCH_START));
     /* Quickmatch opens Screen 25 from the main menu, where no setup frame lies under it. */
     if (s_quickmatchOptionsTransition) {
         /* The row that opened the notice is a menu transition: the whoosh sounds once and image 103 sweeps away from
@@ -165,7 +165,7 @@ s32 Menu_DestroyOptionsImageTransition(void) {
 
 s32 Menu_DrawOptionsImageTransition(s32 unused0, s32 unused1, s32 event) {
     if (event == 1) {
-        NativeOptions_StepRumbleNotice(); /* one tick of the notice panel's open, on the screen's own draw event */
+        UI_Options_StepRumbleNotice(); /* one tick of the notice panel's open, on the screen's own draw event */
     }
     if (event == 1 && s_entryFramesLeft > 0) {
         MenuImageState shown = {ENTRY_SWEEP_IMAGE, {0, 0, 0}, 0, 0, 1};

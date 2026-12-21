@@ -57,8 +57,8 @@ s32 Cinema_IsSequenceIdle(void) { return 1; }
 s32 Cinema_IsSequenceActive(void) { return 0; }
 void Cinema_RequestSequenceFade(void) {}
 void CCinema_ProcessPendingTrack(void) {}
-/* The first game frame puts the player's saved game settings back (code/ui/native_options_game.c): none here. */
-void NativeOptions_BootGameSettings(void) {}
+/* The first game frame puts the player's saved game settings back (code/ui/ui_options_game.c): none here. */
+void UI_Options_BootGameSettings(void) {}
 
 s32 g_attractTimeoutEnabled;
 s32 g_sessionUpdateResetFlag;

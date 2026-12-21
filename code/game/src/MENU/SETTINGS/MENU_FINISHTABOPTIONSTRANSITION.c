@@ -19,7 +19,7 @@
 #include "FRONTEND/FRONTEND_DRAWMODELPREVIEW.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
 #include "RESMGR/X_PLUS.H"
-#include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/UI_OPTIONS.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/GAME_SESSION.H"
 #include "ui/design.h"
@@ -78,13 +78,13 @@ void Menu_ReleasePauseBayModel(void) {
         s_bay_proj = 0;
     }
     s_bay_character = -1;
-    NativeOptions_ResetPauseBay();
+    UI_Options_ResetPauseBay();
 }
 
 /* 1 when the page is the screen on top with no options page sliding over it, the only time its bay shows. */
 static int pause_bay_visible(void) {
     return Menu_IsDispatchingTopScreen() != 0 && GetMenuScreenOwner() == GAME_PAGE_TAB_OPTIONS &&
-           NativeOptions_TabSubmenuTransitionActive() == 0;
+           UI_Options_TabSubmenuTransitionActive() == 0;
 }
 
 static void pause_bay_start(ModelPreview *preview, int character, int row) {
@@ -132,7 +132,7 @@ void Menu_DrawPauseBayModel(void) {
     if (!pause_bay_visible()) {
         return;
     }
-    character = NativeOptions_GetPauseCharacter(&row);
+    character = UI_Options_GetPauseCharacter(&row);
     if (character < 0) {
         return;
     }
@@ -186,7 +186,7 @@ void Menu_DrawPauseBayModel(void) {
         int bay[4];
         int i;
 
-        if (!NativeOptions_PauseBayRect(g_screenDrawWidth, g_screenDrawHeight, bay)) {
+        if (!UI_Options_PauseBayRect(g_screenDrawWidth, g_screenDrawHeight, bay)) {
             return;
         }
         guPerspectiveF(proj, 0, fovy, DESIGN_ASPECT, DESIGN_MENU_CAMERA_NEAR, DESIGN_MENU_CAMERA_FAR, 1.0f);

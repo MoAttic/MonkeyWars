@@ -14,7 +14,7 @@
 #include "COMMON/SETTINGSRECAT24.H"
 #include "COMMON/ACTIVE.H"
 #include "TYPES.H"
-#include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/UI_OPTIONS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/RENDERCOUNTERS.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
@@ -455,7 +455,7 @@ void Frontend_HideResultBadgeGroup(s32 screenAddress) {
 
 s32 Frontend_DestroyMatchResults(void) {
     NativeQuickMatch_StopNextGameCountdown();
-    NativeOptions_ReleaseQuickmatchResults();
+    UI_Options_ReleaseQuickmatchResults();
 #if __SIZEOF_POINTER__ > 4
     Cache_FreeMemory(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreen *));
 #else
@@ -484,7 +484,7 @@ static void Frontend_StepQuickmatchNextGame(void) {
     if (step == NATIVE_QUICK_COUNTDOWN_IDLE) {
         return;
     }
-    NativeOptions_SetQuickmatchResultsLabel(label);
+    UI_Options_SetQuickmatchResultsLabel(label);
     if (step == NATIVE_QUICK_COUNTDOWN_LAUNCH) {
         Frontend_StartNextQuickmatch();
     }

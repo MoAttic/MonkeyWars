@@ -450,9 +450,9 @@ void Node_LoadLanguageStringsIfAny(s32 languageIndex) {
     }
 }
 
-#include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/UI_OPTIONS.H"
 void *Node_GetScreenData(s32 index) {
-    if (NativeOptions_IsPage(index)) return NativeOptions_PageData(index);
+    if (UI_Options_IsPage(index)) return UI_Options_PageData(index);
 #if __SIZEOF_POINTER__ > 4
     ArchiveMapEntry *entry = &GUEST_GET(g_frontendResourceState.Screen, ArchiveMapEntry *)[index];
     return n64c_guest_to_host(entry->data, entry->size);
@@ -464,7 +464,7 @@ void *Node_GetScreenData(s32 index) {
 }
 
 s32 Node_IsValidScreenIndex(s32 index) {
-    if (NativeOptions_IsPage(index)) return 1;
+    if (UI_Options_IsPage(index)) return 1;
     if (index >= 0 && index < g_frontendResourceState.NScreens) {
         return 1;
     }
@@ -472,8 +472,8 @@ s32 Node_IsValidScreenIndex(s32 index) {
 }
 
 void Node_ReleaseReferencedBuffer(s32 i) {
-    if (NativeOptions_IsPage(i)) { /* a page built in source: no archive entry to index */
-        NativeOptions_ReleasePage(i);
+    if (UI_Options_IsPage(i)) { /* a page built in source: no archive entry to index */
+        UI_Options_ReleasePage(i);
         return;
     }
 #if __SIZEOF_POINTER__ > 4
@@ -489,7 +489,7 @@ void Node_ReleaseReferencedBuffer(s32 i) {
         g_frontendResourceScreenCount.refs[i] == 0
 #endif
     ) {
-        NativeOptions_ReleaseRumbleNotice();
+        UI_Options_ReleaseRumbleNotice();
     }
 #line 337
 #if __SIZEOF_POINTER__ > 4

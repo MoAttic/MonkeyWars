@@ -7,7 +7,7 @@
  *
  * The game's own start (entry_main of code/sys/n64/game_entry.c) runs with a user folder of its own: it registers the
  * cvars, binds the settings host, loads settings.json and calls the game. The game here is this test. It opens each
- * Options page (code/ui/native_options.c against a mocked game menu), moves every row as a player does, and runs the
+ * Options page (code/ui/ui_options.c against a mocked game menu), moves every row as a player does, and runs the
  * window thread's take, so each change goes through the real seam, the real host handlers and the real asynchronous
  * settings.json writer.
  *   On change: the setting holds its new value in the running game, while the bytes of settings.json on the disk and
@@ -20,7 +20,7 @@
  * At the end a fresh start reads the game's own record (volume, blood colour, split screen) back. A setting row this
  * test does not check is a failure, so a new Options row cannot ship without these two proofs. */
 #include "persist.h"
-#include "game/include/PORT/NATIVE_OPTIONS.H"
+#include "game/include/PORT/UI_OPTIONS.H"
 #include "native_json.h"
 #include "native_controls_json.h"
 #include "native_settings.h"
@@ -816,22 +816,22 @@ static void fresh_start(void)
     menu_configure(&options, 0, &(PresentationCaps){0});
     const int cart[GAME_SETTINGS] = {200, 160, 1, 0};
     for (int i = 0; i < GAME_SETTINGS; ++i) Persist_SetGameByte(i, cart[i]);
-    NativeOptions_BootGameSettings();
+    UI_Options_BootGameSettings();
     Persist_Check(Persist_GameByte(GAME_MUSIC_VOLUME) == 12 && Persist_GameByte(N64C_GAME_SOUND_VOLUME) == 33 &&
                       Persist_GameByte(GAME_BLOOD_COLOR) == 0 && Persist_GameByte(N64C_GAME_TWO_PLAYER_LAYOUT) == 1,
                   "the first game frame puts the chosen settings into the game's own record");
     Persist_SetGameByte(GAME_MUSIC_VOLUME, 5);
-    NativeOptions_BootGameSettings();
+    UI_Options_BootGameSettings();
     Persist_Check(Persist_GameByte(GAME_MUSIC_VOLUME) == 5, "the start puts them back once a run");
     Persist_SetGameByte(GAME_BLOOD_COLOR, 2);
-    NativeOptions_RestoreGameSettings();
+    UI_Options_RestoreGameSettings();
     Persist_Check(Persist_GameByte(GAME_MUSIC_VOLUME) == 12 && Persist_GameByte(GAME_BLOOD_COLOR) == 0,
                   "a Controller Pak session load is followed by the player's chosen settings");
     MwuiOptions unchosen = options;
     unchosen.game.chosen = 0;
     menu_configure(&unchosen, 0, &(PresentationCaps){0});
     for (int i = 0; i < GAME_SETTINGS; ++i) Persist_SetGameByte(i, cart[i]);
-    NativeOptions_RestoreGameSettings();
+    UI_Options_RestoreGameSettings();
     bool kept = true;
     for (int i = 0; i < GAME_SETTINGS; ++i) kept &= Persist_GameByte(i) == cart[i];
     Persist_Check(kept, "a setting the player never chose keeps the cartridge's value");

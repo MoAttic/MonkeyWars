@@ -19,7 +19,7 @@ set(pause_cases tab_active compact_active tab_video tab_game compact_video compa
     tab_submenu_transition tab_sound_submenu_transition tab_return_focus_preserved tab_draw_viewport_sync)
 set(sound_update "${PROJECT_BINARY_DIR}/decomp/src/MENU/SOUND/MENU_UPDATESOUNDOPTIONSSCREEN.c.o")
 set_source_files_properties("${sound_update}" PROPERTIES GENERATED TRUE EXTERNAL_OBJECT TRUE)
-target_sources(test_pause_options PRIVATE "${PROJECT_SOURCE_DIR}/code/ui/native_options.c" "${sound_update}")
+target_sources(test_pause_options PRIVATE "${PROJECT_SOURCE_DIR}/code/ui/ui_options.c" "${sound_update}")
 foreach(test_case IN LISTS pause_cases)
     add_test(NAME "pause_options_${test_case}" COMMAND test_pause_options "${test_case}")
     set_tests_properties("pause_options_${test_case}" PROPERTIES LABELS unit)

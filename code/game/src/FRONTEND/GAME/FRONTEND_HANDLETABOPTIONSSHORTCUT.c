@@ -1,5 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
-#include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/UI_OPTIONS.H"
 #include "COMMON/REQUESTRECAT10.H"
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/MENU_INITIALIZEOPTIONSSCENE.H"
@@ -142,7 +142,7 @@ s32 Frontend_ActivateCompactOptionsPage(void) {
         Tsmos_ActivateControllerState();
     }
     if (Menu_GetPreviousScreenOwner(-1) == GAME_PAGE_COMPACT_OPTIONS) {
-        NativeOptions_CompactOptionsFrame(g_selectionMessageReply.value, &g_selectionMessageReply.ready);
+        UI_Options_CompactOptionsFrame(g_selectionMessageReply.value, &g_selectionMessageReply.ready);
     }
     return 0;
 }
@@ -150,10 +150,10 @@ s32 Frontend_ActivateCompactOptionsPage(void) {
 s32 Frontend_HandleCompactOptionsShortcut(void) {
     s32 choice;
     MarkMenuEventHandled();
-    if (NativeOptions_GatewayChoice(GAME_PAGE_COMPACT_OPTIONS, Menu_GetFocusedElementId(), &choice)) {
+    if (UI_Options_GatewayChoice(GAME_PAGE_COMPACT_OPTIONS, Menu_GetFocusedElementId(), &choice)) {
         Random_SetMenuChoiceResult(choice);
         Menu_CommitCompactOptionsPage();
-        if (!NativeOptions_IsPauseOptionsChoice(choice))
+        if (!UI_Options_IsPauseOptionsChoice(choice))
             Menu_ReturnToPreviousScreen();
     }
     return 0;
@@ -209,7 +209,7 @@ extern void Menu_ReleasePauseBayModel(void);
 
 s32 Frontend_DestroyTabOptionsPage(void) {
     Menu_ReleasePauseBayModel();
-    NativeOptions_ResetTabSubmenuTransition();
+    UI_Options_ResetTabSubmenuTransition();
 #if __SIZEOF_POINTER__ > 4
     Cache_FreeMemory(GUEST_GET(g_optionsShortcutScreen, struct MessageScreen *));
 #else
@@ -231,15 +231,15 @@ s32 Frontend_HandleTabOptionsShortcut(void) {
     s32 handled;
     u32 message;
     MarkMenuEventHandled();
-    if (NativeOptions_TabSubmenuTransitionActive()) {
+    if (UI_Options_TabSubmenuTransitionActive()) {
         return 0;
     }
     handled = 1;
     {
         s32 choice;
         s32 focused = Menu_GetFocusedElementId();
-        if (NativeOptions_GatewayChoice(GAME_PAGE_TAB_OPTIONS, focused, &choice)) {
-            NativeOptions_NoteTabSubmenuFocus(focused);
+        if (UI_Options_GatewayChoice(GAME_PAGE_TAB_OPTIONS, focused, &choice)) {
+            UI_Options_NoteTabSubmenuFocus(focused);
             Random_SetMenuChoiceResult(choice);
             goto done;
         }
@@ -374,7 +374,7 @@ extern void SmXlate_SwitchScreen(s32);
    keeps the cartridge's closing transition, which resumes the match. */
 s32 Frontend_ConsumeTabOptionsEvent(void) {
     MarkMenuEventHandled();
-    if (NativeOptions_TabSubmenuTransitionActive()) {
+    if (UI_Options_TabSubmenuTransitionActive()) {
         return 0;
     }
     Menu_CommitTabOptionsPage();

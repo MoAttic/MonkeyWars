@@ -104,8 +104,8 @@ void Pak_RestoreSavedSession(RestorePlayer *player) {
     /* The saved record replaced the volume, blood and split screen bytes too: the player's archived choices stand. The
        Controller Pak itself is only read here. */
     {
-        extern void NativeOptions_RestoreGameSettings(void);
-        NativeOptions_RestoreGameSettings();
+        extern void UI_Options_RestoreGameSettings(void);
+        UI_Options_RestoreGameSettings();
     }
 }
 

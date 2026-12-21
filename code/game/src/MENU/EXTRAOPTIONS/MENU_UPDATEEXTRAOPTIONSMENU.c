@@ -7,7 +7,7 @@
 #include "MENU/MENU_REFRESHEXTRAOPTIONLOCKS.H"
 #include "MENU/MENU_SCROLLOPTIONSKEYPAD.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
-#include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/UI_OPTIONS.H"
 extern MenuWidget *Node_FindWidgetByResourceId(void *, s32);
 
 /* Calls Widget_SetWidgetFlag08_EquipActivateequipmentpanel with zero on the object at offset 0x20 of the structure g_extraOptionsScreen points

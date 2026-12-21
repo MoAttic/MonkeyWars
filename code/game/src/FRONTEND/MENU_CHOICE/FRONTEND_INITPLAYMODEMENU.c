@@ -13,7 +13,7 @@
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/ALAUXBUS_S.H"
 #include "FRONTEND/SCREEN.H"
-#include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/UI_OPTIONS.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/MENU_INITIALIZEOPTIONSSCENE.H"
 extern void SmXlate_SwitchScreen(s32);
@@ -217,7 +217,7 @@ s32 Frontend_InitPlayModeMenu(void *menu) {
         title->height = 104;
         break;
     }
-    NativeOptions_ConfigureMainRows(menu, WID_42, WID_44, WID_46, WID_45, WID_4C, WID_47);
+    UI_Options_ConfigureMainRows(menu, WID_42, WID_44, WID_46, WID_45, WID_4C, WID_47);
 #if __SIZEOF_POINTER__ > 4
     GUEST_SET(GUEST_GET(g_playModeMenuState, OptionsScreen *)->music, SmpFade_CreateFadeWidget(WID_42, 36));
 #else

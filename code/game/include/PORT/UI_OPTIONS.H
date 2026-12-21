@@ -1,18 +1,18 @@
-#ifndef PORT_NATIVE_OPTIONS_H
-#define PORT_NATIVE_OPTIONS_H
+#ifndef PORT_UI_OPTIONS_H
+#define PORT_UI_OPTIONS_H
 /* Options pages the port builds in source instead of reading them
    from the menu archive. A page has a screen id above the archive's pages; the four places that index the archive
    by screen id ask here first (Node_AcquireArchiveEntry, Node_GetScreenData and Node_IsValidScreenIndex,
    Node_ReleaseReferencedBuffer, Level_GetScreenEventTable), and SmXlate_SwitchScreen asks which screen an id
-   opens. Defined in code/ui/native_options.c. */
-int NativeOptions_IsPage(int id);          /* 1 when id is one of the port's pages */
-void NativeOptions_AcquirePage(int id);    /* counts a use; the first use builds the page's nodes */
-void *NativeOptions_PageData(int id);      /* the page's root node, 0 while it is not acquired */
-void NativeOptions_ReleasePage(int id);    /* drops a use; the last one frees the nodes */
-void *NativeOptions_PageDispatcher(int id); /* the page's event dispatcher, as Level_GetScreenEventTable returns one */
-int NativeOptions_Gateway(int id);         /* the screen a switch to id opens: a port page in place of a game page, else id */
+   opens. Defined in code/ui/ui_options.c. */
+int UI_Options_IsPage(int id);          /* 1 when id is one of the port's pages */
+void UI_Options_AcquirePage(int id);    /* counts a use; the first use builds the page's nodes */
+void *UI_Options_PageData(int id);      /* the page's root node, 0 while it is not acquired */
+void UI_Options_ReleasePage(int id);    /* drops a use; the last one frees the nodes */
+void *UI_Options_PageDispatcher(int id); /* the page's event dispatcher, as Level_GetScreenEventTable returns one */
+int UI_Options_Gateway(int id);         /* the screen a switch to id opens: a port page in place of a game page, else id */
 void SmXlate_SwitchScreenLiteral(int screen); /* a switch to the game's own screen, never to a port page in its place */
-void NativeOptions_Stop(const char *what); /* a state that must not happen: says what on stderr and stops */
+void UI_Options_Stop(const char *what); /* a state that must not happen: says what on stderr and stops */
 
 /* A list widget tells its observer, once, each time the player moves it (left, right or a click): the entry it now
  * shows. A move the page makes itself (SmpButton_SelectListEntry) tells nobody. A page observes the lists it builds, and
@@ -45,12 +45,12 @@ enum {
     GAME_PAGE_TAB_OPTIONS = 22
 };
 
-/* The node ids of the archive screens below are the running cart's, from code/ui/native_options_carts.h: the
+/* The node ids of the archive screens below are the running cart's, from code/ui/ui_options_carts.h: the
  * game names the screen and never an id. */
-void NativeOptions_WrapGatewayRows(int page);
-void NativeOptions_ApplyArchiveBackCaptions(void *root, int screen); /* every Back row of the screen */
-void NativeOptions_ConfigureAcquiredScreen(int screen, void *data);  /* adjust archive screen flags for its parent */
-void NativeOptions_CompactOptionsFrame(int choice, int *ready);
+void UI_Options_WrapGatewayRows(int page);
+void UI_Options_ApplyArchiveBackCaptions(void *root, int screen); /* every Back row of the screen */
+void UI_Options_ConfigureAcquiredScreen(int screen, void *data);  /* adjust archive screen flags for its parent */
+void UI_Options_CompactOptionsFrame(int choice, int *ready);
 /* Widget flag the port sets on a gradient it draws across the whole target instead of inside the 4:3 menu frame: the dim
    backdrop of a pause screen. The screen that owns the gradient tags it; the cartridge never reads the flag. */
 enum { WIDGET_FLAG_FULL_TARGET = 0x4000 };
@@ -60,32 +60,32 @@ enum { WIDGET_FLAG_FULL_TARGET = 0x4000 };
    pattern. The cartridge never sets or reads the bit, and the 1:1 build never includes this file. */
 enum { WIDGET_FLAG_PANEL_SHADOW = 0x8000 };
 /* Tags the gradient of the panel with the given id on a screen as that screen's full target backdrop. */
-void NativeOptions_TagFullTargetBackdrop(void *screen, int panel_id);
+void UI_Options_TagFullTargetBackdrop(void *screen, int panel_id);
 /* Where a root must sit so a panel, at its place in the root, is centred on the menu surface: extent less size, halved,
  * less the position. */
 int options_centre_offset(int extent, int size, int position);
 /* Centres the pause screen's panel (the child of the screen with this id) on the menu surface by moving the root, so the
  * pause menu is centred at every player count. Returns 0 and moves nothing when the screen or panel is missing or empty. */
-int NativeOptions_CentrePauseRoot(void *screen, int panel_id);
-void NativeOptions_TabOptionsFrame(int choice); /* hide the TAB pause rows under an Options page, -1 shows them */
+int UI_Options_CentrePauseRoot(void *screen, int panel_id);
+void UI_Options_TabOptionsFrame(int choice); /* hide the TAB pause rows under an Options page, -1 shows them */
 /* Metallic console (Screen 22) submenu transition: slide leftTab/rightTab out before switching to a full-screen
  * Options page (Video, Sound, Control, Game) and slide them back in on return while restoring the exited row focus. */
-int NativeOptions_IsTabSubmenuTransition(int choice);
-void NativeOptions_NoteTabSubmenuFocus(int row_id);
-int NativeOptions_TabSubmenuReturnFocus(int fallback_id);
-int NativeOptions_BeginTabSubmenuTransition(int choice, int has_tabs);
-int NativeOptions_StepTabSubmenuTransition(int *out_target);
-int NativeOptions_TakeTabSubmenuReturn(int has_tabs);
-int NativeOptions_TabSubmenuTransitionActive(void);
-void NativeOptions_ResetTabSubmenuTransition(void);
-int NativeOptions_GatewayChoice(int page, int row, int *choice);
-static inline int NativeOptions_IsPauseOptionsChoice(int choice)
+int UI_Options_IsTabSubmenuTransition(int choice);
+void UI_Options_NoteTabSubmenuFocus(int row_id);
+int UI_Options_TabSubmenuReturnFocus(int fallback_id);
+int UI_Options_BeginTabSubmenuTransition(int choice, int has_tabs);
+int UI_Options_StepTabSubmenuTransition(int *out_target);
+int UI_Options_TakeTabSubmenuReturn(int has_tabs);
+int UI_Options_TabSubmenuTransitionActive(void);
+void UI_Options_ResetTabSubmenuTransition(void);
+int UI_Options_GatewayChoice(int page, int row, int *choice);
+static inline int UI_Options_IsPauseOptionsChoice(int choice)
 {
     return choice == OPT_PAGE_ROOT || choice == OPT_PAGE_VIDEO || choice == OPT_PAGE_SOUND || choice == OPT_PAGE_GAME;
 }
-void NativeOptions_ConfigureMainRows(void *root, int panel, int pattern, int trials, int arcade, int stats,
+void UI_Options_ConfigureMainRows(void *root, int panel, int pattern, int trials, int arcade, int stats,
                                      int options);
-void NativeOptions_QuitGame(void);
+void UI_Options_QuitGame(void);
 /* The Rumble Pak notice (Screen 25): a declarative screen the host draws in every flow that opens Screen 25 (Quickmatch,
  * Trials and Multiplayer), over whatever setup scene lies under it. Layout reads the cartridge's lines, takes them out of
  * the guest's draw, raises the host scene and starts its open on the cartridge's fade curve. Step runs one menu tick of
@@ -94,12 +94,12 @@ void NativeOptions_QuitGame(void);
  * archive buffer is released. */
 /* The pointer over a host drawn confirmation (an APPLY CHANGES? or reset question): x and y are fractions of the menu page
  * and action is the menu pointer's action. Returns 1 when a confirmation scene took the event, 0 when none is up. */
-int NativeOptions_HostPointer(float x, float y, int action);
+int UI_Options_HostPointer(float x, float y, int action);
 /* The menu whoosh (the sweep of image 103) is drawn this tick: a declarative scene lies over the game's list, so it waits. */
-void NativeOptions_NoteWhoosh(void);
-void NativeOptions_LayoutRumbleNotice(void *screen);
-void NativeOptions_StepRumbleNotice(void);
-void NativeOptions_ReleaseRumbleNotice(void);
+void UI_Options_NoteWhoosh(void);
+void UI_Options_LayoutRumbleNotice(void *screen);
+void UI_Options_StepRumbleNotice(void);
+void UI_Options_ReleaseRumbleNotice(void);
 int Frontend_RequestMainMenuBack(void);     /* Escape, B or Back on the Main Menu: whoosh out, then Title fade in */
 int Frontend_RequestMainMenuQuit(void);     /* Quit Game on the Main Menu: whoosh out, then close the game */
 int Frontend_MainMenuWhooshActive(void);    /* 1 while a Main Menu whoosh (Quit Game or Back to Title) is active */
@@ -107,8 +107,8 @@ int Frontend_UpdateMainMenuWhoosh(void);    /* frame step: runs Quit or Title fa
 int Frontend_DrawMainMenuWhoosh(void);      /* draw step: sweeps image 103 across Main Menu during whoosh */
 void Frontend_ResetMainMenuWhoosh(void);    /* clears Main Menu whoosh state on screen create and destroy */
 int Frontend_BeginMainMenuTitleFade(void);  /* mode 20 to Title (mode 8) with standard phase 1 fade in */
-void NativeOptions_OpenMultiplayer(void);
-void NativeOptions_OpenTrials(void);
+void UI_Options_OpenMultiplayer(void);
+void UI_Options_OpenTrials(void);
 /* One Quickmatch match, drawn fresh on every start by code/sys/n64/quick_match.c. The game side only reads it. */
 enum {
     NATIVE_QUICK_WEAPON_BYTES = 10,
@@ -162,7 +162,7 @@ int Frontend_ShuffleQuickmatch(void);
 /* Nonzero while the running match was started by Quickmatch. */
 int Menu_IsQuickmatchMatch(void);
 /* The Quickmatch results screen: Save leaves, Continue reads Next Match, and the two rows sit centered with even spacing. */
-void NativeOptions_LayoutQuickmatchResults(void *root, int next_id, int save_id, int quit_id);
+void UI_Options_LayoutQuickmatchResults(void *root, int next_id, int save_id, int quit_id);
 /* Writes the player's drawn model to the game log, with the rest of the setup. */
 void NativeQuickMatch_LogPlayer(int character, int variant, const NativeQuickMatchSetup *setup);
 /* Clears the active Quickmatch intro overlay state when starting a non-Quickmatch match. */
@@ -177,86 +177,86 @@ int NativeQuickMatch_FormatIntroOverlay(char *mode_line, char *desc_line, char *
  * through here. A match Quickmatch started returns screen 3 (the main menu) once and clears the Quickmatch origin, so
  * the next match starts clean. Any other screen, or a normal multiplayer match, returns the id it was given. */
 int Menu_ResolveMatchExitScreen(int screen);
-int NativeOptions_GetBloodColor(void);
-void NativeOptions_SetBloodColor(int value);
-int NativeOptions_FragTagBug(void);
+int UI_Options_GetBloodColor(void);
+void UI_Options_SetBloodColor(int value);
+int UI_Options_FragTagBug(void);
 /* 1 keeps the N64 run in place during the arena intro flyover, 0 (the default) has the players stand idle. */
-int NativeOptions_FlyoverRun(void);
-int NativeOptions_GetTwoPlayerLayout(void);
-void NativeOptions_SetTwoPlayerLayout(int value);
-int NativeOptions_GameMode(void);
-int NativeOptions_PointerClick(int owner, int row, float across);
+int UI_Options_FlyoverRun(void);
+int UI_Options_GetTwoPlayerLayout(void);
+void UI_Options_SetTwoPlayerLayout(int value);
+int UI_Options_GameMode(void);
+int UI_Options_PointerClick(int owner, int row, float across);
 /* A page that tells the cells of a row apart sees the pointer first (row -1: over no row). Nonzero: it took the
  * action, and the menu only moves the focus to the row. */
-int NativeOptions_PointerCell(int owner, int row, float across, int action);
-int NativeOptions_PointerValueRow(int owner, int row);
+int UI_Options_PointerCell(int owner, int row, float across, int action);
+int UI_Options_PointerValueRow(int owner, int row);
 /* A slider bar under a held left button. across is a fraction of the row's width and may lie outside 0..1. A press
  * (press nonzero) takes the bar only when it lands on the bar: nonzero when the row is a slider that took it, and the
  * bar is already at that value. A drag (press zero) sets the bar clamped to its ends and returns nonzero for a slider. */
-int NativeOptions_PointerSliderRow(int owner, int row); /* nonzero: the row shows a slider bar now */
-int NativeOptions_PointerSlide(int owner, int row, float across, int press);
-int NativeOptions_PointerFocusLocked(int owner);
-int NativeOptions_IsBotSeated(int slot);
+int UI_Options_PointerSliderRow(int owner, int row); /* nonzero: the row shows a slider bar now */
+int UI_Options_PointerSlide(int owner, int row, float across, int press);
+int UI_Options_PointerFocusLocked(int owner);
+int UI_Options_IsBotSeated(int slot);
 /* Active player's character portrait image id and up to max_weapons equipped weapon icon image ids for the
  * Pause Options upper-left console loadout split. Writes *portrait_out >= 0 when available (else -1) and
  * returns the number of weapon icons written (0..max_weapons). */
-int NativeOptions_GetPauseLoadout(int *portrait_out, int *weapons_out, int max_weapons);
+int UI_Options_GetPauseLoadout(int *portrait_out, int *weapons_out, int max_weapons);
 /* The active player's character for the live 3D model in the pause console's upper-left bay, or -1 when the character has
  * no portrait record. *row_out (may be NULL) receives its g_characterPortraitRecords row, or -1. */
-int NativeOptions_GetPauseCharacter(int *row_out);
+int UI_Options_GetPauseCharacter(int *row_out);
 /* The part of the Pause Tabbed Options upper bay the character model fills, left of the weapon icon column, on a frame of
  * frame_w by frame_h pixels: its rectangle as fractions of the page it was laid out in (its own units, whatever they are),
  * projected onto the frame (left, top, right, bottom, right and bottom exclusive). Returns 1 with a non empty rectangle, 0 when the page has not placed its bay yet or a size is not
- * positive. NativeOptions_ResetPauseBay forgets the bay when the page closes. */
-int NativeOptions_PauseBayRect(int frame_w, int frame_h, int out[4]);
-void NativeOptions_ResetPauseBay(void);
+ * positive. UI_Options_ResetPauseBay forgets the bay when the page closes. */
+int UI_Options_PauseBayRect(int frame_w, int frame_h, int out[4]);
+void UI_Options_ResetPauseBay(void);
 
 /* Page 23 uses the parent to choose between editing live bots and editing a match setup. */
-static inline int NativeOptions_IsTabBotParent(int owner) {
+static inline int UI_Options_IsTabBotParent(int owner) {
     return owner == GAME_PAGE_TAB_OPTIONS || owner == OPT_PAGE_GAME;
 }
 
 /* Control Options routing: the pause menu's choice 12 and the player the bindings page edits. */
-int NativeControlOptions_Gateway(int id);
-int NativeControlOptions_SelectedPlayer(void);
-void NativeControlOptions_SetSelectedPlayer(int player);
+int UI_ControlOptions_Gateway(int id);
+int UI_ControlOptions_SelectedPlayer(void);
+void UI_ControlOptions_SetSelectedPlayer(int player);
 
 /* The game's music (0) and sound effects (1) volume, a byte from 0 to 255 in the saved game settings. The setter is
  * live: it plays the effect click and starts or stops the music as the cartridge's own volume screen does. */
-int NativeOptions_GetVolume(int which);
-void NativeOptions_SetVolume(int which, int value);
+int UI_Options_GetVolume(int which);
+void UI_Options_SetVolume(int which, int value);
 /* Puts a saved volume byte back as a start or a Controller Pak load leaves it: the byte alone, no click and no music. */
-void NativeOptions_RestoreVolume(int which, int value);
+void UI_Options_RestoreVolume(int which, int value);
 /* The settings of the game's own options record the player chose (Music and Sound volume, Blood Color, 2 Player Layout),
  * as the host archived them, put back into the game: after a Controller Pak session load replaced the record, so the
  * player's choices stand. A setting never chosen keeps the cartridge's value. The Boot form does it once a run, on the
- * first game frame (SetN64_UpdateGameMode), and nothing on later calls. Defined in code/ui/native_options_game.c. */
-void NativeOptions_RestoreGameSettings(void);
-void NativeOptions_BootGameSettings(void);
+ * first game frame (SetN64_UpdateGameMode), and nothing on later calls. Defined in code/ui/ui_options_game.c. */
+void UI_Options_RestoreGameSettings(void);
+void UI_Options_BootGameSettings(void);
 
 /* The volume screen of a match (13): attach centered inverse-shade percent labels inside its two volume bars. */
-void NativeOptions_AttachSoundPercentLabels(int screen_id);
-void NativeOptions_UpdateSoundPercentLabels(const int *values, int count);
-void NativeOptions_DetachSoundPercentLabels(void);
+void UI_Options_AttachSoundPercentLabels(int screen_id);
+void UI_Options_UpdateSoundPercentLabels(const int *values, int count);
+void UI_Options_DetachSoundPercentLabels(void);
 
 /* Pause Menu (screen 1): take Skip Map out and lay the other rows out in menu order in Enhanced mode. */
-void NativeOptions_RemovePauseSkipMap(void *root);
+void UI_Options_RemovePauseSkipMap(void *root);
 /* Pause Menu (screen 1): in a Quickmatch match the Skip Map row reads NEXT MATCH, fitted inside its row. Any other
  * match keeps the row's own string, so standard Arcade shows SKIP MAP. */
-void NativeOptions_LabelPauseSkipMap(void *root, int quickmatch);
+void UI_Options_LabelPauseSkipMap(void *root, int quickmatch);
 /* The Quickmatch results screen's Next row takes the countdown's label (NEXT GAME (15) to NEXT GAME (0)) fitted inside
  * its row. The release drops the row when the screen goes. */
-void NativeOptions_SetQuickmatchResultsLabel(const char *text);
-void NativeOptions_ReleaseQuickmatchResults(void);
+void UI_Options_SetQuickmatchResultsLabel(const char *text);
+void UI_Options_ReleaseQuickmatchResults(void);
 
 #if defined(N64C_DECOMP_NATIVE_H)
-#define NativeOptions_Gateway NativeControlOptions_Gateway
+#define UI_Options_Gateway UI_ControlOptions_Gateway
 #endif
 
 /* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
-#if __has_include("GUEST_CHECKS/INCLUDE_PORT_NATIVE_OPTIONS_H.H")
-#include "GUEST_CHECKS/INCLUDE_PORT_NATIVE_OPTIONS_H.H"
+#if __has_include("GUEST_CHECKS/INCLUDE_PORT_UI_OPTIONS_H.H")
+#include "GUEST_CHECKS/INCLUDE_PORT_UI_OPTIONS_H.H"
 #endif
 #endif
 /* end of guest layout checks */

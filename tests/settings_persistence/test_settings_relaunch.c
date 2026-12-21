@@ -11,7 +11,7 @@
  * leaves the file as the playing one wrote it.
  * Start 2: a new double click. The program opens Windowed with MUSIC at 125. */
 #include "persist.h"
-#include "game/include/PORT/NATIVE_OPTIONS.H"
+#include "game/include/PORT/UI_OPTIONS.H"
 #include "native_json.h"
 #include "native_settings.h"
 #include <SDL3/SDL_error.h>

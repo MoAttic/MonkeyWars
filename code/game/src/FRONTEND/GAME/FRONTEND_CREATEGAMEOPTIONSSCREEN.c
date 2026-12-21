@@ -1,5 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
-#include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/UI_OPTIONS.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "include_asm.h"
@@ -108,7 +108,7 @@ s32 Frontend_CreateGameOptionsScreen(void) {
     g_gameOptionsScreenState = Cache_AllocateMemory(16);
 #endif
     SmpButton_WrapButtonWidget((445 - OPTIONS_RESOURCE_SHIFT));
-    NativeOptions_WrapGatewayRows(GAME_PAGE_COMPACT_OPTIONS);
+    UI_Options_WrapGatewayRows(GAME_PAGE_COMPACT_OPTIONS);
 #if __SIZEOF_POINTER__ > 4
     GUEST_GET(g_gameOptionsScreenState, struct SliderScreen *)->first_list = 0;
 #else

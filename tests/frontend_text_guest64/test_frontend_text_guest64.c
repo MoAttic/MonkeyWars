@@ -17,7 +17,7 @@
 #include "FRONTEND/WIDGET_DRAWTEXTWIDGET.H"
 #include "COMMON/TEXTURE.H"
 #include "ui/hud.h"
-#include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/UI_OPTIONS.H"
 #include "ui/prompt.h"
 #include "ui/prompt_marks.h"
 #include "ui/pak_part.h"

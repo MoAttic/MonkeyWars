@@ -49,12 +49,12 @@ extern N64cGuestPtr g_screenDefaultFocus;
 #line 32
 extern Shared_MenuDefinition *g_screenDefaultFocus;
 #endif
-#include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/UI_OPTIONS.H"
 
 /* The game's switch. The game's options entries open the port's OPTIONS page in place of the game's own, so the id goes
  * through the gateway first. A switch that means the game's own screen calls SmXlate_SwitchScreenLiteral. */
 void SmXlate_SwitchScreen(s32 index) {
-    SmXlate_SwitchScreenLiteral(NativeOptions_Gateway(index));
+    SmXlate_SwitchScreenLiteral(UI_Options_Gateway(index));
 }
 
 /* A switch to the screen the id names, never to a port page in its place. */
@@ -334,7 +334,7 @@ after_found_callback:
     }
 block_not_found:
     Node_AcquireArchiveEntry(index);
-    NativeOptions_ConfigureAcquiredScreen(index, Node_GetScreenData(index));
+    UI_Options_ConfigureAcquiredScreen(index, Node_GetScreenData(index));
     if (((u16) (((Shared_MenuDefinition *)(Node_GetScreenData(index)))->flags) >> 12) & 1) {
 #if __SIZEOF_POINTER__ > 4
         focus = GUEST_GET(GUEST_GET(g_screenManager->screens, ScreenEntry *)[g_screenManager->current].focus, Shared_MenuDefinition *);

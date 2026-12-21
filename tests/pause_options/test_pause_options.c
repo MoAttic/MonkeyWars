@@ -13,7 +13,7 @@
 #include "COMMON/WORLD.H"
 #include "FRONTEND/NODE_FINDWIDGETBYRESOURCEID.H"
 #include "MATH/SM_SMNGR.H"
-#include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/UI_OPTIONS.H"
 #include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
 
 enum { FRAME = 0xE08, VISIBLE = 8, TAB_FOCUS = 893, FOCUS_KIND = 9 };
@@ -230,7 +230,7 @@ void SmXlate_SwitchScreen(s32 owner)
         return;
     }
     if (screens[0].owner == GAME_PAGE_TAB_OPTIONS && manager.current == 0 &&
-        (NativeOptions_IsTabSubmenuTransition(owner) || owner == 13)) {
+        (UI_Options_IsTabSubmenuTransition(owner) || owner == 13)) {
         ++submenu_switches;
         last_submenu_switch = owner;
         return;
@@ -392,7 +392,7 @@ static void tab_back(void)
 static void tab_submenu_transition(void)
 {
     set_parent(GAME_PAGE_TAB_OPTIONS);
-    NativeOptions_ResetTabSubmenuTransition();
+    UI_Options_ResetTabSubmenuTransition();
     parent_root.flags = VISIBLE;
     pak_icon.flags = VISIBLE;
     header.flags = VISIBLE;
@@ -414,7 +414,7 @@ static void tab_submenu_transition(void)
     assert(submenu_switches == 0 && flat_sounds == 1 && last_flat_sound == 3704);
     assert((parent_root.flags & VISIBLE) != 0 && (pak_icon.flags & VISIBLE) == 0 &&
            (header.flags & VISIBLE) == 0 && (marker.flags & VISIBLE) == 0);
-    assert(NativeOptions_TabSubmenuTransitionActive());
+    assert(UI_Options_TabSubmenuTransitionActive());
 
     /* B is ignored while the 4-frame slide-out is running. */
     Frontend_ConsumeTabOptionsEvent();
@@ -427,7 +427,7 @@ static void tab_submenu_transition(void)
     dispatch_frame();
     assert(submenu_switches == 1 && last_submenu_switch == OPT_PAGE_VIDEO);
     assert(left_tab.x == -100 && right_tab.x == 284);
-    assert((parent_root.flags & VISIBLE) == 0 && !NativeOptions_TabSubmenuTransitionActive());
+    assert((parent_root.flags & VISIBLE) == 0 && !UI_Options_TabSubmenuTransitionActive());
 
     /* Returning (-1) restores the root, slides both tabs back in, and preserves VIDEO OPTIONS focus (not GO BACK). */
     Random_SetMenuChoiceResult(-1);
@@ -447,7 +447,7 @@ static void tab_submenu_transition(void)
 static void tab_sound_submenu_transition(void)
 {
     set_parent(GAME_PAGE_TAB_OPTIONS);
-    NativeOptions_ResetTabSubmenuTransition();
+    UI_Options_ResetTabSubmenuTransition();
     GUEST_SET(screens[0].focus, &row_sound);
     expected_leave = &row_sound;
     expected_enter = &row_sound;
@@ -468,7 +468,7 @@ static void tab_sound_submenu_transition(void)
     Random_SetMenuChoiceResult(GAME_PAGE_SOUND);
     dispatch_frame();
     assert(submenu_switches == 0 && flat_sounds == 1 && last_flat_sound == 3704);
-    assert(NativeOptions_TabSubmenuTransitionActive());
+    assert(UI_Options_TabSubmenuTransitionActive());
     for (int f = 0; f < 4; ++f) dispatch_frame();
     assert(submenu_switches == 1 && last_submenu_switch == GAME_PAGE_SOUND);
     assert((parent_root.flags & VISIBLE) == 0 && left_tab.x == -100 && right_tab.x == 284);
@@ -476,7 +476,7 @@ static void tab_sound_submenu_transition(void)
     /* Acquiring Screen 6 over Screen 22 tags NODE_OVERLAY so SM_XLATE keeps Screen 22 alive without calling
      * Frontend_DestroyTabOptionsPage (which would wipe return_focus_row and rebuild Screen 22 on row 0). */
     child_root.flags = VISIBLE;
-    NativeOptions_ConfigureAcquiredScreen(GAME_PAGE_SOUND, &child_root);
+    UI_Options_ConfigureAcquiredScreen(GAME_PAGE_SOUND, &child_root);
     assert((child_root.flags & 0x1000) != 0);
 
     /* Screen 6 finishing its fade close publishes -1 when returning to Screen 22, and skips -1 for Main Menu Options. */
@@ -523,7 +523,7 @@ static void tab_sound_submenu_transition(void)
     /* Screen 6 returning to Main Menu Options (OPT_PAGE_ROOT) clears NODE_OVERLAY on reuse and leaves reply alone. */
     screens[0].owner = OPT_PAGE_ROOT;
     manager.current = 0;
-    NativeOptions_ConfigureAcquiredScreen(GAME_PAGE_SOUND, &child_root);
+    UI_Options_ConfigureAcquiredScreen(GAME_PAGE_SOUND, &child_root);
     assert((child_root.flags & 0x1000) == 0);
     manager.current = 1;
     manager.screenChangePending = 0;
@@ -542,7 +542,7 @@ static void tab_return_focus_preserved(void)
         {&row_game, OPT_PAGE_GAME},
     };
     set_parent(GAME_PAGE_TAB_OPTIONS);
-    NativeOptions_ResetTabSubmenuTransition();
+    UI_Options_ResetTabSubmenuTransition();
     parent_root.flags = VISIBLE;
     pak_icon.flags = VISIBLE;
     header.flags = VISIBLE;

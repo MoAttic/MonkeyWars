@@ -14,7 +14,7 @@ extern GUEST_PTR_FIELD(void *) g_soundOptionsScreen;
 #include "SYSTEM/SOUND_CONTEXT_MUSIC_AND_VOICE_CONTROL.H"
 #include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
-#include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/UI_OPTIONS.H"
 extern s32 Menu_GetPreviousScreenOwner(s32);
 extern void Random_SetMenuChoiceResult(s32);
 
@@ -169,11 +169,11 @@ s32 Menu_ConfirmSoundOptionsScreen(void) {
 }
 
 /* The native Sound Options bars: the same bytes and the same live effects as the cartridge's volume screen above. */
-int NativeOptions_GetVolume(int which) {
+int UI_Options_GetVolume(int which) {
     return g_gameSettings.volume[which ? 1 : 0];
 }
 
-void NativeOptions_SetVolume(int which, int value) {
+void UI_Options_SetVolume(int which, int value) {
     u8 *option = &g_gameSettings.volume[which ? 1 : 0];
     const u8 level = (u8)(value < 0 ? 0 : value > 255 ? 255 : value);
     if (level == *option) return;
@@ -189,6 +189,6 @@ void NativeOptions_SetVolume(int which, int value) {
     }
 }
 
-void NativeOptions_RestoreVolume(int which, int value) {
+void UI_Options_RestoreVolume(int which, int value) {
     g_gameSettings.volume[which ? 1 : 0] = (u8)(value < 0 ? 0 : value > 255 ? 255 : value);
 }

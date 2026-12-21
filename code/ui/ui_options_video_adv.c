@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "ui/menu.h"
 #include "render/native_display.h"
-#include "native_options_rows.h"
+#include "ui_options_rows.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -135,13 +135,13 @@ static void vsync_write(MwuiOptions *options, int value)
 }
 static int hud_read(const MwuiOptions *options)
 {
-    const int p = NativeControlOptions_SelectedPlayer();
+    const int p = UI_ControlOptions_SelectedPlayer();
     const int slot = p >= 0 && p < MWUI_PLAYER_SLOTS ? p : 0;
     return !options->player_hud_corners[slot];
 }
 static void hud_write(MwuiOptions *options, int value)
 {
-    const int p = NativeControlOptions_SelectedPlayer();
+    const int p = UI_ControlOptions_SelectedPlayer();
     const int slot = p >= 0 && p < MWUI_PLAYER_SLOTS ? p : 0;
     options->player_hud_corners[slot] = !value;
     if (slot == 0) options->hud_corners = !value;

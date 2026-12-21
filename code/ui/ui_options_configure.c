@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Control Options: the page "Configure input devices".
- * Included twice by native_options.c to share its private archive node and row types: the first time for the rows and the
+ * Included twice by ui_options.c to share its private archive node and row types: the first time for the rows and the
  * state, the second time (CONFIGURE_RUNTIME) for what needs the page's live record.
  *
  * The top selector (SECTION_ROW) chooses PLAYER 1 through PLAYER 4 (shared with GAME BINDINGS) with arrows always visible.
@@ -426,7 +426,7 @@ static void configure_build(OptLive *live)
     s_configure.pending = 0;
     s_configure.identify_pending = 0;
     s_configure.slide_want = 0;
-    s_configure.player = NativeControlOptions_SelectedPlayer();
+    s_configure.player = UI_ControlOptions_SelectedPlayer();
     if (s_configure.player < 0 || s_configure.player >= NATIVE_PLAYERS) s_configure.player = 0;
     s_configure.chosen_id[0] = 0;
     memset(s_configure.text, 0, sizeof s_configure.text);
@@ -440,7 +440,7 @@ static void configure_player_changed(OptLive *live, int player)
 {
     s_configure.player = player;
     s_configure.chosen_id[0] = 0;
-    NativeControlOptions_SetSelectedPlayer(player);
+    UI_ControlOptions_SetSelectedPlayer(player);
     In_NativeControlPulse(player + 1);
     configure_read();
     configure_tab(live);

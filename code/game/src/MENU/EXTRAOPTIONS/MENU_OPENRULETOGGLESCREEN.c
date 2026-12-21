@@ -4,7 +4,7 @@
 #include "COMMON/SELECTIONSCREENSTATE.H"
 #include "TYPES.H"
 #include "MENU/MENU_REFRESHEXTRAOPTIONLOCKS.H"
-#include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/UI_OPTIONS.H"
 
 /* Opens the options screen: allocates its 0x3C-byte state into g_extraOptionsScreen for window window, builds
    its title, heading and the four toggle buttons 0x3B4, 0x3B1, 0x3AD and 0x3AF set from bits of

@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "ui/textmeasure.h"
-#include "../game/include/PORT/NATIVE_OPTIONS.H"
+#include "../game/include/PORT/UI_OPTIONS.H"
 extern s32 Node_MeasureTextPrefix(s32 font, u8 *text, s32 length);
 
 /* Every archive widget begins with this header. Coordinates are relative to the parent. */
@@ -482,7 +482,7 @@ typedef struct OptRow {
     void (*level_label)(int level, char *text, size_t capacity);
 } OptRow;
 /* Nonzero when value is what the game's own record held as the Options session started, for a setting the player had
- * not chosen then: choosing it again is no choice (native_options.c). */
+ * not chosen then: choosing it again is no choice (ui_options.c). */
 int options_session_unchosen(int setting, int value);
 /* A game setting the player chose on a row: its value in the request, with its chosen bit. Going back to the value of a
  * setting that was not chosen when the session started clears the bit again, so the settings are the saved ones. */

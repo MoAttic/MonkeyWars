@@ -18,7 +18,7 @@
 #include "COMMON/PLAYERPROFILES.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "FRONTEND/MENUIMAGE.H"
-#include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/UI_OPTIONS.H"
 
 /* The us-rev1 screen ids (Level_GetScreenEventTable) and the native pages the port puts in front of them. */
 enum {
@@ -119,8 +119,8 @@ s32 DispatchCurrentScreenEvent(s32 recurse, s32 event, s32 value, s32 argument, 
 }
 s32 DispatchElementEvent(s32 id, s32 event, s32 a, s32 b, s32 c) { (void)id; (void)event; (void)a; (void)b; (void)c; return 0; }
 /* The gateway opens the port's OPTIONS page in place of the game's page 4 and keeps every other id. The game objects
- * call it by its build name (NATIVE_OPTIONS.H maps NativeOptions_Gateway to it). */
-int NativeControlOptions_Gateway(int id) { return id == GAME_OPTIONS ? OPT_PAGE_ROOT : id; }
+ * call it by its build name (UI_OPTIONS.H maps UI_Options_Gateway to it). */
+int UI_ControlOptions_Gateway(int id) { return id == GAME_OPTIONS ? OPT_PAGE_ROOT : id; }
 
 /* The main menu's collaborators. */
 void MarkMenuEventHandled(void) {}
@@ -131,12 +131,12 @@ static int quit_whoosh_requests;
 int Frontend_MainMenuWhooshActive(void) { return 0; }
 int Frontend_RequestMainMenuQuit(void) { ++quit_whoosh_requests; return 1; }
 void Frontend_ResetMainMenuWhoosh(void) {}
-void NativeOptions_QuitGame(void) {}
-void NativeOptions_ConfigureAcquiredScreen(int screen, void *data) { (void)screen; (void)data; }
+void UI_Options_QuitGame(void) {}
+void UI_Options_ConfigureAcquiredScreen(int screen, void *data) { (void)screen; (void)data; }
 static int notice_layouts;
-void NativeOptions_LayoutRumbleNotice(void *screen) { (void)screen; ++notice_layouts; }
-void NativeOptions_StepRumbleNotice(void) {}
-void NativeOptions_ReleaseRumbleNotice(void) {}
+void UI_Options_LayoutRumbleNotice(void *screen) { (void)screen; ++notice_layouts; }
+void UI_Options_StepRumbleNotice(void) {}
+void UI_Options_ReleaseRumbleNotice(void) {}
 void Player_InitializeProfileSlot(s32 slot) { (void)slot; }
 void Player_InitializeProfile(char *profile) { (void)profile; }
 void Player_SetAchievementFlag7(char *profile, s32 flag) { (void)profile; (void)flag; }
@@ -258,7 +258,7 @@ static void walk(const struct Move *moves, size_t count, const char *flow)
 {
     char what[160];
     for (size_t i = 0; i < count; ++i) {
-        int to = NativeControlOptions_Gateway(moves[i].to);
+        int to = UI_ControlOptions_Gateway(moves[i].to);
         stand_on(moves[i].from, moves[i].mode);
         SmXlate_SwitchScreen(moves[i].to);
         snprintf(what, sizeof what, "%s: %s switches at once with no whoosh", flow, moves[i].what);

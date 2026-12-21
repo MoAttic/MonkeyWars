@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Included by native_options.c to share its private archive node and row types. */
+/* Included by ui_options.c to share its private archive node and row types. */
 
 
 enum { GAME_PAGE_BOTS = 23, GAME_BOT_ROW = 3 };
@@ -58,7 +58,7 @@ static const OptRow k_quickmatch_4p_rows[] = {
     {.kind = ROW_BACK},
 };
 
-void NativeOptions_OpenMultiplayer(void)
+void UI_Options_OpenMultiplayer(void)
 {
     SmXlate_SwitchScreen(OPT_PAGE_MULTIPLAYER);
 }
@@ -78,7 +78,7 @@ static const OptRow k_trials_rows[] = {
 };
 static const OptRow k_trial_input_rows[] = {{.kind = ROW_BACK}};
 
-void NativeOptions_OpenTrials(void)
+void UI_Options_OpenTrials(void)
 {
     SmXlate_SwitchScreen(OPT_PAGE_TRIALS);
 }
@@ -90,7 +90,7 @@ static const char *const k_three_player_layouts[] = {"CENTRE", "CLASSIC", NULL};
 static int blood_read(const MwuiOptions *options)
 {
     (void)options;
-    const int value = NativeOptions_GetBloodColor();
+    const int value = UI_Options_GetBloodColor();
     return value >= 0 && value < 3 ? value : 0;
 }
 
@@ -98,23 +98,23 @@ static int blood_read(const MwuiOptions *options)
  * g_twoPlayerLayout (DO_GAME_SETTINGS) so a start puts them back. */
 static void blood_write(MwuiOptions *options, int value)
 {
-    NativeOptions_SetBloodColor(value);
+    UI_Options_SetBloodColor(value);
     options_game_choose(options, GAME_BLOOD_COLOR, value);
 }
 
 static int layout_read(const MwuiOptions *options)
 {
     (void)options;
-    return NativeOptions_GetTwoPlayerLayout() == 1;
+    return UI_Options_GetTwoPlayerLayout() == 1;
 }
 
 static void layout_write(MwuiOptions *options, int value)
 {
-    NativeOptions_SetTwoPlayerLayout(value);
+    UI_Options_SetTwoPlayerLayout(value);
     options_game_choose(options, N64C_GAME_TWO_PLAYER_LAYOUT, value);
 }
 
-void NativeOptions_RestoreGameSettings(void)
+void UI_Options_RestoreGameSettings(void)
 {
     MwuiOptions now;
     options_now(&now);
@@ -122,20 +122,20 @@ void NativeOptions_RestoreGameSettings(void)
     for (int i = 0; i < GAME_SETTINGS; ++i) {
         if (!(game->chosen & (1u << i)) || game->value[i] < 0 || game->value[i] > game_setting_max(i)) continue;
         switch (i) {
-        case GAME_MUSIC_VOLUME: NativeOptions_RestoreVolume(0, game->value[i]); break;
-        case N64C_GAME_SOUND_VOLUME: NativeOptions_RestoreVolume(1, game->value[i]); break;
-        case GAME_BLOOD_COLOR: NativeOptions_SetBloodColor(game->value[i]); break;
-        case N64C_GAME_TWO_PLAYER_LAYOUT: NativeOptions_SetTwoPlayerLayout(game->value[i]); break;
+        case GAME_MUSIC_VOLUME: UI_Options_RestoreVolume(0, game->value[i]); break;
+        case N64C_GAME_SOUND_VOLUME: UI_Options_RestoreVolume(1, game->value[i]); break;
+        case GAME_BLOOD_COLOR: UI_Options_SetBloodColor(game->value[i]); break;
+        case N64C_GAME_TWO_PLAYER_LAYOUT: UI_Options_SetTwoPlayerLayout(game->value[i]); break;
         }
     }
 }
 
-void NativeOptions_BootGameSettings(void)
+void UI_Options_BootGameSettings(void)
 {
     static int restored;
     if (restored) return;
     restored = 1;
-    NativeOptions_RestoreGameSettings();
+    UI_Options_RestoreGameSettings();
 }
 
 static int frag_tag_bug_read(const MwuiOptions *options) {
@@ -243,9 +243,9 @@ static const OptRow k_game_locale_base_rows[] = {
 static int bots_available(void)
 {
     int i;
-    if (NativeOptions_GameMode() != 0) return 0;
+    if (UI_Options_GameMode() != 0) return 0;
     for (i = 0; i < 8; ++i)
-        if (NativeOptions_IsBotSeated(i)) return 1;
+        if (UI_Options_IsBotSeated(i)) return 1;
     return 0;
 }
 
@@ -400,7 +400,7 @@ static int open_bay_backing(const OptNode *header)
  * fractions of the page, with no frame size written into the code. */
 static struct { int x, y, w, h, page_w, page_h; } s_bay;
 
-int NativeOptions_PauseBayRect(int frame_w, int frame_h, int out[4])
+int UI_Options_PauseBayRect(int frame_w, int frame_h, int out[4])
 {
     if (!out || s_bay.w <= 0 || s_bay.h <= 0 || s_bay.page_w <= 0 || s_bay.page_h <= 0 || frame_w <= 0 || frame_h <= 0)
         return 0;
@@ -413,7 +413,7 @@ int NativeOptions_PauseBayRect(int frame_w, int frame_h, int out[4])
     return out[2] > out[0] && out[3] > out[1];
 }
 
-void NativeOptions_ResetPauseBay(void) { s_bay.x = s_bay.y = s_bay.w = s_bay.h = s_bay.page_w = s_bay.page_h = 0; }
+void UI_Options_ResetPauseBay(void) { s_bay.x = s_bay.y = s_bay.w = s_bay.h = s_bay.page_w = s_bay.page_h = 0; }
 
 /* Populate the Screen 22 upper-left console opening (matching sibling 902 at x=16, y=13, w=66, h=80) with the
  * stacked weapon loadout icons beside the bay the live character model fills. Hides the placeholder header cleanly
@@ -444,7 +444,7 @@ static void populate_tab_loadout_header(OptNode *top, const OptGatewayIds *ids)
 
     int portrait = -1;
     int weapons[TAB_LOADOUT_MAX_WEAPONS];
-    const int weapon_count = NativeOptions_GetPauseLoadout(&portrait, weapons, TAB_LOADOUT_MAX_WEAPONS);
+    const int weapon_count = UI_Options_GetPauseLoadout(&portrait, weapons, TAB_LOADOUT_MAX_WEAPONS);
     if (portrait < 0 && weapon_count <= 0) {
         header->flags &= (u16)~NODE_VISIBLE;
         return;
@@ -535,7 +535,7 @@ static void merge_game_gateway(OptRoot *root, s32 page, const OptCart *cart, con
     SmpButton_WrapButtonWidget(game->id);
 }
 
-int NativeOptions_GatewayChoice(int page, int row, int *choice)
+int UI_Options_GatewayChoice(int page, int row, int *choice)
 {
     if (row < 0 || (page != GAME_PAGE_COMPACT_OPTIONS && page != GAME_PAGE_TAB_OPTIONS)) return 0;
     const OptCart *cart = running_cart("pause gateway");
@@ -550,7 +550,7 @@ int NativeOptions_GatewayChoice(int page, int row, int *choice)
 }
 
 /* QUIT GAME asks the host to close the game once the Main Menu whoosh completes. There is no confirmation page. */
-void NativeOptions_QuitGame(void)
+void UI_Options_QuitGame(void)
 {
     options_ask(NULL, DO_QUIT);
 }
@@ -562,7 +562,7 @@ enum { MAIN_PANEL_WIDTH = 156, MAIN_PANEL_HEIGHT = 104, MAIN_ROW_SLOT = 14, MAIN
 /* The main menu (page 3) shows five rows in this order: ENTER TRIALS, ARCADE MODE, PLAYER STATS, OPTIONS, QUIT GAME.
  * Every other row of the archive page leaves the panel. Controller Pak lives under OPTIONS.
  * The panel uses a clean, balanced width centered on the screen with consistent x alignment and zero extra chrome. */
-void NativeOptions_ConfigureMainRows(void *screen, int panel_id, int pattern_id, int trials_id, int arcade_id,
+void UI_Options_ConfigureMainRows(void *screen, int panel_id, int pattern_id, int trials_id, int arcade_id,
                                      int stats_id, int options_id)
 {
     /* Page 3 has one live instance. The game's button wrapper owns its own allocation. */

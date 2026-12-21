@@ -29,7 +29,7 @@
 #include "DATA/SCENARIO_SETUP/SCENARIOSETUPSCREEN.H"
 #include "FRONTEND/PREVIEW_MODEL_IMAGE.H"
 #include "SCENARIOSETUPSCREEN/SCENARIOSETUPSCREEN.H"
-#include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/UI_OPTIONS.H"
 
 void ScenarioSetup_SetCupCategory(s32);
 
@@ -2197,7 +2197,7 @@ s32 ScenarioSetup_OpenResultsScreen(void *root) {
     SmpButton_WrapButtonWidget(572 + RESULTS_MENU_SHIFT);
     if (Menu_IsQuickmatchMatch()) {
         /* Quickmatch alone: Next Match and Quit, centered with even spacing. Every other mode keeps all three rows. */
-        NativeOptions_LayoutQuickmatchResults(root, 567 + RESULTS_MENU_SHIFT, 568 + RESULTS_MENU_SHIFT, 572 + RESULTS_MENU_SHIFT);
+        UI_Options_LayoutQuickmatchResults(root, 567 + RESULTS_MENU_SHIFT, 568 + RESULTS_MENU_SHIFT, 572 + RESULTS_MENU_SHIFT);
         /* The Next row counts NEXT GAME down from 15 and starts the next match at 0 (Frontend_UpdateMatchResultsTransition). */
         NativeQuickMatch_StartNextGameCountdown();
     }

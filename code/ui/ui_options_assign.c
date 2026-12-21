@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Control Options: the root with its three entries, and the page "Select Players".
- * Included twice by native_options.c to share its private archive node and row types: the first time for the rows and the
+ * Included twice by ui_options.c to share its private archive node and row types: the first time for the rows and the
  * state, the second time (ASSIGN_RUNTIME) for what needs the page's live record.
  *
  * The page is player first. The first row is a left and right selector of PLAYER 1 to PLAYER 4. The rows

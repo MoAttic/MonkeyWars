@@ -38,7 +38,7 @@ static const MwuiTheme k_shared = {
             [MWUI_COLOR_RIM] = 0xFFDA9822u, /* the Artist's inner trim gold */
         },
     /* The cartridge's own numbers, read from the options pages: panel padding 8, row slot 12, row gap 3 and the slider
-     * frame 68 wide (native_options_rows.h, native_options.c). */
+     * frame 68 wide (ui_options_rows.h, ui_options.c). */
     .spacing = {.pad = 8.0f, .gap = 3.0f, .row_h = 12.0f, .slider_w = 68.0f, .scroll_w = 8.0f},
 };
 

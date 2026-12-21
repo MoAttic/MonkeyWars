@@ -19,17 +19,17 @@ hits=$(find "$ROOT/shim" -type f \( -name '*.c' -o -name '*.cpp' -o -name '*.h' 
 
 # O19: native options cleanup.
 for tok in OPT_LABEL_EDGE options_center_columns label_edge; do
-    if grep -Fq "$tok" "$ROOT"/code/ui/native_options*; then
-        bad "O19: $tok is back in native_options"
+    if grep -Fq "$tok" "$ROOT"/code/ui/ui_options*; then
+        bad "O19: $tok is back in ui_options"
     fi
 done
 # No page is a copy of an archive page any more, so the archive row measuring and room checks that guarded it are gone,
 # and nothing may read an archive page into a private copy again.
-if grep -Fq 'Node_ReadArchiveEntryCopy' "$ROOT"/code/ui/native_options*; then
+if grep -Fq 'Node_ReadArchiveEntryCopy' "$ROOT"/code/ui/ui_options*; then
     bad "O19: a page clones an archive page again"
 fi
-if grep -Fq 'GAME_SKIP_INTRO_ROW' "$ROOT"/code/ui/native_options*; then
-    bad "O19: the unread GAME_SKIP_INTRO_ROW is back in native_options"
+if grep -Fq 'GAME_SKIP_INTRO_ROW' "$ROOT"/code/ui/ui_options*; then
+    bad "O19: the unread GAME_SKIP_INTRO_ROW is back in ui_options"
 fi
 
 # Menu, prompt and input leftovers of the second audit (G4, G16, N8, N9, R1, I8, I14).

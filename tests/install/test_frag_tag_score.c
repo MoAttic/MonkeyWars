@@ -2,7 +2,7 @@
 #include "TYPES.H"
 #include "COMMON/OBJRECV5.H"
 #include "COMMON/SHARED_GAMESLOT.H"
-#include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/UI_OPTIONS.H"
 #include <stdint.h>
 #include <stdio.h>
 
@@ -32,7 +32,7 @@ void *guest_pointer(u32 word)
 }
 #endif
 
-int NativeOptions_FragTagBug(void) { return compatibility; }
+int UI_Options_FragTagBug(void) { return compatibility; }
 int NativeRunner_TakeRoundEnd(int kind) { (void)kind; return 0; }
 s32 Cinema_IsSequenceActive(void) { return 0; }
 int Cinema_IsSequenceInWindow(void) { return 0; }

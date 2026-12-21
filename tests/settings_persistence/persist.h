@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The Options persistence test (test_settings_persistence.c) is three units, so the page code and the host code keep
- * their own private names: the pages (persist_pages.c includes code/ui/native_options.c against a mocked game menu),
+ * their own private names: the pages (persist_pages.c includes code/ui/ui_options.c against a mocked game menu),
  * the host (persist_host.c includes code/sys/n64/game_entry.c, the real settings host, with the platform stubbed), and
  * the scenarios. This header is what they share. */
 #ifndef PERSIST_H
@@ -36,7 +36,7 @@ void Persist_NextCapture(NativeBind bind);
 
 /* ---- the pages (persist_pages.c) ---- */
 enum { PERSIST_GO_BACK_ROW = -1 };
-/* The confirmation pages, as code/ui/native_options.c numbers them (asserted there). */
+/* The confirmation pages, as code/ui/ui_options.c numbers them (asserted there). */
 enum { PERSIST_PAGE_BINDINGS = 20003, PERSIST_PAGE_BINDINGS_RESET = 20013 };
 /* What a row of a page is, for the guard that every setting row is checked:
  *   SETTING  a value the player changes (lists, bars, Pak and mod rows, the assignment's value rows)
@@ -90,8 +90,8 @@ void Persist_Confirm(int page, int answer);
 int Persist_AppliesAsked(void);
 /* The text GO BACK of the open page shows, and that of the Cheats screen. */
 const char *Persist_BackCaption(void);
-/* The cartridge closed the Cheats screen: nonzero while the port holds it (NativeOptions_HoldCheatsLeave). */
-/* The transition mode of the page's fade (FADE_* of native_options.c: 1 opening, 2 closing, 3 open, 4 closed). */
+/* The cartridge closed the Cheats screen: nonzero while the port holds it (UI_Options_HoldCheatsLeave). */
+/* The transition mode of the page's fade (FADE_* of ui_options.c: 1 opening, 2 closing, 3 open, 4 closed). */
 int Persist_FadeMode(void);
 /* The cartridge's Cheats screen (28) with the port's ENABLE ALL CHEATS (0) and ENABLE ALL UNLOCKS (1) rows. */
 /* The cartridge's match volume screen (13): opened, its bytes changed by the game, closed. */

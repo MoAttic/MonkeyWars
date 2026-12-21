@@ -1,6 +1,6 @@
 #include "PORT/STORAGE_VIEW.H"
-#include "PORT/NATIVE_OPTIONS.H"
-#define FromTabBotOptions(owner) NativeOptions_IsTabBotParent(owner)
+#include "PORT/UI_OPTIONS.H"
+#define FromTabBotOptions(owner) UI_Options_IsTabBotParent(owner)
 #include "include_asm.h"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/LONE/G_LANGUAGEINDEX.H"

@@ -12,7 +12,7 @@
 #include "COMMON/OBJRECV5.H"
 #include "COMMON/WORLD.H"
 #include "TYPES.H"
-#include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/UI_OPTIONS.H"
 
 #if __SIZEOF_POINTER__ <= 4
 #error "this test covers the 64 bit guest pointer path"
@@ -83,7 +83,7 @@ static int confirm_widget_sentinel;
 /* Stubs for Player_CheckScoreLimit */
 s32 Cinema_IsSequenceActive(void) { return 0; }
 s32 Cinema_IsSequenceInWindow(void) { return 0; }
-int NativeOptions_FragTagBug(void) { return 0; }
+int UI_Options_FragTagBug(void) { return 0; }
 int NativeRunner_TakeRoundEnd(int kind) { (void)kind; return 0; }
 
 /* Stubs for owner 17 results screen */
@@ -129,8 +129,8 @@ int NativeQuickMatch_NextGameStep(char *label, int capacity) {
     return mock_countdown_step;
 }
 void NativeQuickMatch_StopNextGameCountdown(void) { ++countdown_stops; }
-void NativeOptions_SetQuickmatchResultsLabel(const char *text) { snprintf(shown_label, sizeof shown_label, "%s", text); }
-void NativeOptions_ReleaseQuickmatchResults(void) { ++countdown_releases; }
+void UI_Options_SetQuickmatchResultsLabel(const char *text) { snprintf(shown_label, sizeof shown_label, "%s", text); }
+void UI_Options_ReleaseQuickmatchResults(void) { ++countdown_releases; }
 void Cache_FreeMemory(void *block) { (void)block; }
 void SoundElement_PlayFlatSound(s32 id) { (void)id; flat_sound_calls++; }
 void Frontend_DrawMenuImage(void *img) { (void)img; draw_image_calls++; }

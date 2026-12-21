@@ -40,7 +40,7 @@ extern int mwui_enhanced_menus(void);
 #include "ui/prompt_marks.h"
 /* The mark of the string the menu serves for a string id (prompt_marks.h), 0 when it has none. */
 extern int frontend_mark(int string_id, PromptMark *out);
-#include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/UI_OPTIONS.H"
 #include "PORT/NATIVE_SPAN.H"
 #include "ui/pak_part.h"
 #include "ui/panel_shadow.h"

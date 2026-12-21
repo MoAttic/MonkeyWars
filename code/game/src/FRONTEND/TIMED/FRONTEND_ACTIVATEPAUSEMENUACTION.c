@@ -8,7 +8,7 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/AIPROFILE.H"
 #include "FRONTEND/FRONTEND_DISPATCHPAUSEMENUEVENT.H"
-#include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/UI_OPTIONS.H"
 
 /* 8042E080_78.CPP */
 #if defined(VERSION_EU_X)
@@ -149,6 +149,6 @@ s32 Frontend_CreatePauseConfirmation(struct Pair14 *window) {
     } else if (Frontend_GetScreenMode() == 2) {
         window->first = 105;
     }
-    NativeOptions_TagFullTargetBackdrop(window, PAUSE_QUIT_PANEL_ID);
+    UI_Options_TagFullTargetBackdrop(window, PAUSE_QUIT_PANEL_ID);
     return 0;
 }

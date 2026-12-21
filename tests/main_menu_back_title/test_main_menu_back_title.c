@@ -4,7 +4,7 @@
       transition (image 103, sound 3715) without closing the panel first, then switch to Screen 2 and enter mode 20
       targeting Title (mode 8) with phase 1 / timer 0.0f so the standard Title fade-in runs with zero fade-to-black.
    2. Quit Game must whoosh the Main Menu away with the same canonical 13-frame menu image transition (image 103,
-      sound 3715) without closing the panel first, hold the final black frame, and request NativeOptions_QuitGame()
+      sound 3715) without closing the panel first, hold the final black frame, and request UI_Options_QuitGame()
       once after all 13 whoosh frames complete.
    3. Normal Main Menu picks still leave through the panel close fade and SmXlate_SwitchScreen with no whoosh.
    4. The whoosh plays start to finish: one image frame a game tick whatever the picture rate (30, 60, 120, 240 Hz and a
@@ -25,7 +25,7 @@
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "FRONTEND/MENUIMAGE.H"
 #include "PORT/MENU_WHOOSH_SOUND.H"
-#include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/UI_OPTIONS.H"
 #include "TYPES.H"
 #include "whoosh_pacing.h"
 
@@ -136,7 +136,7 @@ void SmXlate_SwitchScreen(s32 screen) {
         Frontend_ResetMainMenuWhoosh();
     }
 }
-void NativeOptions_QuitGame(void) { quit_calls++; }
+void UI_Options_QuitGame(void) { quit_calls++; }
 /* The voices still sounding the whoosh, and the sound whose end the menu watches (-1 for none). */
 static int whoosh_voices, watched_sound = -1, watch_calls;
 void SoundElement_WatchSoundEnd(s32 sound) {
@@ -301,7 +301,7 @@ static void test_main_menu_quit_whoosh_before_closing_game(void) {
         assert(quit_calls == 0);
     }
 
-    /* Frame after the 13th whoosh draw fires NativeOptions_QuitGame once and holds the solid black frame. */
+    /* Frame after the 13th whoosh draw fires UI_Options_QuitGame once and holds the solid black frame. */
     assert(Frontend_UpdatePlayModeMenu() == 0);
     assert(quit_calls == 1 && switch_calls == 0 && g_gameSession.mode == TITLE_MODE);
     draw_main_menu_pass();

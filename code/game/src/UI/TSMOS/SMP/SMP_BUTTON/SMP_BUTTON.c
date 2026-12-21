@@ -161,7 +161,7 @@ void SmpButton_AppendListText(struct MenuListWidget *menu, u8 *text) {
     menu->count++;
 }
 
-#include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/UI_OPTIONS.H"
 extern void MarkMenuEventHandled(void);
 extern s32 SmpButton_SelectNextListEntry(struct MenuKeyListView *, void *, void *, s32);
 
@@ -186,7 +186,7 @@ void SmpButton_ObserveList(void *list, SmpButtonListMoved moved, void *context) 
         }
     }
     if (spare < 0) {
-        NativeOptions_Stop("SmpButton keeps no slot for another watched list");
+        UI_Options_Stop("SmpButton keeps no slot for another watched list");
         return;
     }
     s_listObservers[spare].list = list;

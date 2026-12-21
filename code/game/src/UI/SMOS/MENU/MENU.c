@@ -24,7 +24,7 @@
 #include "include_asm.h"
 #include "COMMON/ANIMATION.H"
 #include "COMMON/LONE/FRONTEND_VIEWPORT_WIDTH.H"
-#include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/UI_OPTIONS.H"
 #include "ui/menu_pointer.h"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/SESSIONHANDLERROW.H"
@@ -408,7 +408,7 @@ static MenuPointerTarget update_pointer_target(void)
     const s32 index = manager ? manager->current : -1;
     const ScreenEntry *screen = index >= 0 ? &GUEST_GET(manager->screens, ScreenEntry *)[index] : 0;
     Element *root = screen ? GUEST_GET(screen->primary, Element *) : 0;
-    const s32 blocked = !root || NativeOptions_PointerFocusLocked(screen->owner) ||
+    const s32 blocked = !root || UI_Options_PointerFocusLocked(screen->owner) ||
         pointer_fade_closing(GUEST_GET(root->right, const struct ScreenEventTreeNode *)) ||
 #if __SIZEOF_POINTER__ > 4
         (screen->owner == CHARACTER_SELECT && (!GUEST_GET(g_characterSelectionMenu, SelectionScreenState *) || GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->phase != 3)) ||
@@ -561,7 +561,7 @@ static void bot_pointer(MenuPointerTarget *target, enum PointerAction action)
     }
     Frontend_BotPointerSelect(pointerSlot);
     if (action == POINTER_HOVER) return;
-    if (pointerRole == POINTER_BOT_RANK || NativeOptions_IsTabBotParent(Menu_GetPreviousScreenOwner(0))) {
+    if (pointerRole == POINTER_BOT_RANK || UI_Options_IsTabBotParent(Menu_GetPreviousScreenOwner(0))) {
         pointer_shortcut(target, 0);
     } else if (action == POINTER_CONFIRM) {
         pointer_press(target, pointerHitX < 0.5f ? N64C_MENU_LEFT : MENU_RIGHT);
@@ -582,7 +582,7 @@ static void slide_pointer(MenuPointerTarget *target, enum PointerAction action, 
         Element *hit = pointerRole == POINTER_FOCUS ? FindMenuElement(pointerHitId) : 0;
         scrubRow = -1;
         if (!hit || hit != pointerHit || (hit->flags & 0x100) || pointerHitWidth <= 0.0f) return;
-        if (!NativeOptions_PointerSlide(target->owner, hit->id, pointerHitX, 1)) return;
+        if (!UI_Options_PointerSlide(target->owner, hit->id, pointerHitX, 1)) return;
         scrubRow = hit->id;
         scrubOwner = target->owner;
         scrubLeft = pointerHitLeft;
@@ -590,7 +590,7 @@ static void slide_pointer(MenuPointerTarget *target, enum PointerAction action, 
         if (hit->id != focused) Menu_SetFocusedElement(hit->id);
     } else if (action == POINTER_DRAG && scrubRow >= 0) {
         if (scrubOwner != target->owner) scrubRow = -1;
-        else NativeOptions_PointerSlide(target->owner, scrubRow, (pointerX - scrubLeft) / scrubWidth, 0);
+        else UI_Options_PointerSlide(target->owner, scrubRow, (pointerX - scrubLeft) / scrubWidth, 0);
     }
 }
 
@@ -609,7 +609,7 @@ static void finish_pointer(MenuPointerTarget *target)
         Element *under = pointerRole == POINTER_FOCUS ? FindMenuElement(pointerHitId) : 0;
         menu_pointer_slider_hover(scrubRow >= 0 ||
             (under && under == pointerHit && !(under->flags & 0x100) &&
-             NativeOptions_PointerSliderRow(screen->owner, under->id)));
+             UI_Options_PointerSliderRow(screen->owner, under->id)));
     }
     if (action == POINTER_PRESS || action == POINTER_DRAG || action == POINTER_RELEASE) {
         /* Never a list's, a card's or a cell's: those read these as the step they last knew. */
@@ -649,7 +649,7 @@ static void finish_pointer(MenuPointerTarget *target)
         if (hit != pointerHit || (hit && (hit->flags & 0x100))) hit = 0;
         s32 row = hit ? hit->id : -1;
         /* A page whose rows hold cells hit tests them first, and may take the action whole. */
-        if (NativeOptions_PointerCell(screen->owner, row, pointerHitX, action)) {
+        if (UI_Options_PointerCell(screen->owner, row, pointerHitX, action)) {
             if (row >= 0 && row != focused) Menu_SetFocusedElement(row);
             update_pointer_target();
             return;
@@ -657,14 +657,14 @@ static void finish_pointer(MenuPointerTarget *target)
         enum PointerAxis axis = POINTER_LIST;
         if (hit && screen->owner == PLAYER_COUNT) axis = POINTER_VERTICAL;
         else if (hit && (hit->kind == MENU_KIND_SLIDER || hit->kind == MENU_KIND_LIST || hit->kind == MENU_KIND_NUMERIC ||
-                         NativeOptions_PointerValueRow(screen->owner, row)))
+                         UI_Options_PointerValueRow(screen->owner, row)))
             axis = POINTER_HORIZONTAL;
 
-        if (hit && action == POINTER_CONFIRM && NativeOptions_PointerSlide(screen->owner, row, pointerHitX, 1))
+        if (hit && action == POINTER_CONFIRM && UI_Options_PointerSlide(screen->owner, row, pointerHitX, 1))
             action = POINTER_HOVER; /* a click that came with no press ahead of it still jumps the bar */
         else if (hit && (axis == POINTER_HORIZONTAL || screen->owner == PLAYER_COUNT) &&
             action == POINTER_CONFIRM)
-            action = NativeOptions_PointerClick(screen->owner, row, pointerHitX);
+            action = UI_Options_PointerClick(screen->owner, row, pointerHitX);
         if (screen->owner == PLAYER_COUNT) {
             if (action == POINTER_STEP_LEFT) action = POINTER_STEP_DOWN;
             if (action == POINTER_STEP_RIGHT) action = POINTER_STEP_UP;
@@ -736,7 +736,7 @@ void Menu_DrawScreenStack(void) {
     MenuPointerTarget target = update_pointer_target();
     s32 pointerReady = target.root && target.index >= index && menu_pointer_take(&menuPointer);
     /* A host drawn confirmation has no guest nodes to hit: its scene takes the pointer whole. */
-    if (pointerReady && NativeOptions_HostPointer(menuPointer.x, menuPointer.y, (s32)menuPointer.action)) pointerReady = 0;
+    if (pointerReady && UI_Options_HostPointer(menuPointer.x, menuPointer.y, (s32)menuPointer.action)) pointerReady = 0;
     if (pointerReady) {
         int width, height;
         /* The menu manager cached its clip size before the frontend selected this video mode. */

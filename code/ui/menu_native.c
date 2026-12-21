@@ -584,7 +584,7 @@ int menu_cursor_stylized(void)
     return stylized;
 }
 
-int NativeOptions_FragTagBug(void)
+int UI_Options_FragTagBug(void)
 {
     pthread_mutex_lock(&menu_lock);
     const int enabled = !frag_tag_fix_available || menu_committed.frag_tag_bug;
@@ -592,7 +592,7 @@ int NativeOptions_FragTagBug(void)
     return enabled;
 }
 
-int NativeOptions_FlyoverRun(void)
+int UI_Options_FlyoverRun(void)
 {
     pthread_mutex_lock(&menu_lock);
     const int enabled = menu_committed.flyover_run != 0;

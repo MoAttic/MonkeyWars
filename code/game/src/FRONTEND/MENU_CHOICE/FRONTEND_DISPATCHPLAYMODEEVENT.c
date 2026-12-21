@@ -28,7 +28,7 @@ extern void SmpSlider_SetTransitionMode(void *, s32);
 typedef s32 (*PlayModeEventHandler)(void *, s32, s32, s32, s32);
 
 extern PlayModeEventHandler g_playModeEventHandlers;
-#include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/UI_OPTIONS.H"
 
 s32 Frontend_HandlePlayModeShortcut(void *first, void *second, u32 event, s32 value) {
     struct StateFrontendHandlePlayModeShortcut *state;
@@ -196,7 +196,7 @@ static s32 run_main_menu_whoosh_exit(void) {
         }
         s_mainMenuWhooshPhase = MAIN_MENU_WHOOSH_EXITED;
         MarkMenuEventHandled();
-        NativeOptions_QuitGame();
+        UI_Options_QuitGame();
         return 1;
     }
     s_mainMenuWhooshPhase = MAIN_MENU_WHOOSH_EXITED;

@@ -3,7 +3,7 @@
  * cart's id (base_version_id of base_version_running) selects the table, and no page ever guesses an id from
  * the shape, order, caption or language of what it finds. Every id below was read from the five cartridge archives
  * (archive header at ROM 0x200000, its screen table, each screen's node tree). US rev A, US and EU share their
- * screens, so they share one table. An id of 0 means the cart has no such node. Included by native_options.c. */
+ * screens, so they share one table. An id of 0 means the cart has no such node. Included by ui_options.c. */
 
 /* The pause gateway screens: the compact one (screen 11, the pause Options) and the TAB one (screen 22). */
 typedef struct OptGatewayIds {

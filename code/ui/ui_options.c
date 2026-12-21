@@ -12,7 +12,7 @@
  *            In_NativeSettingsStage / In_NativeSettingsDirty / In_NativeSettingsCommit / In_NativeSettingsDiscard (a
  *            page stages its changes, GO BACK shows an asterisk while they differ from the saved settings, and Go Back
  *            asks APPLY CHANGES? before YES saves them or NO puts the saved ones back)
- * Game symbols are plain externs; the link binds them. The game calls in through code/game/include/PORT/NATIVE_OPTIONS.H. */
+ * Game symbols are plain externs; the link binds them. The game calls in through code/game/include/PORT/UI_OPTIONS.H. */
 #include "ui/menu.h"
 #include "ui/options.h"
 #include "ui/menu_pointer.h"
@@ -25,7 +25,7 @@
 #include "render/native_ui_scene.h"
 #include "sys/n64/native_controls.h"
 #include "core/n64c_ranges.h"
-#include "native_options_rows.h"
+#include "ui_options_rows.h"
 #include "sys/n64/mods.h"
 #include "sys/n64/native_json.h"
 #include <ctype.h>
@@ -33,7 +33,7 @@
 #include "input/native_assign.h"
 #include "ui/steel_caps.h"
 #include "input/native_look_host.h"
-#include "../game/include/PORT/NATIVE_OPTIONS.H"
+#include "../game/include/PORT/UI_OPTIONS.H"
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -169,7 +169,7 @@ enum { OPT_ROW_ID = 3000, OPT_VALUE_ID = 3100, OPT_SLIDER_FRAME_ID = 3300,
        OPT_SLIDER_BAR_ID = 3400, OPT_SLIDER_TEXT_ID = 3500 }; /* node ids of the rows and their value/slider nodes: above every archive id */
 enum { GAME_PAGE_OPTIONS = 4, GAME_PAGE_PLAYER = 5, GAME_PAGE_RUMBLE_NOTICE = 25, GAME_PAGE_CHEATS = 28 };
 
-#include "native_options_carts.h"
+#include "ui_options_carts.h"
 
 /* A node the cart's table names on a screen. The screen lacking it is a stop that names the cart and the node. */
 static OptNode *cart_need(const char *what, const OptCart *cart, OptNode *from, int id)
@@ -193,10 +193,10 @@ static const OptLook *resolve_look(const OptPage *page, const OptLook *base)
 }
 
 
-#include "native_options_game.c"
-#include "native_options_assign.c"
-#include "native_options_configure.c"
-#include "native_options_cheats.c"
+#include "ui_options_game.c"
+#include "ui_options_assign.c"
+#include "ui_options_configure.c"
+#include "ui_options_cheats.c"
 
 static const OptRow k_root_rows[] = {
     {.kind = ROW_OPEN, .caption = "VIDEO OPTIONS", .opens = OPT_PAGE_VIDEO},
@@ -371,11 +371,11 @@ static const SectionSpec k_game_sections = {.count = 3, .names = {"MATCH", "GENE
     .row_shown = game_row_shown};
 static const SectionSpec k_player_settings_sections = {.count = 4,
     .names = {"PLAYER 1", "PLAYER 2", "PLAYER 3", "PLAYER 4"},
-    .initial = NativeControlOptions_SelectedPlayer,
+    .initial = UI_ControlOptions_SelectedPlayer,
     .row_shown = player_settings_row_shown,
     .turned = player_settings_turned};
 static const SectionSpec k_configure_sections = {.count = 4, .names = {"PLAYER 1", "PLAYER 2", "PLAYER 3", "PLAYER 4"},
-    .initial = NativeControlOptions_SelectedPlayer, .row_shown = configure_row_shown, .turned = configure_player_changed};
+    .initial = UI_ControlOptions_SelectedPlayer, .row_shown = configure_row_shown, .turned = configure_player_changed};
 static const SectionSpec k_bindings_sections = {.count = 4, .names = {"PLAYER 1", "PLAYER 2", "PLAYER 3", "PLAYER 4"},
     .initial = bindings_initial_player, .tab_enabled = bindings_tab_enabled,
     .row_shown = bindings_row_shown, .can_turn = bindings_can_turn_player,
@@ -476,7 +476,7 @@ struct OptLive {
     int closing;  /* close requested on a page */
     int unseen;   /* made again under APPLY CHANGES? NO: it stays hidden and leaves with no fade of its own */
     void *fade;    /* set from create to destroy */
-    bool host;     /* a host page: its rows are a scene the host draws and there are no nodes of its own (native_options_host.c) */
+    bool host;     /* a host page: its rows are a scene the host draws and there are no nodes of its own (ui_options_host.c) */
     MwuiTransition view; /* a host page's panel, opening and closing on the cartridge's fade curve */
     int host_focus;      /* where the focus stood when the page's scene went down under another page or a question */
     bool host_down;      /* its scene is down under another page or a question and comes back when that goes */
@@ -542,7 +542,7 @@ static const OptPage *page_of(s32 id)
 }
 
 /* A state that must not happen, said once and stopped on (the game's widgets have no stderr of their own). */
-void NativeOptions_Stop(const char *what)
+void UI_Options_Stop(const char *what)
 {
     fprintf(stderr, "boot-options: stopped: %s\n", what);
     abort();
@@ -735,11 +735,11 @@ static void set_button_caption(OptText *caption, const char *text, s16 width)
 }
 
 #define ASSIGN_RUNTIME 1
-#include "native_options_assign.c"
+#include "ui_options_assign.c"
 #define CONFIGURE_RUNTIME 1
-#include "native_options_configure.c"
+#include "ui_options_configure.c"
 #define CHEATS_RUNTIME 1
-#include "native_options_cheats.c"
+#include "ui_options_cheats.c"
 
 static int section_enabled_count(const SectionSpec *spec)
 {
@@ -779,7 +779,7 @@ static int turn_section(OptLive *live, int event, int press)
 
 /* Every Back button of one archive screen takes the port's wording. The running cart's table names them by id, so
  * no caption text or language is read. A named Back row the screen lacks, or that has no caption, is a stop. */
-void NativeOptions_ApplyArchiveBackCaptions(void *root, s32 screen)
+void UI_Options_ApplyArchiveBackCaptions(void *root, s32 screen)
 {
     archive_back_show(root, screen, options_back_caption);
 }
@@ -817,7 +817,7 @@ static void archive_back_show(void *root, s32 screen, const char *text)
 /* Screen 6 (the cartridge's own Sound Options) opens over a pause gateway (Screen 22 or 11) as an overlay, matching
  * Video, Control, and Game Options so the parent gateway stays alive across the submenu visit and restores its exited
  * row focus. From any other parent (such as Main Menu Options), Screen 6 keeps its stock full-screen behavior. */
-void NativeOptions_ConfigureAcquiredScreen(int screen, void *data)
+void UI_Options_ConfigureAcquiredScreen(int screen, void *data)
 {
     if (screen != GAME_PAGE_SOUND || !data) return;
     OptNode *root = (OptNode *)data;
@@ -828,7 +828,7 @@ void NativeOptions_ConfigureAcquiredScreen(int screen, void *data)
         root->flags &= (u16)~NODE_OVERLAY;
 }
 
-void NativeOptions_WrapGatewayRows(s32 page)
+void UI_Options_WrapGatewayRows(s32 page)
 {
     const OptCart *cart = running_cart("pause gateway");
     const OptGatewayIds *ids = gateway_ids(cart, page);
@@ -846,10 +846,10 @@ void NativeOptions_WrapGatewayRows(s32 page)
 }
 
 /* The compact page stays on the stack for this choice. Its caller still owns the other results. */
-void NativeOptions_CompactOptionsFrame(s32 choice, s32 *ready)
+void UI_Options_CompactOptionsFrame(s32 choice, s32 *ready)
 {
     OptRoot *root;
-    if (*ready != 1 || (!NativeOptions_IsPauseOptionsChoice(choice) && choice != -1)) return;
+    if (*ready != 1 || (!UI_Options_IsPauseOptionsChoice(choice) && choice != -1)) return;
     root = Node_GetScreenData(GAME_PAGE_COMPACT_OPTIONS);
     if (choice == -1 && (root->node.flags & NODE_VISIBLE)) return;
     *ready = 0;
@@ -913,7 +913,7 @@ int options_centre_offset(int extent, int size, int position)
     return (extent - size) / 2 - position;
 }
 
-int NativeOptions_CentrePauseRoot(void *screen, int panel_id)
+int UI_Options_CentrePauseRoot(void *screen, int panel_id)
 {
     OptRoot *root = (OptRoot *)screen;
     OptNode *panel = root ? find(opt_child(&root->node), panel_id) : NULL;
@@ -923,7 +923,7 @@ int NativeOptions_CentrePauseRoot(void *screen, int panel_id)
     return 1;
 }
 
-void NativeOptions_TagFullTargetBackdrop(void *screen, int panel_id)
+void UI_Options_TagFullTargetBackdrop(void *screen, int panel_id)
 {
     OptNode *panel = screen ? find(opt_child(&((OptRoot *)screen)->node), panel_id) : NULL;
     for (OptNode *child = panel ? opt_child(panel) : NULL; child; child = opt_next(child)) {
@@ -935,12 +935,12 @@ void NativeOptions_TagFullTargetBackdrop(void *screen, int panel_id)
 }
 
 /* The TAB pause page hides itself while a full-screen Options submenu (Video, Sound, Control, Game) covers it. */
-void NativeOptions_TabOptionsFrame(s32 choice)
+void UI_Options_TabOptionsFrame(s32 choice)
 {
     OptRoot *root = Node_GetScreenData(GAME_PAGE_TAB_OPTIONS);
     if (!root) return;
     if (choice == -1) root->node.flags |= NODE_VISIBLE;
-    else if (NativeOptions_IsTabSubmenuTransition(choice)) root->node.flags &= ~NODE_VISIBLE;
+    else if (UI_Options_IsTabSubmenuTransition(choice)) root->node.flags &= ~NODE_VISIBLE;
 }
 
 /* Host-side transition state for Screen 22 (metallic console) entering and leaving full-screen Options submenus.
@@ -953,18 +953,18 @@ static struct {
     int return_focus_row;
 } s_tab_submenu_transition;
 
-int NativeOptions_IsTabSubmenuTransition(int choice)
+int UI_Options_IsTabSubmenuTransition(int choice)
 {
-    return NativeOptions_IsPauseOptionsChoice(choice) || choice == 12 || choice == GAME_PAGE_SOUND;
+    return UI_Options_IsPauseOptionsChoice(choice) || choice == 12 || choice == GAME_PAGE_SOUND;
 }
 
-void NativeOptions_NoteTabSubmenuFocus(int row_id)
+void UI_Options_NoteTabSubmenuFocus(int row_id)
 {
     if (row_id > 0 && s_tab_submenu_transition.return_focus_row <= 0)
         s_tab_submenu_transition.return_focus_row = row_id;
 }
 
-int NativeOptions_TabSubmenuReturnFocus(int fallback_id)
+int UI_Options_TabSubmenuReturnFocus(int fallback_id)
 {
     const int row = s_tab_submenu_transition.return_focus_row > 0
                         ? s_tab_submenu_transition.return_focus_row
@@ -973,16 +973,16 @@ int NativeOptions_TabSubmenuReturnFocus(int fallback_id)
     return row;
 }
 
-int NativeOptions_BeginTabSubmenuTransition(int choice, int has_tabs)
+int UI_Options_BeginTabSubmenuTransition(int choice, int has_tabs)
 {
-    if (!has_tabs || !NativeOptions_IsTabSubmenuTransition(choice)) return 0;
+    if (!has_tabs || !UI_Options_IsTabSubmenuTransition(choice)) return 0;
     s_tab_submenu_transition.pending_choice = choice;
     s_tab_submenu_transition.frames_left = TAB_SUBMENU_SLIDE_FRAMES;
     s_tab_submenu_transition.slid_out = 0;
     return 1;
 }
 
-int NativeOptions_StepTabSubmenuTransition(int *out_target)
+int UI_Options_StepTabSubmenuTransition(int *out_target)
 {
     if (s_tab_submenu_transition.frames_left <= 0) return 0;
     if (--s_tab_submenu_transition.frames_left > 0) return 0;
@@ -992,7 +992,7 @@ int NativeOptions_StepTabSubmenuTransition(int *out_target)
     return 1;
 }
 
-int NativeOptions_TakeTabSubmenuReturn(int has_tabs)
+int UI_Options_TakeTabSubmenuReturn(int has_tabs)
 {
     const int should_slide_in = has_tabs && s_tab_submenu_transition.slid_out;
     s_tab_submenu_transition.slid_out = 0;
@@ -1001,12 +1001,12 @@ int NativeOptions_TakeTabSubmenuReturn(int has_tabs)
     return should_slide_in;
 }
 
-int NativeOptions_TabSubmenuTransitionActive(void)
+int UI_Options_TabSubmenuTransitionActive(void)
 {
     return s_tab_submenu_transition.frames_left > 0;
 }
 
-void NativeOptions_ResetTabSubmenuTransition(void)
+void UI_Options_ResetTabSubmenuTransition(void)
 {
     s_tab_submenu_transition.pending_choice = 0;
     s_tab_submenu_transition.frames_left = 0;
@@ -1101,7 +1101,7 @@ static void confirm_raise(OptLive *live)
                                .open_y = s_confirm.transition.y,
                                .skin_pixels = notice_skin,
                                .text = confirm_text};
-    if (!native_ui_scene_set(&scene)) NativeOptions_Stop("the engine refused the confirmation scene");
+    if (!native_ui_scene_set(&scene)) UI_Options_Stop("the engine refused the confirmation scene");
     s_confirm.live = live;
     if (started & MWUI_EVENT_OPEN_SOUND) SoundElement_PlayFlatSound(MWUI_SOUND_OPEN);
 }
@@ -1133,7 +1133,7 @@ static OptNode *only_child(const OptPage *page, OptRoot *root, int kind)
  * words, in the language of the cartridge's string table. The panel opens on the cartridge's own fade curve and timing
  * (mwui_transition.h) and plays its open sound. On confirm, Screen 25 stays visible and whooshes away directly via the
  * canonical menu image transition without closing the panel first. The screen stays Screen 25: its owner and its event
- * table are the cartridge's. NativeOptions_ReleaseRumbleNotice takes the scene down when Screen 25's buffer is
+ * table are the cartridge's. UI_Options_ReleaseRumbleNotice takes the scene down when Screen 25's buffer is
  * released. */
 extern s32 g_creditsTextDrawingEnabled; /* the game's text language, which keys the font cache the host text reads */
 static const OptPage k_rumble_notice = {GAME_PAGE_RUMBLE_NOTICE, "rumble notice", &k_main_look, NULL, 0, NULL};
@@ -1159,12 +1159,12 @@ static size_t notice_skin(void *user, MwuiSkin skin, uint8_t *rgba, size_t capac
     return mwui_skin_pixels(mwui_theme_shared(), skin, rgba, capacity);
 }
 
-void NativeOptions_LayoutRumbleNotice(void *screen)
+void UI_Options_LayoutRumbleNotice(void *screen)
 {
     const OptPage *page = &k_rumble_notice;
     OptRoot *root = screen;
     if (!root || root->node.id != GAME_PAGE_RUMBLE_NOTICE || s_rumble_notice.up)
-        NativeOptions_Stop("the quickmatch notice lays out one open Screen 25");
+        UI_Options_Stop("the quickmatch notice lays out one open Screen 25");
     OptNode *lines = only_child(page, root, KIND_GROUP);
     int count = 0;
     for (OptNode *line = opt_child(lines); line; line = opt_next(line), count++) {
@@ -1197,14 +1197,14 @@ void NativeOptions_LayoutRumbleNotice(void *screen)
 
 /* One menu tick of the notice's panel, on the draw event of the screen's transition (the retrace the cartridge's fade
  * widget steps on). Nothing when no notice is up. */
-void NativeOptions_StepRumbleNotice(void)
+void UI_Options_StepRumbleNotice(void)
 {
     if (!s_rumble_notice.up) return;
     mwui_transition_step(&s_rumble_notice.transition);
     native_ui_scene_set_open(s_rumble_notice.transition.x, s_rumble_notice.transition.y);
 }
 
-void NativeOptions_ReleaseRumbleNotice(void)
+void UI_Options_ReleaseRumbleNotice(void)
 {
     if (!s_rumble_notice.up) return; /* this Screen 25 kept its cartridge layout */
     native_ui_scene_clear();
@@ -1641,7 +1641,7 @@ static int bindings_first_plugged_player(int preferred)
 
 static int bindings_initial_player(void)
 {
-    return bindings_first_plugged_player(NativeControlOptions_SelectedPlayer());
+    return bindings_first_plugged_player(UI_ControlOptions_SelectedPlayer());
 }
 
 static void bindings_sync_player_devices(void)
@@ -2080,8 +2080,8 @@ static void bindings_create(OptLive *live)
 {
     memset(&s_bindings, 0, sizeof s_bindings);
     s_bindings.hover_row = s_bindings.hover_col = -1;
-    s_bindings.player = bindings_first_plugged_player(NativeControlOptions_SelectedPlayer());
-    NativeControlOptions_SetSelectedPlayer(s_bindings.player);
+    s_bindings.player = bindings_first_plugged_player(UI_ControlOptions_SelectedPlayer());
+    UI_ControlOptions_SetSelectedPlayer(s_bindings.player);
     s_bindings.layout = native_look_current_scheme(s_bindings.player);
     s_bindings.devices = In_NativeBindingMenuNow(&s_bindings.binds);
     bindings_sync_player_devices();
@@ -2103,7 +2103,7 @@ static void bindings_player_changed(OptLive *live, int player)
     s_bindings.player = player;
     s_bindings.slot = 0;
     s_bindings.hover_row = s_bindings.hover_col = -1;
-    NativeControlOptions_SetSelectedPlayer(player);
+    UI_ControlOptions_SetSelectedPlayer(player);
     s_bindings.layout = native_look_current_scheme(s_bindings.player);
     bindings_sync_player_devices();
     In_NativeControlPulse(s_bindings.player + 1);
@@ -2255,7 +2255,7 @@ static void bindings_frame(OptLive *live)
         }
         s_bindings.player = bindings_first_plugged_player(s_bindings.player);
         s_bindings.slot = 0;
-        NativeControlOptions_SetSelectedPlayer(s_bindings.player);
+        UI_ControlOptions_SetSelectedPlayer(s_bindings.player);
         s_bindings.layout = native_look_current_scheme(s_bindings.player);
         bindings_sync_player_devices();
         bindings_category();
@@ -2372,20 +2372,20 @@ static struct {
 static int game_record_read(int setting)
 {
     switch (setting) {
-    case GAME_MUSIC_VOLUME: return NativeOptions_GetVolume(0);
-    case N64C_GAME_SOUND_VOLUME: return NativeOptions_GetVolume(1);
-    case GAME_BLOOD_COLOR: return NativeOptions_GetBloodColor();
-    default: return NativeOptions_GetTwoPlayerLayout();
+    case GAME_MUSIC_VOLUME: return UI_Options_GetVolume(0);
+    case N64C_GAME_SOUND_VOLUME: return UI_Options_GetVolume(1);
+    case GAME_BLOOD_COLOR: return UI_Options_GetBloodColor();
+    default: return UI_Options_GetTwoPlayerLayout();
     }
 }
 
 static void game_record_write(int setting, int value)
 {
     switch (setting) {
-    case GAME_MUSIC_VOLUME: NativeOptions_RestoreVolume(0, value); break;
-    case N64C_GAME_SOUND_VOLUME: NativeOptions_RestoreVolume(1, value); break;
-    case GAME_BLOOD_COLOR: NativeOptions_SetBloodColor(value); break;
-    default: NativeOptions_SetTwoPlayerLayout(value); break;
+    case GAME_MUSIC_VOLUME: UI_Options_RestoreVolume(0, value); break;
+    case N64C_GAME_SOUND_VOLUME: UI_Options_RestoreVolume(1, value); break;
+    case GAME_BLOOD_COLOR: UI_Options_SetBloodColor(value); break;
+    default: UI_Options_SetTwoPlayerLayout(value); break;
     }
 }
 
@@ -2525,7 +2525,7 @@ static int options_leave_step(OptLeave *leave, int settling, const char *name)
  * scene (render/native_ui_scene.h), so the shared page code asks the page, never the game's widgets, for the three things
  * a view answers: whether it has a fade (the panel's opening and closing), what the fade is doing, and which row has the
  * focus. Today every page answers from the guest. */
-#include "native_options_host.c"
+#include "ui_options_host.c"
 
 /* The cartridge's fade modes as a host page's lifecycle states: 1 opening, 2 closing, 3 open, 4 closed. */
 static MwuiLifecycle fade_state_of(int mode)
@@ -2564,7 +2564,7 @@ static int page_focused_id(const OptLive *live)
 /* The create event (the game's Options_CreateOptionsPage): the fade, a widget per row in order, the title. */
 static void player_settings_turned(OptLive *live, int player)
 {
-    NativeControlOptions_SetSelectedPlayer(player);
+    UI_ControlOptions_SetSelectedPlayer(player);
     const OptPage *page = page_of(OPT_PAGE_PLAYER_SETTINGS);
     if (!page) return;
     MwuiOptions now;
@@ -2874,7 +2874,7 @@ static s32 confirm_frame(const OptPage *page, OptLive *live)
     return 0;
 }
 
-void NativeOptions_NoteWhoosh(void)
+void UI_Options_NoteWhoosh(void)
 {
     native_ui_scene_whoosh_note();
 }
@@ -2903,7 +2903,7 @@ static void confirm_input(OptLive *live, MwuiInput input, float x, float y)
 /* The pointer over a confirmation, as the game hands it to MENU.c: the page's host scene takes it whole while one is up.
  * Returns 1 when it took the event. (x, y) are fractions of the menu page, which the game page's rectangle puts into
  * the window. */
-int NativeOptions_HostPointer(float x, float y, int action)
+int UI_Options_HostPointer(float x, float y, int action)
 {
     OptLive *live = s_confirm.live ? s_confirm.live : s_host.live;
     if (!live || live->uses <= 0) return 0;
@@ -3286,7 +3286,7 @@ static s32 page_dispatch(void *actor, s32 event, s32 a, s32 b, s32 c)
     return 0;
 }
 
-int NativeOptions_PointerValueRow(int owner, int row)
+int UI_Options_PointerValueRow(int owner, int row)
 {
     const OptPage *page = page_of(owner);
     if (row == SECTION_ROW && page_sections(page)) return 1;
@@ -3304,9 +3304,9 @@ static OptLive *slider_live(const OptPage *page, int row)
     return page->hooks && page->hooks->slide && page->hooks->slide(live, row, 0.0f, SLIDE_PROBE) ? live : NULL;
 }
 
-int NativeOptions_PointerSliderRow(int owner, int row) { return slider_live(page_of(owner), row) != NULL; }
+int UI_Options_PointerSliderRow(int owner, int row) { return slider_live(page_of(owner), row) != NULL; }
 
-int NativeOptions_PointerSlide(int owner, int row, float across, int press)
+int UI_Options_PointerSlide(int owner, int row, float across, int press)
 {
     const OptPage *page = page_of(owner);
     OptLive *live = slider_live(page, row);
@@ -3326,26 +3326,26 @@ int NativeOptions_PointerSlide(int owner, int row, float across, int press)
     return 1;
 }
 
-int NativeOptions_PointerClick(int owner, int row, float across)
+int UI_Options_PointerClick(int owner, int row, float across)
 {
     /* Page 5 and the Configure device selector place their arrowheads inside the ordinary list's edge zones. */
     const OptPage *page = page_of(owner);
     if ((row == SECTION_ROW || (page && page->hooks && page->hooks->edge_arrows && page->hooks->edge_arrows(row))) &&
-        NativeOptions_PointerValueRow(owner, row)) {
+        UI_Options_PointerValueRow(owner, row)) {
         if (across < 0.4f) return POINTER_STEP_LEFT;
         return POINTER_STEP_RIGHT;
     }
     return menu_pointer_value_click(across);
 }
 
-int NativeOptions_PointerCell(int owner, int row, float across, int action)
+int UI_Options_PointerCell(int owner, int row, float across, int action)
 {
     const OptPage *page = page_of(owner);
     if (!page || !page->hooks || !page->hooks->pointer_cell || s_live[page - k_pages].uses == 0) return 0;
     return page->hooks->pointer_cell(&s_live[page - k_pages], row, across, action);
 }
 
-int NativeOptions_PointerFocusLocked(int owner)
+int UI_Options_PointerFocusLocked(int owner)
 {
     const OptPage *page = page_of(owner);
     if (!page) return 0;
@@ -3353,7 +3353,7 @@ int NativeOptions_PointerFocusLocked(int owner)
     return live->closing || (page->hooks && page->hooks->focus_locked && page->hooks->focus_locked());
 }
 
-s32 NativeOptions_IsPage(s32 id) { return page_of(id) != NULL; }
+s32 UI_Options_IsPage(s32 id) { return page_of(id) != NULL; }
 
 /* The game's options screens (pause, TAB and frontend) run a 3D map preview in the sequence viewport behind them. A
  * full screen page of the Options tree (root, Video, Sound and its output, Player and its submenus, Game) covers that
@@ -3374,7 +3374,7 @@ static bool covers_options_preview(const OptPage *page, const OptLive *live)
     return false;
 }
 
-void NativeOptions_AcquirePage(s32 id)
+void UI_Options_AcquirePage(s32 id)
 {
     const OptPage *page = page_of(id);
     OptLive *live;
@@ -3433,13 +3433,13 @@ void NativeOptions_AcquirePage(s32 id)
     page_build(page, live);
 }
 
-void *NativeOptions_PageData(s32 id)
+void *UI_Options_PageData(s32 id)
 {
     const OptPage *page = page_of(id);
     return page && s_live[page - k_pages].uses > 0 ? s_live[page - k_pages].root : NULL;
 }
 
-void NativeOptions_ReleasePage(s32 id)
+void UI_Options_ReleasePage(s32 id)
 {
     const OptPage *page = page_of(id);
     OptLive *live;
@@ -3496,7 +3496,7 @@ void NativeOptions_ReleasePage(s32 id)
     live->rows = NULL;
 }
 
-void *NativeOptions_PageDispatcher(s32 id)
+void *UI_Options_PageDispatcher(s32 id)
 {
     return page_of(id) ? (void *)(size_t)page_dispatch : NULL;
 }
@@ -3504,7 +3504,7 @@ void *NativeOptions_PageDispatcher(s32 id)
 /* The screen a switch to id opens. A game page with a gateway opens our page in its place, except when the switch
  * is a return to a game page already in the stack, or enhanced menus are off. A switch that means the game's own page
  * calls SmXlate_SwitchScreenLiteral and never asks. */
-s32 NativeOptions_Gateway(s32 id)
+s32 UI_Options_Gateway(s32 id)
 {
     size_t i;
     s32 back, depth;
@@ -3541,7 +3541,7 @@ static void match_volume_keep(void)
     options_now(&now);
     unsigned what = 0;
     for (int which = 0; which < 2; ++which) {
-        const int level = NativeOptions_GetVolume(which);
+        const int level = UI_Options_GetVolume(which);
         const int setting = which ? N64C_GAME_SOUND_VOLUME : GAME_MUSIC_VOLUME;
         if (level == s_match_volume.level[which]) continue;
         options_game_choose(&now, setting, level);
@@ -3552,12 +3552,12 @@ static void match_volume_keep(void)
     options_session_ended(SETTINGS_COMMIT);
 }
 
-void NativeOptions_AttachSoundPercentLabels(int screen_id)
+void UI_Options_AttachSoundPercentLabels(int screen_id)
 {
     options_session_stage();
     s_match_volume.open = 1;
-    s_match_volume.level[0] = NativeOptions_GetVolume(0);
-    s_match_volume.level[1] = NativeOptions_GetVolume(1);
+    s_match_volume.level[0] = UI_Options_GetVolume(0);
+    s_match_volume.level[1] = UI_Options_GetVolume(1);
     if (!mwui_enhanced_menus()) return;
     const OptCart *cart = running_cart("volume labels");
     const OptSoundIds *ids = &cart->sound;
@@ -3635,7 +3635,7 @@ void NativeOptions_AttachSoundPercentLabels(int screen_id)
     }
 }
 
-void NativeOptions_UpdateSoundPercentLabels(const int *values, int count)
+void UI_Options_UpdateSoundPercentLabels(const int *values, int count)
 {
     if (!s_sound.alloc || !values) return;
     const int n = count < s_sound.count ? count : s_sound.count;
@@ -3647,7 +3647,7 @@ void NativeOptions_UpdateSoundPercentLabels(const int *values, int count)
     }
 }
 
-void NativeOptions_DetachSoundPercentLabels(void)
+void UI_Options_DetachSoundPercentLabels(void)
 {
     match_volume_keep();
     if (s_sound.alloc) {
@@ -3658,7 +3658,7 @@ void NativeOptions_DetachSoundPercentLabels(void)
 
 /* The pause menu (screen 1) without Skip Map: the rows the cart's table lists in menu order, less Skip Map, are laid
  * out again in that order. The rows are named by id, never found by their place on the screen. */
-void NativeOptions_RemovePauseSkipMap(void *root_ptr)
+void UI_Options_RemovePauseSkipMap(void *root_ptr)
 {
     if (!mwui_enhanced_menus() || !root_ptr) return;
     const OptCart *cart = running_cart("pause menu");
@@ -3720,7 +3720,7 @@ static void fit_row_caption(OptText *caption, const OptNode *row, const char *te
 
 /* The pause menu's Skip Map row in a Quickmatch match: the row reads NEXT MATCH, centered in its own row. The row keeps
  * its id and its place, and every other match leaves the row's string alone. */
-void NativeOptions_LabelPauseSkipMap(void *root_ptr, int quickmatch)
+void UI_Options_LabelPauseSkipMap(void *root_ptr, int quickmatch)
 {
     if (!quickmatch || !root_ptr) return;
     const OptCart *cart = running_cart("pause menu label");
@@ -3740,14 +3740,14 @@ static struct {
     char text[NATIVE_QUICK_NEXT_GAME_LABEL_CAPACITY];
 } s_results_next;
 
-void NativeOptions_SetQuickmatchResultsLabel(const char *text)
+void UI_Options_SetQuickmatchResultsLabel(const char *text)
 {
     if (!s_results_next.caption || !text) return;
     snprintf(s_results_next.text, sizeof s_results_next.text, "%s", text);
     fit_row_caption(s_results_next.caption, s_results_next.row, s_results_next.text);
 }
 
-void NativeOptions_ReleaseQuickmatchResults(void)
+void UI_Options_ReleaseQuickmatchResults(void)
 {
     /* The caption keeps reading the label until its screen is freed, so only the row is let go. */
     s_results_next.caption = NULL;
@@ -3794,7 +3794,7 @@ int options_results_row_plan(int parent_w, int band_top, int band_bottom, int ne
  * Next Match, and the two rows sit side by side on one horizontal row, centered across their parent and centered in the
  * band the three rows held (options_results_row_plan). Left and right move between them. Every other mode never calls
  * this. */
-void NativeOptions_LayoutQuickmatchResults(void *root_ptr, int next_id, int save_id, int quit_id)
+void UI_Options_LayoutQuickmatchResults(void *root_ptr, int next_id, int save_id, int quit_id)
 {
     if (!mwui_enhanced_menus() || !root_ptr) return;
     OptRoot *root = (OptRoot *)root_ptr;
@@ -3831,7 +3831,7 @@ void NativeOptions_LayoutQuickmatchResults(void *root_ptr, int next_id, int save
     set_button_caption(next_caption, "NEXT GAME (15)", next->w);
     s_results_next.caption = next_caption;
     s_results_next.row = next;
-    NativeOptions_SetQuickmatchResultsLabel("NEXT GAME (15)");
+    UI_Options_SetQuickmatchResultsLabel("NEXT GAME (15)");
     /* Quit keeps its own text, centered across its row the way Next Match is, so the two captions share one center. */
     OptText *quit_caption = button_caption("results screen", quit);
     quit_caption->node.offset_x = 0;

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "ui/menu.h"
-#include "native_options_rows.h"
-#include "../game/include/PORT/NATIVE_OPTIONS.H"
+#include "ui_options_rows.h"
+#include "../game/include/PORT/UI_OPTIONS.H"
 #include <stdio.h>
 #include <string.h>
 
@@ -83,10 +83,10 @@ static void spatial_write(MwuiOptions *options, int choice) { options->output.sp
 /* The two bars are the game's own music and effects bytes, read and written live through the game, and archived by the
  * host as s_musicVolume and s_soundVolume (DO_GAME_SETTINGS) so a start puts them back. */
 enum { OPT_VOLUME_MAX = GAME_VOLUME_MAX, OPT_VOLUME_MUSIC = 0, OPT_VOLUME_EFFECTS = 1 };
-static int music_level(void) { return NativeOptions_GetVolume(OPT_VOLUME_MUSIC); }
-static void music_set(int level) { NativeOptions_SetVolume(OPT_VOLUME_MUSIC, level); }
-static int effects_level(void) { return NativeOptions_GetVolume(OPT_VOLUME_EFFECTS); }
-static void effects_set(int level) { NativeOptions_SetVolume(OPT_VOLUME_EFFECTS, level); }
+static int music_level(void) { return UI_Options_GetVolume(OPT_VOLUME_MUSIC); }
+static void music_set(int level) { UI_Options_SetVolume(OPT_VOLUME_MUSIC, level); }
+static int effects_level(void) { return UI_Options_GetVolume(OPT_VOLUME_EFFECTS); }
+static void effects_set(int level) { UI_Options_SetVolume(OPT_VOLUME_EFFECTS, level); }
 
 const OptRow k_sound_rows[OPT_SOUND_ROWS] = {
     {.kind = ROW_SLIDER, .section = 0, .caption = "MUSIC:", .what = DO_GAME_SETTINGS, .level_max = OPT_VOLUME_MAX,

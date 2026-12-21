@@ -4,7 +4,7 @@
  * root so the screen manager has a screen to hold. Its rows are the scene's buttons under the same ids the guest rows had,
  * so the shared page code reads a row the same way. Its panel opens and closes on the cartridge's fade curve
  * (mwui_transition.h), which the page's seam (page_fade_*) answers in the place of the game's fade widget. Included by
- * native_options.c. */
+ * ui_options.c. */
 
 static size_t notice_skin(void *user, MwuiSkin skin, uint8_t *rgba, size_t capacity);
 extern s32 g_creditsTextDrawingEnabled; /* the game's text language, which keys the font cache the host text reads */
@@ -247,7 +247,7 @@ static void host_scene_up(OptLive *live, int focus)
                                .text = host_text,
                                .level = host_level,
                                .user = live};
-    if (!native_ui_scene_set(&scene)) NativeOptions_Stop("the engine refused a page scene");
+    if (!native_ui_scene_set(&scene)) UI_Options_Stop("the engine refused a page scene");
 }
 
 /* The page's scene goes up as the page is created: the panel starts opening and plays the open sound. */

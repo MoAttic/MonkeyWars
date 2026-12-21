@@ -9,7 +9,7 @@
 #include "TYPES.H"
 #include "COMMON/MENULISTSCREEN.H"
 #include "FRONTEND/FRONTEND_DISPATCHNODEPAIRMENUEVENT.H"
-#include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/UI_OPTIONS.H"
 
 #if defined(VERSION_EU_X)
 extern void SmpButton_WrapButtonWidget(int id);

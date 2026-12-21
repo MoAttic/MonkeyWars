@@ -1,6 +1,6 @@
 #include "PORT/STORAGE_VIEW.H"
-#include "PORT/NATIVE_OPTIONS.H"
-#define FromTabBotOptions(owner) NativeOptions_IsTabBotParent(owner)
+#include "PORT/UI_OPTIONS.H"
+#define FromTabBotOptions(owner) UI_Options_IsTabBotParent(owner)
 #include "FRONTEND/JOIN_RANDOMIZEJOINREQUESTENTRIES.H"
 #include "COMMON/MENULISTSCREEN.H"
 #include "include_asm.h"

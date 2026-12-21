@@ -2,7 +2,7 @@
 /* The Cheats page and the credits roll: host scenes over the game's own calls (PORT/CHEATS.H). The four cheats of the
  * cartridge read and write the game's settings directly, ENABLE ALL CHEATS and ENABLE ALL UNLOCKS are host settings, and
  * the words of the cartridge's rows are read once from its screen 28 as the page opens. Included twice by
- * native_options.c: the rows before the page table, the page's own code after the live page record. */
+ * ui_options.c: the rows before the page table, the page's own code after the live page record. */
 
 #ifndef CHEATS_RUNTIME
 

@@ -5,7 +5,7 @@
 #include "COMMON/RESERVED_SHARED_DECLARATIONS.H"
 #include "TYPES.H"
 #include "SYSTEM/SOUND_CONTEXT_MUSIC_AND_VOICE_CONTROL.H"
-#include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/UI_OPTIONS.H"
 /* Quit Game on a multiplayer match opens the screen select, except after a Quickmatch match, which opens the main menu. */
 #define TIMED_MULTIPLAYER_EXIT_SCREEN() Menu_ResolveMatchExitScreen(20)
 

@@ -1,6 +1,6 @@
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
-#include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/UI_OPTIONS.H"
 #include "PORT/NATIVE_RUNNER.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/OBJRECV5.H"
@@ -880,7 +880,7 @@ s32 Player_CheckScoreLimit(Round *round) {
     u32 slot;
     u8 mode;
     if (Cinema_IsSequenceActive() || Cinema_IsSequenceInWindow()
-        || (gameStatus()->mode == 0 && (gameStatus()->teams || !NativeOptions_FragTagBug()))
+        || (gameStatus()->mode == 0 && (gameStatus()->teams || !UI_Options_FragTagBug()))
     ) {
         return 0;
     }

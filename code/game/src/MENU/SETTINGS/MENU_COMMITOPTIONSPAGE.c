@@ -125,7 +125,7 @@ void Menu_CommitTabOptionsPage(void) {
 #line 88
 }
 
-#include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/UI_OPTIONS.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/RESULTSOPTIONSSCREEN.H"
@@ -137,27 +137,27 @@ extern struct Model *Scene_FindActorDefinition(Shared_World *, s32, s32);
 extern s32 Player_HasProfileUnlockFlag(char *, s32);
 extern unsigned char g_localPlayerProfiles[];
 
-int NativeOptions_GetBloodColor(void) {
+int UI_Options_GetBloodColor(void) {
     return g_gameSettings.bloodMode;
 }
 
-void NativeOptions_SetBloodColor(int value) {
+void UI_Options_SetBloodColor(int value) {
     g_gameSettings.bloodMode = value;
 }
 
-int NativeOptions_GetTwoPlayerLayout(void) {
+int UI_Options_GetTwoPlayerLayout(void) {
     return g_gameSettings.twoPlayerScreenPreference;
 }
 
-void NativeOptions_SetTwoPlayerLayout(int value) {
+void UI_Options_SetTwoPlayerLayout(int value) {
     g_gameSettings.twoPlayerScreenPreference = value;
 }
 
-int NativeOptions_GameMode(void) {
+int UI_Options_GameMode(void) {
     return g_gameSettings.controllerMode;
 }
 
-int NativeOptions_IsBotSeated(int slot) {
+int UI_Options_IsBotSeated(int slot) {
     return g_gameSettings.slots[slot].enabled == 1 && g_gameSettings.slots[slot].controller == 1;
 }
 
@@ -200,7 +200,7 @@ static int pause_loadout_player(void) {
     return player;
 }
 
-int NativeOptions_GetPauseCharacter(int *row_out) {
+int UI_Options_GetPauseCharacter(int *row_out) {
     const int character = (int)g_gameSettings.playerSettings[pause_loadout_player()].character;
     const int row = Key_FindKeyIndex(character);
 
@@ -210,7 +210,7 @@ int NativeOptions_GetPauseCharacter(int *row_out) {
     return row >= 0 ? character : -1;
 }
 
-int NativeOptions_GetPauseLoadout(int *portrait_out, int *weapons_out, int max_weapons) {
+int UI_Options_GetPauseLoadout(int *portrait_out, int *weapons_out, int max_weapons) {
     const int player = pause_loadout_player();
     int i;
     int count = 0;

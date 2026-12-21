@@ -7,7 +7,7 @@
 #include "TYPES.H"
 #include "stddef.h"
 #include "FRONTEND/NODE_FINDWIDGETBYRESOURCEID.H"
-#include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/UI_OPTIONS.H"
 
 /* Calls InitFrontendMenus and then SmXlate_SwitchScreen with 1. */
 #if defined(VERSION_EU)
@@ -78,7 +78,7 @@ s32 Frontend_CreatePauseMenu(MenuWidget *root) {
     Control_SaveControllerSetup();
     /* The pause panel is centred on the menu surface at every player count. The cartridge moved the root by a fixed
        offset for its split screen modes, which put the panel in a corner of the window. */
-    if (!NativeOptions_CentrePauseRoot(root, PAUSE_MENU_PANEL_ID)) {
+    if (!UI_Options_CentrePauseRoot(root, PAUSE_MENU_PANEL_ID)) {
         if (Frontend_GetScreenMode() == 1) {
             root->x = 98;
             root->y = 69;
@@ -87,7 +87,7 @@ s32 Frontend_CreatePauseMenu(MenuWidget *root) {
         }
     }
     Tsmos_ActivateControllerState();
-    NativeOptions_TagFullTargetBackdrop(root, PAUSE_MENU_PANEL_ID);
+    UI_Options_TagFullTargetBackdrop(root, PAUSE_MENU_PANEL_ID);
     /* Skip Map stays in every Arcade match, with or without a cup. A Quickmatch match keeps the row as Shuffle Match.
      * Arcade and Quickmatch both start in controller mode 0, so only the matches of the other modes (Trials) have the
      * row disabled and left out. */
@@ -99,9 +99,9 @@ s32 Frontend_CreatePauseMenu(MenuWidget *root) {
         Widget_SetWidgetFlag100(Node_FindWidgetByResourceId(root, PAUSE_MENU_FLAGGED_WIDGET_ID), 1);
 #endif
 #line 57
-        NativeOptions_RemovePauseSkipMap(root);
+        UI_Options_RemovePauseSkipMap(root);
     } else {
-        NativeOptions_LabelPauseSkipMap(root, Menu_IsQuickmatchMatch());
+        UI_Options_LabelPauseSkipMap(root, Menu_IsQuickmatchMatch());
     }
     g_gameSession.clockPaused = 1;
     return 0;

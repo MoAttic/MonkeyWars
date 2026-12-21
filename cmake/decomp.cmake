@@ -199,7 +199,7 @@ set(decomp_preprocess -DNON_MATCHING -DVERSION_US_REV1 -D_LANGUAGE_C -DF3DEX_GBI
     "-I${game_source_dir}/include") # original C imports only the hand-written shim and game declarations
 list(APPEND decomp_preprocess "-I${N64C_SHIM_DIR}" "-I${PROJECT_SOURCE_DIR}/code")
 # Guest callers resolve through the shim archive, which autogen inspects for host definitions.
-target_sources(n64compat PRIVATE "${PROJECT_SOURCE_DIR}/code/ui/native_options_control.c")
+target_sources(n64compat PRIVATE "${PROJECT_SOURCE_DIR}/code/ui/ui_options_control.c")
 if(RAGE_DECOMP_TRACE)
     # Trace native entries too. The crash reporter (rw_crash) is not in n64compat, so it never calls the trace hooks.
     get_target_property(trace_sources n64compat SOURCES)
@@ -712,12 +712,12 @@ function(rage_game target install)
     endif()
     target_compile_definitions(${target} PRIVATE N64C_NATIVE_BINDING_TAKE=1)
     target_link_libraries(${target} PRIVATE rage_mods)
-    # This part shares the archive types and helpers in native_options.c.
-    set(native_page_parts "${PROJECT_SOURCE_DIR}/code/ui/native_options_game.c")
+    # This part shares the archive types and helpers in ui_options.c.
+    set(native_page_parts "${PROJECT_SOURCE_DIR}/code/ui/ui_options_game.c")
     set_source_files_properties(${native_page_parts} PROPERTIES HEADER_FILE_ONLY TRUE)
-    target_sources(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code/ui/native_options.c"
-        "${PROJECT_SOURCE_DIR}/code/ui/native_options_rows.h" "${PROJECT_SOURCE_DIR}/code/ui/native_options_video_adv.c"
-        "${PROJECT_SOURCE_DIR}/code/ui/native_options_sound.c" ${native_page_parts}
+    target_sources(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code/ui/ui_options.c"
+        "${PROJECT_SOURCE_DIR}/code/ui/ui_options_rows.h" "${PROJECT_SOURCE_DIR}/code/ui/ui_options_video_adv.c"
+        "${PROJECT_SOURCE_DIR}/code/ui/ui_options_sound.c" ${native_page_parts}
         "${decomp_port}/quick_match.c" "${decomp_port}/quick_match.h")
     # The game layer's part of the debug flavour: the unit that reads the switches, or its empty stand-in.
     if(RAGE_DEBUG_SWITCHES)

@@ -112,11 +112,11 @@ extern void XStdio_CloseStream(void);
    already loaded is restored from its saved copy and rebased; otherwise an entry not yet loaded is
    read from the archive file into a new buffer (and copied into a second buffer when copies are
    kept) and rebased. */
-#include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/UI_OPTIONS.H"
 void Node_AcquireArchiveEntry(s32 index) {
     void *data;
-    if (NativeOptions_IsPage(index)) { /* a page built in source: no archive entry to index */
-        NativeOptions_AcquirePage(index);
+    if (UI_Options_IsPage(index)) { /* a page built in source: no archive entry to index */
+        UI_Options_AcquirePage(index);
         return;
     }
 #if __SIZEOF_POINTER__ > 4
@@ -132,7 +132,7 @@ void Node_AcquireArchiveEntry(s32 index) {
             if (g_frontendResourceState.NeverFreeResources == 1) {
                 /* a fresh page from the pristine descriptor tree */
                 Node_BuildArchiveScreen(index, data, entry->size);
-                NativeOptions_ApplyArchiveBackCaptions(data, index);
+                UI_Options_ApplyArchiveBackCaptions(data, index);
             }
             refCount[index]++;
             return;
@@ -146,7 +146,7 @@ void Node_AcquireArchiveEntry(s32 index) {
         entry->data = address;
         refCount[index]++;
         Node_BuildArchiveScreen(index, data, entry->size);
-        NativeOptions_ApplyArchiveBackCaptions(data, index);
+        UI_Options_ApplyArchiveBackCaptions(data, index);
     }
 #else
 #line 87
@@ -156,7 +156,7 @@ void Node_AcquireArchiveEntry(s32 index) {
         XPlus_CopyBytes(g_frontendResourceState.Screen[index].data, g_frontendResourceState.ScreenOriginal[index].data, g_frontendResourceState.Screen[index].size);
         data = g_frontendResourceState.Screen[index].data;
         Node_RelocateWidgetTree(data, GUEST_WORD(int, data), g_frontendResourceState.Screen[index].offset - g_frontendResourceState.Screen[0].offset ENTRY_BYTES(index));
-        NativeOptions_ApplyArchiveBackCaptions(data, index);
+        UI_Options_ApplyArchiveBackCaptions(data, index);
     }
     if (g_frontendResourceState.Screen[index].data != 0) return;
 load:
@@ -173,7 +173,7 @@ load:
     g_frontendResourceState.In = 0;
     data = g_frontendResourceState.Screen[index].data;
     Node_RelocateWidgetTree(data, GUEST_WORD(int, data), g_frontendResourceState.Screen[index].offset - g_frontendResourceState.Screen[0].offset ENTRY_BYTES(index));
-    NativeOptions_ApplyArchiveBackCaptions(data, index);
+    UI_Options_ApplyArchiveBackCaptions(data, index);
 #endif
 #line 109
     N64Eng_GetTimeSeconds();

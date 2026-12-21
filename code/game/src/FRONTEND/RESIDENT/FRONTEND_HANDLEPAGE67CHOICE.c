@@ -8,7 +8,7 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/AIPROFILE.H"
 #include "FRONTEND/FRONTEND_DISPATCHRESIDENTACTOREVENT.H"
-#include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/UI_OPTIONS.H"
 
 /* 8042E080_91.CPP */
 /* Returns zero. Nothing in the cartridge image calls it or stores its address as a word, so it is

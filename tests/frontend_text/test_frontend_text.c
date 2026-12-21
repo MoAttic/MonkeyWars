@@ -13,7 +13,7 @@
 #include "ui/hud.h"
 #include "ui/prompt_marks.h"
 #include "FRONTEND/PAKMENU.H"
-#include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/UI_OPTIONS.H"
 #include "ui/menu_pointer.h"
 #include "ui/pak_part.h"
 #include "ui/prompt.h"

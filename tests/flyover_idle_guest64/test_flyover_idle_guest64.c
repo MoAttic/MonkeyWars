@@ -25,7 +25,7 @@ static char guest_scratch[8192];
 unsigned char g_gameSettings[1 << 16];
 
 s32 Cinema_IsSequenceActive(void) { return cinema_active; }
-int NativeOptions_FlyoverRun(void) { return run_option; }
+int UI_Options_FlyoverRun(void) { return run_option; }
 s32 Playerai_IsRoundEndState(void *player) { (void)player; return 0; }
 void *guest_pointer(u32 word) { (void)word; return guest_scratch; }
 u32 n64c_guest_word(const void *host) { (void)host; return 0u; }

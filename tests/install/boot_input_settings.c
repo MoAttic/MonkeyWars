@@ -11,9 +11,9 @@ void Test_ConfigureBootOptions(int enable_skip)
     menu_configure(&options, 0, &caps);
 }
 
-/* The game frame puts the player's saved game settings back once (code/ui/native_options_game.c). The boot input test
+/* The game frame puts the player's saved game settings back once (code/ui/ui_options_game.c). The boot input test
  * runs the frame without the options pages, so there is nothing to put back. */
-void NativeOptions_BootGameSettings(void) {}
+void UI_Options_BootGameSettings(void) {}
 
 void Test_OpenTitlePrompt(void)
 {

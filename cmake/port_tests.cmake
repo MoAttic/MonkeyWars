@@ -108,14 +108,14 @@ if(BUILD_TESTING AND NOT TARGET n64c_test_menu_layout)
     set_tests_properties(n64c_menu_layout PROPERTIES TIMEOUT 10 LABELS "unit;install")
 endif()
 # The native options pages against mocked game menu code and the real settings seam.
-if(BUILD_TESTING AND TARGET n64compat AND NOT TARGET n64c_test_native_options)
-    add_executable(n64c_test_native_options tests/test_native_options.c code/ui/native_options_video_adv.c
-        code/ui/native_options_sound.c)
-    target_include_directories(n64c_test_native_options PRIVATE code code/ui code/sys/n64 tests "${N64C_SHIM_DIR}" "${N64C_SHIM_DIR}/boot")
-    target_link_libraries(n64c_test_native_options PRIVATE n64compat)
-    target_compile_options(n64c_test_native_options PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter)
-    add_test(NAME n64c_native_options COMMAND n64c_test_native_options)
-    set_tests_properties(n64c_native_options PROPERTIES TIMEOUT 10 LABELS "unit;install")
+if(BUILD_TESTING AND TARGET n64compat AND NOT TARGET n64c_test_ui_options)
+    add_executable(n64c_test_ui_options tests/test_ui_options.c code/ui/ui_options_video_adv.c
+        code/ui/ui_options_sound.c)
+    target_include_directories(n64c_test_ui_options PRIVATE code code/ui code/sys/n64 tests "${N64C_SHIM_DIR}" "${N64C_SHIM_DIR}/boot")
+    target_link_libraries(n64c_test_ui_options PRIVATE n64compat)
+    target_compile_options(n64c_test_ui_options PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter)
+    add_test(NAME n64c_ui_options COMMAND n64c_test_ui_options)
+    set_tests_properties(n64c_ui_options PROPERTIES TIMEOUT 10 LABELS "unit;install")
 endif()
 # Every Options row through the pages, the real settings host of game_entry.c and settings.json on the disk, on change
 # and on Go Back, then read back by a fresh start (tests/settings_persistence).
@@ -124,8 +124,8 @@ if(BUILD_TESTING AND TARGET n64compat AND TARGET rw_native_settings AND TARGET s
     set(persist_dir "${PROJECT_SOURCE_DIR}/tests/settings_persistence")
     # The host and the pages both scenarios run on, compiled once. The scenario unit names the target.
     add_library(test_settings_host OBJECT "${persist_dir}/persist_host.c"
-        "${persist_dir}/persist_pages.c" packaging/native/inst_paths.c code/ui/native_options_video_adv.c
-        code/ui/native_options_sound.c code/ui/binding_menu.c code/client/in_bindings.c
+        "${persist_dir}/persist_pages.c" packaging/native/inst_paths.c code/ui/ui_options_video_adv.c
+        code/ui/ui_options_sound.c code/ui/binding_menu.c code/client/in_bindings.c
         code/sys/n64/resolution_settings.c code/sys/n64/framerate_settings.c code/sys/n64/update_check.c
         code/sys/n64/update_http.c code/sys/n64/quick_match.c code/sys/n64/debug_boot_off.c
         code/sys/n64/runner/runner_off.c)

@@ -4,7 +4,7 @@
 /* Maps an id from 1 to 33 to the address of its data block, returning 0 for any other id. */
 #include "TYPES.H"
 #include "MENU/EVENT.H"
-#include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/UI_OPTIONS.H"
 
 
 
@@ -75,7 +75,7 @@ void *Level_GetScreenEventTable(s32 id) {
     case 33:
         return g_Frontend_DispatchNodePairMenuEventAddress;
     default:
-        return NativeOptions_PageDispatcher(id); /* 0 for an id that is no page of the port's either */
+        return UI_Options_PageDispatcher(id); /* 0 for an id that is no page of the port's either */
     }
 }
 #if VERSION_US

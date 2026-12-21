@@ -16,7 +16,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
-#include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/UI_OPTIONS.H"
 #include "PORT/QUICKMATCH.H"
 
 extern void Frontend_StartQuickmatch(void);
@@ -184,14 +184,14 @@ void *Node_GetScreenData(s32 id)
     assert(id == 25);
     return &screen25_page;
 }
-void NativeOptions_LayoutRumbleNotice(void *screen)
+void UI_Options_LayoutRumbleNotice(void *screen)
 {
     assert(screen == &screen25_page);
     note("notice-layout");
 }
 static int notice_steps;
-void NativeOptions_StepRumbleNotice(void) { ++notice_steps; }
-void NativeOptions_ReleaseRumbleNotice(void) { note("notice-release"); }
+void UI_Options_StepRumbleNotice(void) { ++notice_steps; }
+void UI_Options_ReleaseRumbleNotice(void) { note("notice-release"); }
 void Frontend_ResetMainMenuWhoosh(void) {}
 void ScenarioSetup_ResetSelectionIndicators(void) { note("indicators"); }
 void Cinema_ReleaseSequenceContext(void) { note("cinema-release"); }

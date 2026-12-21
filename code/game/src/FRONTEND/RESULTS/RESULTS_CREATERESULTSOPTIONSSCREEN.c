@@ -35,7 +35,7 @@ static inline s32 resultsRes(s32 id) {
 #include "COMMON/MENU_INITIALIZEOPTIONSSCENE.H"
 #include "COMMON/RESULTSOPTIONSSCREEN.H"
 #include "TYPES.H"
-#include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
+#include "RESULTS_ACTION.h"
 #include "COMMON/RESULTSOPTIONSSCREEN.H"
 extern struct ResultsOptionEntry g_trialCatalogueStages[];
 void Defs_SetBitValue(u8 *bits, s32 bitIndex, s32 found);
@@ -179,7 +179,7 @@ s32 Results_CreateResultsOptionsScreen(MenuWidget *rootWidget) {
     if (SettingsStorage()[13] != 2) {
         Results_UpdateResultsHeading();
     }
-    SoundElement_PlayFlatSound(3704);
+    Results_PlayFlat(RESULTS_CUE_CONFIRM);
     return 0;
 }
 #endif

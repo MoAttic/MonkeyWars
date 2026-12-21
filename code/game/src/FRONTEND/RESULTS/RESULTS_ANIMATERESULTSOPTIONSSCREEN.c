@@ -17,9 +17,7 @@
 #include "COMMON/GROUP.H"
 #include "COMMON/OBJECT_INSTANCE_TRANSFORM_AND_RENDER_VIEWS.H"
 #include "COMMON/MANAGER.H"
-#include "COMMON/CARTRIDGEREADWORKER.H"
 #include "COMMON/OBJRECAT4V6.H"
-#include "COMMON/SOUNDVOICEPOOL.H"
 #include "COMMON/LIGHTDATA.H"
 #include "COMMON/GEOMETRY_BLEND_AND_INSTANCE_VIEWS.H"
 #include "COMMON/MTX.H"
@@ -38,7 +36,6 @@
 #include "COMMON/OSTASK_T.H"
 #include "COMMON/OSVISCALE.H"
 #include "COMMON/CTX.H"
-#include "COMMON/AUDIO_LOADDECODEDSAMPLES.H"
 #include "COMMON/CHEATCODE.H"
 #include "COMMON/ENTRYRECAT0V3.H"
 #include "COMMON/NODERECAT2A8.H"
@@ -59,7 +56,7 @@
 #include "FRONTEND/RESULTS_REFRESHTRIALCATALOGUEWIDGETS.H"
 #include "FRONTEND/RESULTS_FILLPROFILEWEAPONROWS.H"
 #include "FRONTEND/RESULTS_LOADTRIALCOMPLETIONFLAGS.H"
-#include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
+#include "RESULTS_ACTION.h"
 
 extern void *g_trialCatalogueScreen;
 
@@ -102,7 +99,7 @@ s32 Results_AnimateResultsOptionsScreen(void *unused0, void *unused1, s32 delta)
         if (--((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->timer > 0) {
             break;
         }
-        SoundElement_PlayFlatSound(3705);
+        Results_PlayFlat(RESULTS_CUE_BANNER);
         Widget_SetWidgetFlag08(((SlotSelectionWidget *)(((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->button)), 1);
 #line 101
         SmpFlicker_StartFlicker(((void *)(((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->prompt)), 4);
@@ -142,7 +139,7 @@ s32 Results_AnimateResultsOptionsScreen(void *unused0, void *unused1, s32 delta)
         }
         break;
     case 5:
-        SoundElement_PlayFlatSound(3704);
+        Results_PlayFlat(RESULTS_CUE_CONFIRM);
         Widget_SetWidgetFlag08(((SlotSelectionWidget *)(((struct ScreenFrontendAnimateResultsOptionsScreen *)(g_trialCatalogueScreen))->button)), 0);
 #line 135
         switch (g_gameSettings.controllerMode) {

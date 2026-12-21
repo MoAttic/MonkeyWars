@@ -5,8 +5,6 @@
 #include "COMMON/MENU_OPTIONS_AND_RESULTS.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
-extern void R_CaptureSurface(unsigned, unsigned);
-extern void R_CaptureScissor(unsigned, unsigned, unsigned, unsigned);
 #include "COMMON/SHAREDTRACKOBJECTPREFIX.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "COMMON/INTEGERSTATE530.H"
@@ -17,7 +15,7 @@ extern void R_CaptureScissor(unsigned, unsigned, unsigned, unsigned);
 #include "SCENARIOSETUPSCREEN/SCENARIOSETUPSCREEN.H"
 
 /* Draw callback of the versus results screen g_setupScreen: on draw event 1 in states 3, 8 or 9 it
-   sets the fill g_menuModelFillEnabled to blended white, restores the full-screen clip, and at alpha 210 draws
+   sets the fill g_menuModelFillEnabled to blended white and at alpha 210 draws
    the four player panels (on screen 0x14 with no pending pause) and the tie panel at 0x308 unless a
    winner is set, then resets the fill. On update event 0 (unless GetMenuScreenOwner reports 0x19) it
    plays the winner's voice on the twentieth frame, raises the banner blink six frames later, and
@@ -52,8 +50,6 @@ s32 Frontend_DrawSetupResultPanels(void *unused0, void *unused1, s32 event) {
         g_menuModelFillColor[1] = 255.0f;
         g_menuModelFillColor[2] = 255.0f;
         g_menuModelFillColor[3] = 255.0f;
-        R_CaptureSurface((unsigned)g_hudReferenceViewportWidth, (unsigned)g_hudReferenceViewportHeight);
-        R_CaptureScissor((0) * 4, (0) * 4, (g_hudReferenceViewportWidth - 1) * 4, (g_hudReferenceViewportHeight - 1) * 4);
         g_menuModelFillColor[3] = 210.0f;
         if (GetMenuScreenOwner() == 20 && g_selectionMessageReply.ready == 0) {
             for (i = 0; i < 4; i++) {

@@ -13,8 +13,11 @@
 #include "COMMON/OBJECTRECAT28.H"
 #include "abi.h"
 #include "TYPES.H"
-extern void R_CaptureViewProjection(const void *);
-extern void R_CapturePreview(_Bool);
+#include "renderer/r_model.h"
+
+/** Modelview of a menu model item: its matrices already carry the camera, so the view is the identity. */
+static const float k_item_modelview[16] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f,
+                                           0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f};
 #include "MENU/GFX/COMBINE_CONFIGUREPRIMITIVERENDERFLAGS.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -59,7 +62,7 @@ void Preview_DrawMenuModelItem(MenuModelItem *item) {
  if (item->model != -1) {
   Combine_ConfigurePrimitiveRenderFlags(0x33335);
   Geometry_InitializeModelRenderState();
-  R_CaptureViewProjection((const char *)g_fallbackScreenMessageEmitter + offsetof(GameplayCamera, projection) + 64 * g_lightingBufferIndex);
+  (void)R_ViewSet(0, (const float *)((const char *)g_fallbackScreenMessageEmitter + offsetof(GameplayCamera, projection) + 64 * g_lightingBufferIndex), k_item_modelview);
 #line 65
   position=item->position;
   Graphu64_TransformPoint(&g_fallbackScreenMessageEmitter[0].camera,&position,&transformed);
@@ -87,11 +90,9 @@ void Preview_DrawMenuModelItem(MenuModelItem *item) {
   scale.y=item->scale.y*(g_fallbackScreenMessageEmitter[0].height/(f32)g_hudReferenceViewportHeight);
   ScaleMatrixLocal(&matrix,scale.x,scale.y,scale.z);SwapMatrixUpForward(&matrix);
   Graphu64_ConvertMatrixToFixed(&matrix,item->matrices+(g_lightingBufferIndex<<6));
-  R_CapturePreview(1);
   model=Scene_GetIndexedModelResource(&g_world,item->model);Geometry_BeginModelBatch();
   Geometry_QueueDirectModel(model,item->matrices+(g_lightingBufferIndex<<6),&g_defaultParticleLighting,0,item->flags);
   Geometry_FlushModelBatch();
-  R_CapturePreview(0);
  }
  g_geometryFogEffectEnabled=saved;
 }

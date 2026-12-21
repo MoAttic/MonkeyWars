@@ -8,8 +8,6 @@
 #include "TYPES.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"
-extern void R_CaptureSurface(unsigned, unsigned);
-extern void R_CaptureScissor(unsigned, unsigned, unsigned, unsigned);
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "COMMON/INTEGERSTATE530.H"
 #include "COMMON/RESULTSOPTIONSSCREEN.H"
@@ -36,11 +34,6 @@ extern void *g_trialCatalogueScreen;
 
 
 
-
-extern unsigned int g_menuPlayerScissorRects[16];
-#define g_menuPlayerScissorRects STORAGE_VIEW(g_menuPlayerScissorRects, struct MenuPlayerScissorRect [])
-
-extern s32 g_hudReferenceViewportWidth;
 
 
 
@@ -73,7 +66,6 @@ s32 Results_RenderResultsOptionsPreview(void *unused0, void *unused1, s32 event)
     s32 views;
     s32 i;
     s32 alpha;
-    s32 k;
 
     /* The bust and the arena bay are alive in every state the page has its panels in, not only the settled ones. */
     if (event == 1 && Menu_IsDispatchingTopScreen() && trial_preview_drawn(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->state)) {
@@ -86,11 +78,9 @@ s32 Results_RenderResultsOptionsPreview(void *unused0, void *unused1, s32 event)
         if (g_gameSettings.controllerMode == 2) {
             views = 2;
         }
-        R_CaptureSurface((unsigned)SCREEN_WD, (unsigned)SCREEN_HT);
-        for (i = 0, k = 0; i < views; i++, k = 2) {
-            R_CaptureScissor((g_menuPlayerScissorRects[k].left) * 4, (g_menuPlayerScissorRects[k].top) * 4, (g_menuPlayerScissorRects[k].right) * 4, (g_menuPlayerScissorRects[k].bottom) * 4);
+        /* The solved MWUI_VIEWPORT box of the results scene is the surface and the clip of each panel. */
+        for (i = 0; i < views; i++) {
             Preview_DrawModelPreview(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->panels[i]);
-            R_CaptureScissor((0) * 4, (0) * 4, (SCREEN_WD - 1) * 4, (SCREEN_HT - 1) * 4);
         }
         if (g_gameSettings.controllerMode != 2 && GetMenuScreenOwner() != 25) {
             if (((ResultsOptionsScreen *)(g_trialCatalogueScreen))->frames < 20) {

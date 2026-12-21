@@ -77,8 +77,19 @@ void Preview_SelectMatchingPreviewModel(ModelPreview *preview, s32 id, s32 extra
 #include "COMMON/TRIPLE.H"
 #include "MENU/GFX/COMBINE_CONFIGUREPRIMITIVERENDERFLAGS.H"
 #include "TYPES.H"
-extern void R_CaptureViewProjection(const void *);
-extern void R_CapturePreview(_Bool);
+#include "renderer/r_model.h"
+
+/** Modelview of a menu preview: the model matrices already carry the camera, so the view is the identity. */
+static const float k_preview_modelview[16] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f,
+                                              0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f};
+
+/**
+ * Sets the projection of the menu preview view.
+ * @param projection Column-major 4x4 projection matrix of the preview camera.
+ */
+static void Preview_SetView(const void *projection) {
+    (void)R_ViewSet(0, (const float *)projection, k_preview_modelview);
+}
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "ui/preview_idle.h"
 s32 Gobjinst_UpdateActorRootDisplacement(void *);
@@ -111,7 +122,7 @@ void Preview_DrawModelPreview(ModelPreview *self) {
         const void *projection = s_preview_proj_override;
         if (!projection)
             projection = (const char *)view + offsetof(GameplayCamera, projection) + 64 * g_lightingBufferIndex;
-        R_CaptureViewProjection(projection);
+        Preview_SetView(projection);
         local10 = self->facing;
         Graphu64_TransformPoint(&view->camera, &local10, &local20);
         if (Cache_GetResourceActivityState() == 0) {
@@ -139,13 +150,11 @@ void Preview_DrawModelPreview(ModelPreview *self) {
         draw->yaw = self->angleDegrees * 0.017453294f;
         draw->position = local20;
         draw->referencePosition = local20;
-        R_CapturePreview(1);
         Geometry_BeginModelBatch();
         Gobjinst_DrawVisibleCachedActor(draw, view);
         draw->lightingZero = g_menuModelPreviewLighting;
         draw->lightingOne = g_menuModelPreviewLighting;
         Geometry_FlushModelBatch();
-        R_CapturePreview(0);
         g_geometryFogEffectEnabled = saved;
     }
 }
@@ -169,7 +178,7 @@ void *Preview_InitModelPreview(ModelPreview *self, s32 id, s32 modelKind, s32 pr
     PreviewActorDefinition *source;
     XPlus_FillMemory(&local60, 0, sizeof(local60));
     view = g_fallbackScreenMessageEmitter;
-    R_CaptureViewProjection(&view->matrices[g_lightingBufferIndex]);
+    Preview_SetView(&view->matrices[g_lightingBufferIndex]);
     self->updatePose = 1;
     self->pitchDegrees = pitchDegrees;
     draw = &self->sub190;

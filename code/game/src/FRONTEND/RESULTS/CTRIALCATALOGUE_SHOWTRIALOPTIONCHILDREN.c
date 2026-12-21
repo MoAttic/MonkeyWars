@@ -15,7 +15,7 @@
 #include "FRONTEND/RESULTS_UPDATERESULTSHEADING.H"
 #include "FRONTEND/RESULTS_FILLPROFILEWEAPONROWS.H"
 #include "FRONTEND/CTRIALCATALOGUE_SHOWTRIALOPTIONCHILDREN.H"
-#include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
+#include "RESULTS_ACTION.h"
 #include "SCENE/CACHE_FREEMEMORY.H"
 #include "TRIAL_MAP_OPACITY.h"
 
@@ -46,7 +46,7 @@ extern void Tsmos_ActivateControllerState(void);
 
 /* On event 3 with value 0, calls MarkMenuEventHandled, sets the word at offset 0x988 of the object
    g_trialCatalogueScreen points to to 8 and the byte at 0x10 of its item at 0xA50 to 0x5A, and plays sound
-   0xE7C through SoundElement_PlayFlatSound. Returns zero. */
+   0xE7C through Results_PlayFlat. Returns zero. */
 
 
 
@@ -168,7 +168,7 @@ int Frontend_TrialPointerSelect(int index)
         Results_UpdateResultsHeading();
     }
     if (options[13] == 4) Results_RefreshTrialCharacterPreview();
-    SoundElement_PlayFlatSound(3709);
+    Results_PlayFlat(RESULTS_CUE_CLICK);
     return 1;
 }
 
@@ -240,7 +240,7 @@ s32 CTrialCatalogue_HandleTrialOptionRelease(void *first, void *second, u32 even
         state->state = 8;
         ((MenuWidget *)(state->item))->alpha = 90;
 #line 185
-        SoundElement_PlayFlatSound(3708);
+        Results_PlayFlat(RESULTS_CUE_MOVE);
     }
     return 0;
 }
@@ -262,7 +262,7 @@ s32 CTrialCatalogue_SelectNeighborTwo(void *parent, s32 unused1, s32 unused2, s3
     if (set != 1) {
         return 0;
     }
-    SoundElement_PlayFlatSound(3709);
+    Results_PlayFlat(RESULTS_CUE_CLICK);
     if (Defs_TestBit(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->pending, ((ResultsOptionsScreen *)(g_trialCatalogueScreen))->selection) == set) {
         ((MenuWidget *)(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->window))->alpha = TRIAL_MAP_PENDING;
 #line 210
@@ -303,7 +303,7 @@ s32 CTrialCatalogue_SelectNeighborThree(void *parent, s32 unused1, s32 unused2, 
     if (set != 1) {
         return 0;
     }
-    SoundElement_PlayFlatSound(3709);
+    Results_PlayFlat(RESULTS_CUE_CLICK);
     if (Defs_TestBit(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->pending, ((ResultsOptionsScreen *)(g_trialCatalogueScreen))->selection) == set) {
         ((MenuWidget *)(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->window))->alpha = TRIAL_MAP_PENDING;
 #line 248
@@ -344,7 +344,7 @@ s32 CTrialCatalogue_SelectNeighborOne(void *parent, s32 unused1, s32 unused2, s3
     if (set != 1) {
         return 0;
     }
-    SoundElement_PlayFlatSound(3709);
+    Results_PlayFlat(RESULTS_CUE_CLICK);
     if (Defs_TestBit(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->pending, ((ResultsOptionsScreen *)(g_trialCatalogueScreen))->selection) == set) {
         ((MenuWidget *)(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->window))->alpha = TRIAL_MAP_PENDING;
 #line 286
@@ -385,7 +385,7 @@ s32 CTrialCatalogue_SelectNeighborZero(void *parent, s32 unused1, s32 unused2, s
     if (set != 1) {
         return 0;
     }
-    SoundElement_PlayFlatSound(3709);
+    Results_PlayFlat(RESULTS_CUE_CLICK);
     if (Defs_TestBit(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->pending, ((ResultsOptionsScreen *)(g_trialCatalogueScreen))->selection) == set) {
         ((MenuWidget *)(((ResultsOptionsScreen *)(g_trialCatalogueScreen))->window))->alpha = TRIAL_MAP_PENDING;
 #line 324

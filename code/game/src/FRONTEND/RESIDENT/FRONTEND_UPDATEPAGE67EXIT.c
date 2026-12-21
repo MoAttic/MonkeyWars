@@ -22,7 +22,7 @@ s32 Frontend_ClearPage67ModeFlag(void) {
    state 2 it calls MarkMenuEventHandled, clears the pause word g_simpleObjectPauseState (0x180C past the match objects
    at g_frontendScreenStatus), stops those objects and the ones 0x48 bytes before them, releases resource 0x24
    of g_world_AchieveUpdateresultsscreen, restarts Cache_SetResourceActivityState when Cache_GetResourceActivityState reports it idle, and calls
-   SoundElement_DisableMusicGainOverride and Stage_StartConfiguredMatch. Returns zero. */
+   restores the music gain through S_MusicFade and calls Stage_StartConfiguredMatch. Returns zero. */
 
 extern s32 Frontend_GetMenuImageState(void *);
 extern void Frontend_DrawMenuImage(void *);
@@ -31,7 +31,7 @@ extern void Player_InitializePlayerPool(void *, s32, s32);
 extern void Scene_LoadLevelResources(void *, s32, s32);
 extern s32 Cache_GetResourceActivityState(void);
 extern void Cache_SetResourceActivityState(unsigned int);
-extern void SoundElement_DisableMusicGainOverride(void);
+#include "audio/s_events.h"
 extern void Stage_StartConfiguredMatch(void);
 
 s32 Frontend_UpdatePage67Exit(s32 unused0, s32 unused1, s32 event) {
@@ -54,7 +54,7 @@ s32 Frontend_UpdatePage67Exit(s32 unused0, s32 unused1, s32 event) {
         if (Cache_GetResourceActivityState() == 0) {
             Cache_SetResourceActivityState(1);
         }
-        SoundElement_DisableMusicGainOverride();
+        (void)S_MusicFade(1.0f, 0);
         Stage_StartConfiguredMatch();
     }
     return 0;

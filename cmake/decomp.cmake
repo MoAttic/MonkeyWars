@@ -272,7 +272,7 @@ if(RAGE_NATIVE_RELEASE_AUDIO)
             target_compile_options(${audio_target} PRIVATE ${RAGE_GUEST_TRAP_FLAGS})
         endif()
     endforeach()
-    target_link_libraries(rage_release_audio PRIVATE n64c_mixout_sdl)
+    target_link_libraries(rage_release_audio PRIVATE n64c_mixout_sdl rw_sthread rw_simloop)
     target_compile_features(rage_release_audio PRIVATE c_std_11)
 endif()
 add_library(rw_com_config STATIC "${decomp_port}/com_config.c"

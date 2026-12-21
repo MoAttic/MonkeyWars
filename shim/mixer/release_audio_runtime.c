@@ -17,6 +17,8 @@
 #include "release_audio_bridge.h"
 #include "../../code/audio/sample_clock.h"
 #include "../../code/audio/tick_debt.h"
+#include "audio/s_thread.h"
+#include "qcommon/com_threads.h"
 #include "../../code/audio/snd_dma.h"
 #include "../../code/sys/audio_dsp.h"
 #include <stdatomic.h>
@@ -428,9 +430,9 @@ static const char *setup(int physical_voices, unsigned effect_type, const int32_
     return NULL;
 }
 
-static void publish(const float *pcm, size_t frames)
+/* Hands mixed frames to the PCM ring the device reads, under the device and ring locks. */
+static void queue_pcm(const float *pcm, size_t frames)
 {
-    atomic_fetch_add(&blocks_mixed, 1u);
     pthread_mutex_lock(&device_lock);
     if (audio.device) {
         pthread_mutex_lock(&pcm_lock);
@@ -438,6 +440,73 @@ static void publish(const float *pcm, size_t frames)
         pthread_mutex_unlock(&pcm_lock);
     }
     pthread_mutex_unlock(&device_lock);
+}
+
+/* The OS audio thread (s_threaded 1, audio/s_thread.h). The audio worker posts each mixed block as lock-free records
+ * and goes back to the guest at once. The thread gathers the records and, once a period, takes the device and ring
+ * locks and queues what it gathered, so the guest's audio task never waits on the device callback's lock. The records
+ * arrive in post order, so the stream is the same frames in the same order as the inline path. */
+enum {
+    PUBLISH_PCM = 1,
+    PUBLISH_FRAMES = S_COMMAND_PAYLOAD / (2 * sizeof(float)), /* stereo frames one record carries */
+    PUBLISH_RECORDS = 8192,                                    /* about two seconds at the mixer rate */
+    PUBLISH_PERIOD_NS = 4000000,                               /* a quarter of a tick: the added latency is at most this */
+    PUBLISH_STAGE_FRAMES = RATE / 10
+};
+static S_Thread *publisher;
+static float publish_stage[PUBLISH_STAGE_FRAMES * 2]; /* audio thread only */
+static size_t publish_staged;
+static atomic_ulong publish_dropped;
+
+static void publisher_flush(void *context, uint64_t period)
+{
+    (void)context;
+    (void)period;
+    if (!publish_staged) return;
+    queue_pcm(publish_stage, publish_staged);
+    publish_staged = 0;
+}
+
+static void publisher_apply(void *context, const S_Command *command)
+{
+    if (command->kind != PUBLISH_PCM) return;
+    const size_t frames = command->size / (2 * sizeof(float));
+    if (publish_staged + frames > PUBLISH_STAGE_FRAMES) publisher_flush(context, 0);
+    memcpy(publish_stage + publish_staged * 2, command->payload, frames * 2 * sizeof(float));
+    publish_staged += frames;
+}
+
+static void publisher_start(void)
+{
+    if (publisher || !Com_ThreadsSettings().audio_threaded) return;
+    const S_ThreadConfig config = {publisher_apply, publisher_flush, NULL, PUBLISH_PERIOD_NS, PUBLISH_RECORDS, true};
+    publisher = S_ThreadStart(&config);
+    fprintf(stderr, "release-audio: %s\n", publisher ? "publishing on the OS audio thread" :
+            "the OS audio thread did not start, publishing on the audio task");
+}
+
+/* Stops the thread after it took every posted record. Nothing is posted meanwhile: the audio task runs no more. */
+static void publisher_stop(void)
+{
+    S_ThreadStop(publisher);
+    publisher = NULL;
+    publish_staged = 0;
+    const unsigned long dropped = atomic_exchange(&publish_dropped, 0);
+    if (dropped) fprintf(stderr, "release-audio: %lu frames found the OS audio thread's ring full\n", dropped);
+}
+
+static void publish(const float *pcm, size_t frames)
+{
+    atomic_fetch_add(&blocks_mixed, 1u);
+    if (!publisher) {
+        queue_pcm(pcm, frames);
+        return;
+    }
+    for (size_t at = 0; at < frames; at += PUBLISH_FRAMES) {
+        const size_t count = frames - at < PUBLISH_FRAMES ? frames - at : PUBLISH_FRAMES;
+        if (!S_ThreadPostData(publisher, PUBLISH_PCM, 0, pcm + at * 2, count * 2 * sizeof(float)))
+            atomic_fetch_add(&publish_dropped, count);
+    }
 }
 
 /* One block request of the audio worker, run as a native task step: the worker's whole body was to wait for a frame count,
@@ -547,6 +616,7 @@ void release_audio_stop_output(void)
 int release_audio_close(void)
 {
     int ok = !audio.stopped[0];
+    publisher_stop();
     pthread_mutex_lock(&device_lock);
     release_device_locked();
     if (audio.sdl_audio_inited) {
@@ -592,6 +662,7 @@ void release_audio_start_worker(int physical_voices, unsigned effect_type, const
         return;
     }
     audio.started = true;
+    publisher_start();
     osCreateMesgQueue(&audio.queue, &audio.message, 1);
     Sys_TaskCreate(&audio.worker, 8, priority, &audio.queue, audio_worker_step, NULL);
     osStartThread(&audio.worker);

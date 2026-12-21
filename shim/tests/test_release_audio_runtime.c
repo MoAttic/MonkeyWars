@@ -5,6 +5,8 @@
 #include "../../code/audio/snd_dma.h"
 #include "../../code/debug/dbg_switches.h"
 #include "n64c_os.h"
+#include "qcommon/com_threads.h"
+#include "sys/sys_thread.h"
 
 #include <assert.h>
 #include <math.h>
@@ -521,10 +523,33 @@ static void test_lifecycle_pause(void)
     finish();
 }
 
+/* s_threaded 1: the blocks reach the ring through the OS audio thread, a period later, as the same frames in order. */
+static void test_threaded_publish(void)
+{
+    const Com_ThreadingSettings threaded = {0, false, true};
+    assert(Com_ThreadsStart(&threaded));
+    float pcm[BLOCK * 2];
+    start();
+    service(367);
+    service(368);
+    service(367);
+    service(368);
+    /* The thread queues what it gathered every 4 ms: wait well past a period. */
+    const uint64_t until = Sys_ThreadClock() + 50000000u;
+    while (Sys_ThreadClock() < until) {
+    }
+    output.pull(output.context, pcm, BLOCK);
+    expect_ramp(pcm, RAMP, silence, tone, 0);
+    expect_constant(pcm + RAMP * 2, BLOCK - RAMP, tone);
+    finish();
+    Com_ThreadsShutdown();
+}
+
 int main(int argc, char **argv)
 {
     assert(argc == 1);
     (void)argv;
+    test_threaded_publish();
     test_effects();
     test_stop();
     test_output_control();

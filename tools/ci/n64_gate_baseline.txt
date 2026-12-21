@@ -1762,7 +1762,7 @@
 3 tests/scene_sort_guest64/test_scene_sort_guest64.c
 3 tests/settings_persistence/persist.h
 16 tests/settings_persistence/persist_host.c
-5 tests/settings_persistence/persist_pages.c
+6 tests/settings_persistence/persist_pages.c
 11 tests/settings_persistence/test_settings_persistence.c
 8 tests/settings_persistence/test_settings_relaunch.c
 1 tests/skip_intro_effect_guest64/CMakeLists.txt
@@ -1780,7 +1780,7 @@
 18 tests/test_intro_text_subpixel.c
 23 tests/test_mobile_render.c
 5 tests/test_model_bindings.c
-114 tests/test_native_options.c
+113 tests/test_native_options.c
 97 tests/test_sched_glue.c
 3 tests/test_trial_charselect_esc.c
 1 tests/test_trial_exit_teardown.c

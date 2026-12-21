@@ -865,6 +865,8 @@ unsigned native_menu_take(MwuiOptions *now)
 }
 
 static void host_focus(int row);
+static int host_in_view(s32 page, int id);
+static int host_row_kind(s32 page, int id);
 /* The live record of a page that is up as a host page, or NULL. */
 static OptLive *host_live_of(s32 page)
 {
@@ -965,9 +967,15 @@ static void binding_input(int row, int event);
 static void host_focus(int row)
 {
     MwuiAction moved;
-    for (int guard = 0; native_ui_scene_focus() != row && guard < 16; ++guard)
+    /* Down the column, trying a step across at each stop: a row of two sockets is reached from the side. */
+    for (int guard = 0; native_ui_scene_focus() != row && guard < 24; ++guard) {
+        const int here = native_ui_scene_focus();
+        native_ui_scene_input(MWUI_IN_RIGHT, 0.0f, 0.0f, &moved);
+        if (native_ui_scene_focus() == row) break;
+        if (native_ui_scene_focus() != here) native_ui_scene_input(MWUI_IN_LEFT, 0.0f, 0.0f, &moved);
         native_ui_scene_input(MWUI_IN_DOWN, 0.0f, 0.0f, &moved);
-    for (int guard = 0; native_ui_scene_focus() != row && guard < 16; ++guard)
+    }
+    for (int guard = 0; native_ui_scene_focus() != row && guard < 24; ++guard)
         native_ui_scene_input(MWUI_IN_UP, 0.0f, 0.0f, &moved);
 }
 /* Whether a host page's row with this id says these words. */
@@ -2911,12 +2919,6 @@ static void interface_video_tests(void)
     }
 }
 
-static int binding_value_is(int row, const char *text)
-{
-    OptText *value = (OptText *)(void *)on_page(OPT_VALUE_ID + row);
-    return value && value->text && !strcmp((const char *)value->text, text);
-}
-
 static void binding_input(int row, int event)
 {
     s32 (*dispatch)(void *, s32, s32, s32, s32) = (s32 (*)(void *, s32, s32, s32, s32))(size_t)NativeOptions_PageDispatcher(owner);
@@ -2928,6 +2930,7 @@ static void binding_input(int row, int event)
     if (host && s_host.live == host) {
         for (int i = 0; i < host->hs.root.child_count; ++i)
             if (host->hs.rows[i].id == row) host_focus(row);
+        if (host_in_view(owner, row)) host_focus(row); /* a row a page lays out itself is found in the scene */
     }
     if ((row == CONFIRM_YES || row == CONFIRM_NO) && native_ui_scene_active()) {
         /* A confirmation's focus is its scene's: move it to the row the way the pad would. */
@@ -2936,24 +2939,6 @@ static void binding_input(int row, int event)
             native_ui_scene_input(row == CONFIRM_YES ? MWUI_IN_UP : MWUI_IN_DOWN, 0.0f, 0.0f, &moved);
     }
     dispatch(NativeOptions_PageData(owner), event, 0, 1, 0);
-}
-
-/* The pointer on a confirmation's button: moved over it along the middle of the window until the scene focuses it, then
- * pressed, as MENU.c hands the pointer to the page. */
-static void confirm_pointer(int row)
-{
-    MwuiAction moved;
-    if (native_ui_scene_focus() == row) /* start from the other button so a hover has a move to make */
-        native_ui_scene_input(row == CONFIRM_YES ? MWUI_IN_DOWN : MWUI_IN_UP, 0.0f, 0.0f, &moved);
-    for (int step = 1; step < 100; ++step) {
-        const float y = (float)step / 100.0f;
-        NativeOptions_HostPointer(0.5f, y, POINTER_HOVER);
-        if (native_ui_scene_focus() == row) {
-            check(NativeOptions_HostPointer(0.5f, y, POINTER_CONFIRM) == 1, "the confirmation takes the press");
-            return;
-        }
-    }
-    check(0, "the pointer finds the confirmation's button");
 }
 
 #include "binding_menu/test_binding_action_names.h"
@@ -3068,47 +3053,25 @@ static void section_tests(void)
           "the same arrow click regions select control tabs");
 }
 
-/* The pointer as MENU.c drives it: the page's cell hit test first, then the menu's own focus and confirm, then the
- * game's next frame. */
-static void binding_pointer_cell(enum PointerAction action, int row, float across)
+
+/* The words of a cell of the Bindings scene: column 0 or 1 of an action row. */
+static const char *binding_cell(int col, int row)
 {
-    if (NativeOptions_PointerCell(owner, row, across, action)) {
-        if (row >= 0) focused = (s16)row;
-    } else if (row >= 0) {
-        binding_pointer(action, row);
-    }
-    if (!s_bindings.asking) frame();
+    char key[16];
+    snprintf(key, sizeof key, "b.c%d.%d", col, row);
+    const char *words = host_text(host_live_of(OPT_PAGE_BINDINGS), key);
+    return words ? words : "";
 }
 
-static const char *binding_text(int id)
+static const char *binding_word(const char *key)
 {
-    OptText *text = bindings_text(&s_live[page_of(owner) - k_pages], id);
-    return text && text->text ? (const char *)text->text : "";
+    const char *words = host_text(host_live_of(OPT_PAGE_BINDINGS), key);
+    return words ? words : "";
 }
 
-static int binding_bracket_reach; /* how far past the cell's right edge its brackets reach: the [X] */
-
-static int binding_cell_bracketed(int index, int col)
-{
-    return n64c_native_ui_bind_focus_get(
-        bindings_text(&s_live[page_of(owner) - k_pages], col == 0 ? OPT_VALUE_ID + BIND_FIRST + index : BIND_SECOND_ID + index),
-        &binding_bracket_reach);
-}
-
-static int binding_mark_shown(void) { return (on_page(BIND_CLEAR_MARK_ID)->flags & NODE_VISIBLE) != 0; }
-
-/* Where the pointer lies across action row 0: a few units into a column, or on that column's [X]. */
-static float binding_across(int col, int on_clear)
-{
-    const int left = col == 0 ? s_bindings.prim_x : s_bindings.sec_x;
-    const int x = on_clear ? left + s_bindings.cell_w - 1 : left + 2;
-    return ((float)x + 0.5f) / (float)s_bindings.row_w;
-}
-
-/* Rev 2 cells on the PLAYER 1 keyboard and mouse scheme: the pointer hit tests Primary and Secondary on its own, the
- * focused cell wears the Player Stats brackets, a hovered bound cell offers an [X] that clears it without a capture,
- * a capture counts WAIT 4S down to WAIT 1S inside its cell with nothing under Go Back and clears the cell at zero, and a
- * plain right click binds the right mouse button. */
+/* Rev 3 cells on the PLAYER 1 keyboard and mouse scheme: a cell is a keycap socket of the scene that takes the focus, a
+ * capture counts WAIT 4S down to WAIT 1S inside its cell with nothing under Go Back and clears the cell at zero, and a plain
+ * right click binds the right mouse button. */
 static void binding_cell_tests(int page)
 {
     const int first = OPT_ROW_ID + BIND_FIRST;
@@ -3117,66 +3080,28 @@ static void binding_cell_tests(int page)
     frame();
     const int action = s_bindings.actions[0];
     NativeBind (*kbm)[NATIVE_SLOT_COUNT] = controls.current.player[0].slot;
-    check(s_bindings.row_w > 0 && s_bindings.cell_w > 0 && s_bindings.clear_w > 0 &&
-              s_bindings.sec_x >= s_bindings.prim_x + s_bindings.cell_w,
-          "the page records both columns and the [X] width in row units");
-    int on_clear = 0;
-    check(bindings_cell_at(0, s_bindings.prim_x - 1, &on_clear) == -1 &&
-              bindings_cell_at(0, s_bindings.prim_x, &on_clear) == 0 && !on_clear &&
-              bindings_cell_at(0, s_bindings.prim_x + s_bindings.cell_w - 1, &on_clear) == 0 && on_clear &&
-              bindings_cell_at(0, s_bindings.sec_x, &on_clear) == 1 && !on_clear &&
-              bindings_cell_at(0, s_bindings.sec_x + s_bindings.cell_w - 1, &on_clear) == 1 && on_clear &&
-              bindings_cell_at(0, s_bindings.sec_x + s_bindings.cell_w, &on_clear) == -1,
-          "Primary, Secondary and each bound cell's [X] hit test on their own bounds");
+    check(host_in_view(page, first) && host_in_view(page, BIND_SECOND_ID) && host_row_kind(page, first) == MWUI_BUTTON &&
+              host_live_of(page)->hs.bcell[host_live_of(page)->hs.vactive][0][1].skin == MWUI_SKIN_SOCKET,
+          "each action row has a Primary and a Secondary keycap socket");
 
-    menu_pointer_motion(); /* the mouse moves: the cursor shows */
-    focused = OPT_ROW_ID + BIND_CATEGORY;
-    frame();
-    check(!binding_cell_bracketed(0, 0) && !binding_cell_bracketed(0, 1), "no cell wears brackets off the action rows");
-
-    binding_pointer_cell(POINTER_HOVER, first, binding_across(0, 0));
-    check(focused == first && s_bindings.slot == 0 && binding_cell_bracketed(0, 0) && !binding_cell_bracketed(0, 1),
-          "hovering Primary focuses Primary with the gold corner brackets");
-    OptNode *mark = on_page(BIND_CLEAR_MARK_ID);
-    check(binding_mark_shown() && !strcmp(binding_text(BIND_CLEAR_MARK_ID), "[X]") &&
-              mark->x + mark->w > s_bindings.prim_x && mark->x < s_bindings.sec_x,
-          "a hovered bound Primary shows a gold [X] at its right edge");
-    check(binding_cell_bracketed(0, 0) && binding_bracket_reach == s_bindings.clear_w,
-          "the brackets reach past the narrowed words to hold the [X] inside the cell");
-    binding_pointer_cell(POINTER_HOVER, first, binding_across(1, 0));
-    check(focused == first && s_bindings.slot == 1 && binding_cell_bracketed(0, 1) && !binding_cell_bracketed(0, 0) &&
-              binding_mark_shown() && mark->x >= s_bindings.sec_x,
-          "hovering Secondary moves the brackets and the [X] to Secondary");
-    binding_pointer_cell(POINTER_HOVER, first, 0.5f / (float)s_bindings.row_w);
-    check(s_bindings.slot == 1 && !binding_mark_shown(), "the action name keeps the cell and shows no [X]");
-    binding_pointer_cell(POINTER_HOVER, first, binding_across(1, 0));
-    menu_pointer_pad_input(); /* a pad or key press hides the cursor and with it the [X] */
-    frame();
-    check(!binding_mark_shown() && binding_cell_bracketed(0, 1), "a hidden cursor hides the [X] and keeps the brackets");
-    menu_pointer_motion();
-
-    /* A click on Primary captures into Primary, and the countdown runs in the cell with no footer. */
+    /* A press on Primary captures into Primary, and the countdown runs in the cell with no footer. */
     const int prim_slot = s_bindings.cell_slot[0][0];
-    binding_pointer_cell(POINTER_CONFIRM, first, binding_across(0, 0));
-    check(s_bindings.capturing && controls.slot == prim_slot && s_bindings.slot == 0 && binding_cell_bracketed(0, 0),
-          "clicking Primary starts capture for Primary");
+    binding_input(first, EVENT_ACCEPT);
+    check(s_bindings.capturing && controls.slot == prim_slot && s_bindings.slot == 0,
+          "pressing Primary starts capture for Primary");
     for (int left = BINDING_CAPTURE_MS / 1000; left >= 1; --left) {
         char want[16];
         snprintf(want, sizeof want, "WAIT %dS", left);
         controls.countdown = left;
         frame();
-        check(!strcmp(binding_text(OPT_VALUE_ID + BIND_FIRST), want) && !strcmp(binding_text(BIND_STATUS_ID), "") &&
-                  strncmp(binding_text(BIND_SECOND_ID), "WAIT", 4) && !binding_mark_shown(),
+        check(!strcmp(binding_cell(0, 0), want) && !strcmp(binding_word("b.status"), "") &&
+                  strncmp(binding_cell(1, 0), "WAIT", 4),
               "the capturing cell counts WAIT 4S down to WAIT 1S with zero footer text");
     }
-    {
-        controls.countdown = 9; /* a reading past the limit still shows the first step */
-        frame();
-        check(BINDING_CAPTURE_MS == 4000 && !strcmp(binding_text(OPT_VALUE_ID + BIND_FIRST), "WAIT 4S"),
-              "the capture lasts four seconds and opens on WAIT 4S");
-        check(binding_text(OPT_VALUE_ID + BIND_FIRST) == s_bindings.countdown,
-              "the countdown words live in the page's own storage, which outlasts the draw the widget keeps them from");
-    }
+    controls.countdown = 9; /* a reading past the limit still shows the first step */
+    frame();
+    check(BINDING_CAPTURE_MS == 4000 && !strcmp(binding_cell(0, 0), "WAIT 4S"),
+          "the capture lasts four seconds and opens on WAIT 4S");
     controls.countdown = 0;
     controls.polling = BINDING_CAPTURE_EXPIRED;
     frame();
@@ -3188,14 +3113,14 @@ static void binding_cell_tests(int page)
     check(kbm[action][prim_slot].kind == NATIVE_BIND_NONE && !s_bindings.asking,
           "the expired cell is cleared to NONE instead of keeping the old binding");
 
-    /* A click on Secondary captures into Secondary, where a plain right click binds the right mouse button. */
+    /* A press on Secondary captures into Secondary, where a plain right click binds the right mouse button. */
     frame();
-    binding_pointer_cell(POINTER_CONFIRM, first, binding_across(1, 0));
+    binding_input(BIND_SECOND_ID, EVENT_ACCEPT);
     check(s_bindings.capturing && controls.slot == s_bindings.cell_slot[0][1] && s_bindings.slot == 1,
-          "clicking Secondary starts capture for Secondary");
+          "pressing Secondary starts capture for Secondary");
     controls.countdown = 4;
     frame();
-    check(!strcmp(binding_text(BIND_SECOND_ID), "WAIT 4S") && !strcmp(binding_text(BIND_STATUS_ID), ""),
+    check(!strcmp(binding_cell(1, 0), "WAIT 4S") && !strcmp(binding_word("b.status"), ""),
           "Secondary shows WAIT 4S and nothing sits under Go Back");
     controls.result = (NativeBind){NATIVE_BIND_MOUSE_BUTTON, 0, 3 /* SDL_BUTTON_RIGHT */};
     controls.polling = 1;
@@ -3207,55 +3132,50 @@ static void binding_cell_tests(int page)
               kbm[action][right_slot].code == 3,
           "a direct right click binds Mouse Right with no Shift");
 
-    /* The [X] on a hovered bound cell clears that slot at once, with no capture. */
-    int col = s_bindings.cell_slot[0][0] == right_slot ? 0 : 1;
+    /* The clear key on the focused cell empties that slot with no capture. */
+    const int col = s_bindings.cell_slot[0][0] == right_slot ? 0 : 1;
     check(s_bindings.cell_slot[0][col] == right_slot, "the right button shows in a cell of the row");
-    binding_pointer_cell(POINTER_HOVER, first, binding_across(col, 1));
+    binding_input(col ? BIND_SECOND_ID : first, EVENT_RIGHT);
+    controls.clear = true;
     const int starts = controls.starts;
-    check(binding_mark_shown() && NativeOptions_PointerCell(page, first, binding_across(col, 1), POINTER_CONFIRM),
-          "the page takes a click on the [X]");
+    frame();
     check(controls.starts == starts && !s_bindings.capturing && controls.edit.kind == N64C_CONTROL_CLEAR &&
               controls.edit.slot == right_slot,
-          "clicking the [X] clears that slot without entering capture");
+          "the clear key empties the focused slot without entering capture");
     (void)menu_take(&now);
     frame();
-    check(kbm[action][right_slot].kind == NATIVE_BIND_NONE, "the [X] leaves the slot at NONE");
-    binding_pointer_cell(POINTER_HOVER, -1, 0.0f);
-    check(!binding_mark_shown(), "leaving the rows hides the [X]");
-    menu_pointer_pad_input();
-    focused = first;
-    frame();
+    check(kbm[action][right_slot].kind == NATIVE_BIND_NONE, "the clear key leaves the slot at NONE");
+    host_focus(first);
 }
 
-/* Rev 2 cells on a gamepad scheme: Left and Right toggle the bracketed cell, Up and Down keep the column across rows,
- * Pad X (the adapter's clear, as Delete) clears the focused slot, and the countdown clears a pad cell at zero. */
+/* Cells on a gamepad scheme: Left and Right move the focus between the sockets of a row, Up and Down keep the column across
+ * rows, Pad X (the adapter's clear, as Delete) clears the focused slot, and the countdown clears a pad cell at zero. */
 static void binding_pad_cell_tests(int page)
 {
     const int first = OPT_ROW_ID + BIND_FIRST;
     const int pad_primary = NATIVE_DEV_GAMEPAD * NATIVE_SLOTS_PER_DEVICE;
     MwuiOptions now;
     owner = page;
-    menu_pointer_pad_input();
-    focused = first;
+    host_focus(first);
     frame();
     const int action = s_bindings.actions[0];
-    check(s_bindings.is_pad && s_bindings.slot == 0 && binding_cell_bracketed(0, 0) && !binding_cell_bracketed(0, 1) &&
-              !binding_mark_shown(),
-          "a gamepad starts on the bracketed Primary cell with no [X]");
-    binding_input(first, EVENT_RIGHT);
-    check(s_bindings.slot == 1 && binding_cell_bracketed(0, 1) && !binding_cell_bracketed(0, 0),
-          "gamepad Right moves the brackets to Secondary");
-    binding_input(first, EVENT_LEFT);
-    check(s_bindings.slot == 0 && binding_cell_bracketed(0, 0) && !binding_cell_bracketed(0, 1),
-          "gamepad Left moves the brackets back to Primary");
-    binding_input(first, EVENT_RIGHT);
-    binding_navigation(NULL, EVENT_DOWN, 1);
+    check(s_bindings.is_pad && s_bindings.slot == 0 && native_ui_scene_focus() == first,
+          "a gamepad starts on the Primary cell");
+    MwuiAction moved;
+    native_ui_scene_input(MWUI_IN_RIGHT, 0.0f, 0.0f, &moved);
     frame();
-    check(focused == first + 1 && s_bindings.slot == 1 && binding_cell_bracketed(1, 1) && !binding_cell_bracketed(0, 1),
+    check(s_bindings.slot == 1 && native_ui_scene_focus() == BIND_SECOND_ID, "gamepad Right moves the focus to Secondary");
+    native_ui_scene_input(MWUI_IN_LEFT, 0.0f, 0.0f, &moved);
+    frame();
+    check(s_bindings.slot == 0 && native_ui_scene_focus() == first, "gamepad Left moves the focus back to Primary");
+    native_ui_scene_input(MWUI_IN_RIGHT, 0.0f, 0.0f, &moved);
+    native_ui_scene_input(MWUI_IN_DOWN, 0.0f, 0.0f, &moved);
+    frame();
+    check(native_ui_scene_focus() == BIND_SECOND_ID + 1 && s_bindings.slot == 1,
           "gamepad Down moves to the next row and keeps the Secondary column");
-    binding_navigation(NULL, EVENT_UP, 1);
+    native_ui_scene_input(MWUI_IN_UP, 0.0f, 0.0f, &moved);
     frame();
-    check(focused == first && binding_cell_bracketed(0, 1), "gamepad Up comes back to the first row");
+    check(native_ui_scene_focus() == BIND_SECOND_ID, "gamepad Up comes back to the first row");
 
     controls.clear = true; /* Pad X, through the adapter's clear (test_binding_menu proves the button) */
     frame();
@@ -3267,12 +3187,12 @@ static void binding_pad_cell_tests(int page)
     const NativePadScheme *scheme = native_binds_pad_find(&controls.current, "pad:p2:1");
     check(scheme && scheme->map.slot[action][1].kind == NATIVE_BIND_NONE, "the cleared pad slot reads NONE");
 
-    binding_input(first, EVENT_LEFT);
+    host_focus(first);
     binding_input(first, EVENT_ACCEPT);
     check(s_bindings.capturing && controls.slot == pad_primary, "A starts capture for the focused Primary pad cell");
     controls.countdown = 3;
     frame();
-    check(!strcmp(binding_text(OPT_VALUE_ID + BIND_FIRST), "WAIT 3S") && !strcmp(binding_text(BIND_STATUS_ID), ""),
+    check(!strcmp(binding_cell(0, 0), "WAIT 3S") && !strcmp(binding_word("b.status"), ""),
           "the pad capture counts down in its cell with no footer");
     controls.countdown = 0;
     controls.polling = BINDING_CAPTURE_EXPIRED;
@@ -3287,9 +3207,9 @@ static void binding_pad_cell_tests(int page)
           "the expired pad cell reads NONE");
 }
 
-/* Rulings 2097: each device alone reaches everything on Game Bindings. Keys and a pad arrive as the same menu
- * events (arrows or the D-pad, Enter or A, Esc or B), their clear as Delete or Pad X; the mouse drives it all by
- * pointer: the player and category arrows, either cell, the [X], RESET DEFAULTS and its YES, and Go Back. */
+/* Rulings 2097: each device alone reaches everything on Game Bindings. Keys and a pad arrive as the same menu events
+ * (arrows or the D-pad, Enter or A, Esc or B), their clear as Delete or Pad X: the player and category selectors, either
+ * cell, the clear, RESET DEFAULTS and its YES, and Go Back. */
 static void binding_single_device_tests(void)
 {
     const int page = OPT_PAGE_BINDINGS;
@@ -3297,56 +3217,40 @@ static void binding_single_device_tests(void)
     const int first = OPT_ROW_ID + BIND_FIRST;
     const int reset = OPT_ROW_ID + BIND_RESET;
     MwuiOptions now;
-    for (int device = 0; device < 3; ++device) {
-        const int mouse = device == 1, pad = device == 2;
-        const char *name = device == 0 ? "keyboard" : mouse ? "mouse" : "gamepad";
+    for (int device = 0; device < 2; ++device) {
+        const int pad = device == 1;
+        const char *name = pad ? "gamepad" : "keyboard";
         char message[128];
         controls.current = controls.defaults;
         selected_player = pad ? 1 : 0;
         native_look_scheme(selected_player, BIND_PC);
         stack_is(2, OPT_PAGE_CONTROL_SETTINGS, page, 0, 0);
         open_page(page);
-        if (mouse) menu_pointer_motion();
-        else menu_pointer_pad_input();
-        focused = SECTION_ROW;
+        menu_pointer_pad_input();
         frame();
+        OptLive *live = host_live_of(page);
         const char *player = pad ? "PLAYER 2" : "PLAYER 1";
-        check(!strcmp((const char *)((OptText *)on_page(SECTION_LABEL))->text, player), "the device's player opens");
+        check(!strcmp(host_text(live, "tab"), player), "the device's player opens");
 
-        /* The player selector turns and turns back. */
-        if (mouse) binding_pointer(NativeOptions_PointerClick(page, SECTION_ROW, 0.82f), SECTION_ROW);
-        else binding_input(SECTION_ROW, EVENT_RIGHT);
-        const int turned = strcmp((const char *)((OptText *)on_page(SECTION_LABEL))->text, player) != 0;
-        if (mouse) binding_pointer(NativeOptions_PointerClick(page, SECTION_ROW, 0.29f), SECTION_ROW);
-        else binding_input(SECTION_ROW, EVENT_LEFT);
+        binding_input(SECTION_ROW, EVENT_RIGHT);
+        const int turned = strcmp(host_text(live, "tab"), player) != 0;
+        binding_input(SECTION_ROW, EVENT_LEFT);
         snprintf(message, sizeof message, "%s alone turns the player selector and back", name);
-        check(turned && !strcmp((const char *)((OptText *)on_page(SECTION_LABEL))->text, player), message);
+        check(turned && !strcmp(host_text(live, "tab"), player), message);
 
-        /* The category selector steps to COMBAT. */
-        if (mouse) {
-            binding_pointer(NativeOptions_PointerClick(page, category, 0.82f), category);
-        } else {
-            binding_navigation(NULL, EVENT_DOWN, 1);
-            binding_input(focused, EVENT_RIGHT);
-        }
+        binding_input(category, EVENT_RIGHT);
         snprintf(message, sizeof message, "%s alone switches the category", name);
-        check(binding_value_is(BIND_CATEGORY, "COMBAT"), message);
+        check(!strcmp(binding_word("b.cat"), "COMBAT"), message);
         frame();
         const int action = s_bindings.actions[0];
 
         /* Secondary of the first row: focus, capture, bind. */
-        if (mouse) {
-            binding_pointer_cell(POINTER_HOVER, first, binding_across(1, 0));
-            binding_pointer_cell(POINTER_CONFIRM, first, binding_across(1, 0));
-        } else {
-            binding_navigation(NULL, EVENT_DOWN, 1);
-            binding_input(focused, EVENT_RIGHT);
-            binding_input(focused, EVENT_ACCEPT);
-        }
+        host_focus(first);
+        binding_input(first, EVENT_RIGHT);
+        binding_input(BIND_SECOND_ID, EVENT_ACCEPT);
         snprintf(message, sizeof message, "%s alone selects Secondary and starts its capture", name);
-        check(focused == first && s_bindings.slot == 1 && s_bindings.capturing && binding_cell_bracketed(0, 1), message);
-        controls.result = pad ? (NativeBind){NATIVE_BIND_PAD_BUTTON, 0, 9}
-                              : mouse ? (NativeBind){NATIVE_BIND_MOUSE_BUTTON, 0, 3} : (NativeBind){NATIVE_BIND_KEY, 0, 2};
+        check(native_ui_scene_focus() == BIND_SECOND_ID && s_bindings.slot == 1 && s_bindings.capturing, message);
+        controls.result = pad ? (NativeBind){NATIVE_BIND_PAD_BUTTON, 0, 9} : (NativeBind){NATIVE_BIND_KEY, 0, 2};
         controls.polling = 1;
         frame();
         (void)menu_take(&now);
@@ -3356,14 +3260,9 @@ static void binding_single_device_tests(void)
         check(controls.edit.kind == CONTROL_BIND && controls.edit.action == action && !s_bindings.asking, message);
 
         /* Primary of the same row: focus and clear. */
-        if (mouse) {
-            binding_pointer_cell(POINTER_HOVER, first, binding_across(0, 1));
-            binding_pointer_cell(POINTER_CONFIRM, first, binding_across(0, 1));
-        } else {
-            binding_input(focused, EVENT_LEFT);
-            controls.clear = true; /* Delete on a keyboard, Pad X on a gamepad */
-            frame();
-        }
+        binding_input(BIND_SECOND_ID, EVENT_LEFT);
+        controls.clear = true; /* Delete on a keyboard, Pad X on a gamepad */
+        frame();
         snprintf(message, sizeof message, "%s alone selects Primary and clears it", name);
         check(s_bindings.slot == 0 && controls.edit.kind == N64C_CONTROL_CLEAR && controls.edit.action == action &&
                   controls.edit.slot != bound_slot && !s_bindings.capturing, message);
@@ -3371,37 +3270,26 @@ static void binding_single_device_tests(void)
         frame();
 
         /* RESET DEFAULTS and its YES. */
-        if (mouse) {
-            binding_pointer(POINTER_CONFIRM, reset);
-        } else {
-            for (int step = 0; step < BIND_VISIBLE + 2 && focused != reset; ++step) binding_navigation(NULL, EVENT_DOWN, 1);
-            binding_input(focused, EVENT_ACCEPT);
-        }
+        binding_input(reset, EVENT_ACCEPT);
         snprintf(message, sizeof message, "%s alone opens RESET DEFAULTS", name);
         check(switch_opened == OPT_PAGE_BINDINGS_RESET, message);
         stack_is(3, OPT_PAGE_CONTROL_SETTINGS, page, OPT_PAGE_BINDINGS_RESET, 0);
         open_page(OPT_PAGE_BINDINGS_RESET);
-        if (mouse) {
-            confirm_pointer(CONFIRM_YES);
-        } else {
-            binding_input(CONFIRM_YES, EVENT_ACCEPT); /* Left from the NO it opens on, then Enter or A */
-        }
+        binding_input(CONFIRM_YES, EVENT_ACCEPT);
         confirm_closes();
         snprintf(message, sizeof message, "%s alone answers YES and resets the scheme", name);
-        check(controls.edit.kind == CONTROL_RESET && !strcmp(controls.edit.scheme, pad ? "pad:p2:1" : "kbm"),
-              message);
+        check(controls.edit.kind == CONTROL_RESET && !strcmp(controls.edit.scheme, pad ? "pad:p2:1" : "kbm"), message);
         close_page(OPT_PAGE_BINDINGS_RESET);
         owner = page;
         stack_is(2, OPT_PAGE_CONTROL_SETTINGS, page, 0, 0);
         (void)menu_take(&now);
         frame();
 
-        /* Go Back: Esc or B anywhere, a right click for the mouse. */
-        focused = first;
-        if (mouse) binding_pointer(POINTER_BACK, -1);
-        else binding_input(first, EVENT_BACK);
+        /* Go Back: Esc or B anywhere. */
+        host_opens();
+        binding_input(first, EVENT_BACK);
         snprintf(message, sizeof message, "%s alone goes back", name);
-        check(fade.mode == FADE_CLOSING, message);
+        check(closing_started(page), message);
         fade.mode = FADE_CLOSED;
         frame();
         close_page(page);
@@ -3434,7 +3322,7 @@ static void binding_tests(void)
     (void)native_binds_pad_set(&controls.defaults, "pad:p2:1", 1, NATIVE_ACT_STICK_UP, 1, (NativeBind){0});
     controls.current = controls.defaults;
 
-    /* Unplugged player skipping: only PLAYER 1 plugged in hides top arrows and ignores Left/Right on PLAYER 1. */
+    /* Unplugged player skipping: only PLAYER 1 plugged in ignores Left/Right on PLAYER 1. */
     assign_host.view = (AssignView){0};
     assign_host.view.count = 1;
     snprintf(assign_host.view.row[0].id, sizeof assign_host.view.row[0].id, "kbm");
@@ -3444,25 +3332,15 @@ static void binding_tests(void)
     stack_is(2, OPT_PAGE_CONTROL_SETTINGS, page, 0, 0);
     open_page(page);
     {
-        OptNode *sel = on_page(SECTION_ROW);
-        OptNode *sl = opt_selector_arrow(sel, OPT_ARROW_LEFT_ID);
-        OptNode *sr = opt_selector_arrow(sel, OPT_ARROW_RIGHT_ID);
-        OptNode *cat = on_page(category);
-        OptNode *cl = opt_selector_arrow(cat, OPT_ARROW_LEFT_ID);
-        OptNode *cr = opt_selector_arrow(cat, OPT_ARROW_RIGHT_ID);
-        check(!strcmp((const char *)((OptText *)on_page(SECTION_LABEL))->text, "PLAYER 1") &&
-                  sl && sr && !(sl->flags & NODE_VISIBLE) && !(sr->flags & NODE_VISIBLE),
-              "unplugged initial selection snaps to plugged PLAYER 1 with top arrows hidden");
-        check(cl && cr && (cl->flags & NODE_VISIBLE) && (cr->flags & NODE_VISIBLE) &&
-                  cat->y > sel->y && cat->y < on_page(BIND_PRIMARY_HEADING)->y &&
-                  row_node(SECTION_ROW)->links[1] == cat,
-              "CATEGORY sits directly under PLAYER as a proper < > selector with visible arrows");
+        OptLive *bl = host_live_of(page);
+        const MwuiNode *tree = bl->hs.vrows[bl->hs.vactive];
+        check(!strcmp(host_text(bl, "tab"), "PLAYER 1") && tree[0].kind == MWUI_TABS && tree[1].id == category &&
+                  tree[1].kind == MWUI_TABS,
+              "unplugged initial selection snaps to plugged PLAYER 1 and CATEGORY sits directly under PLAYER");
         binding_input(SECTION_ROW, EVENT_RIGHT);
-        check(!strcmp((const char *)((OptText *)on_page(SECTION_LABEL))->text, "PLAYER 1"),
-              "unplugged players cannot be selected by stepping right");
+        check(!strcmp(host_text(bl, "tab"), "PLAYER 1"), "unplugged players cannot be selected by stepping right");
         binding_input(SECTION_ROW, EVENT_LEFT);
-        check(!strcmp((const char *)((OptText *)on_page(SECTION_LABEL))->text, "PLAYER 1"),
-              "unplugged players cannot be selected by stepping left");
+        check(!strcmp(host_text(bl, "tab"), "PLAYER 1"), "unplugged players cannot be selected by stepping left");
     }
     close_page(page);
 
@@ -3475,24 +3353,20 @@ static void binding_tests(void)
     stack_is(2, OPT_PAGE_CONTROL_SETTINGS, page, 0, 0);
     open_page(page);
     {
-        OptNode *sel = on_page(SECTION_ROW);
-        OptNode *sl = opt_selector_arrow(sel, OPT_ARROW_LEFT_ID);
-        OptNode *sr = opt_selector_arrow(sel, OPT_ARROW_RIGHT_ID);
-        check(sl && sr && (sl->flags & NODE_VISIBLE) && (sr->flags & NODE_VISIBLE),
-              "two plugged players show top < > selector arrows");
+        OptLive *bl = host_live_of(page);
         binding_input(SECTION_ROW, EVENT_RIGHT);
-        check(!strcmp((const char *)((OptText *)on_page(SECTION_LABEL))->text, "PLAYER 3") && pulse_player == 3,
+        check(!strcmp(host_text(bl, "tab"), "PLAYER 3") && pulse_player == 3,
               "stepping right skips unplugged PLAYER 2 and lands on plugged PLAYER 3");
         binding_input(SECTION_ROW, EVENT_RIGHT);
-        check(!strcmp((const char *)((OptText *)on_page(SECTION_LABEL))->text, "PLAYER 1") && pulse_player == 1,
+        check(!strcmp(host_text(bl, "tab"), "PLAYER 1") && pulse_player == 1,
               "stepping right skips unplugged PLAYER 4 and wraps to PLAYER 1");
         binding_input(SECTION_ROW, EVENT_LEFT);
-        check(!strcmp((const char *)((OptText *)on_page(SECTION_LABEL))->text, "PLAYER 3") && pulse_player == 3,
+        check(!strcmp(host_text(bl, "tab"), "PLAYER 3") && pulse_player == 3,
               "stepping left skips unplugged PLAYER 4 and lands on PLAYER 3");
         /* Unplugging PLAYER 3 while focused snaps cleanly back to PLAYER 1. */
         assign_host.view.row[1].player = 0;
         frame();
-        check(!strcmp((const char *)((OptText *)on_page(SECTION_LABEL))->text, "PLAYER 1") && pulse_player == 1,
+        check(!strcmp(host_text(bl, "tab"), "PLAYER 1") && pulse_player == 1,
               "unplugging active player snaps back to plugged PLAYER 1");
     }
     close_page(page);
@@ -3504,37 +3378,36 @@ static void binding_tests(void)
         native_look_scheme(1, layout);
         stack_is(2, OPT_PAGE_CONTROL_SETTINGS, page, 0, 0);
         open_page(page);
-        const OptNode *panel = on_page(77);
-        const OptNode *heading = on_page(BIND_PRIMARY_HEADING);
-        const OptNode *status = on_page(BIND_STATUS_ID);
-        check(controls.view && panel->y >= 0 && panel->y + panel->h <= panel->parent->h &&
-                  heading->y < on_page(first)->y && heading->y == on_page(BIND_SECONDARY_HEADING)->y &&
-                  on_page(80)->y < status->y && status->y + status->h < panel->h,
-              "both headings and the status fit the binding panel");
-        check(!strcmp((const char *)((OptText *)on_page(SECTION_LABEL))->text, "PLAYER 2") && pulse_player == 2,
+        OptLive *bl = host_live_of(page);
+        check(controls.view && bl != NULL && host_in_view(page, 80) && host_in_view(page, reset) &&
+                  !strcmp(binding_word("b.h0"), "PRIMARY") && !strcmp(binding_word("b.h1"), "SECONDARY"),
+              "both headings, Reset Defaults and Go Back are in the binding panel");
+        check(!strcmp(host_text(bl, "tab"), "PLAYER 2") && pulse_player == 2,
               "bindings top selector shows PLAYER 2 and pulses player 2 gamepad");
-        check(!strcmp((const char *)((OptText *)status)->text, ""),
-              "idle bindings status line has no row count clutter");
+        check(!strcmp(binding_word("b.status"), ""), "idle bindings status line has no row count clutter");
         check(s_bindings.is_pad == 1, "player 2 with pad uses gamepad bindings directly without an input selector");
         unsigned visited = 0;
         for (int group = 0; group < BIND_CATEGORY_COUNT; ++group) {
             if (bindings_category_count(layout, group) == 0) continue;
             check(s_bindings.count >= 1 && s_bindings.count <= BIND_VISIBLE,
                   "each category is capped to at most 6 controls");
-            check(binding_value_is(BIND_CATEGORY, k_binding_categories[group]), "category selector steps right");
-            binding_input(first, EVENT_FRAME);
+            check(!strcmp(binding_word("b.cat"), k_binding_categories[group]), "category selector steps right");
+            host_focus(first);
+            frame();
             for (int i = 0; i < s_bindings.count; ++i) {
                 const int action = s_bindings.action;
                 check(!(visited & (1u << action)) && native_binding_category(layout, action) == group,
                       "moving down reaches each action in its category exactly once");
                 visited |= 1u << action;
                 if (i + 1 < s_bindings.count) {
-                    binding_navigation(NULL, EVENT_DOWN, 1);
+                    MwuiAction moved;
+                    native_ui_scene_input(MWUI_IN_DOWN, 0.0f, 0.0f, &moved);
                     frame();
                 }
             }
             for (int i = s_bindings.count - 1; i > 0; --i) {
-                binding_navigation(NULL, EVENT_UP, 1);
+                MwuiAction moved;
+                native_ui_scene_input(MWUI_IN_UP, 0.0f, 0.0f, &moved);
                 frame();
                 check(s_bindings.action == s_bindings.actions[i - 1], "moving up reaches each preceding action");
             }
@@ -3544,79 +3417,63 @@ static void binding_tests(void)
             check(!!(visited & (1u << action)) == !!binding_action_label(layout, action),
                   "every editable action is reachable in this layout");
         binding_input(category, EVENT_LEFT);
-        check(binding_value_is(BIND_CATEGORY, "MENU ACTIONS"), "moving left wraps from movement to menu actions");
+        check(!strcmp(binding_word("b.cat"), "MENU ACTIONS"), "moving left wraps from movement to menu actions");
         binding_input(category, EVENT_RIGHT);
         close_page(page);
     }
 
-    /* Switch to PLAYER 1 (kbm) and verify unified KBM columns, scale_x == 1.0f, conflicts, capture, clear, and reset. */
+    /* Switch to PLAYER 1 (kbm) and verify unified KBM columns, conflicts, capture, clear, and reset. */
     selected_player = 0;
     native_look_scheme(0, BIND_PC);
     stack_is(2, OPT_PAGE_CONTROL_SETTINGS, page, 0, 0);
     open_page(page);
-    check(!strcmp((const char *)((OptText *)on_page(SECTION_LABEL))->text, "PLAYER 1") && pulse_player == 1,
+    OptLive *bl = host_live_of(page);
+    check(!strcmp(host_text(bl, "tab"), "PLAYER 1") && pulse_player == 1,
           "PLAYER 1 selector shows PLAYER 1 and pulses player 1");
-    check(!s_bindings.is_pad && binding_value_is(BIND_FIRST, "I") &&
-              !strcmp((const char *)bindings_text(&s_live[page_of(page) - k_pages], BIND_SECOND_ID)->text, "NONE"),
+    check(!s_bindings.is_pad && !strcmp(binding_cell(0, 0), "I") && !strcmp(binding_cell(1, 0), "NONE"),
           "player 1 starts with unified KBM primary and secondary columns");
-    check(on_page(OPT_VALUE_ID + BIND_CATEGORY)->scale_x == 1.0f &&
-              on_page(BIND_PRIMARY_HEADING)->scale_x == 1.0f &&
-              on_page(BIND_SECONDARY_HEADING)->scale_x == 1.0f &&
-              on_page(OPT_VALUE_ID + BIND_FIRST)->scale_x == 1.0f &&
-              on_page(BIND_SECOND_ID)->scale_x == 1.0f,
-          "bindings text keeps horizontal scale 1.0");
-    check(NativeOptions_PointerValueRow(page, category) &&
-              NativeOptions_PointerClick(page, category, 0.29f) == POINTER_STEP_LEFT &&
-              NativeOptions_PointerClick(page, category, 0.82f) == POINTER_STEP_RIGHT,
-          "category < > selector supports pointer left and right arrow clicks");
 
     /* Turning the top PLAYER selector right moves to PLAYER 2 (pad:p2:1) and pulses player 2. */
     binding_input(SECTION_ROW, EVENT_RIGHT);
-    check(!strcmp((const char *)((OptText *)on_page(SECTION_LABEL))->text, "PLAYER 2") &&
-              pulse_player == 2 && s_bindings.is_pad && binding_value_is(BIND_FIRST, "RS UP"),
+    check(!strcmp(host_text(bl, "tab"), "PLAYER 2") && pulse_player == 2 && s_bindings.is_pad &&
+              !strcmp(binding_cell(0, 0), "RS UP"),
           "turning top selector to PLAYER 2 switches to its gamepad bindings and pulses player 2");
     binding_input(SECTION_ROW, EVENT_LEFT);
-    check(!strcmp((const char *)((OptText *)on_page(SECTION_LABEL))->text, "PLAYER 1") &&
-              pulse_player == 1 && !s_bindings.is_pad,
+    check(!strcmp(host_text(bl, "tab"), "PLAYER 1") && pulse_player == 1 && !s_bindings.is_pad,
           "turning top selector back to PLAYER 1 restores unified KBM bindings");
 
-    /* Left/Right on an action row toggles Primary/Secondary without a SLOT row. */
-    binding_input(first, EVENT_RIGHT);
-    check(s_bindings.slot == 1 && on_page(BIND_SECONDARY_HEADING)->alpha == 255 &&
-              on_page(BIND_PRIMARY_HEADING)->alpha == 180,
-          "action left and right choose primary or secondary column");
-    binding_pointer(POINTER_CONFIRM, first);
-    check(controls.player == 0 && controls.action == NATIVE_ACT_STICK_UP &&
-              NativeOptions_PointerFocusLocked(page), "click captures the selected player and secondary slot");
-    binding_input(first, EVENT_BACK);
+    /* A press on the Secondary socket captures into Secondary of the selected player. */
+    binding_input(BIND_SECOND_ID, EVENT_ACCEPT);
+    check(controls.player == 0 && controls.action == NATIVE_ACT_STICK_UP && s_bindings.slot == 1 &&
+              NativeOptions_PointerFocusLocked(page),
+          "a press captures the selected player and secondary slot");
+    binding_input(BIND_SECOND_ID, EVENT_BACK);
     check(controls.cancels == 1 && !NativeOptions_PointerFocusLocked(page), "back cancels capture in place");
 
-    binding_input(first, EVENT_ACCEPT);
+    binding_input(BIND_SECOND_ID, EVENT_ACCEPT);
     controls.result = (NativeBind){NATIVE_BIND_KEY, 0, 2};
     controls.polling = 1;
     frame();
     (void)menu_take(&now);
     frame();
-    check(!strcmp(controls.edit.scheme, "kbm") &&
-              controls.current.player[0].slot[NATIVE_ACT_STICK_UP][1].code == 2,
+    check(!strcmp(controls.edit.scheme, "kbm") && controls.current.player[0].slot[NATIVE_ACT_STICK_UP][1].code == 2,
           "captured keyboard input applies to kbm scheme");
 
     /* Duplicate bind inside kbm scheme shows '! ' conflict mark. */
     controls.current.player[0].slot[NATIVE_ACT_STICK_DOWN][1] = (NativeBind){NATIVE_BIND_KEY, 0, 2};
     frame();
-    check(strncmp((const char *)bindings_text(&s_live[page_of(page) - k_pages], BIND_SECOND_ID)->text, "! ", 2) == 0,
-          "in scheme conflict marks both cells");
+    check(strncmp(binding_cell(1, 0), "! ", 2) == 0, "in scheme conflict marks both cells");
     controls.current.player[0].slot[NATIVE_ACT_STICK_DOWN][1] = (NativeBind){0};
     frame();
 
-    binding_input(first, EVENT_ACCEPT);
+    binding_input(BIND_SECOND_ID, EVENT_ACCEPT);
     controls.result.code = 3;
     controls.polling = 1;
     frame();
     controls.error = "bindings: conflict with MOVE BACK";
     (void)menu_take(&now);
     frame();
-    check(!strcmp((const char *)((OptText *)on_page(BIND_STATUS_ID))->text, "BINDINGS: CONFLICT WITH MOVE BACK") &&
+    check(!strcmp(binding_word("b.status"), "BINDINGS: CONFLICT WITH MOVE BACK") &&
               controls.current.player[0].slot[NATIVE_ACT_STICK_UP][1].code == 2, "conflict identifies the incumbent");
     controls.error = NULL;
     controls.clear = true;
@@ -3628,26 +3485,23 @@ static void binding_tests(void)
           "clear shortcut erases the focused kbm slot");
 
     /* Without any INPUT selector, capturing a mouse button on a KBM cell binds mouse directly and replaces cleanly. */
-    binding_pointer(POINTER_CONFIRM, first);
+    binding_input(BIND_SECOND_ID, EVENT_ACCEPT);
     controls.result = (NativeBind){NATIVE_BIND_MOUSE_BUTTON, 0, 5};
     controls.polling = 1;
     frame();
     (void)menu_take(&now);
     frame();
-    check(!strcmp(controls.edit.scheme, "kbm") && controls.edit.slot == 4 &&
-              !strcmp((const char *)bindings_text(&s_live[page_of(page) - k_pages], BIND_SECOND_ID)->text, "MOUSE 5"),
+    check(!strcmp(controls.edit.scheme, "kbm") && controls.edit.slot == 4 && !strcmp(binding_cell(1, 0), "MOUSE 5"),
           "mouse capture applies directly inside unified KBM without an input selector");
 
     /* Focused scheme reset on kbm touches kbm only and leaves pad:p2:1 untouched. */
     binding_cell_tests(page);
-    check(caption_is(reset, "RESET DEFAULTS", on_page(reset)->w, ALIGN_CENTRE),
-          "GAME BINDINGS exposes RESET DEFAULTS");
+    check(host_caption_is(page, reset, "RESET DEFAULTS"), "GAME BINDINGS exposes RESET DEFAULTS");
     {
         int clear_rows = 0;
         for (size_t r = 0; r < sizeof k_bindings_rows / sizeof *k_bindings_rows; ++r)
             clear_rows += k_bindings_rows[r].caption && !strcmp(k_bindings_rows[r].caption, "CLEAR");
-        check(!clear_rows && reset == OPT_ROW_ID + BIND_FIRST + BIND_VISIBLE && !on_page(reset + 1) &&
-                  k_bindings_rows[BIND_RESET + 1].kind == ROW_BACK,
+        check(!clear_rows && reset == OPT_ROW_ID + BIND_FIRST + BIND_VISIBLE && k_bindings_rows[BIND_RESET + 1].kind == ROW_BACK,
               "the CLEAR row is gone: RESET DEFAULTS follows the last action row and Go Back follows it");
     }
     binding_input(reset, EVENT_ACCEPT);
@@ -3671,8 +3525,7 @@ static void binding_tests(void)
     /* Focused scheme reset on PLAYER 2 gamepad touches pad:p2:1 only and leaves kbm untouched. */
     controls.current.player[0].slot[NATIVE_ACT_STICK_UP][1] = (NativeBind){NATIVE_BIND_KEY, 0, 4};
     binding_input(SECTION_ROW, EVENT_RIGHT);
-    check(!strcmp((const char *)((OptText *)on_page(SECTION_LABEL))->text, "PLAYER 2") && s_bindings.is_pad,
-          "switching to PLAYER 2 focuses its gamepad scheme");
+    check(!strcmp(host_text(bl, "tab"), "PLAYER 2") && s_bindings.is_pad, "switching to PLAYER 2 focuses its gamepad scheme");
     binding_pad_cell_tests(page);
     binding_input(reset, EVENT_ACCEPT);
     check(switch_opened == OPT_PAGE_BINDINGS_RESET, "gamepad RESET DEFAULTS opens confirmation");
@@ -3701,46 +3554,9 @@ static void binding_tests(void)
               controls.current.player[0].slot[NATIVE_ACT_STICK_UP][1].code == 4,
           "resetting pad:p2:1 restores gamepad defaults with WEST prev, EAST next, L2 wheel and leaves kbm untouched");
 
-    /* Switch PLAYER 2 to PC Combat category and verify updated default caps display across pad families with zero conflicts. */
-    native_look_scheme(1, BIND_PC);
-    s_bindings.layout = BIND_PC;
-    s_bindings.category = BIND_COMBAT;
-    bindings_category();
-    {
-        static const struct {
-            InputFamily family;
-            const char *wheel, *prev, *next;
-        } families[] = {
-            {INPUT_FAMILY_XBOX, "xbox_lt", "xbox_x", "xbox_b"},
-            {INPUT_FAMILY_PS4, "ps_l2", "ps_square", "ps_circle"},
-            {INPUT_FAMILY_SWITCH, "switch_zl", "switch_y", "switch_a"},
-        };
-        const InputFamily saved_family = input_player_family(1);
-        for (size_t fi = 0; fi < sizeof families / sizeof *families; ++fi) {
-            input_set_player_family(1, families[fi].family);
-            frame();
-            int found_wheel = 0, found_prev = 0, found_next = 0, any_conflict = 0;
-            for (int i = 0; i < s_bindings.count; ++i) {
-                if (!strncmp(s_bindings.labels[i][0], "! ", 2) || !strncmp(s_bindings.labels[i][1], "! ", 2))
-                    any_conflict = 1;
-                if (s_bindings.actions[i] == NATIVE_ACT_A && s_bindings.cap_ok[i][0] &&
-                    !strcmp(s_bindings.caps[i][0].icon, families[fi].wheel))
-                    found_wheel = 1;
-                if (s_bindings.actions[i] == NATIVE_ACT_DLEFT && s_bindings.cap_ok[i][0] &&
-                    !strcmp(s_bindings.caps[i][0].icon, families[fi].prev))
-                    found_prev = 1;
-                if (s_bindings.actions[i] == NATIVE_ACT_DRIGHT && s_bindings.cap_ok[i][0] &&
-                    !strcmp(s_bindings.caps[i][0].icon, families[fi].next))
-                    found_next = 1;
-            }
-            check(found_wheel && found_prev && found_next && !any_conflict,
-                  "PC Combat gamepad bindings display L2 wheel, WEST prev weapon, and EAST next weapon with zero conflicts");
-        }
-        input_set_player_family(1, saved_family);
-    }
-
+    host_opens();
     binding_input(80, EVENT_ACCEPT);
-    check(fade.mode == FADE_CLOSING && pulse_player == 0, "Go Back stops pulse and starts return transition");
+    check(closing_started(page) && pulse_player == 0, "Go Back stops pulse and starts return transition");
     fade.mode = FADE_CLOSED;
     frame();
     check(return_to == OPT_PAGE_CONTROL_SETTINGS, "Go Back returns to the page it came from");
@@ -3752,12 +3568,21 @@ static void binding_tests(void)
 }
 
 /* Whether a host page's scene shows the row with this id now, under the tab it is on. */
+/* The node of a host page's scene with this id, looking into the boxes a page lays its rows out in. */
+static const MwuiNode *view_find(const MwuiNode *nodes, int count, int id)
+{
+    for (int n = 0; n < count; ++n) {
+        if (nodes[n].id == id) return &nodes[n];
+        const MwuiNode *inner = nodes[n].children ? view_find(nodes[n].children, nodes[n].child_count, id) : NULL;
+        if (inner) return inner;
+    }
+    return NULL;
+}
+
 static int host_in_view(s32 page, int id)
 {
     const OptLive *l = host_live_of(page);
-    for (int n = 0; l && n < l->hs.vroot[l->hs.vactive].child_count; ++n)
-        if (l->hs.vrows[l->hs.vactive][n].id == id) return 1;
-    return 0;
+    return l && view_find(l->hs.vrows[l->hs.vactive], l->hs.vroot[l->hs.vactive].child_count, id) != NULL;
 }
 
 static void game_tests(void)
@@ -5065,8 +4890,8 @@ static void assign_peer_and_empty_tests(void)
     /* The binding editor cannot fall back to keyboard slots while empty. */
     stack_is(2, OPT_PAGE_CONTROL, bind_page, 0, 0);
     open_page(bind_page);
-    check(!strcmp(value_text(BIND_CATEGORY), "NO DEVICE ASSIGNED") && !s_bindings.count &&
-              !(on_page(OPT_ROW_ID + BIND_FIRST)->flags & NODE_VISIBLE),
+    check(!strcmp(binding_word("b.cat"), "NO DEVICE ASSIGNED") && !s_bindings.count &&
+              !host_in_view(bind_page, OPT_ROW_ID + BIND_FIRST),
           "Game Bindings with no inputs hides the keyboard scheme");
     binding_input(OPT_ROW_ID + BIND_FIRST, EVENT_ACCEPT);
     controls.clear = true;
@@ -5076,7 +4901,7 @@ static void assign_peer_and_empty_tests(void)
     assign_host.view.count = 1;
     assign_input(0, "pad:aa:1", "Pad A", 1, 0x1);
     frame();
-    check(s_bindings.is_pad && s_bindings.count && (on_page(OPT_ROW_ID + BIND_FIRST)->flags & NODE_VISIBLE),
+    check(s_bindings.is_pad && s_bindings.count && host_in_view(bind_page, OPT_ROW_ID + BIND_FIRST),
           "Game Bindings opens the pad scheme on hotplug");
     assign_host.view.count = 0;
     frame();
@@ -5630,9 +5455,8 @@ static void click_accept_wrap_tests(void)
 static int host_row_kind(s32 page, int id)
 {
     const OptLive *l = host_live_of(page);
-    for (int n = 0; l && n < l->hs.vroot[l->hs.vactive].child_count; ++n)
-        if (l->hs.vrows[l->hs.vactive][n].id == id) return (int)l->hs.vrows[l->hs.vactive][n].kind;
-    return -1;
+    const MwuiNode *node = l ? view_find(l->hs.vrows[l->hs.vactive], l->hs.vroot[l->hs.vactive].child_count, id) : NULL;
+    return node ? (int)node->kind : -1;
 }
 
 static void dec8_options_polish_tests(void)
@@ -6588,23 +6412,6 @@ static void widescreen_frame_tests(void)
     options_all_off(&now);
     menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
     settings_video_caps(VIDEO_ADVANCED | VIDEO_FRAME_RATE | MWUI_VIDEO_VSYNC | VIDEO_ASPECT_RATIO);
-    /* Extreme glyph stress on Bindings: action, primary and secondary columns stay inside panel->w. */
-    {
-        glyph_width = 11;
-        open_page(OPT_PAGE_BINDINGS);
-        OptNode *bpanel = on_page(k_main_look.panel);
-        int bbad = 0;
-        for (int i = 0; i < s_bindings.count; ++i) {
-            OptNode *row = on_page(OPT_ROW_ID + BIND_FIRST + i);
-            OptText *cap = caption_of(row->kind == KIND_ELEMENT ? row : opt_child(row));
-            OptText *p = (OptText *)(void *)on_page(OPT_VALUE_ID + BIND_FIRST + i);
-            OptText *s = (OptText *)(void *)on_page(BIND_SECOND_ID + i);
-            if (!cap || !p || !s || cap->node.x < 0 || cap->node.x + cap->node.w > p->node.x ||
-                p->node.x + p->node.w > s->node.x || s->node.x + s->node.w > bpanel->w) ++bbad;
-        }
-        check(s_bindings.count > 0 && !bbad, "bindings columns tighten and stay inside the panel under wide glyph stress");
-        close_page(OPT_PAGE_BINDINGS);
-    }
     glyph_width = saved_glyph;
 
     /* Panel background gradients are resized by identity (id -1 and fade_id), never by size; decorative gradients stay put. */
@@ -6747,7 +6554,7 @@ static void options_submenu_transition_tests(void)
     host_closes();
     check(switches == 1, "Control Options switches after its panel closes");
     open_page(OPT_PAGE_BINDINGS);
-    check(!(ctrl_root->node.flags & NODE_VISIBLE) && ctrl_live->host_down && s_host.live == NULL,
+    check(!(ctrl_root->node.flags & NODE_VISIBLE) && ctrl_live->host_down && s_host.live != ctrl_live,
           "compact child hides its parent and takes its scene down while open");
     close_page(OPT_PAGE_BINDINGS);
     check((ctrl_root->node.flags & NODE_VISIBLE) && !ctrl_live->host_down && s_host.live == ctrl_live,

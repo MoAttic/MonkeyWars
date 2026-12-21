@@ -642,10 +642,11 @@ void Persist_SetSelectedPlayer(int player) { NativeControlOptions_SetSelectedPla
 int Persist_BindingFirstRow(void) { return BIND_FIRST; }
 void Persist_ClearFirstBinding(void)
 {
-    const float across = ((float)(s_bindings.prim_x + s_bindings.cell_w - 1) + 0.5f) / (float)s_bindings.row_w;
-    menu_pointer_motion();
-    NativeOptions_PointerCell(OPT_PAGE_BINDINGS, OPT_ROW_ID + BIND_FIRST, across, POINTER_HOVER);
-    NativeOptions_PointerCell(OPT_PAGE_BINDINGS, OPT_ROW_ID + BIND_FIRST, across, POINTER_CONFIRM);
+    /* The page's clear of one cell, as the Backspace key asks it of the focused cell. */
+    s_bindings.action = s_bindings.actions[0];
+    s_bindings.slot = 0;
+    bindings_error("");
+    bindings_ask_slot(N64C_CONTROL_CLEAR, s_bindings.cell_slot[0][0], 0, 0, (NativeBind){0});
 }
 int Persist_BindingResetRow(void) { return BIND_RESET; }
 NativeBind Persist_FirstBinding(void)

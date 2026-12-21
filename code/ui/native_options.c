@@ -308,6 +308,9 @@ typedef struct OptPageHooks {
     const char *const *notes;                                   /* a host page: lines of plain text before Go Back, ended by NULL */
     int (*host_row)(const OptPage *page, OptLive *live, int row, HostRow *out); /* a host row decided as the page runs: nonzero when it did */
     void (*host_slide)(OptLive *live, int row, int level);      /* a host bar of the page's own set to a level, 0 to 100, by the pointer */
+    int (*host_view)(const OptPage *page, OptLive *live, MwuiNode *out, int n, int buffer); /* a host page that lays out its own rows: it fills out from n and answers the count */
+    const char *(*host_word)(OptLive *live, const char *key);   /* the words of the keys that page's own rows use, NULL for none */
+    int host_min_w;                                             /* a host page wider than the Main Menu's panel */
     const OptRow *(*rows_now)(void);                            /* the page has several row lists under one id: the one in use now */
     int overlay_child;                                          /* a screen that hosts overlays opens this page as one */
     int panel;                                                  /* PANEL_FROM_ROWS: the widest row, PANEL_FROM_PAGE: measure alone */
@@ -362,6 +365,8 @@ static void assign_hook_destroy(OptLive *live);
 static int assign_hook_value_row(int row);
 static int assign_hook_settling(void);
 static void configure_frame(OptLive *live);
+static int bindings_host_view(const OptPage *page, OptLive *live, MwuiNode *out, int n, int buffer);
+static const char *bindings_host_word(OptLive *live, const char *key);
 static int configure_host_row(const OptPage *page, OptLive *live, int row, HostRow *out);
 static void configure_host_slide(OptLive *live, int row, int level);
 static void configure_direction(OptLive *live, s32 event, s32 press);
@@ -465,7 +470,8 @@ static const OptPageHooks k_player_settings_hooks = {.sections = &k_player_setti
 static const OptPageHooks k_bindings_hooks = {.frame = bindings_frame, .accept = bindings_hook_accept,
     .back = bindings_hook_back, .direction = bindings_direction, .destroy = bindings_hook_destroy,
     .value_row = bindings_hook_value_row, .edge_arrows = bindings_hook_value_row, .pulses_controls = 1,
-    .pointer_cell = bindings_pointer_cell,
+    .pointer_cell = bindings_pointer_cell, .host = 1, .host_view = bindings_host_view, .host_word = bindings_host_word,
+    .host_min_w = 224,
     .sections = &k_bindings_sections,
     .panel = PANEL_FROM_PAGE, .measure = bindings_measure, .page_room = bindings_page_room,
     .add_nodes = bindings_add_nodes, .after_back = bindings_after_back, .create = bindings_hook_create,
@@ -555,6 +561,9 @@ struct OptLive {
         MwuiNode vroot[2];
         int vactive;
         bool vbuilt;
+        MwuiNode bcell[2][BIND_VISIBLE + 1][3]; /* a page that lays out its own rows: the cells of each row, per buffer */
+        MwuiNode brow[2][BIND_VISIBLE + 1];     /* and the row boxes that hold them */
+        char bkey[BIND_VISIBLE][3][8];
     } hs;
     OptList host_list[OPT_ROWS]; /* a host page's lists: the page writes their entries as it does a guest list's */
     int host_level[OPT_ROWS];    /* a host page's sliders */
@@ -2067,6 +2076,19 @@ static void native_ui_bind_focus_set(const void *widget, int focused, int extend
 }
 #endif
 
+/* The row of the page a focus on its scene stands on: an action row for either of its cells, which also says which
+ * cell the page's slot is. A guest page asks the menu. */
+static int bindings_focus_row(const OptLive *live)
+{
+    const int id = page_focused_id(live);
+    if (live->host && id >= BIND_SECOND_ID && id < BIND_SECOND_ID + BIND_VISIBLE) {
+        s_bindings.slot = 1;
+        return BIND_FIRST + (id - BIND_SECOND_ID);
+    }
+    if (live->host && id >= OPT_ROW_ID + BIND_FIRST && id < OPT_ROW_ID + BIND_FIRST + BIND_VISIBLE) s_bindings.slot = 0;
+    return id - OPT_ROW_ID;
+}
+
 static int bindings_has_device(void)
 {
     return s_bindings.has_kbm || s_bindings.pad_id[0];
@@ -2331,8 +2353,61 @@ static int bindings_cell_at(int index, int x, int *on_clear)
     return -1;
 }
 
+/* A host page: the labels, conflicts and caps of every cell are worked out as the guest page drew them, and the scene reads
+ * them through bindings_host_word. The tree is built again, so the rows this page shows are the ones it has now. */
+static void bindings_draw_host(OptLive *live)
+{
+    const int is_pad = s_bindings.is_pad;
+    const int pad_primary = NATIVE_DEV_GAMEPAD * NATIVE_SLOTS_PER_DEVICE;
+    NativePlayerBinds effective;
+    NativePadMap pad_map;
+    memset(&effective, 0, sizeof effective);
+    if (is_pad) {
+        native_binds_compose_pad(&s_bindings.binds, s_bindings.pad_id, s_bindings.player, s_bindings.layout, &effective);
+        binding_hide_inactive(&effective, s_bindings.layout);
+        for (int a = 0; a < NATIVE_ALL_ACT_COUNT; ++a)
+            for (int sl = 0; sl < NATIVE_SLOTS_PER_DEVICE; ++sl)
+                pad_map.slot[a][sl] = effective.slot[a][pad_primary + sl];
+    } else if (s_bindings.has_kbm) {
+        native_binds_player_effective(&s_bindings.binds, 0, s_bindings.layout, &effective);
+        binding_hide_inactive(&effective, s_bindings.layout);
+    }
+    bindings_countdown_text(s_bindings.countdown);
+    for (int i = 0; i < s_bindings.count; ++i) {
+        const int action = s_bindings.actions[i];
+        if (is_pad) {
+            s_bindings.cell_slot[i][0] = pad_primary + 0;
+            s_bindings.cell_slot[i][1] = pad_primary + 1;
+        } else {
+            bindings_kbm_cells(&effective, action, s_bindings.cell_slot[i]);
+        }
+        for (int col = 0; col < NATIVE_SLOTS_PER_DEVICE; ++col) {
+            const int slot = s_bindings.cell_slot[i][col];
+            const NativeBind *bind = &effective.slot[action][slot];
+            if (s_bindings.asking && s_bindings.edit.kind == CONTROL_BIND &&
+                s_bindings.edit.action == action && s_bindings.edit.slot == slot)
+                bind = &s_bindings.edit.bind;
+            char raw[32];
+            bindings_label(bind, raw);
+            const int conflict = is_pad
+                ? native_binds_pad_conflict(&pad_map, action, col, NULL)
+                : native_binds_kbm_conflict(&effective, action, slot, NULL);
+            char *label = s_bindings.labels[i][col];
+            if (conflict) snprintf(label, 32, "! %.29s", raw);
+            else snprintf(label, 32, "%.31s", raw);
+            s_bindings.cap_ok[i][col] = 0;
+            s_bindings.bound[i][col] = effective.slot[action][slot].kind != NATIVE_BIND_NONE;
+        }
+    }
+    host_refresh(live);
+}
+
 static void bindings_draw(OptLive *live)
 {
+    if (live->host) {
+        bindings_draw_host(live);
+        return;
+    }
     OptNode *panel = find(opt_child(&live->root->node), live->look->panel);
     if (!panel) abort();
     const int panel_w = panel->w;
@@ -2506,6 +2581,71 @@ static void bindings_draw(OptLive *live)
     bindings_cell(status, message, OPT_MARGIN, panel_w - 2 * OPT_MARGIN);
 }
 
+/* The tab of the player: a guest page turns its widgets, a host page's scene is built again by bindings_draw. */
+static void bindings_tab(OptLive *live)
+{
+    if (live->host) live->sections.current = s_bindings.player;
+    else show_section(&live->sections, s_bindings.player);
+}
+
+/* The words a host page's scene asks of the page: the category, the headings, the status and each cell. */
+static const char *bindings_host_word(OptLive *live, const char *key)
+{
+    (void)live;
+    if (strncmp(key, "b.", 2) != 0) return NULL;
+    if (!strcmp(key, "b.cat"))
+        return bindings_has_device() ? k_binding_categories[s_bindings.category] : "NO DEVICE ASSIGNED";
+    if (!strcmp(key, "b.h0")) return bindings_has_device() ? "PRIMARY" : "";
+    if (!strcmp(key, "b.h1")) return bindings_has_device() ? "SECONDARY" : "";
+    if (!strcmp(key, "b.status")) return !s_bindings.capturing && *s_bindings.status ? s_bindings.status : "";
+    if (!strncmp(key, "b.a.", 4)) {
+        const int i = atoi(key + 4);
+        return i >= 0 && i < s_bindings.count ? binding_action_label(s_bindings.layout, s_bindings.actions[i]) : NULL;
+    }
+    if (!strncmp(key, "b.c", 3) && (key[3] == '0' || key[3] == '1') && key[4] == '.') {
+        const int col = key[3] - '0', i = atoi(key + 5);
+        if (i < 0 || i >= s_bindings.count) return NULL;
+        const int capture_cell = s_bindings.capturing && s_bindings.actions[i] == s_bindings.action &&
+                                 col == (s_bindings.slot & 1);
+        return capture_cell ? s_bindings.countdown : s_bindings.labels[i][col];
+    }
+    return NULL;
+}
+
+enum { BIND_ACT_W = 80, BIND_CELL_W = 58 };
+
+/* The page's own rows: the category selector, the PRIMARY and SECONDARY headings, an action and its two keycap sockets
+ * a row, Reset Defaults, Go Back and the status line. */
+static int bindings_host_view(const OptPage *page, OptLive *live, MwuiNode *out, int n, int buffer)
+{
+    out[n++] = (MwuiNode){.kind = MWUI_TABS, .id = OPT_ROW_ID + BIND_CATEGORY, .text_key = "b.cat"};
+    if (bindings_has_device()) {
+        MwuiNode *head = live->hs.bcell[buffer][BIND_VISIBLE];
+        head[0] = (MwuiNode){.kind = MWUI_LABEL, .min_w = BIND_ACT_W};
+        head[1] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "b.h0", .min_w = BIND_CELL_W};
+        head[2] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "b.h1", .min_w = BIND_CELL_W};
+        live->hs.brow[buffer][BIND_VISIBLE] = (MwuiNode){.kind = MWUI_HBOX, .children = head, .child_count = 3};
+        out[n++] = live->hs.brow[buffer][BIND_VISIBLE];
+        for (int i = 0; i < s_bindings.count && i < BIND_VISIBLE; ++i) {
+            snprintf(live->hs.bkey[i][0], sizeof live->hs.bkey[i][0], "b.a.%d", i);
+            snprintf(live->hs.bkey[i][1], sizeof live->hs.bkey[i][1], "b.c0.%d", i);
+            snprintf(live->hs.bkey[i][2], sizeof live->hs.bkey[i][2], "b.c1.%d", i);
+            MwuiNode *cells = live->hs.bcell[buffer][i];
+            cells[0] = (MwuiNode){.kind = MWUI_LABEL, .text_key = live->hs.bkey[i][0], .min_w = BIND_ACT_W};
+            cells[1] = (MwuiNode){.kind = MWUI_BUTTON, .id = OPT_ROW_ID + BIND_FIRST + i, .skin = MWUI_SKIN_SOCKET,
+                                  .text_key = live->hs.bkey[i][1], .min_w = BIND_CELL_W};
+            cells[2] = (MwuiNode){.kind = MWUI_BUTTON, .id = BIND_SECOND_ID + i, .skin = MWUI_SKIN_SOCKET,
+                                  .text_key = live->hs.bkey[i][2], .min_w = BIND_CELL_W};
+            live->hs.brow[buffer][i] = (MwuiNode){.kind = MWUI_HBOX, .children = cells, .child_count = 3};
+            out[n++] = live->hs.brow[buffer][i];
+        }
+        out[n++] = live->hs.rows[BIND_RESET];
+    }
+    out[n++] = live->hs.rows[page->row_count - 1];
+    out[n++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "b.status"};
+    return n;
+}
+
 static void bindings_create(OptLive *live)
 {
     memset(&s_bindings, 0, sizeof s_bindings);
@@ -2518,7 +2658,7 @@ static void bindings_create(OptLive *live)
     In_NativeBindingMenuView(true);
     In_NativeControlPulse(s_bindings.player + 1);
     bindings_category();
-    show_section(&live->sections, s_bindings.player);
+    bindings_tab(live);
     bindings_draw(live);
 }
 
@@ -2539,7 +2679,7 @@ static void bindings_player_changed(OptLive *live, int player)
     In_NativeControlPulse(s_bindings.player + 1);
     bindings_error("");
     bindings_category();
-    show_section(&live->sections, s_bindings.player);
+    bindings_tab(live);
     bindings_draw(live);
 }
 
@@ -2859,8 +2999,8 @@ static void bindings_frame(OptLive *live)
         s_bindings.layout = native_look_current_scheme(s_bindings.player);
         bindings_sync_player_devices();
         bindings_category();
-        show_section(&live->sections, s_bindings.player);
-    } else {
+        bindings_tab(live);
+    } else if (!live->host) {
         OptNode *selector = find(opt_child(live->sections.panel), SECTION_ROW);
         if (selector) options_set_selector_arrows(selector, section_enabled_count(live->sections.spec) > 1);
     }
@@ -2886,7 +3026,7 @@ static void bindings_frame(OptLive *live)
             if (answer == N64C_ASK_REFUSED) bindings_error(error);
         }
     } else {
-        int row = Menu_GetFocusedElementId() - OPT_ROW_ID;
+        int row = bindings_focus_row(live);
         bindings_select(row);
         if (clear && bindings_has_device() && bindings_action_at(row) >= 0) {
             bindings_error("");
@@ -2939,7 +3079,7 @@ static void bindings_direction(OptLive *live, s32 event, s32 press)
         return;
     }
     if (press != 1) return;
-    int row = Menu_GetFocusedElementId() - OPT_ROW_ID;
+    int row = bindings_focus_row(live);
     bindings_select(row);
     if (event == EVENT_UP || event == EVENT_DOWN) return;
     int step = event == EVENT_LEFT ? -1 : 1;
@@ -2948,7 +3088,7 @@ static void bindings_direction(OptLive *live, s32 event, s32 press)
             s_bindings.category = (s_bindings.category + step + BIND_CATEGORY_COUNT) % BIND_CATEGORY_COUNT;
         } while (bindings_category_count(s_bindings.layout, s_bindings.category) == 0);
         bindings_category();
-        show_section(&live->sections, s_bindings.player);
+        bindings_tab(live);
     } else if (bindings_action_at(row) >= 0) {
         s_bindings.slot = (s_bindings.slot + step + NATIVE_SLOTS_PER_DEVICE) % NATIVE_SLOTS_PER_DEVICE;
     } else {
@@ -3778,6 +3918,7 @@ static s32 page_destroy(const OptPage *page, OptLive *live)
 static int bindings_hook_accept(const OptPage *page, OptLive *live, int row)
 {
     (void)page;
+    if (live->host) row = bindings_focus_row(live); /* a secondary cell is not a row of the page: the focus says which */
     return bindings_accept(live, row);
 }
 

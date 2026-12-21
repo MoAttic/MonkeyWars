@@ -40,6 +40,8 @@ static bool host_row_ok(const OptRow *row)
     case ROW_FS_GAME:
     case ROW_PAK:
     case ROW_ASSIGN:
+    case ROW_BINDING_VALUE:
+    case ROW_BINDING_BUTTON:
         return true;
     default:
         return false;
@@ -48,7 +50,8 @@ static bool host_row_ok(const OptRow *row)
 
 static bool host_row_is_list(const OptRow *row)
 {
-    return row->kind != ROW_OPEN && row->kind != ROW_BACK && row->kind != ROW_SLIDER && row->kind != ROW_ASSIGN;
+    return row->kind != ROW_OPEN && row->kind != ROW_BACK && row->kind != ROW_SLIDER && row->kind != ROW_ASSIGN &&
+           row->kind != ROW_BINDING_VALUE && row->kind != ROW_BINDING_BUTTON;
 }
 
 /* The words of a host page's scene: the caption of each row, the value a list or a bar row shows, the name of the tab shown
@@ -58,6 +61,10 @@ static const char *host_text(void *user, const char *key)
     const OptLive *live = user;
     const OptPage *page = live ? live->hs.page : NULL;
     if (!page) return NULL;
+    if (page->hooks && page->hooks->host_word) {
+        const char *own = page->hooks->host_word((OptLive *)live, key);
+        if (own) return own;
+    }
     if (strcmp(key, "row.back") == 0) return live->back_dirty > 0 ? options_back_dirty_caption : options_back_caption;
     if (strncmp(key, "note.", 5) == 0) {
         const int line = atoi(key + 5);
@@ -139,7 +146,7 @@ static void build_host_page(const OptPage *page, OptLive *live)
         snprintf(live->hs.key[i], sizeof live->hs.key[i], back ? "row.back" : "row.%d", i);
         snprintf(live->hs.vkey[i], sizeof live->hs.vkey[i], "val.%d", i);
         /* A selector row of the assignment (no caption) is a tab selector that shows its value. */
-        const int selector = row->kind == ROW_ASSIGN && !row->caption[0];
+        const int selector = (row->kind == ROW_ASSIGN || row->kind == ROW_BINDING_VALUE) && !row->caption[0];
         const MwuiKind kind = selector ? MWUI_TABS
                               : row->kind == ROW_SLIDER ? MWUI_SLIDER
                               : (host_row_is_list(row) || row->kind == ROW_ASSIGN) ? MWUI_CHOICE : MWUI_BUTTON;
@@ -147,7 +154,8 @@ static void build_host_page(const OptPage *page, OptLive *live)
                                       .text_key = selector ? live->hs.vkey[i] : live->hs.key[i],
                                       .value_key = kind == MWUI_BUTTON || selector ? NULL : live->hs.vkey[i]};
     }
-    live->hs.root = (MwuiNode){.kind = MWUI_PANEL, .id = page->id, .skin = MWUI_SKIN_PANEL, .min_w = MAIN_PANEL_WIDTH,
+    live->hs.root = (MwuiNode){.kind = MWUI_PANEL, .id = page->id, .skin = MWUI_SKIN_PANEL,
+                               .min_w = page->hooks && page->hooks->host_min_w ? (float)page->hooks->host_min_w : MAIN_PANEL_WIDTH,
                                .children = live->hs.rows, .child_count = page->row_count};
     /* A row greyed for a feature the machine lacks, or locked by the page, is shown in the disabled color and does nothing. */
     live->disabled_rows = 0;
@@ -200,7 +208,9 @@ static void host_view_build(const OptPage *page, OptLive *live)
     int n = 0;
     if (live->sections.spec)
         out[n++] = (MwuiNode){.kind = MWUI_TABS, .id = SECTION_ROW, .text_key = "tab"};
-    for (int i = 0; i < page->row_count; i++) {
+    if (page->hooks && page->hooks->host_view) /* a page that lays out its own rows */
+        n = page->hooks->host_view(page, live, out, n, at);
+    for (int i = 0; !(page->hooks && page->hooks->host_view) && i < page->row_count; i++) {
         if (page->rows[i].kind == ROW_BACK && page->hooks && page->hooks->notes) { /* plain lines before Go Back */
             for (int line = 0; page->hooks->notes[line] && line < 4; line++) {
                 snprintf(live->hs.nkey[line], sizeof live->hs.nkey[line], "note.%d", line);
@@ -376,7 +386,7 @@ static void host_adjust(const OptPage *page, OptLive *live, int id, int delta)
     }
     const int i = row_at(page, live->look, id);
     if (i < 0 || (live->disabled_rows & (1u << i)) || live->closing) return;
-    if (page->rows[i].kind == ROW_ASSIGN) { /* a page's own rows turn through the page's direction */
+    if (page->rows[i].kind == ROW_ASSIGN || page->rows[i].kind == ROW_BINDING_VALUE) { /* a page's own rows turn through the page's direction */
         if (page->hooks && page->hooks->direction) page->hooks->direction(live, delta < 0 ? EVENT_LEFT : EVENT_RIGHT, 1);
         return;
     }

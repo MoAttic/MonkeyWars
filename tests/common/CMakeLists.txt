@@ -94,6 +94,18 @@ foreach(module commands plugin_commands)
     add_test(NAME ${module} COMMAND test_${module})
     set_tests_properties(${module} PROPERTIES LABELS unit TIMEOUT 10)
 endforeach()
+# The fixed tick simulation coordinator and the threading cvars (code/qcommon/com_simloop.c). The stress test runs
+# the simulation against a present thread for twenty thousand frames per mode, so cmake/test_layers.cmake moves it
+# to the slice layer.
+if(TARGET rw_simloop)
+    foreach(module simloop simloop_stress)
+        add_executable(test_${module} test_${module}.c)
+        target_link_libraries(test_${module} PRIVATE rw_simloop)
+        rw_warnings(test_${module})
+        add_test(NAME ${module} COMMAND test_${module})
+        set_tests_properties(${module} PROPERTIES LABELS unit TIMEOUT 120)
+    endforeach()
+endif()
 # The match seed, the console commands over it, and the runner's console scenarios checked against those commands.
 find_package(Threads REQUIRED)
 add_executable(test_matchspec test_matchspec.c ../../code/sys/n64/runner/runner_catalog.c

@@ -3,6 +3,7 @@
 #   rw_thread      code/sys/sys_thread.c and sys_jobs.c: the OS primitives and the bounded async worker pool
 #   rw_framequeue  code/renderer/r_framequeue.c: immutable frame packets between the simulation and present
 #   rw_sthread     code/audio/s_thread.c: the lock-free command ring and the OS audio thread
+#   rw_simloop     code/qcommon/com_simloop.c: the fixed tick accumulator and the thread coordinator
 # rage_threading_libraries(<sdl target>) defines them once. Both the native build and the game build call it after
 # rw_common and rw_renderer exist.
 include_guard(GLOBAL)
@@ -26,4 +27,8 @@ function(rage_threading_libraries sdl_target)
     add_library(rw_sthread STATIC "${PROJECT_SOURCE_DIR}/code/audio/s_thread.c")
     target_link_libraries(rw_sthread PUBLIC rw_thread)
     rw_warnings(rw_sthread)
+
+    add_library(rw_simloop STATIC "${PROJECT_SOURCE_DIR}/code/qcommon/com_simloop.c")
+    target_link_libraries(rw_simloop PUBLIC rw_common rw_framequeue)
+    rw_warnings(rw_simloop)
 endfunction()

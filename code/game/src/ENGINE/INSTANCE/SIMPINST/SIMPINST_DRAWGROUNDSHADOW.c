@@ -64,6 +64,7 @@ extern s32 LocatePackSection(void *, s32, s32, s32 *);
 extern void Cache_UnlockResource(void *, void *);
 
 extern void Geometry_ExpandModelWithSentinel();
+#include "RENDER/GEOMETRY_MODEL.H"
 
 
 
@@ -144,6 +145,7 @@ void Simpinst_RefreshModelResourceUsage(StaticObject *staticObject) {
 #line 139
                                                     index % *(s32 *)variantDirectory,
                                                     &staticObject->resourceSize);
+                Geometry_ModelKeyRegister((uint32_t)staticObject->resource, (uint32_t)staticObject->animationKey);
                 staticObject->animation = index;
                 Cache_ReleaseResource(0, ((void *)(found)));
 #line 143
@@ -158,7 +160,6 @@ void Simpinst_RefreshModelResourceUsage(StaticObject *staticObject) {
         resource = 0;
     }
     if (resource != 0) {
-        Geometry_RefreshMaterialResources(resource);
         Cache_UnlockResource(0, resource);
     }
 }

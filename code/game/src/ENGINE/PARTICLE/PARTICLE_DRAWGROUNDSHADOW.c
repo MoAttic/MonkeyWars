@@ -57,6 +57,7 @@ extern const char s_simpPartModelText[16];
 #define s_simpPartModelText STORAGE_VIEW(s_simpPartModelText, char)
 
 extern void Geometry_ExpandModelWithSentinel();
+#include "RENDER/GEOMETRY_MODEL.H"
 
 
 
@@ -187,6 +188,8 @@ void Particle_DrawModel(Shared_Particle *particle, GameplayCamera *view) {
                 particle->resource = LocatePackSection(
                     modelTable, key, index % *(s32 *)modelTable,
                     &particle->resourceSize);
+                Geometry_ModelKeyRegister((uint32_t)particle->resource,
+                                          (uint32_t)((struct Shared_ParticleDesc *)(particle->desc))->renderModel);
                 Cache_ReleaseResource(0, ((void *)(found)));
 #line 192
             }

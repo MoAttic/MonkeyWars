@@ -20,7 +20,6 @@ extern Box g_cameraVolumeBounds;
 #include "LISTS/LISTS.H"
 #include "SYSTEM/LIST.H"
 #include "renderer/r_interp.h"
-#include "renderer/r_model_capture.h"
 
 
 extern void Graphu64_CrossVectors(CVector3 *out, CVector3 *a, CVector3 *b);
@@ -94,16 +93,16 @@ CQuatern *Fx_BuildUpAxisQuaternion(CQuatern *out, u32 bx, u32 by, u32 bz) {
 }
 
 static void BeginParticleQuads(u32 red, u32 green, u32 blue, u32 alpha) {
-    R_CaptureMaterialIntensity(&g_materialIntensityMaskTexture, 16, 16);
-    R_CaptureMaterialCombine(34);
-    R_CaptureMaterialRender(0xC8104B50u, 0);
-    R_CaptureMaterialScale(0x8000u, 0x8000u);
-    R_CaptureMaterialPrim(red, green, blue, alpha);
+    Effect_Begin();
+    Effect_SetIntensity((const uint8_t *)&g_materialIntensityMaskTexture, 16, 16);
+    Effect_SetBlend(R_BLEND_ALPHA);
+    Effect_SetUvScale(0x8000u, 0x8000u);
+    Effect_SetPrim(red, green, blue, alpha);
 }
 
 static void DrawParticleQuad(const void *matrix) {
-    R_CaptureViewModelview(matrix);
-    SubmitParticleQuad(((const void *)(g_displayListCursor)), g_particleQuadVertices);
+    Effect_SetModelview(matrix);
+    Effect_Check(Effect_DrawQuad(g_particleQuadVertices));
 }
 
 void Fx_DrawBoundedParticleQuads(RibbonWorld *scene) {

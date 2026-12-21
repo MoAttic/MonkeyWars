@@ -17,7 +17,6 @@ struct Shared_AnimInfo;
  * frame for a shared camera, per view otherwise), selects the texture and render mode, works out its alpha from life,
  * fade-in, fade-out and distance from the view, and emits the colour and draw commands. */
 
-extern void * g_displayListCursor;
 extern float g_frameElapsedTime;
 extern s32 g_lightingBufferIndex;
 extern struct CollisionInfo g_defaultProbeMotionSettings;
@@ -231,8 +230,10 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
     if (dist < 0.0f) {
         dist = -dist;
     }
+    Effect_Begin();
+    Effect_SetOwner((uint64_t)(uintptr_t)particle);
     if (g_playerWeaponClassMode == 1) {
-        R_CaptureViewModelview(&particle->mtx[g_lightingBufferIndex]);
+        Effect_SetModelview(&particle->mtx[g_lightingBufferIndex]);
     } else {
         mtx = ((void *)(Map_ReserveEntries(1)));
         if (mtx == 0) {
@@ -240,7 +241,7 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
             return;
         }
         Particle_BuildMatrix(particle, mtx, view, dist);
-        R_CaptureViewModelview(mtx);
+        Effect_SetModelview(mtx);
 #line 246
     }
 
@@ -254,21 +255,20 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
 #line 257
         case 0:
         case 1:
-            R_CaptureMaterialCombine(24);
-            break;
         case 3:
-            R_CaptureMaterialCombine(29);
             break;
         default:
             abort();
     }
     if (textured || ((desc->flags & 0x400) && ((struct Shared_ParticleFade *)(desc->fade))->modeSelector != 4)) {
-        R_CaptureMaterialRender(0x00504E50, 0);
+        Effect_SetBlend(R_BLEND_ALPHA);
+        Effect_SetZbuffer(true);
     } else if (desc->flags & 0x4000) {
-        R_CaptureMaterialRender((g_gameSettings & 0x200) ? 0x00553078 : 0x00504B50, 0);
+        Effect_SetBlend((g_gameSettings & 0x200) ? R_BLEND_NONE : R_BLEND_ALPHA);
+        Effect_SetZbuffer(true);
     } else {
-        R_CaptureMaterialRender((g_gameSettings & 0x200) ?
-                                (g_geometryAntialiasingEnabled ? 0x00553048 : 0x0F0A7008) : 0x00504340, 0);
+        Effect_SetBlend(((g_gameSettings & 0x200) && g_geometryAntialiasingEnabled) ? R_BLEND_NONE : R_BLEND_ALPHA);
+        Effect_SetZbuffer(false);
     }
 
     alpha = 0xFF;
@@ -313,13 +313,13 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
         switch (mode) {
             case 0:
             default:
-                R_CaptureMaterialEnv(env[0], env[1], env[2], 255);
+                Effect_SetEnv(env[0], env[1], env[2], 255);
                 break;
             case 2:
-                R_CaptureMaterialEnv(env[0], env[0], env[2], 255);
+                Effect_SetEnv(env[0], env[0], env[2], 255);
                 break;
             case 1:
-                R_CaptureMaterialEnv(env[1], env[0], env[2], 255);
+                Effect_SetEnv(env[1], env[0], env[2], 255);
                 break;
         }
     }
@@ -328,15 +328,15 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
     switch (mode) {
         case 0:
         default:
-            R_CaptureMaterialPrim(prim[0], prim[1], prim[2], (u32)particle->alpha);
+            Effect_SetPrim(prim[0], prim[1], prim[2], (u32)particle->alpha);
             break;
         case 2:
-            R_CaptureMaterialPrim(prim[0], prim[0], prim[2], (u32)particle->alpha);
+            Effect_SetPrim(prim[0], prim[0], prim[2], (u32)particle->alpha);
             break;
         case 1:
-            R_CaptureMaterialPrim(prim[1], prim[0], prim[2], (u32)particle->alpha);
+            Effect_SetPrim(prim[1], prim[0], prim[2], (u32)particle->alpha);
             break;
     }
-    SubmitParticleQuad(((const void *)(g_displayListCursor)), &g_particleSpriteVertices);
+    Effect_Check(Effect_DrawQuad(&g_particleSpriteVertices));
     Cache_UnlockResource(0, model);
 }

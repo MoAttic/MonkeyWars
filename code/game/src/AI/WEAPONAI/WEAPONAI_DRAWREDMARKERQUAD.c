@@ -38,10 +38,13 @@ void Weaponai_DrawRedMarkerQuad(void *object, void *unused) {
         R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)node, R_INTERP_MARKER, 2, 0,
                                         (uintptr_t)&node->matrices[g_lightingBufferIndex],
                                         &node->matrices[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
-        R_CaptureViewModelview(&node->matrices[g_lightingBufferIndex]);
-        Geometry_InvalidateMaterialKeys();
-        Geometry_SetModePreset(14);
-        Geometry_SetCombineMode(28);
+        Effect_Begin();
+        Effect_SetOwner((uint64_t)(uintptr_t)node);
+        Effect_SetModelview(&node->matrices[g_lightingBufferIndex]);
+        Effect_SetBlend(R_BLEND_ALPHA);
+        Effect_SetZbuffer(true);
+        Effect_SetVertexColor(true);
+        Effect_SetUntextured();
         red=200; alpha=150;
         g_weaponRedMarkerVertices[0].x=1;
         g_weaponRedMarkerVertices[0].y=1;
@@ -84,9 +87,7 @@ void Weaponai_DrawRedMarkerQuad(void *object, void *unused) {
         g_weaponRedMarkerVertices[3].b=0;
         g_weaponRedMarkerVertices[3].a=alpha;
         static const uint16_t indices[] = {0, 1, 2, 1, 2, 3};
-        R_CaptureMaterialUntextured();
-        SubmitEffect(((const void *)(g_displayListCursor)),
-                     R_CaptureModelSubmitVertices(g_weaponRedMarkerVertices, 4, indices, 6));
+        Effect_Check(Effect_DrawTriangles(g_weaponRedMarkerVertices, 4, indices, 6));
         if(node->extra) {
             R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)node, R_INTERP_MARKER, 3, 0,
                                             (uintptr_t)&node->extraMatrices[g_lightingBufferIndex],

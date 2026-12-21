@@ -9,7 +9,6 @@
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/MESSAGESEMAPHORE.H"
-extern void R_CaptureMaterialRender(unsigned, unsigned);
 #include "TYPES.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -44,7 +43,6 @@ const float k_PlayerDrawtintedplayerEncodedWordsBlock1[4] = {
 extern struct CGameStatus_t g_matchRoundCounters;
 #define g_matchRoundCounters STORAGE_VIEW(g_matchRoundCounters, Shared_MatchRules [])
 extern s32 g_lightingBufferIndex;
-extern void Geometry_SetCombineMode(u32);
 extern void Gobjinst_DrawActorPartsWithViewEffects(LevelActor *, PlayerControllerView *, s32, Draw *);
 
 void Player_DrawTintedPlayer(LevelActor *actor, s32 animationContext, Draw *draw) {
@@ -54,8 +52,6 @@ void Player_DrawTintedPlayer(LevelActor *actor, s32 animationContext, Draw *draw
         player = ((PlayerControllerView *)(actor->controller));
 #line 56
         if (player != 0) {
-            R_CaptureMaterialRender(0xC4404B50, 0);
-            Geometry_SetCombineMode(2);
             if (g_matchRoundCounters->countRule != 0 && ((FragTagProfileFlagView *)(player->controls))->fragTagEnabled != 0) {
 #line 60
                 actor->team = MatchRules_GetFragTagPalette(g_matchRoundCounters);

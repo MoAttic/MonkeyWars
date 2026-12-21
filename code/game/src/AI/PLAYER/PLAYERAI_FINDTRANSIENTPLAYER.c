@@ -24,14 +24,8 @@
 extern s32 g_lightingBufferIndex;
 
 
-extern void * g_displayListCursor;
-
 extern s32 Tsmos_IsFrontendActive(void);
 
-
-extern s32 Geometry_SetModePreset(s32);
-
-extern void Geometry_SetCombineMode(u32);
 
 /* Scales damage by ownership and player state and suppresses friendly damage when configured. */
 
@@ -235,11 +229,14 @@ void Playerai_DrawAimMarker(Player16C0 *player) {
             R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)player, R_INTERP_MARKER, 4, 0,
                                             (uintptr_t)&player->markers[marker_idx], &player->markers[marker_idx],
                                             R_INTERP_FLAG_NONE);
-            R_CaptureViewModelview(&player->markers[marker_idx]);
+            Effect_Begin();
+            Effect_SetOwner((uint64_t)(uintptr_t)player);
+            Effect_SetModelview(&player->markers[marker_idx]);
         }
-        Geometry_InvalidateMaterialKeys();
-        Geometry_SetModePreset(14);
-        Geometry_SetCombineMode(28);
+        Effect_SetBlend(R_BLEND_ALPHA);
+        Effect_SetZbuffer(true);
+        Effect_SetVertexColor(true);
+        Effect_SetUntextured();
         green = 200;
         alpha = 150;
         g_playerAimMarkerVertices[0].x = 0;
@@ -293,9 +290,7 @@ void Playerai_DrawAimMarker(Player16C0 *player) {
         g_playerAimMarkerVertices[4].b = 0;
         g_playerAimMarkerVertices[4].a = alpha;
         static const uint16_t indices[] = {0, 1, 2, 0, 1, 4, 0, 2, 3, 0, 3, 4};
-        R_CaptureMaterialUntextured();
-        SubmitEffect(((const void *)(g_displayListCursor)),
-                     R_CaptureModelSubmitVertices(g_playerAimMarkerVertices, 5, indices, 12));
+        Effect_Check(Effect_DrawTriangles(g_playerAimMarkerVertices, 5, indices, 12));
     }
 }
 

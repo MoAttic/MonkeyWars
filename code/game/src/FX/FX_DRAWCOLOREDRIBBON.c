@@ -63,10 +63,10 @@ void Fx_DrawColoredRibbon(VertexArena *pool, RibbonActor *actor, GameplayCamera 
 #line 46
         if (vertices == 0) return;
         Linked_BuildColoredRibbonVertices(actor, next, vertices, &storage);
-        SubmitEffect(((const void *)(g_displayListCursor)),
-                     R_CaptureRibbon(first, vertices, &clock->matrix[g_lightingBufferIndex],
-                                     &next->matrix[g_lightingBufferIndex], count,
-                                     ((struct CROMSwoosh_t *)(actor->track))->closed));
+        Effect_SetOwner((uint64_t)(uintptr_t)clock);
+        Effect_Check(Effect_DrawRibbon(first, vertices, &clock->matrix[g_lightingBufferIndex],
+                                       &next->matrix[g_lightingBufferIndex], count,
+                                       ((struct CROMSwoosh_t *)(actor->track))->closed != 0));
         clock = next;
         next = ((RibbonClockNode *)(clock->next));
 #line 65
@@ -358,9 +358,11 @@ void Fx_DrawLinkedGeometry(VertexArena *pool, GameplayCamera *camera) {
     RibbonActor *ribbon;
     Geometry_InvalidateMaterialKeys();
     TextLoad_ResetTextureCache();
-    R_CaptureMaterialRender(g_geometryAntialiasingEnabled ? 0x005049D8 : 0x00504A50, 0);
-    R_CaptureMaterialCombine(28);
-    R_CaptureMaterialUntextured();
+    Effect_Begin();
+    Effect_SetBlend(R_BLEND_ALPHA);
+    Effect_SetZbuffer(true);
+    Effect_SetVertexColor(true);
+    Effect_SetUntextured();
     for (ribbon = ((RibbonActor *)(pool->ribbons)); ribbon != 0; ribbon = ((RibbonActor *)(ribbon->next))) {
 #line 360
         if (ribbon->layer < 0) Render_DrawLinkedRibbon(pool, ribbon, camera);

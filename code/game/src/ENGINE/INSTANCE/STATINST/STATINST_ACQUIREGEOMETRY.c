@@ -6,6 +6,7 @@
 #include "COMMON/PROPGEOMETRY.H"
 #include "COMMON/OBJB.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
+#include "RENDER/GEOMETRY_MODEL.H"
 
 extern const char g_statObjectIndexText[18];
 #define g_statObjectIndexText STORAGE_VIEW(g_statObjectIndexText, char [])
@@ -35,6 +36,7 @@ void *Statinst_AcquireGeometry(PlacedProp *owner,s32 index) {
             if (allocation != 0) {
                 entries = table;
                 owner->selected = LocatePackSection(table,key,index % *entries,&owner->size);
+                Geometry_ModelKeyRegister((uint32_t)owner->selected,(uint32_t)owner->owner);
                 owner->index = index;
                 Cache_ReleaseResource(0,allocation);
             }

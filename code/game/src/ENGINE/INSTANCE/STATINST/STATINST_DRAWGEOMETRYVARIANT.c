@@ -17,7 +17,6 @@ extern s32 g_gameFrameCounter;
 
 extern void *Statinst_AcquireGeometry(PlacedProp *owner,s32 index);
 
-extern void Geometry_UnlockMaterialResources(void **modelResource);
 
 extern void Cache_UnlockResource(void *cache, void *resource);
 
@@ -34,7 +33,6 @@ void Statinst_DrawModel(void *);
 
 extern void Cache_TouchResourceByKey(s32 cache, s32 resourceKey);
 
-extern void **Geometry_CollectMaterialResources(void **modelResource, s32 variation, void **resourcesOut);
 
 
 extern void Cache_MarkResourceInUse(s32, void *);
@@ -60,7 +58,6 @@ void Statinst_RegisterGeometryResources(void *owner) {
     if (!(o->flags & 0x40)) {
         geometryResource = Statinst_AcquireGeometry(owner, o->variant);
         if (geometryResource != 0) {
-            Geometry_UnlockMaterialResources((void **) geometryResource);
             ret2 = Cache_RequestPairedResource(0, o->key | g_litGeometryResourceKeyFlags, geometryResource, ((CachedResource *)(o->resource)), 8, owner, &Statinst_BuildLitGeometryResource, s_staticLitGeometryResourceTag, 0);
 #line 64
             if (ret2 != 0) {
@@ -116,7 +113,7 @@ void **Statinst_CollectPropResources(void *prop, s32 model, s32 geometryVariant,
 #line 111
         *resourceCursor = geometryResource;
 #line 112
-        resourceCursor = Geometry_CollectMaterialResources(geometryResource, model, resourceCursor + 1);
+        resourceCursor += 1;
         ret2 = Cache_RequestPairedResource(0, o->key | g_litGeometryResourceKeyFlags, geometryResource, ((CachedResource *)(o->resource)), 8, prop, &Statinst_BuildLitGeometryResource, s_staticLitGeometryResourceTag, 1);
 #line 114
         if (ret2 != 0) {

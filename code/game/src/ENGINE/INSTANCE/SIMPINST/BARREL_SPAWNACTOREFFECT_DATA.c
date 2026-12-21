@@ -139,6 +139,7 @@ extern s32 GetDirectoryEntry(s32 *, s32, s32);
 extern s32 LocatePackSection(void *, s32, s32, s32 *);
 
 extern void Geometry_ExpandModelWithSentinel();
+#include "RENDER/GEOMETRY_MODEL.H"
 
 void **Simpinst_RequestModelVariant(void *staticObject, s32 modelVariant) {
     void *modelIndexResource;
@@ -160,6 +161,8 @@ void **Simpinst_RequestModelVariant(void *staticObject, s32 modelVariant) {
 #line 149
                                                     modelVariant % *(s32 *)modelIndexResource,
                                                     &((Access_s32_5C *)(staticObject))->field);
+                Geometry_ModelKeyRegister((uint32_t)((StaticObject *)(staticObject))->resource,
+                                          (uint32_t)((Access_s32_50 *)(staticObject))->field);
                 ((SliderStepRecord *)(staticObject))->activeState = modelVariant;
                 Cache_ReleaseResource(0, ((void *)(found)));
 #line 153

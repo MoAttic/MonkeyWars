@@ -3,7 +3,8 @@
 #include "COMMON/ACTORRESOURCEHEADER.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
-extern void R_CaptureViewProjection(const void *record);
+#include <stdlib.h>
+#include "RENDER/NATIVE_EFFECT.H"
 #include "TYPES.H"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
 #include "COMMON/SESSIONHANDLERROW.H"
@@ -56,11 +57,13 @@ void Gobjinst_DrawModelWithProjection(void *actor, ActorRenderSettings *settings
                                  (uint32_t)((uintptr_t)camera >> 3) ^ ((uint32_t)layer << 24), (uint64_t)layer,
                                  (uintptr_t)((void *)(mtx)), mf, R_INTERP_FLAG_NONE);
 #line 52
-            R_CaptureViewProjection(((const void *)(uintptr_t)(mtx)));
+            if (Effect_ViewSet(camera->index, mf) < 0)
+                abort();
             Geometry_DrawResourceModel(layer, settings->second, ((void *)(object->animationMatrices)), 1,
 #line 54
                           &object->lighting[g_lightingBufferIndex], 0, object->renderPass);
-            R_CaptureViewProjection(camera->projection[g_lightingBufferIndex]);
+            if (Effect_ViewSet(camera->index, camera->viewProjection) < 0)
+                abort();
         }
     }
 }

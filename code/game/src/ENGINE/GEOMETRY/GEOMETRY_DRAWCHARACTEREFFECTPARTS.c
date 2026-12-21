@@ -1,5 +1,4 @@
 #include "PORT/STORAGE_VIEW.H"
-extern int Geometry_ApplyMaterialLighting(void *, void *, void *);
 #include "COMMON/PACKEDMESHMATERIAL.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/MODEL_RENDER.H"
@@ -10,218 +9,138 @@ extern int Geometry_ApplyMaterialLighting(void *, void *, void *);
 #include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
 #include "abi.h"
 #include "TYPES.H"
-#include "RENDER/GETPACKSECTION.H"
-#include "RENDER/NATIVE_MODEL.H"
-extern void * g_displayListCursor;
+#include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "COMMON/DISPLAY.H"
+#include "COMMON/AIPROFILE.H"
+#include "COMMON/RENDERCOUNTERS.H"
 extern unsigned char g_tintedModelSharedMaterial[];
 #define g_tintedModelSharedMaterial STORAGE_VIEW(g_tintedModelSharedMaterial, char)
 extern void Cache_MarkResourceInUse(s32 heap, void **resource);
-extern s32 Geometry_SetupMaterial(void *material, s32 pass);
-extern void Geometry_SetCombineMode(u32 mode);
-void Geometry_DrawSharedMaterialModel(void **resource, void *matrix, s32 segment, void *lights, void *textures, s32 pass) {
-    void *header;
-    void *base;
-    void **parts;
-    void *part;
-    s32 count;
-    s32 i;
-
-    if (Geometry_SetupMaterial(&g_tintedModelSharedMaterial, pass) == 0) {
-        return;
-    }
-    { R_CaptureMaterialRender(0x0C184F50, 0); }
-    Geometry_SetCombineMode(2);
-    if (lights != 0) {
-        R_CaptureMaterialLights(((void *)(uintptr_t)((u32)lights)), ((void *)(uintptr_t)((u32)lights + 8)));
-    }
-    Cache_MarkResourceInUse(0, resource);
-    header = ((void *)(*(void * *)resource));
-    base = textures;
-    if (base == 0) {
-        base = GetPackSection(header, 0);
-    }
-    parts = GetPackSection(header, 2);
-    count = *(s32 *)parts;
-    for (i = 0; i < count; i++) {
-        part = GetPackSection(parts, i);
-        GetPackSection(part, 0);
-        {
-            R_CaptureDrawPart(((const void *)(g_displayListCursor)), part, matrix, segment != 0 ? 0u : 1u, lights != 0, base);
-        }
-    }
-}
-/* Draws every part of a model resource with the shared material g_geometryOverrideMaterial when the frame's command buffer still has 3000 commands free and Geometry_SetupMaterial accepts the material: prepares through XPlus_NextRandomInteger, flags the material 0x20 and sets g_menuModelFillEnabled, sets the render mode, loads the model matrix (or sets it as segment 1), loads an optional two-light block, registers the resource, sets segment 2 to the given texture base or the model's own and emits each part's display list, skipping parts whose material blend bits are all set unless the owner's 0x122C flag 0x400 is set. Adapted from Geometry_DrawSharedMaterialModel with the preparation and flag stores added, the blend call removed and the per-part owner test added. */
-#include "COMMON/DISPLAY.H"
 extern s32 XPlus_NextRandomInteger(void);
-void Geometry_DrawOwnerFilteredPass(void **resource, void *owner, void *matrix, s32 segment, Shared_ParticleLighting *lights, void *textures, s32 pass) {
-    void *header;
-    void *base;
-    void **parts;
-    void *part;
-    void *material;
-    s32 count;
-    s32 i;
-    s32 *shared;
-    XPlus_NextRandomInteger();
-    shared = &g_geometryOverrideMaterial;
-    *shared |= 0x20;
-    g_menuModelFillEnabled = 1;
-
-    if (Geometry_SetupMaterial(shared, pass) == 0) {
-        return;
-    }
-    { R_CaptureMaterialRender(0x0C184DD8, 0); }
-    if (lights != 0) {
-        R_CaptureMaterialLights(lights, lights->diffuse);
-    }
-    Cache_MarkResourceInUse(0, resource);
-    header = ((void *)(*(void * *)resource));
-    base = textures;
-    if (base == 0) {
-        base = GetPackSection(header, 0);
-    }
-    parts = GetPackSection(header, 2);
-    count = *(s32 *)parts;
-    for (i = 0; i < count; i++) {
-        part = GetPackSection(parts, i);
-        material = GetPackSection(part, 0);
-        if ((((Material *)material)->flags & 0x38) != 0x38 || (((PlayerDamageFlagsView *)(owner))->flags & 0x400)) {
-            R_CaptureDrawPart(((const void *)(g_displayListCursor)), part, matrix, segment != 0 ? 0u : 1u, lights != 0, base);
-        }
-    }
-}
-#include "COMMON/AIPROFILE.H"
-#include "COMMON/GAME_SESSION.H"
-#include "COMMON/RENDERCOUNTERS.H"
-#include "COMMON/PACKEDMESHMATERIAL.H"
 extern f32 g_geometryDefaultTintColor, g_geometryDefaultTintAlpha;
 extern CGameStatus g_matchRoundCounters;
-/* Draws a character model's parts with the shared material g_tintedModelSharedMaterial, choosing each part by the 0x38 bits of
- * its material byte 6: on the special state 0x12 the part must equal the bits for the variant at 0x81, otherwise
- * the 0x38/0x30/0x10 groups are drawn only when the matching flag (fade, bonus, glow) was computed first. */
+extern const f32 g_geometryOpaqueTintAlpha;
+
+/** Draws every part of a model resource in the colours of the shared tint material. */
+void Geometry_DrawSharedMaterialModel(void **resource, void *matrix, s32 segment, void *lights, void *textures, s32 pass) {
+    const MeshMaterial *shared = (const MeshMaterial *)&g_tintedModelSharedMaterial;
+    Cache_MarkResourceInUse(0, resource);
+    Geometry_DrawResourceParts(resource, matrix, segment, lights, shared->primaryColor, shared->secondaryColor, 0, 0);
+}
+
+/** Part filter of Geometry_DrawOwnerFilteredPass: the owner's flag 0x400 lets the fade parts through. */
+static bool owner_filter(uint32_t flags, uint32_t part, void *context) {
+    (void)part;
+    return (flags & GEOMETRY_PART_MODE_MASK) != GEOMETRY_PART_MODE_MASK || (((PlayerDamageFlagsView *)context)->flags & 0x400);
+}
+
+/* Draws every part of a model resource in the colours of g_geometryOverrideMaterial with the fill set to the first
+ * mode, skipping parts whose mode bits are all set unless the owner's flag 0x400 is set. The call advances the random
+ * stream as the original did. */
+void Geometry_DrawOwnerFilteredPass(void **resource, void *owner, void *matrix, s32 segment, Shared_ParticleLighting *lights, void *textures, s32 pass) {
+    const MeshMaterial *shared = (const MeshMaterial *)&g_geometryOverrideMaterial;
+    XPlus_NextRandomInteger();
+    g_menuModelFillEnabled = 1;
+    Cache_MarkResourceInUse(0, resource);
+    Geometry_DrawResourceParts(resource, matrix, segment, lights, shared->primaryColor, shared->secondaryColor, owner_filter, owner);
+}
+
+/** Context of the character part filter: the owner's profile and the three flags its state computed. */
+typedef struct CharacterFilter {
+    AiProfile *state;
+    s32 hide;
+    s32 bonus;
+    s32 glow;
+    bool effect;
+} CharacterFilter;
+
+/**
+ * Part filter of the character draws. On the special character 18 the part must equal the bits of the variant, in the
+ * effect pass 0x28, 0x20 and 0x18, in the body pass 40, 32 and 24 or a fade or bonus part whose flag is set. On any
+ * other character the 0x38, 0x30 and 0x10 groups are drawn only when the matching flag is set.
+ * @param flags Flag word of the part.
+ * @param part Part index.
+ * @param context A CharacterFilter.
+ * @return True to draw the part.
+ */
+static bool character_filter(uint32_t flags, uint32_t part, void *context) {
+    const CharacterFilter *c = context;
+    const uint32_t bits = flags & GEOMETRY_PART_MODE_MASK;
+    (void)part;
+    if (c->state->character == 18 && (g_matchRoundCounters.m_bFragTagOn == 0 || c->state->bonus == 0)) {
+        if (c->effect) {
+            static const uint32_t wanted[3] = {0x28, 0x20, 0x18};
+            return c->state->variant >= 0 && c->state->variant <= 2 && bits == wanted[c->state->variant];
+        }
+        const uint32_t wanted = c->state->variant == 0 ? 40u : c->state->variant == 1 ? 32u : 24u;
+        return bits == wanted || (bits == 0x38 && c->hide != 0) || (bits == 0x30 && c->bonus != 0);
+    }
+    if (bits == 0x38 && c->hide == 0)
+        return false;
+    if (bits == 0x30 && c->bonus == 0)
+        return false;
+    if (bits == 0x10 && c->glow == 0)
+        return false;
+    return true;
+}
+
+/**
+ * Fills the hide, bonus and glow flags of a character from the match rules and its owner.
+ * @param owner Player that owns the model.
+ * @param out Filter context to fill.
+ */
+static void character_flags(struct Player *owner, CharacterFilter *out) {
+    CGameStatus *settings = &g_matchRoundCounters;
+    out->state = (AiProfile *)owner->profile;
+    out->hide = 0;
+    out->bonus = 0;
+    out->glow = 0;
+    if (settings->enabled != 0 && out->state->character == 11 && out->state->enabled != 0)
+        out->hide = 0 < settings->m_nBastilleShield;
+    if (owner->reactionFlags & 0x8000)
+        out->hide = 1;
+    if (0.0f < owner->glow)
+        out->glow = 1;
+    if (g_matchRoundCounters.m_bCTFOn != 0 && out->state->bonus == 1)
+        out->bonus = 1;
+}
+
+/**
+ * Draws a character model, choosing each part by its mode bits and the owner's fade, bonus and glow state.
+ */
+void Geometry_DrawCharacterParts(void **resource, struct Player *owner, void *matrix, s32 segment, void *lights, const uint8_t *prim, const uint8_t *env, bool effect) {
+    CharacterFilter filter = {.effect = effect};
+    character_flags(owner, &filter);
+    Cache_MarkResourceInUse(0, resource);
+    Geometry_DrawResourceParts(resource, matrix, segment, lights, prim, env, character_filter, &filter);
+}
+
+/**
+ * Draws the character parts of the effect pass in the shared tint colours with the default tint fill, choosing each
+ * part by its mode bits.
+ */
 void Geometry_DrawCharacterEffectParts(void **resource, struct Player *owner, void *matrix, s32 segment, Shared_ParticleLighting *lights, void *textures, s32 pass) {
-    void *header;
-    void *base;
-    void **parts;
-    void *part;
-    MeshMaterial *material;
-    s32 count;
-    s32 i;
-    s32 hide = 0;
-    s32 bonus = 0;
-    s32 glow = 0;
-    s32 flags;
-    MeshMaterial *shared;
-    CGameStatus *settings;
+    const MeshMaterial *shared = (const MeshMaterial *)&g_tintedModelSharedMaterial;
     if (matrix == 0) {
         return;
     }
-    settings = &g_matchRoundCounters;
-    if (settings->enabled != 0) {
-        AiProfile *state = ((AiProfile *)(owner->profile));
-        if (state->character == 11 && state->enabled != 0) {
-            hide = 0 < settings->m_nBastilleShield;
-        }
-    }
-    if (owner->reactionFlags & 0x8000) {
-        hide = 1;
-    }
-    if (0.0f < owner->glow) {
-        glow = 1;
-    }
-    if (g_matchRoundCounters.m_bCTFOn != 0 && ((AiProfile *)(owner->profile))->bonus == 1) {
-        bonus = 1;
-    }
-    shared = (MeshMaterial *)&g_tintedModelSharedMaterial;
-    flags = shared->flags;
-    shared->flags = flags | 0x400;
     g_menuModelFillColor[0] = g_menuModelFillColor[1] = g_menuModelFillColor[2] = g_geometryDefaultTintColor;
     g_menuModelFillColor[3] = g_geometryDefaultTintAlpha;
-    shared->flags = flags | 0x1402;
     g_menuModelFillEnabled = 3;
-
-    if (Geometry_SetupMaterial(shared, pass) != 0) {
-        { R_CaptureMaterialRender(0x0C184DD8, 0); }
-        Geometry_SetCombineMode(1);
-        if (lights != 0) {
-            R_CaptureMaterialLights(lights, lights->diffuse);
-        }
-        Cache_MarkResourceInUse(0, resource);
-        header = ((void *)(*(void * *)resource));
-        base = textures;
-        if (base == 0) {
-            base = GetPackSection(header, 0);
-        }
-        parts = GetPackSection(header, 2);
-        count = *(s32 *)parts;
-        for (i = 0; i < count; i++) {
-            AiProfile *state;
-            u32 bits;
-            part = GetPackSection(parts, i);
-            material = GetPackSection(part, 0);
-            if (i == 0) {
-                Geometry_ApplyMaterialLighting(matrix, lights, material);
-            }
-            state = ((AiProfile *)(owner->profile));
-            if (state->character == 18 && (g_matchRoundCounters.m_bFragTagOn == 0 || state->bonus == 0)) {
-                switch (state->variant) {
-                case 0:
-                    if ((material->mode & 0x38) == 0x28) {
-                        if (Geometry_SetupMaterial(material, pass) != 0) {
-                            R_CaptureDrawPart(((const void *)(g_displayListCursor)), part, matrix, segment != 0 ? 0u : 1u, lights != 0, base);
-                        }
-                    }
-                    break;
-                case 1:
-                    if ((material->mode & 0x38) == 0x20) {
-                        if (Geometry_SetupMaterial(material, pass) != 0) {
-                            R_CaptureDrawPart(((const void *)(g_displayListCursor)), part, matrix, segment != 0 ? 0u : 1u, lights != 0, base);
-                        }
-                    }
-                    break;
-                case 2:
-                    if ((material->mode & 0x38) == 0x18) {
-                        if (Geometry_SetupMaterial(material, pass) != 0) {
-                            R_CaptureDrawPart(((const void *)(g_displayListCursor)), part, matrix, segment != 0 ? 0u : 1u, lights != 0, base);
-                        }
-                    }
-                    break;
-                }
-            } else {
-                bits = material->mode & 0x38;
-                if (bits == 0x38 && hide == 0) continue;
-                if (bits == 0x30 && bonus == 0) continue;
-                if (bits == 0x10 && glow == 0) continue;
-                if (Geometry_SetupMaterial(material, pass) != 0) {
-                    R_CaptureDrawPart(((const void *)(g_displayListCursor)), part, matrix, segment != 0 ? 0u : 1u, lights != 0, base);
-                }
-            }
-        }
-    }
+    Geometry_DrawCharacterParts(resource, owner, matrix, segment, lights, shared->primaryColor, shared->secondaryColor, true);
     g_menuModelFillEnabled = 0;
 }
-#include "COMMON/GAME_SESSION.H"
-extern const f32 g_geometryOpaqueTintAlpha;
-/* Draws every part of a model resource with the shared material g_tintedModelSharedMaterial after setting its fixed colour
- * bytes (0x10..0x17) and flags 0x1402, when the frame's command buffer still has 3000 commands free; the first
- * part's material is registered through Geometry_ApplyMaterialLighting with the caller's two inputs. */
+
+/**
+ * Draws every part of a model resource in the gold tint colours of the shared material with the opaque tint alpha.
+ */
 void Geometry_DrawModelWithSharedMaterial(void **resource, void *matrix, s32 segment, void *lights, void *textures, s32 pass) {
-    void *header;
-    void *base;
-    void **parts;
-    void *part;
-    void *material;
-    s32 count;
-    s32 i;
     MeshMaterial *shared;
-    u32 flags;
     if (matrix == 0) {
         return;
     }
     XPlus_NextRandomInteger();
     shared = (MeshMaterial *)&g_tintedModelSharedMaterial;
-    flags = shared->flags;
     shared->secondaryColor[0] = 128;
     shared->secondaryColor[1] = 95;
     shared->secondaryColor[2] = 34;
@@ -230,32 +149,8 @@ void Geometry_DrawModelWithSharedMaterial(void **resource, void *matrix, s32 seg
     shared->primaryColor[1] = 184;
     shared->primaryColor[2] = 119;
     shared->primaryColor[3] = 64;
-    shared->flags = flags | 0x400;
     g_menuModelFillColor[3] = g_geometryOpaqueTintAlpha;
-    shared->flags = flags | 0x1402;
     g_menuModelFillEnabled = 1;
-
-    if (Geometry_SetupMaterial(shared, pass) == 0) {
-        return;
-    }
-    { R_CaptureMaterialRender(0x0C184DD8, 0); }
-    Geometry_SetCombineMode(1);
     Cache_MarkResourceInUse(0, resource);
-    header = ((void *)(*(void * *)resource));
-    base = textures;
-    if (base == 0) {
-        base = GetPackSection(header, 0);
-    }
-    parts = GetPackSection(header, 2);
-    count = *(s32 *)parts;
-    for (i = 0; i < count; i++) {
-        part = GetPackSection(parts, i);
-        material = GetPackSection(part, 0);
-        if (i == 0) {
-            Geometry_ApplyMaterialLighting(matrix, lights, material);
-        }
-        {
-            R_CaptureDrawPart(((const void *)(g_displayListCursor)), part, matrix, segment != 0 ? 0u : 1u, lights != 0, base);
-        }
-    }
+    Geometry_DrawResourceParts(resource, matrix, segment, lights, shared->primaryColor, shared->secondaryColor, 0, 0);
 }

@@ -1,318 +1,43 @@
-#include "PORT/STORAGE_VIEW.H"
-#include "RENDER/PLAYER_CONTROLLER_RESET_VIEWS.H"
-#include "COMMON/HOST_LIBC.H"
-#include "include_asm.h"
-#include "COMMON/GEOMETRY_BLEND_AND_INSTANCE_VIEWS.H"
-#include "COMMON/ITEMRECAT20V1.H"
+#include <string.h>
+
 #include "COMMON/SHAREDPLAYER.H"
-#include "COMMON/RESIDENT_EVENT_HANDLER.H"
-#include "COMMON/PPDECOM_UNPACKRESOURCE.H"
-#include "COMMON/LOCALDECODERANGE.H"
-#include "COMMON/FRUSTUM.H"
+#include "COMMON/MODEL_RENDER.H"
 #include "TYPES.H"
-#include "COMMON/SHARED_GAMESLOT.H"
-#include "COMMON/RENDERCOUNTERS.H"
-#include "RENDER/RUMBLE_EXPANDMESHMATERIAL.H"
-#include "SYSTEM/TEXTLOAD_RESETTEXTURECACHE.H"
-#include "FX/GRAPHU64_NORMALIZEVEC3.H"
-#include "RENDER/GETPACKSECTION.H"
-#include "renderer/r_model_capture.h"
-#include "RENDER/NATIVE_MODEL.H"
-extern void * g_displayListCursor;
-extern unsigned char g_geometryMaterialIntensityTexture[];
-extern u32 g_geometryEffectGeometryMode;
-extern s32 Geometry_SetModePreset(s32);
-void *GetSizedPackSection(void *packAddress, s32 sectionIndex, s32 *sectionSizeOut);
+#include "PORT/GAME_FAIL.H"
+#include "RENDER/GEOMETRY_DRAWPARTS.H"
+#include "RENDER/GEOMETRY_MODEL.H"
+
 extern struct CacheResourceBlockView *Cache_AllocResourceBlock(s32, void *, s32);
 void Cache_ReplaceResourceBlock(s32 unused, struct CacheResourceBlockView **handle, struct CacheResourceBlockView *replacement);
-extern s32 g_geometryViewEffect;
-extern signed char g_geometryMaterialLightDirection[3];
-#undef g_playerViewRenderContext
-extern unsigned char g_playerViewRenderContext[];
-#define g_playerViewRenderContext STORAGE_VIEW(g_playerViewRenderContext, char)
-extern void Graphu64_UnpackFixedMatrix(f32 *matrix, void *model);
-extern void Graphu64_GetMatrixTranslation(void *, void *);
-extern char *Playerai_GetFirstPlayer(void *players);
-extern void Graphu64_SubtractVectors(CVector3 *out, void *a, CVector3 *b);
-void Geometry_SetupIntensityPass(void) {
-    unsigned char pixels[32 * 32];
-    TextLoad_ResetTextureCache();
-    for (u32 i = 0; i < sizeof pixels / 2; ++i) {
-        unsigned char pair = g_geometryMaterialIntensityTexture[i];
-        pixels[i * 2] = (pair >> 4) * 17;
-        pixels[i * 2 + 1] = (pair & 15) * 17;
-    }
-    R_CaptureMaterialIntensity(pixels, 32, 32);
-    R_CaptureMaterialScale(2048, 2048);
-    Geometry_SetModePreset(29);
-}
-extern u32 Mods_ModelOverrideSize(u32 rom_offset, s32 extra, s32 sentinel,
-                                  u32 len1, u32 len3, u32 len4, u32 len5, u32 bone_count);
-extern s32 Mods_ModelOverrideBuild(u32 rom_offset, void *dst, u32 dst_size,
-                                   s32 extra, s32 sentinel,
-                                   const void *old_sec0, u32 old_len0,
-                                   const void *sec1, u32 len1,
-                                   const void *sec3, u32 len3,
-                                   const void *sec4, u32 len4,
-                                   const void *sec5, u32 len5, u32 bone_count);
-/* Keep expanded materials in the resource and decode triangles before replacing the packed bytes. */
-void Geometry_ExpandModelCommands(uintptr_t unused, struct CacheResourceBlockView **res, s32 extra, s32 sentinel) {
-    s32 len0, len1, len3, len4, len5;
-    struct CacheResourceBlockView *allocation;
-    struct Pack *old;
-    struct Pack *oldList;
-    struct Pack *newList;
-    u8 *vertices;
-    s32 parts, size, count, i, offset, total;
-    struct Pack *dst;
-    struct Pack *srcEntry, *dstEntry;
-    u32 block;
-    s32 materialBytes = 32;
-    void *dstData;
-    void *copySource4, *copySource5, *copySource3, *copySource2, *copySource1, *copySource0;
-    if (Ppdecom_UnpackResource(res, 1) != 0) {
-        {
-            u32 mod_rom_key = 0;
-            s32 mod_len0 = 0, mod_len1 = 0, mod_len3 = 0, mod_len4 = 0, mod_len5 = 0;
-            void *mod_sec0 = 0, *mod_sec1 = 0, *mod_sec3 = 0, *mod_sec4 = 0, *mod_sec5 = 0;
-            u32 mod_bones = 0;
-            u32 mod_size;
-            __builtin_memcpy(&mod_rom_key, (const char *)res + 8, 4);
-            struct Pack *mod_old = ((struct Pack *)(((struct CacheResourceBlockView *)(*(void * *)res))->pack));
-            GetSizedPackSection(mod_old, 1, &mod_len1);
-            if (extra != 0) {
-                GetSizedPackSection(mod_old, 3, &mod_len3);
-                GetSizedPackSection(mod_old, 4, &mod_len4);
-                mod_sec5 = ((void *)(GetSizedPackSection(mod_old, 5, &mod_len5)));
-            }
-            if (extra != 0 && mod_sec5 != 0 && mod_len5 >= 8) {
-                __builtin_memcpy(&mod_bones, (const char *)mod_sec5 + 4, 4);
-            }
-            mod_size = Mods_ModelOverrideSize(mod_rom_key, extra, sentinel,
-                                              (u32)mod_len1, (u32)mod_len3, (u32)mod_len4, (u32)mod_len5, mod_bones);
-            if (mod_size != 0) {
-                struct CacheResourceBlockView *mod_alloc = Cache_AllocResourceBlock(0, res, (s32)mod_size);
-                if (mod_alloc != 0) {
-                    void *mod_dst = ((void *)(mod_alloc->pack));
-                    mod_old = ((struct Pack *)(((struct CacheResourceBlockView *)(*(void * *)res))->pack));
-                    mod_sec0 = ((void *)(uintptr_t)(GetSizedPackSection(mod_old, 0, &mod_len0)));
-                    mod_sec1 = ((void *)(uintptr_t)(GetSizedPackSection(mod_old, 1, &mod_len1)));
-                    if (extra != 0) {
-                        mod_sec3 = ((void *)(GetSizedPackSection(mod_old, 3, &mod_len3)));
-                        mod_sec4 = ((void *)(GetSizedPackSection(mod_old, 4, &mod_len4)));
-                        mod_sec5 = ((void *)(GetSizedPackSection(mod_old, 5, &mod_len5)));
-                    }
-                    if (Mods_ModelOverrideBuild(mod_rom_key, mod_dst, mod_size, extra, sentinel,
-                                                mod_sec0, (u32)mod_len0,
-                                                mod_sec1, (u32)mod_len1,
-                                                mod_sec3, (u32)mod_len3,
-                                                mod_sec4, (u32)mod_len4,
-                                                mod_sec5, (u32)mod_len5, mod_bones)) {
-                        if (!R_CaptureModelRememberOverride(mod_dst)) abort();
-                        Cache_ReplaceResourceBlock(0, res, mod_alloc);
-                        return;
-                    }
-                }
-            }
-        }
-        parts = 6;
-        if (extra == 0) {
-            parts = 3;
-            if (sentinel != 0) parts = 4;
-        }
-        size = (parts * 4 + 15) & ~7;
-        old = ((struct Pack *)(((struct CacheResourceBlockView *)(*(void * *)res))->pack));
-        GetSizedPackSection(old, 0, &len0);
-        size += len0;
-        GetSizedPackSection(old, 1, &len1);
-        size += len1;
-        oldList = GetPackSection(old, 2);
-        count = oldList->count;
-        size += (count * 4 + 15) & ~7;
-        size += count * (16 + materialBytes);
-        if (extra != 0) {
-            GetSizedPackSection(old, 3, &len3);
-            size += len3;
-            GetSizedPackSection(old, 4, &len4);
-            size += len4;
-            GetSizedPackSection(old, 5, &len5);
-            size += len5;
-        }
-        if (sentinel != 0) size += 8;
-        allocation = Cache_AllocResourceBlock(0, res, size);
-        if (allocation != 0) {
-            offset = (parts * 4 + 15) & ~7;
-            old = ((struct Pack *)(((struct CacheResourceBlockView *)(*(void * *)res))->pack));
-            dst = ((struct Pack *)(allocation->pack));
-            dst->count = parts;
-            dst->offsets[0] = offset;
-            copySource0 = ((void *)(uintptr_t)(GetSizedPackSection(old, 0, &len0)));
-            vertices = GetPackSection(dst, 0);
-            native_copy_bytes(vertices, copySource0, len0);
-            offset += len0;
-            dst->offsets[1] = offset;
-            copySource1 = ((void *)(uintptr_t)(GetSizedPackSection(old, 1, &len1)));
-            dstData = GetPackSection(dst, 1);
-            native_copy_bytes(dstData, copySource1, len1);
-            offset += len1;
-            dst->offsets[2] = offset;
-            oldList = GetPackSection(old, 2);
-            newList = GetPackSection(dst, 2);
-            count = oldList->count;
-            i = 0;
-            newList->count = count;
-            total = (count * 4 + 15) & ~7;
-            newList->offsets[0] = total;
-            if (count > 0) {
-                do {
-                    srcEntry = GetPackSection(oldList, i);
-                    dstEntry = GetPackSection(newList, i);
-                    block = 16;
-                    dstEntry->count = 1;
-                    dstEntry->offsets[0] = block;
-                    copySource2 = GetPackSection(srcEntry, 0);
-                    dstData = GetPackSection(dstEntry, 0);
-                    Rumble_ExpandMeshMaterial(dstData, copySource2);
-                    block += materialBytes;
-                    dstEntry->offsets[1] = block;
-                    total += block;
-                    newList->offsets[i + 1] = total;
-                    i++;
-                } while (i < count);
-            }
-            offset += total;
-            dst->offsets[3] = offset;
-            if (extra != 0) {
-                copySource3 = ((void *)(uintptr_t)(GetSizedPackSection(old, 3, &len3)));
-                dstData = GetPackSection(dst, 3);
-                native_copy_bytes(dstData, copySource3, len3);
-                offset += len3;
-                dst->offsets[4] = offset;
-                copySource4 = ((void *)(uintptr_t)(GetSizedPackSection(old, 4, &len4)));
-                dstData = GetPackSection(dst, 4);
-                native_copy_bytes(dstData, copySource4, len4);
-                offset += len4;
-                dst->offsets[5] = offset;
-                copySource5 = ((void *)(uintptr_t)(GetSizedPackSection(old, 5, &len5)));
-                dstData = GetPackSection(dst, 5);
-                native_copy_bytes(dstData, copySource5, len5);
-                offset += len5;
-                dst->offsets[6] = offset;
-            }
-            if (sentinel != 0) {
-                s32 *sentinelData = GetPackSection(dst, 3);
-                offset += 8;
-                sentinelData[0] = -1;
-                sentinelData[1] = 0;
-                dst->offsets[4] = offset;
-            }
-            if (!R_CaptureModelRemember(old, dst))
-                abort();
-        }
-        Cache_ReplaceResourceBlock(0, res, allocation);
-    }
-}
-typedef struct { s32 flagWord; char pad4[2]; u8 flags; } ModelMaterial;
-s32 Geometry_ApplyMaterialLighting(void *model, void *lights, ModelMaterial *material) {
-    CVector3 direction;
-    CVector3 position;
-    f32 matrix[4][4];
-    R_CaptureMaterialLights(0, 0);
-    if (g_geometryViewEffect != 0 && (material->flagWord & 0x8000)) {
-        Graphu64_UnpackFixedMatrix((f32 *)matrix, model);
-        Graphu64_GetMatrixTranslation((f32 *)matrix, &position);
-        Graphu64_SubtractVectors(&direction, &((PlayerControllerReleaseView *)Playerai_GetFirstPlayer(&g_playerViewRenderContext))->previousPosition, &position);
-        Graphu64_NormalizeVec3(&direction);
-        {
-            g_geometryMaterialLightDirection[0] = direction.x * g_geometryLightDirectionScale;
-            g_geometryMaterialLightDirection[1] = direction.y * g_geometryLightDirectionScale;
-            g_geometryMaterialLightDirection[2] = direction.z * g_geometryLightDirectionScale;
-            R_CaptureMaterialLights(g_geometryMaterialLightDirection - 0x10, g_geometryMaterialLightDirection - 8);
-        }
-        return 1;
-    }
-    if (lights != 0) {
-        R_CaptureMaterialLights(lights, (char *)lights + 8);
-    }
-    return 0;
-}
-#include "COMMON/GAME_SESSION.H"
-#include "COMMON/AIPROFILE.H"
-#include "COMMON/PACKEDMESHMATERIAL.H"
-#include "COMMON/DISPLAY.H"
-extern CGameStatus g_matchRoundCounters;
 extern void Cache_MarkResourceInUse(s32 heap, void **resource);
-extern s32 Geometry_SetupMaterial(void *material, s32 pass);
-/* Draws an actor model's parts, choosing each part by the 0x38 bits of its material byte 6: on the special
- * character 0x12 the part must equal the bits for its variant (or be a fade/bonus part whose flag is set),
- * otherwise the 0x38/0x30/0x10 groups are drawn only when the matching flag (fade, bonus, glow) is set. */
-void Geometry_DrawActorModelParts(void **resource, struct Player *owner, void *matrix, s32 segment, Shared_ParticleLighting *lights, void *textures, s32 pass) {
-    struct Pack *header;
-    struct Pack *parts;
-    struct Pack *part;
-    MeshMaterial *material;
-    s32 count;
-    s32 i;
-    s32 hide = 0;
-    s32 bonus = 0;
-    s32 glow = 0;
-    CGameStatus *settings;
 
-    settings = &g_matchRoundCounters;
-    if (settings->enabled != 0) {
-        AiProfile *state = ((AiProfile *)(owner->profile));
-        if (state->character == 11 && state->enabled != 0) {
-            hide = 0 < settings->m_nBastilleShield;
-        }
-    }
-    if (owner->reactionFlags & 0x8000) {
-        hide = 1;
-    }
-    if (0.0f < owner->glow) {
-        glow = 1;
-    }
-    if (g_matchRoundCounters.m_bCTFOn != 0 && ((AiProfile *)(owner->profile))->bonus == 1) {
-        bonus = 1;
-    }
-    header = ((void *)(*(void * *)resource));
-    Cache_MarkResourceInUse(0, resource);
-    parts = GetPackSection(header, 2);
-    count = parts->count;
-    for (i = 0; i < count; i++) {
-        AiProfile *state;
-        part = GetPackSection(parts, i);
-        material = GetPackSection(part, 0);
-        if (i == 0) {
-            Geometry_ApplyMaterialLighting(matrix, lights, material);
-        }
-        state = ((AiProfile *)(owner->profile));
-        if (state->character == 18 && (g_matchRoundCounters.m_bFragTagOn == 0 || state->bonus == 0)) {
-            u32 bits;
-            u32 wanted;
-            if (state->variant == 0) {
-                wanted = 40;
-            } else if (state->variant == 1) {
-                wanted = 32;
-            } else {
-                wanted = 24;
-            }
-            bits = material->mode & 0x38;
-            if (bits == wanted || (bits == 0x38 && hide != 0) || (bits == 0x30 && bonus != 0)) {
-                if (Geometry_SetupMaterial(material, pass) != 0) {
-                    R_CaptureDrawPart(((const void *)(g_displayListCursor)), part, matrix, segment ? 0u : 1u, lights != 0, textures);
-                }
-            }
-        } else {
-            u32 bits = material->mode & 0x38;
-            if (bits == 0x38 && hide == 0) continue;
-            if (bits == 0x30 && bonus == 0) continue;
-            if (bits == 0x10 && glow == 0) continue;
-            if (Geometry_SetupMaterial(material, pass) != 0) {
-                R_CaptureDrawPart(((const void *)(g_displayListCursor)), part, matrix, segment ? 0u : 1u, lights != 0, textures);
-            }
-        }
-    }
+/**
+ * Replaces a model resource with its model block: loads the imported model of the resource key through Pack_ModelLoad
+ * on Sys_Jobs and keeps the key in the resource. The cartridge bytes of the model are never read.
+ * @param unused Decoder argument the cache passes, not used.
+ * @param res Cache handle of the model resource, whose key sits at offset 8.
+ * @param extra Non zero for the extended model layout. Ignored, the GLB holds the parts.
+ * @param sentinel Non zero for a model with a sentinel section. Ignored, the GLB holds the parts.
+ */
+void Geometry_ExpandModelCommands(uintptr_t unused, struct CacheResourceBlockView **res, s32 extra, s32 sentinel) {
+    uint32_t key = 0;
+    (void)unused;
+    (void)extra;
+    (void)sentinel;
+    memcpy(&key, (const char *)res + 8, sizeof key);
+    Geometry_ModelLoad(key);
+    struct CacheResourceBlockView *block = Cache_AllocResourceBlock(0, res, (s32)GEOMETRY_MODEL_BLOCK_BYTES);
+    if (block == 0)
+        G_Fatal("Geometry_ExpandModelCommands: no cache block for model key %u", key);
+    Geometry_ModelBlockWrite(block->pack, key);
+    Cache_ReplaceResourceBlock(0, res, block);
 }
-#if defined(__has_include)
-#endif
-/* end of guest layout checks */
+
+/**
+ * Draws an actor model's parts, choosing each part by the 0x38 bits of its flag word: on the special character 18 the
+ * part must equal the bits for its variant or be a fade or bonus part whose flag is set, otherwise the 0x38, 0x30 and
+ * 0x10 groups are drawn only when the matching flag is set.
+ */
+void Geometry_DrawActorModelParts(void **resource, void *owner, void *matrix, s32 segment, void *lights, void *textures, s32 pass) {
+    Geometry_DrawCharacterParts(resource, owner, matrix, segment, lights, 0, 0, false);
+}

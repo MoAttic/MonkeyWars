@@ -6,6 +6,7 @@
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/ACCESS_S8_10F.H"
 #include "COMMON/TRIPLE.H"
+#include "RENDER/GEOMETRY_MODEL.H"
 #include "TYPES.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "SCENE/CACHE_ALLOCATERESOURCEAT.H"
@@ -56,6 +57,7 @@ void **Gobjinst_RequestAnimatedModelVariant(LevelActor *actor, s32 variantIndex)
                                                 actor->animationKey,
                                                 variantIndex % *(s32 *)((void *)(*(void **)resource)),
                                                 &actor->resourceWindow);
+            Geometry_ModelKeyRegister((uint32_t)actor->resourceState, (uint32_t)actor->animationKey);
 #line 58
             actor->resourceHandle = variantIndex;
             Cache_UnlockResource(0, resource);

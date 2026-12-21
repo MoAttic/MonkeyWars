@@ -15,7 +15,7 @@ extern CachedResource *Cache_RequestPairedResource(s32, s32, CachedResource *, C
 extern s32 GetDirectoryEntry(s32 *, s32, s32);
 extern s32 LocatePackSection(void *, s32, s32, s32 *);
 extern void Cache_UnlockResource(void *, CacheResourceNode *);
-extern void Geometry_UnlockMaterialResources(void **);
+#include "RENDER/GEOMETRY_MODEL.H"
 void Simpinst_RegisterModelVariantResources(struct ObjB *object, s32 unused) {
     void *memory = object;
     ResourceObject23 *obj = memory;
@@ -37,6 +37,7 @@ void Simpinst_RegisterModelVariantResources(struct ObjB *object, s32 unused) {
             if (found != 0) {
                 table = header;
                 obj->resourceName = LocatePackSection(table, key, index % table[0], &obj->resourceSize);
+                Geometry_ModelKeyRegister((uint32_t)obj->resourceName, (uint32_t)obj->model);
                 obj->loadedType = index;
                 Cache_ReleaseResource(0, found);
             }
@@ -48,7 +49,6 @@ void Simpinst_RegisterModelVariantResources(struct ObjB *object, s32 unused) {
         resource = 0;
     }
     if (resource != 0) {
-        Geometry_UnlockMaterialResources(resource);
         block = Cache_RequestPairedResource(0, g_litGeometryResourceKeyFlags, (void *)resource, ((CachedResource *)(obj->blockNode)), 8, obj, &Simpinst_BuildLitGeometryResource, &s_litVerticesText, 0);
 #line 52
         if (block != 0) {

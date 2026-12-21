@@ -1,0 +1,307 @@
+/**
+ * @module Model registry: Pack_ModelLoad on Sys_Jobs, R_ModelRegister on first draw, R_ModelDraw per part.
+ */
+#include <math.h>
+#include <pthread.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "RENDER/GEOMETRY_MODEL.H"
+#include "PORT/GAME_FAIL.H"
+#include "assets/pack_model.h"
+#include "motech/status.h"
+#include "qcommon/com_threads.h"
+#include "renderer/r_model.h"
+#include "sys/sys_jobs.h"
+
+/** Unpacks one packed matrix record into 16 floats. Defined by the matrix code of the game. */
+extern void Graphu64_UnpackFixedMatrix(float *matrix, void *record);
+
+/** Bytes of one packed matrix record. */
+enum { GEOMETRY_MATRIX_RECORD_BYTES = 64 };
+
+/** One model of the registry. */
+typedef struct GeometryEntry {
+    uint32_t key;
+    uint32_t object;
+    bool loaded;
+    Pack_Model pack;
+    R_ModelHandle handle;
+} GeometryEntry;
+
+/** One load job: the object to read and where the result goes. */
+typedef struct GeometryLoadJob {
+    uint32_t object;
+    Pack_Model model;
+    int status;
+} GeometryLoadJob;
+
+static pthread_mutex_t s_lock = PTHREAD_MUTEX_INITIALIZER;
+static GeometryEntry **s_entries;
+static size_t s_count;
+static size_t s_capacity;
+static MoTechVfs *s_vfs;
+
+/**
+ * Binds the virtual file system that Pack_ModelLoad reads models from.
+ * @param vfs Mounted MoTech virtual file system.
+ */
+void Geometry_ModelsBind(MoTechVfs *vfs) {
+    if (vfs == NULL)
+        G_Fatal("Geometry_ModelsBind: no virtual file system");
+    s_vfs = vfs;
+}
+
+/**
+ * Returns the bound virtual file system.
+ * @return The bound file system. Stops the game when none was bound.
+ */
+MoTechVfs *Geometry_ModelsVfs(void) {
+    if (s_vfs == NULL)
+        G_Fatal("Geometry_ModelsVfs: the virtual file system was never bound");
+    return s_vfs;
+}
+
+/**
+ * Finds the entry of a key. The caller holds the lock.
+ * @param key Cartridge source key.
+ * @return The entry or null.
+ */
+static GeometryEntry *find_entry(uint32_t key) {
+    for (size_t i = 0; i < s_count; ++i) {
+        if (s_entries[i]->key == key)
+            return s_entries[i];
+    }
+    return NULL;
+}
+
+/**
+ * Tells the registry which object index a cache source key names.
+ * @param key Cartridge source key the cache requests the model by.
+ * @param object_index Portable 0 based object index in root group 0.
+ */
+void Geometry_ModelKeyRegister(uint32_t key, uint32_t object_index) {
+    pthread_mutex_lock(&s_lock);
+    GeometryEntry *entry = find_entry(key);
+    if (entry != NULL) {
+        const uint32_t known = entry->object;
+        pthread_mutex_unlock(&s_lock);
+        if (known != object_index)
+            G_Fatal("Geometry_ModelKeyRegister: key %u names object %u and object %u", key, known, object_index);
+        return;
+    }
+    if (s_count == s_capacity) {
+        const size_t grown = s_capacity ? s_capacity * 2u : 64u;
+        GeometryEntry **moved = realloc(s_entries, grown * sizeof *moved);
+        if (moved == NULL) {
+            pthread_mutex_unlock(&s_lock);
+            G_Fatal("Geometry_ModelKeyRegister: out of memory");
+        }
+        s_entries = moved;
+        s_capacity = grown;
+    }
+    entry = calloc(1, sizeof *entry);
+    if (entry == NULL) {
+        pthread_mutex_unlock(&s_lock);
+        G_Fatal("Geometry_ModelKeyRegister: out of memory");
+    }
+    entry->key = key;
+    entry->object = object_index;
+    s_entries[s_count++] = entry;
+    pthread_mutex_unlock(&s_lock);
+}
+
+/**
+ * Sys_Jobs body: reads one model from the pack.
+ * @param context A GeometryLoadJob.
+ */
+static void load_run(void *context) {
+    GeometryLoadJob *job = context;
+    job->status = Pack_ModelLoad(s_vfs, job->object, &job->model);
+}
+
+/**
+ * Loads the model of a registered key through Pack_ModelLoad as one Sys_Jobs job and waits for it.
+ * @param key Cartridge source key.
+ */
+void Geometry_ModelLoad(uint32_t key) {
+    pthread_mutex_lock(&s_lock);
+    GeometryEntry *entry = find_entry(key);
+    if (entry == NULL) {
+        pthread_mutex_unlock(&s_lock);
+        G_Fatal("Geometry_ModelLoad: model key %u has no registered object index", key);
+    }
+    if (entry->loaded) {
+        pthread_mutex_unlock(&s_lock);
+        return;
+    }
+    const uint32_t object = entry->object;
+    pthread_mutex_unlock(&s_lock);
+
+    GeometryLoadJob job = {.object = object};
+    Sys_JobFence fence = {0};
+    Sys_Jobs *jobs = Com_ThreadsJobs();
+    if (jobs == NULL)
+        G_Fatal("Geometry_ModelLoad: the shared worker pool is absent");
+    Sys_JobsSubmitOrRun(jobs, load_run, &job, &fence);
+    Sys_JobsWait(jobs, &fence);
+    if (job.status != MOTECH_OK)
+        G_Fatal("Geometry_ModelLoad: models/%04u.glb failed with status %d", object, job.status);
+
+    pthread_mutex_lock(&s_lock);
+    if (entry->loaded) {
+        pthread_mutex_unlock(&s_lock);
+        Pack_ModelFree(&job.model);
+        return;
+    }
+    entry->pack = job.model;
+    entry->loaded = true;
+    pthread_mutex_unlock(&s_lock);
+}
+
+/**
+ * Releases every loaded model and its renderer handle.
+ */
+void Geometry_ModelsRelease(void) {
+    pthread_mutex_lock(&s_lock);
+    for (size_t i = 0; i < s_count; ++i) {
+        GeometryEntry *entry = s_entries[i];
+        if (entry->handle != R_MODEL_INVALID)
+            R_ModelRelease(entry->handle);
+        if (entry->loaded)
+            Pack_ModelFree(&entry->pack);
+        free(entry);
+    }
+    free(s_entries);
+    s_entries = NULL;
+    s_count = 0;
+    s_capacity = 0;
+    pthread_mutex_unlock(&s_lock);
+}
+
+/**
+ * Finds a loaded entry and stops the game when there is none.
+ * @param key Cartridge source key.
+ * @return The loaded entry.
+ */
+static GeometryEntry *loaded_entry(uint32_t key) {
+    pthread_mutex_lock(&s_lock);
+    GeometryEntry *entry = find_entry(key);
+    const bool loaded = entry != NULL && entry->loaded;
+    pthread_mutex_unlock(&s_lock);
+    if (!loaded)
+        G_Fatal("Geometry: model key %u is not loaded", key);
+    return entry;
+}
+
+/**
+ * Returns how many parts a loaded model has.
+ * @param key Cartridge source key of a loaded model.
+ * @return Part count.
+ */
+uint32_t Geometry_ModelPartCount(uint32_t key) {
+    return loaded_entry(key)->pack.part_count;
+}
+
+/**
+ * Returns the flag word of one part.
+ * @param key Cartridge source key of a loaded model.
+ * @param part Part index.
+ * @return Flag word of the part.
+ */
+uint32_t Geometry_ModelPartFlags(uint32_t key, uint32_t part) {
+    const GeometryEntry *entry = loaded_entry(key);
+    if (part >= entry->pack.part_count)
+        G_Fatal("Geometry: model key %u has no part %u", key, part);
+    return entry->pack.parts[part].flags;
+}
+
+/**
+ * Fills the light state of a draw from a light record.
+ * @param lights Light record or null.
+ * @param out Light state to fill.
+ */
+static void light_state(const uint8_t *lights, R_LightState *out) {
+    memset(out, 0, sizeof *out);
+    if (lights == NULL)
+        return;
+    const uint8_t *diffuse = lights + 8;
+    const uint8_t *direction = lights + 16;
+    float n[3];
+    for (int k = 0; k < 3; ++k) {
+        out->ambient[k] = (float)lights[k] / 255.0f;
+        out->diffuse_color[k] = (float)diffuse[k] / 255.0f;
+        n[k] = (float)(int8_t)direction[k];
+    }
+    const float length = sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+    for (int k = 0; k < 3; ++k)
+        out->diffuse_direction[k] = length > 0.0f ? n[k] / length : 0.0f;
+    out->enabled = true;
+}
+
+/**
+ * Draws one part of a loaded model through R_ModelDraw.
+ * @param key Cartridge source key of a loaded model.
+ * @param part Part index.
+ * @param draw Placement, lighting and colours.
+ * @return MOTECH_OK or a negative MoTechStatus code.
+ */
+int Geometry_ModelDrawPart(uint32_t key, uint32_t part, const GeometryDraw *draw) {
+    GeometryEntry *entry = loaded_entry(key);
+    Pack_Model *pack = &entry->pack;
+    if (part >= pack->part_count)
+        G_Fatal("Geometry: model key %u has no part %u", key, part);
+    if (entry->handle == R_MODEL_INVALID) {
+        entry->handle = R_ModelRegister(pack);
+        if (entry->handle == R_MODEL_INVALID)
+            G_Fatal("Geometry: R_ModelRegister refused model key %u", key);
+    }
+
+    R_ModelState state = {0};
+    memcpy(state.prim, draw->prim, sizeof state.prim);
+    memcpy(state.env, draw->env, sizeof state.env);
+    state.zbuffer = draw->zbuffer;
+    state.owner = draw->owner;
+    state.blend = draw->blend_forced ? draw->blend : (R_BlendMode)pack->materials[pack->parts[part].material].blend_mode;
+    light_state(draw->lights, &state.lights);
+
+    const uint32_t wanted = draw->bones && pack->bone_count != 0 ? pack->bone_count : 1u;
+    static float (*bones)[16];
+    static uint32_t bones_capacity;
+    if (wanted > bones_capacity) {
+        float (*grown)[16] = realloc(bones, (size_t)wanted * sizeof *grown);
+        if (grown == NULL)
+            G_Fatal("Geometry: out of memory for %u bone matrices", wanted);
+        bones = grown;
+        bones_capacity = wanted;
+    }
+    for (uint32_t i = 0; i < wanted; ++i) {
+        const uint8_t *record = (const uint8_t *)draw->matrix + (size_t)i * GEOMETRY_MATRIX_RECORD_BYTES;
+        Graphu64_UnpackFixedMatrix(bones[i], (void *)record);
+    }
+    return R_ModelDraw(entry->handle, part, (const float (*)[16])bones, wanted, &state);
+}
+
+/**
+ * Reads the key out of the model block of a cache resource.
+ * @param pack Resource bytes of the model.
+ * @return The key.
+ */
+uint32_t Geometry_ModelBlockKey(const void *pack) {
+    uint32_t words[2];
+    memcpy(words, pack, sizeof words);
+    if (words[0] != GEOMETRY_MODEL_BLOCK_MAGIC)
+        G_Fatal("Geometry: a model resource holds no model block, magic %08x", words[0]);
+    return words[1];
+}
+
+/**
+ * Writes the model block into resource bytes.
+ * @param pack Destination of at least GEOMETRY_MODEL_BLOCK_BYTES bytes.
+ * @param key Cartridge source key.
+ */
+void Geometry_ModelBlockWrite(void *pack, uint32_t key) {
+    const uint32_t words[2] = {GEOMETRY_MODEL_BLOCK_MAGIC, key};
+    memcpy(pack, words, sizeof words);
+}

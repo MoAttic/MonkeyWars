@@ -102,42 +102,6 @@ void OnScreen_DrawStatusBars(void *playerHud) {
     }
 }
 
-/** Return the floating parameter selected by the current global mode. */
-f32 OnScreen_GetGlyphWidth(void) {
-    {
-        s32 sw_mode_value = g_creditsTextDrawingEnabled;
-        if ((unsigned int)sw_mode_value > 6) {
-            goto sw_mode_default;
-        }
-        switch (sw_mode_value) {
-        case 0: goto sw_mode_0;
-        case 1: goto sw_mode_1;
-        case 2: goto sw_mode_2;
-        case 3: goto sw_mode_3;
-        case 4: goto sw_mode_4;
-        case 5: goto sw_mode_4;
-        case 6: goto sw_mode_2;
-        }
-    }
-    do {
-    sw_mode_0:
-        return 24.0f;
-    sw_mode_1:
-        return 12.0f;
-    sw_mode_2:
-    sw_mode_6:
-        return 8.0f;
-    sw_mode_3:
-        return 6.0f;
-    sw_mode_4:
-    sw_mode_5:
-        return 16.0f;
-    sw_mode_default:
-        return 1.0f;
-
-    } while (0);
-}
-
 void OnScreen_GetImageEntry(OnScreenImageTableView **handle, s32 index, void **out, u8 *tag) {
     OnScreenImageTableView *table;
     ImageTableEntry *entry;

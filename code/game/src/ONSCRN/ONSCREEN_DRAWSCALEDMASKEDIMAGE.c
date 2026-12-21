@@ -12,58 +12,19 @@ extern size_t R_ConsoleMissingGlyphs(int language, char *out, size_t cap); /* re
 #endif
 
 /* 802A8A94_3.CPP */
-/* Draws a text string in the current font style g_tutorialStatusBars: when centring, measures it through Menu_MeasureLine at the style size scaled by the language-dependent factors for g_creditsTextDrawingEnabled, shrinks the scale so it fits 44 pixels inside the screen width g_hudReferenceViewportWidth and shifts x left by half the width. The shadow pass precedes the foreground. */
-
-extern f32 Menu_MeasureLine(u8 *text, f32 size, f32 spacing);
-void Onscrn_DrawTextF(void * text, f32 x, f32 y, s32 alpha, s32 centred, s32 shadow, f32 scaleX, f32 scaleY) {
-    FontStyle *style;
-    f32 sizeFactor;
-    f32 spacing;
-    f32 size;
-    f32 width;
-    volatile f32 measured;
-    f32 limit;
-    f32 ratio;
-    f32 fx;
-    f32 fy;
-    f32 w;
-    f32 h;
-    s32 language;
-
-    style = &g_tutorialStatusBars;
-    fx = x;
+void Onscrn_DrawTextF(void *text, f32 x, f32 y, s32 alpha, s32 centred, s32 shadow, f32 scaleX, f32 scaleY) {
+    const s32 language = g_creditsTextDrawingEnabled;
+    f32 w = g_tutorialStatusBars.width * scaleX;
+    const f32 h = g_tutorialStatusBars.height * scaleY;
     if (centred) {
-        switch (g_creditsTextDrawingEnabled) {
-        case 0: sizeFactor = 24.0f; break;
-        case 1: sizeFactor = 12.0f; break;
-        case 3: sizeFactor = 6.0f; break;
-        case 4: case 5: sizeFactor = 16.0f; break;
-        case 2: case 6: sizeFactor = 8.0f; break;
-        default: sizeFactor = 1.0f; break;
-        }
-        size = style->width * scaleX * sizeFactor;
-        spacing = size; /* a fixed advance glyph steps size wide when drawn, so it measures the same */
-        measured = Menu_MeasureLine(text, size, spacing);
-        width = measured;
-        limit = g_hudReferenceViewportWidth - 44;
-        if (limit < width) {
-            /* Read again inside the branch: the guest runs with FPU traps on, and an empty or unmeasurable line (width 0)
-             * must never reach the divide, which the compiler would otherwise do ahead of the test. */
-            width = measured;
-            ratio = limit / width;
-            scaleX *= ratio;
-            width *= ratio;
-        }
-        fx -= width * 0.5f;
+        const f32 width = OnScreen_FitLine(text, language, g_hudReferenceViewportWidth - 44.0f, &w);
+        if (width <= 0)
+            return;
+        x -= width * 0.5f;
     }
-    w = style->width * scaleX;
-    h = style->height * scaleY;
-    language = g_creditsTextDrawingEnabled;
-    fy = y;
-    if (shadow) {
-        OnScreen_DrawTextGlyphs(text, fx, fy, w, h, 1, alpha, language);
-    }
-    OnScreen_DrawTextGlyphs(text, fx, fy, w, h, 0, alpha, language);
+    if (shadow)
+        OnScreen_DrawTextGlyphs(text, x, y, w, h, 1, alpha, language);
+    OnScreen_DrawTextGlyphs(text, x, y, w, h, 0, alpha, language);
 }
 
 void Onscrn_DrawText(void * text, s32 x, s32 y, s32 alpha, s32 centred, s32 shadow, f32 scaleX, f32 scaleY) {

@@ -481,9 +481,9 @@ static void check_source_wiring(void)
     Test_Check(source_has(SRC_ROOT "/code/game/src/AI/PLAYER/PLAYER_STARTSOURCEEFFECT.c",
                           "Player_CollapseKillSpaces") == 1,
                "Player_StartSourceEffect trims source-effect target names");
-    Test_Check(source_has(SRC_ROOT "/code/game/src/ONSCRN/ONSCREEN_DRAWTEXTGLYPHS.c", "x += advance * sx;") == 1 &&
+    Test_Check(source_has(SRC_ROOT "/code/game/src/ONSCRN/ONSCREEN_DRAWTEXTGLYPHS.c", "x += step.advance * sx;") == 1 &&
                    source_has(SRC_ROOT "/code/game/src/ONSCRN/ONSCREEN_DRAWTEXTGLYPHS.c",
-                              "Text_DrawTileGridF(font, glyph, x, y, sx, sy, 1, rgba, shadow ? -1 : language, ch);") == 1,
+                              "Text_DrawTileGridF(font, step.index, x, y, sx, sy, 1, rgba, shadow ? -1 : language, *text);") == 1,
                "OnScreen_DrawTextGlyphs shares one horizontal scale between quad and pen advance");
 }
 

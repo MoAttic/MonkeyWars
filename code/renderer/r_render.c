@@ -941,13 +941,12 @@ bool R_RenderSample(const void *matrix, R_InterpFactor *out) {
     return sample && sample(atomic_load(&g_matrix_sample_user), matrix, out);
 }
 
-/* A text glyph as one native quad under R_COMBINER_GLYPH (the clean sampling and drop shadow of the guest's 2D enhance
- * pass, in the standalone backend's shader). The quad is the guest's texture rectangle: its edges in quarter pixels of the
- * 320 by 240 screen, and the texture span it covers from the guest's step per pixel. */
+/* Keep the full tile at its fractional pen. Kerning affects only the next pen. */
 
 uint64_t R_GlyphSubmit(const R_Glyph *glyph) {
     if (!glyph || !glyph->texels || glyph->width <= 0 || glyph->height <= 0 || glyph->w <= 0 ||
-        glyph->h <= 0 || (size_t)glyph->height > SIZE_MAX / 4u / (size_t)glyph->width)
+        glyph->h <= 0 || !isfinite(glyph->ref_width) || !isfinite(glyph->ref_height) ||
+        glyph->ref_width <= 0 || glyph->ref_height <= 0 || (size_t)glyph->height > SIZE_MAX / 4u / (size_t)glyph->width)
         return 0;
     uint8_t *rgba = malloc((size_t)glyph->width * (size_t)glyph->height * 4u);
     if (!rgba)
@@ -986,9 +985,7 @@ uint64_t R_GlyphSubmit(const R_Glyph *glyph) {
     quad.src_height = (float)glyph->height;
     for (unsigned i = 0; i < 4; ++i)
         quad.color[i] = (float)((glyph->rgba >> (24u - i * 8u)) & 255u) / 255.0f;
-    const float ref_w = glyph->ref_width > 0 ? (float)glyph->ref_width : (float)R_REF_WIDTH;
-    const float ref_h = glyph->ref_height > 0 ? (float)glyph->ref_height : (float)R_REF_HEIGHT;
-    const uint64_t id = R_RenderSubmitQuads(&quad, 1, material, ref_w, ref_h, NULL);
+    const uint64_t id = R_RenderSubmitQuads(&quad, 1, material, glyph->ref_width, glyph->ref_height, NULL);
     if (id != 0) {
         /* A scene that draws text natively is found by this line, so the parity runs can pick it. */
         static atomic_ullong glyphs;

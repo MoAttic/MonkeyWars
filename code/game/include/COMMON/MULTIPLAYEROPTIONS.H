@@ -553,7 +553,7 @@ struct Shared_HudPlayer {
 #line 498
     char pad12EC[0x8];
     s32 nameFades[8];
-    s32 nameWidths[8];
+    f32 nameWidths[8];
     s32 nameTail;
     s32 nameHead;
     s32 lifeCount;

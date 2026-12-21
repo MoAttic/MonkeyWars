@@ -9,7 +9,9 @@
 #include "COMMON/TEXTURE.H"
 #include "COMMON/WORLD.H"
 #include "GFX/TEXTURE_TILE_TYPES.H"
+#include "PORT/SPLIT_TEXT_SCALE.H"
 #include <stdint.h>
+static int near(float a, float b) { return a - b < 0.0001f && b - a < 0.0001f; }
 #include <stdio.h>
 #include <string.h>
 
@@ -206,8 +208,54 @@ static void test_centred_on_drawn_width(void)
     }
 }
 
+static void test_panel_cells(void)
+{
+    const int cells[] = {24, 12, 8, 6, 16, 16, 8};
+    const float panels[][2] = {{1,1}, {1,0.5f}, {0.5f,1}, {0.5f,0.5f}, {0.5f,0.5f}};
+    for (unsigned m = 0; m < sizeof modes / sizeof modes[0]; ++m) {
+        for (unsigned p = 0; p < sizeof panels / sizeof panels[0]; ++p) {
+            const float u = SplitText_Uniform(panels[p][0], panels[p][1]);
+            const float sx = u * modes[m].scale_x;
+            for (int font = 0; font < 7; ++font) {
+                setup_font();
+                g_hudReferenceViewportWidth = modes[m].viewport_width;
+                g_creditsTextDrawingEnabled = font;
+                ((TextureTileBlock *)fake_glyph.grid.blocks)->width = 32;
+                CHECK(OnScreen_GetGlyphWidth() == cells[font]);
+                const float centre = modes[m].viewport_width * 0.5f + 0.375f;
+                const float cell = cells[font] * sx;
+                const float first = centre - (font ? 4.0f : 3.3f) * cell * 0.5f;
+                TexRect r[8];
+                Onscrn_DrawTextF("IAT1\nM", centre, 12, 255, 1, 1, sx, u);
+                CHECK(collect_texrects(r, 8) == 8);
+                CHECK(near(r[0].xl, first));
+                CHECK(near(r[1].xl, first + (font ? 1 : 0.5f) * cell));
+                CHECK(near(r[2].xl, first + (font ? 2 : 1.3f) * cell));
+                CHECK(near(r[3].xl, first + (font ? 3 : 2.3f) * cell));
+                for (int i = 0; i < 4; ++i) {
+                    CHECK(near(r[i].xl, r[i+4].xl));
+                    CHECK(near(r[i].xh - r[i].xl, 32 * sx));
+                    CHECK(near(r[i].yh - r[i].yl, 24 * u));
+                }
+            }
+        }
+    }
+    setup_font();
+    g_hudReferenceViewportWidth = 284;
+    g_creditsTextDrawingEnabled = 1;
+    g_fontGlyphLookup['+'] = 43;
+    TexRect r[3];
+    Onscrn_DrawTextF("I+I", 142, 0, 255, 1, 0, 12, 1);
+    CHECK(collect_texrects(r, 3) == 3);
+    CHECK(near(r[0].xl, 22) && near(r[1].xl, 136) && near(r[2].xl, 148));
+    g_creditsTextDrawingEnabled = 7;
+    Onscrn_DrawTextF("I", 142, 0, 255, 0, 0, 1, 1);
+    CHECK(collect_texrects(r, 3) == 0);
+}
+
 int main(void)
 {
+    test_panel_cells();
     test_even_spacing();
     test_centred_on_drawn_width();
     if (failures) {

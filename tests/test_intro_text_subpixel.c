@@ -123,11 +123,6 @@ void Combine_DrawClippedImageRectangle(f32 x, f32 y, f32 w, f32 h, f32 u0, f32 v
     (void)x; (void)y; (void)w; (void)h; (void)u0; (void)v0; (void)u1; (void)v1; (void)c;
 }
 
-f32 Menu_MeasureLine(u8 *text, f32 size, f32 spacing)
-{
-    (void)spacing;
-    return (f32)strlen((const char *)text) * size;
-}
 
 f32 Menu_GetGlyphAdvance(u8 ch, u8 next, f32 a, f32 b)
 {
@@ -169,7 +164,6 @@ void OnScreen_SetTextScale(float x, float y)
     g_tutorialStatusBars.width = x;
     g_tutorialStatusBars.height = y;
 }
-f32 OnScreen_GetGlyphWidth(void) { return 12.0f; }
 
 void Cache_UnlockResource(void *cache, CacheResourceNode *node) { (void)cache; (void)node; }
 void Cache_MarkResourceInUse(s32 heap, struct CacheResourceNode *resource) { (void)heap; (void)resource; }

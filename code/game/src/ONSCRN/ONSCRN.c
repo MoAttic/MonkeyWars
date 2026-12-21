@@ -144,11 +144,8 @@ static inline void rectangle(s32 x0,s32 y0,s32 x1,s32 y1,s32 r,s32 g,s32 b,s32 a
         R_QueueFill(GUEST_GET(g_displayListCursor, const void *), r, g, b, a, x0, y0, x1, y1);
 }
 
-/* Draws a signed integer of up to four digits with the font sprite set from Scene_StartWorldEffect: splits the magnitude into thousands, hundreds, tens and ones, draws a leading minus sign through OnScreen_DrawSpriteResource when negative, then draws at least minDigits digits through Text_DrawTileGrid, advancing 13 units per digit (0.7 of that for a one) scaled by the size, laid out right to left when rightAlign is set, and releases the sprite set. */
-
 extern s32 Scene_StartWorldEffect(void *world, s32 effectId, s32 flags, s32 extra);
 
-extern void Text_DrawTileGrid(void *handle, s32 index, int initialX, s16 initialY, f32 scaleX, f32 scaleY, s32 scaled);
 extern void Text_DrawTileGridF(void *handle, s32 index, f32 initialX, f32 initialY, f32 scaleX, f32 scaleY, s32 scaled, u32, int, int);
 
 extern void Geometry_SetCombineMode(u32 mode);
@@ -342,97 +339,38 @@ void OnScreen_DrawBevelBox(s32 x0,s32 y0,s32 x1,s32 y1,s32 border,s32 invert,s32
 }
 
 void OnScreen_DrawSpriteNumber(s32 value, f32 x, f32 y, f32 size, f32 scaleY, s32 scaled, s32 rightAlign, s32 minDigits, u32 rgba) {
-    s32 sprites;
-    s32 negative;
-    s32 thousands;
-    s32 hundreds;
-    s32 tens;
-    s32 ones;
-    s32 rest;
-    s32 last;
-    s32 i;
-    s32 place;
-    s32 digit;
-    f32 width;
-    f32 scale;
-
-    sprites = Scene_StartWorldEffect(&g_world, 4, 16, 1);
-    if (sprites == 0) {
+    if (minDigits < 0 || minDigits > 4 || value < -9999 || value > 9999)
         return;
+    if (!scaled)
+        size = scaleY = 1.0f;
+    if (size <= 0 || scaleY <= 0)
+        return;
+    const s32 sprites = Scene_StartWorldEffect(&g_world, 4, 16, 1);
+    if (!sprites)
+        return;
+
+    /* Store the sign in the same run as the digits so either edge anchors the whole number. */
+    s32 digits[5], count = 0;
+    s32 magnitude = value < 0 ? -value : value;
+    do {
+        digits[count++] = magnitude % 10;
+        magnitude /= 10;
+    } while (magnitude || count < minDigits);
+    if (value < 0)
+        digits[count++] = 10;
+
+    struct CacheResourceNode *font = GUEST_PTR(sprites, struct CacheResourceNode *);
+    s32 i;
+    for (i = 0; i < count; ++i) {
+        const s32 digit = digits[rightAlign ? i : count - 1 - i];
+        const f32 advance = (digit == 1 ? 0.7f : 1.0f) * (size * 13.0f);
+        if (rightAlign)
+            x -= advance;
+        Text_DrawTileGridF(font, digit, x, y, size, scaleY, 1, rgba, -1, 0);
+        if (!rightAlign)
+            x += advance;
     }
-    negative = 0;
-    if (value < 0) {
-        value = -value;
-        negative = 1;
-        if (value < 0) {
-            goto release;
-        }
-    }
-    thousands = value * 0.001f;
-    rest = value - thousands * 1000;
-    hundreds = rest * 0.01f;
-    rest -= hundreds * 100;
-    tens = rest * 0.1f;
-    ones = rest - tens * 10;
-    last = 3;
-    if (thousands == 0) {
-        last = 2;
-        if (hundreds == 0) {
-            last = tens != 0;
-        }
-    }
-    if (last < minDigits - 1) {
-        last = minDigits - 1;
-    }
-    if (negative) {
-        OnScreen_DrawSpriteResource(4, 10, x, y, size, scaleY, scaled, rgba);
-        x += size * 13.0f;
-    }
-    for (i = last; i >= 0; i--) {
-        place = i;
-        if (rightAlign) {
-            place = last - i;
-        }
-        switch (place) {
-        case 3:
-            digit = thousands;
-            break;
-        case 2:
-            digit = hundreds;
-            break;
-        case 1:
-            digit = tens;
-            break;
-        case 0:
-        default:
-            digit = ones;
-            break;
-        }
-        scale = 1.0f;
-        if (digit == 1) {
-            scale = 0.7f;
-        }
-        width = scale * (size * 13.0f);
-        if (rightAlign) {
-            x -= width;
-        }
-        if ((u32)digit < 10) {
-            /* The pen moves by a fraction of a pixel a digit (a split screen scale, a digit 1 at 0.7), so the digit is drawn at
-               its exact pen: the integer tile grid cut the pen to a whole pixel and the digits sat unevenly. */
-            Text_DrawTileGridF(GUEST_PTR(sprites, void *), digit, x, y, size, scaleY, scaled, rgba, -1, 0);
-        }
-        if (!rightAlign) {
-            x += width;
-        }
-    }
-release:
-#if __SIZEOF_POINTER__ > 4
-    Cache_UnlockResource(0, GUEST_PTR(sprites, struct CacheResourceNode *));
-#else
-#line 338
-    Cache_UnlockResource(0, (struct CacheResourceNode *)sprites);
-#endif
-#line 339
+    Cache_UnlockResource(0, font);
 }
 
 void OnScreen_SetupTextRendering(void) {

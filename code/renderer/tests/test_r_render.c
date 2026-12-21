@@ -429,6 +429,10 @@ int main(void) {
         glyph.w = 16.0f;
         glyph.h = 8.0f;
         glyph.rgba = 0xc8a02880u;
+        check(R_GlyphSubmit(&glyph) == 0, "a missing reference frame is refused");
+        glyph.ref_width = 320;
+        check(R_GlyphSubmit(&glyph) == 0, "a missing reference height is refused");
+        glyph.ref_height = 240;
         const uint64_t id = R_GlyphSubmit(&glyph);
         check(id != 0, "a glyph is stored as a draw");
         const R_Draw *stored = R_RenderDrawAcquire(id);

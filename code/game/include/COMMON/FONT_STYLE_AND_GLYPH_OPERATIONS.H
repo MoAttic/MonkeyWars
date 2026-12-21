@@ -16,6 +16,8 @@ extern s32 g_creditsTextDrawingEnabled;
 
 
 
+extern f32 OnScreen_FitLine(const u8 *text, s32 language, f32 limit, f32 *scale);
+extern void Onscrn_DrawTextF(void *text, f32 x, f32 y, s32 alpha, s32 centred, s32 shadow, f32 scaleX, f32 scaleY);
 extern f32 OnScreen_GetGlyphWidth(void);
 
 

@@ -58,8 +58,8 @@ static char last_text[32];
 static f32 last_x, last_y, last_w, last_h;
 static s32 last_alpha, last_lang;
 
-f32 Menu_MeasureLine(u8 *text, f32 size, f32 spacing) {
-    (void)text; (void)size; (void)spacing;
+f32 OnScreen_FitLine(const u8 *text, s32 language, f32 limit, f32 *scale) {
+    (void)text; (void)language; (void)limit; (void)scale;
     return 0.0f;
 }
 void OnScreen_SetupTextRendering(void) {

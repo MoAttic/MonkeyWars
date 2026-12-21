@@ -149,10 +149,10 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
     s32 frames;
     s16 **res;
     s32 indent;
-    s32 left;
-    s32 top;
-    s32 w;
-    s32 width;
+    f32 left;
+    f32 top;
+    f32 w;
+    f32 width;
     s32 level;
     /* The monkey assignment icon the round update queued for this view (see PLAYER_UPDATEFRAGTAGSELECTION.c). */
     Player_DrawFragTagAssignmentIcon(view);
@@ -420,7 +420,7 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
                                 OnScreen_SetTextColors(0, 0, 0, 1, 1, 1);
                                 textScale = g_tutorialStatusBars.width * 0.5f * scaleX * OnScreen_GetGlyphWidth();
                                 scaleY *= nameZoom;
-                                w = Menu_MeasureLine(text, textScale, OnScreen_GetGlyphWidth());
+                                w = Menu_MeasureLine(text, textScale, textScale);
                                 player->nameWidths[i] = w;
                                 width = w;
                                 for (j = player->nameHead; i < j; j--) {
@@ -428,7 +428,7 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
                                 }
                                 left = (x - 12.0f) + indent;
                                 top = y + 4.0f;
-                                Onscrn_DrawText(text, left - width + 2, (top + 2) + scaleY * 16.0f,
+                                Onscrn_DrawTextF(text, left - width + 2, (top + 2) + scaleY * 16.0f,
                                               player->nameFades[i], 0, 0, scaleX * 0.5f, scaleY);
 #if __SIZEOF_POINTER__ > 4
                                 if (GUEST_GET(player->names[i], Shared_HudPlayer *)== player) {
@@ -441,7 +441,7 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
                                 } else {
                                     OnScreen_SetTextColors(0xFF, 0xFF, 0xFF, 1, 1, 1);
                                 }
-                                Onscrn_DrawText(text, left - width, top + scaleY * 16.0f, player->nameFades[i], 0, 0,
+                                Onscrn_DrawTextF(text, left - width, top + scaleY * 16.0f, player->nameFades[i], 0, 0,
                                               scaleX * 0.5f, scaleY);
                                 player->nameFades[i] -= 6;
                                 if (player->nameFades[i] < 0) {

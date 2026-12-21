@@ -25,10 +25,6 @@ s32 Scene_StartWorldEffect(void *world, s32 effect, s32 flags, s32 extra)
     return 0x1000;
 }
 void Cache_UnlockResource(void *a, void *b) { (void)a; (void)b; }
-s32 OnScreen_DrawSpriteResource(s32 id, s32 index, f32 x, f32 y, f32 sx, f32 sy, s32 scaled, u32 rgba)
-{
-    return id > 0 && index >= 0 && x >= 0 && y >= 0 && sx > 0 && sy > 0 && scaled && rgba != 0;
-}
 
 typedef struct {
     int digit;
@@ -63,7 +59,7 @@ static float advance(int digit, float size) { return (digit == 1 ? 0.7f : 1.0f) 
 
 int main(void)
 {
-    static const int values[] = {100, 11, 25, 999, 7, 1234};
+    static const int values[] = {0, 100, 11, 25, 999, 7, 1234};
     /* 1P scale, then split screen scales (two and four players) */
     static const float sizes[] = {1.0f, 0.6667f, 0.5f, 0.4167f};
     for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; ++s) {
@@ -101,6 +97,17 @@ int main(void)
             }
         }
     }
+    count = 0;
+    OnScreen_DrawSpriteNumber(-12, 100.25f, 8, 0.5f, 0.5f, 1, 1, 3, 0xffffffffu);
+    check(count == 4 && drawn[3].digit == 10 && drawn[2].digit == 0 &&
+          fabsf(drawn[3].x - (100.25f - 3.7f * 6.5f)) < 1e-4f, "sign precedes padded digits", -12, 0.5f);
+    count = 0;
+    OnScreen_DrawSpriteNumber(-11, 0, 8, 0.5f, 0.5f, 0, 0, 0, 0xffffffffu);
+    check(count == 3 && drawn[0].digit == 10 && drawn[2].size == 1 &&
+          fabsf(drawn[2].x - 22.1f) < 1e-4f, "unscaled pen matches tile", -11, 1);
+    count = 0;
+    OnScreen_DrawSpriteNumber(1, 0, 8, 1, 1, 1, 0, 5, 0xffffffffu);
+    check(count == 0, "invalid padding refused", 1, 1);
     if (!failed) puts("sprite_number: ok");
     return failed;
 }

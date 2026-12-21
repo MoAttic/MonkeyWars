@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#ifndef NATIVE_OPTIONS_ROWS_H
-#define NATIVE_OPTIONS_ROWS_H
+#ifndef UI_OPTIONS_ROWS_H
+#define UI_OPTIONS_ROWS_H
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>

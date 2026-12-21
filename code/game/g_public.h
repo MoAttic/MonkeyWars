@@ -1,43 +1,61 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The game module API (boundary 4). Format 1 links the module statically (the original C on the
- * shim); a mod module exports the same GetGameAPI from a shared library. No names of the old platform here. */
+/**
+ * @module MonkeyWars GameMod plugin entry points conforming to MoTechGameModApi.
+ */
 #ifndef G_PUBLIC_H
 #define G_PUBLIC_H
-#include <stddef.h>
-#include <stdint.h>
 
-#define GAME_API_VERSION 1
-#define GAME_MAX_CONTROLLERS 4
+#include "motech/engine.h"
+#include "motech/input.h"
+#include "motech/plugin.h"
 
-/* One controller poll for one game tick: the TAS movie record, the netcode unit. */
-typedef struct {
-    uint32_t tick;
-    uint16_t buttons;
-    int8_t stick_x;
-    int8_t stick_y;
-} usercmd_t;
+#ifdef __cplusplus
+extern "C" {
+#endif
 
-/* Engine services the module may call. */
-typedef struct {
-    int api_version;
-    void (*print)(const char *text);
-    /* VFS: reads a whole file through the search path (mods over base); NULL when absent. */
-    void *(*fs_load)(const char *path, size_t *size);
-    void (*fs_free)(void *data);
-    const char *(*cvar_get)(const char *name);
-    void (*cvar_set)(const char *name, const char *value);
-    uint64_t (*time_ns)(void);
-} game_import_t;
+/**
+ * Builds the MoTech GameMod plugin descriptor for MonkeyWars.
+ * @return Plugin descriptor ready for motech_engine_register_plugin.
+ */
+MoTechPluginInfo G_Plugin(void);
 
-/* Module entry points the engine calls. */
-typedef struct {
-    int api_version;
-    int (*init)(const game_import_t *import);
-    /* One game tick; cmds holds one usercmd per connected controller. Returns 0 to keep running. */
-    int (*run_frame)(const usercmd_t *cmds, unsigned count);
-    void (*shutdown)(void);
-} game_export_t;
+/**
+ * Initializes the MonkeyWars game module with engine host services.
+ * @param self Opaque GameMod instance pointer.
+ * @param host Engine host service table.
+ * @return MOTECH_OK on success or a negative MoTechStatus error code.
+ */
+int G_Init(void *self, const MoTechHost *host);
 
-const game_export_t *GetGameAPI(const game_import_t *import);
+/**
+ * Advances MonkeyWars simulation state by one fixed simulation step.
+ * @param self Opaque GameMod instance pointer.
+ * @param fixed_dt Fixed simulation step duration in seconds.
+ */
+void G_Tick(void *self, double fixed_dt);
+
+/**
+ * Submits interpolated 3D scene, HUD, and declarative UI passes for one frame.
+ * @param self Opaque GameMod instance pointer.
+ * @param alpha Interpolation factor in [0, 1) between simulation ticks.
+ */
+void G_Render(void *self, double alpha);
+
+/**
+ * Delivers one engine input event to the active game or menu handler.
+ * @param self Opaque GameMod instance pointer.
+ * @param event Normalized MoTech input event.
+ */
+void G_OnInput(void *self, const MoTechInputEvent *event);
+
+/**
+ * Releases all resources held by the MonkeyWars game module.
+ * @param self Opaque GameMod instance pointer.
+ */
+void G_Shutdown(void *self);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

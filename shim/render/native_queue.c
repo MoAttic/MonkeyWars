@@ -110,7 +110,7 @@ void native_queue_texrect(const void *at, const uint64_t part[4]) {
         words[i][0] = N64C_DL_MARKER;
         words[i][1] = (uintptr_t)n64c_dl_texrect_marker(n64c_dl_texrect_w0(part[i]), n64c_dl_texrect_w1(i, part[i]));
     }
-    push(at, words, N64C_DL_TEXRECT_PARTS);
+    push(at, words, sizeof words / sizeof words[0]);
 }
 
 void native_queue_texrect_words(const void *at, const uint32_t packet[8]) {
@@ -121,7 +121,7 @@ void native_queue_texrect_words(const void *at, const uint32_t packet[8]) {
         words[i][0] = N64C_DL_MARKER;
         words[i][1] = (uintptr_t)n64c_dl_texrect_marker(packet[i * 2], packet[i * 2 + 1]);
     }
-    push(at, words, N64C_DL_TEXRECT_PARTS);
+    push(at, words, sizeof words / sizeof words[0]);
 }
 
 void native_queue_span(const void *at, uint32_t kind, uint32_t data) {
@@ -131,6 +131,11 @@ void native_queue_span(const void *at, uint32_t kind, uint32_t data) {
 
 void native_queue_weapon(const void *at, bool begin) {
     const uintptr_t words[1][2] = {{N64C_DL_MARKER, begin ? N64C_DL_WEAPON_BEGIN : N64C_DL_WEAPON_END}};
+    push(at, words, 1);
+}
+
+void native_queue_depth_clear(const void *at) {
+    const uintptr_t words[1][2] = {{N64C_DL_MARKER, NATIVE_QUEUE_DEPTH_CLEAR_MARK}};
     push(at, words, 1);
 }
 

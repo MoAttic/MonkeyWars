@@ -101,6 +101,13 @@ static void build(bool tags, const uint64_t part[N64C_DL_TEXRECT_PARTS]) {
     } else {
         native_queue_texrect(ram + at, part);
     }
+    cmd(0xFE000000u, 0x80003000u); /* the depth image */
+    if (tags) {
+        cmd(0xFF100000u | (320 - 1), 0x80003000u); /* the colour image on the depth image, then a fill: a depth clear */
+        cmd(0xF6000000u, 0);
+    } else {
+        native_queue_depth_clear(ram + at);
+    }
     if (tags)
         cmd(0, N64C_DL_TAG_WEAPON_BEGIN);
     else
@@ -134,7 +141,7 @@ static void test_queue_walks_like_tags(void) {
     native_queue_reset();
     check(walk(true, part, &tagged, &tag_arena), "the tagged list walks");
     check(walk(false, part, &queued, &queue_arena), "the queued list walks");
-    check(tagged.count == 3 && queued.count == tagged.count, "fill, draw and rectangle each make one item");
+    check(tagged.count == 4 && queued.count == tagged.count, "fill, draw, rectangle and depth clear each make one item");
     for (size_t i = 0; i < tagged.count && i < queued.count; ++i) {
         const N64cListItem *x = &tagged.items[i], *y = &queued.items[i];
         check(x->kind == y->kind && x->draw == y->draw && x->r == y->r && x->g == y->g && x->b == y->b && x->a == y->a &&
@@ -142,7 +149,7 @@ static void test_queue_walks_like_tags(void) {
                   memcmp(&x->rect, &y->rect, sizeof x->rect) == 0 && memcmp(&x->place, &y->place, sizeof x->place) == 0,
               "a queued item is the item its tag made, in the same place");
     }
-    check(queued.count == 3 && queued.items[0].kind == N64C_LIST_FILL && queued.items[1].kind == N64C_LIST_DRAW &&
+    check(queued.count == 4 && queued.items[0].kind == N64C_LIST_FILL && queued.items[1].kind == N64C_LIST_DRAW &&
               queued.items[2].kind == N64C_LIST_TEXRECT,
           "the items keep the order of the list");
     check(queued.malformed == 0 && tagged.malformed == 0, "no part is out of order");

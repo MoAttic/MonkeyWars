@@ -34,6 +34,11 @@ void native_queue_texrect_words(const void *at, const uint32_t words[8]);
 void native_queue_span(const void *at, uint32_t kind, uint32_t data);
 /* The start (begin true) or the end of the held weapon's draws. */
 void native_queue_weapon(const void *at, bool begin);
+/* A clear of the depth buffer: the draws after it test against cleared depth and the colour is kept (the first person
+ * weapon after the world, a split screen panel after the one before it). It reaches the list walker as a host marker of
+ * NATIVE_QUEUE_DEPTH_CLEAR_MARK, a payload no placement span uses. */
+enum { NATIVE_QUEUE_DEPTH_CLEAR_MARK = 31 };
+void native_queue_depth_clear(const void *at);
 /* The low 16 bits of the simulation tick the game builds the open frame on. The latest one wins. */
 void native_queue_build_tick(uint32_t tick16);
 

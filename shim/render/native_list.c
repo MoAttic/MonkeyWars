@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "native_list.h"
 #include "gfx/n64c_dl.h"
+#include "native_queue.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -108,6 +109,16 @@ static void take_span(WalkState *w, uint64_t payload, uint32_t data) {
         break;
     default: break;
     }
+}
+
+/* The next native draw must not test against the depth the earlier draws wrote: the first person weapon after the world,
+ * and each split screen panel after the one before it. A clear that follows the last one with no draw between is the same
+ * clear. False when memory ran out. */
+static bool push_depth_clear(N64cList *list, const WalkState *w) {
+    const N64cListItem clear_item = {.kind = N64C_LIST_DEPTH_CLEAR, .place = w->place};
+    if (list->count != 0 && list->items[list->count - 1].kind == clear_item.kind)
+        return true;
+    return item_push(list, &clear_item);
 }
 
 static bool take_marker(N64cList *list, WalkState *w, uint64_t marker) {
@@ -236,7 +247,9 @@ bool n64c_native_list_walk(const uintptr_t *root, N64cList *out) {
             continue;
         }
         if (w0 == (uintptr_t)N64C_DL_MARKER) {
-            if (!take_marker(out, &w, (uint64_t)w1)) {
+            /* the game's depth clear, queued natively (native_queue_depth_clear), or a marker of the walk */
+            if (w1 == (uintptr_t)NATIVE_QUEUE_DEPTH_CLEAR_MARK ? !push_depth_clear(out, &w)
+                                                               : !take_marker(out, &w, (uint64_t)w1)) {
                 ok = false;
                 break;
             }
@@ -261,18 +274,9 @@ bool n64c_native_list_walk(const uintptr_t *root, N64cList *out) {
                     w.place.image_width = (uint16_t)((word0 & 0xfffu) + 1u);
             } else if (op == 0xf6 && w.cimg_depth) {
                 ++depth_fills; /* a depth clear: state to the pixels, counted apart */
-                /* The next native draw must not test against the depth the earlier draws wrote: the first person weapon
-                 * after the world, and each split screen panel after the one before it. A fill that follows the last
-                 * one with no draw between is the same clear. */
-                if (out->count == 0 || out->items[out->count - 1].kind != N64C_LIST_DEPTH_CLEAR) {
-                    N64cListItem clear_item;
-                    memset(&clear_item, 0, sizeof clear_item);
-                    clear_item.kind = N64C_LIST_DEPTH_CLEAR;
-                    clear_item.place = w.place;
-                    if (!item_push(out, &clear_item)) {
-                        ok = false;
-                        break;
-                    }
+                if (!push_depth_clear(out, &w)) {
+                    ok = false;
+                    break;
                 }
             } else if (is_raster_op(op)) {
                 raster++;

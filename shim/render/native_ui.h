@@ -23,9 +23,7 @@ void n64c_native_ui_set_enabled(bool on);
  * target of any size and shape, so the picture shape does not gate it. */
 bool n64c_native_ui_active(void);
 
-/* Whether one part of the native UI is on: the switch is on and the part is not named in N64C_NATIVE_UI_OFF (a comma list
- * of image, glyph, masked, gradient and fill). The game asks it for each kind of draw it moves to native tags, so a parity
- * run can turn them off one at a time. */
+/* Whether one part of the native UI (image, glyph, masked, gradient, fill) is on: every part is while the switch is. */
 bool n64c_native_ui_part(const char *name);
 
 /* Whether the game submits its placement spans to the native queue (render/native_queue.h): while the native menu switch is

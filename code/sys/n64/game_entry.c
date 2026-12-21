@@ -1065,23 +1065,15 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
             fprintf(stderr, "boot-config: %s=%s\n", COM_CONTROLLER_PAK, card_value);
         }
         {
-            /* Fast3D is removed: default native world and glyph modes to 2 even when upgrading an older saved config. */
-            const char *native_env = getenv("N64C_NATIVE_WORLD");
-            const float native_world = native_env && *native_env ? (float)atoi(native_env)
-                                                                  : Com_CvarNumber(&common->cvars, "r_nativeWorld");
-            n64c_native_world_mode = native_env && *native_env
-                                         ? (native_world >= 2.0f ? 2 : native_world >= 1.0f ? 1 : 0)
-                                         : (native_world >= 1.0f && native_world < 2.0f ? 1 : 2);
+            /* The native world and glyph modes default to 2, also when upgrading an older saved config. */
+            const float native_world = Com_CvarNumber(&common->cvars, "r_nativeWorld");
+            n64c_native_world_mode = native_world >= 1.0f && native_world < 2.0f ? 1 : 2;
             if (n64c_native_world_mode)
                 fprintf(stderr, "boot-config: r_nativeWorld=%d\n", n64c_native_world_mode);
         }
         {
-            const char *glyph_env = getenv("N64C_NATIVE_GLYPH");
-            const float native_glyph = glyph_env && *glyph_env ? (float)atoi(glyph_env)
-                                                               : Com_CvarNumber(&common->cvars, "r_nativeGlyph");
-            n64c_native_glyph_mode = glyph_env && *glyph_env
-                                         ? (native_glyph >= 2.0f ? 2 : native_glyph >= 1.0f ? 1 : 0)
-                                         : (native_glyph >= 1.0f && native_glyph < 2.0f ? 1 : 2);
+            const float native_glyph = Com_CvarNumber(&common->cvars, "r_nativeGlyph");
+            n64c_native_glyph_mode = native_glyph >= 1.0f && native_glyph < 2.0f ? 1 : 2;
             if (n64c_native_glyph_mode)
                 fprintf(stderr, "boot-config: r_nativeGlyph=%d\n", n64c_native_glyph_mode);
         }

@@ -2,9 +2,10 @@
 #ifndef R_CONSOLE_H
 #define R_CONSOLE_H
 
-#include "renderer/r_draw.h"
+#include "motech/status.h"
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -102,11 +103,17 @@ typedef struct R_Console R_Console;
 R_Console *R_ConsoleOpen(void);
 void R_ConsoleClose(R_Console *console);
 
-/* Hands the sink each owned draw of the console (it takes ownership, true when it did) for a frame target_w by target_h
- * at wall clock time now (seconds). Nothing while the console is closed and slid away. False when the sink refused. */
-typedef bool (*R_ConsoleSink)(void *user, R_Draw *draw);
-bool R_ConsoleEmit(R_Console *console, float target_w, float target_h, double now,
-                              R_ConsoleSink sink, void *user);
+/**
+ * Draws the console into the open HUD pass (R_HudBegin over the whole target) for a target of target_w by target_h
+ * pixels at wall clock time now in seconds. Draws nothing while the console is closed and slid away.
+ * @param console Console from R_ConsoleOpen.
+ * @param target_w Target width in pixels.
+ * @param target_h Target height in pixels.
+ * @param now Wall clock seconds.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for no console or an empty target, MOTECH_ERR_IO when the renderer refused a
+ *         skin texture, or the failure of the R_Hud call that was refused (MOTECH_ERR_CONTRACT without an open pass).
+ */
+int R_ConsoleEmit(R_Console *console, float target_w, float target_h, double now);
 
 #ifdef __cplusplus
 }

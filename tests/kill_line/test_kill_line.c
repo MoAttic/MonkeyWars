@@ -198,22 +198,25 @@ static void check_glyph_layout(const char *line)
         float k;
     } ViewMode;
 
-    static const ViewMode modes[] = {
-        { "4:3 1P", 320.0f, 240.0f, 960.0f, 1, 1.0f },
-        { "16:9 1P", 320.0f, 240.0f, 1280.0f, 1, 4.0f / 3.0f },
-        { "4:3 4P", 160.0f, 120.0f, 960.0f, 4, 1.0f },
-        { "16:9 4P", 160.0f, 120.0f, 1280.0f, 4, 4.0f / 3.0f },
+    /* Panels are shares of the named HUD reference size, never pasted pixel literals. */
+    const float ref_w = (float)HUD_REF_W;
+    const float ref_h = (float)HUD_REF_H;
+    const ViewMode modes[] = {
+        { "4:3 1P", ref_w, ref_h, 960.0f, 1, 1.0f },
+        { "16:9 1P", ref_w, ref_h, 1280.0f, 1, 4.0f / 3.0f },
+        { "4:3 4P", ref_w * 0.5f, ref_h * 0.5f, 960.0f, 4, 1.0f },
+        { "16:9 4P", ref_w * 0.5f, ref_h * 0.5f, 1280.0f, 4, 4.0f / 3.0f },
     };
     const float pen_unit = 24.0f;
     const float tile_w = 32.0f;
 
     for (size_t m = 0; m < sizeof modes / sizeof modes[0]; ++m) {
-        const float raw_sx = modes[m].panel_w / 320.0f;
-        const float raw_sy = modes[m].panel_h / 240.0f;
+        const float raw_sx = modes[m].panel_w / ref_w;
+        const float raw_sy = modes[m].panel_h / ref_h;
         const float uniform = SplitText_Uniform(raw_sx, raw_sy);
         /* Style 5 (FRAGGED BY / status line), centered banner (scale 1.0), and kill ticker (0.5x width). */
         const float text_scales[3] = {
-            0.25f * 320.0f * HUD_PER_REF_W * uniform,
+            0.25f * ref_w * HUD_PER_REF_W * uniform,
             1.0f * uniform,
             0.5f * 0.75f * uniform,
         };
@@ -225,7 +228,7 @@ static void check_glyph_layout(const char *line)
         for (int s = 0; s < 3; ++s) {
             const float sx = text_scales[s];
             const unsigned char *p = (const unsigned char *)line;
-            float x = 160.0f;
+            float x = ref_w * 0.5f;
             float x_start = x;
             float max_space_run = 0.0f;
             float current_space_run = 0.0f;
@@ -481,10 +484,9 @@ static void check_source_wiring(void)
     Test_Check(source_has(SRC_ROOT "/code/game/src/AI/PLAYER/PLAYER_STARTSOURCEEFFECT.c",
                           "Player_CollapseKillSpaces") == 1,
                "Player_StartSourceEffect trims source-effect target names");
-    Test_Check(source_has(SRC_ROOT "/code/game/src/ONSCRN/ONSCREEN_DRAWTEXTGLYPHS.c", "x += step.advance * sx;") == 1 &&
-                   source_has(SRC_ROOT "/code/game/src/ONSCRN/ONSCREEN_DRAWTEXTGLYPHS.c",
-                              "Text_DrawTileGridF(font, step.index, x, y, sx, sy, 1, rgba, shadow ? -1 : language, *text);") == 1,
-               "OnScreen_DrawTextGlyphs shares one horizontal scale between quad and pen advance");
+    Test_Check(source_has(SRC_ROOT "/code/game/src/ONSCRN/ONSCREEN_DRAWTEXTGLYPHS.c", "R_HudText") == 1 &&
+                   source_has(SRC_ROOT "/code/game/src/ONSCRN/ONSCREEN_DRAWTEXTGLYPHS.c", "Text_DrawTileGridF") == 0,
+               "OnScreen_DrawTextGlyphs draws through R_HudText, whose fractional pen is R_FontLayout");
 }
 
 int main(void)

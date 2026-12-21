@@ -3,6 +3,7 @@
  * scales HUD text by the viewport's own width and height ratios, so a half height or half width panel draws glyphs
  * stretched (measured against the original ROM). SplitText_Uniform gives one scale for
  * both axes. The 2D HUD sits in the 4:3 frame on a 16:9 target, so the panel sizes are the same there. */
+#include "COMMON/HUD_REFERENCE.H"
 #include "PORT/SPLIT_TEXT_SCALE.H"
 #include "../test_check.h"
 #include <math.h>
@@ -11,9 +12,12 @@
 
 typedef struct { const char *name; float w, h; } Panel;
 
-/* Panels in the 320x240 reference frame: 1P, 2P horizontal, 2P vertical, 3P and 4P. */
+/* Panels in the named HUD reference frame: 1P, 2P horizontal, 2P vertical, 3P and 4P. */
 static const Panel panels[] = {
-    { "1P", 320, 240 }, { "2P horizontal", 320, 120 }, { "2P vertical", 160, 240 }, { "3P/4P", 160, 120 },
+    { "1P", HUD_REF_W, HUD_REF_H },
+    { "2P horizontal", HUD_REF_W, HUD_REF_H / 2.0f },
+    { "2P vertical", HUD_REF_W / 2.0f, HUD_REF_H },
+    { "3P/4P", HUD_REF_W / 2.0f, HUD_REF_H / 2.0f },
 };
 
 static int near_f(float a, float b) { return fabsf(a - b) < 1e-5f; }
@@ -33,7 +37,7 @@ int main(void) {
     /* Both aspects share the panel sizes: 16:9 keeps the 2D HUD in the 4:3 frame. */
     for (int aspect = 0; aspect < 2; ++aspect) {
         for (size_t i = 0; i < sizeof(panels) / sizeof(panels[0]); ++i) {
-            float sx = panels[i].w / 320.0f, sy = panels[i].h / 240.0f;
+            float sx = panels[i].w / (float)HUD_REF_W, sy = panels[i].h / (float)HUD_REF_H;
             float u = SplitText_Uniform(sx, sy);
             /* Names: authored x factor 0.5, y factor 1. The aspect is the full screen's whatever the panel. */
             float nx = 0.5f * u, ny = 1.0f * u;

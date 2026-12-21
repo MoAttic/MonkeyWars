@@ -3,6 +3,8 @@
  * closed, and the draws it hands the present. */
 #include "renderer/r_console.h"
 #include "renderer/r_font.h"
+#include "renderer/r_hud.h"
+#include "renderer/r_plugin.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -74,19 +76,65 @@ static void geometry(float w, float h, const char *name) {
     check(mid.panel.y1 > 0.0f && mid.panel.y1 < open.panel.y1 && near(mid.panel.y1 - mid.panel.y0, h * 0.5f), what);
 }
 
+/** Quads of the last frame, counted over the passes of its packet. */
 static int draws;
 
-static bool sink(void *user, R_Draw *draw) {
-    (void)user;
-    ++draws;
-    R_DrawFree(draw);
+/** Fake platform call: a fixed render size. */
+static bool fake_render_target_size(uint32_t *w, uint32_t *h) {
+    *w = 1920;
+    *h = 1080;
     return true;
 }
 
-static bool refusing_sink(void *user, R_Draw *draw) {
-    (void)user;
-    R_DrawFree(draw);
+/** Fake platform call: accepts a render size. */
+static bool fake_set_render_size(uint32_t w, uint32_t h) {
+    (void)w;
+    (void)h;
+    return true;
+}
+
+/** Fake platform call: accepts a texture upload. */
+static bool fake_update_resources(const R_Mesh *resources, size_t keep) {
+    (void)resources;
+    (void)keep;
+    return true;
+}
+
+/** Fake platform call: accepts a valid list. */
+static bool fake_render(const R_CommandList *commands) { return R_Validate(commands); }
+
+/** Fake platform call: accepts a present. */
+static bool fake_present(void) { return true; }
+
+/** Fake platform call: no readback. */
+static bool fake_capture(unsigned char **rgb, uint32_t *w, uint32_t *h) {
+    (void)rgb;
+    (void)w;
+    (void)h;
     return false;
+}
+
+/** Fake platform call: frees nothing. */
+static void fake_free_capture(unsigned char *rgb) { (void)rgb; }
+
+/**
+ * Emits the console into one frame through a HUD pass over the whole target and counts the quads it drew into draws.
+ * @param console Console to draw.
+ * @param now Wall clock seconds.
+ * @return The status of R_ConsoleEmit.
+ */
+static int emit_frame(R_Console *console, double now) {
+    const R_Viewport whole = {0.0f, 0.0f, 1920.0f, 1080.0f, 0.0f, 1.0f, true};
+    R_FramePacket packet;
+    memset(&packet, 0, sizeof packet);
+    check(R_FrameBegin(1920, 1080) == MOTECH_OK && R_HudBegin(0, &whole) == MOTECH_OK, "the frame and HUD pass open");
+    const int status = R_ConsoleEmit(console, 1920.0f, 1080.0f, now);
+    check(R_HudEnd() == MOTECH_OK && R_FrameEnd(&packet) == MOTECH_OK, "the pass and frame close");
+    draws = 0;
+    for (size_t i = 0; i < packet.list.pass_count; ++i)
+        draws += (int)(packet.list.passes[i].mesh.index_count / 6);
+    R_FramePacketFree(&packet);
+    return status;
 }
 
 /* Rows of text sit apart, centred, and a row holds enough columns. */
@@ -185,6 +233,14 @@ static void punctuation(void) {
 }
 
 int main(void) {
+    const R_HostSys sys = {.present = fake_present,
+                           .capture_to_memory = fake_capture,
+                           .free_capture = fake_free_capture,
+                           .render_target_size = fake_render_target_size,
+                           .update_resources = fake_update_resources,
+                           .render = fake_render,
+                           .set_render_size = fake_set_render_size};
+    check(R_PluginBind(&sys, false) == MOTECH_OK, "the fake platform binds");
     text_layout(1920.0f, 1080.0f, "16:9");
     text_layout(1024.0f, 768.0f, "4:3");
     text_layout(2560.0f, 1080.0f, "21:9");
@@ -243,34 +299,25 @@ int main(void) {
     /* The draws. */
     R_Console *console = R_ConsoleOpen();
     check(console != NULL, "the console opens");
-    check(!R_ConsoleEmit(NULL, 100.0f, 100.0f, 0.0, sink, NULL) &&
-              !R_ConsoleEmit(console, 100.0f, 100.0f, 0.0, NULL, NULL),
-          "no console or no sink is refused");
-    draws = 0;
-    check(R_ConsoleEmit(console, 1920.0f, 1080.0f, 0.0, sink, NULL) && draws == 0,
-          "the first frame of an open console has not slid in yet");
-    draws = 0;
-    check(R_ConsoleEmit(console, 1920.0f, 1080.0f, slide * 0.75, sink, NULL), "a sliding frame is drawn");
+    check(R_ConsoleEmit(NULL, 100.0f, 100.0f, 0.0) == MOTECH_ERR_INVALID &&
+              R_ConsoleEmit(console, 0.0f, 100.0f, 0.0) == MOTECH_ERR_INVALID,
+          "no console or an empty target is refused");
+    check(emit_frame(console, 0.0) == MOTECH_OK && draws == 0, "the first frame of an open console has not slid in yet");
+    check(emit_frame(console, slide * 0.75) == MOTECH_OK, "a sliding frame is drawn");
     const int sliding = draws;
     check(sliding >= 6, "a frame draws the fill, both edges, the lip, its hairline and the grip bar");
-    draws = 0;
-    check(R_ConsoleEmit(console, 1920.0f, 1080.0f, slide * 4.0, sink, NULL), "the open frame is drawn");
-    check(draws == 6 + 1 + 4, "six skin draws, the divider, and one text draw for each of A, B, ] and the caret");
+    check(emit_frame(console, slide * 4.0) == MOTECH_OK, "the open frame is drawn");
+    check(draws == 6 + 1 + 5, "six skin quads, the divider, and one quad for each of A, B, ], A and the caret");
     check(R_ConsoleColumns() > 0 && R_ConsoleColumns() < 200, "the row width is reported");
-    check(!R_ConsoleEmit(console, 1920.0f, 1080.0f, slide * 5.0, refusing_sink, NULL),
-          "a sink that refuses fails the frame");
 
     R_ConsoleSet(false, NULL);
     check(R_ConsoleWanted(), "a closing console is still wanted while it slides away");
-    draws = 0;
-    check(R_ConsoleEmit(console, 1920.0f, 1080.0f, slide * 5.5, sink, NULL) && draws > 5,
-          "it keeps its text while it slides away");
-    check(R_ConsoleEmit(console, 1920.0f, 1080.0f, slide * 20.0, sink, NULL), "the last frame of the slide");
-    draws = 0;
-    check(R_ConsoleEmit(console, 1920.0f, 1080.0f, slide * 21.0, sink, NULL) && draws == 0 &&
-              !R_ConsoleWanted(),
+    check(emit_frame(console, slide * 5.5) == MOTECH_OK && draws > 5, "it keeps its text while it slides away");
+    check(emit_frame(console, slide * 20.0) == MOTECH_OK, "the last frame of the slide");
+    check(emit_frame(console, slide * 21.0) == MOTECH_OK && draws == 0 && !R_ConsoleWanted(),
           "closed and slid away it draws nothing and is no longer wanted");
     R_ConsoleClose(console);
+    R_PluginShutdown();
 
     if (failures)
         return EXIT_FAILURE;

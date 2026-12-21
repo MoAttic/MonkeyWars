@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "r_console.h"
 #include "r_font.h"
+#include "renderer/r_draw.h"
+#include "renderer/r_hud.h"
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdlib.h>
@@ -11,14 +13,13 @@
 enum { GLYPH_FIRST = 0x21, GLYPH_LAST = 0x5f, GLYPH_COUNT = 128 };
 
 static const double k_slide_seconds = 0.18;
-/* Colors as 0xRRGGBB with an alpha out of 255. */
-#define RGBA(hex, a) {(float)(((hex) >> 16) & 255) / 255.0f, (float)(((hex) >> 8) & 255) / 255.0f, \
-                      (float)((hex) & 255) / 255.0f, (float)(a) / 255.0f}
-static const float k_text_color[4] = RGBA(0xE7E6E1, 255);   /* log lines */
-static const float k_prompt_color[4] = RGBA(0xF7D372, 255); /* prompt */
-static const float k_white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
-static const float k_hairline_color[4] = RGBA(0xD4A13B, 255);
-static const float k_grip_color[4] = RGBA(0xC8A24A, 153); /* 60 percent */
+/* Colors as 0xRRGGBB with an alpha out of 255, as the bytes the HUD takes. */
+#define RGBA(hex, a) {(uint8_t)(((hex) >> 16) & 255), (uint8_t)(((hex) >> 8) & 255), (uint8_t)((hex) & 255), (uint8_t)(a)}
+static const uint8_t k_text_color[4] = RGBA(0xE7E6E1, 255);   /* log lines */
+static const uint8_t k_prompt_color[4] = RGBA(0xF7D372, 255); /* prompt */
+static const uint8_t k_white[4] = {255, 255, 255, 255};
+static const uint8_t k_hairline_color[4] = RGBA(0xD4A13B, 255);
+static const uint8_t k_grip_color[4] = RGBA(0xC8A24A, 153); /* 60 percent */
 /* The obsidian fill, 92 percent opaque. */
 static const uint8_t k_fill[4] = {0x0B, 0x0C, 0x10, 235};
 /* The side edges across their width: a light bevel, the gunmetal gradient, a dark bevel. At 720p each bevel is 2 px. */
@@ -31,12 +32,11 @@ enum { LIP_ROWS = 16 };
 static const uint8_t k_lip_gradient[3][3] = {{0x62, 0x65, 0x6A}, {0x3E, 0x41, 0x46}, {0x1F, 0x21, 0x24}};
 /* The reference sizes are at 720p and scale with the target height. */
 static const float k_edge_720 = 14.0f, k_lip_720 = 15.0f, k_grip_w_720 = 40.0f, k_grip_h_720 = 3.0f;
-static const float k_divider_color[4] = RGBA(0x9C978C, 90); /* muted hint */
+static const uint8_t k_divider_color[4] = RGBA(0x9C978C, 90); /* muted hint */
 
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static atomic_bool g_open;
 static atomic_bool g_visible;
-static atomic_int g_language;
 static atomic_int g_columns;
 static char *g_text;
 static size_t g_text_capacity;
@@ -201,7 +201,7 @@ size_t R_FontMissingGlyphs(int language, char *out, size_t cap) {
 }
 
 size_t R_ConsoleMissingGlyphs(int language, char *out, size_t cap) {
-    atomic_store(&g_language, language);
+    R_FontLanguageSet(language);
     if (!R_ConsoleWanted())
         return 0;
     return R_FontMissingGlyphs(language, out, cap);
@@ -212,10 +212,10 @@ size_t R_ConsoleMissingGlyphs(int language, char *out, size_t cap) {
 struct R_Console {
     uint64_t epoch;
     bool have_epoch;
-    R_MaterialHandle body, line, rail[2], lip;
+    R_TextureHandle rail[2], lip;
     bool built;
     int glyph_language;
-    R_MaterialHandle glyph[GLYPH_COUNT];
+    R_TextureHandle glyph[GLYPH_COUNT];
     bool glyph_built[GLYPH_COUNT];
     float progress;
     double last_time;
@@ -225,20 +225,6 @@ struct R_Console {
 R_Console *R_ConsoleOpen(void) { return calloc(1, sizeof(R_Console)); }
 
 void R_ConsoleClose(R_Console *console) { free(console); }
-
-static R_MaterialHandle material_of(uint32_t w, uint32_t h, const uint8_t *rgba) {
-    const R_TextureHandle tex = R_RegisterTexture(w, h, rgba);
-    if (tex == R_TEXTURE_NONE)
-        return R_MATERIAL_NONE;
-    R_MaterialDef def = R_MaterialDefault(tex);
-    def.state.depth_test = false;
-    def.state.depth_write = false;
-    def.state.blend_mode = R_BLEND_ALPHA;
-    def.state.sampler.wrap_u = R_WRAP_CLAMP;
-    def.state.sampler.wrap_v = R_WRAP_CLAMP;
-    def.state.sampler.filter = R_FILTER_LINEAR;
-    return R_RegisterMaterial(&def);
-}
 
 static void rgb_texel(uint8_t *out, const uint8_t rgb[3], uint8_t alpha) {
     out[0] = rgb[0];
@@ -257,8 +243,12 @@ static void gradient_texel(uint8_t *out, const uint8_t stops[3][3], int step, in
     out[3] = 255;
 }
 
-/* A side edge across its width: the light bevel on the outside, the gradient, the dark bevel on the inside. */
-static R_MaterialHandle edge_material(bool right) {
+/**
+ * Builds a side edge across its width: the light bevel on the outside, the gradient, the dark bevel on the inside.
+ * @param right True for the right edge, whose outside is its last texel.
+ * @return The registered texture, or R_TEXTURE_NONE when the renderer refused it.
+ */
+static R_TextureHandle edge_texture(bool right) {
     uint8_t rgba[EDGE_TEXELS * 4];
     const int inner = EDGE_TEXELS - 2 * EDGE_BEVEL;
     for (int x = 0; x < EDGE_TEXELS; ++x) {
@@ -271,73 +261,78 @@ static R_MaterialHandle edge_material(bool right) {
         else
             gradient_texel(texel, k_edge_gradient, from_outside - EDGE_BEVEL, inner);
     }
-    return material_of(EDGE_TEXELS, 1, rgba);
+    return R_RegisterTexture(EDGE_TEXELS, 1, rgba);
 }
 
+/**
+ * Registers the edge and lip textures of the skin.
+ * @param con Console to build for.
+ * @return True when the renderer accepted every texture.
+ */
 static bool build_skin(R_Console *con) {
     uint8_t lip[LIP_ROWS * 4];
     for (int r = 0; r < LIP_ROWS; ++r)
         gradient_texel(lip + (size_t)r * 4u, k_lip_gradient, r, LIP_ROWS);
-    con->body = material_of(1, 1, k_fill);
-    con->rail[0] = edge_material(false);
-    con->rail[1] = edge_material(true);
-    con->lip = material_of(1, LIP_ROWS, lip);
-    const uint8_t white[4] = {255, 255, 255, 255};
-    con->line = material_of(1, 1, white);
-    con->built = con->body != R_MATERIAL_NONE && con->rail[0] != R_MATERIAL_NONE && con->rail[1] != R_MATERIAL_NONE &&
-                 con->lip != R_MATERIAL_NONE && con->line != R_MATERIAL_NONE;
+    con->rail[0] = edge_texture(false);
+    con->rail[1] = edge_texture(true);
+    con->lip = R_RegisterTexture(1, LIP_ROWS, lip);
+    con->built = con->rail[0] != R_TEXTURE_NONE && con->rail[1] != R_TEXTURE_NONE && con->lip != R_TEXTURE_NONE;
     return con->built;
 }
 
+/**
+ * Drops the console's textures when the registry was cleared since they were made.
+ * @param con Console to check.
+ */
 static void sync_registry(R_Console *con) {
     const uint64_t epoch = R_RegistryEpoch();
     if (!con->have_epoch || con->epoch != epoch) {
         con->have_epoch = true;
         con->epoch = epoch;
-        con->line = con->body = con->rail[0] = con->rail[1] = con->lip = R_MATERIAL_NONE;
+        con->rail[0] = con->rail[1] = con->lip = R_TEXTURE_NONE;
         con->built = false;
         memset(con->glyph_built, 0, sizeof con->glyph_built);
     }
 }
 
-
-static bool emit_quads(const R_Quad *quads, size_t count, R_MaterialHandle material, float target_w, float target_h,
-                       R_ConsoleSink sink, void *user) {
-    if (count == 0)
-        return true;
-    R_Draw *draw = R_DrawFromQuads(quads, count, material, target_w, target_h, NULL);
-    return draw ? sink(user, draw) : true; /* a draw the renderer refuses is left out, not the frame */
+/**
+ * The textured quad of a console rectangle over a whole texture.
+ * @param r Rectangle in target pixels.
+ * @return Quad whose UV spans the texture.
+ */
+static R_Quad quad_of(const R_ConsoleRect *r) {
+    return (R_Quad){r->x0, r->y0, r->x1, r->y1, 0.0f, 0.0f, 1.0f, 1.0f};
 }
 
-static R_Quad quad_of(const R_ConsoleRect *r, float sx, float sy, float sw, float sh, const float color[4]) {
-    R_Quad q;
-    memset(&q, 0, sizeof q);
-    q.x = r->x0;
-    q.y = r->y0;
-    q.width = r->x1 - r->x0;
-    q.height = r->y1 - r->y0;
-    q.src_x = sx;
-    q.src_y = sy;
-    q.src_width = sw;
-    q.src_height = sh;
-    memcpy(q.color, color, sizeof q.color);
-    return q;
+/**
+ * Draws the obsidian fill, the edges, the lip, the hairline and the grip bar in HUD pixels of the target.
+ * @param con Console holding the skin textures.
+ * @param lay Layout of this frame.
+ * @return MOTECH_OK or the first failure.
+ */
+static int emit_skin(const R_Console *con, const R_ConsoleLayout *lay) {
+    const R_Quad left = quad_of(&lay->left), right = quad_of(&lay->right), lip = quad_of(&lay->lip);
+    int status = R_HudFill(lay->body.x0, lay->body.y0, lay->body.x1, lay->body.y1, k_fill);
+    if (status == MOTECH_OK)
+        status = R_HudImage(con->rail[0], &left, k_white, R_BLEND_ALPHA);
+    if (status == MOTECH_OK)
+        status = R_HudImage(con->rail[1], &right, k_white, R_BLEND_ALPHA);
+    if (status == MOTECH_OK)
+        status = R_HudImage(con->lip, &lip, k_white, R_BLEND_ALPHA);
+    if (status == MOTECH_OK)
+        status = R_HudFill(lay->hairline.x0, lay->hairline.y0, lay->hairline.x1, lay->hairline.y1, k_hairline_color);
+    if (status == MOTECH_OK)
+        status = R_HudFill(lay->grip.x0, lay->grip.y0, lay->grip.x1, lay->grip.y1, k_grip_color);
+    return status;
 }
 
-static bool emit_skin(R_Console *con, const R_ConsoleLayout *lay, float tw, float th, R_ConsoleSink sink,
-                      void *user) {
-    const R_Quad body = quad_of(&lay->body, 0.0f, 0.0f, 1.0f, 1.0f, k_white);
-    const R_Quad left = quad_of(&lay->left, 0.0f, 0.0f, (float)EDGE_TEXELS, 1.0f, k_white);
-    const R_Quad right = quad_of(&lay->right, 0.0f, 0.0f, (float)EDGE_TEXELS, 1.0f, k_white);
-    const R_Quad lip = quad_of(&lay->lip, 0.0f, 0.0f, 1.0f, (float)LIP_ROWS, k_white);
-    const R_Quad hairline = quad_of(&lay->hairline, 0.0f, 0.0f, 1.0f, 1.0f, k_hairline_color);
-    const R_Quad grip = quad_of(&lay->grip, 0.0f, 0.0f, 1.0f, 1.0f, k_grip_color);
-    return emit_quads(&body, 1, con->body, tw, th, sink, user) && emit_quads(&left, 1, con->rail[0], tw, th, sink, user) &&
-           emit_quads(&right, 1, con->rail[1], tw, th, sink, user) && emit_quads(&lip, 1, con->lip, tw, th, sink, user) &&
-           emit_quads(&hairline, 1, con->line, tw, th, sink, user) && emit_quads(&grip, 1, con->line, tw, th, sink, user);
-}
-
-/* One glyph as white texels whose alpha is its 4 bit intensity, two texels a byte, the high nibble first. */
+/**
+ * Registers one ROM glyph as white texels whose alpha is its 4 bit intensity.
+ * @param con Console that keeps the handle.
+ * @param language The game's text language.
+ * @param code Character code.
+ * @return True when the glyph is registered.
+ */
 static bool build_glyph(R_Console *con, int language, unsigned code) {
     R_FontGlyph glyph;
     if (!R_FontLookup(language, code, &glyph) || glyph.width <= 0 || glyph.height <= 0)
@@ -351,9 +346,9 @@ static bool build_glyph(R_Console *con, int language, unsigned code) {
         memset(rgba + i * 4u, 255, 3);
         rgba[i * 4u + 3u] = (uint8_t)(nibble * 17u);
     }
-    con->glyph[code] = material_of((uint32_t)glyph.width, (uint32_t)glyph.height, rgba);
+    con->glyph[code] = R_RegisterTexture((uint32_t)glyph.width, (uint32_t)glyph.height, rgba);
     free(rgba);
-    return con->glyph[code] != R_MATERIAL_NONE;
+    return con->glyph[code] != R_TEXTURE_NONE;
 }
 
 /* A stroke glyph: each of the 5 by 7 dots a solid block of texels, so the filter leaves a clean edge. */
@@ -363,6 +358,12 @@ enum {
     STROKE_H = R_CONSOLE_STROKE_ROWS * STROKE_BLOCK
 };
 
+/**
+ * Registers one stroke glyph.
+ * @param con Console that keeps the handle.
+ * @param code Character code with strokes.
+ * @return True when the glyph is registered.
+ */
 static bool build_stroke(R_Console *con, unsigned code) {
     const uint8_t *rows = R_ConsoleStrokeRows(code);
     if (!rows)
@@ -374,13 +375,19 @@ static bool build_stroke(R_Console *con, unsigned code) {
             const int dot = (rows[y / STROKE_BLOCK] >> (R_CONSOLE_STROKE_COLS - 1 - x / STROKE_BLOCK)) & 1;
             rgba[((size_t)y * STROKE_W + (size_t)x) * 4u + 3u] = dot ? 255 : 0;
         }
-    con->glyph[code] = material_of(STROKE_W, STROKE_H, rgba);
-    return con->glyph[code] != R_MATERIAL_NONE;
+    con->glyph[code] = R_RegisterTexture(STROKE_W, STROKE_H, rgba);
+    return con->glyph[code] != R_TEXTURE_NONE;
 }
 
-static bool emit_text(R_Console *con, const R_ConsoleLayout *lay, float tw, float th, R_ConsoleSink sink,
-                      void *user) {
-    const int language = atomic_load(&g_language);
+/**
+ * Draws the divider and the text rows: each character is its own centred quad in its column and row.
+ * @param con Console holding the glyph textures.
+ * @param lay Layout of this frame.
+ * @param th Target height in pixels.
+ * @return MOTECH_OK or the first failure.
+ */
+static int emit_text(R_Console *con, const R_ConsoleLayout *lay, float th) {
+    const int language = R_FontLanguage();
     if (language != con->glyph_language) {
         con->glyph_language = language;
         memset(con->glyph_built, 0, sizeof con->glyph_built);
@@ -397,73 +404,60 @@ static bool emit_text(R_Console *con, const R_ConsoleLayout *lay, float tw, floa
     }
     R_ConsoleText metrics;
     if (!R_ConsoleTextMetrics(lay, cell_w, cell_h, &metrics))
-        return true; /* the font cache is still cold: the skin shows and the text follows */
+        return MOTECH_OK; /* the font cache is still cold: the skin shows and the text follows */
     atomic_store(&g_columns, metrics.columns);
 
     const R_ConsoleRect divider = R_ConsoleDivider(lay);
-    const R_Quad rule = quad_of(&divider, 0.0f, 0.0f, 1.0f, 1.0f, k_divider_color);
-    bool ok = emit_quads(&rule, 1, con->line, tw, th, sink, user);
+    int status = R_HudFill(divider.x0, divider.y0, divider.x1, divider.y1, k_divider_color);
     pthread_mutex_lock(&g_lock);
     const size_t length = g_text ? strlen(g_text) : 0;
-    R_Quad *quads = length ? malloc(length * sizeof *quads) : NULL;
-    if (quads) {
-        for (unsigned code = GLYPH_FIRST; code <= GLYPH_LAST && ok; ++code) {
-            const bool rom = R_ConsoleGlyphFromRom(code);
-            size_t count = 0;
-            float row_y = lay->text.y0;
-            float x = metrics.x0;
-            unsigned row = 0;
-            for (size_t i = 0; i < length; ++i) {
-                unsigned char c = (unsigned char)g_text[i];
-                if (c == '\n') {
-                    row_y += lay->row_height;
-                    x = metrics.x0;
-                    ++row;
-                    continue;
-                }
-                if (c >= 'a' && c <= 'z')
-                    c = (unsigned char)(c - 'a' + 'A');
-                const float at = x;
-                x += metrics.advance;
-                if (c != code || at + metrics.advance > metrics.x1 || row_y + lay->row_height <= 0.0f || row_y >= th ||
-                    row > (unsigned)R_CONSOLE_ROWS)
-                    continue;
-                if (!con->glyph_built[code])
-                    con->glyph_built[code] = rom ? build_glyph(con, language, code) : build_stroke(con, code);
-                if (!con->glyph_built[code])
-                    break;
-                float dh = metrics.glyph_h;
-                float dw = dh * (float)R_CONSOLE_STROKE_COLS / (float)R_CONSOLE_STROKE_ROWS;
-                float src_w = (float)STROKE_W, src_h = (float)STROKE_H;
-                if (rom) {
-                    R_FontGlyph glyph;
-                    if (!R_FontLookup(language, code, &glyph))
-                        break;
-                    src_w = (float)glyph.width;
-                    src_h = (float)glyph.height;
-                    dw = src_w * metrics.scale_x;
-                    dh = src_h * metrics.scale_y;
-                }
-                /* Centred in its column and in the clear space of its row. */
-                const float gx = at + (metrics.advance - dw) * 0.5f;
-                const float gy = row_y + (lay->row_height - dh) * 0.5f;
-                const R_ConsoleRect cell = {gx, gy, gx + dw, gy + dh};
-                quads[count++] = quad_of(&cell, 0.0f, 0.0f, src_w, src_h,
-                                         row == (unsigned)R_CONSOLE_ROWS ? k_prompt_color : k_text_color);
-            }
-            if (count)
-                ok = emit_quads(quads, count, con->glyph[code], tw, th, sink, user);
+    float row_y = lay->text.y0;
+    float x = metrics.x0;
+    unsigned row = 0;
+    for (size_t i = 0; status == MOTECH_OK && i < length; ++i) {
+        unsigned char c = (unsigned char)g_text[i];
+        if (c == '\n') {
+            row_y += lay->row_height;
+            x = metrics.x0;
+            ++row;
+            continue;
         }
+        if (c >= 'a' && c <= 'z')
+            c = (unsigned char)(c - 'a' + 'A');
+        const float at = x;
+        x += metrics.advance;
+        if (c < GLYPH_FIRST || c > GLYPH_LAST || at + metrics.advance > metrics.x1 ||
+            row_y + lay->row_height <= 0.0f || row_y >= th || row > (unsigned)R_CONSOLE_ROWS)
+            continue;
+        const bool rom = R_ConsoleGlyphFromRom(c);
+        if (!con->glyph_built[c])
+            con->glyph_built[c] = rom ? build_glyph(con, language, c) : build_stroke(con, c);
+        if (!con->glyph_built[c])
+            continue; /* a glyph the font never drew stays blank, the rest of the line still shows */
+        float dh = metrics.glyph_h;
+        float dw = dh * (float)R_CONSOLE_STROKE_COLS / (float)R_CONSOLE_STROKE_ROWS;
+        if (rom) {
+            R_FontGlyph glyph;
+            if (!R_FontLookup(language, c, &glyph))
+                continue;
+            dw = (float)glyph.width * metrics.scale_x;
+            dh = (float)glyph.height * metrics.scale_y;
+        }
+        /* Centred in its column and in the clear space of its row. */
+        const float gx = at + (metrics.advance - dw) * 0.5f;
+        const float gy = row_y + (lay->row_height - dh) * 0.5f;
+        const R_ConsoleRect cell = {gx, gy, gx + dw, gy + dh};
+        const R_Quad quad = quad_of(&cell);
+        status = R_HudImage(con->glyph[c], &quad, row == (unsigned)R_CONSOLE_ROWS ? k_prompt_color : k_text_color,
+                            R_BLEND_ALPHA);
     }
     pthread_mutex_unlock(&g_lock);
-    free(quads);
-    return ok;
+    return status;
 }
 
-bool R_ConsoleEmit(R_Console *con, float target_w, float target_h, double now, R_ConsoleSink sink,
-                              void *user) {
-    if (!con || !sink)
-        return false;
+int R_ConsoleEmit(R_Console *con, float target_w, float target_h, double now) {
+    if (!con || !(target_w > 0.0f) || !(target_h > 0.0f))
+        return MOTECH_ERR_INVALID;
     const bool open = atomic_load(&g_open);
     double dt = con->timed ? now - con->last_time : 0.0;
     if (dt < 0.0)
@@ -473,12 +467,13 @@ bool R_ConsoleEmit(R_Console *con, float target_w, float target_h, double now, R
     con->progress = R_ConsoleStep(con->progress, open, dt);
     atomic_store(&g_visible, con->progress > 0.0f);
     if (con->progress <= 0.0f)
-        return true;
+        return MOTECH_OK;
     sync_registry(con);
     if (!con->built && !build_skin(con))
-        return true; /* the renderer refused a texture: no console to draw */
+        return MOTECH_ERR_IO; /* the renderer refused a texture: no console to draw */
     R_ConsoleLayout lay;
     if (!R_ConsoleBuildLayout(target_w, target_h, con->progress, &lay))
-        return true;
-    return emit_skin(con, &lay, target_w, target_h, sink, user) && emit_text(con, &lay, target_w, target_h, sink, user);
+        return MOTECH_ERR_INVALID;
+    const int status = emit_skin(con, &lay);
+    return status != MOTECH_OK ? status : emit_text(con, &lay, target_h);
 }

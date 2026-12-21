@@ -1,7 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "r_font.h"
 
+#include "renderer/r_glyph.h"
+
+#include <math.h>
 #include <pthread.h>
+#include <stdatomic.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,6 +22,7 @@ typedef struct {
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static Slot *g_slots;
 static size_t g_capacity, g_count;
+static atomic_int g_language;
 
 static size_t hash_of(int language, unsigned code) {
     uint64_t h = (uint64_t)(unsigned)language * 0x9E3779B97F4A7C15ull ^ (uint64_t)code * 0xC2B2AE3D27D4EB4Full;
@@ -110,4 +116,104 @@ void R_FontClear(void) {
     g_slots = NULL;
     g_capacity = g_count = 0;
     pthread_mutex_unlock(&g_lock);
+}
+
+/**
+ * Sets the language the HUD text draws under.
+ * @param language The game's text language.
+ */
+void R_FontLanguageSet(int language) { atomic_store(&g_language, language); }
+
+/**
+ * Reads the language the HUD text draws under.
+ * @return The language last set, 0 before the first set.
+ */
+int R_FontLanguage(void) { return atomic_load(&g_language); }
+
+/**
+ * Decodes one UTF-8 scalar value and refuses overlong forms, surrogates and values above U+10FFFF.
+ * @param text Cursor at the first byte of the sequence, advanced past it on success.
+ * @param code Receives the scalar value.
+ * @return True when a whole valid sequence was read.
+ */
+static bool utf8_next(const unsigned char **text, unsigned *code) {
+    const unsigned char *s = *text;
+    unsigned value;
+    unsigned extra;
+    unsigned least;
+    if (s[0] < 0x80) {
+        *code = s[0];
+        *text = s + 1;
+        return true;
+    }
+    if (s[0] >= 0xC2 && s[0] <= 0xDF) {
+        value = s[0] & 0x1Fu;
+        extra = 1;
+        least = 0x80;
+    } else if ((s[0] & 0xF0u) == 0xE0u) {
+        value = s[0] & 0x0Fu;
+        extra = 2;
+        least = 0x800;
+    } else if (s[0] >= 0xF0 && s[0] <= 0xF4) {
+        value = s[0] & 0x07u;
+        extra = 3;
+        least = 0x10000;
+    } else {
+        return false;
+    }
+    for (unsigned i = 1; i <= extra; ++i) {
+        if ((s[i] & 0xC0u) != 0x80u)
+            return false;
+        value = (value << 6) | (s[i] & 0x3Fu);
+    }
+    if (value < least || value > 0x10FFFFu || (value >= 0xD800u && value <= 0xDFFFu))
+        return false;
+    *code = value;
+    *text = s + extra + 1;
+    return true;
+}
+
+/**
+ * Lays out one line of UTF-8 text with fractional advances.
+ * @param language The game's text language.
+ * @param utf8 Null-terminated UTF-8 text, a single line.
+ * @param x Left pen origin in view pixels.
+ * @param y Top origin in view pixels.
+ * @param scale Uniform glyph scale, finite and above zero.
+ * @param out Receives one place per drawn glyph, may be NULL to count only.
+ * @param capacity Places the out array holds.
+ * @param count Receives the number of places the line needs.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID or MOTECH_ERR_NOT_FOUND.
+ */
+int R_FontLayout(int language, const char *utf8, float x, float y, float scale, R_FontPlace *out, size_t capacity,
+                 size_t *count) {
+    if (!utf8 || !count || !isfinite(x) || !isfinite(y) || !isfinite(scale) || !(scale > 0.0f))
+        return MOTECH_ERR_INVALID;
+    float pen = x;
+    size_t placed = 0;
+    const unsigned char *cursor = (const unsigned char *)utf8;
+    while (*cursor) {
+        unsigned code;
+        if (!utf8_next(&cursor, &code))
+            return MOTECH_ERR_INVALID;
+        if (code == ' ') {
+            R_FontGlyph digit;
+            if (!R_FontLookup(language, '0', &digit))
+                return MOTECH_ERR_NOT_FOUND;
+            pen += R_GlyphAdvance(digit.width, scale) * 0.5f;
+            continue;
+        }
+        R_FontGlyph glyph;
+        if (!R_FontLookup(language, code, &glyph))
+            return MOTECH_ERR_NOT_FOUND;
+        if (out) {
+            if (placed >= capacity)
+                return MOTECH_ERR_INVALID;
+            out[placed] = (R_FontPlace){code, pen, y, R_GlyphAdvance(glyph.width, scale), (float)glyph.height * scale};
+        }
+        ++placed;
+        pen += R_GlyphAdvance(glyph.width, scale);
+    }
+    *count = placed;
+    return MOTECH_OK;
 }

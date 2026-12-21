@@ -1,0 +1,193 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module Unit test of the in-match HUD pass (renderer/r_hud.h) on a fake platform: the pass contract, the pass order around
+ * a depth clear, and fractional glyph advances for the digits of a number at every scale.
+ */
+#include "renderer/r_font.h"
+#include "renderer/r_glyph.h"
+#include "renderer/r_hud.h"
+#include "renderer/r_plugin.h"
+#include "test_check.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+/** The HUD view of the test frame, a viewport that does not start at the origin. */
+static const R_Viewport k_view = {10.0f, 20.0f, 320.0f, 180.0f, 0.0f, 1.0f, true};
+
+/**
+ * Fake platform: reports a fixed render size.
+ * @param width Receives the width.
+ * @param height Receives the height.
+ * @return Always true.
+ */
+static bool fake_render_target_size(uint32_t *width, uint32_t *height) {
+    *width = 640;
+    *height = 360;
+    return true;
+}
+
+/**
+ * Fake platform: sets the render size.
+ * @param width Requested width.
+ * @param height Requested height.
+ * @return Always true.
+ */
+static bool fake_set_render_size(uint32_t width, uint32_t height) {
+    (void)width;
+    (void)height;
+    return true;
+}
+
+/**
+ * Fake platform: accepts a texture upload.
+ * @param resources Texture table.
+ * @param keep Textures kept.
+ * @return Always true.
+ */
+static bool fake_update_resources(const R_Mesh *resources, size_t keep) {
+    (void)resources;
+    (void)keep;
+    return true;
+}
+
+/**
+ * Fake platform: accepts a valid list.
+ * @param commands List drawn.
+ * @return True when the list is valid.
+ */
+static bool fake_render(const R_CommandList *commands) { return R_Validate(commands); }
+
+/**
+ * Fake platform: accepts a present.
+ * @return Always true.
+ */
+static bool fake_present(void) { return true; }
+
+/**
+ * Fake platform: no readback.
+ * @param rgb Unused.
+ * @param width Unused.
+ * @param height Unused.
+ * @return Always false.
+ */
+static bool fake_capture(unsigned char **rgb, uint32_t *width, uint32_t *height) {
+    (void)rgb;
+    (void)width;
+    (void)height;
+    return false;
+}
+
+/**
+ * Fake platform: frees nothing.
+ * @param rgb Unused.
+ */
+static void fake_free_capture(unsigned char *rgb) { (void)rgb; }
+
+/**
+ * Remembers an eight by two glyph for each digit so text of digits can be laid out.
+ */
+static void remember_digits(void) {
+    static const uint8_t texels[8] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+    for (unsigned code = '0'; code <= '9'; ++code)
+        R_FontRemember(0, code, texels, 8, 2);
+}
+
+/**
+ * Checks that digits of one number sit one fractional advance apart and keep one width at every scale.
+ */
+static void layout_checks(void) {
+    static const float scales[] = {0.7f, 0.8333f, 1.0f, 1.1f, 1.3333f};
+    static const char *const numbers[] = {"0123456789", "9876543210", "100", "5050"};
+    for (size_t s = 0; s < sizeof scales / sizeof scales[0]; ++s)
+        for (size_t n = 0; n < sizeof numbers / sizeof numbers[0]; ++n) {
+            R_FontPlace places[16];
+            size_t count = 0;
+            const float x = 17.37f, y = 4.11f;
+            Test_Check(R_FontLayout(0, numbers[n], x, y, scales[s], places, 16, &count) == MOTECH_OK &&
+                           count == strlen(numbers[n]),
+                       "a glyph for every digit");
+            for (size_t i = 0; i < count; ++i) {
+                Test_Check(fabsf(places[i].x - (x + (float)i * R_GlyphAdvance(8, scales[s]))) < 1e-3f,
+                           "the digit sits at the exact fractional pen");
+                Test_Check(fabsf(places[i].w - 8.0f * scales[s]) < 1e-4f, "every digit keeps the cell width");
+            }
+        }
+    size_t count = 0;
+    R_FontPlace one[1];
+    Test_Check(R_FontLayout(0, "Z", 0.0f, 0.0f, 1.0f, NULL, 0, &count) == MOTECH_ERR_NOT_FOUND,
+               "a glyph the game never drew is refused");
+    Test_Check(R_FontLayout(0, "\xC3\x28", 0.0f, 0.0f, 1.0f, NULL, 0, &count) == MOTECH_ERR_INVALID,
+               "bad UTF-8 is refused");
+    Test_Check(R_FontLayout(0, "12", 0.0f, 0.0f, 1.0f, one, 1, &count) == MOTECH_ERR_INVALID,
+               "too small a capacity is refused");
+    Test_Check(R_FontLayout(0, "1 2", 0.0f, 0.0f, 1.0f, NULL, 0, &count) == MOTECH_OK && count == 2,
+               "a space draws nothing and moves the pen");
+}
+
+/**
+ * Runs the pass checks: contract refusals, pass order around a depth clear, and the exact text quads.
+ */
+static void pass_checks(void) {
+    const uint8_t red[4] = {255, 0, 0, 255};
+    Test_Check(R_HudFill(0, 0, 1, 1, red) == MOTECH_ERR_CONTRACT, "a fill outside a pass is refused");
+    Test_Check(R_HudEnd() == MOTECH_ERR_CONTRACT, "end outside a pass is refused");
+    Test_Check(R_FrameBegin(640, 360) == MOTECH_OK, "a frame begins");
+    Test_Check(R_HudBegin(-1, &k_view) == MOTECH_ERR_INVALID, "a negative player is refused");
+    Test_Check(R_HudBegin(0, NULL) == MOTECH_ERR_INVALID, "no view is refused");
+    Test_Check(R_HudBegin(0, &k_view) == MOTECH_OK, "a pass opens");
+    Test_Check(R_HudBegin(1, &k_view) == MOTECH_ERR_CONTRACT, "a second open is refused");
+    Test_Check(R_HudFill(0, 0, 100, 50, red) == MOTECH_OK, "a fill");
+    R_FontLanguageSet(0);
+    const float scale = 0.8333f;
+    Test_Check(R_HudText("1234", 5.37f, 6.0f, scale, red) == MOTECH_OK, "digit text");
+    Test_Check(R_HudText("12Z", 5.0f, 6.0f, scale, red) == MOTECH_ERR_NOT_FOUND, "text with a missing glyph is refused");
+    Test_Check(R_HudDepthClear() == MOTECH_OK, "a depth clear");
+    Test_Check(R_HudFill(0, 0, 10, 10, red) == MOTECH_OK, "a fill after the clear");
+    Test_Check(R_HudEnd() == MOTECH_OK, "the pass ends");
+
+    R_FramePacket packet;
+    memset(&packet, 0, sizeof packet);
+    Test_Check(R_FrameEnd(&packet) == MOTECH_OK, "the frame ends");
+    Test_Check(packet.list.pass_count == 3, "a fill and text pass, a depth clear pass, and the pass after it");
+    if (packet.list.pass_count == 3) {
+        const R_Pass *first = &packet.list.passes[0];
+        Test_Check(first->has_mesh && first->mesh.vertex_count == 4 + 4 * 4, "one fill quad and four digit quads");
+        Test_Check(first->viewport.x == k_view.x && first->viewport.width == k_view.width, "the pass takes the view");
+        Test_Check(first->scissor.enabled && first->scissor.width == 320, "the view clips the pass");
+        for (size_t i = 0; first->has_mesh && first->mesh.vertex_count >= 20 && i < 4; ++i) {
+            const R_Vertex *v = &first->mesh.vertices[4 + i * 4];
+            const float left = (v[0].position[0] + 1.0f) * 0.5f * k_view.width;
+            const float right = (v[1].position[0] + 1.0f) * 0.5f * k_view.width;
+            Test_Check(fabsf(left - (5.37f + (float)i * 8.0f * scale)) < 5e-3f, "the quad starts at the exact pen");
+            Test_Check(fabsf((right - left) - 8.0f * scale) < 5e-3f, "the quad keeps the cell width");
+        }
+        const R_Pass *clear = &packet.list.passes[1];
+        Test_Check(!clear->has_mesh && (clear->clear_flags & R_CLEAR_DEPTH) != 0, "the second pass clears depth only");
+        Test_Check(packet.list.passes[2].has_mesh && packet.list.passes[2].mesh.vertex_count == 4,
+                   "the last pass is the fill after the clear");
+    }
+    R_FramePacketFree(&packet);
+}
+
+/**
+ * Binds the fake platform and runs every HUD check.
+ * @return 0 when every check passed.
+ */
+int main(void) {
+    const R_HostSys sys = {.present = fake_present,
+                           .capture_to_memory = fake_capture,
+                           .free_capture = fake_free_capture,
+                           .render_target_size = fake_render_target_size,
+                           .update_resources = fake_update_resources,
+                           .render = fake_render,
+                           .set_render_size = fake_set_render_size};
+    Test_Check(R_PluginBind(&sys, false) == MOTECH_OK, "the fake platform binds");
+    remember_digits();
+    layout_checks();
+    pass_checks();
+    R_PluginShutdown();
+    puts("hud text ok");
+    return 0;
+}

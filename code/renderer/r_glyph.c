@@ -1,6 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "renderer/r_glyph.h"
 
+/**
+ * Writes the rectangle of a glyph as x, y, width and height.
+ * @param glyph Glyph placement to read.
+ * @param out Receives x, y, w and h in that order.
+ */
 void R_GlyphQuadRect(const R_Glyph *glyph, float out[4]) {
     out[0] = glyph->x;
     out[1] = glyph->y;
@@ -8,6 +13,22 @@ void R_GlyphQuadRect(const R_Glyph *glyph, float out[4]) {
     out[3] = glyph->h;
 }
 
+/**
+ * The fractional advance of one glyph: its cell width in texels times the text scale, with no rounding.
+ * @param cell_width Glyph cell width in texels.
+ * @param scale Uniform text scale.
+ * @return The pen travel in view pixels.
+ */
+float R_GlyphAdvance(int32_t cell_width, float scale) { return (float)cell_width * scale; }
+
+/**
+ * Expands a 4 bit intensity image to RGBA8.
+ * @param texels Packed I4 texels.
+ * @param width Image width in texels.
+ * @param height Image height in texels.
+ * @param out Receives width * height * 4 bytes.
+ * @return 1 on success, 0 when a pointer is NULL or the size is empty.
+ */
 int R_GlyphExpandI4(const uint8_t *texels, int32_t width, int32_t height, uint8_t *out) {
     if (!texels || !out || width <= 0 || height <= 0)
         return 0;
@@ -23,6 +44,13 @@ int R_GlyphExpandI4(const uint8_t *texels, int32_t width, int32_t height, uint8_
     return 1;
 }
 
+/**
+ * How dark the drop shadow of a glyph is.
+ * @param prim Primitive color red, green and blue bytes.
+ * @param env Environment color red, green and blue bytes.
+ * @param env_alpha Environment alpha byte.
+ * @return Shadow strength in 0 to 0.65.
+ */
 float R_GlyphShadowStrength(const uint8_t prim[3], const uint8_t env[3], uint8_t env_alpha) {
     const int black = !prim[0] && !prim[1] && !prim[2] && !env[0] && !env[1] && !env[2];
     const float fade = (float)env_alpha / 255.0f;

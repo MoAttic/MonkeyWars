@@ -68,7 +68,7 @@ static void native_line(const char *number, float ref_w, float ref_h, float scal
     const float cell = (float)TILE * scale;
     float x_left[CELLS], x_right[CELLS];
     int n = 0;
-    R_RenderSetWidescreen(widescreen != 0);
+    (void)widescreen;
     for (const char *c = number; *c; ++c) {
         const float pen = ref_w * 0.0731f + 0.37f + (float)n * cell;
         R_Glyph glyph;
@@ -100,7 +100,6 @@ static void native_line(const char *number, float ref_w, float ref_h, float scal
         check(fabsf((x_right[i] - x_left[i]) - cell) < 2e-3f, "the quad keeps the cell width");
     }
     check(n < 3 || spread(x_left, n) < 2e-3f, "the native digits sit one advance apart");
-    R_RenderSetWidescreen(false);
 }
 
 int main(void) {

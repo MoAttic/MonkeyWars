@@ -138,8 +138,8 @@ int main(void) {
 
     /* Exercise actual presentation, including the rail masks and the two shared loadout layers. */
     const uint8_t white[4] = {255, 255, 255, 255};
-    const uint32_t texture = R_TextureStoreRegister(1, 1, white);
-    Test_Check(texture != 0, "a rock fixture registers");
+    const uint32_t texture = R_RegisterTexture(1, 1, white);
+    Test_Check(texture != R_TEXTURE_NONE, "a rock fixture registers");
     R_ListItem surface[] = {
         {.kind = R_LIST_TEXRECT, .rect = {.texture = texture, .role = MENU_ROLE_ROCK, .right = 1280, .bottom = 960,
                                          .dsdx = 3, .dtdy = 4, .rgba = 0xffffffffu}},

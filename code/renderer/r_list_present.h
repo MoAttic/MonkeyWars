@@ -22,9 +22,9 @@ extern "C" {
  *
  * What the picture holds is what the game converted. A guest command in the list is not drawn and is counted, and so is
  * a native draw this path cannot make yet (it names the guest's own matrices, such as the sky fan, or it names a draw the
- * store no longer holds). Fills, rectangles and 2D quad draws are laid on the target by the placement hook
- * (R_PresentSetPlace), which puts each where the HUD, border and aspect rules of its spans send it. With no
- * hook they are the 320 by 240 screen of the RDP scaled to the target. */
+ * store no longer holds). Fills, rectangles and 2D quad draws are laid on the target from the design
+ * surface each item names (R_ListPlace surface_width and surface_height). An item that names none is skipped and counted
+ * in skipped_missing. */
 typedef struct {
     bool (*update_resources)(void *user, const R_Mesh *resources, size_t keep); /* Sys_UpdateRenderResources */
     bool (*render)(void *user, const R_CommandList *commands);                  /* Sys_Render */

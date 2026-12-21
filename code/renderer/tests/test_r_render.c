@@ -16,283 +16,7 @@ static void check(int cond, const char *msg) {
     }
 }
 
-/* A placement that has nothing left to draw, and one that moves the sprite into viewport pixels. */
-static bool place_cull(R_Sprite *sprite, uint32_t width, uint32_t height) {
-    (void)sprite, (void)width, (void)height;
-    return false;
-}
-
-static bool place_half(R_Sprite *sprite, uint32_t width, uint32_t height) {
-    sprite->left = (float)width * 0.25f;
-    sprite->right = (float)width * 0.75f;
-    sprite->top = 0.0f;
-    sprite->bottom = (float)height;
-    sprite->ref_width = (int32_t)width;
-    sprite->ref_height = (int32_t)height;
-    return true;
-}
-
 int main(void) {
-    R_RenderReset();
-    check(!R_RenderHasPending(), "starts empty");
-
-    /* Zero alpha overlay must be ignored (matches DrawColorRectangle). */
-    R_RenderSubmitTransitionOverlay(255, 0, 0, 0, 320, 240);
-    check(!R_RenderHasPending(), "zero-alpha transition ignored");
-
-    /* Submit transition overlay and build for 1920x1080 (16:9). */
-    R_RenderSubmitTransitionOverlay(255, 64, 32, 128, 320, 240);
-    check(R_RenderHasPending() && R_RenderPendingCount() == 1,
-          "transition queued");
-
-    R_RenderScratch scratch = {0};
-    R_CommandList list = {0};
-    R_RenderStats stats;
-    check(R_RenderConsumeCommandList(1920, 1080, &scratch, &list, &stats),
-          "consume 1920x1080 transition list");
-    check(!R_RenderHasPending(), "queue drained after consume");
-    check(R_Validate(&list), "consumed list is valid");
-    check(list.pass_count == 1 && list.passes[0].has_mesh, "one overlay pass");
-    check(list.passes[0].viewport.enabled && list.passes[0].viewport.width == 1920.0f &&
-              list.passes[0].viewport.height == 1080.0f,
-          "1920x1080 viewport");
-    check(list.passes[0].clear_flags == R_CLEAR_NONE, "overlay composes without clearing");
-    check(list.passes[0].draw_state_count == 1 &&
-              list.passes[0].draw_states[0].blend_mode == R_BLEND_ALPHA &&
-              !list.passes[0].draw_states[0].depth_test,
-          "alpha blend without depth test");
-    check(stats.pass_count == 1 && stats.batch_count == 1 && stats.triangle_count == 2 &&
-              stats.retired_gbi_commands == 0,
-          "telemetry counters exact and zero retired GBI");
-
-    R_RenderStats recorded;
-    check(R_RenderLastStats(&recorded) && recorded.triangle_count == 2 &&
-              recorded.retired_gbi_commands == 0,
-          "last stats snapshot recorded");
-
-    /* Submit two stacked overlays and build for 640x480 (4:3). */
-    R_RenderSubmitTransitionOverlay(0, 0, 0, 200, 320, 240);
-    R_RenderSubmitColorRect(255, 255, 255, 100, 80, 60, 240, 180, 320, 240);
-    check(R_RenderPendingCount() == 2, "two overlays queued");
-    check(R_RenderConsumeCommandList(640, 480, &scratch, &list, &stats),
-          "consume 640x480 multi-overlay list");
-    check(R_Validate(&list) && stats.pass_count == 1 && stats.triangle_count == 4 &&
-              stats.retired_gbi_commands == 0,
-          "640x480 multi-overlay stats exact");
-
-    /* The boot fade is a whole picture fill: at every window of every aspect (4:3, 16:10, 16:9, 20:9, 21:9, and the
-     * square and portrait ones) it lays one pass whose viewport is the whole window and whose scissor, when on, is the
-     * whole window too, so no part of the picture is left out of the fade. */
-    static const uint32_t sizes[][2] = {{640, 480},   {1280, 960},  {1440, 1080}, {1280, 800},  {1920, 1080},
-                                        {2400, 1080}, {2560, 1080}, {3840, 1080}, {1080, 1080}, {1080, 2400}};
-    for (size_t i = 0; i < sizeof sizes / sizeof sizes[0]; ++i) {
-        R_RenderReset();
-        R_RenderSubmitTransitionOverlay(0, 0, 0, 128, 320, 240);
-        check(R_RenderConsumeCommandList(sizes[i][0], sizes[i][1], &scratch, &list, &stats),
-              "the boot fade lists at every window size");
-        check(R_Validate(&list) && list.pass_count == 1 && list.passes[0].has_mesh, "one fade pass");
-        check(list.passes[0].viewport.enabled && list.passes[0].viewport.x == 0.0f &&
-                  list.passes[0].viewport.y == 0.0f && list.passes[0].viewport.width == (float)sizes[i][0] &&
-                  list.passes[0].viewport.height == (float)sizes[i][1],
-              "the fade viewport is the whole window");
-        check(!list.passes[0].scissor.enabled ||
-                  (list.passes[0].scissor.x == 0 && list.passes[0].scissor.y == 0 &&
-                   list.passes[0].scissor.width >= sizes[i][0] && list.passes[0].scissor.height >= sizes[i][1]),
-              "the fade scissor leaves no part of the window out");
-        /* Taken and shown again as the renderer's hold does on every retrace of the frame, the list is the same. */
-        R_RenderSubmitTransitionOverlay(0, 0, 0, 128, 320, 240);
-        R_Overlay *again = NULL;
-        size_t again_count = 0;
-        check(R_RenderTakeOverlays(&again, &again_count) && again_count == 1, "the fade is held");
-        for (int retrace = 0; retrace < 4; ++retrace) {
-            size_t used = 0;
-            check(R_RenderBuildOverlayList(again, again_count, sizes[i][0], sizes[i][1], &scratch, &list,
-                                                        &stats, &used) &&
-                      used == 1 && list.passes[0].viewport.width == (float)sizes[i][0],
-                  "each of four retraces rebuilds the same whole window fade");
-        }
-        free(again);
-    }
-
-    /* The queue is taken whole as a copy the renderer holds for every present of the frame, and left empty. */
-    R_RenderReset();
-    check(!R_RenderTakeOverlays(NULL, NULL), "take refuses no destination");
-    R_Overlay *taken = NULL;
-    size_t taken_count = 7;
-    check(!R_RenderTakeOverlays(&taken, &taken_count) && !taken && taken_count == 0,
-          "take on an empty queue returns nothing");
-    R_RenderSubmitTransitionOverlay(10, 20, 30, 40, 320, 240);
-    R_RenderSubmitTransitionOverlay(50, 60, 70, 80, 320, 240);
-    check(R_RenderTakeOverlays(&taken, &taken_count) && taken && taken_count == 2, "take two overlays");
-    check(taken[0].r == 10 && taken[0].a == 40 && taken[1].g == 60 && taken[1].a == 80 &&
-              taken[1].right == 320 && taken[1].bottom == 240,
-          "take keeps the order and the fields");
-    check(!R_RenderHasPending(), "queue empty after take");
-    free(taken);
-    taken = NULL;
-    R_RenderSubmitTransitionOverlay(1, 2, 3, 200, 320, 240);
-    check(R_RenderTakeOverlays(&taken, &taken_count) && taken_count == 1 && taken[0].a == 200,
-          "the queue takes new overlays after a take");
-    free(taken);
-
-    /* Empty consume returns false cleanly. */
-    R_RenderReset();
-    check(!R_RenderConsumeCommandList(640, 480, &scratch, &list, &stats),
-          "empty consume returns false");
-
-    /* A reference size that is not positive is refused and counted: it never becomes a 320 by 240 overlay. */
-    R_RenderReset();
-    check(R_RenderRefusedCount() == 0, "no refusal yet");
-    R_RenderSubmitTransitionOverlay(0, 0, 0, 255, 0, 240);
-    R_RenderSubmitTransitionOverlay(0, 0, 0, 255, 320, 0);
-    R_RenderSubmitColorRect(0, 0, 0, 255, 0, 0, 10, 10, -1, 240);
-    check(!R_RenderHasPending() && R_RenderRefusedCount() == 3,
-          "a zero or negative reference size is refused, not defaulted");
-    /* An empty rectangle and a zero alpha draw nothing and are no error. */
-    R_RenderSubmitColorRect(0, 0, 0, 255, 10, 10, 10, 20, 320, 240);
-    R_RenderSubmitColorRect(0, 0, 0, 0, 0, 0, 10, 10, 320, 240);
-    check(R_RenderRefusedCount() == 3 && R_RenderDroppedCount() == 0,
-          "nothing to draw is not counted");
-
-    /* The queue has no fixed size: a frame of thousands of overlays keeps every one, in order, and the
-     * list built from them draws every one. */
-    enum { MANY = 5000 };
-    for (int i = 0; i < MANY; ++i)
-        R_RenderSubmitColorRect(255, 255, 255, 255, i, 0, i + 1, 10, 8192, 240);
-    check(R_RenderPendingCount() == MANY, "every overlay of a large frame is queued");
-    check(R_RenderDroppedCount() == 0, "a large frame drops nothing");
-    check(R_RenderConsumeCommandList(1920, 1080, &scratch, &list, &stats),
-          "consume a frame of thousands of overlays");
-    check(R_Validate(&list) && stats.triangle_count == MANY * 2 && stats.retired_gbi_commands == 0,
-          "the list holds two triangles per queued overlay");
-    check(scratch.capacity >= MANY && !R_RenderHasPending(), "scratch grew and the queue drained");
-
-    /* The next frame reuses the grown storage and keeps working at a smaller size. */
-    for (int i = 0; i < 3; ++i)
-        R_RenderSubmitColorRect(10, 20, 30, 255, 0, 0, 10, 10, 320, 240);
-    check(R_RenderPendingCount() == 3, "the next frame starts empty");
-    check(R_RenderConsumeCommandList(640, 480, &scratch, &list, &stats) &&
-              stats.triangle_count == 6,
-          "a small frame after a large one");
-    /* The renderer bounds nothing, so a huge frame is one list and no overlay is lost. */
-    enum { HUGE_FRAME = 251000 };
-    for (int i = 0; i < HUGE_FRAME; ++i)
-        R_RenderSubmitColorRect(1, 2, 3, 255, 0, 0, 10, 10, 320, 240);
-    size_t drawn = 0;
-    int lists = 0;
-    while (R_RenderConsumeCommandList(640, 480, &scratch, &list, &stats)) {
-        check(R_Validate(&list), "each list of a huge frame is valid");
-        drawn += stats.triangle_count / 2;
-        ++lists;
-    }
-    check(lists == 1 && drawn == HUGE_FRAME && !R_RenderHasPending(),
-          "a huge frame draws every overlay in one list");
-    /* A fill tagged in the list draws natively only where it lands where the guest's fill would. */
-    R_RenderSetWidescreen(false);
-    check(R_RenderFillInListExact(0, 0, 320, 240) && R_RenderFillInListExact(10, 20, 30, 40),
-          "a fill that fits the list is exact on a 4:3 picture");
-    check(!R_RenderFillInListExact(-1, 0, 320, 240) && !R_RenderFillInListExact(0, 0, 1024, 240) &&
-              !R_RenderFillInListExact(10, 10, 10, 20) && !R_RenderFillInListExact(10, 10, 20, 5),
-          "a fill past the list's 10 bits or with no area stays in guest commands");
-    R_RenderSetWidescreen(true);
-    check(R_RenderFillInListExact(0, 0, 320, 240) && R_RenderFillInListExact(0, 0, 500, 300),
-          "a fill over the whole widescreen picture is exact");
-    check(R_RenderFillInListExact(10, 20, 30, 40) && R_RenderFillInListExact(0, 0, 320, 200),
-          "a smaller fill on a widescreen picture is placed by the renderer");
-    R_RenderSetWidescreen(false);
-
-    /* Textures register once by content. */
-    {
-        uint8_t red[4 * 4 * 4], blue[4 * 4 * 4];
-        for (int i = 0; i < 16; ++i) {
-            red[i * 4 + 0] = 255, red[i * 4 + 1] = 0, red[i * 4 + 2] = 0, red[i * 4 + 3] = 255;
-            blue[i * 4 + 0] = 0, blue[i * 4 + 1] = 0, blue[i * 4 + 2] = 255, blue[i * 4 + 3] = 255;
-        }
-        const size_t before = R_TextureStoreCount();
-        const uint32_t a = R_TextureStoreRegister(4, 4, red);
-        check(a != 0 && R_TextureStoreCount() == before + 1, "a texture registers");
-        check(R_TextureStoreRegister(4, 4, red) == a && R_TextureStoreCount() == before + 1,
-              "the same content gives the same id and no new texture");
-        const uint32_t b = R_TextureStoreRegister(4, 4, blue);
-        check(b != 0 && b != a && R_TextureStoreCount() == before + 2, "other content gets another id");
-        check(R_TextureStoreRegister(2, 8, red) != a, "the same bytes at another size are another texture");
-        check(R_TextureStoreRegister(0, 4, red) == 0 && R_TextureStoreRegister(4, 4, NULL) == 0 &&
-                  R_TextureStoreRegister(UINT32_MAX, UINT32_MAX, red) == 0,
-              "an empty texture or one whose byte count overflows is refused");
-        R_Texture first;
-        check(R_TextureStoreGet(a, &first) && first.width == 4 && first.height == 4 &&
-                  first.rgba8 != red && !memcmp(first.rgba8, red, sizeof(red)),
-              "the registry holds its own copy");
-        check(!R_TextureStoreGet(0, &first) && !R_TextureStoreGet(0xffffffu, &first),
-              "an id never handed out is unknown");
-        /* Thousands of textures: no fixed limit, every id keeps its pixels and its place. */
-        uint8_t unique[2 * 2 * 4] = {0};
-        uint32_t ids[3000];
-        for (uint32_t i = 0; i < 3000; ++i) {
-            memcpy(unique, &i, sizeof(i));
-            unique[7] = 255;
-            ids[i] = R_TextureStoreRegister(2, 2, unique);
-            check(ids[i] != 0, "a large set of textures keeps registering");
-        }
-        R_Texture again;
-        check(R_TextureStoreGet(a, &again) && again.rgba8 == first.rgba8,
-              "a texture does not move while the registry grows");
-        for (uint32_t i = 0; i < 3000; i += 499) {
-            memcpy(unique, &i, sizeof(i));
-            unique[7] = 255;
-            check(R_TextureStoreRegister(2, 2, unique) == ids[i], "a grown registry finds its textures");
-        }
-
-        /* A sprite builds one textured quad with no guest commands. */
-        R_Sprite sprite = {.texture = a, .left = 10, .top = 20, .right = 30, .bottom = 40, .u0 = 0, .v0 = 0,
-                                   .u1 = 4, .v1 = 4, .r = 255, .g = 255, .b = 255, .a = 255, .linear = false,
-                                   .ref_width = 320, .ref_height = 240};
-        R_RenderStats sprite_stats;
-        check(R_RenderBuildSpriteList(&sprite, 640, 480, &scratch, &list, &sprite_stats) &&
-                  R_Validate(&list) && sprite_stats.triangle_count == 2 && sprite_stats.retired_gbi_commands == 0 &&
-                  list.passes[0].mesh.texture_count == 1 &&
-                  list.passes[0].mesh.textures[0].rgba8 == first.rgba8,
-              "a sprite builds a one quad list that names the registered texture");
-        check(list.passes[0].mesh.vertices[0].position[0] == 2.0f * 20.0f / 640.0f - 1.0f &&
-                  list.passes[0].mesh.vertices[0].uv[0] == 0.0f && list.passes[0].mesh.vertices[2].uv[0] == 1.0f,
-              "the quad lands at the scaled rectangle and spans the texture area");
-        sprite.u1 = 5;
-        check(!R_RenderBuildSpriteList(&sprite, 640, 480, &scratch, &list, NULL),
-              "a texture area outside the texture is refused");
-        sprite.u1 = 4;
-        sprite.texture = 0;
-        check(!R_RenderBuildSpriteList(&sprite, 640, 480, &scratch, &list, NULL),
-              "an unknown texture is refused");
-        sprite.texture = a;
-        R_RenderSetPlace(place_cull);
-        check(!R_RenderBuildSpriteList(&sprite, 640, 480, &scratch, &list, NULL),
-              "a sprite the placement culls draws nothing");
-        R_RenderSetPlace(place_half);
-        check(R_RenderBuildSpriteList(&sprite, 640, 480, &scratch, &list, NULL) &&
-                  list.passes[0].mesh.vertices[0].position[0] == 2.0f * 160.0f / 640.0f - 1.0f,
-              "a placed sprite takes the edges the placement gave");
-        R_RenderSetPlace(NULL);
-
-        /* A sprite that shrinks its texture is drawn from the box filtered mean, not two texels a pixel. */
-        static const uint8_t stripes[16] = {0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255};
-        const uint32_t stripe_id = R_TextureStoreRegister(2, 2, stripes);
-        R_Sprite shrunk = {.texture = stripe_id, .left = 10, .top = 20, .right = 10.5f, .bottom = 20.5f,
-                                   .u0 = 0, .v0 = 0, .u1 = 2, .v1 = 2, .r = 255, .g = 255, .b = 255, .a = 255,
-                                   .linear = true, .ref_width = 320, .ref_height = 240};
-        check(R_RenderBuildSpriteList(&shrunk, 640, 480, &scratch, &list, NULL) &&
-                  list.passes[0].mesh.textures[0].width == 1 && list.passes[0].mesh.textures[0].height == 1 &&
-                  (list.passes[0].mesh.textures[0].rgba8[0] == 127 || list.passes[0].mesh.textures[0].rgba8[0] == 128) &&
-                  list.passes[0].mesh.textures[0].rgba8[3] == 255,
-              "a sprite that shrinks its texture draws the box filtered mean");
-        shrunk.right = 30;
-        shrunk.bottom = 40;
-        check(R_RenderBuildSpriteList(&shrunk, 640, 480, &scratch, &list, NULL) &&
-                  list.passes[0].mesh.textures[0].width == 2,
-              "a sprite that does not shrink keeps its own texture");
-    }
-    R_Free(&list);
-    R_RenderScratchRelease(&scratch);
-    check(scratch.capacity == 0 && !scratch.vertices, "release leaves the scratch zeroed");
     R_RenderReset();
 
     R_CaptureViewReset();
@@ -377,24 +101,19 @@ int main(void) {
         tile.env[1] = 128;
         tile.env[2] = 64;
         tile.env[3] = 200;
-        R_RenderSetWidescreen(false);
         check(R_SkyFlareNativeTile(&tile, NULL) == 1, "a flare tile is drawable on a 4:3 picture");
         R_TexRect rect = {0};
         check(R_SkyFlareNativeTile(&tile, &rect) == 1, "a flare tile builds a native rectangle");
         check(rect.left == 40 && rect.top == 80 && rect.right == 56 && rect.bottom == 96 && rect.dsdx == 1024 &&
                   rect.dtdy == 512 && rect.rgba == 0xff8040c8u && (rect.flags & (uint32_t)R_RECT_FILTER_LINEAR),
               "the packet keeps the rectangle, step and env colour");
-        R_Texture texture;
-        check(R_TextureStoreGet(rect.texture, &texture) && texture.width == 4 && texture.height == 4,
-              "the tile texture is registered");
-        const uint8_t *px = texture.rgba8;
+        const R_Texture *texture = R_TextureFromHandle(rect.texture);
+        check(texture && texture->width == 4 && texture->height == 4, "the tile texture is registered");
+        const uint8_t *px = texture->rgba8;
         check(px[0] == 0 && px[4] == 15 * 17 && px[8] == 8 * 17 && px[12] == 4 * 17 && px[24] == 15 * 17 &&
                   px[28] == 0 && px[3] == 0 && px[7] == 255 && px[36] == 15 * 17 && px[40] == 0 &&
                   px[60] == 9 * 17 && px[61] == 9 * 17,
               "the nibbles become grey texels, high nibble first, in every channel");
-        R_RenderSetWidescreen(true);
-        check(R_SkyFlareNativeTile(&tile, &rect) == 1, "widescreen uses the native flare");
-        R_RenderSetWidescreen(false);
         tile.pixels = NULL;
         check(R_SkyFlareNativeTile(&tile, NULL) == 0, "a tile without pixels is refused");
     }
@@ -465,11 +184,9 @@ int main(void) {
         glyph.w = 0;
         check(R_GlyphSubmit(&glyph) == 0, "an empty rectangle is declined");
         glyph.w = 16;
-        R_RenderSetWidescreen(true);
         const uint64_t wide = R_GlyphSubmit(&glyph);
         check(wide != 0, "a widescreen picture draws the glyph natively");
         R_RenderDrawPut(wide);
-        R_RenderSetWidescreen(false);
         check(R_GlyphSubmit(&glyph) != 0, "the glyph draws again on the normal picture");
         glyph.ref_width = 480;
         glyph.ref_height = 360;

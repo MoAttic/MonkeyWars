@@ -4,7 +4,6 @@
  * the table. This test calls every host function once, which is the set a frame loop on the host can use. */
 #include "renderer/r_queue.h"
 #include "r_host_fake.h"
-#include "renderer/r_overlay_text.h"
 #include "renderer/r_render.h"
 #include "renderer/r_interp.h"
 
@@ -193,12 +192,9 @@ int main(void) {
     check(!R_HostWindowMode(host, 3) && !R_HostWindowMode(host, -1) && host_fake.window_mode_calls == 3,
           "a fourth mode is refused before the platform is asked");
 
-    /* The stop text goes to the overlay and shows the last picture again. */
+    /* The stop text goes to stderr and shows the last picture again. */
     const int presents = host_fake.presents;
     R_HostStopText(host, "STOPPED");
-    char text[32];
-    check(R_OverlayTextGet(text, sizeof text, NULL, NULL) == 7 && !strcmp(text, "STOPPED"),
-          "the stop text is the overlay text, drawn in the game's font");
     check(host_fake.presents == presents + 2, "the last picture is shown again");
 
     R_HostClose(host);

@@ -850,14 +850,19 @@ bool Sys_SetFullscreen(bool fullscreen) {
     return sys_headless || (sys_window && SDL_SetWindowFullscreen(sys_window, fullscreen));
 }
 
+/**
+ * The aspect of the video surface.
+ *
+ * @return Width over height of the window, or of the render target when there is no window, or 0.0f when neither has
+ *         a size yet. A caller treats 0.0f as no video.
+ */
 float Sys_VideoAspect(void) {
-    if (sys_headless || !sys_window)
-        return 16.0f / 9.0f;
     int width = 0;
     int height = 0;
-    if (!SDL_GetWindowSizeInPixels(sys_window, &width, &height) || width < 1 || height < 1)
-        return target_height ? (float)target_width / (float)target_height : 16.0f / 9.0f;
-    return (float)width / (float)height;
+    if (!sys_headless && sys_window && SDL_GetWindowSizeInPixels(sys_window, &width, &height) && width > 0 &&
+        height > 0)
+        return (float)width / (float)height;
+    return target_height ? (float)target_width / (float)target_height : 0.0f;
 }
 
 static bool upload_passes(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, size_t pass_count,
@@ -1025,18 +1030,15 @@ static bool render_masked(const R_CommandList *commands) {
         Sys_Log("video: invalid render command list");
         return false;
     }
-    R_Pass legacy_pass;
+    R_Pass clear_pass;
     const R_Pass *passes = commands->passes;
     size_t pass_count = commands->pass_count;
     if (pass_count == 0) {
-        R_PassInit(&legacy_pass);
-        legacy_pass.clear_flags = R_CLEAR_ALL;
-        memcpy(legacy_pass.clear_color, commands->clear, sizeof(legacy_pass.clear_color));
-        memcpy(legacy_pass.projection.matrix, commands->view_projection,
-               sizeof(legacy_pass.projection.matrix));
-        legacy_pass.mesh = commands->mesh;
-        legacy_pass.has_mesh = commands->has_mesh;
-        passes = &legacy_pass;
+        /* A frame with no pass shows its clear colour. */
+        R_PassInit(&clear_pass);
+        clear_pass.clear_flags = R_CLEAR_ALL;
+        memcpy(clear_pass.clear_color, commands->clear, sizeof(clear_pass.clear_color));
+        passes = &clear_pass;
         pass_count = 1;
     }
     if (!pass_resources_ok(passes, pass_count)) {

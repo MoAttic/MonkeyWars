@@ -1,0 +1,201 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module Unit test of the renderer plugin on a fake platform, run with r_smp 0 and again with r_smp 1.
+ */
+#include "renderer/r_plugin.h"
+#include "test_check.h"
+
+#include <stdatomic.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum { TARGET = 16 };
+
+static _Atomic uint32_t rendered, presented, uploads;
+static uint32_t size_w, size_h;
+
+/**
+ * Fake platform: records the fixed render size.
+ *
+ * @param width Requested width.
+ * @param height Requested height.
+ * @return Always true.
+ */
+static bool fake_set_render_size(uint32_t width, uint32_t height) {
+    size_w = width;
+    size_h = height;
+    return true;
+}
+
+/**
+ * Fake platform: reports the size last set.
+ *
+ * @param width Receives the width.
+ * @param height Receives the height.
+ * @return Always true.
+ */
+static bool fake_render_target_size(uint32_t *width, uint32_t *height) {
+    *width = size_w;
+    *height = size_h;
+    return true;
+}
+
+/**
+ * Fake platform: counts texture uploads.
+ *
+ * @param resources Texture table.
+ * @param keep Textures kept from the previous table.
+ * @return Always true.
+ */
+static bool fake_update_resources(const R_Mesh *resources, size_t keep) {
+    (void)resources;
+    (void)keep;
+    atomic_fetch_add(&uploads, 1);
+    return true;
+}
+
+/**
+ * Fake platform: counts drawn lists.
+ *
+ * @param commands List drawn.
+ * @return True when the list is valid.
+ */
+static bool fake_render(const R_CommandList *commands) {
+    atomic_fetch_add(&rendered, 1);
+    return R_Validate(commands);
+}
+
+/**
+ * Fake platform: counts presents.
+ *
+ * @return Always true.
+ */
+static bool fake_present(void) {
+    atomic_fetch_add(&presented, 1);
+    return true;
+}
+
+/**
+ * Fake platform: a solid grey frame of the render size.
+ *
+ * @param rgb Receives the pixels.
+ * @param width Receives the width.
+ * @param height Receives the height.
+ * @return True when memory was available.
+ */
+static bool fake_capture(unsigned char **rgb, uint32_t *width, uint32_t *height) {
+    *rgb = malloc((size_t)size_w * size_h * 3u);
+    if (!*rgb)
+        return false;
+    memset(*rgb, 0x40, (size_t)size_w * size_h * 3u);
+    *width = size_w;
+    *height = size_h;
+    return true;
+}
+
+/**
+ * Fake platform: frees a capture.
+ *
+ * @param rgb Pixels from fake_capture.
+ */
+static void fake_free_capture(unsigned char *rgb) {
+    free(rgb);
+}
+
+/**
+ * Runs every contract check against one binding of the plugin.
+ *
+ * @param smp True to draw on the render thread.
+ */
+static void run(bool smp) {
+    const R_HostSys sys = {.present = fake_present,
+                           .capture_to_memory = fake_capture,
+                           .free_capture = fake_free_capture,
+                           .render_target_size = fake_render_target_size,
+                           .update_resources = fake_update_resources,
+                           .render = fake_render,
+                           .set_render_size = fake_set_render_size};
+    Test_Check(R_PluginBind(&sys, smp) == MOTECH_OK, "the fake platform binds");
+    Test_Check(R_PluginBind(&sys, smp) == MOTECH_ERR_EXISTS, "a second bind is refused");
+    const MoTechRendererApi *api = R_RendererApi();
+    Test_Check(motech_renderer_api_complete(api), "every callback of the table is set");
+    const MoTechPluginInfo info = R_Plugin();
+    Test_Check(info.kind == MOTECH_PLUGIN_RENDERER && info.api == api, "the plugin names the renderer table");
+
+    const MoTechQuad dot = {{0, 0, 1, 1}, {0, 0, 0, 0}, nullptr, {1, 2, 3, 255}};
+    Test_Check(api->draw_quad(api->self, &dot) != MOTECH_OK, "a draw outside a frame is refused");
+    Test_Check(api->end_frame(api->self) != MOTECH_OK, "end outside a frame is refused");
+    Test_Check(api->begin_frame(api->self, 0, 8) != MOTECH_OK, "an empty target is refused");
+    Test_Check(api->readback_rgba(api->self, nullptr, 0, nullptr, nullptr) != MOTECH_OK, "no readback before a frame");
+
+    const uint32_t before = atomic_load(&rendered);
+    Test_Check(api->begin_frame(api->self, TARGET, TARGET) == MOTECH_OK, "a frame begins");
+    Test_Check(api->begin_frame(api->self, TARGET, TARGET) != MOTECH_OK, "a second begin is refused");
+    Test_Check(api->clear(api->self, (MoTechColor){10, 20, 30, 255}) == MOTECH_OK, "clear");
+    Test_Check(api->draw_quad(api->self, &dot) == MOTECH_OK, "a flat quad");
+
+    const uint8_t texels[2 * 2 * 4] = {255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 0, 255};
+    const MoTechImage image = {2, 2, texels};
+    const MoTechQuad textured = {{2, 2, 4, 4}, {0, 0, 0, 0}, &image, {255, 255, 255, 255}};
+    Test_Check(api->draw_quad(api->self, &textured) == MOTECH_OK, "a textured quad");
+    const MoTech9Slice panel = {{0, 8, 8, 8}, {1, 1, 1, 1}, &image, {1, 1, 1, 1}, {255, 255, 255, 255}};
+    Test_Check(api->draw_9slice(api->self, &panel) == MOTECH_OK, "a 9 slice panel");
+    const MoTech9Slice no_image = {{0, 0, 8, 8}, {1, 1, 1, 1}, nullptr, {1, 1, 1, 1}, {255, 255, 255, 255}};
+    Test_Check(api->draw_9slice(api->self, &no_image) != MOTECH_OK, "a 9 slice without an image is refused");
+    const MoTechCamera bad_zoom = {0, 0, 0};
+    Test_Check(api->set_camera(api->self, &bad_zoom) != MOTECH_OK, "a zoom of zero is refused");
+    const MoTechCamera zoom = {0, 0, 2};
+    Test_Check(api->set_camera(api->self, &zoom) == MOTECH_OK, "a camera zoom");
+    Test_Check(api->set_viewport(api->self, (MoTechViewport){8, 8, 8, 8}) == MOTECH_OK, "a viewport");
+    static const MoTechVertex tri[3] = {{0, 0, {255, 255, 0, 255}}, {4, 0, {0, 0, 0, 255}}, {0, 4, {0, 0, 0, 255}}};
+    const MoTechMesh mesh = {tri, 3, nullptr, 0};
+    Test_Check(api->draw_mesh(api->self, &mesh) == MOTECH_OK, "a flat triangle");
+    static const MoTechVertex pair[2] = {{0, 0, {1, 1, 1, 255}}, {1, 0, {1, 1, 1, 255}}};
+    const MoTechMesh odd = {pair, 2, nullptr, 0};
+    Test_Check(api->draw_mesh(api->self, &odd) != MOTECH_OK, "two corners are refused");
+    const uint32_t outside[3] = {0, 1, 7};
+    const MoTechMesh stray = {tri, 3, outside, 3};
+    Test_Check(api->draw_mesh(api->self, &stray) != MOTECH_OK, "an index past the vertices is refused");
+    Test_Check(api->end_frame(api->self) == MOTECH_OK, "the frame ends and presents");
+    Test_Check(api->draw_quad(api->self, &dot) != MOTECH_OK, "a draw after the end is refused");
+
+    uint32_t w = 0, h = 0;
+    uint8_t tiny[4];
+    Test_Check(api->readback_rgba(api->self, nullptr, 0, &w, &h) == MOTECH_ERR_FULL && w == TARGET && h == TARGET,
+               "readback reports the size first");
+    Test_Check(api->readback_rgba(api->self, tiny, sizeof tiny, &w, &h) == MOTECH_ERR_FULL, "a small buffer is refused");
+    uint8_t picture[TARGET * TARGET * 4];
+    Test_Check(api->readback_rgba(api->self, picture, sizeof picture, &w, &h) == MOTECH_OK && picture[0] == 0x40 &&
+                   picture[3] == 255,
+               "readback returns RGBA with an opaque alpha");
+
+    /* The same recording leaves as an immutable packet through R_FrameEnd. */
+    R_FramePacket packet = {0};
+    Test_Check(R_FrameEnd(&packet) != MOTECH_OK, "R_FrameEnd outside a frame is refused");
+    Test_Check(R_FrameBegin(TARGET, TARGET) == MOTECH_OK && api->draw_quad(api->self, &textured) == MOTECH_OK,
+               "a second frame records a textured quad");
+    R_Pass late;
+    R_PassInit(&late);
+    Test_Check(R_FramePass(&late) != MOTECH_OK, "a native pass after a 2D draw is refused");
+    Test_Check(R_FrameEnd(&packet) == MOTECH_OK && packet.list.pass_count == 1, "R_FrameEnd captures one pass");
+    R_FramePacketFree(&packet);
+
+    Test_Check(R_FrameBegin(TARGET, TARGET) == MOTECH_OK, "a frame with a native pass first");
+    R_Pass world;
+    R_PassInit(&world);
+    world.clear_flags = R_CLEAR_ALL;
+    Test_Check(R_FramePass(&world) == MOTECH_OK && api->draw_quad(api->self, &dot) == MOTECH_OK,
+               "a native pass then a 2D draw");
+    Test_Check(R_FrameEnd(&packet) == MOTECH_OK && packet.list.pass_count == 2, "the packet holds both passes");
+    R_FramePacketFree(&packet);
+
+    R_PluginShutdown();
+    Test_Check(atomic_load(&rendered) > before && atomic_load(&presented) >= 1 && atomic_load(&uploads) >= 1,
+               "the platform drew, presented and uploaded");
+}
+
+int main(void) {
+    run(false);
+    run(true);
+    return 0;
+}

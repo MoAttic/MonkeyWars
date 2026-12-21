@@ -58,8 +58,6 @@ static void build_scene(Scene *scene, float seed) {
     scene->list.passes = scene->passes;
     scene->list.pass_count = 3;
     scene->list.pass_capacity = 3;
-    scene->list.mesh = mesh;
-    scene->list.has_mesh = true;
 }
 
 static bool inside(const R_FramePacket *packet, const void *pointer) {
@@ -74,15 +72,14 @@ static void check_capture(void) {
     Test_Check(!R_FramePacketCapture(&packet, NULL, R_TEXELS_BORROW), "a NULL list is refused");
     Test_Check(R_FramePacketCapture(&packet, &scene.list, R_TEXELS_BORROW), "capture");
     const R_CommandList *list = &packet.list;
-    Test_Check(list->pass_count == 3 && list->has_mesh && list->clear[0] == 10, "header copied");
+    Test_Check(list->pass_count == 3 && list->clear[0] == 10, "header copied");
     Test_Check(inside(&packet, list->passes) && list->passes != scene.passes, "passes live in the packet");
     const R_Pass *a = &list->passes[0], *b = &list->passes[1], *c = &list->passes[2];
     Test_Check(inside(&packet, a->mesh.vertices) && inside(&packet, a->mesh.indices) &&
                    inside(&packet, a->mesh.textures) && inside(&packet, a->mesh.materials) &&
                    inside(&packet, a->mesh.batches) && inside(&packet, a->mesh.normals),
                "every mesh array lives in the packet");
-    Test_Check(a->mesh.vertices == b->mesh.vertices && a->mesh.vertices == list->mesh.vertices &&
-                   a->draw_states == b->draw_states && a->lights == b->lights,
+    Test_Check(a->mesh.vertices == b->mesh.vertices && a->draw_states == b->draw_states && a->lights == b->lights,
                "shared arrays are copied once");
     Test_Check(inside(&packet, a->lights) && inside(&packet, a->lights->lights) &&
                    inside(&packet, a->lights->casters) && a->lights->light_count == 2,

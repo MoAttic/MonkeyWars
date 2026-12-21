@@ -16,9 +16,7 @@
 #include "SYSTEM/TEXTLOAD_RESETTEXTURECACHE.H"
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
 #include "RENDER/GETPACKSECTION.H"
-extern _Bool R_CaptureModelRememberOverride(const void *expanded);
-extern _Bool R_CaptureModelRemember(const void *packed, const void *expanded); /* renderer/r_model_capture.h */
-extern void R_CaptureMaterialLights(const void *ambient, const void *directional);
+#include "renderer/r_model_capture.h"
 #include "RENDER/NATIVE_MODEL.H"
 extern void * g_displayListCursor;
 extern unsigned char g_geometryMaterialIntensityTexture[];

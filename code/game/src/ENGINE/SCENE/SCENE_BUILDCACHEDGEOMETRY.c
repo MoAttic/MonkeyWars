@@ -133,9 +133,7 @@ extern DraftStreamHandle **Statinst_CollectPropResources(PlacedProp *object, s32
 extern void Statinst_DrawModel(PlacedProp *object);
 extern DraftStreamHandle *Statinst_AcquireGeometry(PlacedProp *object, s32 index);
 extern void Graphu64_ConvertMatrixToFloat(f32 *dst, PackedMatrixWords *src);
-extern void R_CaptureReplayBegin(const void *key);
-extern void R_CaptureReplayEnd(void);
-extern unsigned long R_CaptureReplaySubmit(const void *key, const void *at);
+#include "renderer/r_model_capture.h"
 void Scene_BuildCachedGeometry(Shared_World *world) {
     f32 matrix[16];
     CVector3 position;

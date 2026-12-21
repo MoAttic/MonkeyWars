@@ -5,6 +5,7 @@
 #include "ui/ui_scene.h"
 #include "r_list.h"
 #include "r_render.h"
+#include "r_report.h"
 #include "ui/ui_image.h"
 #include "renderer/r_lights.h"
 #include "ui/design.h"
@@ -24,10 +25,6 @@ extern __attribute__((weak)) int input_menu_prompt_cap(int glyph, SteelCap *out,
 #include <string.h>
 #include <time.h>
 
-/* The placement of an item on the target (r_item_place.h). With none set an item is the 320 by 240 reference
- * scaled to the target. The math behind it is plain float arithmetic over the target size it is handed, so a target of
- * any size, up to 100K a side, places the same layout scaled to it, and nothing in it reads time. */
-static _Atomic(R_ItemPlaceFn) g_item_place;
 
 /* The units of a texture rectangle as the RDP holds them: edges in quarter pixels (10.2), the start texel with 5
  * fraction bits (s10.5) and the step per pixel with 10 (s5.10). */
@@ -35,34 +32,20 @@ static _Atomic(R_ItemPlaceFn) g_item_place;
 #define R_PRESENT_TEXEL_UNITS 32.0f
 #define R_PRESENT_STEP_UNITS 1024.0f
 
-void R_PresentSetPlace(R_ItemPlaceFn place) { atomic_store(&g_item_place, place); }
-
-/* Rect is in the reference space on entry and in target pixels on return. uv (4 floats, may be NULL) is cut with it. */
-static bool place_rect(const R_ListPlace *place, bool fill, float target_w, float target_h, float rect[4],
-                       float uv[4]) {
-    R_ItemPlaceFn fn = atomic_load(&g_item_place);
-    if (fn) {
-        const float in[4] = {rect[0], rect[1], rect[2], rect[3]};
-        const bool placed = fn(place, fill, target_w, target_h, rect, uv);
-        static unsigned long logged;
-        /* card xcNMc5gz-DPj, the 4P divider: the borders of split screen panels only, so whole screen views spend none */
-        if (fill && place && place->border != R_PLACE_NONE && (place->panel_known || place->panel_slot >= 0) &&
-            logged < 96) {
-            logged++;
-            fprintf(stderr,
-                    "native-place: border %u panel %d known %d %.2f..%.2f surface %ux%u rect %.1f %.1f %.1f %.1f -> %.2f %.2f "
-                    "%.2f %.2f on %.0fx%.0f\n",
-                    (unsigned)place->border, (int)place->panel_slot, (int)place->panel_known, place->panel_left,
-                    place->panel_right, (unsigned)place->surface_width, (unsigned)place->surface_height, in[0], in[1], in[2], in[3], rect[0], rect[1], rect[2],
-                    rect[3], target_w, target_h);
-        }
-        return placed;
-    }
-    /* A fill's edges are in its explicit active surface; missing dimensions fail fast. */
-    if (fill && (!place || place->surface_width == 0 || place->surface_height == 0))
+/**
+ * Scales a rectangle from the design surface its item was written on to the target.
+ *
+ * @param place Placement of the item, which names the design surface by surface_width and surface_height.
+ * @param target_w Target width in pixels.
+ * @param target_h Target height in pixels.
+ * @param rect In: left, top, right, bottom in design pixels. Out: the same in target pixels.
+ * @return False when the item names no design surface, so nothing is drawn for it.
+ */
+static bool place_rect(const R_ListPlace *place, float target_w, float target_h, float rect[4]) {
+    if (!place || place->surface_width == 0 || place->surface_height == 0)
         return false;
-    const float sx = target_w / (fill ? (float)place->surface_width : (float)R_REF_WIDTH);
-    const float sy = target_h / (fill ? (float)place->surface_height : (float)R_REF_HEIGHT);
+    const float sx = target_w / (float)place->surface_width;
+    const float sy = target_h / (float)place->surface_height;
     rect[0] *= sx;
     rect[1] *= sy;
     rect[2] *= sx;
@@ -71,12 +54,11 @@ static bool place_rect(const R_ListPlace *place, bool fill, float target_w, floa
 }
 
 /* The console art the frame drew, for the Container map: the uncut rects of the left and right rail art and the rows of
- * the healed rock, as fractions of the 320 by 240 page. A rail that slides in is cut at the screen edge, so its rect is
+ * the healed rock, as fractions of the design page of each item. A rail that slides in is cut at the screen edge, so its rect is
  * taken back to the whole art from its start texel and step. The last of each in the list is the one that stands. */
 static void layout_sources_from_list(MenuLayout *layout, const R_List *list) {
     float left[4], right[4], rows[2];
     bool have_left = false, have_right = false, have_rows = false;
-    const float ref_w = (float)R_REF_WIDTH, ref_h = (float)R_REF_HEIGHT;
     for (size_t i = 0; i < list->count; ++i) {
         const R_ListItem *it = &list->items[i];
         if (it->kind != R_LIST_TEXRECT)
@@ -84,9 +66,13 @@ static void layout_sources_from_list(MenuLayout *layout, const R_List *list) {
         const int role = (int)it->rect.role;
         if (role != MENU_ROLE_RAIL_LEFT && role != MENU_ROLE_RAIL_RIGHT && role != MENU_ROLE_ROCK)
             continue;
-        R_Texture texture;
-        if (!R_TextureStoreGet(it->rect.texture, &texture))
+        const R_Texture *found = R_TextureFromHandle(it->rect.texture);
+        if (!found)
             continue;
+        const R_Texture texture = *found;
+        if (it->place.surface_width == 0 || it->place.surface_height == 0)
+            continue;
+        const float ref_w = (float)it->place.surface_width, ref_h = (float)it->place.surface_height;
         float rect[4] = {(float)it->rect.left / R_PRESENT_QUARTERS, (float)it->rect.top / R_PRESENT_QUARTERS,
                          (float)it->rect.right / R_PRESENT_QUARTERS, (float)it->rect.bottom / R_PRESENT_QUARTERS};
         if (!UI_LayoutUncutRect(rect, (float)it->rect.s / R_PRESENT_TEXEL_UNITS,
@@ -163,86 +149,14 @@ static void *frame_alloc(FrameDraws *f, size_t bytes) {
 }
 
 
-/* Places a 3D draw of a HUD element (the skull, hourglass and pickup icons the game draws as models inside its HUD spans)
- * where the HUD rules put the element: its picture is projected to a box on the reference screen, the placement hook
- * says where that box lands on the target, and the draw is moved there through a viewport of the whole reference shifted
- * by the difference, which keeps its aspect correction and its size. NULL when the draw is no HUD mesh, has nothing on
- * screen, or stays where it is. */
-static R_Draw *place_hud_mesh(FrameDraws *frame, const R_Draw *draw, const void *place_in, float target_w,
-                                    float target_h) {
-    const R_ListPlace *place = place_in;
-    const R_ItemPlaceFn place_fn = atomic_load(&g_item_place);
-    enum { REF_W = R_REF_WIDTH, REF_H = R_REF_HEIGHT };
-    if (!place_fn || place->hud_anchor == 0 || !draw->vertices || !draw->vertex_count || draw->fit_frame ||
-        target_w <= 0.0f || target_h <= 0.0f)
-        return NULL;
-    float mv[16], mvp[16];
-    R_MatrixMultiply(mv, draw->view, draw->model);
-    R_MatrixMultiply(mvp, draw->projection, mv);
-    float box[4] = {1e30f, 1e30f, -1e30f, -1e30f};
-    const bool vp = draw->viewport.enabled && draw->ref_width > 0.0f && draw->ref_height > 0.0f;
-    for (size_t i = 0; i < draw->vertex_count; ++i) {
-        const float *p = draw->vertices[i].position;
-        const float cx = mvp[0] * p[0] + mvp[4] * p[1] + mvp[8] * p[2] + mvp[12];
-        const float cy = mvp[1] * p[0] + mvp[5] * p[1] + mvp[9] * p[2] + mvp[13];
-        const float cw = mvp[3] * p[0] + mvp[7] * p[1] + mvp[11] * p[2] + mvp[15];
-        if (cw <= 1e-6f)
-            continue;
-        float x = (cx / cw + 1.0f) * 0.5f, y = (1.0f - cy / cw) * 0.5f; /* 0 to 1 across the view */
-        if (vp) {
-            x = (draw->viewport.x + x * draw->viewport.width) / draw->ref_width;
-            y = (draw->viewport.y + y * draw->viewport.height) / draw->ref_height;
-        }
-        box[0] = fminf(box[0], x * REF_W), box[1] = fminf(box[1], y * REF_H);
-        box[2] = fmaxf(box[2], x * REF_W), box[3] = fmaxf(box[3], y * REF_H);
-    }
-    if (box[0] > box[2])
-        return NULL;
-    const float centre_x = (box[0] + box[2]) * 0.5f, centre_y = (box[1] + box[3]) * 0.5f;
-    float rect[4] = {box[0], box[1], box[2], box[3]};
-    if (!place_fn(place, false, target_w, target_h, rect, NULL))
-        return NULL;
-    /* Where the draw lands unplaced: a perspective picture keeps its 4:3 height and widens (Hor+) or keeps its width and
-     * grows (Vert+) about the centre; any other projection stretches over the target. */
-    float at_x, at_y;
-    if (R_IsPerspective(draw->projection)) {
-        const float scale = target_w * REF_H >= target_h * REF_W ? target_h / REF_H : target_w / REF_W;
-        at_x = target_w * 0.5f + (centre_x - REF_W * 0.5f) * scale;
-        at_y = target_h * 0.5f + (centre_y - REF_H * 0.5f) * scale;
-    } else {
-        at_x = centre_x / REF_W * target_w;
-        at_y = centre_y / REF_H * target_h;
-    }
-    const float dx = (rect[0] + rect[2]) * 0.5f - at_x, dy = (rect[1] + rect[3]) * 0.5f - at_y;
-    if (fabsf(dx) < 0.5f && fabsf(dy) < 0.5f)
-        return NULL;
-    const size_t bytes = R_DrawCloneBytes(draw);
-    R_Draw *moved = bytes ? R_DrawCloneInto(frame_alloc(frame, bytes), draw) : NULL;
-    if (!moved)
-        return NULL;
-    if (!vp) {
-        moved->ref_width = REF_W;
-        moved->ref_height = REF_H;
-        moved->viewport = (R_Viewport){0.0f, 0.0f, REF_W, REF_H, 0.0f, 1.0f, true};
-    }
-    const float to_ref_x = moved->ref_width / target_w, to_ref_y = moved->ref_height / target_h;
-    moved->viewport.x += dx * to_ref_x;
-    moved->viewport.y += dy * to_ref_y;
-    if (moved->scissor.enabled) {
-        moved->scissor.x += (int32_t)lroundf(dx * to_ref_x);
-        moved->scissor.y += (int32_t)lroundf(dy * to_ref_y);
-    }
-    return moved;
-}
-
 /* Places the quads of a 2D draw (the glyphs and the quads of R_DrawFromQuads: four vertices a quad, top left, top
  * right, bottom right, bottom left, no depth, in the design space of the draw). Returns a copy in the frame's arena laid
  * out in target pixels, or NULL when the draw is not such a quad draw or nothing of it is left. */
-static R_Draw *place_quad_draw(FrameDraws *frame, const R_Draw *draw, const R_ListPlace *place,
+static R_Draw *place_quad_draw(FrameDraws *frame, const R_Draw *draw,
                                      const MenuLayout *menu_layout, float target_w, float target_h) {
     R_MaterialDef def;
     const bool use_container = menu_layout && menu_layout->active;
-    if ((!use_container && !atomic_load(&g_item_place)) || draw->use_guest_matrices || draw->lit || draw->scissor.enabled ||
+    if (!use_container || draw->use_guest_matrices || draw->lit || draw->scissor.enabled ||
         draw->viewport.enabled || draw->ref_width <= 0.0f ||
         draw->ref_height <= 0.0f || !draw->vertices || !draw->indices || draw->vertex_count == 0 ||
         draw->vertex_count % 4 != 0 || draw->index_count != draw->vertex_count / 4 * 6 ||
@@ -261,18 +175,9 @@ static R_Draw *place_quad_draw(FrameDraws *frame, const R_Draw *draw, const R_Li
                          (v[2].position[0] + 1.0f) * 0.5f * draw->ref_width,
                          (1.0f - v[2].position[1]) * 0.5f * draw->ref_height};
         /* The design space of the draw is the reference of the rectangle. */
-        const float to_ref_x = (float)R_REF_WIDTH / draw->ref_width;
-        const float to_ref_y = (float)R_REF_HEIGHT / draw->ref_height;
-        rect[0] *= to_ref_x;
-        rect[2] *= to_ref_x;
-        rect[1] *= to_ref_y;
-        rect[3] *= to_ref_y;
         float uv[4] = {v[0].uv[0], v[0].uv[1], v[2].uv[0], v[2].uv[1]};
-        const bool ok = use_container
-                            ? UI_LayoutPlace2d(menu_layout, MENU_ROLE_NONE, false,
-                                                        (float)R_REF_WIDTH, (float)R_REF_HEIGHT,
-                                                        rect, uv)
-                            : place_rect(place, false, target_w, target_h, rect, uv);
+        const bool ok = UI_LayoutPlace2d(menu_layout, MENU_ROLE_NONE, false, draw->ref_width, draw->ref_height,
+                                         rect, uv);
         if (!ok) {
             /* Nothing of the quad is left: collapse it so it draws nothing. */
             for (int k = 0; k < 4; ++k)
@@ -316,15 +221,6 @@ typedef struct {
     int scan_glass_h;
 } MenuShadeCache;
 
-/* What a texture rectangle needs of its native texture, found once per registry epoch. A native texture id names the same
- * texels for as long as the process runs, so the handle only goes stale when the registry is cleared (a new epoch). */
-typedef struct {
-    uint64_t epoch; /* the registry epoch plus one, 0 when the slot is empty */
-    R_TextureHandle texture;
-    R_MaterialHandle material;
-    bool linear; /* the filter the material was made with */
-} TextureSlot;
-
 struct R_Present {
     R_PresentBackend backend;
     R_Build build;
@@ -337,8 +233,6 @@ struct R_Present {
     UI_SceneDraw *ui_scene;  /* the declarative menu the game mod has up, under the console (ui_scene.h) */
     FrameDraws frame;           /* the frame's arrays and draw memory, kept from frame to frame */
     R_CommandList commands;     /* the frame's passes, kept so a frame reuses the pass array */
-    TextureSlot *textures;      /* a native texture id's handle and material, so a rectangle does not hash its texels */
-    size_t texture_capacity;
 };
 
 static double wall_seconds(void) {
@@ -478,48 +372,23 @@ static R_MaterialHandle ensure_flat_material(R_Present *present) {
     return present->flat;
 }
 
-/* The handle and material of a native texture's rectangle, from the slot of its id when the registry is still of the epoch
- * the slot was made in. */
-static bool texture_material(R_Present *present, uint32_t id, const R_Texture *texture, bool linear,
-                             R_MaterialHandle *material) {
-    const uint64_t epoch = R_RegistryEpoch() + 1u;
-    TextureSlot *slot = NULL;
-    if (id < R_TEXTURE_STORE_MAX_ID) {
-        if (id >= present->texture_capacity) {
-            size_t grown = present->texture_capacity ? present->texture_capacity : 256;
-            while (grown <= id)
-                grown *= 2;
-            TextureSlot *bigger = realloc(present->textures, grown * sizeof *bigger);
-            if (bigger) {
-                memset(bigger + present->texture_capacity, 0, (grown - present->texture_capacity) * sizeof *bigger);
-                present->textures = bigger;
-                present->texture_capacity = grown;
-            }
-        }
-        if (id < present->texture_capacity)
-            slot = &present->textures[id];
-    }
-    if (slot && slot->epoch == epoch && slot->linear == linear && slot->material != R_MATERIAL_NONE) {
-        *material = slot->material;
-        return true;
-    }
-    const R_TextureHandle handle = slot && slot->epoch == epoch && slot->texture != R_TEXTURE_NONE
-                                       ? slot->texture
-                                       : R_RegisterTexture(texture->width, texture->height, texture->rgba8);
-    R_MaterialHandle made = R_MATERIAL_NONE;
-    if (handle != R_TEXTURE_NONE) {
-        R_MaterialDef def = R_MaterialDefault(handle);
-        def.state.depth_test = false;
-        def.state.depth_write = false;
-        def.state.blend_mode = R_BLEND_ALPHA;
-        def.state.sampler.wrap_u = def.state.sampler.wrap_v = R_WRAP_CLAMP;
-        def.state.sampler.filter = linear ? R_FILTER_LINEAR : R_FILTER_NEAREST;
-        made = R_RegisterMaterial(&def);
-    }
-    if (slot)
-        *slot = (TextureSlot){epoch, handle, made, linear};
-    *material = made;
-    return made != R_MATERIAL_NONE;
+/**
+ * Finds the material that draws a registered texture as a clamped 2D rectangle.
+ *
+ * @param texture Handle from R_RegisterTexture.
+ * @param linear True for the linear filter, false for nearest.
+ * @return The material handle, or R_MATERIAL_NONE when the texture is not registered.
+ */
+static R_MaterialHandle texture_material(R_TextureHandle texture, bool linear) {
+    if (!R_TextureFromHandle(texture))
+        return R_MATERIAL_NONE;
+    R_MaterialDef def = R_MaterialDefault(texture);
+    def.state.depth_test = false;
+    def.state.depth_write = false;
+    def.state.blend_mode = R_BLEND_ALPHA;
+    def.state.sampler.wrap_u = def.state.sampler.wrap_v = R_WRAP_CLAMP;
+    def.state.sampler.filter = linear ? R_FILTER_LINEAR : R_FILTER_NEAREST;
+    return R_RegisterMaterial(&def);
 }
 
 static R_Draw *make_rect_quad(FrameDraws *frame, R_MaterialHandle material, float x0, float y0, float x1, float y1,
@@ -581,7 +450,6 @@ void R_PresentClose(R_Present *present) {
     R_BuildRelease(&present->build);
     destroy_frame(&present->frame);
     R_Free(&present->commands);
-    free(present->textures);
     R_ConsoleClose(present->console);
     UI_SceneClose(present->ui_scene);
     UI_SceneClose(present->ui_layers);
@@ -814,43 +682,20 @@ static bool emit_rail_fx(R_Present *present, FrameDraws *frame, const MenuLayout
     if (layout->container.portrait) {
         const float *bar = layout->medallion_bar;
         if (bar[2] > bar[0] && bar[3] > bar[1]) {
-            bool drew_rom_bar = false;
-            const uint32_t bar_tex_id = UI_MedallionBarTexture();
-            R_Texture bar_tex;
-            if (bar_tex_id != 0 && R_TextureStoreGet(bar_tex_id, &bar_tex)) {
-                const R_TextureHandle h = R_RegisterTexture(bar_tex.width, bar_tex.height, bar_tex.rgba8);
-                if (h != R_TEXTURE_NONE) {
-                    R_MaterialDef def = R_MaterialDefault(h);
-                    def.state.depth_test = false;
-                    def.state.depth_write = false;
-                    def.state.blend_mode = R_BLEND_ALPHA;
-                    def.state.sampler.wrap_u = def.state.sampler.wrap_v = R_WRAP_CLAMP;
-                    def.state.sampler.filter = R_FILTER_LINEAR;
-                    const R_MaterialHandle mat = R_RegisterMaterial(&def);
-                    static const float white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
-                    R_Draw *img = make_rect_quad(frame, mat, bar[0], bar[1], bar[2], bar[3], 0.0f, 0.0f, 1.0f,
-                                                       1.0f, white, tw, th);
-                    if (img) {
-                        if (!add_draw(frame, img))
-                            return false;
-                        drew_rom_bar = true;
-                    }
-                }
+            static R_ReportCause missing_bar;
+            const R_MaterialHandle mat = texture_material(UI_MedallionBarTexture(), true);
+            if (mat == R_MATERIAL_NONE) {
+                R_ReportAdd(&missing_bar, "medallion bar texture is not registered, the portrait bar is not drawn");
+                return false;
             }
-            if (!drew_rom_bar) {
-                const R_MaterialHandle flat = ensure_flat_material(present);
-                if (flat != R_MATERIAL_NONE) {
-                    static const float steel[4] = {0.11f, 0.12f, 0.14f, 0.96f};
-                    R_Draw *body = make_rect_quad(frame, flat, bar[0], bar[1], bar[2], bar[3], 0.0f, 0.0f, 1.0f,
-                                                        1.0f, steel, tw, th);
-                    if (body && !add_draw(frame, body))
-                        return false;
-                }
-            }
+            static const float white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+            R_Draw *img = make_rect_quad(frame, mat, bar[0], bar[1], bar[2], bar[3], 0.0f, 0.0f, 1.0f, 1.0f, white,
+                                         tw, th);
+            if (img && !add_draw(frame, img))
+                return false;
             if (present->shade.medallion != R_MATERIAL_NONE) {
                 const float r = (bar[3] - bar[1]) * 0.42f;
-                const float cx = drew_rom_bar ? (bar[0] + (bar[2] - bar[0]) * DESIGN_BAR_SOCKET_X)
-                                              : (bar[0] + bar[2]) * 0.5f;
+                const float cx = bar[0] + (bar[2] - bar[0]) * DESIGN_BAR_SOCKET_X;
                 const float cy = (bar[1] + bar[3]) * 0.5f;
                 const float glow[4] = {pulse * 0.50f, pulse * 0.50f, pulse * 0.50f, 1.0f};
                 R_Draw *med = make_rect_quad(frame, present->shade.medallion, cx - r, cy - r, cx + r, cy + r,
@@ -1151,7 +996,7 @@ bool R_PresentList(R_Present *present, const R_List *list_in, bool list_ok, uint
                 continue;
             }
             /* A 2D quad draw (a glyph) lands where the Container layout or HUD/panel/zoom spans put it. */
-            R_Draw *placed = place_quad_draw(&frame, draw, &item->place, use_container ? &menu_layout : NULL,
+            R_Draw *placed = place_quad_draw(&frame, draw, use_container ? &menu_layout : NULL,
                                                    (float)target_width, (float)target_height);
             if (placed) {
                 if (use_container && !emitted_obsidian) {
@@ -1189,14 +1034,6 @@ bool R_PresentList(R_Present *present, const R_List *list_in, bool list_ok, uint
                 R_RenderDrawPut(item->draw);
                 stats->draws++;
                 ok = add_draw(&frame, framed);
-                continue;
-            }
-            R_Draw *hud = place_hud_mesh(&frame, standin ? standin : draw, &item->place, (float)target_width,
-                                               (float)target_height);
-            if (hud) { /* a copy of its own: the stored draw is let go */
-                R_RenderDrawPut(item->draw);
-                stats->draws++;
-                ok = add_draw(&frame, hud);
                 continue;
             }
             if (standin) {
@@ -1249,7 +1086,7 @@ bool R_PresentList(R_Present *present, const R_List *list_in, bool list_ok, uint
                            ? UI_LayoutPlace2d(&menu_layout, MENU_ROLE_NONE, false,
                                               (float)item->place.surface_width,
                                               (float)item->place.surface_height, rect, NULL)
-                           : place_rect(&item->place, true, (float)target_width, (float)target_height, rect, NULL));
+                           : place_rect(&item->place, (float)target_width, (float)target_height, rect));
             if (!placed) {
                 stats->skipped_missing++;
                 continue;
@@ -1276,13 +1113,11 @@ bool R_PresentList(R_Present *present, const R_List *list_in, bool list_ok, uint
             stats->fills++;
             ok = add_draw(&frame, draw);
         } else if (item->kind == R_LIST_TEXRECT) {
-            R_Texture texture;
-            if (!R_TextureStoreGet(item->rect.texture, &texture)) {
+            const R_MaterialHandle material = texture_material(item->rect.texture, UI_FilterLinear());
+            if (material == R_MATERIAL_NONE) {
                 stats->skipped_missing++;
                 continue;
             }
-            R_MaterialHandle material = R_MATERIAL_NONE;
-            (void)texture_material(present, item->rect.texture, &texture, UI_FilterLinear(), &material);
             R_Quad quad;
             memset(&quad, 0, sizeof quad);
             /* The rectangle is in quarter pixels, the texture start in texels with 5 fraction bits and the step per
@@ -1305,11 +1140,13 @@ bool R_PresentList(R_Present *present, const R_List *list_in, bool list_ok, uint
                 continue;
             const int role = (int)item->rect.role;
             const bool is_rock = use_container && (role == MENU_ROLE_ROCK || item->place.backdrop);
-            const bool placed = use_container
-                                    ? UI_LayoutPlace2d(&menu_layout, role, is_rock,
-                                                                (float)R_REF_WIDTH,
-                                                                (float)R_REF_HEIGHT, rect, uv)
-                                    : place_rect(&item->place, false, (float)target_width, (float)target_height, rect, uv);
+            const bool placed = item->place.surface_width == 0 || item->place.surface_height == 0
+                                    ? false
+                                    : (use_container
+                                           ? UI_LayoutPlace2d(&menu_layout, role, is_rock,
+                                                              (float)item->place.surface_width,
+                                                              (float)item->place.surface_height, rect, uv)
+                                           : place_rect(&item->place, (float)target_width, (float)target_height, rect));
             if (!placed) {
                 stats->skipped_missing++;
                 continue;

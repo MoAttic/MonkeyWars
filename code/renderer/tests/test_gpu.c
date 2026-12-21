@@ -3,6 +3,7 @@
 #include "renderer/r_public.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 /* Tests only: fixed native values exercise upload, depth, presentation and
  * readback. There are no game resources, controls or simulation steps. */
@@ -55,7 +56,14 @@ int main(int argc, char **argv) {
         R_CommandList commands;
         const float black[] = {0, 0, 0, 1};
         R_Begin(&commands, black);
-        ok = R_SubmitMesh(&commands, &mesh) && Sys_Render(&commands);
+        R_Pass pass;
+        R_PassInit(&pass);
+        pass.clear_flags = R_CLEAR_ALL;
+        memcpy(pass.clear_color, black, sizeof pass.clear_color);
+        pass.mesh = mesh;
+        pass.has_mesh = true;
+        ok = R_SubmitPass(&commands, &pass) && Sys_Render(&commands);
+        R_Free(&commands);
     }
     if (ok)
         ok = Sys_CaptureFrame(argv[1]);

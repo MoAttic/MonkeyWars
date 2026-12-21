@@ -188,7 +188,7 @@ typedef struct SceneStaticBounds {
     u8 pad0[0xB8];
     Box bounds;
 } SceneStaticBounds;
-extern unsigned long R_CaptureReplaySubmit(const void *key, const void *at); /* renderer/r_model_capture.h */
+#include "renderer/r_model_capture.h"
 void Scene_DrawTransparentObjects(Shared_World *world, void *camera) {
     LevelActor *object;
     SortEntry entries[2048];

@@ -75,8 +75,8 @@ int main(void) {
     for (int t = 0; t < TEXTURES; ++t) {
         for (size_t i = 0; i < sizeof(texels[t]); ++i)
             texels[t][i] = (uint8_t)(i * 7u + (size_t)t * 31u);
-        texture[t] = R_TextureStoreRegister(64, 64, texels[t]);
-        check(texture[t] != 0, "register a texture");
+        texture[t] = R_RegisterTexture(64, 64, texels[t]);
+        check(texture[t] != R_TEXTURE_NONE, "register a texture");
     }
     const R_TextureHandle quad_texture = R_RegisterTexture(64, 64, texels[0]);
     R_MaterialDef def = R_MaterialDefault(quad_texture);

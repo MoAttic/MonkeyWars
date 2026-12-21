@@ -252,9 +252,6 @@ typedef struct R_RenderStats {
 } R_RenderStats;
 typedef struct R_CommandList {
     float clear[4];
-    float view_projection[16];
-    R_Mesh mesh;
-    bool has_mesh;
     R_Pass *passes; /* grown by R_SubmitPass, released by R_Free */
     size_t pass_count;
     size_t pass_capacity;
@@ -271,8 +268,6 @@ void R_Begin(R_CommandList *list, const float clear[4]);
 void R_BeginKeep(R_CommandList *list, const float clear[4]);
 /* Releases the pass array and leaves the list zeroed. Mesh and image arrays stay the caller's. */
 void R_Free(R_CommandList *list);
-bool R_SetViewProjection(R_CommandList *list, const float matrix[16]);
-bool R_SubmitMesh(R_CommandList *list, const R_Mesh *mesh);
 void R_PassInit(R_Pass *pass);
 R_DrawState R_DrawStateFromMaterial(const R_Material *material);
 bool R_SubmitPass(R_CommandList *list, const R_Pass *pass);

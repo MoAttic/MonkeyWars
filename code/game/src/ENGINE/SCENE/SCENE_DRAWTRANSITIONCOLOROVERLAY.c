@@ -17,6 +17,8 @@
 #include "SYSTEM/DEFS.H"
 #include "RENDER/GETPACKSECTION.H"
 #include "COMMON/GAME_SESSION.H"
+#include "renderer/r_math.h"
+#include "renderer/r_plugin.h"
 
 /* SCENE_12.CPP */
 /* Draws each selected entry in the object range with shared position and scale. */
@@ -24,8 +26,21 @@
 extern void * Rumble_AllocatePoolNode(void *, void *, CVector3, f32, f32, void *);
 #line 25
 
-extern void R_RenderSubmitTransitionOverlay(u8 r, u8 g, u8 b, u8 a,
-                                                         s32 ref_width, s32 ref_height);
+/**
+ * Draws one full surface color fade through the renderer plugin, inside the open frame.
+ *
+ * @param color Red, green, blue and alpha of the fade.
+ * @param width Design width of the surface in pixels.
+ * @param height Design height of the surface in pixels.
+ */
+static void Scene_DrawFade(const u8 color[4], s32 width, s32 height) {
+    const MoTechRendererApi *api = R_RendererApi();
+    const MoTechQuad quad = {
+        .dst = {0.0f, 0.0f, (float)width, (float)height},
+        .color = {color[0], color[1], color[2], color[3]},
+    };
+    (void)api->draw_quad(api->self, &quad); /* the plugin logs a refusal through the host */
+}
 #line 28
 
 void Scene_SetTypeThreeActorStateBits(void *world) {
@@ -204,13 +219,13 @@ void Scene_DrawTransitionColorOverlay(Shared_World *world) {
             alpha = (world->selectionTimer * g_transitionAlphaScaleTable[1]) /
                     entry->value;
             {
-                extern u32 R_F32ToU32(f32);
                 converted = (s32)R_F32ToU32(alpha);
             }
             color[3] = converted;
-            R_RenderSubmitTransitionOverlay((u8)color[0], (u8)color[1], (u8)color[2],
-                                                         (u8)color[3], g_hudReferenceViewportWidth,
-                                                         g_hudReferenceViewportHeight);
+            {
+                const u8 fade[4] = {(u8)color[0], (u8)color[1], (u8)color[2], (u8)color[3]};
+                Scene_DrawFade(fade, g_hudReferenceViewportWidth, g_hudReferenceViewportHeight);
+            }
 #line 206
         }
     }

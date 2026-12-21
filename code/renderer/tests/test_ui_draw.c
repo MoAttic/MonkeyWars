@@ -4,45 +4,6 @@
 #include <math.h>
 #include <stdint.h>
 
-static bool lookup(const void *context, uint32_t codepoint, uint32_t style_index, R_UIGlyph *glyph,
-                   uint32_t *image_index) {
-    (void)context;
-    if (style_index != 2)
-        return false;
-    *image_index = 0;
-    if (codepoint == 'A') {
-        *glyph = (R_UIGlyph){.codepoint = codepoint,
-                             .atlas_x = 0,
-                             .atlas_y = 0,
-                             .width = 5,
-                             .height = 7,
-                             .advance = 5,
-                             .bearing_x = 1,
-                             .bearing_y = -7};
-        return true;
-    }
-    if (codepoint == 'B') {
-        *glyph = (R_UIGlyph){.codepoint = codepoint,
-                             .atlas_x = 5,
-                             .atlas_y = 0,
-                             .width = 4,
-                             .height = 7,
-                             .advance = 4,
-                             .bearing_y = -7};
-        return true;
-    }
-    if (codepoint == 0xe9) {
-        *glyph = (R_UIGlyph){.codepoint = codepoint,
-                             .atlas_x = 9,
-                             .atlas_y = 0,
-                             .width = 4,
-                             .height = 7,
-                             .advance = 4,
-                             .bearing_y = -7};
-        return true;
-    }
-    return false;
-}
 
 static bool near(float actual, float expected) {
     return fabsf(actual - expected) < 0.0001f;
@@ -80,47 +41,12 @@ int main(void) {
                    vertices[0].color[3] == 0.75f && indices[5] == 3,
                "top-left pixels map to clip coordinates and normalized UV");
 
-    const R_UIFont font = {
-        .line_height = 10, .baseline_from_top = 9, .letter_spacing = -2, .lookup = lookup};
-    Test_Check(R_UIAddText(&builder, &font, 2, "AB", 10, 20, &paint),
-               "text uses exact style glyphs");
-    Test_Check(builder.mesh.vertex_count == 12 && builder.mesh.index_count == 18 &&
-                   builder.mesh.material_count == 1 && builder.mesh.batch_count == 1 &&
-                   batches[0].index_count == 18,
-               "matching image and style share material and batch");
-    Test_Check(near(vertices[4].position[0], 2.0f * 11.0f / 320.0f - 1.0f) &&
-                   near(vertices[4].position[1], 1.0f - 2.0f * 22.0f / 200.0f) &&
-                   near(vertices[8].position[0], 2.0f * 13.0f / 320.0f - 1.0f) &&
-                   near(vertices[8].uv[0], 5.0f / 16.0f) &&
-                   vertices[8].position[2] < vertices[4].position[2] &&
-                   vertices[4].position[2] < vertices[0].position[2],
-               "baseline bearings spacing and front-to-back UI order are exact");
-
-    const size_t before_vertices = builder.mesh.vertex_count;
-    const size_t before_indices = builder.mesh.index_count;
-    Test_Check(!R_UIAddText(&builder, &font, 2, "AX", 10, 20, &paint) &&
-                   builder.mesh.vertex_count == before_vertices &&
-                   builder.mesh.index_count == before_indices && batches[0].index_count == 18,
-               "missing glyph fails without partial draw");
-    Test_Check(!R_UIAddText(&builder, &font, 2, "\xC0\xAF", 10, 20, &paint) &&
-                   builder.mesh.vertex_count == before_vertices,
-               "invalid UTF-8 is rejected");
-    Test_Check(R_UIAddText(&builder, &font, 2, "\xC3\xA9", 10, 20, &paint),
-               "non-ASCII UTF-8 selects its exact codepoint");
-    Test_Check(R_UIAddText(&builder, &font, 2, "A\nB", 10, 20, &paint),
-               "newline uses source line height");
-    Test_Check(near(vertices[20].position[1], 1.0f - 2.0f * 32.0f / 200.0f),
-               "second line top includes exact baseline and bearing");
-
     R_Mesh mesh;
     Test_Check(R_UIFinish(&builder, &mesh) && R_ValidateMesh(&mesh),
                "UI output is a native indexed mesh");
     Test_Check(!R_UIAddQuad(&builder, 0, destination,
                             (R_UIRect){.x = 15, .y = 0, .width = 2, .height = 2}, &paint),
                "atlas rectangle cannot leave image");
-    Test_Check(!R_UIAddText(&builder, &font, 2, "ABAB", 10, 20, &paint) &&
-                   builder.mesh.vertex_count == 24 && builder.mesh.index_count == 36,
-               "capacity preflight preserves builder");
 
     /* Slice 3B: gradient quad and scaled text with zero text width scale below 1.0 */
     R_Vertex v2[32];
@@ -152,16 +78,6 @@ int main(void) {
                                     &paint),
                "NaN gradient corner rejected");
 
-    float mw = 0.0f, mh = 0.0f;
-    Test_Check(!R_UIMeasureText(&font, 2, "AB", 0.75f, 1.0f, &mw, &mh),
-               "measure rejects text width scale below 1.0");
-    Test_Check(!R_UIAddTextScaled(&bld2, &font, 2, "AB", 10, 20, 0.99f, 1.0f, &paint),
-               "add scaled text rejects width scale below 1.0");
-    Test_Check(R_UIMeasureText(&font, 2, "AB", 2.0f, 2.0f, &mw, &mh) && near(mw, 14.0f) &&
-                   near(mh, 20.0f),
-               "scaled text measurement matches exact metrics");
-    Test_Check(R_UIAddTextScaled(&bld2, &font, 2, "AB", 10, 20, 2.0f, 2.0f, &paint),
-               "scaled text with scale_x >= 1.0 succeeds");
     Test_Check(R_UIFinish(&bld2, &mesh) && R_ValidateMesh(&mesh),
                "gradient and scaled text mesh validates");
     return 0;

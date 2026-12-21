@@ -20,10 +20,7 @@ extern Box g_cameraVolumeBounds;
 #include "LISTS/LISTS.H"
 #include "SYSTEM/LIST.H"
 #include "renderer/r_interp.h"
-extern void R_CaptureMaterialIntensity(const void *texels, unsigned int width, unsigned int height);
-extern void R_CaptureMaterialCombine(unsigned int mode);
-extern void R_CaptureMaterialRender(unsigned int c1, unsigned int c2);
-extern void R_CaptureMaterialScale(unsigned int scale_s, unsigned int scale_t);
+#include "renderer/r_model_capture.h"
 
 
 extern void Graphu64_CrossVectors(CVector3 *out, CVector3 *a, CVector3 *b);

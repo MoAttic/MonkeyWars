@@ -1,0 +1,718 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module The MoTech Renderer plugin: MoTechRendererApi over R_Pass, one texture registry, one frame recording.
+ *
+ * A frame is recorded between R_FrameBegin and R_FrameEnd. Native passes arrive through R_FramePass. 2D quads, 9 slices
+ * and flat meshes arrive through the MoTechRendererApi table and become one R_Draw each, drawn after the native passes
+ * in call order. Every texture goes through R_RegisterTexture, so one registry holds all of them. R_FrameEnd captures
+ * the finished list as an immutable R_FramePacket. The api end_frame draws that list on the platform and presents it,
+ * inline on the calling thread when cvar r_smp is 0 and through the render thread of r_smp.c when it is 1.
+ */
+#include "renderer/r_plugin.h"
+
+#include "renderer/r_draw.h"
+#include "renderer/r_host.h"
+#include "renderer/r_smp.h"
+#include "sys/sys_engine.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/** Name the plugin registers under. */
+#define R_PLUGIN_NAME "monkeywars.renderer"
+
+/** Clip depth every 2D draw uses. Depth test and write are off, so the value only has to be inside 0..1. */
+#define R_PLUGIN_DEPTH 0.0f
+
+/** The recording of the frame in flight and the platform it is drawn on. */
+static struct {
+    const R_HostSys *sys; /* the platform table, wrapped by r_smp.c when r_smp is 1 */
+    bool bound;
+    bool smp;
+    bool in_frame;
+    bool have_picture; /* a frame was drawn and can be read back */
+    uint32_t width, height;
+    uint32_t picture_width, picture_height;
+    MoTechColor clear;
+    MoTechViewport viewport;
+    MoTechCamera camera;
+    R_Draw **draws;
+    size_t draw_count, draw_capacity;
+    R_Pass *passes;
+    size_t pass_count, pass_capacity;
+    R_Build build;
+    R_CommandList commands;
+    R_FramePacket packet;
+} frame;
+
+/**
+ * Reports a failure through the host log and returns its status.
+ *
+ * @param status MoTechStatus code to return.
+ * @param message What was refused and why.
+ * @return status, unchanged.
+ */
+static int fail(int status, const char *message) {
+    const MoTechHost *host = Sys_Host();
+    if (host && host->log)
+        host->log(host, MOTECH_LOG_ERROR, message);
+    else
+        fprintf(stderr, "renderer: %s\n", message);
+    return status;
+}
+
+/**
+ * Grows an array to hold one more element.
+ *
+ * @param array Address of the array pointer.
+ * @param capacity Address of the element capacity.
+ * @param count Elements in use.
+ * @param element Size of one element in bytes.
+ * @return True when room for one more element exists.
+ */
+static bool grow(void **array, size_t *capacity, size_t count, size_t element) {
+    if (count < *capacity)
+        return true;
+    const size_t next = *capacity ? *capacity * 2 : 16;
+    if (next <= *capacity || next > SIZE_MAX / element)
+        return false;
+    void *bigger = realloc(*array, next * element);
+    if (!bigger)
+        return false;
+    *array = bigger;
+    *capacity = next;
+    return true;
+}
+
+/**
+ * Frees every recorded draw and pass of the frame.
+ */
+static void drop_recording(void) {
+    for (size_t i = 0; i < frame.draw_count; ++i)
+        R_DrawFree(frame.draws[i]);
+    frame.draw_count = 0;
+    frame.pass_count = 0;
+}
+
+/**
+ * Binds the platform the frames are drawn on.
+ *
+ * @param sys Platform table.
+ * @param smp True to draw on the render thread of r_smp.c.
+ * @return MOTECH_OK, or MOTECH_ERR_CONTRACT when the table lacks a call the plugin needs.
+ */
+static int bind_platform(const R_HostSys *sys, bool smp) {
+    if (!sys || !sys->render || !sys->present || !sys->update_resources || !sys->capture_to_memory ||
+        !sys->free_capture || !sys->set_render_size || !sys->render_target_size)
+        return fail(MOTECH_ERR_CONTRACT, "the platform table lacks render, present, resources, capture or render size");
+    frame.sys = R_SmpSys(sys, smp);
+    frame.smp = smp;
+    frame.bound = true;
+    return MOTECH_OK;
+}
+
+/**
+ * Binds the real platform on first use, with r_smp read from the host cvar table.
+ *
+ * @return MOTECH_OK when a platform is bound, else the failure of the binding.
+ */
+static int ensure_bound(void) {
+    if (frame.bound)
+        return MOTECH_OK;
+    const MoTechHost *host = Sys_Host();
+    if (!host || !host->cvar_register)
+        return fail(MOTECH_ERR_CONTRACT, "no host to read r_smp from and no platform bound");
+    const MoTechCvar *smp = host->cvar_register(host, R_CVAR_SMP, R_SMP_DEFAULT, MOTECH_CVAR_ARCHIVE);
+    if (!smp)
+        return fail(MOTECH_ERR_CONTRACT, "the host refused the r_smp cvar");
+    return bind_platform(R_HostGetSys(), smp->integer != 0);
+}
+
+/**
+ * Binds an explicit platform table, for the composition root and for tests with a fake platform.
+ *
+ * @param sys Platform table with render, present, resources, capture and render size calls.
+ * @param smp True to draw on the render thread of r_smp.c, false to draw inline.
+ * @return MOTECH_OK, MOTECH_ERR_EXISTS when a platform is bound or MOTECH_ERR_CONTRACT for an incomplete table.
+ */
+int R_PluginBind(const R_HostSys *sys, bool smp) {
+    if (frame.bound)
+        return fail(MOTECH_ERR_EXISTS, "a platform is already bound");
+    return bind_platform(sys, smp);
+}
+
+/**
+ * Stops the render thread when r_smp is 1 and frees everything the plugin holds. A later frame binds again.
+ */
+void R_PluginShutdown(void) {
+    drop_recording();
+    free(frame.draws);
+    free(frame.passes);
+    R_BuildRelease(&frame.build);
+    R_Free(&frame.commands);
+    R_FramePacketFree(&frame.packet);
+    if (frame.smp)
+        (void)R_SmpSys(frame.sys, false);
+    frame = (typeof(frame)){0};
+}
+
+/**
+ * Checks that a float is finite.
+ *
+ * @param value Value to test.
+ * @return True for a finite value.
+ */
+static bool is_number(float value) {
+    return isfinite(value);
+}
+
+/**
+ * Converts a MoTech color to the float color of a vertex.
+ *
+ * @param color Straight alpha 8 bit color.
+ * @param out Four floats, red green blue alpha, each 0 to 1.
+ */
+static void color_floats(MoTechColor color, float out[4]) {
+    out[0] = (float)color.r / 255.0f;
+    out[1] = (float)color.g / 255.0f;
+    out[2] = (float)color.b / 255.0f;
+    out[3] = (float)color.a / 255.0f;
+}
+
+/**
+ * The viewport of the frame in target pixels. A zero width or height selects the whole target.
+ *
+ * @return The rectangle every 2D coordinate is relative to.
+ */
+static MoTechViewport effective_viewport(void) {
+    MoTechViewport viewport = frame.viewport;
+    if (viewport.width == 0 || viewport.height == 0)
+        viewport = (MoTechViewport){0, 0, (int32_t)frame.width, (int32_t)frame.height};
+    return viewport;
+}
+
+/**
+ * Writes one vertex from world coordinates into the clip space of the viewport.
+ *
+ * @param vertex Destination vertex.
+ * @param x World x.
+ * @param y World y.
+ * @param u Texture u.
+ * @param v Texture v.
+ * @param color Vertex color.
+ * @param viewport Viewport the clip space spans.
+ */
+static void put_vertex(R_Vertex *vertex, float x, float y, float u, float v, MoTechColor color,
+                       MoTechViewport viewport) {
+    const float px = (x - frame.camera.x) * frame.camera.zoom;
+    const float py = (y - frame.camera.y) * frame.camera.zoom;
+    vertex->position[0] = 2.0f * px / (float)viewport.width - 1.0f;
+    vertex->position[1] = 1.0f - 2.0f * py / (float)viewport.height;
+    vertex->position[2] = R_PLUGIN_DEPTH;
+    color_floats(color, vertex->color);
+    vertex->uv[0] = u;
+    vertex->uv[1] = v;
+}
+
+/**
+ * Registers the material of a 2D draw: no depth, straight alpha, clamped nearest sampling.
+ *
+ * @param image Image to sample, or nullptr for a flat fill.
+ * @param material Receives the material handle.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for an unusable image or MOTECH_ERR_NOMEM.
+ */
+static int material_for(const MoTechImage *image, R_MaterialHandle *material) {
+    R_TextureHandle texture = R_TEXTURE_NONE;
+    if (image) {
+        if (!image->rgba || image->width == 0 || image->height == 0)
+            return fail(MOTECH_ERR_INVALID, "image has no pixels or no size");
+        texture = R_RegisterTexture(image->width, image->height, image->rgba);
+        if (texture == R_TEXTURE_NONE)
+            return fail(MOTECH_ERR_NOMEM, "the texture registry refused the image");
+    }
+    R_MaterialDef def = R_MaterialDefault(texture);
+    def.state.depth_test = false;
+    def.state.depth_write = false;
+    def.state.blend_mode = R_BLEND_ALPHA;
+    def.state.sampler.wrap_u = R_WRAP_CLAMP;
+    def.state.sampler.wrap_v = R_WRAP_CLAMP;
+    def.state.sampler.filter = R_FILTER_NEAREST;
+    *material = R_RegisterMaterial(&def);
+    return *material == R_MATERIAL_NONE ? fail(MOTECH_ERR_NOMEM, "the material registry refused the draw") : MOTECH_OK;
+}
+
+/**
+ * Stores one triangle list as an owned draw of the frame.
+ *
+ * @param vertices Vertices in clip space of the viewport.
+ * @param vertex_count Number of vertices.
+ * @param indices Triangle list indices.
+ * @param index_count Number of indices.
+ * @param material Material of the draw.
+ * @param viewport Viewport the vertices were written for.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID when the draw is not valid or MOTECH_ERR_NOMEM.
+ */
+static int push_draw(const R_Vertex *vertices, size_t vertex_count, const uint32_t *indices, size_t index_count,
+                     R_MaterialHandle material, MoTechViewport viewport) {
+    R_Draw draw;
+    R_DrawInit(&draw);
+    draw.vertices = vertices;
+    draw.vertex_count = vertex_count;
+    draw.indices = indices;
+    draw.index_count = index_count;
+    draw.material = material;
+    draw.ref_width = (float)frame.width;
+    draw.ref_height = (float)frame.height;
+    draw.viewport = (R_Viewport){(float)viewport.x, (float)viewport.y, (float)viewport.width, (float)viewport.height,
+                                 0.0f, 1.0f, true};
+    const int64_t x0 = viewport.x > 0 ? viewport.x : 0, y0 = viewport.y > 0 ? viewport.y : 0;
+    const int64_t x1 = (int64_t)viewport.x + viewport.width < (int64_t)frame.width ? (int64_t)viewport.x + viewport.width
+                                                                                   : (int64_t)frame.width;
+    const int64_t y1 = (int64_t)viewport.y + viewport.height < (int64_t)frame.height
+                           ? (int64_t)viewport.y + viewport.height
+                           : (int64_t)frame.height;
+    if (x1 <= x0 || y1 <= y0)
+        return MOTECH_OK; /* the viewport lies outside the target: nothing can show */
+    draw.scissor = (R_Scissor){(int32_t)x0, (int32_t)y0, (uint32_t)(x1 - x0), (uint32_t)(y1 - y0), true};
+    if (!grow((void **)&frame.draws, &frame.draw_capacity, frame.draw_count, sizeof *frame.draws))
+        return fail(MOTECH_ERR_NOMEM, "no memory to record the draw");
+    R_Draw *owned = R_DrawClone(&draw);
+    if (!owned)
+        return fail(MOTECH_ERR_INVALID, "the draw is not valid");
+    frame.draws[frame.draw_count++] = owned;
+    return MOTECH_OK;
+}
+
+/**
+ * Writes the four vertices of one textured rectangle.
+ *
+ * @param out Four vertices: top left, top right, bottom right, bottom left.
+ * @param dst Destination rectangle in world units.
+ * @param uv Texture rectangle as u0, v0, u1, v1.
+ * @param color Vertex color.
+ * @param viewport Viewport the clip space spans.
+ */
+static void put_rect(R_Vertex out[4], MoTechRect dst, const float uv[4], MoTechColor color, MoTechViewport viewport) {
+    put_vertex(&out[0], dst.x, dst.y, uv[0], uv[1], color, viewport);
+    put_vertex(&out[1], dst.x + dst.w, dst.y, uv[2], uv[1], color, viewport);
+    put_vertex(&out[2], dst.x + dst.w, dst.y + dst.h, uv[2], uv[3], color, viewport);
+    put_vertex(&out[3], dst.x, dst.y + dst.h, uv[0], uv[3], color, viewport);
+}
+
+/**
+ * Checks that a MoTech rectangle holds finite numbers and no negative size.
+ *
+ * @param rect Rectangle to test.
+ * @return True when usable.
+ */
+static bool rect_ok(MoTechRect rect) {
+    return is_number(rect.x) && is_number(rect.y) && is_number(rect.w) && is_number(rect.h) && rect.w >= 0.0f && rect.h >= 0.0f;
+}
+
+/**
+ * Checks the frame state a draw call needs.
+ *
+ * @return MOTECH_OK inside a frame, else MOTECH_ERR_INVALID.
+ */
+static int need_frame(void) {
+    return frame.in_frame ? MOTECH_OK : fail(MOTECH_ERR_INVALID, "no frame is open");
+}
+
+/**
+ * Starts a frame of the target size.
+ *
+ * @param width Target width in pixels, above zero.
+ * @param height Target height in pixels, above zero.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for an open frame or an empty target, or the failure of the platform binding.
+ */
+int R_FrameBegin(uint32_t width, uint32_t height) {
+    if (frame.in_frame)
+        return fail(MOTECH_ERR_INVALID, "a frame is already open");
+    if (width == 0 || height == 0 || width > INT32_MAX || height > INT32_MAX)
+        return fail(MOTECH_ERR_INVALID, "the frame target has no usable size");
+    const int bound = ensure_bound();
+    if (bound != MOTECH_OK)
+        return bound;
+    if (!frame.sys->set_render_size(width, height))
+        return fail(MOTECH_ERR_UNSUPPORTED, "the platform refused the render target size");
+    uint32_t actual_w = 0, actual_h = 0;
+    if (!frame.sys->render_target_size(&actual_w, &actual_h) || actual_w != width || actual_h != height)
+        return fail(MOTECH_ERR_CONTRACT, "the platform render target does not have the requested size");
+    drop_recording();
+    frame.width = width;
+    frame.height = height;
+    frame.clear = (MoTechColor){0, 0, 0, 0};
+    frame.viewport = (MoTechViewport){0, 0, 0, 0};
+    frame.camera = (MoTechCamera){0.0f, 0.0f, 1.0f};
+    frame.in_frame = true;
+    return MOTECH_OK;
+}
+
+/**
+ * Appends a native pass. Native passes draw before the 2D calls of the frame, in submission order.
+ *
+ * @param pass Pass to record. Its texture table must be the one the platform holds.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID outside a frame, for an invalid pass or after a 2D call.
+ */
+int R_FramePass(const R_Pass *pass) {
+    if (need_frame() != MOTECH_OK)
+        return MOTECH_ERR_INVALID;
+    if (frame.draw_count != 0)
+        return fail(MOTECH_ERR_INVALID, "native passes must come before the 2D draws of a frame");
+    if (!pass || !R_ValidatePass(pass))
+        return fail(MOTECH_ERR_INVALID, "the pass is not valid");
+    if (!grow((void **)&frame.passes, &frame.pass_capacity, frame.pass_count, sizeof *frame.passes))
+        return fail(MOTECH_ERR_NOMEM, "no memory to record the pass");
+    frame.passes[frame.pass_count++] = *pass;
+    return MOTECH_OK;
+}
+
+/**
+ * Turns the recording into one command list and uploads the textures it needs.
+ *
+ * @return MOTECH_OK with frame.commands ready to draw, MOTECH_ERR_CONTRACT when the list was refused, or
+ *         MOTECH_ERR_IO when the platform refused the textures.
+ */
+static int build_commands(void) {
+    const float clear[4] = {(float)frame.clear.r / 255.0f, (float)frame.clear.g / 255.0f,
+                            (float)frame.clear.b / 255.0f, (float)frame.clear.a / 255.0f};
+    R_BeginKeep(&frame.commands, clear);
+    for (size_t i = 0; i < frame.pass_count; ++i)
+        if (!R_SubmitPass(&frame.commands, &frame.passes[i]))
+            return fail(MOTECH_ERR_CONTRACT, "a native pass was refused by the command list");
+    if (frame.draw_count == 0)
+        return MOTECH_OK;
+    if (!R_BuildPasses(&frame.commands, &frame.build, (const R_Draw *const *)frame.draws, frame.draw_count,
+                       frame.width, frame.height, clear, R_TEXFILTER_HARDWARE))
+        return fail(MOTECH_ERR_CONTRACT, "the 2D draws were refused by the pass builder");
+    if (frame.build.table_changed) {
+        const R_Mesh resources = R_BuildResources(&frame.build);
+        if (!frame.sys->update_resources(&resources, frame.build.first_new))
+            return fail(MOTECH_ERR_IO, "the platform refused the texture upload");
+    }
+    return MOTECH_OK;
+}
+
+/**
+ * Finishes the frame into an immutable packet.
+ *
+ * @param packet Destination that receives a deep copy of the finished command list.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID outside a frame or without a packet, or the failure of the build.
+ */
+int R_FrameEnd(R_FramePacket *packet) {
+    if (need_frame() != MOTECH_OK)
+        return MOTECH_ERR_INVALID;
+    if (!packet)
+        return fail(MOTECH_ERR_INVALID, "no packet to finish the frame into");
+    int status = build_commands();
+    frame.in_frame = false;
+    if (status == MOTECH_OK && !R_FramePacketCapture(packet, &frame.commands, R_TEXELS_BORROW))
+        status = fail(MOTECH_ERR_NOMEM, "no memory to capture the frame packet");
+    drop_recording();
+    return status;
+}
+
+/**
+ * Begins a frame on the table.
+ *
+ * @param self Unused.
+ * @param width Target width in pixels.
+ * @param height Target height in pixels.
+ * @return Status of R_FrameBegin.
+ */
+static int api_begin_frame(void *self, uint32_t width, uint32_t height) {
+    (void)self;
+    return R_FrameBegin(width, height);
+}
+
+/**
+ * Discards what was drawn so far and sets the clear color of the frame.
+ *
+ * @param self Unused.
+ * @param color Color the whole target is cleared to.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID outside a frame.
+ */
+static int api_clear(void *self, MoTechColor color) {
+    (void)self;
+    if (need_frame() != MOTECH_OK)
+        return MOTECH_ERR_INVALID;
+    drop_recording();
+    frame.clear = color;
+    return MOTECH_OK;
+}
+
+/**
+ * Sets the viewport the next draws are relative to and clipped by.
+ *
+ * @param self Unused.
+ * @param viewport Target pixels. A zero width or height selects the whole target.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID outside a frame or for a negative size.
+ */
+static int api_set_viewport(void *self, MoTechViewport viewport) {
+    (void)self;
+    if (need_frame() != MOTECH_OK)
+        return MOTECH_ERR_INVALID;
+    if (viewport.width < 0 || viewport.height < 0)
+        return fail(MOTECH_ERR_INVALID, "the viewport has a negative size");
+    frame.viewport = viewport;
+    return MOTECH_OK;
+}
+
+/**
+ * Sets the 2D camera of the next draws.
+ *
+ * @param self Unused.
+ * @param camera Camera, with a finite offset and a zoom above zero.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID outside a frame or for a bad camera.
+ */
+static int api_set_camera(void *self, const MoTechCamera *camera) {
+    (void)self;
+    if (need_frame() != MOTECH_OK)
+        return MOTECH_ERR_INVALID;
+    if (!camera || !is_number(camera->x) || !is_number(camera->y) || !is_number(camera->zoom) || !(camera->zoom > 0.0f))
+        return fail(MOTECH_ERR_INVALID, "the camera has a non finite value or a zoom of zero or less");
+    frame.camera = *camera;
+    return MOTECH_OK;
+}
+
+/**
+ * Draws one rectangle, filled or textured.
+ *
+ * @param self Unused.
+ * @param quad Rectangle in world units with an optional image.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID outside a frame, for a bad rectangle or for an unusable image.
+ */
+static int api_draw_quad(void *self, const MoTechQuad *quad) {
+    (void)self;
+    if (need_frame() != MOTECH_OK)
+        return MOTECH_ERR_INVALID;
+    if (!quad || !rect_ok(quad->dst) || !rect_ok(quad->src))
+        return fail(MOTECH_ERR_INVALID, "the quad has a non finite or negative rectangle");
+    R_MaterialHandle material;
+    const int made = material_for(quad->image, &material);
+    if (made != MOTECH_OK)
+        return made;
+    float uv[4] = {0.0f, 0.0f, 1.0f, 1.0f};
+    if (quad->image && quad->src.w != 0.0f && quad->src.h != 0.0f) {
+        const float iw = (float)quad->image->width, ih = (float)quad->image->height;
+        if (quad->src.x < 0.0f || quad->src.y < 0.0f || quad->src.x + quad->src.w > iw || quad->src.y + quad->src.h > ih)
+            return fail(MOTECH_ERR_INVALID, "the source rectangle leaves the image");
+        uv[0] = quad->src.x / iw;
+        uv[1] = quad->src.y / ih;
+        uv[2] = (quad->src.x + quad->src.w) / iw;
+        uv[3] = (quad->src.y + quad->src.h) / ih;
+    }
+    const MoTechViewport viewport = effective_viewport();
+    R_Vertex vertices[4];
+    put_rect(vertices, quad->dst, uv, quad->color, viewport);
+    static const uint32_t indices[6] = {0, 1, 2, 0, 2, 3};
+    return push_draw(vertices, 4, indices, 6, material, viewport);
+}
+
+/**
+ * Draws a 9 slice panel as nine textured rectangles in one draw.
+ *
+ * @param self Unused.
+ * @param slice Panel with its image and borders.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID outside a frame, without an image or for a bad rectangle or border.
+ */
+static int api_draw_9slice(void *self, const MoTech9Slice *slice) {
+    (void)self;
+    if (need_frame() != MOTECH_OK)
+        return MOTECH_ERR_INVALID;
+    if (!slice || !slice->image)
+        return fail(MOTECH_ERR_INVALID, "a 9 slice needs an image");
+    const MoTechInsets d = slice->dst_border, s = slice->src_border;
+    if (!rect_ok(slice->dst) || !is_number(d.left) || !is_number(d.top) || !is_number(d.right) || !is_number(d.bottom) ||
+        !is_number(s.left) || !is_number(s.top) || !is_number(s.right) || !is_number(s.bottom) || d.left < 0.0f || d.top < 0.0f ||
+        d.right < 0.0f || d.bottom < 0.0f || s.left < 0.0f || s.top < 0.0f || s.right < 0.0f || s.bottom < 0.0f)
+        return fail(MOTECH_ERR_INVALID, "the 9 slice has a non finite or negative rectangle or border");
+    R_MaterialHandle material;
+    const int made = material_for(slice->image, &material);
+    if (made != MOTECH_OK)
+        return made;
+    const float iw = (float)slice->image->width, ih = (float)slice->image->height;
+    MoTechRect src_parts[9], dst_parts[9];
+    motech_ui_nine_slice((MoTechRect){0.0f, 0.0f, iw, ih}, slice->src_border, src_parts);
+    motech_ui_nine_slice(slice->dst, slice->dst_border, dst_parts);
+    const MoTechViewport viewport = effective_viewport();
+    R_Vertex vertices[36];
+    uint32_t indices[54];
+    for (uint32_t part = 0; part < 9; ++part) {
+        const MoTechRect t = src_parts[part];
+        const float uv[4] = {t.x / iw, t.y / ih, (t.x + t.w) / iw, (t.y + t.h) / ih};
+        put_rect(&vertices[part * 4], dst_parts[part], uv, slice->color, viewport);
+        const uint32_t base = part * 4;
+        const uint32_t quad[6] = {base, base + 1, base + 2, base, base + 2, base + 3};
+        memcpy(&indices[part * 6], quad, sizeof quad);
+    }
+    return push_draw(vertices, 36, indices, 54, material, viewport);
+}
+
+/**
+ * Draws flat shaded triangles, each filled with the color of its first vertex.
+ *
+ * @param self Unused.
+ * @param mesh Vertices and optional indices.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID outside a frame, for a count that is not a multiple of three or an
+ *         index past the vertices.
+ */
+static int api_draw_mesh(void *self, const MoTechMesh *mesh) {
+    (void)self;
+    if (need_frame() != MOTECH_OK)
+        return MOTECH_ERR_INVALID;
+    if (!mesh || (mesh->vertex_count && !mesh->vertices))
+        return fail(MOTECH_ERR_INVALID, "the mesh has no vertices");
+    const bool indexed = mesh->indices != nullptr;
+    const size_t corners = indexed ? mesh->index_count : mesh->vertex_count;
+    if (corners % 3 != 0)
+        return fail(MOTECH_ERR_INVALID, "a mesh needs a multiple of three corners");
+    if (corners == 0)
+        return MOTECH_OK;
+    if (corners > UINT32_MAX || corners > SIZE_MAX / sizeof(R_Vertex))
+        return fail(MOTECH_ERR_NOMEM, "the mesh is too large");
+    R_Vertex *vertices = malloc(corners * sizeof *vertices);
+    uint32_t *indices = malloc(corners * sizeof *indices);
+    if (!vertices || !indices) {
+        free(vertices);
+        free(indices);
+        return fail(MOTECH_ERR_NOMEM, "no memory for the mesh");
+    }
+    const MoTechViewport viewport = effective_viewport();
+    int status = MOTECH_OK;
+    for (size_t tri = 0; status == MOTECH_OK && tri < corners / 3; ++tri) {
+        const MoTechVertex *corner[3];
+        for (size_t k = 0; k < 3; ++k) {
+            const size_t at = indexed ? mesh->indices[tri * 3 + k] : tri * 3 + k;
+            if (at >= mesh->vertex_count) {
+                status = fail(MOTECH_ERR_INVALID, "a mesh index points past the vertices");
+                break;
+            }
+            corner[k] = &mesh->vertices[at];
+            if (!is_number(corner[k]->x) || !is_number(corner[k]->y)) {
+                status = fail(MOTECH_ERR_INVALID, "a mesh vertex is not finite");
+                break;
+            }
+        }
+        if (status != MOTECH_OK)
+            break;
+        for (size_t k = 0; k < 3; ++k) {
+            put_vertex(&vertices[tri * 3 + k], corner[k]->x, corner[k]->y, 0.0f, 0.0f, corner[0]->color, viewport);
+            indices[tri * 3 + k] = (uint32_t)(tri * 3 + k);
+        }
+    }
+    R_MaterialHandle material = R_MATERIAL_NONE;
+    if (status == MOTECH_OK)
+        status = material_for(nullptr, &material);
+    if (status == MOTECH_OK)
+        status = push_draw(vertices, corners, indices, corners, material, viewport);
+    free(vertices);
+    free(indices);
+    return status;
+}
+
+/**
+ * Finishes the frame, draws it and presents it. Inline on this thread when r_smp is 0, through the render thread when 1.
+ *
+ * @param self Unused.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID outside a frame, or the failure of the build or the platform.
+ */
+static int api_end_frame(void *self) {
+    (void)self;
+    if (need_frame() != MOTECH_OK)
+        return MOTECH_ERR_INVALID;
+    const int built = build_commands();
+    frame.in_frame = false;
+    int status = built;
+    if (built == MOTECH_OK) {
+        if (!frame.sys->render(&frame.commands))
+            status = fail(MOTECH_ERR_IO, "the platform refused the frame");
+        else if (!frame.sys->present())
+            status = fail(MOTECH_ERR_IO, "the platform could not present the frame");
+    }
+    drop_recording();
+    if (status == MOTECH_OK) {
+        frame.have_picture = true;
+        frame.picture_width = frame.width;
+        frame.picture_height = frame.height;
+    }
+    return status;
+}
+
+/**
+ * Copies the last finished frame as RGBA8, top row first.
+ *
+ * @param self Unused.
+ * @param out Destination, or nullptr to ask for the size.
+ * @param capacity Bytes available in out.
+ * @param width Receives the frame width.
+ * @param height Receives the frame height.
+ * @return MOTECH_OK, MOTECH_ERR_FULL when out is nullptr or too small, MOTECH_ERR_INVALID before a frame finished,
+ *         MOTECH_ERR_IO when the platform cannot read the picture back or MOTECH_ERR_CONTRACT when its size differs.
+ */
+static int api_readback_rgba(void *self, uint8_t *out, size_t capacity, uint32_t *width, uint32_t *height) {
+    (void)self;
+    if (!frame.have_picture)
+        return fail(MOTECH_ERR_INVALID, "no finished frame to read back");
+    if (width)
+        *width = frame.picture_width;
+    if (height)
+        *height = frame.picture_height;
+    const size_t need = (size_t)frame.picture_width * frame.picture_height * 4u;
+    if (!out || capacity < need)
+        return MOTECH_ERR_FULL;
+    unsigned char *rgb = nullptr;
+    uint32_t w = 0, h = 0;
+    if (!frame.sys->capture_to_memory(&rgb, &w, &h) || !rgb)
+        return fail(MOTECH_ERR_IO, "the platform could not read the frame back");
+    int status = MOTECH_OK;
+    if (w != frame.picture_width || h != frame.picture_height) {
+        status = fail(MOTECH_ERR_CONTRACT, "the readback size differs from the frame size");
+    } else {
+        for (size_t i = 0; i < (size_t)w * h; ++i) {
+            out[i * 4 + 0] = rgb[i * 3 + 0];
+            out[i * 4 + 1] = rgb[i * 3 + 1];
+            out[i * 4 + 2] = rgb[i * 3 + 2];
+            out[i * 4 + 3] = 255;
+        }
+    }
+    frame.sys->free_capture(rgb);
+    return status;
+}
+
+/**
+ * The 2D and frame renderer table.
+ *
+ * @return The static table, which every callback of motech_renderer_api_complete is set in.
+ */
+const MoTechRendererApi *R_RendererApi(void) {
+    static const MoTechRendererApi api = {
+        .self = nullptr,
+        .begin_frame = api_begin_frame,
+        .clear = api_clear,
+        .set_viewport = api_set_viewport,
+        .set_camera = api_set_camera,
+        .draw_quad = api_draw_quad,
+        .draw_9slice = api_draw_9slice,
+        .draw_mesh = api_draw_mesh,
+        .end_frame = api_end_frame,
+        .readback_rgba = api_readback_rgba,
+    };
+    return &api;
+}
+
+/**
+ * The plugin descriptor of the renderer.
+ *
+ * @return Descriptor of kind MOTECH_PLUGIN_RENDERER that points at R_RendererApi.
+ */
+MoTechPluginInfo R_Plugin(void) {
+    return (MoTechPluginInfo){
+        .kind = MOTECH_PLUGIN_RENDERER,
+        .abi_version = MOTECH_ABI_VERSION,
+        .name = R_PLUGIN_NAME,
+        .api = R_RendererApi(),
+    };
+}

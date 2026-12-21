@@ -46,11 +46,8 @@ extern int Geometry_SetModePreset(int);
 #include "PORT/HUD_ANCHOR.H"
 #include "PORT/RENDER_SPAN.H"
 /* The view the native part draws use (code/renderer/r_model_capture.h), captured where the camera loads it. */
-extern void R_CaptureViewProjection(const void *record);
-extern void R_CaptureSurface(unsigned int, unsigned int);
-extern void R_CapturePreview(_Bool);
-extern void R_CaptureViewport(const void *record);
-extern void R_CaptureScissor(unsigned int, unsigned int, unsigned int, unsigned int);
+#include "renderer/r_math.h"
+#include "renderer/r_model_capture.h"
 #include "PORT/FRAME_RATE_HUD.H"
 #include "PORT/MOUSE_LOOK.H"
 #line 48
@@ -311,7 +308,6 @@ void Camera_AnimateViewColorsAndLight(View *actor) {
     direction.y *= 120.0f;
     direction.z *= 120.0f;
     {
-        extern u32 R_F32ToU32(f32);
         g_playerModelLighting[0].direction[0] = R_F32ToU32(direction.x);
         g_playerModelLighting[0].direction[1] = R_F32ToU32(direction.y);
         g_playerModelLighting[0].direction[2] = R_F32ToU32(direction.z);
@@ -723,7 +719,6 @@ static void camera_update_frustum_bounds(GameplayCamera *camera, int custom_fov)
     {
         /* A window wider than 4:3 shows more world at its sides (Hor+); a narrower window shows more above and below
            (Vert+). Cull for that full picture so no visible edge pops geometry early. */
-        extern int R_Lens_cull_extents(f32 far_plane, f32 fovy, f32 aspect, f32 *half_x, f32 *half_y);
         f32 x = pts[1].x;
         f32 y = pts[1].y;
         if (R_Lens_cull_extents(camera->farPlane, camera->fovY, camera->aspect, &x, &y)) {
@@ -792,9 +787,6 @@ int Tsmos_IsFrontendActive(void);
 int Tsmos_GetModeOneFlag(void);
 
 void R_PerspectiveF(float *, u16 *, float, float, float, float, float);
-extern int R_Lens_gameplay_fovy(f32 zoom_blend, f32 zoom_fov, f32 *fovy);
-extern int R_Lens_gameplay_fovy_for(int player, f32 zoom_blend, f32 zoom_fov, f32 *fovy);
-extern f32 R_Lens_apply_camera_fov(f32 custom_fovy, f32 neutral_slope, f32 *vertical_slope, f32 *horizontal_slope);
 extern s32 g_lightingBufferIndex;
 extern void *Map_ReserveEntries(s32);
 
@@ -981,7 +973,6 @@ actor_found:
         camera->stretchY = (f32) (((f32) (kickStepOperand - previousKickStep) * 0.08f) + 1.0f);
         kickStepDelta = g_frameElapsedTime * 10.0f;
         {
-            extern u32 R_F32ToU32(f32);
             kickStepOperand = (s32)R_F32ToU32(kickStepDelta);
         }
         advancedKickStep = camera->kickStep + kickStepOperand;
@@ -1791,7 +1782,6 @@ void Camera_DrawActiveViews(void *owner, void *world)
     }
     for (racer = ((RacerViewport *)(cameras->active.head)); racer != 0;) {
 #line 1686
-        const void *world_begin = R_LIST_CURSOR();
         const int is_menu_preview = Cinema_IsSequenceInWindow() != 0 && Tsmos_IsFrontendActive() != 0;
         if (is_menu_preview) {
             R_CapturePreview(1);
@@ -1802,12 +1792,6 @@ void Camera_DrawActiveViews(void *owner, void *world)
             R_CapturePreview(0);
         }
 #line 1829
-        /* Ordinary views clear their own colour and depth; the menu preview
-         * can reuse both. Single views keep the world target and glide, while
-         * split views seal in place over each view's own viewport and scissor. */
-        if (racer != &g_playerWeaponClassMode.view && racer->effect == 0)
-            R_MarkWorldRange(((Frame *)(g_currentTaskFrame)), world_begin, R_LIST_CURSOR(),
-                                 racer, racer->projectionMatrices[g_lightingBufferIndex]);
         if (racer->effect != 0) {
             Gsky_DrawViewportEffectNoOp();
         }

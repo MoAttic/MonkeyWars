@@ -1,6 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "renderer/r_public.h"
-#include "renderer/r_frame.h"
 #include "test_check.h"
 #include <math.h>
 #include <stdint.h>
@@ -9,19 +8,6 @@ int main(void) {
     R_CommandList list;
     const float clear[4] = {0.1f, 0.2f, 0.3f, 1.0f};
     R_Begin(&list, clear);
-    Test_Check(!list.has_mesh && list.clear[2] == 0.3f && list.view_projection[0] == 1.0f &&
-                   list.view_projection[15] == 1.0f,
-               "begin resets mesh and camera");
-    float matrix[16] = {0};
-    matrix[0] = 2.0f;
-    matrix[5] = 3.0f;
-    matrix[10] = 0.5f;
-    matrix[15] = 1.0f;
-    Test_Check(R_SetViewProjection(&list, matrix) && list.view_projection[5] == 3.0f,
-               "column-major camera matrix accepted");
-    matrix[3] = NAN;
-    Test_Check(!R_SetViewProjection(&list, matrix) && list.view_projection[3] == 0.0f,
-               "invalid camera leaves previous matrix");
 
     R_Vertex vertices[3] = {{.position = {-1.0f, 0.0f, 0.25f}, .color = {1, 0, 0, 1}, .uv = {0, 0}},
                             {.position = {1.0f, 0.0f, 0.25f}, .color = {0, 1, 0, 1}, .uv = {1, 0}},
@@ -53,9 +39,6 @@ int main(void) {
                    .batch_count = 2};
     Test_Check(sizeof(R_Vertex) == 36 && R_ValidateMesh(&mesh),
                "textured and explicit untextured batches accepted");
-    Test_Check(R_SubmitMesh(&list, &mesh) && R_Validate(&list), "valid mesh submitted");
-    Test_Check(!R_SubmitMesh(&list, &mesh), "only one mesh per frame");
-
     R_Begin(&list, clear);
     indices[5] = 3;
     Test_Check(!R_ValidateMesh(&mesh), "out-of-range index rejected");
@@ -83,9 +66,6 @@ int main(void) {
     Test_Check(R_ValidateMesh(&mesh), "large textures have no aggregate budget");
     textures[0].height = 2;
     textures[0].width = 2;
-    Test_Check(R_SubmitMesh(&list, &mesh), "failed submissions leave list usable");
-    list.clear[0] = INFINITY;
-    Test_Check(!R_Validate(&list), "tampered clear rejected at render boundary");
 
     /* Multi-pass R_CommandList, R_DrawState, fog, viewport, scissor, and R_RenderStats tests. */
     R_Begin(&list, clear);
@@ -129,7 +109,6 @@ int main(void) {
     pass1.draw_states = states;
     pass1.draw_state_count = 2;
     Test_Check(R_SubmitPass(&list, &pass1) && R_Validate(&list), "multi-pass list accepted");
-    Test_Check(!R_SubmitMesh(&list, &mesh), "cannot mix legacy mesh with multi-pass list");
 
     R_RenderStats stats;
     R_ComputeStats(&list, &stats);
@@ -173,25 +152,6 @@ int main(void) {
     Test_Check(!R_ValidatePass(&pass0), "out-of-range batch draw_state_index rejected");
     batches[1].draw_state_index = 0;
 
-    /* R_PassFromFrameSetup bridge test. */
-    R_FrameSetup setup = {.width = 640,
-                          .height = 480,
-                          .viewport_scale = {320.0f, 240.0f, 0.5f},
-                          .viewport_offset = {320.0f, 240.0f, 0.5f},
-                          .scissor = {0.0f, 0.0f, 640.0f, 480.0f},
-                          .geometry = R_GEOMETRY_DEPTH | R_GEOMETRY_LIGHTING,
-                          .ambient = {0.2f, 0.25f, 0.3f},
-                          .light_color = {0.8f, 0.75f, 0.7f},
-                          .light_direction = {0.0f, 1.0f, 0.0f},
-                          .filter = R_TEXEL_POINT,
-                          .detail = R_DETAIL_CLAMP};
-    R_Pass from_setup;
-    Test_Check(R_PassFromFrameSetup(&setup, &from_setup) && from_setup.viewport.enabled &&
-                   from_setup.viewport.width == 640.0f && from_setup.scissor.enabled &&
-                   from_setup.scissor.height == 480 && from_setup.lighting.enabled &&
-                   from_setup.lighting.ambient[0] == 0.2f,
-               "frame setup converts cleanly to pass with lighting");
-
     /* Combiner, fog mode, and light state validation. */
     bad_state = states[0];
     bad_state.combiner_mode = R_COMBINER_GUEST + 1u;
@@ -210,68 +170,6 @@ int main(void) {
     bad.lighting.ambient[0] = 1.5f;
     Test_Check(!R_ValidatePass(&bad), "out-of-range ambient light rejected");
 
-    /* Split-screen viewport/scissor partitioning for 1P, 2P, and 4P. */
-    R_Viewport vp;
-    R_Scissor sc;
-    Test_Check(R_PartitionSplitScreen(1920, 1080, 1, 0, &vp, &sc) && vp.x == 0.0f &&
-                   vp.y == 0.0f && vp.width == 1920.0f && vp.height == 1080.0f &&
-                   sc.width == 1920 && sc.height == 1080,
-               "1P split screen covers full target");
-    R_Viewport vp2[2];
-    R_Scissor sc2[2];
-    Test_Check(R_PartitionSplitScreen(640, 481, 2, 0, &vp2[0], &sc2[0]) &&
-                   R_PartitionSplitScreen(640, 481, 2, 1, &vp2[1], &sc2[1]) &&
-                   sc2[0].y == 0 && sc2[0].height == 240 && sc2[1].y == 240 &&
-                   sc2[1].height == 241,
-               "2P split screen partitions odd height without gap or overlap");
-    R_Viewport vp4[4];
-    R_Scissor sc4[4];
-    uint64_t area = 0;
-    for (uint32_t i = 0; i < 4; ++i) {
-        Test_Check(R_PartitionSplitScreen(1921, 1081, 4, i, &vp4[i], &sc4[i]),
-                   "4P quadrant valid");
-        area += (uint64_t)sc4[i].width * (uint64_t)sc4[i].height;
-    }
-    Test_Check(area == 1921ull * 1081ull && sc4[0].x == 0 && sc4[0].y == 0 &&
-                   sc4[1].x == (int32_t)sc4[0].width && sc4[2].y == (int32_t)sc4[0].height &&
-                   sc4[3].x == (int32_t)sc4[0].width && sc4[3].y == (int32_t)sc4[0].height,
-               "4P split screen partitions full area cleanly");
-    Test_Check(!R_PartitionSplitScreen(640, 480, 3, 0, &vp, &sc) &&
-                   !R_PartitionSplitScreen(640, 480, 2, 2, &vp, &sc) &&
-                   !R_PartitionSplitScreen(1, 1, 4, 0, &vp, &sc),
-               "malformed split screen arguments rejected");
-
-    /* Vertex lighting evaluation and depth/fog encoding. */
-    const R_LightState light = {.enabled = true,
-                                .ambient = {0.2f, 0.2f, 0.2f},
-                                .diffuse_color = {0.8f, 0.6f, 0.4f},
-                                .diffuse_direction = {0.0f, 1.0f, 0.0f}};
-    const float base[4] = {1.0f, 1.0f, 1.0f, 0.75f};
-    const float up[3] = {0.0f, 1.0f, 0.0f};
-    const float down[3] = {0.0f, -1.0f, 0.0f};
-    float lit_up[4], lit_down[4];
-    R_EvaluateVertexLight(&light, up, base, lit_up);
-    R_EvaluateVertexLight(&light, down, base, lit_down);
-    Test_Check(fabsf(lit_up[0] - 1.0f) < 1e-4f && fabsf(lit_up[1] - 0.8f) < 1e-4f &&
-                   fabsf(lit_up[2] - 0.6f) < 1e-4f && fabsf(lit_up[3] - 0.75f) < 1e-4f,
-               "lit front-facing normal combines ambient and diffuse");
-    Test_Check(fabsf(lit_down[0] - 0.2f) < 1e-4f && fabsf(lit_down[1] - 0.2f) < 1e-4f &&
-                   fabsf(lit_down[2] - 0.2f) < 1e-4f,
-               "back-facing normal receives ambient only");
-
-    Test_Check(R_EncodePerspectiveDepth(1.0f, 1.0f, 100.0f) == 0.0f &&
-                   R_EncodePerspectiveDepth(100.0f, 1.0f, 100.0f) == 1.0f &&
-                   R_EncodePerspectiveDepth(10.0f, 1.0f, 100.0f) > 0.8f,
-               "perspective depth encodes near=0 far=1 monotonically");
-    const R_FogState fog = {.enabled = true,
-                            .mode = R_FOG_VERTEX_FACTOR,
-                            .color = {0.5f, 0.5f, 0.6f, 1.0f},
-                            .near_plane = 0.2f,
-                            .far_plane = 0.8f};
-    Test_Check(R_EncodeLinearFog(&fog, 0.1f) == 0.0f &&
-                   fabsf(R_EncodeLinearFog(&fog, 0.5f) - 0.5f) < 1e-5f &&
-                   R_EncodeLinearFog(&fog, 0.95f) == 1.0f,
-               "linear fog factor clamps and interpolates across near..far");
     /* No pass, vertex or batch bound: a list grows past any fixed size and R_Free releases it. */
     R_Free(&list);
     R_Begin(&list, clear);

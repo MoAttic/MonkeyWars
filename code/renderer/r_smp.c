@@ -206,6 +206,10 @@ static void smp_set_event_hook(R_HostEventHookFn hook, void *context) {
     drain();
     smp.inner->set_event_hook(hook, context);
 }
+static bool smp_set_render_size(uint32_t width, uint32_t height) {
+    drain();
+    return smp.inner->set_render_size(width, height);
+}
 
 /* Each entry the platform has is replaced by its draining twin; an entry it lacks stays NULL. */
 #define SMP_WRAP(name) smp.table.name = sys->name ? smp_##name : NULL
@@ -270,6 +274,7 @@ const R_HostSys *R_SmpSys(const R_HostSys *sys, bool smp_on) {
     SMP_WRAP(set_world_smooth);
     SMP_WRAP(set_window_mode);
     SMP_WRAP(set_event_hook);
+    SMP_WRAP(set_render_size);
     fprintf(stderr, "r_smp: drawing on the render thread\n");
     return &smp.table;
 }

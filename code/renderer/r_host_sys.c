@@ -1,11 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The real platform's table for the native host (r_host.h). It is its own unit so a test of the host links no window. */
 #include "r_host.h"
-#include "r_item_place.h"
-#include <stdlib.h>
-
-extern bool R_ItemPlace(const R_ListPlace *place, bool fill, float target_width, float target_height,
-                                      float rect[4], float uv[4]);
 
 /* The options slider runs 0 to 100 with 50 as the picture as drawn. The platform takes a multiplier of the colour, 1.0 as
  * drawn, so 0 is black, 50 neutral and 100 twice as bright. */
@@ -54,39 +49,12 @@ static void sys_event_hook(R_HostEventHookFn hook, void *context) {
     Sys_SetEventHook(hook ? sys_event : NULL, NULL);
 }
 
-/* The null video path: the picture size the run was asked for stands in for a render target no GPU device makes. */
-static struct {
-    bool on;
-    uint32_t width, height;
-} null_video;
-
-static bool sys_render_target_size(uint32_t *width, uint32_t *height) {
-    if (!null_video.on)
-        return Sys_RenderTargetSize(width, height);
-    if (!width || !height)
-        return false;
-    *width = null_video.width;
-    *height = null_video.height;
-    return true;
-}
-
-static bool sys_video_size(uint32_t *width, uint32_t *height) {
-    return null_video.on ? sys_render_target_size(width, height) : Sys_VideoSize(width, height);
-}
-
 static bool sys_init_host(const Sys_Config *config) {
     if (!config)
         return false;
-    R_PresentSetPlace(R_ItemPlace);
     Sys_Config local = *config;
-    /* A headless host renders offscreen, so a capture has pixels. RAGE_NULL_VIDEO keeps it headless: no GPU device, no
-     * texture upload and no draw, for a run that only reads the game's logic, such as the thread order oracles. */
-    null_video.on = false;
-    if (local.headless && getenv("RAGE_NULL_VIDEO")) {
-        null_video.on = true;
-        null_video.width = local.width > 0 ? (uint32_t)local.width : 0;
-        null_video.height = local.height > 0 ? (uint32_t)local.height : 0;
-    } else if (local.headless) {
+    /* A headless host renders offscreen, so a capture has pixels. */
+    if (local.headless) {
         local.headless = false;
         local.offscreen = true;
     }
@@ -113,10 +81,10 @@ const R_HostSys *R_HostGetSys(void) {
         .arm_capture = Sys_ArmCapture,
         .read_armed_capture = Sys_ReadArmedCapture,
         .capture_file = Sys_CaptureFrame,
-        .render_target_size = sys_render_target_size,
+        .render_target_size = Sys_RenderTargetSize,
         .update_resources = Sys_UpdateRenderResources,
         .render = Sys_Draw, /* the host presents each picture itself, once */
-        .video_size = sys_video_size,
+        .video_size = Sys_VideoSize,
         .window = Sys_Window,
         .msaa_supported = Sys_MsaaSupported,
         .capture_pending = Sys_CapturePending,
@@ -125,6 +93,7 @@ const R_HostSys *R_HostGetSys(void) {
         .set_world_smooth = sys_world_smooth,
         .set_window_mode = sys_window_mode,
         .set_event_hook = sys_event_hook,
+        .set_render_size = Sys_SetRenderSize,
     };
     return &sys;
 }

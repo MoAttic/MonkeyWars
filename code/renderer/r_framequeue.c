@@ -224,7 +224,7 @@ bool R_FramePacketCapture(R_FramePacket *packet, const R_CommandList *source, R_
     packet->storage_used = 0;
     if (!source || (source->pass_count && !source->passes))
         return false;
-    size_t bound = 1 + mesh_bound(&source->mesh, texels);
+    size_t bound = 1;
     for (size_t i = 0; i < source->pass_count; ++i) {
         const size_t add = mesh_bound(&source->passes[i].mesh, texels) + 4;
         if (bound > SIZE_MAX / 4 - add)
@@ -234,8 +234,7 @@ bool R_FramePacketCapture(R_FramePacket *packet, const R_CommandList *source, R_
     CopyMap map;
     if (!prepare_map(packet, &map, bound))
         return false;
-    bool ok = note(&map, source->passes, source->pass_count, sizeof *source->passes) &&
-              (!source->has_mesh || note_mesh(&map, &source->mesh, texels));
+    bool ok = note(&map, source->passes, source->pass_count, sizeof *source->passes);
     for (size_t i = 0; ok && i < source->pass_count; ++i) {
         const R_Pass *pass = &source->passes[i];
         ok = (!pass->has_mesh || note_mesh(&map, &pass->mesh, texels)) &&
@@ -268,10 +267,6 @@ bool R_FramePacketCapture(R_FramePacket *packet, const R_CommandList *source, R_
 
     R_CommandList *list = &packet->list;
     memcpy(list->clear, source->clear, sizeof list->clear);
-    memcpy(list->view_projection, source->view_projection, sizeof list->view_projection);
-    list->has_mesh = source->has_mesh;
-    if (source->has_mesh)
-        rewrite_mesh(&map, packet->storage, &source->mesh, &list->mesh, texels);
     list->retired_gbi_commands = source->retired_gbi_commands;
     list->passes = copy_of(&map, packet->storage, source->passes);
     list->pass_count = list->passes ? source->pass_count : 0;

@@ -62,6 +62,7 @@ typedef struct R_HostSys {
     bool (*set_world_smooth)(int on);
     bool (*set_window_mode)(int mode); /* 0 windowed, 1 borderless, 2 fullscreen */
     void (*set_event_hook)(R_HostEventHookFn hook, void *context);
+    bool (*set_render_size)(uint32_t width, uint32_t height); /* fixes the render target size in pixels */
 } R_HostSys;
 
 /* The real platform's table. */
@@ -165,8 +166,7 @@ bool R_HostEventHook(R_Host *host, R_HostEventHookFn hook, void *context);
  * no host. */
 struct SDL_Window *R_HostWindow(R_Host *host);
 
-/* The stop screen. The text goes to stderr and is set as the overlay text, which the game draws in its canonical font
- * (r_overlay_text.h), and the last picture drawn is shown again. No font is drawn here. */
+/* The stop screen. The text goes to stderr and the last picture drawn is shown again. No font is drawn here. */
 void R_HostStopText(R_Host *host, const char *text);
 
 #ifdef __cplusplus

@@ -18,6 +18,13 @@ if(NOT RAGE_N64COMPAT_ONLY)
         rw_warnings(r_test_${module})
         add_test(NAME r_test_${module} COMMAND r_test_${module})
     endforeach()
+    # The MoTech renderer plugin on a fake platform, bound with r_smp 0 and again with r_smp 1 inside one run. No engine is
+    # created, so Sys_Host answers nullptr and the plugin logs to stderr.
+    add_executable(r_test_plugin test_r_plugin.c)
+    target_link_libraries(r_test_plugin PRIVATE rw_renderer rw_platform)
+    target_include_directories(r_test_plugin PRIVATE "${PROJECT_SOURCE_DIR}/tests")
+    rw_warnings(r_test_plugin)
+    add_test(NAME r_test_plugin COMMAND r_test_plugin)
     # The immutable frame packet queue between the simulation and present threads. The stress test runs two threads for
     # twenty thousand frames per mode, so cmake/test_layers.cmake moves it to the slice layer.
     foreach(module framequeue framequeue_stress)
@@ -51,7 +58,7 @@ endif()
 # The renderer units that run against the compat library, with the shim's fake host and platform. They are declared here so
 # a build without the library skips them.
 if(TARGET n64compat)
-    foreach(t render marks model_capture queue list present present_mesh frame_interp pause overlay_text console
+    foreach(t render model_capture queue list present present_mesh frame_interp pause console
               host sky glyph_digits)
         add_executable(r_test_${t} test_r_${t}.c)
         target_link_libraries(r_test_${t} PRIVATE n64compat m)
@@ -97,8 +104,6 @@ if(TARGET n64compat AND NOT RAGE_DECOMP_COVERAGE)
         set_tests_properties(r_test_${name} PROPERTIES TIMEOUT 10)
     endfunction()
     r_test_light(lights ../r_lights.c ../r_lava_lights.c)
-    r_test_light(light_infer ../r_light_infer.c ../r_lights.c ../r_lava_lights.c)
-    r_test_light(shadow_atlas ../r_shadow_atlas.c ../r_lights.c)
     r_test_light(particle_lights ../r_particle_lights.c ../r_lights.c)
 endif()
 

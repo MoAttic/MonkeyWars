@@ -91,18 +91,6 @@ static inline int R_PlaceRoundU10_2(float value)
     return (int)(value + 0.5f);
 }
 
-/* Places one rectangle on the target. The rectangle is in the reference space (320 by 240) and comes back in target
- * pixels from the top left. For a fill (fill true) the edges widen to the target edges as the interpreter widens a
- * fill. uv, when given, is the texture area u0 v0 u1 v1 the rectangle shows, in the caller's units, and comes back cut
- * to the part that stays inside the scissor. False when nothing of the rectangle is left to draw. A target of 4:3
- * leaves the rectangle where it is. */
-typedef bool (*R_ItemPlaceFn)(const R_ListPlace *place, bool fill, float target_width, float target_height,
-                                float rect[4], float uv[4]);
-
-/* Registers the placement. The presenter calls it for every texture rectangle, fill and 2D quad draw. With none set
- * an item is the reference space scaled to the target. */
-void R_PresentSetPlace(R_ItemPlaceFn place);
-
 #ifdef __cplusplus
 }
 #endif

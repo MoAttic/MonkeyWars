@@ -10,6 +10,7 @@
 #include "motech/plugin.h"
 #include "motech/render.h"
 #include "renderer/r_framequeue.h"
+#include "renderer/r_host.h"
 #include "renderer/r_public.h"
 
 #ifdef __cplusplus
@@ -49,6 +50,20 @@ int R_FramePass(const R_Pass *pass);
  * @return MOTECH_OK on success or a negative MoTechStatus error code.
  */
 int R_FrameEnd(R_FramePacket *packet);
+
+/**
+ * Binds an explicit platform table instead of the real one, for the composition root and for tests with a fake platform.
+ * Without a bind, the first R_FrameBegin binds the real platform and reads cvar r_smp from the host.
+ * @param sys Platform table with render, present, resources, capture and render size calls.
+ * @param smp True to draw on the render thread of r_smp.c, false to draw inline on the calling thread.
+ * @return MOTECH_OK, MOTECH_ERR_EXISTS when a platform is bound or MOTECH_ERR_CONTRACT for an incomplete table.
+ */
+int R_PluginBind(const R_HostSys *sys, bool smp);
+
+/**
+ * Stops the render thread and frees everything the plugin holds.
+ */
+void R_PluginShutdown(void);
 
 #ifdef __cplusplus
 }

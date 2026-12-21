@@ -29,10 +29,6 @@ void R_Begin(R_CommandList *list, const float clear[4]) {
     *list = (R_CommandList){0};
     if (clear)
         memcpy(list->clear, clear, sizeof(list->clear));
-    list->view_projection[0] = 1.0f;
-    list->view_projection[5] = 1.0f;
-    list->view_projection[10] = 1.0f;
-    list->view_projection[15] = 1.0f;
 }
 
 void R_BeginKeep(R_CommandList *list, const float clear[4]) {
@@ -43,13 +39,6 @@ void R_BeginKeep(R_CommandList *list, const float clear[4]) {
     R_Begin(list, clear);
     list->passes = passes;
     list->pass_capacity = pass_capacity;
-}
-
-bool R_SetViewProjection(R_CommandList *list, const float matrix[16]) {
-    if (!list || !finite_array(matrix, 16))
-        return false;
-    memcpy(list->view_projection, matrix, sizeof(list->view_projection));
-    return true;
 }
 
 static _Thread_local const R_Texture *known_textures;
@@ -101,14 +90,6 @@ bool R_ValidateMesh(const R_Mesh *mesh) {
     for (size_t i = 0; i < mesh->index_count; ++i)
         if (mesh->indices[i] >= mesh->vertex_count)
             return false;
-    return true;
-}
-
-bool R_SubmitMesh(R_CommandList *list, const R_Mesh *mesh) {
-    if (!list || list->has_mesh || list->pass_count > 0 || !R_ValidateMesh(mesh))
-        return false;
-    list->mesh = *mesh;
-    list->has_mesh = true;
     return true;
 }
 
@@ -276,7 +257,7 @@ bool R_ValidatePass(const R_Pass *pass) {
 }
 
 bool R_SubmitPass(R_CommandList *list, const R_Pass *pass) {
-    if (!list || list->has_mesh)
+    if (!list)
         return false;
     /* A pass with the texture table of the pass before it, in the same list, need not walk the table again. */
     if (pass && pass->has_mesh && list->pass_count && list->passes[list->pass_count - 1].has_mesh) {
@@ -310,12 +291,7 @@ static size_t mesh_texture_bytes(const R_Mesh *mesh) {
 }
 
 bool R_Validate(const R_CommandList *list) {
-    if (!list || !finite_array(list->clear, 4) || !finite_array(list->view_projection, 16) ||
-        (list->pass_count && !list->passes))
-        return false;
-    if (list->has_mesh && list->pass_count > 0)
-        return false;
-    if (list->has_mesh && !R_ValidateMesh(&list->mesh))
+    if (!list || !finite_array(list->clear, 4) || (list->pass_count && !list->passes))
         return false;
     bool ok = true;
     for (size_t i = 0; ok && i < list->pass_count; ++i) {
@@ -366,13 +342,6 @@ void R_ComputeStats(const R_CommandList *list, R_RenderStats *stats) {
                     tables[table_seen++] = (TableKey){pass->mesh.textures, pass->mesh.texture_count};
                 stats->texture_bytes += (uint64_t)mesh_texture_bytes(&pass->mesh);
             }
-        }
-    } else {
-        stats->pass_count = 1u;
-        if (list->has_mesh) {
-            stats->batch_count = (uint32_t)list->mesh.batch_count;
-            stats->triangle_count = (uint32_t)(list->mesh.index_count / 3u);
-            stats->texture_bytes = (uint64_t)mesh_texture_bytes(&list->mesh);
         }
     }
 }

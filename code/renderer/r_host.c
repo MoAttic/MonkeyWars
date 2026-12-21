@@ -1,8 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "r_host.h"
 
-#include "renderer/r_marks.h"
-#include "r_overlay_text.h"
 #include "r_queue.h"
 #include "r_render.h"
 
@@ -450,7 +448,6 @@ void R_HostFreeCapture(R_Host *host, unsigned char *rgb) {
 void R_HostStopText(R_Host *host, const char *text) {
     const char *shown = text && *text ? text : "stopped";
     fprintf(stderr, "boot-stop: %s\n", shown);
-    R_OverlayTextSet(shown, -1, 2);
     if (!host || !host->have_picture)
         return;
     for (int i = 0; i < 2; ++i)

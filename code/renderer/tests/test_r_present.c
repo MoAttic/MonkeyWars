@@ -58,24 +58,6 @@ static bool fake_capture(void *user, const char *path) {
 
 
 
-static int place_calls, place_fills;
-static float place_target_w, place_target_h;
-
-static bool test_place(const R_ListPlace *place, bool fill, float target_w, float target_h, float rect[4],
-                       float uv[4]) {
-    (void)place;
-    (void)uv;
-    ++place_calls;
-    place_target_w = target_w;
-    place_target_h = target_h;
-    if (fill) {
-        ++place_fills;
-        return false;
-    }
-    for (int i = 0; i < 4; ++i)
-        rect[i] += 10.0f;
-    return true;
-}
 
 int main(void) {
     Fake fake;
@@ -92,8 +74,8 @@ int main(void) {
     /* The things a frame names: a registered texture for the rectangle, a stored quad draw, and a stored draw that names
      * the guest's matrices. */
     const uint8_t texels[16] = {255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 0, 255};
-    const uint32_t texture = R_TextureStoreRegister(2, 2, texels);
-    check(texture != 0, "register a texture");
+    const uint32_t texture = R_RegisterTexture(2, 2, texels);
+    check(texture != R_TEXTURE_NONE, "register a texture");
     const R_TextureHandle quad_texture = R_RegisterTexture(2, 2, texels);
     R_MaterialDef def = R_MaterialDefault(quad_texture);
     def.state.depth_test = def.state.depth_write = false;
@@ -160,17 +142,6 @@ int main(void) {
     check(!R_PresentList(present, &list, true, 0, 480, NULL, &stats), "an empty target is refused");
     check(!R_PresentList(NULL, &list, true, 640, 480, NULL, &stats), "no present is refused");
 
-    /* The placement hook: it is asked once for the fill and once for the rectangle with the target size, and what it
-     * answers is what is drawn. A hook that moves everything by 10 pixels and refuses the fill. */
-    place_calls = place_fills = 0;
-    R_PresentSetPlace(test_place);
-    R_RenderReleaseBefore(R_RenderNextDrawId());
-    check(R_PresentList(present, &list, true, 1280, 720, NULL, &stats), "a frame with a placement hook is presented");
-    check(place_calls == 2 && place_fills == 1 && place_target_w == 1280.0f && place_target_h == 720.0f,
-          "the hook is asked for the fill and the rectangle with the target size");
-    check(stats.fills == 0 && stats.texrects == 1 && stats.skipped_missing >= 1,
-          "a fill the hook refuses is not drawn and a rectangle it places is");
-    R_PresentSetPlace(NULL);
 
     /* A mid frame depth fill (the first person weapon after the world, a split screen panel after the one before): the
      * pass of the draw after it clears the depth and keeps the colour, and the first pass is the only one that clears both. */

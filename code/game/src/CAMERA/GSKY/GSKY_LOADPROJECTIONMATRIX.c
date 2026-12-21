@@ -3,7 +3,7 @@
 #include "COMMON/CHANNEL.H"
 #include "TYPES.H"
 
-extern void R_CaptureViewProjection(const void *record);
+#include "renderer/r_model_capture.h"
 
 void Gsky_LoadProjectionMatrix(void *cameraAddress) {
     GameplayCamera *camera = cameraAddress;

@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The sources of the renderer slice, one list for the one rw_renderer target. The window and video bound unit is kept
+# apart so a test of the host links no window.
+set(RW_RENDERER_SOURCES
+    code/renderer/r_console.c
+    code/renderer/r_draw.c
+    code/renderer/r_font.c
+    code/renderer/r_frame_interp.c
+    code/renderer/r_framequeue.c
+    code/renderer/r_glyph.c
+    code/renderer/r_host.c
+    code/renderer/r_imagecache.c
+    code/renderer/r_interp.c
+    code/renderer/r_lava_lights.c
+    code/renderer/r_lights.c
+    code/renderer/r_list.c
+    code/renderer/r_list_present.c
+    code/renderer/r_main.c
+    code/renderer/r_math.c
+    code/renderer/r_model_capture.c
+    code/renderer/r_particle_lights.c
+    code/renderer/r_plugin.c
+    code/renderer/r_present.c
+    code/renderer/r_queue.c
+    code/renderer/r_render.c
+    code/renderer/r_sky.c
+    code/renderer/r_smp.c
+    code/renderer/r_ui.c
+)
+set(RW_RENDERER_PLATFORM_SOURCES
+    code/renderer/r_host_sys.c
+)

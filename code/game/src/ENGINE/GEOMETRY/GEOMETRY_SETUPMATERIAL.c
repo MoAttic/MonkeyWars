@@ -148,8 +148,7 @@ s32 Geometry_SetModePreset(s32 tailEnum) {
 }
 extern void TextLoad_ResetTextureCache(void);
 extern unsigned char g_particleQuadVertices[4 * 16]; /* the shared particle quad (EFFECTCONTRIBUTION.H), as records */
-extern void R_CaptureMaterialIntensity(const void *texels, unsigned int width, unsigned int height);
-extern void R_CaptureMaterialZbuffer(_Bool on);
+#include "renderer/r_model_capture.h"
 void Geometry_DrawIntensityMask(void *matrix, s32 pass, u32 alpha) {
     R_CaptureMaterialIntensity(g_materialIntensityMaskTexture, 16, 16);
     R_CaptureMaterialCombine(34);

@@ -1023,6 +1023,10 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
         message(show_dialog,false,"Audio unavailable",audio_warning);
     }
     int ok=!result && (live ? n64c_boot_frame_live() : n64c_boot_frame_retrace(o->retrace,o->out_w,o->out_h));
+    /* The frame loop is over and the host close below ends SDL. SDL_WaitThread does nothing for a thread SDL_Quit has already
+     * forgotten, so the pool's workers and the hang watchdog join first, or their locks are freed under them. */
+    Com_ThreadsShutdown();
+    Sys_CrashWatchHangs(0,NULL);
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
     /* The device stops first: its callback and the players read guest memory, which the shutdown unmaps. */
     if (!S_AudioClose()) ok=0;

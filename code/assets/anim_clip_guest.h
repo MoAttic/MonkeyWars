@@ -36,7 +36,7 @@ int pack_anim_token_frames(uint32_t token, float framePosition, int32_t frameCou
 /* Section 0 of the pack at packWord (Animpool_SpawnAnimationObject): 1 and *out set, or 0 when it is outside RDRAM or
  * malformed. */
 int pack_anim_object_info_for_resource(uint32_t packWord, uint16_t info[2]); /* count, angle */
-/* SetN64_LocatePackSection on the descriptor pack at packWord: the ROM key (bankKey + the section's offset) and size of
+/* The game's pack section locator on the descriptor pack at packWord: the ROM key (bankKey + the section's offset) and size of
  * section index. 1 and both outputs set, or 0 when the descriptor is outside RDRAM, has no such section or its offsets
  * are not ascending. */
 int pack_anim_locate_section(uint32_t packWord, int32_t bankKey, int32_t index, int32_t *key, int32_t *size);

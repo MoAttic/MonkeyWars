@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* MonkeyWars Setup: Shimmy's installer (wizard, shortcuts, uninstaller) with the port's N64 ROM callbacks
+/* MonkeyWars Setup: Shimmy's installer (wizard, shortcuts, uninstaller) with the port's ROM callbacks
  * (inst_shimmy.c) and the clean game, its shader archive and its default settings embedded by cmake/decomp.cmake. The
  * x86_64 Windows Setup also carries Mesa's software OpenGL (RAGE_SETUP_SOFTWARE_GL), laid in the software folder. */
 #include "packaging/native/inst_shimmy.h"

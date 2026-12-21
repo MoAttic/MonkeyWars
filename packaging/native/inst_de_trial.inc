@@ -104,7 +104,7 @@
     {0x0cb0f0, 0x0c6000,     6}, /* g_gameThreadTwoStringFormat */
     {0x0cb280, 0x0c60f0,     8}, /* s_textureText */
     {0x0cb2a4, 0x0c706c,    12}, /* g_VisdataEncodedBytes */
-    {0x0cbb20, 0x0c6990,     3}, /* k_N64engEncodedBytes */
+    {0x0cbb20, 0x0c6990,     3}, /* the encoded bytes table */
     {0x0cbb30, 0x0c69a0,    23}, /* k_InitfrontendmenusEncodedBytes */
     {0x0cbc58, 0x0c79f0,     8}, /* s_justinText */
     {0x0cbca0, 0x0c6b10,    15}, /* s_systembootdoneText */

@@ -105,7 +105,7 @@
     {0x0cb0f8, 0x0c5f38,    21}, /* g_buildDateTimeTextRev1 */
     {0x0cb280, 0x0c6020,     8}, /* s_textureText */
     {0x0cb2a4, 0x0c6f74,    12}, /* g_VisdataEncodedBytes */
-    {0x0cbb20, 0x0c68c0,     3}, /* k_N64engEncodedBytes */
+    {0x0cbb20, 0x0c68c0,     3}, /* the encoded bytes table */
     {0x0cbb30, 0x0c68d0,    23}, /* k_InitfrontendmenusEncodedBytes */
     {0x0cbc58, 0x0c7928,     8}, /* s_justinText */
     {0x0cbca0, 0x0c6a40,    15}, /* s_systembootdoneText */

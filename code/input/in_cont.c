@@ -77,13 +77,13 @@ static int pak_settle(int wait)
         if (pak_sent == pak_gen)
             pak_dirty = 0;
         if (pak_failing)
-            fprintf(stderr, "n64c: the Controller Pak %s is saved again\n", pak_path);
+            fprintf(stderr, "in_cont: the Controller Pak %s is saved again\n", pak_path);
         pak_failing = 0;
         return 0;
     }
     pak_failed = pak_sent;
     if (!pak_failing)
-        fprintf(stderr, "n64c: the Controller Pak %s stays in memory and the save is tried again (%s)\n", pak_path,
+        fprintf(stderr, "in_cont: the Controller Pak %s stays in memory and the save is tried again (%s)\n", pak_path,
                 strerror(error));
     pak_failing = 1;
     return 0;
@@ -147,8 +147,8 @@ static void pak_open(void)
         if (!bad && got == sizeof pak_ram && more == EOF)
             memcpy(pak_ram, file, sizeof pak_ram);
         if (bad || got != sizeof pak_ram || more != EOF) {
-            fprintf(stderr, bad ? "n64c: cannot read the Controller Pak %s; the slot stays empty\n"
-                                : "n64c: Controller Pak %s is not a 32 KiB image or a DexDrive .n64 file; the slot stays empty\n", pak_path);
+            fprintf(stderr, bad ? "in_cont: cannot read the Controller Pak %s; the slot stays empty\n"
+                                : "in_cont: Controller Pak %s is not a 32 KiB image or a DexDrive .n64 file; the slot stays empty\n", pak_path);
             pak_path[0] = 0;
             return;
         }
@@ -156,13 +156,13 @@ static void pak_open(void)
         return;
     }
     if (errno != ENOENT) {
-        fprintf(stderr, "n64c: cannot open the Controller Pak %s: %s; the slot stays empty\n", pak_path, strerror(errno));
+        fprintf(stderr, "in_cont: cannot open the Controller Pak %s: %s; the slot stays empty\n", pak_path, strerror(errno));
         pak_path[0] = 0;
         return;
     }
     IN_CpakFormat(pak_ram);
     if (FS_AsyncReplace(pak_path, pak_ram, sizeof pak_ram, NULL, 0, FS_ASYNC_UNCHECKED) != 0) {
-        fprintf(stderr, "n64c: cannot create the Controller Pak %s: %s; the slot stays empty\n", pak_path, strerror(errno));
+        fprintf(stderr, "in_cont: cannot create the Controller Pak %s: %s; the slot stays empty\n", pak_path, strerror(errno));
         pak_path[0] = 0;
         return;
     }

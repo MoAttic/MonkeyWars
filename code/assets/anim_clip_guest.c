@@ -154,14 +154,14 @@ uint32_t pack_anim_clip_for_resource(uint32_t nodeWord, uint32_t packWord) {
     }
     if (free_slot == SLOTS) {
         if (g_logged++ < 8u) {
-            fprintf(stderr, "n64c-anim: clip table full, node %08x not decoded\n", nodeWord);
+            fprintf(stderr, "anim: clip table full, node %08x not decoded\n", nodeWord);
         }
         return 0u;
     }
     Pack_AnimStatus status = PACK_ANIM_OK;
     Pack_AnimClip *clip = pack_anim_clip_decode(host, total, PACK_ANIM_ORDER_HOST, &status);
     if (clip == NULL && g_logged++ < 16u) {
-        fprintf(stderr, "n64c-anim: node %08x pack %08x (%u bytes) refused: %s\n", nodeWord, packWord, total,
+        fprintf(stderr, "anim: node %08x pack %08x (%u bytes) refused: %s\n", nodeWord, packWord, total,
                 pack_anim_status_name(status));
     }
     Slot *s = &g_slots[free_slot];

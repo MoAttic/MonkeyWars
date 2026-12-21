@@ -32,7 +32,7 @@ enum {
     model_max_triangles = 4096,
     model_max_tex_dim = 64,
     model_max_texels = 2048,
-    batch_vertices = 30 /* 10 triangles a gSPVertex load: the N64 F3DEX2 vertex buffer is 32 */
+    batch_vertices = 30 /* 10 triangles a gSPVertex load: the F3DEX2 vertex buffer is 32 */
 };
 
 typedef struct { float x, y, z; } Vec3;
@@ -105,14 +105,14 @@ typedef struct {
     int16_t tc[2];
     int8_t n[3];
     uint8_t a;
-} N64Vtx;
-_Static_assert(sizeof(N64Vtx) == 16, "N64 Vtx must be 16 bytes");
+} Pack_Vtx;
+_Static_assert(sizeof(Pack_Vtx) == 16, "Vtx must be 16 bytes");
 
 typedef struct {
     uint32_t w0;
     uint32_t w1;
-} N64Gfx;
-_Static_assert(sizeof(N64Gfx) == 8, "N64 Gfx must be 8 bytes");
+} Pack_Gfx;
+_Static_assert(sizeof(Pack_Gfx) == 8, "Gfx must be 8 bytes");
 
 typedef struct {
     int32_t flags;
@@ -126,8 +126,8 @@ typedef struct {
     uint16_t width;
     uint16_t height;
     uint8_t pad1C[4];
-} N64MeshMaterial;
-_Static_assert(sizeof(N64MeshMaterial) == 32, "MeshMaterial must be 32 bytes");
+} Pack_MeshMaterial;
+_Static_assert(sizeof(Pack_MeshMaterial) == 32, "MeshMaterial must be 32 bytes");
 
 /* ---- small helpers ---- */
 static char *Copy(const char *text)
@@ -1019,7 +1019,7 @@ static bool build_model(Mesh *mesh, const char *obj_path, ModModel *model)
                            p.z * model->scale.z + model->offset.z};
                 if (!isfinite(p.x) || !isfinite(p.y) || !isfinite(p.z) || fabsf(p.x) > 32760.f ||
                     fabsf(p.y) > 32760.f || fabsf(p.z) > 32760.f) {
-                    fprintf(stderr, "mods: vertex coordinates out of N64 range in %s\n", obj_path);
+                    fprintf(stderr, "mods: vertex coordinates out of range in %s\n", obj_path);
                     return false;
                 }
             }
@@ -1553,14 +1553,14 @@ uint32_t Mods_ModelOverrideSize(uint32_t rom_offset, int extra, int sentinel, ui
     }
     const uint32_t parts = extra ? 6u : (sentinel ? 4u : 3u);
     uint32_t size = (parts * 4u + 15u) & ~7u;
-    const uint32_t sec0_vtx = 8u + m->total_vertices * (uint32_t)sizeof(N64Vtx);
+    const uint32_t sec0_vtx = 8u + m->total_vertices * (uint32_t)sizeof(Pack_Vtx);
     const uint32_t sec0_len =
         !m->tex_size ? align8(sec0_vtx) : align8(align8(sec0_vtx) + (uint32_t)m->tex_size);
     size += sec0_len;
     size += align8(len1);
     /* Section 2: Pack(1 part) -> Pack(2 sections: 32B MeshMaterial + Gfx display list). */
-    const uint32_t dl_bytes = model_dl_command_count(m, extra) * (uint32_t)sizeof(N64Gfx);
-    const uint32_t part_bytes = 16u + (uint32_t)sizeof(N64MeshMaterial) + align8(dl_bytes);
+    const uint32_t dl_bytes = model_dl_command_count(m, extra) * (uint32_t)sizeof(Pack_Gfx);
+    const uint32_t part_bytes = 16u + (uint32_t)sizeof(Pack_MeshMaterial) + align8(dl_bytes);
     const uint32_t sec2_len = 16u + part_bytes;
     size += sec2_len;
     if (extra)
@@ -1593,7 +1593,7 @@ typedef struct {
 
 static void emit(Emitter *gfx, uint32_t w0, uint32_t w1)
 {
-    const N64Gfx command = {w0, w1};
+    const Pack_Gfx command = {w0, w1};
     memcpy(gfx->at, &command, sizeof command);
     gfx->at += sizeof command;
 }
@@ -1602,18 +1602,18 @@ static void emit(Emitter *gfx, uint32_t w0, uint32_t w1)
 static bool fit_transform(const ModModel *m, const void *old_sec0, uint32_t old_len0, Vec3 *fit_scale,
                           Vec3 *fit_offset)
 {
-    if (!m->fit_bounds || !old_sec0 || old_len0 < 8 + sizeof(N64Vtx))
+    if (!m->fit_bounds || !old_sec0 || old_len0 < 8 + sizeof(Pack_Vtx))
         return false;
     uint32_t old_stride = 0, old_count = 0;
     memcpy(&old_stride, old_sec0, 4);
     memcpy(&old_count, (const uint8_t *)old_sec0 + 4, 4);
-    const uint32_t avail = (old_len0 - 8u) / (uint32_t)sizeof(N64Vtx);
+    const uint32_t avail = (old_len0 - 8u) / (uint32_t)sizeof(Pack_Vtx);
     const uint32_t count = old_count < avail ? old_count : avail;
-    if (old_stride != sizeof(N64Vtx) || count == 0)
+    if (old_stride != sizeof(Pack_Vtx) || count == 0)
         return false;
     Vec3 omin = {1e30f, 1e30f, 1e30f}, omax = {-1e30f, -1e30f, -1e30f};
     for (uint32_t i = 0; i < count; ++i) {
-        N64Vtx ov;
+        Pack_Vtx ov;
         memcpy(&ov, (const uint8_t *)old_sec0 + 8 + i * sizeof ov, sizeof ov);
         omin.x = MinF(omin.x, (float)ov.ob[0]);
         omax.x = MaxF(omax.x, (float)ov.ob[0]);
@@ -1665,7 +1665,7 @@ int Mods_ModelOverrideBuild(uint32_t rom_offset, void *dst, uint32_t dst_size, i
     /* Section 0: vertex header + Vtx array + optional RGBA16 texture. */
     write_i32(base, 4u, (int32_t)offset);
     const uint32_t sec0_start = offset;
-    write_i32(base, sec0_start + 0, (int32_t)sizeof(N64Vtx));
+    write_i32(base, sec0_start + 0, (int32_t)sizeof(Pack_Vtx));
     write_i32(base, sec0_start + 4, (int32_t)m->total_vertices);
 
     uint8_t *vtx_out = base + sec0_start + 8u;
@@ -1679,7 +1679,7 @@ int Mods_ModelOverrideBuild(uint32_t rom_offset, void *dst, uint32_t dst_size, i
             if (use_fit)
                 p = (Vec3){p.x * fit_scale.x + fit_offset.x, p.y * fit_scale.y + fit_offset.y,
                            p.z * fit_scale.z + fit_offset.z};
-            N64Vtx nv = {0};
+            Pack_Vtx nv = {0};
             nv.ob[0] = clamp_s16(p.x);
             nv.ob[1] = clamp_s16(p.y);
             nv.ob[2] = clamp_s16(p.z);
@@ -1695,7 +1695,7 @@ int Mods_ModelOverrideBuild(uint32_t rom_offset, void *dst, uint32_t dst_size, i
         }
     }
 
-    const uint32_t sec0_vtx = 8u + m->total_vertices * (uint32_t)sizeof(N64Vtx);
+    const uint32_t sec0_vtx = 8u + m->total_vertices * (uint32_t)sizeof(Pack_Vtx);
     uint32_t tex_rel_offset = 0;
     uint32_t sec0_len = align8(sec0_vtx);
     if (m->tex_size) {
@@ -1720,9 +1720,9 @@ int Mods_ModelOverrideBuild(uint32_t rom_offset, void *dst, uint32_t dst_size, i
     const uint32_t part_start = sec2_start + 16u;
     write_i32(base, part_start + 0, 2);                                       /* material + display list */
     write_i32(base, part_start + 4, 16);                                      /* section 0: MeshMaterial */
-    write_i32(base, part_start + 8, 16 + (int32_t)sizeof(N64MeshMaterial));   /* section 1: Gfx */
+    write_i32(base, part_start + 8, 16 + (int32_t)sizeof(Pack_MeshMaterial));   /* section 1: Gfx */
 
-    N64MeshMaterial mat = {0};
+    Pack_MeshMaterial mat = {0};
     mat.flags = m->double_sided ? 4 : 0;
     for (int i = 0; i < 4; ++i) {
         mat.primaryColor[i] = m->color[i];
@@ -1730,7 +1730,7 @@ int Mods_ModelOverrideBuild(uint32_t rom_offset, void *dst, uint32_t dst_size, i
     }
     memcpy(base + part_start + 16u, &mat, sizeof mat);
 
-    uint8_t *const dl_start = base + part_start + 16u + sizeof(N64MeshMaterial);
+    uint8_t *const dl_start = base + part_start + 16u + sizeof(Pack_MeshMaterial);
     Emitter gfx = {dl_start};
 
     if (m->tex_size) {
@@ -1790,7 +1790,7 @@ int Mods_ModelOverrideBuild(uint32_t rom_offset, void *dst, uint32_t dst_size, i
     emit(&gfx, 0xDF000000u, 0u); /* gSPEndDisplayList */
 
     const uint32_t dl_bytes = (uint32_t)(gfx.at - dl_start);
-    const uint32_t part_bytes = 16u + (uint32_t)sizeof(N64MeshMaterial) + align8(dl_bytes);
+    const uint32_t part_bytes = 16u + (uint32_t)sizeof(Pack_MeshMaterial) + align8(dl_bytes);
     write_i32(base, part_start + 12, (int32_t)part_bytes);
     const uint32_t sec2_len = 16u + part_bytes;
     write_i32(base, sec2_start + 8, (int32_t)sec2_len);

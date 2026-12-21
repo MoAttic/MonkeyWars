@@ -89,7 +89,7 @@ static atomic_uint gate_epoch; /* moves when the gate closes or opens, so the fr
 /* Live input from another process is a Unix datagram socket (Linux and Android); the Windows build runs without it. */
 static void live_open(const char *path)
 {
-    fprintf(stderr, "n64c-tas: no live input on Windows, input %s ignored\n", path);
+    fprintf(stderr, "tas: no live input on Windows, input %s ignored\n", path);
 }
 static void live_drain(void) {}
 static void gate_wait(void) {}
@@ -101,7 +101,7 @@ static void live_open(const char *path)
     struct sockaddr_un addr = {.sun_family = AF_UNIX};
     size_t len = strlen(path);
     if (len >= sizeof addr.sun_path) {
-        fprintf(stderr, "n64c-tas: input name too long, no live input: %s\n", path);
+        fprintf(stderr, "tas: input name too long, no live input: %s\n", path);
         return;
     }
     socklen_t size = sizeof addr;
@@ -114,12 +114,12 @@ static void live_open(const char *path)
     }
     int fd = socket(AF_UNIX, SOCK_DGRAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
     if (fd < 0 || bind(fd, (struct sockaddr *)&addr, size)) {
-        fprintf(stderr, "n64c-tas: cannot bind input %s, no live input\n", path);
+        fprintf(stderr, "tas: cannot bind input %s, no live input\n", path);
         if (fd >= 0) close(fd);
         return;
     }
     live = fd;
-    fprintf(stderr, "n64c-tas: live input on %s\n", path);
+    fprintf(stderr, "tas: live input on %s\n", path);
 }
 
 /* Blocks until the socket has a datagram or a quit was asked (sys_wake.h): the self pipe's end is polled beside the socket,
@@ -154,7 +154,7 @@ static int gate_datagram(const char *msg)
     atomic_fetch_add(&gate_epoch, 1);
     return 1;
 bad:
-    fprintf(stderr, "n64c-tas: bad gate datagram %s at poll %ld\n", msg, polls);
+    fprintf(stderr, "tas: bad gate datagram %s at poll %ld\n", msg, polls);
     return 1;
 }
 
@@ -169,7 +169,7 @@ static void live_drain(void)
         if (gate_datagram(msg)) continue;
         if (!strncmp(msg, "take", 4)) {
             if (!atomic_exchange(&taken, 1)) {
-                fprintf(stderr, "n64c-tas: live input took over at poll %ld\n", polls + 1);
+                fprintf(stderr, "tas: live input took over at poll %ld\n", polls + 1);
                 take_waiting = 1;
             }
             atomic_store(&released, 0);
@@ -183,7 +183,7 @@ static void live_drain(void)
                 memset(live_pad, 0, sizeof live_pad);
                 memset(live_held, 0, sizeof live_held);
                 memset(live_fresh, 0, sizeof live_fresh);
-                fprintf(stderr, "n64c-tas: live input released at poll %ld\n", polls + 1);
+                fprintf(stderr, "tas: live input released at poll %ld\n", polls + 1);
             }
             continue;
         }
@@ -192,7 +192,7 @@ static void live_drain(void)
         int x, y, who = 0;
         int got = sscanf(msg, "%lu %x %d %d %d", &seq, &buttons, &x, &y, &who);
         if (got < 4 || buttons > 0xffff || x < -128 || x > 127 || y < -128 || y > 127 || who < 0 || who >= pads) {
-            fprintf(stderr, "n64c-tas: bad live input %s\n", msg);
+            fprintf(stderr, "tas: bad live input %s\n", msg);
             continue;
         }
         if (!atomic_load(&taken)) continue;
@@ -211,27 +211,27 @@ static void start(void)
     started = 1;
     const char *path = n64c_debug_env(Dbg_DebugTasPlay);
     if (path && *path && !(play = fopen(path, "r"))) {
-        fprintf(stderr, "n64c-tas: cannot read %s\n", path);
+        fprintf(stderr, "tas: cannot read %s\n", path);
         _Exit(2);
     }
     path = n64c_debug_env(Dbg_DebugTasRecord);
     if (path && *path && !(record = fopen(path, "a"))) {
-        fprintf(stderr, "n64c-tas: cannot append %s\n", path);
+        fprintf(stderr, "tas: cannot append %s\n", path);
         _Exit(2);
     }
     path = n64c_debug_env(Dbg_DebugTasTrace);
     if (path && *path && !(trace = fopen(path, "w"))) {
-        fprintf(stderr, "n64c-tas: cannot write %s\n", path);
+        fprintf(stderr, "tas: cannot write %s\n", path);
         _Exit(2);
     }
     path = n64c_debug_env(Dbg_DebugTasHash);
     if (path && *path && !(hash = fopen(path, "w"))) {
-        fprintf(stderr, "n64c-tas: cannot write %s\n", path);
+        fprintf(stderr, "tas: cannot write %s\n", path);
         _Exit(2);
     }
     path = n64c_debug_env(Dbg_DebugTasSkip);
     if (path && *path && (skip_count = Dbg_TasSkipParse(path, skips, DBG_TAS_SKIP_MAX)) < 0) {
-        fprintf(stderr, "n64c-tas: bad skip list %s\n", path); /* no switch name here: a release executable must not hold one */
+        fprintf(stderr, "tas: bad skip list %s\n", path); /* no switch name here: a release executable must not hold one */
         _Exit(2);
     }
     path = n64c_debug_env(Dbg_DebugTasHostEnd);
@@ -239,20 +239,20 @@ static void start(void)
         char *end;
         host_end = strtoull(path, &end, 16);
         if (end == path || *end) {
-            fprintf(stderr, "n64c-tas: bad host end %s\n", path);
+            fprintf(stderr, "tas: bad host end %s\n", path);
             _Exit(2);
         }
     }
     path = n64c_debug_env(Dbg_DebugTasSkipHash);
     if (path && *path && !(skip_hash = fopen(path, "w"))) {
-        fprintf(stderr, "n64c-tas: cannot write %s\n", path);
+        fprintf(stderr, "tas: cannot write %s\n", path);
         _Exit(2);
     }
     const char *at = n64c_debug_env(Dbg_DebugTasDumpAt);
     dump_path = n64c_debug_env(Dbg_DebugTasDumpPath);
     if (at && *at) {
         if (!dump_path || !*dump_path) {
-            fprintf(stderr, "n64c-tas: tas dump at needs tas dump path\n");
+            fprintf(stderr, "tas: tas dump at needs tas dump path\n");
             _Exit(2);
         }
         dump_at = strtol(at, NULL, 10);
@@ -260,12 +260,12 @@ static void start(void)
     path = n64c_debug_env(Dbg_DebugTasState);
     if (path && *path) {
         if (ts_load(path, &state)) {
-            fprintf(stderr, "n64c-tas: cannot read state spec %s\n", path);
+            fprintf(stderr, "tas: cannot read state spec %s\n", path);
             _Exit(2);
         }
         const char *out = n64c_debug_env(Dbg_DebugTasStateHash);
         if (out && *out && !(state_hash = fopen(out, "w"))) {
-            fprintf(stderr, "n64c-tas: cannot write %s\n", out);
+            fprintf(stderr, "tas: cannot write %s\n", out);
             _Exit(2);
         }
         state_dir = n64c_debug_env(Dbg_DebugTasStateDir);
@@ -281,7 +281,7 @@ static void start(void)
         char *end;
         long at = strtol(hold, &end, 10);
         if (*end || at < 0 || live < 0) {
-            fprintf(stderr, "n64c-tas: tas hold at %s needs a poll number and input, ignored\n", hold);
+            fprintf(stderr, "tas: tas hold at %s needs a poll number and input, ignored\n", hold);
         } else {
             gate_until = at;
             gate_seeking = at > 0;
@@ -291,7 +291,7 @@ static void start(void)
     if (count && *count) {
         long n = strtol(count, NULL, 10);
         if (n < 1 || n > MAXCONTROLLERS) {
-            fprintf(stderr, "n64c-tas: pads is 1..%d, got %s\n", MAXCONTROLLERS, count);
+            fprintf(stderr, "tas: pads is 1..%d, got %s\n", MAXCONTROLLERS, count);
             _Exit(2);
         }
         pads = (int)n;
@@ -314,7 +314,7 @@ static int next(IN_PadState *pad)
             int x, y, used = 0;
             if (sscanf(at, "%x %d %d%n", &buttons, &x, &y, &used) != 3 || buttons > 0xffff || x < -128 || x > 127 ||
                 y < -128 || y > 127) {
-                fprintf(stderr, "n64c-tas: bad movie line after poll %ld (%d pads): %s", played, pads, line);
+                fprintf(stderr, "tas: bad movie line after poll %ld (%d pads): %s", played, pads, line);
                 _Exit(2);
             }
             at += used;
@@ -324,7 +324,7 @@ static int next(IN_PadState *pad)
             pad[i].stick_y = (int8_t)y;
         }
         if (strspn(at, " \t\r\n") != strlen(at)) {
-            fprintf(stderr, "n64c-tas: movie line has more than %d pads after poll %ld: %s", pads, played, line);
+            fprintf(stderr, "tas: movie line has more than %d pads after poll %ld: %s", pads, played, line);
             _Exit(2);
         }
         played++;
@@ -561,13 +561,13 @@ static const void *ram_canonical(const void *ram, uint32_t size)
     if (canon_size != size) {
         free(canon);
         canon_size = (canon = malloc(size)) ? size : 0;
-        if (!canon) { fprintf(stderr, "n64c-tas: no memory for the canonical RDRAM image\n"); _Exit(2); }
+        if (!canon) { fprintf(stderr, "tas: no memory for the canonical RDRAM image\n"); _Exit(2); }
     }
     memcpy(canon, ram, size);
 #ifdef _WIN32
     static uintptr_t code_lo, code_hi;
     if (!code_hi && !Dbg_TasPeCodeRange(__ImageBase, &code_lo, &code_hi)) {
-        fprintf(stderr, "n64c-tas: the host image's PE headers name no executable section\n");
+        fprintf(stderr, "tas: the host image's PE headers name no executable section\n");
         _Exit(2);
     }
     Dbg_TasCanonCode(canon, size / 4, code_lo, code_hi);
@@ -608,10 +608,10 @@ static void ram_state(void)
     if (polls == dump_at) {
         FILE *f = fopen(dump_path, "wb");
         if (!f || !ram || fwrite(ram, 1, size, f) != size || fclose(f)) {
-            fprintf(stderr, "n64c-tas: dump at poll %ld to %s failed\n", polls, dump_path);
+            fprintf(stderr, "tas: dump at poll %ld to %s failed\n", polls, dump_path);
             _Exit(2);
         }
-        fprintf(stderr, "n64c-tas: dumped %u bytes at poll %ld\n", size, polls);
+        fprintf(stderr, "tas: dumped %u bytes at poll %ld\n", size, polls);
     }
 }
 
@@ -636,7 +636,7 @@ static void state_poll(void)
         snprintf(path, sizeof path, "%s/state-%ld.bin", state_dir, polls);
         FILE *f = fopen(path, "wb");
         if (!f || ts_dump(&state, ram, f) || fclose(f)) {
-            fprintf(stderr, "n64c-tas: state dump at poll %ld to %s failed\n", polls, path);
+            fprintf(stderr, "tas: state dump at poll %ld to %s failed\n", polls, path);
             _Exit(2);
         }
     }
@@ -658,14 +658,14 @@ static void gate_hold(void)
 {
     gate_seeking = 0;
     atomic_fetch_add(&gate_epoch, 1);
-    fprintf(stderr, "n64c-tas: held at poll %ld\n", polls);
+    fprintf(stderr, "tas: held at poll %ld\n", polls);
     fflush(stderr);
     while (gate_until >= 0 && polls >= gate_until && !Sys_WakeRequested()) {
         gate_wait();
         live_drain();
     }
     atomic_fetch_add(&gate_epoch, 1);
-    fprintf(stderr, "n64c-tas: running from poll %ld\n", polls);
+    fprintf(stderr, "tas: running from poll %ld\n", polls);
     fflush(stderr);
 }
 
@@ -675,14 +675,14 @@ static void gate_hold(void)
 static void take_hold(void)
 {
     atomic_fetch_add(&gate_epoch, 1);
-    fprintf(stderr, "n64c-tas: held for live input at poll %ld\n", polls);
+    fprintf(stderr, "tas: held for live input at poll %ld\n", polls);
     fflush(stderr);
     while (take_waiting && !Sys_WakeRequested()) {
         gate_wait();
         live_drain();
     }
     atomic_fetch_add(&gate_epoch, 1);
-    fprintf(stderr, "n64c-tas: running from poll %ld\n", polls);
+    fprintf(stderr, "tas: running from poll %ld\n", polls);
     fflush(stderr);
 }
 
@@ -690,14 +690,14 @@ void Dbg_TasPoll(IN_PadState *pad)
 {
     if (!started) start();
     if (take_at >= 0 && polls >= take_at && !atomic_exchange(&taken, 1)) {
-        fprintf(stderr, "n64c-tas: live input took over at poll %ld (tas take at)\n", polls + 1);
+        fprintf(stderr, "tas: live input took over at poll %ld (tas take at)\n", polls + 1);
         take_waiting = live >= 0;
     }
     if (live >= 0) live_drain();
     for (;;) { /* a take drained while the gate holds is held for its first pad in this same poll, and the reverse */
         if (Sys_WakeRequested()) { /* a quit was asked: no hold stands, the run goes on to the frame loop that closes it */
             if (gate_until >= 0 || take_waiting) {
-                fprintf(stderr, "n64c-tas: quit asked, hold released at poll %ld\n", polls);
+                fprintf(stderr, "tas: quit asked, hold released at poll %ld\n", polls);
                 fflush(stderr);
             }
             gate_until = -1;
@@ -712,11 +712,11 @@ void Dbg_TasPoll(IN_PadState *pad)
     if (play && !atomic_load(&taken) && !atomic_load(&released)) {
         if (!play_done && !next(pad)) {
             play_done = 1;
-            fprintf(stderr, "n64c-tas: movie ended at poll %ld\n", played);
+            fprintf(stderr, "tas: movie ended at poll %ld\n", played);
         }
         if (play_done) {
             if (exit_after >= 0 && polls - played >= exit_after) {
-                fprintf(stderr, "n64c-tas: done polls=%ld\n", polls);
+                fprintf(stderr, "tas: done polls=%ld\n", polls);
                 if (NATIVE_LINKED(Boot_RunEnded))
                     Boot_RunEnded();
                 fflush(stderr);

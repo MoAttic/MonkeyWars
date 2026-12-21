@@ -4,7 +4,7 @@
 /* The port's adapter onto the Shimmy kit. The Shimmy game descriptor is built from the generated install facts, versions
  * compare through Shimmy after our Debian "~" prerelease mark reads as SemVer "-", and the install mode (Standard, or
  * Portable when portable.txt sits beside the binary) picks the user and crash folders. Shimmy owns the setup wizard,
- * shortcuts, uninstaller and crash report on every platform. This port gives it the N64 ROM callbacks: validation,
+ * shortcuts, uninstaller and crash report on every platform. This port gives it the ROM callbacks: validation,
  * the cartridge packs laid into the stage, the glowing M as the brand icon, and the clean game binary with its shader
  * archive and default settings. */
 #include "packaging/native/inst.h"

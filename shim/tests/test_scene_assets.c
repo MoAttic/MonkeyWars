@@ -65,23 +65,23 @@ static void test_bind_release_twice_and_stale(void)
     /* the same section again reads nothing and is a new handle of the same bytes */
     uint32_t again = pack_scene_section_bind(0x1000, table, sizeof table, 0, reader, NULL, &size);
     CHECK(again && again != word && g_reads == 2 && native_assets_resolve(again) == bytes);
-    CHECK(pack_asset_table_live(n64c_assets_global()) == 3);
+    CHECK(pack_asset_table_live(pack_assets_global()) == 3);
     /* the node release entry: first release unbinds, the second and a stale word release nothing */
     CHECK(pack_scene_node_release_word(word));
-    CHECK(pack_asset_table_live(n64c_assets_global()) == 2);
+    CHECK(pack_asset_table_live(pack_assets_global()) == 2);
     CHECK(native_assets_resolve(word) == NULL);
     CHECK(pack_scene_node_release_word(word)); /* a handle word, already released: still not a heap block */
-    CHECK(pack_asset_table_live(n64c_assets_global()) == 2);
+    CHECK(pack_asset_table_live(pack_assets_global()) == 2);
     CHECK(native_assets_resolve(again) == bytes && native_assets_resolve(other));
     /* a word that is no handle is left to the guest heap */
     CHECK(!pack_scene_node_release_word(0));
     CHECK(!pack_scene_node_release_word(0x80123450u));
     CHECK(!pack_scene_node_release_word(0x00123450u));
     CHECK(pack_scene_node_release_word(0xCA00FFFFu)); /* a forged handle: no slot, nothing released */
-    CHECK(pack_asset_table_live(n64c_assets_global()) == 2);
+    CHECK(pack_asset_table_live(pack_assets_global()) == 2);
     CHECK(pack_scene_node_release_word(again));
     CHECK(pack_scene_node_release_word(other));
-    CHECK(pack_asset_table_live(n64c_assets_global()) == 0);
+    CHECK(pack_asset_table_live(pack_assets_global()) == 0);
     CHECK(pack_scene_assets_blobs() == 1); /* the registry still holds the blob for the next request */
     CHECK(pack_scene_assets_reset() == 0);
     CHECK(pack_scene_assets_blobs() == 0);
@@ -149,7 +149,7 @@ static void test_corrupt_inputs_fail_closed(void)
     CHECK(pack_scene_section_bind(0x4000, table, sizeof table, 0, reader, NULL, &size) == 0);
     g_fail_reads = 0;
     CHECK(pack_scene_assets_blobs() == 0);
-    if (n64c_assets_global()) CHECK(pack_asset_table_live(n64c_assets_global()) == 0);
+    if (pack_assets_global()) CHECK(pack_asset_table_live(pack_assets_global()) == 0);
     /* a different directory under a held key is a different pack */
     uint32_t a = pack_scene_section_bind(0x5000, table, sizeof table, 0, reader, NULL, &size);
     memcpy(bad, table, sizeof bad);
@@ -253,12 +253,12 @@ static void test_navigation_sections(void)
     CHECK(again && other != bytes && other[0] == 1 && memcmp(other + 1, plain + 1, 15) == 0);
     uint32_t links = pack_scene_section_bind(0, table, sizeof table, 10, rom_reader, NULL, &size);
     CHECK(links && size == 12 && memcmp(native_assets_resolve(links), literal, 12) == 0);
-    CHECK(pack_asset_handle_at(n64c_assets_global(), links, 12, 0) && !pack_asset_handle_at(n64c_assets_global(), links, 8, 8));
-    const uint32_t live = pack_asset_table_live(n64c_assets_global());
+    CHECK(pack_asset_handle_at(pack_assets_global(), links, 12, 0) && !pack_asset_handle_at(pack_assets_global(), links, 8, 8));
+    const uint32_t live = pack_asset_table_live(pack_assets_global());
     CHECK(pack_scene_section_bind(0, table, sizeof table, 11, rom_reader, NULL, &size) == 0 && size == 0);
-    CHECK(pack_asset_table_live(n64c_assets_global()) == live);
+    CHECK(pack_asset_table_live(pack_assets_global()) == live);
     CHECK(pack_scene_node_release_word(points) && pack_scene_node_release_word(again) && pack_scene_node_release_word(links));
-    CHECK(pack_asset_table_live(n64c_assets_global()) == 0);
+    CHECK(pack_asset_table_live(pack_assets_global()) == 0);
     CHECK(pack_scene_assets_reset() == 0 && pack_scene_assets_blobs() == 0);
     unname_stream();
 }

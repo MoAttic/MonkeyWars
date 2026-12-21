@@ -34,12 +34,12 @@ static void build(uint8_t *c, uint8_t *tbl)
     w16(c, INST + 14, 3);
     w32(c, INST + 16, SND0); w32(c, INST + 20, SND1); w32(c, INST + 24, SND2);
     w32(c, SND0 + 8, WAVE0); w32(c, SND1 + 8, WAVE1); w32(c, SND2 + 8, WAVE0); /* the third sound shares the first wave */
-    w32(c, WAVE0, 0); w32(c, WAVE0 + 4, 18); c[WAVE0 + 8] = N64C_AL_ADPCM_WAVE; w32(c, WAVE0 + 12, LOOP0); w32(c, WAVE0 + 16, BOOK0);
+    w32(c, WAVE0, 0); w32(c, WAVE0 + 4, 18); c[WAVE0 + 8] = S_AL_ADPCM_WAVE; w32(c, WAVE0 + 12, LOOP0); w32(c, WAVE0 + 16, BOOK0);
     w32(c, LOOP0, 16); w32(c, LOOP0 + 4, 32); w32(c, LOOP0 + 8, 2);
     for (int i = 0; i < 16; i++) w16(c, LOOP0 + 12 + 2 * i, (uint32_t)(100 + i));
     w32(c, BOOK0, 2); w32(c, BOOK0 + 4, 1);
     for (int i = 0; i < 16; ++i) w16(c, BOOK0 + 8 + 2 * i, i < 8 ? 128 : 256);
-    w32(c, WAVE1, 18); w32(c, WAVE1 + 4, 8); c[WAVE1 + 8] = N64C_AL_RAW16_WAVE; w32(c, WAVE1 + 12, RLOOP);
+    w32(c, WAVE1, 18); w32(c, WAVE1 + 4, 8); c[WAVE1 + 8] = S_AL_RAW16_WAVE; w32(c, WAVE1 + 12, RLOOP);
     w32(c, RLOOP, 1); w32(c, RLOOP + 4, 3); w32(c, RLOOP + 8, 5);
     /* frame 0: scale 2, predictor 0; residual nibbles 1,-1,7,-8,0,... ; frame 1 the same with scale 12 */
     tbl[0] = 0x20; tbl[1] = 0x1F; tbl[2] = 0x78; tbl[3] = 0x00; tbl[4] = 0x00;

@@ -11,7 +11,7 @@ typedef struct {
     uint8_t gen;  /* 1..255 */
 } Slot;
 
-struct N64cAssetTable {
+struct Pack_AssetTable {
     uint32_t capacity;
     uint32_t live;
     uint32_t next; /* where the free slot search starts */
@@ -23,10 +23,10 @@ static uint8_t next_gen(uint8_t gen)
     return (uint8_t)(gen == 255u ? 1u : gen + 1u);
 }
 
-N64cAssetTable *pack_asset_table_create(uint32_t capacity)
+Pack_AssetTable *pack_asset_table_create(uint32_t capacity)
 {
     if (capacity < 1u || capacity > PACK_ASSET_HANDLE_MAX_SLOTS) return NULL;
-    N64cAssetTable *table = calloc(1, sizeof *table + (size_t)(capacity - 1u) * sizeof(Slot));
+    Pack_AssetTable *table = calloc(1, sizeof *table + (size_t)(capacity - 1u) * sizeof(Slot));
     if (!table) return NULL;
     table->capacity = capacity;
     for (uint32_t i = 0; i < capacity; i++) table->slots[i].gen = 1u;
@@ -34,13 +34,13 @@ N64cAssetTable *pack_asset_table_create(uint32_t capacity)
 }
 
 /* Releases the live bindings, all of them or all but the audio objects, which live with the audio context and not with a scene. */
-static uint32_t release_slots(N64cAssetTable *table, bool with_audio)
+static uint32_t release_slots(Pack_AssetTable *table, bool with_audio)
 {
     uint32_t released = 0;
     if (!table) return 0;
     for (uint32_t i = 0; i < table->capacity; i++) {
         Slot *slot = &table->slots[i];
-        if (slot->kind && (with_audio || slot->kind != N64C_ASSET_AUDIO)) {
+        if (slot->kind && (with_audio || slot->kind != PACK_ASSET_AUDIO)) {
             void *owner = slot->owner;
             void (*release)(void *) = slot->release;
             slot->kind = 0;
@@ -57,23 +57,23 @@ static uint32_t release_slots(N64cAssetTable *table, bool with_audio)
     return released;
 }
 
-uint32_t pack_asset_table_flush(N64cAssetTable *table)
+uint32_t pack_asset_table_flush(Pack_AssetTable *table)
 {
     return release_slots(table, false);
 }
 
-void pack_asset_table_destroy(N64cAssetTable *table)
+void pack_asset_table_destroy(Pack_AssetTable *table)
 {
     if (!table) return;
     release_slots(table, true);
     free(table);
 }
 
-uint32_t n64c_asset_handle_bind(N64cAssetTable *table, Pack_AssetKind kind, void *owner, void (*release)(void *owner),
+uint32_t pack_asset_handle_bind(Pack_AssetTable *table, Pack_AssetKind kind, void *owner, void (*release)(void *owner),
                                 const uint8_t *base, uint32_t size)
 {
     if (!table || !release || !base || !size) return 0;
-    if (kind != PACK_ASSET_LEVEL && kind != PACK_ASSET_NAV && kind != PACK_ASSET_ACTOR && kind != N64C_ASSET_AUDIO)
+    if (kind != PACK_ASSET_LEVEL && kind != PACK_ASSET_NAV && kind != PACK_ASSET_ACTOR && kind != PACK_ASSET_AUDIO)
         return 0;
     if (table->live >= table->capacity) return 0;
     for (uint32_t n = 0; n < table->capacity; n++) {
@@ -97,7 +97,7 @@ bool n64c_asset_handle_is_word(uint32_t word)
     return (word & PACK_ASSET_HANDLE_TAG_MASK) == PACK_ASSET_HANDLE_TAG;
 }
 
-static const Slot *find(const N64cAssetTable *table, uint32_t word)
+static const Slot *find(const Pack_AssetTable *table, uint32_t word)
 {
     if (!table || !n64c_asset_handle_is_word(word)) return NULL;
     uint32_t index = word & 0xFFFFu;
@@ -108,7 +108,7 @@ static const Slot *find(const N64cAssetTable *table, uint32_t word)
     return slot;
 }
 
-const uint8_t *pack_asset_handle_view(const N64cAssetTable *table, uint32_t word, Pack_AssetKind kind, uint32_t *size)
+const uint8_t *pack_asset_handle_view(const Pack_AssetTable *table, uint32_t word, Pack_AssetKind kind, uint32_t *size)
 {
     const Slot *slot = find(table, word);
     if (size) *size = 0;
@@ -117,20 +117,20 @@ const uint8_t *pack_asset_handle_view(const N64cAssetTable *table, uint32_t word
     return slot->base;
 }
 
-const uint8_t *pack_asset_handle_at(const N64cAssetTable *table, uint32_t word, uint32_t offset, uint32_t bytes)
+const uint8_t *pack_asset_handle_at(const Pack_AssetTable *table, uint32_t word, uint32_t offset, uint32_t bytes)
 {
     const Slot *slot = find(table, word);
     if (!slot || offset > slot->size || bytes > slot->size - offset) return NULL;
     return slot->base + offset;
 }
 
-void *pack_asset_handle_owner(const N64cAssetTable *table, uint32_t word)
+void *pack_asset_handle_owner(const Pack_AssetTable *table, uint32_t word)
 {
     const Slot *slot = find(table, word);
     return slot ? slot->owner : NULL;
 }
 
-bool n64c_asset_handle_unbind(N64cAssetTable *table, uint32_t word)
+bool pack_asset_handle_unbind(Pack_AssetTable *table, uint32_t word)
 {
     if (!find(table, word)) return false;
     Slot *slot = &table->slots[(word & 0xFFFFu) - 1u];
@@ -147,14 +147,14 @@ bool n64c_asset_handle_unbind(N64cAssetTable *table, uint32_t word)
     return true;
 }
 
-uint32_t pack_asset_table_live(const N64cAssetTable *table)
+uint32_t pack_asset_table_live(const Pack_AssetTable *table)
 {
     return table ? table->live : 0;
 }
 
-static N64cAssetTable *g_table;
+static Pack_AssetTable *g_table;
 
-bool n64c_assets_open(uint32_t capacity)
+bool pack_assets_open(uint32_t capacity)
 {
     if (g_table) return true;
     g_table = pack_asset_table_create(capacity);
@@ -163,12 +163,12 @@ bool n64c_assets_open(uint32_t capacity)
 
 void pack_assets_close(void)
 {
-    N64cAssetTable *table = g_table;
+    Pack_AssetTable *table = g_table;
     g_table = NULL;
     pack_asset_table_destroy(table);
 }
 
-N64cAssetTable *n64c_assets_global(void)
+Pack_AssetTable *pack_assets_global(void)
 {
     return g_table;
 }

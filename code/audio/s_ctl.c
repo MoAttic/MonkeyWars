@@ -46,7 +46,7 @@ static s32 ctl_file(const u8 *ctl, s32 len, s32 n, u32 *fileOffset)
 typedef struct {
     Rd r;
     u8 *done;
-    N64cAlWave *out;
+    S_AlWave *out;
     s32 max, n;
 } Ww;
 static int wfresh(Ww *w, u32 o)
@@ -59,10 +59,10 @@ static int wfresh(Ww *w, u32 o)
 static void walk_wave(Ww *w, u32 o)
 {
     if (!o || !wfresh(w, o)) return;
-    N64cAlWave v = {.offset = o, .base = u32at(&w->r, o), .len = u32at(&w->r, o + 4), .type = (u8)u8at(&w->r, o + 8),
+    S_AlWave v = {.offset = o, .base = u32at(&w->r, o), .len = u32at(&w->r, o + 4), .type = (u8)u8at(&w->r, o + 8),
                     .loop = offat(&w->r, o + 12)};
-    if (v.type != N64C_AL_ADPCM_WAVE && v.type != N64C_AL_RAW16_WAVE) w->r.bad = 1;
-    if (v.type == N64C_AL_ADPCM_WAVE) v.book = offat(&w->r, o + 16);
+    if (v.type != S_AL_ADPCM_WAVE && v.type != S_AL_RAW16_WAVE) w->r.bad = 1;
+    if (v.type == S_AL_ADPCM_WAVE) v.book = offat(&w->r, o + 16);
     if (w->r.bad) return;
     if (w->out && w->n < w->max) w->out[w->n] = v;
     w->n++;
@@ -87,7 +87,7 @@ static void walk_bank(Ww *w, u32 o)
     walk_inst(w, offat(&w->r, o + 8));
     for (s32 i = 0; i < n && !w->r.bad; i++) walk_inst(w, offat(&w->r, o + 12 + 4 * (u32)i));
 }
-s32 n64c_al_ctl_waves(const u8 *ctl, s32 len, N64cAlWave *out, s32 max)
+s32 s_al_ctl_waves(const u8 *ctl, s32 len, S_AlWave *out, s32 max)
 {
     s32 count = ctl_file(ctl, len, 0, NULL);
     if (!count) return -1;
@@ -105,7 +105,7 @@ s32 n64c_al_ctl_waves(const u8 *ctl, s32 len, N64cAlWave *out, s32 max)
     free(w.done);
     return w.r.bad ? -1 : w.n;
 }
-int n64c_al_ctl_loop(const u8 *ctl, s32 len, u32 offset, N64cAlLoop *loop, s16 *state)
+int s_al_ctl_loop(const u8 *ctl, s32 len, u32 offset, S_AlLoop *loop, s16 *state)
 {
     if (!ctl || len < 0 || !loop || !offset) return 0;
     Rd r = {.c = ctl, .len = (u32)len};
@@ -115,7 +115,7 @@ int n64c_al_ctl_loop(const u8 *ctl, s32 len, u32 offset, N64cAlLoop *loop, s16 *
     for (u32 i = 0; state && i < 16; i++) state[i] = s16at(&r, offset + 12 + 2 * i);
     return !r.bad;
 }
-int n64c_al_ctl_book(const u8 *ctl, s32 len, u32 offset, s32 *order, s32 *npredictors, s16 *out, s32 cap)
+int s_al_ctl_book(const u8 *ctl, s32 len, u32 offset, s32 *order, s32 *npredictors, s16 *out, s32 cap)
 {
     if (!ctl || len < 0 || !offset || !order || !npredictors) return 0;
     Rd r = {.c = ctl, .len = (u32)len};

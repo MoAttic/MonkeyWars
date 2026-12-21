@@ -151,7 +151,7 @@ uint32_t pack_scene_section_bind(uint32_t key, const uint32_t *table, size_t tab
     if (!reader || section >= PACK_SCENE_SECTION_COUNT) return 0;
     uint32_t word = 0;
     pthread_mutex_lock(&g_lock);
-    if (!n64c_assets_global() && !n64c_assets_open(SCENE_HANDLE_SLOTS)) goto out;
+    if (!pack_assets_global() && !pack_assets_open(SCENE_HANDLE_SLOTS)) goto out;
     SceneBlob *blob = registry_find(key, table, tableBytes);
     const bool created = blob == NULL;
     if (created && !(blob = blob_new(key, table, tableBytes))) goto out;
@@ -185,7 +185,7 @@ uint32_t pack_scene_section_bind(uint32_t key, const uint32_t *table, size_t tab
     }
     binding->blob = blob;
     blob->refs++; /* the binding's */
-    word = n64c_asset_handle_bind(n64c_assets_global(), PACK_ASSET_LEVEL, binding, binding_release, base, size);
+    word = pack_asset_handle_bind(pack_assets_global(), PACK_ASSET_LEVEL, binding, binding_release, base, size);
     if (word == 0) binding_release(binding); /* a full table: nothing bound, the blob stays with the registry or goes */
     if (created) registry_add(blob);
     if (word && sizeOut) *sizeOut = size;
@@ -222,7 +222,7 @@ bool pack_scene_node_release_word(uint32_t dataWord)
 {
     if (!n64c_asset_handle_is_word(dataWord)) return false;
     pthread_mutex_lock(&g_lock);
-    n64c_asset_handle_unbind(n64c_assets_global(), dataWord); /* false for a stale or foreign word: nothing released */
+    pack_asset_handle_unbind(pack_assets_global(), dataWord); /* false for a stale or foreign word: nothing released */
     pthread_mutex_unlock(&g_lock);
     return true;
 }
@@ -230,7 +230,7 @@ bool pack_scene_node_release_word(uint32_t dataWord)
 uint32_t pack_scene_assets_reset(void)
 {
     pthread_mutex_lock(&g_lock);
-    const uint32_t live = pack_asset_table_flush(n64c_assets_global());
+    const uint32_t live = pack_asset_table_flush(pack_assets_global());
     for (uint32_t i = 0; i < SCENE_BLOBS; i++) {
         if (g_blobs[i]) blob_unref(g_blobs[i]);
         g_blobs[i] = NULL;

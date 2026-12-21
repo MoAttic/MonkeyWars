@@ -16,9 +16,9 @@ static void test_bind_view(void)
 {
     uint8_t bytes[16] = {0};
     int owner;
-    N64cAssetTable *table = pack_asset_table_create(4);
+    Pack_AssetTable *table = pack_asset_table_create(4);
     CHECK(table);
-    uint32_t word = n64c_asset_handle_bind(table, PACK_ASSET_LEVEL, &owner, release_count, bytes + 4, 8);
+    uint32_t word = pack_asset_handle_bind(table, PACK_ASSET_LEVEL, &owner, release_count, bytes + 4, 8);
     CHECK(word);
     CHECK(n64c_asset_handle_is_word(word));
     CHECK((word & 0xFF000000u) == 0xCA000000u);
@@ -42,8 +42,8 @@ static void test_bounds(void)
 {
     uint8_t bytes[8];
     int owner;
-    N64cAssetTable *table = pack_asset_table_create(2);
-    uint32_t word = n64c_asset_handle_bind(table, PACK_ASSET_ACTOR, &owner, release_count, bytes, 8);
+    Pack_AssetTable *table = pack_asset_table_create(2);
+    uint32_t word = pack_asset_handle_bind(table, PACK_ASSET_ACTOR, &owner, release_count, bytes, 8);
     CHECK(word);
     CHECK(pack_asset_handle_at(table, word, 0, 8) == bytes);
     CHECK(pack_asset_handle_at(table, word, 8, 0) == bytes + 8); /* one past the end, empty */
@@ -59,26 +59,26 @@ static void test_stale_and_forged(void)
 {
     uint8_t bytes[8];
     int owner;
-    N64cAssetTable *table = pack_asset_table_create(2);
-    uint32_t word = n64c_asset_handle_bind(table, PACK_ASSET_NAV, &owner, release_count, bytes, 8);
+    Pack_AssetTable *table = pack_asset_table_create(2);
+    uint32_t word = pack_asset_handle_bind(table, PACK_ASSET_NAV, &owner, release_count, bytes, 8);
     g_released = 0;
-    CHECK(n64c_asset_handle_unbind(table, word));
+    CHECK(pack_asset_handle_unbind(table, word));
     CHECK(g_released == 1);
     CHECK(pack_asset_table_live(table) == 0);
     /* the released word never resolves again, and a second unbind releases nothing */
     CHECK(pack_asset_handle_view(table, word, (Pack_AssetKind)0, NULL) == NULL);
     CHECK(pack_asset_handle_at(table, word, 0, 1) == NULL);
     CHECK(pack_asset_handle_owner(table, word) == NULL);
-    CHECK(!n64c_asset_handle_unbind(table, word));
+    CHECK(!pack_asset_handle_unbind(table, word));
     CHECK(g_released == 1);
     /* the same slot rebound gets a new generation, so the old word stays dead */
-    uint32_t again = n64c_asset_handle_bind(table, PACK_ASSET_NAV, &owner, release_count, bytes, 8);
-    uint32_t again2 = n64c_asset_handle_bind(table, PACK_ASSET_NAV, &owner, release_count, bytes, 8);
+    uint32_t again = pack_asset_handle_bind(table, PACK_ASSET_NAV, &owner, release_count, bytes, 8);
+    uint32_t again2 = pack_asset_handle_bind(table, PACK_ASSET_NAV, &owner, release_count, bytes, 8);
     CHECK(again && again2 && again != again2);
-    CHECK(n64c_asset_handle_unbind(table, again));
-    CHECK(n64c_asset_handle_unbind(table, again2));
-    uint32_t third = n64c_asset_handle_bind(table, PACK_ASSET_NAV, &owner, release_count, bytes, 8);
-    uint32_t fourth = n64c_asset_handle_bind(table, PACK_ASSET_NAV, &owner, release_count, bytes, 8);
+    CHECK(pack_asset_handle_unbind(table, again));
+    CHECK(pack_asset_handle_unbind(table, again2));
+    uint32_t third = pack_asset_handle_bind(table, PACK_ASSET_NAV, &owner, release_count, bytes, 8);
+    uint32_t fourth = pack_asset_handle_bind(table, PACK_ASSET_NAV, &owner, release_count, bytes, 8);
     CHECK(third != again && fourth != again2 && third != word && fourth != word);
     CHECK(pack_asset_handle_view(table, again, (Pack_AssetKind)0, NULL) == NULL);
     CHECK(pack_asset_handle_view(table, again2, (Pack_AssetKind)0, NULL) == NULL);
@@ -95,8 +95,8 @@ static void test_stale_and_forged(void)
     CHECK(pack_asset_handle_view(table, 0xCA010003u, (Pack_AssetKind)0, NULL) == NULL); /* slot 3 of 2 */
     CHECK(pack_asset_handle_view(table, 0xCA00FFFFu, (Pack_AssetKind)0, NULL) == NULL);
     CHECK(pack_asset_handle_view(table, (third & 0xFF00FFFFu), (Pack_AssetKind)0, NULL) == NULL); /* generation 0 */
-    CHECK(!n64c_asset_handle_unbind(table, 0xCA010003u));
-    CHECK(!n64c_asset_handle_unbind(NULL, third));
+    CHECK(!pack_asset_handle_unbind(table, 0xCA010003u));
+    CHECK(!pack_asset_handle_unbind(NULL, third));
     pack_asset_table_destroy(table);
 }
 
@@ -106,22 +106,22 @@ static void test_full_and_bad_input(void)
     int owner;
     CHECK(pack_asset_table_create(0) == NULL);
     CHECK(pack_asset_table_create(PACK_ASSET_HANDLE_MAX_SLOTS + 1u) == NULL);
-    N64cAssetTable *table = pack_asset_table_create(2);
+    Pack_AssetTable *table = pack_asset_table_create(2);
     g_released = 0;
-    CHECK(n64c_asset_handle_bind(NULL, PACK_ASSET_LEVEL, &owner, release_count, bytes, 4) == 0);
-    CHECK(n64c_asset_handle_bind(table, PACK_ASSET_LEVEL, &owner, NULL, bytes, 4) == 0);
-    CHECK(n64c_asset_handle_bind(table, PACK_ASSET_LEVEL, &owner, release_count, NULL, 4) == 0);
-    CHECK(n64c_asset_handle_bind(table, PACK_ASSET_LEVEL, &owner, release_count, bytes, 0) == 0);
-    CHECK(n64c_asset_handle_bind(table, (Pack_AssetKind)0, &owner, release_count, bytes, 4) == 0);
-    CHECK(n64c_asset_handle_bind(table, (Pack_AssetKind)9, &owner, release_count, bytes, 4) == 0);
+    CHECK(pack_asset_handle_bind(NULL, PACK_ASSET_LEVEL, &owner, release_count, bytes, 4) == 0);
+    CHECK(pack_asset_handle_bind(table, PACK_ASSET_LEVEL, &owner, NULL, bytes, 4) == 0);
+    CHECK(pack_asset_handle_bind(table, PACK_ASSET_LEVEL, &owner, release_count, NULL, 4) == 0);
+    CHECK(pack_asset_handle_bind(table, PACK_ASSET_LEVEL, &owner, release_count, bytes, 0) == 0);
+    CHECK(pack_asset_handle_bind(table, (Pack_AssetKind)0, &owner, release_count, bytes, 4) == 0);
+    CHECK(pack_asset_handle_bind(table, (Pack_AssetKind)9, &owner, release_count, bytes, 4) == 0);
     CHECK(g_released == 0); /* a refused bind never releases: the caller keeps its reference */
-    uint32_t a = n64c_asset_handle_bind(table, PACK_ASSET_LEVEL, &owner, release_count, bytes, 4);
-    uint32_t b = n64c_asset_handle_bind(table, PACK_ASSET_LEVEL, &owner, release_count, bytes, 4);
+    uint32_t a = pack_asset_handle_bind(table, PACK_ASSET_LEVEL, &owner, release_count, bytes, 4);
+    uint32_t b = pack_asset_handle_bind(table, PACK_ASSET_LEVEL, &owner, release_count, bytes, 4);
     CHECK(a && b && a != b);
-    CHECK(n64c_asset_handle_bind(table, PACK_ASSET_LEVEL, &owner, release_count, bytes, 4) == 0); /* full */
+    CHECK(pack_asset_handle_bind(table, PACK_ASSET_LEVEL, &owner, release_count, bytes, 4) == 0); /* full */
     CHECK(g_released == 0);
-    CHECK(n64c_asset_handle_unbind(table, a));
-    CHECK(n64c_asset_handle_bind(table, PACK_ASSET_LEVEL, &owner, release_count, bytes, 4) != 0); /* room again */
+    CHECK(pack_asset_handle_unbind(table, a));
+    CHECK(pack_asset_handle_bind(table, PACK_ASSET_LEVEL, &owner, release_count, bytes, 4) != 0); /* room again */
     pack_asset_table_destroy(table);
     CHECK(g_released == 3);
     pack_asset_table_destroy(NULL);
@@ -133,24 +133,24 @@ static void test_generation_wrap_and_flush(void)
 {
     uint8_t bytes[4];
     int owner;
-    N64cAssetTable *table = pack_asset_table_create(1);
-    uint32_t first = n64c_asset_handle_bind(table, PACK_ASSET_LEVEL, &owner, release_count, bytes, 4);
+    Pack_AssetTable *table = pack_asset_table_create(1);
+    uint32_t first = pack_asset_handle_bind(table, PACK_ASSET_LEVEL, &owner, release_count, bytes, 4);
     CHECK(first);
-    CHECK(n64c_asset_handle_unbind(table, first));
+    CHECK(pack_asset_handle_unbind(table, first));
     /* walk the one slot's generation round: no word is ever generation 0, and the previous word never matches */
     uint32_t previous = first;
     for (int i = 0; i < 600; i++) {
-        uint32_t word = n64c_asset_handle_bind(table, PACK_ASSET_LEVEL, &owner, release_count, bytes, 4);
+        uint32_t word = pack_asset_handle_bind(table, PACK_ASSET_LEVEL, &owner, release_count, bytes, 4);
         CHECK(word);
         CHECK(((word >> 16) & 0xFFu) != 0);
         CHECK(word != previous);
         CHECK(pack_asset_handle_view(table, previous, (Pack_AssetKind)0, NULL) == NULL);
         CHECK(pack_asset_handle_view(table, word, (Pack_AssetKind)0, NULL) == bytes);
-        CHECK(n64c_asset_handle_unbind(table, word));
+        CHECK(pack_asset_handle_unbind(table, word));
         previous = word;
     }
     /* flush releases every live binding once and kills every word */
-    uint32_t live = n64c_asset_handle_bind(table, PACK_ASSET_LEVEL, &owner, release_count, bytes, 4);
+    uint32_t live = pack_asset_handle_bind(table, PACK_ASSET_LEVEL, &owner, release_count, bytes, 4);
     g_released = 0;
     CHECK(pack_asset_table_flush(table) == 1);
     CHECK(g_released == 1);
@@ -165,21 +165,21 @@ static void test_audio_kind(void)
 {
     uint8_t bytes[8];
     int scene, music;
-    N64cAssetTable *table = pack_asset_table_create(4);
+    Pack_AssetTable *table = pack_asset_table_create(4);
     CHECK(table);
     g_released = 0;
-    uint32_t level = n64c_asset_handle_bind(table, PACK_ASSET_LEVEL, &scene, release_count, bytes, 4);
-    uint32_t audio = n64c_asset_handle_bind(table, N64C_ASSET_AUDIO, &music, release_count, bytes + 4, 4);
+    uint32_t level = pack_asset_handle_bind(table, PACK_ASSET_LEVEL, &scene, release_count, bytes, 4);
+    uint32_t audio = pack_asset_handle_bind(table, PACK_ASSET_AUDIO, &music, release_count, bytes + 4, 4);
     CHECK(level && audio && level != audio);
-    CHECK(pack_asset_handle_view(table, audio, N64C_ASSET_AUDIO, NULL) == bytes + 4);
+    CHECK(pack_asset_handle_view(table, audio, PACK_ASSET_AUDIO, NULL) == bytes + 4);
     CHECK(pack_asset_handle_view(table, audio, PACK_ASSET_LEVEL, NULL) == NULL);
     CHECK(pack_asset_table_flush(table) == 1 && g_released == 1 && g_last == &scene);
     CHECK(pack_asset_handle_view(table, level, (Pack_AssetKind)0, NULL) == NULL);
-    CHECK(pack_asset_handle_view(table, audio, N64C_ASSET_AUDIO, NULL) == bytes + 4);
+    CHECK(pack_asset_handle_view(table, audio, PACK_ASSET_AUDIO, NULL) == bytes + 4);
     CHECK(pack_asset_table_live(table) == 1);
-    CHECK(n64c_asset_handle_unbind(table, audio) && g_released == 2 && g_last == &music);
-    CHECK(!n64c_asset_handle_unbind(table, audio) && g_released == 2);
-    audio = n64c_asset_handle_bind(table, N64C_ASSET_AUDIO, &music, release_count, bytes + 4, 4);
+    CHECK(pack_asset_handle_unbind(table, audio) && g_released == 2 && g_last == &music);
+    CHECK(!pack_asset_handle_unbind(table, audio) && g_released == 2);
+    audio = pack_asset_handle_bind(table, PACK_ASSET_AUDIO, &music, release_count, bytes + 4, 4);
     CHECK(audio);
     pack_asset_table_destroy(table); /* a table that goes away releases its audio objects too */
     CHECK(g_released == 3);
@@ -189,22 +189,22 @@ static void test_global(void)
 {
     uint8_t bytes[4];
     int owner;
-    CHECK(n64c_assets_global() == NULL);
+    CHECK(pack_assets_global() == NULL);
     CHECK(native_assets_resolve(0xCA010001u) == NULL);
-    CHECK(n64c_assets_open(8));
-    CHECK(n64c_assets_open(8)); /* repeat is safe */
-    CHECK(n64c_assets_global() != NULL);
+    CHECK(pack_assets_open(8));
+    CHECK(pack_assets_open(8)); /* repeat is safe */
+    CHECK(pack_assets_global() != NULL);
     g_released = 0;
-    uint32_t word = n64c_asset_handle_bind(n64c_assets_global(), PACK_ASSET_ACTOR, &owner, release_count, bytes, 4);
+    uint32_t word = pack_asset_handle_bind(pack_assets_global(), PACK_ASSET_ACTOR, &owner, release_count, bytes, 4);
     CHECK(word);
     CHECK(native_assets_resolve(word) == bytes);
     CHECK(native_assets_resolve(0x80001000u) == NULL);
 #if __SIZEOF_POINTER__ != 4
     /* the guest pointer conversion resolves a live handle word and refuses a stale one, with no RDRAM open */
     CHECK(guest_pointer(word) == bytes);
-    CHECK(n64c_asset_handle_unbind(n64c_assets_global(), word));
+    CHECK(pack_asset_handle_unbind(pack_assets_global(), word));
     CHECK(guest_pointer(word) == NULL);
-    word = n64c_asset_handle_bind(n64c_assets_global(), PACK_ASSET_ACTOR, &owner, release_count, bytes, 4);
+    word = pack_asset_handle_bind(pack_assets_global(), PACK_ASSET_ACTOR, &owner, release_count, bytes, 4);
     CHECK(word);
     g_released = 0;
 #endif

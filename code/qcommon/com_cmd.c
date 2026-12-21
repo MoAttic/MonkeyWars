@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* Quirk, old N64 limit erased: the old parser held 16 arguments of 255 bytes and called a longer command invalid. Quirk,
+/* Quirk, old limit erased: the old parser held 16 arguments of 255 bytes and called a longer command invalid. Quirk,
  * authentic feel kept: a quoted empty string "" is still an argument, and a // comment runs to the end of the line.
  * One pass over the first command of text. With out and argv it writes the arguments, without them it only counts the
  * arguments and the bytes they need, so the caller allocates exactly once. Returns false for an unterminated quote. */

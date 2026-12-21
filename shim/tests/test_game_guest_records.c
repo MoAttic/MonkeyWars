@@ -38,7 +38,7 @@ void test_game_guest_records(unsigned char *ram) {
     assert(!heap.base && !heap.count);
 
     /* an object that only a record names is a native block named by a handle word, charged to the same budget */
-    assert(n64c_assets_open(64));
+    assert(pack_assets_open(64));
     rw_audio_heap_init(&heap, ram + 1, 79);
     assert(heap.len == 64);
     u32 first = rw_audio_heap_handle(0, 0, &heap, 1, 24);

@@ -24,9 +24,9 @@ static int fixed_rate(void)
 static void log_tlb(int map, int index, unsigned page_mask, const void *vaddr, unsigned even, unsigned odd)
 {
     if (map)
-        fprintf(stderr, "n64c-tlb: map %d pm %#x v %p even %#x odd %#x\n", index, page_mask, vaddr, even, odd);
+        fprintf(stderr, "tlb: map %d pm %#x v %p even %#x odd %#x\n", index, page_mask, vaddr, even, odd);
     else
-        fprintf(stderr, "n64c-tlb: unmap %d\n", index);
+        fprintf(stderr, "tlb: unmap %d\n", index);
 }
 
 /* DBG_PI_CUTS: one line per DMA that cuts a typed field (the wave-5 cut table). */

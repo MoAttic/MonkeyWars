@@ -11,7 +11,7 @@
 typedef struct {
     MixerLazy head; /* first, so a wave's lazy pointer is the LazyWave */
     const struct MixerBank *bank;
-    N64cAlWave src;
+    S_AlWave src;
 } LazyWave;
 
 static const int16_t *lazy_ready(const void *wave);
@@ -31,7 +31,7 @@ enum { FRAME_BYTES = 9, FRAME_SAMPLES = 16 };
 
 static int by_id(const void *a, const void *b)
 {
-    uint32_t x = ((const N64cAlWave *)a)->offset, y = ((const N64cAlWave *)b)->offset;
+    uint32_t x = ((const S_AlWave *)a)->offset, y = ((const S_AlWave *)b)->offset;
     return x < y ? -1 : x > y;
 }
 
@@ -41,21 +41,21 @@ static void free_waves(MixerWave *w, size_t n)
     free(w);
 }
 
-static int load_adpcm(const uint8_t *ctl, size_t ctlLen, const uint8_t *tbl, const N64cAlWave *src, MixerWave *w)
+static int load_adpcm(const uint8_t *ctl, size_t ctlLen, const uint8_t *tbl, const S_AlWave *src, MixerWave *w)
 {
     s32 order = 0, np = 0;
     if (!src->book || src->len % FRAME_BYTES) return -1;
-    if (!n64c_al_ctl_book(ctl, (s32)ctlLen, src->book, &order, &np, NULL, 0) || order != 2 || np < 1) return -1;
+    if (!s_al_ctl_book(ctl, (s32)ctlLen, src->book, &order, &np, NULL, 0) || order != 2 || np < 1) return -1;
     s16 *book = malloc((size_t)(order * np * 8) * sizeof *book);
-    if (!book || !n64c_al_ctl_book(ctl, (s32)ctlLen, src->book, &order, &np, book, order * np * 8)) { free(book); return -1; }
+    if (!book || !s_al_ctl_book(ctl, (s32)ctlLen, src->book, &order, &np, book, order * np * 8)) { free(book); return -1; }
     size_t frames = src->len / FRAME_BYTES;
     w->count = (uint32_t)(frames * FRAME_SAMPLES);
     w->pcm = malloc((frames ? frames : 1) * FRAME_SAMPLES * sizeof *w->pcm);
     int bad = !w->pcm || S_AdpcmDecode(tbl + src->base, frames, book, np, NULL, w->pcm);
     if (!bad && src->loop) {
-        N64cAlLoop lp;
+        S_AlLoop lp;
         s16 state[16];
-        bad = !n64c_al_ctl_loop(ctl, (s32)ctlLen, src->loop, &lp, state);
+        bad = !s_al_ctl_loop(ctl, (s32)ctlLen, src->loop, &lp, state);
         if (!bad) {
             w->loopStart = lp.start; w->loopEnd = lp.end; w->loopCount = lp.count;
             if (lp.count) {
@@ -78,22 +78,22 @@ static int load_adpcm(const uint8_t *ctl, size_t ctlLen, const uint8_t *tbl, con
 }
 
 /* What load_adpcm checks and sets before any frame is decoded: the book, the length and the loop record. */
-static int adpcm_header(const uint8_t *ctl, size_t ctlLen, const N64cAlWave *src, MixerWave *w)
+static int adpcm_header(const uint8_t *ctl, size_t ctlLen, const S_AlWave *src, MixerWave *w)
 {
     s32 order = 0, np = 0;
     if (!src->book || src->len % FRAME_BYTES) return -1;
-    if (!n64c_al_ctl_book(ctl, (s32)ctlLen, src->book, &order, &np, NULL, 0) || order != 2 || np < 1) return -1;
+    if (!s_al_ctl_book(ctl, (s32)ctlLen, src->book, &order, &np, NULL, 0) || order != 2 || np < 1) return -1;
     w->count = (uint32_t)((src->len / FRAME_BYTES) * FRAME_SAMPLES);
     if (src->loop) {
-        N64cAlLoop lp;
-        if (!n64c_al_ctl_loop(ctl, (s32)ctlLen, src->loop, &lp, NULL)) return -1;
+        S_AlLoop lp;
+        if (!s_al_ctl_loop(ctl, (s32)ctlLen, src->loop, &lp, NULL)) return -1;
         w->loopStart = lp.start; w->loopEnd = lp.end; w->loopCount = lp.count;
         if (lp.count && (lp.start >= lp.end || lp.end > w->count)) return -1;
     }
     return 0;
 }
 
-static int load_raw(const uint8_t *ctl, size_t ctlLen, const uint8_t *tbl, const N64cAlWave *src, MixerWave *w)
+static int load_raw(const uint8_t *ctl, size_t ctlLen, const uint8_t *tbl, const S_AlWave *src, MixerWave *w)
 {
     if (src->len & 1) return -1;
     w->count = src->len / 2;
@@ -101,8 +101,8 @@ static int load_raw(const uint8_t *ctl, size_t ctlLen, const uint8_t *tbl, const
     if (!w->pcm) return -1;
     S_Raw16Decode(tbl + src->base, w->count, w->pcm);
     if (src->loop) {
-        N64cAlLoop lp;
-        if (!n64c_al_ctl_loop(ctl, (s32)ctlLen, src->loop, &lp, NULL)) return -1;
+        S_AlLoop lp;
+        if (!s_al_ctl_loop(ctl, (s32)ctlLen, src->loop, &lp, NULL)) return -1;
         w->loopStart = lp.start; w->loopEnd = lp.end; w->loopCount = lp.count;
         if (lp.count && (lp.start >= lp.end || lp.end > w->count)) return -1;
     }
@@ -121,12 +121,12 @@ static void free_bank(MixerBank *b)
 static MixerBank *bank_load(const uint8_t *ctl, size_t ctlLen, const uint8_t *tbl, size_t tblLen, int lazy)
 {
     if (!ctl || !tbl || ctlLen > 0x7FFFFFFFu) return NULL;
-    s32 n = n64c_al_ctl_waves(ctl, (s32)ctlLen, NULL, 0);
+    s32 n = s_al_ctl_waves(ctl, (s32)ctlLen, NULL, 0);
     if (n < 0) return NULL;
-    N64cAlWave *src = malloc(((size_t)n + 1) * sizeof *src);
+    S_AlWave *src = malloc(((size_t)n + 1) * sizeof *src);
     MixerBank *b = calloc(1, sizeof *b);
     if (b) b->waves = calloc((size_t)n + 1, sizeof *b->waves);
-    if (!src || !b || !b->waves || n64c_al_ctl_waves(ctl, (s32)ctlLen, src, n) != n) goto fail;
+    if (!src || !b || !b->waves || s_al_ctl_waves(ctl, (s32)ctlLen, src, n) != n) goto fail;
     if (lazy) {
         /* The caller frees its containers once the bank is loaded: the bank keeps the bytes the waves decode from. */
         b->owned = malloc(ctlLen + tblLen);
@@ -143,13 +143,13 @@ static MixerBank *bank_load(const uint8_t *ctl, size_t ctlLen, const uint8_t *tb
         MixerWave *w = &b->waves[i];
         w->id = src[i].offset;
         if (src[i].base > tblLen || src[i].len > tblLen - src[i].base) goto fail;
-        if (lazy && src[i].type == N64C_AL_ADPCM_WAVE) {
+        if (lazy && src[i].type == S_AL_ADPCM_WAVE) {
             b->lazy[i] = (LazyWave){{lazy_ready}, b, src[i]};
             w->lazy = &b->lazy[i].head;
             if (adpcm_header(ctl, ctlLen, &src[i], w)) { b->count++; goto fail; }
             continue;
         }
-        if ((src[i].type == N64C_AL_ADPCM_WAVE ? load_adpcm : load_raw)(ctl, ctlLen, tbl, &src[i], w)) { b->count++; goto fail; }
+        if ((src[i].type == S_AL_ADPCM_WAVE ? load_adpcm : load_raw)(ctl, ctlLen, tbl, &src[i], w)) { b->count++; goto fail; }
     }
     free(src);
     src = NULL;

@@ -136,7 +136,7 @@ static void commit_job(FS_AsyncJob *job)
         rollback_queued_base(job);
         record_failed_base(job);
         if (strcmp(last_failed, job->path) || last_failed_error != saved) { /* a retry that fails alike is not said twice */
-            fprintf(stderr, "n64c: cannot save %s: %s\n", job->path, strerror(saved));
+            fprintf(stderr, "afile: cannot save %s: %s\n", job->path, strerror(saved));
             snprintf(last_failed, sizeof last_failed, "%s", job->path);
             last_failed_error = saved;
         }

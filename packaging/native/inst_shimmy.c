@@ -67,7 +67,7 @@ void inst_shimmy_describe(const InstGame *game, const char *version, ShimmyGameD
     desc->version = version;
     desc->executable_name = game->game;
     desc->accent_rgb = INST_SHIMMY_ACCENT;
-    desc->media_label = "N64 ROMs";
+    desc->media_label = "Game ROMs";
     desc->media_filter = "*.z64;*.n64;*.v64;*.rom;*.bin;*.zip";
     desc->preserved_user_paths = inst_shimmy_preserved;
     desc->preserved_user_path_count = inst_shimmy_preserved_count;

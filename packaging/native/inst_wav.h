@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #ifndef INST_WAV_H
 #define INST_WAV_H
-/* An N64 ADPCM sample as an editable PCM WAV file. The file is a standard mono 16 bit WAV of the
+/* An ADPCM sample as an editable PCM WAV file. The file is a standard mono 16 bit WAV of the
  * decoded sample, with the original ADPCM frames riding in a trailing chunk. Read back unchanged it
  * gives the original frames byte for byte. Edited, or saved by an editor that drops the chunk, it
  * is encoded again to the same number of frames, padded with silence or cut at the end to fit. */

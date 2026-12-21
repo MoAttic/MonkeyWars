@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #ifndef INST_MIDI_H
 #define INST_MIDI_H
-/* A compact N64 song sequence as an editable standard MIDI file (format 1, one track for each
+/* A compact song sequence as an editable standard MIDI file (format 1, one track for each
  * compact track), and the song's header words as a small JSON file.
  *
  * The compact sequence is a 68 byte header of sixteen big endian track offsets and the division,

@@ -32,8 +32,8 @@ static void build(uint8_t *c)
     w32(c, SND0, 0x800000 | ENV); w32(c, SND0 + 4, 0x800000 | KEY); w32(c, SND0 + 8, 0x800000 | WAVE0);
     c[SND0 + 12] = 64; c[SND0 + 13] = 120; c[SND0 + 14] = 3;
     w32(c, SND1, 0x800000 | ENV); w32(c, SND1 + 8, 0x800000 | WAVE1); c[SND1 + 12] = 10; c[SND1 + 13] = 11;
-    w32(c, WAVE0, 0); w32(c, WAVE0 + 4, 4); c[WAVE0 + 8] = N64C_AL_RAW16_WAVE;
-    w32(c, WAVE1, 4); w32(c, WAVE1 + 4, 4); c[WAVE1 + 8] = N64C_AL_RAW16_WAVE;
+    w32(c, WAVE0, 0); w32(c, WAVE0 + 4, 4); c[WAVE0 + 8] = S_AL_RAW16_WAVE;
+    w32(c, WAVE1, 4); w32(c, WAVE1 + 4, 4); c[WAVE1 + 8] = S_AL_RAW16_WAVE;
     w32(c, ENV, 1000); w32(c, ENV + 4, 2000); w32(c, ENV + 8, 3000); c[ENV + 12] = 127; c[ENV + 13] = 90;
     c[KEY] = 1; c[KEY + 1] = 127; c[KEY + 2] = 20; c[KEY + 3] = 60; c[KEY + 4] = 40; c[KEY + 5] = (uint8_t)-5;
     c[PERC] = 50; w16(c, PERC + 14, 1); w32(c, PERC + 16, 0x800000 | SND2);

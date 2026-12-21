@@ -373,7 +373,7 @@ static void take_holds(const char *movie)
     CHECK(write(go[1], "g", 1) == 1 && read(ready[0], &c, 1) == 1); /* poll 2 done */
     send_pad(sock, "take");
     CHECK(write(go[1], "g", 1) == 1);
-    if (!hold_came(wait_line(errp[0], got, sizeof got, &used, "n64c-tas: held for live input at poll 2\n"), child)) { /* base: a neutral poll 3, then exit */
+    if (!hold_came(wait_line(errp[0], got, sizeof got, &used, "tas: held for live input at poll 2\n"), child)) { /* base: a neutral poll 3, then exit */
         close(errp[0]); close(go[0]); close(go[1]); close(ready[0]); close(ready[1]); remove(log);
         return;
     }

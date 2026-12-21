@@ -10,7 +10,7 @@
 
 static const uint8_t *view(uint32_t word, uint32_t *size)
 {
-    return pack_asset_handle_view(n64c_assets_global(), word, N64C_ASSET_AUDIO, size);
+    return pack_asset_handle_view(pack_assets_global(), word, PACK_ASSET_AUDIO, size);
 }
 
 static AudioGameHeap started(int32_t bytes)
@@ -38,12 +38,12 @@ static void test_take_and_bounds(void)
     CHECK(S_GameHeapTake(&heap, 1, 1) == 0 && heap.count == 2);
     CHECK(view(a, NULL) != view(b, NULL));
     /* a scene change keeps the audio objects */
-    CHECK(pack_asset_table_flush(n64c_assets_global()) == 0);
+    CHECK(pack_asset_table_flush(pack_assets_global()) == 0);
     CHECK(view(a, NULL) == block && view(b, NULL));
     /* starting the heap again releases what it gave */
     S_GameHeapForget(&heap);
     CHECK(view(a, NULL) == NULL && view(b, NULL) == NULL && native_assets_resolve(a) == NULL);
-    CHECK(pack_asset_table_live(n64c_assets_global()) == 0);
+    CHECK(pack_asset_table_live(pack_assets_global()) == 0);
     S_GameHeapForget(&heap); /* twice is harmless */
     S_GameHeapForget(NULL);
     S_GameHeapClose();
@@ -74,7 +74,7 @@ static void test_fail_closed(void)
     heap = started(64);
     CHECK(S_GameHeapTake(&heap, 1, 1) != 0);
     S_GameHeapClose();
-    CHECK(pack_asset_table_live(n64c_assets_global()) == 0);
+    CHECK(pack_asset_table_live(pack_assets_global()) == 0);
 }
 
 static void test_limits(void)
@@ -96,7 +96,7 @@ static void test_limits(void)
     CHECK(S_GameHeapTake(&others[0], 1, 16) != 0);
     S_GameHeapClose();
     for (int i = 0; i < AUDIO_GAME_HEAP_MAX_OBJECTS; i++) CHECK(view(words[i], NULL) == NULL);
-    CHECK(pack_asset_table_live(n64c_assets_global()) == 0);
+    CHECK(pack_asset_table_live(pack_assets_global()) == 0);
 }
 
 static void test_table_gone(void)
@@ -113,7 +113,7 @@ static void test_table_gone(void)
 
 int main(void)
 {
-    CHECK(n64c_assets_open(256));
+    CHECK(pack_assets_open(256));
     test_take_and_bounds();
     test_fail_closed();
     test_limits();

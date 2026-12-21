@@ -16,7 +16,7 @@ typedef struct {
 } MixerLazy;
 
 typedef struct {
-    uint32_t id;           /* byte offset of the wave record in the control container (n64c_al_ctl_waves .offset) */
+    uint32_t id;           /* byte offset of the wave record in the control container (s_al_ctl_waves .offset) */
     int16_t *pcm;          /* count host-order samples, decoded from the first sample of the wave */
     uint32_t count;
     uint32_t loopStart;    /* sample range of the loop, loopCount 0 = not looped, 0xFFFFFFFF = forever */

@@ -35,7 +35,7 @@ static void exec_command(void *context, const Com_Command *command) {
     Com_Context *common = context;
     size_t size = 0;
     char *text = NULL;
-    /* Quirk, old N64 limit erased: a config over 8191 bytes used to be refused. Only memory bounds it now. */
+    /* Quirk, old limit erased: a config over 8191 bytes used to be refused. Only memory bounds it now. */
     const size_t exec_limit = SIZE_MAX / 2;
     if (command->argc == 2) {
         const char *name = command->argv[1];

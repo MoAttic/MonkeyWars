@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Native pack decoder, Phase 2 slice 2B (b7r3QBOShKWO). The level, sector, collision, navigation and actor resources the
- * game reads through SetN64_GetDirectoryEntry, SetN64_LocatePackSection and SetN64_GetPackSection are packs: a table of
+ * game reads through the game's directory entry, section locator and section getter are packs: a table of
  * 32-bit words {count N, offset of section 0 .. N-1, total size} with every offset counted from the first word of the pack,
  * followed by the sections. This header decodes such a table once into a host-order native descriptor on the native heap.
  * Every count, offset and size is checked against the enclosing buffer before a field is written. A malformed input

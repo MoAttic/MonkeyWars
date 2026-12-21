@@ -14,11 +14,9 @@
 #include <string.h>
 
 /* The audio worker is a native task: the idle loop runs its steps. */
-static int pump_ready;
 static void run_idle_with_pump(void) { n64c_run_idle(); }
 static void shutdown_with_pump(void)
 {
-    pump_ready = 0;
     n64c_shutdown();
 }
 

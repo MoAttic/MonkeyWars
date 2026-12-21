@@ -123,7 +123,7 @@ s32 Playerai_HasWeaponClassType(Player *player, s32 weaponId, s32 classType) {
         N64cGuestPtr *gentry;
         N64cGuestPtr *gscan;
         if (player->computer != 0) {
-            if (use_hd_actor_weapon_models(1, g_playerWeaponClassMode)) gentry = &resource->weaponClass;
+            if (use_hd_actor_weapon_models(player->computer, g_playerWeaponClassMode)) gentry = &resource->weaponClass;
             else gentry = resource->computerClasses;
         } else if (g_playerWeaponClassMode != 1) {
             gentry = resource->computerClasses;
@@ -144,7 +144,7 @@ s32 Playerai_HasWeaponClassType(Player *player, s32 weaponId, s32 classType) {
 #else
 #line 98
     if (player->computer != 0) {
-        if (use_hd_actor_weapon_models(1, g_playerWeaponClassMode)) entry = &resource->weaponClass;
+        if (use_hd_actor_weapon_models(player->computer, g_playerWeaponClassMode)) entry = &resource->weaponClass;
         else entry = resource->computerClasses;
         goto scan_setup;
     }

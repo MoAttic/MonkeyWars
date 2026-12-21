@@ -1105,17 +1105,17 @@ static void mods(void) {
     snprintf(base_cart, sizeof base_cart, "%s", a.cart);
     Test_Check(!mkdir(path(user, "mods"), 0755) && !mkdir(path(user, "mods/hack"), 0755), "mod directory");
     spit(path(user, "mods/hack/rom.z64"), "a romhack");
-    inst_set_fs_game("hack");
+    Test_Check(!inst_set_fs_game("hack"), "a valid mod name");
     Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK &&
                    strstr(a.cart, "mods/hack/rom.z64") && strstr(a.dir, "/base"),
                "a mod's cartridge image is the one mapped");
-    inst_set_fs_game("../hack");
-    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK && !strcmp(a.cart, base_cart),
-               "an unusable mod name is vanilla");
-    inst_set_fs_game("nomod");
-    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK && !strcmp(a.cart, base_cart),
-               "a missing mod is vanilla");
-    inst_set_fs_game("");
+    Test_Check(inst_set_fs_game("../hack") < 0, "an unusable mod name is refused");
+    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK && strstr(a.cart, "mods/hack/rom.z64"),
+               "a refused name leaves the setting as it was");
+    Test_Check(!inst_set_fs_game("nomod"), "a well formed name");
+    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_IO && strstr(a.message, "mod"),
+               "a mod that is not installed fails the check, it is not vanilla");
+    Test_Check(!inst_set_fs_game(""), "no mod");
     Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK && !strcmp(a.cart, base_cart),
                "fs_game empty: the verified cartridge bytes");
 }

@@ -1,8 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "pack_loader.h"
-#include "../debug/dbg_diag.h"
-#include "../../shim/core/n64c_memory.h"
-#include "../../shim/core/pack_rnc.h"
+#include "pack_cart.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -73,107 +71,6 @@ bool pack_pack_table_span(const uint8_t *table, size_t avail, Pack_PackOrder ord
     return true;
 }
 
-static void pack_stop(const char *what)
-{
-    char subject[48];
-    snprintf(subject, sizeof subject, "pack-%s", what);
-    if (Dbg_DiagStop && Dbg_DiagStop(subject, 1)) return; /* run-on: recorded, the caller gets zeros */
-    fprintf(stderr, "boot-missing: %s\n", subject);
-    fflush(stderr);
-    _Exit(78);
-}
-
-/* Bytes readable from host to the end of the region n64c_memory_region names for it: guest RDRAM, or the guest virtual
- * window (the game's own tables, which the game reads at their guest addresses). 0 for any other address. */
-static size_t ram_avail(const void *host)
-{
-    N64cRegion region;
-    return n64c_memory_region(host, &region);
-}
-
-bool pack_pack_ram_offset(const void *table, int32_t index, uint32_t *offset)
-{
-    if (pack_pack_table_offset(table, ram_avail(table), PACK_PACK_HOST_ORDER, index, offset)) return true;
-    if (offset) *offset = 0;
-    pack_stop("table");
-    return false;
-}
-
-bool pack_pack_ram_span(const void *table, int32_t index, Pack_PackSpan *span)
-{
-    if (pack_pack_table_span(table, ram_avail(table), PACK_PACK_HOST_ORDER, index, span)) return true;
-    if (span) *span = (Pack_PackSpan){0, 0};
-    pack_stop("table");
-    return false;
-}
-
-int32_t pack_pack_ram_section_size(const void *table, int32_t index)
-{
-    Pack_PackSpan span;
-    if (!pack_pack_table_span(table, ram_avail(table), PACK_PACK_HOST_ORDER, index, &span) || span.size > INT32_MAX)
-        return 0;
-    return (int32_t)span.size;
-}
-
-bool pack_pack_ram_span_words(const void *table, int32_t index, uint32_t *offset, uint32_t *size)
-{
-    Pack_PackSpan span;
-    const bool ok = pack_pack_ram_span(table, index, &span);
-    if (offset) *offset = span.offset;
-    if (size) *size = span.size;
-    return ok;
-}
-
-void *pack_pack_ram_section(const void *table, int32_t index)
-{
-    uint32_t offset;
-    if (!pack_pack_ram_offset(table, index, &offset)) return NULL;
-    uint8_t *section = (uint8_t *)table + offset; /* table is inside a region, so the sum stays within it + 256 MiB */
-    if (offset <= ram_avail(table)) return section;
-    pack_stop("section");
-    return NULL;
-}
-
-bool pack_pack_ram_records(const void *table, int32_t index, uint32_t *count, uint32_t *stride, void **records)
-{
-    Pack_PackSpan span;
-    const size_t avail = ram_avail(table);
-    *count = 0;
-    *stride = 0;
-    *records = NULL;
-    if (!pack_pack_table_span(table, avail, PACK_PACK_HOST_ORDER, index, &span) || span.size < 8 || (span.offset & 3u) ||
-        span.offset > avail || span.size > avail - span.offset) {
-        pack_stop("records");
-        return false;
-    }
-    const uint8_t *block = (const uint8_t *)table + span.offset;
-    const uint32_t n = read32(block + 4, PACK_PACK_HOST_ORDER), width = read32(block, PACK_PACK_HOST_ORDER);
-    if (n > PACK_PACK_MAX_RECORDS || (n != 0 && (width == 0 || (uint64_t)width * n + 8 > span.size))) {
-        pack_stop("records");
-        return false;
-    }
-    *count = n;
-    *stride = width;
-    *records = (void *)(uintptr_t)(block + 8);
-    return true;
-}
-
-bool pack_pack_ram_total(const void *table, uint32_t *total)
-{
-    if (!table || !total || ram_avail(table) < 4) {
-        if (total) *total = 0;
-        pack_stop("table");
-        return false;
-    }
-    const uint32_t count = read32(table, PACK_PACK_HOST_ORDER);
-    if (count > PACK_PACK_MAX_SECTIONS) {
-        *total = 0;
-        pack_stop("count");
-        return false;
-    }
-    return pack_pack_ram_offset(table, (int32_t)count, total);
-}
-
 /* ---- RNC ---- */
 bool pack_pack_rnc_info(const uint8_t *bytes, size_t len, Pack_PackRncInfo *info)
 {
@@ -195,7 +92,7 @@ uint8_t *pack_pack_rnc_unpack(const uint8_t *bytes, size_t len, Pack_PackRncInfo
     if (!pack_pack_rnc_info(bytes, len, &local)) return NULL;
     uint8_t *out = malloc(local.unpackedSize ? local.unpackedSize : 1);
     if (!out) return NULL;
-    if (!Pack_RncUnpackChecked(bytes, len, out, local.unpackedSize)) {
+    if (Pack_RncUnpack(bytes, len, out, local.unpackedSize) != MOTECH_OK) {
         free(out);
         return NULL;
     }

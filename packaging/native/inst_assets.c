@@ -3,9 +3,11 @@
  * has one product, the verified big-endian cartridge image rom.z64; pack.json lists every file so more
  * extracted archives can join it. The cartridge path the game boots from is resolved through the VFS. */
 #define _XOPEN_SOURCE 700
-#include "qcommon/com_fs.h"
+#include "assets/pack_cart.h"
+#include "motech/pack.h"
 #include "qcommon/com_sha256.h"
 #include "packaging/native/inst.h"
+#include "packaging/native/inst_import.h"
 #include "packaging/native/inst_media.h"
 #include "packaging/native/inst_midi.h"
 #include "packaging/native/inst_png.h"
@@ -2068,7 +2070,7 @@ static void fail_point(const char *point, uint64_t written) {
  * is put back. Directories of another live extraction (by pid) are left alone. */
 static void clean_user(const char *user) {
     char assets[INST_PATH];
-    if (join(assets, sizeof assets, user, COM_FS_BASE))
+    if (join(assets, sizeof assets, user, MOTECH_PACK_BASE_DIR))
         return;
     DIR *dir = opendir(user);
     if (!dir)
@@ -2110,7 +2112,7 @@ static bool hash_file(const char *path, uint64_t size, const char *sha256) {
 
 static void cart_name(char *out, size_t capacity, const InstDump *dump) {
     (void)dump;
-    snprintf(out, capacity, "%s", COM_FS_CART);
+    snprintf(out, capacity, "%s", PACK_CART_FILE);
 }
 
 static void extracted_line(char *out, size_t capacity, const InstGame *game) {
@@ -2187,6 +2189,20 @@ static InstAssetsStatus set(InstAssets *a, InstAssetsStatus status, const char *
     return status;
 }
 
+/* Whether a base pack holds the first file of each kind the importer writes. A dump with an import recipe is not
+ * usable without them. */
+static bool media_complete(const char *dir) {
+    MoTechVfs *vfs = motech_vfs_create();
+    bool complete = false;
+    if (vfs && motech_vfs_add_layer(vfs, MOTECH_PACK_BASE_DIR, dir) == MOTECH_OK)
+        complete = motech_vfs_exists(vfs, "audio/0000.wav") && motech_vfs_exists(vfs, "music/0000.mid") &&
+                   motech_vfs_exists(vfs, "data/music/0000.json") && motech_vfs_exists(vfs, "images/ui/0000.png");
+    motech_vfs_destroy(vfs);
+    return complete;
+}
+
+#define MEDIA_MISSING "the extracted game data lacks its audio, music or images. Choose your ROM again to extract it fresh"
+
 /* One assets directory against the binary's dump table. */
 static InstAssetsStatus check_dir(InstAssets *a, const InstGame *game, const char *dir,
                                   bool may_repair) {
@@ -2248,6 +2264,8 @@ static InstAssetsStatus check_dir(InstAssets *a, const InstGame *game, const cha
             }
             if (!may_repair)
                 return set(a, INST_ASSETS_DAMAGED, "the game data index is missing");
+            if (ragewars_recipe(d->id) && !media_complete(dir))
+                return set(a, INST_ASSETS_DAMAGED, MEDIA_MISSING);
             InstManifest repaired;
             manifest_for(&repaired, game, d, parsed ? m.source_order : "", d->sha256);
             if (write_manifest(dir, &repaired))
@@ -2270,47 +2288,57 @@ static InstAssetsStatus check_dir(InstAssets *a, const InstGame *game, const cha
     }
     if (cart->size != dump->size || strcmp(cart->sha256, dump->sha256))
         return set(a, INST_ASSETS_DAMAGED, "the extracted cartridge image is not the named dump");
+    if (ragewars_recipe(dump->id) && !media_complete(dir))
+        return set(a, INST_ASSETS_DAMAGED, MEDIA_MISSING);
     a->dump = dump;
     if (join(a->cart, sizeof a->cart, dir, cart->path))
         return set(a, INST_ASSETS_IO, "path too long");
     return set(a, INST_ASSETS_OK, "verified");
 }
 
-static char mod_name[64];
+static char mod_name[65];
 
-void inst_set_fs_game(const char *fs_game) {
-    snprintf(mod_name, sizeof mod_name, "%s", fs_game && Com_FsValidGame(fs_game) ? fs_game : "");
+int inst_set_fs_game(const char *fs_game) {
+    if (fs_game && *fs_game && !motech_pack_name_valid(fs_game))
+        return -1;
+    snprintf(mod_name, sizeof mod_name, "%s", fs_game ? fs_game : "");
+    return 0;
 }
 
 /* The cartridge image the game maps: asked of the VFS, so a mod directory can stand in for it. With fs_game
- * empty that is the verified <user>/base/rom.z64. */
-static void resolve_cart(InstAssets *a, const char *user) {
-    Com_FsSearch search;
+ * empty that is the verified <user>/base/rom.z64. False when the mount or the lookup fails. */
+static bool resolve_cart(InstAssets *a, const char *user) {
+    MoTechVfs *vfs = motech_vfs_create();
+    if (!vfs)
+        return false;
+    const char *mods[1] = {mod_name};
     char path[INST_PATH];
-    if (Com_FsSearchInit(&search, user, mod_name)) {
-        if (Com_FsResolve(&search, COM_FS_CART, path, sizeof path))
-            snprintf(a->cart, sizeof a->cart, "%s", path);
-        Com_FsSearchFree(&search);
-    }
+    bool found = motech_vfs_mount(vfs, user, mod_name[0] ? mods : NULL, mod_name[0] ? 1 : 0) == MOTECH_OK &&
+                 motech_vfs_resolve(vfs, PACK_CART_FILE, path, sizeof path, NULL) == MOTECH_OK;
+    if (found)
+        snprintf(a->cart, sizeof a->cart, "%s", path);
+    motech_vfs_destroy(vfs);
+    return found;
 }
 
 InstAssetsStatus inst_assets_check(InstAssets *assets, const InstGame *game, const char *user,
                                    const char *prog) {
     char dir[INST_PATH];
     clean_user(user);
-    if (join(dir, sizeof dir, user, COM_FS_BASE)) {
+    if (join(dir, sizeof dir, user, MOTECH_PACK_BASE_DIR)) {
         *assets = (InstAssets){0};
         return set(assets, INST_ASSETS_IO, "path too long");
     }
     InstAssetsStatus status = check_dir(assets, game, dir, true);
     if (status == INST_ASSETS_OK) {
-        resolve_cart(assets, user);
+        if (!resolve_cart(assets, user))
+            return set(assets, INST_ASSETS_IO, "the selected mod cannot be mounted over the base pack");
         return status;
     }
     if ((status == INST_ASSETS_MISSING || status == INST_ASSETS_DAMAGED) && prog && *prog) {
         InstAssets shipped;
         char other[INST_PATH];
-        if (!join(other, sizeof other, prog, COM_FS_BASE) &&
+        if (!join(other, sizeof other, prog, MOTECH_PACK_BASE_DIR) &&
             check_dir(&shipped, game, other, false) == INST_ASSETS_OK) {
             shipped.predistributed = true;
             *assets = shipped;
@@ -2318,6 +2346,40 @@ InstAssetsStatus inst_assets_check(InstAssets *assets, const InstGame *game, con
         }
     }
     return status;
+}
+
+/* The importer's files of a dump that has an import recipe: written and validated in <dir>/.media, then moved into
+ * dir beside the cartridge image. A dump without a recipe has no media to import. */
+static int import_media(const InstRom *rom, const char *dir) {
+    const RageWarsPackRecipe *recipe = ragewars_recipe(rom->dump->id);
+    if (!recipe)
+        return 0;
+    InstRom normalized = *rom;
+    if (recipe->initializer_count) {
+        normalized.bytes = normalize_initializers(rom, recipe);
+        if (!normalized.bytes)
+            return -1;
+    }
+    char media[INST_PATH];
+    int rc = join(media, sizeof media, dir, ".media") || mkdir(media, 0755);
+    if (!rc)
+        rc = inst_import_media(&normalized, recipe->layout, recipe->count, media, NULL);
+    if (normalized.bytes != rom->bytes)
+        free(normalized.bytes);
+    static const char *const tops[] = {"audio", "music", "images", "data"};
+    for (size_t i = 0; !rc && i < sizeof tops / sizeof tops[0]; i++) {
+        char from[INST_PATH], to[INST_PATH];
+        rc = join(from, sizeof from, media, tops[i]) || join(to, sizeof to, dir, tops[i]) || rename(from, to);
+    }
+    if (!rc)
+        rc = rmdir(media);
+    if (rc) {
+        int saved = errno;
+        (void)remove_tree(media);
+        errno = saved;
+        return -1;
+    }
+    return 0;
 }
 
 int inst_assets_extract(const InstGame *game, const char *user, const InstRom *rom,
@@ -2331,7 +2393,7 @@ int inst_assets_extract(const InstGame *game, const char *user, const InstRom *r
     snprintf(leaf, sizeof leaf, PARTIAL "%ld", (long)getpid());
     cart_name(name, sizeof name, rom->dump);
     if (join(partial, sizeof partial, user, leaf) ||
-        join(cart, sizeof cart, partial, name) || join(assets, sizeof assets, user, COM_FS_BASE)) {
+        join(cart, sizeof cart, partial, name) || join(assets, sizeof assets, user, MOTECH_PACK_BASE_DIR)) {
         snprintf(err, capacity, "path too long");
         return -1;
     }
@@ -2350,6 +2412,8 @@ int inst_assets_extract(const InstGame *game, const char *user, const InstRom *r
     int rc = mkdir(partial, 0755) ? -1 : 0;
     if (!rc)
         rc = write_file(cart, rom->bytes, rom->size, progress, true);
+    if (!rc)
+        rc = import_media(rom, partial);
     if (!rc)
         rc = sync_dir(partial);
     if (!rc)

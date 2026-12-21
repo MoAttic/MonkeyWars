@@ -1,12 +1,16 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Zip packs for the VFS and for a zipped ROM: the central directory, stored and deflate entries, CRC-32.
- * Written from RFC 1951 (canonical Huffman decoding by code counts) and the zip APPNOTE; no third-party code. */
-#include "com_fs.h"
+/*
+ * Zip reading for a zipped ROM: the central directory, stored and deflate entries, CRC-32.
+ * Written from RFC 1951 (canonical Huffman decoding by code counts) and the zip APPNOTE; no third-party code.
+ */
+#include "packaging/native/inst_zip.h"
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 /* ---- inflate ---- */
+
 typedef struct {
     const uint8_t *in;
     size_t in_size, in_at;
@@ -21,49 +25,63 @@ typedef struct {
     uint16_t symbol[288];
 } Huffman;
 
-static int need(Inflate *s, int n) {
+/**
+ * Takes n bits from the deflate stream.
+ * @param s The inflate state.
+ * @param n Bit count, at most 16.
+ * @return The bits, -1 when the input ends.
+ */
+static int need(Inflate *s, int n)
+{
     while (s->bit_count < n) {
-        if (s->in_at >= s->in_size)
-            return -1;
+        if (s->in_at >= s->in_size) return -1;
         s->bits |= (uint32_t)s->in[s->in_at++] << s->bit_count;
         s->bit_count += 8;
     }
-    int value = (int)(s->bits & ((1u << n) - 1u));
+    const int value = (int)(s->bits & ((1u << n) - 1u));
     s->bits >>= n;
     s->bit_count -= n;
     return value;
 }
 
-/* Builds the decoder for code lengths[0..n); -1 when the lengths over-subscribe the code space. */
-static int build(Huffman *h, const uint8_t *lengths, int n) {
+/**
+ * Builds the decoder for code lengths[0..n).
+ * @param h Receives the decoder.
+ * @param lengths The code lengths.
+ * @param n Their count.
+ * @return 0, or -1 when the lengths over-subscribe the code space.
+ */
+static int build(Huffman *h, const uint8_t *lengths, int n)
+{
     memset(h->count, 0, sizeof h->count);
-    for (int i = 0; i < n; i++)
-        h->count[lengths[i]]++;
+    for (int i = 0; i < n; i++) h->count[lengths[i]]++;
     int left = 1;
     for (int len = 1; len < 16; len++) {
         left = (left << 1) - h->count[len];
-        if (left < 0)
-            return -1;
+        if (left < 0) return -1;
     }
     uint16_t offset[16] = {0};
-    for (int len = 1; len < 15; len++)
-        offset[len + 1] = (uint16_t)(offset[len] + h->count[len]);
+    for (int len = 1; len < 15; len++) offset[len + 1] = (uint16_t)(offset[len] + h->count[len]);
     for (int i = 0; i < n; i++)
-        if (lengths[i])
-            h->symbol[offset[lengths[i]]++] = (uint16_t)i;
+        if (lengths[i]) h->symbol[offset[lengths[i]]++] = (uint16_t)i;
     return 0;
 }
 
-static int decode(Inflate *s, const Huffman *h) {
+/**
+ * Decodes one symbol.
+ * @param s The inflate state.
+ * @param h The decoder.
+ * @return The symbol, -1 for bad input.
+ */
+static int decode(Inflate *s, const Huffman *h)
+{
     int code = 0, first = 0, index = 0;
     for (int len = 1; len < 16; len++) {
-        int bit = need(s, 1);
-        if (bit < 0)
-            return -1;
+        const int bit = need(s, 1);
+        if (bit < 0) return -1;
         code |= bit;
-        int count = h->count[len];
-        if (code - count < first)
-            return h->symbol[index + (code - first)];
+        const int count = h->count[len];
+        if (code - count < first) return h->symbol[index + (code - first)];
         index += count;
         first += count;
         first <<= 1;
@@ -82,92 +100,93 @@ static const uint16_t dist_base[30] = {1,   2,   3,   4,   5,   7,    9,    13, 
 static const uint8_t dist_extra[30] = {0, 0, 0, 0, 1, 1, 2, 2,  3,  3,  4,  4,  5,  5,  6,
                                        6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13};
 
-static int codes(Inflate *s, const Huffman *lit, const Huffman *dist) {
+/**
+ * Decodes the literal and match codes of one block.
+ * @param s The inflate state.
+ * @param lit The literal and length decoder.
+ * @param dist The distance decoder.
+ * @return 0 at the end of the block, -1 for bad input.
+ */
+static int codes(Inflate *s, const Huffman *lit, const Huffman *dist)
+{
     for (;;) {
         int sym = decode(s, lit);
-        if (sym < 0)
-            return -1;
+        if (sym < 0) return -1;
         if (sym < 256) {
-            if (s->out_at >= s->out_size)
-                return -1;
+            if (s->out_at >= s->out_size) return -1;
             s->out[s->out_at++] = (uint8_t)sym;
         } else if (sym == 256) {
             return 0;
         } else {
             sym -= 257;
-            if (sym >= 29)
-                return -1;
+            if (sym >= 29) return -1;
             int extra = need(s, length_extra[sym]);
-            if (extra < 0)
-                return -1;
-            size_t length = (size_t)length_base[sym] + (size_t)extra;
-            int ds = decode(s, dist);
-            if (ds < 0 || ds >= 30)
-                return -1;
+            if (extra < 0) return -1;
+            const size_t length = (size_t)length_base[sym] + (size_t)extra;
+            const int ds = decode(s, dist);
+            if (ds < 0 || ds >= 30) return -1;
             extra = need(s, dist_extra[ds]);
-            if (extra < 0)
-                return -1;
-            size_t back = (size_t)dist_base[ds] + (size_t)extra;
-            if (back > s->out_at || length > s->out_size - s->out_at)
-                return -1;
-            for (size_t i = 0; i < length; i++, s->out_at++)
-                s->out[s->out_at] = s->out[s->out_at - back];
+            if (extra < 0) return -1;
+            const size_t back = (size_t)dist_base[ds] + (size_t)extra;
+            if (back > s->out_at || length > s->out_size - s->out_at) return -1;
+            for (size_t i = 0; i < length; i++, s->out_at++) s->out[s->out_at] = s->out[s->out_at - back];
         }
     }
 }
 
-static int fixed_block(Inflate *s) {
+/**
+ * Inflates one block that uses the fixed codes.
+ * @param s The inflate state.
+ * @return 0 or -1.
+ */
+static int fixed_block(Inflate *s)
+{
     uint8_t lengths[288];
     int i = 0;
-    for (; i < 144; i++)
-        lengths[i] = 8;
-    for (; i < 256; i++)
-        lengths[i] = 9;
-    for (; i < 280; i++)
-        lengths[i] = 7;
-    for (; i < 288; i++)
-        lengths[i] = 8;
+    for (; i < 144; i++) lengths[i] = 8;
+    for (; i < 256; i++) lengths[i] = 9;
+    for (; i < 280; i++) lengths[i] = 7;
+    for (; i < 288; i++) lengths[i] = 8;
     Huffman lit, dist;
     uint8_t d[30];
     memset(d, 5, sizeof d);
-    if (build(&lit, lengths, 288) || build(&dist, d, 30))
-        return -1;
+    if (build(&lit, lengths, 288) || build(&dist, d, 30)) return -1;
     return codes(s, &lit, &dist);
 }
 
-static int dynamic_block(Inflate *s) {
+/**
+ * Inflates one block that carries its own codes.
+ * @param s The inflate state.
+ * @return 0 or -1.
+ */
+static int dynamic_block(Inflate *s)
+{
     static const uint8_t order[19] = {16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15};
     int nlen = need(s, 5), ndist = need(s, 5), ncode = need(s, 4);
-    if (nlen < 0 || ndist < 0 || ncode < 0)
-        return -1;
+    if (nlen < 0 || ndist < 0 || ncode < 0) return -1;
     nlen += 257;
     ndist += 1;
     ncode += 4;
-    if (nlen > 286 || ndist > 30)
-        return -1;
+    if (nlen > 286 || ndist > 30) return -1;
     uint8_t lengths[320] = {0};
     for (int i = 0; i < ncode; i++) {
-        int v = need(s, 3);
-        if (v < 0)
-            return -1;
+        const int v = need(s, 3);
+        if (v < 0) return -1;
         lengths[order[i]] = (uint8_t)v;
     }
     Huffman lencode, lit, dist;
-    if (build(&lencode, lengths, 19))
-        return -1;
+    if (build(&lencode, lengths, 19)) return -1;
     memset(lengths, 0, sizeof lengths);
     for (int i = 0; i < nlen + ndist;) {
-        int sym = decode(s, &lencode);
-        if (sym < 0)
-            return -1;
+        const int sym = decode(s, &lencode);
+        if (sym < 0) return -1;
         if (sym < 16) {
             lengths[i++] = (uint8_t)sym;
             continue;
         }
         int repeat, value = 0;
         if (sym == 16) {
-            if (!i)
-                return -1;
+            if (!i) return -1;
             value = lengths[i - 1];
             repeat = need(s, 2);
             repeat += 3;
@@ -178,35 +197,38 @@ static int dynamic_block(Inflate *s) {
             repeat = need(s, 7);
             repeat += 11;
         }
-        if (repeat < 3 || i + repeat > nlen + ndist)
-            return -1;
-        while (repeat--)
-            lengths[i++] = (uint8_t)value;
+        if (repeat < 3 || i + repeat > nlen + ndist) return -1;
+        while (repeat--) lengths[i++] = (uint8_t)value;
     }
-    if (!lengths[256] || build(&lit, lengths, nlen) || build(&dist, lengths + nlen, ndist))
-        return -1;
+    if (!lengths[256] || build(&lit, lengths, nlen) || build(&dist, lengths + nlen, ndist)) return -1;
     return codes(s, &lit, &dist);
 }
 
-bool Com_Inflate(const uint8_t *in, size_t in_size, uint8_t *out, size_t size) {
+/**
+ * Inflates a raw deflate stream into exactly size bytes.
+ * @param in The stream.
+ * @param in_size Its length.
+ * @param out Receives the bytes.
+ * @param size The exact unpacked size.
+ * @return true when the stream is valid and ends there.
+ */
+static bool inflate_exact(const uint8_t *in, size_t in_size, uint8_t *out, size_t size)
+{
     Inflate s = {.in = in, .in_size = in_size, .out = out, .out_size = size};
     int last;
     do {
         last = need(&s, 1);
-        int type = need(&s, 2);
-        if (last < 0 || type < 0)
-            return false;
+        const int type = need(&s, 2);
+        if (last < 0 || type < 0) return false;
         int status;
         if (type == 0) {
             s.bits = 0;
             s.bit_count = 0;
-            if (s.in_size - s.in_at < 4)
-                return false;
-            unsigned len = s.in[s.in_at] | (unsigned)s.in[s.in_at + 1] << 8;
-            unsigned inv = s.in[s.in_at + 2] | (unsigned)s.in[s.in_at + 3] << 8;
+            if (s.in_size - s.in_at < 4) return false;
+            const unsigned len = s.in[s.in_at] | (unsigned)s.in[s.in_at + 1] << 8;
+            const unsigned inv = s.in[s.in_at + 2] | (unsigned)s.in[s.in_at + 3] << 8;
             s.in_at += 4;
-            if (len != (~inv & 0xffffu) || len > s.in_size - s.in_at || len > s.out_size - s.out_at)
-                return false;
+            if (len != (~inv & 0xffffu) || len > s.in_size - s.in_at || len > s.out_size - s.out_at) return false;
             memcpy(s.out + s.out_at, s.in + s.in_at, len);
             s.in_at += len;
             s.out_at += len;
@@ -218,84 +240,108 @@ bool Com_Inflate(const uint8_t *in, size_t in_size, uint8_t *out, size_t size) {
         } else {
             return false;
         }
-        if (status)
-            return false;
+        if (status) return false;
     } while (!last);
     return s.out_at == size;
 }
 
 /* ---- CRC-32 (IEEE) ---- */
-static uint32_t crc32_of(const uint8_t *bytes, size_t size) {
+
+/**
+ * Computes the CRC-32 of a buffer.
+ * @param bytes The bytes.
+ * @param size Their count.
+ * @return The checksum.
+ */
+static uint32_t crc32_of(const uint8_t *bytes, size_t size)
+{
     static uint32_t table[256];
     if (!table[1])
         for (uint32_t n = 0; n < 256; n++) {
             uint32_t c = n;
-            for (int k = 0; k < 8; k++)
-                c = c & 1 ? 0xedb88320u ^ (c >> 1) : c >> 1;
+            for (int k = 0; k < 8; k++) c = c & 1 ? 0xedb88320u ^ (c >> 1) : c >> 1;
             table[n] = c;
         }
     uint32_t crc = 0xffffffffu;
-    for (size_t i = 0; i < size; i++)
-        crc = table[(crc ^ bytes[i]) & 0xff] ^ (crc >> 8);
+    for (size_t i = 0; i < size; i++) crc = table[(crc ^ bytes[i]) & 0xff] ^ (crc >> 8);
     return ~crc;
 }
 
 /* ---- zip ---- */
+
 typedef struct {
     char *name;
     uint32_t crc, compressed, size, offset;
     uint16_t method, flags;
 } ZipEntry;
 
-struct Com_Zip {
+struct InstZip {
     FILE *file;
     uint64_t file_size;
     ZipEntry *entries;
     size_t count;
 };
 
-static uint16_t read_le16(const uint8_t *p) {
-    return p[0] | (unsigned)p[1] << 8;
+/**
+ * Reads a little-endian 16-bit field.
+ * @param p Two readable bytes.
+ * @return The value.
+ */
+static uint16_t read_le16(const uint8_t *p)
+{
+    return (uint16_t)(p[0] | (unsigned)p[1] << 8);
 }
-static uint32_t read_le32(const uint8_t *p) {
+
+/**
+ * Reads a little-endian 32-bit field.
+ * @param p Four readable bytes.
+ * @return The value.
+ */
+static uint32_t read_le32(const uint8_t *p)
+{
     return p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
 }
 
-static void fail(char *error, size_t capacity, const char *text) {
-    if (error && capacity)
-        snprintf(error, capacity, "%s", text);
+/**
+ * Stores a failure reason.
+ * @param error The buffer, may be nullptr.
+ * @param capacity Its size.
+ * @param text The reason.
+ */
+static void fail(char *error, size_t capacity, const char *text)
+{
+    if (error && capacity) snprintf(error, capacity, "%s", text);
 }
 
-void Com_ZipClose(Com_Zip *zip) {
-    if (!zip)
-        return;
-    for (size_t i = 0; i < zip->count; i++)
-        free(zip->entries[i].name);
+void inst_zip_close(InstZip *zip)
+{
+    if (!zip) return;
+    for (size_t i = 0; i < zip->count; i++) free(zip->entries[i].name);
     free(zip->entries);
-    if (zip->file)
-        fclose(zip->file);
+    if (zip->file) fclose(zip->file);
     free(zip);
 }
 
-Com_Zip *Com_ZipOpen(const char *path, char *error, size_t capacity) {
-    Com_Zip *zip = calloc(1, sizeof *zip);
-    uint8_t *directory = NULL;
+InstZip *inst_zip_open(const char *path, char *error, size_t capacity)
+{
+    InstZip *zip = calloc(1, sizeof *zip);
+    uint8_t *directory = nullptr;
     if (!zip) {
         fail(error, capacity, "out of memory");
-        return NULL;
+        return nullptr;
     }
     zip->file = fopen(path, "rb");
     if (!zip->file || fseek(zip->file, 0, SEEK_END)) {
         fail(error, capacity, "cannot read the file");
         goto bad;
     }
-    long end = ftell(zip->file);
+    const long end = ftell(zip->file);
     if (end < 22) {
         fail(error, capacity, "not a zip file");
         goto bad;
     }
     zip->file_size = (uint64_t)end;
-    size_t tail = zip->file_size < 65557 ? (size_t)zip->file_size : 65557;
+    const size_t tail = zip->file_size < 65557 ? (size_t)zip->file_size : 65557;
     uint8_t *buffer = malloc(tail);
     if (!buffer || fseek(zip->file, end - (long)tail, SEEK_SET) || fread(buffer, 1, tail, zip->file) != tail) {
         free(buffer);
@@ -313,8 +359,8 @@ Com_Zip *Com_ZipOpen(const char *path, char *error, size_t capacity) {
         fail(error, capacity, "not a zip file (no end of central directory)");
         goto bad;
     }
-    size_t entries = read_le16(buffer + eocd + 10);
-    uint32_t dir_size = read_le32(buffer + eocd + 12), dir_offset = read_le32(buffer + eocd + 16);
+    const size_t entries = read_le16(buffer + eocd + 10);
+    const uint32_t dir_size = read_le32(buffer + eocd + 12), dir_offset = read_le32(buffer + eocd + 16);
     free(buffer);
     if (entries == 0xffff || dir_size == 0xffffffffu || dir_offset == 0xffffffffu) {
         fail(error, capacity, "zip64 archives are not supported");
@@ -342,14 +388,14 @@ Com_Zip *Com_ZipOpen(const char *path, char *error, size_t capacity) {
             goto bad;
         }
         const uint8_t *p = directory + at;
-        size_t name_len = read_le16(p + 28), extra = read_le16(p + 30), comment = read_le16(p + 32);
+        const size_t name_len = read_le16(p + 28), extra = read_le16(p + 30), comment = read_le16(p + 32);
         if (dir_size - at - 46 < name_len + extra + comment) {
             fail(error, capacity, "damaged zip directory");
             goto bad;
         }
         ZipEntry *e = &zip->entries[i];
-        e->flags = (uint16_t)read_le16(p + 8);
-        e->method = (uint16_t)read_le16(p + 10);
+        e->flags = read_le16(p + 8);
+        e->method = read_le16(p + 10);
         e->crc = read_le32(p + 16);
         e->compressed = read_le32(p + 20);
         e->size = read_le32(p + 24);
@@ -368,61 +414,56 @@ Com_Zip *Com_ZipOpen(const char *path, char *error, size_t capacity) {
     return zip;
 bad:
     free(directory);
-    Com_ZipClose(zip);
-    return NULL;
+    inst_zip_close(zip);
+    return nullptr;
 }
 
-size_t Com_ZipCount(const Com_Zip *zip) {
+size_t inst_zip_count(const InstZip *zip)
+{
     return zip->count;
 }
-const char *Com_ZipName(const Com_Zip *zip, size_t index) {
+
+const char *inst_zip_name(const InstZip *zip, size_t index)
+{
     return zip->entries[index].name;
 }
-uint64_t Com_ZipSize(const Com_Zip *zip, size_t index) {
-    return zip->entries[index].size;
-}
-bool Com_ZipIsDirectory(const Com_Zip *zip, size_t index) {
-    size_t n = strlen(zip->entries[index].name);
+
+bool inst_zip_is_directory(const InstZip *zip, size_t index)
+{
+    const size_t n = strlen(zip->entries[index].name);
     return n && zip->entries[index].name[n - 1] == '/';
 }
 
-long Com_ZipFind(const Com_Zip *zip, const char *name) {
-    for (size_t i = zip->count; i-- > 0;) /* the last of a repeated name wins, like an appended pack */
-        if (!strcmp(zip->entries[i].name, name))
-            return (long)i;
-    return -1;
-}
-
-void *Com_ZipExtract(Com_Zip *zip, size_t index, size_t maximum, size_t *size, char *error,
-                     size_t capacity) {
+void *inst_zip_extract(InstZip *zip, size_t index, size_t maximum, size_t *size, char *error, size_t capacity)
+{
     const ZipEntry *e = &zip->entries[index];
     *size = 0;
     if (e->flags & 1u) {
         fail(error, capacity, "encrypted entries are not supported");
-        return NULL;
+        return nullptr;
     }
     if (e->method != 0 && e->method != 8) {
         fail(error, capacity, "unsupported compression method");
-        return NULL;
+        return nullptr;
     }
     if (e->size > maximum) {
         fail(error, capacity, "entry is larger than allowed");
-        return NULL;
+        return nullptr;
     }
     if (e->method == 0 && e->compressed != e->size) {
         fail(error, capacity, "damaged entry");
-        return NULL;
+        return nullptr;
     }
     uint8_t header[30];
     if ((uint64_t)e->offset + 30 > zip->file_size || fseek(zip->file, (long)e->offset, SEEK_SET) ||
         fread(header, 1, sizeof header, zip->file) != sizeof header || read_le32(header) != 0x04034b50u) {
         fail(error, capacity, "damaged entry header");
-        return NULL;
+        return nullptr;
     }
-    uint64_t data = (uint64_t)e->offset + 30 + read_le16(header + 26) + read_le16(header + 28);
+    const uint64_t data = (uint64_t)e->offset + 30 + read_le16(header + 26) + read_le16(header + 28);
     if (data + e->compressed > zip->file_size) {
         fail(error, capacity, "damaged entry extent");
-        return NULL;
+        return nullptr;
     }
     uint8_t *packed = malloc(e->compressed ? e->compressed : 1);
     uint8_t *out = malloc((size_t)e->size + 1);
@@ -431,15 +472,20 @@ void *Com_ZipExtract(Com_Zip *zip, size_t index, size_t maximum, size_t *size, c
         free(packed);
         free(out);
         fail(error, capacity, "cannot read the entry");
-        return NULL;
+        return nullptr;
     }
-    bool ok = e->method == 0 ? (memcpy(out, packed, e->size), true)
-                             : Com_Inflate(packed, e->compressed, out, e->size);
+    bool ok;
+    if (e->method == 0) {
+        memcpy(out, packed, e->size);
+        ok = true;
+    } else {
+        ok = inflate_exact(packed, e->compressed, out, e->size);
+    }
     free(packed);
     if (!ok || crc32_of(out, e->size) != e->crc) {
         free(out);
         fail(error, capacity, "damaged entry (data does not match its checksum)");
-        return NULL;
+        return nullptr;
     }
     out[e->size] = 0;
     *size = e->size;

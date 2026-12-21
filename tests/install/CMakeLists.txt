@@ -40,14 +40,18 @@ add_test(NAME install_portable COMMAND test_portable "${CMAKE_CURRENT_BINARY_DIR
 add_test(NAME install_portable_clean COMMAND "${CMAKE_COMMAND}" -E rm -rf "${CMAKE_CURRENT_BINARY_DIR}/portable")
 set_tests_properties(install_portable_clean PROPERTIES LABELS "install;unit" FIXTURES_SETUP install_portable_work)
 set_tests_properties(install_portable PROPERTIES LABELS "install;unit" TIMEOUT 60 FIXTURES_REQUIRED install_portable_work)
-# The VFS: search path, mods and zip packs over a generated user tree.
-file(REMOVE_RECURSE "${CMAKE_CURRENT_BINARY_DIR}/vfs/user")
-execute_process(COMMAND "${RAGE_FIXTURES}" vfs "${CMAKE_CURRENT_BINARY_DIR}/vfs" COMMAND_ERROR_IS_FATAL ANY)
-add_executable(test_vfs test_vfs.c "${CMAKE_SOURCE_DIR}/code/qcommon/com_file.c")
-target_link_libraries(test_vfs PRIVATE rage_vfs)
-rw_warnings(test_vfs)
-add_test(NAME install_vfs COMMAND test_vfs "${CMAKE_CURRENT_BINARY_DIR}/vfs")
-set_tests_properties(install_vfs PROPERTIES LABELS install TIMEOUT 60)
+# Pack_Mount over a generated user tree: base and a mod mount into the MoTech VFS, a mod PNG override wins, the
+# validator names a damaged file, the mod list and the ROM zip reader refuse what they must.
+add_executable(test_pack_mount test_pack_mount.c
+    "${CMAKE_SOURCE_DIR}/code/assets/pack_plugin.c"
+    "${CMAKE_SOURCE_DIR}/code/qcommon/pack_mods.c"
+    "${CMAKE_SOURCE_DIR}/code/qcommon/com_json.c"
+    "${CMAKE_SOURCE_DIR}/packaging/native/inst_zip.c")
+target_include_directories(test_pack_mount PRIVATE "${CMAKE_SOURCE_DIR}/code" "${CMAKE_SOURCE_DIR}")
+target_link_libraries(test_pack_mount PRIVATE motech_pack SDL3::SDL3)
+rw_warnings(test_pack_mount)
+add_test(NAME install_pack_mount COMMAND test_pack_mount "${CMAKE_CURRENT_BINARY_DIR}/pack_mount")
+set_tests_properties(install_pack_mount PROPERTIES LABELS "install;unit" TIMEOUT 60)
 # The menu text as language files: multi cart extraction, English by default, fallback and mod languages.
 add_executable(test_i18n test_i18n.c)
 target_link_libraries(test_i18n PRIVATE rage_install)
@@ -87,6 +91,12 @@ if(UNIX AND NOT ANDROID)
     add_test(NAME install_media_pack COMMAND test_media_pack "${RAGE_INSTALL_ROM_DIR}"
         "${CMAKE_CURRENT_BINARY_DIR}/media_pack")
     set_tests_properties(install_media_pack PROPERTIES LABELS install TIMEOUT 900 SKIP_RETURN_CODE 77)
+    # The importer on the real ROMs: audio, music and image files beside rom.z64, validated by MoTech.
+    add_executable(test_import test_import.c)
+    target_link_libraries(test_import PRIVATE rage_install_test motech_pack)
+    rw_warnings(test_import)
+    add_test(NAME install_import COMMAND test_import "${RAGE_INSTALL_ROM_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/import")
+    set_tests_properties(install_import PROPERTIES LABELS install TIMEOUT 900 SKIP_RETURN_CODE 77)
     add_executable(test_layout test_layout.c)
     target_link_libraries(test_layout PRIVATE rage_install)
     rw_warnings(test_layout)

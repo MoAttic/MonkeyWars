@@ -3,7 +3,7 @@
 #include "packaging/native/inst_midi.h"
 #include "packaging/native/inst_texture.h"
 #include "../../code/assets/ui_archive.h"
-#include "../../code/audio/s_ctl.h"
+#include "packaging/native/inst_audio.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -97,11 +97,11 @@ static InstPayload *textures(const uint8_t *p, size_t available, size_t size, si
 static bool read_book(const uint8_t *ctl, size_t ctl_size, size_t offset, int16_t book[256], int *np) {
     int32_t order, n;
     if (offset > ctl_size || ctl_size > INT32_MAX ||
-        !s_al_ctl_book(ctl, (int32_t)ctl_size, (uint32_t)offset, &order, &n, NULL, 0) || order != 2 || n < 1 ||
+        !inst_al_book(ctl, (int32_t)ctl_size, (uint32_t)offset, &order, &n, NULL, 0) || order != 2 || n < 1 ||
         n > 16)
         return false;
     *np = n;
-    return s_al_ctl_book(ctl, (int32_t)ctl_size, (uint32_t)offset, &order, &n, book, order * n * 8) != 0;
+    return inst_al_book(ctl, (int32_t)ctl_size, (uint32_t)offset, &order, &n, book, order * n * 8) != 0;
 }
 
 int inst_payload_book(const uint8_t *data, size_t available, const InstPayload *payload, int16_t book[256], int *np) {
@@ -118,15 +118,15 @@ static InstPayload *samples(const uint8_t *p, size_t available, const InstPackSl
         end > slice->offset + slice->size || tbl - slice->offset > available)
         return NULL;
     const uint8_t *bank = p + (ctl - slice->offset);
-    int n = s_al_ctl_waves(bank, (int)(tbl - ctl), NULL, 0);
+    int n = (int)inst_al_waves(bank, (int32_t)(tbl - ctl), NULL, 0);
     if (n <= 0)
         return NULL;
-    S_AlWave *waves = calloc((size_t)n, sizeof *waves);
+    InstAlWave *waves = calloc((size_t)n, sizeof *waves);
     InstPayload *list = calloc((size_t)n, sizeof *list);
-    if (!waves || !list || s_al_ctl_waves(bank, (int)(tbl - ctl), waves, n) != n)
+    if (!waves || !list || inst_al_waves(bank, (int32_t)(tbl - ctl), waves, n) != n)
         goto fail;
     for (int i = 0; i < n; ++i) {
-        const S_AlWave *w = &waves[i];
+        const InstAlWave *w = &waves[i];
         if (w->base > end - tbl || w->len > end - tbl - w->base)
             goto fail;
         if (!w->len)
@@ -134,10 +134,10 @@ static InstPayload *samples(const uint8_t *p, size_t available, const InstPackSl
         /* an ADPCM sample whose frames and book read is a WAV file, any other is held raw */
         int16_t book[256];
         int np;
-        const bool wav = w->type == S_AL_ADPCM_WAVE && w->len % 9 == 0 && read_book(bank, tbl - ctl, w->book, book, &np);
+        const bool wav = w->type == INST_AL_ADPCM_WAVE && w->len % 9 == 0 && read_book(bank, tbl - ctl, w->book, book, &np);
         list[(*count)++] = (InstPayload){.start = tbl - slice->offset + w->base,
                                          .size = w->len,
-                                         .kind = wav ? "adpcm" : w->type == S_AL_ADPCM_WAVE ? "adpcm_raw" : "pcm16",
+                                         .kind = wav ? "adpcm" : w->type == INST_AL_ADPCM_WAVE ? "adpcm_raw" : "pcm16",
                                          .ctl = ctl - slice->offset,
                                          .ctl_size = tbl - ctl,
                                          .book = w->book};

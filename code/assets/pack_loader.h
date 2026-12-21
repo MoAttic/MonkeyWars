@@ -1,12 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Native pack decoder, Phase 2 slice 2B (b7r3QBOShKWO). The level, sector, collision, navigation and actor resources the
- * game reads through the game's directory entry, section locator and section getter are packs: a table of
+/* Pack decoder. The level, sector, collision, navigation and actor resources the game reads are packs: a table of
  * 32-bit words {count N, offset of section 0 .. N-1, total size} with every offset counted from the first word of the pack,
- * followed by the sections. This header decodes such a table once into a host-order native descriptor on the native heap.
+ * followed by the sections. This header decodes such a table once into a host-order descriptor on the heap.
  * Every count, offset and size is checked against the enclosing buffer before a field is written. A malformed input
- * returns NULL or 0 with nothing allocated and nothing leaked. The descriptors own no guest memory, so a scene built from
- * them is not bound by the 4 or 8 MiB RDRAM arena. Where the pack came from decides its byte order: the cartridge holds
- * big-endian words, the PI layer leaves host-order words in guest RDRAM. */
+ * returns NULL or false with nothing allocated and nothing leaked. The byte order of a pack is named by its caller:
+ * the cartridge file holds big-endian words, a pack already converted holds host-order words. */
 #ifndef PACK_PACK_LOADER_H
 #define PACK_PACK_LOADER_H
 #include <stdbool.h>
@@ -50,25 +48,6 @@ bool pack_pack_directory_section(const Pack_PackDirectory *directory, uint32_t i
 #define PACK_PACK_MAX_EXTENT (256u << 20)
 bool pack_pack_table_offset(const uint8_t *table, size_t avail, Pack_PackOrder order, int32_t index, uint32_t *offset);
 bool pack_pack_table_span(const uint8_t *table, size_t avail, Pack_PackOrder order, int32_t index, Pack_PackSpan *span);
-/* The same for a table in guest RDRAM (host-order words): avail is what is left of the arena after table. A failure is a
- * named boot stop "pack-table" (the diagnostic hook may let the run go on): the outputs are then zero and false returns. */
-bool pack_pack_ram_offset(const void *table, int32_t index, uint32_t *offset);
-bool pack_pack_ram_span(const void *table, int32_t index, Pack_PackSpan *span);
-/* span as two words, the form game code declares (code/game/include/PORT/PACK_TABLE.H). */
-bool pack_pack_ram_span_words(const void *table, int32_t index, uint32_t *offset, uint32_t *size);
-/* The host address of section index of a table in guest RDRAM, checked to lie inside RDRAM; NULL after a stop. */
-void *pack_pack_ram_section(const void *table, int32_t index);
-/* The size of section index with no stop: 0 when either word is outside RDRAM or the pair runs backwards. */
-int32_t pack_pack_ram_section_size(const void *table, int32_t index);
-/* Section index of a pack table in guest memory as a record block {stride, count, count * stride bytes} (a sector model's light
- * volumes). *records is the first record. A section that is unreadable, outside its region, shorter than 8 bytes, unaligned,
- * with more than PACK_PACK_MAX_RECORDS records, or whose count * stride + 8 passes its size is a named stop (false with
- * count 0 only from a run-on diagnostic boot). */
-#define PACK_PACK_MAX_RECORDS (1u << 20)
-bool pack_pack_ram_records(const void *table, int32_t index, uint32_t *count, uint32_t *stride, void **records);
-/* The pack's total byte size, the word after its last section offset; false after a stop. */
-bool pack_pack_ram_total(const void *table, uint32_t *total);
-
 /* ---- RNC streams ---- */
 typedef struct {
     uint8_t method;        /* 1 or 2 */
@@ -125,8 +104,7 @@ const uint8_t *pack_actor_model_section(const Pack_ActorModelAsset *asset, uint3
 uint32_t pack_actor_model_volumes(const Pack_ActorModelAsset *asset);
 
 /* ---- The resource cache ---- */
-/* Refcounted native blobs keyed by the pack's ROM offset. A budget in bytes bounds the sum of live blobs; there is no
- * guest arena in it, so a scene may hold more than the 8 MiB RDRAM. */
+/* Refcounted blobs keyed by the pack's cartridge offset. A budget in bytes bounds the sum of live blobs. */
 typedef struct Pack_PackCache Pack_PackCache;
 Pack_PackCache *pack_pack_cache_create(size_t budgetBytes);
 void pack_pack_cache_destroy(Pack_PackCache *cache); /* frees every blob still held; returns after the last release */

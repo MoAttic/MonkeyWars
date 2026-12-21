@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The user's ROM: normalize byte order, identify by catalogue SHA-1 and verify SHA-256. */
 #define _XOPEN_SOURCE 700
-#include "qcommon/com_fs.h"
 #include "qcommon/com_sha256.h"
 #include "packaging/native/inst.h"
 #include "packaging/native/inst_sha1.h"
+#include "packaging/native/inst_zip.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
@@ -181,14 +181,14 @@ InstRomClass inst_rom_identify(InstRom *rom, const InstGame *game, uint8_t *byte
 /* A .zip holding exactly one file (directories and macOS "__MACOSX/" droppings aside): that file is the ROM. */
 static InstRomClass unzip_rom(InstRom *rom, const InstGame *game, const char *path) {
     char error[160] = "";
-    Com_Zip *zip = Com_ZipOpen(path, error, sizeof error);
+    InstZip *zip = inst_zip_open(path, error, sizeof error);
     if (!zip) {
         snprintf(rom->message, sizeof rom->message, "%s is a damaged zip archive (%s).", path, error);
         return done(rom, INST_ROM_ARCHIVE);
     }
     size_t only = 0, files = 0;
-    for (size_t i = 0; i < Com_ZipCount(zip); i++)
-        if (!Com_ZipIsDirectory(zip, i) && strncmp(Com_ZipName(zip, i), "__MACOSX/", 9)) {
+    for (size_t i = 0; i < inst_zip_count(zip); i++)
+        if (!inst_zip_is_directory(zip, i) && strncmp(inst_zip_name(zip, i), "__MACOSX/", 9)) {
             only = i;
             files++;
         }
@@ -197,17 +197,17 @@ static InstRomClass unzip_rom(InstRom *rom, const InstGame *game, const char *pa
                  files ? "This zip holds %zu files. It must hold exactly one: the ROM."
                        : "This zip holds no files. It must hold exactly one: the ROM.",
                  files);
-        Com_ZipClose(zip);
+        inst_zip_close(zip);
         return done(rom, INST_ROM_ARCHIVE);
     }
     size_t size = 0;
-    uint8_t *bytes = Com_ZipExtract(zip, only, INST_ROM_LIMIT, &size, error, sizeof error);
+    uint8_t *bytes = inst_zip_extract(zip, only, INST_ROM_LIMIT, &size, error, sizeof error);
     if (!bytes) {
         snprintf(rom->message, sizeof rom->message, "Could not unpack the ROM from the zip (%s).", error);
-        Com_ZipClose(zip);
+        inst_zip_close(zip);
         return done(rom, INST_ROM_ARCHIVE);
     }
-    Com_ZipClose(zip);
+    inst_zip_close(zip);
     if (size >= 4 && (!memcmp(bytes, "PK\3\4", 4) || !memcmp(bytes, "7z\xBC\xAF", 4) ||
                       !memcmp(bytes, "Rar!", 4))) {
         free(bytes);

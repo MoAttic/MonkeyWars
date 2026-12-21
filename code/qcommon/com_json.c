@@ -3,7 +3,6 @@
 #define _POSIX_C_SOURCE 200809L
 #endif
 #include "com_json.h"
-#include "fs_async.h"
 
 #include <errno.h>
 #include <limits.h>
@@ -1011,5 +1010,3 @@ char *Com_JsonJoin(const char *directory, const char *leaf)
     memcpy(path + length + separate, leaf, leaf_length + 1);
     return path;
 }
-
-bool Com_JsonFlush(void) { return FS_AsyncFlush() == 0; }

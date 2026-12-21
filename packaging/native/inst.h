@@ -258,7 +258,7 @@ typedef struct {
 } InstProgress;
 /* The mod the VFS mounts over the base pack (cvar fs_game); empty (the default) is vanilla. Takes effect for
  * the next inst_assets_check, which resolves the cartridge image through the VFS. */
-void inst_set_fs_game(const char *fs_game);
+int inst_set_fs_game(const char *fs_game);
 
 /* Atomic extraction of a supported ROM into <user>/base (DESIGN 5.2). 0 ok; -1 failed (err); 1
  * cancelled. */

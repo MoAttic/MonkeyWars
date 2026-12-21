@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The native JSON documents (mod.json and the model metadata): a small JSON value with its own strict reader and
- * its own writer. An object keeps its members sorted by
+/* The native JSON documents (mod.json and the settings file): a small JSON value with its own strict reader and
+ * its own writer, with no file access. An object keeps its members sorted by
  * key, byte by byte, so a file is written in one order whatever order it was read or built in. A key read twice keeps
  * its last value. */
 #ifndef RAGE_NATIVE_JSON_H
@@ -84,8 +84,6 @@ void Com_JsonFormatNumber(double value, char *out, size_t capacity);
 /* ---- the path join ---- */
 /* directory and leaf joined by the platform separator (malloc'd), NULL when memory is gone. */
 char *Com_JsonJoin(const char *directory, const char *leaf);
-/* Waits until every queued save is on the disk. False when one failed since the last Flush. */
-bool Com_JsonFlush(void);
 #ifdef __cplusplus
 }
 #endif

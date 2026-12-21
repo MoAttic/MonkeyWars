@@ -2,9 +2,7 @@
 /* code/assets/pack_loader: good packs decode to the right spans, and corrupt, truncated and impossible input is refused with
  * nothing left allocated (run under ASan and UBSan, where a leak or an overread fails the test). */
 #include "assets/pack_loader.h"
-#include "core/n64c_internal.h"
-#include "core/n64c_memory.h"
-#include "core/pack_rnc.h"
+#include "assets/pack_cart.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -119,7 +117,7 @@ static int stream1(void)
     emit(0, 1); emit(0, 1);
     emit(0, 1);
     memcpy(rnc1, "RNC\1", 4); be32(rnc1 + 4, 7); be32(rnc1 + 8, (uint32_t)pos1 - 18);
-    be16(rnc1 + 12, Pack_RncCrc16("abcdddd", 7)); be16(rnc1 + 14, Pack_RncCrc16(rnc1 + 18, (uint32_t)pos1 - 18));
+    be16(rnc1 + 12, Pack_RncCrc16("abcdddd", 7)); be16(rnc1 + 14, Pack_RncCrc16(rnc1 + 18, (size_t)pos1 - 18));
     rnc1[16] = 0; rnc1[17] = 1;
     return pos1;
 }
@@ -373,98 +371,9 @@ static void test_table_entries(void)
     }
 }
 
-#if __SIZEOF_POINTER__ > 4 && !defined(_WIN32)
-#include "debug/dbg_diag.h"
-static int stops;
-int Dbg_DiagStop(const char *subject, int can_continue)
-{
-    CHECK(strncmp(subject, "pack-", 5) == 0 && can_continue);
-    stops++;
-    return 1;
-}
-/* A pack in guest RDRAM: in range reads work, a table at the arena's end, outside it or past it stops the boot softly. */
-static void test_ram(void)
-{
-    const char *rom_path = "n64c_pack_loader_test.rom";
-    uint8_t rom_image[4096];
-    memset(rom_image, 0, sizeof rom_image);
-    FILE *rom_file = fopen(rom_path, "wb");
-    CHECK(rom_file && fwrite(rom_image, 1, sizeof rom_image, rom_file) == sizeof rom_image && fclose(rom_file) == 0);
-    const IN_Config console = {.rom_path = rom_path};
-    n64c_init(&console);
-    const N64cMemoryConfig config = {.rdram_bytes = 0x800000u, .rom_bytes = sizeof rom_image};
-    CHECK(n64c_memory_open(&config));
-    uint8_t *ram = n64c_memory_ram(0, 0x800000u);
-    CHECK(ram);
-    const uint32_t sizes[3] = {8, 4, 12};
-    size_t total;
-    uint8_t *pack = make_pack(sizes, 3, PACK_PACK_HOST_ORDER, &total);
-    memcpy(ram + 0x1000, pack, total);
-    Pack_PackSpan span;
-    uint32_t value;
-    CHECK(pack_pack_ram_span(ram + 0x1000, 1, &span) && span.offset == 28 && span.size == 4);
-    CHECK(pack_pack_ram_offset(ram + 0x1000, 2, &value) && value == 32);
-    CHECK(pack_pack_ram_section(ram + 0x1000, 2) == ram + 0x1000 + 32);
-    CHECK(pack_pack_ram_total(ram + 0x1000, &value) && value == total);
-    CHECK(stops == 0);
-    /* A table whose entries run off the end of RDRAM. */
-    memcpy(ram + 0x800000u - 12, pack, 12);
-    CHECK(!pack_pack_ram_span(ram + 0x800000u - 12, 1, &span) && span.size == 0 && stops == 1);
-    /* A table outside RDRAM, and NULL. */
-    CHECK(!pack_pack_ram_span(pack, 1, &span) && stops == 2);
-    CHECK(!pack_pack_ram_offset(NULL, 0, &value) && value == 0 && stops == 3);
-    CHECK(!pack_pack_ram_section(pack, 0) && stops == 4);
-    /* A section offset that leaves RDRAM. */
-    memcpy(ram + 0x7FFFF0u, pack, 16);
-    uint32_t far = 0x100000u;
-    memcpy(ram + 0x7FFFF0u + 8, &far, 4);
-    CHECK(!pack_pack_ram_section(ram + 0x7FFFF0u, 1) && stops == 5);
-    /* An impossible count in the first word. */
-    uint32_t count = 0xFFFFFFFFu;
-    memcpy(ram + 0x1000, &count, 4);
-    CHECK(!pack_pack_ram_total(ram + 0x1000, &value) && stops == 6);
-    /* A record block {stride, count, records}: read through its bounds, and each bad one is a named stop. */
-    const uint32_t rsizes[3] = {56, 8, 12};
-    size_t rtotal;
-    uint8_t *rpack = make_pack(rsizes, 3, PACK_PACK_HOST_ORDER, &rtotal);
-    uint8_t *rt = ram + 0x2000;
-    memcpy(rt, rpack, rtotal);
-    uint32_t stride = 0, n = 0;
-    void *records = NULL;
-    const uint32_t good[2] = {16, 3};
-    memcpy(rt + 20, good, 8);
-    CHECK(pack_pack_ram_records(rt, 0, &n, &stride, &records) && n == 3 && stride == 16 && records == rt + 28);
-    const uint32_t over[2] = {16, 4}; /* 8 + 64 passes the 56 byte section */
-    memcpy(rt + 20, over, 8);
-    CHECK(!pack_pack_ram_records(rt, 0, &n, &stride, &records) && n == 0 && stride == 0 && records == NULL && stops == 7);
-    const uint32_t wrap[2] = {0xFFFFFFF0u, 0x10000u}; /* the product does not fit 32 bits */
-    memcpy(rt + 20, wrap, 8);
-    CHECK(!pack_pack_ram_records(rt, 0, &n, &stride, &records) && n == 0 && stops == 8);
-    const uint32_t zero[2] = {0, 2}; /* records of no width */
-    memcpy(rt + 20, zero, 8);
-    CHECK(!pack_pack_ram_records(rt, 0, &n, &stride, &records) && stops == 9);
-    const uint32_t empty[2] = {0, 0}; /* an empty block is valid */
-    memcpy(rt + 20, empty, 8);
-    CHECK(pack_pack_ram_records(rt, 0, &n, &stride, &records) && n == 0 && stops == 9);
-    /* section 1 is 8 bytes of fill, count 0x02020202 */
-    CHECK(!pack_pack_ram_records(rt, 1, &n, &stride, &records) && n == 0 && stops == 10);
-    CHECK(!pack_pack_ram_records(rt, 3, &n, &stride, &records) && n == 0 && stops == 11); /* no section 3 */
-    CHECK(!pack_pack_ram_records(pack, 0, &n, &stride, &records) && n == 0 && stops == 12); /* outside every region */
-    CHECK(!pack_pack_ram_records(NULL, 0, &n, &stride, &records) && stops == 13);
-    free(rpack);
-    n64c_memory_close();
-    n64c_shutdown();
-    remove(rom_path);
-    free(pack);
-}
-#endif
-
 int main(void)
 {
     test_table_entries();
-#if __SIZEOF_POINTER__ > 4 && !defined(_WIN32)
-    test_ram();
-#endif
     test_directory();
     test_rnc();
     test_level();

@@ -1,65 +1,84 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module The mod list: which mods lie below <user>/mods and which one the next start mounts.
+ *
+ * Mounting is not done here. Pack_Mount (code/assets/pack_plugin.h) puts base and the active mod into the
+ * MoTech virtual file system, where a mod file overrides the base file of the same pack path. This module only
+ * lists the mod folders and keeps the choice the player makes in the options.
+ */
 #ifndef MONKEYWARS_MODS_H
 #define MONKEYWARS_MODS_H
-#include <stdbool.h>
+
 #include <stddef.h>
-#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
+/**
+ * Stores the chosen mod for the next start.
+ * @param game The mod folder name, an empty string for none.
+ * @return true when the choice was saved.
+ */
 typedef bool (*ModSave)(const char *game);
-void Mods_Open(const char *user, const char *fs_game, ModSave save);
-void Mods_Mount(const char *base);
+
+/**
+ * Lists the mods below <user>/mods and selects the one that fs_game names.
+ * A folder whose name is not a valid pack name, or whose mod.json is not a version 1.1 file, is reported on
+ * stderr and left out of the list.
+ * @param user The user directory.
+ * @param fs_game The active mod folder name, empty or nullptr for none.
+ * @param save Called on the main thread to store a choice, nullptr when choices cannot be saved.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for no user directory, MOTECH_ERR_NOT_FOUND when fs_game names a mod
+ * that is not in the list and MOTECH_ERR_NOMEM or the status of the listing. The list is empty after a failure.
+ */
+int Mods_Open(const char *user, const char *fs_game, ModSave save);
+
+/**
+ * Drops the list and the pending choice.
+ */
 void Mods_Close(void);
+
+/**
+ * Counts the choices.
+ * @return The number of choices, vanilla first, 0 before Mods_Open.
+ */
 int Mods_Count(void);
+
+/**
+ * Names a choice for the options page.
+ * @param index A choice below Mods_Count.
+ * @return The display name, nullptr for an index outside the list.
+ */
 const char *Mods_Name(int index);
+
+/**
+ * Gives the choice in force.
+ * @return The index of the selected choice, 0 for vanilla.
+ */
 int Mods_Current(void);
-/* Saves for the next start. The running game's search path is fixed at boot. */
+
+/**
+ * Saves a choice for the next start. The running game's mounts do not change.
+ * @param index A choice below Mods_Count, ignored when it is out of range or already selected.
+ */
 void Mods_Select(int index);
-/* True while a choice Mods_Select made is not saved yet. */
+
+/**
+ * Tells whether a choice made by Mods_Select is still being saved.
+ * @return true while the save has not finished.
+ */
 bool Mods_Saving(void);
-/* The choice becomes the mod the setting names (fs_game, "" for none) with nothing saved: the setting was put back. */
-void Mods_Follow(const char *fs_game);
-void *Mods_Read(const char *name, size_t maximum, size_t *size);
-/* Writes a line to stderr for each music file and model override the mods change, for a mod author. Off at start. */
-void Mods_SetTrace(bool on);
-bool Mods_Tracing(void);
 
-/* Whole ROM resources are resolved at boot and applied before PI byte conversion. A replacement is only taken when it
- * has the resource's size and fits (the cartridge layout of that resource accepts its bytes); fits may be NULL for a
- * resource with no layout check. Returns false, saying why on stderr, when a replacement exists and was refused. */
-typedef bool (*ModCartFit)(const void *bytes, uint32_t size, void *context);
-bool Mods_AddCartAsset(const char *label, uint32_t offset, uint32_t bytes, ModCartFit fits, void *context);
-void Mods_ApplyCartAssets(uint32_t offset, void *out, uint32_t bytes);
-
-/* Immutable until close. Pixel data is RGBA in top to bottom order. */
-typedef struct { const unsigned char *pixels; int width, height; unsigned revision; } ModCrosshair;
-ModCrosshair Mods_Crosshair(void);
-typedef struct { bool visible; float x, y; } ModCrosshairPlace;
-ModCrosshairPlace Mods_CrosshairPlace(bool menu_up, float picture_x, float picture_y, float picture_w, float picture_h);
-
-/* Interleaved float stereo at rate, released with Mods_FreeMusic. */
-float *Mods_LoadMusic(unsigned id, unsigned rate, size_t *frames);
-void Mods_FreeMusic(float *samples);
-/* Named alias for frontend/menu track IDs ("title", "menu", "results"), or NULL. */
-const char *Mods_MusicAlias(unsigned id);
-
-/* Native OBJ model overrides (models/weapons/<id>/ and models/characters/<id>/). */
-uint32_t Mods_ModelOverrideSize(uint32_t rom_offset, int extra, int sentinel,
-                                uint32_t len1, uint32_t len3, uint32_t len4, uint32_t len5,
-                                uint32_t bone_count);
-int Mods_ModelOverrideBuild(uint32_t rom_offset, void *dst, uint32_t dst_size,
-                            int extra, int sentinel,
-                            const void *old_sec0, uint32_t old_len0,
-                            const void *sec1, uint32_t len1,
-                            const void *sec3, uint32_t len3,
-                            const void *sec4, uint32_t len4,
-                            const void *sec5, uint32_t len5,
-                            uint32_t bone_count);
+/**
+ * Makes the choice the mod that the setting names, without saving anything.
+ * @param fs_game The mod folder name, an empty string or nullptr for vanilla.
+ * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND when no listed mod has that name, in which case the choice stays.
+ */
+int Mods_Follow(const char *fs_game);
 
 #ifdef __cplusplus
 }
 #endif
+
 #endif

@@ -49,3 +49,24 @@ endif()
 target_link_options(${close_target} PRIVATE -Wl,--gc-sections)
 add_test(NAME pak_close_browser COMMAND ${close_target})
 set_tests_properties(pak_close_browser PROPERTIES LABELS unit)
+
+# The block load start and the two saves, over the real note byte order code.
+set(save_source "${snapshot_dir}/SNAPSHOT_SAVECONTROLLERRECORD.c")
+set_source_files_properties("${save_source}" PROPERTIES
+    INCLUDE_DIRECTORIES "${root}/code/game/include"
+    COMPILE_OPTIONS "-std=gnu89;-Wno-incompatible-pointer-types;-Wno-int-conversion;-include;${root}/shim/boot/native.h")
+set_source_files_properties(test_pak_save_record.c PROPERTIES
+    COMPILE_OPTIONS "-include;${root}/shim/boot/native.h")
+set(save_target test_pak_save_record)
+add_executable(${save_target} test_pak_save_record.c "${guest_words}" "${root}/code/input/in_pakfmt.c" "${save_source}")
+target_include_directories(${save_target} PRIVATE "${root}/shim" "${root}/code" "${root}/shim/boot")
+target_compile_definitions(${save_target} PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C F3DEX_GBI_2)
+target_compile_options(${save_target} PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections
+    -Werror -UNDEBUG -idirafter "${root}/code/game/include")
+if(RAGE_SANITIZERS)
+    target_compile_options(${save_target} PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(${save_target} PRIVATE -fsanitize=address,undefined)
+endif()
+target_link_options(${save_target} PRIVATE -Wl,--gc-sections)
+add_test(NAME pak_save_record COMMAND ${save_target})
+set_tests_properties(pak_save_record PROPERTIES LABELS unit)

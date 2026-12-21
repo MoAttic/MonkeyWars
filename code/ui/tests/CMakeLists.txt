@@ -64,7 +64,7 @@ if(TARGET n64compat)
     endif()
 
     # The 2D interface texture filter state (Sharp nearest, Smooth linear). Pure C.
-    add_executable(ui_test_filter test_ui_filter.c "${N64C_SHIM_DIR}/render/ui_filter.c")
+    add_executable(ui_test_filter test_ui_filter.c "${PROJECT_SOURCE_DIR}/code/ui/ui_filter.c")
     ui_test_paths(ui_test_filter)
     target_compile_options(ui_test_filter PRIVATE -Wall -Wextra -Werror)
     target_compile_features(ui_test_filter PRIVATE c_std_11)

@@ -1324,7 +1324,7 @@
 14 code/sys/n64/sched_glue.h
 7 code/sys/shaders/triangle.frag
 1 code/sys/tests/CMakeLists.txt
-14 code/ui/tests/CMakeLists.txt
+13 code/ui/tests/CMakeLists.txt
 7 code/ui/tests/test_steel_caps.c
 1 code/ui/tests/test_title_prompt.c
 5 code/ui/tests/test_title_prompt_main.c

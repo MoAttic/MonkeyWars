@@ -15,7 +15,7 @@
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #if __SIZEOF_POINTER__ > 4
 #include <stdint.h>
-#include "gfx/n64c_dl_tags.h"
+#include "render/native_queue.h"
 #endif
 
 #if __SIZEOF_POINTER__ > 4
@@ -217,7 +217,6 @@ int Combine_DrawGradientQuadNative(f32 x, f32 y, f32 w, f32 h, u32 col0, u32 col
     GradientRect g;
     uint8_t rgba[4][4];
     uint64_t id;
-    Gfx *tag;
     int corner;
     /* The corners in the order the mesh holds them: top left, top right, bottom right, bottom left. */
     static const int order[4] = {0, 1, 3, 2};
@@ -241,9 +240,7 @@ int Combine_DrawGradientQuadNative(f32 x, f32 y, f32 w, f32 h, u32 col0, u32 col
     if (id == 0) {
         return 0;
     }
-    tag = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-    tag->words.w0 = n64c_dl_draw_w0(id);
-    tag->words.w1 = n64c_dl_draw_w1(id);
+    n64c_native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), id);
     return 1;
 }
 #endif

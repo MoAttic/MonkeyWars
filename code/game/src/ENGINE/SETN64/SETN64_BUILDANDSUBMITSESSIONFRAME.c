@@ -81,9 +81,9 @@ void SetN64_BuildAndSubmitSessionFrame(TimingWorld *world) {
     TextLoad_ResetTextureCache();
     Geometry_InitializeModelRenderState();
     SetN64_BeginFrameDisplayList(world);
-    /* The list opens with the tick it is built on: the renderer may translate it on a later tick. */
+    /* The frame names the tick it is built on: the renderer may translate it on a later tick. */
 #if __SIZEOF_POINTER__ > 4
-    gDPNoOpTag(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), N64C_DL_TAG_BUILD_TICK(R_InterpTick(R_InterpGlobal())));
+    n64c_native_queue_build_tick(R_InterpTick(R_InterpGlobal()));
 #else
     gDPNoOpTag(g_displayListCursor++, N64C_DL_TAG_BUILD_TICK(R_InterpTick(R_InterpGlobal())));
 #endif

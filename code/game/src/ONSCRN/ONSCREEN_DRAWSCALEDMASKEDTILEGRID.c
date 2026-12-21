@@ -29,6 +29,7 @@
 #include "GFX/TEXTURE_TILE_TYPES.H"
 #include "render/native_sky_data.h"
 #include "gfx/n64c_dl_tags.h"
+#include "render/native_queue.h"
 
 /* 802A8A94_4.CPP */
 s32 OnScreen_UpdateMoverScript(void *);
@@ -485,13 +486,8 @@ s32 OnScreen_DrawFlareSpriteNative(s32 resourceId, s16 x, s16 y, f32 scaleX, f32
                         if (!n64c_sky_flare_native_tile(&native, 0)) { done = -1; break; }
                     } else {
                         u64 parts[N64C_DL_TEXRECT_PARTS];
-                        unsigned part;
                         if (!n64c_sky_flare_native_tile(&native, parts)) { done = -1; break; }
-                        for (part = 0; part < N64C_DL_TEXRECT_PARTS; part++) {
-                            Gfx *tag = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-                            tag->words.w0 = n64c_dl_texrect_w0(parts[part]);
-                            tag->words.w1 = n64c_dl_texrect_w1(part, parts[part]);
-                        }
+                        n64c_native_queue_texrect(GUEST_GET(g_displayListCursor, Gfx *), parts);
                         done = 1;
                     }
                     px += (f32)width * scaleX;

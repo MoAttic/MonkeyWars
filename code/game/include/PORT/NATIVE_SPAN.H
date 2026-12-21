@@ -1,25 +1,27 @@
 #ifndef PORT_NATIVE_SPAN_H
 #define PORT_NATIVE_SPAN_H
-/* The placement spans the game writes into its own display list for the native list walker (shim/gfx/n64c_dl_tags.h):
-   a HUD element's anchor, a view border, a split screen panel with its span, a menu zoom section with its factor. Each
-   is one no-op command the interpreter skips. They are written only while a reader wants them (the native menu switch or
-   the native shadow, n64c_native_spans_wanted), so the cartridge's lists stay as they were otherwise.
+/* The placement spans the game submits to the native renderer (render/native_queue.h): a HUD element's anchor, a view
+   border, a split screen panel with its span, a menu zoom section with its factor. Each goes to the native submission
+   queue at the place of the display list cursor, and nothing is written into the list. They are submitted only while a
+   reader wants them (the native menu switch or the native shadow, n64c_native_spans_wanted).
 
-   Including files need Gfx, g_displayListCursor and n64c_guest_postinc, as HUD_ANCHOR.H does. */
+   Including files need Gfx and g_displayListCursor, as HUD_ANCHOR.H does. */
 #if __SIZEOF_POINTER__ > 4
 #include <stdint.h>
 #include "gfx/n64c_dl_tags.h"
 #include "render/native_item_place.h"
+#include "render/native_queue.h"
 
 extern _Bool n64c_native_spans_wanted(void);
 
-/* A macro and not a function so it reads the includer's own g_displayListCursor and Gfx where it is used. */
+/* The host address of the next command slot of the list being built: where a native submission belongs. */
+#define NATIVE_LIST_CURSOR() ((const void *)GUEST_GET(g_displayListCursor, Gfx *))
+
+/* A macro and not a function so it reads the includer's own g_displayListCursor where it is used. */
 #define Native_SpanTag(kind_, data_)                                                                                  \
     do {                                                                                                              \
         if (n64c_native_spans_wanted()) {                                                                             \
-            Gfx *native_span_tag_ = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));           \
-            native_span_tag_->words.w0 = n64c_dl_span_w0((kind_), (data_));                                           \
-            native_span_tag_->words.w1 = n64c_dl_span_w1((kind_), (data_));                                           \
+            n64c_native_queue_span(NATIVE_LIST_CURSOR(), (kind_), (data_));                                           \
         }                                                                                                             \
     } while (0)
 
@@ -41,20 +43,12 @@ static inline unsigned Native_SpanFixed(float factor) {
     return factor > 0.0f ? (unsigned)(factor * 65536.0f + 0.5f) : 0u;
 }
 
-/* A colour fill the renderer draws natively at this place in the list (the two no-op tags of n64c_dl_tags.h), for a
-   fill the game would write as a set fill colour and a fill rectangle. n64c_native_fill_wanted says whether the edges fit
-   the tag and the native menu switch is on. The edges are the ones the guest's fill rectangle takes. */
+/* A colour fill the renderer draws natively at this place in the list (n64c_native_queue_fill), for a fill the game would
+   write as a set fill colour and a fill rectangle. n64c_native_fill_wanted says whether the edges fit the native screen
+   and the native menu switch is on. The edges are the ones the guest's fill rectangle takes. */
 extern _Bool n64c_native_fill_wanted(int left, int top, int right, int bottom);
 #define NATIVE_FILL_RECT(r_, g_, b_, a_, left_, top_, right_, bottom_)                                                \
-    do {                                                                                                              \
-        Gfx *native_fill_colour_ = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));            \
-        Gfx *native_fill_rect_;                                                                                       \
-        native_fill_colour_->words.w0 = n64c_dl_fill_color_w0((r_), (g_), (b_));                                      \
-        native_fill_colour_->words.w1 = n64c_dl_fill_color_w1((a_));                                                  \
-        native_fill_rect_ = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));                   \
-        native_fill_rect_->words.w0 = n64c_dl_fill_rect_w0((left_), (top_));                                          \
-        native_fill_rect_->words.w1 = n64c_dl_fill_rect_w1((right_), (bottom_));                                      \
-    } while (0)
+    n64c_native_queue_fill(NATIVE_LIST_CURSOR(), (r_), (g_), (b_), (a_), (left_), (top_), (right_), (bottom_))
 extern _Bool n64c_native_ui_part(const char *name);
 /* A fill the game writes with an alpha of 0 (a view's edge mask in a blended pass): it changes no pixel, so with the native
    menu switch on it is not written at all. guest_ is the fill's own statement. */

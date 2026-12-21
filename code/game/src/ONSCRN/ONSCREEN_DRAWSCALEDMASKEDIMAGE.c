@@ -14,7 +14,7 @@
 #include "render/native_ui.h"
 #include "render/native_font.h"
 extern size_t n64c_native_console_missing_glyphs(int language, char *out, size_t cap); /* render/native_console.h */
-#include "gfx/n64c_dl_tags.h"
+#include "render/native_queue.h"
 #endif
 
 /* 802A8A94_3.CPP */
@@ -364,7 +364,6 @@ static int onscrn_native_masked(const void *colors, const void *opacity, f32 x0,
     uint8_t *rgba;
     uint32_t words[8];
     int ok;
-    int i;
 
     if (!n64c_native_ui_part("masked") || colors == 0 || opacity == 0) {
         return 0;
@@ -398,11 +397,7 @@ static int onscrn_native_masked(const void *colors, const void *opacity, f32 x0,
     if (!ok) {
         return 0;
     }
-    for (i = 0; i < 8; i += 2) {
-        Gfx *tag = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-        tag->words.w0 = words[i];
-        tag->words.w1 = words[i + 1];
-    }
+    n64c_native_queue_texrect_words(GUEST_GET(g_displayListCursor, Gfx *), words);
     return 1;
 }
 #endif
@@ -684,9 +679,7 @@ void OnScreen_DrawScaledIntensityTexture(void *pTexture, f32 XPos, f32 YPos, int
         glyph.env_alpha = onscrn_glyphEnvAlpha;
         nativeId = n64c_glyph_native_submit(&glyph);
         if (nativeId != 0 && glyphMode == 2) {
-            Gfx *tag = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-            tag->words.w0 = n64c_dl_draw_w0(nativeId);
-            tag->words.w1 = n64c_dl_draw_w1(nativeId);
+            n64c_native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), nativeId);
             return;
         }
     }
@@ -706,11 +699,7 @@ void OnScreen_DrawScaledIntensityTexture(void *pTexture, f32 XPos, f32 YPos, int
     { Gfx *g=g_displayListCursor++; gDPTexRect(g, xl, yl, xh, yh, 0); gDPHalf1(g_displayListCursor++, 0); gDPHalf2(g_displayListCursor++, (((u32)((dsdx)) & 0xFFFF) << ((16)))|(((u32)((dtdy)) & 0xFFFF) << ((0)))); }
 #endif
 #if __SIZEOF_POINTER__ > 4
-    if (nativeId != 0) {
-        Gfx *nativeTag = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-        nativeTag->words.w0 = n64c_dl_draw_w0(nativeId);
-        nativeTag->words.w1 = n64c_dl_draw_w1(nativeId);
-    }
+    n64c_native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), nativeId);
 #endif
 }
 

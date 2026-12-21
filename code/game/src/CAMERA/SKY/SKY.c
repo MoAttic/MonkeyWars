@@ -25,7 +25,7 @@
 #include "render/native_sky_data.h"
 #include "RENDER/SETN64_GETPACKSECTION.H"
 #if __SIZEOF_POINTER__ > 4
-#include "gfx/n64c_dl_tags.h"
+#include "render/native_queue.h"
 #endif
 
 /* 8023A284_4.CPP */
@@ -212,11 +212,7 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, ClipView *view) {
                     native.env[1] = descriptor->envGreen;
                     native.env[2] = descriptor->envBlue;
                     nativeId = n64c_sky_fan_native_submit(&native);
-                    if (nativeId != 0) {
-                        Gfx *tag = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-                        tag->words.w0 = n64c_dl_draw_w0(nativeId);
-                        tag->words.w1 = n64c_dl_draw_w1(nativeId);
-                    }
+                    n64c_native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), nativeId);
                 }
 #endif
             }

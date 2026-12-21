@@ -3,6 +3,7 @@
 
 #include "gfx/n64c_native_markers.h"
 #include "native_overlay_text.h"
+#include "native_queue.h"
 #include "native_render.h"
 
 #include <stdatomic.h>
@@ -92,10 +93,6 @@ static int hook_color_image(void *user, uint32_t phys, uint32_t width, uint32_t 
 
 static void hook_matrix_bound(void *user, const uintptr_t cmd[2], uintptr_t guest_addr) {
     n64c_native_interp_matrix_bound(((TranslateContext *)user)->interp, cmd, guest_addr);
-}
-
-static void hook_build_tick(void *user, uint32_t tick16) {
-    n64c_native_interp_build_tick(((TranslateContext *)user)->interp, tick16);
 }
 
 static void on_event(void *context, const void *event) {
@@ -300,6 +297,21 @@ static bool push_marker(OrderedMarker **list, size_t *count, size_t *cap, uint32
     return true;
 }
 
+/* Where the queued native items of a root land: after the span markers at the same address, as the tags they replace
+ * followed the span's own marker. */
+typedef struct {
+    OrderedMarker **list;
+    size_t *count, *cap;
+    uint32_t dl_phys, mask;
+} QueueEmit;
+
+static void emit_queued(void *user, size_t offset, uintptr_t w0, uintptr_t w1) {
+    QueueEmit *q = user;
+    if (offset > q->mask)
+        return;
+    (void)push_marker(q->list, q->count, q->cap, (q->dl_phys + (uint32_t)offset) & 0x1FFFFFFFu, w0, w1);
+}
+
 static uint32_t clamp_q12(float v) {
     if (v <= 0.0f)
         return 0u;
@@ -343,6 +355,8 @@ static N64cDlMarker *collect_markers(N64cNativeHost *host, const N64cGfxMem *mem
         }
         n64c_native_markers_free(sections, n);
     }
+    QueueEmit queued = {&ordered, &count, &cap, dl_phys, mem->mask};
+    (void)n64c_native_queue_take(root_host, emit_queued, &queued);
     host->ordered = ordered; /* push_marker may have grown it */
     host->ordered_capacity = cap;
     if (!count)
@@ -368,6 +382,10 @@ int n64c_native_host_run_task(N64cNativeHost *host, const N64cGfxMem *mem, uint3
         return 0;
     n64c_dl_arena_reset(&host->arena);
     host->translate.surface = 0;
+    uint32_t tick16 = 0;
+    if (mem->base && !mem->replay &&
+        n64c_native_queue_take_build_tick(mem->base + ((dl & 0x1FFFFFFFu) & mem->mask), &tick16))
+        n64c_native_interp_build_tick(host->interp, tick16); /* before the translation binds the frame's matrices */
     size_t marker_count = 0;
     N64cDlMarker *markers = collect_markers(host, mem, dl, &marker_count);
     N64cDlHooks hooks;
@@ -375,7 +393,6 @@ int n64c_native_host_run_task(N64cNativeHost *host, const N64cGfxMem *mem, uint3
     hooks.user = &host->translate;
     hooks.color_image = hook_color_image;
     hooks.matrix_bound = hook_matrix_bound;
-    hooks.build_tick = hook_build_tick;
     hooks.markers = markers;
     hooks.marker_count = marker_count;
     const uintptr_t *root = n64c_dl_translate(mem, dl, &host->arena, &local, &hooks);

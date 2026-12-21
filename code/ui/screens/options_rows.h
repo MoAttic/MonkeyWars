@@ -1,0 +1,142 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module Row tables for the options screens, bound to the MoTech cvar registry and config.
+ *
+ * Every options page is a table of rows. One builder turns a table into a MwuiNode tree and one adjuster applies a
+ * row to its cvar, so no page holds layout or pixel code of its own.
+ */
+#ifndef UI_SCREENS_OPTIONS_ROWS_H
+#define UI_SCREENS_OPTIONS_ROWS_H
+
+#include <stdbool.h>
+#include <stddef.h>
+
+#include "motech/config.h"
+#include "motech/cvar.h"
+#include "ui/mwui_menu.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/** Most rows one options page holds. */
+#define OPT_MAX_ROWS 12
+/** Most bytes of one row value text. */
+#define OPT_VALUE_BYTES 48
+/** Cue played when a slider row turns. */
+#define OPT_CUE_TICK 1120u
+/** Music track the options pages play. */
+#define OPT_TRACK_MENU 52u
+
+/** What a row does. */
+typedef enum OptRowKind {
+    OPT_ROW_LABEL = 0, /**< Caption only, never focused. */
+    OPT_ROW_TOGGLE,    /**< A cvar of 0 or 1 shown as OFF or ON. */
+    OPT_ROW_RANGE,     /**< A whole number cvar from min to max in steps, drawn as a slider. */
+    OPT_ROW_FRACTION,  /**< A cvar from 0 to 1 in tenths, drawn as a slider shown in percent. */
+    OPT_ROW_CHOICE,    /**< A cvar that takes one of the labels, by index or by the matching values text. */
+    OPT_ROW_CHEAT,     /**< One of the game cheats, read and written through the bound cheat hooks. */
+    OPT_ROW_LINK,      /**< Opens the options screen named by target. */
+    OPT_ROW_SAVE,      /**< Writes config.cfg and closes the page. */
+    OPT_ROW_BACK       /**< Writes config.cfg and closes the page. */
+} OptRowKind;
+
+/** One row of a page table. */
+typedef struct OptRow {
+    OptRowKind kind;
+    const char *caption;            /**< The words of the row. */
+    const char *cvar;               /**< The cvar the row binds, or nullptr. */
+    int min, max, step;             /**< Range limits and step. */
+    const char *const *labels;      /**< Choice labels, nullptr terminated. */
+    const char *const *values;      /**< Choice cvar texts, or nullptr when the cvar holds the label index. */
+    int target;                     /**< Screen owner a link opens or the cheat index. */
+    bool experimental;              /**< The row is marked Experimental in its caption. */
+} OptRow;
+
+/** One options screen: its owner id and its rows. */
+typedef struct OptPage {
+    int owner;
+    const char *name;
+    const char *title;
+    const OptRow *rows;
+    int count;
+} OptPage;
+
+/** Hooks and stores the options rows read and write. */
+typedef struct OptBinding {
+    MoTechCvarRegistry *cvars;
+    MoTechConfig *config;
+    int (*cheat_is_on)(int index);
+    void (*cheat_set)(int index, int on);
+} OptBinding;
+
+/**
+ * Binds the options rows to the live registry, config and cheat hooks.
+ * @param binding Borrowed binding that outlives every options screen.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID when the registry or config is missing.
+ */
+int Options_Bind(const OptBinding *binding);
+
+/**
+ * Finds the page table of one options screen.
+ * @param owner Screen owner id from screens.h.
+ * @return The page, or nullptr when the owner is not an options screen.
+ */
+const OptPage *Options_PageFind(int owner);
+
+/**
+ * Returns how many options pages exist.
+ * @return The page count.
+ */
+int Options_PageCount(void);
+
+/**
+ * Returns one page by position.
+ * @param index Zero based position below Options_PageCount.
+ * @return The page, or nullptr past the end.
+ */
+const OptPage *Options_PageAt(int index);
+
+/**
+ * Builds the node tree of a page from its table.
+ * @param page Page table.
+ * @param focus_id Receives the id of the first focusable row.
+ * @return The root node, valid until the next build of the same page, or nullptr for an unknown page.
+ */
+const MwuiNode *Options_PageBuild(const OptPage *page, int *focus_id);
+
+/**
+ * Writes the value text of a row.
+ * @param row Row table entry.
+ * @param out Destination text.
+ * @param capacity Byte capacity of out.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND when the cvar is missing, or MOTECH_ERR_INVALID for an unreadable value.
+ */
+int Options_RowValue(const OptRow *row, char *out, size_t capacity);
+
+/**
+ * Reads the slider level of a row.
+ * @param row Row table entry.
+ * @return A level from 0 to 1, or 0 when the value cannot be read.
+ */
+float Options_RowLevel(const OptRow *row);
+
+/**
+ * Turns one row by a step.
+ * @param row Row table entry.
+ * @param delta Minus one or one.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a missing cvar, or the status the cvar validator refused with.
+ */
+int Options_RowAdjust(const OptRow *row, int delta);
+
+/**
+ * Writes config.cfg through the bound config.
+ * @return MOTECH_OK or the negative status of the save.
+ */
+int Options_Save(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

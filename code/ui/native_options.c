@@ -283,6 +283,8 @@ static void prepare_sections(OptSections *sections, const SectionSpec *spec, con
 static void show_section(OptSections *sections, int current);
 
 static int turn_section(OptLive *live, int event, int press);
+static int page_focused_id(const OptLive *live);
+static void host_turn(const OptPage *page, OptLive *live, int step);
 static int widest_label(const OptText *text, const char *const *labels);
 static void list_moved(void *list, int index, void *context);
 
@@ -450,7 +452,7 @@ static void sound_frame(OptLive *live);
 static const OptPageHooks k_video_hooks = {.overlay_child = 1, .sections = &k_video_sections,
     .prepare = video_prepare, .frame = video_frame};
 static const OptPageHooks k_sound_hooks = {.overlay_child = 1, .host = 1};
-static const OptPageHooks k_sound_output_hooks = {.prepare = options_sound_prepare, .frame = sound_frame};
+static const OptPageHooks k_sound_output_hooks = {.prepare = options_sound_prepare, .frame = sound_frame, .host = 1};
 static const OptPageHooks k_control_hooks = {.overlay_child = 1, .host = 1};
 static const OptPageHooks k_player_settings_hooks = {.sections = &k_player_settings_sections};
 static const OptPageHooks k_bindings_hooks = {.frame = bindings_frame, .accept = bindings_hook_accept,
@@ -538,6 +540,12 @@ struct OptLive {
         char key[OPT_ROWS][12];
         char vkey[OPT_ROWS][12];
         const OptPage *page;
+        /* What the engine draws: the rows of the tab shown, in two buffers so a turn of the tabs never writes the tree a
+         * frame in flight is reading. */
+        MwuiNode vrows[2][OPT_ROWS + 1];
+        MwuiNode vroot[2];
+        int vactive;
+        bool vbuilt;
     } hs;
     OptList host_list[OPT_ROWS]; /* a host page's lists: the page writes their entries as it does a guest list's */
     int host_level[OPT_ROWS];    /* a host page's sliders */
@@ -952,10 +960,14 @@ static int turn_section(OptLive *live, int event, int press)
 {
     OptSections *sections = &live->sections;
     if (!sections->spec || (event != EVENT_LEFT && event != EVENT_RIGHT) ||
-        Menu_GetFocusedElementId() != SECTION_ROW) return 0;
+        page_focused_id(live) != SECTION_ROW) return 0;
     MarkMenuEventHandled();
     if (press == 1 && !live->closing) {
         if (sections->spec->can_turn && !sections->spec->can_turn()) return 1;
+        if (live->host) { /* a host page's tabs are its scene's: the page's rows take the next tab's */
+            host_turn(live->hs.page, live, event == EVENT_RIGHT ? 1 : -1);
+            return 1;
+        }
         const int step = event == EVENT_RIGHT ? 1 : -1;
         const int count = sections->spec->count;
         int next = sections->current;
@@ -3431,12 +3443,18 @@ static void video_prepare(void)
  * Window and Fullscreen. Switching mode on this page ungreys it without reopening the page. */
 static void video_frame(OptLive *live)
 {
-    OptNode *node = find(opt_child(&live->root->node), OPT_ROW_ID + OPT_VIDEO_MONITOR);
-    if (!node) return;
+    OptNode *node = live->host ? NULL : find(opt_child(&live->root->node), OPT_ROW_ID + OPT_VIDEO_MONITOR);
+    if (!node && !live->host) return;
     MwuiOptions now;
     OutputTopology topology;
     options_now(&now);
     options_output_topology(&topology);
+    if (live->host) { /* a host page greys the row in its scene: a flag the page reads each tick */
+        const unsigned host_bit = 1u << OPT_VIDEO_MONITOR;
+        if (options_output_monitor_greyed(&now, &topology)) live->disabled_rows |= host_bit;
+        else live->disabled_rows &= ~host_bit;
+        return;
+    }
     if (!s_monitor_alpha_known) {
         s_monitor_alpha = node->alpha;
         s_monitor_alpha_known = 1;

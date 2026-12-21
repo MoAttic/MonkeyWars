@@ -308,8 +308,9 @@ bool native_ui_scene_emit(NativeUiSceneDraw *draw, float target_w, float target_
         const float x_left = row ? rect[0] + pad : rect[0], x_right = row ? rect[2] - pad : rect[2];
         const float mid = row ? rect[0] + (rect[2] - rect[0]) * 0.55f : x_right;
         float color[4];
-        argb_to_rgba(scene.theme->color[node->id != 0 && node->id == scene.focus_id ? MWUI_COLOR_TEXT_FOCUS
-                                                                                    : MWUI_COLOR_TEXT],
+        argb_to_rgba(scene.theme->color[node->disabled ? MWUI_COLOR_TEXT_DISABLED
+                                        : node->id != 0 && node->id == scene.focus_id ? MWUI_COLOR_TEXT_FOCUS
+                                                                                      : MWUI_COLOR_TEXT],
                      color);
         for (int part = 0; part < 2; ++part) {
             const char *key = part == 0 ? node->text_key : node->value_key;

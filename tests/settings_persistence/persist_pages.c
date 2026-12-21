@@ -430,10 +430,31 @@ static MockList *list_of(int row)
     exit(EXIT_FAILURE);
 }
 
-void Persist_MoveList(int row, int index) { player_moves(list_of(row), index); }
-int Persist_ListEntries(int row) { return list_of(row)->widget.count; }
-int Persist_ListShown(int row) { return list_of(row)->selected; }
-const char *Persist_ListEntry(int row, int index) { return list_of(row)->widget.entries[index]; }
+/* The list record of a host page's row, NULL on a guest page. */
+static OptList *host_list_of(int row)
+{
+    const OptPage *page = open_page();
+    OptLive *live = &s_live[page - k_pages];
+    return live->host && row >= 0 && row < OPT_ROWS ? live->lists[row] : NULL;
+}
+
+void Persist_MoveList(int row, int index)
+{
+    OptList *host = host_list_of(row);
+    if (host) { /* a host list has no widget to report its move: the page is told as the widget would */
+        host->index = index;
+        list_changed(open_page(), &s_live[open_page() - k_pages], row, index);
+        return;
+    }
+    player_moves(list_of(row), index);
+}
+int Persist_ListEntries(int row) { OptList *host = host_list_of(row); return host ? host->count : list_of(row)->widget.count; }
+int Persist_ListShown(int row) { OptList *host = host_list_of(row); return host ? host->index : list_of(row)->selected; }
+const char *Persist_ListEntry(int row, int index)
+{
+    OptList *host = host_list_of(row);
+    return host ? host->entries[index] : list_of(row)->widget.entries[index];
+}
 
 void Persist_SetSlider(int row, int level)
 {

@@ -11,6 +11,10 @@ extern s32 g_creditsTextDrawingEnabled; /* the game's text language, which keys 
 static s32 page_accept(const OptPage *page, OptLive *live);
 static s32 page_back(const OptPage *page, OptLive *live);
 static void list_step(const OptPage *page, OptLive *live, int i, int delta);
+static void host_sections_begin(const OptPage *page, OptLive *live);
+static void host_view_build(const OptPage *page, OptLive *live);
+static void host_scene_up(OptLive *live, int focus);
+static void host_disabled_sync(OptLive *live);
 
 static struct {
     OptLive *live; /* the host page whose scene the engine holds now, NULL for none (a page or a question may lie over it) */
@@ -46,14 +50,19 @@ static bool host_row_is_list(const OptRow *row)
     return row->kind != ROW_OPEN && row->kind != ROW_BACK && row->kind != ROW_SLIDER;
 }
 
-/* The words of a host page's scene: the caption of each row, the value a list or a bar row shows, and Go Back with its
- * star while a change waits. */
+/* The words of a host page's scene: the caption of each row, the value a list or a bar row shows, the name of the tab shown
+ * and Go Back with its star while a change waits. */
 static const char *host_text(void *user, const char *key)
 {
     const OptLive *live = user;
     const OptPage *page = live ? live->hs.page : NULL;
     if (!page) return NULL;
     if (strcmp(key, "row.back") == 0) return live->back_dirty > 0 ? options_back_dirty_caption : options_back_caption;
+    if (strcmp(key, "tab") == 0) {
+        const SectionSpec *spec = live->sections.spec;
+        const int tab = live->sections.current;
+        return spec && tab >= 0 && tab < spec->count ? spec->names[tab] : NULL;
+    }
     const bool value = strncmp(key, "val.", 4) == 0;
     if (!value && strncmp(key, "row.", 4) != 0) return NULL;
     const int i = atoi(key + 4);
@@ -121,11 +130,69 @@ static void build_host_page(const OptPage *page, OptLive *live)
     }
     live->hs.root = (MwuiNode){.kind = MWUI_PANEL, .id = page->id, .skin = MWUI_SKIN_PANEL, .min_w = MAIN_PANEL_WIDTH,
                                .children = live->hs.rows, .child_count = page->row_count};
+    /* A row greyed for a feature the machine lacks, or locked by the page, is shown in the disabled color and does nothing. */
+    live->disabled_rows = 0;
+    const unsigned available = options_video_features();
+    live->video_features = available;
+    for (int i = 0; i < page->row_count; i++) {
+        const OptRow *row = &page->rows[i];
+        const int locked = page->hooks && page->hooks->row_locked && page->hooks->row_locked(row);
+        if ((row->requires && !(available & row->requires)) || locked) live->disabled_rows |= 1u << i;
+    }
+    live->sections = (OptSections){0};
+    live->hs.vbuilt = false;
+    live->hs.vactive = 0;
+    if (page_sections(page)) host_sections_begin(page, live);
+    host_view_build(page, live);
+    host_disabled_sync(live);
+}
+
+/* A page of tabs: the tab shown first, and the slots the page's own row filter reads (its id and the tab it belongs to). */
+static void host_sections_begin(const OptPage *page, OptLive *live)
+{
+    const SectionSpec *spec = page_sections(page);
+    live->sections.spec = spec;
+    live->sections.count = 0;
+    for (int i = 0; i < page->row_count; i++) {
+        if (page->rows[i].kind == ROW_BACK) continue;
+        live->sections.slots[live->sections.count].id = (s16)(OPT_ROW_ID + i);
+        live->sections.slots[live->sections.count].section = page->rows[i].section;
+        ++live->sections.count;
+    }
+    int initial = spec->initial ? spec->initial() : 0;
+    live->sections.current = section_first_enabled(spec, initial < 0 || initial >= spec->count ? 0 : initial);
+}
+
+/* Whether a page row shows under the tab now chosen. */
+static bool host_row_shown(const OptPage *page, const OptLive *live, int i)
+{
+    const SectionSpec *spec = live->sections.spec;
+    if (!spec || page->rows[i].kind == ROW_BACK) return true;
+    if (spec->row_shown) return spec->row_shown(&live->sections, i, live->sections.current) != 0;
+    return page->rows[i].section == live->sections.current;
+}
+
+/* The tree the engine draws: the tab selector at the top of a page of tabs, then the rows of the tab shown. It is built in
+ * the buffer the engine is not reading. */
+static void host_view_build(const OptPage *page, OptLive *live)
+{
+    const int at = live->hs.vbuilt ? live->hs.vactive ^ 1 : 0;
+    MwuiNode *out = live->hs.vrows[at];
+    int n = 0;
+    if (live->sections.spec)
+        out[n++] = (MwuiNode){.kind = MWUI_TABS, .id = SECTION_ROW, .text_key = "tab"};
+    for (int i = 0; i < page->row_count; i++)
+        if (host_row_shown(page, live, i)) out[n++] = live->hs.rows[i];
+    live->hs.vroot[at] = live->hs.root;
+    live->hs.vroot[at].children = out;
+    live->hs.vroot[at].child_count = n;
+    live->hs.vactive = at;
+    live->hs.vbuilt = true;
 }
 
 static void host_scene_up(OptLive *live, int focus)
 {
-    const NativeUiScene scene = {.root = &live->hs.root,
+    const NativeUiScene scene = {.root = &live->hs.vroot[live->hs.vactive],
                                .theme = mwui_theme_shared(),
                                .design_w = DESIGN_MENU_W,
                                .design_h = DESIGN_MENU_H,
@@ -146,7 +213,9 @@ static void host_raise(OptLive *live)
 {
     mwui_transition_init(&live->view);
     const int started = mwui_transition_open(&live->view);
-    host_scene_up(live, OPT_ROW_ID);
+    host_view_build(live->hs.page, live); /* the rows a tab shows can differ since the page was built */
+    host_disabled_sync(live);
+    host_scene_up(live, live->sections.spec ? SECTION_ROW : OPT_ROW_ID);
     s_host.live = live;
     live->host_down = false;
     if (started & MWUI_EVENT_OPEN_SOUND) SoundElement_PlayFlatSound(MWUI_SOUND_OPEN);
@@ -184,9 +253,20 @@ static void host_lower(OptLive *live)
     live->host_down = false;
 }
 
+/* The rows the page greys are shown in the disabled color, each tick, in the tree now drawn: a flag the engine reads. */
+static void host_disabled_sync(OptLive *live)
+{
+    MwuiNode *rows = live->hs.vrows[live->hs.vactive];
+    for (int n = 0; n < live->hs.vroot[live->hs.vactive].child_count; n++) {
+        const int i = rows[n].id - OPT_ROW_ID;
+        if (i >= 0 && i < OPT_ROWS) rows[n].disabled = (live->disabled_rows >> i) & 1u;
+    }
+}
+
 /* One menu tick of the page's panel. */
 static void host_tick(OptLive *live)
 {
+    host_disabled_sync(live);
     mwui_transition_step(&live->view);
     if (s_host.live == live) native_ui_scene_set_open(live->view.x, live->view.y);
 }
@@ -221,9 +301,36 @@ static void host_widgets(const OptPage *page, OptLive *live, const MwuiOptions *
     }
 }
 
+/* The tab selector turned one tab (step 1 or -1), past the tabs that are not selectable and around. The rows of the new tab
+ * take the place of the old ones in a tree built in the buffer the engine is not reading, and the focus stays on the selector. */
+static void host_turn(const OptPage *page, OptLive *live, int step)
+{
+    const SectionSpec *spec = live->sections.spec;
+    if (!spec || live->closing) return;
+    const int count = spec->count;
+    int next = live->sections.current;
+    for (int n = 1; n < count; ++n) {
+        const int cand = (live->sections.current + step * n + count * count) % count;
+        if (!spec->tab_enabled || spec->tab_enabled(cand)) {
+            next = cand;
+            break;
+        }
+    }
+    if (next == live->sections.current) return;
+    live->sections.current = next;
+    host_view_build(page, live);
+    if (s_host.live == live) host_scene_up(live, SECTION_ROW);
+    if (spec->turned) spec->turned(live, next);
+    SoundElement_PlayFlatSound(3713);
+}
+
 /* Left or right on a list row steps its entry and on a bar row its level, as the game's widgets do on their own. */
 static void host_adjust(const OptPage *page, OptLive *live, int id, int delta)
 {
+    if (id == SECTION_ROW && live->sections.spec) {
+        if (!live->sections.spec->can_turn || live->sections.spec->can_turn()) host_turn(page, live, delta);
+        return;
+    }
     const int i = row_at(page, live->look, id);
     if (i < 0 || (live->disabled_rows & (1u << i)) || live->closing) return;
     if (live->lists[i]) {

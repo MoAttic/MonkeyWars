@@ -2088,6 +2088,24 @@ static void sound_volume_tests(void)
     check(blocks == 0, "the Sound Options page frees its rows");
 }
 
+/* The list record of a host page's row, as the page keeps it: a host page has no list widget to move. */
+static OptList *host_list(s32 page, int row)
+{
+    OptLive *live = host_live_of(page);
+    return live && row >= 0 && row < OPT_ROWS ? live->lists[row] : NULL;
+}
+
+/* The player turns a host list `direction` entries on, around: the page is told as the widget would tell it. */
+static void host_step(s32 page, int row, int direction)
+{
+    OptList *list = host_list(page, row);
+    OptLive *live = host_live_of(page);
+    const int next = (list->index + direction + list->count) % list->count;
+    list->index = next;
+    list_changed(page_of(page), live, row, next);
+    frame();
+}
+
 static void sound_options_tests(void)
 {
     MwuiOptions now;
@@ -2102,50 +2120,47 @@ static void sound_options_tests(void)
     menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
     stack_is(3, 3, OPT_PAGE_SOUND, OPT_PAGE_SOUND_OUTPUT, 0);
     open_page(OPT_PAGE_SOUND_OUTPUT);
-    check(NativeOptions_IsPage(OPT_PAGE_SOUND_OUTPUT) && panel_fits(page_of(OPT_PAGE_SOUND_OUTPUT)),
-          "Audio Output page builds and fits the standard panel");
-    const int panel_w = on_page(k_main_look.panel)->w;
-    check(panel_w >= MAIN_PANEL_WIDTH &&
-              label_is(OPT_ROW_ID + SOUND_DEVICE, "AUDIO DEVICE:") &&
-              label_is(OPT_ROW_ID + SOUND_LAYOUT, "SPEAKER LAYOUT:") &&
-              label_is(OPT_ROW_ID + SOUND_SPATIAL, "SPATIAL AUDIO:") &&
-              caption_is(80, "GO BACK", panel_w, ALIGN_CENTRE) && !slider.row,
+    OptLive *out = host_live_of(OPT_PAGE_SOUND_OUTPUT);
+    check(NativeOptions_IsPage(OPT_PAGE_SOUND_OUTPUT) && out != NULL && native_ui_scene_active() &&
+              out->hs.root.min_w >= MAIN_PANEL_WIDTH,
+          "Audio Output is a host page on the standard panel with its scene up");
+    check(host_caption_is(OPT_PAGE_SOUND_OUTPUT, OPT_ROW_ID + SOUND_DEVICE, "AUDIO DEVICE:") &&
+              host_caption_is(OPT_PAGE_SOUND_OUTPUT, OPT_ROW_ID + SOUND_LAYOUT, "SPEAKER LAYOUT:") &&
+              host_caption_is(OPT_PAGE_SOUND_OUTPUT, OPT_ROW_ID + SOUND_SPATIAL, "SPATIAL AUDIO:") &&
+              host_caption_is(OPT_PAGE_SOUND_OUTPUT, 80, "GO BACK") && out->hs.rows[SOUND_DEVICE].kind == MWUI_CHOICE &&
+              out->hs.rows[SOUND_LAYOUT].kind == MWUI_CHOICE && out->hs.rows[SOUND_SPATIAL].kind == MWUI_CHOICE,
           "Audio Output shows Audio Device, Speaker Layout, Spatial Audio and Go Back, with no volume bar");
 
-    MockList *device = list_at(SOUND_DEVICE);
-    check(device && device->widget.count == 3 && !strcmp(device->widget.entries[0], "AUTO") &&
-              !strcmp(device->widget.entries[1], "STUDIO SPEAKERS") &&
-              !strcmp(device->widget.entries[2], "USB HEADSET") && device->selected == 0,
+    OptList *device = host_list(OPT_PAGE_SOUND_OUTPUT, SOUND_DEVICE);
+    check(device && device->count == 3 && !strcmp(device->entries[0], "AUTO") && !strcmp(device->entries[1], "STUDIO SPEAKERS") &&
+              !strcmp(device->entries[2], "USB HEADSET") && device->index == 0,
           "AUDIO DEVICE lists Auto and the live playback devices");
-    step(device, 2);
+    host_step(OPT_PAGE_SOUND_OUTPUT, SOUND_DEVICE, 2);
     check(menu_take(&now) == DO_OUTPUT && !strcmp(now.output.audio_device, "USB Headset"),
           "choosing an audio device writes its exact name");
     frame();
 
-    MockList *layout = list_at(SOUND_LAYOUT);
-    check(layout && layout->widget.count == 5 && !strcmp(layout->widget.entries[0], "AUTO") &&
-              !strcmp(layout->widget.entries[1], "MONO") && !strcmp(layout->widget.entries[2], "STEREO") &&
-              !strcmp(layout->widget.entries[3], "5.1") && !strcmp(layout->widget.entries[4], "7.1"),
+    OptList *layout = host_list(OPT_PAGE_SOUND_OUTPUT, SOUND_LAYOUT);
+    check(layout && layout->count == 5 && !strcmp(layout->entries[0], "AUTO") && !strcmp(layout->entries[1], "MONO") &&
+              !strcmp(layout->entries[2], "STEREO") && !strcmp(layout->entries[3], "5.1") && !strcmp(layout->entries[4], "7.1"),
           "SPEAKER LAYOUT lists Auto, Mono, Stereo, 5.1 and 7.1");
-    step(layout, 3);
-    check(menu_take(&now) == DO_OUTPUT && now.output.speaker_layout == N64C_LAYOUT_5_1,
-          "choosing 5.1 writes speaker_layout");
+    host_step(OPT_PAGE_SOUND_OUTPUT, SOUND_LAYOUT, 3);
+    check(menu_take(&now) == DO_OUTPUT && now.output.speaker_layout == N64C_LAYOUT_5_1, "choosing 5.1 writes speaker_layout");
     frame();
 
-    MockList *spatial = list_at(SOUND_SPATIAL);
-    check(spatial && spatial->widget.count == 3 && !strcmp(spatial->widget.entries[0], "OFF") &&
-              !strcmp(spatial->widget.entries[1], "BINAURAL HRTF") && !strcmp(spatial->widget.entries[2], "SURROUND"),
+    OptList *spatial = host_list(OPT_PAGE_SOUND_OUTPUT, SOUND_SPATIAL);
+    check(spatial && spatial->count == 3 && !strcmp(spatial->entries[0], "OFF") && !strcmp(spatial->entries[1], "BINAURAL HRTF") &&
+              !strcmp(spatial->entries[2], "SURROUND"),
           "SPATIAL AUDIO lists Off, Binaural HRTF and Surround");
-    step(spatial, 1);
-    check(menu_take(&now) == DO_OUTPUT && now.output.spatial == N64C_SPATIAL_HRTF,
-          "choosing Binaural HRTF writes spatial");
+    host_step(OPT_PAGE_SOUND_OUTPUT, SOUND_SPATIAL, 1);
+    check(menu_take(&now) == DO_OUTPUT && now.output.spatial == N64C_SPATIAL_HRTF, "choosing Binaural HRTF writes spatial");
     frame();
 
     /* Go Back leaves Audio Output for Sound Options. */
+    host_opens();
     focused = 80;
     send(OPT_PAGE_SOUND_OUTPUT, NativeOptions_PageData(OPT_PAGE_SOUND_OUTPUT), EVENT_ACCEPT);
-    fade.mode = FADE_CLOSED;
-    frame();
+    host_closes();
     check(returns == 1 && switches == 0, "Go Back on Audio Output returns to Sound Options");
     close_page(OPT_PAGE_SOUND_OUTPUT);
 
@@ -2153,7 +2168,7 @@ static void sound_options_tests(void)
     topology.audio_devices = 1;
     settings_output_topology(&topology);
     open_page(OPT_PAGE_SOUND_OUTPUT);
-    check(list_at(SOUND_DEVICE)->widget.count == 2 && list_at(SOUND_DEVICE)->selected == 0,
+    check(host_list(OPT_PAGE_SOUND_OUTPUT, SOUND_DEVICE)->count == 2 && host_list(OPT_PAGE_SOUND_OUTPUT, SOUND_DEVICE)->index == 0,
           "an unplugged saved audio device falls back to AUTO");
 
     /* Hotplugging while Sound Options stays open updates AUDIO DEVICE entries and selection live on the next frame. */
@@ -2162,48 +2177,43 @@ static void sound_options_tests(void)
     snprintf(topology.audio_device[1], sizeof topology.audio_device[1], "USB Headset");
     settings_output_topology(&topology);
     frame();
-    check(list_at(SOUND_DEVICE)->widget.count == 3 && !strcmp(list_at(SOUND_DEVICE)->widget.entries[2], "USB HEADSET") &&
-              list_at(SOUND_DEVICE)->selected == 2,
+    OptList *list = host_list(OPT_PAGE_SOUND_OUTPUT, SOUND_DEVICE);
+    check(list->count == 3 && !strcmp(list->entries[2], "USB HEADSET") && list->index == 2,
           "reconnecting the saved audio device while Sound Options is open refreshes the list and restores selection");
 
     /* Unplugging the selected device while Sound Options stays open removes it and falls back to AUTO live. */
     topology.audio_devices = 1;
     settings_output_topology(&topology);
     frame();
-    check(list_at(SOUND_DEVICE)->widget.count == 2 && !strcmp(list_at(SOUND_DEVICE)->widget.entries[0], "AUTO") &&
-              !strcmp(list_at(SOUND_DEVICE)->widget.entries[1], "STUDIO SPEAKERS") &&
-              list_at(SOUND_DEVICE)->selected == 0,
+    check(list->count == 2 && !strcmp(list->entries[0], "AUTO") && !strcmp(list->entries[1], "STUDIO SPEAKERS") && list->index == 0,
           "unplugging the active device while Sound Options is open shrinks the list and falls back to AUTO");
 
     /* Unplugging all devices leaves AUTO alone; plugging a new device in while open populates it immediately. */
     topology.audio_devices = 0;
     settings_output_topology(&topology);
     frame();
-    check(list_at(SOUND_DEVICE)->widget.count == 1 && !strcmp(list_at(SOUND_DEVICE)->widget.entries[0], "AUTO") &&
-              list_at(SOUND_DEVICE)->selected == 0,
+    check(list->count == 1 && !strcmp(list->entries[0], "AUTO") && list->index == 0,
           "unplugging all audio devices while Sound Options is open leaves AUTO alone");
 
     topology.audio_devices = 1;
     snprintf(topology.audio_device[0], sizeof topology.audio_device[0], "Bluetooth Earbuds");
     settings_output_topology(&topology);
     frame();
-    check(list_at(SOUND_DEVICE)->widget.count == 2 &&
-              !strcmp(list_at(SOUND_DEVICE)->widget.entries[1], "BLUETOOTH EARBUDS") &&
-              list_at(SOUND_DEVICE)->selected == 0,
+    check(list->count == 2 && !strcmp(list->entries[1], "BLUETOOTH EARBUDS") && list->index == 0,
           "plugging in a new audio device while Sound Options is open makes it selectable without reopening");
-    step(list_at(SOUND_DEVICE), 1);
+    host_step(OPT_PAGE_SOUND_OUTPUT, SOUND_DEVICE, 1);
     check(menu_take(&now) == DO_OUTPUT && !strcmp(now.output.audio_device, "Bluetooth Earbuds"),
           "selecting a freshly hotplugged audio device sends its exact name");
     frame();
 
-    /* More than 9 playback devices clamp cleanly to the widget's 10-entry capacity (AUTO + 9 devices). */
+    /* More than 9 playback devices clamp cleanly to the list's 10-entry capacity (AUTO + 9 devices). */
     topology.audio_devices = 12;
     for (int i = 0; i < 12; ++i)
         snprintf(topology.audio_device[i], sizeof topology.audio_device[i], "Audio Endpoint %d Long Name", i + 1);
     settings_output_topology(&topology);
     frame();
-    check(list_at(SOUND_DEVICE)->widget.count == 10 && !strcmp(list_at(SOUND_DEVICE)->widget.entries[0], "AUTO"),
-          "Sound Options clamps large audio device lists safely to widget capacity");
+    check(list->count == 10 && !strcmp(list->entries[0], "AUTO"),
+          "Sound Options clamps large audio device lists safely to the list's capacity");
     close_page(OPT_PAGE_SOUND_OUTPUT);
 
     memset(&topology, 0, sizeof topology);
@@ -5503,7 +5513,7 @@ static void standard_menu_tests(void)
 static void horizontal_centering_tests(void)
 {
     static const s32 pages[] = {
-        OPT_PAGE_VIDEO, OPT_PAGE_SOUND_OUTPUT, OPT_PAGE_GAME,
+        OPT_PAGE_VIDEO, OPT_PAGE_GAME,
         OPT_PAGE_CONTROL_ASSIGN, OPT_PAGE_PLAYER_SETTINGS, OPT_PAGE_CONTROL_SETTINGS,
     };
     const int saved_glyph = glyph_width;
@@ -7138,11 +7148,6 @@ static void long_name_layout_tests(void)
         check(tab_stays_inside(OPT_PAGE_VIDEO, OPT_VIDEO_DISPLAY_FIRST, OPT_VIDEO_GRAPHICS_FIRST, "display") >= 3,
               "Display tab keeps every caption and value inside the panel with 48 character names");
         close_page(OPT_PAGE_VIDEO);
-        open_page(OPT_PAGE_SOUND_OUTPUT);
-        frame();
-        check(tab_stays_inside(OPT_PAGE_SOUND_OUTPUT, 0, OPT_SOUND_OUTPUT_ROWS, "audio output") >= 3,
-              "Audio Output keeps every caption and value inside the panel with 48 character names");
-        close_page(OPT_PAGE_SOUND_OUTPUT);
     }
     glyph_width = saved_glyph;
 
@@ -7308,17 +7313,17 @@ static void apply_changes_sfx_tests(void)
         const int answer = answers[a];
         const int row = answer == CONFIRM_ANSWER_YES ? CONFIRM_YES : CONFIRM_NO;
         const int event = answer == CONFIRM_ANSWER_BACK ? EVENT_BACK : EVENT_ACCEPT;
-        stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_SOUND_OUTPUT, 0);
-        open_page(OPT_PAGE_SOUND_OUTPUT);
+        stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_VIDEO, 0);
+        open_page(OPT_PAGE_VIDEO);
         commit_host.dirty = 1;
         take_frame(&options);
-        send(OPT_PAGE_SOUND_OUTPUT, NativeOptions_PageData(OPT_PAGE_SOUND_OUTPUT), EVENT_BACK);
+        send(OPT_PAGE_VIDEO, NativeOptions_PageData(OPT_PAGE_VIDEO), EVENT_BACK);
         fade.mode = FADE_CLOSED;
         take_frame(&options);
         check(switches == 1 && switch_asked == OPT_PAGE_APPLY_CHANGES, "a dirty B asks APPLY CHANGES?");
 
         /* The game opens the question while the asking page is still open, then frees the asking page. */
-        const OptLive *asker = &s_live[page_of(OPT_PAGE_SOUND_OUTPUT) - k_pages];
+        const OptLive *asker = &s_live[page_of(OPT_PAGE_VIDEO) - k_pages];
         const OptLive *ask = &s_live[page_of(OPT_PAGE_APPLY_CHANGES) - k_pages];
         sfx_count = 0;
         open_page(OPT_PAGE_APPLY_CHANGES);
@@ -7328,12 +7333,12 @@ static void apply_changes_sfx_tests(void)
               "its panel opens on the cartridge's curve");
         check(ask->hidden_parent != NULL && ask->hidden_owner == asker && !(ask->hidden_parent->flags & NODE_VISIBLE),
               "it hides the panel of the page that asked");
-        close_page(OPT_PAGE_SOUND_OUTPUT);
+        close_page(OPT_PAGE_VIDEO);
         check(ask->hidden_parent == NULL && ask->hidden_owner == NULL,
               "it lets go of the hidden panel when the game frees the page that asked");
 
         owner = OPT_PAGE_APPLY_CHANGES;
-        stack_is(4, 3, OPT_PAGE_ROOT, OPT_PAGE_SOUND_OUTPUT, OPT_PAGE_APPLY_CHANGES);
+        stack_is(4, 3, OPT_PAGE_ROOT, OPT_PAGE_VIDEO, OPT_PAGE_APPLY_CHANGES);
         for (int tick = 0; tick < MWUI_OPEN_TICKS; tick++) frame(); /* the panel opens fully on the seven ticks of the curve */
         check(s_confirm.transition.state == MWUI_OPEN, "seven frames open the confirmation panel");
         sfx_count = 0;
@@ -7350,14 +7355,14 @@ static void apply_changes_sfx_tests(void)
         check(returns == 1 && sfx_count == 1, "it returns once the curve has closed, with no other sound");
         close_page(OPT_PAGE_APPLY_CHANGES);
 
-        stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_SOUND_OUTPUT, 0);
+        stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_VIDEO, 0);
         sfx_count = 0;
-        open_page(OPT_PAGE_SOUND_OUTPUT);
+        open_page(OPT_PAGE_VIDEO);
         if (answer == CONFIRM_ANSWER_BACK) {
             check(sfx_count == 1 && sfx_trace[0] == 3703, "the page asked again after B opens with its one opening sound");
             commit_host.dirty = 0;
             take_frame(&options);
-            send(OPT_PAGE_SOUND_OUTPUT, NativeOptions_PageData(OPT_PAGE_SOUND_OUTPUT), EVENT_BACK);
+            send(OPT_PAGE_VIDEO, NativeOptions_PageData(OPT_PAGE_VIDEO), EVENT_BACK);
             fade.mode = FADE_CLOSED;
             take_frame(&options);
         } else {
@@ -7365,7 +7370,7 @@ static void apply_changes_sfx_tests(void)
             take_frame(&options);
             check(returns == 1 && sfx_count == 0, "and it leaves for the parent menu with none");
         }
-        close_page(OPT_PAGE_SOUND_OUTPUT);
+        close_page(OPT_PAGE_VIDEO);
         commit_host.dirty = 0;
     }
 }

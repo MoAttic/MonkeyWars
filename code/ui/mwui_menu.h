@@ -42,6 +42,7 @@ struct MwuiNode {
     float weight;         /* share of the free space along the parent's axis; 0 keeps the node at its size */
     const MwuiNode *children;
     int child_count;
+    int disabled;         /* a row the screen greys: it keeps its place and its focus, and its words take the disabled color */
 };
 
 /* Declares the children of a node from a constant array in one place. */

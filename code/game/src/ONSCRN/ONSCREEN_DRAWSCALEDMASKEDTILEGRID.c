@@ -27,7 +27,7 @@
 #include "COMMON/ENTRYRECATE.H"
 #include "ONSCRN/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
 #include "GFX/TEXTURE_TILE_TYPES.H"
-#include "render/native_sky_data.h"
+#include "render/r_sky_data.h"
 #include "gfx/n64c_dl_tags.h"
 #include "render/r_queue.h"
 
@@ -449,7 +449,7 @@ s32 OnScreen_DrawFlareSpriteNative(s32 resourceId, s16 x, s16 y, f32 scaleX, f32
     s32 done = 0;
     int pass;
 
-    if (n64c_sky_flare_native_tile == 0 || g_screenImageResourcesEnabled == 0 ||
+    if (R_SkyFlareNativeTile == 0 || g_screenImageResourcesEnabled == 0 ||
         (resourceHandle = Scene_StartWorldEffect(&g_world, resourceId, 0, 1), resourceHandle == 0)) {
         return 0;
     }
@@ -467,7 +467,7 @@ s32 OnScreen_DrawFlareSpriteNative(s32 resourceId, s16 x, s16 y, f32 scaleX, f32
                 px = (f32)x;
                 while (column-- != 0.0f) {
                     u32 width = tile->width;
-                    N64cSkyFlareTile native;
+                    R_SkyFlareTile native;
                     height = tile->height;
                     native.pixels = tile->pixels;
                     native.width = width;
@@ -483,10 +483,10 @@ s32 OnScreen_DrawFlareSpriteNative(s32 resourceId, s16 x, s16 y, f32 scaleX, f32
                     native.env[2] = env[2];
                     native.env[3] = env[3];
                     if (pass == 0) {
-                        if (!n64c_sky_flare_native_tile(&native, 0)) { done = -1; break; }
+                        if (!R_SkyFlareNativeTile(&native, 0)) { done = -1; break; }
                     } else {
                         u64 parts[N64C_DL_TEXRECT_PARTS];
-                        if (!n64c_sky_flare_native_tile(&native, parts)) { done = -1; break; }
+                        if (!R_SkyFlareNativeTile(&native, parts)) { done = -1; break; }
                         R_QueueTexrect(GUEST_GET(g_displayListCursor, Gfx *), parts);
                         done = 1;
                     }

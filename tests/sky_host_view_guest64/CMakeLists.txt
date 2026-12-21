@@ -16,9 +16,9 @@ set_source_files_properties("${sky}" "${scene}" PROPERTIES
 set_source_files_properties(test_sky_host_view_guest64.c PROPERTIES
     COMPILE_OPTIONS "-include;${root}/shim/boot/native.h")
 set(target test_sky_host_view_guest64)
-set(native_sky "${root}/shim/render/native_sky.c")
-set_source_files_properties("${native_sky}" PROPERTIES INCLUDE_DIRECTORIES "${root}/shim;${root}/code")
-add_executable(${target} test_sky_host_view_guest64.c "${sky}" "${scene}" "${native_sky}")
+set(r_sky "${root}/shim/render/r_sky.c")
+set_source_files_properties("${r_sky}" PROPERTIES INCLUDE_DIRECTORIES "${root}/shim;${root}/code")
+add_executable(${target} test_sky_host_view_guest64.c "${sky}" "${scene}" "${r_sky}")
 target_include_directories(${target} PRIVATE "${root}/shim" "${root}/code" "${root}/shim/boot")
 target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US _LANGUAGE_C F3DEX_GBI_2)
 target_compile_options(${target} PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections

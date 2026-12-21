@@ -27,7 +27,7 @@
 static Com_Context *mod_context;
 
 static void record_crash_settings(const Com_Context *common);
-extern int n64c_native_world_mode; /* shim/render/native_sky_data.h: the r_nativeWorld setting */
+extern int R_WorldMode; /* shim/render/r_sky_data.h: the r_nativeWorld setting */
 extern int n64c_native_glyph_mode; /* shim/render/native_glyph.h: the r_nativeGlyph setting */
 
 /* Makes a cvar the player's choice and writes the config. A failed write puts the cvar back as it was. */
@@ -1067,9 +1067,9 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
         {
             /* The native world and glyph modes default to 2, also when upgrading an older saved config. */
             const float native_world = Com_CvarNumber(&common->cvars, "r_nativeWorld");
-            n64c_native_world_mode = native_world >= 1.0f && native_world < 2.0f ? 1 : 2;
-            if (n64c_native_world_mode)
-                fprintf(stderr, "boot-config: r_nativeWorld=%d\n", n64c_native_world_mode);
+            R_WorldMode = native_world >= 1.0f && native_world < 2.0f ? 1 : 2;
+            if (R_WorldMode)
+                fprintf(stderr, "boot-config: r_nativeWorld=%d\n", R_WorldMode);
         }
         {
             const float native_glyph = Com_CvarNumber(&common->cvars, "r_nativeGlyph");

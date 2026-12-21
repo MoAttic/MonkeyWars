@@ -3,7 +3,7 @@
 #include "native_ui_filter.h"
 #include "native_glyph.h"
 #include "native_report.h"
-#include "native_sky.h"
+#include "r_sky.h"
 #include "gfx/n64c_dl.h"
 #include "render/native_extract.h"
 #include "render/native_texture.h"
@@ -818,18 +818,18 @@ void n64c_native_render_record_stats(const R_RenderStats *stats) {
 
 /* A sky fan as a native draw. The fan's vertices are the guest's own, in the space its model view matrix takes, so the
  * draw uses the matrices the list loaded (use_guest_matrices) and the game gives no matrix. */
-static uint64_t sky_fan_submit(const N64cSkyFanSubmit *fan) {
+static uint64_t sky_fan_submit(const R_SkyFanSubmit *fan) {
     if (!fan || !fan->triangles || !fan->texels)
         return 0;
-    if (fan->log2_width < 0 || fan->log2_height < 0 || fan->log2_width > N64C_SKY_FRAME_MAX_LOG2 ||
-        fan->log2_height > N64C_SKY_FRAME_MAX_LOG2)
+    if (fan->log2_width < 0 || fan->log2_height < 0 || fan->log2_width > R_SKY_FRAME_MAX_LOG2 ||
+        fan->log2_height > R_SKY_FRAME_MAX_LOG2)
         return 0;
     const uint32_t width = 1u << fan->log2_width;
     const uint32_t height = 1u << fan->log2_height;
     uint8_t *rgba = malloc((size_t)width * height * 4u);
     if (!rgba)
         return 0;
-    if (!n64c_sky_decode_frame(fan->format, fan->log2_width, fan->log2_height, fan->texels, fan->palette, rgba)) {
+    if (!R_SkyDecodeFrame(fan->format, fan->log2_width, fan->log2_height, fan->texels, fan->palette, rgba)) {
         free(rgba);
         return 0;
     }
@@ -837,8 +837,8 @@ static uint64_t sky_fan_submit(const N64cSkyFanSubmit *fan) {
     free(rgba);
     if (texture == R_TEXTURE_NONE)
         return 0;
-    N64cSkyFanMesh mesh;
-    n64c_sky_fan_to_mesh(fan->vertices, fan->triangles, width, height, &mesh);
+    R_SkyFanMesh mesh;
+    R_SkyFanToMesh(fan->vertices, fan->triangles, width, height, &mesh);
     for (size_t i = 0; i < mesh.vertex_count; i++) {
         mesh.vertices[i].uv[0] *= fan->scale_s;
         mesh.vertices[i].uv[1] *= fan->scale_t;
@@ -880,12 +880,12 @@ static uint64_t sky_fan_submit(const N64cSkyFanSubmit *fan) {
 
 /* The game finds the sky fan submit through a pointer, so its own unit tests link without the renderer. */
 __attribute__((constructor)) static void install_sky_fan_submit(void) {
-    n64c_sky_fan_native_submit = sky_fan_submit;
+    R_SkyFanNativeSubmit = sky_fan_submit;
 }
 
 /* A lens flare tile as a native texture rectangle. The I4 intensity becomes a grey texture with the intensity in all four
  * channels, which the rectangle's colour (env rgb and env alpha) multiplies: the guest combiner with a black prim. */
-static int flare_tile(const N64cSkyFlareTile *tile, uint64_t parts[4]) {
+static int flare_tile(const R_SkyFlareTile *tile, uint64_t parts[4]) {
     if (!tile || !tile->pixels || !tile->width || !tile->height || (tile->width & 1u))
         return 0;
     if (atomic_load(&g_widescreen))
@@ -929,7 +929,7 @@ static int flare_tile(const N64cSkyFlareTile *tile, uint64_t parts[4]) {
 }
 
 __attribute__((constructor)) static void install_sky_flare_tile(void) {
-    n64c_sky_flare_native_tile = flare_tile;
+    R_SkyFlareNativeTile = flare_tile;
 }
 
 /* The look at every translated root at r_nativeWorld 2. It rewrites the root so the triangles the extractor models draw
@@ -1113,7 +1113,7 @@ static atomic_ullong g_rw_poison_op[256], g_rw_refused_op[256], g_rw_kept_why[3]
 
 static const uintptr_t *observe_root(const uintptr_t *root, const N64cDlStats *stats, N64cDlArena *arena) {
     (void)stats;
-    if (n64c_native_world_mode != 2 || !arena)
+    if (R_WorldMode != 2 || !arena)
         return NULL;
     uint32_t screen_width = 0, screen_height = 0;
     survey_root(root, &screen_width, &screen_height);

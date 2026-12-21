@@ -22,7 +22,7 @@
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "SYSTEM/LIST.H"
 #include "GSKY/SKY.H"
-#include "render/native_sky_data.h"
+#include "render/r_sky_data.h"
 #include "RENDER/SETN64_GETPACKSECTION.H"
 #if __SIZEOF_POINTER__ > 4
 #include "render/r_queue.h"
@@ -138,9 +138,9 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, ClipView *view) {
                 }
             }
             {
-                N64cSkyFanInput fanInput;
-                N64cSkyVertex built[3 * N64C_SKY_FAN_MAX_TRIANGLES];
-                uint8_t builtFace[N64C_SKY_FAN_MAX_TRIANGLES];
+                R_SkyFanInput fanInput;
+                R_SkyVertex built[3 * R_SKY_FAN_MAX_TRIANGLES];
+                uint8_t builtFace[R_SKY_FAN_MAX_TRIANGLES];
                 size_t built_triangles;
                 size_t triangleIndex;
                 for (i = 0; i < 5; i++) {
@@ -157,7 +157,7 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, ClipView *view) {
                 fanInput.fade = fade;
                 fanInput.offset_s = object->offsetS;
                 fanInput.offset_t = object->offsetT;
-                built_triangles = n64c_sky_fan_build(&fanInput, built, builtFace);
+                built_triangles = R_SkyFanBuild(&fanInput, built, builtFace);
                 for (triangleIndex = 0; triangleIndex < built_triangles; triangleIndex++) {
                     face = builtFace[triangleIndex];
                     for (i = 0; i < 3; i++) {
@@ -175,7 +175,7 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, ClipView *view) {
                     }
 #if __SIZEOF_POINTER__ > 4
                     /* r_nativeWorld 2 draws the fan natively in place of these commands. */
-                    if (n64c_native_world_mode == 2 && n64c_sky_fan_native_submit)
+                    if (R_WorldMode == 2 && R_SkyFanNativeSubmit)
                         continue;
                     gSPVertex(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), &object->vertices[g_lightingBufferIndex][face * 3], 3, 0);
 #else
@@ -192,11 +192,11 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, ClipView *view) {
 #if __SIZEOF_POINTER__ > 4
                 /* r_nativeWorld 1 or 2: the same fan as one native mesh draw on the matrices the list loaded, placed
                  * here in the list. The texels come from the frame pack the guest loaded them from. */
-                if (n64c_native_world_mode != 0 && n64c_sky_fan_native_submit && built_triangles != 0) {
+                if (R_WorldMode != 0 && R_SkyFanNativeSubmit && built_triangles != 0) {
                     void *pack = GUEST_GET(*(N64cGuestPtr *)resource, void *);
                     void *textures = SetN64_GetPackSection(pack, 1);
                     void *entries = SetN64_GetPackSection(pack, 2);
-                    N64cSkyFanSubmit native;
+                    R_SkyFanSubmit native;
                     uint64_t nativeId;
                     native.vertices = built;
                     native.triangles = built_triangles;
@@ -211,7 +211,7 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, ClipView *view) {
                     native.env[0] = descriptor->envRed;
                     native.env[1] = descriptor->envGreen;
                     native.env[2] = descriptor->envBlue;
-                    nativeId = n64c_sky_fan_native_submit(&native);
+                    nativeId = R_SkyFanNativeSubmit(&native);
                     R_QueueDraw(GUEST_GET(g_displayListCursor, Gfx *), nativeId);
                 }
 #endif

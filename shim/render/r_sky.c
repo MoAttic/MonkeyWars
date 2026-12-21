@@ -1,29 +1,29 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "render/native_sky.h"
+#include "render/r_sky.h"
 
 #include <math.h>
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 
-int n64c_native_world_mode;
-uint64_t (*n64c_sky_fan_native_submit)(const N64cSkyFanSubmit *fan);
-int (*n64c_sky_flare_native_tile)(const N64cSkyFlareTile *tile, uint64_t parts[4]);
+int R_WorldMode;
+uint64_t (*R_SkyFanNativeSubmit)(const R_SkyFanSubmit *fan);
+int (*R_SkyFlareNativeTile)(const R_SkyFlareTile *tile, uint64_t parts[4]);
 
-int n64c_sky_fan_below(float fan_centre_y, float fan_rim_y_sum) {
+int R_SkyFanBelow(float fan_centre_y, float fan_rim_y_sum) {
     return fan_centre_y < fan_rim_y_sum * 0.25f;
 }
 
 static const uint8_t k_faces[4][3] = {{0, 1, 3}, {0, 3, 4}, {0, 4, 2}, {0, 2, 1}};
 
-size_t n64c_sky_fan_build(const N64cSkyFanInput *in, N64cSkyVertex out[3 * N64C_SKY_FAN_MAX_TRIANGLES],
-                          uint8_t face_out[N64C_SKY_FAN_MAX_TRIANGLES]) {
+size_t R_SkyFanBuild(const R_SkyFanInput *in, R_SkyVertex out[3 * R_SKY_FAN_MAX_TRIANGLES],
+                          uint8_t face_out[R_SKY_FAN_MAX_TRIANGLES]) {
     const float texture_period = 5120.0f;
     const float wrap_period = 10240.0f;
-    const bool below = n64c_sky_fan_below(in->fan_centre_y, in->fan_rim_y_sum);
+    const bool below = R_SkyFanBelow(in->fan_centre_y, in->fan_rim_y_sum);
     size_t triangles = 0;
     for (int face = 0; face < 4; face++) {
-        const N64cSkyPoint *tri[3] = {&in->points[k_faces[face][0]], &in->points[k_faces[face][1]],
+        const R_SkyPoint *tri[3] = {&in->points[k_faces[face][0]], &in->points[k_faces[face][1]],
                                       &in->points[k_faces[face][2]]};
         /* normal.y of (t1 - t0) x (t2 - t1) */
         float ax = tri[1]->x - tri[0]->x, az = tri[1]->z - tri[0]->z;
@@ -63,7 +63,7 @@ size_t n64c_sky_fan_build(const N64cSkyFanInput *in, N64cSkyVertex out[3 * N64C_
 
         const float factor = 16384.0f / texture_period;
         for (int i = 0; i < 3; i++) {
-            N64cSkyVertex *v = &out[triangles * 3 + (size_t)i];
+            R_SkyVertex *v = &out[triangles * 3 + (size_t)i];
             const uint8_t point = k_faces[face][i];
             v->x = (int16_t)(int32_t)tri[i]->x;
             v->y = (int16_t)(int32_t)tri[i]->y;
@@ -82,15 +82,15 @@ size_t n64c_sky_fan_build(const N64cSkyFanInput *in, N64cSkyVertex out[3 * N64C_
     return triangles;
 }
 
-void n64c_sky_fan_to_mesh(const N64cSkyVertex *vertices, size_t triangles, uint32_t texture_width,
-                          uint32_t texture_height, N64cSkyFanMesh *out) {
-    if (triangles > N64C_SKY_FAN_MAX_TRIANGLES) triangles = N64C_SKY_FAN_MAX_TRIANGLES;
+void R_SkyFanToMesh(const R_SkyVertex *vertices, size_t triangles, uint32_t texture_width,
+                          uint32_t texture_height, R_SkyFanMesh *out) {
+    if (triangles > R_SKY_FAN_MAX_TRIANGLES) triangles = R_SKY_FAN_MAX_TRIANGLES;
     const float inv_w = texture_width ? 1.0f / ((float)texture_width * 32.0f) : 0.0f;
     const float inv_h = texture_height ? 1.0f / ((float)texture_height * 32.0f) : 0.0f;
     out->vertex_count = triangles * 3;
     out->index_count = triangles * 3;
     for (size_t i = 0; i < triangles * 3; i++) {
-        const N64cSkyVertex *s = &vertices[i];
+        const R_SkyVertex *s = &vertices[i];
         R_Vertex *d = &out->vertices[i];
         d->position[0] = (float)s->x;
         d->position[1] = (float)s->y;
@@ -105,13 +105,13 @@ void n64c_sky_fan_to_mesh(const N64cSkyVertex *vertices, size_t triangles, uint3
     }
 }
 
-int32_t n64c_sky_material_cache_slot(N64cSkyMaterialCache *cache, const N64cSkyFanMaterialKey *key) {
+int32_t R_SkyMaterialCacheSlot(R_SkyMaterialCache *cache, const R_SkyFanMaterialKey *key) {
     for (size_t i = 0; i < cache->count; i++) {
         if (memcmp(&cache->keys[i], key, sizeof *key) == 0) return (int32_t)i;
     }
     if (cache->count == cache->capacity) {
         size_t capacity = cache->capacity ? cache->capacity * 2 : 16;
-        N64cSkyFanMaterialKey *grown = realloc(cache->keys, capacity * sizeof *grown);
+        R_SkyFanMaterialKey *grown = realloc(cache->keys, capacity * sizeof *grown);
         if (!grown) return -1;
         cache->keys = grown;
         cache->capacity = capacity;
@@ -120,12 +120,12 @@ int32_t n64c_sky_material_cache_slot(N64cSkyMaterialCache *cache, const N64cSkyF
     return (int32_t)cache->count++;
 }
 
-void n64c_sky_material_cache_release(N64cSkyMaterialCache *cache) {
+void R_SkyMaterialCacheRelease(R_SkyMaterialCache *cache) {
     free(cache->keys);
     memset(cache, 0, sizeof *cache);
 }
 
-size_t n64c_sky_flare_build(const N64cSkyFlareInput *in, N64cSkyFlareQuad out[N64C_SKY_FLARE_MAX_QUADS]) {
+size_t R_SkyFlareBuild(const R_SkyFlareInput *in, R_SkyFlareQuad out[R_SKY_FLARE_MAX_QUADS]) {
     float x = in->x, y = in->y, intensity = in->intensity;
     const int32_t special = in->special;
     const int32_t vw = in->view_width, vh = in->view_height;
@@ -179,7 +179,7 @@ size_t n64c_sky_flare_build(const N64cSkyFlareInput *in, N64cSkyFlareQuad out[N6
         width *= 0.55f;
         half = width * 16.0f;
         if (!(x > -half && x < vw + half && y > (top = -half) && y < vh + half)) return count;
-        N64cSkyFlareQuad *q = &out[count++];
+        R_SkyFlareQuad *q = &out[count++];
         q->x = (int16_t)(int32_t)(x - half);
         q->y = (int16_t)(int32_t)(y - half);
         q->size = width;
@@ -198,7 +198,7 @@ size_t n64c_sky_flare_build(const N64cSkyFlareInput *in, N64cSkyFlareQuad out[N6
     return count;
 }
 
-size_t n64c_sky_frame_palette_entries(int format) {
+size_t R_SkyFramePaletteEntries(int format) {
     switch (format) {
     case 0: return 256;
     case 1:
@@ -207,9 +207,9 @@ size_t n64c_sky_frame_palette_entries(int format) {
     }
 }
 
-size_t n64c_sky_frame_bytes(int format, int log2_width, int log2_height) {
-    if (log2_width < 0 || log2_height < 0 || log2_width > N64C_SKY_FRAME_MAX_LOG2 ||
-        log2_height > N64C_SKY_FRAME_MAX_LOG2)
+size_t R_SkyFrameBytes(int format, int log2_width, int log2_height) {
+    if (log2_width < 0 || log2_height < 0 || log2_width > R_SKY_FRAME_MAX_LOG2 ||
+        log2_height > R_SKY_FRAME_MAX_LOG2)
         return 0;
     size_t texels = (size_t)1 << (log2_width + log2_height);
     switch (format) {
@@ -230,10 +230,10 @@ static void palette_to_rgba(const uint8_t *palette, size_t index, uint8_t *out) 
     out[3] = (v & 1) ? 255 : 0;
 }
 
-int n64c_sky_decode_frame(int format, int log2_width, int log2_height, const uint8_t *texels,
+int R_SkyDecodeFrame(int format, int log2_width, int log2_height, const uint8_t *texels,
                           const uint8_t *palette, uint8_t *rgba_out) {
-    if (!n64c_sky_frame_bytes(format, log2_width, log2_height) || !texels || !rgba_out) return 0;
-    if (n64c_sky_frame_palette_entries(format) && !palette) return 0;
+    if (!R_SkyFrameBytes(format, log2_width, log2_height) || !texels || !rgba_out) return 0;
+    if (R_SkyFramePaletteEntries(format) && !palette) return 0;
     size_t count = (size_t)1 << (log2_width + log2_height);
     for (size_t i = 0; i < count; i++) {
         uint8_t *out = &rgba_out[i * 4];
@@ -252,7 +252,7 @@ int n64c_sky_decode_frame(int format, int log2_width, int log2_height, const uin
     return 1;
 }
 
-uint64_t n64c_sky_texel_hash(const uint8_t *rgba, uint32_t width, uint32_t height) {
+uint64_t R_SkyTexelHash(const uint8_t *rgba, uint32_t width, uint32_t height) {
     uint64_t h = UINT64_C(1469598103934665603);
     const uint64_t prime = UINT64_C(1099511628211);
     uint32_t size[2] = {width, height};

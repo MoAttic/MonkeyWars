@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The sky owners' native data against the guest's own arithmetic. The reference functions below are the code the game
- * ran before it moved to render/native_sky.c, kept here with the original control flow: Sky_DrawClippedEffectFan
+ * ran before it moved to render/r_sky.c, kept here with the original control flow: Sky_DrawClippedEffectFan
  * (CAMERA/SKY/SKY.c) and Sky_DrawLensFlare (CAMERA/GSKY/SKY_DRAWLENSFLARE.c). */
-#include "render/native_sky.h"
+#include "render/r_sky.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,11 +21,11 @@ typedef struct {
 
 /* The guest's vertex slots: face * 3 + corner, with a flag marking a slot the face wrote. */
 typedef struct {
-    N64cSkyVertex v[12];
+    R_SkyVertex v[12];
     int written[4];
 } RefFan;
 
-static void ref_fan(const N64cSkyFanInput *in, RefFan *out) {
+static void ref_fan(const R_SkyFanInput *in, RefFan *out) {
     float red[5], green[5], blue[5], alpha[5];
     V3 triangle[3], texcoord[3], edge0, edge1, normal;
     float triRed[3], triGreen[3], triBlue[3], triAlpha[3];
@@ -101,7 +101,7 @@ draw_face:
                 else if (minT <= -wrapPeriod) shiftT = (int)(minT / wrapPeriod) * wrapPeriod;
                 else shiftT = 0.0f;
                 for (i = 0; i < 3; i++) {
-                    N64cSkyVertex *vertex = &out->v[face * 3 + i];
+                    R_SkyVertex *vertex = &out->v[face * 3 + i];
                     vertex->x = (int)triangle[i].x;
                     vertex->y = (int)triangle[i].y;
                     vertex->z = (int)triangle[i].z;
@@ -128,7 +128,7 @@ static float frand(float lo, float hi) {
 static void test_fan(void) {
     int cases = 0, faces_seen[5] = {0};
     for (int n = 0; n < 20000; n++) {
-        N64cSkyFanInput in;
+        R_SkyFanInput in;
         float span = n % 3 == 0 ? 40000.0f : 6000.0f;
         for (int i = 0; i < 5; i++) {
             in.points[i].x = frand(-span, span);
@@ -146,9 +146,9 @@ static void test_fan(void) {
         in.offset_t = frand(0.0f, 20480.0f);
         RefFan ref;
         ref_fan(&in, &ref);
-        N64cSkyVertex built[12];
+        R_SkyVertex built[12];
         uint8_t faces[4];
-        size_t count = n64c_sky_fan_build(&in, built, faces);
+        size_t count = R_SkyFanBuild(&in, built, faces);
         size_t expect = 0;
         for (int f = 0; f < 4; f++) expect += (size_t)ref.written[f];
         check(count == expect, "fan triangle count matches the guest");
@@ -157,8 +157,8 @@ static void test_fan(void) {
             if (!ref.written[f]) continue;
             check(faces[t] == f, "fan face order matches the guest");
             for (int i = 0; i < 3; i++) {
-                const N64cSkyVertex *a = &built[t * 3 + (size_t)i];
-                const N64cSkyVertex *b = &ref.v[f * 3 + i];
+                const R_SkyVertex *a = &built[t * 3 + (size_t)i];
+                const R_SkyVertex *b = &ref.v[f * 3 + i];
                 check(a->x == b->x && a->y == b->y && a->z == b->z, "fan positions match the guest");
                 check(a->s == b->s && a->t == b->t, "fan texture coordinates match the guest");
                 check(a->r == b->r && a->g == b->g && a->b == b->b && a->a == b->a, "fan colours match the guest");
@@ -174,10 +174,10 @@ static void test_fan(void) {
 
 typedef struct {
     int count;
-    N64cSkyFlareQuad q[7];
+    R_SkyFlareQuad q[7];
 } RefFlare;
 
-static void ref_flare(const N64cSkyFlareInput *in, RefFlare *out) {
+static void ref_flare(const R_SkyFlareInput *in, RefFlare *out) {
     float x = in->x, y = in->y, intensity = in->intensity;
     int special = in->special, i;
     float dx, dy, distance, nx, ny, bottom, right, left, top, edge, width, half, alpha;
@@ -231,7 +231,7 @@ static void ref_flare(const N64cSkyFlareInput *in, RefFlare *out) {
         width *= 0.55f;
         half = width * 16.0f;
         if (!(x > -half && x < W + half && y > (top = -half) && y < H + half)) return;
-        N64cSkyFlareQuad *q = &out->q[out->count++];
+        R_SkyFlareQuad *q = &out->q[out->count++];
         q->x = (int16_t)(int)(x - half);
         q->y = (int16_t)(int)(y - half);
         q->size = width;
@@ -252,7 +252,7 @@ static void ref_flare(const N64cSkyFlareInput *in, RefFlare *out) {
 static void test_flare(void) {
     int drawn = 0;
     for (int n = 0; n < 20000; n++) {
-        N64cSkyFlareInput in;
+        R_SkyFlareInput in;
         in.view_width = n % 2 ? 320 : 160;
         in.view_height = n % 2 ? 240 : 120;
         in.x = frand(-40.0f, (float)in.view_width + 40.0f);
@@ -266,8 +266,8 @@ static void test_flare(void) {
         for (int i = 0; i < 21; i++) in.colors[i] = (int32_t)frand(0.0f, 255.0f);
         RefFlare ref;
         ref_flare(&in, &ref);
-        N64cSkyFlareQuad got[7];
-        size_t count = n64c_sky_flare_build(&in, got);
+        R_SkyFlareQuad got[7];
+        size_t count = R_SkyFlareBuild(&in, got);
         check((int)count == ref.count, "flare sprite count matches the guest");
         for (size_t i = 0; i < count; i++) {
             check(got[i].x == ref.q[i].x && got[i].y == ref.q[i].y, "flare position matches");
@@ -282,32 +282,32 @@ static void test_flare(void) {
 }
 
 static void test_mesh_and_cache(void) {
-    N64cSkyFanInput in;
+    R_SkyFanInput in;
     memset(&in, 0, sizeof in);
-    in.points[0] = (N64cSkyPoint){0.0f, 100.0f, 0.0f};
-    in.points[1] = (N64cSkyPoint){-1000.0f, 100.0f, -1000.0f};
-    in.points[2] = (N64cSkyPoint){1000.0f, 100.0f, -1000.0f};
-    in.points[3] = (N64cSkyPoint){-1000.0f, 100.0f, 1000.0f};
-    in.points[4] = (N64cSkyPoint){1000.0f, 100.0f, 1000.0f};
+    in.points[0] = (R_SkyPoint){0.0f, 100.0f, 0.0f};
+    in.points[1] = (R_SkyPoint){-1000.0f, 100.0f, -1000.0f};
+    in.points[2] = (R_SkyPoint){1000.0f, 100.0f, -1000.0f};
+    in.points[3] = (R_SkyPoint){-1000.0f, 100.0f, 1000.0f};
+    in.points[4] = (R_SkyPoint){1000.0f, 100.0f, 1000.0f};
     in.fan_centre_y = 0.0f;
     in.fan_rim_y_sum = 40.0f;
     in.centre[0] = 255;
     in.centre[1] = 128;
     in.rim[2] = 64;
     in.fade = 255.0f;
-    N64cSkyVertex built[12];
-    size_t count = n64c_sky_fan_build(&in, built, NULL);
+    R_SkyVertex built[12];
+    size_t count = R_SkyFanBuild(&in, built, NULL);
     in.fan_rim_y_sum = -40.0f;
-    N64cSkyVertex other[12];
-    size_t other_count = n64c_sky_fan_build(&in, other, NULL);
+    R_SkyVertex other[12];
+    size_t other_count = R_SkyFanBuild(&in, other, NULL);
     check((count == 4 && other_count == 0) || (count == 0 && other_count == 4),
           "a flat fan draws all four faces from one side only");
     if (count == 0) {
         memcpy(built, other, sizeof built);
         count = other_count;
     }
-    N64cSkyFanMesh mesh;
-    n64c_sky_fan_to_mesh(built, count, 64, 32, &mesh);
+    R_SkyFanMesh mesh;
+    R_SkyFanToMesh(built, count, 64, 32, &mesh);
     check(mesh.vertex_count == 12 && mesh.index_count == 12, "mesh holds three vertices per triangle");
     check(mesh.vertices[0].color[0] == 1.0f && mesh.vertices[0].color[3] == 1.0f, "centre colour is 0..1");
     check(mesh.vertices[1].color[3] == 0.0f && fabsf(mesh.vertices[1].color[2] - 64.0f / 255.0f) < 1e-6f,
@@ -315,9 +315,9 @@ static void test_mesh_and_cache(void) {
     check(fabsf(mesh.vertices[0].uv[0] - (float)built[0].s / (64.0f * 32.0f)) < 1e-6f, "uv scales by texture size");
     check(mesh.vertices[0].position[0] == (float)built[0].x, "position carries over");
 
-    N64cSkyMaterialCache cache;
+    R_SkyMaterialCache cache;
     memset(&cache, 0, sizeof cache);
-    N64cSkyFanMaterialKey a, b;
+    R_SkyFanMaterialKey a, b;
     memset(&a, 0, sizeof a);
     a.texture_id = 7;
     a.frame = 2;
@@ -326,16 +326,16 @@ static void test_mesh_and_cache(void) {
     a.combine = 32;
     a.env[0] = 9;
     b = a;
-    check(n64c_sky_material_cache_slot(&cache, &a) == 0, "first key takes slot 0");
-    check(n64c_sky_material_cache_slot(&cache, &b) == 0, "the same source data finds its slot");
+    check(R_SkyMaterialCacheSlot(&cache, &a) == 0, "first key takes slot 0");
+    check(R_SkyMaterialCacheSlot(&cache, &b) == 0, "the same source data finds its slot");
     b.frame = 3;
-    check(n64c_sky_material_cache_slot(&cache, &b) == 1, "a new frame is a new slot");
+    check(R_SkyMaterialCacheSlot(&cache, &b) == 1, "a new frame is a new slot");
     for (uint32_t i = 0; i < 100; i++) {
         b.texture_id = 100 + i;
-        check(n64c_sky_material_cache_slot(&cache, &b) == (int32_t)(2 + i), "the cache grows with no limit");
+        check(R_SkyMaterialCacheSlot(&cache, &b) == (int32_t)(2 + i), "the cache grows with no limit");
     }
-    check(n64c_sky_material_cache_slot(&cache, &a) == 0, "slots stay put as the cache grows");
-    n64c_sky_material_cache_release(&cache);
+    check(R_SkyMaterialCacheSlot(&cache, &a) == 0, "slots stay put as the cache grows");
+    R_SkyMaterialCacheRelease(&cache);
     check(cache.count == 0 && cache.keys == NULL, "release leaves a zeroed cache");
 }
 
@@ -345,13 +345,13 @@ static void test_texels(void) {
     uint8_t out[4 * 4 * 4];
     /* CI4, 4 x 4: nibbles 0 1 2 3 on row 0, high nibble first. */
     uint8_t ci4[8] = {0x01, 0x23, 0x32, 0x10, 0x00, 0x00, 0x33, 0x33};
-    check(n64c_sky_frame_bytes(1, 2, 2) == 8 && n64c_sky_frame_bytes(3, 2, 2) == 8, "ci4 holds two texels a byte");
-    check(n64c_sky_frame_bytes(0, 2, 2) == 16 && n64c_sky_frame_bytes(2, 2, 2) == 64, "ci8 and rgba32 sizes");
-    check(n64c_sky_frame_bytes(7, 2, 2) == 0 && n64c_sky_frame_bytes(0, 11, 2) == 0, "unknown format or size");
-    check(n64c_sky_frame_palette_entries(0) == 256 && n64c_sky_frame_palette_entries(1) == 16 &&
-              n64c_sky_frame_palette_entries(2) == 0,
+    check(R_SkyFrameBytes(1, 2, 2) == 8 && R_SkyFrameBytes(3, 2, 2) == 8, "ci4 holds two texels a byte");
+    check(R_SkyFrameBytes(0, 2, 2) == 16 && R_SkyFrameBytes(2, 2, 2) == 64, "ci8 and rgba32 sizes");
+    check(R_SkyFrameBytes(7, 2, 2) == 0 && R_SkyFrameBytes(0, 11, 2) == 0, "unknown format or size");
+    check(R_SkyFramePaletteEntries(0) == 256 && R_SkyFramePaletteEntries(1) == 16 &&
+              R_SkyFramePaletteEntries(2) == 0,
           "palette sizes");
-    check(n64c_sky_decode_frame(1, 2, 2, ci4, palette, out), "ci4 decodes");
+    check(R_SkyDecodeFrame(1, 2, 2, ci4, palette, out), "ci4 decodes");
     check(out[0] == 255 && out[1] == 0 && out[2] == 0 && out[3] == 255, "texel 0 is opaque red");
     check(out[4] == 0 && out[5] == 255 && out[6] == 0 && out[7] == 0, "texel 1 is clear green");
     check(out[8] == 0 && out[9] == 0 && out[10] == 255 && out[11] == 255, "texel 2 is opaque blue");
@@ -360,7 +360,7 @@ static void test_texels(void) {
     check(out[28] == 255 && out[29] == 0, "row 1 texel 3 is the low nibble of 0x10, entry 0, red");
     /* CI8, 2 x 2 */
     uint8_t ci8[4] = {3, 2, 1, 0};
-    check(n64c_sky_decode_frame(0, 1, 1, ci8, palette, out), "ci8 decodes");
+    check(R_SkyDecodeFrame(0, 1, 1, ci8, palette, out), "ci8 decodes");
     check(out[0] == 255 && out[4] == 0 && out[6] == 255 && out[8] == 0 && out[9] == 255 && out[12] == 255 &&
               out[15] == 255,
           "ci8 reads one palette entry a byte");
@@ -368,17 +368,17 @@ static void test_texels(void) {
     uint8_t rgba[16];
     for (int i = 0; i < 16; i++) rgba[i] = (uint8_t)(i * 17);
     uint8_t copy[16];
-    check(n64c_sky_decode_frame(2, 1, 1, rgba, NULL, copy) && memcmp(copy, rgba, 16) == 0, "rgba32 is copied");
-    check(!n64c_sky_decode_frame(0, 1, 1, ci8, NULL, out), "a ci frame with no palette is refused");
+    check(R_SkyDecodeFrame(2, 1, 1, rgba, NULL, copy) && memcmp(copy, rgba, 16) == 0, "rgba32 is copied");
+    check(!R_SkyDecodeFrame(0, 1, 1, ci8, NULL, out), "a ci frame with no palette is refused");
     /* The hash follows the texels and the size, not the format they came from. */
     uint8_t out2[16];
-    check(n64c_sky_decode_frame(1, 1, 1, (const uint8_t[]){0x32, 0x10}, palette, out2), "second frame");
-    check(n64c_sky_decode_frame(0, 1, 1, ci8, palette, out), "first frame");
-    check(n64c_sky_texel_hash(out, 2, 2) == n64c_sky_texel_hash(out2, 2, 2),
+    check(R_SkyDecodeFrame(1, 1, 1, (const uint8_t[]){0x32, 0x10}, palette, out2), "second frame");
+    check(R_SkyDecodeFrame(0, 1, 1, ci8, palette, out), "first frame");
+    check(R_SkyTexelHash(out, 2, 2) == R_SkyTexelHash(out2, 2, 2),
           "same texels from ci4 and ci8 hash alike");
     out2[0] ^= 1;
-    check(n64c_sky_texel_hash(out, 2, 2) != n64c_sky_texel_hash(out2, 2, 2), "a changed texel changes the hash");
-    check(n64c_sky_texel_hash(out, 2, 2) != n64c_sky_texel_hash(out, 4, 1), "the size is part of the hash");
+    check(R_SkyTexelHash(out, 2, 2) != R_SkyTexelHash(out2, 2, 2), "a changed texel changes the hash");
+    check(R_SkyTexelHash(out, 2, 2) != R_SkyTexelHash(out, 4, 1), "the size is part of the hash");
 }
 
 int main(void) {

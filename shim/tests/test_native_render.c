@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "render/native_render.h"
 #include "render/native_glyph.h"
-#include "render/native_sky_data.h"
+#include "render/r_sky_data.h"
 #include "gfx/n64c_dl.h"
 #include "gfx/n64c_dl_tags.h"
 #include <math.h>
@@ -296,13 +296,13 @@ int main(void) {
     n64c_native_render_reset();
 
     /* A sky fan the game hands over becomes one stored mesh draw on the guest's own matrices. */
-    check(n64c_sky_fan_native_submit != NULL, "the renderer installs the sky fan submit");
+    check(R_SkyFanNativeSubmit != NULL, "the renderer installs the sky fan submit");
     {
         static const uint8_t texels[16] = {255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255};
-        N64cSkyVertex tri[3] = {{0, 0, 0, 0, 0, 255, 255, 255, 128},
+        R_SkyVertex tri[3] = {{0, 0, 0, 0, 0, 255, 255, 255, 128},
                                 {64, 0, 0, 64, 0, 255, 255, 255, 128},
                                 {0, 64, 0, 0, 64, 255, 255, 255, 0}};
-        N64cSkyFanSubmit fan = {0};
+        R_SkyFanSubmit fan = {0};
         fan.vertices = tri;
         fan.triangles = 1;
         fan.texels = texels;
@@ -312,7 +312,7 @@ int main(void) {
         fan.scale_s = 0.5f;
         fan.scale_t = 1.0f;
         fan.combine = 33;
-        const uint64_t id = n64c_sky_fan_native_submit(&fan);
+        const uint64_t id = R_SkyFanNativeSubmit(&fan);
         check(id != 0, "a sky fan is stored as a draw");
         const R_NativeDraw *stored = n64c_native_render_draw_acquire(id);
         check(stored != NULL && stored->use_guest_matrices, "the fan draws on the guest's matrices");
@@ -324,7 +324,7 @@ int main(void) {
               "the vertex alpha is kept");
         n64c_native_render_draw_put(id);
         fan.texels = NULL;
-        check(n64c_sky_fan_native_submit(&fan) == 0, "a fan without texels draws nothing");
+        check(R_SkyFanNativeSubmit(&fan) == 0, "a fan without texels draws nothing");
         n64c_native_render_release_before(id + 1);
     }
     n64c_native_render_reset();
@@ -352,10 +352,10 @@ int main(void) {
     n64c_native_render_reset();
 
     /* A lens flare tile becomes a texture rectangle packet whose texture holds the intensity in every channel. */
-    check(n64c_sky_flare_native_tile != NULL, "the renderer installs the flare tile submit");
+    check(R_SkyFlareNativeTile != NULL, "the renderer installs the flare tile submit");
     {
         static const uint8_t i4[8] = {0x0f, 0x84, 0x12, 0xf0, 0xff, 0x00, 0x37, 0xc9}; /* 4 by 4 */
-        N64cSkyFlareTile tile = {0};
+        R_SkyFlareTile tile = {0};
         tile.pixels = i4;
         tile.width = 4;
         tile.height = 4;
@@ -370,9 +370,9 @@ int main(void) {
         tile.env[2] = 64;
         tile.env[3] = 200;
         n64c_native_render_set_widescreen(false);
-        check(n64c_sky_flare_native_tile(&tile, NULL) == 1, "a flare tile is drawable on a 4:3 picture");
+        check(R_SkyFlareNativeTile(&tile, NULL) == 1, "a flare tile is drawable on a 4:3 picture");
         uint64_t parts[N64C_DL_TEXRECT_PARTS];
-        check(n64c_sky_flare_native_tile(&tile, parts) == 1, "a flare tile packs");
+        check(R_SkyFlareNativeTile(&tile, parts) == 1, "a flare tile packs");
         const N64cDlTexRect rect = n64c_dl_texrect_unpack(parts);
         check(rect.left == 40 && rect.top == 80 && rect.right == 56 && rect.bottom == 96 && rect.dsdx == 1024 &&
                   rect.dtdy == 512 && rect.rgba == 0xff8040c8u && (rect.flags & N64C_DL_TEXRECT_FILTER_LINEAR),
@@ -386,10 +386,10 @@ int main(void) {
                   px[60] == 9 * 17 && px[61] == 9 * 17,
               "the nibbles become grey texels, high nibble first, in every channel");
         n64c_native_render_set_widescreen(true);
-        check(n64c_sky_flare_native_tile(&tile, NULL) == 0, "a widescreen picture keeps the guest flare");
+        check(R_SkyFlareNativeTile(&tile, NULL) == 0, "a widescreen picture keeps the guest flare");
         n64c_native_render_set_widescreen(false);
         tile.pixels = NULL;
-        check(n64c_sky_flare_native_tile(&tile, NULL) == 0, "a tile without pixels is refused");
+        check(R_SkyFlareNativeTile(&tile, NULL) == 0, "a tile without pixels is refused");
     }
     n64c_native_render_reset();
 
@@ -397,18 +397,18 @@ int main(void) {
     check(n64c_dl_root_observer != NULL, "the renderer installs the root observer");
     {
         const uintptr_t root[4] = {(uintptr_t)0xDF000000u, 0, 0, 0};
-        const int saved = n64c_native_world_mode;
+        const int saved = R_WorldMode;
         N64cDlArena arena = {0};
-        n64c_native_world_mode = 0;
+        R_WorldMode = 0;
         check(n64c_dl_root_observer(root, NULL, &arena) == NULL, "the observer keeps the root with the mode off");
-        n64c_native_world_mode = 2;
+        R_WorldMode = 2;
         check(n64c_dl_root_observer(root, NULL, &arena) == NULL, "the observer keeps a root with nothing to cover");
         const uintptr_t refused[4] = {(uintptr_t)0xE0000000u, 0, (uintptr_t)0xDF000000u, 0};
         check(n64c_dl_root_observer(refused, NULL, &arena) == NULL, "the observer keeps a root the extractor stops on");
         check(arena.release != NULL, "the arena holds the release of the draws its lists name");
         n64c_dl_arena_free(&arena);
         check(arena.release == NULL, "freeing the arena runs the release once");
-        n64c_native_world_mode = saved;
+        R_WorldMode = saved;
     }
 
     /* Text glyphs: the image as the interpreter imports it, the shadow strength, and the quad the guest's rectangle becomes. */

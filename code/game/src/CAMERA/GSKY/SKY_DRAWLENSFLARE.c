@@ -10,7 +10,7 @@
 #include "COMMON/DESCRIPTORRECAT29.H"
 #include "GFX/TEXT/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
 #include "COMMON/LENS_FLARE.H"
-#include "render/native_sky_data.h"
+#include "render/r_sky_data.h"
 
 /* 80233920_10.CPP */
 /* Clears effect state and initializes its scalar, vector and resource defaults. */
@@ -59,8 +59,8 @@ void Sky_DrawLensFlare(FlareActor *actor, f32 x, f32 y, f32 intensity, s32 speci
     FlareRadii radii = k_lensFlareRadii;
     FlareAlphas alphas = k_lensFlareAlphas;
     FlareColors colors = k_lensFlareColors;
-    N64cSkyFlareInput input;
-    N64cSkyFlareQuad quads[N64C_SKY_FLARE_MAX_QUADS];
+    R_SkyFlareInput input;
+    R_SkyFlareQuad quads[R_SKY_FLARE_MAX_QUADS];
     size_t quadCount;
     size_t quadIndex;
     Gfx *gfx;
@@ -86,27 +86,27 @@ void Sky_DrawLensFlare(FlareActor *actor, f32 x, f32 y, f32 intensity, s32 speci
     for (i = 0; i < 21; i++) {
         input.colors[i] = colors.value[i];
     }
-    quadCount = n64c_sky_flare_build(&input, quads);
+    quadCount = R_SkyFlareBuild(&input, quads);
 #if __SIZEOF_POINTER__ > 4
     /* r_nativeWorld 1 or 2 gives the flare combiner a defined prim colour (black) in place of whatever the last particle
      * left in the list, so the native sprites and the guest's draw the same colour: env times texel. */
-    if (n64c_native_world_mode != 0 && n64c_sky_flare_native_tile && quadCount != 0) {
+    if (R_WorldMode != 0 && R_SkyFlareNativeTile && quadCount != 0) {
         gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, 0, 0, 0, 0);
     }
 #endif
     for (quadIndex = 0; quadIndex < quadCount; quadIndex++) {
 #if __SIZEOF_POINTER__ > 4
-        if (n64c_native_world_mode != 0 && n64c_sky_flare_native_tile) {
+        if (R_WorldMode != 0 && R_SkyFlareNativeTile) {
             u8 env[4];
             env[0] = (u8)quads[quadIndex].env[0];
             env[1] = (u8)quads[quadIndex].env[1];
             env[2] = (u8)quads[quadIndex].env[2];
             env[3] = (u8)(u32)quads[quadIndex].env_alpha;
             gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), quads[quadIndex].env[0], quads[quadIndex].env[1], quads[quadIndex].env[2], quads[quadIndex].env_alpha);
-            if (n64c_native_world_mode == 2 &&
+            if (R_WorldMode == 2 &&
                 OnScreen_DrawFlareSpriteNative(quads[quadIndex].resource, quads[quadIndex].x, quads[quadIndex].y, quads[quadIndex].size, quads[quadIndex].size, env))
                 continue;
-            if (n64c_native_world_mode == 1) {
+            if (R_WorldMode == 1) {
                 OnScreen_DrawSpriteResource(quads[quadIndex].resource, 0, quads[quadIndex].x, quads[quadIndex].y, quads[quadIndex].size, quads[quadIndex].size, 1);
                 OnScreen_DrawFlareSpriteNative(quads[quadIndex].resource, quads[quadIndex].x, quads[quadIndex].y, quads[quadIndex].size, quads[quadIndex].size, env);
                 continue;

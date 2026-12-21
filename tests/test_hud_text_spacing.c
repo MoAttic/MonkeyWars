@@ -101,7 +101,7 @@ void UI_DrawFlashTile(const u8 *coverage, int width, int height, float x, float 
                       const HudCorner *corner, u32 tint, float ref_w, float ref_h) {
     (void)coverage; (void)width; (void)height; (void)x; (void)y;
     (void)corner; (void)tint; (void)ref_w; (void)ref_h;
-    fprintf(stderr, "FAIL: text entered the flash drawing path\n");
+    (void)fprintf(stderr, "FAIL: text entered the flash drawing path\n");
     __builtin_trap();
 }
 
@@ -122,7 +122,7 @@ static int collect_texrects(TexRect *out, int max_out)
 }
 
 static int failures;
-#define CHECK(cond) do { if (!(cond)) { fprintf(stderr, "FAIL %s:%d: %s\n", __func__, __LINE__, #cond); ++failures; } } while (0)
+#define CHECK(cond) do { if (!(cond)) { (void)fprintf(stderr, "FAIL %s:%d: %s\n", __func__, __LINE__, #cond); ++failures; } } while (0)
 
 static void setup_font(void)
 {
@@ -231,8 +231,8 @@ static void test_panel_cells(void)
                 g_creditsTextDrawingEnabled = font;
                 ((TextureTileBlock *)fake_glyph.grid.blocks)->width = 32;
                 CHECK(OnScreen_GetGlyphWidth() == cells[font]);
-                const float centre = modes[m].viewport_width * 0.5f + 0.375f;
-                const float cell = cells[font] * sx;
+                const float centre = (float)modes[m].viewport_width * 0.5f + 0.375f;
+                const float cell = (float)cells[font] * sx;
                 const float first = centre - (font ? 4.0f : 3.3f) * cell * 0.5f;
                 TexRect r[8];
                 Onscrn_DrawTextF("IAT1\nM", centre, 12, 255, 1, 1, sx, u);

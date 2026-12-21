@@ -57,13 +57,17 @@ static bool fake_update_resources(const R_Mesh *resources, size_t keep) {
  * @param commands List drawn.
  * @return True when the list is valid.
  */
-static bool fake_render(const R_CommandList *commands) { return R_Validate(commands); }
+static bool fake_render(const R_CommandList *commands) {
+    return R_Validate(commands);
+}
 
 /**
  * Fake platform: accepts a present.
  * @return Always true.
  */
-static bool fake_present(void) { return true; }
+static bool fake_present(void) {
+    return true;
+}
 
 /**
  * Fake platform: no readback.
@@ -83,7 +87,9 @@ static bool fake_capture(unsigned char **rgb, uint32_t *width, uint32_t *height)
  * Fake platform: frees nothing.
  * @param rgb Unused.
  */
-static void fake_free_capture(unsigned char *rgb) { (void)rgb; }
+static void fake_free_capture(unsigned char *rgb) {
+    (void)rgb;
+}
 
 /**
  * Remembers an eight by two glyph for each digit so text of digits can be laid out.

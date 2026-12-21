@@ -76,6 +76,7 @@ static int fail(int status, const char *message) {
  * @param array Address of the array pointer.
  * @param capacity Address of the element capacity.
  * @param count Elements in use.
+ * @param extra Elements about to be added.
  * @param element Size of one element in bytes.
  * @return True when room for the additional elements exists.
  */

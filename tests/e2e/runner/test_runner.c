@@ -199,9 +199,12 @@ static void fake_step(FakeGame *g, RunnerScript *s, const RunnerPad pads[RUNNER_
         s->round_end_requested = RUNNER_END_NONE;
         g->view.match = 0;
         g->view.owner = RUNNER_OWNER_RESULTS;
+        g->row = 1;
     }
-    /* A Quickmatch match's results return to the main menu, whose third row opens Player Stats. */
-    if (g->view.owner == RUNNER_OWNER_RESULTS && (pressed & RUNNER_A)) {
+    /* Quickmatch results focus Next Game. Quit returns to the main menu. */
+    if (g->view.owner == RUNNER_OWNER_RESULTS && (pressed & RUNNER_DR)) {
+        g->row = 2;
+    } else if (g->view.owner == RUNNER_OWNER_RESULTS && (pressed & RUNNER_A) && g->row == 2) {
         g->view.owner = RUNNER_OWNER_MAIN_MENU;
         g->row = 1;
     } else if (g->view.owner == RUNNER_OWNER_MAIN_MENU && (pressed & RUNNER_DD)) {

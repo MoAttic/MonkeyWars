@@ -52,6 +52,8 @@ const RunnerDemo *runner_demo(size_t index) { return index < runner_demo_count()
 #define WAIT 2400 /* the longest a screen may take to come up, polls */
 #define LOAD 6000 /* a level load, polls */
 #define PRESS(mask, button, note) {RUNNER_STEP_PRESS, mask, button, 12, 4, note}
+/* For immediate transitions, hold A for one game frame so the next menu sees its release. */
+#define TAP_A(note) {RUNNER_STEP_PRESS, P1, RUNNER_A, 0, 2, note}
 #define OWNER(owner, note) {RUNNER_STEP_OWNER, P1, 0, owner, WAIT, note}
 #define MATCH_ON(note) {RUNNER_STEP_MATCH, P1, 0, 1, LOAD, note}
 #define MATCH_OFF(note) {RUNNER_STEP_MATCH, P1, 0, 0, LOAD, note}
@@ -116,7 +118,9 @@ static const RunnerStep results_steps[] = {
     {RUNNER_STEP_COMBAT, ALL, 0, RUNNER_OWNER_RESULTS, LOAD, "until the time up ends the match"},
     OWNER(RUNNER_OWNER_RESULTS, "Match Results"),
     IDLE(60),
-    PRESS(P1, RUNNER_A, "leave the results"),
+    /* Up and Down scroll the scores. Quit returns immediately, so release A before the main menu takes input. */
+    PRESS(P1, RUNNER_DR, "from Next Game to Quit"),
+    TAP_A("leave the results"),
     MATCH_OFF("back to the frontend"),
     OWNER(RUNNER_OWNER_MAIN_MENU, "a Quickmatch match returns to the Main Menu"),
     IDLE(60),
@@ -167,7 +171,9 @@ static const RunnerStep pause_steps[] = {
     IDLE(40),
     SCREEN_SAME("the next Pause Menu, at the match's screen size"),
     DOWN, DOWN, DOWN,
-    OPEN(RUNNER_A, RUNNER_OWNER_CONFIRM, "the pause menu confirmation"),
+    TAP_A("open the pause menu confirmation"),
+    OWNER(RUNNER_OWNER_CONFIRM, "the pause menu confirmation"),
+    IDLE(40),
     PRESS(P1, RUNNER_A, "its default answer keeps the match"),
     MATCH_ON("still in the match"),
     COMBAT(ALL, 200, "active combat after the pause menu"),
@@ -206,13 +212,13 @@ static const RunnerStep pause_steps[] = {
  * or index 1 (left). */
 #define MAP(button, note) PRESS(P1, button, note), IDLE(20)
 /* A boss trial: the level starts, the preset's boss opponent kind is placed, the boss fight runs in measured combat,
- * the first human wins through the score limit path and the trial results open, then the results are left. */
+ * the first human wins the boss trial and the trial results open, then the results are left. */
 #define BOSS_FIGHT(level, kind)                                                                                    \
     {RUNNER_STEP_LEVEL, P1, 0, level, LOAD, "the boss trial in play"},                                            \
     {RUNNER_STEP_BOSS, P1, 0, kind, WAIT, "the boss encounter's opponent was placed"},                            \
     COMBAT(P1, 200, "active combat against the boss"),                                                             \
     {RUNNER_STEP_MEASURE, P1, 0, RUNNER_MEASURE_COMBAT, 300, "frame times against the boss"},                    \
-    {RUNNER_STEP_END_ROUND, P1, 0, RUNNER_END_WIN, 0, "the first human reaches the score limit"},        \
+    {RUNNER_STEP_END_ROUND, P1, 0, RUNNER_END_WIN, 0, "the first human wins the trial"},        \
     {RUNNER_STEP_COMBAT, P1, 0, RUNNER_OWNER_TRIAL_RESULTS, LOAD, "until the win ends the trial"},               \
     OWNER(RUNNER_OWNER_TRIAL_RESULTS, "Trial Results"),                                                           \
     IDLE(60),                                                                                                      \
@@ -264,7 +270,7 @@ static const RunnerStep trials_steps[] = {
     PRESS(P1, RUNNER_A, "the first trial"),
     MATCH_ON("trial in play"),
     COMBAT(P1, 200, "active combat"),
-    {RUNNER_STEP_END_ROUND, P1, 0, RUNNER_END_WIN, 0, "the first human reaches the score limit"},
+    {RUNNER_STEP_END_ROUND, P1, 0, RUNNER_END_WIN, 0, "the first human wins the trial"},
     {RUNNER_STEP_COMBAT, P1, 0, RUNNER_OWNER_TRIAL_RESULTS, LOAD, "until the win ends the trial"},
     OWNER(RUNNER_OWNER_TRIAL_RESULTS, "Trial Results"),
     IDLE(60),
@@ -275,8 +281,7 @@ static const RunnerStep trials_steps[] = {
 };
 
 /* The CATHEDRAL trial on a fresh profile: its results open on the Results model preview (screen 18), the match ends
- * under it and the frontend keeps drawing the preview, then the node pair menu (screen 33) opens and cancels back to
- * Results before Continue leaves for the trial catalog. */
+ * under it and the frontend keeps drawing the preview. Continue is already focused. */
 static const RunnerStep trials_cathedral_steps[] = {
     TO_TRIAL_CATALOG,
     /* The catalog is a map: each row names its neighbour per direction (g_trialCatalogueStages), and up leads from
@@ -288,17 +293,13 @@ static const RunnerStep trials_cathedral_steps[] = {
     PRESS(P1, RUNNER_A, "the CATHEDRAL trial"),
     {RUNNER_STEP_LEVEL, P1, 0, RUNNER_LEVEL_CATHEDRAL, LOAD, "CATHEDRAL in play"},
     COMBAT(P1, 200, "active combat"),
-    {RUNNER_STEP_END_ROUND, P1, 0, RUNNER_END_WIN, 0, "the first human reaches the score limit"},
+    {RUNNER_STEP_END_ROUND, P1, 0, RUNNER_END_WIN, 0, "the first human wins the trial"},
     {RUNNER_STEP_COMBAT, P1, 0, RUNNER_OWNER_TRIAL_RESULTS, LOAD, "until the win ends the trial"},
     OWNER(RUNNER_OWNER_TRIAL_RESULTS, "Results model preview"),
     MATCH_OFF("the match ends under the results preview"),
     IDLE(600),
     OWNER(RUNNER_OWNER_TRIAL_RESULTS, "the reward model preview still drawn"),
-    PRESS(P1, RUNNER_A, "open and cancel the node pair menu from Results"),
-    IDLE(20),
-    PRESS(P1, RUNNER_DL, "focus Continue on Results"),
-    IDLE(20),
-    PRESS(P1, RUNNER_A, "leave the results"),
+    TAP_A("continue to the trial catalog"),
     OWNER(RUNNER_OWNER_TRIAL_CATALOG, "back to the trial catalog"),
     END,
 };

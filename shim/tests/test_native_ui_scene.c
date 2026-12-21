@@ -273,7 +273,7 @@ static void scene(void) {
     /* The input bridge: a two button question driven by directions, accept, back and the pointer. */
     static const MwuiNode answers[] = {{.kind = MWUI_BUTTON, .id = 986, .text_key = "notice.line0"},
                                        {.kind = MWUI_BUTTON, .id = 987, .text_key = "notice.line1"}};
-    static const MwuiNode question = {.kind = MWUI_PANEL, MWUI_CHILDREN(answers)};
+    static const MwuiNode question = {.kind = MWUI_PANEL, .min_w = 120.0f, MWUI_CHILDREN(answers)};
     MwuiAction action;
     n64c_native_ui_scene_clear();
     check(!n64c_native_ui_scene_input(MWUI_IN_DOWN, 0, 0, &action) && action.kind == MWUI_ACT_NONE &&
@@ -289,7 +289,8 @@ static void scene(void) {
               n64c_native_ui_scene_focus() == 987,
           "down moves the engine's focus to the second button");
     t = fresh();
-    check(n64c_native_ui_scene_emit(draw, 1920, 1080, take, &t, &skipped) && t.draws >= 3,
+    const bool emitted = n64c_native_ui_scene_emit(draw, 1920, 1080, take, &t, &skipped);
+    check(emitted && t.draws >= 3,
           "the next frame draws the panel, the focused button's skin and the words");
     check(n64c_native_ui_scene_input(MWUI_IN_BACK, 0, 0, &action) && action.kind == MWUI_ACT_BACK, "back is answered");
     float px = 1.0f, py = 1.0f;

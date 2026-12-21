@@ -31,7 +31,7 @@
 #include "ui/ui_menu.h"
 #include "renderer/r_model_capture.h"
 #include "renderer/r_sources.h"
-#include "render/ui_filter.h"
+#include "ui/ui_filter.h"
 #include "../core/n64c_memory.h"
 #include "../core/pack_cart.h"
 #include "../core/boot_system.h"

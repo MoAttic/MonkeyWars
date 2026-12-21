@@ -2,7 +2,7 @@
 /* The host overlay text the game draws in its own list (renderer/r_overlay_text.h): set, read, replace and clear,
  * a text of any length, and the switch that says the game draws it. */
 #include "renderer/r_overlay_text.h"
-#include "render/ui_image.h"
+#include "ui/ui_image.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

@@ -49,10 +49,8 @@ menu_hack code/input/in_padproc.h 'percent == 50' I14
 grep -Fq 'hud_frame_rate_for' "$ROOT/code/ui/ui_frontend.c" ||
     bad "R21: HUD no longer owns movie frame rate"
 
-# R14: shim/render contains only the 14 ui_ interface seams, the r_ render seams live in code/renderer, and retired symbols stay gone.
-render_files=$(ls "$ROOT/shim/render" | LC_ALL=C sort | tr '\n' ' ')
-[ "$render_files" = "ui_bind_caps.c ui_bind_caps.h ui_filter.c ui_filter.h ui_image.c ui_image.h ui_live.h ui_mesh.c ui_mesh.h ui_place.h ui_scene.c ui_scene.h ui_text.c ui_text.h " ] ||
-    bad "R14: unexpected shim/render contents: $render_files"
+# R14: shim/render is gone, the ui_ interface seams live in code/ui and the r_ render seams in code/renderer, and retired symbols stay gone.
+[ ! -e "$ROOT/shim/render" ] || bad "R14: shim/render is back"
 for tok in n64c_native_ui_commit_frame n64c_native_ui_latch_frame n64c_native_ui_submit_ \
     n64c_ui_emit_hud n64c_native_scene_ n64c_texcache_ compose_native_ui; do
     if find "$ROOT/shim" "$ROOT/code/ui" "$ROOT/code/sys" "$ROOT/code/game/src" -type f \( -name '*.c' -o -name '*.cpp' -o -name '*.h' \) -print0 |

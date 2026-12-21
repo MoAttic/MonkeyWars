@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The 2D interface texture filter (GitHub 14): Sharp nearest or Smooth linear, held in ui_filter.c and read by the
  * native 2D sampler path. */
-#include "../render/ui_filter.h"
+#include "ui/ui_filter.h"
 
 #include "test_check.h"
 

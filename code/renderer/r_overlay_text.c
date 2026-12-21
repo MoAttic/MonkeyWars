@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "r_overlay_text.h"
-#include "render/ui_image.h"
+#include "ui/ui_image.h"
 
 #include <pthread.h>
 #include <stdlib.h>

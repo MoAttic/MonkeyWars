@@ -451,7 +451,7 @@ add_test(NAME IN_LookMath COMMAND n64c_test_look_math)
 set_tests_properties(IN_LookMath PROPERTIES LABELS unit TIMEOUT 10)
 
 # The 2D interface texture filter state (Sharp nearest, Smooth linear). Pure C.
-add_executable(n64c_test_ui_filter test_ui_filter.c ../render/ui_filter.c)
+add_executable(n64c_test_ui_filter test_ui_filter.c ../../code/ui/ui_filter.c)
 target_include_directories(n64c_test_ui_filter PRIVATE .. ../../code)
 target_compile_options(n64c_test_ui_filter PRIVATE -Wall -Wextra -Werror)
 target_compile_features(n64c_test_ui_filter PRIVATE c_std_11)

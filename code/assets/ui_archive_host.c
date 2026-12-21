@@ -10,7 +10,7 @@
 #include "../../shim/core/n64c_internal.h"
 #include "../debug/dbg_prof.h"
 #include "../../code/renderer/r_console.h"
-#include "../../shim/render/ui_image.h"
+#include "../ui/ui_image.h"
 #include "ui_archive.h"
 
 uint8_t *pack_ui_texture_rgba(unsigned texture, int *width, int *height);

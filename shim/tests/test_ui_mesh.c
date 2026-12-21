@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The engine's submission of a declarative menu (render/ui_mesh.h) driven by Screen 25 of the game mod
+/* The engine's submission of a declarative menu (ui/ui_mesh.h) driven by Screen 25 of the game mod
  * (ui/mwui_screen_notice.h): the draws it hands the sink, the focus skin, a skin with no image and the refusals. */
 #define _GNU_SOURCE
-#include "render/ui_mesh.h"
+#include "ui/ui_mesh.h"
 #include "ui/mwui_screen_notice.h"
 #include <fenv.h>
 #include <math.h>

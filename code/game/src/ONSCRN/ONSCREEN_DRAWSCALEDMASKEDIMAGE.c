@@ -11,7 +11,7 @@
 #include <string.h>
 #include "renderer/r_item_place.h"
 #include "renderer/r_glyph.h"
-#include "render/ui_image.h"
+#include "ui/ui_image.h"
 #include "renderer/r_font.h"
 extern size_t R_ConsoleMissingGlyphs(int language, char *out, size_t cap); /* renderer/r_console.h */
 #include "renderer/r_queue.h"
@@ -206,7 +206,7 @@ void Onscrn_DrawFrameRate(s32 rate, f32 screenWidth, f32 screenHeight, s32 alpha
 #if __SIZEOF_POINTER__ > 4
 #include "renderer/r_overlay_text.h"
 extern void *ESmem_AllocateFrameHeapHigh(s32 size);
-extern bool UI_SceneActive(void);                                       /* render/ui_scene.h */
+extern bool UI_SceneActive(void);                                       /* ui/ui_scene.h */
 extern size_t R_FontMissingGlyphs(int language, char *out, size_t cap); /* renderer/r_console.h */
 extern void SetN64_DrawColorRectangle(void *unused, u8 *color, s32 left, s32 top, s32 right, s32 bottom);
 

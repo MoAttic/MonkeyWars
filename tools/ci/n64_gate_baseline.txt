@@ -1340,8 +1340,11 @@
 11 code/ui/steel_data.c
 1 code/ui/ui_edition.h
 17 code/ui/ui_frontend.c
+1 code/ui/ui_image.c
+1 code/ui/ui_image.h
 1 code/ui/ui_layout.c
 3 code/ui/ui_layout.h
+2 code/ui/ui_live.h
 18 code/ui/ui_menu.c
 39 code/ui/ui_menu.h
 24 code/ui/ui_options.c
@@ -1413,7 +1416,7 @@
 2 shim/boot/trace.h
 2 shim/cmake/afile.cmake
 12 shim/cmake/deps.cmake
-41 shim/cmake/n64compat.cmake
+42 shim/cmake/n64compat.cmake
 8 shim/cmake/n64lint.cmake
 2 shim/cmake/sources.cmake
 1 shim/cmake/warnings.cmake
@@ -1456,9 +1459,6 @@
 8 shim/os/win_context.h
 51 shim/os/win_space.c
 28 shim/os/win_space.h
-1 shim/render/ui_image.c
-1 shim/render/ui_image.h
-2 shim/render/ui_live.h
 510 shim/tests/CMakeLists.txt
 2 shim/tests/anim_clip_pack.h
 1 shim/tests/data/boot_tlb_miss_800004.txt

@@ -115,7 +115,7 @@ static bool build_rom(UI_Text *text, int language, unsigned code) {
     if (!rgba)
         return false;
     for (size_t i = 0; i < texels; ++i) {
-        const unsigned nibble = i & 1u ? glyph.texels[i >> 1] & 15u : (unsigned)glyph.texels[i >> 1] >> 4;
+        const unsigned nibble = i & 1u ? (unsigned)glyph.texels[i >> 1u] & 15u : (unsigned)glyph.texels[i >> 1u] >> 4u;
         memset(rgba + i * 4u, 255, 3);
         rgba[i * 4u + 3u] = (uint8_t)(nibble * 17u);
     }
@@ -133,7 +133,7 @@ static bool build_stroke(UI_Text *text, unsigned code) {
     memset(rgba, 255, sizeof rgba);
     for (int y = 0; y < STROKE_H; ++y)
         for (int x = 0; x < STROKE_W; ++x) {
-            const int dot = (rows[y / STROKE_BLOCK] >> (R_CONSOLE_STROKE_COLS - 1 - x / STROKE_BLOCK)) & 1;
+            const int dot = (int)(((unsigned)rows[y / STROKE_BLOCK] >> (unsigned)(R_CONSOLE_STROKE_COLS - 1 - x / STROKE_BLOCK)) & 1u);
             rgba[((size_t)y * STROKE_W + (size_t)x) * 4u + 3u] = dot ? 255 : 0;
         }
     text->glyph[code] = material_of(STROKE_W, STROKE_H, rgba);

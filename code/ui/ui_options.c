@@ -22,7 +22,7 @@
 #include "ui/mwui_screen_notice.h"
 #include "ui/mwui_skin.h"
 #include "ui/mwui_transition.h"
-#include "render/ui_scene.h"
+#include "ui/ui_scene.h"
 #include "../input/in_controls.h"
 #include "core/n64c_ranges.h"
 #include "ui_options_rows.h"
@@ -1041,7 +1041,7 @@ static void fit_text_column(OptText *text, int x, int width, const char *const *
     }
 }
 
-/* A confirmation is a declarative scene the host draws (render/ui_scene.h): a panel of the prompt, YES and NO, the
+/* A confirmation is a declarative scene the host draws (ui/ui_scene.h): a panel of the prompt, YES and NO, the
  * Main Menu's width unless the prompt needs more and just tall enough, centred on the screen, opening on the cartridge's
  * fade curve. The page keeps a bare root so the screen manager has a screen to hold, and nothing is copied from the
  * archive. The answer comes from the scene's input: directions move the focus, A and a press answer, B backs out. */
@@ -1127,7 +1127,7 @@ static OptNode *only_child(const OptPage *page, OptRoot *root, int kind)
 }
 
 /* The Rumble Pak notice (Screen 25): a declarative screen of the game mod (mwui_screen_notice.h), drawn by the engine's
- * host menu (render/ui_scene.h) in every flow that opens Screen 25: Quickmatch, Trials and Multiplayer alike, over
+ * host menu (ui/ui_scene.h) in every flow that opens Screen 25: Quickmatch, Trials and Multiplayer alike, over
  * whatever setup scene lies under it. The cartridge's lines are read once, by their string ids, into the notice's own
  * text, and the cartridge's lines group is taken out so the guest draws none of it: the host draws the panel and the
  * words, in the language of the cartridge's string table. The panel opens on the cartridge's own fade curve and timing
@@ -2522,7 +2522,7 @@ static int options_leave_step(OptLeave *leave, int settling, const char *name)
 }
 
 /* The seam of a page's view. A page is drawn and driven by guest nodes and widgets today, and a page can instead be a host
- * scene (render/ui_scene.h), so the shared page code asks the page, never the game's widgets, for the three things
+ * scene (ui/ui_scene.h), so the shared page code asks the page, never the game's widgets, for the three things
  * a view answers: whether it has a fade (the panel's opening and closing), what the fade is doing, and which row has the
  * focus. Today every page answers from the guest. */
 #include "ui_options_host.c"

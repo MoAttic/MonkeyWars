@@ -32,8 +32,10 @@ typedef struct {
 
 static Tiling tiling_of(const MwuiSkinSpec *spec, int cell, const NineSlice *c, int w, int h, double texel_px) {
     Tiling t = {false, false, 0.0, 0.0};
-    t.x = ((spec->tile & MWUI_TILE_EDGES) && (cell == 1 || cell == 7)) || ((spec->tile & MWUI_TILE_CENTRE_X) && cell == 4);
-    t.y = ((spec->tile & MWUI_TILE_EDGES) && (cell == 3 || cell == 5)) || ((spec->tile & MWUI_TILE_CENTRE_Y) && cell == 4);
+    t.x = (((unsigned)spec->tile & (unsigned)MWUI_TILE_EDGES) && (cell == 1 || cell == 7)) ||
+          (((unsigned)spec->tile & (unsigned)MWUI_TILE_CENTRE_X) && cell == 4);
+    t.y = (((unsigned)spec->tile & (unsigned)MWUI_TILE_EDGES) && (cell == 3 || cell == 5)) ||
+          (((unsigned)spec->tile & (unsigned)MWUI_TILE_CENTRE_Y) && cell == 4);
     t.step_x = (c->src.x1 - c->src.x0) * (double)w * texel_px;
     t.step_y = (c->src.y1 - c->src.y0) * (double)h * texel_px;
     return t;

@@ -95,7 +95,7 @@ bool UI_SceneInput(MwuiInput input, float x, float y, MwuiAction *out) {
 static long long now_ms(void) {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (long long)ts.tv_sec * 1000ll + ts.tv_nsec / 1000000ll;
+    return (long long)ts.tv_sec * 1000LL + ts.tv_nsec / 1000000LL;
 }
 
 void UI_SceneWhooshNote(void) {
@@ -232,10 +232,10 @@ static R_MaterialHandle skin_callback(void *user, MwuiSkin skin, int *w, int *h)
 }
 
 static void argb_to_rgba(uint32_t argb, float rgba[4]) {
-    rgba[0] = (float)((argb >> 16) & 0xFFu) / 255.0f;
-    rgba[1] = (float)((argb >> 8) & 0xFFu) / 255.0f;
+    rgba[0] = (float)((argb >> 16u) & 0xFFu) / 255.0f;
+    rgba[1] = (float)((argb >> 8u) & 0xFFu) / 255.0f;
     rgba[2] = (float)(argb & 0xFFu) / 255.0f;
-    rgba[3] = (float)(argb >> 24) / 255.0f;
+    rgba[3] = (float)(argb >> 24u) / 255.0f;
 }
 
 bool UI_SceneEmit(UI_SceneDraw *draw, float target_w, float target_h, UI_Sink sink, void *user,

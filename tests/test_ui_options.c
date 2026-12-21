@@ -6,7 +6,7 @@
 #define N64C_NATIVE_BINDING_TAKE 1
 #define N64C_OPT_HOST_PTRS 1
 #include "ui/ui_options.c"
-#include "render/ui_bind_caps.h"
+#include "ui/ui_bind_caps.h"
 #include "input/in_look_host.h"
 #include "renderer/r_world_scale.h"
 /* Use the engine's archive writer behind the mock accessory host. */

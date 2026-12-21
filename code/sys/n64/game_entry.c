@@ -5,7 +5,7 @@
 #include "ui/binding_menu.h"
 #include "input/in_input.h"
 #include "ui/ui_menu.h"
-#include "render/ui_filter.h"
+#include "ui/ui_filter.h"
 #include "ui/notice.h"
 #include "../../client/cl_update_check.h"
 #include "sys/sys_cpu_budget.h"

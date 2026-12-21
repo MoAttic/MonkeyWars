@@ -12,17 +12,20 @@ include("${N64C_CODE_DIR}/ui/ui_sources.cmake")
 list(APPEND n64compat_sources ${MWUI_PORT_C})
 if(TARGET rw_renderer)
     # The renderer's r_ units that need the shim headers: every unit under code/renderer that rw_renderer, rw_framequeue
-    # and rw_imagecache do not build, and the ui_ interface seams of shim/render.
-    file(GLOB n64compat_render_sources CONFIGURE_DEPENDS "${N64C_CODE_DIR}/renderer/r_*.c" "${N64C_SHIM_DIR}/render/*.c")
+    # and rw_imagecache do not build, and the ui_ interface seams of code/ui.
+    file(GLOB n64compat_render_sources CONFIGURE_DEPENDS "${N64C_CODE_DIR}/renderer/r_*.c")
     get_target_property(n64compat_renderer_own rw_renderer SOURCES)
     list(TRANSFORM n64compat_renderer_own PREPEND "${PROJECT_SOURCE_DIR}/")
     list(REMOVE_ITEM n64compat_render_sources ${n64compat_renderer_own}
         "${N64C_CODE_DIR}/renderer/r_framequeue.c" "${N64C_CODE_DIR}/renderer/r_imagecache.c")
     if(CMAKE_CXX_COMPILER_LOADED)
-        file(GLOB n64compat_render_cxx CONFIGURE_DEPENDS "${N64C_CODE_DIR}/renderer/r_*.cpp" "${N64C_SHIM_DIR}/render/*.cpp")
+        file(GLOB n64compat_render_cxx CONFIGURE_DEPENDS "${N64C_CODE_DIR}/renderer/r_*.cpp")
         list(APPEND n64compat_render_sources ${n64compat_render_cxx})
     endif()
     list(APPEND n64compat_sources ${n64compat_render_sources})
+    foreach(name IN LISTS MWUI_RENDER_SEAMS_C)
+        list(APPEND n64compat_sources "${N64C_CODE_DIR}/ui/${name}.c")
+    endforeach()
 endif()
 # The debug flavour (dbg_public.h): RAGE_DEBUG_SWITCHES links the units that carry the test rig, and its absence links their
 # empty stand-ins. No other unit changes with the flag.

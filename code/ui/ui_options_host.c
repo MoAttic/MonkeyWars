@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The host pages of the Enhanced options: a page whose rows only open another screen or go back (its hooks name it host)
- * is a declarative scene the host draws (render/ui_scene.h) and not a copy of an archive page. The page keeps a bare
+ * is a declarative scene the host draws (ui/ui_scene.h) and not a copy of an archive page. The page keeps a bare
  * root so the screen manager has a screen to hold. Its rows are the scene's buttons under the same ids the guest rows had,
  * so the shared page code reads a row the same way. Its panel opens and closes on the cartridge's fade curve
  * (mwui_transition.h), which the page's seam (page_fade_*) answers in the place of the game's fade widget. Included by

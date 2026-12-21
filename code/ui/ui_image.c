@@ -37,11 +37,11 @@ bool UI_SpansWanted(void) { return UI_ImagesActive() || R_ShadowActive(); }
 /* One 5551 colour from its two cartridge order bytes. Quirk, an old N64 one erased: the RDP widens 5 bits to 8 by
  * shifting, which leaves white at 248. The widened value repeats the top bits so white is 255. */
 static void put_5551(uint8_t *out, const uint8_t *entry, bool keep_alpha) {
-    const unsigned v = (unsigned)entry[0] << 8 | entry[1];
-    const unsigned r = v >> 11 & 31u, g = v >> 6 & 31u, b = v >> 1 & 31u;
-    out[0] = (uint8_t)(r << 3 | r >> 2);
-    out[1] = (uint8_t)(g << 3 | g >> 2);
-    out[2] = (uint8_t)(b << 3 | b >> 2);
+    const unsigned v = (unsigned)entry[0] << 8u | entry[1];
+    const unsigned r = v >> 11u & 31u, g = v >> 6u & 31u, b = v >> 1u & 31u;
+    out[0] = (uint8_t)(r << 3u | r >> 2u);
+    out[1] = (uint8_t)(g << 3u | g >> 2u);
+    out[2] = (uint8_t)(b << 3u | b >> 2u);
     out[3] = !keep_alpha || (v & 1u) ? 255 : 0;
     /* A clear texel has no colour of its own. The menu background's cutout holds the palette's green there, which a
      * filtered sample of its edge would otherwise carry into the picture as a green line. */
@@ -71,17 +71,17 @@ uint8_t *UI_ImageDecode(const uint8_t *pixels, const uint8_t *palette, int pixel
          * every 8 byte group swapped on the odd rows, which the cartridge's block load undoes. The byte at offset o of
          * an odd row is then at o xor 4. Measured on the 284 wide menu background: the trailing 4 bytes of the row are
          * swapped too (the row is stored at its rounded 288 byte line), so the xor holds across the whole row. */
-        const size_t flip = swizzled && (y & 1) ? 4u : 0u;
+        const size_t flip = swizzled && ((unsigned)y & 1u) ? 4u : 0u;
         for (int x = 0; x < width; ++x) {
             uint8_t *out = rgba + ((size_t)y * (size_t)width + (size_t)x) * 4u;
             if (pixel_type == UI_PIXEL_RGBA16) {
                 const uint8_t entry[2] = {row[((size_t)x * 2u) ^ flip], row[((size_t)x * 2u + 1u) ^ flip]};
                 put_5551(out, entry, keep_alpha);
             } else {
-                const size_t at = (pixel_type == UI_PIXEL_CI8 ? (size_t)x : (size_t)(x >> 1)) ^ flip;
+                const size_t at = (pixel_type == UI_PIXEL_CI8 ? (size_t)x : (size_t)((unsigned)x >> 1u)) ^ flip;
                 const unsigned index = pixel_type == UI_PIXEL_CI8 ? row[at]
-                                       : (x & 1) ? (row[at] & 15u)
-                                                 : (unsigned)(row[at] >> 4);
+                                       : ((unsigned)x & 1u) ? ((unsigned)row[at] & 15u)
+                                                 : ((unsigned)row[at] >> 4u);
                 put_5551(out, palette + (size_t)index * 2u, keep_alpha);
             }
         }
@@ -102,8 +102,8 @@ uint8_t *UI_ImageComposeMasked(const uint8_t *colors, const uint8_t *opacity, in
     for (size_t i = 0; i < (size_t)width * (size_t)height; ++i) {
         uint8_t *out = rgba + i * 4u;
         put_5551(out, colors + i * 2u, false);
-        const uint8_t byte = opacity[i >> 1];
-        out[3] = (uint8_t)(((i & 1u) ? (byte & 0xfu) : (byte >> 4)) * 17u);
+        const uint8_t byte = opacity[i >> 1u];
+        out[3] = (uint8_t)(((i & 1u) ? ((unsigned)byte & 0xfu) : ((unsigned)byte >> 4u)) * 17u);
         if (!out[3])
             out[0] = out[1] = out[2] = 0;
     }
@@ -125,16 +125,16 @@ void UI_ImageFadeEdges(uint8_t *rgba, int width, int height, unsigned edges) {
     for (int y = 0; y < height; ++y) {
         const float cy = (float)y + 0.5f;
         float row = 1.0f;
-        if (edges & UI_EDGE_TOP)
+        if (edges & (unsigned)UI_EDGE_TOP)
             row *= fade_step(cy, span_y);
-        if (edges & UI_EDGE_BOTTOM)
+        if (edges & (unsigned)UI_EDGE_BOTTOM)
             row *= fade_step((float)height - cy, span_y);
         for (int x = 0; x < width; ++x) {
             const float cx = (float)x + 0.5f;
             float shade = row;
-            if (edges & UI_EDGE_LEFT)
+            if (edges & (unsigned)UI_EDGE_LEFT)
                 shade *= fade_step(cx, span_x);
-            if (edges & UI_EDGE_RIGHT)
+            if (edges & (unsigned)UI_EDGE_RIGHT)
                 shade *= fade_step((float)width - cx, span_x);
             uint8_t *out = rgba + ((size_t)y * (size_t)width + (size_t)x) * 4u;
             out[0] = (uint8_t)((float)out[0] * shade + 0.5f);
@@ -169,8 +169,8 @@ void UI_ImageFillClear(uint8_t *rgba, int width, int height, const uint8_t *unde
 }
 
 uint32_t UI_ImageTint(uint32_t color, bool prim_alpha) {
-    const uint32_t a = prim_alpha ? color >> 24 & 0xffu : 255u;
-    return (color >> 16 & 0xffu) << 24 | (color >> 8 & 0xffu) << 16 | (color & 0xffu) << 8 | a;
+    const uint32_t a = prim_alpha ? color >> 24u & 0xffu : 255u;
+    return (color >> 16u & 0xffu) << 24u | (color >> 8u & 0xffu) << 16u | (color & 0xffu) << 8u | a;
 }
 
 /* Quarter pixels of an edge, or -1 when the 12 bit field cannot hold it. Quirk kept: a rectangle edge sits on a
@@ -238,29 +238,29 @@ bool UI_ImagePacket(const UI_Image *image, uint32_t words[8]) {
         const char *dir = getenv("RW_UI_DUMP");
         if (dir && dir[0]) {
             char path[1024];
-            snprintf(path, sizeof path, "%s/image-%u.ppm", dir, (unsigned)id);
+            (void)snprintf(path, sizeof path, "%s/image-%u.ppm", dir, (unsigned)id);
             FILE *file = fopen(path, "wb");
             if (file) {
-                fprintf(file, "P6\n%d %d\n255\n", image->width, image->height);
+                (void)fprintf(file, "P6\n%d %d\n255\n", image->width, image->height);
                 for (size_t i = 0; i < (size_t)image->width * (size_t)image->height; ++i) {
                     const uint8_t magenta[3] = {255, 0, 255};
-                    fwrite(rgba[i * 4 + 3] ? rgba + i * 4 : magenta, 1, 3, file);
+                    (void)fwrite(rgba[i * 4 + 3] ? rgba + i * 4 : magenta, 1, 3, file);
                 }
-                fclose(file);
+                (void)fclose(file);
             }
             /* The colour of every texel whatever its alpha, to read what a transparent texel holds. */
-            snprintf(path, sizeof path, "%s/image-%u.rgb.ppm", dir, (unsigned)id);
+            (void)snprintf(path, sizeof path, "%s/image-%u.rgb.ppm", dir, (unsigned)id);
             file = fopen(path, "wb");
             if (file) {
-                fprintf(file, "P6\n%d %d\n255\n", image->width, image->height);
+                (void)fprintf(file, "P6\n%d %d\n255\n", image->width, image->height);
                 for (size_t i = 0; i < (size_t)image->width * (size_t)image->height; ++i)
-                    fwrite(rgba + i * 4, 1, 3, file);
-                fclose(file);
+                    (void)fwrite(rgba + i * 4, 1, 3, file);
+                (void)fclose(file);
             }
         }
         const char *trace = getenv("RW_UI_TRACE");
         if (trace && trace[0] != '0')
-            fprintf(stderr,
+            (void)fprintf(stderr,
                     "native ui image %u type %d size %dx%d stride %d rows %d mask %d primalpha %d swizzled %d color %08x\n",
                     (unsigned)id, image->pixel_type, image->width, image->height, image->stride, image->rows,
                     image->mask_component, image->prim_alpha, image->swizzled, (unsigned)image->color);
@@ -281,8 +281,9 @@ bool UI_ImagePacket(const UI_Image *image, uint32_t words[8]) {
     uint64_t part[R_TAG_TEXRECT_PARTS];
     R_TagTexrectPack(&packet, part);
     for (unsigned i = 0; i < R_TAG_TEXRECT_PARTS; ++i) {
-        words[i * 2] = R_TagTexrectW0(part[i]);
-        words[i * 2 + 1] = R_TagTexrectW1(i, part[i]);
+        const size_t at = (size_t)i << 1u;
+        words[at] = R_TagTexrectW0(part[i]);
+        words[at | 1u] = R_TagTexrectW1(i, part[i]);
     }
     return true;
 }

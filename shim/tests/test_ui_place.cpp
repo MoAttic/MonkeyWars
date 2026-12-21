@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The native UI placement (render/ui_place.h) on 4:3, 16:9, 20:9 and 21:9 targets and at sizes from a postage
+// The native UI placement (ui/ui_place.h) on 4:3, 16:9, 20:9 and 21:9 targets and at sizes from a postage
 // stamp to 100 thousand pixels wide: the same layout scaled, with no size cap anywhere.
-#include "../render/ui_place.h"
+#include "ui/ui_place.h"
 
 #include <cmath>
 #include <cstdio>

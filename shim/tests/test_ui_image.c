@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Menu image parity: the native packet of a bound menu image carries the texels, tint and rectangle the guest's own
  * texture load and rectangle would draw. Checked at the packet and at the sprite list the interpreter builds from it. */
-#include "render/ui_image.h"
+#include "ui/ui_image.h"
 #include "renderer/r_render.h"
 #include "renderer/r_tags.h"
 #include <stdio.h>

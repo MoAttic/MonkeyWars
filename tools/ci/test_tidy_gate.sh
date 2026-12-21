@@ -92,7 +92,7 @@ printf 'code/a/a.c 3\n' > "$FAKE_FINDINGS"
 (cd "$repo" && TIDY_UPDATE=1 sh tools/ci/tidy-gate.sh build FULL 2) > "$tmp/out" 2>&1 || die "update failed"
 [ "$(cat "$repo/tools/ci/tidy-baseline.txt")" = "code/a/a.c 3" ] || { cat "$repo/tools/ci/tidy-baseline.txt"; die "wrong baseline"; }
 
-# 7. A path with the n64 text is listed with an at sign (the n64 gate searches tracked text for it).
+# 7. A path with the retired console text is listed with an at sign (tools/ci/n64_gate.sh searches tracked text for it).
 d=n6$(printf 4)
 mkdir -p "$repo/code/$d"
 printf 'int z;\n' > "$repo/code/$d/z.c"

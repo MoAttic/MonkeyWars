@@ -11,6 +11,12 @@
 #define main binding_menu_game_entry
 #include "../../code/sys/n64/game_entry.c"
 #include "../console_host_stubs.h"
+/* The thread layout and the threading cvars live in rw_simloop, which this seam test does not link: the entry runs
+ * with the one thread layout and nothing to join. */
+bool Com_ThreadingRegisterCvars(Com_Cvars *vars) { (void)vars; return true; }
+Com_ThreadingSettings Com_ThreadingSettingsRead(const Com_Cvars *vars) { (void)vars; return (Com_ThreadingSettings){0}; }
+bool Com_ThreadsStart(const Com_ThreadingSettings *settings) { (void)settings; return true; }
+void Com_ThreadsShutdown(void) {}
 #undef main
 #else
 #include "ui/ui_menu.h"

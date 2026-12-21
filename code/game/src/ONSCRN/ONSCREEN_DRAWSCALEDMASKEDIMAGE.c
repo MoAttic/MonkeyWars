@@ -627,6 +627,11 @@ void OnScreen_SetNativeGlyphColors(int primR, int primG, int primB, int envR, in
     onscrn_glyphColorsSet = 1;
 }
 
+/* 1 when the glyphs of the text path are drawn natively, so their pen stays exact (ONSCREEN_DRAWTEXTGLYPHS.c). */
+int OnScreen_NativeGlyphsExact(void) {
+    return R_GlyphNativeDraws() && (R_GlyphMode != 0 || UI_ImagesPart("glyph"));
+}
+
 void OnScreen_ClearNativeGlyphColors(void) {
     onscrn_glyphColorsSet = 0;
 }
@@ -697,6 +702,10 @@ void OnScreen_DrawScaledIntensityTexture(void *pTexture, f32 XPos, f32 YPos, int
         glyph.texels = (const u8 *)pTexture;
         glyph.width = TextureWidth;
         glyph.height = TextureHeight;
+        glyph.fx = XPos;
+        glyph.fy = YPos;
+        glyph.fw = TextureWidth * ScaleX;
+        glyph.fh = TextureHeight * ScaleY;
         glyph.xl = xl;
         glyph.yl = yl;
         glyph.xh = xh;

@@ -19,6 +19,7 @@ extern void Text_DrawTileGridF(CacheResourceNode *, s32, f32, f32, f32, f32, s32
 extern void OnScreen_SetNativeGlyphColors(int, int, int, int, int, int, int);
 extern void OnScreen_ClearNativeGlyphColors(void);
 extern void OnScreen_SetNativeGlyphKey(int language, int code);
+extern int OnScreen_NativeGlyphsExact(void);
 #endif
 #line 17
 extern void Cache_UnlockResource(void *, CacheResourceNode *);
@@ -50,6 +51,13 @@ static inline f32 glyphSnapX(f32 x)
     if (grid <= 0.0f) {
         return x;
     }
+#if __SIZEOF_POINTER__ > 4
+    /* A glyph the native draw takes keeps its exact pen: the draw places it in float, so snapping it to the guest's quarter
+       pixel grid would only move it away from where the advance put it. */
+    if (OnScreen_NativeGlyphsExact()) {
+        return x;
+    }
+#endif
     x *= grid;
     units = x < 0.0f ? -(s32)(0.5f - x) : (s32)(x + 0.5f);
     return (f32)units / grid;

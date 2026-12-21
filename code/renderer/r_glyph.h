@@ -32,7 +32,19 @@ typedef struct {
     uint8_t env[3];
     uint8_t env_alpha;
     int32_t ref_width, ref_height; /* the colour image the rectangle is in, in pixels (0 for the 320 by 240 screen) */
+    /* The rectangle before the guest rounds it to quarter pixels, in pixels of the colour image. When fw and fh are set the
+     * native quad is this rectangle: a line of digits then keeps the spacing its pen gave it at any output size, where the
+     * quarter pixel edges move each glyph by up to an eighth of a pixel and the spacing looks uneven once scaled up. */
+    float fx, fy, fw, fh;
 } R_GlyphSubmitFn;
+
+/* The native quad of a glyph in pixels of its colour image: x, y, width, height. The exact rectangle when the caller gave
+ * one, else the guest's quarter pixel edges. */
+void R_GlyphQuadRect(const R_GlyphSubmitFn *glyph, float out[4]);
+
+/* 1 when the renderer draws a glyph natively now: it is installed and the picture is not widescreen, so the text path may
+ * keep the exact pen where it would otherwise snap each glyph to the guest's rectangle grid. */
+int R_GlyphNativeDraws(void);
 
 /* Whether a glyph rectangle (quarter pixels of the colour image, the RDP's 10.2 edges) covers any pixel and so goes to the
  * native draw. Any edge the colour image holds is drawn: a glyph past 256 pixels across a 480 by 360 match picture is as

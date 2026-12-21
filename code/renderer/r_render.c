@@ -951,6 +951,8 @@ bool R_RenderSample(const void *matrix, R_InterpFactor *out) {
 /* A text glyph as one native quad under R_COMBINER_GLYPH (the clean sampling and drop shadow of the guest's 2D enhance
  * pass, in the standalone backend's shader). The quad is the guest's texture rectangle: its edges in quarter pixels of the
  * 320 by 240 screen, and the texture span it covers from the guest's step per pixel. */
+int R_GlyphNativeDraws(void) { return R_GlyphSubmit != NULL && !atomic_load(&g_widescreen); }
+
 static uint64_t glyph_submit(const R_GlyphSubmitFn *glyph) {
     if (!glyph || !glyph->texels || glyph->width <= 0 || glyph->height <= 0 || glyph->xh <= glyph->xl ||
         glyph->yh <= glyph->yl || glyph->dsdx <= 0 || glyph->dtdy <= 0)
@@ -999,10 +1001,12 @@ static uint64_t glyph_submit(const R_GlyphSubmitFn *glyph) {
         return 0;
     R_Quad quad;
     memset(&quad, 0, sizeof quad);
-    quad.x = (float)glyph->xl / 4.0f;
-    quad.y = (float)glyph->yl / 4.0f;
-    quad.width = (float)(glyph->xh - glyph->xl) / 4.0f;
-    quad.height = (float)(glyph->yh - glyph->yl) / 4.0f;
+    float rect[4];
+    R_GlyphQuadRect(glyph, rect);
+    quad.x = rect[0];
+    quad.y = rect[1];
+    quad.width = rect[2];
+    quad.height = rect[3];
     quad.src_x = 0.0f;
     quad.src_y = 0.0f;
     /* The guest steps dsdx / 1024 texels a pixel, so the rectangle covers this many texels. */

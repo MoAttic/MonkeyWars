@@ -1,13 +1,16 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Canonical co-located unit tests for a code subsystem. cmake/test_discovery.cmake adds this directory because it holds a
 # CMakeLists.txt under code/<subsys>/tests, and labels every test declared here unit. Copy this file for a new subsystem.
-foreach(module interp draw aspect present pause_freeze)
+foreach(module interp draw aspect present pause_freeze glyph_digits)
     add_executable(test_${module} test_${module}.c)
     target_link_libraries(test_${module} PRIVATE rw_renderer)
     target_include_directories(test_${module} PRIVATE "${PROJECT_SOURCE_DIR}/tests")
     rw_warnings(test_${module})
     add_test(NAME renderer_${module} COMMAND test_${module})
 endforeach()
+# The glyph geometry is a pure unit that the shim library, not rw_renderer, builds.
+target_sources(test_glyph_digits PRIVATE ../r_glyph.c)
+target_link_libraries(test_glyph_digits PRIVATE m)
 
 # The renderer units of the native build: the frame queue, the image cache and the GPU device targets.
 if(NOT RAGE_N64COMPAT_ONLY)

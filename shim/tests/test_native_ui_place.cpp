@@ -341,8 +341,63 @@ void test_panel_icon_top()
     }
 }
 
+// The 4P split screen divider: the camera's view border (CAMERA.c) draws the right edge of player 1's view as a black
+// fill from x + width - 1 to x + width inclusive, and the left edge of player 2's view from x to x inclusive, each inside
+// its own panel of the 480 wide colour image. Player 1's fill reaches one native pixel into player 2's first column, as
+// the cartridge draws it, and player 2's border covers that column too. On every target shape, portrait too, player 2's
+// left border starts on the 50 percent divider and player 1's right border ends on it (a wide target cuts it at its panel
+// edge) or one native pixel past it (4:3 and narrower, where no panel spreads), so the divider is centred on 50 percent
+// and no line of either border sits inside a quadrant.
+void test_4p_divider()
+{
+    struct Target {
+        const char* name;
+        float w, h;
+    };
+    const Target targets[] = {{"4:3", 1440, 1080},  {"16:9", 1920, 1080},  {"16:10 1728", 1728, 1080},
+                              {"21:9", 2560, 1080}, {"32:9", 3840, 1080}, {"9:16 portrait", 1080, 1920},
+                              {"16:9 8K", 7680, 4320}};
+    for (const float image : {480.0f, 320.0f})
+    for (const Target& t : targets) {
+        char what[160];
+        const float native_px = t.w / image, half = image / 2.0f, rows = image * 0.75f / 2.0f;
+        // player 1, the top left view: x 0, half the image wide, the top half of its rows
+        N64cListPlace p1 = {};
+        p1.panel_slot = 0;
+        p1.panel_known = true;
+        p1.panel_left = 0.0f;
+        p1.panel_right = half;
+        p1.image_width = (uint16_t)image;
+        p1.border = N64C_PLACE_RIGHT;
+        float right[4] = {half - 1.0f, 0.0f, half + 1.0f, rows};
+        const bool right_placed = N64c::Native::UiItemPlace(&p1, true, t.w, t.h, right, nullptr);
+        std::snprintf(what, sizeof what, "%s on %.0f: player 1's right border places", t.name, image);
+        check(right_placed, what);
+        const bool spread = t.w / t.h > 4.0f / 3.0f + 1e-3f;
+        const float overhang = spread ? 0.0f : native_px;
+        std::snprintf(what, sizeof what, "%s: player 1's right border ends on the divider (%.2f of %.2f)", t.name, right[2],
+                      t.w / 2.0f + overhang);
+        check(right_placed && std::fabs(right[2] - (t.w / 2.0f + overhang)) <= 0.5f, what);
+        std::snprintf(what, sizeof what, "%s: player 1's right border is a line against the divider (%.2f to %.2f)", t.name,
+                      right[0], right[2]);
+        check(right_placed && right[0] < right[2] && t.w / 2.0f - right[0] <= 2.0f * native_px + 1.0f, what);
+        // player 2, the top right view: x half, half the image wide
+        N64cListPlace p2 = p1;
+        p2.panel_slot = 1;
+        p2.panel_left = half;
+        p2.panel_right = image;
+        p2.border = N64C_PLACE_LEFT;
+        float left[4] = {half, 0.0f, half + 1.0f, rows};
+        const bool left_placed = N64c::Native::UiItemPlace(&p2, true, t.w, t.h, left, nullptr);
+        std::snprintf(what, sizeof what, "%s: player 2's left border starts on the divider (%.2f of %.2f)", t.name, left[0],
+                      t.w / 2.0f);
+        check(left_placed && std::fabs(left[0] - t.w / 2.0f) <= 0.5f && left[2] - left[0] <= 2.0f * native_px + 1.0f, what);
+    }
+}
+
 int main()
 {
+    test_4p_divider();
     test_backdrop_span_pieces();
     test_backdrop_full_bleed();
     test_no_aspect_cap();

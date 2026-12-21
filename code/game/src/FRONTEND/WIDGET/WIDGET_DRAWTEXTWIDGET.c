@@ -1313,7 +1313,7 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
 #endif
         width = (s32)textWidth;
         {
-            N64cRect measured;
+            N64cPixelBox measured;
             measured.first = (int)area.first;
             measured.second = (int)area.second;
             measured.third = (int)area.third;

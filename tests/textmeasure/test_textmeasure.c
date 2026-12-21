@@ -37,7 +37,7 @@ static void check_gap(int menu_width, float scale, int font)
     const int selector = menu_width, span = 100, arrow = 12;
     const int left_x = (selector - span) / 2 - arrow;
     const int right_x = selector - (selector - span) / 2;
-    N64cRect gap;
+    N64cPixelBox gap;
     gap.first = left_x + arrow + 2;
     gap.second = right_x - 2 - 1;
     gap.third = 0;
@@ -46,7 +46,7 @@ static void check_gap(int menu_width, float scale, int font)
         const unsigned char *text = (const unsigned char *)values[i];
         const int length = (int)strlen(values[i]);
         const N64cTextExtent extent = n64c_text_extent(&reader, font, text, length);
-        const N64cRect box = n64c_text_box(&reader, font, text, length, scale, scale, &gap, N64C_ALIGN_CENTER, N64C_VALIGN_MIDDLE);
+        const N64cPixelBox box = n64c_text_box(&reader, font, text, length, scale, scale, &gap, N64C_ALIGN_CENTER, N64C_VALIGN_MIDDLE);
         const int width = (int)((float)extent.width * scale);
         const int left_gap = box.first - gap.first;
         const int right_gap = gap.second - box.second;
@@ -72,7 +72,7 @@ int main(void)
     assert(extent.height == 12 && extent.ascent == 2);
     assert(n64c_text_extent(&reader, 0, (const unsigned char *)"", 0).width == 0);
 
-    const N64cRect area = {10, 109, 0, 11};
+    const N64cPixelBox area = {10, 109, 0, 11};
     assert(n64c_text_left(&area, 100, N64C_ALIGN_CENTER) == 10);
     assert(n64c_text_left(&area, 41, N64C_ALIGN_CENTER) == 40);
     assert(n64c_text_left(&area, 40, N64C_ALIGN_RIGHT) == 70);

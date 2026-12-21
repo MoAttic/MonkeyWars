@@ -11,7 +11,7 @@ typedef struct {
 /* Inclusive pixel box: first and second are the first and last column, third and fourth the first and last row. */
 typedef struct {
     int first, second, third, fourth;
-} N64cRect;
+} N64cPixelBox;
 
 typedef enum { N64C_ALIGN_LEFT = 0, N64C_ALIGN_CENTER = 1, N64C_ALIGN_RIGHT = 2 } N64cAlign;
 typedef enum { N64C_VALIGN_TOP = 0, N64C_VALIGN_MIDDLE = 1, N64C_VALIGN_BOTTOM = 2 } N64cVAlign;
@@ -34,10 +34,10 @@ static inline N64cTextExtent n64c_text_extent(const N64cFontReader *font, int id
     return extent;
 }
 
-static inline int n64c_rect_width(const N64cRect *area) { return area->second - area->first + 1; }
+static inline int n64c_rect_width(const N64cPixelBox *area) { return area->second - area->first + 1; }
 
 /* The x of the first glyph. Centering rounds once to the nearest pixel. */
-static inline int n64c_text_left(const N64cRect *area, int width, N64cAlign align)
+static inline int n64c_text_left(const N64cPixelBox *area, int width, N64cAlign align)
 {
     const int room = n64c_rect_width(area) - width;
     switch (align) {
@@ -48,13 +48,13 @@ static inline int n64c_text_left(const N64cRect *area, int width, N64cAlign alig
 }
 
 /* The drawn rectangle of a run in an area. The scales stretch the glyph run as the drawer does. */
-static inline N64cRect n64c_text_box(const N64cFontReader *font, int id, const unsigned char *text, int length,
-                                     float xscale, float yscale, const N64cRect *area, int align, int valign)
+static inline N64cPixelBox n64c_text_box(const N64cFontReader *font, int id, const unsigned char *text, int length,
+                                     float xscale, float yscale, const N64cPixelBox *area, int align, int valign)
 {
     const N64cTextExtent extent = n64c_text_extent(font, id, text, length);
     const int width = (int)((float)extent.width * xscale);
     const int height = (int)((float)extent.height * yscale);
-    N64cRect box;
+    N64cPixelBox box;
     box.first = n64c_text_left(area, width, (N64cAlign)align);
     box.second = box.first + width - 1;
     switch (valign) {
@@ -75,7 +75,7 @@ static inline int n64c_text_snap_pixel(float value)
 }
 
 /* The hover test, on the same box. */
-static inline int n64c_text_hit(const N64cRect *box, int x, int y)
+static inline int n64c_text_hit(const N64cPixelBox *box, int x, int y)
 {
     return x >= box->first && x <= box->second && y >= box->third && y <= box->fourth;
 }

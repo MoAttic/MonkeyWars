@@ -2340,7 +2340,7 @@ static void bindings_draw(OptLive *live)
     const int block = act_w + gap + cell_w + gap + cell_w;
     int left = margin;
     if (block < avail) {
-        const N64cRect area = {margin, panel_w - margin - 1, 0, 0};
+        const N64cPixelBox area = {margin, panel_w - margin - 1, 0, 0};
         left = n64c_text_left(&area, block, N64C_ALIGN_CENTER);
     }
     const int act_x = left;

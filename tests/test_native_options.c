@@ -7425,12 +7425,12 @@ static void apply_changes_tests(void)
         take_frame(&options);
         OptText *cap = row_caption(on_page(k_main_look.back));
         const int clean_text_w = Node_MeasureTextPrefix(cap->font, (u8 *)"GO BACK", 7);
-        const N64cRect clean_area = {cap->node.x, cap->node.x + cap->node.w - 1, 0, 10};
+        const N64cPixelBox clean_area = {cap->node.x, cap->node.x + cap->node.w - 1, 0, 10};
         const int clean_left = n64c_text_left(&clean_area, clean_text_w, N64C_ALIGN_CENTER);
         commit_host.dirty = 1;
         take_frame(&options);
         const int dirty_text_w = Node_MeasureTextPrefix(cap->font, (u8 *)"GO BACK*", 8);
-        const N64cRect dirty_area = {cap->node.x, cap->node.x + cap->node.w - 1, 0, 10};
+        const N64cPixelBox dirty_area = {cap->node.x, cap->node.x + cap->node.w - 1, 0, 10};
         const int dirty_left = n64c_text_left(&dirty_area, dirty_text_w, N64C_ALIGN_CENTER);
         check(dirty_left == clean_left, "GO BACK* keeps GO BACK at its exact unstarred x coordinate");
         close_page(OPT_PAGE_VIDEO);

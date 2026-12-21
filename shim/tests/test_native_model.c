@@ -138,7 +138,107 @@ static void test_matrix_and_skin(void) {
     check(out[1][0] == 4.0f && out[1][1] == 5.0f && out[1][2] == 6.0f, "a bone past the frame's keeps the position");
 }
 
+/* A texture pack of one 2 by 2 frame of format and its palette (RGBA16 5551, big endian), count 0 palettes when none. */
+static size_t build_texture(uint8_t format, const uint8_t *texels, size_t texel_bytes, const uint8_t *palette,
+                            size_t palette_bytes) {
+    uint8_t frames[64], palettes[128];
+    const uint8_t info[4] = {format, 0, 1, 1};
+    memset(pack, 0, sizeof pack);
+    const uint8_t *frame_sections[1] = {texels};
+    const size_t frame_sizes[1] = {texel_bytes};
+    const size_t frames_bytes = lay_pack(0, frame_sections, frame_sizes, 1);
+    memcpy(frames, pack, frames_bytes);
+    memset(pack, 0, sizeof pack);
+    size_t palettes_bytes;
+    if (palette) {
+        const uint8_t *palette_sections[1] = {palette};
+        const size_t palette_sizes[1] = {palette_bytes};
+        palettes_bytes = lay_pack(0, palette_sections, palette_sizes, 1);
+    } else {
+        palettes_bytes = lay_pack(0, NULL, NULL, 0);
+    }
+    memcpy(palettes, pack, palettes_bytes);
+    memset(pack, 0, sizeof pack);
+    const uint8_t *sections[3] = {info, frames, palettes};
+    const size_t sizes[3] = {sizeof info, frames_bytes, palettes_bytes};
+    return lay_pack(0, sections, sizes, 3);
+}
+
+static void test_texture(void) {
+    uint8_t palette[32] = {0};
+    palette[2] = 0xF8; /* entry 1: red, opaque */
+    palette[3] = 0x01;
+    palette[4] = 0x07; /* entry 2: green, opaque (bits 6 to 10) */
+    palette[5] = 0xC1;
+    const uint8_t ci4[2] = {0x12, 0x21};
+    uint32_t w = 0, h = 0;
+    R_TextureHandle t = n64c_model_texture(pack, build_texture(1, ci4, sizeof ci4, palette, sizeof palette), 0, 0, &w, &h);
+    const R_Texture *image = R_TextureFromHandle(t);
+    check(t != R_TEXTURE_NONE && w == 2 && h == 2 && image && image->width == 2, "a CI4 frame decodes and registers");
+    check(image && image->rgba8[0] == 255 && image->rgba8[1] == 0 && image->rgba8[3] == 255 && image->rgba8[4] == 0 &&
+              image->rgba8[5] == 255,
+          "CI4 reads the high nibble first through the palette");
+    const uint8_t rgba32[16] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
+    t = n64c_model_texture(pack, build_texture(2, rgba32, sizeof rgba32, NULL, 0), 0, 0, &w, &h);
+    image = R_TextureFromHandle(t);
+    check(image && memcmp(image->rgba8, rgba32, sizeof rgba32) == 0, "an RGBA32 frame keeps its bytes");
+    check(n64c_model_texture(pack, build_texture(4, rgba32, sizeof rgba32, NULL, 0), 0, 0, &w, &h) == R_TEXTURE_NONE,
+          "a format this decoder does not model is refused");
+    check(n64c_model_texture(pack, build_texture(1, ci4, sizeof ci4, NULL, 0), 0, 0, &w, &h) == R_TEXTURE_NONE,
+          "a paletted frame with no palette is refused");
+    check(n64c_model_texture(pack, build_texture(2, rgba32, 8, NULL, 0), 0, 0, &w, &h) == R_TEXTURE_NONE,
+          "a frame shorter than its size is refused");
+}
+
+static void test_part_draw(void) {
+    const uint8_t commands[] = {0x20, 0x03, 0x80, 0x22, 0x61, 0x00, 0x00, 0x40, 0x00, 0x80, 0x80, 0x22, 0x00};
+    N64cModel model = {0};
+    check(n64c_model_decode(pack, build_model(commands, sizeof commands, 3), &model) == N64C_MODEL_OK,
+          "the drawn model decodes");
+    R_Vertex vertices[8];
+    uint32_t indices[8];
+    R_NativeDraw draw;
+    const N64cModelTexFrame tex = {32.0f, 16.0f, 32768u, 65536u};
+    check(n64c_model_part_draw(&model, 0, NULL, &tex, 5, vertices, indices, &draw), "the part makes a draw");
+    check(draw.vertex_count == 4 && draw.index_count == 6 && draw.material == 5 && draw.indices == indices &&
+              indices[3] == 0 && indices[4] == 3 && indices[5] == 2,
+          "the draw holds the part's triangles on the model's vertices");
+    /* record 1: s = 32 (one texel) at half scale over 32 texels; the changed copy: s = 64 already scaled */
+    check(fabsf(vertices[1].uv[0] - 0.5f / 32.0f) < 1e-7f && fabsf(vertices[3].uv[0] - 2.0f / 32.0f) < 1e-7f &&
+              fabsf(vertices[3].uv[1] - 4.0f / 16.0f) < 1e-7f,
+          "coordinates take the G_TEXTURE scale unless already scaled");
+    check(vertices[2].position[0] == 20.0f && fabsf(vertices[2].color[0] - 100.0f / 255.0f) < 1e-6f,
+          "positions and colours come from the records");
+    check(!n64c_model_part_draw(&model, 1, NULL, &tex, 5, vertices, indices, &draw), "a part past the model is refused");
+    n64c_model_free(&model);
+}
+
+static void test_kept(void) {
+    static uint8_t packed[1024], expanded[1024];
+    const uint8_t commands[] = {0x20, 0x03, 0x80, 0x22, 0x00};
+    const size_t bytes = build_model(commands, sizeof commands, 3);
+    memcpy(packed, pack, bytes);
+    memcpy(expanded, pack, bytes); /* the expanded pack keeps the same sections here */
+    n64c_native_model_reset();
+    check(n64c_native_model_find(expanded) == NULL, "nothing is kept before a load");
+    check(n64c_native_model_remember(packed, expanded), "a load keeps the model");
+    const N64cModel *m = n64c_native_model_find(expanded);
+    check(m && m->index_count == 3 && m->part_count == 1, "the draw finds the model by its expanded pack");
+    check(m && m->parts[0].material >= expanded && m->parts[0].material < expanded + bytes,
+          "the part material is the expanded record");
+    memset(packed, 0, sizeof packed); /* the packed pack goes away after the load */
+    check(n64c_native_model_find(expanded) == m, "the mesh outlives the packed pack");
+    expanded[40] ^= 0xFF; /* the resource cache reused the address for other bytes */
+    check(n64c_native_model_find(expanded) == NULL, "other bytes at the address find no stale mesh");
+    check(!n64c_native_model_remember(packed, expanded), "a pack that is no model keeps nothing");
+    n64c_native_model_reset();
+    check(n64c_native_model_count() == 0, "the reset drops every model");
+}
+
 int main(void) {
+    test_kept();
+    test_texture();
+    test_part_draw();
     test_decode();
     test_refusals();
     test_matrix_and_skin();

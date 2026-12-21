@@ -21,6 +21,7 @@
  *
  * It fails closed: a slot read before any load, a load past the records, or a command that runs off its bytes stops the
  * decode with false. Nothing here has a fixed count. */
+#include "renderer/r_native.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -88,6 +89,46 @@ void n64c_model_matrix_from_fixed(const uint8_t record[64], float out[16]);
  * major, row vector convention, the translation in the last row). A vertex whose bone is past bone_count keeps its
  * position. Returns the count written, the model's vertex count. */
 size_t n64c_model_skin(const N64cModel *model, const float (*bones)[16], size_t bone_count, float (*out)[3]);
+
+/* Decodes one frame of a texture pack, as Textload_LoadTextureFrame reads it (section 0 the info bytes: format, unused,
+ * log2 width, log2 height; section 1 the frames; section 2 the palettes, a pack of count 0 when the format has none), and
+ * registers it (R_RegisterTexture). Formats 0 (CI8), 1 and 3 (CI4) and 2 (RGBA32) decode. Others, a missing frame or
+ * palette, or a short section give R_TEXTURE_NONE. width and height, when not NULL, get the image size. */
+R_TextureHandle n64c_model_texture(const uint8_t *pack, size_t pack_bytes, uint32_t frame, uint32_t palette,
+                                   uint32_t *width, uint32_t *height);
+
+/* The texture coordinate frame of a part's draw: the image size the coordinates are measured on and the G_TEXTURE scale
+ * (0.16 fixed point, 65536 is one) the loads are made under. */
+typedef struct {
+    float width, height;
+    uint32_t scale_s, scale_t;
+} N64cModelTexFrame;
+
+/* Builds the native draw of one part. vertices gets model->vertex_count entries: the posed positions (posed, as
+ * n64c_model_skin writes them, or the rest positions when NULL), the colour bytes over 255, and the texture coordinates
+ * on tex (scaled by its G_TEXTURE scale unless the vertex carries a changed, already scaled coordinate). indices gets the
+ * part's index_count entries. The draw borrows both and gets material and identity matrices; the caller sets its matrices,
+ * fog, lighting and clip. False for a bad part or an empty one. */
+bool n64c_model_part_draw(const N64cModel *model, size_t part, const float (*posed)[3], const N64cModelTexFrame *tex,
+                          R_MaterialHandle material, R_Vertex *vertices, uint32_t *indices, R_NativeDraw *draw);
+
+/* ---- the models of the running game, kept from load time to draw time.
+ * Geometry_ExpandModelCommands replaces a packed model with its expanded pack (the same sections, each part's commands
+ * now a guest display list and its material record the 32 byte MeshMaterial). At that moment it hands both to
+ * n64c_native_model_remember, which decodes the packed commands and keeps the mesh for the expanded pack, its part
+ * materials pointing at the expanded records. A draw finds the mesh by the expanded pack. The entry also keeps a check of
+ * the expanded pack's bytes, so an address the resource cache reuses for other bytes finds nothing and never a stale mesh.
+ * Both read a pack's size from its own closing offset. Thread safe. */
+
+/* Decodes packed and keeps the mesh for expanded. False when packed does not decode (the game keeps its display lists)
+ * or memory ran out. A second call for the same expanded pack replaces the first. */
+bool n64c_native_model_remember(const void *packed, const void *expanded);
+/* The mesh kept for expanded, or NULL. It stays valid until the next remember of the same address or the reset. */
+const N64cModel *n64c_native_model_find(const void *expanded);
+/* Models kept. */
+size_t n64c_native_model_count(void);
+/* Drops every kept model (a run's end, and between unit tests). */
+void n64c_native_model_reset(void);
 
 #ifdef __cplusplus
 }

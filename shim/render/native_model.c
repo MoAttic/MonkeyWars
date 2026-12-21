@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The load time model converter (native_model.h). */
 #include "native_model.h"
+#include "native_sky_data.h"
+#include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -218,6 +220,68 @@ void n64c_model_matrix_from_fixed(const uint8_t record[64], float out[16]) {
     }
 }
 
+R_TextureHandle n64c_model_texture(const uint8_t *pack, size_t pack_bytes, uint32_t frame, uint32_t palette,
+                                   uint32_t *width, uint32_t *height) {
+    const uint8_t *info, *frames, *texels, *palettes, *colors = NULL;
+    size_t info_bytes, frames_bytes, texel_bytes, palettes_bytes, color_bytes = 0;
+    if (!n64c_model_pack_section(pack, pack_bytes, 0, &info, &info_bytes) || info_bytes < 4 ||
+        !n64c_model_pack_section(pack, pack_bytes, 1, &frames, &frames_bytes) ||
+        !n64c_model_pack_section(frames, frames_bytes, frame, &texels, &texel_bytes) ||
+        !n64c_model_pack_section(pack, pack_bytes, 2, &palettes, &palettes_bytes))
+        return R_TEXTURE_NONE;
+    const int format = info[0], log2_w = info[2], log2_h = info[3];
+    const size_t need = n64c_sky_frame_bytes(format, log2_w, log2_h);
+    if (!need || texel_bytes < need)
+        return R_TEXTURE_NONE;
+    const size_t entries = n64c_sky_frame_palette_entries(format);
+    if (entries && (!n64c_model_pack_section(palettes, palettes_bytes, palette, &colors, &color_bytes) ||
+                    color_bytes < entries * 2))
+        return R_TEXTURE_NONE;
+    const uint32_t w = 1u << log2_w, h = 1u << log2_h;
+    uint8_t *rgba = malloc((size_t)w * h * 4);
+    if (!rgba)
+        return R_TEXTURE_NONE;
+    R_TextureHandle handle = R_TEXTURE_NONE;
+    if (n64c_sky_decode_frame(format, log2_w, log2_h, texels, colors, rgba))
+        handle = R_RegisterTexture(w, h, rgba);
+    free(rgba);
+    if (handle != R_TEXTURE_NONE) {
+        if (width)
+            *width = w;
+        if (height)
+            *height = h;
+    }
+    return handle;
+}
+
+bool n64c_model_part_draw(const N64cModel *model, size_t part, const float (*posed)[3], const N64cModelTexFrame *tex,
+                          R_MaterialHandle material, R_Vertex *vertices, uint32_t *indices, R_NativeDraw *draw) {
+    if (!model || part >= model->part_count || !vertices || !indices || !draw || !model->parts[part].index_count)
+        return false;
+    const N64cModelPart *p = &model->parts[part];
+    const float w = tex && tex->width > 0.0f ? tex->width : 1.0f, h = tex && tex->height > 0.0f ? tex->height : 1.0f;
+    const float ss = tex ? (float)tex->scale_s / 65536.0f : 1.0f, st = tex ? (float)tex->scale_t / 65536.0f : 1.0f;
+    for (size_t i = 0; i < model->vertex_count; ++i) {
+        const N64cModelVertex *v = &model->vertices[i];
+        R_Vertex *o = &vertices[i];
+        for (int k = 0; k < 3; ++k)
+            o->position[k] = posed ? posed[i][k] : (float)v->pos[k];
+        for (int k = 0; k < 4; ++k)
+            o->color[k] = (float)v->color[k] / 255.0f;
+        /* s10.5 texels; a changed coordinate already carries the scale */
+        o->uv[0] = (float)v->st[0] / 32.0f * (v->st_final ? 1.0f : ss) / w;
+        o->uv[1] = (float)v->st[1] / 32.0f * (v->st_final ? 1.0f : st) / h;
+    }
+    memcpy(indices, model->indices + p->first_index, (size_t)p->index_count * sizeof *indices);
+    R_NativeDrawInit(draw);
+    draw->vertices = vertices;
+    draw->vertex_count = model->vertex_count;
+    draw->indices = indices;
+    draw->index_count = p->index_count;
+    draw->material = material;
+    return true;
+}
+
 size_t n64c_model_skin(const N64cModel *model, const float (*bones)[16], size_t bone_count, float (*out)[3]) {
     if (!model || !out)
         return 0;
@@ -236,4 +300,107 @@ size_t n64c_model_skin(const N64cModel *model, const float (*bones)[16], size_t 
         out[i][2] = x * m[2] + y * m[6] + z * m[10] + m[14];
     }
     return model->vertex_count;
+}
+
+/* A pack's size from its closing offset, 0 when its count is not a pack's. */
+static size_t pack_size(const uint8_t *pack) {
+    int32_t count, end;
+    if (!pack)
+        return 0;
+    memcpy(&count, pack, 4);
+    if (count <= 0 || count > 4096)
+        return 0;
+    memcpy(&end, pack + 4 + (size_t)count * 4, 4);
+    return end > 0 ? (size_t)end : 0;
+}
+
+/* The check of an expanded pack: its size and its first bytes (the section table and the start of the vertices). */
+static uint64_t pack_check(const uint8_t *pack, size_t bytes) {
+    uint64_t h = UINT64_C(1469598103934665603) ^ bytes;
+    const size_t n = bytes < 512 ? bytes : 512;
+    for (size_t i = 0; i < n; ++i)
+        h = (h ^ pack[i]) * UINT64_C(1099511628211);
+    return h;
+}
+
+typedef struct {
+    uintptr_t expanded;
+    uint64_t check;
+    N64cModel model;
+} KeptModel;
+
+static pthread_mutex_t kept_lock = PTHREAD_MUTEX_INITIALIZER;
+static KeptModel *kept;
+static size_t kept_count, kept_capacity;
+
+bool n64c_native_model_remember(const void *packed, const void *expanded) {
+    const uint8_t *in = packed, *out = expanded;
+    const size_t in_bytes = pack_size(in), out_bytes = pack_size(out);
+    const uint8_t *out_parts;
+    size_t out_parts_bytes;
+    if (!in_bytes || !out_bytes || !n64c_model_pack_section(out, out_bytes, 2, &out_parts, &out_parts_bytes))
+        return false;
+    N64cModel model;
+    if (n64c_model_decode(in, in_bytes, &model) != N64C_MODEL_OK)
+        return false;
+    /* The materials the draws read are the expanded records: the packed ones go with the packed pack. */
+    for (size_t i = 0; i < model.part_count; ++i) {
+        const uint8_t *part, *material;
+        size_t part_bytes, material_bytes;
+        if (!n64c_model_pack_section(out_parts, out_parts_bytes, (uint32_t)i, &part, &part_bytes) ||
+            !n64c_model_pack_section(part, part_bytes, 0, &material, &material_bytes)) {
+            n64c_model_free(&model);
+            return false;
+        }
+        model.parts[i].material = material;
+        model.parts[i].material_bytes = material_bytes;
+    }
+    const uint64_t check = pack_check(out, out_bytes);
+    pthread_mutex_lock(&kept_lock);
+    KeptModel *slot = NULL;
+    for (size_t i = 0; i < kept_count && !slot; ++i)
+        if (kept[i].expanded == (uintptr_t)expanded)
+            slot = &kept[i];
+    if (slot) {
+        n64c_model_free(&slot->model);
+    } else if (grow((void **)&kept, &kept_capacity, kept_count + 1, sizeof *kept)) {
+        slot = &kept[kept_count++];
+    }
+    if (slot)
+        *slot = (KeptModel){(uintptr_t)expanded, check, model};
+    pthread_mutex_unlock(&kept_lock);
+    if (!slot)
+        n64c_model_free(&model);
+    return slot != NULL;
+}
+
+const N64cModel *n64c_native_model_find(const void *expanded) {
+    const size_t bytes = pack_size(expanded);
+    if (!bytes)
+        return NULL;
+    const uint64_t check = pack_check(expanded, bytes);
+    const N64cModel *found = NULL;
+    pthread_mutex_lock(&kept_lock);
+    for (size_t i = 0; i < kept_count && !found; ++i)
+        if (kept[i].expanded == (uintptr_t)expanded && kept[i].check == check)
+            found = &kept[i].model;
+    pthread_mutex_unlock(&kept_lock);
+    return found;
+}
+
+size_t n64c_native_model_count(void) {
+    pthread_mutex_lock(&kept_lock);
+    const size_t n = kept_count;
+    pthread_mutex_unlock(&kept_lock);
+    return n;
+}
+
+void n64c_native_model_reset(void) {
+    pthread_mutex_lock(&kept_lock);
+    for (size_t i = 0; i < kept_count; ++i)
+        n64c_model_free(&kept[i].model);
+    free(kept);
+    kept = NULL;
+    kept_count = kept_capacity = 0;
+    pthread_mutex_unlock(&kept_lock);
 }

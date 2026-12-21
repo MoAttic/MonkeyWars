@@ -1,14 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* RNC streams through the PI layer (n64c_pi_register_packed): the header reaches RAM in host order even when a DMA
+/* RNC streams through the PI layer (Pack_RegisterPacked): the header reaches RAM in host order even when a DMA
  * cuts it, the packed bytes stay raw, the DMA's origin is remembered, and the unpack wrappers type the unpacked
  * bytes of a stream they trace back to its ROM range: a STRUCT layout (method 1) and a GRAPH container (method 2:
  * a directory of a pool and a leaf of records whose offsets type pool records, one shared, one null). A ROM range
  * typed by a GRAPH (an uncompressed container), malformed programs and a layout that does not fit are refused. */
 #include "../n64c_os.h"
 #include "../core/n64c_internal.h"
-#include "../core/n64c_pi.h"
+#include "../core/pack_cart.h"
 #include "../../code/debug/native_probe.h"
-#include "../core/n64c_rnc.h"
+#include "../core/pack_rnc.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -41,15 +41,15 @@ static void reader_test(void)
 {
     u8 slice[] = {0x12,0x34,0x56,0x78};
     u32 value = 0;
-    n64c_pi_set_reader(read_slice,slice_range,slice);
-    CHECK(n64c_pi_register(16,20,N64C_RES_SWAP32,NULL)==0);
+    Pack_SetReader(read_slice,slice_range,slice);
+    CHECK(Pack_Register(16,20,N64C_RES_SWAP32,NULL)==0);
     CHECK(native_pi_read(0x10000010,&value,4)==0 && value==0x12345678);
     CHECK(osPiReadIo(0x10000010,&value)==0 && value==0x12345678);
     CHECK(native_pi_read(0x10000014,&value,4)==-1);
     u32 window[8]={0};
-    CHECK(n64c_pi_seed_window(window,sizeof window)==0 && window[4]==0x12345678);
+    CHECK(Pack_SeedWindow(window,sizeof window)==0 && window[4]==0x12345678);
     CHECK(window[3]==0 && window[5]==0);
-    n64c_pi_close();
+    Pack_Close();
     CHECK(native_pi_read(0x10000010,&value,4)==-1);
 }
 
@@ -70,15 +70,15 @@ static void nested_dma_test(void)
     u8 field[8]={0};
     u8 *const destination=field+2; /* the field's first two host bytes lie before the DMA's destination */
     destination[0]=0xAA;destination[1]=0xBB;
-    n64c_pi_set_reader(read_slice,slice_range,slice);
-    CHECK(n64c_pi_register(16,20,N64C_RES_SWAP32,NULL)==0);
-    n64c_pi_set_reader(nested_reader,slice_range,slice);
+    Pack_SetReader(read_slice,slice_range,slice);
+    CHECK(Pack_Register(16,20,N64C_RES_SWAP32,NULL)==0);
+    Pack_SetReader(nested_reader,slice_range,slice);
     nested_calls=0;nested_value=0;
     /* ROM 18..20 is the second half of the field: guest bytes 2 and 3 arrive, 0 and 1 keep what the host held */
     CHECK(native_pi_read(0x10000012,destination,2)==0);
     CHECK(nested_calls>=2 && nested_value==0x12345678);
     CHECK(field[0]==0x78 && field[1]==0x56 && destination[0]==0xAA && destination[1]==0xBB);
-    n64c_pi_close();
+    Pack_Close();
 }
 
 static void be32(u8 *where,u32 value)
@@ -118,7 +118,7 @@ static int stream1(void)
     emit(0,1); emit(0,1);
     emit(0,1);
     memcpy(rnc1,"RNC\1",4); be32(rnc1+4,7); be32(rnc1+8,(u32)pos1-18);
-    be16(rnc1+12,n64c_rnc_crc16("abcdddd",7)); be16(rnc1+14,n64c_rnc_crc16(rnc1+18,(u32)pos1-18));
+    be16(rnc1+12,Pack_RncCrc16("abcdddd",7)); be16(rnc1+14,Pack_RncCrc16(rnc1+18,(u32)pos1-18));
     rnc1[16]=0; rnc1[17]=1;
     return pos1;
 }
@@ -140,7 +140,7 @@ static int stream2(const u8 *bytes,int size)
     for (int i=0;i<size;i++) { bits2(0,1); rnc2[pos2++]=bytes[i]; }
     bits2(15,4); rnc2[pos2++]=0; bits2(0,1);
     memcpy(rnc2,"RNC\2",4); be32(rnc2+4,(u32)size); be32(rnc2+8,(u32)pos2-18);
-    be16(rnc2+12,n64c_rnc_crc16(bytes,(u32)size)); be16(rnc2+14,n64c_rnc_crc16(rnc2+18,(u32)pos2-18));
+    be16(rnc2+12,Pack_RncCrc16(bytes,(u32)size)); be16(rnc2+14,Pack_RncCrc16(rnc2+18,(u32)pos2-18));
     rnc2[16]=0; rnc2[17]=1;
     return pos2;
 }
@@ -226,21 +226,21 @@ static u8 stray[64];
 static void untraced_unpack(void)
 {
     u8 out[8];
-    n64c_pi_rnc1_unpack(stray+18,out,pos1-18,7);
+    Pack_GuestRnc1Unpack(stray+18,out,pos1-18,7);
 }
 /* A stream a DMA did read, from a range that is covered but names no RNC stream. */
 static void unnamed_unpack(void)
 {
     u8 out[8];
-    CHECK(n64c_pi_register(UNFACTED,UNFACTED+(u32)pos1,N64C_RES_BYTE_STREAM,NULL)==0);
+    CHECK(Pack_Register(UNFACTED,UNFACTED+(u32)pos1,N64C_RES_BYTE_STREAM,NULL)==0);
     dma(UNFACTED,ram,(u32)pos1);
-    n64c_pi_rnc1_unpack(ram+18,out,pos1-18,7);
+    Pack_GuestRnc1Unpack(ram+18,out,pos1-18,7);
 }
 static void misfit(void)
 {
     u8 out[8];
     dma(MISFIT,ram,(u32)pos1);
-    n64c_pi_rnc1_unpack(ram+18,out,pos1-18,7);
+    Pack_GuestRnc1Unpack(ram+18,out,pos1-18,7);
 }
 
 /* A counted array with out-of-order and shared references, two tag-selected chain layouts, raw payloads,
@@ -266,11 +266,11 @@ static void sized_fixture(u8 *c)
 }
 static int sized_register(const char *path,const u8 *c,u32 bytes,const char *program)
 {
-    n64c_pi_close();
+    Pack_Close();
     FILE *f=fopen(path,"wb");
     CHECK(f && fwrite(c,1,bytes,f)==bytes && fclose(f)==0);
-    CHECK(n64c_pi_open(path));
-    return n64c_pi_register(0,bytes,N64C_RES_GRAPH,program);
+    CHECK(Pack_Open(path));
+    return Pack_Register(0,bytes,N64C_RES_GRAPH,program);
 }
 static void check_sized(const u8 *out)
 {
@@ -297,13 +297,13 @@ static void sized_tests(void)
     check_sized(out);
     /* Also exercise deferred graph conversion after DMA+unpack, not just registration's width map. */
     int size=stream2(c,sizeof c);
-    n64c_pi_close();
+    Pack_Close();
     FILE *f=fopen(path,"wb");
     CHECK(f && fwrite(rnc2,1,(size_t)size,f)==(size_t)size && fclose(f)==0);
-    CHECK(n64c_pi_open(path));
-    CHECK(n64c_pi_register_packed(0,(u32)size,N64C_RES_GRAPH,sized_program)==0);
+    CHECK(Pack_Open(path));
+    CHECK(Pack_RegisterPacked(0,(u32)size,N64C_RES_GRAPH,sized_program)==0);
     dma(0,packed,(u32)size);
-    n64c_pi_rnc2_unpack(packed,out,size-18,sizeof out);
+    Pack_GuestRnc2Unpack(packed,out,size-18,sizeof out);
     check_sized(out);
     be16(c+12,0xffff);
     CHECK(sized_register(path,c,sizeof c,sized_program)==-1);
@@ -328,7 +328,7 @@ static void sized_tests(void)
     CHECK(sized_register(path,c,16,"D:1;A:2,9:1/1:0/2;F:2 2;F:4")==-1);
     CHECK(sized_register(path,c,16,"D:1;C:2,3:1/1:0/2:1/1:0/4;F:2 2;L:2")==-1);
     CHECK(sized_register(path,c,16,"D:1;C:2,3:1/1:0/2:1/1:0/4;F:2 2;F:@0:2")==-1); /* reference is not scalar */
-    n64c_pi_close();
+    Pack_Close();
     remove(path);
 }
 
@@ -369,16 +369,16 @@ static void empty_directory_test(void)
     memset(data,0,sizeof data);
     be32(data,1); be32(data+4,16); be32(data+8,sizeof data); be32(data+20,8);
     int size=stream2(data,sizeof data);
-    n64c_pi_close();
+    Pack_Close();
     FILE *file=fopen(path,"wb");
     CHECK(file && fwrite(rnc2,1,(size_t)size,file)==(size_t)size && fclose(file)==0);
-    CHECK(n64c_pi_open(path));
-    CHECK(n64c_pi_register_packed(0,(u32)size,N64C_RES_GRAPH,"D:1;D:-")==0);
+    CHECK(Pack_Open(path));
+    CHECK(Pack_RegisterPacked(0,(u32)size,N64C_RES_GRAPH,"D:1;D:-")==0);
     dma(0,packed,(u32)size);
-    n64c_pi_rnc2_unpack(packed,out,size-18,sizeof out);
+    Pack_GuestRnc2Unpack(packed,out,size-18,sizeof out);
     memcpy(&word,out+16,4); CHECK(word==0);
     memcpy(&word,out+20,4); CHECK(word==8);
-    n64c_pi_close();
+    Pack_Close();
     CHECK(remove(path)==0);
 }
 
@@ -392,29 +392,29 @@ static void registry_count_test(void)
     memcpy(rom+PACK,rnc1,(size_t)size);
     FILE *f=fopen(path,"wb");
     CHECK(f && fwrite(rom,1,sizeof rom,f)==sizeof rom && fclose(f)==0);
-    CHECK(n64c_pi_open(path));
-    CHECK(n64c_pi_reserve(COUNT+1)==0); /* generated descriptor count, not a new fixed cap */
-    CHECK(n64c_pi_reserve(SIZE_MAX)==-1); /* overflow is refused, earlier allocation preserved */
-    CHECK(n64c_pi_register(0,4,N64C_RES_GRAPH,"F:4")==0);
+    CHECK(Pack_Open(path));
+    CHECK(Pack_Reserve(COUNT+1)==0); /* generated descriptor count, not a new fixed cap */
+    CHECK(Pack_Reserve(SIZE_MAX)==-1); /* overflow is refused, earlier allocation preserved */
+    CHECK(Pack_Register(0,4,N64C_RES_GRAPH,"F:4")==0);
     for (u32 i=1;i<COUNT;i++) {
-        if (i==1024) CHECK(n64c_pi_register_image(4*i,4*i+4,image)==0);
-        else CHECK(n64c_pi_register(4*i,4*i+4,N64C_RES_SWAP32,NULL)==0);
+        if (i==1024) CHECK(Pack_RegisterImage(4*i,4*i+4,image)==0);
+        else CHECK(Pack_Register(4*i,4*i+4,N64C_RES_SWAP32,NULL)==0);
     }
-    CHECK(n64c_pi_register_packed(PACK,PACK+(u32)size,N64C_RES_RAW,NULL)==0);
-    CHECK(n64c_pi_reserve(COUNT+2)==0); /* live layouts survive explicit reserve after registration */
-    CHECK(n64c_pi_register(4,8,N64C_RES_RAW,NULL)==-1); /* still refuses overlaps */
+    CHECK(Pack_RegisterPacked(PACK,PACK+(u32)size,N64C_RES_RAW,NULL)==0);
+    CHECK(Pack_Reserve(COUNT+2)==0); /* live layouts survive explicit reserve after registration */
+    CHECK(Pack_Register(4,8,N64C_RES_RAW,NULL)==-1); /* still refuses overlaps */
     u32 word;
     dma(0,out,4); memcpy(&word,out,4); CHECK(word==0x12340000u);
     dma((COUNT-1)*4,out,4); memcpy(&word,out,4); CHECK(word==0x12340000u+COUNT-1);
     dma(1024*4,out,4); CHECK(memcmp(out,image,4)==0);
     u8 packed[64];
     dma(PACK,packed,(u32)size);
-    n64c_pi_rnc1_unpack(packed+18,out,size-18,7); CHECK(memcmp(out,"abcdddd",7)==0);
-    n64c_pi_close();
-    CHECK(n64c_pi_open(path));
-    CHECK(n64c_pi_register(0,4,N64C_RES_SWAP32,NULL)==0);
+    Pack_GuestRnc1Unpack(packed+18,out,size-18,7); CHECK(memcmp(out,"abcdddd",7)==0);
+    Pack_Close();
+    CHECK(Pack_Open(path));
+    CHECK(Pack_Register(0,4,N64C_RES_SWAP32,NULL)==0);
     dma(0,out,4); memcpy(&word,out,4); CHECK(word==0x12340000u);
-    n64c_pi_close();
+    Pack_Close();
     CHECK(remove(path)==0);
 }
 
@@ -432,15 +432,15 @@ static void byte_stream_test(void)
     for (u32 i=0;i<sizeof rom;i++) rom[i]=(u8)(i+1);
     FILE *f=fopen(path,"wb");
     CHECK(f && fwrite(rom,1,sizeof rom,f)==sizeof rom && fclose(f)==0);
-    CHECK(n64c_pi_open(path));
-    CHECK(n64c_pi_register(20,24,N64C_RES_SWAP32,NULL)==0);
-    CHECK(n64c_pi_register(4,28,N64C_RES_BYTE_STREAM,NULL)==0); /* declaration after typed row */
-    CHECK(n64c_pi_register(8,12,N64C_RES_GRAPH,"F:4")==0); /* typed row after declaration */
-    CHECK(n64c_pi_register_image(12,16,image)==0);
-    CHECK(n64c_pi_register(8,12,N64C_RES_RAW,NULL)==-1); /* typed overlap remains an error */
-    CHECK(n64c_pi_register(0,4,N64C_RES_BYTE_STREAM,"4")==-1);
+    CHECK(Pack_Open(path));
+    CHECK(Pack_Register(20,24,N64C_RES_SWAP32,NULL)==0);
+    CHECK(Pack_Register(4,28,N64C_RES_BYTE_STREAM,NULL)==0); /* declaration after typed row */
+    CHECK(Pack_Register(8,12,N64C_RES_GRAPH,"F:4")==0); /* typed row after declaration */
+    CHECK(Pack_RegisterImage(12,16,image)==0);
+    CHECK(Pack_Register(8,12,N64C_RES_RAW,NULL)==-1); /* typed overlap remains an error */
+    CHECK(Pack_Register(0,4,N64C_RES_BYTE_STREAM,"4")==-1);
     coverage_misses=coverage_bytes=0;
-    CHECK(n64c_pi_dma(0,out,sizeof out)==0);
+    CHECK(Pack_Dma(0,out,sizeof out)==0);
     CHECK(coverage_misses==2 && coverage_bytes==8); /* only the two undeclared margins */
     u32 w;
     memcpy(&w,out+8,4); CHECK(w==0x090A0B0Cu);
@@ -448,9 +448,9 @@ static void byte_stream_test(void)
     CHECK(memcmp(out+12,image,4)==0);
     CHECK(memcmp(out,rom,8)==0 && memcmp(out+16,rom+16,4)==0 && memcmp(out+24,rom+24,8)==0);
     coverage_misses=coverage_bytes=0;
-    CHECK(n64c_pi_dma(4,out,24)==0);
+    CHECK(Pack_Dma(4,out,24)==0);
     CHECK(coverage_misses==0);
-    n64c_pi_close();
+    Pack_Close();
     CHECK(remove(path)==0);
 }
 int main(void)
@@ -491,27 +491,27 @@ int main(void)
     N64cConfig config={.rom_path=path};
     n64c_init(&config);
     osCreateMesgQueue(&queue,messages,4);
-    CHECK(n64c_pi_register_packed(S1,S1+(u32)size1,N64C_RES_STRUCT,"2 2 2 1")==0);
-    CHECK(n64c_pi_register_packed(S2,S2+(u32)size2,N64C_RES_GRAPH,program)==0);
-    CHECK(n64c_pi_register_packed(BAD,BAD+32,N64C_RES_RAW,NULL)==-1);                  /* no RNC header */
-    CHECK(n64c_pi_register_packed(S1+4,S1+40,N64C_RES_RAW,NULL)==-1);                  /* overlaps a stream */
-    CHECK(n64c_pi_register_packed(MISFIT,MISFIT+(u32)size1,N64C_RES_GRAPH,"F:")==-1);  /* empty record */
-    CHECK(n64c_pi_register_packed(MISFIT,MISFIT+(u32)size1,N64C_RES_GRAPH,"L:1;D:0")==-1); /* leaf of a directory */
-    CHECK(n64c_pi_register_packed(MISFIT,MISFIT+(u32)size1,N64C_RES_GRAPH,"F:4 @0:7")==-1); /* no type 7 */
-    CHECK(n64c_pi_register_packed(MISFIT,MISFIT+(u32)size1,N64C_RES_STRUCT,"4")==0);   /* 7 bytes: no fit */
-    CHECK(n64c_pi_register(ROMGRAPH,ROMGRAPH+SIZE,N64C_RES_GRAPH,program)==0);
-    CHECK(n64c_pi_register(0x700,0x740,N64C_RES_GRAPH,"R:1,-;F:4")==-1);                  /* an untyped part */
-    CHECK(n64c_pi_register(0x700,0x740,N64C_RES_GRAPH,"T:0/2:1=1;L:0")==-1);              /* a variant leaf */
-    CHECK(n64c_pi_register(ROMGRAPH2,ROMGRAPH2+50,N64C_RES_GRAPH,program2)==0);
-    CHECK(n64c_pi_register(0x700,0x740,N64C_RES_GRAPH,"P:-")==-1);                      /* no RNC stream there */
-    CHECK(n64c_pi_register(NEST,NEST+16+(u32)size3,N64C_RES_GRAPH,"D:1;P:2;L:3;F:2")==0);
-    CHECK(n64c_pi_register(0x700,0x740,N64C_RES_GRAPH,"X:1;F:4")==-1);                  /* planes in a ROM range */
-    CHECK(n64c_pi_register_packed(MISFIT,MISFIT+(u32)size1,N64C_RES_GRAPH,"X:1;F:4 @0:1")==-1); /* planes: no refs */
-    CHECK(n64c_pi_register_packed(PLANES,PLANES+(u32)size4,N64C_RES_GRAPH,"X:1;F:2 4")==0);
-    CHECK(n64c_pi_register(UNTYPED,UNTYPED+0x40,N64C_RES_UNTYPED,NULL)==-1);           /* the gate names a blob */
-    CHECK(n64c_pi_register(UNTYPED,UNTYPED+0x40,N64C_RES_BYTE_STREAM,NULL)==0);
-    CHECK(n64c_pi_register(UNTYPED,UNTYPED+0x40,N64C_RES_UNTYPED,"blob.x")==0); /* still stops under byte declaration */
-    CHECK(n64c_pi_register_packed(PLANES2,PLANES2+(u32)size4,N64C_RES_UNTYPED,"blob.y")==0);
+    CHECK(Pack_RegisterPacked(S1,S1+(u32)size1,N64C_RES_STRUCT,"2 2 2 1")==0);
+    CHECK(Pack_RegisterPacked(S2,S2+(u32)size2,N64C_RES_GRAPH,program)==0);
+    CHECK(Pack_RegisterPacked(BAD,BAD+32,N64C_RES_RAW,NULL)==-1);                  /* no RNC header */
+    CHECK(Pack_RegisterPacked(S1+4,S1+40,N64C_RES_RAW,NULL)==-1);                  /* overlaps a stream */
+    CHECK(Pack_RegisterPacked(MISFIT,MISFIT+(u32)size1,N64C_RES_GRAPH,"F:")==-1);  /* empty record */
+    CHECK(Pack_RegisterPacked(MISFIT,MISFIT+(u32)size1,N64C_RES_GRAPH,"L:1;D:0")==-1); /* leaf of a directory */
+    CHECK(Pack_RegisterPacked(MISFIT,MISFIT+(u32)size1,N64C_RES_GRAPH,"F:4 @0:7")==-1); /* no type 7 */
+    CHECK(Pack_RegisterPacked(MISFIT,MISFIT+(u32)size1,N64C_RES_STRUCT,"4")==0);   /* 7 bytes: no fit */
+    CHECK(Pack_Register(ROMGRAPH,ROMGRAPH+SIZE,N64C_RES_GRAPH,program)==0);
+    CHECK(Pack_Register(0x700,0x740,N64C_RES_GRAPH,"R:1,-;F:4")==-1);                  /* an untyped part */
+    CHECK(Pack_Register(0x700,0x740,N64C_RES_GRAPH,"T:0/2:1=1;L:0")==-1);              /* a variant leaf */
+    CHECK(Pack_Register(ROMGRAPH2,ROMGRAPH2+50,N64C_RES_GRAPH,program2)==0);
+    CHECK(Pack_Register(0x700,0x740,N64C_RES_GRAPH,"P:-")==-1);                      /* no RNC stream there */
+    CHECK(Pack_Register(NEST,NEST+16+(u32)size3,N64C_RES_GRAPH,"D:1;P:2;L:3;F:2")==0);
+    CHECK(Pack_Register(0x700,0x740,N64C_RES_GRAPH,"X:1;F:4")==-1);                  /* planes in a ROM range */
+    CHECK(Pack_RegisterPacked(MISFIT,MISFIT+(u32)size1,N64C_RES_GRAPH,"X:1;F:4 @0:1")==-1); /* planes: no refs */
+    CHECK(Pack_RegisterPacked(PLANES,PLANES+(u32)size4,N64C_RES_GRAPH,"X:1;F:2 4")==0);
+    CHECK(Pack_Register(UNTYPED,UNTYPED+0x40,N64C_RES_UNTYPED,NULL)==-1);           /* the gate names a blob */
+    CHECK(Pack_Register(UNTYPED,UNTYPED+0x40,N64C_RES_BYTE_STREAM,NULL)==0);
+    CHECK(Pack_Register(UNTYPED,UNTYPED+0x40,N64C_RES_UNTYPED,"blob.x")==0); /* still stops under byte declaration */
+    CHECK(Pack_RegisterPacked(PLANES2,PLANES2+(u32)size4,N64C_RES_UNTYPED,"blob.y")==0);
     /* the header in host order, the packed bytes raw, also when a DMA cuts the header */
     u32 w; u16 h;
     dma(S1,ram,6);
@@ -519,39 +519,39 @@ int main(void)
     memcpy(&w,ram,4); CHECK(w==0x524E4301u);
     memcpy(&w,ram+4,4); CHECK(w==7);
     memcpy(&w,ram+8,4); CHECK(w==(u32)size1-18);
-    memcpy(&h,ram+14,2); CHECK(h==n64c_rnc_crc16(rnc1+18,(u32)size1-18));
+    memcpy(&h,ram+14,2); CHECK(h==Pack_RncCrc16(rnc1+18,(u32)size1-18));
     CHECK(ram[17]==1 && memcmp(ram+18,rnc1+18,(size_t)size1-18)==0);
-    CHECK(n64c_pi_origin(ram+18,&w) && w==S1+18);
+    CHECK(Pack_Origin(ram+18,&w) && w==S1+18);
     /* A long session of DMAs elsewhere keeps the provenance of this buffer: nothing is evicted to make room. */
     static u8 elsewhere[8*4096];
     for (u32 i=0;i<4096;i++) dma(0x10,elsewhere+8*i,4);
-    CHECK(n64c_pi_origin(ram+18,&w) && w==S1+18);
-    CHECK(n64c_pi_origin(elsewhere,&w) && w==0x10);
+    CHECK(Pack_Origin(ram+18,&w) && w==S1+18);
+    CHECK(Pack_Origin(elsewhere,&w) && w==0x10);
     /* A read from another file leaves the cartridge open: it never reopens the cartridge, so no failure can lose it. */
     static u8 other[0x40];
     memset(other,0x5A,sizeof other);
     FILE *second=fopen("n64c_packed_other.rom","wb");
     CHECK(second && fwrite(other,1,sizeof other,second)==sizeof other && fclose(second)==0);
     u8 four[4];
-    CHECK(n64c_pi_read_from("n64c_packed_other.rom",0x10,four,4)==0 && four[0]==0x5A && four[3]==0x5A);
+    CHECK(Pack_ReadFrom("n64c_packed_other.rom",0x10,four,4)==0 && four[0]==0x5A && four[3]==0x5A);
     CHECK(native_pi_read(0x10,four,4)==0 && memcmp(four,rom+0x10,4)==0);
-    CHECK(n64c_pi_read_from("n64c_packed_missing.rom",0x10,four,4)==-1);
+    CHECK(Pack_ReadFrom("n64c_packed_missing.rom",0x10,four,4)==-1);
     CHECK(native_pi_read(0x10,four,4)==0 && memcmp(four,rom+0x10,4)==0);
     remove("n64c_packed_other.rom");
     u8 out[SIZE+8];
     memset(out,0,sizeof out);
-    n64c_pi_rnc1_unpack(ram+18,out,size1-18,7);
+    Pack_GuestRnc1Unpack(ram+18,out,size1-18,7);
     CHECK(memcmp(out,"badcddd",7)==0);                                                 /* "2 2 2 1" */
-    CHECK(!n64c_pi_origin(out,&w));                                                    /* unpacked: no origin */
+    CHECK(!Pack_Origin(out,&w));                                                    /* unpacked: no origin */
     memcpy(stray,ram,(size_t)size1);                                                   /* untraced: a stop */
-    n64c_pi_forget(ram,sizeof ram);
-    CHECK(!n64c_pi_origin(ram+18,&w));
+    Pack_Forget(ram,sizeof ram);
+    CHECK(!Pack_Origin(ram+18,&w));
     CHECK(exits78(untraced_unpack));
     CHECK(exits78(unnamed_unpack));                                                    /* traced, no blob fact */
     dma(S2,ram,(u32)size2);                                                            /* method 2, GRAPH */
     memcpy(&w,ram,4); CHECK(w==0x524E4302u);
     memset(out,0,sizeof out);
-    n64c_pi_rnc2_unpack(ram,out,size2-18,SIZE);
+    Pack_GuestRnc2Unpack(ram,out,size2-18,SIZE);
     check_container(out);
     u8 window[SIZE];                                                                   /* ROM GRAPH */
     dma(ROMGRAPH,window,SIZE);
@@ -570,13 +570,13 @@ int main(void)
     memcpy(&w,ram,4); CHECK(w==0x524E4302u);
     memcpy(&w,ram+4,4); CHECK(w==sizeof leaf);
     memset(out,0,sizeof out);
-    n64c_pi_rnc2_unpack(ram,out,size3-18,sizeof leaf);
+    Pack_GuestRnc2Unpack(ram,out,size3-18,sizeof leaf);
     memcpy(&w,out,4); CHECK(w==2);
     memcpy(&h,out+8,2); CHECK(h==0x0102);
     memcpy(&h,out+10,2); CHECK(h==0x0304);
     dma(PLANES,ram,(u32)size4);                                                       /* byte planes */
     memset(out,0,sizeof out);
-    n64c_pi_rnc2_unpack(ram,out,size4-18,sizeof planes);
+    Pack_GuestRnc2Unpack(ram,out,size4-18,sizeof planes);
     memcpy(&w,out,4); CHECK(w==6);
     memcpy(&w,out+4,4); CHECK(w==2);
     u8 built[12];                                                                      /* the game's transpose */
@@ -599,7 +599,7 @@ int main(void)
     CHECK(memcmp(ram,rom+UNTYPED,8)==0);
     dma(PLANES2,ram,(u32)size4);
     memset(out,0,sizeof out);
-    n64c_pi_rnc2_unpack(ram,out,size4-18,sizeof planes);
+    Pack_GuestRnc2Unpack(ram,out,size4-18,sizeof planes);
     CHECK(memcmp(out,planes,sizeof planes)==0);
     native_untyped_probe=NULL;
     n64c_shutdown();

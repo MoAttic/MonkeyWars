@@ -3,7 +3,7 @@
 #include "../n64c_os.h"
 #include "../core/n64c_internal.h"
 #include "../core/n64c_memory.h"
-#include "../core/n64c_pi.h"
+#include "../core/pack_cart.h"
 #include "../../code/input/native_cont.h"
 #include <stdio.h>
 #include <string.h>
@@ -35,10 +35,10 @@ int main(void)
     fclose(f);
     N64cConfig cfg = {.rom_path = rom, .eeprom_path = ee, .pak_path = NULL};
     n64c_init(&cfg);
-    n64c_pi_register(0x00, 0x10, N64C_RES_RAW, NULL);
-    n64c_pi_register(0x10, 0x20, N64C_RES_SWAP16, NULL);
-    n64c_pi_register(0x20, 0x30, N64C_RES_SWAP32, NULL);
-    n64c_pi_register(0x30, 0x50, N64C_RES_STRUCT, "222222 1111"); /* 16-byte vertex: six halfwords, four bytes */
+    Pack_Register(0x00, 0x10, N64C_RES_RAW, NULL);
+    Pack_Register(0x10, 0x20, N64C_RES_SWAP16, NULL);
+    Pack_Register(0x20, 0x30, N64C_RES_SWAP32, NULL);
+    Pack_Register(0x30, 0x50, N64C_RES_STRUCT, "222222 1111"); /* 16-byte vertex: six halfwords, four bytes */
     OSMesgQueue mq;
     OSMesg buf[4], m;
     osCreateMesgQueue(&mq, buf, 4);

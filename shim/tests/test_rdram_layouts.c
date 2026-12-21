@@ -48,7 +48,7 @@ extern int n64c_memory_open(const N64cMemoryConfig *config);
 extern void n64c_memory_close(void);
 extern void *n64c_memory_ram(u32 physical, u32 bytes);
 extern void n64c_sched_reset(void);
-extern int n64c_pi_open(const char *path);
+extern int Pack_Open(const char *path);
 #endif
 
 int main(void) {
@@ -60,7 +60,7 @@ int main(void) {
     OSMesg out_buf[2];
     unsigned char *payload;
 
-    n64c_pi_open("/dev/zero");
+    Pack_Open("/dev/zero");
     assert(n64c_memory_open(&cfg));
     n64c_sched_reset();
     ram = n64c_memory_ram(0, cfg.rdram_bytes);

@@ -6,7 +6,7 @@
  * (record graph walked for its field widths). Bytes outside a descriptor stay
  * as in the ROM. */
 #include "../n64c_os.h"
-#include "../core/n64c_pi.h"
+#include "../core/pack_cart.h"
 #include "../core/n64c_internal.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -61,19 +61,19 @@ static void indexed_ranges(const char *path,const u8 *rom)
     u8 expected[0xC0],got[24];
     const u8 image[8]={9,8,7,6,5,4,3,2};
     memcpy(expected,rom,sizeof expected);
-    CHECK(n64c_pi_open(path));
+    CHECK(Pack_Open(path));
     CHECK(native_pi_read(0x40,got,8)==0 && memcmp(got,rom+0x40,8)==0); /* empty table */
-    CHECK(n64c_pi_register(0x90,0x94,N64C_RES_RAW,NULL)==0);
-    CHECK(n64c_pi_register(0x10,0xA0,N64C_RES_BYTE_STREAM,NULL)==0);
-    CHECK(n64c_pi_register(0x40,0x50,N64C_RES_SWAP32,NULL)==0);
-    CHECK(n64c_pi_register_image(0x20,0x28,image)==0);
-    CHECK(n64c_pi_register(0,0xC0,N64C_RES_BYTE_STREAM,NULL)==0);
+    CHECK(Pack_Register(0x90,0x94,N64C_RES_RAW,NULL)==0);
+    CHECK(Pack_Register(0x10,0xA0,N64C_RES_BYTE_STREAM,NULL)==0);
+    CHECK(Pack_Register(0x40,0x50,N64C_RES_SWAP32,NULL)==0);
+    CHECK(Pack_RegisterImage(0x20,0x28,image)==0);
+    CHECK(Pack_Register(0,0xC0,N64C_RES_BYTE_STREAM,NULL)==0);
     memcpy(expected+0x20,image,sizeof image);
     for (unsigned at=0x40;at<0x50;at+=4)
         for (unsigned b=0;b<4;b++) expected[at+b]=rom[at+3-b];
     CHECK(native_pi_read(0x40,got,8)==0 && memcmp(got,expected+0x40,8)==0);
-    CHECK(n64c_pi_register(0x48,0x54,N64C_RES_SWAP32,NULL)==-1); /* overlap after sort */
-    CHECK(n64c_pi_register(0x50,0x58,N64C_RES_SWAP16,NULL)==0); /* adjacent, late insert */
+    CHECK(Pack_Register(0x48,0x54,N64C_RES_SWAP32,NULL)==-1); /* overlap after sort */
+    CHECK(Pack_Register(0x50,0x58,N64C_RES_SWAP16,NULL)==0); /* adjacent, late insert */
     for (unsigned at=0x50;at<0x58;at+=2) {
         expected[at]=rom[at+1];expected[at+1]=rom[at];
     }
@@ -99,11 +99,11 @@ static void indexed_ranges(const char *path,const u8 *rom)
         CHECK(native_pi_read(cut,area+(cut-0x3C),0x5C-cut)==0);
         CHECK(memcmp(area,expected+0x3C,sizeof area)==0);
     }
-    n64c_pi_close();
-    CHECK(n64c_pi_open(path));
-    CHECK(n64c_pi_register(0,0xC0,N64C_RES_BYTE_STREAM,NULL)==0); /* coverage only */
+    Pack_Close();
+    CHECK(Pack_Open(path));
+    CHECK(Pack_Register(0,0xC0,N64C_RES_BYTE_STREAM,NULL)==0); /* coverage only */
     CHECK(native_pi_read(0x40,got,8)==0 && memcmp(got,rom+0x40,8)==0);
-    n64c_pi_close();
+    Pack_Close();
 }
 int main(void)
 {
@@ -188,30 +188,30 @@ int main(void)
     N64cConfig config={.rom_path=path};
     n64c_init(&config);
     osCreateMesgQueue(&queue,messages,4);
-    CHECK(n64c_pi_register(HEADER,HEADER+0x54,N64C_RES_SWAP32,NULL)==0);
-    CHECK(n64c_pi_register(IMAGES,IMAGES+56,N64C_RES_STRUCT,"4 4 2 2 2 2 2 2 4 4")==0);
-    CHECK(n64c_pi_register(DIRECTORY,DIRECTORY+16,N64C_RES_SWAP32,NULL)==0);
-    CHECK(n64c_pi_register(TEXT,TEXT+15,N64C_RES_RAW,NULL)==0);
-    CHECK(n64c_pi_register(FONTS,FONTS+64,N64C_RES_STRUCT,"4 4 2 2 2 2 2 2 4 4 4")==0);
-    CHECK(n64c_pi_register(OFFSETS,OFFSETS+12,N64C_RES_SWAP32,NULL)==0);
-    CHECK(n64c_pi_register(GLYPHS,GLYPHS+16,N64C_RES_STRUCT,"4 1 1 1 1")==0);
-    CHECK(n64c_pi_register(INDEX,INDEX+8,N64C_RES_SWAP32,NULL)==0);
-    CHECK(n64c_pi_register(MAP,MAP+24,N64C_RES_SWAP32,NULL)==0);
-    CHECK(n64c_pi_register(AUDIO,AUDIO+32,N64C_RES_SWAP32,NULL)==0);
-    CHECK(n64c_pi_register(HEADER+0x50,HEADER+0x58,N64C_RES_SWAP32,NULL)==-1); /* overlaps the header */
+    CHECK(Pack_Register(HEADER,HEADER+0x54,N64C_RES_SWAP32,NULL)==0);
+    CHECK(Pack_Register(IMAGES,IMAGES+56,N64C_RES_STRUCT,"4 4 2 2 2 2 2 2 4 4")==0);
+    CHECK(Pack_Register(DIRECTORY,DIRECTORY+16,N64C_RES_SWAP32,NULL)==0);
+    CHECK(Pack_Register(TEXT,TEXT+15,N64C_RES_RAW,NULL)==0);
+    CHECK(Pack_Register(FONTS,FONTS+64,N64C_RES_STRUCT,"4 4 2 2 2 2 2 2 4 4 4")==0);
+    CHECK(Pack_Register(OFFSETS,OFFSETS+12,N64C_RES_SWAP32,NULL)==0);
+    CHECK(Pack_Register(GLYPHS,GLYPHS+16,N64C_RES_STRUCT,"4 1 1 1 1")==0);
+    CHECK(Pack_Register(INDEX,INDEX+8,N64C_RES_SWAP32,NULL)==0);
+    CHECK(Pack_Register(MAP,MAP+24,N64C_RES_SWAP32,NULL)==0);
+    CHECK(Pack_Register(AUDIO,AUDIO+32,N64C_RES_SWAP32,NULL)==0);
+    CHECK(Pack_Register(HEADER+0x50,HEADER+0x58,N64C_RES_SWAP32,NULL)==-1); /* overlaps the header */
     static const char *widgets="14/2;1=4 4 4 2 2 1 1 2 2 2 2 2 2 2 4 4 4;3=4 4 4 2 2 1 1 2 2 2 2 2 2 2 4 4 4 4;"
         "4=4 4 4 2 2 1 1 2 2 2 2 2 2 2 4 4 4 1 1 1 1 1 1 2 4 4";
-    CHECK(n64c_pi_register(PAGE+0x200,PAGE+0x240,N64C_RES_TAGGED,NULL)==-1);
-    CHECK(n64c_pi_register(PAGE+0x200,PAGE+0x240,N64C_RES_TAGGED,"14/3;1=4 4 4 2 2")==-1);          /* tag width */
-    CHECK(n64c_pi_register(PAGE+0x200,PAGE+0x240,N64C_RES_TAGGED,"14/2;1=4 4")==-1);                /* record shorter than its tag */
-    CHECK(n64c_pi_register(PAGE+0x200,PAGE+0x240,N64C_RES_TAGGED,"14/2;1=4 4 4 2 2;1=4 4 4 2 2")==-1); /* tag twice */
-    CHECK(n64c_pi_register(PAGE+0x200,PAGE+0x240,N64C_RES_TAGGED,"14/2")==-1);                      /* no layout */
-    CHECK(n64c_pi_register(PAGE,PAGE+PAGE_BYTES+0x30,N64C_RES_TAGGED,widgets)==0);
+    CHECK(Pack_Register(PAGE+0x200,PAGE+0x240,N64C_RES_TAGGED,NULL)==-1);
+    CHECK(Pack_Register(PAGE+0x200,PAGE+0x240,N64C_RES_TAGGED,"14/3;1=4 4 4 2 2")==-1);          /* tag width */
+    CHECK(Pack_Register(PAGE+0x200,PAGE+0x240,N64C_RES_TAGGED,"14/2;1=4 4")==-1);                /* record shorter than its tag */
+    CHECK(Pack_Register(PAGE+0x200,PAGE+0x240,N64C_RES_TAGGED,"14/2;1=4 4 4 2 2;1=4 4 4 2 2")==-1); /* tag twice */
+    CHECK(Pack_Register(PAGE+0x200,PAGE+0x240,N64C_RES_TAGGED,"14/2")==-1);                      /* no layout */
+    CHECK(Pack_Register(PAGE,PAGE+PAGE_BYTES+0x30,N64C_RES_TAGGED,widgets)==0);
     {
         static const char cueRecord[]="2 2 2 2 2 2 2 1 1 2 2 2 2 ";
         char layouts[200];
         snprintf(layouts,sizeof layouts,"28/4;1=4 4 4 4 4 4 4 4 %s;2=4 4 4 4 4 4 4 4 %s%s",cueRecord,cueRecord,cueRecord);
-        CHECK(n64c_pi_register(CUE,CUE+CUE_BYTES,N64C_RES_TAGGED,layouts)==0);    /* 34 fields in one layout */
+        CHECK(Pack_Register(CUE,CUE+CUE_BYTES,N64C_RES_TAGGED,layouts)==0);    /* 34 fields in one layout */
     }
     /* the whole header, then one word out of it */
     u32 header[21];
@@ -267,7 +267,7 @@ int main(void)
                 CHECK(guarded[h]==(delivered ? scalar_be[g] : 0xA5));
             }
             u32 origin=0;
-            CHECK(n64c_pi_origin(field+begin,&origin) && origin==DIRECTORY+begin);
+            CHECK(Pack_Origin(field+begin,&origin) && origin==DIRECTORY+begin);
         }
     }
     /* Completed by a second DMA, every split ends as the whole word's native value (the earlier result). */
@@ -287,8 +287,8 @@ int main(void)
           boundary[5]==0xA5);
     /* Graph and fixed-record fields allow eight-byte scalars; exercise all
      * starts and ends, including a start seven bytes beyond the width marker. */
-    CHECK(n64c_pi_register(0xBE0,0xBE8,N64C_RES_GRAPH,"F:8")==0);
-    CHECK(n64c_pi_register(0xBE8,0xBF0,N64C_RES_STRUCT,"8")==0);
+    CHECK(Pack_Register(0xBE0,0xBE8,N64C_RES_GRAPH,"F:8")==0);
+    CHECK(Pack_Register(0xBE8,0xBF0,N64C_RES_STRUCT,"8")==0);
     for (u32 kind=0;kind<2;kind++) {
         for (u32 begin=0;begin<8;begin++) {
             for (u32 size=1;size<=8-begin;size++) {
@@ -414,12 +414,12 @@ int main(void)
     memcpy(&w32,cue+56+0x1C,4);CHECK(w32==2);
     memcpy(&w16,cue+56+0x20,2);CHECK(w16==0x1110);
     memcpy(&w16,cue+56+0x38+0xC,2);CHECK(w16==0x1126);
-    CHECK(n64c_pi_register(CTL,CTL+CTL_BYTES,N64C_RES_ALCTL,"4")==-1);
+    CHECK(Pack_Register(CTL,CTL+CTL_BYTES,N64C_RES_ALCTL,"4")==-1);
 #if __SIZEOF_POINTER__ > 4
     /* native 64 bit audio: no width map is built, so a container is not walked at registration and every DMA of it
      * (whole, split between records, or cut inside a word) delivers the ROM bytes as stored */
-    CHECK(n64c_pi_register(BADCTL,BADCTL+CTL_BYTES,N64C_RES_ALCTL,NULL)==0);
-    CHECK(n64c_pi_register(CTL,CTL+CTL_BYTES,N64C_RES_ALCTL,NULL)==0);
+    CHECK(Pack_Register(BADCTL,BADCTL+CTL_BYTES,N64C_RES_ALCTL,NULL)==0);
+    CHECK(Pack_Register(CTL,CTL+CTL_BYTES,N64C_RES_ALCTL,NULL)==0);
     u8 raw[CTL_BYTES],rawBad[CTL_BYTES],cutRaw[6];
     CHECK(osPiStartDma(NULL,0,OS_READ,CTL,raw,0x80,&queue)==0);
     event(1);
@@ -432,10 +432,10 @@ int main(void)
     CHECK(osPiStartDma(NULL,0,OS_READ,CTL+0x92,cutRaw,sizeof cutRaw,&queue)==0);
     event(1);
     CHECK(memcmp(cutRaw,rom+CTL+0x92,sizeof cutRaw)==0);
-    CHECK(n64c_pi_register(CTL,CTL+CTL_BYTES,N64C_RES_ALCTL,"4")==-1);    /* no field string */
+    CHECK(Pack_Register(CTL,CTL+CTL_BYTES,N64C_RES_ALCTL,"4")==-1);    /* no field string */
 #else
-    CHECK(n64c_pi_register(BADCTL,BADCTL+CTL_BYTES,N64C_RES_ALCTL,NULL)==-1);
-    CHECK(n64c_pi_register(CTL,CTL+CTL_BYTES,N64C_RES_ALCTL,NULL)==0);
+    CHECK(Pack_Register(BADCTL,BADCTL+CTL_BYTES,N64C_RES_ALCTL,NULL)==-1);
+    CHECK(Pack_Register(CTL,CTL+CTL_BYTES,N64C_RES_ALCTL,NULL)==0);
     u8 ctlA[0x80],ctlB[CTL_BYTES-0x80];           /* two page-like reads split between records */
     CHECK(osPiStartDma(NULL,0,OS_READ,CTL,ctlA,sizeof ctlA,&queue)==0);
     event(1);
@@ -491,15 +491,15 @@ int main(void)
     CHECK(osPiStartDma(NULL,0,OS_READ,CUE+56+0x20,cueTail,sizeof cueTail,&queue)==0);  /* starts at the second container's records */
     event(1);
     memcpy(&w16,cueTail,2);CHECK(w16==0x1110);
-    CHECK(n64c_pi_register_image(OVL,OVL+sizeof setups,NULL)==-1);
+    CHECK(Pack_RegisterImage(OVL,OVL+sizeof setups,NULL)==-1);
 #if __SIZEOF_POINTER__ > 4
     /* the container is a coverage row, which typed rows may overlap, not a typed resource of its own */
-    CHECK(n64c_pi_register_image(CTL+0x10,CTL+0x20,(const u8 *)setups)==0);
+    CHECK(Pack_RegisterImage(CTL+0x10,CTL+0x20,(const u8 *)setups)==0);
 #else
-    CHECK(n64c_pi_register_image(CTL+0x10,CTL+0x20,(const u8 *)setups)==-1);  /* overlaps the bank */
+    CHECK(Pack_RegisterImage(CTL+0x10,CTL+0x20,(const u8 *)setups)==-1);  /* overlaps the bank */
 #endif
-    CHECK(n64c_pi_register_image(OVL,OVL+sizeof setups,(const u8 *)setups)==0);
-    CHECK(n64c_pi_register(OVL+4,OVL+8,N64C_RES_SWAP32,NULL)==-1);               /* overlaps the image */
+    CHECK(Pack_RegisterImage(OVL,OVL+sizeof setups,(const u8 *)setups)==0);
+    CHECK(Pack_Register(OVL+4,OVL+8,N64C_RES_SWAP32,NULL)==-1);               /* overlaps the image */
     u8 window[sizeof setups+8];
     memset(window,0xEE,sizeof window);
     CHECK(osPiStartDma(NULL,0,OS_READ,OVL-4,window,sizeof window,&queue)==0);
@@ -522,16 +522,16 @@ int main(void)
             CHECK(osPiStartDma(NULL,0,OS_READ,TEXT,buffers[index],sizeof buffers[index],&queue)==0);
             event(1);
         }
-        n64c_pi_forget(buffers[0]+1,1);
-        CHECK(n64c_pi_origin(buffers[0],&source) && source==TEXT);
-        CHECK(!n64c_pi_origin(buffers[0]+1,&source));
-        CHECK(n64c_pi_origin(buffers[0]+2,&source) && source==TEXT+2);
-        CHECK(n64c_pi_origin(buffers[ORIGIN_CAPACITY-1]+3,&source) && source==TEXT+3);
+        Pack_Forget(buffers[0]+1,1);
+        CHECK(Pack_Origin(buffers[0],&source) && source==TEXT);
+        CHECK(!Pack_Origin(buffers[0]+1,&source));
+        CHECK(Pack_Origin(buffers[0]+2,&source) && source==TEXT+2);
+        CHECK(Pack_Origin(buffers[ORIGIN_CAPACITY-1]+3,&source) && source==TEXT+3);
         CHECK(osPiStartDma(NULL,0,OS_READ,TEXT,scratch,4,&queue)==0);
         event(1);
         CHECK(memcmp(scratch,"Disp",4)==0);
-        CHECK(n64c_pi_origin(buffers[0]+2,&source) && source==TEXT+2);
-        CHECK(n64c_pi_origin(buffers[ORIGIN_CAPACITY-1],&source) && source==TEXT);
+        CHECK(Pack_Origin(buffers[0]+2,&source) && source==TEXT+2);
+        CHECK(Pack_Origin(buffers[ORIGIN_CAPACITY-1],&source) && source==TEXT);
     }
     n64c_shutdown();
     indexed_ranges(path,rom);

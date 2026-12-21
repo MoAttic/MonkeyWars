@@ -12,18 +12,18 @@
 #include <xmmintrin.h>
 static unsigned checks;
 #define CHECK(x) do { checks++; if (!(x)) { fprintf(stderr,"FAIL:%d:%s\n",__LINE__,#x); exit(1); } } while (0)
-/* The real osPiReadIo (libn64compat's n64c_pi.c) reads the ROM clock word at 4 from a ROM file, so the test
- * defines no osPiReadIo of its own: a duplicate definition breaks the link whenever the library's n64c_pi
+/* The real osPiReadIo (libn64compat's pack_cart.c) reads the ROM clock word at 4 from a ROM file, so the test
+ * defines no osPiReadIo of its own: a duplicate definition breaks the link whenever the library's pack_cart
  * object is pulled in (the TAS flavour). rom_header(0) leaves no ROM open, the read-failure case. */
 static void rom_header(u32 value)
 {
-    n64c_pi_close();
+    Pack_Close();
     if (!value) return;
     char path[]="/tmp/n64c_system_rom_XXXXXX";
     int fd=mkstemp(path);CHECK(fd>=0);
     u8 bytes[8]={0,0,0,0,(u8)(value>>24),(u8)(value>>16),(u8)(value>>8),(u8)value};
     CHECK(write(fd,bytes,sizeof bytes)==(ssize_t)sizeof bytes);close(fd);
-    CHECK(n64c_pi_open(path));
+    CHECK(Pack_Open(path));
     unlink(path);
 }
 static u32 initialized,mem,rom;

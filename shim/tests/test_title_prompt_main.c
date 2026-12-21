@@ -3,7 +3,7 @@
 #if __SIZEOF_POINTER__ > 4
 #include "../core/n64c_memory.h"
 #include <stdio.h>
-extern int n64c_pi_open(const char *path);
+extern int Pack_Open(const char *path);
 #endif
 
 extern int test_title_prompt_run(const char *root);
@@ -13,7 +13,7 @@ int main(int argc, char **argv)
     int rc;
 #if __SIZEOF_POINTER__ > 4
     N64cMemoryConfig config = {0x400000, 0x1000};
-    n64c_pi_open("/dev/zero");
+    Pack_Open("/dev/zero");
     if (!n64c_memory_open(&config)) {
         fprintf(stderr, "FAIL: guest memory arena opens for pin tokens\n");
         return 1;

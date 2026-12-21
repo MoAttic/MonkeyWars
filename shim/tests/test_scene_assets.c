@@ -8,8 +8,8 @@
 #include "../core/n64c_memory.h"
 #include "../n64c_os.h"
 #include "../core/n64c_internal.h"
-#include "../core/n64c_pi.h"
-#include "../core/n64c_rnc.h"
+#include "../core/pack_cart.h"
+#include "../core/pack_rnc.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -188,7 +188,7 @@ static int literal_stream(uint8_t *out, const uint8_t *bytes, int size)
     BITS(15u, 4); out[pos++] = 0; BITS(0u, 1);
 #undef BITS
     memcpy(out, "RNC\2", 4); be32(out + 4, (uint32_t)size); be32(out + 8, (uint32_t)pos - 18);
-    be16(out + 12, n64c_rnc_crc16(bytes, (uint32_t)size)); be16(out + 14, n64c_rnc_crc16(out + 18, (uint32_t)pos - 18));
+    be16(out + 12, Pack_RncCrc16(bytes, (uint32_t)size)); be16(out + 14, Pack_RncCrc16(out + 18, (uint32_t)pos - 18));
     out[16] = 0; out[17] = 1;
     return pos;
 }
@@ -210,12 +210,12 @@ static void name_stream(uint32_t rom, const uint8_t *stored, int len)
     memcpy(image + rom, stored, (size_t)len);
     FILE *file = fopen(stream_rom_path, "wb");
     CHECK(file && fwrite(image, 1, sizeof image, file) == sizeof image && fclose(file) == 0);
-    CHECK(n64c_pi_open(stream_rom_path));
-    CHECK(n64c_pi_register_packed(rom, rom + (uint32_t)len, N64C_RES_RAW, NULL) == 0);
+    CHECK(Pack_Open(stream_rom_path));
+    CHECK(Pack_RegisterPacked(rom, rom + (uint32_t)len, N64C_RES_RAW, NULL) == 0);
 }
 static void unname_stream(void)
 {
-    n64c_pi_close();
+    Pack_Close();
     CHECK(remove(stream_rom_path) == 0);
 }
 

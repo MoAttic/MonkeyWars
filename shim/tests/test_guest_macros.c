@@ -8,7 +8,7 @@
 #include <assert.h>
 #if __SIZEOF_POINTER__ > 4
 #include "../core/n64c_memory.h"
-extern int n64c_pi_open(const char *path);
+extern int Pack_Open(const char *path);
 #endif
 
 static int cell;
@@ -21,7 +21,7 @@ int main(void) {
     N64cCallbackEntry entry;
     int on_stack = 0;
     _Static_assert(sizeof(GUEST_FIELD(void *)) == 4, "a guest pointer member is one word");
-    n64c_pi_open("/dev/zero");
+    Pack_Open("/dev/zero");
     assert(n64c_memory_open(&config));
     ram = n64c_memory_ram(0, config.rdram_bytes);
     /* A host object in RDRAM and its word. */

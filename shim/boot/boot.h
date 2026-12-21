@@ -3,7 +3,7 @@
 #define NATIVE_DECOMP_BOOT_H
 #include <stdbool.h>
 #include "n64c_os.h"
-#include "../core/n64c_pi.h"
+#include "../core/pack_cart.h"
 #include "../core/n64c_system.h"
 typedef enum {
     NATIVE_BOOT_NO_RECIPE, NATIVE_BOOT_MENU_DIGITS, NATIVE_BOOT_FORMAT_PADDING,
@@ -30,7 +30,7 @@ extern const NativeBootImage n64c_boot_image[];
 extern const size_t n64c_boot_image_count;
 extern const unsigned char n64c_boot_image_bytes[];
 /* Overlay data from the same units, keyed by ROM offset: the PI layer writes these image bytes over every DMA of the
- * range (n64c_pi_register_image), wherever the game puts the overlay. */
+ * range (Pack_RegisterImage), wherever the game puts the overlay. */
 typedef struct {
     u32 rom, offset, bytes;
 } NativeBootRomImage;
@@ -41,7 +41,7 @@ extern const size_t n64c_boot_load_count;
 extern const NativeBootLoad n64c_boot_resources[];
 extern const size_t n64c_boot_resource_count;
 /* RNC streams the decomp's blob facts name (blobs.toml codec rnc1/rnc2): the PI layer serves their headers in host
- * order and types their unpacked bytes by kind/fields (n64c_pi_register_packed; RAW when the manifest gives none). */
+ * order and types their unpacked bytes by kind/fields (Pack_RegisterPacked; RAW when the manifest gives none). */
 extern const NativeBootLoad n64c_boot_packed[];
 extern const size_t n64c_boot_packed_count;
 extern const u32 n64c_boot_ram_bytes;

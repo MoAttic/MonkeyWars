@@ -31,7 +31,7 @@
 #include "render/r_sources.h"
 #include "render/native_ui_filter.h"
 #include "../core/n64c_memory.h"
-#include "../core/n64c_pi.h"
+#include "../core/pack_cart.h"
 #include "../core/n64c_system.h"
 #include "../core/n64c_wake.h"
 #include "os/n64c_host.h"
@@ -476,13 +476,13 @@ static int register_boot_loads(const InstAssets *assets,const InstPack *pack,u32
                 } else {
                     if (!pack) memcpy(load->image,verified+load->rom,load->bytes);
                     if (load->kind!=N64C_RES_RAW)
-                        result=n64c_pi_convert_boot_image(load->kind,load->fields,
+                        result=Pack_ConvertBootImage(load->kind,load->fields,
                                                          load->image+prefix,load->bytes-prefix);
                 }
             }
-            if (!result) result=n64c_pi_register_image(load->rom,load->rom+load->bytes,load->image);
+            if (!result) result=Pack_RegisterImage(load->rom,load->rom+load->bytes,load->image);
         } else {
-            result=n64c_pi_register(load->rom,load->rom+load->bytes,load->kind,load->fields);
+            result=Pack_Register(load->rom,load->rom+load->bytes,load->kind,load->fields);
         }
         if (result!=0) {
             fprintf(stderr,"boot-input: invalid ROM layout %s\n",load->symbol);
@@ -531,7 +531,7 @@ typedef struct { N64cResKind kind; const char *fields; } ResourceLayout;
 static bool mod_fits_layout(const void *bytes,uint32_t size,void *context)
 {
     const ResourceLayout *layout=context;
-    return n64c_pi_layout_fits(layout->kind,layout->fields,bytes,size);
+    return Pack_LayoutFits(layout->kind,layout->fields,bytes,size);
 }
 /* A mod replacement is taken only when the resource's layout accepts its bytes (Mods_AddCartAsset asks first and says
  * why on a refusal), so registering the layout over the bytes the game will read cannot fail on the mod. */
@@ -539,7 +539,7 @@ static int register_mod_resource(const char *label,u32 lo,u32 hi,N64cResKind kin
 {
     const ResourceLayout layout={kind,fields};
     Mods_AddCartAsset(label,lo,hi-lo,mod_fits_layout,(void *)&layout);
-    return n64c_pi_register(lo,hi,kind,fields);
+    return Pack_Register(lo,hi,kind,fields);
 }
 
 static int register_pack_resources(const InstPack *pack,u32 rom_bytes,
@@ -564,7 +564,7 @@ static int register_pack_resources(const InstPack *pack,u32 rom_bytes,
         }
         if (!range->bytes || range->start>rom_bytes || range->bytes>rom_bytes-range->start)
             return -1;
-        int rc=range->packed ? n64c_pi_register_packed(range->start,range->start+range->bytes,kind,fields)
+        int rc=range->packed ? Pack_RegisterPacked(range->start,range->start+range->bytes,kind,fields)
                              : register_mod_resource(range->label,range->start,range->start+range->bytes,kind,fields);
         if (rc) {
             fprintf(stderr,"boot-input: %s pack has invalid resource %s at 0x%x\n",
@@ -593,7 +593,7 @@ static bool world_fact_check(uint32_t rom,const uint8_t *block,size_t size,void 
     (void)context;
     const NativeBootLoad *fact=packed_fact(rom);
     if (!fact || size>UINT32_MAX) return false;
-    if (fact->kind==N64C_RES_GRAPH) return n64c_pi_layout_fits(fact->kind,fact->fields,block,(u32)size)!=0;
+    if (fact->kind==N64C_RES_GRAPH) return Pack_LayoutFits(fact->kind,fact->fields,block,(u32)size)!=0;
     return fact->kind==N64C_RES_RAW;
 }
 
@@ -604,7 +604,7 @@ static int register_world_overlay(const InstWorldRange *ranges,size_t count,u32 
         const InstWorldRange *range=&ranges[i];
         const NativeBootLoad *fact=packed_fact(range->rom);
         if (!fact || range->lo<rom_bytes || range->hi<=range->lo ||
-            n64c_pi_register(range->lo,range->hi,fact->kind,fact->kind==N64C_RES_RAW ? NULL : fact->fields)!=0) {
+            Pack_Register(range->lo,range->hi,fact->kind,fact->kind==N64C_RES_RAW ? NULL : fact->fields)!=0) {
             fprintf(stderr,"boot-input: world overlay range 0x%x of the stream at 0x%x has no usable fact: extract the "
                     "game data again\n",range->lo,range->rom);
             return -1;
@@ -744,9 +744,9 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
     n64c_init(&config);
     if (pack) {
         /* The game reads its menu resource stream from this cartridge offset (the literal of its
-         * Cartridge_ReadChunksAndWait call in X_STDIO.c), and n64c_pi_set_cart_layout below gives that read the
+         * Cartridge_ReadChunksAndWait call in X_STDIO.c), and Pack_SetCartLayout below gives that read the
          * graphics product's size. So the pack's graphics product must start exactly there, and the audio table
-         * right after it (DEFS.c reads the table offset through n64c_pi_cart_audio_table). */
+         * right after it (DEFS.c reads the table offset through Pack_CartAudioTable). */
         enum { MENU_STREAM_CART_OFFSET=0x200000 };
         size_t graphics,graphics_bytes,audio_bytes;
         if (!inst_pack_range(pack,2,&graphics,&graphics_bytes) || graphics!=MENU_STREAM_CART_OFFSET ||
@@ -755,10 +755,10 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
             n64c_shutdown();
             return EXIT_RUNTIME;
         }
-        n64c_pi_set_reader(read_pack,pack_range,pack);
-        n64c_pi_set_cart_layout((u32)graphics_bytes+1,(u32)audio_table);
+        Pack_SetReader(read_pack,pack_range,pack);
+        Pack_SetCartLayout((u32)graphics_bytes+1,(u32)audio_table);
     }
-    n64c_pi_set_overlay(Mods_ApplyCartAssets);
+    Pack_SetOverlay(Mods_ApplyCartAssets);
     const size_t descriptor_counts[]={n64c_boot_load_count,n64c_boot_resource_count,
                                       n64c_boot_packed_count,n64c_boot_rom_image_count};
     size_t descriptors=0;
@@ -770,7 +770,7 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
         }
         descriptors+=descriptor_counts[i];
     }
-    if (n64c_pi_reserve(descriptors)!=0) {
+    if (Pack_Reserve(descriptors)!=0) {
         fprintf(stderr,"boot-input: cannot allocate %zu ROM descriptors\n",descriptors);
         n64c_shutdown();
         return EXIT_RUNTIME;
@@ -814,7 +814,7 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
         const NativeBootLoad *stream=&n64c_boot_packed[i];
         if (world_replaced(world_ranges,world_count,stream->rom)) continue;
         if (stream->raw_prefix_bytes || stream->rom>(u32)bytes || stream->bytes>(u32)bytes-stream->rom ||
-            n64c_pi_register_packed(stream->rom,stream->rom+stream->bytes,stream->kind,stream->fields)!=0) {
+            Pack_RegisterPacked(stream->rom,stream->rom+stream->bytes,stream->kind,stream->fields)!=0) {
             fprintf(stderr,"boot-input: invalid RNC stream %s\n",stream->symbol);
             n64c_shutdown();
             return EXIT_RUNTIME;
@@ -829,7 +829,7 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
     for (size_t i=0;i<n64c_boot_rom_image_count;i++) {
         const NativeBootRomImage *part=&n64c_boot_rom_image[i];
         if (part->rom>(u32)bytes || part->bytes>(u32)bytes-part->rom ||
-            n64c_pi_register_image(part->rom,part->rom+part->bytes,n64c_boot_image_bytes+part->offset)!=0) {
+            Pack_RegisterImage(part->rom,part->rom+part->bytes,n64c_boot_image_bytes+part->offset)!=0) {
             fprintf(stderr,"boot-input: invalid overlay data image at ROM 0x%08x\n",part->rom);
             n64c_shutdown();
             return EXIT_RUNTIME;
@@ -902,7 +902,7 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
             char verified[INST_PATH];
             const int length=snprintf(verified,sizeof verified,"%s/%s",assets->dir,COM_FS_CART);
             if (length>=0 && (size_t)length<sizeof verified)
-                read_result=n64c_pi_read_from(verified,load->rom,destination,load->bytes);
+                read_result=Pack_ReadFrom(verified,load->rom,destination,load->bytes);
         } else
         if (destination)
             read_result=native_pi_read(load->rom,destination,load->bytes);

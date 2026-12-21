@@ -2,7 +2,7 @@
 #include "pack_loader.h"
 #include "../debug/native_diag.h"
 #include "../../shim/core/n64c_memory.h"
-#include "../../shim/core/n64c_rnc.h"
+#include "../../shim/core/pack_rnc.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -195,7 +195,7 @@ uint8_t *native_pack_rnc_unpack(const uint8_t *bytes, size_t len, NativePackRncI
     if (!native_pack_rnc_info(bytes, len, &local)) return NULL;
     uint8_t *out = malloc(local.unpackedSize ? local.unpackedSize : 1);
     if (!out) return NULL;
-    if (!n64c_rnc_unpack_checked(bytes, len, out, local.unpackedSize)) {
+    if (!Pack_RncUnpackChecked(bytes, len, out, local.unpackedSize)) {
         free(out);
         return NULL;
     }

@@ -14,7 +14,7 @@
 #include "RESMGR/resmgr_string_memory.H"
 #include "COMMON/STATEPAIR.H"
 #include "X_STDIO/X_STDIO.H"
-extern u32 n64c_pi_cart_menu_bytes(u32 compiled);
+extern u32 Pack_CartMenuBytes(u32 compiled);
 
 /* 802A0888_6.CPP */
 #if defined(VERSION_EU_X) || defined(VERSION_US_REV1) || defined(VERSION_US)
@@ -226,7 +226,7 @@ void XStdio_InitializeStreams(void) {
 #else
         g_stdioResourceStream.size = 569925;
 #endif
-        g_stdioResourceStream.size = n64c_pi_cart_menu_bytes(g_stdioResourceStream.size);
+        g_stdioResourceStream.size = Pack_CartMenuBytes(g_stdioResourceStream.size);
         v0 = Cache_AllocateMemory(read_resource_word(&g_stdioResourceStream.size));
         write_resource_buffer(&g_stdioResourceStream.data, v0);
         Cartridge_ReadChunksAndWait(&g_cartridgeReadWorker, 0x200000, read_resource_word(&g_stdioResourceStream.size), v0);
@@ -433,7 +433,7 @@ void XStdio_LoadMemoryStream(void) {
 #elif defined(VERSION_EU_X)
         g_stdioResourceStream.size = 590725;
 #endif
-        g_stdioResourceStream.size = n64c_pi_cart_menu_bytes(g_stdioResourceStream.size);
+        g_stdioResourceStream.size = Pack_CartMenuBytes(g_stdioResourceStream.size);
         buffer = Cache_AllocateMemory(g_stdioResourceStream.size);
 #if __SIZEOF_POINTER__ > 4
         GUEST_SET(g_stdioResourceStream.data, buffer);

@@ -10,7 +10,7 @@
  * Memory comes in the two forms N64cGfxMem describes:
  * - native (replay == 0): addresses are host pointers (the 32-bit port maps RDRAM at KSEG0), or, when
  *   base is set, physical addresses 0..mask map to base. Records keep their host layout; the RSP
- *   reads texels as bytes, which cartridge DMA leaves in ROM order (n64c_pi.c RAW).
+ *   reads texels as bytes, which cartridge DMA leaves in ROM order (pack_cart.c RAW).
  * - replay (replay != 0): an RDRAM image in host word order (byte a at a^3, halfword a at a^2). Each
  *   record the RSP reads is copied into the arena in host layout by its type: vertices (three
  *   halfword-pair words and one byte word), viewports (halfwords), lights (bytes), texture images

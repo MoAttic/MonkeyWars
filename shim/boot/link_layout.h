@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Compile ROM byte layouts into the checked byte-order programs consumed by n64c_pi.
+// Compile ROM byte layouts into the checked byte-order programs consumed by pack_cart.
 #include <stdint.h>
 static const char *symbol_name(const char *s) {
     if (!identifier(s))

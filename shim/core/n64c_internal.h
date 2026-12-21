@@ -26,22 +26,22 @@ OSTime n64c_vi_next_retrace_time(void);
 void n64c_vi_interrupt(void);                 /* deliver the pending VI manager notification */
 void n64c_vi_retrace(void);                   /* count, deliver VI message, swap buffer; the clock fires it */
 void *n64c_vi_current_fb(void);
-/* n64c_pi.c */
-int n64c_pi_open(const char *rom_path);
+/* pack_cart.c */
+int Pack_Open(const char *rom_path);
 typedef int (*N64cPiReader)(void *context, u32 offset, void *out, u32 bytes);
 typedef int (*N64cPiRange)(void *context, size_t index, u32 *offset, u32 *bytes);
-void n64c_pi_set_reader(N64cPiReader reader, N64cPiRange range, void *context);
+void Pack_SetReader(N64cPiReader reader, N64cPiRange range, void *context);
 typedef void (*N64cPiOverlay)(u32 offset, void *out, u32 bytes);
-void n64c_pi_set_overlay(N64cPiOverlay overlay);
-void n64c_pi_set_cart_layout(u32 menu_bytes, u32 audio_table);
-u32 n64c_pi_cart_menu_bytes(u32 compiled);
-u32 n64c_pi_cart_audio_table(u32 compiled);
+void Pack_SetOverlay(N64cPiOverlay overlay);
+void Pack_SetCartLayout(u32 menu_bytes, u32 audio_table);
+u32 Pack_CartMenuBytes(u32 compiled);
+u32 Pack_CartAudioTable(u32 compiled);
 int native_pi_read(u32 address,void *destination,u32 bytes);
-int n64c_pi_read_from(const char *path,u32 address,void *destination,u32 bytes); /* native_pi_read over another file; the cartridge stays open */
-int n64c_pi_read_raw(u32 address,void *destination,u32 bytes); /* the cartridge bytes as stored, no layout conversion */
-int n64c_pi_seed_window(void *destination,u32 bytes);
-int n64c_pi_dma(u32 address,void *destination,u32 bytes); /* a guest DMA: native_pi_read + run-on layout check */
-void n64c_pi_close(void);
+int Pack_ReadFrom(const char *path,u32 address,void *destination,u32 bytes); /* native_pi_read over another file; the cartridge stays open */
+int Pack_ReadRaw(u32 address,void *destination,u32 bytes); /* the cartridge bytes as stored, no layout conversion */
+int Pack_SeedWindow(void *destination,u32 bytes);
+int Pack_Dma(u32 address,void *destination,u32 bytes); /* a guest DMA: native_pi_read + run-on layout check */
+void Pack_Close(void);
 /* native_cont.c */
 void native_cont_reset(const N64cConfig *cfg);
 void n64c_cont_close(void);

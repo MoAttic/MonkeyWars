@@ -8,7 +8,7 @@
 #if __SIZEOF_POINTER__ > 4
 #define N64C_GAME_SESSION arena_session
 static struct GameFrame *arena_session;
-extern int n64c_pi_open(const char *path);
+extern int Pack_Open(const char *path);
 #endif
 #include "sched_glue.c"
 #include <stdio.h>
@@ -158,7 +158,7 @@ int main(void)
 #if __SIZEOF_POINTER__ > 4
     {
         const N64cMemoryConfig memory = {.rdram_bytes = 0x400000u, .rom_bytes = 0x1000u};
-        n64c_pi_open("/dev/zero");
+        Pack_Open("/dev/zero");
         if (!n64c_memory_open(&memory)) {
             printf("FAIL arena_opens\n");
             return 1;

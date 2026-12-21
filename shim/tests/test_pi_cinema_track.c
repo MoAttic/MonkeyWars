@@ -11,7 +11,7 @@
  * host order. The fixture has the shape of the ROM's sequences (padded sections, a and b empty, c one 8-byte record). */
 #include "../n64c_os.h"
 #include "../core/n64c_internal.h"
-#include "../core/n64c_pi.h"
+#include "../core/pack_cart.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -90,7 +90,7 @@ int main(void)
     N64cConfig config = {.rom_path = path};
     n64c_init(&config);
     osCreateMesgQueue(&queue, messages, 4);
-    CHECK(n64c_pi_register(BASE, BASE + SIZE, N64C_RES_GRAPH, program) == 0);
+    CHECK(Pack_Register(BASE, BASE + SIZE, N64C_RES_GRAPH, program) == 0);
     u8 ram[SIZE];
     OSMesg message;
     CHECK(osPiStartDma(NULL, 0, OS_READ, BASE, ram, SIZE, &queue) == 0);
@@ -130,7 +130,7 @@ int main(void)
     CHECK(word(ram, blocks) == 0 && word(ram, blocks + 4) == 0 && word(ram, blocks + 8) == 0 && word(ram, blocks + 12) == 0);
     CHECK(word(ram, blocks + 16) == 8 && word(ram, blocks + 20) == 1);              /* c: stride 8, count 1 */
     CHECK(word(ram, blocks + 24) == 0x3F800000u + 500 && word(ram, blocks + 28) == 0x3F800000u + 501);
-    n64c_pi_close();
+    Pack_Close();
     CHECK(remove(path) == 0);
     puts("PASS cinema_track");
     return 0;

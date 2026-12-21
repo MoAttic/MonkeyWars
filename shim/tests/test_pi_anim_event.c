@@ -11,7 +11,7 @@
  * 0f00 2800 01010101 of event 3, the same s_CEventValue format). */
 #include "../n64c_os.h"
 #include "../core/n64c_internal.h"
-#include "../core/n64c_pi.h"
+#include "../core/pack_cart.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -59,7 +59,7 @@ int main(void)
     N64cConfig config = {.rom_path = path};
     n64c_init(&config);
     osCreateMesgQueue(&queue, messages, 4);
-    CHECK(n64c_pi_register(BASE, BASE + SIZE, N64C_RES_GRAPH, program) == 0);
+    CHECK(Pack_Register(BASE, BASE + SIZE, N64C_RES_GRAPH, program) == 0);
     u8 ram[SIZE];
     OSMesg message;
     CHECK(osPiStartDma(NULL, 0, OS_READ, BASE, ram, SIZE, &queue) == 0);
@@ -77,7 +77,7 @@ int main(void)
     /* Shared_DamageParameters: radius 0x0F00, damage 0x2800, impulse and the three bytes after it as stored */
     CHECK((u16)rec[5].params.h[0] == 0x0F00 && (u16)rec[5].params.h[1] == 0x2800);
     CHECK(rec[5].params.b[4] == 1 && rec[5].params.b[5] == 1 && rec[5].params.b[6] == 1 && rec[5].params.b[7] == 1);
-    n64c_pi_close();
+    Pack_Close();
     CHECK(remove(path) == 0);
     puts("PASS anim_event");
     return 0;

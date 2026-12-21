@@ -17,7 +17,7 @@
 #include "trace.h"
 #include "../../code/debug/native_diag.h"
 #include "../core/n64c_memory.h"
-#include "../core/n64c_pi.h"
+#include "../core/pack_cart.h"
 #include <pthread.h>
 #include <signal.h>
 #include <stdint.h>
@@ -308,11 +308,11 @@ NOINST static void provenance(const ucontext_t *uc, const void *address, char *o
         {REG_EAX, "eax"}, {REG_EBX, "ebx"}, {REG_ECX, "ecx"}, {REG_EDX, "edx"}, {REG_ESI, "esi"}, {REG_EDI, "edi"}};
     u32 dev;
     size_t used = 0;
-    if (address && n64c_pi_origin(address, &dev))
+    if (address && Pack_Origin(address, &dev))
         used += (size_t)snprintf(out + used, size - used, " addr-rom=0x%08x", dev);
     for (unsigned i = 0; i < sizeof regs / sizeof regs[0] && used < size; i++) {
         const void *value = (const void *)(uintptr_t)uc->uc_mcontext.gregs[regs[i].reg];
-        if (n64c_pi_origin(value, &dev))
+        if (Pack_Origin(value, &dev))
             used += (size_t)snprintf(out + used, size - used, " %s-rom=0x%08x", regs[i].name, dev);
     }
 }

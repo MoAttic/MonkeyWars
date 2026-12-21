@@ -59,7 +59,7 @@ Libc_SignedLongLongToDoubleUsRev1 n64c_floatdidf sdk/libultra/libc/LIBC_SIGNEDLO
 Libc_CopyBytes n64c_copy_bytes sdk/libultra/libc/sprintf.c:17-24 forward byte copy of count bytes returning the destination
 Libc_StringLength n64c_string_length sdk/libultra/libc/sprintf.c:35-42 counts bytes before the first NUL
 __assert n64c_assert sdk/libultra/debug/assert.c:9-10 (us-rev1 0x802BFD40) empty body (jr ra; nop) in the cartridge of us, us-rev1, eu, eu-x and de: a failed assert of the audio library (code/game/src/LIBAUDIO) returns; the shim logs one line and returns
-Rnc_UnpackMethod1 n64c_pi_rnc1_unpack src/ENGINE/PPDECOM/PPDECOM_UNPACKRESOURCE.c:53 and include/sdk/libgultra/RNC_UNPACKMETHOD1.H:5 (src, dst, packedSize, unpackedSize) RNC method 1 unpack, hand-written asm in the original; through n64c_pi so the unpacked bytes of a stream the PI layer traces (blob facts) get their layout
+Rnc_UnpackMethod1 Pack_GuestRnc1Unpack src/ENGINE/PPDECOM/PPDECOM_UNPACKRESOURCE.c:53 and include/sdk/libgultra/RNC_UNPACKMETHOD1.H:5 (src, dst, packedSize, unpackedSize) RNC method 1 unpack, hand-written asm in the original; through pack_cart so the unpacked bytes of a stream the PI layer traces (blob facts) get their layout
 osCreateMesgQueue osCreateMesgQueue include/sdk/os.h:8 (mq, msg buffer, count); src/OVLGAME/CONTROLLER/CONTROLLER.c:41-42 one-slot queues
 __osSiRawStartDma __osSiRawStartDma include/sdk/os.h:9 (direction, dram); sdk/libultra/io/controller.c:30-32 write (1) then read (0) of the PIF block
 osUnmapTLBAll osUnmapTLBAll include/sdk/libgultra/OSUNMAPTLBALL.H; ROM loop30..0 preserves31; N64C_HOST_NATIVE clears0..31; reserved-slot policy remains reconciliation
@@ -73,7 +73,7 @@ osPiStartDma osPiStartDma sdk/libultra/io/pidma.c:16 and IO/80200500_3.CPP:18 (i
 func_802BA6B0_de n64c_vi_set_mode src/FRONTEND/SCREEN.c:123 (OSViMode *, 0x50-byte register set copied from g_videoModeLabels); body sdk/libultra/io/visetmode.c stores the mode in the next VI context and takes its control word (us-rev1 0x802BF7A0)
 func_802B7B90_de osDpSetNextBuffer src/ENGINE/SCHED/SCHED.c:74 (task output_buff, *output_buff_size); body sdk/libultra/os/dpsetnextbuf.CPP: -1 when DP busy, else DPC_START/END = physical(buf), +size (us-rev1 0x802BCC60)
 osInitialize n64c_system_initialize src/ITEMMENU/ITEMMENU.c:370 boot call; body sdk/libultra/os/initialize.c:82 (__osFinalrom, SR CU1, FPCSR, clock/TV globals, NMI buffer): the port's native initializer (us_rev1.json bindings)
-Rnc_UnpackMethod2 n64c_pi_rnc2_unpack src/ENGINE/PPDECOM/PPDECOM_UNPACKRESOURCE.c:65 (header, dst, header packed size, header unpacked size): RNC header method byte 2 selects it, method 1 goes to func_802AD4C0_de n64c_pi_rnc1_unpack (us-rev1 0x802B2A10)
+Rnc_UnpackMethod2 Pack_GuestRnc2Unpack src/ENGINE/PPDECOM/PPDECOM_UNPACKRESOURCE.c:65 (header, dst, header packed size, header unpacked size): RNC header method byte 2 selects it, method 1 goes to func_802AD4C0_de Pack_GuestRnc1Unpack (us-rev1 0x802B2A10)
 func_802BD378_de n64c_printf_copy sdk/libultra/libc/sprintf.c:19-21 the output routine sprintf hands the formatter: copy the span, return the position after it
 Libc_FindStringByte n64c_string_find sdk/libultra/libc/xprintf.c:90,141 first byte equal to the value in a zero-terminated string (flag and qualifier tables), NULL when absent
 func_802BD430_de n64c_printf sdk/libultra/libc/sprintf.c:8 (emit callback, target, format, va_list) formats and returns the character count; the host vsnprintf does the formatting

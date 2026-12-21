@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Byte-order map of an audio control bank container (the PI layer's ALCTL resource kind, n64c_pi.c). Written from the
+/* Byte-order map of an audio control bank container (the PI layer's ALCTL resource kind, pack_cart.c). Written from the
  * public bank file layout (ALBankFile, ALBank, ALInstrument, ALSound, ALEnvelope, ALKeyMap, ALWaveTable, ADPCM loop and
  * book field roles) and from the bytes of the game's own control bank; no vendor source. Every read goes through byte
  * accessors, so the bank may sit in the ROM's big-endian order on a host of either order, and every offset is range

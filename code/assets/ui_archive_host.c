@@ -32,7 +32,7 @@ int native_ui_open(uint32_t rom, uint32_t bytes)
     raw = malloc(bytes);
     if (!raw) return 0;
     NATIVE_ZONE(zone, "ui-archive-open");
-    if (n64c_pi_read_raw(rom, raw, bytes) != 0) {
+    if (Pack_ReadRaw(rom, raw, bytes) != 0) {
         NATIVE_ZONE_END(zone);
         free(raw);
         fprintf(stderr, "ui-archive: refused: cannot read %u bytes at ROM 0x%x\n", bytes, rom);
@@ -120,8 +120,8 @@ uint8_t *native_ui_texture_rgba(unsigned texture, int *width, int *height)
     if (!pixels) return NULL;
     uint8_t *palette = pixels + bytes;
     uint8_t *rgba = NULL;
-    if (n64c_pi_read_raw(g_rom + (uint32_t)g_archive->header.textureData + (uint32_t)t->imageOffset, pixels, (uint32_t)bytes) == 0 &&
-        (!palette_bytes || n64c_pi_read_raw(g_rom + (uint32_t)g_archive->header.textureData + (uint32_t)t->clutOffset, palette, (uint32_t)palette_bytes) == 0))
+    if (Pack_ReadRaw(g_rom + (uint32_t)g_archive->header.textureData + (uint32_t)t->imageOffset, pixels, (uint32_t)bytes) == 0 &&
+        (!palette_bytes || Pack_ReadRaw(g_rom + (uint32_t)g_archive->header.textureData + (uint32_t)t->clutOffset, palette, (uint32_t)palette_bytes) == 0))
         rgba = n64c_native_ui_decode(pixels, palette_bytes ? palette : NULL, type, t->width, t->height, (int)stride, t->height, true, false);
     free(pixels);
     if (rgba) {

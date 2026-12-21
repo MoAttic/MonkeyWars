@@ -120,7 +120,7 @@ if jq -e 'has("shim")' "$ROOT/port.json" >/dev/null; then
     exit 1
 fi
 
-# 4. shim/tests/*.c define no non-static function already defined by shim/core/n64c_pi.c.
+# 4. shim/tests/*.c define no non-static function already defined by shim/core/pack_cart.c.
 extract_defs() {
     awk '
     function emit(line,    s) {
@@ -147,7 +147,7 @@ extract_defs() {
     ' "$1" | LC_ALL=C sort -u
 }
 
-pi_funcs=$(extract_defs "$ROOT/shim/core/n64c_pi.c")
+pi_funcs=$(extract_defs "$ROOT/shim/core/pack_cart.c")
 printf '%s\n' "$pi_funcs" | grep -qx 'osPiReadIo'
 
 for t in "$ROOT"/shim/tests/*.c; do
@@ -159,7 +159,7 @@ $pi_funcs
 EOF
 )
         if [ -n "$overlap" ]; then
-            echo "FAIL: $(basename "$t") redefines n64c_pi.c symbol(s): $overlap" >&2
+            echo "FAIL: $(basename "$t") redefines pack_cart.c symbol(s): $overlap" >&2
             exit 1
         fi
     fi

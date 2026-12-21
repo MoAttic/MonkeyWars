@@ -6,7 +6,7 @@
  * length), a 16-bit count of literal/match pairs, then literal run, then
  * (match, literal run) pairs. Code lengths are 4 bits, assigned canonically by
  * (length, symbol index), bit-reversed; symbols >= 2 carry symbol-1 extra bits. */
-#include "n64c_rnc.h"
+#include "pack_rnc.h"
 #include "../../code/debug/native_diag.h"
 #include <setjmp.h>
 #include <stdio.h>
@@ -22,7 +22,7 @@ typedef struct { const u8 *p, *end, *data_end; u32 buf; int cnt; } Bits;
 
 /* Run-on (boot/runon.c): a corrupt stream is recorded and its unpack returns with dst as far as it got. */
 static _Thread_local jmp_buf *escape;
-/* Set inside n64c_rnc_unpack_checked: a corrupt stream returns to the caller, with no boot record and no exit. */
+/* Set inside Pack_RncUnpackChecked: a corrupt stream returns to the caller, with no boot record and no exit. */
 static _Thread_local int quiet;
 static _Noreturn void corrupt_stop(const char *method, const char *why)
 {
@@ -96,7 +96,7 @@ static u32 symbol(Bits *b, const Table *t)
 }
 
 static void rnc1_unpack(const void *src, void *dst, s32 packed_size, s32 unpacked_size);
-void n64c_rnc1_unpack(const void *src, void *dst, s32 packed_size, s32 unpacked_size)
+void Pack_Rnc1Unpack(const void *src, void *dst, s32 packed_size, s32 unpacked_size)
 {
     jmp_buf here, *outer = escape;
     escape = &here;
@@ -176,7 +176,7 @@ static u32 distance2(Bits2 *b)
     }
     return (high << 8) + byte2(b) + 1;
 }
-u16 n64c_rnc_crc16(const void *data, u32 size)
+u16 Pack_RncCrc16(const void *data, u32 size)
 {
     const u8 *p = data;
     u32 crc = 0;
@@ -192,12 +192,12 @@ static u32 be(const u8 *p, int n)
     while (n--) v = v << 8 | *p++;
     return v;
 }
-void n64c_rnc2_unpack(const void *header, void *dst, s32 packed_size, s32 unpacked_size)
+void Pack_Rnc2Unpack(const void *header, void *dst, s32 packed_size, s32 unpacked_size)
 {
-    n64c_rnc2_unpack_parts(header, header ? (const u8 *)header + 18 : NULL, dst, packed_size, unpacked_size);
+    Pack_Rnc2UnpackParts(header, header ? (const u8 *)header + 18 : NULL, dst, packed_size, unpacked_size);
 }
 static void rnc2_unpack(const void *header, const void *data, void *dst, s32 packed_size, s32 unpacked_size);
-void n64c_rnc2_unpack_parts(const void *header, const void *data, void *dst, s32 packed_size, s32 unpacked_size)
+void Pack_Rnc2UnpackParts(const void *header, const void *data, void *dst, s32 packed_size, s32 unpacked_size)
 {
     jmp_buf here, *outer = escape;
     escape = &here;
@@ -211,7 +211,7 @@ static void rnc2_unpack(const void *header, const void *data, void *dst, s32 pac
     if (!h || !d || !dst || packed_size < 0 || unpacked_size < 0) corrupt2("arguments");
     if (h[0] != 'R' || h[1] != 'N' || h[2] != 'C' || h[3] != 2) corrupt2("header");
     if (be(h + 4, 4) != (u32)unpacked_size || be(h + 8, 4) != (u32)packed_size) corrupt2("sizes");
-    if (n64c_rnc_crc16(d, (u32)packed_size) != be(h + 14, 2)) corrupt2("packed-crc");
+    if (Pack_RncCrc16(d, (u32)packed_size) != be(h + 14, 2)) corrupt2("packed-crc");
     Bits2 b = {d, d + packed_size, 0, 0};
     u8 *out = dst, *const out_end = out + unpacked_size;
     u32 len, dist;
@@ -256,7 +256,7 @@ static void rnc2_unpack(const void *header, const void *data, void *dst, s32 pac
         for (; len; len--, out++) *out = out[-(ptrdiff_t)dist];
     }
     if (out != out_end) corrupt2("short");
-    if (n64c_rnc_crc16(dst, (u32)unpacked_size) != be(h + 12, 2)) corrupt2("unpacked-crc");
+    if (Pack_RncCrc16(dst, (u32)unpacked_size) != be(h + 12, 2)) corrupt2("unpacked-crc");
 }
 /* The loader's entry (code/assets/pack_loader.c): one whole RNC stream (18-byte big-endian header, then the packed bytes)
  * inside length bytes, unpacked into dst of exactly unpacked_size bytes. Every size is checked against the header and the
@@ -282,7 +282,7 @@ static int unpack_quiet(const u8 *h, void *dst, u32 packed, u32 unpacked)
     quiet = outer_quiet;
     return ok;
 }
-int n64c_rnc_unpack_checked(const void *stream, size_t length, void *dst, u32 unpacked_size)
+int Pack_RncUnpackChecked(const void *stream, size_t length, void *dst, u32 unpacked_size)
 {
     const u8 *h = stream;
     if (!h || !dst || length < 18 || h[0] != 'R' || h[1] != 'N' || h[2] != 'C' || (h[3] != 1 && h[3] != 2))
@@ -290,6 +290,6 @@ int n64c_rnc_unpack_checked(const void *stream, size_t length, void *dst, u32 un
     const u32 unpacked = be(h + 4, 4), packed = be(h + 8, 4);
     if (unpacked != unpacked_size || unpacked > 0x7FFFFFFFu || packed > 0x7FFFFFFFu || packed > length - 18)
         return 0;
-    if (n64c_rnc_crc16(h + 18, packed) != be(h + 14, 2)) return 0;
-    return unpack_quiet(h, dst, packed, unpacked) && n64c_rnc_crc16(dst, unpacked) == be(h + 12, 2);
+    if (Pack_RncCrc16(h + 18, packed) != be(h + 14, 2)) return 0;
+    return unpack_quiet(h, dst, packed, unpacked) && Pack_RncCrc16(dst, unpacked) == be(h + 12, 2);
 }

@@ -4,7 +4,7 @@
 #include "../../code/assets/pack_loader.h"
 #include "../core/n64c_internal.h"
 #include "../core/n64c_memory.h"
-#include "../core/n64c_rnc.h"
+#include "../core/pack_rnc.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -119,7 +119,7 @@ static int stream1(void)
     emit(0, 1); emit(0, 1);
     emit(0, 1);
     memcpy(rnc1, "RNC\1", 4); be32(rnc1 + 4, 7); be32(rnc1 + 8, (uint32_t)pos1 - 18);
-    be16(rnc1 + 12, n64c_rnc_crc16("abcdddd", 7)); be16(rnc1 + 14, n64c_rnc_crc16(rnc1 + 18, (uint32_t)pos1 - 18));
+    be16(rnc1 + 12, Pack_RncCrc16("abcdddd", 7)); be16(rnc1 + 14, Pack_RncCrc16(rnc1 + 18, (uint32_t)pos1 - 18));
     rnc1[16] = 0; rnc1[17] = 1;
     return pos1;
 }
@@ -141,7 +141,7 @@ static int stream2(const uint8_t *bytes, int size)
     for (int i = 0; i < size; i++) { bits2(0, 1); rnc2[pos2++] = bytes[i]; }
     bits2(15, 4); rnc2[pos2++] = 0; bits2(0, 1);
     memcpy(rnc2, "RNC\2", 4); be32(rnc2 + 4, (uint32_t)size); be32(rnc2 + 8, (uint32_t)pos2 - 18);
-    be16(rnc2 + 12, n64c_rnc_crc16(bytes, (uint32_t)size)); be16(rnc2 + 14, n64c_rnc_crc16(rnc2 + 18, (uint32_t)pos2 - 18));
+    be16(rnc2 + 12, Pack_RncCrc16(bytes, (uint32_t)size)); be16(rnc2 + 14, Pack_RncCrc16(rnc2 + 18, (uint32_t)pos2 - 18));
     rnc2[16] = 0; rnc2[17] = 1;
     return pos2;
 }

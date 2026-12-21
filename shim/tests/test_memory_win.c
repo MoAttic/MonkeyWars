@@ -5,7 +5,7 @@
 #include <windows.h>
 #endif
 #include "../core/n64c_memory.h"
-#include "../core/n64c_pi.h"
+#include "../core/pack_cart.h"
 #include "../../code/input/native_cont.h"
 #include "../core/n64c_internal.h"
 #include "../os/n64c_host.h"
@@ -98,7 +98,7 @@ int main(int argc,char **argv)
     N64cConfig console={.rom_path=path};
     N64cMemoryConfig config={.rdram_bytes=0x800000,.rom_bytes=sizeof image};
     n64c_init(&console);
-    CHECK(n64c_pi_register(0x20,0x30,N64C_RES_SWAP32,NULL)==0);
+    CHECK(Pack_Register(0x20,0x30,N64C_RES_SWAP32,NULL)==0);
     CHECK(!n64c_memory_open(NULL));
     N64cMemoryConfig invalid=config;
     invalid.rdram_bytes=0x1000;

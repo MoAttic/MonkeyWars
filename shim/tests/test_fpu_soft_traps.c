@@ -224,7 +224,7 @@ static void test_mask_restore_and_reset(void)
     u8 rom_bytes[8] = {0, 0, 0, 0, (u8)(rom_clock >> 24), (u8)(rom_clock >> 16), (u8)(rom_clock >> 8), (u8)rom_clock};
     CHECK(write(rom_fd, rom_bytes, sizeof rom_bytes) == (ssize_t)sizeof rom_bytes);
     close(rom_fd);
-    CHECK(n64c_pi_open(rom_path));
+    CHECK(Pack_Open(rom_path));
     unlink(rom_path);
     n64c_system_bind(&globals, 0x800000u);
     n64c_system_initialize();
@@ -238,7 +238,7 @@ static void test_mask_restore_and_reset(void)
     CHECK(fegetround() == FE_DOWNWARD);
     CHECK(n64c_fpu_get_control() == 3u);
     check_hw_traps_masked();
-    n64c_pi_close();
+    Pack_Close();
 }
 
 static void test_speculative_divide_and_sticky_flags(void)
@@ -300,7 +300,7 @@ static void test_nav_select_player_state(void)
     unsigned char *ram = NULL;
 #if __SIZEOF_POINTER__ > 4
     N64cMemoryConfig config = {0x400000, 0x1000};
-    (void)n64c_pi_open("/dev/zero");
+    (void)Pack_Open("/dev/zero");
     CHECK(n64c_memory_open(&config) != 0);
     ram = n64c_memory_ram(0, config.rdram_bytes);
     CHECK(ram != NULL);
@@ -310,7 +310,7 @@ static void test_nav_select_player_state(void)
     check_hw_traps_masked();
 #if __SIZEOF_POINTER__ > 4
     n64c_memory_close();
-    n64c_pi_close();
+    Pack_Close();
 #endif
 }
 

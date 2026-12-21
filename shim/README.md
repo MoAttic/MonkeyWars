@@ -21,7 +21,7 @@ It holds no game facts: a port owns those in its own repository and hands them o
 
 The shim is hand-written C with no third-party code. `cmake/fast3d_grey_headers.txt` lists the pinned libultraship
 headers that are never linked.
-- `core/`: scheduler, VI/PI/MMIO/memory, RNC decompression, crash handler, FPU/FPCR, and frame glue (`n64c_sched.c`, `n64c_vi.c`, `n64c_pi.c`, `n64c_memory.c`, `n64compat_glue.c`).
+- `core/`: scheduler, VI/PI/MMIO/memory, RNC decompression, crash handler, FPU/FPCR, and frame glue (`n64c_sched.c`, `n64c_vi.c`, `pack_cart.c`, `n64c_memory.c`, `n64compat_glue.c`).
 - `audio/`: SDL audio backend, DMA and audio control (`native_alctl.c`, `snd_dma.c`, `snd_sdl.c`).
 - `input/`: SI, controllers, Controller Pak/PFS, keyboard, mouse, bindings, and look (`native_input.c`, `native_cont.c`, `native_cpak.c`, `native_pfs.c`, `native_binds.c`).
 - `gfx/`: display-list boundary, lights, and DL tracing (`n64c_dl.c`, `n64c_lights.c`, `n64c_particle_lights.c`, `n64c_lava_lights.c`).

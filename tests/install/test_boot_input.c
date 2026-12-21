@@ -10,7 +10,7 @@
 typedef struct {
     u32 rdram_bytes, rom_bytes;
 } TestMemoryConfig;
-extern int n64c_pi_open(const char *path);
+extern int Pack_Open(const char *path);
 extern int n64c_memory_open(const TestMemoryConfig *config);
 extern void n64c_memory_close(void);
 extern void *n64c_memory_ram(u32 physical, u32 bytes);
@@ -134,7 +134,7 @@ int main(void)
     static GameSession session;
 #if __SIZEOF_POINTER__ > 4
     const TestMemoryConfig mem_cfg = {8U << 20, 0x1000u};
-    n64c_pi_open("/dev/zero");
+    Pack_Open("/dev/zero");
     if (!n64c_memory_open(&mem_cfg)) {
         fputs("Failed to open 64-bit test RDRAM.\n", stderr);
         return 1;

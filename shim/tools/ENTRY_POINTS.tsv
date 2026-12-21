@@ -59,7 +59,7 @@ alCSeqNew	func	unidentified (libgultra_inferred)	identify first (F2)	after ident
 func_802AFF30_de	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	removed
 func_802AFEB0_de	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	removed
 func_802BA6B0_de	func	OS VI	n64c_vi.c (n64c_vi_set_mode: VI register set)	Sys_ present + Com_ tick	port-fork	removed
-__osSiRawStartDma	func	controller/pak (SI)	native_cont.c (controller, EEPROM and Pak files) + n64c_pi.c (PI DMA, typed endian fixup); n64c_memory.c/n64c_mmio.c (native KSEG windows, PI/VI/AI/SI register dispatch)	In_ state; Sys_ save file	port-fork	open
+__osSiRawStartDma	func	controller/pak (SI)	native_cont.c (controller, EEPROM and Pak files) + pack_cart.c (PI DMA, typed endian fixup); n64c_memory.c/n64c_mmio.c (native KSEG windows, PI/VI/AI/SI register dispatch)	In_ state; Sys_ save file	port-fork	open
 __osInsertTimer	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg, timers; frame driver n64compat_glue.c)	game loop + Com_ events	port-fork	removed
 func_802BA910_de	func	audio lib (al*, CPU)	none (keep game al* C; RSP task discarded)	snd_ voice mixer	port-fork	removed
 alCSPNew	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	open
@@ -101,7 +101,7 @@ osSetTimer	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg, timers
 Libultra_RunDebugLinkCommands	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	removed
 Audio_FadeOutMusic	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg, timers; frame driver n64compat_glue.c)	game loop + Com_ events	port-fork	open
 func_802B7400_de	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg, timers; frame driver n64compat_glue.c)	game loop + Com_ events	port-fork	removed
-func_802AD4C0_de	func	audio lib (al*, CPU)	n64c_pi.c (n64c_pi_rnc1_unpack over n64c_rnc1_unpack)	snd_ voice mixer	port-fork	removed
+func_802AD4C0_de	func	audio lib (al*, CPU)	pack_cart.c (Pack_GuestRnc1Unpack over Pack_Rnc1Unpack)	snd_ voice mixer	port-fork	removed
 func_802B2A10_us_rev1	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	removed
 func_802B74B0_de	func	SI/controller	native_cont.c (n64c_cont_start_query)	n64c_cont_start_query	port-fork	removed
 func_802B7560_de	func	SI/controller	native_cont.c (n64c_cont_start_read_data)	n64c_cont_start_read_data	port-fork	removed

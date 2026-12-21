@@ -3,7 +3,7 @@
 #include "asset_handle.h"
 #include "pack_loader.h"
 #include "../../shim/core/n64c_internal.h"
-#include "../../shim/core/n64c_pi.h"
+#include "../../shim/core/pack_cart.h"
 #include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
@@ -67,19 +67,19 @@ static uint8_t *unpack_section(const SceneBlob *blob, NativePackSpan span, uint3
 {
     const uint8_t *src = blob->data + span.offset;
     if (span.size >= 4) {
-        /* The PI layer leaves the stream's header in host order: the guest unpack entries (n64c_pi_rnc1_unpack) read it so,
-         * then apply the stream's unpacked byte-order layout, which n64c_pi_unpack_stream does the same. */
+        /* The PI layer leaves the stream's header in host order: the guest unpack entries (Pack_GuestRnc1Unpack) read it so,
+         * then apply the stream's unpacked byte-order layout, which Pack_UnpackStream does the same. */
         uint32_t word;
         memcpy(&word, src, 4);
         if ((word & ~0xFFu) == 0x524E4300u) {
-            uint8_t *out = n64c_pi_unpack_stream(blob->key + span.offset, src, span.size, size);
+            uint8_t *out = Pack_UnpackStream(blob->key + span.offset, src, span.size, size);
             return out;
         }
     }
     /* A header the PI layer left big-endian was never converted: no blob fact names this stream. Copying its packed
      * bytes as a plain section would hand the game compressed data, so it is a stop, as for a DMA that starts on it. */
     if (span.size >= 4 && memcmp(src, "RNC", 3) == 0 && (src[3] == 1 || src[3] == 2))
-        n64c_pi_stop_unfacted_stream(blob->key + span.offset, src[3]);
+        Pack_StopUnfactedStream(blob->key + span.offset, src[3]);
     uint8_t *out = malloc(span.size);
     if (!out) return NULL;
     memcpy(out, src, span.size);
@@ -194,13 +194,13 @@ out:
     return word;
 }
 
-/* The cartridge read of a guest DMA, into a native buffer. The origin record n64c_pi_dma leaves for the range is dropped:
+/* The cartridge read of a guest DMA, into a native buffer. The origin record Pack_Dma leaves for the range is dropped:
  * the buffer is not guest memory and the next blob may reuse its address. */
 static int pi_reader(void *context, uint32_t address, void *out, uint32_t bytes)
 {
     (void)context;
-    const int result = n64c_pi_dma(address, out, bytes);
-    n64c_pi_forget(out, bytes);
+    const int result = Pack_Dma(address, out, bytes);
+    Pack_Forget(out, bytes);
     return result;
 }
 

@@ -553,7 +553,7 @@ int n64c_memory_open(const N64cMemoryConfig *config)
     int ok=map_pair(0,config->rdram_bytes,N64C_PROT_RW,0) &&
         map_pair(0x10000000u,cart_bytes,N64C_PROT_RW,(size_t)config->rdram_bytes);
     if (ok) {
-        ok=n64c_pi_seed_window((void *)(uintptr_t)0x90000000u,config->rom_bytes)==0;
+        ok=Pack_SeedWindow((void *)(uintptr_t)0x90000000u,config->rom_bytes)==0;
         ok=ok && n64c_host_protect((void *)(uintptr_t)0x90000000u,cart_bytes,N64C_PROT_READ)==0 &&
             n64c_host_protect((void *)(uintptr_t)0xB0000000u,cart_bytes,N64C_PROT_READ)==0;
     }

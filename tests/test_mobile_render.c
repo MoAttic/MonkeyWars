@@ -18,7 +18,7 @@ typedef struct {
     u32 rdram_bytes, rom_bytes;
 } N64cMemoryConfig;
 
-extern int n64c_pi_open(const char *path);
+extern int Pack_Open(const char *path);
 extern int n64c_memory_open(const N64cMemoryConfig *config);
 extern void n64c_memory_close(void);
 extern void guMtxL2F(f32 mf[4][4], const void *mtx);
@@ -192,7 +192,7 @@ int main(void)
     int failed = 0;
 
     const N64cMemoryConfig mem_cfg = {.rdram_bytes = 0x400000u, .rom_bytes = 0x2000u};
-    n64c_pi_open("/dev/zero");
+    Pack_Open("/dev/zero");
     const int have_guest_mem = n64c_memory_open(&mem_cfg);
 
 #if defined(__linux__) && defined(__x86_64__)

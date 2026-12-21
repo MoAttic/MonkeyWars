@@ -71,7 +71,7 @@ static void pfs_queue_word(void)
     u32 word;
     N64cMemoryConfig memory = {0x400000, 0x1000};
     n64c_init(&cfg);
-    n64c_pi_open("/dev/zero");
+    Pack_Open("/dev/zero");
     CHECK(n64c_memory_open(&memory));
     mq = n64c_memory_ram(0x00100000u, sizeof *mq);
     CHECK(mq != NULL);

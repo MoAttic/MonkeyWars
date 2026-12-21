@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* n64c_pi: cartridge DMA served from the ROM file (.z64, big-endian).
+/* pack_cart: cartridge DMA served from the ROM file (.z64, big-endian).
  * After the copy the destination is fixed up to host byte order according to the resource type that owns the
- * ROM range. The descriptors are port data registered at start-up (n64c_pi_register), never generated code:
+ * ROM range. The descriptors are port data registered at start-up (Pack_Register), never generated code:
  *   RAW      bytes stay as in the ROM (code blobs, texels, TLUTs, audio sample data)
  *   SWAP16   array of 16-bit values
  *   SWAP32   array of 32-bit values (also display lists, which are 32-bit word pairs)
@@ -18,9 +18,9 @@
  * records where its bytes came from (RAM range -> cartridge offset), so an unpack call can name its stream. */
 #include "../../code/debug/native_probe.h"
 #include "n64c_internal.h"
-#include "n64c_pi.h"
+#include "pack_cart.h"
 #include "../../code/audio/native_alctl.h"
-#include "n64c_rnc.h"
+#include "pack_rnc.h"
 #include "../../code/debug/native_diag.h"
 #include "../os/n64c_host.h"
 #include <pthread.h>
@@ -31,7 +31,7 @@
 
 typedef struct { u32 tag, stride; char fields[64]; } TagLayout;
 typedef struct { u32 offset, width, count; TagLayout layout[16]; } Tagged;
-/* GRAPH types (n64c_pi.h): kind F/L/X/D/E/G/T/S/R/P/A/C; items: F widths (1-8) or references (REF | section << 16 | type),
+/* GRAPH types (pack_cart.h): kind F/L/X/D/E/G/T/S/R/P/A/C; items: F widths (1-8) or references (REF | section << 16 | type),
  * L, X and E [type], D section types (NONE: untyped), G/T tag/type pairs; size: F record bytes; tag offset/width:
  * G/T. */
 /* A size is floor(scale * product(unsigned header fields) / divisor). */
@@ -79,13 +79,13 @@ static void free_graph(Graph *graph)
     free(graph->types);
     free(graph);
 }
-void n64c_pi_set_relocator(N64cRelocateFn resolve,void *user)
+void Pack_SetRelocator(N64cRelocateFn resolve,void *user)
 {
     relocate=resolve;
     relocate_user=user;
 }
 
-int n64c_pi_open(const char *path)
+int Pack_Open(const char *path)
 {
     if (rom)
         fclose(rom);
@@ -96,9 +96,9 @@ int n64c_pi_open(const char *path)
     return rom != NULL;
 }
 
-void n64c_pi_set_reader(N64cPiReader reader, N64cPiRange range, void *context)
+void Pack_SetReader(N64cPiReader reader, N64cPiRange range, void *context)
 {
-    n64c_pi_open(NULL);
+    Pack_Open(NULL);
     cart_reader = reader;
     cart_range = range;
     cart_context = context;
@@ -106,25 +106,25 @@ void n64c_pi_set_reader(N64cPiReader reader, N64cPiRange range, void *context)
 
 static u32 cart_menu_bytes, cart_audio_table;
 
-void n64c_pi_set_cart_layout(u32 menu_bytes, u32 audio_table)
+void Pack_SetCartLayout(u32 menu_bytes, u32 audio_table)
 {
     cart_menu_bytes = menu_bytes;
     cart_audio_table = audio_table;
 }
 
-u32 n64c_pi_cart_menu_bytes(u32 compiled)
+u32 Pack_CartMenuBytes(u32 compiled)
 {
     return cart_menu_bytes ? cart_menu_bytes : compiled;
 }
 
-u32 n64c_pi_cart_audio_table(u32 compiled)
+u32 Pack_CartAudioTable(u32 compiled)
 {
     return cart_audio_table ? cart_audio_table : compiled;
 }
 
 static N64cPiOverlay cart_overlay;
 
-void n64c_pi_set_overlay(N64cPiOverlay overlay)
+void Pack_SetOverlay(N64cPiOverlay overlay)
 {
     cart_overlay = overlay;
 }
@@ -146,11 +146,11 @@ static int cart_read(u32 offset, void *out, u32 bytes)
     return result;
 }
 
-void n64c_pi_close(void)
+void Pack_Close(void)
 {
     cart_overlay = NULL;
-    n64c_pi_open(NULL);
-    n64c_pi_set_cart_layout(0, 0);
+    Pack_Open(NULL);
+    Pack_SetCartLayout(0, 0);
     free(nested);
     nested = NULL;
     n_nested = cap_nested = 0;
@@ -170,7 +170,7 @@ void n64c_pi_close(void)
     origin = origin_scratch = NULL;
     n_origin = cap_origin = 0;
     pthread_mutex_unlock(&origin_lock);
-    n64c_pi_set_relocator(NULL,NULL);
+    Pack_SetRelocator(NULL,NULL);
 }
 static u32 field_width(char field)
 {
@@ -253,7 +253,7 @@ static int gexpr_fits(const GExpr *expr,const GType *head)
     }
     return 1;
 }
-/* One GRAPH type (n64c_pi.h) from text up to ';' or the end; references are checked once all types are known. */
+/* One GRAPH type (pack_cart.h) from text up to ';' or the end; references are checked once all types are known. */
 static int parse_gtype(GType *type,const char **text)
 {
     const char *p=*text;
@@ -457,7 +457,7 @@ typedef struct { u32 at, unpacked, type; } Stream; /* a P node met by a walk: of
 typedef u32 Planes[3]; /* an X node: records offset, count, F type */
 static u8 *graph_widths(const Graph *graph,u32 root,const u8 *data,u32 bytes,Stream **streams,u32 *n_streams,
                        Planes **planes,u32 *n_planes);
-int n64c_pi_reserve(size_t count)
+int Pack_Reserve(size_t count)
 {
     if (count>SIZE_MAX/sizeof *res) return -1;
     if (count<=cap_res) return 0;
@@ -475,9 +475,9 @@ static int reserve_range(u32 lo,u32 hi,N64cResKind kind)
     for (size_t i=0;i<n_res;i++)
         if (lo<res[i].hi && hi>res[i].lo && kind!=N64C_RES_BYTE_STREAM &&
             res[i].kind!=N64C_RES_BYTE_STREAM) return 0;
-    return n64c_pi_reserve(n_res+1)==0;
+    return Pack_Reserve(n_res+1)==0;
 }
-int n64c_pi_register(u32 lo,u32 hi,N64cResKind kind,const char *fields)
+int Pack_Register(u32 lo,u32 hi,N64cResKind kind,const char *fields)
 {
     if (!reserve_range(lo,hi,kind) || ((unsigned)kind>N64C_RES_ALCTL && kind!=N64C_RES_GRAPH &&
                                   kind!=N64C_RES_UNTYPED && kind!=N64C_RES_BYTE_STREAM))
@@ -547,7 +547,7 @@ int n64c_pi_register(u32 lo,u32 hi,N64cResKind kind,const char *fields)
     ranges_sorted=0;
     return 0;
 }
-int n64c_pi_layout_fits(N64cResKind kind,const char *fields,const u8 *bytes,u32 size)
+int Pack_LayoutFits(N64cResKind kind,const char *fields,const u8 *bytes,u32 size)
 {
     if (kind==N64C_RES_GRAPH) {
         Graph *graph=parse_graph(fields);
@@ -569,7 +569,7 @@ int n64c_pi_layout_fits(N64cResKind kind,const char *fields,const u8 *bytes,u32 
 #endif
     return 1;
 }
-int n64c_pi_register_image(u32 lo,u32 hi,const u8 *image)
+int Pack_RegisterImage(u32 lo,u32 hi,const u8 *image)
 {
     if (!reserve_range(lo,hi,N64C_RES_IMAGE) || !image) return -1;
     res[n_res++]=(Res){.lo=lo,.hi=hi,.kind=N64C_RES_IMAGE,.stride=1,.image=image};
@@ -582,7 +582,7 @@ static u32 be_value(const u8 *bytes,u32 width)
     for (u32 i=0;i<width;i++) value=value<<8|bytes[i];
     return value;
 }
-int n64c_pi_register_packed(u32 lo,u32 hi,N64cResKind kind,const char *fields)
+int Pack_RegisterPacked(u32 lo,u32 hi,N64cResKind kind,const char *fields)
 {
     u8 raw[RNC_HEADER];
     if (!reserve_range(lo,hi,N64C_RES_PACKED) || hi-lo<RNC_HEADER || kind==N64C_RES_ALCTL || kind==N64C_RES_IMAGE ||
@@ -855,7 +855,7 @@ static void remember(const void *ram,u32 bytes,u32 dev)
     origin[n_origin++]=(Origin){lo,lo+bytes,dev};
     pthread_mutex_unlock(&origin_lock);
 }
-int n64c_pi_origin(const void *ram,u32 *dev)
+int Pack_Origin(const void *ram,u32 *dev)
 {
     uintptr_t at=(uintptr_t)ram;
     int found=0;
@@ -868,17 +868,17 @@ int n64c_pi_origin(const void *ram,u32 *dev)
     pthread_mutex_unlock(&origin_lock);
     return found;
 }
-int n64c_pi_transport(const void *ram)
+int Pack_Transport(const void *ram)
 {
     u32 dev;
-    if (!n64c_pi_origin(ram,&dev)) return 0;
+    if (!Pack_Origin(ram,&dev)) return 0;
     for (size_t i=0;i<n_res;i++)
         if (res[i].lo<=dev && dev<res[i].hi && res[i].kind!=N64C_RES_RAW && res[i].kind!=N64C_RES_BYTE_STREAM &&
             res[i].kind!=N64C_RES_UNTYPED)
             return 0;
     return 1;
 }
-void n64c_pi_forget(const void *ram,u32 bytes)
+void Pack_Forget(const void *ram,u32 bytes)
 {
     if (!bytes) return;
     pthread_mutex_lock(&origin_lock);
@@ -917,7 +917,7 @@ int native_pi_read(u32 address,void *destination,u32 bytes)
     return pi_read(address,destination,bytes,0);
 }
 
-int n64c_pi_read_from(const char *path,u32 address,void *destination,u32 bytes)
+int Pack_ReadFrom(const char *path,u32 address,void *destination,u32 bytes)
 {
     FILE *other=path ? fopen(path,"rb") : NULL;
     if (!other) return -1;
@@ -934,13 +934,13 @@ int n64c_pi_read_from(const char *path,u32 address,void *destination,u32 bytes)
     return result;
 }
 
-int n64c_pi_read_raw(u32 address,void *destination,u32 bytes)
+int Pack_ReadRaw(u32 address,void *destination,u32 bytes)
 {
     if ((!rom && !cart_reader) || !destination) return -1;
     return cart_read(address & 0x0FFFFFFF,destination,bytes);
 }
 
-int n64c_pi_seed_window(void *destination,u32 bytes)
+int Pack_SeedWindow(void *destination,u32 bytes)
 {
     if (!cart_range)
         return native_pi_read(0,destination,bytes);
@@ -987,7 +987,7 @@ static void layout_misses(u32 dev,const void *ram,u32 bytes)
  * UNTYPED) and the bytes reach the game big-endian. The game's own magic test (the word 'RNC' then the method) then
  * fails on the raw header, and it copies the packed bytes as if they were the unpacked resource (resource bank children
  * 6 and 7 at boot 231). A guest DMA that starts on such a header stops naming the ROM offset (run-on: logged, raw). */
-void n64c_pi_stop_unfacted_stream(u32 dev,unsigned method)
+void Pack_StopUnfactedStream(u32 dev,unsigned method)
 {
     fprintf(stderr,"boot-input: ROM 0x%08x starts an RNC%u stream no blob fact names (so it has no byte-order "
             "layout): add its blob fact to the source's blobs.toml and a blob_layouts row to the manifest\n",dev,method);
@@ -1003,10 +1003,10 @@ static void unfacted_stream(u32 dev,const void *ram,u32 bytes)
     char subject[48];
     snprintf(subject,sizeof subject,"unfacted-rnc-0x%08x",dev);
     if (native_diag_stop && native_diag_stop(subject,1)) return; /* run-on: served raw */
-    n64c_pi_stop_unfacted_stream(dev,b[3]);
+    Pack_StopUnfactedStream(dev,b[3]);
 }
 /* A DMA the guest starts (osPiStartDma, osPiRawStartDma, the PI registers): the read, then the run-on check. */
-int n64c_pi_dma(u32 address,void *destination,u32 bytes)
+int Pack_Dma(u32 address,void *destination,u32 bytes)
 {
     if (pi_read(address,destination,bytes,1)!=0) return -1;
     unfacted_stream(address & 0x0FFFFFFF,destination,bytes);
@@ -1018,7 +1018,7 @@ s32 osPiStartDma(OSIoMesg *io, s32 pri, s32 dir, u32 devAddr, void *dram, size_t
     (void)pri;
     if (dir != OS_READ || !dram)
         return -1;
-    if (n>UINT32_MAX || n64c_pi_dma(devAddr,dram,(u32)n)!=0) return -1;
+    if (n>UINT32_MAX || Pack_Dma(devAddr,dram,(u32)n)!=0) return -1;
     if (native_trace_event) native_trace_event("first PI DMA");
     if (io)
         io->status = 0;
@@ -1031,7 +1031,7 @@ s32 osPiStartDma(OSIoMesg *io, s32 pri, s32 dir, u32 devAddr, void *dram, size_t
  * from the PI interrupt it registered with osSetEventMesg; the native read completes in the call. */
 s32 osPiRawStartDma(s32 dir, u32 devAddr, void *dram, u32 n)
 {
-    if (dir != OS_READ || !dram || n64c_pi_dma(devAddr,dram,n)!=0)
+    if (dir != OS_READ || !dram || Pack_Dma(devAddr,dram,n)!=0)
         return -1;
     n64c_event_post(OS_EVENT_PI);
     return 0;
@@ -1345,7 +1345,7 @@ static int apply_layout(const Layout *layout,u8 *data,u32 bytes)
         return 0;
     }
 }
-int n64c_pi_convert_boot_image(N64cResKind kind,const char *fields,u8 *data,u32 bytes)
+int Pack_ConvertBootImage(N64cResKind kind,const char *fields,u8 *data,u32 bytes)
 {
     Layout layout;
     if (kind!=N64C_RES_SWAP16 && kind!=N64C_RES_SWAP32 && kind!=N64C_RES_STRUCT) return -1;
@@ -1357,7 +1357,7 @@ int n64c_pi_convert_boot_image(N64cResKind kind,const char *fields,u8 *data,u32 
 static u32 stream_origin(const void *ram,u32 skip)
 {
     u32 dev;
-    return n64c_pi_origin(ram,&dev) && dev>=skip ? dev-skip : NO_ORIGIN;
+    return Pack_Origin(ram,&dev) && dev>=skip ? dev-skip : NO_ORIGIN;
 }
 static const Res *packed_stream(u32 rom)
 {
@@ -1407,27 +1407,27 @@ static const Res *unpacked_fact(u32 rom,s32 unpacked_size)
 /* The unpacked bytes of the stream at ROM offset rom to host order by its blob fact's layout (unpacked_fact). */
 static void unpacked_layout(u32 rom,void *dst,s32 unpacked_size)
 {
-    n64c_pi_forget(dst,(u32)unpacked_size);
+    Pack_Forget(dst,(u32)unpacked_size);
     const Res *stream=unpacked_fact(rom,unpacked_size);
     if (stream && !apply_layout(&stream->unpacked,dst,(u32)unpacked_size)) stop_unpacked_layout(stream,unpacked_size);
 }
-void n64c_pi_rnc1_unpack(const void *src,void *dst,s32 packed_size,s32 unpacked_size)
+void Pack_GuestRnc1Unpack(const void *src,void *dst,s32 packed_size,s32 unpacked_size)
 {
     const u32 rom=stream_origin(src,RNC_HEADER);
-    n64c_rnc1_unpack(src,dst,packed_size,unpacked_size);
+    Pack_Rnc1Unpack(src,dst,packed_size,unpacked_size);
     unpacked_layout(rom,dst,unpacked_size);
 }
-void n64c_pi_rnc2_unpack(const void *header,void *dst,s32 packed_size,s32 unpacked_size)
+void Pack_GuestRnc2Unpack(const void *header,void *dst,s32 packed_size,s32 unpacked_size)
 {
     const u32 rom=stream_origin(header,0);
     const Res *stream=packed_stream(rom);
     u8 raw[RNC_HEADER];
     if (!stream) {
-        n64c_rnc2_unpack(header,dst,packed_size,unpacked_size);
+        Pack_Rnc2Unpack(header,dst,packed_size,unpacked_size);
     } else {
         /* the header in RAM is in host order: unpack with the ROM's big-endian one */
         if (cart_read(stream->lo,raw,RNC_HEADER)!=0) cart_stop("an RNC stream header",stream->lo,RNC_HEADER);
-        n64c_rnc2_unpack_parts(raw,(const u8 *)header+RNC_HEADER,dst,packed_size,unpacked_size);
+        Pack_Rnc2UnpackParts(raw,(const u8 *)header+RNC_HEADER,dst,packed_size,unpacked_size);
     }
     unpacked_layout(rom,dst,unpacked_size);
 }
@@ -1438,7 +1438,7 @@ static u32 host_word(const u8 *p)
     memcpy(&value,p,4);
     return value;
 }
-u8 *n64c_pi_unpack_stream(u32 dev,const void *ram,u32 bytes,u32 *unpacked)
+u8 *Pack_UnpackStream(u32 dev,const void *ram,u32 bytes,u32 *unpacked)
 {
     const u8 *in=ram;
     *unpacked=0;
@@ -1459,8 +1459,8 @@ u8 *n64c_pi_unpack_stream(u32 dev,const void *ram,u32 bytes,u32 *unpacked)
     memcpy(copy,in,(size_t)RNC_HEADER+packed);
     for (u32 word=0;word<16;word+=4)
         for (u32 i=0;i<4;i++) copy[word+i]=in[word+3-i];
-    if (method==1) n64c_rnc1_unpack(copy+RNC_HEADER,out,(s32)packed,(s32)decoded);
-    else n64c_rnc2_unpack_parts(copy,copy+RNC_HEADER,out,(s32)packed,(s32)decoded);
+    if (method==1) Pack_Rnc1Unpack(copy+RNC_HEADER,out,(s32)packed,(s32)decoded);
+    else Pack_Rnc2UnpackParts(copy,copy+RNC_HEADER,out,(s32)packed,(s32)decoded);
     free(copy);
     unpacked_layout(dev,out,(s32)decoded);
     *unpacked=decoded;

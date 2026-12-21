@@ -520,8 +520,8 @@
     "guPerspectiveF": "guPerspectiveF",
     "Gu_Sinf": "n64c_sinf",
     "addrLow_Gsky_FloorSurfaceNoOp_de": "Gsky_FloorSurfaceNoOp",
-    "Rnc_UnpackMethod1": "n64c_pi_rnc1_unpack",
-    "Rnc_UnpackMethod2": "n64c_pi_rnc2_unpack",
+    "Rnc_UnpackMethod1": "Pack_GuestRnc1Unpack",
+    "Rnc_UnpackMethod2": "Pack_GuestRnc2Unpack",
     "g_Gsky_FloorSurfaceNoOpAddress": "Gsky_FloorSurfaceNoOp",
     "func_802BD378_de": "n64c_printf_copy",
     "Libc_FindStringByte": "n64c_string_find",
@@ -1014,7 +1014,7 @@
     },
     {
       "format": "sound: Nintendo audio sample bank image (container, not an additional audible sample)",
-      "evidence": "blobs.toml audio-bank.sample (us-rev1 ROM 0x299510, 2533288 B): the .tbl image of ADPCM sample frames (4-bit codes with 1-byte frame headers, read byte by byte by the audio ABI's ADPCM decoder after A_LOADBUFF copies them in transport order, n64c_pi_transport) that the audio control bank (audio_control_banks, ALCTL row) points into by offset; a byte stream (n64c_pi.h RAW: audio sample data)"
+      "evidence": "blobs.toml audio-bank.sample (us-rev1 ROM 0x299510, 2533288 B): the .tbl image of ADPCM sample frames (4-bit codes with 1-byte frame headers, read byte by byte by the audio ABI's ADPCM decoder after A_LOADBUFF copies them in transport order, Pack_Transport) that the audio control bank (audio_control_banks, ALCTL row) points into by offset; a byte stream (pack_cart.h RAW: audio sample data)"
     },
     {
       "format": "libultra compressed sequence",
@@ -2018,7 +2018,7 @@
           ]
         }
       },
-      "evidence": "blobs.toml texture.* rows (507 us-rev1 RNC1 streams): a directory of 3 sections, all 507 in this shape: 0 CROMTextureFormat_t (u8 fields; SN debug type), 1 a directory of texel frames, 2 a directory of palettes (TLUTs); texels and TLUTs stay as in the ROM (the renderer reads them in N64 order, n64c_pi.h RAW), only the directory words are typed"
+      "evidence": "blobs.toml texture.* rows (507 us-rev1 RNC1 streams): a directory of 3 sections, all 507 in this shape: 0 CROMTextureFormat_t (u8 fields; SN debug type), 1 a directory of texel frames, 2 a directory of palettes (TLUTs); texels and TLUTs stay as in the ROM (the renderer reads them in N64 order, pack_cart.h RAW), only the directory words are typed"
     },
     {
       "format": "RNC1 sprite frame bundle",
@@ -2170,7 +2170,7 @@
           "fields": "4"
         }
       },
-      "evidence": "blobs.toml resource.bit-sets (resource bank child 6, rnc1, 4648 B unpacked; Scene_LoadPreviewBufferA copies it into g_worldSnapshotNoteData, world->bitSections +0x80, read by Scene_GetTriggerCounterAddress): a directory of 2 sections: 37 per-level directories of 3 bit sets each, then one bit set. A bit set is a directory of 2 sections: a u32 bit count (then 4 pad bytes) and the bits, read byte by byte (raw). Checked by unpacking every us-rev1 stream with n64c_rnc1_unpack and walking the shape (lanes/ADDR-1)"
+      "evidence": "blobs.toml resource.bit-sets (resource bank child 6, rnc1, 4648 B unpacked; Scene_LoadPreviewBufferA copies it into g_worldSnapshotNoteData, world->bitSections +0x80, read by Scene_GetTriggerCounterAddress): a directory of 2 sections: 37 per-level directories of 3 bit sets each, then one bit set. A bit set is a directory of 2 sections: a u32 bit count (then 4 pad bytes) and the bits, read byte by byte (raw). Checked by unpacking every us-rev1 stream with Pack_Rnc1Unpack and walking the shape (lanes/ADDR-1)"
     },
     {
       "blob": "resource.level-bit-sets",
@@ -2202,7 +2202,7 @@
           "fields": "4"
         }
       },
-      "evidence": "blobs.toml resource.level-bit-sets (resource bank child 7, rnc1, 1952 B unpacked; Scene_LoadPreviewBufferB copies it into g_sceneCollisionStorage, world->secondaryLevels +0x84, read by Scene_BuildCollisionGeometry, Scene_SetSecondaryLevelBit and Scene_TestCurrentSecondaryLevelBit as tree[0][level][0]): a directory of 1 section: 37 per-level directories of 1 bit set each. A bit set is a directory of 2 sections: a u32 bit count (then 4 pad bytes) and the bits, read byte by byte (raw). Checked by unpacking every us-rev1 stream with n64c_rnc1_unpack and walking the shape (lanes/ADDR-1)"
+      "evidence": "blobs.toml resource.level-bit-sets (resource bank child 7, rnc1, 1952 B unpacked; Scene_LoadPreviewBufferB copies it into g_sceneCollisionStorage, world->secondaryLevels +0x84, read by Scene_BuildCollisionGeometry, Scene_SetSecondaryLevelBit and Scene_TestCurrentSecondaryLevelBit as tree[0][level][0]): a directory of 1 section: 37 per-level directories of 1 bit set each. A bit set is a directory of 2 sections: a u32 bit count (then 4 pad bytes) and the bits, read byte by byte (raw). Checked by unpacking every us-rev1 stream with Pack_Rnc1Unpack and walking the shape (lanes/ADDR-1)"
     },
     {
       "blob": "resource.rumble-curve-pairs",

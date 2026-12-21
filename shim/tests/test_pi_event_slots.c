@@ -7,7 +7,7 @@
  * typed as two words it swapped radius and damage. */
 #include "../n64c_os.h"
 #include "../core/n64c_internal.h"
-#include "../core/n64c_pi.h"
+#include "../core/pack_cart.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -81,7 +81,7 @@ int main(void)
     n64c_init(&config);
     osCreateMesgQueue(&queue, messages, 4);
     for (int i = 0; i < 3; i++)
-        CHECK(n64c_pi_register(BASE + i * RECORD, BASE + (i + 1) * RECORD, N64C_RES_GRAPH, program) == 0);
+        CHECK(Pack_Register(BASE + i * RECORD, BASE + (i + 1) * RECORD, N64C_RES_GRAPH, program) == 0);
     Impact impact;
     Damage damage;
     load(0, &impact);
@@ -113,8 +113,8 @@ int main(void)
     char *none = strstr(bad, ",65535=");
     CHECK(none != NULL);
     none[5] = '4'; /* 65534: the 0xFFFF slots have no layout */
-    CHECK(n64c_pi_register(BASE + 3 * RECORD, BASE + 4 * RECORD, N64C_RES_GRAPH, bad) != 0);
-    n64c_pi_close();
+    CHECK(Pack_Register(BASE + 3 * RECORD, BASE + 4 * RECORD, N64C_RES_GRAPH, bad) != 0);
+    Pack_Close();
     CHECK(remove(path) == 0);
     puts("PASS event_slots");
     return 0;

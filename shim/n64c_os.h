@@ -214,7 +214,7 @@ f32 n64c_vi_y_scale(void);
 /* Rows of the colour image the VI shows: field 0's line window (vStart: first and last half-line) times its y
  * scale (2.10, times n64c_vi_set_y_scale), rounded up; 0 before any mode. */
 u32 n64c_vi_rows(void);
-/* PI DMA from the ROM file (n64c_pi.c) */
+/* PI DMA from the ROM file (pack_cart.c) */
 typedef struct OSIoMesg {
     u16 type;
     u8 pri;

@@ -82,20 +82,20 @@ void n64c_init(const N64cConfig *cfg)
     n64c_system_reset();
     n64c_memory_close();
     n64c_vi_reset();
-    n64c_pi_close();
+    Pack_Close();
     native_cont_reset(cfg);
     memset(handlers, 0, sizeof handlers);
     present_fn = NULL;
     rendered_output = NULL;
     if (cfg && cfg->rom_path)
-        n64c_pi_open(cfg->rom_path);
+        Pack_Open(cfg->rom_path);
 }
 void n64c_shutdown(void)
 {
     n64c_sched_reset();
     n64c_system_reset();
     n64c_memory_close();
-    n64c_pi_close();
+    Pack_Close();
     n64c_cont_close();
 }
 void n64c_run_idle(void) { n64c_sched_run_idle(); }

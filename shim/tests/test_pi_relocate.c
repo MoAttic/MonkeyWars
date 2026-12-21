@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "../n64c_os.h"
-#include "../core/n64c_pi.h"
+#include "../core/pack_cart.h"
 #include "../core/n64c_memory.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -67,19 +67,19 @@ int main(void)
     n64c_init(&config);
     osCreateMesgQueue(&queue,messages,4);
     for (unsigned i=0;i<300;i++)
-        CHECK(n64c_pi_register(0x20,0x38,N64C_RES_STRUCT,NULL)==-1);
-    CHECK(n64c_pi_register(0x20,0x38,N64C_RES_STRUCT,"")==-1);
-    CHECK(n64c_pi_register(0x20,0x23,N64C_RES_SWAP16,NULL)==-1);
-    CHECK(n64c_pi_register(0x20,0x40,N64C_RES_STRUCT,"1111111111111111111111111111111111111111111111111111111111111111")==-1);
-    CHECK(n64c_pi_register(0x20,0x38,(N64cResKind)99,NULL)==-1);
-    CHECK(n64c_pi_register(0x20,0x38,N64C_RES_STRUCT,"4p2 11")==0);
-    CHECK(n64c_pi_register(0x24,0x2C,N64C_RES_SWAP32,NULL)==-1);
-    CHECK(n64c_pi_register(0x60,0x64,N64C_RES_STRUCT,"p")==0);
-    CHECK(n64c_pi_register(0x70,0x74,N64C_RES_STRUCT,"p")==0);
+        CHECK(Pack_Register(0x20,0x38,N64C_RES_STRUCT,NULL)==-1);
+    CHECK(Pack_Register(0x20,0x38,N64C_RES_STRUCT,"")==-1);
+    CHECK(Pack_Register(0x20,0x23,N64C_RES_SWAP16,NULL)==-1);
+    CHECK(Pack_Register(0x20,0x40,N64C_RES_STRUCT,"1111111111111111111111111111111111111111111111111111111111111111")==-1);
+    CHECK(Pack_Register(0x20,0x38,(N64cResKind)99,NULL)==-1);
+    CHECK(Pack_Register(0x20,0x38,N64C_RES_STRUCT,"4p2 11")==0);
+    CHECK(Pack_Register(0x24,0x2C,N64C_RES_SWAP32,NULL)==-1);
+    CHECK(Pack_Register(0x60,0x64,N64C_RES_STRUCT,"p")==0);
+    CHECK(Pack_Register(0x70,0x74,N64C_RES_STRUCT,"p")==0);
     Record records[2];
     CHECK(osPiStartDma(NULL,0,OS_READ,0x20,records,sizeof records,&queue)==-1);
     event(0);
-    n64c_pi_set_relocator(resolve,values);
+    Pack_SetRelocator(resolve,values);
     CHECK(osPiStartDma(NULL,0,OS_READ,0x20,records,sizeof records,&queue)==0);
     event(1);
     CHECK(records[0].number==0x11223344 && records[0].pointer==data_address() &&
@@ -127,7 +127,7 @@ int main(void)
     n64c_shutdown();
     n64c_init(&config);
     osCreateMesgQueue(&queue,messages,4);
-    CHECK(n64c_pi_register(0x60,0x64,N64C_RES_STRUCT,"p")==0);
+    CHECK(Pack_Register(0x60,0x64,N64C_RES_STRUCT,"p")==0);
     CHECK(osPiStartDma(NULL,0,OS_READ,0x60,&entry,4,&queue)==-1);
     event(0); /* previous console's resolver was released */
     n64c_shutdown();

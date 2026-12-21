@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "../core/n64c_rnc.h"
+#include "../core/pack_rnc.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -28,7 +28,7 @@ static void expect_exit(int packed, int unpacked, const char *what)
     if (!pid) {
         unsigned char out[16];
         close(2);
-        n64c_rnc1_unpack(stream, out, packed, unpacked);
+        Pack_Rnc1Unpack(stream, out, packed, unpacked);
         _Exit(0);
     }
     int status;
@@ -52,7 +52,7 @@ static void byte2w(unsigned v) { s2[p2++] = (unsigned char)v; }
 static void header2(const unsigned char *expect, int unpacked)
 {
     int packed = p2 - 18;
-    unsigned crc_un = n64c_rnc_crc16(expect, (u32)unpacked), crc_pk = n64c_rnc_crc16(s2 + 18, (u32)packed);
+    unsigned crc_un = Pack_RncCrc16(expect, (u32)unpacked), crc_pk = Pack_RncCrc16(s2 + 18, (u32)packed);
     memcpy(s2, "RNC\2", 4);
     for (int i = 0; i < 4; i++) {
         s2[4 + i] = (unsigned char)(unpacked >> (24 - 8 * i));
@@ -70,7 +70,7 @@ static void expect_exit2(const unsigned char *stream, int packed, int unpacked, 
     if (!pid) {
         static unsigned char out[1024];
         close(2);
-        n64c_rnc2_unpack(stream, out, packed, unpacked);
+        Pack_Rnc2Unpack(stream, out, packed, unpacked);
         _Exit(0);
     }
     int status;
@@ -80,7 +80,7 @@ static void expect_exit2(const unsigned char *stream, int packed, int unpacked, 
 static void test_rnc2(void)
 {
     /* CRC-16 reference value of the RNC/ARC CRC for "123456789". */
-    CHECK(n64c_rnc_crc16("123456789", 9) == 0xBB3D);
+    CHECK(Pack_RncCrc16("123456789", 9) == 0xBB3D);
     static const char want[] = "abcdddcddabcddddddddd0123456789AB0123456789z";
     const int size = (int)sizeof want - 1;
     start2();
@@ -97,7 +97,7 @@ static void test_rnc2(void)
     bits2(15, 4); byte2w(0); bits2(0, 1);  /* end of the last chunk */
     header2((const unsigned char *)want, size);
     unsigned char out[64] = {0};
-    n64c_rnc2_unpack(s2, out, p2 - 18, size);
+    Pack_Rnc2Unpack(s2, out, p2 - 18, size);
     CHECK(!memcmp(out, want, (size_t)size) && !out[size]);
     expect_exit2(s2, p2 - 19, size, "packed size differs from the header");
     s2[20] ^= 1;
@@ -126,7 +126,7 @@ static void test_rnc2(void)
     bits2(15, 4); byte2w(0); bits2(0, 1);
     header2(big, n);
     static unsigned char got[700];
-    n64c_rnc2_unpack(s2, got, p2 - 18, n);
+    Pack_Rnc2Unpack(s2, got, p2 - 18, n);
     CHECK(!memcmp(got, big, (size_t)n));
     s2[far] = 0xFF; /* the last distance byte now reaches before the output: refused, not read */
     header2(big, n);
@@ -143,14 +143,14 @@ int main(void)
     emit(0, 1); emit(0, 1);           /* match: distance 1, length 3 */
     emit(0, 1);                       /* literal run of 0 */
     unsigned char out[8] = {0};
-    n64c_rnc1_unpack(stream, out, pos, 7);
+    Pack_Rnc1Unpack(stream, out, pos, 7);
     CHECK(!memcmp(out, "abcdddd", 7) && !out[7]);
     /* The counted size stops before the word the decoder prefetches: whatever follows the input is not read. */
     unsigned char exact[sizeof stream];
     memset(exact, 0xFF, sizeof exact);
     memcpy(exact, stream, (size_t)pos - 2);
     memset(out, 0, sizeof out);
-    n64c_rnc1_unpack(exact, out, pos - 2, 7);
+    Pack_Rnc1Unpack(exact, out, pos - 2, 7);
     CHECK(!memcmp(out, "abcdddd", 7) && !out[7]);
     expect_exit(pos - 4, 7, "truncated stream");
     expect_exit(pos, 9, "output longer than the stream");

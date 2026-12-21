@@ -2,7 +2,7 @@
 #ifndef R_LIST_H
 #define R_LIST_H
 
-#include "gfx/n64c_dl_tags.h"
+#include "renderer/r_tags.h"
 #include "r_item_place.h"
 #include <stdbool.h>
 #include <stddef.h>
@@ -12,9 +12,9 @@
 extern "C" {
 #endif
 
-/* The native walker of a frame's display list: it reads the list n64c_dl_translate returns (pairs of pointer wide words,
+/* The native walker of a frame's display list: it reads the list R_Translate returns (pairs of pointer wide words,
  * calls into other lists as G_DL pairs) in the order the RSP would run it, and keeps only what the game wrote for the
- * native renderer, the tagged draws of n64c_dl_tags.h, in that order. It has no Fast3D in it. Guest GBI it passes is
+ * native renderer, the tagged draws of r_tags.h, in that order. It has no Fast3D in it. Guest GBI it passes is
  * counted and not drawn: that count is how much of the picture the native renderer does not draw yet.
  * A list is read as the translator wrote it, ending at its G_ENDDL, so a caller hands it the root it got back.
  * Nothing here has a fixed count: the items and the call stack grow as the list needs. */
@@ -32,7 +32,7 @@ typedef struct {
     uint64_t draw;        /* R_LIST_DRAW: the stored draw's id */
     uint8_t r, g, b, a;   /* R_LIST_FILL */
     int32_t left, top, right, bottom; /* R_LIST_FILL, whole pixels */
-    N64cDlTexRect rect;   /* R_LIST_TEXRECT */
+    R_TagTexRect rect;   /* R_LIST_TEXRECT */
     R_ListPlace place;  /* the HUD, border, panel and zoom spans the item was written inside (r_item_place.h) */
 } R_ListItem;
 

@@ -135,26 +135,26 @@ func_802B7E14_de	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg, 
 __osGetSREu	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery)	delete call	port-fork	removed
 Control_StartMotorEu	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg, timers; frame driver n64compat_glue.c)	game loop + Com_ events	port-fork	open
 func_802ADC20_eu_x	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	removed
-gDPPipeSync	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
-gDPSetTile	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
-gDPSetCombineLERP	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
-gDPSetRenderMode	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
-gDPSetPrimColor	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
-gDPFillRectangle	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
-gDPSetTextureImage	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
-gSPMoveWord	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
-gSPDisplayList	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
-gDPSetCycleType	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
-gDPLoadSync	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
-gSPMatrix	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
-gDPSetTileSize	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
-gDPSetEnvColor	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
-gSPSegment	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
-gSPGeometryMode	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
-gDPLoadBlock	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
-gSP1Triangle	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
-gSPMoveMem	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
-gSPLine3D	macro	GBI	n64c_dl.c (L3DEX2 line as two F3DEX2 triangles)	R_ batches per draw path	port-fork	open
+gDPPipeSync	macro	GBI	r_translate.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
+gDPSetTile	macro	GBI	r_translate.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
+gDPSetCombineLERP	macro	GBI	r_translate.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
+gDPSetRenderMode	macro	GBI	r_translate.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
+gDPSetPrimColor	macro	GBI	r_translate.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
+gDPFillRectangle	macro	GBI	r_translate.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
+gDPSetTextureImage	macro	GBI	r_translate.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
+gSPMoveWord	macro	GBI	r_translate.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
+gSPDisplayList	macro	GBI	r_translate.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
+gDPSetCycleType	macro	GBI	r_translate.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
+gDPLoadSync	macro	GBI	r_translate.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
+gSPMatrix	macro	GBI	r_translate.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
+gDPSetTileSize	macro	GBI	r_translate.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
+gDPSetEnvColor	macro	GBI	r_translate.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
+gSPSegment	macro	GBI	r_translate.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
+gSPGeometryMode	macro	GBI	r_translate.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
+gDPLoadBlock	macro	GBI	r_translate.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
+gSP1Triangle	macro	GBI	r_translate.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
+gSPMoveMem	macro	GBI	r_translate.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
+gSPLine3D	macro	GBI	r_translate.c (L3DEX2 line as two F3DEX2 triangles)	R_ batches per draw path	port-fork	open
 aSetBuffer	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	removed
 aClearBuffer	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	removed
 aMix	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	removed

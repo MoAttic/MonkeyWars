@@ -59,11 +59,11 @@ static struct {
     int input;         /* the game's input is started */
     u64 commands;
     u64 ops[256]; /* the commands of every graphics task, by opcode */
-    u64 generated; /* the commands the walker made for the tasks (n64c_dl.h), which the renderer also runs */
+    u64 generated; /* the commands the walker made for the tasks (r_translate.h), which the renderer also runs */
     void *presented;
     uint8_t *ram;
     R_Host *host;
-    N64cGfxMem memory;
+    R_GuestMem memory;
 } frame;
 /* The platform the host runs on: the real one, or a test's fake (n64c_boot_frame_set_sys). */
 static const R_HostSys *host_sys;
@@ -176,7 +176,7 @@ static void graphics_on_host(void *arg)
         task_stop("gfx-task-invalid","invalid graphics task");
         return;
     }
-    N64cDlStats stats;
+    R_TranslateStats stats;
     NATIVE_ZONE(zg,"gfx-submit");
     /* Every task is drawn natively: translated, its items drawn on the render target and kept for interpolation. */
     const u32 dl=dl_word;
@@ -688,7 +688,7 @@ int n64c_boot_frame_start(u32 width,u32 height,u32 ram_bytes,u32 window_width,u3
     (void)R_HostEventHook(frame.host,window_event,NULL);
     publish_topology();
     n64c_gu_set_cull_window(target_w,target_h); /* the first camera culls for the window before any frame draws */
-    frame.memory=(N64cGfxMem){base,ram_bytes-1,0};
+    frame.memory=(R_GuestMem){base,ram_bytes-1,0};
     n64c_set_task_handler(M_GFXTASK,graphics,NULL);
     n64c_set_task_handler(M_AUDTASK,unsupported_task,NULL);
     n64c_set_present(present,NULL);

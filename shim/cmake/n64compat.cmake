@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Hand-written gfx/OS shim. Audio is the mixer (code/audio/mixer.cmake).
+# Hand-written OS shim. Audio is the mixer (code/audio/mixer.cmake).
 # Consumer contract: N64C_M32 (build -m32), an SDL3::SDL3-static target when the window/input/audio backends are wanted.
 get_filename_component(N64C_SHIM_DIR "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 get_filename_component(N64C_CODE_DIR "${N64C_SHIM_DIR}/../code" ABSOLUTE)
 set(THREADS_PREFER_PTHREAD_FLAG ON)
 find_package(Threads REQUIRED)
 # os/ is the host seam: os_posix.c and os_win32.c each compile to nothing on the other OS (os/n64c_host.h).
-file(GLOB n64compat_sources CONFIGURE_DEPENDS "${N64C_SHIM_DIR}/core/*.c" "${PROJECT_SOURCE_DIR}/code/audio/*.c" "${PROJECT_SOURCE_DIR}/code/input/*.c" "${N64C_SHIM_DIR}/gfx/*.c" "${N64C_CODE_DIR}/ui/mwui_menu.c" "${N64C_CODE_DIR}/ui/mwui_theme.c" "${N64C_CODE_DIR}/ui/mwui_skin.c" "${N64C_CODE_DIR}/ui/mwui_transition.c" "${N64C_CODE_DIR}/ui/mwui_input.c" "${N64C_CODE_DIR}/ui/mwui_screen_*.c" "${PROJECT_SOURCE_DIR}/code/debug/*.c" "${N64C_SHIM_DIR}/os/*.c"
+file(GLOB n64compat_sources CONFIGURE_DEPENDS "${N64C_SHIM_DIR}/core/*.c" "${PROJECT_SOURCE_DIR}/code/audio/*.c" "${PROJECT_SOURCE_DIR}/code/input/*.c" "${N64C_CODE_DIR}/ui/mwui_menu.c" "${N64C_CODE_DIR}/ui/mwui_theme.c" "${N64C_CODE_DIR}/ui/mwui_skin.c" "${N64C_CODE_DIR}/ui/mwui_transition.c" "${N64C_CODE_DIR}/ui/mwui_input.c" "${N64C_CODE_DIR}/ui/mwui_screen_*.c" "${PROJECT_SOURCE_DIR}/code/debug/*.c" "${N64C_SHIM_DIR}/os/*.c"
     "${PROJECT_SOURCE_DIR}/code/assets/*.c")
 include("${N64C_CODE_DIR}/ui/ui_sources.cmake")
 list(APPEND n64compat_sources ${MWUI_PORT_C})

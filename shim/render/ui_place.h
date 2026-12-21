@@ -252,7 +252,7 @@ inline bool UiShiftVertical(bool top, float target_h, float ky, UiRect& r)
 // edge, a border span to a side, and the picture's aspect widens or centers the rest, as the interpreter places the same
 // item. A target of 4:3 with no menu zoom, and a full wide quad, keep the whole reference picture stretched to the
 // target. A split screen panel's span and a menu zoom section's factor come from the game's own span tags
-// (n64c_dl_tags.h), so an item inside them is placed within that panel and at that zoom. The panel's span is in the
+// (r_tags.h), so an item inside them is placed within that panel and at that zoom. The panel's span is in the
 // pixels of the colour image the game drew on (480 wide in a match) and the item is in the 320 by 240 reference, so the
 // span is carried into the reference by the width of that image before the item is placed in it. A panel or zoom the
 // list names no geometry for is placed as the whole view at zoom 1.

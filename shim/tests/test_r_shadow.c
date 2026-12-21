@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The native shadow (render/r_shadow.h) on a fake backend, over a real translation: a list in game memory with a fill,
- * a call into a second list and a stored draw is translated by n64c_dl_translate and drawn as passes in list order, and the
+ * a call into a second list and a stored draw is translated by R_Translate and drawn as passes in list order, and the
  * native picture is written beside a shot. */
-#include "gfx/n64c_dl.h"
+#include "renderer/r_translate.h"
 #include "render/r_render.h"
 #include "render/r_shadow.h"
 #include <stdio.h>
@@ -67,7 +67,7 @@ static void command(uint32_t *memory, uint32_t physical, uint32_t w0, uint32_t w
 }
 
 int main(void) {
-    N64cDlStats unused;
+    R_TranslateStats unused;
     (void)unused;
     /* Nothing installed: every call does nothing. */
     check(!R_ShadowActive(), "nothing is installed at first");
@@ -87,7 +87,7 @@ int main(void) {
     check(R_ShadowActive(), "a host that has not tried to open is active");
     uint32_t memory[1024];
     memset(memory, 0, sizeof memory);
-    const N64cGfxMem mem = {.base = (const uint8_t *)memory, .mask = sizeof memory - 1, .replay = 0};
+    const R_GuestMem mem = {.base = (const uint8_t *)memory, .mask = sizeof memory - 1, .replay = 0};
     command(memory, 0x100, 0xDF000000u, 0);
     R_ShadowTask(&mem, 0x80000100u);
     check(!R_ShadowActive() && refused_fake.renders == 0, "a backend that does not open is dropped");
@@ -108,10 +108,10 @@ int main(void) {
     check(draw_id != 0, "store the quad draw");
 
     memset(memory, 0, sizeof memory);
-    command(memory, 0x100, n64c_dl_fill_color_w0(200, 100, 50), n64c_dl_fill_color_w1(255));
-    command(memory, 0x108, n64c_dl_fill_rect_w0(20, 30), n64c_dl_fill_rect_w1(120, 130));
+    command(memory, 0x100, R_TagFillColorW0(200, 100, 50), R_TagFillColorW1(255));
+    command(memory, 0x108, R_TagFillRectW0(20, 30), R_TagFillRectW1(120, 130));
     command(memory, 0x110, 0xDE000000u, 0x80000200u); /* G_DL: call the list at 0x200 */
-    command(memory, 0x118, n64c_dl_draw_w0(draw_id), n64c_dl_draw_w1(draw_id));
+    command(memory, 0x118, R_TagDrawW0(draw_id), R_TagDrawW1(draw_id));
     command(memory, 0x120, 0xDF000000u, 0);
     command(memory, 0x200, 0xE7000000u, 0); /* G_RDPPIPESYNC */
     command(memory, 0x208, 0xDF000000u, 0);

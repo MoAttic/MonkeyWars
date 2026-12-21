@@ -28,7 +28,7 @@
 #include "ONSCRN/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
 #include "GFX/TEXTURE_TILE_TYPES.H"
 #include "render/r_sky_data.h"
-#include "gfx/n64c_dl_tags.h"
+#include "renderer/r_tags.h"
 #include "render/r_queue.h"
 
 /* 802A8A94_4.CPP */
@@ -485,7 +485,7 @@ s32 OnScreen_DrawFlareSpriteNative(s32 resourceId, s16 x, s16 y, f32 scaleX, f32
                     if (pass == 0) {
                         if (!R_SkyFlareNativeTile(&native, 0)) { done = -1; break; }
                     } else {
-                        u64 parts[N64C_DL_TEXRECT_PARTS];
+                        u64 parts[R_TAG_TEXRECT_PARTS];
                         if (!R_SkyFlareNativeTile(&native, parts)) { done = -1; break; }
                         R_QueueTexrect(GUEST_GET(g_displayListCursor, Gfx *), parts);
                         done = 1;

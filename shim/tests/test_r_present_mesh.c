@@ -4,7 +4,7 @@
  * and later frames, when that memory is reused: each mesh pass holds the stored mesh's own vertices, indices, normals,
  * texture and draw state, in the order the list gave. The backend here is a fake that reads the passes at the moment a
  * real one would encode them. */
-#include "gfx/n64c_dl.h"
+#include "renderer/r_translate.h"
 #include "renderer/r_lights.h"
 #include "render/r_list.h"
 #include "render/r_present.h"
@@ -172,16 +172,16 @@ int main(void) {
     size_t at = 0;
     memset(dl_a, 0, sizeof dl_a);
     memset(dl_b, 0, sizeof dl_b);
-    put(dl_a, at++, N64C_DL_MARKER,
-        (uintptr_t)n64c_dl_fill_color_marker(n64c_dl_fill_color_w0(0, 0, 0), n64c_dl_fill_color_w1(255)));
-    put(dl_a, at++, N64C_DL_MARKER,
-        (uintptr_t)n64c_dl_fill_rect_marker(n64c_dl_fill_rect_w0(0, 0), n64c_dl_fill_rect_w1(320, 240)));
+    put(dl_a, at++, R_TRANSLATE_MARKER,
+        (uintptr_t)R_TagFillColorMarker(R_TagFillColorW0(0, 0, 0), R_TagFillColorW1(255)));
+    put(dl_a, at++, R_TRANSLATE_MARKER,
+        (uintptr_t)R_TagFillRectMarker(R_TagFillRectW0(0, 0), R_TagFillRectW1(320, 240)));
     for (int m = 0; m < MESHES; ++m)
-        put(dl_a, at++, N64C_DL_MARKER, (uintptr_t)n64c_dl_draw_marker(n64c_dl_draw_w0(ids[m]), n64c_dl_draw_w1(ids[m])));
+        put(dl_a, at++, R_TRANSLATE_MARKER, (uintptr_t)R_TagDrawMarker(R_TagDrawW0(ids[m]), R_TagDrawW1(ids[m])));
     put(dl_a, at++, (uintptr_t)OP_ENDDL << 24, 0);
     at = 0;
     for (int m = 0; m < MESHES; ++m)
-        put(dl_b, at++, N64C_DL_MARKER, (uintptr_t)n64c_dl_draw_marker(n64c_dl_draw_w0(ids[m]), n64c_dl_draw_w1(ids[m])));
+        put(dl_b, at++, R_TRANSLATE_MARKER, (uintptr_t)R_TagDrawMarker(R_TagDrawW0(ids[m]), R_TagDrawW1(ids[m])));
     put(dl_b, at++, (uintptr_t)OP_ENDDL << 24, 0);
 
     R_List list_a, list_b;

@@ -157,7 +157,7 @@ typedef struct {
 
 /* With parts null, answers whether the renderer can draw the tile natively now (false on a widescreen picture, where
  * the interpreter places a texture rectangle by its own rules, or for an empty tile). With parts set, registers the
- * texture and fills the four packet parts of n64c_dl_tags.h (N64cDlTexRect) the game writes as tagged no-ops. Null in
+ * texture and fills the four packet parts of r_tags.h (R_TagTexRect) the game writes as tagged no-ops. Null in
  * the game's own unit tests. */
 extern int (*R_SkyFlareNativeTile)(const R_SkyFlareTile *tile, uint64_t parts[4]);
 

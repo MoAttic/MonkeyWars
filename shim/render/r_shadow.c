@@ -11,7 +11,7 @@ static struct {
     bool opened, failed;
     uint32_t width, height;
     R_Present *present;
-    N64cDlArena arena;
+    R_TranslateArena arena;
     unsigned long frames;
     bool have_last;
     R_PresentStats last;
@@ -32,7 +32,7 @@ void R_ShadowReset(void) {
     if (shadow.present)
         R_PresentClose(shadow.present);
     shadow.present = NULL;
-    n64c_dl_arena_free(&shadow.arena);
+    R_TranslateArenaFree(&shadow.arena);
     memset(&shadow.arena, 0, sizeof shadow.arena);
     shadow.opened = false;
 }
@@ -61,13 +61,13 @@ static bool open_once(void) {
     return true;
 }
 
-void R_ShadowTask(const N64cGfxMem *mem, uint32_t dl) {
+void R_ShadowTask(const R_GuestMem *mem, uint32_t dl) {
     if (!mem || !R_ShadowActive() || !open_once())
         return;
-    n64c_dl_arena_reset(&shadow.arena);
-    N64cDlStats translated;
+    R_TranslateArenaReset(&shadow.arena);
+    R_TranslateStats translated;
     memset(&translated, 0, sizeof translated);
-    const uintptr_t *root = n64c_dl_translate(mem, dl, &shadow.arena, &translated, NULL);
+    const uintptr_t *root = R_Translate(mem, dl, &shadow.arena, &translated, NULL);
     if (!root)
         return;
     R_PresentStats stats;

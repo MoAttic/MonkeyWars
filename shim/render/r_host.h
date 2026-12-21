@@ -2,7 +2,7 @@
 #ifndef R_HOST_H
 #define R_HOST_H
 
-#include "gfx/n64c_dl.h"
+#include "renderer/r_translate.h"
 #include "r_frame_interp.h"
 #include "r_present.h"
 #include "sys/sys_public.h"
@@ -18,7 +18,7 @@ extern "C" {
  * events, display settings, lifecycle, capture and present (the Sys calls of sys_public.h), and it draws every graphics
  * task the game submits through the native submission queue, the native present and the native frame interpolation.
  *
- * A task is translated (n64c_dl_translate), its native items are drawn at once on the render target and kept for
+ * A task is translated (R_Translate), its native items are drawn at once on the render target and kept for
  * interpolation when the picture glides. The surface the task drew (its physical colour image) is remembered, so the VI's
  * present by physical address shows the picture drawn for it, or the interpolated frame of that image at an alpha. A
  * picture read back is the last one drawn.
@@ -114,7 +114,7 @@ int R_HostGroupEnd(R_Host *host);
  * found while the list is translated and is the surface the task is remembered by. Returns the commands translated, or 0
  * when the list could not be translated or the renderer refused the frame. stats may be NULL. No guest command is drawn:
  * those are counted in R_HostForeign. */
-int R_HostRunTask(R_Host *host, const N64cGfxMem *mem, uint32_t dl, N64cDlStats *stats);
+int R_HostRunTask(R_Host *host, const R_GuestMem *mem, uint32_t dl, R_TranslateStats *stats);
 /* The colour image of the last task, 0 when it named none. */
 uint32_t R_HostSurface(const R_Host *host);
 /* What the last task drew (the runner's diagnostics). False before the first task. */

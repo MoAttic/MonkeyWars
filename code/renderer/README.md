@@ -39,8 +39,8 @@ uint64_t id = R_RenderSubmitQuads(quads, n, m, 320.0f, 240.0f, &scissor);
 Place the draw in the guest list with one tagged no-op, at the place it must draw:
 
 ```c
-cmd->words.w0 = n64c_dl_draw_w0(id);
-cmd->words.w1 = n64c_dl_draw_w1(id);
+cmd->words.w0 = R_TagDrawW0(id);
+cmd->words.w1 = R_TagDrawW1(id);
 ```
 
 The interpreter draws the draw there into the colour surface and depth buffer the guest draws are drawing into.

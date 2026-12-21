@@ -55,13 +55,13 @@ R_Host *R_HostOpen(const R_HostSys *sys, const R_HostConfig *c)
 }
 void R_HostClose(R_Host *f) { (void)f; renderer = 0; }
 
-int R_HostRunTask(R_Host *f, const N64cGfxMem *m, uint32_t dl, N64cDlStats *st)
+int R_HostRunTask(R_Host *f, const R_GuestMem *m, uint32_t dl, R_TranslateStats *st)
 {
     (void)f; (void)m; (void)dl;
     gfx_runs++;
     if (pthread_equal(pthread_self(), host_thread)) gfx_on_host++;
     else gfx_on_guest++;
-    *st = (N64cDlStats){.commands = 4};
+    *st = (R_TranslateStats){.commands = 4};
     return 4;
 }
 bool R_HostRead(R_Host *f, uint32_t *out, uint32_t w, uint32_t h)

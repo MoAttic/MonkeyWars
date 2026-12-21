@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The Enhanced Menus colour grade: one small table of values and the colour maths that reads it. The display-list
- * boundary (n64c_dl) applies it to the colours of menu draws only, when the options ask for it. A mod can ship another
+ * boundary (r_translate) applies it to the colours of menu draws only, when the options ask for it. A mod can ship another
  * table of the same shape. Nothing here touches guest memory. */
 #ifndef MENU_GRADE_H
 #define MENU_GRADE_H

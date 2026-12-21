@@ -1,12 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* n64c_dl: RSP-addressed display lists -> host-pointer copies (see n64c_dl.h).
+/* r_translate: RSP-addressed display lists -> host-pointer copies (see r_translate.h).
  * Command encodings are the public F3DEX2 GBI ones (n64brew wiki "F3DEX2"): opcode in bits 24-31 of
  * word 0; G_VTX count in bits 12-19; G_MOVEMEM length ((bits 19-23) + 1) * 8 and index in bits 0-7;
  * G_MOVEWORD index in bits 16-23 and offset in bits 0-15; G_DL no-push flag in bit 16; G_BRANCH_Z
  * takes its target from the preceding G_RDPHALF_1; G_SETTIMG size in bits 19-20, width - 1 in
  * bits 0-11; load commands carry 10.2 tile coordinates; G_MTX parameters are stored with G_MTX_PUSH
  * inverted; G_LINE3D vertex indices (times two) in bits 16-23 and 8-15 and the width in bits 0-7. */
-#include "n64c_dl.h"
+#include "r_translate.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -24,8 +24,13 @@ enum {
 enum { MW_SEGMENT = 0x06 };
 enum { MV_MMTX = 2, MV_PMTX = 6, MV_VIEWPORT = 8, MV_MATRIX = 14 };
 enum { MAX_DEPTH = 64, SIZ_16B = 2 };
-enum { MTX_PUSH = 1, MTX_LOAD = 2, MTX_PROJECTION = 4 };
-enum { CULL_FRONT = 0x200, CULL_BACK = 0x400, CULL_BOTH = CULL_FRONT | CULL_BACK, LIGHTING = 0x20000 };
+#define MTX_PUSH 1u
+#define MTX_LOAD 2u
+#define MTX_PROJECTION 4u
+#define CULL_FRONT 0x200u
+#define CULL_BACK 0x400u
+#define CULL_BOTH 0x600u
+#define LIGHTING 0x20000u
 enum { MWO_RGBA = 0x10, MWO_ST = 0x14, MWO_XYSCREEN = 0x18, MWO_ZSCREEN = 0x1C };
 /* Modelview stack depth and vertex slots of the host renderer (Fast3D: 11 and 64); lines use the
  * last four slots, past the 32 vertices of the RSP microcode. */
@@ -41,7 +46,7 @@ typedef struct {
     uint32_t rgba, st;       /* G_MWO_POINT_RGBA (0xRRGGBBAA), G_MWO_POINT_ST */
     uint8_t loaded, clip_known, screen_set, z_set, rgba_set, st_set;
 } Slot;
-/* What the RSP holds when a G_LINE3D or G_MODIFYVTX runs (see n64c_dl.h). */
+/* What the RSP holds when a G_LINE3D or G_MODIFYVTX runs (see r_translate.h). */
 typedef struct {
     M4 mv[MV_STACK], p;
     uint8_t mv_known[MV_STACK];
@@ -53,8 +58,8 @@ typedef struct {
     uint32_t mode, mode_known;         /* geometry mode bits and which of them are known */
 } Geo;
 
-struct N64cDlBlock {
-    N64cDlBlock *next;
+struct R_TranslateBlock {
+    R_TranslateBlock *next;
     size_t size, used;
     _Alignas(8) unsigned char data[];
 };
@@ -64,8 +69,8 @@ struct N64cDlBlock {
  * recycled. Overflow uses the ordinary task arena. The retained pool is bounded
  * to 2 MiB of source and converted pixels, independent of frame count. */
 enum { TEXTURE_VIEWS = 256, TMEM_BYTES = 4096 };
-struct N64cDlTexture {
-    N64cDlTexture *next;
+struct R_TranslateTexture {
+    R_TranslateTexture *next;
     uint32_t physical, bytes, line;
     int used, replay;
     _Alignas(8) uint8_t pixels[TMEM_BYTES], source[TMEM_BYTES];
@@ -84,43 +89,43 @@ typedef struct {
 } TextureState;
 
 typedef struct {
-    const N64cGfxMem *mem;
-    N64cDlArena *arena;
-    N64cDlStats *stats;
+    const R_GuestMem *mem;
+    R_TranslateArena *arena;
+    R_TranslateStats *stats;
     uint32_t seg[16];
     /* Texture image of the latest G_SETTIMG (replay copies grow to the furthest load). */
     uintptr_t *timg_cmd;
     uint32_t timg_phys, timg_width, timg_siz, timg_bytes;
     int failed;
     int color_image_seen;
-    /* The RDP state carried across lists and frames (N64cDlArena): read from the arena when a walk starts and written
+    /* The RDP state carried across lists and frames (R_TranslateArena): read from the arena when a walk starts and written
      * back when it ends, so the walk of a branch's other path, which restores the whole context, restores it too. */
     uint32_t other_mode_h, scissor_lry, zimg_phys;
     int zimg_known;
-    const N64cDlHooks *hooks;
+    const R_TranslateHooks *hooks;
     Geo geo;
     TextureState textures;
     int cimg_depth; /* the colour image is the depth image */
 } Ctx;
 
-static void *arena_alloc(N64cDlArena *a, size_t bytes)
+static void *arena_alloc(R_TranslateArena *a, size_t bytes)
 {
     bytes = (bytes + 7) & ~(size_t)7;
     for (;;) {
-        N64cDlBlock *b = a->cur;
+        R_TranslateBlock *b = a->cur;
         if (b && b->size - b->used >= bytes) {
             void *p = b->data + b->used;
             b->used += bytes;
             a->used += bytes;
             return p;
         }
-        if (b && b->next) { /* reuse a block kept by n64c_dl_arena_reset */
+        if (b && b->next) { /* reuse a block kept by R_TranslateArenaReset */
             a->cur = b->next;
             a->cur->used = 0;
             continue;
         }
-        size_t size = bytes > (1u << 18) ? bytes : (1u << 18);
-        N64cDlBlock *n = malloc(sizeof *n + size);
+        size_t size = bytes > (1u << 18u) ? bytes : (1u << 18u);
+        R_TranslateBlock *n = malloc(sizeof *n + size);
         if (!n)
             return NULL;
         n->next = NULL;
@@ -134,34 +139,34 @@ static void *arena_alloc(N64cDlArena *a, size_t bytes)
     }
 }
 
-void n64c_dl_arena_reset(N64cDlArena *a)
+void R_TranslateArenaReset(R_TranslateArena *a)
 {
     a->cur = a->blocks;
     if (a->cur)
         a->cur->used = 0;
     a->used = 0;
-    for (N64cDlTexture *t = a->textures; t; t = t->next)
+    for (R_TranslateTexture *t = a->textures; t; t = t->next)
         t->used = 0;
 }
 
-void n64c_dl_arena_free(N64cDlArena *a)
+void R_TranslateArenaFree(R_TranslateArena *a)
 {
-    for (N64cDlBlock *b = a->blocks, *n; b; b = n) {
+    for (R_TranslateBlock *b = a->blocks, *n; b; b = n) {
         n = b->next;
         free(b);
     }
-    for (N64cDlTexture *t = a->textures, *n; t; t = n) {
+    for (R_TranslateTexture *t = a->textures, *n; t; t = n) {
         n = t->next;
         free(t);
     }
-    *a = (N64cDlArena){0};
+    *a = (R_TranslateArena){0};
 }
 
 /* RSP address -> physical address: segment of bits 24-27 plus the 24-bit offset (KSEG bits drop).
  * A replay image mirrors addresses past its end, as the capturing host and n64c_gfx do. */
 static uint32_t physical(const Ctx *c, uint32_t a)
 {
-    uint32_t phys = (c->seg[(a >> 24) & 0x0F] + (a & 0x00FFFFFF)) & 0x1FFFFFFF;
+    uint32_t phys = (c->seg[(a >> 24u) & 0x0Fu] + (a & 0x00FFFFFFu)) & 0x1FFFFFFFu;
     return c->mem->replay ? phys & c->mem->mask : phys;
 }
 
@@ -187,7 +192,7 @@ static uint32_t word_at(const Ctx *c, uint32_t phys)
     return w;
 }
 
-static uint32_t rot16(uint32_t w) { return w << 16 | w >> 16; }
+static uint32_t rot16(uint32_t w) { return w << 16u | w >> 16u; }
 static uint32_t swap32(uint32_t w) { return __builtin_bswap32(w); }
 static uint32_t keep(uint32_t w) { return w; }
 
@@ -196,7 +201,7 @@ static void convert_words(Ctx *c, unsigned char *out, uint32_t start, uint32_t c
 {
     for (uint32_t i = 0; i < count; ++i) {
         const uint32_t word = convert[i % period](word_at(c, start + i * 4));
-        memcpy(out + i * 4, &word, sizeof word);
+        memcpy(out + (size_t)i * 4, &word, sizeof word);
     }
 }
 
@@ -258,15 +263,15 @@ static void texture_reach(Ctx *c, uint32_t texels, uint32_t siz)
  * the odd-row word swap on load, cancelling the swap during sampling. */
 static void texture_load(Ctx *c, uint32_t w0, uint32_t w1)
 {
-    const uint32_t tile = w1 >> 24 & 7;
+    const uint32_t tile = w1 >> 24u & 7u;
     const uint32_t *descriptor = c->textures.tile[tile];
-    const uint32_t tmem = descriptor[0] & 511;
+    const uint32_t tmem = descriptor[0] & 511u;
     TextureBlock *block = &c->textures.block[tmem];
     *block = (TextureBlock){0};
-    if (w0 >> 24 != OP_LOADBLOCK || (w1 & 4095) || (w0 & 0xFFFFFF) ||
+    if (w0 >> 24u != OP_LOADBLOCK || (w1 & 4095u) || (w0 & 0xFFFFFFu) ||
         !c->timg_cmd || c->timg_siz == 3)
         return;
-    const uint32_t texels = (w1 >> 12 & 4095) + 1;
+    const uint32_t texels = (w1 >> 12u & 4095u) + 1;
     uint32_t bytes = c->timg_siz ? texels << (c->timg_siz - 1) : (texels + 1) / 2;
     bytes = (bytes + 7) & ~7u; /* RDP transfers complete 64-bit words */
     if (bytes > 4096 || !in_memory(c, c->timg_phys, bytes)) {
@@ -284,9 +289,9 @@ static void texture_load(Ctx *c, uint32_t w0, uint32_t w1)
 static uint8_t *texture_view(Ctx *c, const TextureBlock *block, uint32_t line, int *changed)
 {
     const uint8_t *source = host(c, block->physical);
-    N64cDlTexture *spare = NULL;
+    R_TranslateTexture *spare = NULL;
     uint32_t count = 0;
-    for (N64cDlTexture *t = c->arena->textures; t; t = t->next) {
+    for (R_TranslateTexture *t = c->arena->textures; t; t = t->next) {
         count++;
         if (t->physical == block->physical && t->bytes == block->bytes && t->line == line &&
             t->replay == c->mem->replay && !memcmp(t->source, source, block->bytes)) {
@@ -319,7 +324,7 @@ static uint8_t *texture_view(Ctx *c, const TextureBlock *block, uint32_t line, i
     }
     if (linear) {
         for (uint32_t word = 0; word < block->bytes; word += 8) {
-            const uint32_t swap = ((word / line & 1) ? 4u : 0u) | (c->mem->replay ? 3u : 0u);
+            const uint32_t swap = ((word / line & 1u) ? 4u : 0u) | (c->mem->replay ? 3u : 0u);
             for (uint32_t byte = 0; byte < 8; byte++)
                 linear[word + byte] = source[word + (byte ^ swap)];
         }
@@ -338,10 +343,10 @@ static int texture_draw(Ctx *c, uintptr_t *draw, uint32_t count, uint32_t tile, 
     uintptr_t prefix[24];
     uint32_t words = 0;
     for (uint32_t unit = 0; unit < (second ? 2u : 1u); unit++) {
-        const uint32_t *descriptor = c->textures.tile[(tile + unit) & 7];
-        const uint32_t line = (descriptor[0] >> 9 & 511) * 8;
-        const TextureBlock *block = &c->textures.block[descriptor[0] & 511];
-        if (!block->bytes || !line || line >= block->bytes || (descriptor[0] >> 19 & 3) == 3)
+        const uint32_t *descriptor = c->textures.tile[(tile + unit) & 7u];
+        const uint32_t line = (descriptor[0] >> 9u & 511u) * 8;
+        const TextureBlock *block = &c->textures.block[descriptor[0] & 511u];
+        if (!block->bytes || !line || line >= block->bytes || (descriptor[0] >> 19u & 3u) == 3)
             continue;
         int changed;
         uint8_t *linear = texture_view(c, block, line, &changed);
@@ -349,9 +354,9 @@ static int texture_draw(Ctx *c, uintptr_t *draw, uint32_t count, uint32_t tile, 
             c->failed = 1;
             return 0;
         }
-        const uint32_t load_tile = block->load[1] >> 24 & 7;
+        const uint32_t load_tile = block->load[1] >> 24u & 7u;
         if (changed) {
-            prefix[words++] = (uintptr_t)OP_INVALIDATE_TEXTURE << 24;
+            prefix[words++] = (uintptr_t)OP_INVALIDATE_TEXTURE << 24u;
             prefix[words++] = (uintptr_t)linear;
         }
         prefix[words++] = block->tile[0];
@@ -373,10 +378,10 @@ static int texture_draw(Ctx *c, uintptr_t *draw, uint32_t count, uint32_t tile, 
         return 0;
     }
     memcpy(list, prefix, words * sizeof *list);
-    memcpy(list + words, draw, count * 2 * sizeof *list);
-    list[words + count * 2] = (uintptr_t)OP_ENDDL << 24;
+    memcpy(list + words, draw, (size_t)count * 2 * sizeof *list);
+    list[words + count * 2] = (uintptr_t)OP_ENDDL << 24u;
     list[words + count * 2 + 1] = 0;
-    draw[0] = (uintptr_t)OP_DL << 24;
+    draw[0] = (uintptr_t)OP_DL << 24u;
     draw[1] = (uintptr_t)list;
     return 1;
 }
@@ -389,8 +394,8 @@ static void matrix_read(M4 m, const int32_t *a)
     for (int i = 0; i < 4; i++)
         for (int j = 0; j < 4; j += 2) {
             uint32_t hi = (uint32_t)a[i * 2 + j / 2], lo = (uint32_t)a[8 + i * 2 + j / 2];
-            m[i][j] = (float)(int32_t)((hi & 0xFFFF0000u) | lo >> 16) / 65536.0f;
-            m[i][j + 1] = (float)(int32_t)(hi << 16 | (lo & 0xFFFFu)) / 65536.0f;
+            m[i][j] = (float)(int32_t)((hi & 0xFFFF0000u) | lo >> 16u) / 65536.0f;
+            m[i][j + 1] = (float)(int32_t)(hi << 16u | (lo & 0xFFFFu)) / 65536.0f;
         }
 }
 
@@ -405,7 +410,7 @@ static void matrix_mul(M4 r, const M4 a, const M4 b)
 
 static void geo_matrix(Geo *g, const uintptr_t *cmd)
 {
-    const uint32_t params = ((uint32_t)cmd[0] & 0xFF) ^ MTX_PUSH;
+    const uint32_t params = ((uint32_t)cmd[0] & 0xFFu) ^ MTX_PUSH;
     M4 m;
     matrix_read(m, (const int32_t *)cmd[1]);
     if (params & MTX_PROJECTION) {
@@ -440,7 +445,7 @@ static void geo_matrix(Geo *g, const uintptr_t *cmd)
 /* Clip-space positions of the vertices a G_VTX loads (rows: x' = x * m[0] + y * m[1] + z * m[2] + m[3]). */
 static void geo_vertices(Geo *g, uint32_t w0, const unsigned char *rec)
 {
-    const uint32_t n = w0 >> 12 & 0xFF, end = w0 >> 1 & 0x7F;
+    const uint32_t n = w0 >> 12u & 0xFFu, end = w0 >> 1u & 0x7Fu;
     const int known = g->p_known && g->mv_size > 0 && g->mv_known[g->mv_size - 1];
     M4 mp;
     if (known)
@@ -450,13 +455,13 @@ static void geo_vertices(Geo *g, uint32_t w0, const unsigned char *rec)
         *v = (Slot){0};
         if (!rec)
             continue;
-        memcpy(v->rec, rec + i * 16, 16);
+        memcpy(v->rec, rec + (size_t)i * 16, 16);
         v->loaded = 1;
         v->clip_known = (uint8_t)known;
         int16_t ob[3];
         memcpy(ob, v->rec, sizeof ob);
         for (int k = 0; known && k < 4; k++)
-            v->clip[k] = ob[0] * mp[0][k] + ob[1] * mp[1][k] + ob[2] * mp[2][k] + mp[3][k];
+            v->clip[k] = (float)ob[0] * mp[0][k] + (float)ob[1] * mp[1][k] + (float)ob[2] * mp[2][k] + mp[3][k];
     }
 }
 
@@ -515,7 +520,7 @@ static void ndc_record(unsigned char out[16], const Slot *v, float x, float y, f
     memcpy(out, ob, sizeof ob);
     if (v->rgba_set)
         for (int k = 0; k < 4; k++)
-            out[12 + k] = (unsigned char)(v->rgba >> (24 - 8 * k));
+            out[12 + k] = (unsigned char)(v->rgba >> (24u - 8u * (unsigned)k));
 }
 
 /* Modelview and projection that turn vertex positions in 1/16384 units into normalized device
@@ -547,14 +552,15 @@ static int ndc_begin(Ctx *c, Emit *e, uint32_t extra, uint32_t lift)
     e->cap = 6 + P_CHAIN + extra;
     e->n = 0;
     e->lift = lift & g->mode & g->mode_known;
-    if (!(e->out = arena_alloc(c->arena, e->cap * 2 * sizeof *e->out))) {
+    e->out = arena_alloc(c->arena, (size_t)e->cap * 2 * sizeof *e->out);
+    if (!e->out) {
         c->failed = 1;
         return 0;
     }
-    emit(e, (uint32_t)OP_MTX << 24 | 0x38u << 16 | ((MTX_LOAD | MTX_PUSH) ^ MTX_PUSH), (uintptr_t)ndc_scale);
-    emit(e, (uint32_t)OP_MTX << 24 | 0x38u << 16 | ((MTX_PROJECTION | MTX_LOAD) ^ MTX_PUSH), (uintptr_t)ndc_scale);
+    emit(e, (uint32_t)OP_MTX << 24u | 0x38u << 16u | ((MTX_LOAD | MTX_PUSH) ^ MTX_PUSH), (uintptr_t)ndc_scale);
+    emit(e, (uint32_t)OP_MTX << 24u | 0x38u << 16u | ((MTX_PROJECTION | MTX_LOAD) ^ MTX_PUSH), (uintptr_t)ndc_scale);
     if (e->lift)
-        emit(e, (uint32_t)OP_GEOMETRYMODE << 24 | (~e->lift & 0xFFFFFF), 0);
+        emit(e, (uint32_t)OP_GEOMETRYMODE << 24u | (~e->lift & 0xFFFFFFu), 0);
     return 1;
 }
 
@@ -562,11 +568,11 @@ static const uintptr_t *ndc_end(Ctx *c, Emit *e)
 {
     const Geo *g = &c->geo;
     if (e->lift)
-        emit(e, (uint32_t)OP_GEOMETRYMODE << 24 | 0xFFFFFF, e->lift);
-    emit(e, (uint32_t)OP_POPMTX << 24 | 0x38u << 16 | 2, 64);
+        emit(e, (uint32_t)OP_GEOMETRYMODE << 24u | 0xFFFFFFu, e->lift);
+    emit(e, (uint32_t)OP_POPMTX << 24u | 0x38u << 16u | 2u, 64);
     for (int k = 0; k < g->p_count; k++)
         emit(e, g->p_cmds[k][0], g->p_cmds[k][1]);
-    emit(e, (uint32_t)OP_ENDDL << 24, 0);
+    emit(e, (uint32_t)OP_ENDDL << 24u, 0);
     c->stats->generated += (uint32_t)e->n;
     return e->out;
 }
@@ -576,7 +582,7 @@ static const uintptr_t *ndc_end(Ctx *c, Emit *e)
 static uint32_t modify_apply(Ctx *c, uint32_t w0, uint32_t w1)
 {
     Geo *g = &c->geo;
-    const uint32_t where = w0 >> 16 & 0xFF, slot = (w0 & 0xFFFF) / 2;
+    const uint32_t where = w0 >> 16u & 0xFFu, slot = (w0 & 0xFFFFu) / 2;
     if (where == MWO_ST) { /* the renderer keeps texture coordinates itself */
         if (slot < VERTICES) {
             g->vtx[slot].st = w1;
@@ -596,8 +602,8 @@ static uint32_t modify_apply(Ctx *c, uint32_t w0, uint32_t w1)
         v->zndc = ((float)(int32_t)w1 / 65536.0f - g->vp_trans[2]) / g->vp_scale[2];
         v->z_set = 1;
     } else { /* XYSCREEN: s13.2 x in the high half, y in the low half */
-        v->screen[0] = (float)(int16_t)(w1 >> 16) / 4.0f;
-        v->screen[1] = (float)(int16_t)(w1 & 0xFFFF) / 4.0f;
+        v->screen[0] = (float)(int16_t)(w1 >> 16u) / 4.0f;
+        v->screen[1] = (float)(int16_t)(w1 & 0xFFFFu) / 4.0f;
         v->screen_set = 1;
     }
     return slot;
@@ -615,9 +621,10 @@ static const uintptr_t *modify_run_list(Ctx *c, uint64_t touched, uint64_t *load
     uint32_t count = 0;
     int coloured = 0;
     for (uint32_t s = 0; s < LINE_SLOT; s++)
-        if (touched >> s & 1) {
+        if (touched >> s & 1u) {
             count++;
-            coloured |= g->vtx[s].rgba_set;
+            if (g->vtx[s].rgba_set)
+                coloured = 1;
         }
     Emit e;
     if (!count || !ndc_begin(c, &e, 2 * count + 1, coloured ? LIGHTING : 0))
@@ -631,19 +638,19 @@ static const uintptr_t *modify_run_list(Ctx *c, uint64_t touched, uint64_t *load
     int lighting_back = 0;
     for (int pass = 0; pass < 2; pass++) { /* the coloured slots under the lifted lighting, then the others */
         if (pass == 1 && e.lift && !lighting_back) {
-            emit(&e, (uint32_t)OP_GEOMETRYMODE << 24 | 0xFFFFFF, e.lift);
+            emit(&e, (uint32_t)OP_GEOMETRYMODE << 24u | 0xFFFFFFu, e.lift);
             lighting_back = 1;
         }
         for (uint32_t s = 0; s < LINE_SLOT; s++) {
             Slot *v = &g->vtx[s];
             float p[4];
-            if (!(touched >> s & 1) || (pass == 0) != (v->rgba_set != 0) || !slot_clip(g, v, p) || p[3] <= 1e-6f)
+            if (!(touched >> s & 1u) || (pass == 0) != (v->rgba_set != 0) || !slot_clip(g, v, p) || p[3] <= 1e-6f)
                 continue;
             unsigned char *rec = recs + 16 * (size_t)next++;
             ndc_record(rec, v, p[0] / p[3], p[1] / p[3], p[2] / p[3]);
-            emit(&e, (uint32_t)OP_VTX << 24 | 1u << 12 | (s + 1) << 1, (uintptr_t)rec);
+            emit(&e, (uint32_t)OP_VTX << 24u | 1u << 12u | (s + 1) << 1u, (uintptr_t)rec);
             if (v->st_set)
-                emit(&e, (uint32_t)OP_MODIFYVTX << 24 | (uint32_t)MWO_ST << 16 | s * 2, v->st);
+                emit(&e, (uint32_t)OP_MODIFYVTX << 24u | (uint32_t)MWO_ST << 16u | s * 2, v->st);
             *loaded_slots |= UINT64_C(1) << s;
             loaded++;
         }
@@ -655,7 +662,7 @@ static const uintptr_t *modify_run_list(Ctx *c, uint64_t touched, uint64_t *load
 static const uintptr_t *line_list(Ctx *c, uint32_t w0)
 {
     Geo *g = &c->geo;
-    const uint32_t i0 = (w0 >> 16 & 0xFF) / 2, i1 = (w0 >> 8 & 0xFF) / 2;
+    const uint32_t i0 = (w0 >> 16u & 0xFFu) / 2, i1 = (w0 >> 8u & 0xFFu) / 2;
     float a[4], b[4];
     if (i0 >= LINE_SLOT || i1 >= LINE_SLOT || !g->vp_known || !slot_clip(g, &g->vtx[i0], a) ||
         !slot_clip(g, &g->vtx[i1], b))
@@ -669,7 +676,7 @@ static const uintptr_t *line_list(Ctx *c, uint32_t w0)
     const float an[3] = {a[0] / a[3], a[1] / a[3], a[2] / a[3]}, bn[3] = {b[0] / b[3], b[1] / b[3], b[2] / b[3]};
     /* screen pixels: x = ndc x * scale + trans, y = trans - ndc y * scale */
     float dx = (bn[0] - an[0]) * g->vp_scale[0], dy = -(bn[1] - an[1]) * g->vp_scale[1];
-    const float len = sqrtf(dx * dx + dy * dy), half = (1.5f + (float)(w0 & 0xFF) * 0.5f) / 2;
+    const float len = sqrtf(dx * dx + dy * dy), half = (1.5f + (float)(w0 & 0xFFu) * 0.5f) / 2;
     if (len < 1e-6f) {
         dx = 1;
         dy = 0;
@@ -679,28 +686,28 @@ static const uintptr_t *line_list(Ctx *c, uint32_t w0)
     }
     const float off[2] = {-dy * half / g->vp_scale[0], -dx * half / g->vp_scale[1]}; /* normal, in NDC */
     const float *end[2] = {an, bn};
-    unsigned char *vtx = arena_alloc(c->arena, 4 * 16);
+    unsigned char *vtx = arena_alloc(c->arena, (size_t)4 * 16);
     if (!vtx) {
         c->failed = 1;
         return NULL;
     }
     float q[4][2];
     for (int k = 0; k < 4; k++) { /* 0, 1: first end +- normal; 2, 3: second end */
-        const float *p = end[k / 2], s = k & 1 ? -1.0f : 1.0f;
+        const float *p = end[k / 2], s = (unsigned)k & 1u ? -1.0f : 1.0f;
         q[k][0] = p[0] + s * off[0];
         q[k][1] = p[1] + s * off[1];
-        ndc_record(vtx + k * 16, ends[k / 2], q[k][0], q[k][1], p[2]);
+        ndc_record(vtx + (size_t)k * 16, ends[k / 2], q[k][0], q[k][1], p[2]);
     }
-    emit(&e, (uint32_t)OP_VTX << 24 | 4u << 12 | (uint32_t)VERTICES << 1, (uintptr_t)vtx);
+    emit(&e, (uint32_t)OP_VTX << 24u | 4u << 12u | (uint32_t)VERTICES << 1u, (uintptr_t)vtx);
     for (int k = 0; k < 4; k++)
         if (ends[k / 2]->st_set)
-            emit(&e, (uint32_t)OP_MODIFYVTX << 24 | (uint32_t)MWO_ST << 16 | (uint32_t)(LINE_SLOT + k) * 2,
+            emit(&e, (uint32_t)OP_MODIFYVTX << 24u | (uint32_t)MWO_ST << 16u | (uint32_t)(LINE_SLOT + k) * 2,
                  ends[k / 2]->st);
     /* Lines are not culled: face the viewer under the cull mode in force, or lift a known CULL_BOTH. */
     const uint32_t cull = g->mode & g->mode_known & CULL_BOTH;
     const float facing = cull == CULL_FRONT ? 1.0f : -1.0f; /* sign of the renderer's cross product */
     if (cull == CULL_BOTH)
-        emit(&e, (uint32_t)OP_GEOMETRYMODE << 24 | (~(uint32_t)CULL_BOTH & 0xFFFFFF), 0);
+        emit(&e, (uint32_t)OP_GEOMETRYMODE << 24u | (~(uint32_t)CULL_BOTH & 0xFFFFFFu), 0);
     static const int tris[2][3] = {{0, 1, 2}, {1, 3, 2}};
     for (int t = 0; t < 2; t++) {
         int v1 = tris[t][0], v2 = tris[t][1], v3 = tris[t][2];
@@ -711,12 +718,12 @@ static const uintptr_t *line_list(Ctx *c, uint32_t w0)
             v2 = v3;
             v3 = swap;
         }
-        emit(&e, (uint32_t)OP_TRI1 << 24 | (uint32_t)(LINE_SLOT + v1) * 2 << 16 | (uint32_t)(LINE_SLOT + v2) * 2 << 8 |
+        emit(&e, (uint32_t)OP_TRI1 << 24u | (uint32_t)(LINE_SLOT + v1) * 2u << 16u | (uint32_t)(LINE_SLOT + v2) * 2u << 8u |
                      (uint32_t)(LINE_SLOT + v3) * 2,
              0);
     }
     if (cull == CULL_BOTH)
-        emit(&e, (uint32_t)OP_GEOMETRYMODE << 24 | 0xFFFFFF, CULL_BOTH);
+        emit(&e, (uint32_t)OP_GEOMETRYMODE << 24u | 0xFFFFFFu, CULL_BOTH);
     return ndc_end(c, &e);
 }
 
@@ -724,12 +731,12 @@ static const uintptr_t *line_list(Ctx *c, uint32_t w0)
 static const uintptr_t *color_image_list(Ctx *c, const uintptr_t *cmd, uint32_t phys)
 {
     uintptr_t extra[2] = {0, 0};
-    const uint32_t rows = (c->scissor_lry + 3) / 4, height = rows + (rows & 1);
-    const uint32_t width = ((uint32_t)cmd[0] & 0xFFF) + 1;
+    const uint32_t rows = (c->scissor_lry + 3) / 4, height = rows + (rows & 1u);
+    const uint32_t width = ((uint32_t)cmd[0] & 0xFFFu) + 1;
     if (!c->hooks || !c->hooks->color_image || (c->zimg_known && phys == c->zimg_phys) ||
         !c->hooks->color_image(c->hooks->user, phys, width, height, extra))
         return NULL;
-    uintptr_t *out = arena_alloc(c->arena, 3 * 2 * sizeof *out);
+    uintptr_t *out = arena_alloc(c->arena, (size_t)3 * 2 * sizeof *out);
     if (!out) {
         c->failed = 1;
         return NULL;
@@ -738,7 +745,7 @@ static const uintptr_t *color_image_list(Ctx *c, const uintptr_t *cmd, uint32_t 
     out[1] = cmd[1];
     out[2] = extra[0];
     out[3] = extra[1];
-    out[4] = (uintptr_t)OP_ENDDL << 24;
+    out[4] = (uintptr_t)OP_ENDDL << 24u;
     out[5] = 0;
     c->color_image_seen = 1;
     return out;
@@ -757,10 +764,10 @@ static uint32_t list_length(Ctx *c, uint32_t phys, int *ends)
 {
     uint32_t n = 0;
     *ends = 0;
-    while (n < N64C_DL_MAX_COMMANDS && in_memory(c, phys + n * 8, 8)) {
+    while (n < R_TRANSLATE_MAX_COMMANDS && in_memory(c, phys + n * 8, 8)) {
         uint32_t w0 = word_at(c, phys + n * 8);
         n++;
-        if ((w0 >> 24) == OP_ENDDL || ((w0 >> 24) == OP_DL && (w0 >> 16 & 1))) {
+        if ((w0 >> 24u) == OP_ENDDL || ((w0 >> 24u) == OP_DL && (w0 >> 16u & 1u))) {
             *ends = 1;
             break;
         }
@@ -771,20 +778,20 @@ static uint32_t list_length(Ctx *c, uint32_t phys, int *ends)
 /* G_SETOTHERMODE_H and G_RDPSETOTHERMODE as the RDP keeps them between lists. */
 static void other_mode_h(Ctx *c, uint32_t w0, uint32_t w1)
 {
-    if ((w0 >> 24) == OP_RDPSETOTHERMODE) {
-        c->other_mode_h = w0 & 0xFFFFFF;
+    if ((w0 >> 24u) == OP_RDPSETOTHERMODE) {
+        c->other_mode_h = w0 & 0xFFFFFFu;
         return;
     }
-    const int len = (int)(w0 & 0xFF) + 1, shift = 32 - len - (int)(w0 >> 8 & 0xFF);
+    const int len = (int)(w0 & 0xFFu) + 1, shift = 32 - len - (int)(w0 >> 8u & 0xFFu);
     if (len > 32 || shift < 0 || shift + len > 32)
         return;
-    const uint32_t mask = (uint32_t)(((uint64_t)1 << len) - 1) << shift;
+    const uint32_t mask = (uint32_t)(((uint64_t)1u << (unsigned)len) - 1u) << (unsigned)shift;
     c->other_mode_h = (c->other_mode_h & ~mask) | (w1 & mask);
 }
 
 /* The first of count markers (ascending by address) at or after phys. A frame of n views has some markers and some
  * lists per view, so every list scanning the markers from the first would cost the square of the view count. */
-static const N64cDlMarker *first_marker_at(const N64cDlMarker *markers, size_t count, uint32_t phys)
+static const R_TranslateMarker *first_marker_at(const R_TranslateMarker *markers, size_t count, uint32_t phys)
 {
     while (count > 0) {
         const size_t half = count / 2;
@@ -801,17 +808,17 @@ static const N64cDlMarker *first_marker_at(const N64cDlMarker *markers, size_t c
 static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
 {
     uint32_t phys = physical(c, dl);
-    if (depth > MAX_DEPTH || !in_memory(c, phys, 8) || c->stats->commands >= N64C_DL_MAX_COMMANDS) {
+    if (depth > MAX_DEPTH || !in_memory(c, phys, 8) || c->stats->commands >= R_TRANSLATE_MAX_COMMANDS) {
         c->stats->bad++;
         return NULL;
     }
     int ends;
     uint32_t n = list_length(c, phys, &ends);
     size_t slots = (size_t)n + 1;
-    const N64cDlMarker *markers = NULL;
+    const R_TranslateMarker *markers = NULL;
     size_t marker_count = 0, marked = 0;
     if (c->hooks && c->hooks->marker_count) {
-        const N64cDlMarker *end = c->hooks->markers + c->hooks->marker_count;
+        const R_TranslateMarker *end = c->hooks->markers + c->hooks->marker_count;
         markers = first_marker_at(c->hooks->markers, c->hooks->marker_count, phys);
         marker_count = (size_t)(first_marker_at(markers, (size_t)(end - markers), phys + n * 8) - markers);
         slots += marker_count;
@@ -826,11 +833,11 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
     uint64_t run_loaded = 0; /* the slots the list of the current modify run loads */
     for (; i < n && !c->failed; i++) {
         uint32_t w0 = word_at(c, phys + i * 8), w1 = word_at(c, phys + i * 8 + 4);
-        uintptr_t *cmd = out + i * 2;
+        uintptr_t *cmd = out + (size_t)i * 2;
         cmd += marked * 2;
         /* Never let a marker landing inside a multi-word command (such as a 3-word TEXRECT) stall later markers. */
         while (marked < marker_count && markers[marked].phys < phys + i * 8) {
-            *cmd++ = (uintptr_t)OP_NOOP << 24;
+            *cmd++ = (uintptr_t)OP_NOOP << 24u;
             *cmd++ = 0;
             marked++;
         }
@@ -843,16 +850,17 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
         cmd[0] = w0;
         cmd[1] = w1;
         c->stats->commands++;
-        c->stats->by_op[w0 >> 24]++;
-        const uint32_t op = w0 >> 24;
+        c->stats->by_op[w0 >> 24u]++;
+        const uint32_t op = w0 >> 24u;
         if (!c->color_image_seen &&
             ((op >= OP_TRI1 && op <= OP_LINE3D) || op == OP_TEXRECT || op == OP_TEXRECTFLIP || op == OP_FILLRECT)) {
             c->stats->draws_before_color_image = 1;
-            c->stats->writes_inherited_color |= !c->cimg_depth;
+            if (!c->cimg_depth)
+                c->stats->writes_inherited_color = 1;
         }
-        switch (w0 >> 24) {
+        switch (w0 >> 24u) {
         case OP_VTX:
-            cmd[1] = operand(c, w1, (w0 >> 12 & 0xFF) * 16, vertex_words, 4);
+            cmd[1] = operand(c, w1, (w0 >> 12u & 0xFFu) * 16, vertex_words, 4);
             geo_vertices(&c->geo, w0, (const unsigned char *)cmd[1]);
             break;
         case OP_MTX: {
@@ -868,23 +876,23 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
         }
         case OP_NOOP:
             /* The game marks the held weapon's commands in its own list for viewmodel dynamic lighting. */
-            if (w1 == N64C_DL_TAG_WEAPON_BEGIN || w1 == N64C_DL_TAG_WEAPON_END) {
-                cmd[0] = N64C_DL_MARKER;
-                cmd[1] = w1 == N64C_DL_TAG_WEAPON_BEGIN ? N64C_DL_WEAPON_BEGIN : N64C_DL_WEAPON_END;
-            } else if (sizeof(uintptr_t) >= 8 && (n64c_dl_is_fill_color(w1) || n64c_dl_is_fill_rect(w1))) {
+            if (w1 == R_TAG_WEAPON_BEGIN || w1 == R_TAG_WEAPON_END) {
+                cmd[0] = R_TRANSLATE_MARKER;
+                cmd[1] = w1 == R_TAG_WEAPON_BEGIN ? R_TRANSLATE_WEAPON_BEGIN : R_TRANSLATE_WEAPON_END;
+            } else if (sizeof(uintptr_t) >= 8 && (R_TagIsFillColor(w1) || R_TagIsFillRect(w1))) {
                 /* A native colour fill: the renderer decodes its colour and rectangle from the two markers. */
-                cmd[0] = N64C_DL_MARKER;
-                cmd[1] = (uintptr_t)(n64c_dl_is_fill_color(w1) ? n64c_dl_fill_color_marker(w0, w1)
-                                                               : n64c_dl_fill_rect_marker(w0, w1));
-            } else if (sizeof(uintptr_t) >= 8 && n64c_dl_is_texrect(w1)) {
+                cmd[0] = R_TRANSLATE_MARKER;
+                cmd[1] = (uintptr_t)(R_TagIsFillColor(w1) ? R_TagFillColorMarker(w0, w1)
+                                                               : R_TagFillRectMarker(w0, w1));
+            } else if (sizeof(uintptr_t) >= 8 && R_TagIsTexrect(w1)) {
                 /* One part of a native textured rectangle: the renderer gathers the four parts of a packet. */
-                cmd[0] = N64C_DL_MARKER;
-                cmd[1] = (uintptr_t)n64c_dl_texrect_marker(w0, w1);
+                cmd[0] = R_TRANSLATE_MARKER;
+                cmd[1] = (uintptr_t)R_TagTexrectMarker(w0, w1);
             }
-            if (sizeof(uintptr_t) >= 8 && n64c_dl_is_draw(w1)) {
+            if (sizeof(uintptr_t) >= 8 && R_TagIsDraw(w1)) {
                 /* A native draw held by id: the renderer draws it here. */
-                cmd[0] = N64C_DL_MARKER;
-                cmd[1] = (uintptr_t)n64c_dl_draw_marker(w0, w1);
+                cmd[0] = R_TRANSLATE_MARKER;
+                cmd[1] = (uintptr_t)R_TagDrawMarker(w0, w1);
             }
             break;
         case OP_POPMTX:
@@ -893,16 +901,16 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
             break;
         case OP_GEOMETRYMODE:
             c->geo.mode = (c->geo.mode & w0) | w1;
-            c->geo.mode_known |= (~w0 & 0xFFFFFF) | w1;
+            c->geo.mode_known |= (~w0 & 0xFFFFFFu) | w1;
             break;
         case OP_MODIFYVTX: {
-            const uint32_t where = w0 >> 16 & 0xFF, slot_of = (w0 & 0xFFFF) / 2;
-            const int st_only = where == MWO_ST && !(slot_of < VERTICES && (run_loaded >> slot_of & 1));
+            const uint32_t where = w0 >> 16u & 0xFFu, slot_of = (w0 & 0xFFFFu) / 2;
+            const int st_only = where == MWO_ST && !(slot_of < VERTICES && (run_loaded >> slot_of & 1u));
             if (modify_skip) { /* part of the run the first command reloaded */
                 modify_skip--;
                 if (st_only) /* the run's list did not load this slot, so its texture coordinates stay in the list */
                     break;
-                cmd[0] = (uintptr_t)OP_NOOP << 24;
+                cmd[0] = (uintptr_t)OP_NOOP << 24u;
                 cmd[1] = 0;
                 break;
             }
@@ -913,7 +921,7 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
             /* A run of G_MODIFYVTX with no draw between them reloads each slot once, as the last of them left it. A
              * walk of the run is one reload per slot. */
             uint32_t run = 1;
-            while (i + run < n && (word_at(c, phys + (i + run) * 8) >> 24) == OP_MODIFYVTX)
+            while (i + run < n && (word_at(c, phys + (i + run) * 8) >> 24u) == OP_MODIFYVTX)
                 run++;
             uint64_t touched = 0, wanted = 0;
             for (uint32_t k = 0; k < run; k++) {
@@ -922,18 +930,18 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
                 const uint32_t slot = modify_apply(c, rw0, rw1);
                 if (slot < VERTICES)
                     touched |= UINT64_C(1) << slot;
-                if ((rw0 >> 16 & 0xFF) != MWO_ST) /* ST is the renderer's own and counts for neither */
+                if ((rw0 >> 16u & 0xFFu) != MWO_ST) /* ST is the renderer's own and counts for neither */
                     wanted += 1;
             }
             uint64_t loaded_slots = 0;
             const uintptr_t *list = modify_run_list(c, touched, &loaded_slots);
-            cmd[0] = (uintptr_t)(list ? OP_DL : OP_NOOP) << 24;
+            cmd[0] = (uintptr_t)(list ? OP_DL : OP_NOOP) << 24u;
             cmd[1] = (uintptr_t)list;
             uint64_t done = 0;
             for (uint32_t k = 0; k < run; k++) {
                 const uint32_t rw0 = k ? word_at(c, phys + (i + k) * 8) : w0;
-                const uint32_t slot = (rw0 & 0xFFFF) / 2;
-                done += (rw0 >> 16 & 0xFF) != MWO_ST && slot < VERTICES && (loaded_slots >> slot & 1);
+                const uint32_t slot = (rw0 & 0xFFFFu) / 2;
+                done += (rw0 >> 16u & 0xFFu) != MWO_ST && slot < VERTICES && (loaded_slots >> slot & 1u);
             }
             c->stats->modifies += (uint32_t)done;
             c->stats->modifies_dropped += (uint32_t)(wanted - done);
@@ -943,14 +951,14 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
         }
         case OP_LINE3D: {
             const uintptr_t *list = line_list(c, w0);
-            cmd[0] = (uintptr_t)(list ? OP_DL : OP_NOOP) << 24;
+            cmd[0] = (uintptr_t)(list ? OP_DL : OP_NOOP) << 24u;
             cmd[1] = (uintptr_t)list;
             c->stats->lines += list != NULL;
             c->stats->lines_dropped += list == NULL;
             break;
         }
         case OP_MOVEMEM: {
-            uint32_t len = ((w0 >> 19 & 0x1F) + 1) * 8, index = w0 & 0xFF;
+            uint32_t len = ((w0 >> 19u & 0x1Fu) + 1) * 8, index = w0 & 0xFFu;
             if (index == MV_MMTX || index == MV_PMTX || index == MV_MATRIX)
                 cmd[1] = operand(c, w1, len, plain_words, 1);
             else if (index == MV_VIEWPORT) {
@@ -958,10 +966,10 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
                 if (cmd[1]) { /* Vp: scale[4] then trans[4], in quarter pixels */
                     int16_t vp[8];
                     memcpy(vp, (const void *)cmd[1], sizeof vp);
-                    c->geo.vp_scale[0] = vp[0] / 4.0f;
-                    c->geo.vp_scale[1] = vp[1] / 4.0f;
-                    c->geo.vp_trans[0] = vp[4] / 4.0f;
-                    c->geo.vp_trans[1] = vp[5] / 4.0f;
+                    c->geo.vp_scale[0] = (float)vp[0] / 4.0f;
+                    c->geo.vp_scale[1] = (float)vp[1] / 4.0f;
+                    c->geo.vp_trans[0] = (float)vp[4] / 4.0f;
+                    c->geo.vp_trans[1] = (float)vp[5] / 4.0f;
                     c->geo.vp_scale[2] = vp[2];
                     c->geo.vp_trans[2] = vp[6];
                     c->geo.vp_known = 1;
@@ -971,14 +979,14 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
             break;
         }
         case OP_MOVEWORD:
-            if ((w0 >> 16 & 0xFF) == MW_SEGMENT)
-                c->seg[(w0 & 0xFFFF) / 4 & 0x0F] = w1 & 0x1FFFFFFF;
+            if ((w0 >> 16u & 0xFFu) == MW_SEGMENT)
+                c->seg[(w0 & 0xFFFFu) / 4u & 0x0Fu] = w1 & 0x1FFFFFFFu;
             break;
         case OP_DMA_IO:
             cmd[1] = operand(c, w1, 8, plain_words, 1);
             break;
         case OP_LOAD_UCODE:
-            cmd[0] = (uintptr_t)OP_NOOP << 24;
+            cmd[0] = (uintptr_t)OP_NOOP << 24u;
             cmd[1] = 0;
             c->stats->ucode_loads++;
             break;
@@ -987,13 +995,13 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
             if (callee)
                 cmd[1] = (uintptr_t)callee;
             else { /* unresolved: end here rather than hand the renderer a raw address */
-                cmd[0] = (uintptr_t)OP_ENDDL << 24;
+                cmd[0] = (uintptr_t)OP_ENDDL << 24u;
                 cmd[1] = 0;
             }
             break;
         }
         case OP_RDPHALF_1:
-            if (i + 1 < n && word_at(c, phys + (i + 1) * 8) >> 24 == OP_BRANCH_Z) {
+            if (i + 1 < n && word_at(c, phys + (i + 1) * 8) >> 24u == OP_BRANCH_Z) {
                 Ctx *saved = malloc(sizeof *saved); /* the fall-through path keeps its state */
                 if (!saved) {
                     c->failed = 1;
@@ -1003,7 +1011,8 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
                 const uintptr_t *target = translate(c, w1, depth + 1);
                 const int branch_failed = c->failed;
                 *c = *saved;
-                c->failed |= branch_failed;
+                if (branch_failed)
+                    c->failed = 1;
                 free(saved);
                 if (target)
                     cmd[1] = (uintptr_t)target;
@@ -1013,32 +1022,32 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
             cmd[1] = operand(c, w1, 0, NULL, 1);
             c->timg_cmd = cmd;
             c->timg_phys = physical(c, w1);
-            c->timg_width = (w0 & 0xFFF) + 1;
-            c->timg_siz = w0 >> 19 & 3;
+            c->timg_width = (w0 & 0xFFFu) + 1;
+            c->timg_siz = w0 >> 19u & 3u;
             c->timg_bytes = 0;
             break;
         case OP_SETTILE:
-            c->textures.tile[w1 >> 24 & 7][0] = w0;
-            c->textures.tile[w1 >> 24 & 7][1] = w1;
+            c->textures.tile[w1 >> 24u & 7u][0] = w0;
+            c->textures.tile[w1 >> 24u & 7u][1] = w1;
             break;
         case OP_TEXTURE:
-            c->textures.draw_tile = w0 >> 8 & 7;
-            c->textures.enabled = w0 & 255;
+            c->textures.draw_tile = w0 >> 8u & 7u;
+            c->textures.enabled = w0 & 255u;
             break;
         case OP_LOADBLOCK:
             texture_load(c, w0, w1);
-            texture_reach(c, (w0 & 0xFFF) * c->timg_width + (w1 >> 12 & 0xFFF) + 1, c->timg_siz);
+            texture_reach(c, (w0 & 0xFFFu) * c->timg_width + (w1 >> 12u & 0xFFFu) + 1, c->timg_siz);
             break;
         case OP_LOADTILE:
             texture_load(c, w0, w1);
-            texture_reach(c, ((w1 & 0xFFF) >> 2) * c->timg_width + ((w1 >> 12 & 0xFFF) >> 2) + 1, c->timg_siz);
+            texture_reach(c, ((w1 & 0xFFFu) >> 2u) * c->timg_width + ((w1 >> 12u & 0xFFFu) >> 2u) + 1, c->timg_siz);
             break;
         case OP_LOADTLUT:
             texture_load(c, w0, w1);
-            texture_reach(c, ((w1 >> 12 & 0xFFF) >> 2) + 1, SIZ_16B);
+            texture_reach(c, ((w1 >> 12u & 0xFFFu) >> 2u) + 1, SIZ_16B);
             break;
         case OP_SETSCISSOR:
-            c->scissor_lry = w1 & 0xFFF;
+            c->scissor_lry = w1 & 0xFFFu;
             break;
         case OP_SETOTHERMODE_H:
         case OP_RDPSETOTHERMODE:
@@ -1048,10 +1057,10 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
         case OP_TEXRECTFLIP: {
             if (i + 2 < n) {
                 for (uint32_t half = 1; half < 3; half++) {
-                    cmd[half * 2] = word_at(c, phys + (i + half) * 8);
-                    cmd[half * 2 + 1] = word_at(c, phys + (i + half) * 8 + 4);
+                    cmd[(size_t)half * 2] = word_at(c, phys + (i + half) * 8);
+                    cmd[(size_t)half * 2 + 1] = word_at(c, phys + (i + half) * 8 + 4);
                 }
-                if (texture_draw(c, cmd, 3, w1 >> 24 & 7, 0)) {
+                if (texture_draw(c, cmd, 3, w1 >> 24u & 7u, 0)) {
                     memset(cmd + 2, 0, 4 * sizeof *cmd);
                 }
                 c->stats->commands += 2;
@@ -1069,46 +1078,46 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
             c->cimg_depth = c->zimg_known && physical(c, w1) == c->zimg_phys;
             const uintptr_t *list = cmd[1] ? color_image_list(c, cmd, physical(c, w1)) : NULL;
             if (list) {
-                cmd[0] = (uintptr_t)OP_DL << 24;
+                cmd[0] = (uintptr_t)OP_DL << 24u;
                 cmd[1] = (uintptr_t)list;
             }
             break;
         }
         default:
-            if ((w0 >> 24) > OP_LINE3D && (w0 >> 24) < OP_FIRST_SP) {
+            if ((w0 >> 24u) > OP_LINE3D && (w0 >> 24u) < OP_FIRST_SP) {
                 if (!c->stats->unknown++)
-                    c->stats->unknown_op = w0 >> 24;
+                    c->stats->unknown_op = w0 >> 24u;
                 /* These are not N64 commands. Host renderers use this range for extensions
                  * with host-pointer operands; never let malformed game data invoke them. */
                 c->stats->bad++;
-                cmd[0] = (uintptr_t)OP_ENDDL << 24;
+                cmd[0] = (uintptr_t)OP_ENDDL << 24u;
                 cmd[1] = 0;
                 return out;
             }
             break;
         }
-        if ((w0 >> 24 == OP_TRI1 || w0 >> 24 == 0x06 || w0 >> 24 == 0x07 || w0 >> 24 == OP_LINE3D) &&
+        if ((w0 >> 24u == OP_TRI1 || w0 >> 24u == 0x06 || w0 >> 24u == 0x07 || w0 >> 24u == OP_LINE3D) &&
             c->textures.enabled)
-            texture_draw(c, cmd, 1, c->textures.draw_tile, (c->other_mode_h >> 20 & 3) == 1);
-        if (cmd[1] == 0 && w1 != 0 && addressed(w0 >> 24)) { /* never hand the renderer a raw address */
-            cmd[0] = (uintptr_t)OP_NOOP << 24;
+            texture_draw(c, cmd, 1, c->textures.draw_tile, (c->other_mode_h >> 20u & 3u) == 1);
+        if (cmd[1] == 0 && w1 != 0 && addressed(w0 >> 24u)) { /* never hand the renderer a raw address */
+            cmd[0] = (uintptr_t)OP_NOOP << 24u;
             cmd[1] = 0;
         }
     }
     /* The copy always ends in G_ENDDL: after a branch away it is never reached; after a cut the
      * renderer stops where the RSP would have read past memory. */
     i += marked;
-    out[i * 2] = (uintptr_t)OP_ENDDL << 24;
-    out[i * 2 + 1] = 0;
+    out[(size_t)i * 2] = (uintptr_t)OP_ENDDL << 24u;
+    out[(size_t)i * 2 + 1] = 0;
     c->stats->bad += !ends;
     return out;
 }
 
-static const uintptr_t *translate_root(const N64cGfxMem *mem, uint32_t dl, N64cDlArena *arena, N64cDlStats *stats,
-                                       const N64cDlHooks *hooks)
+static const uintptr_t *translate_root(const R_GuestMem *mem, uint32_t dl, R_TranslateArena *arena, R_TranslateStats *stats,
+                                       const R_TranslateHooks *hooks)
 {
     Ctx *c = calloc(1, sizeof *c);
-    *stats = (N64cDlStats){0};
+    *stats = (R_TranslateStats){0};
     if (!c)
         return NULL;
     *c = (Ctx){.mem = mem, .arena = arena, .stats = stats, .hooks = hooks,
@@ -1125,8 +1134,8 @@ static const uintptr_t *translate_root(const N64cGfxMem *mem, uint32_t dl, N64cD
     return failed ? NULL : root;
 }
 
-const uintptr_t *n64c_dl_translate(const N64cGfxMem *mem, uint32_t dl, N64cDlArena *arena, N64cDlStats *stats,
-                                   const N64cDlHooks *hooks)
+const uintptr_t *R_Translate(const R_GuestMem *mem, uint32_t dl, R_TranslateArena *arena, R_TranslateStats *stats,
+                                   const R_TranslateHooks *hooks)
 {
     return translate_root(mem, dl, arena, stats, hooks);
 }

@@ -78,7 +78,7 @@ static void layout_sources_from_list(MenuLayout *layout, const R_List *list) {
         const R_ListItem *it = &list->items[i];
         if (it->kind != R_LIST_TEXRECT)
             continue;
-        const int role = (int)n64c_dl_texrect_role(it->rect.flags);
+        const int role = (int)R_TagTexrectRole(it->rect.flags);
         if (role != MENU_ROLE_RAIL_LEFT && role != MENU_ROLE_RAIL_RIGHT && role != MENU_ROLE_ROCK)
             continue;
         R_Texture texture;
@@ -1269,7 +1269,7 @@ bool R_PresentList(R_Present *present, const R_List *list_in, bool list_ok, uint
             quad.color[3] = (float)(item->rect.rgba & 0xffu) / 255.0f;
             float rect[4] = {quad.x, quad.y, quad.x + quad.width, quad.y + quad.height};
             float uv[4] = {quad.src_x, quad.src_y, quad.src_x + quad.src_width, quad.src_y + quad.src_height};
-            const int role = (int)n64c_dl_texrect_role(item->rect.flags);
+            const int role = (int)R_TagTexrectRole(item->rect.flags);
             const bool is_rock = use_container && (role == MENU_ROLE_ROCK || item->place.backdrop);
             const bool placed = use_container
                                     ? UI_LayoutPlace2d(&menu_layout, role, is_rock,

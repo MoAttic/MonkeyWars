@@ -2,7 +2,7 @@
 #ifndef R_SHADOW_H
 #define R_SHADOW_H
 
-#include "gfx/n64c_dl.h"
+#include "renderer/r_translate.h"
 #include "r_present.h"
 #include <stdbool.h>
 #include <stdint.h>
@@ -12,7 +12,7 @@ extern "C" {
 #endif
 
 /* The native present run beside the interpreter, for a runner run: each graphics task the interpreter draws is also
- * translated (n64c_dl_translate, which is not Fast3D and only reads game memory), walked for its native tags and drawn by
+ * translated (R_Translate, which is not Fast3D and only reads game memory), walked for its native tags and drawn by
  * the standalone backend (r_present.h). The interpreter still draws the picture the run shows and hashes. The native
  * picture is written next to each shot the runner takes, and a line a few hundred frames long counts what the native
  * renderer drew and what it left to guest commands. That count is the measure of how far a scene has moved off the
@@ -29,7 +29,7 @@ void R_ShadowInstall(const R_ShadowHost *host);
 bool R_ShadowActive(void);
 
 /* The task at dl in mem, drawn natively. Silent and cheap when nothing is installed or the host failed to open. */
-void R_ShadowTask(const N64cGfxMem *mem, uint32_t dl);
+void R_ShadowTask(const R_GuestMem *mem, uint32_t dl);
 
 /* What the last task drew. False before the first. */
 bool R_ShadowLast(R_PresentStats *stats);

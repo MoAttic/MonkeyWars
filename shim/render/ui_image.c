@@ -2,7 +2,7 @@
 #include "ui_image.h"
 #include "r_render.h"
 #include "r_shadow.h"
-#include "gfx/n64c_dl_tags.h"
+#include "renderer/r_tags.h"
 #include <math.h>
 #include <stdatomic.h>
 #include <stdio.h>
@@ -266,7 +266,7 @@ bool UI_ImagePacket(const UI_Image *image, uint32_t words[8]) {
                     image->mask_component, image->prim_alpha, image->swizzled, (unsigned)image->color);
     }
     free(rgba);
-    N64cDlTexRect packet = {.texture = id,
+    R_TagTexRect packet = {.texture = id,
                             .left = (uint32_t)left,
                             .top = (uint32_t)top,
                             .right = (uint32_t)right,
@@ -277,12 +277,12 @@ bool UI_ImagePacket(const UI_Image *image, uint32_t words[8]) {
                             .dtdy = (int32_t)dtdy,
                             .rgba = UI_ImageTint(image->color, image->prim_alpha),
                             /* Look kept: menu art is drawn bilinear, as the cartridge's rectangle filter does. */
-                            .flags = n64c_dl_texrect_with_role(N64C_DL_TEXRECT_FILTER_LINEAR, image->role)};
-    uint64_t part[N64C_DL_TEXRECT_PARTS];
-    n64c_dl_texrect_pack(&packet, part);
-    for (unsigned i = 0; i < N64C_DL_TEXRECT_PARTS; ++i) {
-        words[i * 2] = n64c_dl_texrect_w0(part[i]);
-        words[i * 2 + 1] = n64c_dl_texrect_w1(i, part[i]);
+                            .flags = R_TagTexrectWithRole(R_TAG_TEXRECT_FILTER_LINEAR, image->role)};
+    uint64_t part[R_TAG_TEXRECT_PARTS];
+    R_TagTexrectPack(&packet, part);
+    for (unsigned i = 0; i < R_TAG_TEXRECT_PARTS; ++i) {
+        words[i * 2] = R_TagTexrectW0(part[i]);
+        words[i * 2 + 1] = R_TagTexrectW1(i, part[i]);
     }
     return true;
 }

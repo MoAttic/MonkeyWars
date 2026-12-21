@@ -81,11 +81,11 @@ static int input_start_hook(void *window,int headless)
 }
 static Sys_AudioDeviceHook audio_device_hook;
 void R_HostClose(R_Host *f) { CHECK(!f || (f==HOST && renderer));renderer=0;audio_device_hook=NULL; }
-int R_HostRunTask(R_Host *f,const N64cGfxMem *m,uint32_t address,N64cDlStats *st)
+int R_HostRunTask(R_Host *f,const R_GuestMem *m,uint32_t address,R_TranslateStats *st)
 {
     CHECK(f==HOST && m->base==ram && !m->replay && m->mask==sizeof ram-1 && address==0x100);
     if (dump_test) memset(ram+0x100,0xA5,32); /* completion may recycle the list */
-    *st=(N64cDlStats){.commands=4};
+    *st=(R_TranslateStats){.commands=4};
     if (scenario==6) { st->unknown=1;st->unknown_op=0x42; }
     return scenario==5 ? 0 : 4;
 }

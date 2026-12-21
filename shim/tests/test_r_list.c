@@ -2,7 +2,7 @@
 /* The native list walker (render/r_list.h) on translated lists built by hand: the tags it keeps and their order, the
  * calls and branches it follows, the guest commands it counts and does not draw, and the tags that make no whole item. */
 #include "render/r_list.h"
-#include "gfx/n64c_dl.h"
+#include "renderer/r_translate.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -24,27 +24,27 @@ static void put(uintptr_t *list, size_t at, uintptr_t w0, uintptr_t w1) {
 }
 
 static void put_color(uintptr_t *list, size_t at, uint32_t r, uint32_t g, uint32_t b, uint32_t a) {
-    put(list, at, N64C_DL_MARKER, (uintptr_t)n64c_dl_fill_color_marker(n64c_dl_fill_color_w0(r, g, b), n64c_dl_fill_color_w1(a)));
+    put(list, at, R_TRANSLATE_MARKER, (uintptr_t)R_TagFillColorMarker(R_TagFillColorW0(r, g, b), R_TagFillColorW1(a)));
 }
 
 static void put_rect(uintptr_t *list, size_t at, uint32_t l, uint32_t t, uint32_t r, uint32_t b) {
-    put(list, at, N64C_DL_MARKER, (uintptr_t)n64c_dl_fill_rect_marker(n64c_dl_fill_rect_w0(l, t), n64c_dl_fill_rect_w1(r, b)));
+    put(list, at, R_TRANSLATE_MARKER, (uintptr_t)R_TagFillRectMarker(R_TagFillRectW0(l, t), R_TagFillRectW1(r, b)));
 }
 
 static void put_draw(uintptr_t *list, size_t at, uint64_t id) {
-    put(list, at, N64C_DL_MARKER, (uintptr_t)n64c_dl_draw_marker(n64c_dl_draw_w0(id), n64c_dl_draw_w1(id)));
+    put(list, at, R_TRANSLATE_MARKER, (uintptr_t)R_TagDrawMarker(R_TagDrawW0(id), R_TagDrawW1(id)));
 }
 
-static void put_texrect_part(uintptr_t *list, size_t at, const uint64_t part[N64C_DL_TEXRECT_PARTS], unsigned index) {
-    put(list, at, N64C_DL_MARKER,
-        (uintptr_t)n64c_dl_texrect_marker(n64c_dl_texrect_w0(part[index]), n64c_dl_texrect_w1(index, part[index])));
+static void put_texrect_part(uintptr_t *list, size_t at, const uint64_t part[R_TAG_TEXRECT_PARTS], unsigned index) {
+    put(list, at, R_TRANSLATE_MARKER,
+        (uintptr_t)R_TagTexrectMarker(R_TagTexrectW0(part[index]), R_TagTexrectW1(index, part[index])));
 }
 
 int main(void) {
-    N64cDlTexRect rect = {.texture = 0x123456, .left = 400, .top = 320, .right = 464, .bottom = 352, .s = -32, .t = 64,
-                          .dsdx = 1024, .dtdy = 256, .rgba = 0xc8a028ffu, .flags = N64C_DL_TEXRECT_FILTER_LINEAR};
-    uint64_t part[N64C_DL_TEXRECT_PARTS];
-    n64c_dl_texrect_pack(&rect, part);
+    R_TagTexRect rect = {.texture = 0x123456, .left = 400, .top = 320, .right = 464, .bottom = 352, .s = -32, .t = 64,
+                          .dsdx = 1024, .dtdy = 256, .rgba = 0xc8a028ffu, .flags = R_TAG_TEXRECT_FILTER_LINEAR};
+    uint64_t part[R_TAG_TEXRECT_PARTS];
+    R_TagTexrectPack(&rect, part);
 
     /* A list that calls another: a colour and a fill, a call whose list holds a guest command and a textured rectangle,
      * and a draw after the call returns. */
@@ -52,7 +52,7 @@ int main(void) {
     memset(sub, 0, sizeof sub);
     memset(root, 0, sizeof root);
     put(sub, 0, (uintptr_t)0xE7000000u, 0); /* G_RDPPIPESYNC: a guest command */
-    for (unsigned i = 0; i < N64C_DL_TEXRECT_PARTS; ++i)
+    for (unsigned i = 0; i < R_TAG_TEXRECT_PARTS; ++i)
         put_texrect_part(sub, 1 + i, part, i);
     put(sub, 5, (uintptr_t)0xFC000000u, 0x1234); /* G_SETCOMBINE: another guest command */
     put(sub, 6, (uintptr_t)OP_ENDDL << 24, 0);
@@ -73,7 +73,7 @@ int main(void) {
         check(list.items[1].kind == R_LIST_TEXRECT && list.items[1].rect.texture == 0x123456 &&
                   list.items[1].rect.left == 400 && list.items[1].rect.bottom == 352 && list.items[1].rect.s == -32 &&
                   list.items[1].rect.dsdx == 1024 && list.items[1].rect.dtdy == 256 && list.items[1].rect.rgba == 0xc8a028ffu &&
-                  list.items[1].rect.flags == N64C_DL_TEXRECT_FILTER_LINEAR,
+                  list.items[1].rect.flags == R_TAG_TEXRECT_FILTER_LINEAR,
               "the textured rectangle is the packet that was packed");
         check(list.items[2].kind == R_LIST_DRAW && list.items[2].draw == 0xABCDE12345ull,
               "a draw keeps its 44 bit id, after the call returned");
@@ -163,20 +163,20 @@ int main(void) {
         size_t at = 0;
         put_color(spans, at++, 1, 2, 3, 255);
         put_rect(spans, at++, 0, 0, 10, 10); /* outside every span */
-        put(spans, at++, N64C_DL_MARKER, R_MARK_HUD_RIGHT_BEGIN);
+        put(spans, at++, R_TRANSLATE_MARKER, R_MARK_HUD_RIGHT_BEGIN);
         put_color(spans, at++, 1, 2, 3, 255);
         put_rect(spans, at++, 0, 0, 10, 10); /* a HUD element anchored right */
-        put(spans, at++, N64C_DL_MARKER, R_MARK_HUD_END);
-        put(spans, at++, N64C_DL_MARKER, R_MARK_HUD_PANEL_LEFT_BEGIN);
-        put(spans, at++, N64C_DL_MARKER, R_MARK_PANEL_BEGIN_BASE + 5);
-        put(spans, at++, N64C_DL_MARKER, R_MARK_BORDER_TOP_BEGIN);
-        put(spans, at++, N64C_DL_MARKER, R_MARK_MENU_ZOOM_BEGIN);
+        put(spans, at++, R_TRANSLATE_MARKER, R_MARK_HUD_END);
+        put(spans, at++, R_TRANSLATE_MARKER, R_MARK_HUD_PANEL_LEFT_BEGIN);
+        put(spans, at++, R_TRANSLATE_MARKER, R_MARK_PANEL_BEGIN_BASE + 5);
+        put(spans, at++, R_TRANSLATE_MARKER, R_MARK_BORDER_TOP_BEGIN);
+        put(spans, at++, R_TRANSLATE_MARKER, R_MARK_MENU_ZOOM_BEGIN);
         put_color(spans, at++, 1, 2, 3, 255);
         put_rect(spans, at++, 0, 0, 10, 10); /* a panel HUD element, under a top border and a zoom */
-        put(spans, at++, N64C_DL_MARKER, R_MARK_MENU_ZOOM_END);
-        put(spans, at++, N64C_DL_MARKER, R_MARK_BORDER_END);
-        put(spans, at++, N64C_DL_MARKER, R_MARK_PANEL_END);
-        put(spans, at++, N64C_DL_MARKER, R_MARK_HUD_END);
+        put(spans, at++, R_TRANSLATE_MARKER, R_MARK_MENU_ZOOM_END);
+        put(spans, at++, R_TRANSLATE_MARKER, R_MARK_BORDER_END);
+        put(spans, at++, R_TRANSLATE_MARKER, R_MARK_PANEL_END);
+        put(spans, at++, R_TRANSLATE_MARKER, R_MARK_HUD_END);
         put_color(spans, at++, 1, 2, 3, 255);
         put_rect(spans, at++, 0, 0, 10, 10); /* every span closed again */
         put(spans, at++, (uintptr_t)OP_ENDDL << 24, 0);
@@ -207,14 +207,14 @@ int main(void) {
         memset(tagged, 0, sizeof tagged);
         size_t at = 0;
         const uint32_t panel_data = 80u * 4u | 400u * 4u << 12; /* left 80, right 400, in quarter pixels */
-        put(tagged, at++, n64c_dl_span_w0(R_MARK_PANEL_BEGIN_BASE, panel_data),
-            n64c_dl_span_w1(R_MARK_PANEL_BEGIN_BASE, panel_data));
-        put(tagged, at++, n64c_dl_span_w0(R_MARK_MENU_ZOOM_BEGIN, 0x1c000u), /* 1.75 in 16.16 */
-            n64c_dl_span_w1(R_MARK_MENU_ZOOM_BEGIN, 0x1c000u));
+        put(tagged, at++, R_TagSpanW0(R_MARK_PANEL_BEGIN_BASE, panel_data),
+            R_TagSpanW1(R_MARK_PANEL_BEGIN_BASE, panel_data));
+        put(tagged, at++, R_TagSpanW0(R_MARK_MENU_ZOOM_BEGIN, 0x1c000u), /* 1.75 in 16.16 */
+            R_TagSpanW1(R_MARK_MENU_ZOOM_BEGIN, 0x1c000u));
         put_color(tagged, at++, 9, 9, 9, 255);
         put_rect(tagged, at++, 1, 2, 3, 4);
-        put(tagged, at++, n64c_dl_span_w0(R_MARK_MENU_ZOOM_END, 0), n64c_dl_span_w1(R_MARK_MENU_ZOOM_END, 0));
-        put(tagged, at++, n64c_dl_span_w0(R_MARK_PANEL_END, 0), n64c_dl_span_w1(R_MARK_PANEL_END, 0));
+        put(tagged, at++, R_TagSpanW0(R_MARK_MENU_ZOOM_END, 0), R_TagSpanW1(R_MARK_MENU_ZOOM_END, 0));
+        put(tagged, at++, R_TagSpanW0(R_MARK_PANEL_END, 0), R_TagSpanW1(R_MARK_PANEL_END, 0));
         put_color(tagged, at++, 9, 9, 9, 255);
         put_rect(tagged, at++, 1, 2, 3, 4);
         put(tagged, at++, (uintptr_t)OP_ENDDL << 24, 0);

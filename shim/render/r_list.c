@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "r_list.h"
-#include "gfx/n64c_dl.h"
+#include "renderer/r_translate.h"
 #include "r_queue.h"
 
 #include <stdio.h>
@@ -35,7 +35,7 @@ static bool item_push(R_List *list, const R_ListItem *item) {
 typedef struct {
     bool have_color;
     uint8_t r, g, b, a;
-    uint64_t part[N64C_DL_TEXRECT_PARTS];
+    uint64_t part[R_TAG_TEXRECT_PARTS];
     unsigned parts; /* parts of the packet gathered so far, in order from 0 */
     R_ListPlace place; /* the placement spans open now */
     uintptr_t zimg;      /* the operand of the latest G_SETZIMG: the depth image */
@@ -128,24 +128,24 @@ static bool take_marker(R_List *list, WalkState *w, uint64_t marker) {
     const unsigned top = (unsigned)(marker >> 61);
     if (top == 6u) { /* the top two bits and not the third: a draw by id (the third makes a texture rectangle part) */
         item.kind = R_LIST_DRAW;
-        item.draw = n64c_dl_draw_marker_id(marker);
+        item.draw = R_TagDrawMarkerId(marker);
         list->tags++;
         return item_push(list, &item);
     }
-    if (n64c_dl_marker_is_texrect(marker)) {
-        const unsigned part = n64c_dl_texrect_marker_part(marker);
+    if (R_TagMarkerIsTexrect(marker)) {
+        const unsigned part = R_TagTexrectMarkerPart(marker);
         if (part != w->parts) { /* the packet's parts come in order: a part out of place starts over or is dropped */
             list->malformed++;
             w->parts = 0;
             if (part != 0)
                 return true;
         }
-        w->part[part] = n64c_dl_texrect_marker_payload(marker);
-        if (++w->parts < N64C_DL_TEXRECT_PARTS)
+        w->part[part] = R_TagTexrectMarkerPayload(marker);
+        if (++w->parts < R_TAG_TEXRECT_PARTS)
             return true;
         w->parts = 0;
         item.kind = R_LIST_TEXRECT;
-        item.rect = n64c_dl_texrect_unpack(w->part);
+        item.rect = R_TagTexrectUnpack(w->part);
         list->tags++;
         return item_push(list, &item);
     }
@@ -246,7 +246,7 @@ bool R_ListWalk(const uintptr_t *root, R_List *out) {
             at = callee;
             continue;
         }
-        if (w0 == (uintptr_t)N64C_DL_MARKER) {
+        if (w0 == (uintptr_t)R_TRANSLATE_MARKER) {
             /* the game's depth clear, queued natively (R_QueueDepthClear), or a marker of the walk */
             if (w1 == (uintptr_t)R_QUEUE_DEPTH_CLEAR_MARK ? !push_depth_clear(out, &w)
                                                                : !take_marker(out, &w, (uint64_t)w1)) {
@@ -254,10 +254,10 @@ bool R_ListWalk(const uintptr_t *root, R_List *out) {
                 break;
             }
         } else if (op == LIST_OP_NOOP) {
-            /* The game's own placement span (n64c_dl_tags.h): the interpreter skips the no-op, the walker keeps it. */
-            if (sizeof(uintptr_t) >= 8 && n64c_dl_is_span((uint32_t)w1)) {
-                const uint64_t span = n64c_dl_span_decode(word0, (uint32_t)w1);
-                take_span(&w, n64c_dl_span_kind(span), n64c_dl_span_data(span));
+            /* The game's own placement span (r_tags.h): the interpreter skips the no-op, the walker keeps it. */
+            if (sizeof(uintptr_t) >= 8 && R_TagIsSpan((uint32_t)w1)) {
+                const uint64_t span = R_TagSpanDecode(word0, (uint32_t)w1);
+                take_span(&w, R_TagSpanKind(span), R_TagSpanData(span));
             }
         } else {
             out->foreign++;

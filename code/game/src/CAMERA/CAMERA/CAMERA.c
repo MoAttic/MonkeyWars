@@ -1274,7 +1274,7 @@ extern void SetN64_ClearDepthRect(void *, s32, s32, s32, s32, s32);
 extern s32 Cinema_IsSequenceInWindow(void);
 extern u32 Cinema_GetSequenceProperty(void);
 extern void Geometry_SetColorDither(s32);
-#include "gfx/n64c_dl_tags.h"
+#include "renderer/r_tags.h"
 #include "renderer/r_lights.h"
 #line 1204
 extern void Defs_SetupPointLights(void *);
@@ -1617,13 +1617,13 @@ void Camera_DrawWorldViewLayers(char *view, char *world) {
 #if __SIZEOF_POINTER__ > 4
         R_QueueWeapon(R_LIST_CURSOR(), 1);
 #else
-        gDPNoOpTag(g_displayListCursor++, N64C_DL_TAG_WEAPON_BEGIN);
+        gDPNoOpTag(g_displayListCursor++, R_TAG_WEAPON_BEGIN);
 #endif
         Playerai_DrawViewPlayer(&g_playerViewRenderContext, view);
 #if __SIZEOF_POINTER__ > 4
         R_QueueWeapon(R_LIST_CURSOR(), 0);
 #else
-        gDPNoOpTag(g_displayListCursor++, N64C_DL_TAG_WEAPON_END);
+        gDPNoOpTag(g_displayListCursor++, R_TAG_WEAPON_END);
 #endif
         if (weaponMatrix != 0) {
             const ParticlePass weaponPass = {PARTICLE_PASS_WEAPON, weaponProjection->fovy};

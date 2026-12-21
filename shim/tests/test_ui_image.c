@@ -3,7 +3,7 @@
  * texture load and rectangle would draw. Checked at the packet and at the sprite list the interpreter builds from it. */
 #include "render/ui_image.h"
 #include "render/r_render.h"
-#include "gfx/n64c_dl_tags.h"
+#include "renderer/r_tags.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -15,13 +15,13 @@ static void check(int cond, const char *msg) {
     }
 }
 
-static N64cDlTexRect unpack(const uint32_t words[8]) {
-    uint64_t part[N64C_DL_TEXRECT_PARTS];
-    for (unsigned i = 0; i < N64C_DL_TEXRECT_PARTS; ++i) {
-        check(n64c_dl_is_texrect(words[i * 2 + 1]), "part carries the texture rectangle tag");
+static R_TagTexRect unpack(const uint32_t words[8]) {
+    uint64_t part[R_TAG_TEXRECT_PARTS];
+    for (unsigned i = 0; i < R_TAG_TEXRECT_PARTS; ++i) {
+        check(R_TagIsTexrect(words[i * 2 + 1]), "part carries the texture rectangle tag");
         part[i] = (uint64_t)(words[i * 2] & 0xffffffu) | (uint64_t)(words[i * 2 + 1] & 0xfffffu) << 24;
     }
-    return n64c_dl_texrect_unpack(part);
+    return R_TagTexrectUnpack(part);
 }
 
 int main(void) {
@@ -115,12 +115,12 @@ int main(void) {
                          .v1 = 1.0f};
     uint32_t words[8];
     check(UI_ImagePacket(&image, words), "packet built");
-    N64cDlTexRect rect = unpack(words);
+    R_TagTexRect rect = unpack(words);
     check(rect.left == 40 && rect.top == 80 && rect.right == 72 && rect.bottom == 96, "edges in quarter pixels");
     check(rect.s == 0 && rect.t == 0, "texture starts at the corner");
     check(rect.dsdx == 512 && rect.dtdy == 512, "half a texel a pixel at twice the size");
     check(rect.rgba == 0xffffffc0u, "tint carries the primitive alpha");
-    check((rect.flags & N64C_DL_TEXRECT_FILTER_LINEAR) != 0, "menu art is bilinear");
+    check((rect.flags & R_TAG_TEXRECT_FILTER_LINEAR) != 0, "menu art is bilinear");
     R_Texture texture;
     check(R_TextureStoreGet(rect.texture, &texture) && texture.width == 4 && texture.height == 2,
           "the registered texture is the whole image");

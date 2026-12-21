@@ -8,7 +8,7 @@
    Including files need Gfx and g_displayListCursor, as HUD_ANCHOR.H does. */
 #if __SIZEOF_POINTER__ > 4
 #include <stdint.h>
-#include "gfx/n64c_dl_tags.h"
+#include "renderer/r_tags.h"
 #include "render/r_item_place.h"
 #include "render/r_queue.h"
 

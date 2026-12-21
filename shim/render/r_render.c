@@ -4,8 +4,8 @@
 #include "r_glyph.h"
 #include "r_report.h"
 #include "r_sky.h"
-#include "gfx/n64c_dl.h"
-#include "gfx/n64c_dl_tags.h"
+#include "renderer/r_translate.h"
+#include "renderer/r_tags.h"
 #include <math.h>
 #include <pthread.h>
 #include <stdatomic.h>
@@ -88,7 +88,7 @@ static uint64_t store_draw(R_Draw *owned) {
             g_slot_cap = cap;
         }
     }
-    if (g_slot_end < g_slot_cap && g_next_draw_id <= N64C_DL_DRAW_ID_MAX) {
+    if (g_slot_end < g_slot_cap && g_next_draw_id <= R_TAG_DRAW_ID_MAX) {
         id = g_next_draw_id++;
         g_slots[g_slot_end++] = (DrawSlot){.id = id, .draw = owned};
     }
@@ -906,7 +906,7 @@ static int flare_tile(const R_SkyFlareTile *tile, uint64_t parts[4]) {
     free(rgba);
     if (!texture)
         return 0;
-    N64cDlTexRect rect;
+    R_TagTexRect rect;
     rect.texture = texture;
     rect.left = tile->left;
     rect.top = tile->top;
@@ -917,8 +917,8 @@ static int flare_tile(const R_SkyFlareTile *tile, uint64_t parts[4]) {
     rect.dsdx = tile->dsdx;
     rect.dtdy = tile->dtdy;
     rect.rgba = (uint32_t)tile->env[0] << 24 | (uint32_t)tile->env[1] << 16 | (uint32_t)tile->env[2] << 8 | tile->env[3];
-    rect.flags = N64C_DL_TEXRECT_FILTER_LINEAR;
-    n64c_dl_texrect_pack(&rect, parts);
+    rect.flags = R_TAG_TEXRECT_FILTER_LINEAR;
+    R_TagTexrectPack(&rect, parts);
     static atomic_ullong tiles;
     const unsigned long long count = atomic_fetch_add(&tiles, 1) + 1;
     if (count == 1 || count % 1000 == 0)

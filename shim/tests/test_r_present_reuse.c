@@ -3,7 +3,7 @@
  * and the handle of every texture rectangle are kept from frame to frame. The test counts every malloc, calloc and
  * realloc (the link wraps them) over a run of frames after a warm up, and prints the time a frame takes. The same file
  * builds against the present before the reuse, where the count is not zero, which is the before number of the card. */
-#include "gfx/n64c_dl.h"
+#include "renderer/r_translate.h"
 #include "render/r_list.h"
 #include "render/r_present.h"
 #include "render/r_render.h"
@@ -99,30 +99,30 @@ int main(void) {
         R_DrawFree(built);
     }
 
-    const size_t words = (size_t)FILLS * 2u + (size_t)TEXRECTS * N64C_DL_TEXRECT_PARTS + DRAWS + 1u;
+    const size_t words = (size_t)FILLS * 2u + (size_t)TEXRECTS * R_TAG_TEXRECT_PARTS + DRAWS + 1u;
     uintptr_t *dl = calloc(words * 2u, sizeof *dl);
     if (!dl)
         return EXIT_FAILURE;
     size_t at = 0;
     for (int i = 0; i < FILLS; ++i) {
-        put(dl, at++, N64C_DL_MARKER,
-            (uintptr_t)n64c_dl_fill_color_marker(n64c_dl_fill_color_w0((uint8_t)(i * 9), 90, 160),
-                                                 n64c_dl_fill_color_w1(255)));
-        put(dl, at++, N64C_DL_MARKER,
-            (uintptr_t)n64c_dl_fill_rect_marker(n64c_dl_fill_rect_w0((uint16_t)(i * 4), 0), n64c_dl_fill_rect_w1(320, 240)));
+        put(dl, at++, R_TRANSLATE_MARKER,
+            (uintptr_t)R_TagFillColorMarker(R_TagFillColorW0((uint8_t)(i * 9), 90, 160),
+                                                 R_TagFillColorW1(255)));
+        put(dl, at++, R_TRANSLATE_MARKER,
+            (uintptr_t)R_TagFillRectMarker(R_TagFillRectW0((uint16_t)(i * 4), 0), R_TagFillRectW1(320, 240)));
     }
     for (int i = 0; i < TEXRECTS; ++i) {
-        N64cDlTexRect rect = {.texture = texture[i % TEXTURES], .left = 400 + i * 8, .top = 320, .right = 464 + i * 8,
+        R_TagTexRect rect = {.texture = texture[i % TEXTURES], .left = 400 + i * 8, .top = 320, .right = 464 + i * 8,
                               .bottom = 352, .s = 0, .t = 0, .dsdx = 512, .dtdy = 512, .rgba = 0xffffffffu, .flags = 0};
-        uint64_t part[N64C_DL_TEXRECT_PARTS];
-        n64c_dl_texrect_pack(&rect, part);
-        for (unsigned p = 0; p < N64C_DL_TEXRECT_PARTS; ++p)
-            put(dl, at++, N64C_DL_MARKER,
-                (uintptr_t)n64c_dl_texrect_marker(n64c_dl_texrect_w0(part[p]), n64c_dl_texrect_w1(p, part[p])));
+        uint64_t part[R_TAG_TEXRECT_PARTS];
+        R_TagTexrectPack(&rect, part);
+        for (unsigned p = 0; p < R_TAG_TEXRECT_PARTS; ++p)
+            put(dl, at++, R_TRANSLATE_MARKER,
+                (uintptr_t)R_TagTexrectMarker(R_TagTexrectW0(part[p]), R_TagTexrectW1(p, part[p])));
     }
     for (int i = 0; i < DRAWS; ++i) {
         const uint64_t id = draw_ids[i];
-        put(dl, at++, N64C_DL_MARKER, (uintptr_t)n64c_dl_draw_marker(n64c_dl_draw_w0(id), n64c_dl_draw_w1(id)));
+        put(dl, at++, R_TRANSLATE_MARKER, (uintptr_t)R_TagDrawMarker(R_TagDrawW0(id), R_TagDrawW1(id)));
     }
     put(dl, at++, (uintptr_t)OP_ENDDL << 24, 0);
 

@@ -34,7 +34,7 @@
 #include "n64c_guest_os.h"
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "renderer/r_interp.h"
-#include "gfx/n64c_dl_tags.h"
+#include "renderer/r_tags.h"
 #include "PORT/RENDER_SPAN.H"
 #line 35
 extern void Camera_UpdateViewportLayoutAndBounds(RaceViewportState *);
@@ -85,7 +85,7 @@ void SetN64_BuildAndSubmitSessionFrame(TimingWorld *world) {
 #if __SIZEOF_POINTER__ > 4
     R_QueueBuildTick(R_InterpTick(R_InterpGlobal()));
 #else
-    gDPNoOpTag(g_displayListCursor++, N64C_DL_TAG_BUILD_TICK(R_InterpTick(R_InterpGlobal())));
+    gDPNoOpTag(g_displayListCursor++, R_TAG_BUILD_TICK(R_InterpTick(R_InterpGlobal())));
 #endif
     Defs_ToggleSavedFlag();
     Control_TrackControllerPakChanges();

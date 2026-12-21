@@ -18,7 +18,7 @@ typedef struct {
 } TranslateContext;
 
 typedef struct {
-    N64cDlMarker marker;
+    R_TranslateMarker marker;
     size_t order;
 } OrderedMarker;
 
@@ -26,7 +26,7 @@ struct R_Host {
     /* The marker lists of a task, kept from task to task and only grown, so a steady task allocates none. */
     OrderedMarker *ordered;
     size_t ordered_capacity;
-    N64cDlMarker *flat;
+    R_TranslateMarker *flat;
     size_t flat_capacity;
     R_HostSys sys;
     TranslateContext translate;
@@ -36,7 +36,7 @@ struct R_Host {
     bool quit;
     R_Present *present;
     R_FrameInterp *interp;
-    N64cDlArena arena;
+    R_TranslateArena arena;
     uint32_t target_w, target_h;
     uint32_t *drawn; /* the colour images a task drew, by physical address */
     size_t drawn_count, drawn_capacity;
@@ -158,7 +158,7 @@ void R_HostClose(R_Host *host) {
         R_RenderSetMatrixSample(NULL, NULL);
     R_FrameInterpClose(host->interp);
     R_PresentClose(host->present);
-    n64c_dl_arena_free(&host->arena);
+    R_TranslateArenaFree(&host->arena);
     if (host->sys_open)
         host->sys.shutdown();
     free(host->drawn);
@@ -320,7 +320,7 @@ static uint32_t clamp_q12(float v) {
 }
 
 /* The sorted markers of the list, in the host's scratch: valid until the next task. */
-static N64cDlMarker *collect_markers(R_Host *host, const N64cGfxMem *mem, uint32_t dl, size_t *out_count) {
+static R_TranslateMarker *collect_markers(R_Host *host, const R_GuestMem *mem, uint32_t dl, size_t *out_count) {
     *out_count = 0;
     if (!mem || !mem->base || mem->replay)
         return NULL;
@@ -337,19 +337,19 @@ static N64cDlMarker *collect_markers(R_Host *host, const N64cGfxMem *mem, uint32
             const uint32_t p0 = dl_phys + (uint32_t)s->begin;
             const uint32_t p1 = p0 + (uint32_t)s->source_size;
             if (set == R_MARKERS_FULL_WIDE) {
-                (void)push_marker(&ordered, &count, &cap, p0, N64C_DL_MARKER, R_MARK_FULL_WIDE_BEGIN);
-                (void)push_marker(&ordered, &count, &cap, p1, N64C_DL_MARKER, R_MARK_FULL_WIDE_END);
+                (void)push_marker(&ordered, &count, &cap, p0, R_TRANSLATE_MARKER, R_MARK_FULL_WIDE_BEGIN);
+                (void)push_marker(&ordered, &count, &cap, p1, R_TRANSLATE_MARKER, R_MARK_FULL_WIDE_END);
             } else if (set == R_MARKERS_HUD) {
                 if (s->panel == R_MARKER_PANEL_BEGIN) {
                     const uint32_t kind = R_MARK_PANEL_BEGIN_BASE + (panel_slot++ % R_MARK_PANEL_SLOTS);
                     const uint32_t data = clamp_q12(s->panel_left) | (clamp_q12(s->panel_right) << 12);
-                    (void)push_marker(&ordered, &count, &cap, p0, n64c_dl_span_w0(kind, data),
-                                      n64c_dl_span_w1(kind, data));
+                    (void)push_marker(&ordered, &count, &cap, p0, R_TagSpanW0(kind, data),
+                                      R_TagSpanW1(kind, data));
                 } else if (s->panel == R_MARKER_PANEL_END) {
-                    (void)push_marker(&ordered, &count, &cap, p0, N64C_DL_MARKER, R_MARK_PANEL_END);
+                    (void)push_marker(&ordered, &count, &cap, p0, R_TRANSLATE_MARKER, R_MARK_PANEL_END);
                 } else if (s->begin_marker && s->end_marker) {
-                    (void)push_marker(&ordered, &count, &cap, p0, N64C_DL_MARKER, s->begin_marker);
-                    (void)push_marker(&ordered, &count, &cap, p1, N64C_DL_MARKER, s->end_marker);
+                    (void)push_marker(&ordered, &count, &cap, p0, R_TRANSLATE_MARKER, s->begin_marker);
+                    (void)push_marker(&ordered, &count, &cap, p1, R_TRANSLATE_MARKER, s->end_marker);
                 }
             }
         }
@@ -367,7 +367,7 @@ static N64cDlMarker *collect_markers(R_Host *host, const N64cGfxMem *mem, uint32
         return NULL;
     qsort(ordered, count, sizeof *ordered, cmp_ordered_marker);
     if (host->flat_capacity < count) {
-        N64cDlMarker *bigger = realloc(host->flat, count * sizeof *bigger);
+        R_TranslateMarker *bigger = realloc(host->flat, count * sizeof *bigger);
         if (!bigger)
             return NULL;
         host->flat = bigger;
@@ -379,27 +379,27 @@ static N64cDlMarker *collect_markers(R_Host *host, const N64cGfxMem *mem, uint32
     return host->flat;
 }
 
-int R_HostRunTask(R_Host *host, const N64cGfxMem *mem, uint32_t dl, N64cDlStats *stats) {
-    N64cDlStats local;
+int R_HostRunTask(R_Host *host, const R_GuestMem *mem, uint32_t dl, R_TranslateStats *stats) {
+    R_TranslateStats local;
     memset(&local, 0, sizeof local);
     if (!host || !mem)
         return 0;
-    n64c_dl_arena_reset(&host->arena);
+    R_TranslateArenaReset(&host->arena);
     host->translate.surface = 0;
     uint32_t tick16 = 0;
     if (mem->base && !mem->replay &&
         R_QueueTakeBuildTick(mem->base + ((dl & 0x1FFFFFFFu) & mem->mask), &tick16))
         R_FrameInterpBuildTick(host->interp, tick16); /* before the translation binds the frame's matrices */
     size_t marker_count = 0;
-    N64cDlMarker *markers = collect_markers(host, mem, dl, &marker_count);
-    N64cDlHooks hooks;
+    R_TranslateMarker *markers = collect_markers(host, mem, dl, &marker_count);
+    R_TranslateHooks hooks;
     memset(&hooks, 0, sizeof hooks);
     hooks.user = &host->translate;
     hooks.color_image = hook_color_image;
     hooks.matrix_bound = hook_matrix_bound;
     hooks.markers = markers;
     hooks.marker_count = marker_count;
-    const uintptr_t *root = n64c_dl_translate(mem, dl, &host->arena, &local, &hooks);
+    const uintptr_t *root = R_Translate(mem, dl, &host->arena, &local, &hooks);
     if (stats)
         *stats = local;
     if (!root)

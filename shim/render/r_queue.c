@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The native submission queue (r_queue.h). */
 #include "r_queue.h"
-#include "gfx/n64c_dl.h"
+#include "renderer/r_translate.h"
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -81,34 +81,34 @@ static void push(const void *at, const uintptr_t (*words)[2], size_t n) {
     pthread_mutex_unlock(&lock);
 }
 
-static uint32_t edge(uint32_t v) { return v > N64C_DL_FILL_MAX ? N64C_DL_FILL_MAX : v; }
+static uint32_t edge(uint32_t v) { return v > R_TAG_FILL_MAX ? R_TAG_FILL_MAX : v; }
 
 void R_QueueFill(const void *at, uint32_t r, uint32_t g, uint32_t b, uint32_t a, uint32_t left, uint32_t top,
                             uint32_t right, uint32_t bottom) {
     if (sizeof(uintptr_t) < 8)
         return;
     const uintptr_t words[2][2] = {
-        {N64C_DL_MARKER,
-         (uintptr_t)n64c_dl_fill_color_marker(n64c_dl_fill_color_w0(r & 0xff, g & 0xff, b & 0xff), n64c_dl_fill_color_w1(a))},
-        {N64C_DL_MARKER, (uintptr_t)n64c_dl_fill_rect_marker(n64c_dl_fill_rect_w0(edge(left), edge(top)),
-                                                             n64c_dl_fill_rect_w1(edge(right), edge(bottom)))}};
+        {R_TRANSLATE_MARKER,
+         (uintptr_t)R_TagFillColorMarker(R_TagFillColorW0(r & 0xff, g & 0xff, b & 0xff), R_TagFillColorW1(a))},
+        {R_TRANSLATE_MARKER, (uintptr_t)R_TagFillRectMarker(R_TagFillRectW0(edge(left), edge(top)),
+                                                             R_TagFillRectW1(edge(right), edge(bottom)))}};
     push(at, words, 2);
 }
 
 void R_QueueDraw(const void *at, uint64_t id) {
-    if (sizeof(uintptr_t) < 8 || !id || id > N64C_DL_DRAW_ID_MAX)
+    if (sizeof(uintptr_t) < 8 || !id || id > R_TAG_DRAW_ID_MAX)
         return;
-    const uintptr_t words[1][2] = {{N64C_DL_MARKER, (uintptr_t)n64c_dl_draw_marker(n64c_dl_draw_w0(id), n64c_dl_draw_w1(id))}};
+    const uintptr_t words[1][2] = {{R_TRANSLATE_MARKER, (uintptr_t)R_TagDrawMarker(R_TagDrawW0(id), R_TagDrawW1(id))}};
     push(at, words, 1);
 }
 
 void R_QueueTexrect(const void *at, const uint64_t part[4]) {
     if (sizeof(uintptr_t) < 8 || !part)
         return;
-    uintptr_t words[N64C_DL_TEXRECT_PARTS][2];
-    for (unsigned i = 0; i < N64C_DL_TEXRECT_PARTS; ++i) {
-        words[i][0] = N64C_DL_MARKER;
-        words[i][1] = (uintptr_t)n64c_dl_texrect_marker(n64c_dl_texrect_w0(part[i]), n64c_dl_texrect_w1(i, part[i]));
+    uintptr_t words[R_TAG_TEXRECT_PARTS][2];
+    for (unsigned i = 0; i < R_TAG_TEXRECT_PARTS; ++i) {
+        words[i][0] = R_TRANSLATE_MARKER;
+        words[i][1] = (uintptr_t)R_TagTexrectMarker(R_TagTexrectW0(part[i]), R_TagTexrectW1(i, part[i]));
     }
     push(at, words, sizeof words / sizeof words[0]);
 }
@@ -116,26 +116,26 @@ void R_QueueTexrect(const void *at, const uint64_t part[4]) {
 void R_QueueTexrectWords(const void *at, const uint32_t packet[8]) {
     if (sizeof(uintptr_t) < 8 || !packet)
         return;
-    uintptr_t words[N64C_DL_TEXRECT_PARTS][2];
-    for (unsigned i = 0; i < N64C_DL_TEXRECT_PARTS; ++i) {
-        words[i][0] = N64C_DL_MARKER;
-        words[i][1] = (uintptr_t)n64c_dl_texrect_marker(packet[i * 2], packet[i * 2 + 1]);
+    uintptr_t words[R_TAG_TEXRECT_PARTS][2];
+    for (unsigned i = 0; i < R_TAG_TEXRECT_PARTS; ++i) {
+        words[i][0] = R_TRANSLATE_MARKER;
+        words[i][1] = (uintptr_t)R_TagTexrectMarker(packet[i * 2], packet[i * 2 + 1]);
     }
     push(at, words, sizeof words / sizeof words[0]);
 }
 
 void R_QueueSpan(const void *at, uint32_t kind, uint32_t data) {
-    const uintptr_t words[1][2] = {{n64c_dl_span_w0(kind, data), n64c_dl_span_w1(kind, data)}};
+    const uintptr_t words[1][2] = {{R_TagSpanW0(kind, data), R_TagSpanW1(kind, data)}};
     push(at, words, 1);
 }
 
 void R_QueueWeapon(const void *at, bool begin) {
-    const uintptr_t words[1][2] = {{N64C_DL_MARKER, begin ? N64C_DL_WEAPON_BEGIN : N64C_DL_WEAPON_END}};
+    const uintptr_t words[1][2] = {{R_TRANSLATE_MARKER, begin ? R_TRANSLATE_WEAPON_BEGIN : R_TRANSLATE_WEAPON_END}};
     push(at, words, 1);
 }
 
 void R_QueueDepthClear(const void *at) {
-    const uintptr_t words[1][2] = {{N64C_DL_MARKER, R_QUEUE_DEPTH_CLEAR_MARK}};
+    const uintptr_t words[1][2] = {{R_TRANSLATE_MARKER, R_QUEUE_DEPTH_CLEAR_MARK}};
     push(at, words, 1);
 }
 

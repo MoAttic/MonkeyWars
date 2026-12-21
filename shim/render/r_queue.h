@@ -21,16 +21,16 @@ extern "C" {
 /* Opens a frame's list at root. Items of an earlier frame of the same root that no translation took are dropped, and the
  * submissions that follow belong to root. */
 void R_QueueBegin(const void *root);
-/* A colour fill in whole pixels of the RDP's native screen. Edges past N64C_DL_FILL_MAX are cut to it. */
+/* A colour fill in whole pixels of the RDP's native screen. Edges past R_TAG_FILL_MAX are cut to it. */
 void R_QueueFill(const void *at, uint32_t r, uint32_t g, uint32_t b, uint32_t a, uint32_t left, uint32_t top,
                             uint32_t right, uint32_t bottom);
 /* A draw the renderer holds by id (R_RenderSubmitDraw and its kin). Id 0 is no draw and is dropped. */
 void R_QueueDraw(const void *at, uint64_t id);
-/* A textured rectangle, as the four packed parts of n64c_dl_texrect_pack. */
+/* A textured rectangle, as the four packed parts of R_TagTexrectPack. */
 void R_QueueTexrect(const void *at, const uint64_t part[4]);
 /* A textured rectangle, as the w0, w1 pairs UI_ImagePacket writes. */
 void R_QueueTexrectWords(const void *at, const uint32_t words[8]);
-/* A placement span (n64c_dl_span_w0 and n64c_dl_span_w1 of the kind and its data). */
+/* A placement span (R_TagSpanW0 and R_TagSpanW1 of the kind and its data). */
 void R_QueueSpan(const void *at, uint32_t kind, uint32_t data);
 /* The start (begin true) or the end of the held weapon's draws. */
 void R_QueueWeapon(const void *at, bool begin);

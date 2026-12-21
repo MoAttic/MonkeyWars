@@ -2,8 +2,8 @@
 #include "render/r_render.h"
 #include "render/r_glyph.h"
 #include "render/r_sky_data.h"
-#include "gfx/n64c_dl.h"
-#include "gfx/n64c_dl_tags.h"
+#include "renderer/r_translate.h"
+#include "renderer/r_tags.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -371,11 +371,11 @@ int main(void) {
         tile.env[3] = 200;
         R_RenderSetWidescreen(false);
         check(R_SkyFlareNativeTile(&tile, NULL) == 1, "a flare tile is drawable on a 4:3 picture");
-        uint64_t parts[N64C_DL_TEXRECT_PARTS];
+        uint64_t parts[R_TAG_TEXRECT_PARTS];
         check(R_SkyFlareNativeTile(&tile, parts) == 1, "a flare tile packs");
-        const N64cDlTexRect rect = n64c_dl_texrect_unpack(parts);
+        const R_TagTexRect rect = R_TagTexrectUnpack(parts);
         check(rect.left == 40 && rect.top == 80 && rect.right == 56 && rect.bottom == 96 && rect.dsdx == 1024 &&
-                  rect.dtdy == 512 && rect.rgba == 0xff8040c8u && (rect.flags & N64C_DL_TEXRECT_FILTER_LINEAR),
+                  rect.dtdy == 512 && rect.rgba == 0xff8040c8u && (rect.flags & R_TAG_TEXRECT_FILTER_LINEAR),
               "the packet keeps the rectangle, step and env colour");
         R_Texture texture;
         check(R_TextureStoreGet(rect.texture, &texture) && texture.width == 4 && texture.height == 4,

@@ -3,7 +3,7 @@
  * that a list built with queued items walks to the same native items as the same list with the tags written into it. */
 #include "render/r_queue.h"
 #include "render/r_list.h"
-#include "gfx/n64c_dl.h"
+#include "renderer/r_translate.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,7 +20,7 @@ static void check(int ok, const char *what) {
 enum { MARKERS_MAX = 64 };
 
 typedef struct {
-    N64cDlMarker markers[MARKERS_MAX];
+    R_TranslateMarker markers[MARKERS_MAX];
     size_t count;
     uint32_t root_phys;
 } Taken;
@@ -29,7 +29,7 @@ typedef struct {
 static void emit(void *user, size_t offset, uintptr_t w0, uintptr_t w1) {
     Taken *t = user;
     if (t->count < MARKERS_MAX)
-        t->markers[t->count++] = (N64cDlMarker){t->root_phys + (uint32_t)offset, w0, w1};
+        t->markers[t->count++] = (R_TranslateMarker){t->root_phys + (uint32_t)offset, w0, w1};
 }
 
 static void test_frame_keeping(void) {
@@ -47,8 +47,8 @@ static void test_frame_keeping(void) {
     R_QueueDraw(a + 8, 11); /* before the open root: dropped */
     check(R_QueueDropped() == 2, "an address before the open root is dropped");
     check(R_QueueTake(a, emit, &t) == 1 && t.count == 1, "a frame built ahead keeps its own items");
-    check(t.markers[0].phys == 16 && t.markers[0].w0 == N64C_DL_MARKER &&
-              t.markers[0].w1 == (uintptr_t)n64c_dl_draw_marker(n64c_dl_draw_w0(7), n64c_dl_draw_w1(7)),
+    check(t.markers[0].phys == 16 && t.markers[0].w0 == R_TRANSLATE_MARKER &&
+              t.markers[0].w1 == (uintptr_t)R_TagDrawMarker(R_TagDrawW0(7), R_TagDrawW1(7)),
           "a draw is the marker the translation makes of its tag");
     check(R_QueueTake(a, emit, &t) == 0, "a take forgets what it took");
     R_QueueBegin(b);
@@ -74,30 +74,30 @@ enum { ROOT = 0x1000 };
 
 /* The guest commands of the list, with a native fill, draw, texture rectangle, span and weapon bounds between them. With
  * tags set they are written into the list as the game wrote them before. Without, they are queued at the same cursor. */
-static void build(bool tags, const uint64_t part[N64C_DL_TEXRECT_PARTS]) {
+static void build(bool tags, const uint64_t part[R_TAG_TEXRECT_PARTS]) {
     memset(ram, 0, sizeof ram);
     at = ROOT;
     R_QueueBegin(ram + ROOT);
     cmd(0xE7000000u, 0); /* pipe sync */
     if (tags) {
-        cmd(n64c_dl_fill_color_w0(10, 20, 30), n64c_dl_fill_color_w1(255));
-        cmd(n64c_dl_fill_rect_w0(1, 2), n64c_dl_fill_rect_w1(300, 200));
+        cmd(R_TagFillColorW0(10, 20, 30), R_TagFillColorW1(255));
+        cmd(R_TagFillRectW0(1, 2), R_TagFillRectW1(300, 200));
     } else {
         R_QueueFill(ram + at, 10, 20, 30, 255, 1, 2, 300, 200);
     }
     cmd(0xE7000000u, 0);
     if (tags)
-        cmd(n64c_dl_span_w0(R_MARK_HUD_LEFT_BEGIN, 0), n64c_dl_span_w1(R_MARK_HUD_LEFT_BEGIN, 0));
+        cmd(R_TagSpanW0(R_MARK_HUD_LEFT_BEGIN, 0), R_TagSpanW1(R_MARK_HUD_LEFT_BEGIN, 0));
     else
         R_QueueSpan(ram + at, R_MARK_HUD_LEFT_BEGIN, 0);
     if (tags)
-        cmd(n64c_dl_draw_w0(42), n64c_dl_draw_w1(42));
+        cmd(R_TagDrawW0(42), R_TagDrawW1(42));
     else
         R_QueueDraw(ram + at, 42);
     cmd(0xE7000000u, 0);
     if (tags) {
-        for (unsigned i = 0; i < N64C_DL_TEXRECT_PARTS; ++i)
-            cmd(n64c_dl_texrect_w0(part[i]), n64c_dl_texrect_w1(i, part[i]));
+        for (unsigned i = 0; i < R_TAG_TEXRECT_PARTS; ++i)
+            cmd(R_TagTexrectW0(part[i]), R_TagTexrectW1(i, part[i]));
     } else {
         R_QueueTexrect(ram + at, part);
     }
@@ -109,35 +109,35 @@ static void build(bool tags, const uint64_t part[N64C_DL_TEXRECT_PARTS]) {
         R_QueueDepthClear(ram + at);
     }
     if (tags)
-        cmd(0, N64C_DL_TAG_WEAPON_BEGIN);
+        cmd(0, R_TAG_WEAPON_BEGIN);
     else
         R_QueueWeapon(ram + at, true);
     cmd(0xE7000000u, 0);
     if (tags)
-        cmd(0, N64C_DL_TAG_WEAPON_END);
+        cmd(0, R_TAG_WEAPON_END);
     else
         R_QueueWeapon(ram + at, false);
     cmd(0xDF000000u, 0);
 }
 
-static bool walk(bool tags, const uint64_t part[N64C_DL_TEXRECT_PARTS], R_List *out, N64cDlArena *arena) {
+static bool walk(bool tags, const uint64_t part[R_TAG_TEXRECT_PARTS], R_List *out, R_TranslateArena *arena) {
     build(tags, part);
     Taken t = {.root_phys = ROOT};
     (void)R_QueueTake(ram + ROOT, emit, &t);
-    const N64cGfxMem mem = {ram, sizeof ram - 1, 0};
-    const N64cDlHooks hooks = {.markers = t.markers, .marker_count = t.count};
-    N64cDlStats stats;
-    const uintptr_t *root = n64c_dl_translate(&mem, 0x80000000u + ROOT, arena, &stats, tags ? NULL : &hooks);
+    const R_GuestMem mem = {ram, sizeof ram - 1, 0};
+    const R_TranslateHooks hooks = {.markers = t.markers, .marker_count = t.count};
+    R_TranslateStats stats;
+    const uintptr_t *root = R_Translate(&mem, 0x80000000u + ROOT, arena, &stats, tags ? NULL : &hooks);
     return root && R_ListWalk(root, out);
 }
 
 static void test_queue_walks_like_tags(void) {
-    N64cDlTexRect rect = {.texture = 3, .left = 4, .top = 8, .right = 400, .bottom = 300, .s = 0, .t = 0,
-                          .dsdx = 1024, .dtdy = 1024, .rgba = 0x11223344u, .flags = N64C_DL_TEXRECT_FILTER_LINEAR};
-    uint64_t part[N64C_DL_TEXRECT_PARTS];
-    n64c_dl_texrect_pack(&rect, part);
+    R_TagTexRect rect = {.texture = 3, .left = 4, .top = 8, .right = 400, .bottom = 300, .s = 0, .t = 0,
+                          .dsdx = 1024, .dtdy = 1024, .rgba = 0x11223344u, .flags = R_TAG_TEXRECT_FILTER_LINEAR};
+    uint64_t part[R_TAG_TEXRECT_PARTS];
+    R_TagTexrectPack(&rect, part);
     R_List tagged = {0}, queued = {0};
-    N64cDlArena tag_arena = {0}, queue_arena = {0};
+    R_TranslateArena tag_arena = {0}, queue_arena = {0};
     R_QueueReset();
     check(walk(true, part, &tagged, &tag_arena), "the tagged list walks");
     check(walk(false, part, &queued, &queue_arena), "the queued list walks");
@@ -155,8 +155,8 @@ static void test_queue_walks_like_tags(void) {
     check(queued.malformed == 0 && tagged.malformed == 0, "no part is out of order");
     R_ListFree(&tagged);
     R_ListFree(&queued);
-    n64c_dl_arena_free(&tag_arena);
-    n64c_dl_arena_free(&queue_arena);
+    R_TranslateArenaFree(&tag_arena);
+    R_TranslateArenaFree(&queue_arena);
     R_QueueReset();
 }
 

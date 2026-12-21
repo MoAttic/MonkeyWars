@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The standalone present (render/r_present.h) on a fake backend: a frame's tags become the passes of one command
  * list, in list order. The draws it cannot make yet and the guest commands are counted and not drawn. */
-#include "gfx/n64c_dl.h"
+#include "renderer/r_translate.h"
 #include "render/r_present.h"
 #include "render/r_render.h"
 #include <stdio.h>
@@ -55,7 +55,7 @@ static void put(uintptr_t *list, size_t at, uintptr_t w0, uintptr_t w1) {
 }
 
 static void put_draw(uintptr_t *list, size_t at, uint64_t id) {
-    put(list, at, N64C_DL_MARKER, (uintptr_t)n64c_dl_draw_marker(n64c_dl_draw_w0(id), n64c_dl_draw_w1(id)));
+    put(list, at, R_TRANSLATE_MARKER, (uintptr_t)R_TagDrawMarker(R_TagDrawW0(id), R_TagDrawW1(id)));
 }
 
 static int place_calls, place_fills;
@@ -110,22 +110,22 @@ int main(void) {
     R_DrawFree(built);
     check(quad_id != 0 && guest_id != 0 && quad_id != guest_id, "store a quad draw and a guest matrix draw");
 
-    N64cDlTexRect rect = {.texture = texture, .left = 400, .top = 320, .right = 464, .bottom = 352, .s = 0, .t = 0,
+    R_TagTexRect rect = {.texture = texture, .left = 400, .top = 320, .right = 464, .bottom = 352, .s = 0, .t = 0,
                           .dsdx = 512, .dtdy = 512, .rgba = 0xffffffffu, .flags = 0};
-    uint64_t part[N64C_DL_TEXRECT_PARTS];
-    n64c_dl_texrect_pack(&rect, part);
+    uint64_t part[R_TAG_TEXRECT_PARTS];
+    R_TagTexrectPack(&rect, part);
 
     uintptr_t list[32];
     memset(list, 0, sizeof list);
     size_t at = 0;
-    put(list, at++, N64C_DL_MARKER,
-        (uintptr_t)n64c_dl_fill_color_marker(n64c_dl_fill_color_w0(40, 90, 160), n64c_dl_fill_color_w1(255)));
-    put(list, at++, N64C_DL_MARKER,
-        (uintptr_t)n64c_dl_fill_rect_marker(n64c_dl_fill_rect_w0(0, 0), n64c_dl_fill_rect_w1(320, 240)));
+    put(list, at++, R_TRANSLATE_MARKER,
+        (uintptr_t)R_TagFillColorMarker(R_TagFillColorW0(40, 90, 160), R_TagFillColorW1(255)));
+    put(list, at++, R_TRANSLATE_MARKER,
+        (uintptr_t)R_TagFillRectMarker(R_TagFillRectW0(0, 0), R_TagFillRectW1(320, 240)));
     put(list, at++, (uintptr_t)0xE7000000u, 0); /* a guest command: counted, not drawn */
-    for (unsigned i = 0; i < N64C_DL_TEXRECT_PARTS; ++i)
-        put(list, at++, N64C_DL_MARKER,
-            (uintptr_t)n64c_dl_texrect_marker(n64c_dl_texrect_w0(part[i]), n64c_dl_texrect_w1(i, part[i])));
+    for (unsigned i = 0; i < R_TAG_TEXRECT_PARTS; ++i)
+        put(list, at++, R_TRANSLATE_MARKER,
+            (uintptr_t)R_TagTexrectMarker(R_TagTexrectW0(part[i]), R_TagTexrectW1(i, part[i])));
     put_draw(list, at++, quad_id);
     put_draw(list, at++, guest_id);
     put_draw(list, at++, 0x7fffffffffull); /* a draw the store never held */

@@ -5,7 +5,7 @@
  * - a picture the game drew that cannot glide (the pause page over a frozen world) is the picture the window shows, and
  *   an older gliding frame of another colour image is never replayed over it
  * - a gliding picture the game draws after it is shown again from its own two ticks, not from the older frame. */
-#include "gfx/n64c_dl.h"
+#include "renderer/r_translate.h"
 #include "render/r_frame_interp.h"
 #include "render/r_present.h"
 #include "render/r_render.h"
@@ -92,7 +92,7 @@ static uint64_t store_draw(R_MaterialHandle material, const R_InterpFactor *f) {
 static int run_group(R_FrameInterp *interp, uint64_t id, uint32_t surface) {
     uintptr_t list[4];
     memset(list, 0, sizeof list);
-    put(list, 0, N64C_DL_MARKER, (uintptr_t)n64c_dl_draw_marker(n64c_dl_draw_w0(id), n64c_dl_draw_w1(id)));
+    put(list, 0, R_TRANSLATE_MARKER, (uintptr_t)R_TagDrawMarker(R_TagDrawW0(id), R_TagDrawW1(id)));
     put(list, 1, (uintptr_t)OP_ENDDL << 24, 0);
     R_FrameInterpGroupBegin(interp);
     R_FrameInterpTask(interp, list, surface);

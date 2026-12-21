@@ -3,7 +3,7 @@
  * translated, its colour image is found from the list, it is drawn on the render target, remembered by that image and
  * shown by the present of that image. Events, lifecycle, display, capture, picture settings and the stop text go through
  * the table. This test calls every host function once, which is the set a frame loop on the host can use. */
-#include "gfx/n64c_dl.h"
+#include "renderer/r_translate.h"
 #include "r_host_fake.h"
 #include "render/r_overlay_text.h"
 #include "render/r_render.h"
@@ -83,13 +83,13 @@ int main(void) {
     uint32_t memory[1024];
     memset(memory, 0, sizeof memory);
     command(memory, 0x100, 0xFF10013Fu, 0x80000800u);
-    command(memory, 0x108, n64c_dl_fill_color_w0(200, 100, 50), n64c_dl_fill_color_w1(255));
-    command(memory, 0x110, n64c_dl_fill_rect_w0(20, 30), n64c_dl_fill_rect_w1(120, 130));
-    command(memory, 0x118, n64c_dl_draw_w0(draw_id), n64c_dl_draw_w1(draw_id));
+    command(memory, 0x108, R_TagFillColorW0(200, 100, 50), R_TagFillColorW1(255));
+    command(memory, 0x110, R_TagFillRectW0(20, 30), R_TagFillRectW1(120, 130));
+    command(memory, 0x118, R_TagDrawW0(draw_id), R_TagDrawW1(draw_id));
     command(memory, 0x120, 0xDF000000u, 0);
-    const N64cGfxMem mem = {.base = (const uint8_t *)memory, .mask = sizeof memory - 1, .replay = 0};
+    const R_GuestMem mem = {.base = (const uint8_t *)memory, .mask = sizeof memory - 1, .replay = 0};
 
-    N64cDlStats stats;
+    R_TranslateStats stats;
     R_HostGroupBegin(host);
     const int commands = R_HostRunTask(host, &mem, 0x80000100u, &stats);
     check(commands > 0, "the task is translated and drawn");

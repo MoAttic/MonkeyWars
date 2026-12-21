@@ -11,7 +11,7 @@ extern "C" {
 #endif
 
 /* Native menu images. The game hands the bound menu image (its pixels, palette and the rectangle it draws) and gets
- * back the textured rectangle packet (gfx/n64c_dl_tags.h) to queue (R_QueueTexrectWords) at the place of its
+ * back the textured rectangle packet (renderer/r_tags.h) to queue (R_QueueTexrectWords) at the place of its
  * display list where the guest's own texture load and rectangle would go. Nothing here is capped: the image is decoded whole, so the
  * 4 KiB texture memory chunking the cartridge needs is not reproduced. */
 

@@ -46,7 +46,7 @@ void R_FrameInterpClose(R_FrameInterp *interp);
 /* The size of the target a draw lands on, in pixels. Only the placement of the 2D items reads it. */
 void R_FrameInterpSetTarget(R_FrameInterp *interp, uint32_t width, uint32_t height);
 
-/* The translator's hooks (N64cDlHooks.matrix_bound and build_tick) that tell the interpolation which engine sample each
+/* The translator's hooks (R_TranslateHooks.matrix_bound and build_tick) that tell the interpolation which engine sample each
  * matrix operand of the list holds, and the lookup the model capture reads it back with. matrix_bound runs while a list is
  * translated, so the user pointer of the translation's hooks is the interpolation. */
 void R_FrameInterpMatrixBound(void *interp, const uintptr_t cmd[2], uintptr_t guest_addr);

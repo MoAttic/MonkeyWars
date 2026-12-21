@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-/* The standalone present of a frame, with no Fast3D in it: the list the game built (what n64c_dl_translate returns) is
+/* The standalone present of a frame, with no Fast3D in it: the list the game built (what R_Translate returns) is
  * walked for the tags the game wrote for the native renderer (r_list.h), each becomes a native draw, the draws
  * become the passes of one renderer command list (R_BuildPasses), and a backend draws it. The backend is the three
  * calls of the platform's video (Sys_UpdateRenderResources, Sys_Render, Sys_CaptureFrame), handed in so the unit tests

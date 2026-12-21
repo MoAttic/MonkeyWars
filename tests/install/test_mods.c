@@ -116,7 +116,7 @@ int main(int argc, char **argv)
 
     check(SDL_Init(0), SDL_GetError());
 
-    /* Cartridge asset overrides and native OBJ model registration. */
+    /* Cartridge asset overrides and glb model registration. */
     Mods_AddCartAsset("level.1", 2, 2, NULL, NULL);
     Mods_AddCartAsset("model.2", 5, 2, NULL, NULL);
     /* A replacement the cartridge layout refuses is reported and never stored: the base bytes stay. */
@@ -127,6 +127,8 @@ int main(int argc, char **argv)
     Mods_AddCartAsset("model.9", 0x3000, 0x100, NULL, NULL);
     Mods_AddCartAsset("model.10", 0x4000, 0x100, NULL, NULL);
     Mods_AddCartAsset("model.11", 0x5000, 0x100, NULL, NULL);
+    Mods_AddCartAsset("model.12", 0x6000, 0x100, NULL, NULL);
+    Mods_AddCartAsset("model.13", 0x7000, 0x100, NULL, NULL);
     char data[16];
     memset(data, '.', sizeof data);
     Mods_ApplyCartAssets(0, data, sizeof data);
@@ -173,12 +175,12 @@ int main(int argc, char **argv)
     memcpy(sec5 + 4, &node_count, 4);
 
     const uint32_t weapon_size = Mods_ModelOverrideSize(10, 1, 0, sizeof sec1, sizeof sec3, sizeof sec4, sizeof sec5, 4);
-    check(weapon_size > 0, "weapon OBJ override with texture reports non-zero expanded pack size");
+    check(weapon_size > 0, "weapon glb override with texture reports non-zero expanded pack size");
     uint8_t *weapon_pack = calloc(weapon_size, 1);
     check(weapon_pack != NULL, "allocate the weapon pack");
     check(Mods_ModelOverrideBuild(10, weapon_pack, weapon_size, 1, 0, old_sec0, (uint32_t)sizeof old_sec0, sec1,
                                   sizeof sec1, sec3, sizeof sec3, sec4, sizeof sec4, sec5, sizeof sec5, 4) == 1,
-          "weapon OBJ override builds expanded N64 pack cleanly");
+          "weapon glb override builds expanded N64 pack cleanly");
     check(read_i32(weapon_pack, 0) == 6, "animated weapon pack has 6 sections");
     const uint32_t w_sec0 = (uint32_t)read_i32(weapon_pack, 4);
     check(read_u32(weapon_pack, w_sec0) == 16 && read_u32(weapon_pack, w_sec0 + 4) == 24,
@@ -194,12 +196,12 @@ int main(int argc, char **argv)
 
     /* Character model override (model.2 at ROM offset 5..7) with two bones (bone_0 and bone_1). */
     const uint32_t char_size = Mods_ModelOverrideSize(5, 1, 0, sizeof sec1, sizeof sec3, sizeof sec4, sizeof sec5, 4);
-    check(char_size > 0, "skinned character OBJ override reports non-zero pack size");
+    check(char_size > 0, "skinned character glb override reports non-zero pack size");
     uint8_t *char_pack = calloc(char_size, 1);
     check(char_pack != NULL, "allocate the character pack");
     check(Mods_ModelOverrideBuild(5, char_pack, char_size, 1, 0, old_sec0, (uint32_t)sizeof old_sec0, sec1,
                                   sizeof sec1, sec3, sizeof sec3, sec4, sizeof sec4, sec5, sizeof sec5, 4) == 1,
-          "skinned character OBJ override builds expanded N64 pack cleanly");
+          "skinned character glb override builds expanded N64 pack cleanly");
     const uint32_t c_sec2 = (uint32_t)read_i32(char_pack, 12);
     const uint32_t c_part0 = c_sec2 + (uint32_t)read_i32(char_pack, c_sec2 + 4);
     const uint32_t c_mat = c_part0 + (uint32_t)read_i32(char_pack, c_part0 + 4);
@@ -225,10 +227,12 @@ int main(int argc, char **argv)
     free(mapped_pack);
 
     /* Malformed model overrides must all be rejected cleanly with fallback (size == 0). */
-    check(Mods_ModelOverrideSize(0x2000, 1, 0, 8, 8, 8, 16, 4) == 0, "out-of-range OBJ face index rejected");
+    check(Mods_ModelOverrideSize(0x2000, 1, 0, 8, 8, 8, 16, 4) == 0, "out-of-range glb index rejected");
     check(Mods_ModelOverrideSize(0x3000, 1, 0, 8, 8, 8, 16, 4) == 0, "out-of-range N64 vertex coordinate rejected");
     check(Mods_ModelOverrideSize(0x4000, 1, 0, 8, 8, 8, 16, 4) == 0, "non-power-of-two model texture rejected");
-    check(Mods_ModelOverrideSize(0x5000, 1, 0, 8, 8, 8, 16, 4) == 0, "empty OBJ mesh rejected");
+    check(Mods_ModelOverrideSize(0x5000, 1, 0, 8, 8, 8, 16, 4) == 0, "empty glb mesh rejected");
+    check(Mods_ModelOverrideSize(0x6000, 1, 0, 8, 8, 8, 16, 4) == 0, "glb node transform rejected");
+    check(Mods_ModelOverrideSize(0x7000, 1, 0, 8, 8, 8, 16, 4) == 0, "glb line primitive rejected");
 
     check(Mods_Crosshair().width == 25, "crosshair descriptor and bitmap load through the pack");
     const ModCrosshairPlace menu = Mods_CrosshairPlace(true, .125f, 0.f, .75f, 1.f);

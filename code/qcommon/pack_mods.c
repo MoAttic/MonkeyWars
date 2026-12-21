@@ -4,6 +4,7 @@
 #endif
 #include "pack_mods.h"
 #include "com_json.h"
+#include "../../packaging/native/inst_png.h"
 #include "../game/include/PORT/MUSIC_TRACKS.H"
 #include "qcommon/com_fs.h"
 #include <SDL3/SDL.h>
@@ -25,7 +26,7 @@
 
 enum {
     sound_limit = 64 * 1024 * 1024,
-    model_obj_limit = 2 * 1024 * 1024,
+    model_glb_limit = 2 * 1024 * 1024,
     model_json_limit = 64 * 1024,
     model_tex_limit = 256 * 1024,
     model_max_vertices = 4096,
@@ -264,12 +265,25 @@ static Com_Json *metadata(const Com_FsSearch *mounts, const char *name)
     return parsed;
 }
 
+/* The mod.json of a mount when it is a version 1.1 file. Any other version is reported and the metadata is ignored. */
+static Com_Json *mod_metadata(const Com_FsSearch *mounts)
+{
+    Com_Json *info = metadata(mounts, "mod.json");
+    size_t length;
+    const char *version = Com_JsonGetString(Com_JsonMember(info, "version"), &length);
+    if (!info || (version && !strcmp(version, "1.1")))
+        return info;
+    fprintf(stderr, "mods: mod.json is not version 1.1, its metadata is ignored\n");
+    Com_JsonFree(info);
+    return NULL;
+}
+
 static char *display_name(const char *dir, const char *id)
 {
     Com_FsSearch local = {0};
     if (!Com_FsAppendDirectory(&local, dir))
         return Copy(id);
-    Com_Json *info = metadata(&local, "mod.json");
+    Com_Json *info = mod_metadata(&local);
     Com_FsSearchFree(&local);
     size_t length;
     const char *name = Com_JsonGetString(Com_JsonMember(info, "name"), &length);
@@ -279,6 +293,51 @@ static char *display_name(const char *dir, const char *id)
     char *chosen = Copy(printable ? name : id);
     Com_JsonFree(info);
     return chosen;
+}
+
+/* ---- PNG pictures ---- */
+
+/* A PNG as 8 bit RGBA, malloc'd, or NULL for a picture that is damaged, too large or of a kind the reader refuses. */
+static uint8_t *decode_png(const void *bytes, size_t size, int *out_w, int *out_h)
+{
+    InstPng png;
+    if (inst_png_read(bytes, size, &png))
+        return NULL;
+    const bool sized = png.width && png.height && png.width <= INST_PNG_MAX_SIDE && png.height <= INST_PNG_MAX_SIDE;
+    uint8_t *rgba = sized ? malloc((size_t)png.width * png.height * 4u) : NULL;
+    bool ok = rgba != NULL;
+    for (uint32_t y = 0; ok && y < png.height; ++y) {
+        const uint8_t *row = png.rows + (size_t)y * png.stride;
+        for (uint32_t x = 0; ok && x < png.width; ++x) {
+            uint8_t *out = rgba + ((size_t)y * png.width + x) * 4u;
+            const unsigned nibble = png.depth == 4 ? ((x & 1u) ? row[x / 2u] & 15u : row[x / 2u] >> 4) : 0;
+            out[3] = 255;
+            if (png.type == INST_PNG_GRAY) {
+                out[0] = out[1] = out[2] = png.depth == 8 ? row[x] : (uint8_t)(nibble * 17u);
+            } else if (png.type == INST_PNG_RGB && png.depth == 8) {
+                memcpy(out, row + x * 3u, 3);
+            } else if (png.type == INST_PNG_RGBA && png.depth == 8) {
+                memcpy(out, row + x * 4u, 4);
+            } else if (png.type == INST_PNG_INDEXED) {
+                const size_t entry = png.depth == 8 ? row[x] : nibble;
+                ok = entry < png.palette_count;
+                if (ok) {
+                    memcpy(out, png.palette + entry * 3u, 3);
+                    out[3] = entry < png.alpha_count ? png.alpha[entry] : 255;
+                }
+            } else {
+                ok = false;
+            }
+        }
+    }
+    *out_w = (int)png.width;
+    *out_h = (int)png.height;
+    inst_png_free(&png);
+    if (!ok) {
+        free(rgba);
+        return NULL;
+    }
+    return rgba;
 }
 
 static void load_crosshair(void)
@@ -294,25 +353,21 @@ static void load_crosshair(void)
     free(name);
     if (!bytes)
         return;
-    SDL_IOStream *io = SDL_IOFromConstMem(bytes, size);
-    SDL_Surface *bmp = io ? SDL_LoadBMP_IO(io, true) : NULL;
-    SDL_Surface *rgba = bmp && bmp->w <= 128 && bmp->h <= 128 ? SDL_ConvertSurface(bmp, SDL_PIXELFORMAT_RGBA32) : NULL;
-    unsigned char *pixels = rgba ? malloc((size_t)rgba->w * (size_t)rgba->h * 4) : NULL;
-    if (pixels) {
-        const unsigned char *source = rgba->pixels;
-        const size_t row = (size_t)rgba->w * 4, size_out = row * (size_t)rgba->h;
-        for (int y = 0; y < rgba->h; ++y)
-            memcpy(pixels + (size_t)y * row, source + (size_t)y * (size_t)rgba->pitch, row);
-        for (size_t i = 0; i < size_out; i += 4)
-            if (pixels[i] == 255 && pixels[i + 1] == 0 && pixels[i + 2] == 255)
-                pixels[i + 3] = 0;
-        free(reticle);
-        reticle = pixels;
-        crosshair = (ModCrosshair){reticle, rgba->w, rgba->h, ++crosshair_revision};
-    }
-    SDL_DestroySurface(rgba);
-    SDL_DestroySurface(bmp);
+    int width = 0, height = 0;
+    unsigned char *pixels = decode_png(bytes, size, &width, &height);
     free(bytes);
+    if (!pixels)
+        return;
+    if (width > 128 || height > 128) {
+        free(pixels);
+        return;
+    }
+    for (size_t i = 0; i < (size_t)width * (size_t)height * 4u; i += 4)
+        if (pixels[i] == 255 && pixels[i + 1] == 0 && pixels[i + 2] == 255)
+            pixels[i + 3] = 0;
+    free(reticle);
+    reticle = pixels;
+    crosshair = (ModCrosshair){reticle, width, height, ++crosshair_revision};
 }
 
 static void SDLCALL save_pending(void *unused)
@@ -443,7 +498,7 @@ static float *try_decode_music_stem(const char *stem, unsigned rate, size_t *fra
     return samples;
 }
 
-/* ---- OBJ models ---- */
+/* ---- models ---- */
 static bool is_pow2(int v) { return v > 0 && (v & (v - 1)) == 0; }
 
 static uint32_t log2_pow2(int v)
@@ -454,7 +509,7 @@ static uint32_t log2_pow2(int v)
     return r;
 }
 
-static bool load_rgba16_bmp(const char *path, int *out_w, int *out_h, uint8_t **out_texels, size_t *out_size)
+static bool load_rgba16_png(const char *path, int *out_w, int *out_h, uint8_t **out_texels, size_t *out_size)
 {
     size_t size = 0;
     void *bytes = Mods_Read(path, model_tex_limit, &size);
@@ -462,101 +517,38 @@ static bool load_rgba16_bmp(const char *path, int *out_w, int *out_h, uint8_t **
         free(bytes);
         return false;
     }
-    bool loaded = false;
-    SDL_IOStream *io = SDL_IOFromConstMem(bytes, size);
-    SDL_Surface *bmp = io ? SDL_LoadBMP_IO(io, true) : NULL;
-    SDL_Surface *rgba = NULL;
-    if (bmp && (bmp->w <= 0 || bmp->h <= 0 || bmp->w > model_max_tex_dim || bmp->h > model_max_tex_dim ||
-                !is_pow2(bmp->w) || !is_pow2(bmp->h) || bmp->w * bmp->h > model_max_texels)) {
-        fprintf(stderr, "mods: invalid model texture %s (%dx%d, require power of two up to 2048 texels)\n", path,
-                bmp->w, bmp->h);
-    } else if (bmp) {
-        rgba = SDL_ConvertSurface(bmp, SDL_PIXELFORMAT_RGBA32);
-    }
-    const size_t texels_size = rgba ? (size_t)rgba->w * (size_t)rgba->h * 2 : 0;
-    uint8_t *texels = rgba ? malloc(texels_size) : NULL;
-    if (texels) {
-        const uint8_t *pixels = rgba->pixels;
-        size_t dst = 0;
-        for (int y = 0; y < rgba->h; ++y) {
-            const uint8_t *row = pixels + (size_t)y * (size_t)rgba->pitch;
-            for (int x = 0; x < rgba->w; ++x) {
-                const uint8_t r = row[x * 4 + 0] >> 3;
-                const uint8_t g = row[x * 4 + 1] >> 3;
-                const uint8_t b = row[x * 4 + 2] >> 3;
-                const uint8_t a = row[x * 4 + 3] >= 128 ? 1u : 0u;
-                const uint16_t px = (uint16_t)((r << 11) | (g << 6) | (b << 1) | a);
-                texels[dst++] = (uint8_t)(px >> 8);
-                texels[dst++] = (uint8_t)(px & 0xFF);
-            }
-        }
-        free(*out_texels);
-        *out_texels = texels;
-        *out_size = texels_size;
-        *out_w = rgba->w;
-        *out_h = rgba->h;
-        loaded = true;
-    }
-    SDL_DestroySurface(rgba);
-    SDL_DestroySurface(bmp);
+    int width = 0, height = 0;
+    uint8_t *rgba = decode_png(bytes, size, &width, &height);
     free(bytes);
-    return loaded;
-}
-
-/* One part of a face index ("12" of "12/3/4") as a nonzero int. */
-static bool parse_obj_number(const char *text, int *out)
-{
-    char *end = NULL;
-    const long value = strtol(text, &end, 10);
-    if (!end || *end != '\0' || value == 0 || value < INT_MIN || value > INT_MAX)
+    if (!rgba)
         return false;
-    *out = (int)value;
-    return true;
-}
-
-/* token holds length bytes and no whitespace, NUL terminated after them. The parts split at the first two slashes
- * of the whole token, and each part is then read up to any NUL byte it holds, as a C string. The slashes are cut. */
-static bool parse_obj_index(char *token, size_t length, int *v_out, int *vt_out, int *vn_out)
-{
-    *v_out = 0;
-    *vt_out = 0;
-    *vn_out = 0;
-    char *s1 = memchr(token, '/', length);
-    if (s1)
-        *s1 = '\0';
-    if (s1 == token || !length || !parse_obj_number(token, v_out))
+    if (width > model_max_tex_dim || height > model_max_tex_dim || !is_pow2(width) || !is_pow2(height) ||
+        width * height > model_max_texels) {
+        fprintf(stderr, "mods: invalid model texture %s (%dx%d, require power of two up to 2048 texels)\n", path,
+                width, height);
+        free(rgba);
         return false;
-    if (!s1)
-        return true;
-    char *p1 = s1 + 1;
-    char *s2 = memchr(p1, '/', length - (size_t)(p1 - token));
-    if (s2)
-        *s2 = '\0';
-    const char *end = token + length;
-    if ((s2 ? s2 : end) > p1 && !parse_obj_number(p1, vt_out))
-        return false;
-    if (s2 && s2 + 1 < end && !parse_obj_number(s2 + 1, vn_out))
-        return false;
-    return true;
-}
-
-static bool resolve_obj_index(int raw, size_t count, size_t *index_out)
-{
-    if (raw > 0) {
-        const size_t idx = (size_t)(raw - 1);
-        if (idx >= count)
-            return false;
-        *index_out = idx;
-        return true;
     }
-    if (raw < 0) {
-        const size_t neg = (size_t)(-(long long)raw);
-        if (neg > count)
-            return false;
-        *index_out = count - neg;
-        return true;
+    const size_t texels_size = (size_t)width * (size_t)height * 2;
+    uint8_t *texels = malloc(texels_size);
+    if (!texels) {
+        free(rgba);
+        return false;
     }
-    return false;
+    for (size_t i = 0; i < (size_t)width * (size_t)height; ++i) {
+        const uint8_t *pixel = rgba + i * 4u;
+        const uint16_t packed = (uint16_t)(((pixel[0] >> 3) << 11) | ((pixel[1] >> 3) << 6) | ((pixel[2] >> 3) << 1) |
+                                           (pixel[3] >= 128 ? 1u : 0u));
+        texels[i * 2u] = (uint8_t)(packed >> 8);
+        texels[i * 2u + 1u] = (uint8_t)(packed & 0xFF);
+    }
+    free(rgba);
+    free(*out_texels);
+    *out_texels = texels;
+    *out_size = texels_size;
+    *out_w = width;
+    *out_h = height;
+    return true;
 }
 
 static Vec3 rotate_xyz(Vec3 p, Vec3 deg)
@@ -636,129 +628,304 @@ static void *Push(List *list, size_t size)
     return (char *)list->items + list->count++ * size;
 }
 
-/* A line of an OBJ file read the way a C++ stream extracts words and floats from it. */
-typedef struct {
-    const char *at, *end;
-} Line;
-
-static bool Space(char c) { return c == ' ' || c == '\t' || c == '\n' || c == '\v' || c == '\f' || c == '\r'; }
-
-static void SkipBlank(Line *line)
-{
-    while (line->at < line->end && Space(*line->at))
-        ++line->at;
-}
-
-/* The next whitespace delimited word into a malloc'd C string, NULL at the end of the line. */
-static char *Word(Line *line, size_t *length)
-{
-    SkipBlank(line);
-    const char *start = line->at;
-    while (line->at < line->end && !Space(*line->at))
-        ++line->at;
-    if (line->at == start)
-        return NULL;
-    *length = (size_t)(line->at - start);
-    char *word = malloc(*length + 1);
-    if (word) {
-        memcpy(word, start, *length);
-        word[*length] = '\0';
-    }
-    return word;
-}
-
-static bool Digit(const Line *line) { return line->at < line->end && *line->at >= '0' && *line->at <= '9'; }
-
-/* A float as a stream extracts it: sign, digits, a point and digits, then an exponent only after a digit. The text
- * taken must convert whole, else the read fails. */
-static bool Float(Line *line, float *out)
-{
-    SkipBlank(line);
-    const char *start = line->at;
-    bool mantissa = false;
-    if (line->at < line->end && (*line->at == '+' || *line->at == '-'))
-        ++line->at;
-    while (Digit(line)) {
-        ++line->at;
-        mantissa = true;
-    }
-    if (line->at < line->end && *line->at == '.') {
-        ++line->at;
-        while (Digit(line)) {
-            ++line->at;
-            mantissa = true;
-        }
-    }
-    if (mantissa && line->at < line->end && (*line->at == 'e' || *line->at == 'E')) {
-        ++line->at;
-        if (line->at < line->end && (*line->at == '+' || *line->at == '-'))
-            ++line->at;
-        while (Digit(line))
-            ++line->at;
-    }
-    char text[128];
-    const size_t length = (size_t)(line->at - start);
-    if (!length || length >= sizeof text)
-        return false;
-    memcpy(text, start, length);
-    text[length] = '\0';
-    char *end = NULL;
-    const float value = strtof(text, &end);
-    if (end == text || *end)
-        return false;
-    *out = value;
-    return true;
-}
-
 typedef struct {
     uint8_t bone;
     ModModelVertex v[3];
 } RawTri;
 
 typedef struct {
-    int v, vt, vn;
-} FaceVert;
-
-typedef struct {
-    List positions, normals, uvs, tris, faces;
+    List tris;
 } Mesh;
 
-static void FreeMesh(Mesh *mesh)
+static void FreeMesh(Mesh *mesh) { free(mesh->tris.items); }
+
+/* ---- glTF binary models (model.glb) ---- */
+enum {
+    glb_magic = 0x46546C67u, /* "glTF" */
+    glb_chunk_json = 0x4E4F534Au,
+    glb_chunk_bin = 0x004E4942u,
+    glb_json_limit = 256 * 1024,
+    gl_unsigned_byte = 5121,
+    gl_unsigned_short = 5123,
+    gl_unsigned_int = 5125,
+    gl_float = 5126,
+    gl_triangles = 4
+};
+
+typedef struct {
+    const uint8_t *data;
+    size_t count, stride;
+    unsigned component;
+} Accessor;
+
+static uint32_t Le32(const uint8_t *p)
 {
-    free(mesh->positions.items);
-    free(mesh->normals.items);
-    free(mesh->uvs.items);
-    free(mesh->tris.items);
-    free(mesh->faces.items);
+    return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
 }
 
-static bool make_vertex(const Mesh *mesh, const FaceVert *f, ModModelVertex *mv, bool *has_normal)
+static float LeFloat(const uint8_t *p)
 {
-    size_t vi = 0;
-    if (!resolve_obj_index(f->v, mesh->positions.count, &vi))
+    const uint32_t bits = Le32(p);
+    float value;
+    memcpy(&value, &bits, sizeof value);
+    return value;
+}
+
+static bool JsonUnsigned(const Com_Json *value, uint32_t *out)
+{
+    if (!Com_JsonIsInteger(value))
         return false;
-    mv->pos = ((const Vec3 *)mesh->positions.items)[vi];
-    mv->uv = (Vec2){0.f, 0.f};
-    if (f->vt != 0) {
-        size_t ti = 0;
-        if (!resolve_obj_index(f->vt, mesh->uvs.count, &ti))
-            return false;
-        mv->uv = ((const Vec2 *)mesh->uvs.items)[ti];
+    const long long number = Com_JsonGetInteger(value);
+    if (number < 0 || number > (long long)UINT32_MAX)
+        return false;
+    *out = (uint32_t)number;
+    return true;
+}
+
+/* An optional unsigned member: false only when it is present and not an unsigned number. */
+static bool JsonOptional(const Com_Json *object, const char *key, uint32_t *out)
+{
+    return !Com_JsonContains(object, key) || JsonUnsigned(Com_JsonMember(object, key), out);
+}
+
+static size_t ComponentBytes(unsigned component)
+{
+    switch (component) {
+    case gl_unsigned_byte: return 1;
+    case gl_unsigned_short: return 2;
+    case gl_unsigned_int:
+    case gl_float: return 4;
+    default: return 0;
     }
-    if (f->vn != 0) {
-        size_t ni = 0;
-        if (!resolve_obj_index(f->vn, mesh->normals.count, &ni))
+}
+
+/* The accessor a primitive names, bounded by its buffer view and by the BIN chunk. width 1 is an index list. */
+static bool AccessorOf(const Com_Json *root, const uint8_t *bin, size_t bin_size, uint32_t index, unsigned width,
+                       Accessor *out)
+{
+    const Com_Json *accessor = Com_JsonAt(Com_JsonMember(root, "accessors"), index);
+    if (!Com_JsonIsObject(accessor) || Com_JsonContains(accessor, "sparse"))
+        return false;
+    size_t type_length;
+    const char *type = Com_JsonGetString(Com_JsonMember(accessor, "type"), &type_length);
+    const char *wanted = width == 1 ? "SCALAR" : width == 2 ? "VEC2" : "VEC3";
+    uint32_t view_index, component, count, offset = 0;
+    if (!type || strcmp(type, wanted) || !JsonUnsigned(Com_JsonMember(accessor, "bufferView"), &view_index) ||
+        !JsonUnsigned(Com_JsonMember(accessor, "componentType"), &component) ||
+        !JsonUnsigned(Com_JsonMember(accessor, "count"), &count) || !JsonOptional(accessor, "byteOffset", &offset) ||
+        !count)
+        return false;
+    const bool index_type = component == gl_unsigned_byte || component == gl_unsigned_short ||
+                            component == gl_unsigned_int;
+    if (width == 1 ? !index_type : component != gl_float)
+        return false;
+    const Com_Json *view = Com_JsonAt(Com_JsonMember(root, "bufferViews"), view_index);
+    uint32_t buffer = 0, view_offset = 0, view_length = 0, view_stride = 0;
+    if (!Com_JsonIsObject(view) || !JsonUnsigned(Com_JsonMember(view, "byteLength"), &view_length) ||
+        !JsonOptional(view, "buffer", &buffer) || buffer != 0 || !JsonOptional(view, "byteOffset", &view_offset) ||
+        !JsonOptional(view, "byteStride", &view_stride))
+        return false;
+    const uint64_t element = (uint64_t)ComponentBytes(component) * width;
+    const uint64_t stride = view_stride ? view_stride : element;
+    const uint64_t span = (uint64_t)(count - 1u) * stride + element;
+    if (stride < element || (uint64_t)offset + span > view_length || (uint64_t)view_offset + view_length > bin_size)
+        return false;
+    out->data = bin + view_offset + offset;
+    out->count = count;
+    out->stride = (size_t)stride;
+    out->component = component;
+    return true;
+}
+
+static float AccessorFloat(const Accessor *a, size_t i, unsigned k) { return LeFloat(a->data + i * a->stride + k * 4u); }
+
+static size_t AccessorIndex(const Accessor *a, size_t i)
+{
+    const uint8_t *p = a->data + i * a->stride;
+    if (a->component == gl_unsigned_byte)
+        return p[0];
+    return a->component == gl_unsigned_short ? (size_t)((unsigned)p[0] | (unsigned)p[1] << 8) : Le32(p);
+}
+
+static bool FiniteVec3(Vec3 v) { return isfinite(v.x) && isfinite(v.y) && isfinite(v.z); }
+
+/* One triangle list of a mesh. glTF has v down the picture, the display lists here have it up. */
+static bool AddPrimitive(Mesh *mesh, const Com_Json *root, const uint8_t *bin, size_t bin_size, const Com_Json *primitive,
+                         uint8_t bone, const char *path)
+{
+    uint32_t mode = gl_triangles, index = 0;
+    const Com_Json *attributes = Com_JsonMember(primitive, "attributes");
+    Accessor position = {0}, normal = {0}, uv = {0}, indices = {0};
+    bool has_normal = false, has_uv = false, has_indices = false;
+    if (!JsonOptional(primitive, "mode", &mode) || mode != gl_triangles) {
+        fprintf(stderr, "mods: %s holds a primitive that is not a triangle list\n", path);
+        return false;
+    }
+    if (!JsonUnsigned(Com_JsonMember(attributes, "POSITION"), &index) ||
+        !AccessorOf(root, bin, bin_size, index, 3, &position)) {
+        fprintf(stderr, "mods: invalid POSITION accessor in %s\n", path);
+        return false;
+    }
+    if (Com_JsonContains(attributes, "NORMAL")) {
+        has_normal = JsonUnsigned(Com_JsonMember(attributes, "NORMAL"), &index) &&
+                     AccessorOf(root, bin, bin_size, index, 3, &normal) && normal.count == position.count;
+        if (!has_normal) {
+            fprintf(stderr, "mods: invalid NORMAL accessor in %s\n", path);
             return false;
-        mv->normal = ((const Vec3 *)mesh->normals.items)[ni];
-        *has_normal = true;
-    } else {
-        mv->normal = (Vec3){0.f, 1.f, 0.f};
-        *has_normal = false;
+        }
+    }
+    if (Com_JsonContains(attributes, "TEXCOORD_0")) {
+        has_uv = JsonUnsigned(Com_JsonMember(attributes, "TEXCOORD_0"), &index) &&
+                 AccessorOf(root, bin, bin_size, index, 2, &uv) && uv.count == position.count;
+        if (!has_uv) {
+            fprintf(stderr, "mods: invalid TEXCOORD_0 accessor in %s\n", path);
+            return false;
+        }
+    }
+    if (Com_JsonContains(primitive, "indices")) {
+        has_indices = JsonUnsigned(Com_JsonMember(primitive, "indices"), &index) &&
+                      AccessorOf(root, bin, bin_size, index, 1, &indices);
+        if (!has_indices) {
+            fprintf(stderr, "mods: invalid index accessor in %s\n", path);
+            return false;
+        }
+    }
+    const size_t corners = has_indices ? indices.count : position.count;
+    if (corners % 3u) {
+        fprintf(stderr, "mods: %s holds a triangle list that is not a whole number of triangles\n", path);
+        return false;
+    }
+    for (size_t t = 0; t < corners / 3u; ++t) {
+        if (mesh->tris.count >= model_max_triangles) {
+            fprintf(stderr, "mods: triangle limit exceeded in %s\n", path);
+            return false;
+        }
+        RawTri tri = {0};
+        tri.bone = bone;
+        for (size_t k = 0; k < 3; ++k) {
+            const size_t at = has_indices ? AccessorIndex(&indices, t * 3u + k) : t * 3u + k;
+            if (at >= position.count) {
+                fprintf(stderr, "mods: out-of-range index in %s\n", path);
+                return false;
+            }
+            ModModelVertex *vertex = &tri.v[k];
+            vertex->pos = (Vec3){AccessorFloat(&position, at, 0), AccessorFloat(&position, at, 1),
+                                 AccessorFloat(&position, at, 2)};
+            vertex->normal = has_normal ? normalize_vec((Vec3){AccessorFloat(&normal, at, 0), AccessorFloat(&normal, at, 1),
+                                                                AccessorFloat(&normal, at, 2)})
+                                        : (Vec3){0.f, 1.f, 0.f};
+            vertex->uv = has_uv ? (Vec2){AccessorFloat(&uv, at, 0), 1.f - AccessorFloat(&uv, at, 1)} : (Vec2){0.f, 0.f};
+            if (!FiniteVec3(vertex->pos) || !FiniteVec3(vertex->normal) || !isfinite(vertex->uv.u) ||
+                !isfinite(vertex->uv.v)) {
+                fprintf(stderr, "mods: invalid vertex in %s\n", path);
+                return false;
+            }
+        }
+        if (!has_normal) {
+            const Vec3 e1 = {tri.v[1].pos.x - tri.v[0].pos.x, tri.v[1].pos.y - tri.v[0].pos.y, tri.v[1].pos.z - tri.v[0].pos.z};
+            const Vec3 e2 = {tri.v[2].pos.x - tri.v[0].pos.x, tri.v[2].pos.y - tri.v[0].pos.y, tri.v[2].pos.z - tri.v[0].pos.z};
+            const Vec3 flat = normalize_vec(cross_vec(e1, e2));
+            tri.v[0].normal = tri.v[1].normal = tri.v[2].normal = flat;
+        }
+        RawTri *slot = Push(&mesh->tris, sizeof tri);
+        if (!slot)
+            return false;
+        *slot = tri;
     }
     return true;
 }
 
-/* model.json beside model.obj. False when it is present and not valid. */
+/* A node named bone_N puts its mesh on bone N. Any other node uses the model's default bone. */
+static bool NodeBone(const Com_Json *node, uint8_t fallback, uint8_t *bone, const char *path)
+{
+    size_t length;
+    const char *name = Com_JsonGetString(Com_JsonMember(node, "name"), &length);
+    *bone = fallback;
+    if (!name || !StartsWith(name, "bone_"))
+        return true;
+    char *end = NULL;
+    const long value = strtol(name + 5, &end, 10);
+    if (!end || *end || value < 0 || value > 255) {
+        fprintf(stderr, "mods: invalid bone node %s in %s\n", name, path);
+        return false;
+    }
+    *bone = (uint8_t)value;
+    return true;
+}
+
+static bool AddMesh(Mesh *mesh, const Com_Json *root, const uint8_t *bin, size_t bin_size, uint32_t index, uint8_t bone,
+                    const char *path)
+{
+    const Com_Json *primitives = Com_JsonMember(Com_JsonAt(Com_JsonMember(root, "meshes"), index), "primitives");
+    if (!Com_JsonIsArray(primitives) || !Com_JsonSize(primitives)) {
+        fprintf(stderr, "mods: mesh %u of %s has no primitives\n", (unsigned)index, path);
+        return false;
+    }
+    for (size_t i = 0; i < Com_JsonSize(primitives); ++i)
+        if (!AddPrimitive(mesh, root, bin, bin_size, Com_JsonAt(primitives, i), bone, path))
+            return false;
+    return true;
+}
+
+/* The triangles of a binary glTF file, each on the bone of its node. Node transforms are refused: apply them in the
+ * editor, so the mesh in the file is the mesh in the game. */
+static bool load_glb(const uint8_t *bytes, size_t size, const char *path, uint8_t default_bone, Mesh *mesh)
+{
+    if (size < 20 || Le32(bytes) != glb_magic || Le32(bytes + 4) != 2u || Le32(bytes + 8) > size ||
+        Le32(bytes + 16) != glb_chunk_json) {
+        fprintf(stderr, "mods: %s is not a binary glTF 2 file\n", path);
+        return false;
+    }
+    const size_t total = Le32(bytes + 8), json_length = Le32(bytes + 12);
+    if (json_length > glb_json_limit || 20u + json_length > total) {
+        fprintf(stderr, "mods: invalid JSON chunk in %s\n", path);
+        return false;
+    }
+    const uint8_t *bin = NULL;
+    size_t bin_size = 0;
+    const size_t next = 20u + ((json_length + 3u) & ~(size_t)3u);
+    if (next + 8u <= total && Le32(bytes + next + 4) == glb_chunk_bin) {
+        bin_size = Le32(bytes + next);
+        if (bin_size > total - next - 8u) {
+            fprintf(stderr, "mods: invalid BIN chunk in %s\n", path);
+            return false;
+        }
+        bin = bytes + next + 8u;
+    }
+    Com_Json *root = Com_JsonParse((const char *)bytes + 20, json_length);
+    if (!Com_JsonIsObject(root)) {
+        fprintf(stderr, "mods: invalid glTF JSON in %s\n", path);
+        Com_JsonFree(root);
+        return false;
+    }
+    bool ok = true;
+    const Com_Json *nodes = Com_JsonMember(root, "nodes");
+    if (Com_JsonIsArray(nodes)) {
+        for (size_t i = 0; ok && i < Com_JsonSize(nodes); ++i) {
+            const Com_Json *node = Com_JsonAt(nodes, i);
+            uint32_t mesh_index = 0;
+            if (!Com_JsonContains(node, "mesh"))
+                continue;
+            uint8_t bone = 0;
+            if (Com_JsonContains(node, "matrix") || Com_JsonContains(node, "translation") ||
+                Com_JsonContains(node, "rotation") || Com_JsonContains(node, "scale")) {
+                fprintf(stderr, "mods: node transforms are not supported in %s: apply them in the editor\n", path);
+                ok = false;
+            } else {
+                ok = JsonUnsigned(Com_JsonMember(node, "mesh"), &mesh_index) && NodeBone(node, default_bone, &bone, path) &&
+                     AddMesh(mesh, root, bin, bin_size, mesh_index, bone, path);
+            }
+        }
+    } else {
+        const Com_Json *meshes = Com_JsonMember(root, "meshes");
+        for (size_t i = 0; ok && i < Com_JsonSize(meshes); ++i)
+            ok = AddMesh(mesh, root, bin, bin_size, (uint32_t)i, default_bone, path);
+    }
+    Com_JsonFree(root);
+    return ok;
+}
+
+/* model.json beside model.glb. False when it is present and not valid. */
 static bool read_model_json(const char *dir, ModModel *model, uint8_t *default_bone, char **explicit_texture)
 {
     char *json_path = Concat(dir, "/model.json", (const char *)NULL);
@@ -849,7 +1016,7 @@ static bool read_model_json(const char *dir, ModModel *model, uint8_t *default_b
     return ok;
 }
 
-static bool load_texture(const char *dir, const char *obj_path, const char *explicit_texture, ModModel *model)
+static bool load_texture(const char *dir, const char *glb_path, const char *explicit_texture, ModModel *model)
 {
     if (explicit_texture && *explicit_texture) {
         char *tex_path = Concat(dir, "/", explicit_texture, (const char *)NULL);
@@ -858,151 +1025,28 @@ static bool load_texture(const char *dir, const char *obj_path, const char *expl
             tex_path = Concat("Textures/", explicit_texture, (const char *)NULL);
         }
         const bool loaded =
-            tex_path && load_rgba16_bmp(tex_path, &model->tex_w, &model->tex_h, &model->tex_rgba16, &model->tex_size);
+            tex_path && load_rgba16_png(tex_path, &model->tex_w, &model->tex_h, &model->tex_rgba16, &model->tex_size);
         free(tex_path);
         if (!loaded)
-            fprintf(stderr, "mods: rejecting %s due to missing or invalid texture %s\n", obj_path, explicit_texture);
+            fprintf(stderr, "mods: rejecting %s due to missing or invalid texture %s\n", glb_path, explicit_texture);
         return loaded;
     }
-    char *auto_tex = Concat(dir, "/texture.bmp", (const char *)NULL);
+    char *auto_tex = Concat(dir, "/texture.png", (const char *)NULL);
     bool loaded = auto_tex != NULL;
     if (auto_tex && Com_FsLocate(&search, auto_tex) >= 0 &&
-        !load_rgba16_bmp(auto_tex, &model->tex_w, &model->tex_h, &model->tex_rgba16, &model->tex_size)) {
-        fprintf(stderr, "mods: rejecting %s due to invalid texture %s\n", obj_path, auto_tex);
+        !load_rgba16_png(auto_tex, &model->tex_w, &model->tex_h, &model->tex_rgba16, &model->tex_size)) {
+        fprintf(stderr, "mods: rejecting %s due to invalid texture %s\n", glb_path, auto_tex);
         loaded = false;
     }
     free(auto_tex);
     return loaded;
 }
 
-/* One OBJ line into the mesh. False ends the load (with its message already printed). */
-static bool obj_line(Mesh *mesh, Line *ls, const char *obj_path, uint8_t default_bone, uint8_t *current_bone)
-{
-    size_t length;
-    char *op = Word(ls, &length);
-    if (!op)
-        return true;
-    bool ok = true;
-    if (length == 1 && op[0] == 'v') {
-        Vec3 p = {0};
-        if (!Float(ls, &p.x) || !Float(ls, &p.y) || !Float(ls, &p.z) || !isfinite(p.x) || !isfinite(p.y) ||
-            !isfinite(p.z)) {
-            fprintf(stderr, "mods: invalid vertex in %s\n", obj_path);
-            ok = false;
-        } else if (mesh->positions.count >= model_max_vertices * 4) {
-            ok = false;
-        } else {
-            Vec3 *slot = Push(&mesh->positions, sizeof p);
-            ok = slot != NULL;
-            if (slot)
-                *slot = p;
-        }
-    } else if (length == 2 && !strcmp(op, "vn")) {
-        Vec3 n = {0};
-        if (!Float(ls, &n.x) || !Float(ls, &n.y) || !Float(ls, &n.z) || !isfinite(n.x) || !isfinite(n.y) ||
-            !isfinite(n.z)) {
-            fprintf(stderr, "mods: invalid normal in %s\n", obj_path);
-            ok = false;
-        } else {
-            Vec3 *slot = Push(&mesh->normals, sizeof n);
-            ok = slot != NULL;
-            if (slot)
-                *slot = normalize_vec(n);
-        }
-    } else if (length == 2 && !strcmp(op, "vt")) {
-        Vec2 t = {0};
-        if (!Float(ls, &t.u) || !Float(ls, &t.v) || !isfinite(t.u) || !isfinite(t.v)) {
-            fprintf(stderr, "mods: invalid uv in %s\n", obj_path);
-            ok = false;
-        } else {
-            Vec2 *slot = Push(&mesh->uvs, sizeof t);
-            ok = slot != NULL;
-            if (slot)
-                *slot = t;
-        }
-    } else if (length == 1 && (op[0] == 'g' || op[0] == 'o')) {
-        size_t group_length;
-        char *group = Word(ls, &group_length);
-        if (group && StartsWith(group, "bone_")) {
-            char *end = NULL;
-            const long b = strtol(group + 5, &end, 10);
-            if (!end || *end != '\0' || b < 0 || b > 255) {
-                fprintf(stderr, "mods: invalid bone group %s in %s\n", group, obj_path);
-                ok = false;
-            } else {
-                *current_bone = (uint8_t)b;
-            }
-        } else {
-            *current_bone = default_bone;
-        }
-        free(group);
-    } else if (length == 1 && op[0] == 'f') {
-        mesh->faces.count = 0;
-        size_t token_length;
-        char *tok;
-        while (ok && (tok = Word(ls, &token_length)) != NULL) {
-            FaceVert f = {0};
-            char *shown = malloc(token_length + 1);
-            if (shown)
-                memcpy(shown, tok, token_length + 1);
-            if (!parse_obj_index(tok, token_length, &f.v, &f.vt, &f.vn)) {
-                fprintf(stderr, "mods: invalid face index %s in %s\n", shown ? shown : "", obj_path);
-                ok = false;
-            } else {
-                FaceVert *slot = Push(&mesh->faces, sizeof f);
-                ok = slot != NULL;
-                if (slot)
-                    *slot = f;
-            }
-            free(shown);
-            free(tok);
-        }
-        if (ok && mesh->faces.count < 3) {
-            fprintf(stderr, "mods: degenerate face in %s\n", obj_path);
-            ok = false;
-        }
-        const FaceVert *fv = mesh->faces.items;
-        for (size_t i = 1; ok && i + 1 < mesh->faces.count; ++i) {
-            if (mesh->tris.count >= model_max_triangles) {
-                fprintf(stderr, "mods: triangle limit exceeded in %s\n", obj_path);
-                ok = false;
-                break;
-            }
-            RawTri t = {0};
-            t.bone = *current_bone;
-            bool hn0 = false, hn1 = false, hn2 = false;
-            if (!make_vertex(mesh, &fv[0], &t.v[0], &hn0) || !make_vertex(mesh, &fv[i], &t.v[1], &hn1) ||
-                !make_vertex(mesh, &fv[i + 1], &t.v[2], &hn2)) {
-                fprintf(stderr, "mods: out-of-range face index in %s\n", obj_path);
-                ok = false;
-                break;
-            }
-            if (!hn0 || !hn1 || !hn2) {
-                const Vec3 e1 = {t.v[1].pos.x - t.v[0].pos.x, t.v[1].pos.y - t.v[0].pos.y, t.v[1].pos.z - t.v[0].pos.z};
-                const Vec3 e2 = {t.v[2].pos.x - t.v[0].pos.x, t.v[2].pos.y - t.v[0].pos.y, t.v[2].pos.z - t.v[0].pos.z};
-                const Vec3 fn = normalize_vec(cross_vec(e1, e2));
-                if (!hn0)
-                    t.v[0].normal = fn;
-                if (!hn1)
-                    t.v[1].normal = fn;
-                if (!hn2)
-                    t.v[2].normal = fn;
-            }
-            RawTri *slot = Push(&mesh->tris, sizeof t);
-            ok = slot != NULL;
-            if (slot)
-                *slot = t;
-        }
-    }
-    free(op);
-    return ok;
-}
-
 /* The triangles placed, bounded, ordered by bone (keeping their order within a bone) and cut into batches. */
-static bool build_model(Mesh *mesh, const char *obj_path, ModModel *model)
+static bool build_model(Mesh *mesh, const char *glb_path, ModModel *model)
 {
-    if (mesh->positions.count < 3 || !mesh->tris.count) {
-        fprintf(stderr, "mods: empty mesh in %s\n", obj_path);
+    if (!mesh->tris.count) {
+        fprintf(stderr, "mods: empty mesh in %s\n", glb_path);
         return false;
     }
     RawTri *tris = mesh->tris.items;
@@ -1019,7 +1063,7 @@ static bool build_model(Mesh *mesh, const char *obj_path, ModModel *model)
                            p.z * model->scale.z + model->offset.z};
                 if (!isfinite(p.x) || !isfinite(p.y) || !isfinite(p.z) || fabsf(p.x) > 32760.f ||
                     fabsf(p.y) > 32760.f || fabsf(p.z) > 32760.f) {
-                    fprintf(stderr, "mods: vertex coordinates out of range in %s\n", obj_path);
+                    fprintf(stderr, "mods: vertex coordinates out of range in %s\n", glb_path);
                     return false;
                 }
             }
@@ -1035,7 +1079,7 @@ static bool build_model(Mesh *mesh, const char *obj_path, ModModel *model)
     }
     const float ext_x = max_b.x - min_b.x, ext_y = max_b.y - min_b.y, ext_z = max_b.z - min_b.z;
     if (!(ext_x > 1e-6f || ext_y > 1e-6f || ext_z > 1e-6f)) {
-        fprintf(stderr, "mods: zero-extent mesh in %s\n", obj_path);
+        fprintf(stderr, "mods: zero-extent mesh in %s\n", glb_path);
         return false;
     }
     model->min_bound = min_b;
@@ -1069,7 +1113,7 @@ static bool build_model(Mesh *mesh, const char *obj_path, ModModel *model)
         model->total_vertices += batch->count;
         model->total_triangles += batch->count / 3;
         if (model->total_vertices > model_max_vertices) {
-            fprintf(stderr, "mods: expanded vertex limit exceeded in %s\n", obj_path);
+            fprintf(stderr, "mods: expanded vertex limit exceeded in %s\n", glb_path);
             free(sorted);
             free(batches);
             return false;
@@ -1083,43 +1127,31 @@ static bool build_model(Mesh *mesh, const char *obj_path, ModModel *model)
 
 static ModModel *load_mod_model(const char *dir)
 {
-    char *obj_path = Concat(dir, "/model.obj", (const char *)NULL);
-    if (!obj_path)
+    char *glb_path = Concat(dir, "/model.glb", (const char *)NULL);
+    if (!glb_path)
         return NULL;
-    size_t obj_size = 0;
-    char *obj_bytes = Mods_Read(obj_path, model_obj_limit, &obj_size);
-    ModModel *model = obj_bytes && obj_size ? calloc(1, sizeof *model) : NULL;
+    size_t glb_size = 0;
+    char *glb_bytes = Mods_Read(glb_path, model_glb_limit, &glb_size);
+    ModModel *model = glb_bytes && glb_size ? calloc(1, sizeof *model) : NULL;
     if (!model) {
-        free(obj_bytes);
-        free(obj_path);
+        free(glb_bytes);
+        free(glb_path);
         return NULL;
     }
-    model->source_path = obj_path;
+    model->source_path = glb_path;
     model->color[0] = model->color[1] = model->color[2] = model->color[3] = 255;
     model->scale = (Vec3){1.f, 1.f, 1.f};
     uint8_t default_bone = 0;
     char *explicit_texture = NULL;
     bool ok = read_model_json(dir, model, &default_bone, &explicit_texture) &&
-              load_texture(dir, obj_path, explicit_texture, model);
+              load_texture(dir, glb_path, explicit_texture, model);
     free(explicit_texture);
 
     Mesh mesh = {0};
-    uint8_t current_bone = default_bone;
-    for (const char *at = obj_bytes, *end = obj_bytes + obj_size; ok && at < end;) {
-        const char *newline = memchr(at, '\n', (size_t)(end - at));
-        const char *stop = newline ? newline : end;
-        Line ls = {at, stop};
-        at = newline ? newline + 1 : end;
-        if (ls.end > ls.at && ls.end[-1] == '\r')
-            --ls.end;
-        const char *hash = memchr(ls.at, '#', (size_t)(ls.end - ls.at));
-        if (hash)
-            ls.end = hash;
-        ok = obj_line(&mesh, &ls, obj_path, default_bone, &current_bone);
-    }
-    ok = ok && build_model(&mesh, obj_path, model);
+    ok = ok && load_glb((const uint8_t *)glb_bytes, glb_size, glb_path, default_bone, &mesh);
+    ok = ok && build_model(&mesh, glb_path, model);
     FreeMesh(&mesh);
-    free(obj_bytes);
+    free(glb_bytes);
     if (!ok) {
         FreeModel(model);
         return NULL;
@@ -1203,32 +1235,32 @@ static bool register_model(const char *dir, uint32_t offset, uint32_t bytes)
     return true;
 }
 
-static bool try_register_obj_model(const char *id, uint32_t offset, uint32_t bytes)
+static bool try_register_glb_model(const char *id, uint32_t offset, uint32_t bytes)
 {
     const char *dir = manifest_model_dir(id);
     if (dir && *dir) {
-        char *obj = Concat(dir, "/model.obj", (const char *)NULL);
-        const bool located = obj && Com_FsLocate(&search, obj) >= 0;
-        free(obj);
+        char *glb = Concat(dir, "/model.glb", (const char *)NULL);
+        const bool located = glb && Com_FsLocate(&search, glb) >= 0;
+        free(glb);
         if (located)
             return register_model(dir, offset, bytes);
     }
     char *weapon_dir = Concat("models/weapons/", id, (const char *)NULL);
     char *char_dir = Concat("models/characters/", id, (const char *)NULL);
-    char *weapon_obj = Concat("models/weapons/", id, "/model.obj", (const char *)NULL);
-    char *char_obj = Concat("models/characters/", id, "/model.obj", (const char *)NULL);
+    char *weapon_glb = Concat("models/weapons/", id, "/model.glb", (const char *)NULL);
+    char *char_glb = Concat("models/characters/", id, "/model.glb", (const char *)NULL);
     bool registered = false;
-    if (weapon_dir && char_dir && weapon_obj && char_obj) {
-        const long w_layer = Com_FsLocate(&search, weapon_obj);
-        const long c_layer = Com_FsLocate(&search, char_obj);
+    if (weapon_dir && char_dir && weapon_glb && char_glb) {
+        const long w_layer = Com_FsLocate(&search, weapon_glb);
+        const long c_layer = Com_FsLocate(&search, char_glb);
         if (w_layer >= 0 || c_layer >= 0)
             registered = register_model(w_layer >= 0 && (c_layer < 0 || w_layer <= c_layer) ? weapon_dir : char_dir,
                                         offset, bytes);
     }
     free(weapon_dir);
     free(char_dir);
-    free(weapon_obj);
-    free(char_obj);
+    free(weapon_glb);
+    free(char_glb);
     return registered;
 }
 
@@ -1306,7 +1338,7 @@ void Mods_Mount(const char *base)
 {
     ClearMount();
     if (Com_FsSearchInitBase(&search, user_dir ? user_dir : "", active_game ? active_game : "", base)) {
-        active_manifest = metadata(&search, "mod.json");
+        active_manifest = mod_metadata(&search);
         load_crosshair();
     }
 }
@@ -1375,7 +1407,7 @@ bool Mods_AddCartAsset(const char *label, uint32_t offset, uint32_t bytes, ModCa
             range->end = offset + bytes;
             range->id = Copy(id);
         }
-        try_register_obj_model(id, offset, bytes);
+        try_register_glb_model(id, offset, bytes);
         name = Concat("characters/", id, "/model.bin", (const char *)NULL);
         char *weapon = Concat("weapons/", id, "/model.bin", (const char *)NULL);
         if (name && weapon) {

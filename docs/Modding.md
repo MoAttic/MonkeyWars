@@ -19,7 +19,7 @@ An optional `mod.json` at the root of the mod folder supplies the display name a
 ```json
 {
   "name": "Arcade",
-  "version": "1.0",
+  "version": "1.1",
   "music": {
     "menu": "menu.wav",
     "title": "title.wav",
@@ -37,7 +37,7 @@ An optional `mod.json` at the root of the mod folder supplies the display name a
 }
 ```
 
-If `mod.json` is missing or invalid JSON, the selector falls back to the folder name and uses default asset paths.
+`version` must be the string `"1.1"`. If `mod.json` is missing, is invalid JSON or names another version, the selector falls back to the folder name and uses default asset paths.
 
 ## Music overrides (menu and match)
 
@@ -54,16 +54,16 @@ Within the same VFS layer, `.wav` takes precedence over `.ogg`. Exact track IDs 
 
 ## Gun and character model overrides
 
-MonkeyWars supports native Wavefront OBJ model overrides for first-person held weapons, third-person weapons, weapon pickups, in-match characters, and character select previews:
+MonkeyWars supports binary glTF (`.glb`) model overrides for first-person held weapons, third-person weapons, weapon pickups, in-match characters, and character select previews:
 
-- Weapon models: `models/weapons/<id>/model.obj`
-- Character models: `models/characters/<id>/model.obj`
+- Weapon models: `models/weapons/<id>/model.glb`
+- Character models: `models/characters/<id>/model.glb`
 
 `<id>` is the numeric `model.<id>` slot from `code/game/blobs.toml` (or a custom directory mapped under `mod.json` `"models"`).
 
 ### Optional `model.json` metadata
 
-Place an optional `model.json` beside `model.obj`:
+Place an optional `model.json` beside `model.glb`:
 
 ```json
 {
@@ -71,7 +71,7 @@ Place an optional `model.json` beside `model.obj`:
   "offset": [0.0, 0.0, 0.0],
   "rotation": [0.0, 0.0, 0.0],
   "color": [255, 220, 64, 255],
-  "texture": "texture.bmp",
+  "texture": "texture.png",
   "bone": 0,
   "fit_bounds": true,
   "double_sided": false
@@ -82,21 +82,21 @@ Place an optional `model.json` beside `model.obj`:
 - `offset`: `[x, y, z]` translation in model space.
 - `rotation`: `[rx, ry, rz]` Euler angles in degrees.
 - `color`: `[r, g, b]` or `[r, g, b, a]` material tint (`0..255`).
-- `texture`: relative BMP filename inside the model folder (or under `Textures/`). If omitted, `texture.bmp` beside `model.obj` is loaded automatically when present.
+- `texture`: relative PNG filename inside the model folder (or under `Textures/`). If omitted, `texture.png` beside `model.glb` is loaded automatically when present.
 - `bone`: default skeleton bone index (`0..255`) for animated models.
-- `fit_bounds`: when `true`, automatically scales and centers the OBJ mesh into the base cartridge model's vertex bounds before applying `scale` and `offset`.
+- `fit_bounds`: when `true`, automatically scales and centers the glb mesh into the base cartridge model's vertex bounds before applying `scale` and `offset`.
 - `double_sided`: when `true`, disables back-face culling for the mesh.
 
 ### Skeleton bone binding
 
-Animated character and weapon models preserve the cartridge skeleton hierarchy. Assign OBJ faces to specific bones with `g bone_<N>` or `o bone_<N>` groups (for example `g bone_0`, `g bone_1`). If a mesh references a bone index outside the target skeleton, MonkeyWars logs a warning and falls back to the base cartridge model.
+Animated character and weapon models preserve the cartridge skeleton hierarchy. Assign meshes to specific bones by naming the glTF node that holds each mesh `bone_<N>` (for example `bone_0`, `bone_1`). If a mesh references a bone index outside the target skeleton, MonkeyWars logs a warning and falls back to the base cartridge model.
 
 ### Model validation limits
 
 Mod models are validated at load time and rejected cleanly on failure:
 
-- `model.obj`: up to 2 MiB, at least 3 vertices and 1 face, finite coordinates, valid 1-based or negative face indices, non-zero mesh extent, coordinates within N64 `[-32760, 32760]` range (when `fit_bounds` is false), up to 4096 expanded vertices and 4096 triangles.
-- `texture.bmp`: valid BMP with power-of-two width and height (`1..64`) and at most 2048 texels (RGBA16, fits in 4 KiB N64 TMEM).
+- `model.glb`: binary glTF 2 up to 2 MiB with one embedded buffer. Each primitive is a triangle list with a `POSITION` accessor (float `VEC3`) and optional `NORMAL`, `TEXCOORD_0` and index accessors. Node transforms (`matrix`, `translation`, `rotation`, `scale`) are refused, so apply them in the editor. Coordinates must be finite and within `[-32760, 32760]` (when `fit_bounds` is false), the mesh needs a non-zero extent, and the model may hold up to 4096 expanded vertices and 4096 triangles.
+- `texture.png`: valid PNG with power-of-two width and height (`1..64`) and at most 2048 texels (RGBA16, fits in 4 KiB of texture memory).
 
 ## Languages
 
@@ -118,7 +118,7 @@ Each string is named by the English text of the cartridge that holds it. A key a
 
 ## Crosshairs and raw cartridge overrides
 
-- `Crosshairs/default.json` with `{"texture":"Mint.bmp"}` and `Textures/Mint.bmp` (up to 128x128 BMP; pure magenta `#FF00FF` is transparent).
+- `Crosshairs/default.json` with `{"texture":"Mint.png"}` and `Textures/Mint.png` (up to 128x128 PNG; pure magenta `#FF00FF` is transparent).
 - Raw cartridge bundles (`levels/<id>/arena.bin`, `characters/<id>/model.bin`, `weapons/<id>/model.bin`) continue to be supported when byte size and cartridge layout match.
 
 ## Sample mod

@@ -486,65 +486,135 @@ static int cmd_vfs(int argc, char **argv) {
     return 0;
 }
 
-static void make_bmp(Buf *b, uint32_t w, uint32_t h, uint8_t r, uint8_t g, uint8_t bl) {
-    uint32_t row_bytes = ((w * 3u + 3u) / 4u) * 4u;
-    uint32_t pixel_bytes = row_bytes * h;
-    uint32_t file_size = 54u + pixel_bytes;
-    buf_append(b, "BM", 2);
-    buf_u32(b, file_size);
-    buf_u16(b, 0);
-    buf_u16(b, 0);
-    buf_u32(b, 54u);
-    buf_u32(b, 40u);
-    buf_u32(b, w);
-    buf_u32(b, h);
-    buf_u16(b, 1u);
-    buf_u16(b, 24u);
-    buf_u32(b, 0u);
-    buf_u32(b, pixel_bytes);
-    buf_u32(b, 2835u);
-    buf_u32(b, 2835u);
-    buf_u32(b, 0u);
-    buf_u32(b, 0u);
-    uint8_t px[3] = {bl, g, r};
-    uint8_t pad[4] = {0, 0, 0, 0};
-    for (uint32_t y = 0; y < h; ++y) {
-        for (uint32_t x = 0; x < w; ++x) buf_append(b, px, 3);
-        buf_append(b, pad, row_bytes - w * 3u);
-    }
+static void buf_u32be(Buf *b, uint32_t v) {
+    uint8_t p[4] = {(uint8_t)(v >> 24), (uint8_t)(v >> 16), (uint8_t)(v >> 8), (uint8_t)v};
+    buf_append(b, p, 4);
 }
 
-static const char SAMPLE_WEAPON_OBJ[] =
-    "# Simple quad-based weapon prism\n"
-    "v -1.0 -0.5 -2.0\n"
-    "v  1.0 -0.5 -2.0\n"
-    "v  1.0  0.5 -2.0\n"
-    "v -1.0  0.5 -2.0\n"
-    "v -1.0 -0.5  2.0\n"
-    "v  1.0 -0.5  2.0\n"
-    "v  1.0  0.5  2.0\n"
-    "v -1.0  0.5  2.0\n"
-    "vt 0.0 0.0\n"
-    "vt 1.0 0.0\n"
-    "vt 1.0 1.0\n"
-    "vt 0.0 1.0\n"
-    "f 1/1 2/2 3/3 4/4\n"
-    "f 5/1 8/4 7/3 6/2\n"
-    "f 1/1 5/2 6/3 2/4\n"
-    "f 4/1 3/2 7/3 8/4\n";
+static void png_chunk(Buf *b, const char *type, const uint8_t *data, size_t len) {
+    buf_u32be(b, (uint32_t)len);
+    buf_append(b, type, 4);
+    buf_append(b, data, len);
+    uint32_t crc = (uint32_t)crc32(0u, (const Bytef *)type, 4u);
+    crc = (uint32_t)crc32(crc, data, (uInt)len);
+    buf_u32be(b, crc);
+}
 
-static const char SAMPLE_CHARACTER_OBJ[] =
-    "# Two-bone character test mesh\n"
-    "v -10.0  0.0 -10.0\n"
-    "v  10.0  0.0 -10.0\n"
-    "v   0.0 30.0  10.0\n"
-    "v  -6.0 30.0  -6.0\n"
-    "v   6.0 30.0  -6.0\n"
-    "v   0.0 46.0   6.0\n"
-    "g bone_0\n"
-    "f 1 2 3\n"
-    "g bone_1\n"
-    "f 4 5 6\n";
+/* A solid RGBA PNG of w by h pixels. */
+static void make_png(Buf *b, uint32_t w, uint32_t h, uint8_t r, uint8_t g, uint8_t bl) {
+    size_t row = 1u + (size_t)w * 4u, raw_len = row * h;
+    uint8_t *raw = calloc(raw_len, 1);
+    for (uint32_t y = 0; y < h; ++y)
+        for (uint32_t x = 0; x < w; ++x) {
+            uint8_t *px = raw + y * row + 1u + (size_t)x * 4u;
+            px[0] = r; px[1] = g; px[2] = bl; px[3] = 255;
+        }
+    uLongf packed_len = compressBound((uLong)raw_len);
+    uint8_t *packed = malloc(packed_len);
+    if (!raw || !packed || compress(packed, &packed_len, raw, (uLong)raw_len) != Z_OK) {
+        fprintf(stderr, "make_png failed\n");
+        exit(1);
+    }
+    uint8_t ihdr[13] = {0};
+    ihdr[0] = (uint8_t)(w >> 24); ihdr[1] = (uint8_t)(w >> 16); ihdr[2] = (uint8_t)(w >> 8); ihdr[3] = (uint8_t)w;
+    ihdr[4] = (uint8_t)(h >> 24); ihdr[5] = (uint8_t)(h >> 16); ihdr[6] = (uint8_t)(h >> 8); ihdr[7] = (uint8_t)h;
+    ihdr[8] = 8; ihdr[9] = 6;
+    static const uint8_t signature[8] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
+    buf_append(b, signature, 8);
+    png_chunk(b, "IHDR", ihdr, sizeof ihdr);
+    png_chunk(b, "IDAT", packed, packed_len);
+    png_chunk(b, "IEND", (const uint8_t *)"", 0);
+    free(raw);
+    free(packed);
+}
+
+/* One mesh a node: the vertices are shared, each node reads its own triangle list. */
+typedef struct {
+    const float (*pos)[3];
+    unsigned vertices;
+    const float (*uv)[2]; /* NULL for none */
+    unsigned primitives;
+    const uint16_t *index[2];
+    unsigned index_count[2];
+    const char *node_name[2];
+    const char *node_extra; /* JSON members put in the first node, such as "scale":[2,2,2], */
+    unsigned mode;          /* 0 for triangles */
+} GlbSpec;
+
+static void make_glb(Buf *out, const GlbSpec *s) {
+    Buf bin = {0};
+    char json[8192];
+    size_t n = 0;
+    buf_append(&bin, s->pos, (size_t)s->vertices * 12u);
+    size_t uv_at = bin.len;
+    if (s->uv) buf_append(&bin, s->uv, (size_t)s->vertices * 8u);
+    size_t index_at[2] = {0, 0};
+    for (unsigned p = 0; p < s->primitives; ++p) {
+        while (bin.len % 4u) buf_append(&bin, "", 1);
+        index_at[p] = bin.len;
+        buf_append(&bin, s->index[p], (size_t)s->index_count[p] * 2u);
+    }
+    while (bin.len % 4u) buf_append(&bin, "", 1);
+    n += (size_t)snprintf(json + n, sizeof json - n, "{\"asset\":{\"version\":\"2.0\"},\"scene\":0,\"scenes\":[{\"nodes\":[0%s]}],\"nodes\":[",
+                          s->primitives > 1 ? ",1" : "");
+    for (unsigned p = 0; p < s->primitives; ++p)
+        n += (size_t)snprintf(json + n, sizeof json - n, "%s{%s\"name\":\"%s\",\"mesh\":%u}", p ? "," : "",
+                              p ? "" : (s->node_extra ? s->node_extra : ""), s->node_name[p], p);
+    n += (size_t)snprintf(json + n, sizeof json - n, "],\"meshes\":[");
+    for (unsigned p = 0; p < s->primitives; ++p)
+        n += (size_t)snprintf(json + n, sizeof json - n,
+                              "%s{\"primitives\":[{\"attributes\":{\"POSITION\":0%s},\"indices\":%u,\"mode\":%u}]}", p ? "," : "",
+                              s->uv ? ",\"TEXCOORD_0\":1" : "", 1u + (s->uv ? 1u : 0u) + p, s->mode ? s->mode : 4u);
+    n += (size_t)snprintf(json + n, sizeof json - n, "],\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":%u,\"type\":\"VEC3\"}",
+                          s->vertices);
+    unsigned view = 1;
+    if (s->uv)
+        n += (size_t)snprintf(json + n, sizeof json - n, ",{\"bufferView\":%u,\"componentType\":5126,\"count\":%u,\"type\":\"VEC2\"}", view++, s->vertices);
+    for (unsigned p = 0; p < s->primitives; ++p)
+        n += (size_t)snprintf(json + n, sizeof json - n, ",{\"bufferView\":%u,\"componentType\":5123,\"count\":%u,\"type\":\"SCALAR\"}", view++, s->index_count[p]);
+    n += (size_t)snprintf(json + n, sizeof json - n, "],\"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":%u}", s->vertices * 12u);
+    if (s->uv)
+        n += (size_t)snprintf(json + n, sizeof json - n, ",{\"buffer\":0,\"byteOffset\":%zu,\"byteLength\":%u}", uv_at, s->vertices * 8u);
+    for (unsigned p = 0; p < s->primitives; ++p)
+        n += (size_t)snprintf(json + n, sizeof json - n, ",{\"buffer\":0,\"byteOffset\":%zu,\"byteLength\":%u}", index_at[p], s->index_count[p] * 2u);
+    n += (size_t)snprintf(json + n, sizeof json - n, "],\"buffers\":[{\"byteLength\":%zu}]}", bin.len);
+    while (n % 4u) json[n++] = ' ';
+    buf_u32(out, 0x46546C67u);
+    buf_u32(out, 2u);
+    buf_u32(out, (uint32_t)(12u + 8u + n + 8u + bin.len));
+    buf_u32(out, (uint32_t)n);
+    buf_u32(out, 0x4E4F534Au);
+    buf_append(out, json, n);
+    buf_u32(out, (uint32_t)bin.len);
+    buf_u32(out, 0x004E4942u);
+    buf_append(out, bin.data, bin.len);
+    free(bin.data);
+}
+
+static const float PRISM[8][3] = {{-1.0f, -0.5f, -2.0f}, {1.0f, -0.5f, -2.0f}, {1.0f, 0.5f, -2.0f}, {-1.0f, 0.5f, -2.0f},
+                                  {-1.0f, -0.5f, 2.0f},  {1.0f, -0.5f, 2.0f},  {1.0f, 0.5f, 2.0f},  {-1.0f, 0.5f, 2.0f}};
+static const float PRISM_UV[8][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}, {0, 0}, {1, 0}, {1, 1}, {0, 1}};
+/* Four quads, each as two triangles: 8 triangles. */
+static const uint16_t PRISM_INDEX[24] = {0, 1, 2, 0, 2, 3, 4, 7, 6, 4, 6, 5, 0, 4, 5, 0, 5, 1, 3, 2, 6, 3, 6, 7};
+static const float TWO_BONES[6][3] = {{-10, 0, -10}, {10, 0, -10}, {0, 30, 10}, {-6, 30, -6}, {6, 30, -6}, {0, 46, 6}};
+static const uint16_t BONE_0[3] = {0, 1, 2};
+static const uint16_t BONE_1[3] = {3, 4, 5};
+static const float ONE_TRI[3][3] = {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}};
+static const float FAR_TRI[3][3] = {{0, 0, 0}, {50000, 0, 0}, {0, 1, 0}};
+static const uint16_t ONE_INDEX[3] = {0, 1, 2};
+static const uint16_t BAD_INDEX[3] = {0, 1, 99};
+
+static void write_glb(const char *root, const char *path, const GlbSpec *spec) {
+    Buf b = {0};
+    make_glb(&b, spec);
+    write_bytes(root, path, b.data, b.len);
+    free(b.data);
+}
+
+static const GlbSpec PRISM_SPEC = {.pos = PRISM, .vertices = 8, .uv = PRISM_UV, .primitives = 1, .index = {PRISM_INDEX},
+                                   .index_count = {24}, .node_name = {"weapon"}};
+static const GlbSpec TWO_BONE_SPEC = {.pos = TWO_BONES, .vertices = 6, .primitives = 2, .index = {BONE_0, BONE_1},
+                                      .index_count = {3, 3}, .node_name = {"bone_0", "bone_1"}};
 
 static int cmd_mods(int argc, char **argv) {
     if (argc != 2) {
@@ -573,7 +643,7 @@ static int cmd_mods(int argc, char **argv) {
     write_text(arcade, level, "ln");
     write_text(arcade, "characters/4/model.bin", "wrong size");
     write_text(arcade, "mod.json",
-               "{\"name\":\"Arcade Pack\",\"version\":\"1.0\",\"music\":{\"results\":\"results_custom.wav\"},"
+               "{\"name\":\"Arcade Pack\",\"version\":\"1.1\",\"music\":{\"results\":\"results_custom.wav\"},"
                "\"models\":{\"weapons\":{\"7\":\"models/weapons/mapped_gun\"}}}");
     write_text(spare, "mod.json", "{\"name\":");
 
@@ -585,31 +655,42 @@ static int cmd_mods(int argc, char **argv) {
     write_bytes(arcade, "music/results_custom.wav", wav, wav_len);
     write_text(arcade, "music/53.wav", "not a valid wav file");
 
-    write_text(arcade, "models/weapons/3/model.obj", SAMPLE_WEAPON_OBJ);
+    write_glb(arcade, "models/weapons/3/model.glb", &PRISM_SPEC);
     write_text(arcade, "models/weapons/3/model.json",
-               "{\"color\":[255,200,64,255],\"fit_bounds\":true,\"texture\":\"texture.bmp\"}");
-    Buf bmp16 = {0};
-    make_bmp(&bmp16, 16, 16, 255, 192, 48);
-    write_bytes(arcade, "models/weapons/3/texture.bmp", bmp16.data, bmp16.len);
-    free(bmp16.data);
+               "{\"color\":[255,200,64,255],\"fit_bounds\":true,\"texture\":\"texture.png\"}");
+    Buf png16 = {0};
+    make_png(&png16, 16, 16, 255, 192, 48);
+    write_bytes(arcade, "models/weapons/3/texture.png", png16.data, png16.len);
+    free(png16.data);
 
-    write_text(arcade, "models/weapons/mapped_gun/model.obj", SAMPLE_WEAPON_OBJ);
+    write_glb(arcade, "models/weapons/mapped_gun/model.glb", &PRISM_SPEC);
     write_text(arcade, "models/weapons/mapped_gun/model.json",
                "{\"scale\":10.0,\"color\":[80,220,255,255]}");
 
-    write_text(arcade, "models/characters/2/model.obj", SAMPLE_CHARACTER_OBJ);
+    write_glb(arcade, "models/characters/2/model.glb", &TWO_BONE_SPEC);
     write_text(arcade, "models/characters/2/model.json",
                "{\"color\":[64,255,128,255],\"double_sided\":true}");
 
-    write_text(arcade, "models/weapons/8/model.obj", "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 99\n");
-    write_text(arcade, "models/weapons/9/model.obj", "v 0 0 0\nv 50000 0 0\nv 0 1 0\nf 1 2 3\n");
-    write_text(arcade, "models/characters/10/model.obj", SAMPLE_CHARACTER_OBJ);
-    write_text(arcade, "models/characters/10/model.json", "{\"texture\":\"bad_tex.bmp\"}");
-    Buf bmp13 = {0};
-    make_bmp(&bmp13, 13, 13, 255, 0, 0);
-    write_bytes(arcade, "models/characters/10/bad_tex.bmp", bmp13.data, bmp13.len);
-    free(bmp13.data);
-    write_text(arcade, "models/characters/11/model.obj", "# no faces\nv 0 0 0\nv 1 0 0\nv 0 1 0\n");
+    GlbSpec bad_index = {.pos = ONE_TRI, .vertices = 3, .primitives = 1, .index = {BAD_INDEX}, .index_count = {3},
+                         .node_name = {"weapon"}};
+    write_glb(arcade, "models/weapons/8/model.glb", &bad_index);
+    GlbSpec far_vertex = {.pos = FAR_TRI, .vertices = 3, .primitives = 1, .index = {ONE_INDEX}, .index_count = {3},
+                          .node_name = {"weapon"}};
+    write_glb(arcade, "models/weapons/9/model.glb", &far_vertex);
+    write_glb(arcade, "models/characters/10/model.glb", &TWO_BONE_SPEC);
+    write_text(arcade, "models/characters/10/model.json", "{\"texture\":\"bad_tex.png\"}");
+    Buf png13 = {0};
+    make_png(&png13, 13, 13, 255, 0, 0);
+    write_bytes(arcade, "models/characters/10/bad_tex.png", png13.data, png13.len);
+    free(png13.data);
+    GlbSpec empty = {.pos = ONE_TRI, .vertices = 3};
+    write_glb(arcade, "models/characters/11/model.glb", &empty);
+    GlbSpec moved = {.pos = ONE_TRI, .vertices = 3, .primitives = 1, .index = {ONE_INDEX}, .index_count = {3},
+                     .node_name = {"weapon"}, .node_extra = "\"scale\":[2,2,2],"};
+    write_glb(arcade, "models/weapons/12/model.glb", &moved);
+    GlbSpec lines = {.pos = ONE_TRI, .vertices = 3, .primitives = 1, .index = {ONE_INDEX}, .index_count = {3},
+                     .node_name = {"weapon"}, .mode = 1};
+    write_glb(arcade, "models/weapons/13/model.glb", &lines);
 
     {
         ZipWriter z = {0};
@@ -625,7 +706,7 @@ static int cmd_mods(int argc, char **argv) {
         zip_add(&z, level, "2l", 2, true);
         zip_add(&z, character, "2c", 2, true);
         zip_add(&z, "music/50.wav", wav, wav_len, true);
-        const char *extra[2] = {"Crosshairs/default.json", "Textures/Mint.bmp"};
+        const char *extra[2] = {"Crosshairs/default.json", "Textures/Mint.png"};
         for (int i = 0; i < 2; ++i) {
             snprintf(src, sizeof src, "%s/%s", sample, extra[i]);
             size_t elen = 0;

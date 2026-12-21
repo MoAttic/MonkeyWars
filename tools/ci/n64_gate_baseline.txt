@@ -1346,7 +1346,6 @@
 3 docs/EngineQuirks.md
 3 docs/Extensions.md
 1 docs/MachineConsoleFrame.md
-2 docs/Modding.md
 2 docs/Runner.md
 3 docs/assets/roadmap-dark.svg
 3 docs/assets/roadmap-light.svg

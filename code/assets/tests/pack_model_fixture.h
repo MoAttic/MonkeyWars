@@ -26,7 +26,7 @@
     "\"materials\":[{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0}},\"alphaMode\":\"MASK\","        \
     "\"alphaCutoff\":0.25,\"doubleSided\":true,\"extras\":{\"blend_mode\":3}}],"                                   \
     "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,\"TEXCOORD_0\":1},\"indices\":2,"                \
-    "\"material\":0,\"extras\":{\"bone\":0}}]}]}"
+    "\"material\":0,\"extras\":{\"bone\":0,\"flags\":16640}}]}]}"
 
 /**
  * Builds the fixture model.

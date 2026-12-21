@@ -65,6 +65,7 @@ typedef struct Pack_ModelPart {
     uint32_t index_count;
     uint32_t material;
     uint32_t bone;
+    uint32_t flags; /* primitive extras.flags: the part material mode word, 0 when the extras name none */
 } Pack_ModelPart;
 
 /**

@@ -410,6 +410,8 @@ static int add_primitive(const Com_Json *doc, const Glb *glb, const Com_Json *pr
     } else if (!get_uint_or(Com_JsonMember(primitive, "extras"), "bone", 0, &bone) || bone != 0) {
         return MOTECH_ERR_FORMAT;
     }
+    uint32_t flags = 0;
+    if (!get_uint_or(Com_JsonMember(primitive, "extras"), "flags", 0, &flags)) return MOTECH_ERR_FORMAT;
     for (uint32_t i = 0; i < indices.count; ++i)
         if (accessor_index(&indices, i) >= position.count) return MOTECH_ERR_FORMAT;
 
@@ -432,7 +434,7 @@ static int add_primitive(const Com_Json *doc, const Glb *glb, const Com_Json *pr
     }
     for (uint32_t i = 0; i < indices.count; ++i)
         model->indices[model->index_count + i] = (uint16_t)(model->vertex_count + accessor_index(&indices, i));
-    model->parts[model->part_count++] = (Pack_ModelPart){model->index_count, indices.count, material, bone};
+    model->parts[model->part_count++] = (Pack_ModelPart){model->index_count, indices.count, material, bone, flags};
     model->vertex_count += position.count;
     model->index_count += indices.count;
     return MOTECH_OK;

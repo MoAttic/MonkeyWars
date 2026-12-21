@@ -21,6 +21,7 @@ static void test_load(void)
     CHECK(model.vertices[2].uv[1] == 1.0f && model.vertices[0].color[3] == 1.0f);
     CHECK(model.indices[2] == 2);
     CHECK(model.parts[0].first_index == 0 && model.parts[0].index_count == 3 && model.parts[0].bone == 0);
+    CHECK(model.parts[0].flags == 0x4100);
     CHECK(model.bone_count == 1 && model.bind[0][0] == 1.0f && model.bind[0][5] == 1.0f && model.bind[0][1] == 0.0f);
     CHECK(model.material_count == 1);
     CHECK(strcmp(model.materials[0].image_path, "images/ui/skin.png") == 0);

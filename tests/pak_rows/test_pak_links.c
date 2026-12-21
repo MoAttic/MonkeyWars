@@ -32,6 +32,7 @@ enum { PLAYERS = 4, LINKS = 4, SLOT_BYTES = 400, PANEL_BYTES = 2920, SAVED_PROFI
 
 static struct {
     struct PakMenuController menu;
+    unsigned char transfer_tail[sizeof(StatePAKInterfaceBeginLinkedProfileTransfer)];
     char root_token;
 } arena;
 

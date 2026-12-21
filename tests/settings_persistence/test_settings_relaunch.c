@@ -12,7 +12,6 @@
  * Start 2: a new double click. The program opens Windowed with MUSIC at 125. */
 #include "persist.h"
 #include "game/include/PORT/UI_OPTIONS.H"
-#include "native_json.h"
 #include "com_config.h"
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_init.h>
@@ -142,17 +141,19 @@ int Persist_RunGame(Com_Context *common)
 }
 
 /* ---- the disk ---- */
-/* settings.json on the disk: the member at section.key printed compactly, as the file holds it. */
-static bool member_is(const char *section, const char *key, const char *json)
+/* config.cfg on the disk: the seta line of a variable holds the value. */
+static bool value_is(const char *cvar, const char *value)
 {
-    NativeJson *document = NULL;
-    char *text = NULL;
-    if (NativeJson_Read(settings_path, &document, NULL, NATIVE_JSON_SETTINGS_SCHEMA_VERSION) == NATIVE_JSON_READY)
-        text = NativeJson_Dump(NativeJson_Member(NativeJson_Member(document, section), key), -1, NULL);
-    const bool same = text && !strcmp(text, json);
-    if (!same) fprintf(stderr, "relaunch: %s.%s is %s on the disk, expected %s\n", section, key, text ? text : "(none)", json);
-    free(text);
-    NativeJson_Free(document);
+    char line[COM_NAME + COM_VALUE + 16], text[1 << 16] = "";
+    FILE *file = fopen(settings_path, "rb");
+    if (file) {
+        const size_t length = fread(text, 1, sizeof text - 1, file);
+        text[length] = '\0';
+        fclose(file);
+    }
+    snprintf(line, sizeof line, "seta %s \"%s\"\n", cvar, value);
+    const bool same = file && strstr(text, line);
+    if (!same) fprintf(stderr, "relaunch: %s is not \"%s\" in config.cfg\n", cvar, value);
     return same;
 }
 
@@ -173,7 +174,7 @@ int main(int argc, char **argv)
     }
     process_argv = argv;
     snprintf(user, sizeof user, "%s/fresh-user/nested", argv[1]);
-    snprintf(settings_path, sizeof settings_path, "%s/" RAGE_SETTINGS_FILE, user);
+    snprintf(settings_path, sizeof settings_path, "%s/" COM_CONFIG, user);
     /* The window thread's events (the command dispatch and the capture watch), without a window. */
     if (!SDL_Init(SDL_INIT_EVENTS)) {
         fprintf(stderr, "cannot start SDL events: %s\n", SDL_GetError());
@@ -203,10 +204,10 @@ int main(int argc, char **argv)
     (void)rmdir(parent_dir);
 
     Persist_Check(launch("choose") == 0, "start 1 sets Windowed and MUSIC 125, answers YES and quits cleanly");
-    Persist_Check(member_is("video", "fullscreen", "0"), "after start 1 settings.json holds video.fullscreen 0");
-    Persist_Check(member_is("audio", "music_volume", "125"), "after start 1 settings.json holds audio.music_volume 125");
+    Persist_Check(value_is("r_fullscreen", "0"), "after start 1 config.cfg holds r_fullscreen 0");
+    Persist_Check(value_is("s_musicVolume", "125"), "after start 1 config.cfg holds s_musicVolume 125");
     Persist_Check(launch("check") == 0, "start 2 opens Windowed with MUSIC at 125 and quits cleanly");
-    Persist_Check(member_is("video", "fullscreen", "0"), "after start 2 settings.json still holds video.fullscreen 0");
+    Persist_Check(value_is("r_fullscreen", "0"), "after start 2 config.cfg still holds r_fullscreen 0");
     SDL_Quit();
     printf("relaunch: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;

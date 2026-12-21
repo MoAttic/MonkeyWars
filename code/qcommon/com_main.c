@@ -157,12 +157,8 @@ bool Com_InitWithDefaults(Com_Context *common, const char *data_directory,
     Com_Print(common, "6 base commands registered");
     /* Quake III start order: the shipped defaults, then the user's archived config, then autoexec. */
     const char *startup_defaults = embedded_defaults ? embedded_defaults : "exec default.cfg";
-#if defined(RAGE_NATIVE_CONFIG_IO)
-    if (!Com_CommandAppend(&common->commands, startup_defaults)) {
-#else
     if (!Com_CommandAppend(&common->commands, startup_defaults) ||
         !Com_CommandAppend(&common->commands, "exec " COM_CONFIG ";exec autoexec.cfg")) {
-#endif
         Com_Print(common, "Cbuf_AddText: couldn't queue the startup configs");
         return false;
     }
@@ -170,7 +166,7 @@ bool Com_InitWithDefaults(Com_Context *common, const char *data_directory,
 }
 bool Com_WriteConfig(Com_Context *common, const char *name) {
 #if defined(RAGE_NATIVE_CONFIG_IO)
-    if (name && (!strcmp(name, COM_CONFIG) || !strcmp(name, RAGE_SETTINGS_FILE)))
+    if (name && !strcmp(name, COM_CONFIG))
         return Com_ConfigSave(common);
 #endif
     /* exec reloads an archive through this same bounded command queue. */
@@ -289,13 +285,8 @@ bool Com_Quit(Com_Context *common) {
     if (!common->running)
         return common->quit_saved;
     common->quit_saved = Com_WriteConfig(common, COM_CONFIG);
-#if defined(RAGE_NATIVE_CONFIG_IO)
-    Com_Print(common, common->quit_saved ? "Writing " RAGE_SETTINGS_FILE
-                                        : "Couldn't write " RAGE_SETTINGS_FILE ".");
-#else
     Com_Print(common, common->quit_saved ? "Writing " COM_CONFIG
                                         : "Couldn't write " COM_CONFIG ".");
-#endif
     common->running = false;
     Com_CommandClear(&common->commands);
     return common->quit_saved;

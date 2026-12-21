@@ -231,4 +231,6 @@ const char *Sys_UserPath(Sys_PathKind kind);
 void *Sys_LoadFile(const char *path, size_t maximum, size_t *size);
 bool Sys_ReadFile(const char *path, void *buffer, size_t capacity, size_t *size);
 bool Sys_WriteFile(const char *path, const void *buffer, size_t size);
+/* Makes the folder and every missing parent. True when it exists after the call. */
+bool Sys_CreateDirectory(const char *path);
 #endif

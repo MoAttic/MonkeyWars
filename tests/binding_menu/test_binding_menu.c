@@ -936,8 +936,6 @@ void NativeJson_Free(NativeJson *value) { (void)value; }
 void Mods_Open(const char *user, const char *fs_game, ModSave save) { (void)user; (void)fs_game; (void)save; }
 void Mods_Close(void) {}
 void Mods_Follow(const char *fs_game) { (void)fs_game; }
-bool Com_ConfigLoad(Com_Context *common) { (void)common; return true; }
-bool Com_ConfigFlush(void) { return true; }
 void Com_ConfigStage(void) {}
 void Com_ConfigKeep(Com_Context *common) { (void)common; }
 bool Com_ConfigDirty(Com_Context *common) { (void)common; return false; }

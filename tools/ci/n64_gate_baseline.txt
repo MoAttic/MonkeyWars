@@ -1284,12 +1284,12 @@
 1 code/renderer/tests/test_native.c
 1 code/sys/android/android_installer_jni.c
 2 code/sys/android/sys_video_gles.c
-19 code/sys/n64/com_config.c
+2 code/sys/n64/com_config.c
 1 code/sys/n64/com_config_controls.c
 13 code/sys/n64/com_config_cvars.h
 2 code/sys/n64/debug_boot.c
 3 code/sys/n64/framerate_settings.c
-37 code/sys/n64/game_entry.c
+36 code/sys/n64/game_entry.c
 57 code/sys/n64/manifest.json
 1 code/sys/n64/memory_config.h
 23 code/sys/n64/mods.c
@@ -1655,7 +1655,6 @@
 7 tests/common/test_crash_report.c
 5 tests/common/test_expansion_pak.c
 2 tests/common/test_matchspec.c
-55 tests/common/test_native_schema.c
 1 tests/common/test_quick_match.c
 2 tests/common/test_quit.c
 1 tests/common/test_update.c

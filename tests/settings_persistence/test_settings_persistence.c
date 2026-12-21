@@ -21,10 +21,8 @@
  * test does not check is a failure, so a new Options row cannot ship without these two proofs. */
 #include "persist.h"
 #include "game/include/PORT/UI_OPTIONS.H"
-#include "native_json.h"
-#include "native_controls_json.h"
+#include "native_controls.h"
 #include "com_config.h"
-#include "afile/native_afile.h"
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_init.h>
 #include <errno.h>
@@ -80,56 +78,43 @@ static void settle(void)
     }
 }
 
-static NativeJson *controls_json(void)
+/* The controls store as the command lines config.cfg keeps it in (malloc'd, NULL when it does not fit). */
+static char *controls_text(void)
 {
     N64cControlSettings controls;
     NativeControls_Get(&controls);
-    NativeJson *document = NativeJson_Object();
-    if (document && !NativeControls_Write(document, &controls)) {
-        NativeJson_Free(document);
-        return NULL;
+    char *text = malloc(1 << 16);
+    if (text && !NativeControls_FormatCommands(&controls, text, 1 << 16)) {
+        free(text);
+        text = NULL;
     }
-    return document;
+    return text;
 }
 
 /* ---- the disk ---- */
-/* settings.json as bytes on the disk this moment (malloc'd, NULL when there is no file). */
+/* config.cfg as bytes on the disk this moment (malloc'd, NULL when there is no file). */
 static char *disk_bytes(size_t *length)
 {
     *length = 0;
     FILE *file = fopen(settings_path, "rb");
     if (!file) return NULL;
-    char *bytes = malloc(NATIVE_JSON_MAX_DOCUMENT_BYTES);
-    if (bytes) *length = fread(bytes, 1, NATIVE_JSON_MAX_DOCUMENT_BYTES, file);
+    char *bytes = malloc((1 << 16) + 1);
+    if (bytes) {
+        *length = fread(bytes, 1, 1 << 16, file);
+        bytes[*length] = '\0';
+    }
     fclose(file);
     return bytes;
 }
 
-static unsigned long saves_submitted(void)
-{
-    NativeAFileStats stats;
-    native_afile_stats(&stats);
-    return stats.submitted;
-}
-
-/* Every save handed to the writer is committed: nothing queued or running, and nothing failed. */
-static bool writer_idle(void)
-{
-    NativeAFileStats stats;
-    native_afile_stats(&stats);
-    return stats.failed == 0 && stats.submitted == stats.committed + stats.coalesced;
-}
-
-/* The disk as the open page found it: the bytes of settings.json and the writer's count of saves. */
+/* The disk as the open page found it: the bytes of config.cfg. A save is written whole when it is made, so there is no
+ * writer to wait for. */
 static char *opened_bytes;
 static size_t opened_length;
-static unsigned long opened_saves;
 static void remember_disk(void)
 {
-    Persist_Check(Com_ConfigFlush(), "the writer has every save on the disk as the page opens");
     free(opened_bytes);
     opened_bytes = disk_bytes(&opened_length);
-    opened_saves = saves_submitted();
 }
 
 static void open_page(int page)
@@ -139,25 +124,21 @@ static void open_page(int page)
     remember_disk();
 }
 
-/* A change staged and nothing written: with the writer flushed, settings.json holds the same bytes as when the page
- * opened, and no save was handed to the writer since. */
+/* A change staged and nothing written: config.cfg holds the same bytes as when the page opened. */
 static bool disk_untouched(void)
 {
-    if (!Com_ConfigFlush()) return false;
     size_t length;
     char *bytes = disk_bytes(&length);
-    const bool same = saves_submitted() == opened_saves && length == opened_length &&
-                      (!length || (bytes && opened_bytes && !memcmp(bytes, opened_bytes, length)));
+    const bool same = length == opened_length && (!length || (bytes && opened_bytes && !memcmp(bytes, opened_bytes, length)));
     free(bytes);
     return same;
 }
 
-/* settings.json as a new start reads it (Com_ConfigLoad into a new context) gives every archived cvar the running
- * game keeps for the next start, and its controls store. */
+/* config.cfg as a new start runs it (exec into a new context) gives every archived cvar the running game keeps for the
+ * next start, and its controls store. */
 static bool disk_is_game(const char *when)
 {
-    if (!Com_ConfigFlush()) return false;
-    NativeJson *store = controls_json();
+    char *store = controls_text();
     Com_Context *fresh = calloc(1, sizeof *fresh);
     bool same = fresh && Persist_FreshLoad(fresh, user);
     int archived = 0, matched = 0;
@@ -172,37 +153,35 @@ static bool disk_is_game(const char *when)
                      loaded ? loaded->value : "(unregistered)", kept ? kept : "");
     }
     same = same && archived > 0 && matched == archived;
-    NativeJson *loaded_store = controls_json();
-    if (same) same = store && loaded_store && NativeJson_Equal(store, loaded_store);
-    NativeJson_Free(store);
-    NativeJson_Free(loaded_store);
+    char *loaded_store = controls_text();
+    if (same) same = store && loaded_store && !strcmp(store, loaded_store);
+    free(store);
+    free(loaded_store);
     if (fresh) Com_Shutdown(fresh);
     free(fresh);
     return same;
 }
 
-/* settings.json as bytes on the disk this moment, with no flush: the member at section.key printed compactly. */
-static bool raw_member_is(const char *section, const char *key, const char *json)
+/* config.cfg as bytes on the disk this moment: the seta line of a variable holds the value. */
+static bool raw_value_is(const char *cvar, const char *value)
 {
     size_t length;
     char *bytes = disk_bytes(&length);
-    NativeJson *document = bytes ? NativeJson_Parse(bytes, length) : NULL;
+    char line[COM_NAME + COM_VALUE + 16];
+    snprintf(line, sizeof line, "seta %s \"%s\"\n", cvar, value);
+    const bool same = bytes && strstr(bytes, line);
+    if (!same) fprintf(stderr, "disk: %s is not \"%s\" in config.cfg\n", cvar, value);
     free(bytes);
-    char *text = document ? NativeJson_Dump(NativeJson_Member(NativeJson_Member(document, section), key), -1, NULL) : NULL;
-    const bool same = text && !strcmp(text, json);
-    if (!same) fprintf(stderr, "disk: %s.%s is %s, expected %s\n", section, key, text ? text : "(none)", json);
-    free(text);
-    NativeJson_Free(document);
     return same;
 }
 
-/* The staged proof of a row: its change is in the game, and settings.json is untouched. */
+/* The staged proof of a row: its change is in the game, and config.cfg is untouched. */
 static void staged(const char *caption, bool changed, const char *now)
 {
     char what[200];
     snprintf(what, sizeof what, "%s changes the setting in the game (now %s)", caption, now);
     Persist_Check(changed, what);
-    snprintf(what, sizeof what, "%s is staged: settings.json is not written", caption);
+    snprintf(what, sizeof what, "%s is staged: config.cfg is not written", caption);
     Persist_Check(disk_untouched(), what);
     mark_checked(caption);
 }
@@ -244,20 +223,20 @@ static void slider_row(const char *caption, int level, const char *cvar)
 }
 
 /* A change of the controls store (Select Players, Configure, Game Bindings): the store or the binding cvars differ. */
-static void controls_row(const char *caption, NativeJson *before, const char *const *cvars, size_t count,
+static void controls_row(const char *caption, const char *before, const char *const *cvars, size_t count,
                          char values[][COM_VALUE])
 {
-    NativeJson *after = controls_json();
-    bool changed = before && after && !NativeJson_Equal(before, after);
+    char *after = controls_text();
+    bool changed = before && after && strcmp(before, after) != 0;
     for (size_t i = 0; i < count; ++i) changed |= strcmp(values[i], live_value(cvars[i])) != 0;
-    NativeJson_Free(after);
+    free(after);
     staged(caption, changed, "the controls store");
 }
 
 /* Go Back (A on GO BACK, or B) right after a change the host has not answered, on a slow disk: the page asks APPLY
  * CHANGES? only after the change is answered, and writes nothing while it asks. YES then leaves once the staged changes
  * are saved and the writer has them on the disk. */
-static void leave_after(const char *page, bool with_b, const char *section, const char *key, const char *json)
+static void leave_after(const char *page, bool with_b, const char *cvar, const char *value)
 {
     char what[200];
     const int leaves = Persist_Leaves(), asked = Persist_AppliesAsked();
@@ -286,66 +265,65 @@ static void leave_after(const char *page, bool with_b, const char *section, cons
     }
     snprintf(what, sizeof what, "YES on APPLY CHANGES? leaves %s once its changes are saved", page);
     Persist_Check(Persist_Leaves() == leaves + 1, what);
-    snprintf(what, sizeof what, "%s left with the save of its staged changes committed to the disk", page);
-    Persist_Check(saves_submitted() > opened_saves && writer_idle(), what);
-    if (section) {
-        snprintf(what, sizeof what, "%s left with %s.%s = %s in the bytes on the disk", page, section, key, json);
-        Persist_Check(raw_member_is(section, key, json), what);
+    snprintf(what, sizeof what, "%s left with the save of its staged changes written to the disk", page);
+    {
+        size_t length;
+        char *bytes = disk_bytes(&length);
+        Persist_Check(bytes && (length != opened_length || memcmp(bytes, opened_bytes ? opened_bytes : "", length)), what);
+        free(bytes);
+    }
+    if (cvar) {
+        snprintf(what, sizeof what, "%s left with %s = \"%s\" in the bytes on the disk", page, cvar, value);
+        Persist_Check(raw_value_is(cvar, value), what);
     }
     Persist_SlowDisk(false);
     Persist_Close();
-    snprintf(what, sizeof what, "every change staged on %s reloads from settings.json after YES", page);
+    snprintf(what, sizeof what, "every change staged on %s reloads from config.cfg after YES", page);
     Persist_Check(disk_is_game(page), what);
 }
 
 /* ---- the Options session of one screen: dirty, clean again, a clean Go Back, B on the question, and NO ---- */
 /* What NO must put back: every archived cvar as the next start keeps it, the controls store and the game's own record. */
-static NativeJson *game_state(void)
+static char *game_state(void)
 {
-    NativeJson *state = controls_json();
-    NativeJson *cvars = NativeJson_Object(), *record = NativeJson_Array();
-    for (size_t i = 0; state && cvars && i < live->cvars.count; ++i) {
+    enum { STATE_BYTES = 1 << 17 };
+    char *state = malloc(STATE_BYTES);
+    char *controls = controls_text();
+    if (!state || !controls) {
+        free(state);
+        free(controls);
+        return NULL;
+    }
+    size_t used = (size_t)snprintf(state, STATE_BYTES, "%s", controls);
+    free(controls);
+    for (size_t i = 0; i < live->cvars.count && used < STATE_BYTES; ++i) {
         const Com_Cvar *var = &live->cvars.entries[i];
         const char *kept = (var->flags & COM_CVAR_ARCHIVE) ? Com_CvarArchivedValue(&live->cvars, var->name) : NULL;
-        if (kept) NativeJson_Set(cvars, var->name, NativeJson_String(kept));
+        if (kept) used += (size_t)snprintf(state + used, STATE_BYTES - used, "archived %s=%s\n", var->name, kept);
     }
-    for (int i = 0; record && i < GAME_SETTINGS; ++i) NativeJson_Append(record, NativeJson_Integer(Persist_GameByte(i)));
-    if (state) {
-        NativeJson_Set(state, "archived", cvars);
-        NativeJson_Set(state, "game_record", record);
-    }
+    for (int i = 0; i < GAME_SETTINGS && used < STATE_BYTES; ++i)
+        used += (size_t)snprintf(state + used, STATE_BYTES - used, "record %d=%d\n", i, Persist_GameByte(i));
     return state;
 }
 
-static bool state_is(const NativeJson *saved, const char *when)
+/* The state as text, line by line: what NO must put back. A line that differs is printed with what it was. */
+static bool state_is(const char *saved, const char *when)
 {
-    NativeJson *now = game_state();
-    const bool same = saved && now && NativeJson_Equal(saved, now);
+    char *now = game_state();
+    const bool same = saved && now && !strcmp(saved, now);
     if (!same && saved && now) {
-        const NativeJson *was = NativeJson_Member(saved, "archived"), *is = NativeJson_Member(now, "archived");
-        for (size_t i = 0; i < NativeJson_Size(is); ++i) {
-            size_t length;
-            const char *name = NativeJson_KeyAt(is, i, &length);
-            const char *a = NativeJson_GetString(NativeJson_Member(was, name), NULL);
-            const char *b = NativeJson_GetString(NativeJson_At(is, i), NULL);
-            if (!a || !b || strcmp(a, b)) fprintf(stderr, "%s: %s was \"%s\", is \"%s\"\n", when, name, a ? a : "", b ? b : "");
-        }
-        if (!NativeJson_Equal(NativeJson_Member(saved, "game_record"), NativeJson_Member(now, "game_record")))
-            fprintf(stderr, "%s: the game's own record differs\n", when);
-        for (size_t i = 0; i < NativeJson_Size(now); ++i) {
-            size_t length;
-            const char *key = NativeJson_KeyAt(now, i, &length);
-            if (!strcmp(key, "archived") || !strcmp(key, "game_record") ||
-                NativeJson_Equal(NativeJson_Member(saved, key), NativeJson_At(now, i)))
-                continue;
-            char *a = NativeJson_Dump(NativeJson_Member(saved, key), -1, NULL);
-            char *b = NativeJson_Dump(NativeJson_At(now, i), -1, NULL);
-            fprintf(stderr, "%s: controls %s was %s\n%s: controls %s is  %s\n", when, key, a ? a : "", when, key, b ? b : "");
-            free(a);
-            free(b);
+        const char *a = saved, *b = now;
+        while (*a || *b) {
+            const char *a_end = strchr(a, '\n'), *b_end = strchr(b, '\n');
+            const size_t a_length = a_end ? (size_t)(a_end - a) : strlen(a), b_length = b_end ? (size_t)(b_end - b) : strlen(b);
+            if (a_length != b_length || memcmp(a, b, a_length))
+                fprintf(stderr, "%s: was \"%.*s\", is \"%.*s\"\n", when, (int)a_length, a, (int)b_length, b);
+            a += a_length + (a_end ? 1 : 0);
+            b += b_length + (b_end ? 1 : 0);
+            if (!a_end && !b_end) break;
         }
     }
-    NativeJson_Free(now);
+    free(now);
     return same;
 }
 
@@ -382,7 +360,7 @@ static void session_checks(const char *name, int page, SessionEdit edit)
     char what[200];
     open_page(page);
     settle();
-    NativeJson *saved = game_state();
+    char *saved = game_state();
     snprintf(what, sizeof what, "%s shows GO BACK while nothing differs from the saved settings", name);
     Persist_Check(!strcmp(Persist_BackCaption(), "GO BACK"), what);
     edit(true);
@@ -434,7 +412,7 @@ static void session_checks(const char *name, int page, SessionEdit edit)
     snprintf(what, sizeof what, "NO puts every setting %s changed back as saved, in the game too, and writes nothing", name);
     Persist_Check(state_is(saved, name) && disk_untouched(), what);
     Persist_Close();
-    NativeJson_Free(saved);
+    free(saved);
 }
 
 /* A change made and put back on page, kept with YES when Go Back asks: an edit that only the first change of a kind
@@ -528,8 +506,8 @@ static void video_page(void)
     const int fps = Persist_RowOf("FPS COUNTER:");
     const bool shown = strcmp(live_value("r_showFps"), "1") != 0;
     Persist_MoveList(fps, shown);
-    leave_after("Video Options", false, "hud", "show_fps", shown ? "true" : "false");
-    Persist_Check(raw_member_is("video", "renderer", "\"vulkan\"") && raw_member_is("graphics", "texture_filter", "2"),
+    leave_after("Video Options", false, "r_showFps", shown ? "1" : "0");
+    Persist_Check(raw_value_is("r_renderer", "vulkan") && raw_value_is("r_textureFilter", "2"),
                   "Video Options left with its earlier staged changes on the disk too");
 }
 
@@ -545,15 +523,15 @@ static void sound_pages(void)
                   "the Music and Sound bars write the game's own volume bytes live");
     Persist_SetSlider(Persist_RowOf("MUSIC:"), 99);
     Persist_Frame();
-    leave_after("Sound Options", true, "audio", "music_volume", "99");
-    Persist_Check(raw_member_is("audio", "sound_volume", "33"), "Sound Options left with SOUND on the disk too");
+    leave_after("Sound Options", true, "s_musicVolume", "99");
+    Persist_Check(raw_value_is("s_soundVolume", "33"), "Sound Options left with SOUND on the disk too");
 
     open_page(OPT_PAGE_SOUND_OUTPUT);
     list_row("AUDIO DEVICE:", MOVE_TO, 2, (const char *const[]){COM_CVAR_AUDIO_DEVICE}, 1);
     list_row("SPEAKER LAYOUT:", MOVE_TO, LAYOUT_STEREO, (const char *const[]){COM_CVAR_AUDIO_CHANNELS}, 1);
     list_row("SPATIAL AUDIO:", MOVE_TO, N64C_SPATIAL_HRTF, (const char *const[]){COM_CVAR_AUDIO_SPATIAL}, 1);
     Persist_MoveList(Persist_RowOf("SPATIAL AUDIO:"), SPATIAL_SURROUND);
-    leave_after("Audio Output", false, "audio", "spatial", "\"surround\"");
+    leave_after("Audio Output", false, "s_spatial", "surround");
 }
 
 /* The Cheats page: ENABLE ALL CHEATS and ENABLE ALL UNLOCKS are host settings that stage until Go Back like any page's. */
@@ -566,7 +544,7 @@ static void cheats_screen(void)
     list_row("ENABLE ALL CHEATS:", MOVE_NEXT, 0, (const char *const[]){"g_enableAllCheats"}, 1);
     list_row("ENABLE ALL UNLOCKS:", MOVE_NEXT, 0, (const char *const[]){"g_enableAllUnlocks"}, 1);
     Persist_MoveList(Persist_RowOf("ENABLE ALL UNLOCKS:"), 0);
-    leave_after("Cheats", false, "game", "enable_all_cheats", "true");
+    leave_after("Cheats", false, "g_enableAllCheats", "1");
 }
 
 static void match_volume_screen(void)
@@ -608,9 +586,9 @@ static void game_page(void)
 
     /* Blood Color again, unanswered, then B. */
     Persist_MoveList(Persist_RowOf("BLOOD COLOR:"), 0);
-    leave_after("Game Options", true, "game", "blood_color", "0");
-    Persist_Check(raw_member_is("game", "mod", "\"arcade\"") && raw_member_is("n64", "controller_pak", "\"off\"") &&
-                      raw_member_is("game", "two_player_layout", "1"),
+    leave_after("Game Options", true, "g_bloodColor", "0");
+    Persist_Check(raw_value_is("fs_game", "arcade") && raw_value_is("com_controllerPak", "off") &&
+                      raw_value_is("g_twoPlayerLayout", "1"),
                   "Game Options left with the mod, the Controller Pak and the split screen on the disk");
 
     /* Player Settings: the per-player HUD LAYOUT persists cleanly across P1 and P2. */
@@ -618,13 +596,11 @@ static void game_page(void)
     list_session("Player Settings", OPT_PAGE_PLAYER_SETTINGS, "HUD LAYOUT:");
     open_page(OPT_PAGE_PLAYER_SETTINGS);
     list_row("HUD LAYOUT:", MOVE_NEXT, 0, (const char *const[]){"r_hudCorners1"}, 1);
-    leave_after("Player Settings", false, "players", "p1_hud_corners",
-                !strcmp(live_value("r_hudCorners1"), "1") ? "true" : "false");
+    leave_after("Player Settings", false, "r_hudCorners1", live_value("r_hudCorners1"));
     Persist_SetSelectedPlayer(1);
     open_page(OPT_PAGE_PLAYER_SETTINGS);
     list_row("HUD LAYOUT:", MOVE_NEXT, 0, (const char *const[]){"r_hudCorners2"}, 1);
-    leave_after("Player Settings P2", false, "players", "p2_hud_corners",
-                !strcmp(live_value("r_hudCorners2"), "1") ? "true" : "false");
+    leave_after("Player Settings P2", false, "r_hudCorners2", live_value("r_hudCorners2"));
 }
 
 static void assign_page(void)
@@ -651,7 +627,7 @@ static void assign_page(void)
     In_NativeAssignNow(&after_view);
     staged("PLUGGED IN", memcmp(&before_view.row, &after_view.row, sizeof before_view.row) != 0, "staged plug");
     Persist_Direction(ASSIGN_PLUG, 1); /* plug PLAYER 2 back in, unanswered, then B */
-    leave_after("Select Players", true, NULL, NULL, NULL);
+    leave_after("Select Players", true, NULL, NULL);
 }
 
 static void configure_page(int player, const char *device)
@@ -675,11 +651,11 @@ static void configure_page(int player, const char *device)
     for (size_t i = 0; i < count; ++i) {
         const int row = Persist_ConfigureRow(captions[i]);
         if (row < 0) continue;
-        NativeJson *before = controls_json();
+        char *before = controls_text();
         Persist_Direction(row, 1);
         settle();
         controls_row(captions[i], before, NULL, 0, NULL);
-        NativeJson_Free(before);
+        free(before);
         edited++;
     }
     char what[160];
@@ -690,7 +666,7 @@ static void configure_page(int player, const char *device)
     for (size_t i = 0; row < 0 && i < count; ++i) row = Persist_ConfigureRow(captions[i]);
     if (row >= 0) Persist_Direction(row, 1);
     snprintf(what, sizeof what, "Configure (%s)", device);
-    leave_after(what, false, NULL, NULL, NULL);
+    leave_after(what, false, NULL, NULL);
 }
 
 static const char *const binding_cvars[] = {
@@ -703,12 +679,12 @@ static void binding_edit(const char *caption, void (*edit)(void))
 {
     char values[BINDING_CVARS][COM_VALUE];
     for (size_t i = 0; i < BINDING_CVARS; ++i) snprintf(values[i], COM_VALUE, "%s", live_value(binding_cvars[i]));
-    NativeJson *before = controls_json();
+    char *before = controls_text();
     edit();
     settle();
     settle();
     controls_row(caption, before, binding_cvars, BINDING_CVARS, values);
-    NativeJson_Free(before);
+    free(before);
 }
 
 enum { KEY_F13 = 104, KEY_F14 = 105 }; /* SDL scancodes no default binding uses */
@@ -760,7 +736,7 @@ static void bindings_page(void)
     Persist_Frame();
     Persist_WindowTick();
     Persist_Frame();
-    leave_after("Game Bindings", true, NULL, NULL, NULL);
+    leave_after("Game Bindings", true, NULL, NULL);
 }
 
 /* Every row of every page that holds a setting is checked above, and reaches the host. */
@@ -795,12 +771,12 @@ static void guard_every_row(void)
     printf("persistence: %d setting rows checked\n", settings);
 }
 
-/* A new start: settings.json alone gives back the game's own record. */
+/* A new start: config.cfg alone gives back the game's own record. */
 static void fresh_start(void)
 {
-    Persist_Check(disk_is_game("at the end"), "every archived cvar and the controls store round trip through settings.json");
+    Persist_Check(disk_is_game("at the end"), "every archived cvar and the controls store round trip through config.cfg");
     Com_Context *fresh = calloc(1, sizeof *fresh);
-    Persist_Check(fresh && Persist_FreshLoad(fresh, user), "a new start loads settings.json");
+    Persist_Check(fresh && Persist_FreshLoad(fresh, user), "a new start runs config.cfg");
     int archived = 0;
     for (size_t i = 0; fresh && i < fresh->cvars.count; ++i) archived += !!(fresh->cvars.entries[i].flags & COM_CVAR_ARCHIVE);
     printf("persistence: %d archived cvars round trip\n", archived);
@@ -883,7 +859,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "cannot make %s\n", user);
         return 2;
     }
-    snprintf(settings_path, sizeof settings_path, "%s/" RAGE_SETTINGS_FILE, user);
+    snprintf(settings_path, sizeof settings_path, "%s/" COM_CONFIG, user);
     remove(settings_path);
     char legacy[4200];
     snprintf(legacy, sizeof legacy, "%s/" COM_CONFIG, user);

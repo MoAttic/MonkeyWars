@@ -411,8 +411,9 @@ bool Persist_FreshLoad(Com_Context *fresh, const char *user)
                  Com_CvarRegister(&fresh->cvars, COM_CONTROLLER_PAK, "default", COM_CVAR_ARCHIVE) &&
                  Update_Register(&fresh->cvars);
     if (ready) {
+        /* The start runs default.cfg, config.cfg and autoexec.cfg: the queue holds them. */
         Com_CommandExecute(&fresh->commands, COM_COMMAND_QUEUE);
-        ready = Com_ConfigLoad(fresh);
+        ready = !fresh->commands.length;
     }
     return ready;
 }

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The controls settings store (Control Options design, section 9). Plain C data, every field an int, so a menu
- * page or the input shim can copy it, edit it and hand it back. The store lives in settings.json under "controls"
- * and "bindings". Nothing here is a cvar. Players are 1 to 4 as in the file. 0 is NONE and N64C_CTL_UNSET is "no
+ * page or the input shim can copy it, edit it and hand it back. The store lives in config.cfg as ctl,
+ * padcfg and padbind lines. Nothing here is a cvar. Players are 1 to 4 as in the file. 0 is NONE and N64C_CTL_UNSET is "no
  * stored choice". Binding fields are the opaque archive text of the binding encoding and are not parsed here. */
 #ifndef RAGE_NATIVE_CONTROLS_H
 #define RAGE_NATIVE_CONTROLS_H
@@ -97,7 +97,7 @@ N64cStoredPad *N64cControls_TouchPad(N64cControlSettings *settings, const char *
 
 /* The live store, one copy for the process. Both are safe from any thread. Get copies it out. Set checks the copy,
  * and on a bad value changes nothing and returns false with why filled. A Set is written with the next settings
- * save. Com_ConfigLoad replaces the store from settings.json. */
+ * save. exec config.cfg replaces the store. */
 void NativeControls_Get(N64cControlSettings *out);
 bool NativeControls_Set(const N64cControlSettings *settings, char *why, size_t capacity);
 

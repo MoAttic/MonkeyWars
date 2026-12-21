@@ -61,7 +61,7 @@ static bool save_archived(Com_Context *common, const char *name, const char *val
 
 static bool save_mod(const char *name) {
     if (save_archived(mod_context, "fs_game", name)) return true;
-    fprintf(stderr, "Cannot save mod settings to " RAGE_SETTINGS_FILE ".\n");
+    fprintf(stderr, "Cannot save mod settings to " COM_CONFIG ".\n");
     return false;
 }
 
@@ -128,7 +128,7 @@ static void SDLCALL boot_pak_save(void *request) {
         atomic_store(&boot_pak_reply, ASK_APPLIED);
         return;
     }
-    Com_Print(common, "Cannot save N64 Pak setting to " RAGE_SETTINGS_FILE ".");
+    Com_Print(common, "Cannot save Controller Pak setting to " COM_CONFIG ".");
     atomic_store(&boot_pak_reply, N64C_ASK_REFUSED);
 }
 
@@ -178,7 +178,7 @@ static bool save_settings(void *context, Com_Context *common, char *error, size_
         record_crash_settings(common);
         return true;
     }
-    snprintf(error, capacity, "Cannot save " RAGE_SETTINGS_FILE ".");
+    snprintf(error, capacity, "Cannot save " COM_CONFIG ".");
     return false;
 }
 
@@ -1018,15 +1018,8 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
         execute_commands(common);
         ready = !common->commands.length;
     }
-    if (ready && common->running) {
-        ready = Com_ConfigLoad(common) && Com_CommandAppend(&common->commands, "exec autoexec.cfg");
-        if (ready) {
-            execute_commands(common);
-            ready = !common->commands.length;
-        }
-    }
     if (ready && runline->count) {
-        /* After the startup configs, before the settings are read: for this run only, never archived. */
+        /* After the startup configs (default.cfg, config.cfg, autoexec.cfg): for this run only, never archived. */
         char line_error[COM_COMMAND_TEXT];
         if (!Com_RunLineApply(common, runline, line_error, sizeof line_error)) {
             fprintf(stderr, "%s\n", line_error);
@@ -1144,8 +1137,6 @@ cleanup:
     if (settings_bound)
         settings_unbind();
     Com_Shutdown(common);
-    /* Host settings saves are queued for the writer thread: the last ones reach the disk before the exit. */
-    (void)Com_ConfigFlush(); /* a failed save was already said on stderr by the writer */
     free(common);
     Sys_CrashUninstall();
     return result;

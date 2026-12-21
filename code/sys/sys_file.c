@@ -97,6 +97,9 @@ void *Sys_LoadFile(const char *path, size_t maximum, size_t *size) {
     *size = (size_t)length;
     return bytes;
 }
+bool Sys_CreateDirectory(const char *path) {
+    return path && *path && SDL_CreateDirectory(path);
+}
 bool Sys_WriteFile(const char *path, const void *buffer, size_t size) {
     if (!path || !*path)
         return false;

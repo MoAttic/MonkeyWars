@@ -192,7 +192,7 @@ static const char *const advanced_names[N64C_VIDEO_ADVANCED_FIELDS] = {
     [N64C_LIGHTING_MODE] = "r_lightingMode",
     [SHADOW_QUALITY] = "r_shadowQuality"
 };
-/* The text a field reads when settings.json does not name it. */
+/* The text a field reads when config.cfg does not name it. */
 static const char *const advanced_defaults[N64C_VIDEO_ADVANCED_FIELDS] = {
     [TEXTURE_FILTER] = "0", [N64C_MSAA] = "0", [MWUI_FOV] = "0", [N64C_WORLD_SMOOTH] = "0",
     [DYNAMIC_LIGHTING] = "1", [N64C_LIGHTING_MODE] = "1", [SHADOW_QUALITY] = "0"

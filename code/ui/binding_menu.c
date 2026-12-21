@@ -1024,7 +1024,7 @@ static bool controls_settings_apply(In_BindingMenu *menu, const N64cControlSetti
     if (!NativeControls_Set(requested, error, capacity)) return false;
     if (active(menu) && !Com_WriteConfig(menu->bindings->common, COM_CONFIG)) {
         (void)NativeControls_Set(&before, NULL, 0);
-        return refuse(error, capacity, "settings: cannot save settings.json");
+        return refuse(error, capacity, "settings: cannot save config.cfg");
     }
     const bool ok = !live || In_BindingsTuningFromStore(live, requested, error, capacity);
     if (ok) notify_change_hook();
@@ -1114,7 +1114,7 @@ static void assign_service(In_BindingMenu *menu)
                           assign_menu.kind == N64C_ASSIGN_ASK_PLAYER_ON || assign_menu.kind == ASSIGN_ASK_PLAYER_OFF ||
                           assign_menu.kind == N64C_ASSIGN_ASK_GIVE;
         if (ok && kept && active(menu) && !Com_WriteConfig(menu->bindings->common, COM_CONFIG))
-            ok = refuse(assign_menu.error, sizeof assign_menu.error, "settings: cannot save settings.json");
+            ok = refuse(assign_menu.error, sizeof assign_menu.error, "settings: cannot save config.cfg");
         if (!ok && !assign_menu.error[0])
             snprintf(assign_menu.error, sizeof assign_menu.error, "%s",
                      assign_menu.kind == N64C_ASSIGN_ASK_IDENTIFY ? "NO VIBRATION OR LIGHT" : "REFUSED");

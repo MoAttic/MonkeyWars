@@ -9,6 +9,8 @@
 typedef struct {
     uint64_t key;
     uint32_t entry, item, mode; /* item: the frame, or the palette */
+    uint64_t whole;             /* a palette: the key of all its bytes, which are `bytes` long */
+    uint32_t bytes;
 } Key;
 
 struct InstTexturePack {
@@ -77,12 +79,14 @@ InstTexturePack *inst_texture_pack_open(const char *dir) {
         char *end = strchr(line, '\n');
         if (end)
             *end = 0;
-        unsigned long long key;
-        unsigned entry, item, mode = 0;
+        unsigned long long key, whole = 0;
+        unsigned entry, item, mode = 0, bytes = 0;
         if (line[0] == 'f' && sscanf(line, "f %16llx %u %u", &key, &entry, &item) == 3)
-            bad = add_key(&pack->frames, &pack->frame_count, &frame_capacity, (Key){key, entry, item, 0});
-        else if (line[0] == 'p' && sscanf(line, "p %16llx %u %u %u", &key, &entry, &item, &mode) == 4)
-            bad = add_key(&pack->palettes, &pack->palette_count, &palette_capacity, (Key){key, entry, item, mode});
+            bad = add_key(&pack->frames, &pack->frame_count, &frame_capacity, (Key){key, entry, item, 0, 0, 0});
+        else if (line[0] == 'p' &&
+                 sscanf(line, "p %16llx %u %u %u %u %16llx", &key, &entry, &item, &mode, &bytes, &whole) == 6)
+            bad = add_key(&pack->palettes, &pack->palette_count, &palette_capacity,
+                          (Key){key, entry, item, mode, whole, bytes});
         else if (line[0])
             bad = -1;
         line = end ? end + 1 : line + strlen(line);
@@ -171,7 +175,7 @@ int inst_texture_pack_image(const InstTexturePack *pack, const uint8_t info[4], 
     const bool paletted = inst_world_paletted(info[0]);
     if (paletted && !palette)
         return -1;
-    const uint64_t palette_key = paletted ? inst_world_palette_key(info[0], palette, palette_size) : 0;
+    const uint64_t palette_key = paletted ? inst_world_palette_key(palette, palette_size) : 0;
     for (size_t f = first_key(pack->frames, pack->frame_count, frame_key);
          f < pack->frame_count && pack->frames[f].key == frame_key; ++f) {
         const Key *fk = &pack->frames[f];
@@ -180,7 +184,9 @@ int inst_texture_pack_image(const InstTexturePack *pack, const uint8_t info[4], 
         for (size_t p = first_key(pack->palettes, pack->palette_count, palette_key);
              p < pack->palette_count && pack->palettes[p].key == palette_key; ++p) {
             const Key *pk = &pack->palettes[p];
-            if (pk->entry != fk->entry)
+            /* the palette of this texture whose whole bytes agree: the game's copy always holds that many */
+            if (pk->entry != fk->entry || palette_size < pk->bytes ||
+                inst_world_key(INST_WORLD_KEY_SEED, palette, pk->bytes) != pk->whole)
                 continue;
             if (read_image(pack, fk->entry, fk->item, pk->item, out))
                 return -1;

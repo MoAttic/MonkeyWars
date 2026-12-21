@@ -98,11 +98,12 @@ int inst_world_texture_frame_key(const uint8_t *block, size_t size, size_t frame
 /* Whether a texture format reads its texels through a palette. */
 static inline int inst_world_paletted(unsigned format) { return format == 0 || format == 1 || format == 3; }
 
-/* The keys the runtime finds a texture's PNG by: 64 bit FNV-1a over the bytes the game reads. A frame's key covers the
- * format, the two log2 sizes of the info and the bytes its texels take. A palette's key covers the colours its format
- * reads (16 or 256, fewer when the palette is shorter) as the game holds them after its colour mode. Only the bytes read
- * are keyed: a block Textload_PrepareTextureVariation rebuilds has no closing offset, so the game's last section has no
- * known end and runs past the data. */
+/* The keys the runtime finds a texture's PNG by: 64 bit FNV-1a over bytes whose length the game's copy fixes. A frame's
+ * key covers the format, the two log2 sizes of the info and the bytes its texels take. A palette's key covers its first
+ * 16 colours as the game holds them after its colour mode: a frame key already names the texture, and the first 16
+ * colours tell its palettes apart (the world pack test proves it for every texture of the ROM). Nothing past those
+ * lengths is keyed: a block Textload_PrepareTextureVariation rebuilds has no closing offset, so the game's last section,
+ * the palette, has no known end, and a short palette is followed by other bytes. */
 #define INST_WORLD_KEY_SEED 0xcbf29ce484222325ull
 static inline uint64_t inst_world_key(uint64_t key, const uint8_t *bytes, size_t size) {
     for (size_t i = 0; i < size; ++i)
@@ -123,9 +124,8 @@ static inline uint64_t inst_world_frame_key(const uint8_t info[4], const uint8_t
     const size_t read = inst_world_frame_bytes(info);
     return inst_world_key(inst_world_key(INST_WORLD_KEY_SEED, head, sizeof head), frame, size < read ? size : read);
 }
-static inline uint64_t inst_world_palette_key(unsigned format, const uint8_t *palette, size_t size) {
-    const size_t read = format == 0 ? 512u : 32u;
-    return inst_world_key(INST_WORLD_KEY_SEED, palette, size < read ? size : read);
+static inline uint64_t inst_world_palette_key(const uint8_t *palette, size_t size) {
+    return inst_world_key(INST_WORLD_KEY_SEED, palette, size < 32u ? size : 32u);
 }
 
 /* The colour modes Textload_PrepareTextureVariation applies to the RGBA16 palettes of formats 0 and 1 in place: 0 as
@@ -144,7 +144,8 @@ static inline unsigned inst_world_recolour(unsigned mode, unsigned v) {
 
 /* Where the installer writes the world textures under the extracted folder: one folder per texture entry holding a
  * PNG for each frame in each palette, and an index of keys. An index line is "f <key> <entry> <frame>" or
- * "p <key> <entry> <palette> <mode>", the key as 16 hex digits. */
+ * "p <key> <entry> <palette> <mode> <bytes> <whole key>": the palette's key over its first 16 colours, its length and
+ * the key of all its bytes, which picks one palette among those whose first 16 colours agree. Keys are 16 hex digits. */
 #define INST_WORLD_TEXTURE_DIR "textures/world"
 #define INST_WORLD_TEXTURE_INDEX "index.txt"
 #define INST_WORLD_TEXTURE_IMAGE "%04u/f%02up%02u.png"

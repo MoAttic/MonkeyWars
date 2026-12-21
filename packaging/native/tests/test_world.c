@@ -236,11 +236,11 @@ static void keys(void) {
                "a frame's key stops at the bytes its texels take");
     uint8_t colours[600] = {0};
     colours[2] = 0xF8;
-    colours[520] = 0xEE;
-    Test_Check(inst_world_palette_key(0, colours, 512) == inst_world_palette_key(0, colours, sizeof colours) &&
-                   inst_world_palette_key(1, colours, 32) == inst_world_palette_key(1, colours, sizeof colours) &&
-                   inst_world_palette_key(0, colours, 400) != inst_world_palette_key(0, colours, 512),
-               "a palette's key stops at the colours its format reads, and a short palette keys what it holds");
+    colours[40] = 0xEE;
+    Test_Check(inst_world_palette_key(colours, 32) == inst_world_palette_key(colours, sizeof colours) &&
+                   inst_world_palette_key(colours, 400) == inst_world_palette_key(colours, 512) &&
+                   inst_world_palette_key(colours, 30) != inst_world_palette_key(colours, 32),
+               "a palette's key covers its first 16 colours whatever follows them");
     Test_Check(inst_world_texture_frame_key(scratch, n, 1, &key) == -1, "a frame that does not exist has no key");
     const uint8_t *bytes;
     size_t length;
@@ -507,6 +507,12 @@ static void real_textures(const uint8_t *world, size_t size, size_t count) {
         if (!bad) {
             decoded++;
             formats[shape.format]++;
+            const uint8_t *colours;
+            size_t colour_bytes;
+            if (shape.format == 0 && !inst_world_texture_palette(block, block_size, 0, &colours, &colour_bytes) &&
+                colour_bytes < 512) /* a CI8 texture whose palette holds fewer than 256 colours */
+                printf("world: texture %zu is CI8 %ux%u, %zu frames, %zu palettes of %zu colours\n", i, shape.width,
+                       shape.height, shape.frames, shape.palettes, colour_bytes / 2);
         } else {
             printf("world: texture %zu does not decode\n", i);
         }
@@ -554,6 +560,11 @@ static void pack_reader(void) {
         swapped[c] = (uint8_t)(v >> 8);
         swapped[c + 1] = (uint8_t)v;
     }
+    const uint8_t ci8_info[4] = {0, 0, 1, 1}, ci8_frame[4] = {0, 1, 2, 20};
+    uint8_t first[64] = {0}, second[64] = {0};
+    second[40] = 0x55; /* colour 20 differs */
+    snprintf(path, sizeof path, "%s/textures/world/0005", top);
+    (void)make_dir(path);
     const uint8_t red_picture[16] = {248, 0, 0, 255, 248, 0, 0, 255, 248, 0, 0, 255, 0, 0, 0, 0};
     const uint8_t blue_picture[16] = {0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 0, 0};
     const uint8_t other_picture[16] = {1, 1, 1, 255, 1, 1, 1, 255, 1, 1, 1, 255, 1, 1, 1, 255};
@@ -565,20 +576,45 @@ static void pack_reader(void) {
     write_picture(path, other_picture);
     snprintf(path, sizeof path, "%s/textures/world/0009/f01p00.png", top);
     write_picture(path, other_picture);
+    snprintf(path, sizeof path, "%s/textures/world/0005/f00p00.png", top);
+    write_picture(path, red_picture);
+    snprintf(path, sizeof path, "%s/textures/world/0005/f00p01.png", top);
+    write_picture(path, blue_picture);
     snprintf(path, sizeof path, "%s/textures/world/index.txt", top);
     FILE *f = fopen(path, "w");
     Test_Check(f != NULL, "write the index");
     fprintf(f, "f %016llx 3 0\n", (unsigned long long)inst_world_frame_key(info, frame, sizeof frame));
-    fprintf(f, "p %016llx 3 0 0\n", (unsigned long long)inst_world_palette_key(1, red, sizeof red));
-    fprintf(f, "p %016llx 3 0 1\n", (unsigned long long)inst_world_palette_key(1, swapped, sizeof swapped));
-    fprintf(f, "p %016llx 3 1 0\n", (unsigned long long)inst_world_palette_key(1, blue, sizeof blue));
+    fprintf(f, "p %016llx 3 0 0 32 %016llx\n", (unsigned long long)inst_world_palette_key(red, sizeof red),
+            (unsigned long long)inst_world_key(INST_WORLD_KEY_SEED, red, sizeof red));
+    fprintf(f, "p %016llx 3 0 1 32 %016llx\n", (unsigned long long)inst_world_palette_key(swapped, sizeof swapped),
+            (unsigned long long)inst_world_key(INST_WORLD_KEY_SEED, swapped, sizeof swapped));
+    fprintf(f, "p %016llx 3 1 0 32 %016llx\n", (unsigned long long)inst_world_palette_key(blue, sizeof blue),
+            (unsigned long long)inst_world_key(INST_WORLD_KEY_SEED, blue, sizeof blue));
+    /* two CI8 palettes of entry 5 that agree in their first 16 colours and differ after: the whole key picks one */
+    fprintf(f, "f %016llx 5 0\n", (unsigned long long)inst_world_frame_key(ci8_info, ci8_frame, sizeof ci8_frame));
+    fprintf(f, "p %016llx 5 0 0 64 %016llx\n", (unsigned long long)inst_world_palette_key(first, sizeof first),
+            (unsigned long long)inst_world_key(INST_WORLD_KEY_SEED, first, sizeof first));
+    fprintf(f, "p %016llx 5 1 0 64 %016llx\n", (unsigned long long)inst_world_palette_key(second, sizeof second),
+            (unsigned long long)inst_world_key(INST_WORLD_KEY_SEED, second, sizeof second));
     fprintf(f, "f %016llx 9 0\n", (unsigned long long)inst_world_frame_key(direct_info, direct, sizeof direct));
     fprintf(f, "f %016llx 9 1\n", (unsigned long long)inst_world_frame_key(info, frame, sizeof frame));
     Test_Check(!fclose(f), "close the index");
 
     InstTexturePack *pack = inst_texture_pack_open(top);
-    Test_Check(pack && inst_texture_pack_frames(pack) == 3 && inst_texture_pack_palettes(pack) == 3, "the index reads");
+    Test_Check(pack && inst_texture_pack_frames(pack) == 4 && inst_texture_pack_palettes(pack) == 5, "the index reads");
     InstWorldImage image;
+    /* the game's copy of the second palette as a rebuilt block holds it: the last section, with bytes after it */
+    uint8_t open_second[96];
+    memcpy(open_second, second, sizeof second);
+    memset(open_second + sizeof second, 0xAB, sizeof open_second - sizeof second);
+    Test_Check(!inst_texture_pack_image(pack, ci8_info, ci8_frame, sizeof ci8_frame, open_second, sizeof open_second,
+                                        &image) && !memcmp(image.rgba, blue_picture, 16),
+               "palettes that agree in their first 16 colours are told apart by their whole bytes");
+    free(image.rgba);
+    Test_Check(!inst_texture_pack_image(pack, ci8_info, ci8_frame, sizeof ci8_frame, first, sizeof first, &image) &&
+                   !memcmp(image.rgba, red_picture, 16),
+               "and the other one is found as well");
+    free(image.rgba);
     Test_Check(!inst_texture_pack_image(pack, info, frame, sizeof frame, red, sizeof red, &image) && image.width == 2 &&
                    image.height == 2 && !memcmp(image.rgba, red_picture, 16),
                "a frame in its first palette is its PNG as it is");

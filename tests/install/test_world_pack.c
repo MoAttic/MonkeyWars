@@ -182,9 +182,11 @@ int main(int argc, char **argv) {
                 for (size_t p = 0; p < palettes; p++) {
                     InstWorldImage want, got;
                     Test_Check(!inst_world_texture_frame(block, block_size, f, &frame, &frame_size), "a frame's bytes");
-                    if (inst_world_paletted(shape.format))
+                    if (inst_world_paletted(shape.format)) {
                         Test_Check(!inst_world_texture_palette(block, block_size, p, &palette, &palette_size),
                                    "a palette's bytes");
+                        palette_size = (size_t)(block + block_size - palette); /* open, as in a rebuilt block */
+                    }
                     Test_Check(!inst_world_texture_rgba(block, block_size, f, p, &want), "the importer's picture");
                     /* the frame as an open section: the bytes after it are the rest of the block */
                     const size_t open_size = (size_t)(block + block_size - frame);

@@ -218,6 +218,12 @@ static void assign_relink(OptLive *live, OptRoot *root)
 /* A row is enabled or dimmed. Disabled rows are skipped by vertical links and do nothing. */
 static void assign_enable(OptLive *live, OptRoot *root, int row, int enabled)
 {
+    if (live->host) { /* the scene greys the row and its focus skips it */
+        if (enabled) live->disabled_rows &= ~(1u << row);
+        else live->disabled_rows |= 1u << row;
+        host_disabled_sync(live);
+        return;
+    }
     OptNode *node = find(opt_child(&root->node), OPT_ROW_ID + row);
     if (!node) return;
     if (enabled) {
@@ -243,16 +249,16 @@ static void assign_show(OptLive *live, OptRoot *root)
     const int at = assign_holder(view, player);
     const AssignRow *input = at >= 0 ? &view->row[at] : NULL;
     char text[ASSIGN_ROW_COUNT][ASSIGN_NAME] = {{0}};
-    OptNode *select_row = find(opt_child(&root->node), OPT_ROW_ID + ASSIGN_SELECT_ROW);
+    OptNode *select_row = live->host ? NULL : find(opt_child(&root->node), OPT_ROW_ID + ASSIGN_SELECT_ROW);
     snprintf(text[ASSIGN_SELECT_ROW], ASSIGN_NAME, "PLAYER %d", player);
     snprintf(text[ASSIGN_PLUG_ROW], ASSIGN_NAME, "%s", plugged_in ? "ON" : "OFF");
-    if (input) assign_name(text[ASSIGN_INPUT_ROW], ASSIGN_NAME, input->name, assign_value(root, ASSIGN_INPUT_ROW));
+    if (input) assign_name(text[ASSIGN_INPUT_ROW], ASSIGN_NAME, input->name, live->host ? NULL : assign_value(root, ASSIGN_INPUT_ROW));
     else snprintf(text[ASSIGN_INPUT_ROW], ASSIGN_NAME, "NONE");
     if (select_row) options_set_selector_arrows(select_row, assign_selectable_count(view) > 1);
     for (int row = 0; row < ASSIGN_ROW_COUNT; ++row) {
         if (row != ASSIGN_SELECT_ROW && row != ASSIGN_PLUG_ROW && row != ASSIGN_INPUT_ROW) continue;
         /* the text node keeps the pointer it is given, so it points at this page's own copy */
-        OptText *value = assign_value(root, row);
+        OptText *value = live->host ? NULL : assign_value(root, row);
         const int changed = strcmp(s_assign.text[row], text[row]) != 0;
         snprintf(s_assign.text[row], ASSIGN_NAME, "%.*s", ASSIGN_NAME - 1, text[row]);
         if (value && changed) opt_set_text(value, s_assign.text[row]);
@@ -284,7 +290,7 @@ static void assign_build(OptLive *live, OptRoot *root, OptNode *panel, OptNode *
 static void assign_direction(OptLive *live, s32 event, s32 press)
 {
     if (press != 1 || (event != EVENT_LEFT && event != EVENT_RIGHT) || live->closing) return;
-    const int row = Menu_GetFocusedElementId() - OPT_ROW_ID;
+    const int row = page_focused_id(live) - OPT_ROW_ID;
     if (row != ASSIGN_SELECT_ROW && row != ASSIGN_PLUG_ROW && row != ASSIGN_INPUT_ROW) return;
     const AssignView *view = &s_assign.view;
     const int step = event == EVENT_LEFT ? -1 : 1;

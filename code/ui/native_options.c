@@ -278,6 +278,7 @@ static void prepare_sections(OptSections *sections, const SectionSpec *spec, con
 static void show_section(OptSections *sections, int current);
 
 static int turn_section(OptLive *live, int event, int press);
+static void host_disabled_sync(OptLive *live);
 static int page_focused_id(const OptLive *live);
 static void host_turn(const OptPage *page, OptLive *live, int step);
 static int widest_label(const OptText *text, const char *const *labels);
@@ -460,7 +461,7 @@ static const OptPageHooks k_bindings_hooks = {.frame = bindings_frame, .accept =
 static const OptPageHooks k_assign_hooks = {.frame = assign_frame, .accept = assign_hook_accept,
     .direction = assign_direction, .destroy = assign_hook_destroy, .value_row = assign_hook_value_row,
     .pulses_controls = 1, .build = assign_build, .row_built = assign_row_built, .create = assign_hook_create,
-    .settling = assign_hook_settling};
+    .settling = assign_hook_settling, .host = 1};
 static const OptPageHooks k_configure_hooks = {.frame = configure_frame, .accept = configure_hook_accept,
     .direction = configure_direction, .destroy = configure_hook_destroy, .value_row = configure_hook_value_row,
     .settling = configure_hook_settling,
@@ -2646,6 +2647,17 @@ static void assign_row_built(const OptPage *page, OptLive *live, OptNode *node, 
 /* The widgets now own the rows: show and place them again. */
 static void assign_hook_create(const OptPage *page, OptLive *live)
 {
+    if (live->host) { /* a host page has no rows to place: the report is read and shown */
+        assign_read(&s_assign.view);
+        s_assign.pending = 0;
+        s_assign.asked_kind = 0;
+        s_assign.press = s_assign.view.press;
+        snprintf(s_assign.last_focus, sizeof s_assign.last_focus, "%s", s_assign.view.focus);
+        memset(s_assign.text, 0, sizeof s_assign.text);
+        live->disabled_rows = 0;
+        assign_show(live, live->root);
+        return;
+    }
     const OptLook *look = live->look;
     OptNode *panel = need(page, live->root, look->panel, KIND_GROUP);
     assign_place(panel, need(page, live->root, look->flicker, KIND_GROUP), live->stripes, NULL, live->root,

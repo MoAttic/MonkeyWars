@@ -39,6 +39,7 @@ static bool host_row_ok(const OptRow *row)
     case ROW_MSAA:
     case ROW_FS_GAME:
     case ROW_PAK:
+    case ROW_ASSIGN:
         return true;
     default:
         return false;
@@ -47,7 +48,7 @@ static bool host_row_ok(const OptRow *row)
 
 static bool host_row_is_list(const OptRow *row)
 {
-    return row->kind != ROW_OPEN && row->kind != ROW_BACK && row->kind != ROW_SLIDER;
+    return row->kind != ROW_OPEN && row->kind != ROW_BACK && row->kind != ROW_SLIDER && row->kind != ROW_ASSIGN;
 }
 
 /* The words of a host page's scene: the caption of each row, the value a list or a bar row shows, the name of the tab shown
@@ -72,6 +73,7 @@ static const char *host_text(void *user, const char *key)
     const int i = atoi(key + 4);
     if (i < 0 || i >= page->row_count - 1) return NULL;
     if (!value) return page->rows[i].caption;
+    if (page->rows[i].kind == ROW_ASSIGN) return s_assign.text[i]; /* the page writes this value itself */
     if (page->rows[i].kind == ROW_SLIDER) return live->slider_text[i];
     const OptList *list = live->lists[i];
     return list && list->index >= 0 && list->index < list->count ? list->entries[list->index] : NULL;
@@ -127,10 +129,14 @@ static void build_host_page(const OptPage *page, OptLive *live)
         const bool back = row->kind == ROW_BACK;
         snprintf(live->hs.key[i], sizeof live->hs.key[i], back ? "row.back" : "row.%d", i);
         snprintf(live->hs.vkey[i], sizeof live->hs.vkey[i], "val.%d", i);
-        const MwuiKind kind = row->kind == ROW_SLIDER ? MWUI_SLIDER : host_row_is_list(row) ? MWUI_CHOICE : MWUI_BUTTON;
+        /* A selector row of the assignment (no caption) is a tab selector that shows its value. */
+        const int selector = row->kind == ROW_ASSIGN && !row->caption[0];
+        const MwuiKind kind = selector ? MWUI_TABS
+                              : row->kind == ROW_SLIDER ? MWUI_SLIDER
+                              : (host_row_is_list(row) || row->kind == ROW_ASSIGN) ? MWUI_CHOICE : MWUI_BUTTON;
         live->hs.rows[i] = (MwuiNode){.kind = kind, .id = back ? live->look->back : OPT_ROW_ID + i,
-                                      .text_key = live->hs.key[i],
-                                      .value_key = kind == MWUI_BUTTON ? NULL : live->hs.vkey[i]};
+                                      .text_key = selector ? live->hs.vkey[i] : live->hs.key[i],
+                                      .value_key = kind == MWUI_BUTTON || selector ? NULL : live->hs.vkey[i]};
     }
     live->hs.root = (MwuiNode){.kind = MWUI_PANEL, .id = page->id, .skin = MWUI_SKIN_PANEL, .min_w = MAIN_PANEL_WIDTH,
                                .children = live->hs.rows, .child_count = page->row_count};
@@ -344,6 +350,10 @@ static void host_adjust(const OptPage *page, OptLive *live, int id, int delta)
     }
     const int i = row_at(page, live->look, id);
     if (i < 0 || (live->disabled_rows & (1u << i)) || live->closing) return;
+    if (page->rows[i].kind == ROW_ASSIGN) { /* the assignment's own rows turn through the page's direction */
+        assign_direction(live, delta < 0 ? EVENT_LEFT : EVENT_RIGHT, 1);
+        return;
+    }
     if (live->lists[i]) {
         list_step(page, live, i, delta);
     } else if (page->rows[i].kind == ROW_SLIDER && live->sliders[i]) {

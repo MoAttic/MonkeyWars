@@ -32,7 +32,8 @@ static int is_container(const MwuiNode *n)
 
 static int is_focusable(const MwuiNode *n)
 {
-    return n->kind == MWUI_BUTTON || n->kind == MWUI_SLIDER || n->kind == MWUI_CHOICE || n->kind == MWUI_TABS;
+    return !n->disabled &&
+           (n->kind == MWUI_BUTTON || n->kind == MWUI_SLIDER || n->kind == MWUI_CHOICE || n->kind == MWUI_TABS);
 }
 
 typedef struct {

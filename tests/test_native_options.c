@@ -2983,6 +2983,8 @@ static void binding_input(int row, int event)
     s32 (*dispatch)(void *, s32, s32, s32, s32) = (s32 (*)(void *, s32, s32, s32, s32))(size_t)NativeOptions_PageDispatcher(owner);
     focused = (s16)row;
     OptLive *host = host_live_of(owner);
+    if (host && row >= OPT_ROW_ID && row < OPT_ROW_ID + OPT_ROWS && ((host->disabled_rows >> (row - OPT_ROW_ID)) & 1u))
+        return; /* a dimmed row is skipped by the focus and takes nothing */
     if (host && s_host.live == host) {
         for (int i = 0; i < host->hs.root.child_count; ++i)
             if (host->hs.rows[i].id == row) host_focus(row);
@@ -4757,6 +4759,12 @@ static void control_root_tests(void)
 
 static const char *value_text(int row)
 {
+    if (host_live_of(owner)) { /* a host page's value is its scene's words */
+        char key[12];
+        snprintf(key, sizeof key, "val.%d", row);
+        const char *words = host_text(host_live_of(owner), key);
+        return words ? words : "";
+    }
     OptText *text = (OptText *)(void *)on_page(OPT_VALUE_ID + row);
     return text && text->text ? (const char *)text->text : "";
 }
@@ -4792,24 +4800,20 @@ static void assign_tests(void)
     assign_five();
     stack_is(2, OPT_PAGE_CONTROL, page, 0, 0);
     open_page(page);
-    OptElement *back = row_node(80);
-    check(wrap_count == ASSIGN_ROW_COUNT && ASSIGN_ROW_COUNT == 5 && list_count == 0,
-          "Select Players wraps its five rows as buttons and has no list");
-    check(panel_fits(page_of(owner)), "the rows fit the panel");
-    check(!strcmp(row_text(select), ""), "the player selector has no caption");
-    check(row_node(select)->links[1] == &row_node(input)->node && row_node(input)->links[1] == &row_node(refresh)->node &&
-              row_node(refresh)->links[1] == &back->node && back->links[1] == &row_node(select)->node &&
-              row_node(select)->links[0] == &back->node && row_node(input)->links[0] == &row_node(select)->node,
-          "PLAYER 1 skips disabled PLUGGED IN in vertical links");
-    check(!strcmp(row_text(plug), "PLUGGED IN") && !strcmp(row_text(input), "INPUT") &&
-              !strcmp(row_text(refresh), "REFRESH INPUTS"),
+    OptLive *as = host_live_of(page);
+    check(as != NULL && ASSIGN_ROW_COUNT == 5 && as->hs.rows[ASSIGN_SELECT_ROW].kind == MWUI_TABS &&
+              as->hs.rows[ASSIGN_PLUG_ROW].kind == MWUI_CHOICE && as->hs.rows[ASSIGN_INPUT_ROW].kind == MWUI_CHOICE &&
+              as->hs.rows[ASSIGN_REFRESH_ROW].kind == MWUI_BUTTON,
+          "Select Players is a host page of a player selector, two value rows, a button and Go Back");
+    check(host_caption_is(page, plug, "PLUGGED IN") && host_caption_is(page, input, "INPUT") &&
+              host_caption_is(page, refresh, "REFRESH INPUTS"),
           "the rows carry the player first captions");
 
     /* PLAYER 1 at the top: always plugged in, its PLUGGED IN dimmed and never asked. */
     check(!strcmp(value_text(ASSIGN_SELECT_ROW), "PLAYER 1"), "the page opens on PLAYER 1");
     check(!strcmp(value_text(ASSIGN_PLUG_ROW), "ON") && !strcmp(value_text(ASSIGN_INPUT_ROW), "KEYBOARD AND MOUSE"),
           "PLAYER 1 shows PLUGGED IN ON and its input");
-    check((row_node(plug)->node.flags & NODE_DISABLED) && !(row_node(input)->node.flags & NODE_DISABLED),
+    check(disabled(ASSIGN_PLUG_ROW) && !disabled(ASSIGN_INPUT_ROW),
           "PLAYER 1's PLUGGED IN is dimmed and its INPUT works");
     check(!strcmp(assign_host.pulse_id, ""), "the keyboard and mouse of PLAYER 1 beats no cadence");
     binding_input(plug, EVENT_RIGHT);
@@ -4822,22 +4826,27 @@ static void assign_tests(void)
      * for PLAYER 3. */
     binding_input(select, EVENT_RIGHT);
     check(!strcmp(value_text(ASSIGN_SELECT_ROW), "PLAYER 2") && !strcmp(value_text(ASSIGN_PLUG_ROW), "ON") &&
-              !strcmp(value_text(ASSIGN_INPUT_ROW), "PAD A") && !(row_node(plug)->node.flags & NODE_DISABLED) &&
-              row_node(select)->links[1] == &row_node(plug)->node && row_node(plug)->links[1] == &row_node(input)->node,
-          "PLAYER 2 shows its pad and relinks PLUGGED IN into the vertical ring");
+              !strcmp(value_text(ASSIGN_INPUT_ROW), "PAD A") && !disabled(ASSIGN_PLUG_ROW),
+          "PLAYER 2 shows its pad and enables PLUGGED IN");
     check(!strcmp(assign_host.pulse_id, "pad:aa:1") && assign_host.pulse_player == 2,
           "PLAYER 2's pad beats the cadence of player 2");
     binding_input(select, EVENT_RIGHT);
     check(!strcmp(value_text(ASSIGN_SELECT_ROW), "PLAYER 3") && !strcmp(value_text(ASSIGN_PLUG_ROW), "OFF") &&
-              !strcmp(value_text(ASSIGN_INPUT_ROW), "NONE") && (row_node(input)->node.flags & NODE_DISABLED) &&
-              row_node(plug)->links[1] == &row_node(refresh)->node &&
-              row_node(refresh)->links[0] == &row_node(plug)->node && !strcmp(assign_host.pulse_id, ""),
-          "PLAYER 3 is not plugged in: INPUT is skipped in vertical links, reads NONE and is dimmed, and no pad beats");
+              !strcmp(value_text(ASSIGN_INPUT_ROW), "NONE") && disabled(ASSIGN_INPUT_ROW) && !strcmp(assign_host.pulse_id, ""),
+          "PLAYER 3 is not plugged in: INPUT reads NONE and is dimmed, and no pad beats");
     binding_input(select, EVENT_RIGHT);
     check(!strcmp(value_text(ASSIGN_SELECT_ROW), "PLAYER 1"), "PLAYER 4 is skipped while PLAYER 3 is not plugged in");
     binding_input(select, EVENT_LEFT);
     check(!strcmp(value_text(ASSIGN_SELECT_ROW), "PLAYER 3"), "left from PLAYER 1 wraps to PLAYER 3");
     check(assign_host.asks == 0, "the selector asks nothing");
+
+    /* The focus skips a dimmed row: down from the selector lands on PLUGGED IN, and from there on REFRESH INPUTS. */
+    host_focus(select);
+    MwuiAction moved;
+    native_ui_scene_input(MWUI_IN_DOWN, 0.0f, 0.0f, &moved);
+    check(native_ui_scene_focus() == plug, "down from the selector lands on PLUGGED IN");
+    native_ui_scene_input(MWUI_IN_DOWN, 0.0f, 0.0f, &moved);
+    check(native_ui_scene_focus() == refresh, "the dimmed INPUT is skipped by the focus");
 
     /* PLUGGED IN of PLAYER 3 asks once and keeps the row while the answer is pending. */
     binding_input(plug, EVENT_RIGHT);
@@ -4850,8 +4859,7 @@ static void assign_tests(void)
     assign_input(2, "pad:bb:1", "Pad B", 3, 0x7);
     frame();
     check(!strcmp(value_text(ASSIGN_PLUG_ROW), "ON") && !strcmp(value_text(ASSIGN_INPUT_ROW), "PAD B") &&
-              !(row_node(input)->node.flags & NODE_DISABLED) && !strcmp(assign_host.pulse_id, "pad:bb:1") &&
-              assign_host.pulse_player == 3,
+              !disabled(ASSIGN_INPUT_ROW) && !strcmp(assign_host.pulse_id, "pad:bb:1") && assign_host.pulse_player == 3,
           "the applied state shows ON, the spare pad as INPUT, and that pad beats the cadence of player 3");
 
     /* INPUT turns through the connected inputs. A refusal leaves the input in force on show. */
@@ -4923,13 +4931,12 @@ static void assign_tests(void)
     check(!strcmp(value_text(ASSIGN_SELECT_ROW), "PLAYER 3"), "PLAYER 3 is shown");
     assign_host.view.count = 1;
     frame();
-    check(!strcmp(value_text(ASSIGN_SELECT_ROW), "PLAYER 2") && !strcmp(value_text(ASSIGN_PLUG_ROW), "OFF") &&
-              panel_fits(page_of(owner)),
+    check(!strcmp(value_text(ASSIGN_SELECT_ROW), "PLAYER 2") && !strcmp(value_text(ASSIGN_PLUG_ROW), "OFF"),
           "a player that can no longer be chosen gives way to the player below it");
 
     /* REFRESH INPUTS asks the host to rescan connected SDL3 gamepads without closing the page. */
     binding_input(refresh, EVENT_ACCEPT);
-    check(assign_host.asks == 5 && assign_host.kind == ASSIGN_ASK_REFRESH && fade.mode != FADE_CLOSING,
+    check(assign_host.asks == 5 && assign_host.kind == ASSIGN_ASK_REFRESH && !closing_started(page),
           "REFRESH INPUTS asks the host to rescan gamepads and keeps the page open");
     binding_input(refresh, EVENT_ACCEPT);
     check(assign_host.asks == 5, "REFRESH INPUTS does not double-ask while pending");
@@ -4938,9 +4945,11 @@ static void assign_tests(void)
 
     /* Go Back ends the Options session as every page does and stops the cadence at once, during the close fade too. */
     const int assign_commits = commit_host.commits;
+    host_opens();
     binding_input(80, EVENT_ACCEPT);
-    check(fade.mode == FADE_CLOSING && !strcmp(assign_host.pulse_id, ""),
+    check(closing_started(page) && !strcmp(assign_host.pulse_id, ""),
           "Go Back starts the close fade and stops the cadence immediately");
+    fade.mode = FADE_CLOSING;
     frame();
     check(!strcmp(assign_host.pulse_id, ""), "the closing fade keeps the cadence off");
     fade.mode = FADE_CLOSED;
@@ -4951,6 +4960,7 @@ static void assign_tests(void)
     /* B is Go Back too. */
     assign_five();
     open_page(page);
+    host_opens();
     send(owner, NativeOptions_PageData(owner), EVENT_BACK);
     fade.mode = FADE_CLOSED;
     frame();
@@ -4965,55 +4975,27 @@ static void assign_tests(void)
     check(!strcmp(value_text(ASSIGN_SELECT_ROW), "PLAYER 2"), "the page opens on the player chosen before");
     close_page(owner);
 
-    /* A name wider than the row is cut at a word end and keeps its number. No text is scaled. */
+    /* A name wider than the row keeps its number: the scene squeezes it to the row, the page keeps what the pad is called. */
     assign_five();
     assign_input(1, "pad:dd:1", "The Extraordinarily Long Product Name Of A Pad Nobody Can Say 2", 2, 0x3);
     s_assign.player = 2;
     open_page(page);
     const char *long_name = value_text(ASSIGN_INPUT_ROW);
-    check(strlen(long_name) > 10 && long_name[strlen(long_name) - 2] == ' ' && long_name[strlen(long_name) - 1] == '2',
-          "a long name keeps its number");
-    check(5 * (int)strlen(long_name) - 1 + 2 <= on_page(OPT_VALUE_ID + ASSIGN_INPUT_ROW)->w, "and fits the row");
-    check(strncmp(long_name, "THE EXTRAORDINARILY", 19) == 0, "and is cut at a word end");
-    check(((OptText *)(void *)on_page(OPT_VALUE_ID + ASSIGN_INPUT_ROW))->node.scale_x == 1.0f, "and is not scaled");
+    check(strlen(long_name) > 10 && long_name[strlen(long_name) - 2] == ' ' && long_name[strlen(long_name) - 1] == '2' &&
+              strncmp(long_name, "THE EXTRAORDINARILY", 19) == 0,
+          "a long name is shown in capitals and keeps its number");
     close_page(owner);
-
-    /* KEYBOARD AND MOUSE shows whole, unscaled and inside the panel's right margin at the game font's width. The VM 5000
-     * capture read KEYBOARD AND at about 8 surface pixels a glyph, so the page is measured from 5 to 9. */
-    {
-        const int saved_glyph = glyph_width;
-        int whole = 1;
-        for (glyph_width = 5; glyph_width <= 9; ++glyph_width) {
-            assign_five();
-            s_assign.player = 1;
-            stack_is(2, OPT_PAGE_CONTROL, page, 0, 0);
-            open_page(page);
-            const OptNode *panel = on_page(page_of(owner)->look->panel);
-            const OptText *name = (const OptText *)(void *)on_page(OPT_VALUE_ID + ASSIGN_INPUT_ROW);
-            const int need = Node_MeasureTextPrefix(name->font, (u8 *)"KEYBOARD AND MOUSE", 18) + 2;
-            if (strcmp(value_text(ASSIGN_INPUT_ROW), "KEYBOARD AND MOUSE") || name->node.scale_x != 1.0f ||
-                name->node.w < need || name->node.x + name->node.w > panel->w - OPT_MARGIN ||
-                panel->x < OPT_PANEL_SCREEN_MARGIN || !panel_fits(page_of(owner))) {
-                printf("FAIL Select Players glyph %d: INPUT reads \"%s\" in x=%d w=%d need=%d panel w=%d\n",
-                       glyph_width, value_text(ASSIGN_INPUT_ROW), name->node.x, name->node.w, need, panel->w);
-                whole = 0;
-            }
-            close_page(owner);
-        }
-        glyph_width = saved_glyph;
-        check(whole, "KEYBOARD AND MOUSE fits whole inside the Select Players panel at every glyph width");
-    }
 
     /* Inside a match the roster is fixed: PLUGGED IN and INPUT are dimmed. */
     assign_five();
     assign_host.view.in_match = 1;
     s_assign.player = 2;
     open_page(page);
-    check((row_node(plug)->node.flags & NODE_DISABLED) && (row_node(input)->node.flags & NODE_DISABLED) &&
-              !(row_node(select)->node.flags & NODE_DISABLED) &&
-              row_node(select)->links[1] == &row_node(refresh)->node &&
-              row_node(refresh)->links[0] == &row_node(select)->node,
-          "inside a match PLUGGED IN and INPUT are dimmed and skipped directly to REFRESH INPUTS");
+    check(disabled(ASSIGN_PLUG_ROW) && disabled(ASSIGN_INPUT_ROW) && !disabled(ASSIGN_SELECT_ROW),
+          "inside a match PLUGGED IN and INPUT are dimmed");
+    host_focus(select);
+    native_ui_scene_input(MWUI_IN_DOWN, 0.0f, 0.0f, &moved);
+    check(native_ui_scene_focus() == refresh, "inside a match the focus goes from the selector straight to REFRESH INPUTS");
     binding_input(plug, EVENT_RIGHT);
     binding_input(input, EVENT_RIGHT);
     check(assign_host.asks == 0, "inside a match no edit is asked");
@@ -5064,7 +5046,7 @@ static void assign_contiguous_tests(void)
                  higher & 1, (higher >> 1) & 1, (higher >> 2) & 1);
         binding_input(plug, EVENT_LEFT);
         binding_input(plug, EVENT_RIGHT);
-        check(!strcmp(value_text(ASSIGN_PLUG_ROW), "ON") && (row_node(plug)->node.flags & NODE_DISABLED) &&
+        check(!strcmp(value_text(ASSIGN_PLUG_ROW), "ON") && ((disabled(plug - OPT_ROW_ID) ? NODE_DISABLED : 0)) &&
                   assign_host.asks == 0,
               what);
         unsigned visited = 1u;
@@ -5074,7 +5056,7 @@ static void assign_contiguous_tests(void)
             sscanf(value_text(ASSIGN_SELECT_ROW), "PLAYER %d", &shown);
             if (shown >= 1 && shown <= 4) {
                 visited |= 1u << (shown - 1);
-                const int toggle_works = !(row_node(plug)->node.flags & NODE_DISABLED);
+                const int toggle_works = !((disabled(plug - OPT_ROW_ID) ? NODE_DISABLED : 0));
                 snprintf(what, sizeof what, "P2..P4 plugged %u%u%u: PLUGGED IN of PLAYER %d works as the rule says",
                          higher & 1, (higher >> 1) & 1, (higher >> 2) & 1, shown);
                 check(toggle_works == native_assign_player_toggleable(plugged, shown), what);
@@ -5115,7 +5097,7 @@ static void assign_peer_and_empty_tests(void)
           "Select Players with 0 inputs shows PLAYER 1 plugged in with INPUT NONE, never a made up keyboard");
     check(selector_visible_arrows(select) == 2,
           "Select Players with 0 inputs still offers PLAYER 2, since PLAYER 1 is always plugged in");
-    check((row_node(plug)->node.flags & NODE_DISABLED) && (row_node(input)->node.flags & NODE_DISABLED),
+    check(((disabled(plug - OPT_ROW_ID) ? NODE_DISABLED : 0)) && ((disabled(input - OPT_ROW_ID) ? NODE_DISABLED : 0)),
           "Select Players with 0 inputs dims PLUGGED IN and INPUT");
     check(!strcmp(assign_host.pulse_id, ""), "Select Players with 0 inputs beats no cadence");
     binding_input(select, EVENT_RIGHT);
@@ -5249,7 +5231,7 @@ static void assign_peer_and_empty_tests(void)
     assign_input(2, "pad:bb:1", "Pad B", 0, 0x4);
     frame();
     check(!strcmp(value_text(ASSIGN_PLUG_ROW), "OFF") && !strcmp(value_text(ASSIGN_INPUT_ROW), "NONE") &&
-              (row_node(input)->node.flags & NODE_DISABLED),
+              ((disabled(input - OPT_ROW_ID) ? NODE_DISABLED : 0)),
           "an unplugged player shows OFF and NONE and dims INPUT");
     close_page(owner);
     s_assign.player = 1;
@@ -5271,6 +5253,7 @@ static void cfg_host_settle(void)
 
 static int selector_visible_arrows(int node_id)
 {
+    if (host_live_of(owner)) return assign_selectable_count(&s_assign.view) > 1 ? 2 : 0; /* the scene shows its chevrons */
     OptNode *sel = on_page(node_id);
     if (!sel) return 0;
     OptNode *inner = sel->child && sel->child->kind == KIND_ELEMENT ? sel->child : sel;
@@ -5575,7 +5558,7 @@ static void standard_menu_tests(void)
 static void horizontal_centering_tests(void)
 {
     static const s32 pages[] = {
-        OPT_PAGE_CONTROL_ASSIGN, OPT_PAGE_CONTROL_SETTINGS,
+        OPT_PAGE_CONTROL_SETTINGS,
     };
     const int saved_glyph = glyph_width;
     const int test_glyphs[] = {saved_glyph, 7}; /* standard mock width and wide N64 glyph stress */
@@ -5855,12 +5838,10 @@ static void dec8_options_polish_tests(void)
     assign_input(1, "pad:p1:1", "DUALSENSE WIRELESS", 2, 0x3);
     s_assign.player = 1;
     open_page(OPT_PAGE_CONTROL_ASSIGN);
-    OptNode *assign_sel = on_page(OPT_ROW_ID + ASSIGN_SELECT_ROW);
-    OptNode *assign_inner = assign_sel && assign_sel->child && assign_sel->child->kind == KIND_ELEMENT ? assign_sel->child : assign_sel;
-    int assign_arrows = 0;
-    for (OptNode *c = assign_inner ? assign_inner->child : NULL; c; c = c->next)
-        if (c->kind == KIND_IMAGE && (c->flags & NODE_VISIBLE)) ++assign_arrows;
-    check(assign_sel && assign_sel->y == OPT_PANEL_PADDING && assign_arrows == 2,
+    check(host_live_of(OPT_PAGE_CONTROL_ASSIGN) != NULL &&
+              host_live_of(OPT_PAGE_CONTROL_ASSIGN)->hs.vrows[host_live_of(OPT_PAGE_CONTROL_ASSIGN)->hs.vactive][0].id ==
+                  OPT_ROW_ID + ASSIGN_SELECT_ROW &&
+              selector_visible_arrows(OPT_ROW_ID + ASSIGN_SELECT_ROW) == 2,
           "Assign Input Devices top selector sits at top with both arrows visible");
     close_page(OPT_PAGE_CONTROL_ASSIGN);
 

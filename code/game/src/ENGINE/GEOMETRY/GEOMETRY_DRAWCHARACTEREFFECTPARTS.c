@@ -94,6 +94,9 @@ void Geometry_DrawSharedMaterialModel(void **resource, s32 matrix, s32 segment, 
         cmd = g_displayListCursor++;
 #endif
         gSPMoveMem(cmd, G_MV_LIGHT, 72, 16, lights);
+#if __SIZEOF_POINTER__ > 4
+        native_material_lights(GUEST_PTR((u32)lights, void *), GUEST_PTR((u32)lights + 8, void *));
+#endif
     }
     Cache_MarkResourceInUse(0, resource);
 #if __SIZEOF_POINTER__ > 4
@@ -129,7 +132,7 @@ void Geometry_DrawSharedMaterialModel(void **resource, s32 matrix, s32 segment, 
             cmd = g_displayListCursor++;
 #endif
 #if __SIZEOF_POINTER__ > 4
-            { unsigned long long nativeId; native_material_lights(0, 0); nativeId = native_model_submit_list(list, GUEST_PTR((u32)matrix, void *), segment != 0 ? 0u : 1u, lights != 0, base); if (nativeId != 0) { gDPNoOp(cmd); native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), nativeId); } else { gSPDisplayList(cmd, GUEST_WORD(unsigned int, list)); } }
+            { unsigned long long nativeId; if (lights == 0) { native_material_lights(0, 0); } nativeId = native_model_submit_list(list, GUEST_PTR((u32)matrix, void *), segment != 0 ? 0u : 1u, lights != 0, base); if (nativeId != 0) { gDPNoOp(cmd); native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), nativeId); } else { gSPDisplayList(cmd, GUEST_WORD(unsigned int, list)); } }
 #else
 #line 68
             gSPDisplayList(cmd, (unsigned int)list);
@@ -223,6 +226,9 @@ void Geometry_DrawOwnerFilteredPass(void **resource, void *owner, void *matrix, 
         cmd = g_displayListCursor++;
 #endif
         gSPMoveMem(cmd, G_MV_LIGHT, 72, 16, lights);
+#if __SIZEOF_POINTER__ > 4
+        native_material_lights(lights, lights->diffuse);
+#endif
     }
     Cache_MarkResourceInUse(0, resource);
 #if __SIZEOF_POINTER__ > 4
@@ -258,7 +264,7 @@ void Geometry_DrawOwnerFilteredPass(void **resource, void *owner, void *matrix, 
             cmd = g_displayListCursor++;
 #endif
 #if __SIZEOF_POINTER__ > 4
-            { unsigned long long nativeId; native_material_lights(0, 0); nativeId = native_model_submit_list(list, matrix, segment != 0 ? 0u : 1u, lights != 0, base); if (nativeId != 0) { gDPNoOp(cmd); native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), nativeId); } else { gSPDisplayList(cmd, GUEST_WORD(unsigned int, list)); } }
+            { unsigned long long nativeId; if (lights == 0) { native_material_lights(0, 0); } nativeId = native_model_submit_list(list, matrix, segment != 0 ? 0u : 1u, lights != 0, base); if (nativeId != 0) { gDPNoOp(cmd); native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), nativeId); } else { gSPDisplayList(cmd, GUEST_WORD(unsigned int, list)); } }
 #else
 #line 138
             gSPDisplayList(cmd, (unsigned int)list);
@@ -384,6 +390,9 @@ void Geometry_DrawCharacterEffectParts(void **resource, struct Player *owner, vo
             cmd = g_displayListCursor++;
 #endif
             gSPMoveMem(cmd, G_MV_LIGHT, 72, 16, lights);
+#if __SIZEOF_POINTER__ > 4
+            native_material_lights(lights, lights->diffuse);
+#endif
         }
         Cache_MarkResourceInUse(0, resource);
 #if __SIZEOF_POINTER__ > 4
@@ -433,7 +442,7 @@ void Geometry_DrawCharacterEffectParts(void **resource, struct Player *owner, vo
                             Gfx *cmd = g_displayListCursor++;
 #endif
 #if __SIZEOF_POINTER__ > 4
-                            { unsigned long long nativeId; native_material_lights(0, 0); nativeId = native_model_submit_list(list, matrix, segment != 0 ? 0u : 1u, lights != 0, base); if (nativeId != 0) { gDPNoOp(cmd); native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), nativeId); } else { gSPDisplayList(cmd, GUEST_WORD(unsigned int, list)); } }
+                            { unsigned long long nativeId; if (lights == 0) { native_material_lights(0, 0); } nativeId = native_model_submit_list(list, matrix, segment != 0 ? 0u : 1u, lights != 0, base); if (nativeId != 0) { gDPNoOp(cmd); native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), nativeId); } else { gSPDisplayList(cmd, GUEST_WORD(unsigned int, list)); } }
 #else
 #line 237
                             gSPDisplayList(cmd, (unsigned int)list);
@@ -453,7 +462,7 @@ void Geometry_DrawCharacterEffectParts(void **resource, struct Player *owner, vo
                             Gfx *cmd = g_displayListCursor++;
 #endif
 #if __SIZEOF_POINTER__ > 4
-                            { unsigned long long nativeId; native_material_lights(0, 0); nativeId = native_model_submit_list(list, matrix, segment != 0 ? 0u : 1u, lights != 0, base); if (nativeId != 0) { gDPNoOp(cmd); native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), nativeId); } else { gSPDisplayList(cmd, GUEST_WORD(unsigned int, list)); } }
+                            { unsigned long long nativeId; if (lights == 0) { native_material_lights(0, 0); } nativeId = native_model_submit_list(list, matrix, segment != 0 ? 0u : 1u, lights != 0, base); if (nativeId != 0) { gDPNoOp(cmd); native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), nativeId); } else { gSPDisplayList(cmd, GUEST_WORD(unsigned int, list)); } }
 #else
 #line 246
                             gSPDisplayList(cmd, (unsigned int)list);
@@ -473,7 +482,7 @@ void Geometry_DrawCharacterEffectParts(void **resource, struct Player *owner, vo
                             Gfx *cmd = g_displayListCursor++;
 #endif
 #if __SIZEOF_POINTER__ > 4
-                            { unsigned long long nativeId; native_material_lights(0, 0); nativeId = native_model_submit_list(list, matrix, segment != 0 ? 0u : 1u, lights != 0, base); if (nativeId != 0) { gDPNoOp(cmd); native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), nativeId); } else { gSPDisplayList(cmd, GUEST_WORD(unsigned int, list)); } }
+                            { unsigned long long nativeId; if (lights == 0) { native_material_lights(0, 0); } nativeId = native_model_submit_list(list, matrix, segment != 0 ? 0u : 1u, lights != 0, base); if (nativeId != 0) { gDPNoOp(cmd); native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), nativeId); } else { gSPDisplayList(cmd, GUEST_WORD(unsigned int, list)); } }
 #else
 #line 255
                             gSPDisplayList(cmd, (unsigned int)list);
@@ -497,7 +506,7 @@ void Geometry_DrawCharacterEffectParts(void **resource, struct Player *owner, vo
                     Gfx *cmd = g_displayListCursor++;
 #endif
 #if __SIZEOF_POINTER__ > 4
-                    { unsigned long long nativeId; native_material_lights(0, 0); nativeId = native_model_submit_list(list, matrix, segment != 0 ? 0u : 1u, lights != 0, base); if (nativeId != 0) { gDPNoOp(cmd); native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), nativeId); } else { gSPDisplayList(cmd, GUEST_WORD(unsigned int, list)); } }
+                    { unsigned long long nativeId; if (lights == 0) { native_material_lights(0, 0); } nativeId = native_model_submit_list(list, matrix, segment != 0 ? 0u : 1u, lights != 0, base); if (nativeId != 0) { gDPNoOp(cmd); native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), nativeId); } else { gSPDisplayList(cmd, GUEST_WORD(unsigned int, list)); } }
 #else
 #line 268
                     gSPDisplayList(cmd, (unsigned int)list);
@@ -604,7 +613,7 @@ void Geometry_DrawModelWithSharedMaterial(void **resource, void *matrix, s32 seg
             cmd = g_displayListCursor++;
 #endif
 #if __SIZEOF_POINTER__ > 4
-            { unsigned long long nativeId; native_material_lights(0, 0); nativeId = native_model_submit_list(list, matrix, segment != 0 ? 0u : 1u, lights != 0, base); if (nativeId != 0) { gDPNoOp(cmd); native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), nativeId); } else { gSPDisplayList(cmd, GUEST_WORD(unsigned int, list)); } }
+            { unsigned long long nativeId; if (lights == 0) { native_material_lights(0, 0); } nativeId = native_model_submit_list(list, matrix, segment != 0 ? 0u : 1u, lights != 0, base); if (nativeId != 0) { gDPNoOp(cmd); native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), nativeId); } else { gSPDisplayList(cmd, GUEST_WORD(unsigned int, list)); } }
 #else
 #line 338
             gSPDisplayList(cmd, (unsigned int)list);

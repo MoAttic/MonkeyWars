@@ -24,7 +24,7 @@ typedef struct {
  * (red, green, blue, alpha). */
 static const float sys_progress_gold[4] = {255.0f / 255.0f, 212.0f / 255.0f, 85.0f / 255.0f, 1.0f};
 static const float sys_progress_orange[4] = {232.0f / 255.0f, 166.0f / 255.0f, 44.0f / 255.0f, 1.0f};
-static const float sys_progress_track[4] = {29.0f / 255.0f, 17.0f / 255.0f, 9.0f / 255.0f, 1.0f};
+static const float sys_progress_track[4] = {18.0f / 255.0f, 24.0f / 255.0f, 30.0f / 255.0f, 1.0f}; /* dark steel, as the slider */
 
 /* A fraction held to 0.0 through 1.0. Not a number is 0.0. */
 static inline float sys_progress_clamp(float fraction) {
@@ -48,14 +48,15 @@ static inline SysProgressBar sys_progress_bar(SysBarRect track, float fraction) 
     return bar;
 }
 
-/* The track of the boot bar on a target: 40 percent of the width, at least 120 pixels and never wider than the target,
- * 2.5 percent of the height and at least 10 pixels but never taller than the target, centred, with its foot 8 percent of
- * the height above the bottom. The foot always leaves room: below 13 lines it is 0. An empty target has no track. */
+/* The track of the boot bar on a target, a slider of the Options pages laid across the foot of the screen: a side margin
+ * of 5.5 percent of the width on each side, so the bar spans 89 percent, at least 120 pixels and never wider than the
+ * target. It is 2.5 percent of the height and at least 10 pixels but never taller than the target, centred, with its foot
+ * 5 percent of the height above the bottom. An empty target has no track. */
 static inline SysBarRect sys_progress_boot_track(uint32_t target_width, uint32_t target_height) {
     SysBarRect track = {0, 0, 0, 0};
     if (target_width == 0 || target_height == 0)
         return track;
-    uint32_t width = (uint32_t)((uint64_t)target_width * 40u / 100u);
+    uint32_t width = target_width - 2u * (uint32_t)((uint64_t)target_width * 55u / 1000u);
     if (width < 120u)
         width = 120u;
     if (width > target_width)
@@ -65,7 +66,7 @@ static inline SysBarRect sys_progress_boot_track(uint32_t target_width, uint32_t
         height = 10u;
     if (height > target_height)
         height = target_height;
-    const uint32_t foot = (uint32_t)((uint64_t)target_height * 8u / 100u);
+    const uint32_t foot = (uint32_t)((uint64_t)target_height * 5u / 100u);
     track.width = width;
     track.height = height;
     track.x = (int32_t)((target_width - width) / 2u);

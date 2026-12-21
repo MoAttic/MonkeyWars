@@ -62,15 +62,30 @@ int main(void) {
     check(boot.width == 0 && boot.height == 0, "no width, no track");
     boot = sys_progress_boot_track(1920, 0);
     check(boot.width == 0 && boot.height == 0, "no height, no track");
-    /* 1920 by 1080: 40 percent wide, 2.5 percent high, centred, foot 8 percent up */
+    /* 1920 by 1080: 89 percent wide with a 5.5 percent side margin, 2.5 percent high, foot 5 percent up */
     boot = sys_progress_boot_track(1920, 1080);
-    check(boot.width == 768 && boot.height == 27, "the track is 768 by 27 at 1080p");
-    check(boot.x == (1920 - 768) / 2, "the track is centred");
-    check(boot.y == 1080 - 86 - 27, "the foot is 8 percent above the bottom");
-    /* a small target takes the minimum width and height */
+    check(boot.width == 1710 && boot.height == 27, "the track is 1710 by 27 at 1080p");
+    check(boot.x == 105 && boot.x + (int32_t)boot.width == 1920 - 105, "the side margins are 5.5 percent and equal");
+    check(boot.y == 1080 - 54 - 27, "the foot is 5 percent above the bottom");
+    /* the same bar on the other window shapes: 89 percent across, centred, 5 percent up */
+    static const uint32_t shapes[][2] = {{1562, 947}, {1024, 768}, {2560, 1080}, {5120, 1440}, {1080, 1920}};
+    for (size_t i = 0; i < sizeof shapes / sizeof *shapes; ++i) {
+        boot = sys_progress_boot_track(shapes[i][0], shapes[i][1]);
+        const uint32_t side = (uint32_t)((uint64_t)shapes[i][0] * 55u / 1000u);
+        check(boot.width == shapes[i][0] - 2u * side && boot.x == (int32_t)side,
+              "the track spans the width between two equal side margins");
+        check(boot.width * 100u >= shapes[i][0] * 88u && boot.width * 100u <= shapes[i][0] * 90u,
+              "the track is 88 to 90 percent of the width");
+        check(boot.y + (int32_t)boot.height == (int32_t)(shapes[i][1] - shapes[i][1] * 5u / 100u),
+              "the track's foot is 5 percent above the bottom");
+    }
+    /* a small target takes the minimum height and keeps its margins */
     boot = sys_progress_boot_track(200, 100);
-    check(boot.width == 120 && boot.height == 10, "the minimum track is 120 by 10");
-    check(boot.y == 100 - 8 - 10, "the minimum track keeps its foot");
+    check(boot.width == 178 && boot.height == 10, "the small track is 178 by 10");
+    check(boot.y == 100 - 5 - 10, "the small track keeps its foot");
+    /* a target narrower than the minimum width takes the minimum, then the whole width */
+    boot = sys_progress_boot_track(130, 100);
+    check(boot.width == 120 && boot.x == 5, "a track never narrower than 120 pixels is centred");
     /* a target narrower than the minimum is filled edge to edge */
     boot = sys_progress_boot_track(80, 100);
     check(boot.width == 80 && boot.x == 0, "a narrow target is the whole width");

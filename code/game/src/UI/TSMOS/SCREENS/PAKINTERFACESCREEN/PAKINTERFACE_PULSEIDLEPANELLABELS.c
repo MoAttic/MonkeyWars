@@ -4,75 +4,24 @@
 #include "TYPES.H"
 #include "FRONTEND/PAKINTERFACE_PULSEIDLEPANELLABELS.H"
 
-/* Pulses entry i of the 2920-byte records g_pakProfileScreenState points to: takes the sine of i plus the
-   entry's phase word at 0x2C + 4i scaled by g_pakPanelPulsePhaseScale, maps it through the next two constants,
-   and stores the unsigned result as the alpha byte at 0x10 of items 0x2C2 and 0x2C3 of the
-   entry's window. */
+/* Pulses entry index of the 2920 byte panel records g_pakProfileScreenState points to. The pulse is the cosine of
+   index plus the entry's phase word at 0x2C scaled by g_pakPanelPulsePhaseScale[0], times
+   g_pakPanelPulsePhaseScale[1] plus g_pakPanelPulseUnsignedThreshold[0]. Its unsigned result is stored as the alpha
+   byte of the two label widgets of the entry's window. */
+
+enum { PULSE_LABEL_WIDGET_FIRST = 706, PULSE_LABEL_WIDGET_SECOND = 707 };
 
 extern struct ResourceSmpFlickerCreateFlickerWidget *Node_FindWidgetByResourceId(void *, s32);
+extern u32 n64c_f32_to_u32(f32);
+
 void PAKInterface_PulseIdlePanelLabels(s32 index) {
-    float f;
-    u32 alpha;
-    struct EntryPAKInterfacePulseIdlePanelLabels *entry;
-#if __SIZEOF_POINTER__ > 4
-    f = Math_Cosf((float)index + (float)GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->selected[index] * g_pakPanelPulsePhaseScale[0])
-#else
-#line 17
-    f = Math_Cosf((float)index + (float)g_pakProfileScreenState->selected[index] * g_pakPanelPulsePhaseScale[0])
-#endif
-        * (g_pakPanelPulsePhaseScale[1]) + g_pakPanelPulseUnsignedThreshold[0];
-    {
-        extern u32 n64c_f32_to_u32(f32);
-        alpha = n64c_f32_to_u32(f);
-    }
-#if __SIZEOF_POINTER__ > 4
-    entry = (struct EntryPAKInterfacePulseIdlePanelLabels *)((char *)GUEST_GET(g_pakProfileScreenState, struct PakMenuController *) + index * sizeof(PakProfilePanelState));
-#else
-#line 28
-    entry = (struct EntryPAKInterfacePulseIdlePanelLabels *)((char *)g_pakProfileScreenState + index * sizeof(PakProfilePanelState));
-#endif
-#if __SIZEOF_POINTER__ > 4
-#if defined(VERSION_DE)
-    Node_FindWidgetByResourceId(GUEST_GET(entry->window, void *), 740)->value = alpha;
-#elif defined(VERSION_EU) || defined(VERSION_US) || defined(VERSION_US_REV1)
-    Node_FindWidgetByResourceId(GUEST_GET(entry->window, void *), 706)->value = alpha;
-#elif defined(VERSION_EU_X)
-    Node_FindWidgetByResourceId(GUEST_GET(entry->window, void *), 725)->value = alpha;
-#endif
-#else
-#line 29
-#if defined(VERSION_DE)
-    Node_FindWidgetByResourceId(entry->window, 740)->value = alpha;
-#elif defined(VERSION_EU) || defined(VERSION_US) || defined(VERSION_US_REV1)
-    Node_FindWidgetByResourceId(entry->window, 706)->value = alpha;
-#elif defined(VERSION_EU_X)
-    Node_FindWidgetByResourceId(entry->window, 725)->value = alpha;
-#endif
-#endif
-#line 36
-#if __SIZEOF_POINTER__ > 4
-    entry = (struct EntryPAKInterfacePulseIdlePanelLabels *)((char *)GUEST_GET(g_pakProfileScreenState, struct PakMenuController *) + index * sizeof(PakProfilePanelState));
-#else
-#line 36
-    entry = (struct EntryPAKInterfacePulseIdlePanelLabels *)((char *)g_pakProfileScreenState + index * sizeof(PakProfilePanelState));
-#endif
-#if __SIZEOF_POINTER__ > 4
-#if defined(VERSION_DE)
-    Node_FindWidgetByResourceId(GUEST_GET(entry->window, void *), 741)->value = alpha;
-#elif defined(VERSION_EU) || defined(VERSION_US) || defined(VERSION_US_REV1)
-    Node_FindWidgetByResourceId(GUEST_GET(entry->window, void *), 707)->value = alpha;
-#elif defined(VERSION_EU_X)
-    Node_FindWidgetByResourceId(GUEST_GET(entry->window, void *), 724)->value = alpha;
-#endif
-#else
-#line 37
-#if defined(VERSION_DE)
-    Node_FindWidgetByResourceId(entry->window, 741)->value = alpha;
-#elif defined(VERSION_EU) || defined(VERSION_US) || defined(VERSION_US_REV1)
-    Node_FindWidgetByResourceId(entry->window, 707)->value = alpha;
-#elif defined(VERSION_EU_X)
-    Node_FindWidgetByResourceId(entry->window, 724)->value = alpha;
-#endif
-#endif
-#line 44
+    struct PakMenuController *menu = GUEST_GET(g_pakProfileScreenState, struct PakMenuController *);
+    const float phase = (float)menu->selected[index] * g_pakPanelPulsePhaseScale[0];
+    const float pulse = Math_Cosf((float)index + phase) * g_pakPanelPulsePhaseScale[1] + g_pakPanelPulseUnsignedThreshold[0];
+    const u32 alpha = n64c_f32_to_u32(pulse);
+    const struct EntryPAKInterfacePulseIdlePanelLabels *entry =
+        (const struct EntryPAKInterfacePulseIdlePanelLabels *)((char *)menu + index * sizeof(PakProfilePanelState));
+    void *window = GUEST_GET(entry->window, void *);
+    Node_FindWidgetByResourceId(window, PULSE_LABEL_WIDGET_FIRST)->value = alpha;
+    Node_FindWidgetByResourceId(window, PULSE_LABEL_WIDGET_SECOND)->value = alpha;
 }

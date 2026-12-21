@@ -1557,13 +1557,18 @@ static void pak_tests(void)
     enum { GAME_MATCH_THREE = 2, GAME_N64_FRAG = 6, GAME_N64_CPAK = 8, GAME_N64_EPAK = 9 };
     stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_GAME, 0);
     open_page(OPT_PAGE_GAME);
-    check(label_is(OPT_ROW_ID + 1, "2 PLAYER LAYOUT:") &&
+    OptLive *game = host_live_of(OPT_PAGE_GAME);
+    int shows[3] = {0, 0, 0}; /* the rows the Match tab shows: 2 player, 3 player and the frag tag bug */
+    for (int n = 0; game && n < game->hs.vroot[game->hs.vactive].child_count; ++n) {
+        const int id = game->hs.vrows[game->hs.vactive][n].id;
+        shows[0] += id == OPT_ROW_ID + 1;
+        shows[1] += id == OPT_ROW_ID + GAME_MATCH_THREE;
+        shows[2] += id == OPT_ROW_ID + GAME_N64_FRAG;
+    }
+    check(game && label_is(OPT_ROW_ID + 1, "2 PLAYER LAYOUT:") &&
               label_is(OPT_ROW_ID + GAME_MATCH_THREE, "3 PLAYER LAYOUT:") &&
-              label_is(OPT_ROW_ID + GAME_N64_FRAG, "FRAG TAG BUG:") &&
-              on_page(OPT_ROW_ID + 1)->y < on_page(OPT_ROW_ID + GAME_MATCH_THREE)->y &&
-              row_node(OPT_ROW_ID + 1)->links[1] == on_page(OPT_ROW_ID + GAME_MATCH_THREE) &&
-              row_node(OPT_ROW_ID + GAME_MATCH_THREE)->links[1] == on_page(80) &&
-              !(on_page(OPT_ROW_ID + GAME_N64_FRAG)->flags & NODE_VISIBLE),
+              label_is(OPT_ROW_ID + GAME_N64_FRAG, "FRAG TAG BUG:") && shows[0] == 1 && shows[1] == 1 && shows[2] == 0 &&
+              game->hs.vrows[game->hs.vactive][game->hs.vroot[game->hs.vactive].child_count - 1].id == 80,
           "Game Options Match tab ends at 3 PLAYER LAYOUT and holds no FRAG TAG BUG");
     check(!NativeOptions_IsPage(20016), "RESET TO N64 FIDELITY confirmation page is completely removed");
     {
@@ -1586,12 +1591,16 @@ static void pak_tests(void)
     }
     focused = SECTION_ROW;
     send(owner, NativeOptions_PageData(owner), EVENT_LEFT); /* wraps from MATCH (0) straight to N64 (2) with ENHANCED removed */
-    check(!strcmp((const char *)((OptText *)on_page(SECTION_LABEL))->text, "N64") &&
-              panel_fits(page_of(OPT_PAGE_GAME)) &&
-              (on_page(OPT_ROW_ID + GAME_N64_CPAK)->flags & NODE_VISIBLE) &&
-              (on_page(OPT_ROW_ID + GAME_N64_EPAK)->flags & NODE_VISIBLE) &&
-              (on_page(OPT_ROW_ID + GAME_N64_FRAG)->flags & NODE_VISIBLE) &&
-              !(on_page(OPT_ROW_ID + GAME_MATCH_THREE)->flags & NODE_VISIBLE) &&
+    int last_tab_shows[4] = {0, 0, 0, 0};
+    for (int n = 0; game && n < game->hs.vroot[game->hs.vactive].child_count; ++n) {
+        const int id = game->hs.vrows[game->hs.vactive][n].id;
+        last_tab_shows[0] += id == OPT_ROW_ID + GAME_N64_CPAK;
+        last_tab_shows[1] += id == OPT_ROW_ID + GAME_N64_EPAK;
+        last_tab_shows[2] += id == OPT_ROW_ID + GAME_N64_FRAG;
+        last_tab_shows[3] += id == OPT_ROW_ID + GAME_MATCH_THREE;
+    }
+    check(!strcmp(host_text(game, "tab"), "N64") && last_tab_shows[0] == 1 && last_tab_shows[1] == 1 && last_tab_shows[2] == 1 &&
+              last_tab_shows[3] == 0 &&
               label_is(OPT_ROW_ID + GAME_N64_FRAG, "FRAG TAG BUG:") &&
               label_is(OPT_ROW_ID + GAME_N64_CPAK, "CONTROLLER PAK:") &&
               label_is(OPT_ROW_ID + GAME_N64_EPAK, "EXPANSION PAK:") &&
@@ -2514,7 +2523,7 @@ static void overlay_gateway_tests(s32 gateway)
     const size_t count = compact ? sizeof compact_rows / sizeof *compact_rows : sizeof tab_rows / sizeof *tab_rows;
     const int *ids = compact ? compact_rows : tab_rows;
     OptNode *footer_node;
-    OptElement *row, *return_row;
+    OptElement *row;
     MwuiOptions now;
     int i;
 
@@ -2696,12 +2705,14 @@ static void overlay_gateway_tests(s32 gateway)
     check(switches == 1 && switch_opened == OPT_PAGE_GAME && !ready, "the same gateway opens GAME OPTIONS");
     open_page(switch_opened);
     stack_is(3, compact ? 10 : 1, gateway, OPT_PAGE_GAME, 0);
-    return_row = row_node(80);
-    check(read_index == GAME_PAGE_PLAYER && return_row && !return_row->node.next &&
-              return_row->links[0] == on_page(OPT_ROW_ID + 2) &&
-              wrap_count == 3 && list_count == 9, "GAME OPTIONS opens on Match tab in compact overlay");
+    OptLive *compact_game = host_live_of(OPT_PAGE_GAME);
+    check(compact_game && !strcmp(host_text(compact_game, "tab"), "MATCH") &&
+              (compact_game->root->node.flags & NODE_OVERLAY) &&
+              compact_game->hs.vrows[compact_game->hs.vactive][compact_game->hs.vroot[compact_game->hs.vactive].child_count - 1].id == 80,
+          "GAME OPTIONS opens on Match tab in compact overlay");
+    host_opens();
     send(owner, NativeOptions_PageData(owner), EVENT_BACK);
-    check(fade.mode == FADE_CLOSING, "B on compact GAME OPTIONS starts the closing fade");
+    check(closing_started(OPT_PAGE_GAME), "B on compact GAME OPTIONS starts the closing fade");
     fade.mode = FADE_CLOSED;
     frame();
     check(returns == 1 && return_to == gateway && ready == 1 && choice == -1,
@@ -2717,39 +2728,6 @@ static void overlay_gateway_tests(s32 gateway)
     Cache_FreeMemory(gateway_root);
     gateway_root = NULL;
     check(blocks == 0, "the overlay and gateway copies are released");
-}
-
-/* No row's label or value text is drawn scaled below 1, and each value fits inside the panel. */
-static void unsquished_text_tests(void)
-{
-    static const s32 pages[] = {OPT_PAGE_GAME}; /* a host page's text is laid out by the engine: never squeezed */
-    int squeezed = 0, outside = 0, values = 0;
-    MwuiOptions now;
-    options_all_off(&now);
-    menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
-    settings_video_caps(VIDEO_ADVANCED | VIDEO_FRAME_RATE | MWUI_VIDEO_VSYNC);
-    for (size_t p = 0; p < sizeof pages / sizeof *pages; ++p) {
-        const OptPage *page = page_of(pages[p]);
-        open_page(pages[p]);
-        OptNode *panel = on_page(page->look->panel);
-        for (int i = 0; i < page->row_count - 1; ++i) {
-            OptNode *value = on_page(OPT_VALUE_ID + i);
-            OptElement *row = row_node(OPT_ROW_ID + i);
-            if (!value || value->kind != KIND_TEXT || !row) continue;
-            ++values;
-            const OptText *caption = caption_of(&row->node);
-            const int caption_squeezed = caption && caption->node.scale_x > 0.0f && caption->node.scale_x < 1.0f;
-            const int value_squeezed = value->scale_x > 0.0f && value->scale_x < 1.0f; /* 0 is the archive's unset scale */
-            const int value_outside = value->x < 0 || value->x + value->w > panel->w;
-            if (caption_squeezed || value_squeezed || value_outside)
-                printf("page %d row %d: caption scale %g value scale %g x %d w %d panel %d\n", (int)pages[p], i,
-                       caption ? caption->node.scale_x : 0.0, value->scale_x, value->x, value->w, panel->w);
-            squeezed += caption_squeezed + value_squeezed;
-            outside += value_outside;
-        }
-        close_page(pages[p]);
-    }
-    check(values > 3 && !squeezed && !outside, "no label or value on any list row is scaled below 1 or leaves the panel");
 }
 
 static void advanced_video_tests(void)
@@ -3831,6 +3809,15 @@ static void binding_tests(void)
     native_look_scheme(1, BIND_NORMAL);
 }
 
+/* Whether a host page's scene shows the row with this id now, under the tab it is on. */
+static int host_in_view(s32 page, int id)
+{
+    const OptLive *l = host_live_of(page);
+    for (int n = 0; l && n < l->hs.vroot[l->hs.vactive].child_count; ++n)
+        if (l->hs.vrows[l->hs.vactive][n].id == id) return 1;
+    return 0;
+}
+
 static void game_tests(void)
 {
     static const struct { int mode, bot, enabled; } cases[] = {
@@ -3849,8 +3836,7 @@ static void game_tests(void)
         bot_seats[7] = cases[i].bot;
         stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_GAME, 0);
         open_page(OPT_PAGE_GAME);
-        check(!!(on_page(OPT_ROW_ID + GAME_BOT_ROW)->flags & NODE_VISIBLE) == cases[i].enabled &&
-                  !(on_page(OPT_ROW_ID + GAME_BOT_ROW)->flags & NODE_DISABLED),
+        check(host_in_view(OPT_PAGE_GAME, OPT_ROW_ID + GAME_BOT_ROW) == cases[i].enabled && !disabled(GAME_BOT_ROW),
               "BOT CONFIGURATION is hidden when inapplicable instead of faded, and visible when bots are seated");
         binding_input(OPT_ROW_ID + GAME_BOT_ROW, EVENT_ACCEPT);
         check(switches == cases[i].enabled && (!switches || switch_opened == GAME_PAGE_BOTS),
@@ -3863,18 +3849,16 @@ static void game_tests(void)
     two_player_layout = 0;
     mod_selection = 0;
     open_page(OPT_PAGE_GAME);
-    check(read_index == GAME_PAGE_PLAYER && list_count == 9 && wrap_count == 3 && wrapped[1] == 80 &&
-              label_is(OPT_ROW_ID, "BLOOD COLOR:") &&
+    check(host_live_of(OPT_PAGE_GAME) != NULL && label_is(OPT_ROW_ID, "BLOOD COLOR:") &&
               label_is(OPT_ROW_ID + 1, "2 PLAYER LAYOUT:") &&
               label_is(OPT_ROW_ID + 2, "3 PLAYER LAYOUT:") &&
-              !(on_page(OPT_ROW_ID + GAME_BOT_ROW)->flags & NODE_VISIBLE) &&
+              !host_in_view(OPT_PAGE_GAME, OPT_ROW_ID + GAME_BOT_ROW) &&
               label_is(OPT_ROW_ID + GAME_N64_FRAG_ROW, "FRAG TAG BUG:") &&
               label_is(OPT_ROW_ID + GAME_N64_FLYOVER_ROW, "FLYOVER RUNNING:") &&
               label_is(OPT_ROW_ID + GAME_SKIP_INTRO_ROW, "SKIP INTRO MOVIE:") &&
               label_is(OPT_ROW_ID + GAME_MOD_ROW, "MOD PACK:") &&
-              row_node(OPT_ROW_ID + 1)->links[1] == on_page(OPT_ROW_ID + 2) &&
-              row_node(OPT_ROW_ID + 2)->links[1] == on_page(80) &&
-              !(on_page(OPT_ROW_ID + GAME_N64_FRAG_ROW)->flags & NODE_VISIBLE),
+              host_in_view(OPT_PAGE_GAME, OPT_ROW_ID + 1) && host_in_view(OPT_PAGE_GAME, OPT_ROW_ID + 2) &&
+              host_in_view(OPT_PAGE_GAME, 80) && !host_in_view(OPT_PAGE_GAME, OPT_ROW_ID + GAME_N64_FRAG_ROW),
           "page 20005 builds Match, General, and N64 rows with inapplicable BOT CONFIGURATION hidden");
     check(list_at(0)->widget.count == 3 && list_at(0)->selected == 1 && !strcmp(list_at(0)->widget.entries[0], "OFF") &&
               !strcmp(list_at(0)->widget.entries[1], "RED") && !strcmp(list_at(0)->widget.entries[2], "GREEN") &&
@@ -3883,7 +3867,7 @@ static void game_tests(void)
           "the lists show the saved blood colour and two player layout");
     check(list_at(GAME_N64_FRAG_ROW)->widget.count == 2 && !strcmp(list_at(GAME_N64_FRAG_ROW)->widget.entries[0], "OFF") &&
               !strcmp(list_at(GAME_N64_FRAG_ROW)->widget.entries[1], "ON") && list_at(GAME_N64_FRAG_ROW)->selected == 0 &&
-              !(on_page(OPT_ROW_ID + GAME_N64_FRAG_ROW)->flags & NODE_DISABLED), "Frag Tag starts off and is editable");
+              !disabled(GAME_N64_FRAG_ROW), "Frag Tag starts off and is editable");
     player_moves(list_at(0), 2);
     player_moves(list_at(1), 1);
     frame();
@@ -3908,7 +3892,7 @@ static void game_tests(void)
     check(list_at(GAME_N64_FLYOVER_ROW)->widget.count == 2 && !strcmp(list_at(GAME_N64_FLYOVER_ROW)->widget.entries[0], "OFF") &&
               !strcmp(list_at(GAME_N64_FLYOVER_ROW)->widget.entries[1], "ON") &&
               list_at(GAME_N64_FLYOVER_ROW)->selected == 0 && NativeOptions_FlyoverRun() == 0 &&
-              !(on_page(OPT_ROW_ID + GAME_N64_FLYOVER_ROW)->flags & NODE_DISABLED),
+              !disabled(GAME_N64_FLYOVER_ROW),
           "Flyover Running starts off so the players stand idle, and is editable");
     step(list_at(GAME_N64_FLYOVER_ROW), 1);
     check(native_menu_take(&options) == DO_FLYOVER_RUN && options.flyover_run && host.stored.flyover_run &&
@@ -3939,15 +3923,7 @@ static void game_tests(void)
     frag_tag_fix_set(0);
     open_page(OPT_PAGE_GAME);
     check(NativeOptions_FragTagBug() == 1 && list_at(GAME_N64_FRAG_ROW)->selected == 1 &&
-              (on_page(OPT_ROW_ID + GAME_N64_FRAG_ROW)->flags & NODE_DISABLED) &&
-              panel_has_only_controls(), "without a fix cart Frag Tag is forced on");
-    OptNode *locked = on_page(OPT_ROW_ID + GAME_N64_FRAG_ROW);
-    const OptText *locked_caption = caption_of(locked);
-    const OptText *locked_value = (const OptText *)(const void *)on_page(OPT_VALUE_ID + GAME_N64_FRAG_ROW);
-    check(locked->alpha == on_page(OPT_ROW_ID + 1)->alpha &&
-              locked_caption->off_font == locked_caption->font && locked_caption->off_style == locked_caption->style &&
-              locked_value->off_font == locked_value->font && locked_value->off_style == locked_value->style,
-          "the locked caption and value use the ordinary unselected row appearance");
+              disabled(GAME_N64_FRAG_ROW), "without a fix cart Frag Tag is forced on");
     player_moves(list_at(GAME_N64_FRAG_ROW), 0);
     frame();
     check(NativeOptions_FragTagBug() == 1 && list_at(GAME_N64_FRAG_ROW)->selected == 1 &&
@@ -4013,19 +3989,10 @@ static void game_layout_tests(void)
             base_versions_set(ids, labels, missing_carts & 8 ? 3 : 1, 0);
             stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_GAME, 0);
             open_page(OPT_PAGE_GAME);
-            OptNode *panel = on_page(77), *pattern = on_page(79);
             focused = SECTION_ROW;
             send(owner, NativeOptions_PageData(owner), EVENT_RIGHT);
-            check(panel_fits(page_of(owner)) && panel_has_only_controls(),
-                  "Game Options fits every cartridge combination with Go Back");
-            OptNode *stripe = pattern->child;
-            for (int y = 0; y < panel->h; y += OPT_STRIPE_HEIGHT) {
-                if (!stripe || stripe->y != y) break;
-                stripe = stripe->next;
-            }
-            check(!stripe && pattern->h == panel->h && panel->child->h == panel->h &&
-                      on_page(78)->h == panel->h,
-                  "the gradient and repeating stripes fill the centered Game Options panel");
+            check(host_in_view(OPT_PAGE_GAME, 80) && host_in_view(OPT_PAGE_GAME, SECTION_ROW),
+                  "Game Options shows its selector and Go Back for every cartridge combination");
             if (!missing_carts && !language) {
                 step(list_at(5), 1); /* LANGUAGE: in k_game_locale_rows */
                 menu_take(&options);
@@ -4260,7 +4227,7 @@ static void game_section_membership_tests(void)
             check(label_is(OPT_ROW_ID + row, captions[row]) ||
                       (row == 3 && !strcmp(captions[row], "BOT CONFIGURATION")),
                   "every Game Options row keeps its place in the page");
-            check(!!(on_page(OPT_ROW_ID + row)->flags & NODE_VISIBLE) == expect,
+            check(host_in_view(OPT_PAGE_GAME, OPT_ROW_ID + row) == expect,
                   "a Game Options row shows in its own tab and in no other");
         }
         focused = SECTION_ROW;
@@ -5608,7 +5575,6 @@ static void standard_menu_tests(void)
 static void horizontal_centering_tests(void)
 {
     static const s32 pages[] = {
-        OPT_PAGE_GAME,
         OPT_PAGE_CONTROL_ASSIGN, OPT_PAGE_CONTROL_SETTINGS,
     };
     const int saved_glyph = glyph_width;
@@ -6857,39 +6823,11 @@ static void widescreen_frame_tests(void)
           "a block that fits keeps the margin and gap");
 
     /* Extreme glyph stress: no list row leaves its panel or draws its label over its value. */
-    static const s32 pages[] = {OPT_PAGE_GAME};
     const int saved_glyph = glyph_width;
     MwuiOptions now;
     options_all_off(&now);
     menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
     settings_video_caps(VIDEO_ADVANCED | VIDEO_FRAME_RATE | MWUI_VIDEO_VSYNC | VIDEO_ASPECT_RATIO);
-    for (int glyph = 5; glyph <= 12; glyph += 7) {
-        glyph_width = glyph;
-        int bad = 0, rows = 0;
-        for (size_t p = 0; p < sizeof pages / sizeof *pages; ++p) {
-            const OptPage *page = page_of(pages[p]);
-            open_page(pages[p]);
-            OptRoot *root = NativeOptions_PageData(pages[p]);
-            OptNode *panel = on_page(page->look->panel);
-            if (panel->x < OPT_PANEL_SCREEN_MARGIN || panel->x + panel->w > root->node.w - OPT_PANEL_SCREEN_MARGIN) ++bad;
-            for (int i = 0; i < page->row_count - 1; ++i) {
-                OptNode *value = on_page(OPT_VALUE_ID + i);
-                OptElement *row = row_node(OPT_ROW_ID + i);
-                if (!value || value->kind != KIND_TEXT || !row) continue;
-                const OptText *caption = caption_of(&row->node);
-                if (!caption) continue;
-                ++rows;
-                const float label_right = caption->node.x + caption->node.w * caption->node.scale_x;
-                if (value->x < 0 || value->x + value->w > panel->w || label_right > value->x + 0.5f) {
-                    printf("glyph %d page %d row %d: label %d+%d*%g value %d+%d panel %d\n", glyph, (int)pages[p], i,
-                           caption->node.x, caption->node.w, caption->node.scale_x, value->x, value->w, panel->w);
-                    ++bad;
-                }
-            }
-            close_page(pages[p]);
-        }
-        check(rows > 3 && !bad, "every list row of every submenu stays inside its panel at any glyph width");
-    }
     /* Extreme glyph stress on Bindings: action, primary and secondary columns stay inside panel->w. */
     {
         glyph_width = 11;
@@ -7376,7 +7314,7 @@ static void apply_changes_sfx_tests(void)
               "APPLY CHANGES? opens with its panel and the one opening sound of every page");
         check(native_ui_scene_active() && s_confirm.transition.state == MWUI_OPENING,
               "its panel opens on the cartridge's curve");
-        check(ask->hidden_parent != NULL && ask->hidden_owner == asker && !(ask->hidden_parent->flags & NODE_VISIBLE),
+        check(ask->hidden_owner == asker && asker->host_down && s_host.live != asker,
               "it hides the panel of the page that asked");
         close_page(OPT_PAGE_GAME);
         check(ask->hidden_parent == NULL && ask->hidden_owner == NULL,
@@ -7594,13 +7532,13 @@ static void apply_changes_tests(void)
         owner = OPT_PAGE_GAME;
         returns = 0;
         if (answers[a] == CONFIRM_ANSWER_BACK) {
-            check(fade.mode == FADE_CLOSED, "ReleasePage leaves overlay parent fade closed for page_frame to handle B");
+            check(s_host.live == v_live, "ReleasePage brings the overlay parent's scene back for B");
             take_frame(&options);
             check(returns == 0 && !v_live->closing && !NativeOptions_PointerFocusLocked(OPT_PAGE_GAME) &&
-                      fade.mode == FADE_OPENING && commit_host.commits == commits && commit_host.discards == discards,
+                      page_opening(OPT_PAGE_GAME) && commit_host.commits == commits && commit_host.discards == discards,
                   "B on overlay APPLY CHANGES? unlocks focus, clears closing, and reopens once");
         } else {
-            check(fade.mode == FADE_CLOSED && !(v_live->root->node.flags & NODE_VISIBLE),
+            check(panel_hidden(OPT_PAGE_GAME),
                   "YES/NO on overlay APPLY CHANGES? keeps parent hidden with no extra FADE_OPENING");
             take_frame(&options);
             check(returns == 1 && !v_live->closing && !NativeOptions_PointerFocusLocked(OPT_PAGE_GAME) &&
@@ -7608,26 +7546,6 @@ static void apply_changes_tests(void)
                                                         : commit_host.discards == discards + 1),
                   "YES/NO on overlay APPLY CHANGES? commits/discards and returns cleanly without sticking");
         }
-        close_page(OPT_PAGE_GAME);
-        commit_host.dirty = 0;
-    }
-
-    /* GO BACK* keeps "GO BACK" at its exact unstarred horizontal pixel without shifting left. */
-    {
-        stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_GAME, 0);
-        open_page(OPT_PAGE_GAME);
-        commit_host.dirty = 0;
-        take_frame(&options);
-        OptText *cap = row_caption(on_page(k_main_look.back));
-        const int clean_text_w = Node_MeasureTextPrefix(cap->font, (u8 *)"GO BACK", 7);
-        const PixelBox clean_area = {cap->node.x, cap->node.x + cap->node.w - 1, 0, 10};
-        const int clean_left = text_left(&clean_area, clean_text_w, ALIGN_CENTER);
-        commit_host.dirty = 1;
-        take_frame(&options);
-        const int dirty_text_w = Node_MeasureTextPrefix(cap->font, (u8 *)"GO BACK*", 8);
-        const PixelBox dirty_area = {cap->node.x, cap->node.x + cap->node.w - 1, 0, 10};
-        const int dirty_left = text_left(&dirty_area, dirty_text_w, ALIGN_CENTER);
-        check(dirty_left == clean_left, "GO BACK* keeps GO BACK at its exact unstarred x coordinate");
         close_page(OPT_PAGE_GAME);
         commit_host.dirty = 0;
     }
@@ -7742,6 +7660,7 @@ static void options_submenus_back_audit_tests(void)
 int main(void)
 {
     setvbuf(stdout, NULL, _IOLBF, 0); /* a test that stops on a fault keeps every line it printed before it */
+    (void)read_index; /* the mock archive read the guest pages made, which a host page does not make */
     host = (Host){0};
     settings_unbind();
     check(settings_bind(&host, host_load, host_request, host_observe), "the host binds");
@@ -7776,7 +7695,6 @@ int main(void)
     fov_entry_tests();
     brightness_tests();
     advanced_video_tests();
-    unsquished_text_tests();
     game_tests();
     game_layout_tests();
     frontend_mark_tests();

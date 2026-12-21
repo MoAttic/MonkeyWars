@@ -474,7 +474,7 @@ static const OptPageHooks k_configure_hooks = {.frame = configure_frame, .accept
     .measure = configure_measure_panel_width, .row_room = configure_row_room, .row_built = configure_row_built,
     .create = configure_hook_create, .slide = configure_hook_slide};
 static const OptPageHooks k_game_hooks = {.gate = game_hook_gate, .overlay_child = 1, .sections = &k_game_sections,
-    .rows_now = game_rows_now, .row_locked = game_hook_row_locked};
+    .rows_now = game_rows_now, .row_locked = game_hook_row_locked, .host = 1};
 static const OptPageHooks k_bindings_reset_hooks = {.confirmed = bindings_reset_confirmed, .prompt = "RESET BINDINGS?"};
 static void apply_changes_answered(int answer);
 static const OptPageHooks k_apply_changes_hooks = {.answered = apply_changes_answered, .prompt = "APPLY CHANGES?"};

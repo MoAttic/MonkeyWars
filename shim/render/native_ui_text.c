@@ -121,7 +121,7 @@ static bool build_stroke(NativeUiText *text, unsigned code) {
 }
 
 bool native_ui_text_emit(NativeUiText *text, const char *line, NativeUiTextBox box, int align, const float color[4],
-                              int language, float target_w, float target_h, N64cUiSink sink, void *user,
+                              int language, float target_w, float target_h, NativeUiSink sink, void *user,
                               int *missing) {
     if (missing)
         *missing = 0;

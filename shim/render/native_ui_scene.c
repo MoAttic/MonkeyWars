@@ -180,7 +180,7 @@ static void argb_to_rgba(uint32_t argb, float rgba[4]) {
     rgba[3] = (float)(argb >> 24) / 255.0f;
 }
 
-bool native_ui_scene_emit(NativeUiSceneDraw *draw, float target_w, float target_h, N64cUiSink sink, void *user,
+bool native_ui_scene_emit(NativeUiSceneDraw *draw, float target_w, float target_h, NativeUiSink sink, void *user,
                                int *skipped) {
     if (skipped)
         *skipped = 0;
@@ -213,8 +213,29 @@ bool native_ui_scene_emit(NativeUiSceneDraw *draw, float target_w, float target_
     if (solved == 0)
         return true; /* the panel has no extent yet or any more: nothing to draw */
     int skins_skipped = 0;
-    bool ok = native_ui_mesh_emit(boxes, n, scene.theme, scale, scene.focus_id, target_w, target_h, skin_callback,
-                                       draw, sink, user, &skins_skipped);
+    bool ok = true;
+    if (scene.backdrop != NATIVE_UI_BACKDROP_NONE) {
+        /* The whole target, not the 4:3 design: the backdrop and the scanlines are full bleed on a 16 by 9 window. */
+        static const MwuiNode k_back = {.kind = MWUI_SPACER, .skin = MWUI_SKIN_BACKDROP};
+        static const MwuiNode k_lines = {.kind = MWUI_SPACER, .skin = MWUI_SKIN_SCANLINES};
+        static const MwuiNode k_inset = {.kind = MWUI_SPACER, .skin = MWUI_SKIN_FRAME_INSET};
+        const MwuiRect whole = {0.0f, 0.0f, target_w, target_h};
+        MwuiBox layers[3];
+        int l = 0;
+        if (scene.backdrop == NATIVE_UI_BACKDROP_LOADOUT)
+            layers[l++] = (MwuiBox){&k_back, whole, 0, 0};
+        layers[l++] = (MwuiBox){&k_lines, whole, 0, 0};
+        if (scene.backdrop == NATIVE_UI_BACKDROP_LOADOUT)
+            layers[l++] = (MwuiBox){&k_inset, whole, 0, 0};
+        int layers_skipped = 0;
+        ok = native_ui_mesh_emit(layers, l, scene.theme, scale, 0, target_w, target_h, skin_callback, draw, sink, user,
+                                 &layers_skipped);
+        skins_skipped += layers_skipped;
+    }
+    int tree_skipped = 0;
+    ok = ok && native_ui_mesh_emit(boxes, n, scene.theme, scale, scene.focus_id, target_w, target_h, skin_callback,
+                                   draw, sink, user, &tree_skipped);
+    skins_skipped += tree_skipped;
     const float pad = scene.theme->spacing.pad * scale;
     const float track_w = scene.theme->spacing.slider_w * scale;
     /* The track of a slider row and the fill of the share its level says, in the right of the row. */

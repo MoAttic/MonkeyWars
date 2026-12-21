@@ -17,7 +17,7 @@ static void check(int ok, const char *what) {
     }
 }
 
-static uint8_t g_pixels[72 * 72 * 4];
+static uint8_t g_pixels[8 * 1080 * 4]; /* the largest skin, the backdrop column */
 static R_MaterialHandle g_material[MWUI_SKIN_COUNT];
 
 static void register_skins(const MwuiTheme *theme) {
@@ -93,8 +93,8 @@ static void notice_panel_is_one_draw(float tw, float th, const char *name) {
     int skipped = -1;
     snprintf(what, sizeof what, "%s: the notice is emitted", name);
     check(native_ui_mesh_emit(boxes, n, theme, scale, 0, tw, th, material_of, (void *)theme, take, &t, &skipped), what);
-    snprintf(what, sizeof what, "%s: the panel is one draw of nine cells and the lines draw no skin", name);
-    check(t.draws == 1 && t.vertices == 36 && skipped == 0, what);
+    snprintf(what, sizeof what, "%s: the panel is one draw of its nine cells with the edge strips tiled and the lines draw no skin", name);
+    check(t.draws == 1 && t.vertices >= 36 && t.vertices % 4 == 0 && skipped == 0, what);
     snprintf(what, sizeof what, "%s: the panel is centred in the target", name);
     check(fabsf((t.min_x + t.max_x) * 0.5f - tw * 0.5f) < 0.5f && fabsf((t.min_y + t.max_y) * 0.5f - th * 0.5f) < 0.5f,
           what);
@@ -159,8 +159,38 @@ static void refusals(void) {
     check(!native_ui_mesh_emit(boxes, n, theme, scale, 0, 320, 240, material_of, (void *)theme, take, &t, NULL), "a sink that refuses a draw ends the emit");
 }
 
+/* One box of a skin over a rect of w by h pixels at scale 1: the vertices its draw takes. */
+static int vertices_of(MwuiSkin skin, float w, float h, float scale) {
+    static MwuiNode node;
+    node = (MwuiNode){.kind = MWUI_PANEL, .skin = skin};
+    const MwuiBox box = {&node, {0.0f, 0.0f, w, h}, 0, 0};
+    const MwuiTheme *theme = mwui_theme_shared();
+    Taken t = fresh();
+    int skipped = 0;
+    if (!native_ui_mesh_emit(&box, 1, theme, scale, 0, w, h, material_of, (void *)theme, take, &t, &skipped) || skipped)
+        return -1;
+    return t.vertices;
+}
+
+/* The hybrid skins tile: an edge strip repeats at one texel to one texel and is never stretched along its length. */
+static void tiling(void) {
+    /* A frame 640 by 480 at the 1080 line scale of 4.5: a texel is one pixel, a 32 texel strip is one 32 pixel tile. */
+    const int small = vertices_of(MWUI_SKIN_PANEL, 40.0f, 40.0f, 4.5f);
+    const int wide = vertices_of(MWUI_SKIN_PANEL, 640.0f, 480.0f, 4.5f);
+    check(small == 36, "a frame no longer than its strip is its nine cells");
+    check(wide == 4 * (5 + 2 * 19 + 2 * 14), "a wide frame tiles 19 strips of 32 pixels along each long edge and 14 along each short edge");
+    check(vertices_of(MWUI_SKIN_BACKDROP, 1920.0f, 1080.0f, 4.5f) == 4 * 240,
+          "the backdrop is 240 tiles of 8 pixels across a 1920 pixel target");
+    check(vertices_of(MWUI_SKIN_SCANLINES, 1920.0f, 1080.0f, 4.5f) == 4 * 270,
+          "the scanlines are 270 lines of a 4 pixel pitch down a 1080 line target");
+    check(vertices_of(MWUI_SKIN_SCANLINES, 2560.0f, 1440.0f, 6.0f) == 4 * 270,
+          "the scanlines keep their 270 lines at 1440 lines and run full bleed on 16:9");
+    check(vertices_of(MWUI_SKIN_SOCKET, 120.0f, 36.0f, 4.5f) == 4 * (5 + 2 * 7 + 2), "a keycap socket tiles its 16 pixel strips");
+}
+
 int main(void) {
     register_skins(mwui_theme_shared());
+    tiling();
     notice_tree();
     notice_panel_is_one_draw(320, 240, "4:3");
     notice_panel_is_one_draw(1920, 1080, "16:9");

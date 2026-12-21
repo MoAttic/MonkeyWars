@@ -25,6 +25,9 @@ typedef struct {
      * scene that is not animated is simply there at full size. */
     bool animated;
     float open_x, open_y;
+    /* What the scene lays behind its tree, edge to edge of the target and never pillarboxed: nothing, the 4 texel pitch
+     * scanlines alone, or the loadout bay (the shared dark steel Bayer backdrop, the scanlines and the inset frame). */
+    int backdrop;
     /* Fills rgba with the skin's texels at the theme's size and returns the byte count, 0 for a skin it has none of. */
     size_t (*skin_pixels)(void *user, MwuiSkin skin, uint8_t *rgba, size_t capacity);
     /* The words of a text key, or NULL when there are none. */
@@ -33,6 +36,8 @@ typedef struct {
     float (*level)(void *user, int id);
     void *user;
 } NativeUiScene;
+
+enum { NATIVE_UI_BACKDROP_NONE = 0, NATIVE_UI_BACKDROP_SCANLINES, NATIVE_UI_BACKDROP_LOADOUT };
 
 /* Most boxes of one scene. */
 enum { NATIVE_UI_SCENE_MAX_BOXES = 64 };
@@ -65,7 +70,7 @@ void native_ui_scene_close(NativeUiSceneDraw *draw);
 /* Hands the sink the draws of the scene for a target (it takes ownership of each, true when it did). Nothing while no
  * scene is set. *skipped, when not NULL, counts the skins and words the scene named and the engine could not draw. False
  * for a missing argument, a tree too big or a sink that refused a draw. */
-bool native_ui_scene_emit(NativeUiSceneDraw *draw, float target_w, float target_h, N64cUiSink sink, void *user,
+bool native_ui_scene_emit(NativeUiSceneDraw *draw, float target_w, float target_h, NativeUiSink sink, void *user,
                                int *skipped);
 
 #ifdef __cplusplus

@@ -2,22 +2,29 @@
 /* The pixels of the theme's skins. See mwui_skin.h. */
 #include "mwui_skin.h"
 
-/* The metallic frame template (the Artist spec, MonkeyWars 1.1). One frame for every menu screen and the console drawer.
- * Texels are laid for 1080 lines: a corner and an edge are 18 texels, which the theme's texel scale makes 12 px at 720
- * lines. No rib is drawn anywhere, so a stretched edge shows only a smooth gradient. */
-enum { EDGE = 18, BEVEL = 2, RIVET_AT = 8, CHAMFER = 3, SIDE = 14, LIP = 15 };
+/* The hybrid metallic skins (the Artist's 9 rect and texel locked cartridge dither spec). Every gradient is a 4x4 Bayer
+ * ordered dither on a 2 texel cell between neighbours of the cartridge's tex_006 CLUT ramps, so a wide gradient or a
+ * diagonal shows the cartridge's own stepping and never a smooth ramp. The corner is one to one and the edge strips are a
+ * multiple of the 8 texel dither period, so the mesh can tile a strip with no stretch and no seam. */
 
-#define GUN_HIGHLIGHT 0x6E7278u /* the bevel's top and left */
-#define GUN_SHADOW 0x1B1D20u    /* the bevel's bottom and right */
-#define GUN_CORNER 0x4A4D52u    /* the chamfered brushed gunmetal of a corner */
-#define GUN_EDGE_OUT 0x5C6066u  /* an edge's gradient from its outer texel */
-#define GUN_EDGE_MID 0x3B3E43u  /* through its middle */
-#define GUN_EDGE_IN 0x27292Du   /* to its inner texel */
-#define AMBER_NOTCH 0xC8A24Au   /* the corner's inner notch, 50 percent */
-#define AMBER_HAIR 0xD4A13Bu    /* the hairline between frame and bay, 80 percent */
-#define RIVET 0x23262Au
-#define GLASS_MENU 0x0E1015u    /* the recessed glass of a menu, 90 percent */
-#define GLASS_CONSOLE 0x0B0C10u /* the recessed glass of the console, 92 percent */
+/* tex_006 gunmetal, dark to light, and the dark steel of a bay. */
+static const uint32_t k_gun[10] = {0x080000u, 0x101010u, 0x181818u, 0x202020u, 0x292929u,
+                                   0x313131u, 0x393931u, 0x414141u, 0x524A4Au, 0x626262u};
+static const uint32_t k_bay[5] = {0x0C1014u, 0x12181Eu, 0x182028u, 0x202A34u, 0x2A3642u};
+
+#define AMBER_INNER 0xDA9822u /* the inner hair trim of a frame and the inset of a socket */
+#define AMBER_OUTER 0xF8CC58u /* the outer trim of the Trial Catalog sidebar */
+
+/* The console drawer keeps the earlier gradient template. */
+enum { SIDE = 14, LIP = 15 };
+#define CON_HIGHLIGHT 0x6E7278u
+#define CON_SHADOW 0x1B1D20u
+#define CON_EDGE_OUT 0x5C6066u
+#define CON_EDGE_MID 0x3B3E43u
+#define CON_EDGE_IN 0x27292Du
+#define CON_NOTCH 0xC8A24Au
+#define CON_HAIR 0xD4A13Bu
+#define CON_GLASS 0x0B0C10u
 
 typedef struct {
     unsigned r, g, b, a;
@@ -36,91 +43,140 @@ static Texel blend(Texel under, uint32_t rgb, unsigned percent)
                    (under.b * (100u - percent) + over.b * percent) / 100u, under.a};
 }
 
-/* The edge gradient at depth 0 (outer texel) to span - 1 (inner texel): out, mid, in with a straight line between. */
-static Texel edge_gradient(int depth, int span)
-{
-    const unsigned t = span > 1 ? (unsigned)depth * 200u / (unsigned)(span - 1) : 0u; /* 0 to 200 */
-    const uint32_t from = t <= 100u ? GUN_EDGE_OUT : GUN_EDGE_MID, to = t <= 100u ? GUN_EDGE_MID : GUN_EDGE_IN;
-    const unsigned k = t <= 100u ? t : t - 100u;
-    return blend(solid(from, 255), to, k);
-}
-
 static int imin(int a, int b)
 {
     return a < b ? a : b;
 }
 
-/* The two texel outer bevel: the nearest outer edge decides, top and left light, right and bottom dark. A tie falls to the
- * first of top, left, bottom and right, which draws the miter of a corner along its diagonal. */
-static int bevel(int dt, int dl, int db, int dr, Texel *out)
+/* The 4x4 Bayer matrix, and the threshold of a texel in 1024ths: the dither cell is 2 texels, 1 px at 540 lines and 2 px at
+ * 1080. */
+static unsigned bayer(int x, int y)
 {
-    const int m = imin(imin(dt, dl), imin(db, dr));
-    if (m >= BEVEL)
+    static const unsigned char k[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
+    return (unsigned)k[(y / 2) & 3][(x / 2) & 3] * 64u + 32u;
+}
+
+/* The ramp entry at t (0 to 1024 along the whole ramp) chosen between its two neighbours by the Bayer threshold. */
+static uint32_t ramp_at(const uint32_t *ramp, int count, unsigned t, int x, int y)
+{
+    if (t >= 1024u)
+        return ramp[count - 1];
+    const unsigned scaled = t * (unsigned)(count - 1);
+    const int index = (int)(scaled / 1024u);
+    return (scaled % 1024u) > bayer(x, y) ? ramp[index + 1] : ramp[index];
+}
+
+/* Where an edge's depth sits along its ramp. */
+static unsigned along(int depth, int span)
+{
+    if (span <= 0 || depth <= 0)
         return 0;
-    const int light = dt == m || dl == m;
-    *out = solid(light ? GUN_HIGHLIGHT : GUN_SHADOW, 255);
-    return 1;
+    return depth >= span ? 1024u : (unsigned)depth * 1024u / (unsigned)span;
 }
 
-/* The glass of a menu panel: a dark body with a 2 texel scanline every other pair of rows. */
-static Texel glass(int y, uint32_t rgb, unsigned alpha, int scanlines)
-{
-    Texel t = solid(rgb, alpha);
-    if (scanlines && (y / 2) % 2 == 1) {
-        t.r = t.r * 82u / 100u;
-        t.g = t.g * 82u / 100u;
-        t.b = t.b * 82u / 100u;
-    }
-    return t;
-}
+/* The frame template: a menu panel (16 texels), the loadout bay's inset frame (14) and the keycap socket (10). */
+typedef struct {
+    int edge;
+    int recessed;  /* the socket: dark top and left, light bottom and right, no rivet and no chamfer */
+    int rivet;     /* 1 for the riveted corner */
+    uint32_t bay;  /* the glass of the middle */
+    unsigned bay_a;
+} FrameStyle;
 
-static Texel frame_texel(int x, int y, int w, int h)
+static const uint32_t k_edge_ramp[7] = {0x524A4Au, 0x414141u, 0x393931u, 0x313131u, 0x292929u, 0x202020u, 0x181818u};
+static const uint32_t k_socket_ramp[4] = {0x313131u, 0x292929u, 0x202020u, 0x181818u};
+
+static Texel frame_texel(const FrameStyle *s, int x, int y, int w, int h)
 {
+    const int E = s->edge;
     const int dl = x, dr = w - 1 - x, dt = y, db = h - 1 - y;
     const int cx = imin(dl, dr), cy = imin(dt, db);
     const int m = imin(cx, cy);
-    const int corner = cx < EDGE && cy < EDGE;
-    Texel t;
-    if (corner && cx + cy < CHAMFER)
-        return (Texel){0, 0, 0, 0}; /* the corner's outer chamfer */
-    if (m >= EDGE)
-        return glass(y, GLASS_MENU, 230, 1);
-    if (bevel(dt, dl, db, dr, &t))
-        return t;
-    if (corner) {
-        t = solid(GUN_CORNER, 255);
-        if ((cx == EDGE - 2 && cy >= EDGE - 2) || (cy == EDGE - 2 && cx >= EDGE - 2))
-            t = blend(t, AMBER_NOTCH, 50);
-        if ((cx == RIVET_AT || cx == RIVET_AT + 1) && (cy == RIVET_AT || cy == RIVET_AT + 1))
-            t = solid(RIVET, 255);
-    } else {
-        t = edge_gradient(m, EDGE);
+    const int corner = cx < E && cy < E;
+    if (!s->recessed && corner && cx + cy < 3)
+        return (Texel){0, 0, 0, 0}; /* the corner's outer miter cut */
+    if (m >= E)
+        return solid(s->bay, s->bay_a);
+    if (m < (s->recessed ? 1 : 2)) {
+        const int light = (dt == m || dl == m) != (s->recessed != 0);
+        return solid(light ? k_gun[9] : k_gun[1], 255);
     }
-    if (m == EDGE - 1)
-        t = blend(t, AMBER_HAIR, 80); /* the hairline between the frame and the bay */
-    return t;
+    if (m == E - 1)
+        return solid(AMBER_INNER, 255); /* the hair trim between the frame and the bay */
+    Texel t;
+    if (corner && !s->recessed) {
+        static const uint32_t k_corner[3] = {0x524A4Au, 0x414141u, 0x393931u};
+        t = solid(ramp_at(k_corner, 3, along(cx + cy, 2 * E), x, y), 255);
+        if ((cx == 7 || cx == 8) && (cy == 7 || cy == 8) && s->rivet)
+            t = solid(cx == 7 && cy == 7 ? k_gun[9] : k_gun[1], 255); /* a 2 texel rivet with its highlight */
+        if ((cx == E - 3 && cy >= E - 3) || (cy == E - 3 && cx >= E - 3))
+            t = blend(t, AMBER_INNER, 50); /* the corner's inner notch */
+        return t;
+    }
+    if (s->recessed)
+        return solid(ramp_at(k_socket_ramp, 4, along(m - 1, E - 3), x, y), 255);
+    return solid(ramp_at(k_edge_ramp, 7, along(m - 2, E - 4), x, y), 255);
+}
+
+static const FrameStyle k_panel = {16, 0, 1, 0x0C1014u, 232};
+static const FrameStyle k_inset = {14, 0, 1, 0x0C1014u, 0}; /* the bay is clear: the backdrop shows through */
+static const FrameStyle k_socket = {10, 1, 0, 0x12181Eu, 255};
+
+/* The Trial Catalog sidebar: four 20 texel corners cut on the diagonal, a 3 texel outer trim in F8CC58 that follows the cut
+ * and a 20 texel gunmetal bevel behind it. The depth in a corner is measured so it is the edge's own depth at the cell's
+ * border, which keeps the trim and the bevel one band across the join. */
+static Texel sidebar_texel(int x, int y, int w, int h)
+{
+    enum { E = 20, TRIM = 3 };
+    static const uint32_t k_bevel[8] = {0x626262u, 0x524A4Au, 0x414141u, 0x393931u, 0x313131u, 0x292929u, 0x202020u, 0x181818u};
+    const int cx = imin(x, w - 1 - x), cy = imin(y, h - 1 - y);
+    const int m = imin(cx, cy);
+    if (m >= E)
+        return solid(k_bay[1], 240);
+    int depth = m;
+    if (cx < E && cy < E) {
+        depth = cx + cy - (E - 1);
+        if (depth < 0)
+            return (Texel){0, 0, 0, 0};
+    }
+    if (depth < TRIM)
+        return solid(AMBER_OUTER, 255);
+    return solid(ramp_at(k_bevel, 8, along(depth - TRIM, E - TRIM), x, y), 255);
+}
+
+/* The shared backdrop: one 8 texel column, top to bottom the dark steel bay from light to dark. */
+static Texel backdrop_texel(int x, int y, int h)
+{
+    static const uint32_t k_down[5] = {0x2A3642u, 0x202A34u, 0x182028u, 0x12181Eu, 0x0C1014u};
+    return solid(ramp_at(k_down, 5, along(y, h - 1), x, y), 255);
 }
 
 /* The console drawer: side edges and a bottom lip, no top edge, a flat bay. The bay is open to the top of the window. */
+static Texel console_edge(int depth, int span)
+{
+    const unsigned t = span > 1 ? (unsigned)depth * 200u / (unsigned)(span - 1) : 0u; /* 0 to 200 */
+    const uint32_t from = t <= 100u ? CON_EDGE_OUT : CON_EDGE_MID, to = t <= 100u ? CON_EDGE_MID : CON_EDGE_IN;
+    return blend(solid(from, 255), to, t <= 100u ? t : t - 100u);
+}
+
 static Texel console_texel(int x, int y, int w, int h)
 {
     const int dl = x, dr = w - 1 - x, db = h - 1 - y;
     const int side = imin(dl, dr);
     const int in_side = side < SIDE, in_lip = db < LIP;
-    Texel t;
     if (!in_side && !in_lip)
-        return solid(GLASS_CONSOLE, 235);
-    if (bevel(1 << 20, dl, db, dr, &t))
-        return t;
-    /* Where a side meets the lip the nearer outer edge wins, which cuts the join along its diagonal. */
-    if (in_side && (!in_lip || side <= db))
-        t = edge_gradient(side, SIDE);
-    else
-        t = edge_gradient(db, LIP);
+        return solid(CON_GLASS, 235);
+    if (dl < 2 || dr < 2 || db < 2) {
+        const int light = dl == imin(dl, imin(dr, db));
+        return solid(light ? CON_HIGHLIGHT : CON_SHADOW, 255);
+    }
+    Texel t = (in_side && (!in_lip || side <= db)) ? console_edge(side, SIDE) : console_edge(db, LIP);
     if (in_lip && !in_side && db == LIP - 1)
-        t = blend(t, AMBER_HAIR, 80); /* the hairline atop the lip */
+        t = blend(t, CON_HAIR, 80); /* the hairline atop the lip */
     return t;
 }
+
+enum { GLOW_ROWS = 8 };
 
 typedef struct {
     uint32_t fill;    /* 0xAARRGGBB of the body, or 0 to take the theme's rim color */
@@ -128,8 +184,6 @@ typedef struct {
     unsigned rim_a;   /* alpha of the one texel rim in the theme's rim color */
     int glow;         /* 1 for the amber glow settling from the top edge, as the cartridge's panel frame has it */
 } Look;
-
-enum { GLOW_ROWS = 8 };
 
 /* Indexed by skin, for the plain skins that are not part of the metallic template. */
 static const Look k_look[MWUI_SKIN_COUNT] = {
@@ -175,14 +229,35 @@ size_t mwui_skin_pixels(const MwuiTheme *theme, MwuiSkin skin, uint8_t *rgba, si
     for (int y = 0; y < spec->height; y++) {
         for (int x = 0; x < spec->width; x++) {
             Texel t;
-            if (skin == MWUI_SKIN_PANEL)
-                t = frame_texel(x, y, spec->width, spec->height);
-            else if (skin == MWUI_SKIN_CONSOLE)
+            switch (skin) {
+            case MWUI_SKIN_PANEL:
+                t = frame_texel(&k_panel, x, y, spec->width, spec->height);
+                break;
+            case MWUI_SKIN_FRAME_INSET:
+                t = frame_texel(&k_inset, x, y, spec->width, spec->height);
+                break;
+            case MWUI_SKIN_SOCKET:
+                t = frame_texel(&k_socket, x, y, spec->width, spec->height);
+                break;
+            case MWUI_SKIN_SIDEBAR:
+                t = sidebar_texel(x, y, spec->width, spec->height);
+                break;
+            case MWUI_SKIN_BACKDROP:
+                t = backdrop_texel(x, y, spec->height);
+                break;
+            case MWUI_SKIN_SCANLINES:
+                t = y % 4 < 2 ? solid(0x000000u, 8) : (Texel){0, 0, 0, 0}; /* about 8 luma darker than white */
+                break;
+            case MWUI_SKIN_CONSOLE:
                 t = console_texel(x, y, spec->width, spec->height);
-            else if (skin == MWUI_SKIN_CONSOLE_GRIP)
-                t = solid(AMBER_NOTCH, 153); /* the grip bar, 60 percent */
-            else
+                break;
+            case MWUI_SKIN_CONSOLE_GRIP:
+                t = solid(CON_NOTCH, 153); /* the grip bar, 60 percent */
+                break;
+            default:
                 t = plain_texel(theme, skin, x, y, spec->width, spec->height);
+                break;
+            }
             uint8_t *out = rgba + ((size_t)y * (size_t)spec->width + (size_t)x) * 4u;
             out[0] = (uint8_t)t.r;
             out[1] = (uint8_t)t.g;

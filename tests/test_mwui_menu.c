@@ -172,13 +172,13 @@ static void skins_cut_into_nine(void)
     const float texel = mwui_skin_texel(&t->skin[MWUI_SKIN_PANEL]);
     Test_Check(near((float)cells[0].dst.x1, (float)t->skin[MWUI_SKIN_PANEL].inset_left * texel), "the corner keeps its source size");
     Test_Check(near((float)cells[4].dst.x1, 400.0f - (float)t->skin[MWUI_SKIN_PANEL].inset_right * texel), "the centre takes the rest");
-    /* The metallic frame's corner is 1/60 of the window height at every size: 12 px at 720 lines and 18 px at 1080. */
+    /* The metallic frame's corner is 16/1080 of the window height at every size: 10.7 px at 720 lines and 16 px at 1080. */
     for (int rows = 720; rows <= 1080; rows += 360) {
         MwuiBox big[16];
         const float s = (float)rows / 240.0f;
         mwui_layout(&k_screen, t, (MwuiRect){0, 0, (float)rows * 4.0f / 3.0f, (float)rows}, s, big, 16);
         mwui_box_slices(&big[0], t, s, cells);
-        Test_Check(near((float)cells[0].dst.x1, (float)rows / 60.0f), "the frame corner is 12 px at 720 lines and 18 px at 1080");
+        Test_Check(near((float)cells[0].dst.x1, (float)rows * 16.0f / 1080.0f), "the frame corner is 10.7 px at 720 lines and 16 px at 1080");
     }
     Test_Check(mwui_box_slices(&boxes[2], t, 1.0f, cells) == 9, "a button cuts into nine cells");
     Test_Check(mwui_box_slices(&boxes[4], t, 1.0f, cells) == 0 && rect_empty(cells[0].dst),

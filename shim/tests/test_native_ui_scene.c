@@ -142,52 +142,105 @@ static int texel(const uint8_t *img, int w, int x, int y, int r, int g, int b, i
     return abs(p[0] - r) <= 1 && abs(p[1] - g) <= 1 && abs(p[2] - b) <= 1 && abs(p[3] - a) <= 1;
 }
 
+/* Whether a texel's color is one of the cartridge's tex_006 gunmetal entries. */
+static int on_gunmetal(const uint8_t *p) {
+    static const uint32_t k_gun[10] = {0x080000u, 0x101010u, 0x181818u, 0x202020u, 0x292929u,
+                                       0x313131u, 0x393931u, 0x414141u, 0x524A4Au, 0x626262u};
+    const uint32_t rgb = ((uint32_t)p[0] << 16) | ((uint32_t)p[1] << 8) | p[2];
+    for (int i = 0; i < 10; ++i)
+        if (k_gun[i] == rgb)
+            return 1;
+    return 0;
+}
+
 static void skin_pixels(void) {
     const MwuiTheme *theme = mwui_theme_shared();
-    static uint8_t rgba[72 * 72 * 4];
+    static uint8_t rgba[8 * 1080 * 4];
     const MwuiSkinSpec *panel = mwui_theme_skin(theme, MWUI_SKIN_PANEL);
     const size_t bytes = (size_t)panel->width * (size_t)panel->height * 4u;
     check(mwui_skin_pixels(theme, MWUI_SKIN_PANEL, rgba, sizeof rgba) == bytes, "a skin writes its theme sized texels");
-    /* The metallic frame, rule by rule (the Artist's MonkeyWars 1.1 spec). */
-    check(texel(rgba, 72, 0, 36, 110, 114, 120, 255), "rule 1: the outer bevel's left is the highlight 6E7278");
-    check(texel(rgba, 72, 71, 36, 27, 29, 32, 255), "rule 1: the outer bevel's right is the shadow 1B1D20");
-    check(texel(rgba, 72, 36, 0, 110, 114, 120, 255) && texel(rgba, 72, 36, 71, 27, 29, 32, 255),
-          "rule 1: the top is the highlight and the bottom the shadow");
-    check(texel(rgba, 72, 0, 0, 0, 0, 0, 0) && texel(rgba, 72, 1, 1, 0, 0, 0, 0) && texel(rgba, 72, 71, 71, 0, 0, 0, 0),
-          "rule 2: a corner is chamfered at its outer point");
-    check(texel(rgba, 72, 5, 5, 74, 77, 82, 255) && texel(rgba, 72, 66, 66, 74, 77, 82, 255), "rule 2: a corner is brushed gunmetal 4A4D52");
-    check(texel(rgba, 72, 16, 17, 137, 119, 78, 255), "rule 2: a corner holds the amber notch C8A24A at 50 percent");
-    check(texel(rgba, 72, 8, 8, 35, 38, 42, 255) && texel(rgba, 72, 9, 9, 35, 38, 42, 255) && texel(rgba, 72, 62, 62, 35, 38, 42, 255),
-          "rule 2: a corner holds a 2 texel rivet 23262A");
-    check(texel(rgba, 72, 6, 36, 68, 72, 77, 255), "rule 3: an edge is a smooth gradient from 5C6066 toward 27292D");
-    check(texel(rgba, 72, 36, 6, 68, 72, 77, 255), "rule 3: the top edge takes the same gradient and no rib");
-    int ribs = 0;
-    for (int d = 3; d < 16; ++d) {
-        const uint8_t *a = &rgba[((size_t)36 * 72 + (size_t)d) * 4u], *b = &rgba[((size_t)36 * 72 + (size_t)d + 1u) * 4u];
-        ribs += a[0] < b[0] || a[1] < b[1] || a[2] < b[2];
-    }
-    check(ribs == 0, "rule 3: the edge only darkens inward, so stretching it shows no rib");
-    check(texel(rgba, 72, 17, 36, 177, 137, 56, 255), "rule 4: the hairline D4A13B at 80 percent lies between frame and bay");
-    check(texel(rgba, 72, 36, 36, 14, 16, 21, 230), "rule 5: the glass is 0E1015 at 90 percent");
-    check(texel(rgba, 72, 36, 38, 11, 13, 17, 230), "rule 5: a scanline darkens the glass by 18 percent");
-    /* The owner's review of the cartridge panels (card U-YYIMWIMNtv): a stretched interior shows vertical stripes, an outer
-     * corner throws a stray shadow, and scanlines stop at the 4:3 frame. The frame has none of them: every row of the bay is
-     * the same across its width, the ring is opaque or clear and never a half shadow, and the scanlines run the whole bay. */
-    int stripes = 0, shadow = 0;
-    for (int y = 18; y < 54; ++y)
-        for (int x = 19; x < 54; ++x)
-            stripes += memcmp(&rgba[((size_t)y * 72 + (size_t)x) * 4u], &rgba[((size_t)y * 72 + 18u) * 4u], 4) != 0;
-    for (int y = 0; y < 72; ++y)
-        for (int x = 0; x < 72; ++x) {
-            const int ring = x < 18 || x >= 54 || y < 18 || y >= 54;
-            const uint8_t a = rgba[((size_t)y * 72 + (size_t)x) * 4u + 3u];
-            shadow += ring && a != 0 && a != 255;
+    /* Target 2, the Controller Pak frame: 16 texel corners and a 32 texel edge strip that tiles, 1 to 1 mitered riveted
+     * corners, an inner hair trim in DA9822 and no stray shadow. */
+    check(panel->width == 64 && panel->inset_left == 16 && (panel->width - 2 * panel->inset_left) % 8 == 0 &&
+              (panel->tile & MWUI_TILE_EDGES),
+          "the frame has 16 texel corners and an edge strip of a whole 8 texel dither period that tiles");
+    check(texel(rgba, 64, 0, 32, 98, 98, 98, 255) && texel(rgba, 64, 63, 32, 16, 16, 16, 255) &&
+              texel(rgba, 64, 32, 0, 98, 98, 98, 255) && texel(rgba, 64, 32, 63, 16, 16, 16, 255),
+          "the outer bevel is the light 626262 top and left and the dark 101010 bottom and right");
+    check(texel(rgba, 64, 0, 0, 0, 0, 0, 0) && texel(rgba, 64, 1, 1, 0, 0, 0, 0) && texel(rgba, 64, 63, 63, 0, 0, 0, 0),
+          "a corner is mitered at its outer point");
+    check(texel(rgba, 64, 7, 7, 98, 98, 98, 255) && texel(rgba, 64, 8, 8, 16, 16, 16, 255) &&
+              texel(rgba, 64, 55, 55, 16, 16, 16, 255),
+          "a corner holds a 2 texel rivet with its highlight");
+    check(texel(rgba, 64, 15, 32, 218, 152, 34, 255) && texel(rgba, 64, 32, 15, 218, 152, 34, 255),
+          "the inner hair trim DA9822 lies between the frame and the bay");
+    check(texel(rgba, 64, 32, 32, 12, 16, 20, 232), "the bay is the dark steel 0C1014");
+    int off_clut = 0, shadow = 0, seams = 0, stripes = 0;
+    for (int y = 2; y < 14; ++y)
+        for (int x = 16; x < 48; ++x) {
+            off_clut += !on_gunmetal(&rgba[((size_t)y * 64 + (size_t)x) * 4u]);
+            if (x + 8 < 48)
+                seams += memcmp(&rgba[((size_t)y * 64 + (size_t)x) * 4u], &rgba[((size_t)y * 64 + (size_t)x + 8u) * 4u], 4) != 0;
         }
-    check(stripes == 0, "the bay of the frame has no vertical stripes: each row is the same across its width");
-    check(shadow == 0, "the frame's ring is opaque or clear at every texel, so no corner throws a stray shadow");
-    check(texel(rgba, 72, 36, 36, 14, 16, 21, 230) && texel(rgba, 72, 36, 38, 11, 13, 17, 230) &&
-              texel(rgba, 72, 36, 52, 14, 16, 21, 230) && texel(rgba, 72, 36, 51, 11, 13, 17, 230),
-          "the scanlines run from the top of the bay to its bottom, and never stop short of the frame");
+    for (int y = 0; y < 64; ++y)
+        for (int x = 0; x < 64; ++x) {
+            const int ring = x < 16 || x >= 48 || y < 16 || y >= 48;
+            const uint8_t a = rgba[((size_t)y * 64 + (size_t)x) * 4u + 3u];
+            shadow += ring && a != 0 && a != 255;
+            if (!ring && x > 16)
+                stripes += memcmp(&rgba[((size_t)y * 64 + (size_t)x) * 4u], &rgba[((size_t)y * 64 + 16u) * 4u], 4) != 0;
+        }
+    check(off_clut == 0, "every texel of an edge strip is a tex_006 gunmetal entry");
+    check(seams == 0, "the edge strip repeats every 8 texels, so a tile joins the next with no seam");
+    check(shadow == 0 && stripes == 0, "the ring is opaque or clear and the bay has no stripes");
+    /* The edge is a dither: the same row holds two neighbouring entries side by side. */
+    int pairs = 0;
+    for (int x = 16; x < 24; ++x)
+        pairs += memcmp(&rgba[((size_t)3 * 64 + (size_t)x) * 4u], &rgba[((size_t)3 * 64 + 16u) * 4u], 3) != 0;
+    check(pairs > 0, "a wide gradient is dithered across its row");
+    /* Target 5, the inset frame and the backdrop. */
+    static uint8_t other[8 * 1080 * 4];
+    const MwuiSkinSpec *inset = mwui_theme_skin(theme, MWUI_SKIN_FRAME_INSET);
+    check(mwui_skin_pixels(theme, MWUI_SKIN_FRAME_INSET, other, sizeof other) == (size_t)inset->width * (size_t)inset->height * 4u &&
+              inset->inset_left == 14 && (inset->width - 28) % 8 == 0 && texel(other, inset->width, 30, 30, 12, 16, 20, 0) &&
+              texel(other, inset->width, 13, 30, 218, 152, 34, 255),
+          "the inset frame has 14 texel edges, a clear bay and the hair trim");
+    check(mwui_skin_pixels(theme, MWUI_SKIN_BACKDROP, other, sizeof other) == sizeof other &&
+              texel(other, 8, 3, 0, 42, 54, 66, 255) && texel(other, 8, 3, 1079, 12, 16, 20, 255),
+          "the backdrop runs the dark steel ramp from 2A3642 at the top to 0C1014 at the bottom");
+    int off_bay = 0;
+    for (int y = 0; y < 1080; ++y)
+        for (int x = 0; x < 8; ++x) {
+            const uint8_t *p = &other[((size_t)y * 8 + (size_t)x) * 4u];
+            const uint32_t rgb = ((uint32_t)p[0] << 16) | ((uint32_t)p[1] << 8) | p[2];
+            off_bay += !(rgb == 0x2A3642u || rgb == 0x202A34u || rgb == 0x182028u || rgb == 0x12181Eu || rgb == 0x0C1014u);
+        }
+    check(off_bay == 0, "every texel of the backdrop is one of the 5 dark steel entries");
+    static uint8_t lines[4 * 4 * 4];
+    check(mwui_skin_pixels(theme, MWUI_SKIN_SCANLINES, lines, sizeof lines) == sizeof lines && texel(lines, 4, 0, 0, 0, 0, 0, 8) &&
+              texel(lines, 4, 3, 1, 0, 0, 0, 8) && texel(lines, 4, 0, 2, 0, 0, 0, 0) && texel(lines, 4, 3, 3, 0, 0, 0, 0),
+          "the scanlines are 2 dark texel rows in every 4 and darken white by about 8");
+    /* Target 4, the keycap socket: a rectangular 10 texel socket with a DA9822 inset. */
+    const MwuiSkinSpec *socket = mwui_theme_skin(theme, MWUI_SKIN_SOCKET);
+    check(mwui_skin_pixels(theme, MWUI_SKIN_SOCKET, other, sizeof other) == (size_t)socket->width * (size_t)socket->height * 4u &&
+              socket->inset_left == 10 && socket->inset_top == 10 && (socket->width - 20) % 8 == 0 &&
+              texel(other, 36, 0, 18, 16, 16, 16, 255) && texel(other, 36, 35, 18, 98, 98, 98, 255) &&
+              texel(other, 36, 9, 18, 218, 152, 34, 255) && texel(other, 36, 18, 18, 18, 24, 30, 255) &&
+              texel(other, 36, 0, 0, 16, 16, 16, 255),
+          "the socket is a rectangle: a 10 texel dark bevel, a DA9822 inset and a steel bay, with no round hole");
+    /* Target 3, the Trial Catalog sidebar: a diagonal cut, a 3 texel F8CC58 trim and a 20 texel gunmetal bevel. */
+    const MwuiSkinSpec *side = mwui_theme_skin(theme, MWUI_SKIN_SIDEBAR);
+    check(mwui_skin_pixels(theme, MWUI_SKIN_SIDEBAR, other, sizeof other) == (size_t)side->width * (size_t)side->height * 4u &&
+              side->inset_left == 20 && texel(other, 80, 0, 0, 0, 0, 0, 0) && texel(other, 80, 19, 0, 248, 204, 88, 255) &&
+              texel(other, 80, 10, 10, 248, 204, 88, 255) && texel(other, 80, 40, 2, 248, 204, 88, 255) &&
+              !texel(other, 80, 40, 3, 248, 204, 88, 255) && texel(other, 80, 40, 40, 18, 24, 30, 240),
+          "the sidebar cuts its corner on the diagonal, trims it 3 texels in F8CC58 and bevels 20 texels in");
+    int diag_off = 0;
+    for (int d = 3; d < 20; ++d) { /* down the top edge, then down the corner's own diagonal at x = d, y = 20 */
+        diag_off += !on_gunmetal(&other[((size_t)d * 80 + 40u) * 4u]);
+        diag_off += !on_gunmetal(&other[((size_t)(d + 1) * 80 + (size_t)(20 - d + 18)) * 4u]);
+    }
+    check(diag_off == 0, "the sidebar bevel is gunmetal from the cartridge CLUT");
     /* The console drawer. */
     static uint8_t console[36 * 40 * 4];
     check(mwui_skin_pixels(theme, MWUI_SKIN_CONSOLE, console, sizeof console) == sizeof console, "the console skin has its theme size");

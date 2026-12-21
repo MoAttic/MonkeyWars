@@ -27,6 +27,11 @@ typedef enum {
     MWUI_SKIN_TAB,
     MWUI_SKIN_CONSOLE,      /* the console drawer: side edges and a bottom lip, flush with the top of the window */
     MWUI_SKIN_CONSOLE_GRIP, /* the grip bar centred in the console's bottom lip, drawn at its own size */
+    MWUI_SKIN_FRAME_INSET,  /* the 14 texel inset frame a loadout bay wears inside its backdrop */
+    MWUI_SKIN_SOCKET,       /* the 10 texel rectangular keycap socket of the Bindings page */
+    MWUI_SKIN_SIDEBAR,      /* the Trial Catalog sidebar with its 20 texel diagonal bevel */
+    MWUI_SKIN_BACKDROP,     /* the dark steel Bayer gradient every loadout bay shares, one column of tiles */
+    MWUI_SKIN_SCANLINES,    /* 4 texel pitch, 2 texel dark lines, drawn full bleed over a screen */
     MWUI_SKIN_COUNT
 } MwuiSkin;
 
@@ -48,7 +53,11 @@ typedef struct {
     int width, height;
     int inset_left, inset_right, inset_top, inset_bottom;
     float texel;
+    int tile; /* MWUI_TILE_* bits: which cells repeat at one texel to one texel pitch instead of stretching */
 } MwuiSkinSpec;
+
+/* An edge cell repeats along its length, so a dithered strip is never stretched. The centre cell repeats across. */
+enum { MWUI_TILE_EDGES = 1, MWUI_TILE_CENTRE_X = 2, MWUI_TILE_CENTRE_Y = 4 };
 
 /* The design units of the metallic frame's texel. A corner is 18 texels, so on a 240 row design it is 4 rows: 12 px at 720
  * lines and 18 px at 1080 lines, 1/60 of the window height at every size. */

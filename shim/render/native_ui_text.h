@@ -49,7 +49,7 @@ void native_ui_text_close(NativeUiText *text);
  * NULL, counts the characters whose ROM glyph the cache lacks, which are left blank. A cold font cache draws nothing and
  * is not a failure. False for a missing argument or a sink that refused a draw. */
 bool native_ui_text_emit(NativeUiText *text, const char *line, NativeUiTextBox box, int align, const float color[4],
-                              int language, float target_w, float target_h, N64cUiSink sink, void *user,
+                              int language, float target_w, float target_h, NativeUiSink sink, void *user,
                               int *missing);
 
 #ifdef __cplusplus

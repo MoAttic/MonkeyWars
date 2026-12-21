@@ -177,7 +177,7 @@ function(rage_settings_tests)
             "${PROJECT_SOURCE_DIR}/code/client/in_bindings.c" "${PROJECT_SOURCE_DIR}/code/input/in_binds.c"
             "${PROJECT_SOURCE_DIR}/code/input/in_config.c")
         target_compile_definitions(com_test_bindings PRIVATE IN_INPUT_SDL3)
-        target_include_directories(com_test_bindings PRIVATE "${N64C_SHIM_DIR}" "${PROJECT_SOURCE_DIR}/code")
+        target_include_directories(com_test_bindings PRIVATE "${N64C_SHIM_DIR}" "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
         target_link_libraries(com_test_bindings PRIVATE rw_common SDL3::SDL3-static)
         rw_warnings(com_test_bindings)
         add_test(NAME com_test_bindings COMMAND com_test_bindings)
@@ -187,7 +187,7 @@ function(rage_settings_tests)
             "${PROJECT_SOURCE_DIR}/code/client/in_bindings.c" "${PROJECT_SOURCE_DIR}/code/input/in_binds.c"
             "${PROJECT_SOURCE_DIR}/code/input/in_config.c")
         target_compile_definitions(com_test_controls_store_v2 PRIVATE IN_INPUT_SDL3)
-        target_include_directories(com_test_controls_store_v2 PRIVATE "${N64C_SHIM_DIR}" "${PROJECT_SOURCE_DIR}/code")
+        target_include_directories(com_test_controls_store_v2 PRIVATE "${N64C_SHIM_DIR}" "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
         target_link_libraries(com_test_controls_store_v2 PRIVATE rw_common SDL3::SDL3-static)
         rw_warnings(com_test_controls_store_v2)
         set(store_golden "${PROJECT_SOURCE_DIR}/tests/fixtures/controls-store-v2.golden-native.txt")
@@ -209,7 +209,7 @@ function(rage_settings_tests)
     if(NOT TARGET com_test_quick_match)
         add_executable(com_test_quick_match "${PROJECT_SOURCE_DIR}/code/common/tests/test_quick_match.c"
             "${PROJECT_SOURCE_DIR}/code/client/cl_quick_match.c")
-        target_include_directories(com_test_quick_match PRIVATE "${PROJECT_SOURCE_DIR}/code"
+        target_include_directories(com_test_quick_match PRIVATE "${PROJECT_SOURCE_DIR}/tests" "${PROJECT_SOURCE_DIR}/code"
             "${PROJECT_SOURCE_DIR}/code/sys/n64")
         target_link_libraries(com_test_quick_match PRIVATE rw_common)
         rw_warnings(com_test_quick_match)
@@ -221,7 +221,7 @@ function(rage_settings_tests)
         add_executable(com_test_debug_boot "${PROJECT_SOURCE_DIR}/code/common/tests/test_debug_boot.c"
             "${PROJECT_SOURCE_DIR}/code/debug/dbg_host_boot.c" "${PROJECT_SOURCE_DIR}/code/debug/dbg_switches.c")
         target_compile_definitions(com_test_debug_boot PRIVATE RAGE_DEBUG_SWITCHES=1)
-        target_include_directories(com_test_debug_boot PRIVATE "${PROJECT_SOURCE_DIR}/code"
+        target_include_directories(com_test_debug_boot PRIVATE "${PROJECT_SOURCE_DIR}/tests" "${PROJECT_SOURCE_DIR}/code"
             "${PROJECT_SOURCE_DIR}/code/sys/n64" "${N64C_SHIM_DIR}")
         rw_warnings(com_test_debug_boot)
         add_test(NAME com_test_debug_boot COMMAND com_test_debug_boot)

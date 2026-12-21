@@ -28,12 +28,8 @@ MixerVoice *mixer_voice_alloc(MixerSynth *synth);
 void mixer_voice_free(MixerVoice *voice);
 bool mixer_voice_start(MixerVoice *voice, const MixerWave *wave, float pitch, float gain,
                        unsigned pan, float send, size_t attack_frames);
-#ifdef RAGE_NO_SDK_AUDIO
 void mixer_synth_forget_wave(MixerSynth *synth, const MixerWave *wave);
-#endif
-#ifdef RAGE_NO_SDK_AUDIO
 bool mixer_voice_playing(const MixerVoice *voice);
-#endif
 void mixer_voice_stop(MixerVoice *voice);
 bool mixer_voice_set_pitch(MixerVoice *voice, float pitch);
 void mixer_voice_set_volume(MixerVoice *voice, float gain, size_t ramp_frames);
@@ -56,9 +52,7 @@ void mixer_synth_mute_effect(MixerSynth *synth, bool muted);
 /* Replace an allocated physical slot belonging to synth. The displaced audio
  * fades while the replacement waits. Only use on slots without a pending handoff. */
 void mixer_voice_replace(MixerSynth *synth, MixerVoice *voice, size_t delay, size_t fade);
-#ifdef RAGE_NO_SDK_AUDIO
 size_t mixer_voice_delay(const MixerVoice *voice);
-#endif
 bool mixer_voice_pending(const MixerVoice *voice);
 
 /* Write interleaved left/right float frames. The sum is left unclipped. */

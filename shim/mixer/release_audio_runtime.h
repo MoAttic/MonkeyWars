@@ -38,10 +38,8 @@ int release_audio_paused(void);
  * (SDL_Quit) takes its audio down with it, so this runs before the platform closes. The close after it frees the rest. */
 void release_audio_stop_output(void);
 int release_audio_close(void);
-#ifdef RAGE_NO_SDK_AUDIO
 void release_audio_start_worker(int physical_voices, unsigned effect_type, const int32_t *params, int priority);
 const char *release_audio_warning(void);
 bool release_audio_warning_recoverable(void);
-#endif
 
 #endif

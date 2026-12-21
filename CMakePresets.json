@@ -25,7 +25,6 @@
         "RAGE_DECOMP_SRC": "ON",
         "RAGE_DECOMP_TRACE": "OFF",
         "RAGE_NATIVE_RELEASE_AUDIO": "ON",
-        "RAGE_NO_SDK_AUDIO": "ON",
         "RAGE_DEBUG_SWITCHES": "OFF",
         "RAGE_INSTALL_TEST": "ON"
       },
@@ -131,7 +130,6 @@
         "RAGE_DECOMP_SRC": "ON",
         "RAGE_DECOMP_TRACE": "OFF",
         "RAGE_NATIVE_RELEASE_AUDIO": "ON",
-        "RAGE_NO_SDK_AUDIO": "ON",
         "RAGE_DEBUG_SWITCHES": "OFF",
         "RAGE_INSTALL_TEST": "ON"
       }

@@ -40,7 +40,6 @@ target_link_libraries(n64compat PUBLIC rw_afile Threads::Threads m ${CMAKE_DL_LI
 if(TARGET rw_renderer)
     target_link_libraries(n64compat PUBLIC rw_renderer)
 endif()
-target_compile_definitions(n64compat PRIVATE RAGE_NO_SDK_AUDIO=1)
 # The shim reads the controls store through native_controls.h: the port's rw_native_controls provides it, headers and
 # symbols, so a consumer links the shim without the game build.
 if(TARGET rw_native_controls)

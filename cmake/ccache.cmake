@@ -64,7 +64,7 @@ if(RAGE_CCACHE_PROGRAM)
                 endif()
             endif()
         endforeach()
-        if(NOT RAGE_NO_SDK_AUDIO OR NOT CMAKE_BUILD_TYPE STREQUAL "Release")
+        if(NOT CMAKE_BUILD_TYPE STREQUAL "Release")
             # Source first, build second: a build dir inside the source tree is the more specific map and must win.
             add_compile_options(
                 "$<$<COMPILE_LANGUAGE:C,CXX>:-ffile-prefix-map=${CMAKE_SOURCE_DIR}=/src/monkeywars>"

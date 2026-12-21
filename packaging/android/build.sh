@@ -98,7 +98,7 @@ if [ "$mode" != package ]; then
                 game=(-DRAGE_N64COMPAT_M32=ON -DRAGE_DECOMP_SRC=ON -DRAGE_DECOMP_TRACE=OFF
                     -DRAGE_INSTALL_TEST=OFF -DRAGE_DECOMP_ROM=) ;;
             *)
-                game=(-DRAGE_N64COMPAT_M32=OFF -DRAGE_DECOMP_SRC=ON -DRAGE_NO_SDK_AUDIO=ON
+                game=(-DRAGE_N64COMPAT_M32=OFF -DRAGE_DECOMP_SRC=ON
                     -DRAGE_NATIVE_RELEASE_AUDIO=ON -DRAGE_DEBUG_SWITCHES=OFF -DRAGE_DECOMP_TRACE=OFF -DRAGE_INSTALL_TEST=OFF
                     -DRAGE_DECOMP_ROM=) ;;
         esac

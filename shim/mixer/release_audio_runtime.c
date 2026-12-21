@@ -12,7 +12,6 @@
 #include "../boot/pacing.h"
 #include "../core/n64c_host_fpu.h"
 #include "mixer_handles.h"
-#include "mixer_scheduler.h"
 #include "mixout_sdl.h"
 #include "release_audio_bank.h"
 #include "release_audio_bridge.h"
@@ -23,19 +22,13 @@
 #include <stdatomic.h>
 
 
-#ifdef RAGE_NO_SDK_AUDIO
 #include "audio_game_players.h"
 #include "audio_game_heap.h"
-#else
-#include "LIBAUDIO/libaudio.h"
-#endif
 
 /* Guest clock audio step: one guest VI (1/60 guest second) per service call. The shared PCM ring derives
  * its latency budget from the VI rate and resamples from the guest clock (1000/1001) to the audio device. */
 enum {
     RATE = 22050,
-    BLOCK = 512,
-    PLAYERS = 16,
     /* The tick rate the audio follows, a ratio. The cartridge loop still ticks once a guest VI (60/1). A loop on the
      * native simulation tick passes its own ratio here and nothing else in the audio changes. */
     TICK_NUM = N64C_GUEST_VI_HZ,
@@ -51,15 +44,10 @@ static struct {
     uintptr_t control;
     MixerSynth *mixer;
     MixerHandles *handles;
-#ifdef RAGE_NO_SDK_AUDIO
     bool started;
     bool synth_failed;
     bool device_unavailable;
     const char *warning;
-#else
-    MixerScheduler *scheduler;
-    ALSynth *synth;
-#endif
     bool prepared;
     bool output_stopped;    /* the output went before the platform did: no device is opened again until the close */
     bool sdl_audio_inited;
@@ -69,10 +57,8 @@ static struct {
     OSMesgQueue queue;
     OSMesg message;
     S_TickDebt debt;        /* frames owed per simulation tick, exact for any tick ratio, and for dropped ticks */
-#ifdef RAGE_NO_SDK_AUDIO
     float *mix;             /* one tick's stereo frames, grown to what a tick owes and never cut short */
     size_t mix_frames;
-#endif
     unsigned dropped;       /* voices the engine could not start, each named in the log */
     char stopped[192];      /* why the engine cannot go on, empty while it can */
     S_PcmRing pcm;
@@ -90,33 +76,7 @@ static void stop(const char *fmt, ...)
     fprintf(stderr, "release-audio: stopped: %s\n", audio.stopped);
 }
 
-#ifndef RAGE_NO_SDK_AUDIO
-/* One voice that cannot start: it stays silent and the rest of the game's sound goes on. */
-static void drop_voice(const char *reason, const void *what)
-{
-    audio.dropped++;
-    fprintf(stderr, "release-audio: voice dropped (%s, %p), %u dropped so far\n", reason, what, audio.dropped);
-}
-#endif
 
-#ifndef RAGE_NO_SDK_AUDIO
-extern ALGlobals g_audioSynthGlobals;
-extern void __real_Audiomgr_InitializeAudioWorker(ALSynConfig *, s32, void *);
-extern void __real_alSynNew(ALSynth *, ALSynConfig *);
-extern void __real_alSynDelete(ALSynth *);
-extern void __real_alSynAddPlayer(ALSynth *, ALPlayer *);
-extern s32 __real_alSynAllocVoice(ALSynth *, ALVoice *, ALVoiceConfig *);
-extern void __real_alSynStartVoice(ALSynth *, ALVoice *, ALWaveTable *);
-extern void __real_alSynStartVoiceParams(ALSynth *, ALVoice *, ALWaveTable *, f32, s16, ALPan, u8, ALMicroTime);
-extern void __real_alSynStopVoice(ALSynth *, ALVoice *);
-extern void __real_alSynFreeVoice(ALSynth *, ALVoice *);
-extern void __real_alSynSetVol(ALSynth *, ALVoice *, s16, ALMicroTime);
-extern void __real_alSynSetPitch(ALSynth *, ALVoice *, f32);
-extern void __real_alSynSetPan(ALSynth *, ALVoice *, ALPan);
-extern void __real_alSynSetFXMix(ALSynth *, ALVoice *, u8);
-extern void __real_alSynSetPriority(ALSynth *, ALVoice *, s16);
-
-#endif
 
 static void pull_pcm(void *context, float *out, size_t frames)
 {
@@ -168,21 +128,15 @@ static void reset_pcm(void)
 
 static bool can_open_output_locked(void)
 {
-#ifdef RAGE_NO_SDK_AUDIO
     return audio.prepared && audio.bank && !audio.synth_failed && !audio.output_stopped;
-#else
-    return audio.prepared && audio.bank && !audio.output_stopped;
-#endif
 }
 
 static void output_opened_locked(void)
 {
     /* A replacement stream must inherit the current lifecycle state. */
     if (audio.paused) (void)mixout_sdl_pause(audio.device, true);
-#ifdef RAGE_NO_SDK_AUDIO
     audio.warning = NULL;
     audio.device_unavailable = false;
-#endif
 }
 
 static bool wants_explicit_device(const char *name)
@@ -346,9 +300,7 @@ size_t release_audio_format_status(char *out, size_t cap)
         }
     } else {
         const char *status =
-#ifdef RAGE_NO_SDK_AUDIO
             audio.warning ? "muted/unavailable (fallback silent)" :
-#endif
             "not opened";
         n = snprintf(out, cap, "  Device: %s | %d Hz | %s | status=%s\n",
                      output.device[0] ? output.device : "auto", RATE,
@@ -382,23 +334,15 @@ static void prepare_output(void)
             pthread_mutex_unlock(&device_lock);
             return;
         }
-#ifdef RAGE_NO_SDK_AUDIO
         audio.warning = "No audio playback device was found. The game will start muted and enable sound "
                         "automatically when a device is connected or chosen in Sound Options.";
         audio.device_unavailable = true;
         pthread_mutex_unlock(&device_lock);
         return;
-#endif
     }
-#ifdef RAGE_NO_SDK_AUDIO
     audio.warning = "The sound bank could not be loaded. The game will continue silently.";
     audio.device_unavailable = false;
     pthread_mutex_unlock(&device_lock);
-#else
-    pthread_mutex_unlock(&device_lock);
-    fprintf(stderr, "release-audio: bank or sink unavailable, using legacy audio\n");
-    release_audio_close();
-#endif
 }
 
 void release_audio_prepare(const char *cart, uint32_t section_table)
@@ -413,7 +357,6 @@ void release_audio_prepare_reader(ReleaseAudioRead read, void *context, size_t l
     prepare_output();
 }
 
-#ifdef RAGE_NO_SDK_AUDIO
 const char *release_audio_warning(void)
 {
     pthread_mutex_lock(&device_lock);
@@ -429,33 +372,18 @@ bool release_audio_warning_recoverable(void)
     pthread_mutex_unlock(&device_lock);
     return recoverable;
 }
-#endif
 
 void release_audio_register_control(const void *base, int size)
 {
-#ifdef RAGE_NO_SDK_AUDIO
     if (!audio.started) return;
-#else
-    if (!audio.synth) return;
-#endif
     if (!base || size <= 0 || (size_t)size != audio.extent) {
         stop("the control mapping is %d bytes, the bank's is %zu", size, audio.extent);
         return;
     }
     audio.control = (uintptr_t)base;
-#ifdef RAGE_NO_SDK_AUDIO
     if (!audio_game_players_control(audio.bank, base, audio.extent)) stop("the sound bank has no decoded tree");
-#endif
 }
 
-#ifndef RAGE_NO_SDK_AUDIO
-static void render(void *context, float *out, size_t frames)
-{
-    N64C_HOST_FPU_SCOPE();
-    mixer_synth_render(context, out, frames);
-}
-
-#endif
 
 /* The effect types of libultra's alFxNew (drvrnew.c): 0 is none, 6 reads the block the game gives, and 1 to 5 are the
  * library's own tables, which the game's data holds and the native synth is not given. */
@@ -497,10 +425,6 @@ static const char *setup(int physical_voices, unsigned effect_type, const int32_
     if (!audio.handles) return "no memory for the voice table";
     /* Enhanced: a sound that just took a voice (a menu whoosh over music) is not the next one taken. */
     mixer_handles_age_stolen_slots(audio.handles, true);
-#ifndef RAGE_NO_SDK_AUDIO
-    audio.scheduler = mixer_scheduler_create(RATE, PLAYERS, render, audio.mixer);
-    if (!audio.scheduler) return "no memory for the player scheduler";
-#endif
     return NULL;
 }
 
@@ -523,7 +447,6 @@ static void audio_worker_step(void *message, unsigned guest_word, void *context)
     (void)guest_word;
     (void)context;
     size_t frames = (uint32_t)(uintptr_t)message;
-#ifdef RAGE_NO_SDK_AUDIO
     if (audio.stopped[0]) return;
     if (frames == AUDIO_PLAYERS_RESUME) { /* the pager mapped a page this worker asked for */
         audio_game_players_step(NULL, frames);
@@ -544,25 +467,6 @@ static void audio_worker_step(void *message, unsigned guest_word, void *context)
     }
     audio_game_players_step(audio.mix, frames);
     if (frames) publish(audio.mix, frames);
-#else
-    while (frames && audio.synth && !audio.stopped[0]) {
-        size_t count = frames > BLOCK ? BLOCK : frames;
-        float pcm[BLOCK * 2];
-        switch (mixer_scheduler_pull(audio.scheduler, pcm, count)) {
-        case MIXER_SCHEDULE_OK:
-            break;
-        case MIXER_SCHEDULE_INVALID: /* the scheduler disabled the player that asked for a negative delay, the rest play */
-            fprintf(stderr, "release-audio: a player returned a negative delay and was disabled\n");
-            break;
-        case MIXER_SCHEDULE_STALLED:
-            stop("the players call each other with no time between");
-            break;
-        }
-        if (audio.stopped[0]) break;
-        publish(pcm, count);
-        frames -= count;
-    }
-#endif
 }
 
 int release_audio_service(void)
@@ -572,11 +476,7 @@ int release_audio_service(void)
     const bool is_paused = audio.paused;
     pthread_mutex_unlock(&pcm_lock);
     if (is_paused) return 1;
-#ifdef RAGE_NO_SDK_AUDIO
     if (!audio.started || !audio.control) return 1;
-#else
-    if (!audio.synth || !audio.control) return 1;
-#endif
     /* Every service call advances audio by one simulation tick (sample_clock.h) regardless of whether output is
      * live SDL or silent; the ring resamples from the guest clock to the audio device clock. */
     /* A tick the slow render made the loop drop is still owed its frames (tick_debt.h), and a block the one slot queue
@@ -626,10 +526,6 @@ static void release_device_locked(void)
 
 static void release_synth(void)
 {
-#ifndef RAGE_NO_SDK_AUDIO
-    if (audio.scheduler) mixer_scheduler_destroy(audio.scheduler);
-    audio.scheduler = NULL;
-#endif
     if (audio.handles) mixer_handles_destroy(audio.handles);
     audio.handles = NULL;
     if (audio.mixer) mixer_synth_destroy(audio.mixer);
@@ -658,14 +554,12 @@ int release_audio_close(void)
         audio.sdl_audio_inited = false;
     }
     pthread_mutex_unlock(&device_lock);
-#ifdef RAGE_NO_SDK_AUDIO
     if (audio.started) audio_game_players_close();
     free(audio.mix);
     audio.mix = NULL;
     audio.mix_frames = 0;
 #if __SIZEOF_POINTER__ > 4
     audio_game_heap_close(); /* the heap's objects outlive the players that name them, not the audio */
-#endif
 #endif
     release_synth();
     if (audio.bank) mixer_bank_free(audio.bank);
@@ -675,7 +569,6 @@ int release_audio_close(void)
     return ok;
 }
 
-#ifdef RAGE_NO_SDK_AUDIO
 void release_audio_start_worker(int physical_voices, unsigned effect_type, const int32_t *params, int priority)
 {
     if (!audio.bank) return;
@@ -709,195 +602,3 @@ void release_audio_start_worker(int physical_voices, unsigned effect_type, const
     rates_text(rates, sizeof rates);
     fprintf(stderr, "release-audio: native stereo, %s (%s)\n", rates, mode);
 }
-#else
-void __wrap_Audiomgr_InitializeAudioWorker(ALSynConfig *config, s32 priority, void *timing)
-{
-    const char *why = audio.bank ? setup(config->maxPVoices, config->fxType, config->params) : NULL;
-    if (audio.bank && !why) {
-        audio.synth = &g_audioSynthGlobals.drvr;
-        config->outputRate = RATE;
-        alInit(&g_audioSynthGlobals, config);
-        osCreateMesgQueue(&audio.queue, &audio.message, 1);
-        native_task_create(&audio.worker, 8, priority, &audio.queue, audio_worker_step, NULL);
-        osStartThread(&audio.worker);
-        char rates[96];
-        rates_text(rates, sizeof rates);
-        fprintf(stderr, "release-audio: native stereo, %s (%s)\n", rates, "SDL");
-        return;
-    }
-    if (audio.bank) {
-        fprintf(stderr, "release-audio: synth setup failed (%s), using legacy audio\n", why);
-        N64C_HOST_FPU_SCOPE();
-        release_audio_close();
-    }
-    __real_Audiomgr_InitializeAudioWorker(config, priority, timing);
-}
-
-void __wrap_alSynNew(ALSynth *s, ALSynConfig *config)
-{
-    if (s != audio.synth) {
-        __real_alSynNew(s, config);
-        return;
-    }
-    memset(s, 0, sizeof *s);
-    s->heap = config->heap;
-    s->outputRate = RATE;
-    s->numPVoices = config->maxPVoices;
-}
-
-void __wrap_alSynDelete(ALSynth *s)
-{
-    if (s != audio.synth) {
-        __real_alSynDelete(s);
-        return;
-    }
-    audio.control = 0;
-    s->head = NULL;
-    audio.synth = NULL;
-}
-
-static s32 player_call(void *context)
-{
-    ALPlayer *player = context;
-    return player->handler(player);
-}
-
-void __wrap_alSynAddPlayer(ALSynth *s, ALPlayer *player)
-{
-    if (s != audio.synth) {
-        __real_alSynAddPlayer(s, player);
-        return;
-    }
-    if (!mixer_scheduler_add(audio.scheduler, player_call, player)) {
-        stop("the player scheduler holds no more than %d players", PLAYERS);
-        return;
-    }
-    player->samplesLeft = (s32)mixer_scheduler_now(audio.scheduler);
-    player->next = s->head;
-    s->head = player;
-}
-
-static MixerVoice *voice_for(ALVoice *voice)
-{
-    return mixer_handles_resolve(audio.handles, mixer_handles_lookup(audio.handles, voice));
-}
-
-s32 __wrap_alSynAllocVoice(ALSynth *s, ALVoice *v, ALVoiceConfig *config)
-{
-    if (s != audio.synth) return __real_alSynAllocVoice(s, v, config);
-    MixerVoiceKey displaced;
-    MixerVoiceKey key = mixer_handles_alloc(audio.handles, v, config->priority, &displaced);
-    if (displaced.owner) ((ALVoice *)displaced.owner)->pvoice = NULL;
-    v->priority = config->priority;
-    v->fxBus = config->fxBus;
-    v->unityPitch = config->unityPitch;
-    v->table = NULL;
-    v->pvoice = (struct PVoice_s *)mixer_handles_resolve(audio.handles, key);
-    return key.generation != 0;
-}
-
-void __wrap_alSynFreeVoice(ALSynth *s, ALVoice *v)
-{
-    if (s != audio.synth) {
-        __real_alSynFreeVoice(s, v);
-        return;
-    }
-    mixer_handles_free(audio.handles, mixer_handles_lookup(audio.handles, v));
-    v->pvoice = NULL;
-}
-
-static void start(ALVoice *v, ALWaveTable *table, f32 pitch, s16 volume, ALPan pan, u8 fx, ALMicroTime ramp)
-{
-    MixerVoice *voice = voice_for(v);
-    if (!voice) return;
-    const MixerWave *wave = release_audio_wave(audio.bank, audio.control, audio.extent, (uintptr_t)table);
-    ReleaseAudioVoiceParams params;
-    if (!wave) {
-        drop_voice("unknown wave", table);
-        return;
-    }
-    if (release_audio_voice_params(&params, v->unityPitch ? 1.0f : pitch, RATE, RATE, volume, pan, fx, ramp)
-        && mixer_voice_start(voice, wave, params.pitch, params.gain, params.pan, params.wet,
-                             (size_t)params.ramp_frames)) {
-        mixer_voice_set_mix(voice, params.dry, params.wet);
-        v->table = table;
-    } else {
-        drop_voice("invalid start parameters", table);
-    }
-}
-
-void __wrap_alSynStartVoice(ALSynth *s, ALVoice *v, ALWaveTable *table)
-{
-    if (s != audio.synth) __real_alSynStartVoice(s, v, table);
-    else start(v, table, 1.0f, 0, 64, 0, 0);
-}
-
-void __wrap_alSynStartVoiceParams(ALSynth *s, ALVoice *v, ALWaveTable *table, f32 pitch, s16 volume,
-                                  ALPan pan, u8 fx, ALMicroTime ramp)
-{
-    if (s != audio.synth) __real_alSynStartVoiceParams(s, v, table, pitch, volume, pan, fx, ramp);
-    else start(v, table, pitch, volume, pan, fx, ramp);
-}
-
-void __wrap_alSynStopVoice(ALSynth *s, ALVoice *v)
-{
-    if (s != audio.synth) __real_alSynStopVoice(s, v);
-    else {
-        MixerVoice *voice = voice_for(v);
-        if (voice) mixer_voice_stop(voice);
-    }
-}
-
-void __wrap_alSynSetVol(ALSynth *s, ALVoice *v, s16 vol, ALMicroTime ramp)
-{
-    if (s != audio.synth) {
-        __real_alSynSetVol(s, v, vol, ramp);
-        return;
-    }
-    MixerVoice *voice = voice_for(v);
-    ReleaseAudioVoiceParams p;
-    if (voice && release_audio_voice_params(&p, 1.0f, RATE, RATE, vol, 0, 0, ramp))
-        mixer_voice_set_volume(voice, p.gain, (size_t)p.ramp_frames);
-}
-
-void __wrap_alSynSetPitch(ALSynth *s, ALVoice *v, f32 pitch)
-{
-    if (s != audio.synth) __real_alSynSetPitch(s, v, pitch);
-    else if (!v->unityPitch) {
-        MixerVoice *voice = voice_for(v);
-        if (voice) mixer_voice_set_pitch(voice, pitch);
-    }
-}
-
-void __wrap_alSynSetPan(ALSynth *s, ALVoice *v, ALPan pan)
-{
-    if (s != audio.synth) __real_alSynSetPan(s, v, pan);
-    else {
-        MixerVoice *voice = voice_for(v);
-        if (voice) mixer_voice_set_pan(voice, pan);
-    }
-}
-
-void __wrap_alSynSetFXMix(ALSynth *s, ALVoice *v, u8 fx)
-{
-    if (s != audio.synth) {
-        __real_alSynSetFXMix(s, v, fx);
-        return;
-    }
-    MixerVoice *voice = voice_for(v);
-    ReleaseAudioVoiceParams p;
-    if (voice && release_audio_voice_params(&p, 1.0f, RATE, RATE, 0, 0, fx, 0))
-        mixer_voice_set_mix(voice, p.dry, p.wet);
-}
-
-void __wrap_alSynSetPriority(ALSynth *s, ALVoice *v, s16 priority)
-{
-    if (s != audio.synth) {
-        __real_alSynSetPriority(s, v, priority);
-        return;
-    }
-    v->priority = priority;
-    mixer_handles_set_priority(audio.handles, mixer_handles_lookup(audio.handles, v), priority);
-}
-
-#endif

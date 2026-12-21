@@ -247,10 +247,6 @@ foreach(t tas)
         target_sources(n64c_test_${t} PRIVATE ../../code/debug/native_tas.c)
     endif()
 endforeach()
-if(RAGE_NO_SDK_AUDIO)
-    target_compile_definitions(n64c_test_memory PRIVATE RAGE_NO_SDK_AUDIO=1)
-    target_compile_definitions(n64c_test_pi_resources PRIVATE RAGE_NO_SDK_AUDIO=1)
-endif()
 set_tests_properties(n64c_alctl PROPERTIES LABELS unit)
 set_tests_properties(n64c_cpak n64c_cpak_share n64c_si_pfs n64c_scsched PROPERTIES LABELS "unit;install")
 if(N64C_M32)
@@ -727,10 +723,6 @@ add_executable(n64c_test_mixer_handles test_mixer_handles.c)
 target_link_libraries(n64c_test_mixer_handles PRIVATE n64c_native_mixer)
 add_test(NAME n64c_mixer_handles COMMAND n64c_test_mixer_handles)
 set_tests_properties(n64c_mixer_handles PROPERTIES LABELS unit)
-add_executable(n64c_test_mixer_scheduler test_mixer_scheduler.c)
-target_link_libraries(n64c_test_mixer_scheduler PRIVATE n64c_native_mixer)
-add_test(NAME n64c_mixer_scheduler COMMAND n64c_test_mixer_scheduler)
-set_tests_properties(n64c_mixer_scheduler PROPERTIES LABELS unit)
 add_executable(n64c_test_mixer_reverb test_mixer_reverb.c)
 target_link_libraries(n64c_test_mixer_reverb PRIVATE n64c_native_mixer)
 add_test(NAME n64c_mixer_reverb COMMAND n64c_test_mixer_reverb)
@@ -770,79 +762,75 @@ if(RAGE_NATIVE_RELEASE_AUDIO)
     set_tests_properties(n64c_release_audio_bank PROPERTIES LABELS unit)
 endif()
 
-if(RAGE_NO_SDK_AUDIO)
-    add_executable(n64c_test_release_audio_runtime test_release_audio_runtime.c ../mixer/release_audio_runtime.c)
-    target_link_libraries(n64c_test_release_audio_runtime PRIVATE n64c_native_mixer n64compat)
-    target_compile_options(n64c_test_release_audio_runtime PRIVATE -Wall -Wextra -Werror -UNDEBUG)
-    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID)
-        target_link_options(n64c_test_release_audio_runtime PRIVATE -no-pie)
-    endif()
-    add_test(NAME n64c_release_audio_runtime COMMAND n64c_test_release_audio_runtime)
-    set_tests_properties(n64c_release_audio_runtime PROPERTIES LABELS unit)
+add_executable(n64c_test_release_audio_runtime test_release_audio_runtime.c ../mixer/release_audio_runtime.c)
+target_link_libraries(n64c_test_release_audio_runtime PRIVATE n64c_native_mixer n64compat)
+target_compile_options(n64c_test_release_audio_runtime PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID)
+    target_link_options(n64c_test_release_audio_runtime PRIVATE -no-pie)
+endif()
+add_test(NAME n64c_release_audio_runtime COMMAND n64c_test_release_audio_runtime)
+set_tests_properties(n64c_release_audio_runtime PROPERTIES LABELS unit)
 
-    if(TARGET n64c_mixout_sdl AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT CMAKE_CROSSCOMPILING)
-        add_executable(n64c_test_audio_hotplug test_audio_hotplug.c ../mixer/release_audio_runtime.c)
-        target_link_libraries(n64c_test_audio_hotplug PRIVATE n64c_native_mixer n64c_mixout_sdl n64compat SDL3::SDL3-static Threads::Threads)
-        target_link_options(n64c_test_audio_hotplug PRIVATE
-            -no-pie
-            -Wl,--wrap=SDL_InitSubSystem
-            -Wl,--wrap=SDL_QuitSubSystem
-            -Wl,--wrap=SDL_GetAudioPlaybackDevices
-            -Wl,--wrap=SDL_GetAudioDeviceName
-            -Wl,--wrap=SDL_GetAudioDeviceFormat
-            -Wl,--wrap=SDL_OpenAudioDeviceStream
-            -Wl,--wrap=SDL_ResumeAudioStreamDevice
-            -Wl,--wrap=SDL_GetAudioStreamDevice
-            -Wl,--wrap=SDL_PutAudioStreamData
-            -Wl,--wrap=SDL_DestroyAudioStream)
-        target_compile_options(n64c_test_audio_hotplug PRIVATE -Wall -Wextra -Werror -UNDEBUG)
-        add_test(NAME n64c_audio_hotplug COMMAND n64c_test_audio_hotplug)
-        set_tests_properties(n64c_audio_hotplug PROPERTIES LABELS unit TIMEOUT 20)
-    endif()
-
-    add_executable(n64c_test_audio_release_assets test_audio_release_assets.c ../mixer/audio_release_assets.c)
-    target_compile_features(n64c_test_audio_release_assets PRIVATE c_std_11)
-    target_compile_options(n64c_test_audio_release_assets PRIVATE -Wall -Wextra -Werror)
-    add_test(NAME n64c_audio_release_assets COMMAND n64c_test_audio_release_assets)
-    set_tests_properties(n64c_audio_release_assets PROPERTIES LABELS unit)
-
-    add_executable(n64c_test_audio_players test_audio_players.c)
-    target_link_libraries(n64c_test_audio_players PRIVATE n64c_native_mixer)
-    target_compile_options(n64c_test_audio_players PRIVATE -Wall -Wextra -Werror)
-    add_test(NAME n64c_audio_players COMMAND n64c_test_audio_players
-        "${CMAKE_CURRENT_BINARY_DIR}/audio-players.pcm")
-    set_tests_properties(n64c_audio_players PROPERTIES LABELS unit)
-
-    add_executable(n64c_test_audio_loudness test_audio_loudness.c)
-    target_link_libraries(n64c_test_audio_loudness PRIVATE n64c_native_mixer)
-    target_compile_options(n64c_test_audio_loudness PRIVATE -Wall -Wextra -Werror)
-    add_test(NAME n64c_audio_loudness COMMAND n64c_test_audio_loudness)
-    set_tests_properties(n64c_audio_loudness PROPERTIES LABELS unit)
-
-    add_executable(n64c_test_audio_envelope_gain test_audio_envelope_gain.c)
-    target_link_libraries(n64c_test_audio_envelope_gain PRIVATE n64c_native_mixer)
-    target_compile_options(n64c_test_audio_envelope_gain PRIVATE -Wall -Wextra -Werror)
-    add_test(NAME n64c_audio_envelope_gain COMMAND n64c_test_audio_envelope_gain)
-    set_tests_properties(n64c_audio_envelope_gain PROPERTIES LABELS unit)
+if(TARGET n64c_mixout_sdl AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT CMAKE_CROSSCOMPILING)
+    add_executable(n64c_test_audio_hotplug test_audio_hotplug.c ../mixer/release_audio_runtime.c)
+    target_link_libraries(n64c_test_audio_hotplug PRIVATE n64c_native_mixer n64c_mixout_sdl n64compat SDL3::SDL3-static Threads::Threads)
+    target_link_options(n64c_test_audio_hotplug PRIVATE
+        -no-pie
+        -Wl,--wrap=SDL_InitSubSystem
+        -Wl,--wrap=SDL_QuitSubSystem
+        -Wl,--wrap=SDL_GetAudioPlaybackDevices
+        -Wl,--wrap=SDL_GetAudioDeviceName
+        -Wl,--wrap=SDL_GetAudioDeviceFormat
+        -Wl,--wrap=SDL_OpenAudioDeviceStream
+        -Wl,--wrap=SDL_ResumeAudioStreamDevice
+        -Wl,--wrap=SDL_GetAudioStreamDevice
+        -Wl,--wrap=SDL_PutAudioStreamData
+        -Wl,--wrap=SDL_DestroyAudioStream)
+    target_compile_options(n64c_test_audio_hotplug PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+    add_test(NAME n64c_audio_hotplug COMMAND n64c_test_audio_hotplug)
+    set_tests_properties(n64c_audio_hotplug PROPERTIES LABELS unit TIMEOUT 20)
 endif()
 
-if(RAGE_NO_SDK_AUDIO)
-    add_executable(n64c_test_audio_game_players test_audio_game_players.c ../mixer/audio_game_players.c ../../code/assets/asset_handle.c)
-    target_link_libraries(n64c_test_audio_game_players PRIVATE n64c_native_mixer)
-    target_include_directories(n64c_test_audio_game_players PRIVATE .. ../../code "${PROJECT_SOURCE_DIR}/code/sys/n64")
-    target_compile_options(n64c_test_audio_game_players PRIVATE -Wall -Wextra -Werror
-        -iquote "${PROJECT_SOURCE_DIR}/code/game/include" -msse2 -mfpmath=sse)
-    add_test(NAME n64c_audio_game_players COMMAND n64c_test_audio_game_players)
-    set_tests_properties(n64c_audio_game_players PROPERTIES LABELS unit)
+add_executable(n64c_test_audio_release_assets test_audio_release_assets.c ../mixer/audio_release_assets.c)
+target_compile_features(n64c_test_audio_release_assets PRIVATE c_std_11)
+target_compile_options(n64c_test_audio_release_assets PRIVATE -Wall -Wextra -Werror)
+add_test(NAME n64c_audio_release_assets COMMAND n64c_test_audio_release_assets)
+set_tests_properties(n64c_audio_release_assets PROPERTIES LABELS unit)
 
-    add_executable(n64c_test_audio_sequence_pitch test_audio_game_players.c ../mixer/audio_game_players.c ../../code/assets/asset_handle.c)
-    target_link_libraries(n64c_test_audio_sequence_pitch PRIVATE n64c_native_mixer)
-    target_include_directories(n64c_test_audio_sequence_pitch PRIVATE .. ../../code "${PROJECT_SOURCE_DIR}/code/sys/n64")
-    target_compile_options(n64c_test_audio_sequence_pitch PRIVATE -Wall -Wextra -Werror
-        -iquote "${PROJECT_SOURCE_DIR}/code/game/include" -msse2 -mfpmath=sse)
-    add_test(NAME n64c_audio_sequence_pitch COMMAND n64c_test_audio_sequence_pitch sequence-pitch)
-    set_tests_properties(n64c_audio_sequence_pitch PROPERTIES LABELS unit)
-endif()
+add_executable(n64c_test_audio_players test_audio_players.c)
+target_link_libraries(n64c_test_audio_players PRIVATE n64c_native_mixer)
+target_compile_options(n64c_test_audio_players PRIVATE -Wall -Wextra -Werror)
+add_test(NAME n64c_audio_players COMMAND n64c_test_audio_players
+    "${CMAKE_CURRENT_BINARY_DIR}/audio-players.pcm")
+set_tests_properties(n64c_audio_players PROPERTIES LABELS unit)
+
+add_executable(n64c_test_audio_loudness test_audio_loudness.c)
+target_link_libraries(n64c_test_audio_loudness PRIVATE n64c_native_mixer)
+target_compile_options(n64c_test_audio_loudness PRIVATE -Wall -Wextra -Werror)
+add_test(NAME n64c_audio_loudness COMMAND n64c_test_audio_loudness)
+set_tests_properties(n64c_audio_loudness PROPERTIES LABELS unit)
+
+add_executable(n64c_test_audio_envelope_gain test_audio_envelope_gain.c)
+target_link_libraries(n64c_test_audio_envelope_gain PRIVATE n64c_native_mixer)
+target_compile_options(n64c_test_audio_envelope_gain PRIVATE -Wall -Wextra -Werror)
+add_test(NAME n64c_audio_envelope_gain COMMAND n64c_test_audio_envelope_gain)
+set_tests_properties(n64c_audio_envelope_gain PROPERTIES LABELS unit)
+
+add_executable(n64c_test_audio_game_players test_audio_game_players.c ../mixer/audio_game_players.c ../../code/assets/asset_handle.c)
+target_link_libraries(n64c_test_audio_game_players PRIVATE n64c_native_mixer)
+target_include_directories(n64c_test_audio_game_players PRIVATE .. ../../code "${PROJECT_SOURCE_DIR}/code/sys/n64")
+target_compile_options(n64c_test_audio_game_players PRIVATE -Wall -Wextra -Werror
+    -iquote "${PROJECT_SOURCE_DIR}/code/game/include" -msse2 -mfpmath=sse)
+add_test(NAME n64c_audio_game_players COMMAND n64c_test_audio_game_players)
+set_tests_properties(n64c_audio_game_players PROPERTIES LABELS unit)
+
+add_executable(n64c_test_audio_sequence_pitch test_audio_game_players.c ../mixer/audio_game_players.c ../../code/assets/asset_handle.c)
+target_link_libraries(n64c_test_audio_sequence_pitch PRIVATE n64c_native_mixer)
+target_include_directories(n64c_test_audio_sequence_pitch PRIVATE .. ../../code "${PROJECT_SOURCE_DIR}/code/sys/n64")
+target_compile_options(n64c_test_audio_sequence_pitch PRIVATE -Wall -Wextra -Werror
+    -iquote "${PROJECT_SOURCE_DIR}/code/game/include" -msse2 -mfpmath=sse)
+add_test(NAME n64c_audio_sequence_pitch COMMAND n64c_test_audio_sequence_pitch sequence-pitch)
+set_tests_properties(n64c_audio_sequence_pitch PROPERTIES LABELS unit)
 add_executable(n64c_test_pulsing_menu_sprite test_pulsing_menu_sprite.c)
 target_include_directories(n64c_test_pulsing_menu_sprite PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../code/game/include")
 target_compile_definitions(n64c_test_pulsing_menu_sprite PRIVATE VERSION_US_REV1)

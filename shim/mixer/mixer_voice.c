@@ -77,7 +77,6 @@ MixerVoice *mixer_voice_alloc(MixerSynth *synth)
     return NULL;
 }
 
-#ifdef RAGE_NO_SDK_AUDIO
 void mixer_synth_forget_wave(MixerSynth *synth, const MixerWave *wave)
 {
     for (size_t i = 0; i < synth->voice_count; i++) {
@@ -90,7 +89,6 @@ bool mixer_voice_playing(const MixerVoice *voice)
     return voice && voice->wave;
 }
 
-#endif
 
 void mixer_voice_stop(MixerVoice *voice) { voice->wave = NULL; }
 void mixer_voice_free(MixerVoice *voice) { *voice = (MixerVoice){0}; }
@@ -137,11 +135,7 @@ bool mixer_voice_start(MixerVoice *voice, const MixerWave *wave, float pitch, fl
     /* A wave of a lazy bank is decoded the first time a voice plays it. */
     if (wave && !wave->pcm && wave->lazy) (void)wave->lazy->ready(wave);
     if (!voice->allocated || !wave || !wave->count ||
-#ifdef RAGE_NO_SDK_AUDIO
         (!wave->pcm && !wave->read_sample) ||
-#else
-        !wave->pcm ||
-#endif
         (wave->loopCount && (wave->loopStart >= wave->loopEnd || wave->loopEnd > wave->count)) ||
         !mixer_voice_set_pitch(voice, pitch))
         return false;
@@ -176,9 +170,7 @@ bool mixer_synth_set_reverb(MixerSynth *synth, size_t tap, MixerReverbTap params
 static float pcm(const MixerWave *wave, uint32_t i, bool wrapped)
 {
     if (i >= wave->count) return 0;
-#ifdef RAGE_NO_SDK_AUDIO
     if (wave->read_sample) return wave->read_sample(i) * (1.0f / 32768);
-#endif
     const int16_t sample = wrapped && wave->loopPcm && i >= wave->loopStart && i < wave->loopEnd
         ? wave->loopPcm[i - wave->loopStart] : wave->pcm[i];
     return sample * (1.0f / 32768);
@@ -228,9 +220,7 @@ void mixer_synth_mute_effect(MixerSynth *synth, bool muted)
     synth->effect_muted = muted;
 }
 
-#ifdef RAGE_NO_SDK_AUDIO
 size_t mixer_voice_delay(const MixerVoice *voice) { return voice->delay; }
-#endif
 bool mixer_voice_pending(const MixerVoice *voice) { return voice->delay != 0; }
 
 void mixer_voice_replace(MixerSynth *synth, MixerVoice *voice, size_t delay, size_t fade)

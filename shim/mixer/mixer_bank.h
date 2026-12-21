@@ -26,9 +26,7 @@ typedef struct {
                               what playback reads after each wrap; NULL unless the wave loops. A raw wave loops in pcm. */
     const MixerLazy *lazy; /* set on an ADPCM wave of a lazy bank (mixer_bank_load_lazy) whose samples are not decoded
                               yet: pcm and loopPcm are NULL until lazy->ready; NULL for every other wave */
-#ifdef RAGE_NO_SDK_AUDIO
     int16_t (*read_sample)(uint32_t index);
-#endif
 } MixerWave;
 
 typedef struct MixerBank MixerBank;

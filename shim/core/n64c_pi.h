@@ -41,10 +41,8 @@ int n64c_pi_layout_fits(N64cResKind kind, const char *fields, const u8 *bytes, u
  * DMA of a subrange receives the matching bytes of image (hi-lo bytes, kept by the caller) in place of the ROM's,
  * so a field cut by the DMA ends is still whole once both parts arrive. Same disjointness rule as n64c_pi_register. */
 int n64c_pi_register_image(u32 lo, u32 hi, const u8 *image);
-#ifdef RAGE_NO_SDK_AUDIO
 /* Convert a complete verified base-cartridge replacement in place. */
 int n64c_pi_convert_boot_image(N64cResKind kind,const char *fields,u8 *data,u32 bytes);
-#endif
 /* PACKED: the ROM range [lo, hi) is one RNC stream (method 1 or 2: the 18-byte header, then the packed bytes). Every
  * DMA of it receives the header in host order (u32 magic, unpacked and packed sizes, u16 CRCs, leeway and chunk
  * bytes; a field cut by the DMA ends is whole once both parts arrive) and the packed bytes raw. kind and fields type

@@ -150,9 +150,7 @@ if(RAGE_DECOMP_UBSAN)
     string(APPEND decomp_flags_text " ubsan:${decomp_ubsan_flags}:${decomp_ubsan_units}")
 endif()
 string(APPEND decomp_flags_text " native-settings")
-if(RAGE_NO_SDK_AUDIO)
-    string(APPEND decomp_flags_text " (no SDK audio)")
-endif()
+string(APPEND decomp_flags_text " (no SDK audio)")
 configure_file("${decomp_adapter}/flags.stamp.in" "${CMAKE_CURRENT_BINARY_DIR}/decomp-flags.stamp" @ONLY)
 # Every build tree emits the same preprocessed unit (line markers and __FILE__ name the source root and the adapter,
 # not this tree). One object cache covers every step, including the compiler's preprocessing output.
@@ -214,27 +212,25 @@ endif()
 # compile gate; unresolved upstream units are recorded stops in the project input.
 set(decomp_manifest "${decomp_port}/manifest.json")
 set(release_image_source_define -DRAGE_BOOT_IMAGE_SOURCE=1)
-if(RAGE_NO_SDK_AUDIO)
-    if(RAGE_DECOMP_TRACE)
-        message(FATAL_ERROR "RAGE_NO_SDK_AUDIO requires a non-traced game")
-    endif()
-    set(audio_release_rules "${decomp_adapter}/audio-release-bindings.txt")
-    file(STRINGS "${audio_release_rules}" audio_release_bindings)
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${audio_release_rules}")
-    foreach(binding IN LISTS audio_release_bindings)
-        list(APPEND audio_release_defines "-D${binding}")
-    endforeach()
-    set(no_sdk_audio_arg --no-sdk-audio)
-    set(no_sdk_audio_define -DRAGE_NO_SDK_AUDIO=1)
-    set(release_image_source_define -DRAGE_BOOT_IMAGE_SOURCE=1)
-    set(audio_release_manifest "${CMAKE_CURRENT_BINARY_DIR}/no-sdk-audio.manifest.json")
-    set(release_facts "${decomp_port}/release-image.json")
-    execute_process(COMMAND "${RAGE_IMAGE_SELECT}" release "${game_source_dir}" "${decomp_manifest}"
-        "${release_facts}" "${audio_release_rules}" OUTPUT_FILE "${audio_release_manifest}"
-        COMMAND_ERROR_IS_FATAL ANY)
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${decomp_manifest}" "${release_facts}")
-    set(decomp_manifest "${audio_release_manifest}")
+if(RAGE_DECOMP_TRACE)
+    message(FATAL_ERROR "The original-C game needs a non-traced build")
 endif()
+set(audio_release_rules "${decomp_adapter}/audio-release-bindings.txt")
+file(STRINGS "${audio_release_rules}" audio_release_bindings)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${audio_release_rules}")
+foreach(binding IN LISTS audio_release_bindings)
+    list(APPEND audio_release_defines "-D${binding}")
+endforeach()
+set(no_sdk_audio_arg --no-sdk-audio)
+set(no_sdk_audio_define -DRAGE_NO_SDK_AUDIO=1)
+set(release_image_source_define -DRAGE_BOOT_IMAGE_SOURCE=1)
+set(audio_release_manifest "${CMAKE_CURRENT_BINARY_DIR}/no-sdk-audio.manifest.json")
+set(release_facts "${decomp_port}/release-image.json")
+execute_process(COMMAND "${RAGE_IMAGE_SELECT}" release "${game_source_dir}" "${decomp_manifest}"
+    "${release_facts}" "${audio_release_rules}" OUTPUT_FILE "${audio_release_manifest}"
+    COMMAND_ERROR_IS_FATAL ANY)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${decomp_manifest}" "${release_facts}")
+set(decomp_manifest "${audio_release_manifest}")
 # The boot closure (sources, stops) is read at configure time: a manifest edit reconfigures.
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${decomp_manifest}"
     "${game_source_dir}/versions/us-rev1/symbol_addrs.txt" "${game_source_dir}/versions/us-rev1/aliases.txt" ${decomp_inputs})
@@ -263,13 +259,10 @@ if(RAGE_NATIVE_RELEASE_AUDIO)
     endif()
     include("${N64C_SHIM_DIR}/cmake/native_mixer.cmake")
     add_library(rage_release_audio STATIC "${N64C_SHIM_DIR}/mixer/release_audio_runtime.c")
-    if(RAGE_NO_SDK_AUDIO)
-        target_sources(rage_release_audio PRIVATE
-            "${N64C_SHIM_DIR}/mixer/audio_game_boot.c"
-            "${N64C_SHIM_DIR}/mixer/audio_game_heap.c"
-            "${N64C_SHIM_DIR}/mixer/audio_game_players.c")
-        target_compile_definitions(rage_release_audio PRIVATE RAGE_NO_SDK_AUDIO=1)
-    endif()
+    target_sources(rage_release_audio PRIVATE
+        "${N64C_SHIM_DIR}/mixer/audio_game_boot.c"
+        "${N64C_SHIM_DIR}/mixer/audio_game_heap.c"
+        "${N64C_SHIM_DIR}/mixer/audio_game_players.c")
     target_include_directories(rage_release_audio PRIVATE "${N64C_SHIM_DIR}" "${PROJECT_SOURCE_DIR}/code")
     target_compile_options(rage_release_audio PRIVATE -iquote "${game_source_dir}/include")
     if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86|i[3-6]86|AMD64|x86_64)$")
@@ -420,10 +413,8 @@ foreach(input IN LISTS decomp_inputs)
     if(RAGE_NATIVE_RELEASE_AUDIO AND relative STREQUAL "src/ENGINE/AUDIO/SOUND/SOUND.c")
         list(APPEND unit_extra -DRAGE_NATIVE_RELEASE_AUDIO=1)
     endif()
-    if(RAGE_NO_SDK_AUDIO)
-        list(APPEND unit_extra ${no_sdk_audio_define})
-        list(APPEND unit_extra ${audio_release_defines})
-    endif()
+    list(APPEND unit_extra ${no_sdk_audio_define})
+    list(APPEND unit_extra ${audio_release_defines})
     if(RAGE_DECOMP_UBSAN AND (NOT decomp_ubsan_units OR relative IN_LIST decomp_ubsan_units))
         list(APPEND unit_flags ${decomp_ubsan_flags})
     endif()
@@ -565,9 +556,7 @@ file(WRITE "${boot_generated}/linked-objects.txt" "${boot_object_lines}\n")
 set(image_rom_args)
 if(RAGE_DECOMP_ROM AND EXISTS "${RAGE_DECOMP_ROM}" AND NOT IS_DIRECTORY "${RAGE_DECOMP_ROM}")
     set(image_rom_args --rom "${RAGE_DECOMP_ROM}")
-    if(RAGE_NO_SDK_AUDIO)
-        set(image_rom_dependency "${RAGE_DECOMP_ROM}")
-    endif()
+    set(image_rom_dependency "${RAGE_DECOMP_ROM}")
 endif()
 add_custom_command(OUTPUT "${boot_generated}/image.c" "${boot_generated}/image.ld"
         "${boot_generated}/image.bin" "${boot_generated}/image.json"
@@ -596,11 +585,9 @@ if(TARGET rw_renderer)
 endif()
 if(RAGE_NATIVE_RELEASE_AUDIO)
     list(APPEND autogen_libs rage_release_audio)
-    if(RAGE_NO_SDK_AUDIO)
-        # The provider archive refers back to original decoder and arena routines.
-        # Seed reachability from those undefined symbols during manifest generation.
-        set(release_audio_autogen_arg --provider "$<TARGET_FILE:rage_release_audio>")
-    endif()
+    # The provider archive refers back to original decoder and arena routines.
+    # Seed reachability from those undefined symbols during manifest generation.
+    set(release_audio_autogen_arg --provider "$<TARGET_FILE:rage_release_audio>")
     set(release_audio_dependency "$<TARGET_FILE:rage_release_audio>")
 endif()
 set(autogen_lib_files)
@@ -702,22 +689,11 @@ function(rage_game target install)
     if(WIN32)
         target_link_libraries(${target} PRIVATE ws2_32) # the update check's plain socket HTTP
     endif()
-    if(RAGE_NO_SDK_AUDIO)
-        target_compile_definitions(${target} PRIVATE RAGE_NO_SDK_AUDIO=1)
-    endif()
-    if(NOT ANDROID AND CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang)$" AND (RAGE_NO_SDK_AUDIO OR RAGE_DECOMP_LINK_MAP))
+    if(NOT ANDROID AND CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang)$")
         target_link_options(${target} PRIVATE "LINKER:-Map,${CMAKE_CURRENT_BINARY_DIR}/${target}.map")
     endif()
     if(RAGE_NATIVE_RELEASE_AUDIO)
         target_compile_definitions(${target} PRIVATE RAGE_NATIVE_RELEASE_AUDIO=1)
-        if(NOT RAGE_NO_SDK_AUDIO)
-            target_link_libraries(${target} PRIVATE rage_release_audio)
-            foreach(symbol Audiomgr_InitializeAudioWorker alSynNew alSynDelete alSynAddPlayer alSynAllocVoice
-                alSynStartVoice alSynStartVoiceParams alSynStopVoice alSynFreeVoice
-                alSynSetVol alSynSetPitch alSynSetPan alSynSetFXMix alSynSetPriority)
-                target_link_options(${target} PRIVATE "LINKER:--wrap=${symbol}")
-            endforeach()
-        endif()
     endif()
     if(RAGE_N64COMPAT_ONLY)
         if(NOT TARGET rw_native_platform)
@@ -764,20 +740,14 @@ function(rage_game target install)
     if(TARGET rw_native_platform)
         set(native_platform rw_native_platform)
     endif()
-    if(RAGE_NO_SDK_AUDIO)
-        if(ANDROID)
-            target_link_libraries(${target} PRIVATE ${install}
-                "-Wl,--start-group" "${all_archive}" rage_release_audio "-Wl,--end-group"
-                n64compat)
-        else()
-            target_link_libraries(${target} PRIVATE ${install}
-                "-Wl,--start-group" "${all_archive}" rage_release_audio "-Wl,--end-group"
-                n64compat ${native_platform} gcc)
-        endif()
-    elseif(ANDROID)
-        target_link_libraries(${target} PRIVATE ${install} "${all_archive}" n64compat)
+    if(ANDROID)
+        target_link_libraries(${target} PRIVATE ${install}
+            "-Wl,--start-group" "${all_archive}" rage_release_audio "-Wl,--end-group"
+            n64compat)
     else()
-        target_link_libraries(${target} PRIVATE ${install} "${all_archive}" n64compat ${native_platform} gcc)
+        target_link_libraries(${target} PRIVATE ${install}
+            "-Wl,--start-group" "${all_archive}" rage_release_audio "-Wl,--end-group"
+            n64compat ${native_platform} gcc)
     endif()
     if(TARGET rw_renderer)
         target_link_libraries(${target} PRIVATE rw_renderer)
@@ -985,10 +955,7 @@ set(RAGE_DECOMP_ROM "" CACHE FILEPATH "Optional user ROM for local image checks"
 if(BUILD_TESTING)
     # Every cartridge code word in the original data is a relocation to its native function in the image.
     # The SDK-free image must omit the retired sequence player callbacks, whose container is also on the release SDK deny list.
-    set(code_words_audio_args)
-    if(RAGE_NO_SDK_AUDIO)
-        set(code_words_audio_args --absent-container g_SeqplayerEncodedWordsBlock1)
-    endif()
+    set(code_words_audio_args --absent-container g_SeqplayerEncodedWordsBlock1)
     add_test(NAME code_words COMMAND "${RAGE_CODEWORDS}" check
         --table "${decomp_adapter}/code-words.tsv" --exempt "${decomp_adapter}/code-words-exempt.tsv"
         --image "${boot_generated}" --source "${game_source_dir}" --port-exe "$<TARGET_FILE:ragewars>"

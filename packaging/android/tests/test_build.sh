@@ -86,7 +86,6 @@ fixture "$c1"
 JOBS=1 run_build "$c1" --native-only
 grep -Fq -- '-DANDROID_ABI=arm64-v8a' "$c1/cmake-args"
 grep -Fq -- '-DANDROID_ABI=x86_64' "$c1/cmake-args"
-grep -Fq -- '-DRAGE_NO_SDK_AUDIO=ON' "$c1/cmake-args"
 grep -Fq -- '--target main mwinstaller' "$c1/cmake-args"
 [ -f "$c1/out/native-arm64-v8a/sdl3-java/SDLActivity.java" ]
 [ -f "$c1/out/native-arm64-v8a/shimmy/cmake/ShimmyAndroidApk.cmake" ]

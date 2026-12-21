@@ -518,7 +518,7 @@ int n64c_pi_register(u32 lo,u32 hi,N64cResKind kind,const char *fields)
         entry.unpacked.graph=graph; /* kept for the nested streams; freed with the entry */
         entry.stride=1;
     } else if (kind==N64C_RES_ALCTL) {
-#if defined(RAGE_NO_SDK_AUDIO) && __SIZEOF_POINTER__ > 4
+#if __SIZEOF_POINTER__ > 4
         /* Native 64 bit audio decodes the container from the ROM through its own bounded reader and answers the game's
          * bank queries natively (audio_game_players.c), so no guest code reads the bytes the pager maps: they arrive
          * as stored and no width map is built. */
@@ -559,7 +559,7 @@ int n64c_pi_layout_fits(N64cResKind kind,const char *fields,const u8 *bytes,u32 
         free_graph(graph);
         return widths!=NULL;
     }
-#if !(defined(RAGE_NO_SDK_AUDIO) && __SIZEOF_POINTER__ > 4)
+#if !(__SIZEOF_POINTER__ > 4)
     if (kind==N64C_RES_ALCTL) {
         u8 *widths=bytes && !fields && size<=0x01000000u ? malloc(size) : NULL;
         const int ok=widths && native_al_ctl_widths(bytes,(s32)size,widths);
@@ -1345,7 +1345,6 @@ static int apply_layout(const Layout *layout,u8 *data,u32 bytes)
         return 0;
     }
 }
-#ifdef RAGE_NO_SDK_AUDIO
 int n64c_pi_convert_boot_image(N64cResKind kind,const char *fields,u8 *data,u32 bytes)
 {
     Layout layout;
@@ -1353,7 +1352,6 @@ int n64c_pi_convert_boot_image(N64cResKind kind,const char *fields,u8 *data,u32 
     if (fields && strchr(fields,'p')) return -1;
     return parse_layout(&layout,kind,fields) && apply_layout(&layout,data,bytes) ? 0 : -1;
 }
-#endif
 #define NO_ORIGIN 0xFFFFFFFFu
 /* The ROM offset of the RNC stream whose bytes (skip bytes into it) are at ram, NO_ORIGIN when no DMA wrote them. */
 static u32 stream_origin(const void *ram,u32 skip)

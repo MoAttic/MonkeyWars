@@ -4,7 +4,7 @@
 6 CMakePresets.json
 1 README.md
 2 SOURCES.md
-84 cmake/decomp.cmake
+82 cmake/decomp.cmake
 2 cmake/deps.cmake
 1 cmake/image_selector.cmake
 2 cmake/install.cmake
@@ -1387,7 +1387,7 @@
 48 shim/boot/frame_rig.c
 29 shim/boot/frame_rig.h
 12 shim/boot/frame_rig_off.c
-132 shim/boot/game_main.c
+128 shim/boot/game_main.c
 20 shim/boot/image_build.c
 5 shim/boot/image_padding.h
 17 shim/boot/link_bindings.h
@@ -1416,9 +1416,9 @@
 2 shim/boot/trace.h
 2 shim/cmake/afile.cmake
 12 shim/cmake/deps.cmake
-32 shim/cmake/n64compat.cmake
+31 shim/cmake/n64compat.cmake
 8 shim/cmake/n64lint.cmake
-11 shim/cmake/native_mixer.cmake
+10 shim/cmake/native_mixer.cmake
 2 shim/cmake/sources.cmake
 1 shim/cmake/warnings.cmake
 3 shim/core/n64c_completion_queue.h
@@ -1469,7 +1469,7 @@
 7 shim/mixer/mixer_ctl.c
 8 shim/mixer/mixer_ctl.h
 1 shim/mixer/mixer_tree.c
-7 shim/mixer/release_audio_runtime.c
+5 shim/mixer/release_audio_runtime.c
 106 shim/n64c_os.h
 71 shim/os/n64c_host.h
 5 shim/os/os_crash_hang.c
@@ -1538,7 +1538,7 @@
 22 shim/render/native_ui_place.h
 11 shim/render/native_ui_text.c
 3 shim/render/native_widescreen.h
-661 shim/tests/CMakeLists.txt
+655 shim/tests/CMakeLists.txt
 4 shim/tests/actor_list.h
 2 shim/tests/anim_clip_pack.h
 1 shim/tests/data/boot_tlb_miss_800004.txt

@@ -415,7 +415,7 @@ int main(void)
     memcpy(&w16,cue+56+0x20,2);CHECK(w16==0x1110);
     memcpy(&w16,cue+56+0x38+0xC,2);CHECK(w16==0x1126);
     CHECK(n64c_pi_register(CTL,CTL+CTL_BYTES,N64C_RES_ALCTL,"4")==-1);
-#if defined(RAGE_NO_SDK_AUDIO) && __SIZEOF_POINTER__ > 4
+#if __SIZEOF_POINTER__ > 4
     /* native 64 bit audio: no width map is built, so a container is not walked at registration and every DMA of it
      * (whole, split between records, or cut inside a word) delivers the ROM bytes as stored */
     CHECK(n64c_pi_register(BADCTL,BADCTL+CTL_BYTES,N64C_RES_ALCTL,NULL)==0);
@@ -492,7 +492,7 @@ int main(void)
     event(1);
     memcpy(&w16,cueTail,2);CHECK(w16==0x1110);
     CHECK(n64c_pi_register_image(OVL,OVL+sizeof setups,NULL)==-1);
-#if defined(RAGE_NO_SDK_AUDIO) && __SIZEOF_POINTER__ > 4
+#if __SIZEOF_POINTER__ > 4
     /* the container is a coverage row, which typed rows may overlap, not a typed resource of its own */
     CHECK(n64c_pi_register_image(CTL+0x10,CTL+0x20,(const u8 *)setups)==0);
 #else

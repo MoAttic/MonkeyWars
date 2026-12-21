@@ -19,10 +19,8 @@
 #include "packaging/native/inst_portable.h"
 #include "mods.h"
 #include "native_settings.h"
-#ifdef RAGE_NO_SDK_AUDIO
 #include "qcommon/com_fs.h"
 #include "qcommon/com_sha256.h"
-#endif
 #include "sys/sys_crash.h"
 #include "sys/sys_public.h"
 #include "../../code/input/native_input.h"
@@ -395,7 +393,6 @@ static const CartProfile *boot_cart(const InstDump *dump)
     return profile;
 }
 
-#ifdef RAGE_NO_SDK_AUDIO
 /* Hash the same snapshot that supplies the replacement bytes. The VFS path
  * may point at a mod and the installer checked the base before we opened it. */
 static u8 *read_verified_base(const InstAssets *assets,u32 bytes)
@@ -493,7 +490,6 @@ static int register_boot_loads(const InstAssets *assets,const InstPack *pack,u32
     return result;
 }
 
-#endif
 
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
 /* The ROM address the build's own layout gives a named resource: the cart image on disk is the one this build was
@@ -736,22 +732,10 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
         n64c_shutdown();
         return EXIT_RUNTIME;
     }
-#ifdef RAGE_NO_SDK_AUDIO
     if (register_boot_loads(assets,pack,(u32)bytes)!=0) {
         n64c_shutdown();
         return EXIT_RUNTIME;
     }
-#else
-    for (size_t i=0;i<n64c_boot_load_count;i++) {
-        const NativeBootLoad *load=&n64c_boot_loads[i];
-        if (load->raw_prefix_bytes || load->rom>(u32)bytes || load->bytes>(u32)bytes-load->rom ||
-            n64c_pi_register(load->rom,load->rom+load->bytes,load->kind,load->fields)!=0) {
-            fprintf(stderr,"boot-input: invalid ROM layout %s\n",load->symbol);
-            n64c_shutdown();
-            return EXIT_RUNTIME;
-        }
-    }
-#endif
     const CartProfile *cart=pack ? boot_cart(inst_ragewars_pack_dump(pack)) : NULL;
     const PackResource *regional_resources=cart ? cart->resources : NULL;
     const size_t regional_count=cart ? cart->resource_count : 0;
@@ -831,13 +815,11 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
             const u32 copied_bytes=(want-N64C_IPL3_ROM_START)&~3u;
             const u8 *raw=head+N64C_IPL3_ROM_START;
             n64c_boot_image_padding(ram,raw,start,copied_bytes);
-#ifdef RAGE_NO_SDK_AUDIO
             for (size_t i=0;i<n64c_boot_load_count;i++) {
                 const NativeBootLoad *load=&n64c_boot_loads[i];
                 if (load->image && load->ram!=NATIVE_BOOT_ROM_ONLY)
                     n64c_boot_restore_edges(ram,raw,start,copied_bytes,load->ram,load->bytes);
             }
-#endif
         }
         if (again) fclose(again);
         free(head);
@@ -867,12 +849,9 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
 #endif
     for (size_t i=0;i<n64c_boot_load_count;i++) {
         const NativeBootLoad *load=&n64c_boot_loads[i];
-#ifdef RAGE_NO_SDK_AUDIO
         if (load->ram==NATIVE_BOOT_ROM_ONLY) continue;
-#endif
         void *destination=n64c_memory_ram(load->ram,load->bytes);
         int read_result=-1;
-#ifdef RAGE_NO_SDK_AUDIO
         if (destination && load->image) {
             memcpy(destination,load->image,load->bytes);
             read_result=0;
@@ -882,7 +861,6 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
             if (length>=0 && (size_t)length<sizeof verified)
                 read_result=n64c_pi_read_from(verified,load->rom,destination,load->bytes);
         } else
-#endif
         if (destination)
             read_result=native_pi_read(load->rom,destination,load->bytes);
         if (read_result!=0) {
@@ -950,7 +928,6 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
 #endif
     refresh_peripherals_snapshot();
     int result=n64c_boot_entry();
-#ifdef RAGE_NO_SDK_AUDIO
     const char *audio_warning=release_audio_warning();
     if (audio_warning) {
         /* A missing playback device recovers automatically on hotplug: log without blocking startup behind a modal
@@ -958,7 +935,6 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
         const bool show_dialog=live && !o->no_dialog && !release_audio_warning_recoverable();
         message(show_dialog,false,"Audio unavailable",audio_warning);
     }
-#endif
     int ok=!result && (live ? n64c_boot_frame_live() : n64c_boot_frame_retrace(o->retrace,o->out_w,o->out_h));
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
     n64c_boot_frame_close();

@@ -21,7 +21,7 @@ typedef struct {
     int match;  /* 1 while a match runs (gameplay or its pause menu) */
     int level;  /* the level id of the running match; read only while match is 1 */
     int screen_w, screen_h; /* the size of the game's screen, which its video mode sets; 0 while unknown */
-    /* The match the game last said it seated (NativeRunner_NoteMatch), whoever asked for it. */
+    /* The match the game last said it seated (Runner_NoteMatch), whoever asked for it. */
     int seated_known, seated_humans, seated_bots, seated_level, seated_kind;
     unsigned boss_kinds;    /* bit (kind - RUNNER_BOSS_KIND_FIRST) for each stage opponent kind 12 to 15 the match placed */
 } RunnerView;
@@ -42,7 +42,7 @@ typedef struct {
     long step_poll, poll;
     RunnerStatus status;
     int match_requested, cheats_requested; /* raised by a step, cleared by the taker */
-    int round_end_requested;               /* NATIVE_RUNNER_END_*, cleared by the taker */
+    int round_end_requested;               /* RUNNER_END_*, cleared by the taker */
     int console_requested;                 /* 1 while a console step waits; console_text is the line. Cleared by the taker */
     const char *console_text;
     int marked_w, marked_h;                /* the screen size a SCREEN_MARK step remembered */

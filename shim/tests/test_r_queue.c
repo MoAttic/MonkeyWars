@@ -87,9 +87,9 @@ static void build(bool tags, const uint64_t part[N64C_DL_TEXRECT_PARTS]) {
     }
     cmd(0xE7000000u, 0);
     if (tags)
-        cmd(n64c_dl_span_w0(N64C_MARK_HUD_LEFT_BEGIN, 0), n64c_dl_span_w1(N64C_MARK_HUD_LEFT_BEGIN, 0));
+        cmd(n64c_dl_span_w0(R_MARK_HUD_LEFT_BEGIN, 0), n64c_dl_span_w1(R_MARK_HUD_LEFT_BEGIN, 0));
     else
-        R_QueueSpan(ram + at, N64C_MARK_HUD_LEFT_BEGIN, 0);
+        R_QueueSpan(ram + at, R_MARK_HUD_LEFT_BEGIN, 0);
     if (tags)
         cmd(n64c_dl_draw_w0(42), n64c_dl_draw_w1(42));
     else

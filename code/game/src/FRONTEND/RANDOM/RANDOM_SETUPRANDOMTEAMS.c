@@ -148,7 +148,7 @@ void Random_SetupRandomTeams(void) {
     levelGoal->goal = arenas[Graphu64_NextRandom() % 4];
 }
 
-#include "PORT/NATIVE_RUNNER.H"
+#include "PORT/RUNNER_MATCH.H"
 /* The seat's name as the cartridge names a joining player of that character and costume (Random_AddStageOpponent). */
 static void Random_NameRunnerSeat(Shared_PlayerSettingsRecord *player) {
     u8 *name;
@@ -171,7 +171,7 @@ static void Random_NameRunnerSeat(Shared_PlayerSettingsRecord *player) {
 static s32 Random_UnseatedDemoCharacter(const s32 *demoCharacters, s32 seat) {
     s32 k, j, taken;
 
-    for (k = 0; k < NATIVE_RUNNER_SEATS; k++) {
+    for (k = 0; k < RUNNER_SEATS; k++) {
         taken = 0;
         for (j = 0; j < seat; j++) {
             if (g_gameSettings.playerSettings[4 + j].character == demoCharacters[k]) {
@@ -188,7 +188,7 @@ static s32 Random_UnseatedDemoCharacter(const s32 *demoCharacters, s32 seat) {
 /* The weapon each player settings slot is pinned to by the last runner match, -1 for none. */
 static s32 runnerPinnedWeapon[8] = {-1, -1, -1, -1, -1, -1, -1, -1};
 
-int NativeRunner_PinnedWeapon(const void *record) {
+int Runner_PinnedWeapon(const void *record) {
     s32 i;
 
     for (i = 0; i < 8; i++) {
@@ -199,11 +199,11 @@ int NativeRunner_PinnedWeapon(const void *record) {
     return -1;
 }
 
-void Random_PinRunnerWeapons(const NativeRunnerMatch *match) {
+void Random_PinRunnerWeapons(const RunnerMatch *match) {
     s32 i;
 
     for (i = 0; i < 8; i++) {
-        runnerPinnedWeapon[i] = NativeRunner_SeatWeapon(match, i);
+        runnerPinnedWeapon[i] = Runner_SeatWeapon(match, i);
     }
 }
 
@@ -212,7 +212,7 @@ void Random_NoteRunnerWeapon(const void *record, int selected, const char *name)
 
     for (i = 0; i < 8; i++) {
         if ((const void *)&g_gameSettings.playerSettings[i] == record) {
-            NativeRunner_NoteWeapon(i, runnerPinnedWeapon[i], selected, name);
+            Runner_NoteWeapon(i, runnerPinnedWeapon[i], selected, name);
             return;
         }
     }
@@ -222,14 +222,14 @@ void Random_NoteRunnerWeapon(const void *record, int selected, const char *name)
  * transition flag, the sequence). Then the request replaces the three draws: the bot count, each seat's character (-1
  * keeps the draw, or the cartridge's demo character for a seat the draw left empty) and the level. A seat the draw left
  * empty is seated as the draw seats its later players: locked, team 2, costume by seat. */
-void Random_SetupRunnerTeams(const NativeRunnerMatch *match, NativeRunnerMatch *seated) {
-    static const s32 demoCharacters[NATIVE_RUNNER_SEATS] = {0, 3, 8, 5};
+void Random_SetupRunnerTeams(const RunnerMatch *match, RunnerMatch *seated) {
+    static const s32 demoCharacters[RUNNER_SEATS] = {0, 3, 8, 5};
     Shared_PlayerSettingsRecord *player;
     s32 i;
 
     Random_SetupRandomTeams();
     *seated = *match;
-    for (i = 0; i < NATIVE_RUNNER_SEATS; i++) {
+    for (i = 0; i < RUNNER_SEATS; i++) {
         player = &g_gameSettings.playerSettings[4 + i];
         seated->characters[i] = -1;
         if (i >= match->bots) {

@@ -44,7 +44,7 @@ extern int Geometry_SetModePreset(int);
 #include "COMMON/TRIGGER_AND_FLOAT_VALUE_OPERATIONS.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "PORT/HUD_ANCHOR.H"
-#include "PORT/NATIVE_SPAN.H"
+#include "PORT/RENDER_SPAN.H"
 #if __SIZEOF_POINTER__ > 4
 /* The view the native part draws use (shim/render/r_model_capture.h), captured where the camera loads it. */
 extern void R_CaptureViewProjection(const void *record);
@@ -1478,9 +1478,9 @@ void Camera_SetupViewportAndFog(RacerViewport *view) {
                edge, so those are one past. */
             if (UI_FillWanted(ulx, uly, lrx + 1, lry + 1)) {
                 if (view->effect != 0) {
-                    NATIVE_FILL_RECT(0, 0, 0, 255, ulx, uly, lrx + 1, lry + 1);
+                    R_FILL_RECT(0, 0, 0, 255, ulx, uly, lrx + 1, lry + 1);
                 } else {
-                    NATIVE_FILL_RECT(NATIVE_RGB5_TO_8(red), NATIVE_RGB5_TO_8(green), NATIVE_RGB5_TO_8(blue), 255, ulx,
+                    R_FILL_RECT(R_RGB5_TO_8(red), R_RGB5_TO_8(green), R_RGB5_TO_8(blue), 255, ulx,
                                      uly, lrx + 1, lry + 1);
                 }
             } else
@@ -1615,13 +1615,13 @@ void Camera_DrawWorldViewLayers(char *view, char *world) {
         }
         /* The held weapon's commands lie between its begin and end, submitted to the native renderer at their places. */
 #if __SIZEOF_POINTER__ > 4
-        R_QueueWeapon(NATIVE_LIST_CURSOR(), 1);
+        R_QueueWeapon(R_LIST_CURSOR(), 1);
 #else
         gDPNoOpTag(g_displayListCursor++, N64C_DL_TAG_WEAPON_BEGIN);
 #endif
         Playerai_DrawViewPlayer(&g_playerViewRenderContext, view);
 #if __SIZEOF_POINTER__ > 4
-        R_QueueWeapon(NATIVE_LIST_CURSOR(), 0);
+        R_QueueWeapon(R_LIST_CURSOR(), 0);
 #else
         gDPNoOpTag(g_displayListCursor++, N64C_DL_TAG_WEAPON_END);
 #endif
@@ -2223,7 +2223,7 @@ void Camera_DrawActiveViews(Race *race, s32 world)
 #if __SIZEOF_POINTER__ > 4
             /* The whole picture's black clear (the fill word above is 0x10001) as a native fill in the list. */
             if (UI_FillWanted(0, 0, SCREEN_WD, SCREEN_HT)) {
-                NATIVE_FILL_RECT(0, 0, 0, 255, 0, 0, SCREEN_WD, SCREEN_HT);
+                R_FILL_RECT(0, 0, 0, 255, 0, 0, SCREEN_WD, SCREEN_HT);
             } else
             gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, (SCREEN_WD), (SCREEN_HT));
 #else
@@ -2351,13 +2351,13 @@ void Camera_DrawViewportBorder(RacerViewport *racer) {
     gDPSetPrimColor(g_displayListCursor++, 0, 0, 0, 0, 0, 0);
 #endif
 #if __SIZEOF_POINTER__ > 4
-    HUD_BORDER_BEGIN(HUD_ANCHOR_TOP); NATIVE_FILL_INVISIBLE(gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), x, y, (x + width) - 1.0f, y + 2.0f)); HUD_BORDER_END();
+    HUD_BORDER_BEGIN(HUD_ANCHOR_TOP); R_FILL_INVISIBLE(gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), x, y, (x + width) - 1.0f, y + 2.0f)); HUD_BORDER_END();
 #else
 #line 1744
     HUD_BORDER_BEGIN(HUD_ANCHOR_TOP); gDPFillRectangle(g_displayListCursor++, x, y, (x + width) - 1.0f, y + 2.0f); HUD_BORDER_END();
 #endif
 #if __SIZEOF_POINTER__ > 4
-    HUD_BORDER_BEGIN(HUD_ANCHOR_BOTTOM); NATIVE_FILL_INVISIBLE(gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), x, (y + height) - 2.0f,
+    HUD_BORDER_BEGIN(HUD_ANCHOR_BOTTOM); R_FILL_INVISIBLE(gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), x, (y + height) - 2.0f,
                     (x + width) - 1.0f, (y + height) - 1.0f)); HUD_BORDER_END();
 #else
 #line 1745
@@ -2365,13 +2365,13 @@ void Camera_DrawViewportBorder(RacerViewport *racer) {
                     (x + width) - 1.0f, (y + height) - 1.0f); HUD_BORDER_END();
 #endif
 #if __SIZEOF_POINTER__ > 4
-    HUD_BORDER_BEGIN(HUD_ANCHOR_LEFT); NATIVE_FILL_INVISIBLE(gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), x, y, x + 2.0f, (y + height) - 1.0f)); HUD_BORDER_END();
+    HUD_BORDER_BEGIN(HUD_ANCHOR_LEFT); R_FILL_INVISIBLE(gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), x, y, x + 2.0f, (y + height) - 1.0f)); HUD_BORDER_END();
 #else
 #line 1747
     HUD_BORDER_BEGIN(HUD_ANCHOR_LEFT); gDPFillRectangle(g_displayListCursor++, x, y, x + 2.0f, (y + height) - 1.0f); HUD_BORDER_END();
 #endif
 #if __SIZEOF_POINTER__ > 4
-    HUD_BORDER_BEGIN(HUD_ANCHOR_RIGHT); NATIVE_FILL_INVISIBLE(gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), (x + width) - 2.0f, y,
+    HUD_BORDER_BEGIN(HUD_ANCHOR_RIGHT); R_FILL_INVISIBLE(gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), (x + width) - 2.0f, y,
                     (x + width) - 1.0f, (y + height) - 1.0f)); HUD_BORDER_END();
 #else
 #line 1748
@@ -2411,13 +2411,13 @@ void Camera_DrawViewportBorder(RacerViewport *racer) {
     gDPSetFillColor(g_displayListCursor++, (1 << 16) | 1);
 #endif
 #if __SIZEOF_POINTER__ > 4
-    HUD_BORDER_BEGIN(HUD_ANCHOR_TOP); NATIVE_FILL_BLACK_INCLUSIVE(x, y, (x + width) - 1.0f, y, gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), x, y, (x + width) - 1.0f, y)); HUD_BORDER_END();
+    HUD_BORDER_BEGIN(HUD_ANCHOR_TOP); R_FILL_BLACK_INCLUSIVE(x, y, (x + width) - 1.0f, y, gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), x, y, (x + width) - 1.0f, y)); HUD_BORDER_END();
 #else
 #line 1756
     HUD_BORDER_BEGIN(HUD_ANCHOR_TOP); gDPFillRectangle(g_displayListCursor++, x, y, (x + width) - 1.0f, y); HUD_BORDER_END();
 #endif
 #if __SIZEOF_POINTER__ > 4
-    HUD_BORDER_BEGIN(HUD_ANCHOR_BOTTOM); NATIVE_FILL_BLACK_INCLUSIVE(x, (y + height) - 1.0f, (x + width) - 1.0f, (y + height) - 1.0f, gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), x, (y + height) - 1.0f,
+    HUD_BORDER_BEGIN(HUD_ANCHOR_BOTTOM); R_FILL_BLACK_INCLUSIVE(x, (y + height) - 1.0f, (x + width) - 1.0f, (y + height) - 1.0f, gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), x, (y + height) - 1.0f,
                     (x + width) - 1.0f, (y + height) - 1.0f)); HUD_BORDER_END();
 #else
 #line 1757
@@ -2425,13 +2425,13 @@ void Camera_DrawViewportBorder(RacerViewport *racer) {
                     (x + width) - 1.0f, (y + height) - 1.0f); HUD_BORDER_END();
 #endif
 #if __SIZEOF_POINTER__ > 4
-    HUD_BORDER_BEGIN(HUD_ANCHOR_LEFT); NATIVE_FILL_BLACK_INCLUSIVE(x, y, x, (y + height) - 1.0f, gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), x, y, x, (y + height) - 1.0f)); HUD_BORDER_END();
+    HUD_BORDER_BEGIN(HUD_ANCHOR_LEFT); R_FILL_BLACK_INCLUSIVE(x, y, x, (y + height) - 1.0f, gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), x, y, x, (y + height) - 1.0f)); HUD_BORDER_END();
 #else
 #line 1759
     HUD_BORDER_BEGIN(HUD_ANCHOR_LEFT); gDPFillRectangle(g_displayListCursor++, x, y, x, (y + height) - 1.0f); HUD_BORDER_END();
 #endif
 #if __SIZEOF_POINTER__ > 4
-    HUD_BORDER_BEGIN(HUD_ANCHOR_RIGHT); NATIVE_FILL_BLACK_INCLUSIVE((x + width) - 1.0f, y, x + width, (y + height) - 1.0f, gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), (x + width) - 1.0f, y,
+    HUD_BORDER_BEGIN(HUD_ANCHOR_RIGHT); R_FILL_BLACK_INCLUSIVE((x + width) - 1.0f, y, x + width, (y + height) - 1.0f, gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), (x + width) - 1.0f, y,
                     x + width, (y + height) - 1.0f)); HUD_BORDER_END();
 #else
 #line 1760

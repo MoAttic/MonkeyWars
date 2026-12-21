@@ -724,7 +724,7 @@ static void console_execute(void *context) {
 }
 /* map and demo hand their validated spec here: the game's loader takes it from the main menu (match_bridge.h). */
 static bool console_start_match(void *context, const Com_MatchSpec *spec, char *error, size_t capacity) {
-    if (!NativeConsole_RequestMatch(spec, error, capacity))
+    if (!CL_Console_RequestMatch(spec, error, capacity))
         return false;
     char line[COM_COMMAND_TEXT];
     char seed[COM_COMMAND_TEXT];

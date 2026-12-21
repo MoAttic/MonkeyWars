@@ -163,20 +163,20 @@ int main(void) {
         size_t at = 0;
         put_color(spans, at++, 1, 2, 3, 255);
         put_rect(spans, at++, 0, 0, 10, 10); /* outside every span */
-        put(spans, at++, N64C_DL_MARKER, N64C_MARK_HUD_RIGHT_BEGIN);
+        put(spans, at++, N64C_DL_MARKER, R_MARK_HUD_RIGHT_BEGIN);
         put_color(spans, at++, 1, 2, 3, 255);
         put_rect(spans, at++, 0, 0, 10, 10); /* a HUD element anchored right */
-        put(spans, at++, N64C_DL_MARKER, N64C_MARK_HUD_END);
-        put(spans, at++, N64C_DL_MARKER, N64C_MARK_HUD_PANEL_LEFT_BEGIN);
-        put(spans, at++, N64C_DL_MARKER, N64C_MARK_PANEL_BEGIN_BASE + 5);
-        put(spans, at++, N64C_DL_MARKER, N64C_MARK_BORDER_TOP_BEGIN);
-        put(spans, at++, N64C_DL_MARKER, N64C_MARK_MENU_ZOOM_BEGIN);
+        put(spans, at++, N64C_DL_MARKER, R_MARK_HUD_END);
+        put(spans, at++, N64C_DL_MARKER, R_MARK_HUD_PANEL_LEFT_BEGIN);
+        put(spans, at++, N64C_DL_MARKER, R_MARK_PANEL_BEGIN_BASE + 5);
+        put(spans, at++, N64C_DL_MARKER, R_MARK_BORDER_TOP_BEGIN);
+        put(spans, at++, N64C_DL_MARKER, R_MARK_MENU_ZOOM_BEGIN);
         put_color(spans, at++, 1, 2, 3, 255);
         put_rect(spans, at++, 0, 0, 10, 10); /* a panel HUD element, under a top border and a zoom */
-        put(spans, at++, N64C_DL_MARKER, N64C_MARK_MENU_ZOOM_END);
-        put(spans, at++, N64C_DL_MARKER, N64C_MARK_BORDER_END);
-        put(spans, at++, N64C_DL_MARKER, N64C_MARK_PANEL_END);
-        put(spans, at++, N64C_DL_MARKER, N64C_MARK_HUD_END);
+        put(spans, at++, N64C_DL_MARKER, R_MARK_MENU_ZOOM_END);
+        put(spans, at++, N64C_DL_MARKER, R_MARK_BORDER_END);
+        put(spans, at++, N64C_DL_MARKER, R_MARK_PANEL_END);
+        put(spans, at++, N64C_DL_MARKER, R_MARK_HUD_END);
         put_color(spans, at++, 1, 2, 3, 255);
         put_rect(spans, at++, 0, 0, 10, 10); /* every span closed again */
         put(spans, at++, (uintptr_t)OP_ENDDL << 24, 0);
@@ -207,14 +207,14 @@ int main(void) {
         memset(tagged, 0, sizeof tagged);
         size_t at = 0;
         const uint32_t panel_data = 80u * 4u | 400u * 4u << 12; /* left 80, right 400, in quarter pixels */
-        put(tagged, at++, n64c_dl_span_w0(N64C_MARK_PANEL_BEGIN_BASE, panel_data),
-            n64c_dl_span_w1(N64C_MARK_PANEL_BEGIN_BASE, panel_data));
-        put(tagged, at++, n64c_dl_span_w0(N64C_MARK_MENU_ZOOM_BEGIN, 0x1c000u), /* 1.75 in 16.16 */
-            n64c_dl_span_w1(N64C_MARK_MENU_ZOOM_BEGIN, 0x1c000u));
+        put(tagged, at++, n64c_dl_span_w0(R_MARK_PANEL_BEGIN_BASE, panel_data),
+            n64c_dl_span_w1(R_MARK_PANEL_BEGIN_BASE, panel_data));
+        put(tagged, at++, n64c_dl_span_w0(R_MARK_MENU_ZOOM_BEGIN, 0x1c000u), /* 1.75 in 16.16 */
+            n64c_dl_span_w1(R_MARK_MENU_ZOOM_BEGIN, 0x1c000u));
         put_color(tagged, at++, 9, 9, 9, 255);
         put_rect(tagged, at++, 1, 2, 3, 4);
-        put(tagged, at++, n64c_dl_span_w0(N64C_MARK_MENU_ZOOM_END, 0), n64c_dl_span_w1(N64C_MARK_MENU_ZOOM_END, 0));
-        put(tagged, at++, n64c_dl_span_w0(N64C_MARK_PANEL_END, 0), n64c_dl_span_w1(N64C_MARK_PANEL_END, 0));
+        put(tagged, at++, n64c_dl_span_w0(R_MARK_MENU_ZOOM_END, 0), n64c_dl_span_w1(R_MARK_MENU_ZOOM_END, 0));
+        put(tagged, at++, n64c_dl_span_w0(R_MARK_PANEL_END, 0), n64c_dl_span_w1(R_MARK_PANEL_END, 0));
         put_color(tagged, at++, 9, 9, 9, 255);
         put_rect(tagged, at++, 1, 2, 3, 4);
         put(tagged, at++, (uintptr_t)OP_ENDDL << 24, 0);

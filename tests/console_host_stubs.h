@@ -29,7 +29,7 @@ int ConsoleInput_Offer(const SDL_Event *event) {
     (void)event;
     return 0;
 }
-bool NativeConsole_RequestMatch(const Com_MatchSpec *spec, char *err, size_t err_size) {
+bool CL_Console_RequestMatch(const Com_MatchSpec *spec, char *err, size_t err_size) {
     (void)spec;
     (void)err;
     (void)err_size;

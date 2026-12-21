@@ -25,7 +25,7 @@ static inline int hud_frame_rate_for(int measured, int movie_playing)
 }
 /* The zoom the enhanced pause panel is drawn at (the factor a menu section of the pause root and its confirmation pages
  * carries), 1 for every other page and for the 1:1 edition. The game writes it into its list with the section's begin
- * (PORT/NATIVE_SPAN.H) so the native list walker needs no menu table. */
+ * (PORT/RENDER_SPAN.H) so the native list walker needs no menu table. */
 float UI_MenuZoom(void);
 /* Whether the panel a pause page's window view opens is no split screen panel: the interpreter skips it
  * (R_MarkPanelBeginPlayer), so the game does not write its span either. */

@@ -4,7 +4,7 @@
  * rather than on a count of frames. Pure data and lookups, so a unit test reads it without the game. */
 #ifndef RAGE_RUNNER_CATALOG_H
 #define RAGE_RUNNER_CATALOG_H
-#include "../../../game/include/PORT/NATIVE_RUNNER.H"
+#include "../../../game/include/PORT/RUNNER_MATCH.H"
 #include "../../../qcommon/com_matchspec.h"
 #include <stddef.h>
 #include <stdint.h>
@@ -98,7 +98,7 @@ typedef enum {
                                step's buttons tapped every RUNNER_TAP_POLLS on the masked pads (arg 2) */
     RUNNER_STEP_START,     /* ask the frontend for the scenario's match (attract demo or Quickmatch) */
     RUNNER_STEP_CHEATS,    /* ask the frontend to enter every cartridge cheat code */
-    RUNNER_STEP_END_ROUND, /* ask the round to end (arg NATIVE_RUNNER_END_TIME_UP or _WIN) through its own path */
+    RUNNER_STEP_END_ROUND, /* ask the round to end (arg RUNNER_END_TIME_UP or _WIN) through its own path */
     RUNNER_STEP_ADVANCE,   /* tap the buttons every RUNNER_TAP_POLLS until the owner is arg, at most polls: the
                                prompts a saved profile or an empty Controller Pak adds on the way are answered */
     RUNNER_STEP_LEVEL,     /* wait until a match is running on level id arg, at most polls */
@@ -135,7 +135,7 @@ typedef struct {
     int speed;            /* the run's pacing: 1 real time, 0 unpaced (as fast as the host runs it) */
     int gated;            /* 1: its minimum FPS is held to the floor policy */
     int priority;         /* 1 runs in the default set; 2 only with --runner all */
-    NativeRunnerMatch match;
+    RunnerMatch match;
     const RunnerStep *steps;
     const char *covers;   /* the screens and combinations it reaches, for the report */
 } RunnerScenario;
@@ -171,7 +171,7 @@ typedef enum {
     RUNNER_SEED_VIEWPORTS,
     RUNNER_SEED_KINDS
 } RunnerSeedKind;
-int runner_seed_apply(NativeRunnerMatch *match, RunnerSeedKind kind, const char *value, char *err, size_t err_size);
+int runner_seed_apply(RunnerMatch *match, RunnerSeedKind kind, const char *value, char *err, size_t err_size);
 /* The scenarios, default set first. */
 size_t runner_scenario_count(void);
 const RunnerScenario *runner_scenario(size_t index);

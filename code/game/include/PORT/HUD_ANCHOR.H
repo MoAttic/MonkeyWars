@@ -10,7 +10,7 @@
    Including files need Frame, TimingWorld,
    g_currentTaskFrame, g_displayListCursor and g_gameSession. */
 #include "ui/hud.h"
-#include "PORT/NATIVE_SPAN.H"
+#include "PORT/RENDER_SPAN.H"
 
 #if __SIZEOF_POINTER__ > 4
 #define HUD_LIST_ROOT() GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, const void *)
@@ -31,35 +31,35 @@
 #define HUD_ANCHOR_FLASH_FROM_CENTRE(offset) ((offset) < 0.0f ? HUD_LEFT : HUD_RIGHT)
 
 /* An element of one player's view: a split screen keeps it in its panel. */
-/* Each also writes the same span as a no-op tag of the game's own list (NATIVE_SPAN.H) while a native reader wants it, so
+/* Each also writes the same span as a no-op tag of the game's own list (RENDER_SPAN.H) while a native reader wants it, so
    the native list walker places the draws inside it with no interpreter to read the span from. */
 #define HUD_ANCHOR_BEGIN(anchor)                                                                                      \
     do {                                                                                                              \
         int hudViews_ = ((TimingWorld *)&g_gameSession)->viewport.header.views.count;                                 \
         R_MarkHudBegin((anchor), HUD_LIST_ROOT(), HUD_LIST_CURSOR(), hudViews_);                                  \
-        NATIVE_SPAN_HUD_BEGIN((anchor), hudViews_ > 1);                                                               \
+        R_SPAN_HUD_BEGIN((anchor), hudViews_ > 1);                                                               \
     } while (0)
 /* An element of the whole screen, whatever the view count. */
 #define HUD_SCREEN_ANCHOR_BEGIN(anchor)                                                                               \
     do {                                                                                                              \
         R_MarkHudBegin((anchor), HUD_LIST_ROOT(), HUD_LIST_CURSOR(), 1);                                          \
-        NATIVE_SPAN_HUD_BEGIN((anchor), 0);                                                                           \
+        R_SPAN_HUD_BEGIN((anchor), 0);                                                                           \
     } while (0)
 #define HUD_ANCHOR_END()                                                                                              \
     do {                                                                                                              \
         R_MarkHudEnd(HUD_LIST_CURSOR());                                                                          \
-        NATIVE_SPAN(N64C_MARK_HUD_END, 0);                                                                            \
+        R_SPAN(R_MARK_HUD_END, 0);                                                                            \
     } while (0)
 
 #define HUD_BORDER_BEGIN(side)                                                                                        \
     do {                                                                                                              \
         R_MarkBorderBegin((side), HUD_LIST_ROOT(), HUD_LIST_CURSOR());                                            \
-        NATIVE_SPAN_BORDER_BEGIN(side);                                                                               \
+        R_SPAN_BORDER_BEGIN(side);                                                                               \
     } while (0)
 #define HUD_BORDER_END()                                                                                              \
     do {                                                                                                              \
         R_MarkBorderEnd(HUD_LIST_CURSOR());                                                                       \
-        NATIVE_SPAN(N64C_MARK_BORDER_END, 0);                                                                         \
+        R_SPAN(R_MARK_BORDER_END, 0);                                                                         \
     } while (0)
 
 /* One player's view of a split screen, around the draws of that view: views is the view count (one view has no panel),
@@ -68,7 +68,7 @@
     do {                                                                                                              \
         R_MarkPanelBegin(HUD_LIST_ROOT(), HUD_LIST_CURSOR(), (views), (left), (left) + (width));                  \
         if ((views) > 1) {                                                                                            \
-            NATIVE_SPAN_PANEL_BEGIN((left), (left) + (width));                                                        \
+            R_SPAN_PANEL_BEGIN((left), (left) + (width));                                                        \
         }                                                                                                             \
     } while (0)
 /* A pause page's window view is no panel: the interpreter skips it, so the span is not written for it either. */
@@ -76,14 +76,14 @@
     do {                                                                                                              \
         R_MarkPanelBeginPlayer(HUD_LIST_ROOT(), HUD_LIST_CURSOR(), (views), (player), (left), (left) + (width)); \
         if ((views) > 1 && !UI_SpanPanelSkipped()) {                                                       \
-            NATIVE_SPAN_PANEL_BEGIN((left), (left) + (width));                                                        \
+            R_SPAN_PANEL_BEGIN((left), (left) + (width));                                                        \
         }                                                                                                             \
     } while (0)
 #define HUD_PANEL_END(views)                                                                                          \
     do {                                                                                                              \
         R_MarkPanelEnd(HUD_LIST_ROOT(), HUD_LIST_CURSOR(), (views));                                              \
         if ((views) > 1) {                                                                                            \
-            NATIVE_SPAN(N64C_MARK_PANEL_END, 0);                                                                      \
+            R_SPAN(R_MARK_PANEL_END, 0);                                                                      \
         }                                                                                                             \
     } while (0)
 #endif

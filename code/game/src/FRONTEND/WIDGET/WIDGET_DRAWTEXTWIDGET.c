@@ -41,7 +41,7 @@ extern int mwui_enhanced_menus(void);
 /* The mark of the string the menu serves for a string id (prompt_marks.h), 0 when it has none. */
 extern int frontend_mark(int string_id, PromptMark *out);
 #include "PORT/UI_OPTIONS.H"
-#include "PORT/NATIVE_SPAN.H"
+#include "PORT/RENDER_SPAN.H"
 #include "ui/pak_part.h"
 #include "ui/panel_shadow.h"
 #include "ui/panel_frame.h"
@@ -949,7 +949,7 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
             /* The rock with its inset baked in is one backdrop: the span tells the native list to place it through one
                aspect cover of the menu rows 18 to 201. It is written before the rock's first command is taken, so the
                art record that replaces the rock's commands does not cover it. */
-            NATIVE_SPAN(N64C_MARK_BACKDROP_BEGIN, 18u | 201u << 12);
+            R_SPAN(R_MARK_BACKDROP_BEGIN, 18u | 201u << 12);
 #if __SIZEOF_POINTER__ > 4
             rockCommand = GUEST_GET(g_displayListCursor, Gfx *);
 #else
@@ -966,7 +966,7 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
             R_MarkMenuArt(rockCommand, g_displayListCursor, R_MENU_ART_ROCK_IMAGE, 18, 201, 0, 284,
                               (int)(u8)args.alpha);
 #endif
-            NATIVE_SPAN(N64C_MARK_BACKDROP_END, 0);
+            R_SPAN(R_MARK_BACKDROP_END, 0);
             texture = Node_GetImageTexture(widget->image, 1);
         }
     }

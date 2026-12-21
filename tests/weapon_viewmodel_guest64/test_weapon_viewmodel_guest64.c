@@ -77,7 +77,7 @@ void *guest_pointer(unsigned int word) {
 unsigned int n64c_guest_word(const void *host) { return word_of(host); }
 void (*n64c_callback_resolve(unsigned int token))(void) { (void)token; return 0; }
 
-int NativeRunner_PinnedWeapon(const void *record) { return record == controls_record ? pinned_weapon : -1; }
+int Runner_PinnedWeapon(const void *record) { return record == controls_record ? pinned_weapon : -1; }
 void Random_NoteRunnerWeapon(const void *record, int selected, const char *name) { (void)record; (void)selected; (void)name; }
 int Menu_CountLiveNodes(void *head) { (void)head; return 0; }
 void Geometry_DrawModelResource(void **resource, void *matrix, int segment, void *lights, void *textures, int pass) {

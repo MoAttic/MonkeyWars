@@ -60,9 +60,9 @@ static void test_catalog(void)
         for (size_t other = 0; other < i; ++other)
             CHECK(strcmp(runner_scenario(other)->name, s->name), "%s name is its own", s->id);
         CHECK(s->speed == 0 || s->speed == 1, "%s speed", s->id);
-        const NativeRunnerMatch *m = &s->match;
+        const RunnerMatch *m = &s->match;
         CHECK(runner_level_name(m->level) != NULL, "%s level", s->id);
-        if (m->start == NATIVE_RUNNER_ATTRACT) {
+        if (m->start == RUNNER_ATTRACT) {
             CHECK(m->humans == 0 && m->bots >= RUNNER_DEMO_BOTS_MIN && m->bots <= RUNNER_DEMO_BOTS_MAX, "%s bots",
                   s->id);
         } else {
@@ -195,8 +195,8 @@ static void fake_step(FakeGame *g, RunnerScript *s, const RunnerPad pads[RUNNER_
         g->view.owner = RUNNER_OWNER_NONE;
         g->view.match = 1;
     }
-    if (g->view.match && (s->round_end_requested == NATIVE_RUNNER_END_TIME_UP || ++g->polls_in_match == 5000)) {
-        s->round_end_requested = NATIVE_RUNNER_END_NONE;
+    if (g->view.match && (s->round_end_requested == RUNNER_END_TIME_UP || ++g->polls_in_match == 5000)) {
+        s->round_end_requested = RUNNER_END_NONE;
         g->view.match = 0;
         g->view.owner = RUNNER_OWNER_RESULTS;
     }
@@ -296,8 +296,8 @@ static void test_script(void)
         CHECK(steps[4].kind == RUNNER_STEP_STICK && (int8_t)(steps[4].arg >> 8) == -10 &&
                   (int8_t)(steps[4].arg & 0xff) == 20 && steps[4].polls == 5,
               "stick");
-        CHECK(steps[10].kind == RUNNER_STEP_END_ROUND && steps[10].arg == NATIVE_RUNNER_END_TIME_UP, "timeup");
-        CHECK(steps[11].arg == NATIVE_RUNNER_END_WIN && steps[12].kind == RUNNER_STEP_MATCH, "win, match");
+        CHECK(steps[10].kind == RUNNER_STEP_END_ROUND && steps[10].arg == RUNNER_END_TIME_UP, "timeup");
+        CHECK(steps[11].arg == RUNNER_END_WIN && steps[12].kind == RUNNER_STEP_MATCH, "win, match");
         CHECK(steps[13].kind == RUNNER_STEP_END, "end appended");
     }
     CHECK(runner_steps_parse("idle=3 press=FOO", steps, 32, &bad) == -1 && bad == 1, "unknown button at %d", bad);
@@ -559,7 +559,7 @@ static void test_boss_step(void)
                 boss_steps += step->arg == bosses[b].kind;
             }
             if (step->kind == RUNNER_STEP_MEASURE) measure_at = i;
-            if (step->kind == RUNNER_STEP_END_ROUND && step->arg == NATIVE_RUNNER_END_WIN) win_at = i;
+            if (step->kind == RUNNER_STEP_END_ROUND && step->arg == RUNNER_END_WIN) win_at = i;
             if (step->kind == RUNNER_STEP_OWNER && step->arg == RUNNER_OWNER_TRIAL_RESULTS) results_at = i;
         }
         CHECK(boss_steps == 1, "%s waits for its kind %d", s->id, bosses[b].kind);
@@ -605,48 +605,48 @@ static void test_runner_list(const char *floors_path, int argc, char **ids)
                                           floors[i].scenario);
 }
 
-/* Which player settings slot a match pins to which weapon: every branch of NativeRunner_SeatWeapon. */
+/* Which player settings slot a match pins to which weapon: every branch of Runner_SeatWeapon. */
 static void test_seat_weapon(void)
 {
-    NativeRunnerMatch quick = {0}, demo = {0};
-    quick.start = NATIVE_RUNNER_QUICKMATCH;
+    RunnerMatch quick = {0}, demo = {0};
+    quick.start = RUNNER_QUICKMATCH;
     quick.humans = 2;
-    demo.start = NATIVE_RUNNER_ATTRACT;
-    for (int i = 0; i < NATIVE_RUNNER_SEATS; ++i) quick.loadouts[i] = demo.loadouts[i] = -1;
+    demo.start = RUNNER_ATTRACT;
+    for (int i = 0; i < RUNNER_SEATS; ++i) quick.loadouts[i] = demo.loadouts[i] = -1;
 
-    CHECK(NativeRunner_SeatWeapon(NULL, 0) == -1, "no match pins nothing");
-    CHECK(NativeRunner_SeatWeapon(&quick, -1) == -1 && NativeRunner_SeatWeapon(&quick, 8) == -1, "slots outside 0 to 7");
+    CHECK(Runner_SeatWeapon(NULL, 0) == -1, "no match pins nothing");
+    CHECK(Runner_SeatWeapon(&quick, -1) == -1 && Runner_SeatWeapon(&quick, 8) == -1, "slots outside 0 to 7");
     for (int s = 0; s < 8; ++s)
-        CHECK(NativeRunner_SeatWeapon(&quick, s) == -1 && NativeRunner_SeatWeapon(&demo, s) == -1, "unpinned slot %d", s);
+        CHECK(Runner_SeatWeapon(&quick, s) == -1 && Runner_SeatWeapon(&demo, s) == -1, "unpinned slot %d", s);
 
     /* Quickmatch: seat 0 pinned to the shotgun (4), human seat 1 pinned, a bot seat never pinned. */
     quick.loadouts[0] = 4;
     quick.loadouts[1] = 6;
     quick.loadouts[2] = 9;
-    CHECK(NativeRunner_SeatWeapon(&quick, 0) == 4, "human seat 0 holds the shotgun");
-    CHECK(NativeRunner_SeatWeapon(&quick, 1) == 6, "human seat 1 is pinned too");
-    CHECK(NativeRunner_SeatWeapon(&quick, 2) == -1, "a quickmatch bot seat is not pinned");
-    CHECK(NativeRunner_SeatWeapon(&quick, 5) == -1, "a quickmatch slot past the humans is not pinned");
+    CHECK(Runner_SeatWeapon(&quick, 0) == 4, "human seat 0 holds the shotgun");
+    CHECK(Runner_SeatWeapon(&quick, 1) == 6, "human seat 1 is pinned too");
+    CHECK(Runner_SeatWeapon(&quick, 2) == -1, "a quickmatch bot seat is not pinned");
+    CHECK(Runner_SeatWeapon(&quick, 5) == -1, "a quickmatch slot past the humans is not pinned");
     quick.humans = 1;
-    CHECK(NativeRunner_SeatWeapon(&quick, 1) == -1, "seat 1 is a bot with one human");
+    CHECK(Runner_SeatWeapon(&quick, 1) == -1, "seat 1 is a bot with one human");
     quick.humans = 6;
-    CHECK(NativeRunner_SeatWeapon(&quick, 5) == -1, "human count past the seats never reaches the bot slots");
+    CHECK(Runner_SeatWeapon(&quick, 5) == -1, "human count past the seats never reaches the bot slots");
 
     /* The attract demo: the bots in slots 4 to 7 keep their loadouts, slots 0 to 3 are not pinned. */
     demo.loadouts[0] = 10;
     demo.loadouts[3] = 18;
-    CHECK(NativeRunner_SeatWeapon(&demo, 0) == -1 && NativeRunner_SeatWeapon(&demo, 3) == -1, "demo humans slots");
-    CHECK(NativeRunner_SeatWeapon(&demo, 4) == 10 && NativeRunner_SeatWeapon(&demo, 7) == 18, "demo bots pinned");
-    CHECK(NativeRunner_SeatWeapon(&demo, 5) == -1, "demo bot with no loadout");
+    CHECK(Runner_SeatWeapon(&demo, 0) == -1 && Runner_SeatWeapon(&demo, 3) == -1, "demo humans slots");
+    CHECK(Runner_SeatWeapon(&demo, 4) == 10 && Runner_SeatWeapon(&demo, 7) == 18, "demo bots pinned");
+    CHECK(Runner_SeatWeapon(&demo, 5) == -1, "demo bot with no loadout");
 }
 
 /* The seed options: weapons by name or id, the arena by name or id, per seat lists, and the refusals. */
 static void test_seeds(void)
 {
     char err[128] = "";
-    NativeRunnerMatch m = runner_scenario_find("demo-4bot-hopeless")->match;
+    RunnerMatch m = runner_scenario_find("demo-4bot-hopeless")->match;
     CHECK(m.viewports == 0, "a catalog demo asks for no extra views");
-    for (int i = 0; i < NATIVE_RUNNER_SEATS; ++i) CHECK(m.loadouts[i] == -1, "catalog loadout %d is unpinned", i);
+    for (int i = 0; i < RUNNER_SEATS; ++i) CHECK(m.loadouts[i] == -1, "catalog loadout %d is unpinned", i);
 
     /* The ids the cartridge's own weapon names give, read from the running game. */
     CHECK(runner_weapon_find("minigun") == 6 && runner_weapon_find("Minigun") == 6, "minigun by name");
@@ -716,7 +716,7 @@ static void test_permutations(int argc, char **ids)
         if (!s) continue;
         ++seen;
         CHECK(runner_scenario_layer(s) == RUNNER_LAYER_PERMUTATION && !s->gated, "%s is a permutation", ids[i]);
-        CHECK(s->match.start == NATIVE_RUNNER_QUICKMATCH && s->match.humans >= 1 && s->match.humans <= 4 &&
+        CHECK(s->match.start == RUNNER_QUICKMATCH && s->match.humans >= 1 && s->match.humans <= 4 &&
                   (s->match.kind == 1 || s->match.kind == 2),
               "%s match", ids[i]);
         char want[32];
@@ -765,14 +765,14 @@ static void test_frozen(void)
 static void test_match_spec(void)
 {
     Com_MatchSpec spec, back;
-    NativeRunnerMatch match;
+    RunnerMatch match;
     char err[128];
     for (size_t i = 0; i < runner_demo_count(); ++i) {
         const RunnerDemo *d = runner_demo(i);
         CHECK(Com_MatchSpecDemo(i, &spec) && spec.bots == d->bots && spec.map == d->level && !spec.players,
               "demo %zu is the spec's demo", i);
         NativeMatch_FromSpec(&match, &spec);
-        CHECK(match.start == NATIVE_RUNNER_ATTRACT && match.bots == d->bots && match.level == d->level &&
+        CHECK(match.start == RUNNER_ATTRACT && match.bots == d->bots && match.level == d->level &&
                   match.kind == RUNNER_DEMO_KIND && match.humans == 0,
               "demo %zu runs as the runner's attract match", i);
         CL_Match_ToSpec(&back, &match);
@@ -783,11 +783,11 @@ static void test_match_spec(void)
     CHECK(Com_MatchSpecParse(&spec, "map=cathedral players=2 bots=2 weapons=minigun,-,shotgun chars=0,3", err, sizeof err),
           "spec text: %s", err);
     NativeMatch_FromSpec(&match, &spec);
-    CHECK(match.start == NATIVE_RUNNER_QUICKMATCH && match.humans == 2 && match.level == RUNNER_LEVEL_CATHEDRAL &&
+    CHECK(match.start == RUNNER_QUICKMATCH && match.humans == 2 && match.level == RUNNER_LEVEL_CATHEDRAL &&
               match.loadouts[0] == 6 && match.loadouts[1] == -1 && match.loadouts[2] == 4 && match.characters[1] == 3,
           "a Quickmatch spec seats a Quickmatch match");
     Com_MatchSpec base;
-    NativeRunnerMatch seeded;
+    RunnerMatch seeded;
     Com_MatchSpecDefault(&base);
     base.players = 2;
     base.bots = 2;
@@ -798,30 +798,30 @@ static void test_match_spec(void)
               !memcmp(&seeded, &match, sizeof match),
           "the runner flags give the spec's match");
     /* The console loader's request: one pending match, taken once, only from a screen the cartridge starts it from. */
-    NativeRunnerMatch taken;
+    RunnerMatch taken;
     Com_MatchSpec invalid = spec;
     invalid.map = 99;
     CHECK(!CL_Console_MatchPending() && !CL_Console_TakeMatch(CL_MATCH_OWNER_MAIN_MENU, &taken),
           "no request, nothing to take");
-    CHECK(!NativeConsole_RequestMatch(&invalid, err, sizeof err) && strstr(err, "arena") && !CL_Console_MatchPending(),
+    CHECK(!CL_Console_RequestMatch(&invalid, err, sizeof err) && strstr(err, "arena") && !CL_Console_MatchPending(),
           "an invalid spec is refused and queues nothing");
-    CHECK(NativeConsole_RequestMatch(&spec, err, sizeof err) && CL_Console_MatchPending(), "a valid spec queues");
+    CHECK(CL_Console_RequestMatch(&spec, err, sizeof err) && CL_Console_MatchPending(), "a valid spec queues");
     CHECK(!CL_Console_TakeMatch(RUNNER_OWNER_PAUSE_ROOT, &taken) && CL_Console_MatchPending(),
           "a Quickmatch request waits out every screen but the main menu");
     CHECK(!CL_Console_TakeMatch(CL_MATCH_OWNER_PRESS_ANY_BUTTON, &taken), "and Press Any Button");
     CHECK(CL_Console_TakeMatch(CL_MATCH_OWNER_MAIN_MENU, &taken) && !memcmp(&taken, &match, sizeof match) &&
               !CL_Console_MatchPending() && !CL_Console_TakeMatch(CL_MATCH_OWNER_MAIN_MENU, &taken),
           "the main menu takes the match once, as the spec seats it");
-    CHECK(Com_MatchSpecDemo(2, &spec) && NativeConsole_RequestMatch(&spec, err, sizeof err) &&
+    CHECK(Com_MatchSpecDemo(2, &spec) && CL_Console_RequestMatch(&spec, err, sizeof err) &&
               CL_Console_TakeMatch(CL_MATCH_OWNER_PRESS_ANY_BUTTON, &taken) &&
-              taken.start == NATIVE_RUNNER_ATTRACT && taken.level == 27 && taken.bots == 2,
+              taken.start == RUNNER_ATTRACT && taken.level == 27 && taken.bots == 2,
           "a demo also starts from Press Any Button");
-    CHECK(NativeConsole_RequestMatch(&spec, err, sizeof err) && (CL_Console_CancelMatch(), !CL_Console_MatchPending()) &&
+    CHECK(CL_Console_RequestMatch(&spec, err, sizeof err) && (CL_Console_CancelMatch(), !CL_Console_MatchPending()) &&
               !CL_Console_TakeMatch(CL_MATCH_OWNER_MAIN_MENU, &taken),
           "a cancelled request never starts");
     Com_MatchSpecDefault(&spec);
     spec.map = 9;
-    CHECK(NativeConsole_RequestMatch(&spec, err, sizeof err) && (spec.map = 10, NativeConsole_RequestMatch(&spec, err, sizeof err)) &&
+    CHECK(CL_Console_RequestMatch(&spec, err, sizeof err) && (spec.map = 10, CL_Console_RequestMatch(&spec, err, sizeof err)) &&
               CL_Console_TakeMatch(CL_MATCH_OWNER_MAIN_MENU, &taken) && taken.level == 10,
           "a newer request replaces one that has not started");
 }

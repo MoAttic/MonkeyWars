@@ -13,7 +13,7 @@ _Static_assert((int)RUNNER_LEVELS == (int)COM_MATCH_LEVELS && (int)RUNNER_CHARAC
                    (int)RUNNER_DEMO_LEVELS == (int)COM_MATCH_DEMO_LEVELS &&
                    (int)RUNNER_DEMO_CHARACTERS == (int)COM_MATCH_DEMO_CHARACTERS &&
                    (int)RUNNER_DEMO_KIND == (int)COM_MATCH_MODE_INDIVIDUAL &&
-                   (int)NATIVE_RUNNER_SEATS == (int)COM_MATCH_SEATS,
+                   (int)RUNNER_SEATS == (int)COM_MATCH_SEATS,
                "the runner catalog and the engine's match spec agree on the cartridge's counts");
 
 const char *runner_level_name(int level)
@@ -112,7 +112,7 @@ static const RunnerStep results_steps[] = {
     TO_MAIN_MENU,
     START_QUICKMATCH("Quickmatch match with a time limit"),
     COMBAT(ALL, 300, "active combat"),
-    {RUNNER_STEP_END_ROUND, P1, 0, NATIVE_RUNNER_END_TIME_UP, 0, "the clock runs out"},
+    {RUNNER_STEP_END_ROUND, P1, 0, RUNNER_END_TIME_UP, 0, "the clock runs out"},
     {RUNNER_STEP_COMBAT, ALL, 0, RUNNER_OWNER_RESULTS, LOAD, "until the time up ends the match"},
     OWNER(RUNNER_OWNER_RESULTS, "Match Results"),
     IDLE(60),
@@ -212,7 +212,7 @@ static const RunnerStep pause_steps[] = {
     {RUNNER_STEP_BOSS, P1, 0, kind, WAIT, "the boss encounter's opponent was placed"},                            \
     COMBAT(P1, 200, "active combat against the boss"),                                                             \
     {RUNNER_STEP_MEASURE, P1, 0, RUNNER_MEASURE_COMBAT, 300, "frame times against the boss"},                    \
-    {RUNNER_STEP_END_ROUND, P1, 0, NATIVE_RUNNER_END_WIN, 0, "the first human reaches the score limit"},        \
+    {RUNNER_STEP_END_ROUND, P1, 0, RUNNER_END_WIN, 0, "the first human reaches the score limit"},        \
     {RUNNER_STEP_COMBAT, P1, 0, RUNNER_OWNER_TRIAL_RESULTS, LOAD, "until the win ends the trial"},               \
     OWNER(RUNNER_OWNER_TRIAL_RESULTS, "Trial Results"),                                                           \
     IDLE(60),                                                                                                      \
@@ -264,7 +264,7 @@ static const RunnerStep trials_steps[] = {
     PRESS(P1, RUNNER_A, "the first trial"),
     MATCH_ON("trial in play"),
     COMBAT(P1, 200, "active combat"),
-    {RUNNER_STEP_END_ROUND, P1, 0, NATIVE_RUNNER_END_WIN, 0, "the first human reaches the score limit"},
+    {RUNNER_STEP_END_ROUND, P1, 0, RUNNER_END_WIN, 0, "the first human reaches the score limit"},
     {RUNNER_STEP_COMBAT, P1, 0, RUNNER_OWNER_TRIAL_RESULTS, LOAD, "until the win ends the trial"},
     OWNER(RUNNER_OWNER_TRIAL_RESULTS, "Trial Results"),
     IDLE(60),
@@ -288,7 +288,7 @@ static const RunnerStep trials_cathedral_steps[] = {
     PRESS(P1, RUNNER_A, "the CATHEDRAL trial"),
     {RUNNER_STEP_LEVEL, P1, 0, RUNNER_LEVEL_CATHEDRAL, LOAD, "CATHEDRAL in play"},
     COMBAT(P1, 200, "active combat"),
-    {RUNNER_STEP_END_ROUND, P1, 0, NATIVE_RUNNER_END_WIN, 0, "the first human reaches the score limit"},
+    {RUNNER_STEP_END_ROUND, P1, 0, RUNNER_END_WIN, 0, "the first human reaches the score limit"},
     {RUNNER_STEP_COMBAT, P1, 0, RUNNER_OWNER_TRIAL_RESULTS, LOAD, "until the win ends the trial"},
     OWNER(RUNNER_OWNER_TRIAL_RESULTS, "Results model preview"),
     MATCH_OFF("the match ends under the results preview"),
@@ -397,9 +397,9 @@ static const RunnerStep console_demo_steps[] = {
 
 #define NO_LIMIT 0
 #define SEATS(a, b, c, d) {a, b, c, d}
-#define ATTRACT(bots, level) {NATIVE_RUNNER_ATTRACT, 0, bots, level, RUNNER_DEMO_KIND, 0, 0, 0, 2, SEATS(-1, -1, -1, -1), 0, SEATS(-1, -1, -1, -1)}
-#define QUICK(humans, level, minutes, chars) {NATIVE_RUNNER_QUICKMATCH, humans, 4 - (humans), level, 2, minutes, 0, 0, 2, chars, 0, SEATS(-1, -1, -1, -1)}
-#define QUICK_KIND(humans, level, kind) {NATIVE_RUNNER_QUICKMATCH, humans, 4 - (humans), level, kind, 0, 0, 0, 2, SEATS(-1, -1, -1, -1), 0, SEATS(-1, -1, -1, -1)}
+#define ATTRACT(bots, level) {RUNNER_ATTRACT, 0, bots, level, RUNNER_DEMO_KIND, 0, 0, 0, 2, SEATS(-1, -1, -1, -1), 0, SEATS(-1, -1, -1, -1)}
+#define QUICK(humans, level, minutes, chars) {RUNNER_QUICKMATCH, humans, 4 - (humans), level, 2, minutes, 0, 0, 2, chars, 0, SEATS(-1, -1, -1, -1)}
+#define QUICK_KIND(humans, level, kind) {RUNNER_QUICKMATCH, humans, 4 - (humans), level, kind, 0, 0, 0, 2, SEATS(-1, -1, -1, -1), 0, SEATS(-1, -1, -1, -1)}
 
 static const RunnerScenario scenarios[] = {
     /* Default set: the trouble level first, the heaviest load of each player count. */
@@ -528,7 +528,7 @@ static void build_permutations(void)
                 s->speed = 0;
                 s->gated = 0;
                 s->priority = 2;
-                s->match = (NativeRunnerMatch)QUICK(humans, level, NO_LIMIT, SEATS(-1, -1, -1, -1));
+                s->match = (RunnerMatch)QUICK(humans, level, NO_LIMIT, SEATS(-1, -1, -1, -1));
                 s->match.kind = kind;
                 s->steps = perm_steps;
                 s->covers = "Quickmatch match with this player count, mode and level";
@@ -578,7 +578,7 @@ static void seed_fail(char *err, size_t size, const char *what, const char *valu
     if (err && size) snprintf(err, size, "%s: \"%s\"", what, value);
 }
 
-int runner_seed_apply(NativeRunnerMatch *match, RunnerSeedKind kind, const char *value, char *err, size_t err_size)
+int runner_seed_apply(RunnerMatch *match, RunnerSeedKind kind, const char *value, char *err, size_t err_size)
 {
     char *end;
     long n;
@@ -590,7 +590,7 @@ int runner_seed_apply(NativeRunnerMatch *match, RunnerSeedKind kind, const char 
     case RUNNER_SEED_BOTS:
     case RUNNER_SEED_VIEWPORTS:
         n = strtol(value, &end, 10);
-        if (*end || n < (kind == RUNNER_SEED_BOTS ? RUNNER_DEMO_BOTS_MIN : 0) || n > NATIVE_RUNNER_SEATS) {
+        if (*end || n < (kind == RUNNER_SEED_BOTS ? RUNNER_DEMO_BOTS_MIN : 0) || n > RUNNER_SEATS) {
             seed_fail(err, err_size, kind == RUNNER_SEED_BOTS ? "bots take 2 to 4" : "viewports take 0 to 4", value);
             return 0;
         }

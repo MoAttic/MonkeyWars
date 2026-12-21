@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The scenario runner (runner.h). Three threads meet here, each through its own seam:
- *   the game thread polls the pads (IN_ContSetInput) and asks for a match (NativeRunner_*, PORT/NATIVE_RUNNER.H);
+ *   the game thread polls the pads (IN_ContSetInput) and asks for a match (Runner_*, PORT/RUNNER_MATCH.H);
  *   the window thread presents pictures and runs the frame loop's rig calls (frame_rig.h), which time every picture;
  *   the runner's state crosses between them in atomics, and the report is written on the window thread once the script
  *   ended, after the last picture of the measured window was counted. */
@@ -35,10 +35,10 @@ static struct {
     /* game thread */
     RunnerScript script;
     RunnerPad pads[RUNNER_PADS];
-    NativeRunnerMatch seated;
+    RunnerMatch seated;
     int seated_known;
     int cheats_matched, cheat_flags, cheats_known;
-    /* The stage opponents of kinds 12 to 15 the match placed (NativeRunner_NoteStageOpponent), by kind, and the
+    /* The stage opponents of kinds 12 to 15 the match placed (Runner_NoteStageOpponent), by kind, and the
      * level the running match plays, so a report names the boss encounter it played. */
     unsigned boss_kinds;
     int boss_control[RUNNER_BOSS_KINDS], boss_shield[RUNNER_BOSS_KINDS], boss_count[RUNNER_BOSS_KINDS];
@@ -119,10 +119,10 @@ static void print_list(const char *which, const char *filter)
     }
 }
 
-static void print_match(FILE *f, const NativeRunnerMatch *m)
+static void print_match(FILE *f, const RunnerMatch *m)
 {
     fprintf(f, "{\"start\": \"%s\", \"humans\": %d, \"bots\": %d, \"level\": %d, \"level_name\": ",
-            m->start == NATIVE_RUNNER_ATTRACT ? "attract" : "quickmatch", m->humans, m->bots, m->level);
+            m->start == RUNNER_ATTRACT ? "attract" : "quickmatch", m->humans, m->bots, m->level);
     runner_json_string(f, runner_level_name(m->level));
     fprintf(f, ", \"kind\": %d, \"minutes\": %d, \"characters\": [%d, %d, %d, %d]", m->kind, m->minutes,
             m->characters[0], m->characters[1], m->characters[2], m->characters[3]);
@@ -457,11 +457,11 @@ static void attach_pads(void)
     IN_ContSetInput(pad_input, NULL);
 }
 
-int NativeRunner_TakeMatch(int owner, NativeRunnerMatch *match)
+int Runner_TakeMatch(int owner, RunnerMatch *match)
 {
     if (!run.scenario || !run.script.match_requested) return 0;
     /* The idle demo starts from the main menu or Press Any Button; Quickmatch is a main menu choice. */
-    const int ready = run.scenario->match.start == NATIVE_RUNNER_ATTRACT
+    const int ready = run.scenario->match.start == RUNNER_ATTRACT
                           ? owner == RUNNER_OWNER_MAIN_MENU || owner == RUNNER_OWNER_PRESS_ANY_BUTTON
                           : owner == RUNNER_OWNER_MAIN_MENU;
     if (!ready) return 0;
@@ -470,23 +470,23 @@ int NativeRunner_TakeMatch(int owner, NativeRunnerMatch *match)
     return 1;
 }
 
-int NativeRunner_TakeCheats(void)
+int Runner_TakeCheats(void)
 {
     if (!run.scenario || !run.script.cheats_requested) return 0;
     run.script.cheats_requested = 0;
     return 1;
 }
 
-int NativeRunner_TakeRoundEnd(int kind)
+int Runner_TakeRoundEnd(int kind)
 {
     if (!run.scenario || run.script.round_end_requested != kind) return 0;
-    run.script.round_end_requested = NATIVE_RUNNER_END_NONE;
-    fprintf(stderr, "runner: round end taken (%s) at poll %ld\n", kind == NATIVE_RUNNER_END_WIN ? "win" : "time up",
+    run.script.round_end_requested = RUNNER_END_NONE;
+    fprintf(stderr, "runner: round end taken (%s) at poll %ld\n", kind == RUNNER_END_WIN ? "win" : "time up",
             run.script.poll);
     return 1;
 }
 
-void NativeRunner_NoteMatch(const NativeRunnerMatch *seated)
+void Runner_NoteMatch(const RunnerMatch *seated)
 {
     run.seated = *seated;
     run.seated_known = 1;
@@ -498,7 +498,7 @@ void NativeRunner_NoteMatch(const NativeRunnerMatch *seated)
 }
 
 /* A pinned seat's weapon, logged when the one it has selected changes. */
-void NativeRunner_NoteWeapon(int seat, int pinned, int selected, const char *name)
+void Runner_NoteWeapon(int seat, int pinned, int selected, const char *name)
 {
     static int last[8] = {-2, -2, -2, -2, -2, -2, -2, -2};
     if (seat < 0 || seat >= 8 || last[seat] == selected) return;
@@ -507,7 +507,7 @@ void NativeRunner_NoteWeapon(int seat, int pinned, int selected, const char *nam
             selected);
 }
 
-void NativeRunner_NoteStageOpponent(int kind, int control_mode, int shield)
+void Runner_NoteStageOpponent(int kind, int control_mode, int shield)
 {
     if (!run.scenario) return;
     const int bit = kind - RUNNER_BOSS_KIND_FIRST;
@@ -520,7 +520,7 @@ void NativeRunner_NoteStageOpponent(int kind, int control_mode, int shield)
     ++run.boss_count[bit];
 }
 
-void NativeRunner_NoteCheats(int matched, int flags)
+void Runner_NoteCheats(int matched, int flags)
 {
     run.cheats_matched = matched;
     run.cheat_flags = flags;

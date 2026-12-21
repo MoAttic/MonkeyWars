@@ -34,7 +34,7 @@
 #include "MENU/CHARACTER_SELECTION_IDS.H"
 #include "MENU/SCROLL.H"
 #include "ui/hud.h"
-#include "PORT/NATIVE_SPAN.H"
+#include "PORT/RENDER_SPAN.H"
 
 extern int SmSmngr_DeactivateCurrentScreen(s32 screenOwner);
 
@@ -751,9 +751,9 @@ void Menu_DrawScreenStack(void) {
     /* Enhanced Menus: the screens' draws are the menu section the renderer may grade. */
 #if __SIZEOF_POINTER__ > 4
     R_MarkMenuSection(GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, const void *), GUEST_GET(g_displayListCursor, Gfx *), 1);
-    /* The pause panel's zoom goes into the list with the section, for the native list walker (PORT/NATIVE_SPAN.H). */
+    /* The pause panel's zoom goes into the list with the section, for the native list walker (PORT/RENDER_SPAN.H). */
     if (UI_MenuZoom() != 1.0f) {
-        NATIVE_SPAN(N64C_MARK_MENU_ZOOM_BEGIN, Native_SpanFixed(UI_MenuZoom()));
+        R_SPAN(R_MARK_MENU_ZOOM_BEGIN, R_SpanFixed(UI_MenuZoom()));
     }
 #else
 #line 260
@@ -795,7 +795,7 @@ void Menu_DrawScreenStack(void) {
     }
 #if __SIZEOF_POINTER__ > 4
     if (UI_MenuZoom() != 1.0f) {
-        NATIVE_SPAN(N64C_MARK_MENU_ZOOM_END, 0);
+        R_SPAN(R_MARK_MENU_ZOOM_END, 0);
     }
     R_MarkMenuSection(GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, const void *), GUEST_GET(g_displayListCursor, Gfx *), 0);
 #else

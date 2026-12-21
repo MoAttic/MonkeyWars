@@ -227,31 +227,31 @@ static void view_span_end(const void *cursor)
 void R_MarkHudBegin(int anchor, const void *root, const void *cursor, int viewport_count)
 {
     const bool split = viewport_count > 1;
-    const uintptr_t marker = anchor == R_EDGE_LEFT    ? (split ? N64C_MARK_HUD_PANEL_LEFT_BEGIN : N64C_MARK_HUD_LEFT_BEGIN)
-                             : anchor == R_EDGE_RIGHT ? (split ? N64C_MARK_HUD_PANEL_RIGHT_BEGIN : N64C_MARK_HUD_RIGHT_BEGIN)
-                             : anchor == R_EDGE_TOP    ? N64C_MARK_HUD_TOP_BEGIN
-                             : anchor == R_EDGE_BOTTOM ? N64C_MARK_HUD_BOTTOM_BEGIN
+    const uintptr_t marker = anchor == R_EDGE_LEFT    ? (split ? R_MARK_HUD_PANEL_LEFT_BEGIN : R_MARK_HUD_LEFT_BEGIN)
+                             : anchor == R_EDGE_RIGHT ? (split ? R_MARK_HUD_PANEL_RIGHT_BEGIN : R_MARK_HUD_RIGHT_BEGIN)
+                             : anchor == R_EDGE_TOP    ? R_MARK_HUD_TOP_BEGIN
+                             : anchor == R_EDGE_BOTTOM ? R_MARK_HUD_BOTTOM_BEGIN
                                                                  : 0;
     if (!marker) {
         stop("a HUD span declared an anchor that is not one of the four view edges");
         return;
     }
-    view_span_begin(marker, N64C_MARK_HUD_END, root, cursor);
+    view_span_begin(marker, R_MARK_HUD_END, root, cursor);
 }
 void R_MarkHudEnd(const void *cursor) { view_span_end(cursor); }
 
 void R_MarkBorderBegin(int side, const void *root, const void *cursor)
 {
-    const uintptr_t marker = side == R_EDGE_LEFT     ? N64C_MARK_BORDER_LEFT_BEGIN
-                             : side == R_EDGE_RIGHT  ? N64C_MARK_BORDER_RIGHT_BEGIN
-                             : side == R_EDGE_TOP    ? N64C_MARK_BORDER_TOP_BEGIN
-                             : side == R_EDGE_BOTTOM ? N64C_MARK_BORDER_BOTTOM_BEGIN
+    const uintptr_t marker = side == R_EDGE_LEFT     ? R_MARK_BORDER_LEFT_BEGIN
+                             : side == R_EDGE_RIGHT  ? R_MARK_BORDER_RIGHT_BEGIN
+                             : side == R_EDGE_TOP    ? R_MARK_BORDER_TOP_BEGIN
+                             : side == R_EDGE_BOTTOM ? R_MARK_BORDER_BOTTOM_BEGIN
                                                                : 0;
     if (!marker) {
         stop("a view border span declared an unknown side");
         return;
     }
-    view_span_begin(marker, N64C_MARK_BORDER_END, root, cursor);
+    view_span_begin(marker, R_MARK_BORDER_END, root, cursor);
 }
 void R_MarkBorderEnd(const void *cursor) { view_span_end(cursor); }
 
@@ -272,7 +272,7 @@ static void panel_point(const void *root, const void *cursor, R_MarkerPanel kind
     R_MarkerSection section = {.begin = at - base, .panel = kind, .panel_left = left, .panel_right = right,
                                  .panel_player = player, .cursor_x = -1, .cursor_y = -1,
                                  .frame_edges = {-1, -1, 0, 0, 1.0f, 1.0f}};
-    section.begin_marker = section.end_marker = kind == R_MARKER_PANEL_END ? N64C_MARK_PANEL_END : N64C_MARK_PANEL_BEGIN_BASE;
+    section.begin_marker = section.end_marker = kind == R_MARKER_PANEL_END ? R_MARK_PANEL_END : R_MARK_PANEL_BEGIN_BASE;
     record(R_MARKERS_HUD, base, section);
 }
 

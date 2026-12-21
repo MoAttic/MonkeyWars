@@ -46,8 +46,8 @@ typedef struct {
  * walk's placement state, the rest (world, weapon, menu cover and font) draw nothing and are passed over. */
 static void take_span(WalkState *w, uint64_t payload, uint32_t data) {
     R_ListPlace *p = &w->place;
-    if (payload >= N64C_MARK_PANEL_BEGIN_BASE && payload < N64C_MARK_PANEL_BEGIN_BASE + N64C_MARK_PANEL_SLOTS) {
-        p->panel_slot = (int16_t)(payload - N64C_MARK_PANEL_BEGIN_BASE);
+    if (payload >= R_MARK_PANEL_BEGIN_BASE && payload < R_MARK_PANEL_BEGIN_BASE + R_MARK_PANEL_SLOTS) {
+        p->panel_slot = (int16_t)(payload - R_MARK_PANEL_BEGIN_BASE);
         if (data) { /* the game's own tag names the view's span: left and right in quarter pixels, 12 bits each */
             p->panel_known = true;
             p->panel_left = (float)(data & 0xfffu) / 4.0f;
@@ -56,54 +56,54 @@ static void take_span(WalkState *w, uint64_t payload, uint32_t data) {
         return;
     }
     switch (payload) {
-    case N64C_MARK_HUD_LEFT_BEGIN:
-    case N64C_MARK_HUD_PANEL_LEFT_BEGIN:
+    case R_MARK_HUD_LEFT_BEGIN:
+    case R_MARK_HUD_PANEL_LEFT_BEGIN:
         p->hud_anchor = R_PLACE_LEFT;
-        p->hud_panel = payload == N64C_MARK_HUD_PANEL_LEFT_BEGIN;
+        p->hud_panel = payload == R_MARK_HUD_PANEL_LEFT_BEGIN;
         break;
-    case N64C_MARK_HUD_RIGHT_BEGIN:
-    case N64C_MARK_HUD_PANEL_RIGHT_BEGIN:
+    case R_MARK_HUD_RIGHT_BEGIN:
+    case R_MARK_HUD_PANEL_RIGHT_BEGIN:
         p->hud_anchor = R_PLACE_RIGHT;
-        p->hud_panel = payload == N64C_MARK_HUD_PANEL_RIGHT_BEGIN;
+        p->hud_panel = payload == R_MARK_HUD_PANEL_RIGHT_BEGIN;
         break;
-    case N64C_MARK_HUD_TOP_BEGIN:
+    case R_MARK_HUD_TOP_BEGIN:
         p->hud_anchor = R_PLACE_TOP;
         p->hud_panel = false;
         break;
-    case N64C_MARK_HUD_BOTTOM_BEGIN:
+    case R_MARK_HUD_BOTTOM_BEGIN:
         p->hud_anchor = R_PLACE_BOTTOM;
         p->hud_panel = false;
         break;
-    case N64C_MARK_HUD_END:
+    case R_MARK_HUD_END:
         p->hud_anchor = R_PLACE_NONE;
         p->hud_panel = false;
         break;
-    case N64C_MARK_BORDER_LEFT_BEGIN: p->border = R_PLACE_LEFT; break;
-    case N64C_MARK_BORDER_RIGHT_BEGIN: p->border = R_PLACE_RIGHT; break;
-    case N64C_MARK_BORDER_TOP_BEGIN: p->border = R_PLACE_TOP; break;
-    case N64C_MARK_BORDER_BOTTOM_BEGIN: p->border = R_PLACE_BOTTOM; break;
-    case N64C_MARK_BORDER_END: p->border = R_PLACE_NONE; break;
-    case N64C_MARK_PANEL_END:
+    case R_MARK_BORDER_LEFT_BEGIN: p->border = R_PLACE_LEFT; break;
+    case R_MARK_BORDER_RIGHT_BEGIN: p->border = R_PLACE_RIGHT; break;
+    case R_MARK_BORDER_TOP_BEGIN: p->border = R_PLACE_TOP; break;
+    case R_MARK_BORDER_BOTTOM_BEGIN: p->border = R_PLACE_BOTTOM; break;
+    case R_MARK_BORDER_END: p->border = R_PLACE_NONE; break;
+    case R_MARK_PANEL_END:
         p->panel_slot = -1;
         p->panel_known = false;
         p->panel_left = p->panel_right = 0.0f;
         break;
-    case N64C_MARK_BACKDROP_BEGIN:
+    case R_MARK_BACKDROP_BEGIN:
         p->backdrop = true;
         p->backdrop_top = (float)(data & 0xfffu);
         p->backdrop_bottom = (float)(data >> 12 & 0xfffu);
         break;
-    case N64C_MARK_BACKDROP_END:
+    case R_MARK_BACKDROP_END:
         p->backdrop = false;
         p->backdrop_top = p->backdrop_bottom = 0.0f;
         break;
-    case N64C_MARK_FULL_WIDE_BEGIN: p->full_wide = true; break;
-    case N64C_MARK_FULL_WIDE_END: p->full_wide = false; break;
-    case N64C_MARK_MENU_ZOOM_BEGIN:
+    case R_MARK_FULL_WIDE_BEGIN: p->full_wide = true; break;
+    case R_MARK_FULL_WIDE_END: p->full_wide = false; break;
+    case R_MARK_MENU_ZOOM_BEGIN:
         p->menu_zoom = true;
         p->zoom = (float)data / 65536.0f; /* 16.16 fixed point, 0 when the section names none */
         break;
-    case N64C_MARK_MENU_ZOOM_END:
+    case R_MARK_MENU_ZOOM_END:
         p->menu_zoom = false;
         p->zoom = 0.0f;
         break;

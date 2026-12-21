@@ -417,36 +417,36 @@ void Frontend_StartQuickmatch(void) {
     Frontend_StartQuickmatchPlayers(1);
 }
 
-#include "PORT/NATIVE_RUNNER.H"
+#include "PORT/RUNNER_MATCH.H"
 #include "FRONTEND/RANDOM_CHOOSERANDOMCHARACTER.H"
 static const char runnerRule[] = "runner";
 
-/* The runner's requests (PORT/NATIVE_RUNNER.H), each through the path the cartridge or a player takes: the cheat codes
+/* The runner's requests (PORT/RUNNER_MATCH.H), each through the path the cartridge or a player takes: the cheat codes
  * through the entry screen's code check, the demo through the idle demo's own seating and start, and a Quickmatch match
  * through the setup Quickmatch builds. A character of -1 is the cartridge's own random pick. */
 int Frontend_RunRunnerRequest(int owner) {
-    NativeRunnerMatch match;
-    NativeRunnerMatch seated;
+    RunnerMatch match;
+    RunnerMatch seated;
     CL_QuickMatchSetup setup;
     s32 i;
     int flags;
 
-    if (NativeRunner_TakeCheats()) {
+    if (Runner_TakeCheats()) {
         i = Encoded_ApplyEveryCheatCode(&flags);
-        NativeRunner_NoteCheats(i, flags);
+        Runner_NoteCheats(i, flags);
     }
     /* A runner scenario asks first. Otherwise a player's console command (map, demo) may have queued a match. */
-    if (!NativeRunner_TakeMatch(owner, &match) && !CL_Console_TakeMatch(owner, &match)) {
+    if (!Runner_TakeMatch(owner, &match) && !CL_Console_TakeMatch(owner, &match)) {
         return 0;
     }
-    if (match.start == NATIVE_RUNNER_ATTRACT) {
+    if (match.start == RUNNER_ATTRACT) {
         Random_SetupRunnerTeams(&match, &seated);
-        NativeRunner_NoteMatch(&seated);
+        Runner_NoteMatch(&seated);
         Stage_StartConfiguredMatch();
         return 1;
     }
     seated = match;
-    for (i = 0; i < NATIVE_RUNNER_SEATS; i++) {
+    for (i = 0; i < RUNNER_SEATS; i++) {
         s32 tries, j, taken;
         for (tries = 0; seated.characters[i] < 0 && tries < 64; tries++) {
             /* Quickmatch seats four different characters: draw again on one an earlier seat holds. */
@@ -470,9 +470,9 @@ int Frontend_RunRunnerRequest(int owner) {
     setup.minutes = seated.minutes;
     setup.frag_limit = seated.frag_limit;
     setup.tag_limit = seated.tag_limit;
-    setup.bots = NATIVE_RUNNER_SEATS - seated.humans;
+    setup.bots = RUNNER_SEATS - seated.humans;
     setup.skill = seated.skill;
-    for (i = 0; i < NATIVE_RUNNER_SEATS; i++) {
+    for (i = 0; i < RUNNER_SEATS; i++) {
         setup.characters[i] = seated.characters[i];
     }
     for (i = 0; i < CL_QUICK_WEAPON_BYTES; i++) {
@@ -481,7 +481,7 @@ int Frontend_RunRunnerRequest(int owner) {
     for (i = 0; i < NATIVE_QUICK_RULE_CAPACITY - 1 && runnerRule[i]; i++) {
         setup.rule[i] = runnerRule[i];
     }
-    NativeRunner_NoteMatch(&seated);
+    Runner_NoteMatch(&seated);
     Random_PinRunnerWeapons(&seated);
     Frontend_StartQuickmatchSetup(seated.humans, &setup, seated.level);
     return 1;

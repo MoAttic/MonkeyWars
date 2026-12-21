@@ -49,8 +49,8 @@ static int parse_step(const char *word, RunnerStep *step)
     if (!value) {
         if (!strcmp(key, "start")) step->kind = RUNNER_STEP_START;
         else if (!strcmp(key, "cheats")) step->kind = RUNNER_STEP_CHEATS;
-        else if (!strcmp(key, "timeup")) step->kind = RUNNER_STEP_END_ROUND, step->arg = NATIVE_RUNNER_END_TIME_UP;
-        else if (!strcmp(key, "win")) step->kind = RUNNER_STEP_END_ROUND, step->arg = NATIVE_RUNNER_END_WIN;
+        else if (!strcmp(key, "timeup")) step->kind = RUNNER_STEP_END_ROUND, step->arg = RUNNER_END_TIME_UP;
+        else if (!strcmp(key, "win")) step->kind = RUNNER_STEP_END_ROUND, step->arg = RUNNER_END_WIN;
         else if (!strcmp(key, "seated")) step->kind = RUNNER_STEP_SEATED, step->polls = 6000;
         else if (!strcmp(key, "mark")) step->kind = RUNNER_STEP_SCREEN_MARK;
         else if (!strcmp(key, "same")) step->kind = RUNNER_STEP_SCREEN_SAME, step->polls = 240;
@@ -293,12 +293,12 @@ void runner_script_poll(RunnerScript *script, const RunnerView *view, RunnerPad 
             }
             return;
         case RUNNER_STEP_SEATED: {
-            const NativeRunnerMatch *want = &script->scenario->match;
+            const RunnerMatch *want = &script->scenario->match;
             if (!view->seated_known) {
                 if (++script->step_poll > step->polls) fail(script, step, view, "the game seated no match,");
                 return;
             }
-            const int kind_matters = want->start == NATIVE_RUNNER_QUICKMATCH;
+            const int kind_matters = want->start == RUNNER_QUICKMATCH;
             if (view->seated_level != want->level || view->seated_humans != want->humans ||
                 view->seated_bots != want->bots || (kind_matters && view->seated_kind != want->kind)) {
                 char why[256]; /* eight numbers of up to 11 characters and the words around them */

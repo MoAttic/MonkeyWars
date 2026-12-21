@@ -15,7 +15,7 @@
 #include "MATH/N64_ENG.H"
 #include "RESMGR/FRAME_HEAP_MARKS.H"
 #include "MATH/MENU.H"
-#include "PORT/NATIVE_RUNNER.H"
+#include "PORT/RUNNER_MATCH.H"
 
 extern s32 g_frontendShutdownState;
 extern s8 g_controllerPakFrontendState;

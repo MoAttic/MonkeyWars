@@ -3,10 +3,10 @@
 #include <pthread.h>
 #include <string.h>
 
-void NativeMatch_FromSpec(NativeRunnerMatch *match, const Com_MatchSpec *spec)
+void NativeMatch_FromSpec(RunnerMatch *match, const Com_MatchSpec *spec)
 {
-    *match = (NativeRunnerMatch){
-        .start = spec->players ? NATIVE_RUNNER_QUICKMATCH : NATIVE_RUNNER_ATTRACT,
+    *match = (RunnerMatch){
+        .start = spec->players ? RUNNER_QUICKMATCH : RUNNER_ATTRACT,
         .humans = spec->players,
         .bots = spec->bots,
         .level = spec->map,
@@ -17,13 +17,13 @@ void NativeMatch_FromSpec(NativeRunnerMatch *match, const Com_MatchSpec *spec)
         .skill = spec->difficulty,
         .viewports = spec->viewports,
     };
-    for (int i = 0; i < NATIVE_RUNNER_SEATS; ++i) {
+    for (int i = 0; i < RUNNER_SEATS; ++i) {
         match->characters[i] = spec->characters[i];
         match->loadouts[i] = spec->weapons[i];
     }
 }
 
-void CL_Match_ToSpec(Com_MatchSpec *spec, const NativeRunnerMatch *match)
+void CL_Match_ToSpec(Com_MatchSpec *spec, const RunnerMatch *match)
 {
     *spec = (Com_MatchSpec){
         .map = match->level,
@@ -36,17 +36,17 @@ void CL_Match_ToSpec(Com_MatchSpec *spec, const NativeRunnerMatch *match)
         .tag_limit = match->tag_limit,
         .viewports = match->viewports,
     };
-    for (int i = 0; i < NATIVE_RUNNER_SEATS; ++i) {
+    for (int i = 0; i < RUNNER_SEATS; ++i) {
         spec->characters[i] = match->characters[i];
         spec->weapons[i] = match->loadouts[i];
     }
 }
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
-static NativeRunnerMatch pending;
+static RunnerMatch pending;
 static bool waiting;
 
-bool NativeConsole_RequestMatch(const Com_MatchSpec *spec, char *err, size_t err_size)
+bool CL_Console_RequestMatch(const Com_MatchSpec *spec, char *err, size_t err_size)
 {
     if (!Com_MatchSpecValidate(spec, err, err_size)) return false;
     pthread_mutex_lock(&lock);
@@ -71,12 +71,12 @@ void CL_Console_CancelMatch(void)
     pthread_mutex_unlock(&lock);
 }
 
-int CL_Console_TakeMatch(int owner, NativeRunnerMatch *match)
+int CL_Console_TakeMatch(int owner, RunnerMatch *match)
 {
     int taken = 0;
     pthread_mutex_lock(&lock);
     if (waiting) {
-        const bool ready = pending.start == NATIVE_RUNNER_ATTRACT
+        const bool ready = pending.start == RUNNER_ATTRACT
                                ? owner == CL_MATCH_OWNER_MAIN_MENU || owner == CL_MATCH_OWNER_PRESS_ANY_BUTTON
                                : owner == CL_MATCH_OWNER_MAIN_MENU;
         if (ready) {

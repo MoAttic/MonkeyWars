@@ -388,12 +388,12 @@ static void runner_console_scenarios(void) {
             line(&ctx, step->note);
             ++typed;
         }
-        NativeRunnerMatch match;
+        RunnerMatch match;
         Test_Check(typed == 3 && starts.starts == 1, "three lines start exactly one match");
         NativeMatch_FromSpec(&match, &starts.last);
-        const NativeRunnerMatch *want = &scenario->match;
+        const RunnerMatch *want = &scenario->match;
         Test_Check(match.start == want->start && match.humans == want->humans && match.bots == want->bots &&
-                       match.level == want->level && (want->start == NATIVE_RUNNER_ATTRACT || match.kind == want->kind),
+                       match.level == want->level && (want->start == RUNNER_ATTRACT || match.kind == want->kind),
                    "the console lines make the match the scenario expects");
         Com_MatchConsoleShutdown(&con);
         Com_CommandBufferFree(&ctx.commands);

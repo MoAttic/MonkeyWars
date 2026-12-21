@@ -7,7 +7,7 @@
 #include "TYPES.H"
 #include "COMMON/SELF.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
-#include "PORT/NATIVE_RUNNER.H"
+#include "PORT/RUNNER_MATCH.H"
 
 /* Picks a computer player's next weapon: in state 14 defers to Nav_RequestRandomArmedWeapon; otherwise gathers the loaded weapons it carries (slot kinds from 0x4C3, with ammunition and allowed by Nav_IsWeaponAllowed_de), filtering the specials by the record's weapon mode (mode 0 or an unknown mode, reset to 0, skips class-1 weapons and treats kind 6 as 5; modes 0 and 1 skip class-2 weapons; mode 2 allows all), and unless it already holds one of them and should keep it (holding kind 4 in gear 2, Particle_CountOwnerListOneEffects reporting a threat, or a 79 percent roll through Nav_RollRandom_de) chooses one at random into 0x770, clearing the brain's switch timer at 0x2E4 when it changes. */
 
@@ -84,7 +84,7 @@ void Weapon_SupplyAmmoClasses(Shared_ActorView *actor, s32 weapon) {
 #endif
 }
 
-/* A runner match can pin a seat to one weapon (NativeRunner_PinnedWeapon): the seat owns it, keeps it supplied with
+/* A runner match can pin a seat to one weapon (Runner_PinnedWeapon): the seat owns it, keeps it supplied with
  * ammunition and always selects it. Answers 1 for a pinned seat, which the callers then leave alone. */
 int Weapon_HoldPinned(void *player) {
     Shared_ActorView *actor = (Shared_ActorView *)player;
@@ -97,7 +97,7 @@ int Weapon_HoldPinned(void *player) {
 #else
     record = actor->controls;
 #endif
-    weapon = NativeRunner_PinnedWeapon(record);
+    weapon = Runner_PinnedWeapon(record);
     if (weapon < 0 || weapon >= 22) {
         return 0;
     }

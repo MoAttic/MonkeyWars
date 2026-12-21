@@ -96,11 +96,11 @@ static void test_view_spans(void)
     R_MarkHudBegin(R_EDGE_RIGHT, list, at(10), 4);
     R_MarkHudEnd(at(11));
     CHECK(take(R_MARKERS_HUD, &got) == 4 && stops == 0, "four HUD elements");
-    CHECK(got[0].begin_marker == N64C_MARK_HUD_LEFT_BEGIN && got[0].end_marker == N64C_MARK_HUD_END && got[0].begin == 16 &&
+    CHECK(got[0].begin_marker == R_MARK_HUD_LEFT_BEGIN && got[0].end_marker == R_MARK_HUD_END && got[0].begin == 16 &&
               got[0].source_size == 16,
           "a whole screen left element");
-    CHECK(got[1].begin_marker == N64C_MARK_HUD_RIGHT_BEGIN, "a whole screen right element");
-    CHECK(got[2].begin_marker == N64C_MARK_HUD_PANEL_LEFT_BEGIN && got[3].begin_marker == N64C_MARK_HUD_PANEL_RIGHT_BEGIN,
+    CHECK(got[1].begin_marker == R_MARK_HUD_RIGHT_BEGIN, "a whole screen right element");
+    CHECK(got[2].begin_marker == R_MARK_HUD_PANEL_LEFT_BEGIN && got[3].begin_marker == R_MARK_HUD_PANEL_RIGHT_BEGIN,
           "a split screen element is placed in its panel");
     R_MarkersFree(got, 4);
 
@@ -111,15 +111,15 @@ static void test_view_spans(void)
     CHECK(take(R_MARKERS_HUD, &got) == 0 && stops == 0, "an element with no commands or no root list records nothing");
 
     const int sides[4] = {R_EDGE_LEFT, R_EDGE_RIGHT, R_EDGE_TOP, R_EDGE_BOTTOM};
-    const uintptr_t markers[4] = {N64C_MARK_BORDER_LEFT_BEGIN, N64C_MARK_BORDER_RIGHT_BEGIN, N64C_MARK_BORDER_TOP_BEGIN,
-                                  N64C_MARK_BORDER_BOTTOM_BEGIN};
+    const uintptr_t markers[4] = {R_MARK_BORDER_LEFT_BEGIN, R_MARK_BORDER_RIGHT_BEGIN, R_MARK_BORDER_TOP_BEGIN,
+                                  R_MARK_BORDER_BOTTOM_BEGIN};
     for (int i = 0; i < 4; ++i) {
         R_MarkBorderBegin(sides[i], list, at((size_t)i * 4 + 1));
         R_MarkBorderEnd(at((size_t)i * 4 + 3));
     }
     CHECK(take(R_MARKERS_HUD, &got) == 4, "four borders");
     for (int i = 0; i < 4; ++i)
-        CHECK(got[i].begin_marker == markers[i] && got[i].end_marker == N64C_MARK_BORDER_END, "a border's own markers");
+        CHECK(got[i].begin_marker == markers[i] && got[i].end_marker == R_MARK_BORDER_END, "a border's own markers");
     R_MarkersFree(got, 4);
 
     R_MarkHudBegin(R_EDGE_TOP, list, at(1), 1);
@@ -127,8 +127,8 @@ static void test_view_spans(void)
     R_MarkHudBegin(R_EDGE_BOTTOM, list, at(5), 1);
     R_MarkHudEnd(at(7));
     CHECK(take(R_MARKERS_HUD, &got) == 2 && stops == 0, "a top and a bottom HUD element record");
-    CHECK(got[0].begin_marker == N64C_MARK_HUD_TOP_BEGIN && got[1].begin_marker == N64C_MARK_HUD_BOTTOM_BEGIN &&
-              got[0].end_marker == N64C_MARK_HUD_END,
+    CHECK(got[0].begin_marker == R_MARK_HUD_TOP_BEGIN && got[1].begin_marker == R_MARK_HUD_BOTTOM_BEGIN &&
+              got[0].end_marker == R_MARK_HUD_END,
           "a top and a bottom HUD element have their own markers");
     R_MarkersFree(got, 2);
 
@@ -161,9 +161,9 @@ static void test_panels(void)
     R_MarkPanelEnd(list, at(19), 2);
     CHECK(take(R_MARKERS_HUD, &got) == 4 && stops == 0, "two panels are four points");
     CHECK(got[0].panel == R_MARKER_PANEL_BEGIN && got[0].begin == 16 && got[0].source_size == 0 && got[0].panel_left == 10.0f &&
-              got[0].panel_right == 150.0f && got[0].panel_player == -1 && got[0].begin_marker == N64C_MARK_PANEL_BEGIN_BASE,
+              got[0].panel_right == 150.0f && got[0].panel_player == -1 && got[0].begin_marker == R_MARK_PANEL_BEGIN_BASE,
           "a panel begin carries its span");
-    CHECK(got[1].panel == R_MARKER_PANEL_END && got[1].begin == 72 && got[1].begin_marker == N64C_MARK_PANEL_END &&
+    CHECK(got[1].panel == R_MARKER_PANEL_END && got[1].begin == 72 && got[1].begin_marker == R_MARK_PANEL_END &&
               got[1].panel_player == -1,
           "a panel end is a point");
     CHECK(got[2].panel_player == 3 && got[2].panel_left == 160.0f, "a panel begin names its player");

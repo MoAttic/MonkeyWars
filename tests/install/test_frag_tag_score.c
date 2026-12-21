@@ -33,7 +33,7 @@ void *guest_pointer(u32 word)
 #endif
 
 int UI_Options_FragTagBug(void) { return compatibility; }
-int NativeRunner_TakeRoundEnd(int kind) { (void)kind; return 0; }
+int Runner_TakeRoundEnd(int kind) { (void)kind; return 0; }
 s32 Cinema_IsSequenceActive(void) { return 0; }
 int Cinema_IsSequenceInWindow(void) { return 0; }
 extern s32 Player_CheckScoreLimit(Round *round);

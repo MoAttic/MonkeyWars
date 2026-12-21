@@ -337,16 +337,16 @@ static N64cDlMarker *collect_markers(R_Host *host, const N64cGfxMem *mem, uint32
             const uint32_t p0 = dl_phys + (uint32_t)s->begin;
             const uint32_t p1 = p0 + (uint32_t)s->source_size;
             if (set == R_MARKERS_FULL_WIDE) {
-                (void)push_marker(&ordered, &count, &cap, p0, N64C_DL_MARKER, N64C_MARK_FULL_WIDE_BEGIN);
-                (void)push_marker(&ordered, &count, &cap, p1, N64C_DL_MARKER, N64C_MARK_FULL_WIDE_END);
+                (void)push_marker(&ordered, &count, &cap, p0, N64C_DL_MARKER, R_MARK_FULL_WIDE_BEGIN);
+                (void)push_marker(&ordered, &count, &cap, p1, N64C_DL_MARKER, R_MARK_FULL_WIDE_END);
             } else if (set == R_MARKERS_HUD) {
                 if (s->panel == R_MARKER_PANEL_BEGIN) {
-                    const uint32_t kind = N64C_MARK_PANEL_BEGIN_BASE + (panel_slot++ % N64C_MARK_PANEL_SLOTS);
+                    const uint32_t kind = R_MARK_PANEL_BEGIN_BASE + (panel_slot++ % R_MARK_PANEL_SLOTS);
                     const uint32_t data = clamp_q12(s->panel_left) | (clamp_q12(s->panel_right) << 12);
                     (void)push_marker(&ordered, &count, &cap, p0, n64c_dl_span_w0(kind, data),
                                       n64c_dl_span_w1(kind, data));
                 } else if (s->panel == R_MARKER_PANEL_END) {
-                    (void)push_marker(&ordered, &count, &cap, p0, N64C_DL_MARKER, N64C_MARK_PANEL_END);
+                    (void)push_marker(&ordered, &count, &cap, p0, N64C_DL_MARKER, R_MARK_PANEL_END);
                 } else if (s->begin_marker && s->end_marker) {
                     (void)push_marker(&ordered, &count, &cap, p0, N64C_DL_MARKER, s->begin_marker);
                     (void)push_marker(&ordered, &count, &cap, p1, N64C_DL_MARKER, s->end_marker);

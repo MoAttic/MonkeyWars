@@ -417,7 +417,7 @@ void settings_video_msaa_caps(unsigned levels);
 void settings_video_caps(unsigned available);
 #if !defined(__cplusplus)
 /* The native guest posts a slot edit to the window owner with DO_CONTROLS. */
-enum { CONTROL_BIND, N64C_CONTROL_CLEAR, CONTROL_RESET, N64C_CONTROL_TUNE };
+enum { CONTROL_BIND, CONTROL_CLEAR, CONTROL_RESET, N64C_CONTROL_TUNE };
 typedef struct {
     int kind, player, action, slot; /* TUNE uses action = NativeInputTuning, slot = value. */
     int has_replace, replace_slot;  /* Optional old slot to clear atomically when moving a KBM bind between devices. */

@@ -730,7 +730,7 @@ static bool native_apply_scheme(NativeBinds *candidate, const ControlEdit *edit,
     }
     if (edit->action < 0 || edit->action >= NATIVE_ALL_ACT_COUNT || edit->slot < 0 || edit->slot >= NATIVE_SLOT_COUNT)
         return refuse(error, capacity, "bindings: unsupported target");
-    if (edit->kind != CONTROL_BIND && edit->kind != N64C_CONTROL_CLEAR)
+    if (edit->kind != CONTROL_BIND && edit->kind != CONTROL_CLEAR)
         return refuse(error, capacity, "bindings: invalid request");
 
     const int device = native_bind_slot_device(edit->slot);
@@ -863,7 +863,7 @@ static bool native_apply(In_BindingMenu *menu, const ControlEdit *edit, char *er
                    sizeof(NativeBind) * NATIVE_SLOTS_PER_DEVICE);
     }
 
-    if (edit->kind == CONTROL_BIND || edit->kind == N64C_CONTROL_CLEAR) {
+    if (edit->kind == CONTROL_BIND || edit->kind == CONTROL_CLEAR) {
         NativeBind bind = edit->kind == CONTROL_BIND ? edit->bind : (NativeBind){0};
         if (pad_slot ? !native_binds_pad_set(&candidate, pad_id, edit->player, edit->action, edit->slot - first, bind)
                      : !native_binds_set(&candidate, edit->player, edit->action, edit->slot, bind))

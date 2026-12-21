@@ -646,7 +646,7 @@ void Persist_ClearFirstBinding(void)
     s_bindings.action = s_bindings.actions[0];
     s_bindings.slot = 0;
     bindings_error("");
-    bindings_ask_slot(N64C_CONTROL_CLEAR, s_bindings.cell_slot[0][0], 0, 0, (NativeBind){0});
+    bindings_ask_slot(CONTROL_CLEAR, s_bindings.cell_slot[0][0], 0, 0, (NativeBind){0});
 }
 int Persist_BindingResetRow(void) { return BIND_RESET; }
 NativeBind Persist_FirstBinding(void)

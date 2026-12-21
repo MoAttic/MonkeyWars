@@ -3014,7 +3014,7 @@ static void bindings_frame(OptLive *live)
                 bindings_ask_slot(CONTROL_BIND, target_slot, has_replace, replace_slot, bind);
             } else if (polled == BINDING_CAPTURE_EXPIRED) {
                 /* Four seconds with no input clear the cell: any player's way to empty or leave a slot. */
-                bindings_ask_slot(N64C_CONTROL_CLEAR, s_bindings.capture_slot, 0, 0, (NativeBind){0});
+                bindings_ask_slot(CONTROL_CLEAR, s_bindings.capture_slot, 0, 0, (NativeBind){0});
             } else if (error[0]) {
                 bindings_error(error);
             }
@@ -3030,7 +3030,7 @@ static void bindings_frame(OptLive *live)
         bindings_select(row);
         if (clear && bindings_has_device() && bindings_action_at(row) >= 0) {
             bindings_error("");
-            bindings_ask(N64C_CONTROL_CLEAR, (NativeBind){0});
+            bindings_ask(CONTROL_CLEAR, (NativeBind){0});
         }
     }
     s_bindings.devices = In_NativeBindingMenuNow(&s_bindings.binds);
@@ -3974,7 +3974,7 @@ static int bindings_pointer_cell(OptLive *live, int row, float across, int actio
     }
     if (col >= 0 && action == POINTER_CONFIRM && on_clear) {
         bindings_error("");
-        bindings_ask_slot(N64C_CONTROL_CLEAR, s_bindings.cell_slot[index][col], 0, 0, (NativeBind){0});
+        bindings_ask_slot(CONTROL_CLEAR, s_bindings.cell_slot[index][col], 0, 0, (NativeBind){0});
         bindings_draw(live);
         return 1;
     }

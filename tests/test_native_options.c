@@ -3105,7 +3105,7 @@ static void binding_cell_tests(int page)
     controls.countdown = 0;
     controls.polling = BINDING_CAPTURE_EXPIRED;
     frame();
-    check(!s_bindings.capturing && controls.edit.kind == N64C_CONTROL_CLEAR && controls.edit.slot == prim_slot &&
+    check(!s_bindings.capturing && controls.edit.kind == CONTROL_CLEAR && controls.edit.slot == prim_slot &&
               controls.edit.action == action && !strcmp(controls.edit.scheme, "kbm"),
           "an expired countdown asks to clear exactly the capturing slot");
     (void)menu_take(&now);
@@ -3139,7 +3139,7 @@ static void binding_cell_tests(int page)
     controls.clear = true;
     const int starts = controls.starts;
     frame();
-    check(controls.starts == starts && !s_bindings.capturing && controls.edit.kind == N64C_CONTROL_CLEAR &&
+    check(controls.starts == starts && !s_bindings.capturing && controls.edit.kind == CONTROL_CLEAR &&
               controls.edit.slot == right_slot,
           "the clear key empties the focused slot without entering capture");
     (void)menu_take(&now);
@@ -3179,7 +3179,7 @@ static void binding_pad_cell_tests(int page)
 
     controls.clear = true; /* Pad X, through the adapter's clear (test_binding_menu proves the button) */
     frame();
-    check(controls.edit.kind == N64C_CONTROL_CLEAR && !strcmp(controls.edit.scheme, "pad:p2:1") &&
+    check(controls.edit.kind == CONTROL_CLEAR && !strcmp(controls.edit.scheme, "pad:p2:1") &&
               controls.edit.action == action && controls.edit.slot == pad_primary + 1,
           "Pad X clears the focused Secondary pad slot");
     (void)menu_take(&now);
@@ -3197,7 +3197,7 @@ static void binding_pad_cell_tests(int page)
     controls.countdown = 0;
     controls.polling = BINDING_CAPTURE_EXPIRED;
     frame();
-    check(controls.edit.kind == N64C_CONTROL_CLEAR && controls.edit.slot == pad_primary &&
+    check(controls.edit.kind == CONTROL_CLEAR && controls.edit.slot == pad_primary &&
               !strcmp(controls.edit.scheme, "pad:p2:1"),
           "the pad countdown clears its slot at zero");
     (void)menu_take(&now);
@@ -3264,7 +3264,7 @@ static void binding_single_device_tests(void)
         controls.clear = true; /* Delete on a keyboard, Pad X on a gamepad */
         frame();
         snprintf(message, sizeof message, "%s alone selects Primary and clears it", name);
-        check(s_bindings.slot == 0 && controls.edit.kind == N64C_CONTROL_CLEAR && controls.edit.action == action &&
+        check(s_bindings.slot == 0 && controls.edit.kind == CONTROL_CLEAR && controls.edit.action == action &&
                   controls.edit.slot != bound_slot && !s_bindings.capturing, message);
         (void)menu_take(&now);
         frame();
@@ -3480,7 +3480,7 @@ static void binding_tests(void)
     frame();
     (void)menu_take(&now);
     frame();
-    check(controls.edit.kind == N64C_CONTROL_CLEAR && !strcmp(controls.edit.scheme, "kbm") &&
+    check(controls.edit.kind == CONTROL_CLEAR && !strcmp(controls.edit.scheme, "kbm") &&
               !controls.current.player[0].slot[NATIVE_ACT_STICK_UP][1].kind,
           "clear shortcut erases the focused kbm slot");
 

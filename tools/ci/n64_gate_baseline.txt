@@ -1308,7 +1308,7 @@
 61 code/sys/n64/sched_glue.c
 16 code/sys/n64/sched_glue.h
 8 code/sys/shaders/triangle.frag
-60 code/ui/binding_menu.c
+58 code/ui/binding_menu.c
 2 code/ui/binding_menu.h
 19 code/ui/button_icons.c
 4 code/ui/button_icons.h
@@ -1328,7 +1328,7 @@
 2 code/ui/menu_pointer.h
 2 code/ui/name_entry.c
 2 code/ui/name_entry.h
-31 code/ui/native_options.c
+28 code/ui/native_options.c
 6 code/ui/native_options_assign.c
 41 code/ui/native_options_configure.c
 1 code/ui/native_options_control.c
@@ -1669,7 +1669,7 @@
 5 tests/audio_pool_link64/test_audio_pool_link64.c
 4 tests/audit64/audit_class1_guest_globals.sh
 5 tests/binding_menu/CMakeLists.txt
-54 tests/binding_menu/test_binding_menu.c
+52 tests/binding_menu/test_binding_menu.c
 3 tests/camera_split/CMakeLists.txt
 8 tests/camera_split/test_camera_far.c
 2 tests/camera_split/test_camera_split.c
@@ -1762,7 +1762,7 @@
 3 tests/scene_sort_guest64/test_scene_sort_guest64.c
 3 tests/settings_persistence/persist.h
 16 tests/settings_persistence/persist_host.c
-6 tests/settings_persistence/persist_pages.c
+5 tests/settings_persistence/persist_pages.c
 11 tests/settings_persistence/test_settings_persistence.c
 8 tests/settings_persistence/test_settings_relaunch.c
 1 tests/skip_intro_effect_guest64/CMakeLists.txt
@@ -1780,7 +1780,7 @@
 18 tests/test_intro_text_subpixel.c
 23 tests/test_mobile_render.c
 5 tests/test_model_bindings.c
-113 tests/test_native_options.c
+107 tests/test_native_options.c
 97 tests/test_sched_glue.c
 3 tests/test_trial_charselect_esc.c
 1 tests/test_trial_exit_teardown.c

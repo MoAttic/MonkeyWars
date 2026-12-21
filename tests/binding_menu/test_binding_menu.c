@@ -572,7 +572,7 @@ int main(void)
     captured = (NativeBind){NATIVE_BIND_MOUSE_BUTTON, 0, SDL_BUTTON_RIGHT};
     capture_result = 1;
     native_menu_take(NULL);
-    check(native_request((ControlEdit){.kind = N64C_CONTROL_CLEAR, .player = 0, .action = NATIVE_ACT_B, .slot = 4},
+    check(native_request((ControlEdit){.kind = CONTROL_CLEAR, .player = 0, .action = NATIVE_ACT_B, .slot = 4},
                          error) == ASK_APPLIED, "editor clears default right click before rebinding");
     check(In_NativeBindingMenuPoll(&replacement, error, sizeof error) == 1 &&
           native_request((ControlEdit){.kind = CONTROL_BIND, .player = 0, .action = NATIVE_ACT_Z, .slot = 5, .bind = replacement}, error) == ASK_APPLIED,
@@ -586,7 +586,7 @@ int main(void)
           window_binds.player[0].slot[NATIVE_ACT_STICK_UP][5].kind == NATIVE_BIND_MOUSE_BUTTON &&
           window_binds.player[0].slot[NATIVE_ACT_STICK_UP][5].code == 4,
           "cross-device KBM replacement atomically clears old keyboard slot and writes mouse slot");
-    check(native_request((ControlEdit){.kind = N64C_CONTROL_CLEAR, .player = 0, .action = NATIVE_ACT_MENU_CONFIRM},
+    check(native_request((ControlEdit){.kind = CONTROL_CLEAR, .player = 0, .action = NATIVE_ACT_MENU_CONFIRM},
                          error) == ASK_APPLIED, "editor clears a menu slot");
     check(native_request((ControlEdit){.kind = CONTROL_BIND, .player = 1, .action = NATIVE_ACT_Z, .slot = 3,
                                            .bind = {NATIVE_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_TOUCHPAD}}, error) == ASK_APPLIED,

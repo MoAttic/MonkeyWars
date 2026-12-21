@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Physical keyboard typing for the Controller Pak profile name entry (PAKInterface, a player panel in state 12), beside
- * the canonical gamepad letter picker. Pure C, no SDL. The input layer offers each typed key while the panel of the
- * player the keyboard plays for is entering a name. The screen's frame update takes the keys for that panel and applies
- * them to the same name record the picker edits, so keys and pad steps interleave on one buffer with no mode switch. */
+/* Physical keyboard typing for the Controller Pak name page (PAK_PAGE_NAME of screen 19), beside the gamepad letter row.
+ * Pure C, no SDL. The input layer offers each typed key while the page is up for the slot the keyboard plays for.
+ * Pak_Keys takes the keys once a frame and applies them to the same name the letter row edits, so keys and pad steps
+ * interleave on one buffer with no mode switch. */
 #ifndef NAME_ENTRY_H
 #define NAME_ENTRY_H
 #ifdef __cplusplus

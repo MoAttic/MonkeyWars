@@ -57,12 +57,6 @@ extern void * Menu_GetGermanDynamicItemText(struct MenuItemTargetView *);
 extern f32 Menu_MeasureLine(void *, f32, f32);
 #line 55
 
-/* Draws a pulsing sprite for an active menu element: when the word at 0x1CC is set, it takes the frame at 0x1C8 folded back after 23, sets up drawing through OnScreen_SetupTextRendering and Geometry_SetModePreset, emits a yellow environment and primitive colour to the display list and draws sprite 0x67 at the owner's rectangle scaled to the screen through OnScreen_DrawSpriteResource. Adapted from Playerai_DrawHudSprite1FB. */
-
-
-
-extern s32 Geometry_SetModePreset(s32);
-
 /* Selects the descriptor for a single masked category bit; on eu and eu-x the slot is
    additionally offset by nine descriptors per local player, read from the settings language byte g_languageIndex. */
 
@@ -153,30 +147,6 @@ s32 Menu_GetMirroredMenuFrame(struct MenuItemCountView *object) {
         return count;
     }
     return 47 - count;
-}
-
-void Menu_DrawAnimatedMenuSprite(MenuSpriteElement *e) {
-    s32 frame;
-    Shared_HudView *o;
-    f32 w;
-    f32 h;
-
-    if (e->active != 0) {
-        if (e->frame < 24) {
-            frame = e->frame;
-        } else {
-            frame = 47 - e->frame;
-        }
-        OnScreen_SetupTextRendering();
-        Geometry_SetModePreset(21);
-        o = ((Shared_HudView *)(e->owner));
-#line 168
-        w = o->width;
-        h = o->height;
-        OnScreen_DrawSpriteResource(103, frame, ((struct Shared_HudView *)(e->owner))->x, ((struct Shared_HudView *)(e->owner))->y,
-#line 175
-                      w / (f32)g_hudReferenceViewportWidth * 5.0f, h / (f32)g_hudReferenceViewportHeight * 4.0f, 1, 0xff0000ffu);
-    }
 }
 
 /* Returns 0x480 when the halfword a record starts with is 3, otherwise zero. */

@@ -105,7 +105,7 @@ void Menu_DrawLayeredMenuText(LayeredText *source, MenuOptionBox *position, Menu
 
 #include "COMMON/WORLD.H"
 #include "COMMON/OBJECTRECAT28.H"
-extern void R_CaptureViewProjection(const void *);
+#include "renderer/r_model.h"
 #include "COMMON/MATH_HELPERS.H"
 typedef struct PakModelDefinition {
     s32 kind, model, variant;
@@ -184,7 +184,13 @@ void Menu_DrawMenuModel(PakModelEntry *entry, PakMenuCursor *cursor, void *unuse
     def = ((PakModelDefinition *)(entry->definition));
     draw = &widget->actor;
     if (widget->active == 0) return;
-    R_CaptureViewProjection(&((MenuModelScreen *)(context->screen))->matrices[g_lightingBufferIndex]);
+    {
+        /* The preview owns one projection per lighting buffer and no separate modelview: its view is the identity. */
+        static const float preview_modelview[16] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f,
+                                                    0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f};
+        const float *projection = (const float *)&((MenuModelScreen *)(context->screen))->matrices[g_lightingBufferIndex];
+        if (R_ViewSet(0, projection, preview_modelview) < 0) return;
+    }
     {
         MenuModelScreen *screen = ((MenuModelScreen *)(context->screen));
         ratioX = screen->width / (f32)g_hudReferenceViewportWidth;

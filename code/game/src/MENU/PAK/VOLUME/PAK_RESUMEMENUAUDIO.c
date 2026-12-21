@@ -10,16 +10,11 @@ extern void *Menu_AllocateMenu(void *, void *, void *);
 #include "COMMON/VOLUME_MENU_RESOURCES.H"
 
 /* 80444EC0_6.CPP */
-/* Passes what SoundVoicePool_GetGlobalState returns to SoundVoicePool_Resume, then calls SoundElement_DisableMusicGainOverride and SoundElement_EnablePeriodicSound,
-   and returns one. */
-extern s32 *SoundVoicePool_GetGlobalState(void);
-struct SoundVoicePool;
-extern void SoundVoicePool_Resume(struct SoundVoicePool *);
+/* Fades the music back in through S_MusicFade and returns one. */
+#include "audio/s_events.h"
 
 s32 Pak_ResumeMenuAudio(void) {
-    SoundVoicePool_Resume((struct SoundVoicePool *)SoundVoicePool_GetGlobalState());
-    SoundElement_DisableMusicGainOverride();
-    SoundElement_EnablePeriodicSound();
+    S_MusicFade(1.0f, 0u);
     return 1;
 }
 

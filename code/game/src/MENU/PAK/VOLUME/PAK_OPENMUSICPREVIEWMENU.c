@@ -11,6 +11,7 @@ extern void *Menu_AllocateMenu(void *, void *, void *);
 #include "COMMON/VOLUME_MENU_RESOURCES.H"
 #include "SYSTEM/SOUND_CONTEXT_MUSIC_AND_VOICE_CONTROL.H"
 #include "COMMON/ITEMRECAT20V1.H"
+#include "audio/s_events.h"
 
 /* 80444EC0_15.CPP */
 /* Shows the fixed sound value text when g_menuMusicPreviewSelection is zero. Otherwise
@@ -53,11 +54,7 @@ s32 Pak_FormatMusicPreview(LayeredText *field) {
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 
 s32 Pak_OpenMusicPreviewMenu(void *first, void *second, void *third) {
-    SoundElement_DisablePeriodicSound();
-    g_menuSavedAudioSelection = SoundElement_GetMusicPlaybackEnabled();
-    SoundElement_SetMusicPlaybackEnabled(g_menuMusicPreviewSelection);
-    SoundElement_DisableMusicGainOverride();
-    SoundElement_SetVoiceMixValue(1);
+    S_MusicFade(g_menuMusicPreviewSelection != 0 ? 1.0f : 0.0f, 0u);
     g_musicPreviewMenuActive = 1;
     Control_ClearMenuControlFlag();
     Menu_AllocateMenu(third, second, g_musicPreviewMenuResource);
@@ -66,17 +63,12 @@ s32 Pak_OpenMusicPreviewMenu(void *first, void *second, void *third) {
 #endif
 
 #if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-/* Restarts sound: calls SoundElement_DisablePeriodicSound, records what SoundElement_GetMusicPlaybackEnabled returns in g_menuSavedAudioSelection, passes
-   g_menuMusicPreviewSelection to SoundElement_SetMusicPlaybackEnabled, calls SoundElement_DisableMusicGainOverride and SoundElement_SetVoiceMixValue with 1, sets g_musicPreviewMenuActive,
+/* Sets the music level through S_MusicFade from g_menuMusicPreviewSelection, sets g_musicPreviewMenuActive,
    calls Control_ClearMenuControlFlag and then Menu_AllocateMenu with the third argument, the second and g_musicPreviewMenuResource_PakOpenmusicpreviewmenu.
    Returns one. */
 
 s32 Pak_OpenMusicPreviewMenu(void *first, void *second, void *third) {
-    SoundElement_DisablePeriodicSound();
-    g_menuSavedAudioSelection = SoundElement_GetMusicPlaybackEnabled();
-    SoundElement_SetMusicPlaybackEnabled(g_menuMusicPreviewSelection);
-    SoundElement_DisableMusicGainOverride();
-    SoundElement_SetVoiceMixValue(1);
+    S_MusicFade(g_menuMusicPreviewSelection != 0 ? 1.0f : 0.0f, 0u);
     g_musicPreviewMenuActive = 1;
     Control_ClearMenuControlFlag();
     Menu_AllocateMenu(third, second, g_musicPreviewMenuResource);

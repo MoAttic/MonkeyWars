@@ -173,7 +173,7 @@ void SoundElement_ResumeMusic(void) {
     if (g_audioMusicRerun) {
         g_audioMusicRerun = 0;
         Audio_UpdateMusicPlayback((char *)&g_soundElementContext.panel);
-        if (native_task_take_page_wait()) return; /* it asked for the next page */
+        if (Sys_TaskTakePageWait()) return; /* it asked for the next page */
     }
     g_audioPumpDeferred = 0;
     Sound_FinishAudioContext(&g_soundElementContext);

@@ -128,14 +128,14 @@ static s32 Scene_PrefetchPlacedActorModels(PlacedActorBuild *build) {
     build->oldPinCount = build->pinCount;
     build->pins = swap;
     build->pinCount = 0;
-    previous = n64c_native_task_async(1);
+    previous = Sys_TaskAsync(1);
     for (i = 0; i < build->n && build->pinCount + 3 <= PLACED_ACTOR_PINS; i++) {
         Gobjinst_PrefetchPlacedActor(&build->records[i], build->pins, &build->pinCount);
     }
-    n64c_native_task_async(previous);
-    restart = n64c_native_task_take_misses() != 0;
+    Sys_TaskAsync(previous);
+    restart = Sys_TaskTakeMisses() != 0;
     if (restart) {
-        n64c_native_task_restart();
+        Sys_TaskRestart();
     }
     return restart;
 }

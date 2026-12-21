@@ -34,7 +34,9 @@ extern void osSetEventMesg(s32 slot, char *row, s32 text);
 
 extern void n64c_vi_set_event(char *row, s32 text, s32 style);
 
-extern void osCreateThread(void *, s32, void *, void *, void *, s32);
+extern void Sys_TaskCreate(void *thread, int id, int priority, void *queue,
+                               void (*step)(void *message, unsigned guest_word, void *arg), void *arg);
+extern void Sched_TaskStep(void *message, unsigned guest_word, void *scheduler);
 
 
 s32 Sched_SelectRunnableTasks(OSSched *scheduler, OSScTask_s **rspTaskOut, OSScTask_s **rdpTaskOut, s32 processorMask) {
@@ -237,6 +239,7 @@ void Sched_InitializeSchedulerThread(Panel *panel, s32 threadStack, s32 priority
     osSetEventMesg(9, panel->row0, 668);
     osSetEventMesg(14, panel->row0, 669);
     n64c_vi_set_event(panel->row0, 666, style);
-    osCreateThread(panel->elements, 7, &g_schedulerThreadEntryAddress, panel, GUEST_PTR(threadStack, void *), priority);
+    (void)threadStack; /* the scheduler is a native task: no thread and no stack */
+    Sys_TaskCreate(panel->elements, 7, priority, panel->row0, Sched_TaskStep, panel);
     osStartThread(panel->elements);
 }

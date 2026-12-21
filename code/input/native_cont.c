@@ -289,7 +289,8 @@ static int si_start(u32 ns)
  * block lets the bus run out its time here. */
 static void si_wait(OSMesgQueue *mq)
 {
-    if (n64c_sched_on_guest()) {
+    /* A native task step, the scheduler's retrace hook polling the pads, has no thread to block, so it waits as a host caller. */
+    if (n64c_sched_on_guest() && !Sys_TaskActive()) {
         osRecvMesg(mq, NULL, OS_MESG_BLOCK);
     } else {
         n64c_clock_advance_to(si_deadline);

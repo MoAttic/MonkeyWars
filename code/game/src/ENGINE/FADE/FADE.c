@@ -91,7 +91,7 @@ void Audio_UpdateMusicPlayback(Track *queue) {
                 sectionIndex *= 2;
                 /* The audio worker runs this as a native task step, which has no thread a TLB miss could stop. A pack page the
                  * pager has not mapped is asked for and the read waits for the next step. Nothing is changed before this. */
-                if (!native_task_pages_ready(GUEST_PTR(sequenceContext->songs, void *),
+                if (!Sys_TaskPagesReady(GUEST_PTR(sequenceContext->songs, void *),
                                                   (2ul + 2ul * (unsigned long)sequenceContext->resourceIndexCount) * 4ul)) {
                     g_audioMusicRerun = 1;
                     return;
@@ -105,7 +105,7 @@ void Audio_UpdateMusicPlayback(Track *queue) {
                 sequenceInfo = SetN64_GetPackSection(GUEST_PTR(queue->context->songs, void *), sectionIndex);
 #endif
 #line 82
-                if (!native_task_pages_ready(sequenceInfo, sizeof *sequenceInfo)) {
+                if (!Sys_TaskPagesReady(sequenceInfo, sizeof *sequenceInfo)) {
                     g_audioMusicRerun = 1;
                     return;
                 }

@@ -818,7 +818,7 @@
 7 code/game/src/ENGINE/AUDIO/SEQUENCER/TRACK_SEQUENCE_AND_VOLUME.c
 36 code/game/src/ENGINE/AUDIO/SOUND/SOUND.c
 2 code/game/src/ENGINE/AUDIO/VOICE/VOICE.c
-12 code/game/src/ENGINE/CACHE/CACHE/CACHE.c
+10 code/game/src/ENGINE/CACHE/CACHE/CACHE.c
 1 code/game/src/ENGINE/CACHE/CACHE/CACHE_ACQUIRELOADREQUESTWITHEVICTION.c
 6 code/game/src/ENGINE/CACHE/CACHE/CACHE_ALLOCATEHEAPWITHEVICTION.c
 2 code/game/src/ENGINE/CACHE/CACHE/CACHE_ALLOCATEMEMORY.c
@@ -827,12 +827,12 @@
 20 code/game/src/ENGINE/CACHE/CACHE/CACHE_DRAWMEMORYUSAGE.c
 9 code/game/src/ENGINE/CACHE/CACHE/CACHE_INITIALIZERESOURCECACHE.c
 1 code/game/src/ENGINE/CACHE/CACHE/CACHE_REQUESTPAIREDRESOURCE.c
-5 code/game/src/ENGINE/CACHE/CACHE/CACHE_REQUESTRESOURCE.c
+3 code/game/src/ENGINE/CACHE/CACHE/CACHE_REQUESTRESOURCE.c
 1 code/game/src/ENGINE/CACHE/CACHE/CACHE_RUNCOMPACTIONPASSES.c
-7 code/game/src/ENGINE/CACHE/DECMPRSR/DECMPRSR.c
+5 code/game/src/ENGINE/CACHE/DECMPRSR/DECMPRSR.c
 1 code/game/src/ENGINE/CACHE/HASHTABLE/HASHTABLE.c
 3 code/game/src/ENGINE/CACHE/HEAP/HEAP.c
-7 code/game/src/ENGINE/CACHE/LOADER/LOADER.c
+6 code/game/src/ENGINE/CACHE/LOADER/LOADER.c
 1 code/game/src/ENGINE/CACHE/MUTEX/MUTEX.c
 16 code/game/src/ENGINE/CHEATS/G_MENUCHEATCODEDATA.c
 1 code/game/src/ENGINE/CHEATS/S_ALLREGIONSTEXT.c
@@ -1204,7 +1204,7 @@
 10 code/game/src/OVLGAME/SCENE/OVLSCENE_FINDPLACEDOBJECTSBYKEY.c
 32 code/game/src/OVLGAME/SCENE/OVLSCENE_LOADSCENERESOURCES.c
 17 code/game/src/OVLGAME/SCENE/SCENE_BUILDCOLLISIONGEOMETRY.c
-21 code/game/src/OVLGAME/SCENE/SCENE_BUILDPLACEDACTORS.c
+17 code/game/src/OVLGAME/SCENE/SCENE_BUILDPLACEDACTORS.c
 11 code/game/src/OVLGAME/SCENE/SCENE_RELOCATEPARTICLEEFFECTDATA.c
 12 code/game/src/OVLGAME/SCENE/SCENE_UNPACKVISIBILITYGEOMETRY.c
 4 code/game/src/PICKUP/PICKUP_APPLYAMMOBUNDLE.c
@@ -1289,7 +1289,7 @@
 2 code/sys/n64/debug_boot.c
 3 code/sys/n64/framerate_settings.c
 45 code/sys/n64/game_entry.c
-63 code/sys/n64/manifest.json
+62 code/sys/n64/manifest.json
 1 code/sys/n64/memory_config.h
 23 code/sys/n64/mods.c
 91 code/sys/n64/native_controls.c
@@ -1305,8 +1305,8 @@
 1 code/sys/n64/runner/runner_catalog.h
 2 code/sys/n64/runner/runner_native.h
 13 code/sys/n64/runner/runner_rig.h
-61 code/sys/n64/sched_glue.c
-16 code/sys/n64/sched_glue.h
+59 code/sys/n64/sched_glue.c
+14 code/sys/n64/sched_glue.h
 8 code/sys/shaders/triangle.frag
 58 code/ui/binding_menu.c
 2 code/ui/binding_menu.h
@@ -1396,7 +1396,7 @@
 17 shim/boot/loop_clock.h
 10 shim/boot/missing.c
 1 shim/boot/n64c_guest_gu.h
-13 shim/boot/n64c_guest_os.h
+4 shim/boot/n64c_guest_os.h
 15 shim/boot/n64c_pakfmt.h
 40 shim/boot/native.h
 51 shim/boot/pacing.h
@@ -1405,7 +1405,7 @@
 3 shim/boot/replay.c
 1 shim/boot/replay_boot.c
 11 shim/boot/runon.c
-38 shim/boot/shim-bindings.txt
+37 shim/boot/shim-bindings.txt
 1 shim/boot/start_options.h
 7 shim/boot/stop.h
 2 shim/boot/test_clock_stub.c
@@ -1439,10 +1439,10 @@
 24 shim/core/n64c_ranges.h
 12 shim/core/n64c_rnc.c
 8 shim/core/n64c_rnc.h
-105 shim/core/n64c_sched.c
-90 shim/core/n64c_scsched.c
-71 shim/core/n64c_system.c
-31 shim/core/n64c_system.h
+93 shim/core/n64c_sched.c
+87 shim/core/n64c_scsched.c
+70 shim/core/n64c_system.c
+30 shim/core/n64c_system.h
 12 shim/core/n64c_trace_hash.h
 30 shim/core/n64c_vi.c
 13 shim/core/n64c_wake.c
@@ -1470,7 +1470,7 @@
 8 shim/mixer/mixer_ctl.h
 1 shim/mixer/mixer_tree.c
 5 shim/mixer/release_audio_runtime.c
-106 shim/n64c_os.h
+96 shim/n64c_os.h
 71 shim/os/n64c_host.h
 5 shim/os/os_crash_hang.c
 4 shim/os/os_crash_hang_off.c
@@ -1616,7 +1616,7 @@
 167 shim/tests/test_native_render.c
 32 shim/tests/test_native_shadow.c
 48 shim/tests/test_native_sky.c
-33 shim/tests/test_native_task.c
+15 shim/tests/test_native_task.c
 59 shim/tests/test_native_ui.c
 56 shim/tests/test_native_ui_place.cpp
 1 shim/tests/test_native_ui_scene.c
@@ -1645,7 +1645,7 @@
 2 shim/tests/test_sample_clock.c
 21 shim/tests/test_scene_assets.c
 54 shim/tests/test_sched.c
-69 shim/tests/test_scsched.c
+53 shim/tests/test_scsched.c
 42 shim/tests/test_shadow_atlas.c
 16 shim/tests/test_si_pfs.c
 22 shim/tests/test_si_timing.c
@@ -1780,7 +1780,7 @@
 23 tests/test_mobile_render.c
 5 tests/test_model_bindings.c
 107 tests/test_native_options.c
-97 tests/test_sched_glue.c
+86 tests/test_sched_glue.c
 3 tests/test_trial_charselect_esc.c
 1 tests/test_trial_exit_teardown.c
 2 tests/test_trial_marklinked.c

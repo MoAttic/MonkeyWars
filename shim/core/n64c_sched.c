@@ -176,6 +176,9 @@ static void runq_remove(HostThread *h)
         }
 }
 static s32 recv_mesg_for(HostThread *waiter, OSMesgQueue *mq, OSMesg *host_msg, u32 *guest_msg, s32 flag);
+#if __SIZEOF_POINTER__ > 4
+static int is_guest_mq(const void *mq);
+#endif
 /* Run a native task: every message in its queue, one step each, on the thread that is dispatching. Lock held on entry and on
  * return. A step never blocks (a blocking call inside one is a named stop), so the task needs no stack of its own. After
  * each step a runnable thread of higher priority takes over, as it would have taken over a thread of the same priority
@@ -185,11 +188,21 @@ static void run_native_task(HostThread *n)
     n->os->state = OS_STATE_RUNNING;
     baton = NULL; /* nobody holds the baton while a step runs, so nothing a step wakes preempts it */
     native_active = n;
+    /* A guest word is asked for only on a guest queue. A host queue holds host pointers that no word names. */
+#if __SIZEOF_POINTER__ > 4
+    const int guest_queue = is_guest_mq(n->nqueue);
+#else
+    const int guest_queue = 1;
+#endif
     for (;;) {
         OSMesg msg;
         u32 word = 0;
         pthread_mutex_unlock(&big);
-        const s32 got = recv_mesg_for(n, n->nqueue, &msg, &word, OS_MESG_BLOCK);
+        const s32 got = recv_mesg_for(n, n->nqueue, &msg, guest_queue ? &word : NULL, OS_MESG_BLOCK);
+        if (got == 0 && !guest_queue) {
+            word = n64c_guest_word(msg.ptr);
+            if (!word && (uintptr_t)msg.ptr <= UINT32_MAX) word = (u32)(uintptr_t)msg.ptr;
+        }
         if (got == 0) {
             n->nstep(msg.ptr, word, n->narg);
             native_async = 0; /* the opt in lasts one step */
@@ -197,6 +210,9 @@ static void run_native_task(HostThread *n)
             native_steps++;
         }
         pthread_mutex_lock(&big);
+        /* A step that ran a call on the host driver was handed the baton back when the call ended. The
+         * dispatching thread is not running its own code, so the baton is nobody's again, as it is while a step runs. */
+        if (baton != NULL && baton == self()) baton = NULL;
         if (got != 0) break; /* its queue is empty: it waits on it now */
         if (n64c_wake_requested() || quitting) {
             runq_insert(n);
@@ -660,6 +676,11 @@ int n64c_sched_fault(u32 cause, u32 badvaddr)
     pthread_mutex_unlock(&big);
     return 1;
 }
+static void thread_limit(void)
+{
+    fprintf(stderr, "n64c-sched: more than 64 guest threads created\n");
+    abort();
+}
 OSThread *n64c_running_thread(void)
 {
     HostThread *h = self();
@@ -678,10 +699,8 @@ void osCreateThread(OSThread *t, OSId id, void (*entry)(void *), void *arg, void
     h->arg = arg;
     pthread_cond_init(&h->cv, NULL);
     pthread_mutex_lock(&big);
-    if (n_threads == 64) {
-        fprintf(stderr, "n64c-sched: more than 64 guest threads created\n");
-        abort();
-    }
+    if (n_threads == 64)
+        thread_limit();
     h->slot = n_threads;
     all_threads[n_threads++] = h;
     pthread_mutex_unlock(&big);
@@ -696,7 +715,7 @@ void osCreateThread(OSThread *t, OSId id, void (*entry)(void *), void *arg, void
  * thread's id, priority and state, so osStartThread, osSetThreadPri and the run order treat it as the thread it replaces,
  * but it has no host thread and no stack: each message is one call of step on whichever guest thread is dispatching. The
  * step must not block. */
-void native_task_create(OSThread *t, OSId id, OSPri pri, OSMesgQueue *mq, void (*step)(void *, unsigned, void *), void *arg)
+void Sys_TaskCreate(OSThread *t, OSId id, OSPri pri, OSMesgQueue *mq, void (*step)(void *, unsigned, void *), void *arg)
 {
     HostThread *h = calloc(1, sizeof *h);
     memset(t, 0, sizeof *t);
@@ -710,10 +729,8 @@ void native_task_create(OSThread *t, OSId id, OSPri pri, OSMesgQueue *mq, void (
     h->narg = arg;
     pthread_cond_init(&h->cv, NULL);
     pthread_mutex_lock(&big);
-    if (n_threads == 64) {
-        fprintf(stderr, "n64c-sched: more than 64 guest threads created\n");
-        abort();
-    }
+    if (n_threads == 64)
+        thread_limit();
     h->slot = n_threads;
     all_threads[n_threads++] = h;
     pthread_mutex_unlock(&big);
@@ -724,27 +741,27 @@ void native_task_create(OSThread *t, OSId id, OSPri pri, OSMesgQueue *mq, void (
         h->pin_token = guest_pin(t);
 #endif
 }
-/* Restartable decoders. A step may opt in with n64c_native_task_async(1). While it is on, a request for a resource the step would
- * otherwise wait for is issued without waiting and noted with n64c_native_task_miss. The step then asks to be run again
- * with n64c_native_task_restart, and its task parks the message until a completion resumes it. Only the stepping thread
+/* Restartable decoders. A step may opt in with Sys_TaskAsync(1). While it is on, a request for a resource the step would
+ * otherwise wait for is issued without waiting and noted with Sys_TaskMiss. The step then asks to be run again
+ * with Sys_TaskRestart, and its task parks the message until a completion resumes it. Only the stepping thread
  * touches these, and no other guest thread runs while a step does. */
-int n64c_native_task_active(void) { return native_active != NULL; }
-int n64c_native_task_async(int on)
+int Sys_TaskActive(void) { return native_active != NULL; }
+int Sys_TaskAsync(int on)
 {
     const int was = native_async;
     native_async = native_active ? on : 0;
     return was;
 }
-int n64c_native_task_async_active(void) { return native_active != NULL && native_async; }
-void n64c_native_task_miss(void) { native_misses++; }
-unsigned n64c_native_task_take_misses(void)
+int Sys_TaskAsyncActive(void) { return native_active != NULL && native_async; }
+void Sys_TaskMiss(void) { native_misses++; }
+unsigned Sys_TaskTakeMisses(void)
 {
     const unsigned n = native_misses;
     native_misses = 0;
     return n;
 }
-void n64c_native_task_restart(void) { native_restart = 1; }
-int n64c_native_task_take_restart(void)
+void Sys_TaskRestart(void) { native_restart = 1; }
+int Sys_TaskTakeRestart(void)
 {
     const int r = native_restart;
     native_restart = 0;
@@ -756,7 +773,7 @@ int n64c_native_task_take_restart(void)
  * that took the miss would: the same fault record on the task's own thread record and the same message to the fault queue,
  * which the pager answers by reading the page and mapping it. The step then goes on without the page and looks again
  * later by probing the TLB. Returns 0 when no step is running or no fault queue is set. */
-int native_task_request_page(u32 address)
+int Sys_TaskRequestPage(u32 address)
 {
     pthread_mutex_lock(&big);
     HostThread *n = native_active;
@@ -781,13 +798,13 @@ int native_task_request_page(u32 address)
  * thread takes its own misses. In a step the first page that is not mapped is asked of the pager, once, and the answer is
  * no: the step leaves the read for a later run. Addresses of the cached segments need no mapping. */
 static int page_wait; /* a step's pages_ready answered no and the step has not read that yet */
-int native_task_take_page_wait(void)
+int Sys_TaskTakePageWait(void)
 {
     const int was = page_wait;
     page_wait = 0;
     return was;
 }
-int native_task_pages_ready(const void *start, size_t bytes)
+int Sys_TaskPagesReady(const void *start, size_t bytes)
 {
     static uintptr_t asked;
     if (!native_active || !bytes) return 1;
@@ -796,7 +813,7 @@ int native_task_pages_ready(const void *start, size_t bytes)
         if (page >= 0x80000000u || n64c_probe_tlb((const void *)page) != UINT32_MAX) continue;
         if (asked != page) {
             asked = page;
-            (void)native_task_request_page((u32)(page > first ? page : first));
+            (void)Sys_TaskRequestPage((u32)(page > first ? page : first));
         }
         page_wait = 1;
         return 0;
@@ -804,14 +821,14 @@ int native_task_pages_ready(const void *start, size_t bytes)
     asked = 0;
     return 1;
 }
-unsigned n64c_native_task_skips(void)
+unsigned Sys_TaskSkips(void)
 {
     pthread_mutex_lock(&big);
     const unsigned n = native_skips;
     pthread_mutex_unlock(&big);
     return n;
 }
-unsigned n64c_native_task_steps(void)
+unsigned Sys_TaskSteps(void)
 {
     pthread_mutex_lock(&big);
     const unsigned n = native_steps;
@@ -825,7 +842,7 @@ void osStartThread(OSThread *t)
     HostThread *h = hostof(t);
     pthread_mutex_lock(&big);
     if (h->native && (t->flags & FLAG_FAULT)) {
-        /* The pager has answered a page request the task's step made (native_task_request_page). A thread would resume
+        /* The pager has answered a page request the task's step made (Sys_TaskRequestPage). A thread would resume
          * now, so the task gets a resume message: the all ones word, which its step knows. */
         t->flags &= ~FLAG_FAULT;
         OSMesgQueue *queue = h->nqueue;
@@ -1149,13 +1166,54 @@ void n64c_sched_run_on_host(void (*fn)(void *), void *arg)
     baton = NULL;
     pthread_cond_signal(&host_cv);
     wait_baton(cur);
+    /* The host handed the baton back. A native task step on this thread holds none (run_native_task), or a send of the step
+     * that wakes a higher priority thread would take the baton from the step's thread and run that thread inside the step. */
+    if (native_active)
+        baton = NULL;
     pthread_mutex_unlock(&big);
+}
+/* A native task runs on the thread that is dispatching, and the host driver's stack cannot be that thread. When only native
+ * tasks are runnable, this thread wakes the pump: a guest thread whose body is to wait, so that it blocks again at once and
+ * the tasks run as it gives up the CPU. */
+static OSThread pump_thread;
+static OSMesgQueue pump_queue;
+static OSMesg pump_slot[1];
+static int pump_made;
+static void pump_main(void *arg)
+{
+    (void)arg;
+    for (;;) {
+        OSMesg message;
+        osRecvMesg(&pump_queue, &message, OS_MESG_BLOCK);
+    }
+}
+static int runq_has_native(void)
+{
+    for (HostThread *t = runq; t; t = t->runnext)
+        if (t->native) return 1;
+    return 0;
+}
+/* Lock held on entry and on return. */
+static void wake_pump(void)
+{
+    pthread_mutex_unlock(&big);
+    if (!pump_made) {
+        pump_made = 1;
+        osCreateMesgQueue(&pump_queue, pump_slot, 1);
+        osCreateThread(&pump_thread, 99, pump_main, NULL, NULL, 1);
+        osStartThread(&pump_thread);
+    } else {
+        (void)osSendMesg(&pump_queue, (OSMesg){.data32 = 0}, OS_MESG_NOBLOCK);
+    }
+    pthread_mutex_lock(&big);
 }
 void n64c_sched_run_idle(void)
 {
     pthread_mutex_lock(&big);
     frame_due = 0;
-    while (runq_has_guest_thread() && !halted && !frame_due && !n64c_wake_requested()) {
+    while ((runq_has_guest_thread() || runq_has_native()) && !halted && !frame_due && !n64c_wake_requested()) {
+        if (!runq_has_guest_thread())
+            wake_pump();
         dispatch();
         while (baton != NULL || host_call.fn != NULL) {
             if (host_call.fn) {
@@ -1246,6 +1304,7 @@ void n64c_sched_reset(void)
         all_threads[i] = NULL;
     }
     n_threads = 0;
+    pump_made = 0;
     quitting = 0;
     halted = 0;
     runq = NULL;

@@ -867,8 +867,6 @@ extern const f64 k_xmathFractionIntegralBias;
 extern const char s_animModelsIndexText[18];
 #define s_animModelsIndexText STORAGE_VIEW(s_animModelsIndexText, char)
 
-extern char g_schedulerThreadEntryAddress;
-
 extern s32 g_fragTagSelectSoundVariant;
 
 #if __SIZEOF_POINTER__ > 4

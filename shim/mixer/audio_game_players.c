@@ -377,14 +377,14 @@ void rw_audio_cseq_new(void *sequence, const void *data, const uint32_t *pack, i
     memcpy(sequence, &view, sizeof view);
 }
 
-extern int native_task_pages_ready(const void *start, size_t bytes);
+extern int Sys_TaskPagesReady(const void *start, size_t bytes);
 
 /* Are the pager mapped pages of the player's sequence all in? The audio worker is a native task step with no thread a TLB
  * miss could stop, so a page that is not mapped is asked of the pager here, as the miss would have asked, once, and the
  * copy waits for a later step. Outside a step the copy reads the pages and takes the misses itself. */
 static bool sequence_resident(MusicPlayer *p)
 {
-    return native_task_pages_ready(p->view_data, p->view_size) != 0;
+    return Sys_TaskPagesReady(p->view_data, p->view_size) != 0;
 }
 
 /* Copies the sequence the player was given and opens it. The copy is the player's own, so the pack can move on. False
@@ -751,7 +751,7 @@ static void resume_music(void)
 }
 
 extern void SoundElement_ResumeMusic(void);
-extern int native_task_take_page_wait(void);
+extern int Sys_TaskTakePageWait(void);
 extern int g_audioPumpDeferred;
 
 /* The game's audio update is waiting for a page: a thread would be stopped in it, so no tick is taken meanwhile. */
@@ -767,7 +767,7 @@ void audio_game_players_step(float *pcm, size_t frames)
         if (frames == AUDIO_PLAYERS_RESUME) {
             /* The pager mapped a page this worker asked for: what waited for it goes on, and no audio tick is taken. */
             resume_music();
-            if (native_task_take_page_wait()) return; /* a sequence asked for its next page */
+            if (Sys_TaskTakePageWait()) return; /* a sequence asked for its next page */
             SoundElement_ResumeMusic();
             return;
         }

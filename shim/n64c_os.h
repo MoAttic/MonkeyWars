@@ -129,19 +129,19 @@ void osSetEventMesg(u32 event, OSMesgQueue *mq, OSMesg msg);
 void osCreateThread(OSThread *t, OSId id, void (*entry)(void *), void *arg, void *sp, OSPri pri);
 /* A thread that only waits on mq, handles each message with step and loops, as a task with no host thread and no stack.
  * osStartThread and osSetThreadPri work on it as on a thread. step must not block. */
-void native_task_create(OSThread *t, OSId id, OSPri pri, OSMesgQueue *mq, void (*step)(void *, unsigned, void *), void *arg);
-int n64c_native_task_active(void);                 /* is a native task step running */
-int n64c_native_task_async(int on);                /* opt the running step in or out of no wait requests, returns the old state */
-int n64c_native_task_async_active(void);           /* is a step running that opted in */
-void n64c_native_task_miss(void);                  /* note a request issued without waiting */
-unsigned n64c_native_task_take_misses(void);       /* the noted requests since the last take, and clear */
-void n64c_native_task_restart(void);               /* the running step asks its task to park the message and run it again */
-int n64c_native_task_take_restart(void);           /* the task reads and clears the restart ask and the opt in */
-int native_task_pages_ready(const void *start, size_t bytes); /* in a step: are the mapped pages of a range in, asking the pager for the first that is not */
-int native_task_take_page_wait(void);        /* true once after a pages_ready that answered no, and clear it */
-int native_task_request_page(u32 address);   /* a step asks the pager for a page it would have faulted on, and goes on */
-unsigned n64c_native_task_skips(void); /* host dispatches that passed a runnable native task over */
-unsigned n64c_native_task_steps(void); /* messages the native tasks have handled */
+void Sys_TaskCreate(OSThread *t, OSId id, OSPri pri, OSMesgQueue *mq, void (*step)(void *, unsigned, void *), void *arg);
+int Sys_TaskActive(void);                 /* is a native task step running */
+int Sys_TaskAsync(int on);                /* opt the running step in or out of no wait requests, returns the old state */
+int Sys_TaskAsyncActive(void);           /* is a step running that opted in */
+void Sys_TaskMiss(void);                  /* note a request issued without waiting */
+unsigned Sys_TaskTakeMisses(void);       /* the noted requests since the last take, and clear */
+void Sys_TaskRestart(void);               /* the running step asks its task to park the message and run it again */
+int Sys_TaskTakeRestart(void);           /* the task reads and clears the restart ask and the opt in */
+int Sys_TaskPagesReady(const void *start, size_t bytes); /* in a step: are the mapped pages of a range in, asking the pager for the first that is not */
+int Sys_TaskTakePageWait(void);        /* true once after a pages_ready that answered no, and clear it */
+int Sys_TaskRequestPage(u32 address);   /* a step asks the pager for a page it would have faulted on, and goes on */
+unsigned Sys_TaskSkips(void); /* host dispatches that passed a runnable native task over */
+unsigned Sys_TaskSteps(void); /* messages the native tasks have handled */
 void osStartThread(OSThread *t);
 void osSetThreadPri(OSThread *t, OSPri pri);
 OSId osGetThreadId(OSThread *t);
@@ -375,7 +375,7 @@ _Static_assert(offsetof(N64cGuestSched, doAudio) == 0x300, "guest doAudio at 0x3
 void osCreateScheduler(OSSched *sc, void *stack, OSPri priority, u8 mode, u8 numFields);
 void osScAddClient(OSSched *sc, OSScClient *client, OSMesgQueue *msgQ);
 OSMesgQueue *osScGetCmdQ(OSSched *sc);
-void n64c_sc_main(void *sc);
+void Sched_TaskStep(void *message, unsigned guest_word, void *sc); /* the scheduler task's step: one interrupt queue message */
 /* The scheduler thread's handlers, one per interrupt-queue message, and its task-list helpers. */
 void n64c_sc_retrace(OSSched *sc);
 void n64c_sc_sp_done(OSSched *sc);

@@ -48,7 +48,7 @@ static void Cache_ResourceLoadStep(void *message, unsigned guest_word, void *arg
     request = GUEST_PTR(guest_word, ResourceRequest *);
     worker->timestamp = g_gameFrameCounter;
     GUEST_GET_CB(request->dispatch, void (*)(s32, ResourceRequest *))(request->argument, request);
-    if (n64c_native_task_take_restart() && s_parkedLoadCount < PARKED_LOADS) {
+    if (Sys_TaskTakeRestart() && s_parkedLoadCount < PARKED_LOADS) {
         /* The decoder issued the reads it needs and returned. It runs again when one lands. */
         s_parkedWorker = worker;
         s_parkedLoad[s_parkedLoadCount++] = guest_word;
@@ -60,7 +60,7 @@ static void Cache_ResourceLoadStep(void *message, unsigned guest_word, void *arg
     request = (ResourceRequest *)message;
     worker->timestamp = g_gameFrameCounter;
     request->dispatch(request->argument, request);
-    if (n64c_native_task_take_restart() && s_parkedLoadCount < PARKED_LOADS) {
+    if (Sys_TaskTakeRestart() && s_parkedLoadCount < PARKED_LOADS) {
         s_parkedWorker = worker;
         s_parkedLoad[s_parkedLoadCount++] = message;
         return;
@@ -72,7 +72,7 @@ static void Cache_ResourceLoadStep(void *message, unsigned guest_word, void *arg
 void Cache_StartResourceLoadWorker(ResourceLoadWorker *worker, s32 id) {
     osCreateMesgQueue(&worker->requests, worker->messages, 128);
     XPlus_FillMemory(worker->stack, id, 0x1000);
-    native_task_create(worker, id, g_resourceLoadIdlePriority, &worker->requests, Cache_ResourceLoadStep, worker);
+    Sys_TaskCreate(worker, id, g_resourceLoadIdlePriority, &worker->requests, Cache_ResourceLoadStep, worker);
     osStartThread(worker);
 }
 

@@ -135,8 +135,8 @@ void Vhandler_InitializePagerEuroExtended(void) {
     osSetEventMesg(12, &g_resourcePager.completion, GUEST_WORD(s32, &g_resourcePager.f20));
     XPlus_FillMemory(g_resourcePager.pool, 99, 0x200);
     XPlus_FillMemory(g_resourcePager.pool2, 98, sizeof(g_resourcePager.pool2));
-    native_task_create(g_resourcePager.queue, 99, 147, &g_resourcePager.completion, Vhandler_PagerDispatcherStep, 0);
-    native_task_create(g_resourcePager.queueData, 98, 148, &g_resourcePager.pending, Vhandler_PageLoadStep, 0);
+    Sys_TaskCreate(g_resourcePager.queue, 99, 147, &g_resourcePager.completion, Vhandler_PagerDispatcherStep, 0);
+    Sys_TaskCreate(g_resourcePager.queueData, 98, 148, &g_resourcePager.pending, Vhandler_PageLoadStep, 0);
     osStartThread(g_resourcePager.queue);
     osStartThread(g_resourcePager.queueData);
 }

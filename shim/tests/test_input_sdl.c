@@ -380,6 +380,7 @@ void n64c_clock_arm_si(OSTime t, void (*due)(void)) { (void)t; (void)due; }
 int n64c_clock_si_armed(void) { return 0; }
 void n64c_clock_advance_to(OSTime t) { (void)t; }
 int n64c_sched_on_guest(void) { return 0; }
+int Sys_TaskActive(void) { return 0; }
 OSTime osGetTime(void) { return 0; } /* n64c_cont_init's settle and SI exchanges run only on a guest thread */
 void osCreateMesgQueue(OSMesgQueue *mq, OSMesg *buf, s32 count) { (void)mq; (void)buf; (void)count; }
 void osSetTimer(OSTimer *t, OSTime countdown, OSTime interval, OSMesgQueue *mq, OSMesg msg)

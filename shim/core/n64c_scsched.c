@@ -105,6 +105,7 @@ static void sched_set_do_audio(OSSched *sc, s32 v) { sc->doAudio = v; }
 void osCreateScheduler(OSSched *sc, void *stack, OSPri priority, u8 mode, u8 numFields)
 {
     (void)mode;
+    (void)stack; /* a task has no stack */
 #if __SIZEOF_POINTER__ > 4
     if (is_guest_ptr(sc)) {
         N64cGuestSched *gsc = (N64cGuestSched *)sc;
@@ -118,7 +119,7 @@ void osCreateScheduler(OSSched *sc, void *stack, OSPri priority, u8 mode, u8 num
         osSetEventMesg(OS_EVENT_SP, (OSMesgQueue *)gsc->interruptQueue, N64C_MESG_WORD(N64C_SC_SP_DONE_MSG));
         osSetEventMesg(OS_EVENT_DP, (OSMesgQueue *)gsc->interruptQueue, N64C_MESG_WORD(N64C_SC_DP_DONE_MSG));
         osSetEventMesg(OS_EVENT_PRENMI, (OSMesgQueue *)gsc->interruptQueue, N64C_MESG_WORD(N64C_SC_PRENMI_MSG));
-        osCreateThread(&gsc->th.thread, 5, n64c_sc_main, sc, stack, priority);
+        Sys_TaskCreate(&gsc->th.thread, 5, priority, (OSMesgQueue *)gsc->interruptQueue, Sched_TaskStep, sc);
         osStartThread(&gsc->th.thread);
         return;
     }
@@ -133,7 +134,7 @@ void osCreateScheduler(OSSched *sc, void *stack, OSPri priority, u8 mode, u8 num
     osSetEventMesg(OS_EVENT_SP, &sc->interruptQueue, N64C_MESG_WORD(N64C_SC_SP_DONE_MSG));
     osSetEventMesg(OS_EVENT_DP, &sc->interruptQueue, N64C_MESG_WORD(N64C_SC_DP_DONE_MSG));
     osSetEventMesg(OS_EVENT_PRENMI, &sc->interruptQueue, N64C_MESG_WORD(N64C_SC_PRENMI_MSG));
-    osCreateThread(&sc->th.thread, 5, n64c_sc_main, sc, stack, priority);
+    Sys_TaskCreate(&sc->th.thread, 5, priority, &sc->interruptQueue, Sched_TaskStep, sc);
     osStartThread(&sc->th.thread);
 }
 
@@ -368,35 +369,35 @@ void n64c_sc_yield(OSSched *sc)
         task_set_state(cur, task_state(cur) | OS_SC_YIELD);
 }
 
-void n64c_sc_main(void *arg)
+/* One interrupt queue message of the scheduler, run as a native task step with no thread and no stack: the scheduler's whole
+ * body was to wait on its interrupt queue and handle each message. */
+void Sched_TaskStep(void *message, unsigned guest_word, void *arg)
 {
     OSSched *sc = arg;
-    OSMesg m;
-    for (;;) {
-        osRecvMesg(sched_intq(sc), &m, OS_MESG_BLOCK);
-        /* The whole slot is the key: on a 64-bit host the low half of a task pointer is never taken for a word. */
-        switch (n64c_mesg_key(m)) {
-        case N64C_SC_RETRACE_MSG:
-            n64c_sc_retrace(sc);
-            break;
-        case N64C_SC_SP_DONE_MSG:
-            n64c_sc_sp_done(sc);
-            break;
-        case N64C_SC_DP_DONE_MSG:
-            n64c_sc_dp_done(sc);
-            break;
-        case N64C_SC_CMD_MSG:
-            n64c_sc_command(sc);
-            break;
-        case N64C_SC_PRENMI_MSG:
-            if (prenmi_hook)
-                prenmi_hook(sc); /* the native machine raises none; a test or host may post it */
-            break;
-        default:   /* a task posted straight to the queue osScGetCmdQ returned */
-            if (m.ptr) {
-                n64c_sc_append(sc, m.ptr);
-                schedule(sc);
-            }
+    const OSMesg m = {.ptr = message};
+    (void)guest_word;
+    /* The whole slot is the key: on a 64-bit host the low half of a task pointer is never taken for a word. */
+    switch (n64c_mesg_key(m)) {
+    case N64C_SC_RETRACE_MSG:
+        n64c_sc_retrace(sc);
+        break;
+    case N64C_SC_SP_DONE_MSG:
+        n64c_sc_sp_done(sc);
+        break;
+    case N64C_SC_DP_DONE_MSG:
+        n64c_sc_dp_done(sc);
+        break;
+    case N64C_SC_CMD_MSG:
+        n64c_sc_command(sc);
+        break;
+    case N64C_SC_PRENMI_MSG:
+        if (prenmi_hook)
+            prenmi_hook(sc); /* the native machine raises none; a test or host may post it */
+        break;
+    default:   /* a task posted straight to the queue osScGetCmdQ returned */
+        if (m.ptr) {
+            n64c_sc_append(sc, m.ptr);
+            schedule(sc);
         }
     }
 }

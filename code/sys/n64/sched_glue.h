@@ -5,8 +5,6 @@
 #include <stdint.h>
 /* Attach the game's per-retrace, per-task and pre-reset work to the n64c scheduler (sched_glue.c). */
 void n64c_game_scheduler_attach(void);
-/* E930, the game scheduler thread entry: serve the interrupt queue; the screen check is retrace work (n64c_game_retrace). */
-void n64c_game_scheduler_main(void *arg);
 /* The hooks themselves, exposed for the mocked tests. */
 int n64c_game_pre_retrace(void);
 void n64c_game_retrace(void);

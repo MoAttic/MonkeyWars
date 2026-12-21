@@ -188,14 +188,14 @@ static void *requested_player;
 static unsigned context_ticks;
 
 /* No scheduler runs here: no step is active, so every page is in and no resume comes. */
-int native_task_pages_ready(const void *start, size_t bytes)
+int Sys_TaskPagesReady(const void *start, size_t bytes)
 {
     (void)start;
     (void)bytes;
     return 1;
 }
 
-int native_task_take_page_wait(void) { return 0; }
+int Sys_TaskTakePageWait(void) { return 0; }
 int g_audioPumpDeferred;
 void SoundElement_ResumeMusic(void) {}
 

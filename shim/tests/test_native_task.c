@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Native tasks (native_task_create): a task that waits on a queue and handles each message with a plain function
+/* Native tasks (Sys_TaskCreate): a task that waits on a queue and handles each message with a plain function
  * runs in the scheduler exactly as the guest thread loop it replaces. The same program is run with a guest thread worker and
  * with a native task. The scheduler trace and the order of events must be equal. Then the order rules are checked on
  * their own: a task of lower priority runs only when the threads above it block, a reply that wakes a higher thread takes
@@ -80,7 +80,7 @@ static void program(int native, char *out_events, char *out_trace)
     use_native = native;
     osCreateMesgQueue(&work, work_slots, 8);
     osCreateMesgQueue(&reply, reply_slots, 8);
-    if (native) native_task_create(&worker, 3, 11, &work, step, NULL);
+    if (native) Sys_TaskCreate(&worker, 3, 11, &work, step, NULL);
     else osCreateThread(&worker, 3, worker_thread, NULL, NULL, 11);
     osCreateThread(&producer, 4, producer_thread, NULL, NULL, 13);
     osCreateThread(&consumer, 5, consumer_thread, NULL, NULL, 15);
@@ -91,7 +91,7 @@ static void program(int native, char *out_events, char *out_trace)
     n64c_sched_trace(NULL, NULL);
     strcpy(out_events, events);
     strcpy(out_trace, trace_lines);
-    if (native) CHECK(n64c_native_task_steps() == 5 && n64c_native_task_skips() == 0);
+    if (native) CHECK(Sys_TaskSteps() == 5 && Sys_TaskSkips() == 0);
     n64c_shutdown();
 }
 
@@ -127,7 +127,7 @@ static void rules(void)
     events[0] = 0;
     osCreateMesgQueue(&tq, tslots, 8);
     osCreateMesgQueue(&hq, hslots, 8);
-    native_task_create(&task, 7, 11, &tq, rule_step, NULL);
+    Sys_TaskCreate(&task, 7, 11, &tq, rule_step, NULL);
     osCreateThread(&high, 8, high_thread, NULL, NULL, 15);
     osCreateThread(&low, 9, low_thread, NULL, NULL, 13);
     /* messages wait in the queue before anything starts. A jam goes to the front. */
@@ -151,41 +151,41 @@ static void again_step(void *message, unsigned word, void *arg)
     (void)message;
     (void)arg;
     /* a step starts without the opt in. A request made now would wait, and the shim must say so. */
-    CHECK(!n64c_native_task_async_active());
-    CHECK(n64c_native_task_async(1) == 0);
-    async_seen_in_step = n64c_native_task_async_active();
-    n64c_native_task_miss();
-    n64c_native_task_miss();
-    misses_seen = (int)n64c_native_task_take_misses();
-    CHECK(n64c_native_task_take_misses() == 0);
-    CHECK(n64c_native_task_async(0) == 1);
-    CHECK(!n64c_native_task_async_active());
-    n64c_native_task_async(1);
-    if (word == 1) n64c_native_task_restart();
+    CHECK(!Sys_TaskAsyncActive());
+    CHECK(Sys_TaskAsync(1) == 0);
+    async_seen_in_step = Sys_TaskAsyncActive();
+    Sys_TaskMiss();
+    Sys_TaskMiss();
+    misses_seen = (int)Sys_TaskTakeMisses();
+    CHECK(Sys_TaskTakeMisses() == 0);
+    CHECK(Sys_TaskAsync(0) == 1);
+    CHECK(!Sys_TaskAsyncActive());
+    Sys_TaskAsync(1);
+    if (word == 1) Sys_TaskRestart();
 }
 static void run_again(void)
 {
     N64cConfig cfg = {0};
     n64c_init(&cfg);
     osCreateMesgQueue(&tq, tslots, 8);
-    native_task_create(&task, 7, 11, &tq, again_step, NULL);
+    Sys_TaskCreate(&task, 7, 11, &tq, again_step, NULL);
     osCreateThread(&low, 9, low_thread, NULL, NULL, 13);
     osSendMesg(&tq, (OSMesg){.data32 = 1}, OS_MESG_NOBLOCK);
     osStartThread(&task);
     osStartThread(&low);
     n64c_run_idle();
     /* the task read the restart ask that the step made, and the ask and the opt in are cleared for the next message */
-    restart_seen = n64c_native_task_take_restart();
-    async_seen_after_step = n64c_native_task_async_active();
+    restart_seen = Sys_TaskTakeRestart();
+    async_seen_after_step = Sys_TaskAsyncActive();
     CHECK(async_seen_after_step == 0);
     CHECK(async_seen_in_step == 1);
     CHECK(misses_seen == 2);
     CHECK(restart_seen == 1);
-    CHECK(n64c_native_task_take_restart() == 0);
+    CHECK(Sys_TaskTakeRestart() == 0);
     /* outside a step nothing opts in */
-    CHECK(!n64c_native_task_active());
-    CHECK(n64c_native_task_async(1) == 0);
-    CHECK(!n64c_native_task_async_active());
+    CHECK(!Sys_TaskActive());
+    CHECK(Sys_TaskAsync(1) == 0);
+    CHECK(!Sys_TaskAsyncActive());
     n64c_shutdown();
 }
 int main(void)

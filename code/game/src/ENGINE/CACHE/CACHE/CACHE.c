@@ -297,7 +297,7 @@ void **Cache_RequestWordCountedResource(s32 unusedCache, void **resourceHandle, 
 
     /* A step that can be run again remembers the count it read, because the four byte header it reads is released
        completely and so is never found resident on the next run. */
-    int counted = n64c_native_task_active() && Cache_WordCountMemoFind(resourceKey, &size);
+    int counted = Sys_TaskActive() && Cache_WordCountMemoFind(resourceKey, &size);
     resource = counted ? (void **)1 : Cache_RequestResource(0, resourceKey, resourceKey, 4, 0, 0, 0, &s_headerText, direct);
     if (resource != 0) {
         if (!counted) {
@@ -308,7 +308,7 @@ void **Cache_RequestWordCountedResource(s32 unusedCache, void **resourceHandle, 
         size = **(s32 **)resource;
 #endif
 #line 271
-        if (n64c_native_task_active()) Cache_WordCountMemoPut(resourceKey, size);
+        if (Sys_TaskActive()) Cache_WordCountMemoPut(resourceKey, size);
         counter = g_resourceHeapLockUsers + 1;
         g_resourceHeapLockUsers = counter;
         if (counter != 1) {

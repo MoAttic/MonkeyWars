@@ -181,15 +181,11 @@ void n64c_game_task_command(OSScTask *task)
     }
 }
 
-/* E930's thread entry. E930 makes its first screen check only after a retrace (osRecvMesg, then EACC, then
- * Frontend_UpdateScreenMode: n64c_game_retrace below), never at entry. The oracle's first retrace runs when every
- * guest thread is blocked, as the host's does here. The game thread meanwhile runs Items_ResetGameOptions (resolution
- * 0), which must come before the check's -1 branch stores the selected mode (1 with 8 MB) in that same byte
- * (g_gameSettings+0x580): a check at entry ran first, and every match then used mode 0. */
-void n64c_game_scheduler_main(void *arg)
-{
-    n64c_sc_main(arg);
-}
+/* E930's loop is the scheduler task (Sched_TaskStep). E930 makes its first screen check only after a retrace (the
+ * message, then EACC, then Frontend_UpdateScreenMode: n64c_game_retrace below), never at the task's start. The oracle's first
+ * retrace runs when every guest thread is blocked, as the host's does here. The game thread meanwhile runs
+ * Items_ResetGameOptions (resolution 0), which must come before the check's -1 branch stores the selected mode (1 with 8 MB)
+ * in that same byte (g_gameSettings+0x580): a check at the start ran first, and every match then used mode 0. */
 
 /* Which of the game's own menus is up, for the options screen (menu.h): the pause menu while it exists (in play no screen is
  * open, so the screen index cannot tell it), else the frontend while a screen is open. Reads the game's data only. */

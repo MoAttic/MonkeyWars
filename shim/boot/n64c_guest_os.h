@@ -20,17 +20,17 @@ int __osSiRawStartDma(int direction, void *buffer);
 void osStartThread(void *thread);
 /* A thread whose whole body is "wait on queue, handle each message, loop", as a task with no thread and no stack. The step
  * gets the message pointer, its guest word and arg, and must not block. */
-void native_task_create(void *thread, int id, int priority, void *queue,
+void Sys_TaskCreate(void *thread, int id, int priority, void *queue,
                              void (*step)(void *message, unsigned guest_word, void *arg), void *arg);
-/* A step that can be run again opts in with n64c_native_task_async(1). A request that would wait is then issued without
- * waiting and noted by n64c_native_task_miss. The step asks for another run with n64c_native_task_restart. */
-int n64c_native_task_active(void);
-int n64c_native_task_async(int on);
-int n64c_native_task_async_active(void);
-void n64c_native_task_miss(void);
-unsigned n64c_native_task_take_misses(void);
-void n64c_native_task_restart(void);
-int n64c_native_task_take_restart(void);
+/* A step that can be run again opts in with Sys_TaskAsync(1). A request that would wait is then issued without
+ * waiting and noted by Sys_TaskMiss. The step asks for another run with Sys_TaskRestart. */
+int Sys_TaskActive(void);
+int Sys_TaskAsync(int on);
+int Sys_TaskAsyncActive(void);
+void Sys_TaskMiss(void);
+unsigned Sys_TaskTakeMisses(void);
+void Sys_TaskRestart(void);
+int Sys_TaskTakeRestart(void);
 unsigned int osGetThreadId(void *thread);
 #if __SIZEOF_POINTER__ > 4
 void *__osGetCurrFaultedThread(void);

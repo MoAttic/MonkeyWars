@@ -10,12 +10,46 @@
 static struct GameFrame *arena_session;
 extern int n64c_pi_open(const char *path);
 #endif
-#define n64c_sc_main mock_scheduler_main
 #include "sched_glue.c"
-#undef n64c_sc_main
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+/* The scheduler is a native task, which runs on a guest thread that gives up the CPU. This thread does nothing else: a run
+ * of the idle loop or a frame wakes it, it blocks again at once, and the scheduler's step runs as it blocks. */
+static OSThread pump_thread;
+static OSMesgQueue pump_queue;
+static OSMesg pump_slot[1];
+static int pump_ready;
+static void pump_main(void *arg)
+{
+    (void)arg;
+    for (;;) {
+        OSMesg message;
+        osRecvMesg(&pump_queue, &message, OS_MESG_BLOCK);
+    }
+}
+static void wake_pump(void)
+{
+    if (!pump_ready) {
+        osCreateMesgQueue(&pump_queue, pump_slot, 1);
+        osCreateThread(&pump_thread, 99, pump_main, NULL, NULL, 1);
+        osStartThread(&pump_thread);
+        pump_ready = 1;
+    }
+    (void)osSendMesg(&pump_queue, (OSMesg){.data32 = 0}, OS_MESG_NOBLOCK);
+}
+static void run_idle_pumped(void)
+{
+    wake_pump();
+    n64c_run_idle();
+}
+static void frame_pumped(void)
+{
+    wake_pump();
+    n64c_frame();
+    run_idle_pumped(); /* the frame's retrace reached the scheduler task after the first dispatch */
+}
 #include "core/n64c_frame_timing.h"
 #if __SIZEOF_POINTER__ > 4
 #define g_gameSession arena_session
@@ -73,8 +107,6 @@ static void task_event(OSSched *sc, OSScTask *task, N64cScTaskEvent event)
 }
 static void L(const char *s) { strncat(logbuf, s, sizeof logbuf - strlen(logbuf) - 1); }
 static s32 notice_a, notice_b;
-static void *startup_arg;
-void mock_scheduler_main(void *arg) { startup_arg = arg; L("s"); }
 void Control_PollControllerPaks(void) { L("p"); }
 /* The slice of Frontend_UpdateScreenMode (SCREEN.c) that the boot order decides: index -1 selects 1 for 8 MB and
  * stores it in the resolution byte g_gameSettings+0x580 (0x80146848). */
@@ -145,12 +177,11 @@ int main(void)
      * (0x80444030: resolution = 0), 74 Sched_HandleRetrace, 76 Control_PollControllerPaks, 77 Frontend_UpdateScreenMode.
      * The oracle's byte at 0x80146848 at poll 12936 of pp-1p-match is 0x01; the port's was 0x00 with the screen check
      * at scheduler entry. */
-    n64c_game_scheduler_main(&cfg);
-    check("startup_serves_queue_without_screen_check", !strcmp(logbuf, "s") && startup_arg == &cfg);
+    check("startup_makes_no_screen_check", logbuf[0] == 0);
     check("startup_does_not_tick_or_poll", n64c_vi_retrace_count() == 0 && g_schedulerRetracesSinceSwap == 0);
     resolution_byte = 0; /* Items_ResetGameOptions, on the game thread while the scheduler waits */
     n64c_game_retrace();
-    check("first_retrace_polls_then_checks_screen", !strncmp(logbuf, "spm", 3));
+    check("first_retrace_polls_then_checks_screen", !strncmp(logbuf, "pm", 2));
     check("first_retrace_keeps_oracle_resolution_byte", resolution_byte == 0x01 && screen_mode_index == 1);
     logbuf[0] = 0;
     g_gameSession[0].buffer = GW(fb0); g_gameSession[1].buffer = GW(fb1); g_gameSession[2].buffer = GW(fb2);
@@ -356,10 +387,10 @@ int main(void)
         osCreateScheduler(&sc, 0, 40, 0, 1);
         n64c_game_scheduler_attach();
         osScAddClient(&sc, &cl, &cq);
-        n64c_run_idle();
+        run_idle_pumped();
         g_schedulerRetracesSinceSwap = 0; g_schedulerSwapPending = 0; g_schedulerQueuedFrameCount = 0; logbuf[0] = 0;
-        n64c_frame();
-        n64c_run_idle();
+        frame_pumped();
+        run_idle_pumped();
         check("scheduler_runs_glue", g_schedulerRetracesSinceSwap == 1 && !strcmp(logbuf, "pm") && sc.frameCount == 1);
         /* F544's game-owned buffers must gate the real task queue, including
          * tasks without SWAPBUFFER (the game swaps through its own ring). */
@@ -369,18 +400,18 @@ int main(void)
         g_schedulerPendingFramebuffer = 0;
         osSendMesg(&sc.commandQueue, (OSMesg){.ptr = &t}, OS_MESG_NOBLOCK);
         osSendMesg(&sc.interruptQueue, N64C_MESG_WORD(N64C_SC_CMD_MSG), OS_MESG_NOBLOCK);
-        n64c_run_idle();
+        run_idle_pumped();
         check("previous_game_buffer_blocks_submission", rendered == 0 && sc.gfxListHead == &t);
         g_displayedFramebufferAndRefreshRate = 0;
         g_schedulerPendingFramebuffer = GW(fb0);
         osSendMesg(&sc.interruptQueue, N64C_MESG_WORD(N64C_SC_CMD_MSG), OS_MESG_NOBLOCK);
-        n64c_run_idle();
+        run_idle_pumped();
         check("pending_game_buffer_blocks_submission", rendered == 0 && sc.gfxListHead == &t);
         g_schedulerPendingFramebuffer = 0;
-        n64c_frame();
+        frame_pumped();
         check("released_game_buffer_submits_on_retrace", rendered == 1 && !sc.gfxListHead && sc.curRSPTask == &t && sc.curRDPTask == &t);
         /* Graphics completes asynchronously on the virtual clock, before the next VI. */
-        n64c_frame();
+        frame_pumped();
         check("submitted_game_buffer_completes_before_next_retrace", rendered == 1 && !sc.gfxListHead && !sc.curRSPTask && !sc.curRDPTask);
         n64c_sc_set_task_ready_hook(NULL);
         /* Observe the real scheduler's event stream, not an invented event order. */
@@ -399,12 +430,12 @@ int main(void)
             t = gfx(OS_SC_NEEDS_RSP | OS_SC_NEEDS_RDP | OS_SC_LAST_TASK, completion_buffer);
             osSendMesg(&sc.commandQueue, (OSMesg){.ptr = &t}, OS_MESG_NOBLOCK);
             osSendMesg(&sc.interruptQueue, N64C_MESG_WORD(N64C_SC_CMD_MSG), OS_MESG_NOBLOCK);
-            n64c_run_idle();
+            run_idle_pumped();
             /* attach wires the command boost: the frame's command message raised the worker */
             check("scheduler_command_boosts_worker",
                   g_resourceLoadPriorityBoost == 2 && g_resourceCacheWorker.priority == g_resourceLoadBusyPriority);
-            n64c_frame();
-            n64c_frame();
+            frame_pumped();
+            frame_pumped();
             check("scheduler_rsp_rdp_callback_order", !strcmp(completion_order, "rdc"));
             check("scheduler_final_frame_completes_once", completed_frames == before + 1 && completed_frame == &g_gameSession[2]);
             n64c_sc_set_task_hook(n64c_game_task_event);

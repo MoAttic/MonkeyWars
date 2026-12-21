@@ -593,7 +593,7 @@ void release_audio_start_worker(int physical_voices, unsigned effect_type, const
     }
     audio.started = true;
     osCreateMesgQueue(&audio.queue, &audio.message, 1);
-    native_task_create(&audio.worker, 8, priority, &audio.queue, audio_worker_step, NULL);
+    Sys_TaskCreate(&audio.worker, 8, priority, &audio.queue, audio_worker_step, NULL);
     osStartThread(&audio.worker);
     pthread_mutex_lock(&device_lock);
     const char *mode = audio.device ? "SDL" : "silent";

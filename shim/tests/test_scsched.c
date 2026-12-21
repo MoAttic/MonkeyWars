@@ -8,6 +8,42 @@
 #include <stdio.h>
 #include <string.h>
 
+/* The scheduler is a native task, which runs on a guest thread that gives up the CPU. This thread does nothing else: a run
+ * of the idle loop or a frame wakes it, it blocks again at once, and the scheduler's step runs as it blocks. */
+static OSThread pump_thread;
+static OSMesgQueue pump_queue;
+static OSMesg pump_slot[1];
+static int pump_ready;
+static void pump_main(void *arg)
+{
+    (void)arg;
+    for (;;) {
+        OSMesg message;
+        osRecvMesg(&pump_queue, &message, OS_MESG_BLOCK);
+    }
+}
+static void wake_pump(void)
+{
+    if (!pump_ready) {
+        osCreateMesgQueue(&pump_queue, pump_slot, 1);
+        osCreateThread(&pump_thread, 99, pump_main, NULL, NULL, 1);
+        osStartThread(&pump_thread);
+        pump_ready = 1;
+    }
+    (void)osSendMesg(&pump_queue, (OSMesg){.data32 = 0}, OS_MESG_NOBLOCK);
+}
+static void run_idle_pumped(void)
+{
+    wake_pump();
+    n64c_run_idle();
+}
+static void frame_pumped(void)
+{
+    wake_pump();
+    n64c_frame();
+    run_idle_pumped(); /* the frame's retrace reached the scheduler task after the first dispatch */
+}
+
 static char logbuf[256];
 static int fails;
 static void L(const char *s) { strncat(logbuf, s, sizeof logbuf - strlen(logbuf) - 1); }
@@ -69,10 +105,10 @@ static int drain_done(void)
 static void settle(void)
 {
     for (int i = 0; i < 3; i++) {
-        n64c_run_idle();
+        run_idle_pumped();
         n64c_clock_advance_to(n64c_clock_now() + OS_CPU_COUNTER / 125);
     }
-    n64c_run_idle();
+    run_idle_pumped();
 }
 
 /* A message slot is one host pointer wide on every host. A word travels as a pointer wide integer, so no half of a
@@ -117,7 +153,7 @@ static void check_retrace_backlog(void)
 
         const int before_hooks = hooks;
         const u32 before_frames = sc.frameCount;
-        n64c_frame();
+        frame_pumped();
         check("retrace_queue_depth_matches_original", cq.validCount == (pending < 2 ? pending + 1 : pending));
         for (int i = 0; i < pending; i++)
             check("retrace_preserves_pending_messages",
@@ -131,7 +167,7 @@ static void check_retrace_backlog(void)
         check("backlog_keeps_retrace_hook", hooks == before_hooks + 1);
         check("backlog_keeps_scheduler_frame_count", sc.frameCount == before_frames + 1);
 
-        n64c_frame();
+        frame_pumped();
         check("retrace_resumes_after_backlog_drains",
               osRecvMesg(&cq, &message, OS_MESG_NOBLOCK) == 0 && message.ptr == &sc);
     }
@@ -153,7 +189,7 @@ int main(void)
     n64c_sc_set_retrace_hook(hook);
     osScAddClient(&sc, &client, &cq);
     osScAddClient(&sc, &client2, &cq2);
-    n64c_run_idle();
+    run_idle_pumped();
     check("get_cmdq_is_interrupt_queue", osScGetCmdQ(&sc) == &sc.interruptQueue);
     check("client_list_newest_first", sc.clientList == &client2 && client2.next == &client);
 
@@ -197,7 +233,7 @@ int main(void)
     while (osRecvMesg(&cq2, &m, OS_MESG_NOBLOCK) == 0) {}
     const int hooks0 = hooks;
     const u32 frames0 = sc.frameCount;
-    n64c_frame();
+    frame_pumped();
     check("client_hears_retrace", osRecvMesg(&cq, &m, OS_MESG_NOBLOCK) == 0 && m.ptr == &sc && *(s32 *)m.ptr == 1);
     check("second_client_hears_retrace", osRecvMesg(&cq2, &m, OS_MESG_NOBLOCK) == 0 && m.ptr == &sc);
     check("hook_ran_once", hooks == hooks0 + 1);
@@ -209,14 +245,14 @@ int main(void)
     OSScTask g3 = task(M_GFXTASK, GFX_LAST, fba);
     n64c_host_record(&g3); n64c_host_record(&g3.list);
     osSendMesg(&sc.commandQueue, (OSMesg){.ptr = &g3}, OS_MESG_NOBLOCK);
-    n64c_frame();
+    frame_pumped();
     settle();
     expect("retrace_drains_commands", "g");
     check("retrace_task_done", drain_done() == 101);
 
     while (osRecvMesg(&cq, &m, OS_MESG_NOBLOCK) == 0) {}
     while (osRecvMesg(&cq2, &m, OS_MESG_NOBLOCK) == 0) {}
-    n64c_frame();
+    frame_pumped();
     check("both_clients_hear", osRecvMesg(&cq2, &m, OS_MESG_NOBLOCK) == 0 && osRecvMesg(&cq, &m, OS_MESG_NOBLOCK) == 0);
     check("list_has_both", sc.clientList == &client2 && client2.next == &client && client.next == NULL);
     /* The original's admission query excludes current, not next, VI ownership.
@@ -229,7 +265,7 @@ int main(void)
     settle();
     expect("next_buffer_is_admitted", "g");
     check("next_buffer_completes_once", drain_done() == 101 && !sc.gfxListHead);
-    n64c_frame();
+    frame_pumped();
     OSScTask displayed = task(M_GFXTASK, OS_SC_NEEDS_RSP | OS_SC_NEEDS_RDP | OS_SC_LAST_TASK, fbb);
     n64c_host_record(&displayed); n64c_host_record(&displayed.list);
     OSScTask audio = task(M_AUDTASK, OS_SC_NEEDS_RSP, NULL);
@@ -240,16 +276,16 @@ int main(void)
     expect("audio_bypasses_displayed_framebuffer", "a");
     check("displayed_buffer_keeps_task_queued", sc.gfxListHead == &displayed && drain_done() == 200);
     n64c_vi_swap_buffer(fbc);
-    n64c_frame();
+    frame_pumped();
     expect("retrace_releases_waiting_graphics", "g");
     settle();
     check("released_task_completes_once", drain_done() == 101 && !sc.gfxListHead && !sc.gfxListTail);
 
-    n64c_frame();
+    frame_pumped();
     OSScTask g4 = task(M_GFXTASK, GFX_LAST, fba);
     n64c_host_record(&g4); n64c_host_record(&g4.list);
     osSendMesg(&sc.commandQueue, (OSMesg){.ptr = &g4}, OS_MESG_NOBLOCK);
-    n64c_frame();
+    frame_pumped();
     settle();
     drain_done();
     /* The original notifies at SP completion while DP still owns the buffer. */
@@ -268,7 +304,7 @@ int main(void)
     /* The command hook (Sched_HandleTaskCommands' per-task work, the load boost): every task the command message takes,
      * in order, before it is queued; a retrace's drain and a direct post call none (sweep.md "load-boost class"). */
     n64c_sc_set_command_hook(command_hook);
-    n64c_frame();
+    frame_pumped();
     char fbe[4], fbd[4]; /* buffers the VI has never owned: admission cannot hold a task back */
     OSScTask c1 = task(M_GFXTASK, GFX_LAST, fbe), c2 = task(M_AUDTASK, OS_SC_NEEDS_RSP, 0);
     n64c_host_record(&c1); n64c_host_record(&c1.list); n64c_host_record(&c2); n64c_host_record(&c2.list);
@@ -285,7 +321,7 @@ int main(void)
     OSScTask c3 = task(M_GFXTASK, GFX_LAST, fbd);
     n64c_host_record(&c3); n64c_host_record(&c3.list);
     osSendMesg(&sc.commandQueue, (OSMesg){.ptr = &c3}, OS_MESG_NOBLOCK);
-    n64c_frame();
+    frame_pumped();
     settle();
     check("retrace_drain_calls_no_command_hook", commands == 0);
     done_value = drain_done();
@@ -309,7 +345,7 @@ int main(void)
     osSendMesg(&sc.commandQueue, (OSMesg){.ptr = &p2}, OS_MESG_NOBLOCK);
     osSendMesg(&sc.interruptQueue, N64C_MESG_WORD(N64C_SC_CMD_MSG), OS_MESG_NOBLOCK);
     settle();
-    n64c_frame();
+    frame_pumped();
     settle();
     check("popped_task_keeps_next_link", p1.next == &p2 && !sc.gfxListHead);
     drain_done();
@@ -317,14 +353,14 @@ int main(void)
     /* __scYield: audio commanded while a graphics task holds the RSP marks that task OS_SC_YIELD; it is never yielded
      * (it completes as usual, audio after it) and the mark stays until the task is appended again (w3bd: frame task
      * state 0x10 on the oracle). */
-    n64c_frame();
+    frame_pumped();
     OSScTask y1 = task(M_GFXTASK, GFX_LAST, fbh), ya = task(M_AUDTASK, OS_SC_NEEDS_RSP, 0);
     n64c_host_record(&y1); n64c_host_record(&y1.list); n64c_host_record(&ya); n64c_host_record(&ya.list);
     submit(&y1);
-    n64c_run_idle();
+    run_idle_pumped();
     check("graphics_holds_rsp", sc.curRSPTask == &y1 && !(y1.state & OS_SC_YIELD));
     submit(&ya);
-    n64c_run_idle();
+    run_idle_pumped();
     check("command_marks_running_graphics_yield", (y1.state & OS_SC_YIELD) && sc.curRSPTask == &y1);
     settle();
     check("yield_mark_never_yields", drain_done() == 101 * 1000 + 200 && y1.state == OS_SC_YIELD);

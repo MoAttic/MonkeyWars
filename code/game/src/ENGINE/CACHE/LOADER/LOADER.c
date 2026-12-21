@@ -80,7 +80,7 @@ void Cartridge_StartReadWorker(CartridgeReadWorker *worker, s32 count) {
         s0 += 32;
     } while (s1 < 528);
     XPlus_FillMemory(&worker->stack, count, 0x400);
-    native_task_create(worker, count, g_cartridgeReadWorkerPriority, &worker->requestQueueStorage, Cartridge_ReadWorkerStep, worker);
+    Sys_TaskCreate(worker, count, g_cartridgeReadWorkerPriority, &worker->requestQueueStorage, Cartridge_ReadWorkerStep, worker);
     osStartThread(worker);
 }
 
@@ -92,7 +92,7 @@ void Cartridge_ReadChunksAndWait(struct CartridgeReadWorker *cartridgeReadWorker
     s32 length;
     Chunk *chunk;
 
-    if (n64c_native_task_active()) {
+    if (Sys_TaskActive()) {
         /* A native task step never blocks, and the read worker is itself a task that cannot run inside a step. The device
          * read completes inside __osPiRawStartDma, so the step reads each chunk itself, as the worker's step does. */
         OSMesg done;

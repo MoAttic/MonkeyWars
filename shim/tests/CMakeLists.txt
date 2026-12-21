@@ -62,7 +62,7 @@ target_link_libraries(n64c_test_asset_handle PRIVATE n64compat)
 target_compile_options(n64c_test_asset_handle PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter)
 add_test(NAME n64c_asset_handle COMMAND n64c_test_asset_handle)
 set_tests_properties(n64c_asset_handle PROPERTIES LABELS unit)
-add_executable(n64c_test_audio_game_heap test_audio_game_heap.c ../mixer/audio_game_heap.c)
+add_executable(n64c_test_audio_game_heap test_audio_game_heap.c ../mixer/s_game_heap.c)
 target_link_libraries(n64c_test_audio_game_heap PRIVATE n64compat)
 target_include_directories(n64c_test_audio_game_heap PRIVATE .. ../../code)
 target_compile_options(n64c_test_audio_game_heap PRIVATE -Wall -Wextra -Werror -UNDEBUG)
@@ -283,7 +283,7 @@ if(RAGE_DECOMP_SRC AND CMAKE_SIZEOF_VOID_P EQUAL 8 AND NOT N64C_M32 AND CMAKE_SY
     set_tests_properties(n64c_pose_prototypes PROPERTIES LABELS unit)
     add_executable(n64c_test_game_guest_records
         game_guest_record_arena.c test_game_guest_records.c
-        ../mixer/audio_game_boot.c ../mixer/audio_game_heap.c ../mixer/audio_release_assets.c
+        ../mixer/s_game_boot.c ../mixer/s_game_heap.c ../mixer/s_release_assets.c
         ../../code/game/src/FRONTEND/NODE/FRONTEND_OPENRESOURCEARCHIVE.c)
     target_link_libraries(n64c_test_game_guest_records PRIVATE n64compat)
     target_include_directories(n64c_test_game_guest_records PRIVATE .. ../../code ../boot)
@@ -767,7 +767,7 @@ if(RAGE_NATIVE_RELEASE_AUDIO)
     set_tests_properties(n64c_release_audio_bank PROPERTIES LABELS unit)
 endif()
 
-add_executable(n64c_test_release_audio_runtime test_release_audio_runtime.c ../mixer/release_audio_runtime.c)
+add_executable(n64c_test_release_audio_runtime test_release_audio_runtime.c ../mixer/s_audio_runtime.c)
 target_link_libraries(n64c_test_release_audio_runtime PRIVATE n64c_native_mixer n64compat)
 target_compile_options(n64c_test_release_audio_runtime PRIVATE -Wall -Wextra -Werror -UNDEBUG)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID)
@@ -786,7 +786,7 @@ if(TARGET rw_simloop)
 endif()
 
 if(TARGET n64c_mixout_sdl AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT CMAKE_CROSSCOMPILING)
-    add_executable(n64c_test_audio_hotplug test_audio_hotplug.c ../mixer/release_audio_runtime.c)
+    add_executable(n64c_test_audio_hotplug test_audio_hotplug.c ../mixer/s_audio_runtime.c)
     target_link_libraries(n64c_test_audio_hotplug PRIVATE n64c_native_mixer n64c_mixout_sdl n64compat SDL3::SDL3-static Threads::Threads)
     target_link_options(n64c_test_audio_hotplug PRIVATE
         -no-pie
@@ -805,7 +805,7 @@ if(TARGET n64c_mixout_sdl AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT CMAKE_C
     set_tests_properties(n64c_audio_hotplug PROPERTIES LABELS unit TIMEOUT 20)
 endif()
 
-add_executable(n64c_test_audio_release_assets test_audio_release_assets.c ../mixer/audio_release_assets.c)
+add_executable(n64c_test_audio_release_assets test_audio_release_assets.c ../mixer/s_release_assets.c)
 target_compile_features(n64c_test_audio_release_assets PRIVATE c_std_11)
 target_compile_options(n64c_test_audio_release_assets PRIVATE -Wall -Wextra -Werror)
 add_test(NAME n64c_audio_release_assets COMMAND n64c_test_audio_release_assets)
@@ -830,7 +830,7 @@ target_compile_options(n64c_test_audio_envelope_gain PRIVATE -Wall -Wextra -Werr
 add_test(NAME n64c_audio_envelope_gain COMMAND n64c_test_audio_envelope_gain)
 set_tests_properties(n64c_audio_envelope_gain PROPERTIES LABELS unit)
 
-add_executable(n64c_test_audio_game_players test_audio_game_players.c ../mixer/audio_game_players.c ../../code/assets/asset_handle.c)
+add_executable(n64c_test_audio_game_players test_audio_game_players.c ../mixer/s_game_players.c ../../code/assets/asset_handle.c)
 target_link_libraries(n64c_test_audio_game_players PRIVATE n64c_native_mixer)
 target_include_directories(n64c_test_audio_game_players PRIVATE .. ../../code "${PROJECT_SOURCE_DIR}/code/sys/n64")
 target_compile_options(n64c_test_audio_game_players PRIVATE -Wall -Wextra -Werror
@@ -838,7 +838,7 @@ target_compile_options(n64c_test_audio_game_players PRIVATE -Wall -Wextra -Werro
 add_test(NAME n64c_audio_game_players COMMAND n64c_test_audio_game_players)
 set_tests_properties(n64c_audio_game_players PROPERTIES LABELS unit)
 
-add_executable(n64c_test_audio_sequence_pitch test_audio_game_players.c ../mixer/audio_game_players.c ../../code/assets/asset_handle.c)
+add_executable(n64c_test_audio_sequence_pitch test_audio_game_players.c ../mixer/s_game_players.c ../../code/assets/asset_handle.c)
 target_link_libraries(n64c_test_audio_sequence_pitch PRIVATE n64c_native_mixer)
 target_include_directories(n64c_test_audio_sequence_pitch PRIVATE .. ../../code "${PROJECT_SOURCE_DIR}/code/sys/n64")
 target_compile_options(n64c_test_audio_sequence_pitch PRIVATE -Wall -Wextra -Werror

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "packaging/native/inst_wav.h"
-#include "../../shim/mixer/mixer_bank.h"
+#include "../../shim/mixer/s_bank.h"
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
@@ -36,7 +36,7 @@ int inst_wav_write(const uint8_t *adpcm, size_t frames, const int16_t *book, int
     int16_t *pcm = malloc(samples * sizeof *pcm);
     const size_t keep_padded = keep + (keep & 1), total = HEAD_BYTES + data + 8 + keep_padded;
     uint8_t *file = malloc(total);
-    if (!pcm || !file || mixer_adpcm_decode(adpcm, frames, book, np, NULL, pcm)) {
+    if (!pcm || !file || S_AdpcmDecode(adpcm, frames, book, np, NULL, pcm)) {
         free(pcm);
         free(file);
         return -1;
@@ -166,7 +166,7 @@ int inst_wav_read(const uint8_t *wav, size_t size, size_t frames, const int16_t 
     bool same = false;
     if (keep && keep_size == frames * FRAME_BYTES && have == wanted) {
         int16_t *old = malloc(wanted * sizeof *old);
-        same = old && !mixer_adpcm_decode(keep, frames, book, np, NULL, old) &&
+        same = old && !S_AdpcmDecode(keep, frames, book, np, NULL, old) &&
                !memcmp(old, pcm, wanted * sizeof *old);
         free(old);
     }

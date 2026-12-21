@@ -45,7 +45,7 @@ extern void Sound_LoadSoundAndSequenceTables(GameAudioContext *ctx);
 
 #if __SIZEOF_POINTER__ > 4
 extern void *alHeapDBAlloc(const char *, s32, ALHeap *, s32, s32);
-/* The native bank answers (shim/mixer/audio_game_players.c): guest words, 0 where the bank holds none. */
+/* The native bank answers (shim/mixer/s_game_players.c): guest words, 0 where the bank holds none. */
 extern u32 rw_audio_control_word(u32);
 extern u32 rw_audio_control_font(void);
 extern void rw_audio_touch_container(unsigned step);
@@ -442,8 +442,8 @@ void Sound_InitializeContext(GameAudioContext *ctx) {
     loaded = Vhandler_AllocateVirtualRegion(size, 0, Defs_ReadResourceWord(0));
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
     {
-        extern void release_audio_register_control(const void *, int);
-        release_audio_register_control(loaded, size);
+        extern void S_AudioRegisterControl(const void *, int);
+        S_AudioRegisterControl(loaded, size);
     }
 #endif
 #if __SIZEOF_POINTER__ > 4

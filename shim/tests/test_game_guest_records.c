@@ -2,7 +2,7 @@
 #include "COMMON/SLOTRECATCV1.H"
 #include "FRONTEND/ARCHIVEDATA.H"
 #include "assets/asset_handle.h"
-#include "mixer/audio_game_heap.h"
+#include "mixer/s_game_heap.h"
 #undef NDEBUG
 #include <assert.h>
 #include <string.h>
@@ -47,6 +47,6 @@ void test_game_guest_records(unsigned char *ram) {
     assert(rw_audio_heap_handle(0, 0, &heap, 1, 32) == 0 && heap.count == 2);
     rw_audio_heap_init(&heap, ram + 1, 47); /* started again: the object is released, its word is stale */
     assert(!guest_pointer(first));
-    audio_game_heap_close();
+    S_GameHeapClose();
     native_assets_close();
 }

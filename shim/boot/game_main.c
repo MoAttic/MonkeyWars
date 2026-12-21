@@ -4,7 +4,7 @@
  * no guest code, data layout or hardware address is inferred here. */
 #define _GNU_SOURCE
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
-#include "mixer/release_audio_runtime.h"
+#include "mixer/s_audio_runtime.h"
 #endif
 #include "../../code/debug/dbg_prof.h"
 #include "../../code/debug/dbg_public.h"
@@ -262,7 +262,7 @@ static void refresh_peripherals_snapshot(void)
     n=snprintf(buf+used,sizeof buf-used,"Audio:\n");
     if (n>0) used+=(size_t)n<sizeof buf-used ? (size_t)n : sizeof buf-used-1;
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
-    used+=release_audio_format_status(buf+used,sizeof buf-used);
+    used+=S_AudioFormatStatus(buf+used,sizeof buf-used);
 #else
     n=snprintf(buf+used,sizeof buf-used,"  Device: SDL default playback\n");
     if (n>0) used+=(size_t)n<sizeof buf-used ? (size_t)n : sizeof buf-used-1;
@@ -1010,22 +1010,22 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
     if (live) fprintf(stderr,"boot-step: original C\n");
     fflush(stderr);
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
-    if (pack) release_audio_prepare_reader(read_pack,pack,(size_t)bytes,(u32)audio_table);
-    else release_audio_prepare(cart_path,boot_resource_rom("audio_section_table"));
+    if (pack) S_AudioPrepareReader(read_pack,pack,(size_t)bytes,(u32)audio_table);
+    else S_AudioPrepare(cart_path,boot_resource_rom("audio_section_table"));
 #endif
     refresh_peripherals_snapshot();
     int result=n64c_boot_entry();
-    const char *audio_warning=release_audio_warning();
+    const char *audio_warning=S_AudioWarning();
     if (audio_warning) {
         /* A missing playback device recovers automatically on hotplug: log without blocking startup behind a modal
          * dialog. Unrecoverable bank or mixer failures still alert desktop users. */
-        const bool show_dialog=live && !o->no_dialog && !release_audio_warning_recoverable();
+        const bool show_dialog=live && !o->no_dialog && !S_AudioWarningRecoverable();
         message(show_dialog,false,"Audio unavailable",audio_warning);
     }
     int ok=!result && (live ? n64c_boot_frame_live() : n64c_boot_frame_retrace(o->retrace,o->out_w,o->out_h));
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
     /* The device stops first: its callback and the players read guest memory, which the shutdown unmaps. */
-    if (!release_audio_close()) ok=0;
+    if (!S_AudioClose()) ok=0;
     n64c_boot_frame_close();
     n64c_shutdown();
     return ok ? 0 : 1;

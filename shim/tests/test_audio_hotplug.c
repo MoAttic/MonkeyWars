@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Wrapped SDL3 audio hotplug, muted-start recovery, unplug fallback, and concurrency proof. */
 #define _POSIX_C_SOURCE 200809L
-#include "mixer/audio_game_players.h"
-#include "mixer/mixout_sdl.h"
-#include "mixer/release_audio_runtime.h"
+#include "mixer/s_game_players.h"
+#include "mixer/s_out_sdl.h"
+#include "mixer/s_audio_runtime.h"
 #include "../../code/audio/snd_dma.h"
 #include "../../code/debug/dbg_switches.h"
 #include "n64c_os.h"
@@ -366,7 +366,7 @@ const char *n64c_debug_env(NativeDebugSwitch option)
     return NULL;
 }
 
-MixerBank *release_audio_load_cart(const char *path, uint32_t section_table, size_t *extent)
+MixerBank *S_AudioLoadCart(const char *path, uint32_t section_table, size_t *extent)
 {
     (void)path;
     (void)section_table;
@@ -374,32 +374,32 @@ MixerBank *release_audio_load_cart(const char *path, uint32_t section_table, siz
     return &fake_bank;
 }
 
-MixerBank *release_audio_load_reader(ReleaseAudioRead read, void *context, size_t length, uint32_t section_table,
+MixerBank *S_AudioLoadReader(ReleaseAudioRead read, void *context, size_t length, uint32_t section_table,
                                      size_t *extent)
 {
     (void)read;
     (void)context;
     (void)length;
-    return release_audio_load_cart("fixture", section_table, extent);
+    return S_AudioLoadCart("fixture", section_table, extent);
 }
 
-void mixer_bank_free(MixerBank *loaded)
+void S_BankFree(MixerBank *loaded)
 {
     assert(loaded == &fake_bank);
 }
 
-void audio_game_players_init(MixerSynth *synth, MixerHandles *handles, unsigned rate)
+void S_GamePlayersInit(MixerSynth *synth, MixerHandles *handles, unsigned rate)
 {
     assert(synth && handles && rate == RATE);
 }
 
-bool audio_game_players_control(const MixerBank *loaded, const void *base, size_t size)
+bool S_GamePlayersControl(const MixerBank *loaded, const void *base, size_t size)
 {
     assert(loaded == &fake_bank && base == &fake_control && size == sizeof fake_control);
     return true;
 }
 
-void audio_game_players_step(float *pcm, size_t frames)
+void S_GamePlayersStep(float *pcm, size_t frames)
 {
     last_step_frames = frames;
     for (size_t i = 0; i < frames; ++i) {
@@ -408,31 +408,31 @@ void audio_game_players_step(float *pcm, size_t frames)
     }
 }
 
-void audio_game_players_close(void) {}
-bool audio_game_players_blocked(void) { return false; }
-void audio_game_heap_close(void) {}
+void S_GamePlayersClose(void) {}
+bool S_GamePlayersBlocked(void) { return false; }
+void S_GameHeapClose(void) {}
 
 static void boot_runtime(void)
 {
     const N64cConfig config = {0};
     n64c_init(&config);
-    release_audio_prepare("fixture", 0x28BB00);
-    release_audio_start_worker(1, 0, NULL, 10);
-    release_audio_register_control(&fake_control, sizeof fake_control);
+    S_AudioPrepare("fixture", 0x28BB00);
+    S_AudioStartWorker(1, 0, NULL, 10);
+    S_AudioRegisterControl(&fake_control, sizeof fake_control);
     run_idle_with_pump();
 }
 
 static void shutdown_runtime(void)
 {
     shutdown_with_pump();
-    assert(release_audio_close());
+    assert(S_AudioClose());
     assert(streams_opened == streams_destroyed);
     assert(audio_subsys_refcount == 0);
 }
 
 static void tick_audio(void)
 {
-    assert(release_audio_service());
+    assert(S_AudioService());
     run_idle_with_pump();
 }
 
@@ -449,17 +449,17 @@ static void prime_audio(void)
 static void test_muted_launch_auto_recover(void)
 {
     reset_sdl_state();
-    assert(release_audio_output("auto", "stereo", "off"));
+    assert(S_AudioOutput("auto", "stereo", "off"));
     boot_runtime();
 
     assert(active_stream == NULL);
     assert(audio_subsys_refcount == 1 && audio_init_calls == 1 && audio_quit_calls == 0); /* SDL_INIT_AUDIO stays alive while muted */
-    assert(release_audio_warning() != NULL);
-    assert(release_audio_warning_recoverable());
+    assert(S_AudioWarning() != NULL);
+    assert(S_AudioWarningRecoverable());
 
     /* Listing devices while muted must not tear down SDL_INIT_AUDIO. */
     char names[4][MIXOUT_DEVICE_NAME];
-    assert(release_audio_devices(names, 4) == 0);
+    assert(S_AudioDevices(names, 4) == 0);
     assert(audio_subsys_refcount == 1);
 
     /* Simulation ticks silently at 60 Hz without errors. */
@@ -470,11 +470,11 @@ static void test_muted_launch_auto_recover(void)
 
     /* Plug in a playback device BEFORE default_playback_device_id is set (WASAPI race). */
     add_fake_device(101, "USB Headset", 2, false);
-    assert(release_audio_hotplug_added(101));
+    assert(S_AudioHotplugAdded(101));
     assert(active_stream != NULL);
     assert(last_opened_id == 101 && last_opened_channels == 2);
-    assert(release_audio_warning() == NULL);
-    assert(!release_audio_warning_recoverable());
+    assert(S_AudioWarning() == NULL);
+    assert(!S_AudioWarningRecoverable());
 
     /* Fresh audio ramps cleanly from 0.0f with no stale samples. */
     record_samples = true;
@@ -494,29 +494,29 @@ static void test_muted_launch_auto_recover(void)
     assert(audio_init_calls == 1 && audio_quit_calls == 1);
 }
 
-/* (a2) Launch with zero devices, then recover via Sound Options selection (release_audio_output). */
+/* (a2) Launch with zero devices, then recover via Sound Options selection (S_AudioOutput). */
 static void test_muted_launch_menu_recover(void)
 {
     reset_sdl_state();
-    assert(release_audio_output("auto", "stereo", "off"));
+    assert(S_AudioOutput("auto", "stereo", "off"));
     boot_runtime();
 
     assert(active_stream == NULL);
-    assert(release_audio_warning() != NULL);
+    assert(S_AudioWarning() != NULL);
     assert(audio_subsys_refcount == 1);
 
     /* Choosing a device when still zero devices exist refuses cleanly without breaking state. */
-    assert(!release_audio_output("Studio Speakers", "stereo", "off"));
+    assert(!S_AudioOutput("Studio Speakers", "stereo", "off"));
     assert(active_stream == NULL);
-    assert(release_audio_warning() != NULL);
+    assert(S_AudioWarning() != NULL);
 
     /* Device appears; player selects it in Sound Options before any hotplug handler runs. */
     add_fake_device(101, "Studio Speakers", 2, true);
-    assert(release_audio_output("Studio Speakers", "stereo", "off"));
+    assert(S_AudioOutput("Studio Speakers", "stereo", "off"));
     assert(active_stream != NULL);
     assert(last_opened_id == 101 && last_opened_channels == 2);
-    assert(release_audio_warning() == NULL);
-    assert(!release_audio_warning_recoverable());
+    assert(S_AudioWarning() == NULL);
+    assert(!S_AudioWarningRecoverable());
 
     prime_audio();
     record_samples = true;
@@ -536,7 +536,7 @@ static void test_explicit_unplug_fallback_and_reconnect(void)
     add_fake_device(101, "Studio Speakers", 2, true);
     add_fake_device(102, "USB Headset", 2, false);
     add_fake_device(103, "HDMI Display", 2, false);
-    assert(release_audio_output("USB Headset", "stereo", "off"));
+    assert(S_AudioOutput("USB Headset", "stereo", "off"));
     boot_runtime();
 
     assert(active_stream != NULL);
@@ -550,15 +550,15 @@ static void test_explicit_unplug_fallback_and_reconnect(void)
 
     /* Unplugging an unrelated device does not disturb USB Headset. */
     remove_fake_device(103, 101);
-    assert(!release_audio_hotplug_removed(103));
+    assert(!S_AudioHotplugRemoved(103));
     assert(active_stream != NULL && active_stream->logical_id == headset_logical);
 
     /* Now unplug USB Headset: SDL3 sends REMOVED for logical stream ID and physical ID. */
     remove_fake_device(102, 101);
-    assert(release_audio_hotplug_removed(headset_logical));
+    assert(S_AudioHotplugRemoved(headset_logical));
     assert(active_stream != NULL);
     assert(last_opened_id == SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK); /* smooth fallback to system default */
-    assert(!release_audio_hotplug_removed(102)); /* second event for physical id is a clean no-op */
+    assert(!S_AudioHotplugRemoved(102)); /* second event for physical id is a clean no-op */
 
     /* Stale 0.8/-0.8 audio was flushed: immediate pull is pure silence, then fresh signal B ramps cleanly. */
     record_samples = true;
@@ -577,7 +577,7 @@ static void test_explicit_unplug_fallback_and_reconnect(void)
 
     /* Reconnect USB Headset (new physical id 104): runtime switches back to preferred device automatically. */
     add_fake_device(104, "USB Headset", 2, false);
-    assert(release_audio_hotplug_added(104));
+    assert(S_AudioHotplugAdded(104));
     assert(active_stream != NULL);
     assert(last_opened_id == 104);
     assert(bad_samples == 0);
@@ -590,7 +590,7 @@ static void test_unplug_all_silent_and_replug(void)
 {
     reset_sdl_state();
     add_fake_device(101, "USB Headset", 2, true);
-    assert(release_audio_output("USB Headset", "stereo", "off"));
+    assert(S_AudioOutput("USB Headset", "stereo", "off"));
     boot_runtime();
 
     assert(active_stream != NULL);
@@ -599,7 +599,7 @@ static void test_unplug_all_silent_and_replug(void)
 
     /* Unplug the only playback device -> 0 devices remain -> silent mode, SDL_INIT_AUDIO stays alive. */
     remove_fake_device(101, 0);
-    assert(release_audio_hotplug_removed(logical));
+    assert(S_AudioHotplugRemoved(logical));
     assert(active_stream == NULL);
     assert(audio_subsys_refcount == 1);
 
@@ -609,10 +609,10 @@ static void test_unplug_all_silent_and_replug(void)
 
     /* Plug a different device in -> auto-recovers onto system default! */
     add_fake_device(105, "Desktop Speakers", 2, true);
-    assert(release_audio_hotplug_added(105));
+    assert(S_AudioHotplugAdded(105));
     assert(active_stream != NULL);
     assert(last_opened_id == SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK);
-    assert(release_audio_warning() == NULL);
+    assert(S_AudioWarning() == NULL);
 
     shutdown_runtime();
 }
@@ -624,7 +624,7 @@ static void test_auto_default_migration_semantics(void)
     reset_sdl_state();
     add_fake_device(101, "Speakers", 2, true);
     add_fake_device(102, "Headphones", 2, false);
-    assert(release_audio_output("auto", "auto", "off"));
+    assert(S_AudioOutput("auto", "auto", "off"));
     boot_runtime();
 
     assert(active_stream != NULL);
@@ -635,12 +635,12 @@ static void test_auto_default_migration_semantics(void)
     /* On Windows WASAPI, removing the physical default device while opened_as_default emits REMOVED(101) only
      * so SDL3 migrates logical stream to Headphones without reopening. */
     remove_fake_device(101, 102);
-    assert(!release_audio_hotplug_removed(101));
+    assert(!S_AudioHotplugRemoved(101));
     assert(streams_opened == opens_before);
     assert(active_stream != NULL && active_stream->logical_id == logical);
 
     /* If a backend ever disconnects the logical stream itself, runtime cleanly reopens onto the new default. */
-    assert(release_audio_hotplug_removed(logical));
+    assert(S_AudioHotplugRemoved(logical));
     assert(streams_opened == opens_before + 1);
     assert(active_stream != NULL && active_stream->logical_id != logical);
     assert(last_opened_id == SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK);
@@ -669,7 +669,7 @@ static void test_concurrent_hotplug_and_switch(void)
     reset_sdl_state();
     add_fake_device(201, "Speakers", 6, true);
     add_fake_device(202, "Headset", 2, false);
-    assert(release_audio_output("auto", "auto", "off"));
+    assert(S_AudioOutput("auto", "auto", "off"));
     boot_runtime();
 
     tone_l = 0.5f;
@@ -689,32 +689,32 @@ static void test_concurrent_hotplug_and_switch(void)
         tick_audio();
         switch (i % 6) {
         case 0:
-            assert(release_audio_output("Headset", "stereo", "hrtf"));
+            assert(S_AudioOutput("Headset", "stereo", "hrtf"));
             break;
         case 1: {
             remove_fake_device(202, 201);
-            assert(release_audio_hotplug_removed(lid));
+            assert(S_AudioHotplugRemoved(lid));
             break;
         }
         case 2:
             add_fake_device(202, "Headset", 2, false);
-            assert(release_audio_hotplug_added(202));
+            assert(S_AudioHotplugAdded(202));
             break;
         case 3:
-            assert(release_audio_output("Speakers", "5.1", "surround"));
+            assert(S_AudioOutput("Speakers", "5.1", "surround"));
             break;
         case 4: {
             remove_fake_device(201, 0);
             remove_fake_device(202, 0);
-            assert(release_audio_hotplug_removed(lid));
+            assert(S_AudioHotplugRemoved(lid));
             tick_audio(); /* tick while 0 devices */
             add_fake_device(201, "Speakers", 6, true);
             add_fake_device(202, "Headset", 2, false);
-            assert(release_audio_hotplug_added(201));
+            assert(S_AudioHotplugAdded(201));
             break;
         }
         case 5:
-            assert(release_audio_output("auto", "auto", "off"));
+            assert(S_AudioOutput("auto", "auto", "off"));
             break;
         }
     }
@@ -732,19 +732,19 @@ static void test_stop_output_before_platform(void)
 {
     reset_sdl_state();
     add_fake_device(201, "Speakers", 2, true);
-    assert(release_audio_output("auto", "stereo", "off"));
+    assert(S_AudioOutput("auto", "stereo", "off"));
     boot_runtime();
     assert(active_stream != NULL && streams_opened == 1 && streams_destroyed == 0);
 
-    release_audio_stop_output();
+    S_AudioStopOutput();
     assert(active_stream == NULL && streams_destroyed == 1);
     assert(audio_subsys_refcount == 0);
 
     add_fake_device(202, "USB Headset", 2, false);
-    assert(!release_audio_hotplug_added(202));
+    assert(!S_AudioHotplugAdded(202));
     assert(streams_opened == 1 && active_stream == NULL);
 
-    release_audio_stop_output(); /* a second stop frees nothing again */
+    S_AudioStopOutput(); /* a second stop frees nothing again */
     assert(streams_destroyed == 1 && audio_subsys_refcount == 0);
     shutdown_runtime();
     assert(streams_destroyed == 1);

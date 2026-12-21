@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The program tables decoded from a control container (mixer_tree.h): the fields of a hand built container read
+/* The program tables decoded from a control container (s_tree.h): the fields of a hand built container read
  * back, shared records linked once, and malformed containers refused with nothing allocated. Run under ASan and
  * UBSan with leak detection for the refusals. */
-#include "../mixer/mixer_bank.h"
-#include "../mixer/mixer_ctl.h"
-#include "../mixer/mixer_tree.h"
+#include "../mixer/s_bank.h"
+#include "../mixer/s_ctl.h"
+#include "../mixer/s_tree.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -44,40 +44,40 @@ static void fields(void)
 {
     uint8_t c[LEN], tbl[8] = {0, 1, 0, 2, 0, 3, 0, 4};
     build(c);
-    MixerBank *b = mixer_bank_load(c, LEN, tbl, sizeof tbl);
+    MixerBank *b = S_BankLoad(c, LEN, tbl, sizeof tbl);
     CHECK(b != NULL);
     if (!b) return;
-    const MixerTree *t = mixer_bank_tree(b);
-    CHECK(t && mixer_tree_file_count(t) == 1 && mixer_tree_file_offset(t, 0) == FILE_ && mixer_tree_file_programs(t, 0) == 1);
-    CHECK(mixer_tree_head(t, 0) == 1 && mixer_tree_head(t, 1) == (0x800000u | FILE_) && mixer_tree_head(t, 2) == 0 &&
-          mixer_tree_head(t, 3) == 0 && mixer_tree_head(t, 4) == 0 && mixer_tree_head(NULL, 0) == 0);
-    const MixerProgramBank *p = mixer_tree_file_program(t, 0, 0);
-    CHECK(p && p == mixer_tree_program(t, BNK) && p->sampleRate == 22050 && p->instrumentCount == 1);
-    CHECK(!mixer_tree_file_program(t, 0, 1) && !mixer_tree_file_program(t, 1, 0) && !mixer_tree_program(t, BNK + 4));
+    const MixerTree *t = S_BankTree(b);
+    CHECK(t && S_TreeFileCount(t) == 1 && S_TreeFileOffset(t, 0) == FILE_ && S_TreeFilePrograms(t, 0) == 1);
+    CHECK(S_TreeHead(t, 0) == 1 && S_TreeHead(t, 1) == (0x800000u | FILE_) && S_TreeHead(t, 2) == 0 &&
+          S_TreeHead(t, 3) == 0 && S_TreeHead(t, 4) == 0 && S_TreeHead(NULL, 0) == 0);
+    const MixerProgramBank *p = S_TreeFileProgram(t, 0, 0);
+    CHECK(p && p == S_TreeProgram(t, BNK) && p->sampleRate == 22050 && p->instrumentCount == 1);
+    CHECK(!S_TreeFileProgram(t, 0, 1) && !S_TreeFileProgram(t, 1, 0) && !S_TreeProgram(t, BNK + 4));
     const MixerInstrument *i = p ? p->instruments[0] : NULL;
-    CHECK(i && i == mixer_tree_instrument(t, INST) && i->volume == 100 && i->pan == 70 && i->priority == 9 &&
+    CHECK(i && i == S_TreeInstrument(t, INST) && i->volume == 100 && i->pan == 70 && i->priority == 9 &&
           i->bendRange == 300 && i->soundCount == 3);
-    CHECK(p && p->percussion == mixer_tree_instrument(t, PERC) && p->percussion && p->percussion->soundCount == 1);
+    CHECK(p && p->percussion == S_TreeInstrument(t, PERC) && p->percussion && p->percussion->soundCount == 1);
     if (i && i->soundCount == 3) {
         const MixerSound *s0 = i->sounds[0], *s1 = i->sounds[1];
-        CHECK(s0 && s0 == i->sounds[2] && s0 == mixer_tree_sound(t, SND0) && s1 == mixer_tree_sound(t, SND1));
-        CHECK(s0 && s0->pan == 64 && s0->volume == 120 && s0->flags == 3 && s0->wave == mixer_bank_find(b, WAVE0));
+        CHECK(s0 && s0 == i->sounds[2] && s0 == S_TreeSound(t, SND0) && s1 == S_TreeSound(t, SND1));
+        CHECK(s0 && s0->pan == 64 && s0->volume == 120 && s0->flags == 3 && s0->wave == S_BankFind(b, WAVE0));
         CHECK(s0 && s0->envelope && s0->envelope == (s1 ? s1->envelope : NULL));
         CHECK(s0 && s0->envelope && s0->envelope->attack == 1000 && s0->envelope->decay == 2000 &&
               s0->envelope->release == 3000 && s0->envelope->attackVolume == 127 && s0->envelope->decayVolume == 90);
         CHECK(s0 && s0->keyMap && s0->keyMap->velocityMin == 1 && s0->keyMap->velocityMax == 127 &&
               s0->keyMap->keyMin == 20 && s0->keyMap->keyMax == 60 && s0->keyMap->keyBase == 40 && s0->keyMap->detune == -5);
-        CHECK(s1 && !s1->keyMap && s1->wave == mixer_bank_find(b, WAVE1));
+        CHECK(s1 && !s1->keyMap && s1->wave == S_BankFind(b, WAVE1));
     }
-    CHECK(!mixer_tree_sound(t, SND0 + 4) && !mixer_tree_instrument(t, 0) && !mixer_tree_sound(NULL, SND0));
-    mixer_bank_free(b);
+    CHECK(!S_TreeSound(t, SND0 + 4) && !S_TreeInstrument(t, 0) && !S_TreeSound(NULL, SND0));
+    S_BankFree(b);
 }
 
 /* Every refusal returns NULL, and the run under the sanitizers shows the partial tables were freed. */
 static void refused(const uint8_t *c, size_t len, const uint8_t *tbl, size_t tblLen, const char *what)
 {
-    MixerBank *b = mixer_bank_load(c, len, tbl, tblLen);
-    if (b) { printf("FAIL %s: loaded\n", what); fails++; mixer_bank_free(b); }
+    MixerBank *b = S_BankLoad(c, len, tbl, tblLen);
+    if (b) { printf("FAIL %s: loaded\n", what); fails++; S_BankFree(b); }
 }
 
 static void corrupt(void)
@@ -121,14 +121,14 @@ static void corrupt(void)
     }
     /* every truncation, and every single byte replaced by a few values, either loads or is refused: no crash, no leak */
     build(c);
-    for (size_t n = 0; n <= LEN; n++) { MixerBank *b = mixer_bank_load(c, n, tbl, sizeof tbl); mixer_bank_free(b); }
+    for (size_t n = 0; n <= LEN; n++) { MixerBank *b = S_BankLoad(c, n, tbl, sizeof tbl); S_BankFree(b); }
     static const uint8_t values[] = {0x00, 0x01, 0x7F, 0x80, 0xFF};
     for (size_t at = 0; at < LEN; at++)
         for (size_t v = 0; v < sizeof values; v++) {
             uint8_t keep = c[at];
             c[at] = values[v];
-            MixerBank *b = mixer_bank_load(c, LEN, tbl, sizeof tbl);
-            mixer_bank_free(b);
+            MixerBank *b = S_BankLoad(c, LEN, tbl, sizeof tbl);
+            S_BankFree(b);
             c[at] = keep;
         }
 }

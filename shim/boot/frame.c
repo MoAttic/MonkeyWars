@@ -3,7 +3,7 @@
  * through the native renderer (render/r_host.h) on the platform's window; the capture reads back
  * the window picture the VI last presented. */
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
-#include "mixer/release_audio_runtime.h"
+#include "mixer/s_audio_runtime.h"
 #endif
 #include "frame.h"
 #include "loop_clock.h"
@@ -105,7 +105,7 @@ const char *n64c_boot_frame_renderer(void) { return renderer_name; }
 static unsigned long long audio_underruns(void)
 {
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
-    return release_audio_underruns();
+    return S_AudioUnderruns();
 #else
     return 0;
 #endif
@@ -115,7 +115,7 @@ static unsigned long long audio_underruns(void)
 static u32 audio_count(void)
 {
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
-    return (u32)release_audio_blocks_mixed();
+    return (u32)S_AudioBlocksMixed();
 #else
     return frame.audio_tasks;
 #endif
@@ -524,7 +524,7 @@ void n64c_boot_frame_audio(const char *device,const char *channels,const char *s
     snprintf(host.audio_spatial,sizeof host.audio_spatial,"%s",spatial && spatial[0] ? spatial : "off");
     host.audio_set=1;
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
-    (void)release_audio_output(host.audio_device,host.audio_channels,host.audio_spatial);
+    (void)S_AudioOutput(host.audio_device,host.audio_channels,host.audio_spatial);
 #endif
 }
 /* The topology the options screen lists: monitors, renderers, adapters and live audio playback devices. */
@@ -551,7 +551,7 @@ static void publish_topology(void)
     topology.renderers=1u<<RENDERER_VULKAN;
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
     char devices[TOPOLOGY_MAX][MIXOUT_DEVICE_NAME];
-    const size_t count=release_audio_devices(devices,TOPOLOGY_MAX);
+    const size_t count=S_AudioDevices(devices,TOPOLOGY_MAX);
     topology.audio_devices=(int)count;
     for (size_t i=0;i<count;++i)
         snprintf(topology.audio_device[i],sizeof topology.audio_device[i],"%s",devices[i]);
@@ -579,7 +579,7 @@ bool n64c_output_apply(const OutputSettings *requested,OutputSettings *effective
                             strcmp(host.audio_channels,channels)!=0 || strcmp(host.audio_spatial,spatial)!=0;
     if (audio_changed) {
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
-        if (!release_audio_output(device,channels,spatial)) {
+        if (!S_AudioOutput(device,channels,spatial)) {
             snprintf(error,capacity,"the audio output change was refused");
             return false;
         }
@@ -606,7 +606,7 @@ static void on_lifecycle_pause(void *user,int paused)
     if (paused && input_hooks.pause) input_hooks.pause();
     else if (!paused && input_hooks.resume) input_hooks.resume();
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
-    release_audio_pause(paused);
+    S_AudioPause(paused);
 #endif
     if (paused) {
         snprintf(telemetry_pre_pause_activity,sizeof telemetry_pre_pause_activity,"%s",telemetry_last_activity);
@@ -623,8 +623,8 @@ static void on_audio_device_event(void *context,Sys_AudioDeviceEvent event,uint3
 {
     (void)context;
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
-    if (event==SYS_AUDIO_DEVICE_ADDED) (void)release_audio_hotplug_added(device_id);
-    else if (event==SYS_AUDIO_DEVICE_REMOVED) (void)release_audio_hotplug_removed(device_id);
+    if (event==SYS_AUDIO_DEVICE_ADDED) (void)S_AudioHotplugAdded(device_id);
+    else if (event==SYS_AUDIO_DEVICE_REMOVED) (void)S_AudioHotplugRemoved(device_id);
 #else
     (void)event;
     (void)device_id;
@@ -1033,7 +1033,7 @@ static void sched_oracle_sink(const char *line,void *user)
 static int run_guest_tick(int held)
 {
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
-    if (!held && !release_audio_service()) return -1;
+    if (!held && !S_AudioService()) return -1;
 #endif
     return held ? n64c_frame_held() : n64c_frame();
 }
@@ -1043,7 +1043,7 @@ static int run_guest_tick(int held)
 static void owe_audio_ns(uint64_t ns,u32 pace,int held)
 {
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
-    if (ns && pace && !held) release_audio_owe_ns(ns,OS_VI_NTSC_HZ_NUM*pace,OS_VI_NTSC_HZ_DEN);
+    if (ns && pace && !held) S_AudioOweNs(ns,OS_VI_NTSC_HZ_NUM*pace,OS_VI_NTSC_HZ_DEN);
 #else
     (void)ns;(void)pace;(void)held;
 #endif
@@ -1637,8 +1637,8 @@ void n64c_boot_frame_close(void)
     n64c_set_task_handler(M_AUDTASK,NULL,NULL);
     if (frame.host) R_HostLifecycleHook(frame.host,NULL,NULL);
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
-    release_audio_pause(0);
-    release_audio_stop_output(); /* the host close below ends SDL, which takes the audio device with it */
+    S_AudioPause(0);
+    S_AudioStopOutput(); /* the host close below ends SDL, which takes the audio device with it */
 #endif
     if (frame.input && input_hooks.stop) input_hooks.stop();
     R_HostClose(frame.host);

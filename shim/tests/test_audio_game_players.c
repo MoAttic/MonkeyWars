@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "../mixer/audio_game_players.h"
+#include "../mixer/s_game_players.h"
 #include "COMMON/ALBANK_S.H"
 #include "COMMON/SOUNDVOICEPOOL.H"
 #include "mods.h"
@@ -113,7 +113,7 @@ static MixerBank *make_bank_with_file_head(uint32_t head3)
     be32(ctl, WAVE + 4, 8);
     ctl[WAVE + 8] = 1; /* raw PCM */
     const uint8_t tbl[] = {0x40, 0, 0x40, 0, 0x40, 0, 0x40, 0};
-    return mixer_bank_load(ctl, sizeof ctl, tbl, sizeof tbl);
+    return S_BankLoad(ctl, sizeof ctl, tbl, sizeof tbl);
 }
 
 static MixerBank *make_bank(void)
@@ -139,7 +139,7 @@ static void touches(GuestBank *guest)
     const uint32_t base = 0x80000000u;
     MixerBank *with_file = make_bank_with_file_head(base + FILE_);
     assert(with_file);
-    audio_game_players_control(with_file, guest, sizeof guest->bytes);
+    S_GamePlayersControl(with_file, guest, sizeof guest->bytes);
     touched_count = 0;
     rw_audio_touch_container(0);
     {
@@ -152,12 +152,12 @@ static void touches(GuestBank *guest)
         const unsigned int want[] = {base + BANK + 12, base + INST + 14};
         assert(in_order(want, 2));
     }
-    assert(!audio_game_players_control(NULL, guest, sizeof guest->bytes)); /* no tree: nothing is asked for */
+    assert(!S_GamePlayersControl(NULL, guest, sizeof guest->bytes)); /* no tree: nothing is asked for */
     touched_count = 0;
     rw_audio_touch_container(0);
     rw_audio_touch_container(1);
     assert(touched_count == 0);
-    mixer_bank_free(with_file);
+    S_BankFree(with_file);
 }
 #endif
 
@@ -253,13 +253,13 @@ static void music(GuestBank *guest)
     rw_audio_csp_set_bank(&player, guest->bytes + BANK);
     requested_player = &player;
     assert(!rw_audio_csp_state(&player));
-    audio_game_players_step(NULL, 0);
+    S_GamePlayersStep(NULL, 0);
     assert(context_ticks == 1 && rw_audio_csp_state(&player));
 #if __SIZEOF_POINTER__ > 4
     assert(rw_audio_csp_state(word) && !rw_audio_csp_state((void *)(uintptr_t)0xCA010009u));
 #endif
     float pcm[20];
-    audio_game_players_step(pcm, 10);
+    S_GamePlayersStep(pcm, 10);
     assert(context_ticks == 2 && pcm[0] == 0 && pcm[1] == 0 && pcm[2] > 0 && pcm[3] > 0);
     /* Four source frames at unity pitch, even with a 2x bank metadata rate. */
     assert(pcm[6] > 0 && pcm[8] > 0 && pcm[10] == 0);
@@ -289,7 +289,7 @@ static void music_bytes_arrive_late(GuestBank *guest)
     pack.header = (AudioReleaseSequenceHeader){.offset = {68}, .division = 500};
     memcpy(pack.track, track, sizeof track);
     requested_player = &player;
-    audio_game_players_step(NULL, 0);
+    S_GamePlayersStep(NULL, 0);
     assert(rw_audio_csp_state(&player));
 }
 
@@ -304,7 +304,7 @@ static void replace_dialogue(void *player)
     rw_audio_snd_select(player, first);
     blocks = 2;
     rw_audio_snd_play(player);
-    audio_game_players_render(full, 1);
+    S_GamePlayersRender(full, 1);
     assert(blocks == 1 && full[0] > 0);
 
     rw_audio_snd_select(player, second);
@@ -322,7 +322,7 @@ static void replace_dialogue(void *player)
     rw_audio_snd_pitch(player, 257);
     rw_audio_snd_vol(player, 16384);
     for (unsigned i = 0; i < 3; i++) {
-        audio_game_players_render(pcm, 1);
+        S_GamePlayersRender(pcm, 1);
         assert(blocks == 0);
         if (i < 2) assert(pcm[0] > full[0] * 0.124f && pcm[0] < full[0] * 0.126f);
         else assert(pcm[0] == 0 && pcm[1] == 0);
@@ -371,11 +371,11 @@ static void sound(GuestBank *guest)
     rw_audio_snd_play(&player);
     assert(!rw_audio_snd_state(&player));
     float pcm[8];
-    audio_game_players_render(pcm, 1);
+    S_GamePlayersRender(pcm, 1);
     assert(pcm[0] > 0 && pcm[1] == 0);
     rw_audio_snd_select(&player, first);
     rw_audio_snd_stop(&player);
-    audio_game_players_render(pcm, 3);
+    S_GamePlayersRender(pcm, 3);
     assert(pcm[2] > 0 && pcm[4] == 0);
     assert(!rw_audio_snd_state(&player));
     rw_audio_snd_dealloc(&player, first);
@@ -385,11 +385,11 @@ static void sound(GuestBank *guest)
     blocks = 2;
     rw_audio_snd_play(&player);
     assert(blocks == 2 && rw_audio_snd_state(&player));
-    audio_game_players_render(pcm, 1);
+    S_GamePlayersRender(pcm, 1);
     assert(pcm[0] > 0 && pcm[1] > 0);
     assert(blocks == 1);
     float tail[2 * 512];
-    audio_game_players_render(tail, 512);
+    S_GamePlayersRender(tail, 512);
     assert(blocks == 0 && !rw_audio_snd_state(&player));
     assert(tail[2 * 255] > 0 && tail[2 * 511] == 0);
     rw_audio_snd_dealloc(&player, first);
@@ -401,17 +401,17 @@ static void sound(GuestBank *guest)
 int main(int argc, char **argv)
 {
     MixerBank *bank = make_bank();
-    MixerSynth *synth = mixer_synth_create(1, 0, 0);
+    MixerSynth *synth = S_SynthCreate(1, 0, 0);
     assert(bank && synth);
-    MixerHandles *handles = mixer_handles_create(synth, 1, 0, 0);
+    MixerHandles *handles = S_HandleCreate(synth, 1, 0, 0);
     assert(handles);
     GuestBank guest = {0};
 #if __SIZEOF_POINTER__ > 4
     guest_base = (uintptr_t)&guest;
     guest_size = sizeof guest;
 #endif
-    audio_game_players_init(synth, handles, 1000);
-    audio_game_players_control(bank, &guest, sizeof guest);
+    S_GamePlayersInit(synth, handles, 1000);
+    S_GamePlayersControl(bank, &guest, sizeof guest);
     assert(argc == 1 || (argc == 2 && strcmp(argv[1], "sequence-pitch") == 0));
     if (argc == 1) {
         queries(&guest);
@@ -422,13 +422,13 @@ int main(int argc, char **argv)
 #if __SIZEOF_POINTER__ > 4
     if (argc == 1) touches(&guest);
 #endif
-    audio_game_players_close();
+    S_GamePlayersClose();
     assert(rw_audio_control_font() == 0 && rw_audio_control_sound_count(1) == 0 && rw_audio_control_word(1) == 0);
     /* a bank that failed to decode answers nothing */
-    audio_game_players_control(NULL, &guest, sizeof guest);
+    S_GamePlayersControl(NULL, &guest, sizeof guest);
     assert(rw_audio_control_font() == 0 && rw_audio_control_sound_count(1) == 0 && rw_audio_control_sound(1, 0) == 0);
-    audio_game_players_close();
-    mixer_handles_destroy(handles);
-    mixer_synth_destroy(synth);
-    mixer_bank_free(bank);
+    S_GamePlayersClose();
+    S_HandleDestroy(handles);
+    S_SynthDestroy(synth);
+    S_BankFree(bank);
 }

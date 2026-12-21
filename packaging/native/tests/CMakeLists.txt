@@ -40,7 +40,7 @@ endif()
 add_test(NAME pack_slideshow COMMAND test_slideshow)
 set_tests_properties(pack_slideshow PROPERTIES LABELS unit)
 
-add_executable(test_wav test_wav.c "${format_root}/packaging/native/inst_wav.c" "${format_root}/shim/mixer/mixer_adpcm.c")
+add_executable(test_wav test_wav.c "${format_root}/packaging/native/inst_wav.c" "${format_root}/shim/mixer/s_adpcm.c")
 target_include_directories(test_wav PRIVATE "${format_root}")
 set_target_properties(test_wav PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
 if(MSVC)

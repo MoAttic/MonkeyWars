@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Compare a synthetic bank with vectors frozen from the removed RSP interpreter. */
-#include "../mixer/mixer_bank.h"
-#include "../mixer/mixer_ctl.h"
+#include "../mixer/s_bank.h"
+#include "../mixer/s_ctl.h"
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
-#include "../mixer/release_audio_bank.h"
+#include "../mixer/s_audio_bank.h"
 #endif
 #include <stdio.h>
 #include <stdlib.h>
@@ -12,7 +12,7 @@
 static int fails;
 #define CHECK(c) do { if (!(c)) { printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); fails++; } } while (0)
 
-#include "data/mixer_adpcm_vectors.inc"
+#include "data/S_AdpcmVectors.inc"
 
 static int same(const int16_t *a, const int16_t *b, size_t n, const char *what, uint32_t id)
 {
@@ -53,58 +53,58 @@ static void lazy_bank(void)
 {
     uint8_t c[LEN], tbl[26], copy_c[LEN], copy_tbl[26];
     build(c, tbl);
-    MixerBank *eager = mixer_bank_load(c, LEN, tbl, sizeof tbl);
+    MixerBank *eager = S_BankLoad(c, LEN, tbl, sizeof tbl);
     memcpy(copy_c, c, sizeof c);
     memcpy(copy_tbl, tbl, sizeof tbl);
-    MixerBank *lazy = mixer_bank_load_lazy(copy_c, LEN, copy_tbl, sizeof copy_tbl);
+    MixerBank *lazy = S_BankLoadLazy(copy_c, LEN, copy_tbl, sizeof copy_tbl);
     memset(copy_c, 0xEE, sizeof copy_c); /* the caller's containers are gone */
     memset(copy_tbl, 0xEE, sizeof copy_tbl);
-    CHECK(eager && lazy && mixer_bank_count(lazy) == mixer_bank_count(eager));
+    CHECK(eager && lazy && S_BankCount(lazy) == S_BankCount(eager));
     if (eager && lazy) {
-        const MixerWave *ea = mixer_bank_find(eager, WAVE0), *la = mixer_bank_find(lazy, WAVE0);
-        const MixerWave *er = mixer_bank_find(eager, WAVE1), *lr = mixer_bank_find(lazy, WAVE1);
+        const MixerWave *ea = S_BankFind(eager, WAVE0), *la = S_BankFind(lazy, WAVE0);
+        const MixerWave *er = S_BankFind(eager, WAVE1), *lr = S_BankFind(lazy, WAVE1);
         CHECK(ea && la && er && lr);
         CHECK(la && !la->pcm && !la->loopPcm && la->lazy && la->count == 32 && la->loopStart == 16 && la->loopEnd == 32 &&
               la->loopCount == 2);
         CHECK(lr && lr->pcm && !lr->lazy); /* a raw wave is decoded at load */
-        CHECK(la && ea && mixer_wave_ready(la) == la->pcm && la->pcm && la->loopPcm);
+        CHECK(la && ea && S_WaveReady(la) == la->pcm && la->pcm && la->loopPcm);
         CHECK(la && ea && same(la->pcm, ea->pcm, 32, "lazy wave", WAVE0));
         CHECK(la && ea && la->loopPcm && same(la->loopPcm, ea->loopPcm, 16, "lazy loop", WAVE0));
         const int16_t *again = la ? la->pcm : NULL;
-        CHECK(la && mixer_wave_ready(la) == again); /* a second ask decodes nothing */
-        CHECK(lr && mixer_wave_ready(lr) == lr->pcm);
-        CHECK(!mixer_wave_ready(NULL));
+        CHECK(la && S_WaveReady(la) == again); /* a second ask decodes nothing */
+        CHECK(lr && S_WaveReady(lr) == lr->pcm);
+        CHECK(!S_WaveReady(NULL));
     }
-    mixer_bank_free(eager);
-    mixer_bank_free(lazy);
+    S_BankFree(eager);
+    S_BankFree(lazy);
     /* a wave that does not decode is found when played, and nothing is left behind */
     build(c, tbl);
     tbl[0] = 0x21; /* predictor 1 of a one-predictor book */
-    MixerBank *bad = mixer_bank_load_lazy(c, LEN, tbl, sizeof tbl);
+    MixerBank *bad = S_BankLoadLazy(c, LEN, tbl, sizeof tbl);
     CHECK(bad);
     if (bad) {
-        const MixerWave *w = mixer_bank_find(bad, WAVE0);
-        CHECK(w && !mixer_wave_ready(w) && !w->pcm);
-        mixer_bank_free(bad);
+        const MixerWave *w = S_BankFind(bad, WAVE0);
+        CHECK(w && !S_WaveReady(w) && !w->pcm);
+        S_BankFree(bad);
     }
 }
 static void synthetic(void)
 {
     uint8_t c[LEN], tbl[26];
     build(c, tbl);
-    MixerBank *b = mixer_bank_load(c, LEN, tbl, sizeof tbl);
-    CHECK(b && mixer_bank_count(b) == 2);
+    MixerBank *b = S_BankLoad(c, LEN, tbl, sizeof tbl);
+    CHECK(b && S_BankCount(b) == 2);
     if (b) {
-        const MixerWave *a = mixer_bank_find(b, WAVE0), *r = mixer_bank_find(b, WAVE1);
-        CHECK(a && r && mixer_bank_wave(b, 0) == a && mixer_bank_wave(b, 1) == r && !mixer_bank_wave(b, 2) && !mixer_bank_find(b, 4));
+        const MixerWave *a = S_BankFind(b, WAVE0), *r = S_BankFind(b, WAVE1);
+        CHECK(a && r && S_BankWave(b, 0) == a && S_BankWave(b, 1) == r && !S_BankWave(b, 2) && !S_BankFind(b, 4));
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
         const uintptr_t mapped = 0x00800000;
-        CHECK(release_audio_wave(b, mapped, LEN, mapped + WAVE0) == a);
-        CHECK(release_audio_wave(b, mapped, LEN, mapped + WAVE1) == r);
-        CHECK(!release_audio_wave(b, mapped, LEN, mapped + WAVE0 + 4));
-        CHECK(!release_audio_wave(b, mapped, LEN, mapped - 1));
-        CHECK(!release_audio_wave(b, mapped, LEN, mapped + LEN));
-        CHECK(!release_audio_wave(b, 0, LEN, WAVE0));
+        CHECK(S_AudioWave(b, mapped, LEN, mapped + WAVE0) == a);
+        CHECK(S_AudioWave(b, mapped, LEN, mapped + WAVE1) == r);
+        CHECK(!S_AudioWave(b, mapped, LEN, mapped + WAVE0 + 4));
+        CHECK(!S_AudioWave(b, mapped, LEN, mapped - 1));
+        CHECK(!S_AudioWave(b, mapped, LEN, mapped + LEN));
+        CHECK(!S_AudioWave(b, 0, LEN, WAVE0));
 #endif
         CHECK(a && a->count == 32 && same(a->pcm, vector_expected, 32, "wave", WAVE0));
         CHECK(a && a->loopStart == 16 && a->loopEnd == 32 && a->loopCount == 2 && a->loopPcm);
@@ -112,20 +112,20 @@ static void synthetic(void)
         CHECK(vector_expected[16] != vector_wrap[0]);
         CHECK(r && r->count == 4 && r->pcm[0] == (int16_t)0xFF01 && r->pcm[1] == (int16_t)0xFE11 && r->pcm[2] == (int16_t)0xFD21 && r->pcm[3] == (int16_t)0xFC31);
         CHECK(r && r->loopStart == 1 && r->loopEnd == 3 && r->loopCount == 5 && r->loopPcm == NULL);
-        mixer_bank_free(b);
+        S_BankFree(b);
     }
     /* refusals: nothing is returned for a malformed bank */
-    CHECK(mixer_bank_load(c, LEN, tbl, 17) == NULL);              /* the ADPCM wave runs out of the table */
-    CHECK(mixer_bank_load(c, WAVE1 + 8, tbl, sizeof tbl) == NULL); /* the container is cut inside the raw wave record */
+    CHECK(S_BankLoad(c, LEN, tbl, 17) == NULL);              /* the ADPCM wave runs out of the table */
+    CHECK(S_BankLoad(c, WAVE1 + 8, tbl, sizeof tbl) == NULL); /* the container is cut inside the raw wave record */
     c[BOOK0 + 3] = 4;                                              /* order 4 */
-    CHECK(mixer_bank_load(c, LEN, tbl, sizeof tbl) == NULL);
+    CHECK(S_BankLoad(c, LEN, tbl, sizeof tbl) == NULL);
     c[BOOK0 + 3] = 2;
     tbl[0] = 0x21;                                                 /* predictor 1 of a one-predictor book */
-    CHECK(mixer_bank_load(c, LEN, tbl, sizeof tbl) == NULL);
+    CHECK(S_BankLoad(c, LEN, tbl, sizeof tbl) == NULL);
     tbl[0] = 0x20;
     w32(c, LOOP0 + 4, 40);                                         /* loop end beyond the 32 decoded samples */
-    CHECK(mixer_bank_load(c, LEN, tbl, sizeof tbl) == NULL);
-    mixer_bank_free(NULL);
+    CHECK(S_BankLoad(c, LEN, tbl, sizeof tbl) == NULL);
+    S_BankFree(NULL);
 }
 
 int main(void)

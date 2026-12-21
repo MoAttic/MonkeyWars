@@ -3,8 +3,8 @@
  * The reference below is the Original's integer arithmetic: libaudio __vsVol, the envelope squaring,
  * the equal power pan table and dry and wet amounts of env.c, and the Q15 multiplies of the RSP
  * envelope mixer. It is written out here from those rules and shares no code with the mixer. */
-#include "../mixer/audio_players.h"
-#include "../mixer/release_audio_bridge.h"
+#include "../mixer/s_players.h"
+#include "../mixer/s_audio_bridge.h"
 
 #undef NDEBUG
 #include <assert.h>
@@ -72,12 +72,12 @@ static void note(AudioPlayerClock *clock, unsigned velocity, unsigned channel_vo
     sequence(data, track, sizeof track);
     AudioPatch patch = {.wave = &wave, .gain = 1, .pitch = 1, .pan = 64, .attack_gain = 1, .decay = -1};
     AudioMusic music = {.select = patch_for, .bank = &patch};
-    assert(audio_music_open(&music, data, sizeof data, false));
-    audio_music_start(clock, &music);
-    audio_music_service(clock, &music);
-    mixer_synth_render(clock->synth, out, 1);
-    audio_music_stop(clock, &music);
-    for (unsigned i = 0; i < AUDIO_MUSIC_NOTES; i++) audio_voice_clear(clock, &music.notes[i].voice);
+    assert(S_MusicOpen(&music, data, sizeof data, false));
+    S_MusicStart(clock, &music);
+    S_MusicService(clock, &music);
+    S_SynthRender(clock->synth, out, 1);
+    S_MusicStop(clock, &music);
+    for (unsigned i = 0; i < AUDIO_MUSIC_NOTES; i++) S_NoteVoiceClear(clock, &music.notes[i].voice);
     clock->now += 10;
 }
 
@@ -93,7 +93,7 @@ static void check_table(void)
     assert(eqpower(8) == 32607 && eqpower(127) == 0);
     for (unsigned fx = 0; fx < 128; fx++) {
         float dry, wet;
-        release_audio_mix(fx, &dry, &wet);
+        S_AudioMix(fx, &dry, &wet);
         close_to(dry, eqpower(fx) / 32768.0);
         close_to(wet, eqpower(127 - fx) / 32768.0);
         /* Equal power split: a voice never gets louder by moving between the dry and wet bus. */
@@ -130,29 +130,29 @@ static void check_full_scale(AudioPlayerClock *clock)
     AudioPatch patch = {.wave = &loud, .gain = 1, .pitch = 1, .pan = 64, .attack_gain = 1, .decay = -1};
     AudioMusic music = {.select = patch_for, .bank = &patch};
     float out[2];
-    assert(audio_music_open(&music, data, sizeof data, false));
-    audio_music_start(clock, &music);
-    audio_music_service(clock, &music);
-    mixer_synth_render(clock->synth, out, 1);
+    assert(S_MusicOpen(&music, data, sizeof data, false));
+    S_MusicStart(clock, &music);
+    S_MusicService(clock, &music);
+    S_SynthRender(clock->synth, out, 1);
     const double original = (double)original_lane(127, 127, 0, 0, false, false) * (FULL_SCALE_PCM / 32768.0);
     close_to(out[0], original);
     assert(out[0] < 0.93f && out[0] > 0.91f && out[1] == 0);
-    audio_music_stop(clock, &music);
-    for (unsigned i = 0; i < AUDIO_MUSIC_NOTES; i++) audio_voice_clear(clock, &music.notes[i].voice);
+    S_MusicStop(clock, &music);
+    for (unsigned i = 0; i < AUDIO_MUSIC_NOTES; i++) S_NoteVoiceClear(clock, &music.notes[i].voice);
     clock->now += 10;
 }
 
 int main(void)
 {
     check_table();
-    MixerSynth *synth = mixer_synth_create(1, 0, 0);
+    MixerSynth *synth = S_SynthCreate(1, 0, 0);
     assert(synth);
-    MixerHandles *handles = mixer_handles_create(synth, 1, 0, 0);
+    MixerHandles *handles = S_HandleCreate(synth, 1, 0, 0);
     assert(handles);
     AudioPlayerClock clock = {.synth = synth, .handles = handles, .rate = RATE};
     check_notes(&clock);
     check_full_scale(&clock);
-    mixer_handles_destroy(handles);
-    mixer_synth_destroy(synth);
+    S_HandleDestroy(handles);
+    S_SynthDestroy(synth);
     return 0;
 }

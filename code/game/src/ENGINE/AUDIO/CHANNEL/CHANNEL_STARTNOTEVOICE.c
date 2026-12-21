@@ -222,7 +222,7 @@ typedef struct SoundBankState {
     char pad82[4];
     s16 current;
 } SoundBankState;
-/* The native bank answers (shim/mixer/audio_game_players.c): the first instrument's sound count, and the n-th sound
+/* The native bank answers (shim/mixer/s_game_players.c): the first instrument's sound count, and the n-th sound
  * of it in address order, as guest words; 0 where the bank holds none. */
 extern s32 rw_audio_control_sound_count(u32);
 extern u32 rw_audio_control_sound(u32, s32);

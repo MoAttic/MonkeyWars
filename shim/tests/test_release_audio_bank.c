@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The control bank is read where the caller's audio section table says, whichever cartridge version that is. */
-#include "../mixer/release_audio_bank.h"
+#include "../mixer/s_audio_bank.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -63,17 +63,17 @@ int main(int argc, char **argv)
     put_bank(cart, OTHER);
     FILE *file = fopen(argv[1], "wb");
     assert(file && fwrite(cart, 1, CART, file) == CART && !fclose(file));
-    bank = release_audio_load_cart(argv[1], OTHER, &extent);
+    bank = S_AudioLoadCart(argv[1], OTHER, &extent);
     assert(bank && extent == CTL);
-    mixer_bank_free(bank);
-    assert(!release_audio_load_cart(argv[1], US, &extent) && !extent);
+    S_BankFree(bank);
+    assert(!S_AudioLoadCart(argv[1], US, &extent) && !extent);
     remove(argv[1]);
     /* A cartridge whose table is not at the first version's address loads from its own table... */
-    bank = release_audio_load_reader(read_image, cart, CART, OTHER, &extent);
+    bank = S_AudioLoadReader(read_image, cart, CART, OTHER, &extent);
     assert(bank && extent == CTL);
-    mixer_bank_free(bank);
+    S_BankFree(bank);
     /* ...and the first version's address, which holds no bank here, is refused rather than guessed around. */
     extent = 0;
-    assert(!release_audio_load_reader(read_image, cart, CART, US, &extent) && !extent);
+    assert(!S_AudioLoadReader(read_image, cart, CART, US, &extent) && !extent);
     return 0;
 }

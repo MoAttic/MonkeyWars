@@ -257,11 +257,11 @@ if(RAGE_NATIVE_RELEASE_AUDIO)
         message(FATAL_ERROR "Native release audio requires a non-traced game with SDL3")
     endif()
     include("${N64C_SHIM_DIR}/cmake/native_mixer.cmake")
-    add_library(rage_release_audio STATIC "${N64C_SHIM_DIR}/mixer/release_audio_runtime.c")
+    add_library(rage_release_audio STATIC "${N64C_SHIM_DIR}/mixer/s_audio_runtime.c")
     target_sources(rage_release_audio PRIVATE
-        "${N64C_SHIM_DIR}/mixer/audio_game_boot.c"
-        "${N64C_SHIM_DIR}/mixer/audio_game_heap.c"
-        "${N64C_SHIM_DIR}/mixer/audio_game_players.c")
+        "${N64C_SHIM_DIR}/mixer/s_game_boot.c"
+        "${N64C_SHIM_DIR}/mixer/s_game_heap.c"
+        "${N64C_SHIM_DIR}/mixer/s_game_players.c")
     target_include_directories(rage_release_audio PRIVATE "${N64C_SHIM_DIR}" "${PROJECT_SOURCE_DIR}/code")
     target_compile_options(rage_release_audio PRIVATE -iquote "${game_source_dir}/include")
     if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86|i[3-6]86|AMD64|x86_64)$")

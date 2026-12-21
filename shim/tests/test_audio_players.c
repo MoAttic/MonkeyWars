@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "../mixer/audio_players.h"
+#include "../mixer/s_players.h"
 
 #undef NDEBUG
 #include <assert.h>
@@ -31,25 +31,25 @@ static void compact(void)
     sequence(data, track, sizeof track);
     AudioCompact seq;
     AudioCompactEvent event;
-    assert(audio_compact_open(&seq, data, sizeof data, false));
-    assert(audio_compact_next(&seq, &event) == 1 && event.status == 0xc0 && event.a == 2);
-    assert(audio_compact_next(&seq, &event) == 1 && event.a == 0x2e);
+    assert(S_CompactOpen(&seq, data, sizeof data, false));
+    assert(S_CompactNext(&seq, &event) == 1 && event.status == 0xc0 && event.a == 2);
+    assert(S_CompactNext(&seq, &event) == 1 && event.a == 0x2e);
     for (unsigned i = 0; i < 2; i++) {
-        assert(audio_compact_next(&seq, &event) == 1 && event.tick == 1 + 2 * i &&
+        assert(S_CompactNext(&seq, &event) == 1 && event.tick == 1 + 2 * i &&
                event.status == 0x90 && event.a == 60 && event.value == 1);
-        assert(audio_compact_next(&seq, &event) == 1 && event.tick == 2 + 2 * i &&
+        assert(S_CompactNext(&seq, &event) == 1 && event.tick == 2 + 2 * i &&
                event.status == 0x90 && event.a == 62 && event.value == 1);
-        assert(audio_compact_next(&seq, &event) == 1 && event.a == 0x2d);
+        assert(S_CompactNext(&seq, &event) == 1 && event.a == 0x2d);
     }
-    assert(audio_compact_next(&seq, &event) == 1 && event.tick == 5 && event.status == 0xc0 && event.a == 2);
-    assert(audio_compact_next(&seq, &event) == 1 && event.a == 0x2f);
-    assert(audio_compact_next(&seq, &event) == 0);
-    assert(audio_compact_open(&seq, data, sizeof data - 1, false));
+    assert(S_CompactNext(&seq, &event) == 1 && event.tick == 5 && event.status == 0xc0 && event.a == 2);
+    assert(S_CompactNext(&seq, &event) == 1 && event.a == 0x2f);
+    assert(S_CompactNext(&seq, &event) == 0);
+    assert(S_CompactOpen(&seq, data, sizeof data - 1, false));
     int status;
-    do { status = audio_compact_next(&seq, &event); } while (status == 1);
+    do { status = S_CompactNext(&seq, &event); } while (status == 1);
     assert(status == -1);
     data[3] = 67;
-    assert(!audio_compact_open(&seq, data, sizeof data, false));
+    assert(!S_CompactOpen(&seq, data, sizeof data, false));
 }
 
 /* The live game log named a 2992 byte sequence the player refused: "invalid compact sequence (2992 bytes)". A sequence of
@@ -86,21 +86,21 @@ static void sequence_2992(void)
         }
         AudioCompact seq;
         AudioCompactEvent event;
-        assert(audio_compact_open(&seq, data, SIZE, true));
+        assert(S_CompactOpen(&seq, data, SIZE, true));
         assert(seq.division == 480);
         unsigned events = 0;
         int status;
-        while ((status = audio_compact_next(&seq, &event)) == 1) events++;
+        while ((status = S_CompactNext(&seq, &event)) == 1) events++;
         assert(status == 0 && events == 1 + 1 + NOTES + 1);
         AudioMusic music = {0};
-        assert(audio_music_open(&music, data, SIZE, true) && !music.failed);
+        assert(S_MusicOpen(&music, data, SIZE, true) && !music.failed);
     }
     AudioReleaseSequenceHeader bad = {.offset = {SIZE}, .division = 480};
     AudioCompact seq;
     memcpy(data, &bad, HEADER);
-    assert(!audio_compact_open(&seq, data, SIZE, true));
+    assert(!S_CompactOpen(&seq, data, SIZE, true));
     memset(data, 0, HEADER);
-    assert(!audio_compact_open(&seq, data, SIZE, true));
+    assert(!S_CompactOpen(&seq, data, SIZE, true));
 }
 
 /* An infinite loop that takes time repeats without end. One whose body takes no ticks is malformed at the end of its
@@ -115,18 +115,18 @@ static void infinite_loops(void)
     AudioCompact seq;
     AudioCompactEvent event;
     sequence(data, timed, sizeof timed);
-    assert(audio_compact_open(&seq, data, sizeof data, false));
+    assert(S_CompactOpen(&seq, data, sizeof data, false));
     for (unsigned pass = 0; pass < 300; pass++) {
-        assert(audio_compact_next(&seq, &event) == 1 && event.status == 0xb0 && event.tick == pass);
-        assert(audio_compact_next(&seq, &event) == 1 && event.a == 0x2d && event.tick == pass + 1);
+        assert(S_CompactNext(&seq, &event) == 1 && event.status == 0xb0 && event.tick == pass);
+        assert(S_CompactNext(&seq, &event) == 1 && event.a == 0x2d && event.tick == pass + 1);
     }
     timed[4] = 0; /* the loop now takes no ticks */
     sequence(data, timed, sizeof timed);
-    assert(audio_compact_open(&seq, data, sizeof data, false));
-    assert(audio_compact_next(&seq, &event) == 1 && event.status == 0xb0);
-    assert(audio_compact_next(&seq, &event) == 1 && event.a == 0x2d);
-    assert(audio_compact_next(&seq, &event) == 1 && event.status == 0xb0 && event.tick == 0);
-    assert(audio_compact_next(&seq, &event) == -1);
+    assert(S_CompactOpen(&seq, data, sizeof data, false));
+    assert(S_CompactNext(&seq, &event) == 1 && event.status == 0xb0);
+    assert(S_CompactNext(&seq, &event) == 1 && event.a == 0x2d);
+    assert(S_CompactNext(&seq, &event) == 1 && event.status == 0xb0 && event.tick == 0);
+    assert(S_CompactNext(&seq, &event) == -1);
 }
 
 /* Every event due at one service plays, however many: a song with more events at one tick than any fixed cap would
@@ -152,9 +152,9 @@ static void many_events_at_one_tick(AudioPlayerClock *clock)
     static uint8_t data[HEADER + sizeof track];
     sequence(data, track, sizeof track);
     AudioMusic music = {0};
-    assert(audio_music_open(&music, data, sizeof data, false));
-    audio_music_start(clock, &music);
-    audio_music_service(clock, &music);
+    assert(S_MusicOpen(&music, data, sizeof data, false));
+    S_MusicStart(clock, &music);
+    S_MusicService(clock, &music);
     assert(!music.failed && !music.playing && music.channels[0].volume == ((EVENTS - 1) & 127));
 }
 
@@ -167,26 +167,26 @@ static void effects(AudioPlayerClock *clock)
     AudioPatch patch = {.wave = &wave, .gain = 1, .pitch = 1,
                         .attack = 2000, .attack_gain = 1,
                         .decay = 2000, .decay_gain = 0.5f, .release = 2000};
-    assert(audio_voice_start(clock, &high, patch, 1, 1, 127, 0, 10));
-    assert(!audio_voice_start(clock, &low, patch, 1, 1, 0, 0, 9));
+    assert(S_NoteVoiceStart(clock, &high, patch, 1, 1, 127, 0, 10));
+    assert(!S_NoteVoiceStart(clock, &low, patch, 1, 1, 0, 0, 9));
     float out[2];
     for (unsigned i = 0; i < 5; i++) {
-        audio_voice_service(clock, &high);
-        mixer_synth_render(clock->synth, out, 1);
+        S_NoteVoiceService(clock, &high);
+        S_SynthRender(clock->synth, out, 1);
         assert(out[0] == 0);
         assert(i == 0 ? out[1] == 0 : out[1] > 0);
         clock->now++;
     }
-    assert(audio_voice_start(clock, &low, patch, 1, 1, 0, 0, 11));
-    assert(!audio_voice_playing(clock, &high));
-    audio_voice_release(clock, &low);
+    assert(S_NoteVoiceStart(clock, &low, patch, 1, 1, 0, 0, 11));
+    assert(!S_NoteVoicePlaying(clock, &high));
+    S_NoteVoiceRelease(clock, &low);
     for (unsigned i = 0; i < 2; i++) {
-        mixer_synth_render(clock->synth, out, 1);
+        S_SynthRender(clock->synth, out, 1);
         clock->now++;
     }
-    audio_voice_service(clock, &low);
-    assert(!audio_voice_playing(clock, &low));
-    audio_voice_clear(clock, &high);
+    S_NoteVoiceService(clock, &low);
+    assert(!S_NoteVoicePlaying(clock, &low));
+    S_NoteVoiceClear(clock, &high);
 }
 
 static bool patch_for(const void *bank, unsigned program, unsigned channel,
@@ -218,14 +218,14 @@ static void headless(AudioPlayerClock *clock, const char *path)
     AudioPatch patch = {.wave = &wave, .gain = 1, .pitch = 1, .pan = 64,
                         .attack_gain = 1, .decay = -1, .bend_cents = 1200};
     AudioMusic music = {.select = patch_for, .bank = &patch};
-    assert(audio_music_open(&music, data, sizeof data, false));
-    audio_music_start(clock, &music);
+    assert(S_MusicOpen(&music, data, sizeof data, false));
+    S_MusicStart(clock, &music);
     FILE *file = fopen(path, "wb");
     assert(file);
     for (unsigned i = 0; i < 12; i++) {
         float out[2];
-        audio_music_service(clock, &music);
-        mixer_synth_render(clock->synth, out, 1);
+        S_MusicService(clock, &music);
+        S_SynthRender(clock->synth, out, 1);
         assert(out[0] >= 0 && out[1] >= 0);
         assert(music.tempo == (i < 7 ? 100000u : 50000u));
         if (i < 2 || i == 5 || i == 6 || i >= 8) assert(out[0] == 0 && out[1] == 0);
@@ -251,37 +251,37 @@ static void stop_and_restart(AudioPlayerClock *clock)
     AudioMusic music = {.select = patch_for, .bank = &patch};
     float full[2], pcm[2];
 
-    assert(audio_music_open(&music, data, sizeof data, false));
-    audio_music_start(clock, &music);
-    audio_music_service(clock, &music);
-    mixer_synth_render(clock->synth, full, 1);
+    assert(S_MusicOpen(&music, data, sizeof data, false));
+    S_MusicStart(clock, &music);
+    S_MusicService(clock, &music);
+    S_SynthRender(clock->synth, full, 1);
     assert(full[0] > 0 && full[1] > 0);
     clock->now++;
 
     music.volume = 0.5f;
-    audio_music_controls(clock, &music);
-    mixer_synth_render(clock->synth, pcm, 1);
+    S_MusicControls(clock, &music);
+    S_SynthRender(clock->synth, pcm, 1);
     /* The second source sample is half the first, and the half-volume control yields quarter gain. */
     assert(pcm[0] > full[0] * 0.124f && pcm[0] < full[0] * 0.126f);
     clock->now++;
 
-    audio_music_stop(clock, &music);
+    S_MusicStop(clock, &music);
     assert(!music.playing);
     for (unsigned i = 0; i < 3; i++) {
-        audio_music_service(clock, &music);
-        mixer_synth_render(clock->synth, pcm, 1);
+        S_MusicService(clock, &music);
+        S_SynthRender(clock->synth, pcm, 1);
         assert(i < 2 ? pcm[0] > 0 : pcm[0] == 0 && pcm[1] == 0);
         clock->now++;
     }
 
-    assert(audio_music_open(&music, data, sizeof data, false));
-    audio_music_start(clock, &music);
-    audio_music_service(clock, &music);
-    mixer_synth_render(clock->synth, pcm, 1);
+    assert(S_MusicOpen(&music, data, sizeof data, false));
+    S_MusicStart(clock, &music);
+    S_MusicService(clock, &music);
+    S_SynthRender(clock->synth, pcm, 1);
     assert(pcm[0] == full[0] && pcm[1] == full[1]);
-    audio_music_stop(clock, &music);
+    S_MusicStop(clock, &music);
     for (unsigned i = 0; i < AUDIO_MUSIC_NOTES; i++)
-        audio_voice_clear(clock, &music.notes[i].voice);
+        S_NoteVoiceClear(clock, &music.notes[i].voice);
 }
 
 int main(int argc, char **argv)
@@ -290,16 +290,16 @@ int main(int argc, char **argv)
     compact();
     sequence_2992();
     infinite_loops();
-    MixerSynth *synth = mixer_synth_create(1, 0, 0);
+    MixerSynth *synth = S_SynthCreate(1, 0, 0);
     assert(synth);
-    MixerHandles *handles = mixer_handles_create(synth, 1, 0, 0);
+    MixerHandles *handles = S_HandleCreate(synth, 1, 0, 0);
     assert(handles);
     AudioPlayerClock clock = {.synth = synth, .handles = handles, .rate = RATE};
     effects(&clock);
     headless(&clock, argv[1]);
     stop_and_restart(&clock);
     many_events_at_one_tick(&clock);
-    mixer_handles_destroy(handles);
-    mixer_synth_destroy(synth);
+    S_HandleDestroy(handles);
+    S_SynthDestroy(synth);
     return 0;
 }

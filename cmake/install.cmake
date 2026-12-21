@@ -181,13 +181,13 @@ set(install_sources ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_rom.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_shimmy.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_manifest.c ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_paths.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_portable.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_media.c ${CMAKE_CURRENT_SOURCE_DIR}/shim/mixer/mixer_ctl.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_media.c ${CMAKE_CURRENT_SOURCE_DIR}/shim/mixer/s_ctl.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_png.c ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_texture.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_world.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_texture_pack.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_slideshow.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_midi.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_wav.c ${CMAKE_CURRENT_SOURCE_DIR}/shim/mixer/mixer_adpcm.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_wav.c ${CMAKE_CURRENT_SOURCE_DIR}/shim/mixer/s_adpcm.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_assets.c "${install_generated}/inst_version.c"
     "${installer_m_c}")
 function(install_library name facts)

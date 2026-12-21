@@ -520,7 +520,7 @@ int Pack_Register(u32 lo,u32 hi,N64cResKind kind,const char *fields)
     } else if (kind==N64C_RES_ALCTL) {
 #if __SIZEOF_POINTER__ > 4
         /* Native 64 bit audio decodes the container from the ROM through its own bounded reader and answers the game's
-         * bank queries natively (audio_game_players.c), so no guest code reads the bytes the pager maps: they arrive
+         * bank queries natively (s_game_players.c), so no guest code reads the bytes the pager maps: they arrive
          * as stored and no width map is built. */
         if (fields || hi-lo>0x01000000u) return -1;
         entry.kind=N64C_RES_BYTE_STREAM;

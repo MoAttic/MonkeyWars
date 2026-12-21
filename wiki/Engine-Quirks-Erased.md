@@ -17,7 +17,7 @@ Status `open` means the symbol is still in the source as shipped.
 | empty weapon model skip | open | `code/game/src/AI/WEAPON/WEAPON.c` |
 | fixed `COM_COMMANDS` limit | open | `code/qcommon/com_public.h` |
 | 4 bit `LoadTile` crop and pitch | erased | `shim/fast3d/f3d_tmem.h` |
-| upfront soundbank decode stall | erased | `shim/mixer/mixer_bank.c` |
+| upfront soundbank decode stall | erased | `shim/mixer/s_bank.c` |
 
 ## Fast3D 4:3 bezel and cover
 
@@ -117,6 +117,6 @@ Status `open` means the symbol is still in the source as shipped.
 
 ## Upfront soundbank decode
 
-- A bank used to decode every wave at load. `shim/mixer/mixer_bank.c` now
+- A bank used to decode every wave at load. `shim/mixer/s_bank.c` now
   decodes a wave the first time it plays through `MixerLazy.ready`.
 - Test: `shim/tests/test_mixer_adpcm.c`. Commit `9bb4b7d`.

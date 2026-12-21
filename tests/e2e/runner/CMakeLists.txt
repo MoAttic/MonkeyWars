@@ -88,18 +88,18 @@ if(RAGE_DECOMP_ROM AND TARGET ragewars_runner)
         set_tests_properties(permutation_${scenario} PROPERTIES LABELS "runner;permutation" RUN_SERIAL ON TIMEOUT 120
             ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy" FIXTURES_REQUIRED runner_work)
     endforeach()
-    # The guest thread order to retrace 600, twice, against the recorded golden (sched-oracle.txt).
-    add_test(NAME runner_sched_oracle COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test_sched_oracle.sh"
+    # What the game reached and drew at every tick to retrace 600, twice, against the recorded golden (frame-oracle.txt).
+    add_test(NAME runner_frame_oracle COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test_frame_oracle.sh"
         --runner "$<TARGET_FILE:ragewars_runner>" --rom "${RAGE_DECOMP_ROM}"
-        --golden "${CMAKE_CURRENT_SOURCE_DIR}/sched-oracle.txt" --work "${runner_work}/sched-oracle")
-    set_tests_properties(runner_sched_oracle PROPERTIES LABELS "runner;image" RUN_SERIAL ON TIMEOUT 180
+        --golden "${CMAKE_CURRENT_SOURCE_DIR}/frame-oracle.txt" --work "${runner_work}/frame-oracle")
+    set_tests_properties(runner_frame_oracle PROPERTIES LABELS "runner;image" RUN_SERIAL ON TIMEOUT 180
         FIXTURES_REQUIRED runner_work)
     # The same oracle over a whole scenario run of the live loop, where the resource workers load during play.
     foreach(scenario split-1p-hopeless split-4p-hopeless)
-        add_test(NAME runner_sched_oracle_${scenario} COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test_sched_oracle.sh"
-            --runner "$<TARGET_FILE:ragewars_runner>" --rom "${RAGE_DECOMP_ROM}" --scenario ${scenario} --game-only
-            --golden "${CMAKE_CURRENT_SOURCE_DIR}/sched-oracle-${scenario}.txt" --work "${runner_work}/sched-oracle-${scenario}")
-        set_tests_properties(runner_sched_oracle_${scenario} PROPERTIES LABELS "runner;image" RUN_SERIAL ON TIMEOUT 300
+        add_test(NAME runner_frame_oracle_${scenario} COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test_frame_oracle.sh"
+            --runner "$<TARGET_FILE:ragewars_runner>" --rom "${RAGE_DECOMP_ROM}" --scenario ${scenario}
+            --golden "${CMAKE_CURRENT_SOURCE_DIR}/frame-oracle-${scenario}.txt" --work "${runner_work}/frame-oracle-${scenario}")
+        set_tests_properties(runner_frame_oracle_${scenario} PROPERTIES LABELS "runner;image" RUN_SERIAL ON TIMEOUT 300
             FIXTURES_REQUIRED runner_work)
     endforeach()
     # Layer 2b: the views. No frame floor applies, because the floors are set for the default window.

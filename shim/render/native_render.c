@@ -290,7 +290,7 @@ bool n64c_native_render_fill_in_list_exact(int32_t left, int32_t top, int32_t ri
     const int32_t most = 1023; /* the list holds each edge in 10 bits */
     if (left < 0 || top < 0 || right > most || bottom > most || right <= left || bottom <= top)
         return false;
-    /* On a widescreen picture the renderer places the fill by the interpreter's own rules (native_place.h). The real
+    /* On a widescreen picture the renderer places the fill by the interpreter's own rules (r_place.h). The real
      * scenes match the guest's picture with it: split-1p-hopeless in every frame, pause-4p in all but one frame of 954.
      * The wide seam test reports a soft edge on its guest picture that comes from its scaled readback, not the surface. */
     return true;

@@ -9,7 +9,7 @@
 #if __SIZEOF_POINTER__ > 4
 #include <stdlib.h>
 #include <string.h>
-#include "render/native_item_place.h"
+#include "render/r_item_place.h"
 #include "render/native_glyph.h"
 #include "render/native_ui.h"
 #include "render/native_font.h"
@@ -31,7 +31,7 @@ extern f32 Menu_MeasureLine(u8 *text, f32 size, f32 spacing);
 static inline s32 onscrn_u10_2_round(f32 value) {
 #if __SIZEOF_POINTER__ > 4
     /* The native path keeps the sign: a sprite above its panel is cut by the scissor, not slid down by a clamp. */
-    return (s32)n64c_place_u10_2_round(value);
+    return (s32)R_PlaceRoundU10_2(value);
 #else
     if (value <= 0.0f) {
         return 0;

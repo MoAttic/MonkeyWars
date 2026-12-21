@@ -18,7 +18,7 @@
 extern "C" {
 #endif
 
-/* The view edge a HUD element is placed from, or the side of a view border (the values of N64C_PLACE_*, native_item_place.h). */
+/* The view edge a HUD element is placed from, or the side of a view border (the values of R_PLACE_*, r_item_place.h). */
 enum { N64C_NATIVE_EDGE_LEFT = 1, N64C_NATIVE_EDGE_RIGHT = 2, N64C_NATIVE_EDGE_TOP = 3, N64C_NATIVE_EDGE_BOTTOM = 4 };
 /* The menu archive texture ids of the front end's rock art and its inset (both CI8 image widgets). */
 enum { N64C_NATIVE_MENU_ART_ROCK_IMAGE = 1, N64C_NATIVE_MENU_ART_INSET_IMAGE = 7 };

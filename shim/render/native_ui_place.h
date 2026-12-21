@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Where a native textured rectangle lands on a target of any shape: the native aspect, widescreen placement and target
-// coordinate model of the UI path. It composes the rules of native_place.h (HUD shift, panel viewport, menu zoom, the
+// coordinate model of the UI path. It composes the rules of r_place.h (HUD shift, panel viewport, menu zoom, the
 // aspect compression and the 4:3 frame scissor) for a rectangle the game wrote as a native packet, so the interpreter
 // is not asked where the rectangle goes.
 //
@@ -16,8 +16,8 @@
 #include <cmath>
 #include <cstdint>
 
-#include "native_item_place.h"
-#include "native_place.h"
+#include "r_item_place.h"
+#include "r_place.h"
 
 namespace N64c::Native {
 
@@ -248,7 +248,7 @@ inline bool UiShiftVertical(bool top, float target_h, float ky, UiRect& r)
     return true;
 }
 
-// Places an item of the native list on a target (native_item_place.h): the HUD span it was written in anchors it to a view
+// Places an item of the native list on a target (r_item_place.h): the HUD span it was written in anchors it to a view
 // edge, a border span to a side, and the picture's aspect widens or centers the rest, as the interpreter places the same
 // item. A target of 4:3 with no menu zoom, and a full wide quad, keep the whole reference picture stretched to the
 // target. A split screen panel's span and a menu zoom section's factor come from the game's own span tags
@@ -256,12 +256,12 @@ inline bool UiShiftVertical(bool top, float target_h, float ky, UiRect& r)
 // pixels of the colour image the game drew on (480 wide in a match) and the item is in the 320 by 240 reference, so the
 // span is carried into the reference by the width of that image before the item is placed in it. A panel or zoom the
 // list names no geometry for is placed as the whole view at zoom 1.
-inline bool UiItemPlace(const N64cListPlace* place, bool fill, float target_w, float target_h, float rect[4],
+inline bool UiItemPlace(const R_ListPlace* place, bool fill, float target_w, float target_h, float rect[4],
                         float uv[4])
 {
     // The RDP's screen, N64C_NATIVE_REF_WIDTH by N64C_NATIVE_REF_HEIGHT, or for a fill the colour image it was drawn on.
-    const float ref_w = fill ? n64c_place_fill_ref_width(place) : 320.0f;
-    const float ref_h = fill ? n64c_place_fill_ref_height(place) : 240.0f;
+    const float ref_w = fill ? R_PlaceFillRefWidth(place) : 320.0f;
+    const float ref_h = fill ? R_PlaceFillRefHeight(place) : 240.0f;
     if (!(target_w > 0.0f) || !(target_h > 0.0f))
         return false;
     const float k = UiScaleX(target_w, target_h), ky = UiScaleY(target_w, target_h);
@@ -271,7 +271,7 @@ inline bool UiItemPlace(const N64cListPlace* place, bool fill, float target_w, f
     // A rectangle that covers the whole screen (the menu's stone wallpaper, a 284 by 222 menu surface or the 320 by 240
     // screen) and belongs to no HUD element, panel or zoom is a backdrop: it is one cover layer that bleeds to every
     // edge of the target at every aspect, the 4:3 one included, instead of sitting in a centred frame with bars.
-    if (place && !place->full_wide && !fill && UiCoversScreen(rect) && place->hud_anchor == N64C_PLACE_NONE &&
+    if (place && !place->full_wide && !fill && UiCoversScreen(rect) && place->hud_anchor == R_PLACE_NONE &&
         !place->hud_panel && !place->panel_known && !zoomed) {
         UiCoverTarget(target_w, target_h, rect, uv);
         return true;
@@ -287,15 +287,15 @@ inline bool UiItemPlace(const N64cListPlace* place, bool fill, float target_w, f
     // A HUD element on a narrow target (ky > 1) snaps to the top or the bottom edge by the half of the reference its
     // centre lies in: the game tags a corner element only left or right, so the half names the corner. A top or bottom
     // tag names its edge itself.
-    unsigned vertical_anchor = place->hud_anchor == N64C_PLACE_TOP || place->hud_anchor == N64C_PLACE_BOTTOM
+    unsigned vertical_anchor = place->hud_anchor == R_PLACE_TOP || place->hud_anchor == R_PLACE_BOTTOM
                                    ? place->hud_anchor
-                                   : (unsigned)N64C_PLACE_NONE;
-    if (vertical_anchor == N64C_PLACE_NONE && ky > 1.0f &&
-        (place->hud_anchor == N64C_PLACE_LEFT || place->hud_anchor == N64C_PLACE_RIGHT))
-        vertical_anchor = (rect[1] + rect[3]) * 0.5f < ref_h * 0.5f ? (unsigned)N64C_PLACE_TOP : (unsigned)N64C_PLACE_BOTTOM;
+                                   : (unsigned)R_PLACE_NONE;
+    if (vertical_anchor == R_PLACE_NONE && ky > 1.0f &&
+        (place->hud_anchor == R_PLACE_LEFT || place->hud_anchor == R_PLACE_RIGHT))
+        vertical_anchor = (rect[1] + rect[3]) * 0.5f < ref_h * 0.5f ? (unsigned)R_PLACE_TOP : (unsigned)R_PLACE_BOTTOM;
     UiLive live;
-    live.hud_anchor = place->hud_anchor == N64C_PLACE_LEFT    ? (unsigned)WideLeft
-                      : place->hud_anchor == N64C_PLACE_RIGHT ? (unsigned)WideRight
+    live.hud_anchor = place->hud_anchor == R_PLACE_LEFT    ? (unsigned)WideLeft
+                      : place->hud_anchor == R_PLACE_RIGHT ? (unsigned)WideRight
                                                               : (unsigned)WideNone;
     live.hud_panel = place->hud_panel;
     if (place->panel_known) { // the split screen view's own span, which the game's panel tag carried
@@ -319,10 +319,10 @@ inline bool UiItemPlace(const N64cListPlace* place, bool fill, float target_w, f
     }
     bool placed;
     if (fill) {
-        const unsigned border = place->border == N64C_PLACE_LEFT     ? (unsigned)WideLeft
-                                : place->border == N64C_PLACE_RIGHT  ? (unsigned)WideRight
-                                : place->border == N64C_PLACE_TOP    ? (unsigned)WideTop
-                                : place->border == N64C_PLACE_BOTTOM ? (unsigned)WideBottom
+        const unsigned border = place->border == R_PLACE_LEFT     ? (unsigned)WideLeft
+                                : place->border == R_PLACE_RIGHT  ? (unsigned)WideRight
+                                : place->border == R_PLACE_TOP    ? (unsigned)WideTop
+                                : place->border == R_PLACE_BOTTOM ? (unsigned)WideBottom
                                                                      : (unsigned)WideNone;
         placed = PlaceUiFill(ref_w, ref_h, target_w, target_h, live, border, r);
     } else {
@@ -330,7 +330,7 @@ inline bool UiItemPlace(const N64cListPlace* place, bool fill, float target_w, f
     }
     if (!placed)
         return false;
-    if (vertical_anchor != N64C_PLACE_NONE && ky > 1.0f && !UiShiftVertical(vertical_anchor == N64C_PLACE_TOP, target_h, ky, r))
+    if (vertical_anchor != R_PLACE_NONE && ky > 1.0f && !UiShiftVertical(vertical_anchor == R_PLACE_TOP, target_h, ky, r))
         return false;
     rect[0] = r.left;
     rect[1] = r.top;

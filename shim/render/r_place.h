@@ -8,8 +8,8 @@
 //   3. the scissor follows the draw (PlaceScissor), the menu zoom scales it last.
 // A Controller Pak part and a full screen quad keep their own placement in the interpreter. Interpreter::N64cPlaceNative2D
 // returns false for them and the native fill keeps the whole picture as its reference space.
-#ifndef N64C_NATIVE_PLACE_H
-#define N64C_NATIVE_PLACE_H
+#ifndef R_PLACE_H
+#define R_PLACE_H
 
 #include <cmath>
 #include <cstdint>

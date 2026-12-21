@@ -23,10 +23,10 @@ extern __attribute__((weak)) int input_menu_prompt_cap(int glyph, SteelCap *out,
 #include <string.h>
 #include <time.h>
 
-/* The placement of an item on the target (native_item_place.h). With none set an item is the 320 by 240 reference
+/* The placement of an item on the target (r_item_place.h). With none set an item is the 320 by 240 reference
  * scaled to the target. The math behind it is plain float arithmetic over the target size it is handed, so a target of
  * any size, up to 100K a side, places the same layout scaled to it, and nothing in it reads time. */
-static _Atomic(N64cItemPlaceFn) g_item_place;
+static _Atomic(R_ItemPlaceFn) g_item_place;
 
 /* The units of a texture rectangle as the RDP holds them: edges in quarter pixels (10.2), the start texel with 5
  * fraction bits (s10.5) and the step per pixel with 10 (s5.10). */
@@ -34,17 +34,17 @@ static _Atomic(N64cItemPlaceFn) g_item_place;
 #define N64C_PRESENT_TEXEL_UNITS 32.0f
 #define N64C_PRESENT_STEP_UNITS 1024.0f
 
-void n64c_native_present_set_place(N64cItemPlaceFn place) { atomic_store(&g_item_place, place); }
+void n64c_native_present_set_place(R_ItemPlaceFn place) { atomic_store(&g_item_place, place); }
 
 /* Rect is in the reference space on entry and in target pixels on return. uv (4 floats, may be NULL) is cut with it. */
-static bool place_rect(const N64cListPlace *place, bool fill, float target_w, float target_h, float rect[4],
+static bool place_rect(const R_ListPlace *place, bool fill, float target_w, float target_h, float rect[4],
                        float uv[4]) {
-    N64cItemPlaceFn fn = atomic_load(&g_item_place);
+    R_ItemPlaceFn fn = atomic_load(&g_item_place);
     if (fn) {
         const float in[4] = {rect[0], rect[1], rect[2], rect[3]};
         const bool placed = fn(place, fill, target_w, target_h, rect, uv);
         static unsigned long logged;
-        if (fill && place && place->border != N64C_PLACE_NONE && logged < 96) { /* card xcNMc5gz-DPj, the 4P divider */
+        if (fill && place && place->border != R_PLACE_NONE && logged < 96) { /* card xcNMc5gz-DPj, the 4P divider */
             logged++;
             fprintf(stderr,
                     "native-place: border %u panel %d known %d %.2f..%.2f image %u rect %.1f %.1f %.1f %.1f -> %.2f %.2f "
@@ -56,8 +56,8 @@ static bool place_rect(const N64cListPlace *place, bool fill, float target_w, fl
         return placed;
     }
     /* A fill's edges are in the colour image it was drawn on, every other item's in the 320 by 240 screen. */
-    const float sx = target_w / (fill ? n64c_place_fill_ref_width(place) : (float)N64C_NATIVE_REF_WIDTH);
-    const float sy = target_h / (fill ? n64c_place_fill_ref_height(place) : (float)N64C_NATIVE_REF_HEIGHT);
+    const float sx = target_w / (fill ? R_PlaceFillRefWidth(place) : (float)N64C_NATIVE_REF_WIDTH);
+    const float sy = target_h / (fill ? R_PlaceFillRefHeight(place) : (float)N64C_NATIVE_REF_HEIGHT);
     rect[0] *= sx;
     rect[1] *= sy;
     rect[2] *= sx;
@@ -165,8 +165,8 @@ static void *frame_alloc(FrameDraws *f, size_t bytes) {
  * screen, or stays where it is. */
 static R_NativeDraw *place_hud_mesh(FrameDraws *frame, const R_NativeDraw *draw, const void *place_in, float target_w,
                                     float target_h) {
-    const N64cListPlace *place = place_in;
-    const N64cItemPlaceFn place_fn = atomic_load(&g_item_place);
+    const R_ListPlace *place = place_in;
+    const R_ItemPlaceFn place_fn = atomic_load(&g_item_place);
     enum { REF_W = N64C_NATIVE_REF_WIDTH, REF_H = N64C_NATIVE_REF_HEIGHT };
     if (!place_fn || place->hud_anchor == 0 || !draw->vertices || !draw->vertex_count || draw->fit_frame ||
         target_w <= 0.0f || target_h <= 0.0f)
@@ -233,7 +233,7 @@ static R_NativeDraw *place_hud_mesh(FrameDraws *frame, const R_NativeDraw *draw,
 /* Places the quads of a 2D draw (the glyphs and the quads of R_NativeDrawFromQuads: four vertices a quad, top left, top
  * right, bottom right, bottom left, no depth, in the design space of the draw). Returns a copy in the frame's arena laid
  * out in target pixels, or NULL when the draw is not such a quad draw or nothing of it is left. */
-static R_NativeDraw *place_quad_draw(FrameDraws *frame, const R_NativeDraw *draw, const N64cListPlace *place,
+static R_NativeDraw *place_quad_draw(FrameDraws *frame, const R_NativeDraw *draw, const R_ListPlace *place,
                                      const MenuLayout *menu_layout, float target_w, float target_h) {
     R_MaterialDef def;
     const bool use_container = menu_layout && menu_layout->active;
@@ -505,8 +505,8 @@ static R_NativeDraw *make_rect_quad(FrameDraws *frame, R_MaterialHandle material
     memset(&q, 0, sizeof q);
     q.x = x0;
     q.y = y0;
-    q.width = n64c_place_span(x0, x1);
-    q.height = n64c_place_span(y0, y1);
+    q.width = R_PlaceSpan(x0, x1);
+    q.height = R_PlaceSpan(y0, y1);
     q.src_x = u0 * tw;
     q.src_y = v0 * th;
     q.src_width = (u1 - u0) * tw;
@@ -562,7 +562,7 @@ static bool area_covers_ref(float x, float y, float width, float height, float r
     return x <= slack && y <= slack && x + width >= ref_w - slack && y + height >= ref_h - slack;
 }
 
-bool n64c_native_present_is_preview(const R_NativeDraw *draw, const N64cListPlace *place) {
+bool n64c_native_present_is_preview(const R_NativeDraw *draw, const R_ListPlace *place) {
     if (!draw || !place || draw->vertex_count == 0 || !(draw->viewport.enabled || draw->scissor.enabled) ||
         place->panel_slot >= 0 || place->panel_known)
         return false;
@@ -1214,8 +1214,8 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
             float rect[4] = {quad.x, quad.y, quad.x + quad.width, quad.y + quad.height};
             const bool placed = use_container
                                     ? menu_layout_place_2d(&menu_layout, MENU_ROLE_NONE, false,
-                                                                n64c_place_fill_ref_width(&item->place),
-                                                                n64c_place_fill_ref_height(&item->place), rect, NULL)
+                                                                R_PlaceFillRefWidth(&item->place),
+                                                                R_PlaceFillRefHeight(&item->place), rect, NULL)
                                     : place_rect(&item->place, true, (float)target_width, (float)target_height, rect, NULL);
             if (!placed) {
                 stats->skipped_missing++;
@@ -1230,8 +1230,8 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
             }
             quad.x = rect[0];
             quad.y = rect[1];
-            quad.width = n64c_place_span(rect[0], rect[2]);
-            quad.height = n64c_place_span(rect[1], rect[3]);
+            quad.width = R_PlaceSpan(rect[0], rect[2]);
+            quad.height = R_PlaceSpan(rect[1], rect[3]);
             R_NativeDraw *draw = flat == R_MATERIAL_NONE || quad.width <= 0.0f || quad.height <= 0.0f
                                      ? NULL
                                      : R_NativeDrawFromQuadsInto(frame_alloc(&frame, R_NativeDrawQuadsBytes(1)), &quad, 1,
@@ -1294,8 +1294,8 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
             }
             quad.x = rect[0];
             quad.y = rect[1];
-            quad.width = n64c_place_span(rect[0], rect[2]);
-            quad.height = n64c_place_span(rect[1], rect[3]);
+            quad.width = R_PlaceSpan(rect[0], rect[2]);
+            quad.height = R_PlaceSpan(rect[1], rect[3]);
             quad.src_x = uv[0];
             quad.src_y = uv[1];
             quad.src_width = uv[2] - uv[0];

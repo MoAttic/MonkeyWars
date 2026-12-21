@@ -184,17 +184,17 @@ int main(void) {
         memset(&placed, 0, sizeof placed);
         check(n64c_native_list_walk(spans, &placed) && placed.count == 4, "the span list walks to four fills");
         if (placed.count == 4) {
-            check(placed.items[0].place.hud_anchor == N64C_PLACE_NONE && placed.items[0].place.panel_slot == -1 &&
-                      placed.items[0].place.border == N64C_PLACE_NONE && !placed.items[0].place.menu_zoom,
+            check(placed.items[0].place.hud_anchor == R_PLACE_NONE && placed.items[0].place.panel_slot == -1 &&
+                      placed.items[0].place.border == R_PLACE_NONE && !placed.items[0].place.menu_zoom,
                   "an item outside every span has no placement");
-            check(placed.items[1].place.hud_anchor == N64C_PLACE_RIGHT && !placed.items[1].place.hud_panel,
+            check(placed.items[1].place.hud_anchor == R_PLACE_RIGHT && !placed.items[1].place.hud_panel,
                   "a HUD span names its edge");
-            check(placed.items[2].place.hud_anchor == N64C_PLACE_LEFT && placed.items[2].place.hud_panel &&
-                      placed.items[2].place.panel_slot == 5 && placed.items[2].place.border == N64C_PLACE_TOP &&
+            check(placed.items[2].place.hud_anchor == R_PLACE_LEFT && placed.items[2].place.hud_panel &&
+                      placed.items[2].place.panel_slot == 5 && placed.items[2].place.border == R_PLACE_TOP &&
                       placed.items[2].place.menu_zoom,
                   "a panel HUD span, the panel slot, the border and the zoom are all carried");
-            check(placed.items[3].place.hud_anchor == N64C_PLACE_NONE && placed.items[3].place.panel_slot == -1 &&
-                      placed.items[3].place.border == N64C_PLACE_NONE && !placed.items[3].place.menu_zoom &&
+            check(placed.items[3].place.hud_anchor == R_PLACE_NONE && placed.items[3].place.panel_slot == -1 &&
+                      placed.items[3].place.border == R_PLACE_NONE && !placed.items[3].place.menu_zoom &&
                       !placed.items[3].place.hud_panel,
                   "closing the spans clears the placement");
         }
@@ -223,7 +223,7 @@ int main(void) {
         check(n64c_native_list_walk(tagged, &spans2) && spans2.count == 2 && spans2.foreign == 0,
               "span tags are read and are not guest commands");
         if (spans2.count == 2) {
-            const N64cListPlace *in = &spans2.items[0].place, *out = &spans2.items[1].place;
+            const R_ListPlace *in = &spans2.items[0].place, *out = &spans2.items[1].place;
             check(in->panel_known && in->panel_left == 80.0f && in->panel_right == 400.0f,
                   "a panel tag carries the view's span");
             check(in->menu_zoom && in->zoom == 1.75f, "a zoom tag carries its factor");

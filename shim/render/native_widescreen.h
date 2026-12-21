@@ -5,7 +5,7 @@
 #include <cstdint>
 
 // The rules that place a 2D draw of the game's 4:3 picture on a target wider or narrower than 4:3: pure integer and
-// float arithmetic over the facts of one draw, with no renderer, no GL and no global state. native_place.h composes
+// float arithmetic over the facts of one draw, with no renderer, no GL and no global state. r_place.h composes
 // them and native_ui_place.h applies them to the native list, so a native rectangle lands where the guest's own
 // rectangle lands.
 //

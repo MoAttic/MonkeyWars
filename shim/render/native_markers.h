@@ -6,7 +6,7 @@
 // Host-only display-list markers. The shim inserts a command whose first word is kHudMarker and whose second word is
 // one payload below. A translated texture image uses a real host pointer or zero for its operand, so a payload never
 // reaches the texture decoder. Every payload is declared here, once, so no two spans can share a value. The values are
-// the ones native_item_place.h names for C (N64C_MARK_*). The constants live in N64c::Native so one translation unit
+// the ones r_item_place.h names for C (N64C_MARK_*). The constants live in N64c::Native so one translation unit
 // may include the interpreter's own copy in N64c as well.
 namespace N64c::Native {
 constexpr uintptr_t kHudMarker = 0xfd000000u;

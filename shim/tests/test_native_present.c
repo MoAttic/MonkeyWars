@@ -61,7 +61,7 @@ static void put_draw(uintptr_t *list, size_t at, uint64_t id) {
 static int place_calls, place_fills;
 static float place_target_w, place_target_h;
 
-static bool test_place(const N64cListPlace *place, bool fill, float target_w, float target_h, float rect[4],
+static bool test_place(const R_ListPlace *place, bool fill, float target_w, float target_h, float rect[4],
                        float uv[4]) {
     (void)place;
     (void)uv;
@@ -255,7 +255,7 @@ int main(void) {
     /* A menu preview is a mesh clipped to its bay. The world of a one player match, through the whole view, is not. */
     {
         R_NativeDraw d;
-        N64cListPlace place;
+        R_ListPlace place;
         memset(&d, 0, sizeof d);
         memset(&place, 0, sizeof place);
         place.panel_slot = -1;

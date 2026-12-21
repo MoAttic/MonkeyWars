@@ -4,7 +4,7 @@
  * screen panel is a point in the list, a menu section holds its page, item, art, cursor and frame edge records, and a
  * section that starts before the last one ended drops the older ones (a new frame). */
 #include "gfx/n64c_native_markers.h"
-#include "native_item_place.h"
+#include "r_item_place.h"
 #include "renderer/r_interp.h"
 #include "ui/pak_part.h"
 #include <pthread.h>
@@ -17,8 +17,8 @@
 enum { MENU_WIDTH = 284 };
 
 /* The placement payloads and the C copy's equality with native_markers.h are held in shim/tests. */
-_Static_assert((int)N64C_NATIVE_EDGE_LEFT == (int)N64C_PLACE_LEFT && (int)N64C_NATIVE_EDGE_RIGHT == (int)N64C_PLACE_RIGHT &&
-                   (int)N64C_NATIVE_EDGE_TOP == (int)N64C_PLACE_TOP && (int)N64C_NATIVE_EDGE_BOTTOM == (int)N64C_PLACE_BOTTOM,
+_Static_assert((int)N64C_NATIVE_EDGE_LEFT == (int)R_PLACE_LEFT && (int)N64C_NATIVE_EDGE_RIGHT == (int)R_PLACE_RIGHT &&
+                   (int)N64C_NATIVE_EDGE_TOP == (int)R_PLACE_TOP && (int)N64C_NATIVE_EDGE_BOTTOM == (int)R_PLACE_BOTTOM,
                "the edges are the placement edges");
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;

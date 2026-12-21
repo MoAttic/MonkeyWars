@@ -184,7 +184,7 @@ static inline uint64_t n64c_dl_texrect_marker_payload(uint64_t marker) { return 
 /* A placement span the game opens or closes in its own list: a HUD element's anchor, a view border, a split screen panel
  * with its span, a menu zoom section with its factor. One no-op carries it: 44 bits, the low 24 in word 0 and the next 20
  * in the low bits of word 1 under the command name N64C_DL_SPAN_TAG. The low 12 bits of the payload name the span (the
- * values of render/native_item_place.h, N64C_MARK_*) and the 32 above them are its data: a panel begin holds the view's
+ * values of render/r_item_place.h, N64C_MARK_*) and the 32 above them are its data: a panel begin holds the view's
  * left and right edge in quarter pixels (12 bits each), a zoom begin the factor in 16.16 fixed point. The translator
  * leaves it a no-op (the interpreter skips it) and the walker reads it there, keeping the placement it names for the items
  * after it. */

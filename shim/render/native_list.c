@@ -37,7 +37,7 @@ typedef struct {
     uint8_t r, g, b, a;
     uint64_t part[N64C_DL_TEXRECT_PARTS];
     unsigned parts; /* parts of the packet gathered so far, in order from 0 */
-    N64cListPlace place; /* the placement spans open now */
+    R_ListPlace place; /* the placement spans open now */
     uintptr_t zimg;      /* the operand of the latest G_SETZIMG: the depth image */
     bool cimg_depth;     /* the colour image in force is the depth image, so a fill into it writes depth, not pixels */
 } WalkState;
@@ -45,7 +45,7 @@ typedef struct {
 /* A host marker of the list: the payload names the span it opens or closes. The ones that carry placement change the
  * walk's placement state, the rest (world, weapon, menu cover and font) draw nothing and are passed over. */
 static void take_span(WalkState *w, uint64_t payload, uint32_t data) {
-    N64cListPlace *p = &w->place;
+    R_ListPlace *p = &w->place;
     if (payload >= N64C_MARK_PANEL_BEGIN_BASE && payload < N64C_MARK_PANEL_BEGIN_BASE + N64C_MARK_PANEL_SLOTS) {
         p->panel_slot = (int16_t)(payload - N64C_MARK_PANEL_BEGIN_BASE);
         if (data) { /* the game's own tag names the view's span: left and right in quarter pixels, 12 bits each */
@@ -58,31 +58,31 @@ static void take_span(WalkState *w, uint64_t payload, uint32_t data) {
     switch (payload) {
     case N64C_MARK_HUD_LEFT_BEGIN:
     case N64C_MARK_HUD_PANEL_LEFT_BEGIN:
-        p->hud_anchor = N64C_PLACE_LEFT;
+        p->hud_anchor = R_PLACE_LEFT;
         p->hud_panel = payload == N64C_MARK_HUD_PANEL_LEFT_BEGIN;
         break;
     case N64C_MARK_HUD_RIGHT_BEGIN:
     case N64C_MARK_HUD_PANEL_RIGHT_BEGIN:
-        p->hud_anchor = N64C_PLACE_RIGHT;
+        p->hud_anchor = R_PLACE_RIGHT;
         p->hud_panel = payload == N64C_MARK_HUD_PANEL_RIGHT_BEGIN;
         break;
     case N64C_MARK_HUD_TOP_BEGIN:
-        p->hud_anchor = N64C_PLACE_TOP;
+        p->hud_anchor = R_PLACE_TOP;
         p->hud_panel = false;
         break;
     case N64C_MARK_HUD_BOTTOM_BEGIN:
-        p->hud_anchor = N64C_PLACE_BOTTOM;
+        p->hud_anchor = R_PLACE_BOTTOM;
         p->hud_panel = false;
         break;
     case N64C_MARK_HUD_END:
-        p->hud_anchor = N64C_PLACE_NONE;
+        p->hud_anchor = R_PLACE_NONE;
         p->hud_panel = false;
         break;
-    case N64C_MARK_BORDER_LEFT_BEGIN: p->border = N64C_PLACE_LEFT; break;
-    case N64C_MARK_BORDER_RIGHT_BEGIN: p->border = N64C_PLACE_RIGHT; break;
-    case N64C_MARK_BORDER_TOP_BEGIN: p->border = N64C_PLACE_TOP; break;
-    case N64C_MARK_BORDER_BOTTOM_BEGIN: p->border = N64C_PLACE_BOTTOM; break;
-    case N64C_MARK_BORDER_END: p->border = N64C_PLACE_NONE; break;
+    case N64C_MARK_BORDER_LEFT_BEGIN: p->border = R_PLACE_LEFT; break;
+    case N64C_MARK_BORDER_RIGHT_BEGIN: p->border = R_PLACE_RIGHT; break;
+    case N64C_MARK_BORDER_TOP_BEGIN: p->border = R_PLACE_TOP; break;
+    case N64C_MARK_BORDER_BOTTOM_BEGIN: p->border = R_PLACE_BOTTOM; break;
+    case N64C_MARK_BORDER_END: p->border = R_PLACE_NONE; break;
     case N64C_MARK_PANEL_END:
         p->panel_slot = -1;
         p->panel_known = false;

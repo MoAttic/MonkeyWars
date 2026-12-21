@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The real platform's table for the native host (native_host.h). It is its own unit so a test of the host links no window. */
 #include "native_host.h"
-#include "native_item_place.h"
+#include "r_item_place.h"
 #include <stdlib.h>
 
-extern bool n64c_native_ui_item_place(const N64cListPlace *place, bool fill, float target_width, float target_height,
+extern bool R_ItemPlace(const R_ListPlace *place, bool fill, float target_width, float target_height,
                                       float rect[4], float uv[4]);
 
 /* The options slider runs 0 to 100 with 50 as the picture as drawn. The platform takes a multiplier of the colour, 1.0 as
@@ -77,7 +77,7 @@ static bool sys_video_size(uint32_t *width, uint32_t *height) {
 static bool sys_init_host(const Sys_Config *config) {
     if (!config)
         return false;
-    n64c_native_present_set_place(n64c_native_ui_item_place);
+    n64c_native_present_set_place(R_ItemPlace);
     Sys_Config local = *config;
     /* A headless host renders offscreen, so a capture has pixels. RAGE_NULL_VIDEO keeps it headless: no GPU device, no
      * texture upload and no draw, for a run that only reads the game's logic, such as the thread order oracles. */

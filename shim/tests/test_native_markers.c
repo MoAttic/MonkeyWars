@@ -2,7 +2,7 @@
 /* The native marker emitters (render/native_markers.c): each records its span by byte offset from the root list with the
  * markers it replays under, the named stops of a broken span leave nothing behind, and the sections are taken once. */
 #include "../gfx/n64c_native_markers.h"
-#include "../render/native_item_place.h"
+#include "../render/r_item_place.h"
 #include "ui/pak_part.h"
 #include <stdint.h>
 #include <stdio.h>

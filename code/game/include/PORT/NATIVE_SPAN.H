@@ -9,7 +9,7 @@
 #if __SIZEOF_POINTER__ > 4
 #include <stdint.h>
 #include "gfx/n64c_dl_tags.h"
-#include "render/native_item_place.h"
+#include "render/r_item_place.h"
 #include "render/r_queue.h"
 
 extern _Bool n64c_native_spans_wanted(void);

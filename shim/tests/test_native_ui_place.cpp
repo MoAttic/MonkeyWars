@@ -139,13 +139,13 @@ void test_panel_items()
 {
     for (float h : {1080.0f, 4320.0f, 76800.0f}) {
         const float w = std::round(h * 16.0f / 9.0f);
-        N64cListPlace right = {};
+        R_ListPlace right = {};
         right.panel_slot = 1;
         right.panel_known = true;
         right.panel_left = 240.0f;
         right.panel_right = 480.0f;
         right.image_width = 480;
-        right.hud_anchor = N64C_PLACE_LEFT;
+        right.hud_anchor = R_PLACE_LEFT;
         right.hud_panel = true;
         float rect[4] = {170.0f, 200.0f, 178.0f, 208.0f};
         char what[160];
@@ -155,7 +155,7 @@ void test_panel_items()
         std::snprintf(what, sizeof what, "%.0f right panel item lands in the right half", h);
         check(placed_right && rect[0] >= w * 0.5f - 2.0f && rect[2] <= w + 2.0f && rect[2] > rect[0], what);
 
-        N64cListPlace left = right;
+        R_ListPlace left = right;
         left.panel_slot = 0;
         left.panel_left = 0.0f;
         left.panel_right = 240.0f;
@@ -177,7 +177,7 @@ void test_backdrop_full_bleed()
         // The 320 by 240 screen, the 284 by 222 menu surface and the main menu rock (284 wide, rows 18 to 201).
         const float refs[][4] = {{0, 0, 320, 240}, {0, 0, 284, 222}, {0, 18, 284, 201}};
         for (const auto& r : refs) {
-            N64cListPlace place = {};
+            R_ListPlace place = {};
             place.panel_slot = -1;
             float rect[4] = {r[0], r[1], r[2], r[3]}, uv[4] = {0, 0, 1, 1};
             char what[160];
@@ -195,9 +195,9 @@ void test_backdrop_full_bleed()
                   "wallpaper is a centred part of the picture");
             check((uv[2] - uv[0] > 0.999f) || (uv[3] - uv[1] > 0.999f), "wallpaper covers: one axis shows all of the picture");
         }
-        N64cListPlace hud = {};
+        R_ListPlace hud = {};
         hud.panel_slot = -1;
-        hud.hud_anchor = N64C_PLACE_LEFT;
+        hud.hud_anchor = R_PLACE_LEFT;
         float rect[4] = {0, 0, 320, 240};
         N64c::Native::UiItemPlace(&hud, false, s[0], s[1], rect, nullptr);
         check(!(rect[0] == 0.0f && rect[2] == s[0] && rect[3] == s[1]) || s[0] / s[1] <= 4.0f / 3.0f + 1e-3f,
@@ -212,7 +212,7 @@ void test_backdrop_span_pieces()
     const float sx = 320.0f / 284.0f, sy = 240.0f / 222.0f;
     const float sizes[][2] = {{1920, 1080}, {7680, 4320}, {3840, 540}, {100000, 56250}};
     for (const auto& s : sizes) {
-        N64cListPlace place = {};
+        R_ListPlace place = {};
         place.panel_slot = -1;
         place.backdrop = true;
         place.backdrop_top = 18.0f;
@@ -226,7 +226,7 @@ void test_backdrop_span_pieces()
               "the rock shows a part of its picture");
     }
     // An empty row span falls back to the whole 222 row surface.
-    N64cListPlace open = {};
+    R_ListPlace open = {};
     open.panel_slot = -1;
     open.backdrop = true;
     float whole[4] = {0, 0, 320, 240}, whole_uv[4] = {0, 0, 1, 1};
@@ -253,14 +253,14 @@ void test_vertical_anchor()
         const float h = w * 32.0f / 9.0f;
         const float ky = N64c::Native::UiScaleY(w, h);
         const float margin = (h - h / ky) * 0.5f;
-        N64cListPlace none = {};
+        R_ListPlace none = {};
         none.panel_slot = -1;
         float base[4] = {100, 8, 140, 24}, up[4] = {100, 8, 140, 24}, down[4] = {100, 216, 140, 232}, dbase[4] = {100, 216, 140, 232};
         check(N64c::Native::UiItemPlace(&none, false, w, h, base, nullptr), "portrait item places");
         check(N64c::Native::UiItemPlace(&none, false, w, h, dbase, nullptr), "portrait bottom item places");
-        N64cListPlace top = none, bottom = none;
-        top.hud_anchor = N64C_PLACE_TOP;
-        bottom.hud_anchor = N64C_PLACE_BOTTOM;
+        R_ListPlace top = none, bottom = none;
+        top.hud_anchor = R_PLACE_TOP;
+        bottom.hud_anchor = R_PLACE_BOTTOM;
         float uv[4] = {0, 0, 1, 1};
         check(N64c::Native::UiItemPlace(&top, false, w, h, up, uv), "top anchored item places");
         check(near(base[1] - up[1], margin, h) && near(base[3] - up[3], margin, h), "top anchor moves up by the margin");
@@ -272,9 +272,9 @@ void test_vertical_anchor()
 
         // The game tags a corner element only left or right: on a narrow target the half of the reference its centre
         // lies in names the corner. A lower left health element goes to the bottom, an upper right skull to the top.
-        N64cListPlace left = none, right = none;
-        left.hud_anchor = N64C_PLACE_LEFT;
-        right.hud_anchor = N64C_PLACE_RIGHT;
+        R_ListPlace left = none, right = none;
+        left.hud_anchor = R_PLACE_LEFT;
+        right.hud_anchor = R_PLACE_RIGHT;
         float health[4] = {8, 216, 48, 232}, health_plain[4] = {8, 216, 48, 232};
         float skull[4] = {280, 8, 312, 24}, skull_plain[4] = {280, 8, 312, 24};
         check(N64c::Native::UiItemPlace(&left, false, w, h, health, nullptr), "lower left element places");
@@ -302,12 +302,12 @@ void test_seam_seal()
         const float step = w / 320.0f;
         for (int i = 0; i < 320; ++i) {
             const float a = (float)i * step * 0.99999f, b = (float)(i + 1) * step * 1.00001f;
-            const float extent = n64c_place_span(a, b);
+            const float extent = R_PlaceSpan(a, b);
             check(a + extent == b, "a quad's extent reaches its far edge exactly");
         }
         // Two neighbours: the first's far edge computed as the builder does is the second's own near edge.
         const float edge = (float)(w * 0.3333333f);
-        check(0.1f + n64c_place_span(0.1f, edge) == edge, "neighbouring quads share their seam");
+        check(0.1f + R_PlaceSpan(0.1f, edge) == edge, "neighbouring quads share their seam");
     }
 }
 
@@ -316,20 +316,20 @@ void test_seam_seal()
 // icon a little above its panel is cut by the scissor and is not slid down by a clamp to zero.
 void test_panel_icon_top()
 {
-    check(n64c_place_u10_2_round(-0.3f) == 0 && n64c_place_u10_2_round(-1.4f) == -1 && n64c_place_u10_2_round(-1.5f) == -2,
+    check(R_PlaceRoundU10_2(-0.3f) == 0 && R_PlaceRoundU10_2(-1.4f) == -1 && R_PlaceRoundU10_2(-1.5f) == -2,
           "negative edges round half away from zero");
-    check(n64c_place_u10_2_round(0.0f) == 0 && n64c_place_u10_2_round(2.5f) == 3 && n64c_place_u10_2_round(2.4f) == 2,
+    check(R_PlaceRoundU10_2(0.0f) == 0 && R_PlaceRoundU10_2(2.5f) == 3 && R_PlaceRoundU10_2(2.4f) == 2,
           "positive edges round to the nearest unit");
-    check(n64c_place_u10_2_round(-4.0f) == -4, "an icon one pixel above its panel keeps that pixel");
+    check(R_PlaceRoundU10_2(-4.0f) == -4, "an icon one pixel above its panel keeps that pixel");
     for (const float h : {1080.0f, 4320.0f, 540.0f, 100000.0f}) {
         for (const float w : {std::round(h * 16.0f / 9.0f), std::round(h * 64.0f / 9.0f)}) {
-            N64cListPlace panel = {};
+            R_ListPlace panel = {};
             panel.panel_slot = 2;
             panel.panel_known = true;
             panel.panel_left = 0.0f;
             panel.panel_right = 240.0f;
             panel.image_width = 480;
-            panel.hud_anchor = N64C_PLACE_LEFT;
+            panel.hud_anchor = R_PLACE_LEFT;
             panel.hud_panel = true;
             float rect[4] = {6, 2, 22, 18}, uv[4] = {0, 0, 1, 1};
             const bool placed = N64c::Native::UiItemPlace(&panel, false, w, h, rect, uv);
@@ -362,13 +362,13 @@ void test_4p_divider()
         char what[160];
         const float native_px = t.w / image, half = image / 2.0f, rows = image * 0.75f / 2.0f;
         // player 1, the top left view: x 0, half the image wide, the top half of its rows
-        N64cListPlace p1 = {};
+        R_ListPlace p1 = {};
         p1.panel_slot = 0;
         p1.panel_known = true;
         p1.panel_left = 0.0f;
         p1.panel_right = half;
         p1.image_width = (uint16_t)image;
-        p1.border = N64C_PLACE_RIGHT;
+        p1.border = R_PLACE_RIGHT;
         float right[4] = {half - 1.0f, 0.0f, half + 1.0f, rows};
         const bool right_placed = N64c::Native::UiItemPlace(&p1, true, t.w, t.h, right, nullptr);
         std::snprintf(what, sizeof what, "%s on %.0f: player 1's right border places", t.name, image);
@@ -382,11 +382,11 @@ void test_4p_divider()
                       right[0], right[2]);
         check(right_placed && right[0] < right[2] && t.w / 2.0f - right[0] <= 2.0f * native_px + 1.0f, what);
         // player 2, the top right view: x half, half the image wide
-        N64cListPlace p2 = p1;
+        R_ListPlace p2 = p1;
         p2.panel_slot = 1;
         p2.panel_left = half;
         p2.panel_right = image;
-        p2.border = N64C_PLACE_LEFT;
+        p2.border = R_PLACE_LEFT;
         float left[4] = {half, 0.0f, half + 1.0f, rows};
         const bool left_placed = N64c::Native::UiItemPlace(&p2, true, t.w, t.h, left, nullptr);
         std::snprintf(what, sizeof what, "%s: player 2's left border starts on the divider (%.2f of %.2f)", t.name, left[0],

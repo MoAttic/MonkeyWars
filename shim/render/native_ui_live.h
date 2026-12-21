@@ -10,7 +10,7 @@
 #include <cstdio>
 #include <cstdlib>
 
-#include "native_item_place.h"
+#include "r_item_place.h"
 #include "native_sprite.h"
 #include "native_ui_place.h"
 
@@ -84,7 +84,7 @@ inline bool UiLivePlace(N64cNativeSprite* sprite, uint32_t viewport_width, uint3
 
 // Registers the item placement with the standalone presenter when this code is loaded. The reference is weak because a
 // build that links the interpreter without the presenter has nothing to register with.
-extern "C" __attribute__((weak)) void n64c_native_present_set_place(N64cItemPlaceFn place);
+extern "C" __attribute__((weak)) void n64c_native_present_set_place(R_ItemPlaceFn place);
 
 inline const bool g_item_place_registered =
     (n64c_native_present_set_place ? (n64c_native_present_set_place(&Native::UiItemPlace), true) : false);

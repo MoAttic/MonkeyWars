@@ -62,7 +62,7 @@ void Combine_RegisterMedallionBarTexture(void *texPtr) {
     Texture *tex = (Texture *)texPtr;
     NativeUiImage image;
     if (!tex || tex->data == 0) return;
-    image.pixels = (const u8 *)guest_pointer(tex->data);
+    image.pixels = GUEST_PTR(tex->data, const u8 *);
     image.palette = GUEST_GET(tex->palette, const u8 *);
     image.pixelType = Frontend_GetImagePixelType(&tex->format);
     image.width = tex->width;
@@ -103,14 +103,14 @@ static int combine_native_image_rect(f32 x0, f32 y0, f32 x1, f32 y1, f32 u0, f32
     u32 words[8];
     Texture *tex;
 
-    if (g_combineBoundImage.gword == 0) {
+    if (GUEST_GET_WORD(g_combineBoundImage) == 0) {
         return 0;
     }
     tex = GUEST_GET(g_combineBoundImage, Texture *);
     if (tex->data == 0) {
         return 0;
     }
-    image.pixels = (const u8 *)guest_pointer(tex->data);
+    image.pixels = GUEST_PTR(tex->data, const u8 *);
     image.palette = GUEST_GET(tex->palette, const u8 *);
     image.pixelType = g_combineBoundImagePixelType;
     image.width = tex->width;
@@ -141,7 +141,7 @@ static int combine_native_image_rect(f32 x0, f32 y0, f32 x1, f32 y1, f32 u0, f32
     image.underX = g_nativeUnderlayX;
     image.underY = g_nativeUnderlayY;
     if (g_nativeUnderlay != 0 && g_nativeUnderlay->data != 0) {
-        under.pixels = (const u8 *)guest_pointer(g_nativeUnderlay->data);
+        under.pixels = GUEST_PTR(g_nativeUnderlay->data, const u8 *);
         under.palette = GUEST_GET(g_nativeUnderlay->palette, const u8 *);
         under.pixelType = image.pixelType;
         under.width = g_nativeUnderlay->width;

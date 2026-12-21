@@ -6,82 +6,36 @@
 #include "TYPES.H"
 #include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
 
-/* Marks a player's record as ready for the next round: clears its pending counters, and on mode 1 advances its tier, gives the newly reached tier its default entry and flags the acquired handle for the notice sent to 0xE74. */
+/* Restarts the name entry timer of the panel index when it is in state 12 (name entry). On mode 1 it also moves the
+   name cursor on one character, up to the last of 7, gives an empty character the default A, lights the slot's widget
+   and plays the move sound. */
 
 extern void *SmpOverlay_GetSlotValue(void *, s32);
 
-
-
-
-
-
+enum { NAME_ENTRY_STATE = 12, NAME_CURSOR_LAST = 6, NAME_PHASE_MOVED = 2, NAME_DEFAULT_CHARACTER = 65, MOVE_SOUND = 3700 };
 
 s32 PAKInterface_MoveNameCursorForward(s32 unusedA, s32 unusedB, s32 index, s32 mode)
 {
-  s32 slot = index & 0xFFFF;
-  s32 offset = slot * 2920;
-  void *handle;
-#if __SIZEOF_POINTER__ > 4
-  if ((GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[slot].state) == 12)
-#else
-#line 24
-  if ((g_pakProfileScreenState->players[slot].state) == 12)
-#endif
-  {
-#if __SIZEOF_POINTER__ > 4
-    handle = SmpOverlay_GetSlotValue(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->list, void *), slot);
-#else
-#line 26
-    handle = SmpOverlay_GetSlotValue(GUEST_PTR(g_pakProfileScreenState->list, void *), slot);
-#endif
-#line 27
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[slot].nameTimer = 0;
-#else
-#line 27
-    g_pakProfileScreenState->players[slot].nameTimer = 0;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[slot].namePhase = 2;
-#else
-#line 28
-    g_pakProfileScreenState->players[slot].namePhase = 2;
-#endif
-    if (mode == 1)
-    {
-#if __SIZEOF_POINTER__ > 4
-      s32 tier = (GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[slot].nameCursor) + 1;
-#else
-#line 31
-      s32 tier = (g_pakProfileScreenState->players[slot].nameCursor) + 1;
-#endif
-      if (tier < 7)
-      {
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[slot].nameCursor = tier;
-#else
-#line 34
-        g_pakProfileScreenState->players[slot].nameCursor = tier;
-#endif
-      }
-      {
-#if __SIZEOF_POINTER__ > 4
-        if (GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[slot].name[GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[slot].nameCursor].available == 0) {
-#else
-#line 37
-        if (g_pakProfileScreenState->players[slot].name[g_pakProfileScreenState->players[slot].nameCursor].available == 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-          GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[slot].name[GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[slot].nameCursor].available = 65;
-#else
-#line 38
-          g_pakProfileScreenState->players[slot].name[g_pakProfileScreenState->players[slot].nameCursor].available = 65;
-#endif
+    struct PakMenuController *menu = GUEST_GET(g_pakProfileScreenState, struct PakMenuController *);
+    const s32 slot = index & 0xFFFF;
+    struct PakProfilePanelState *panel = &menu->players[slot];
+    (void)unusedA;
+    (void)unusedB;
+    if (panel->state == NAME_ENTRY_STATE) {
+        void *handle = SmpOverlay_GetSlotValue(GUEST_GET(menu->list, void *), slot);
+        panel->nameTimer = 0;
+        panel->namePhase = NAME_PHASE_MOVED;
+        if (mode == 1) {
+            const s32 cursor = panel->nameCursor + 1;
+            if (cursor <= NAME_CURSOR_LAST) {
+                panel->nameCursor = cursor;
+            }
+            if (panel->name[panel->nameCursor].available == 0) {
+                panel->name[panel->nameCursor].available = NAME_DEFAULT_CHARACTER;
+            }
+            ((struct WidgetFlagsView *)handle)->alpha = 0xFF;
+            SoundElement_PlayFlatSound(MOVE_SOUND);
         }
-      }
-      ((struct WidgetFlagsView *)(handle))->alpha = 0xFF;
-      SoundElement_PlayFlatSound(3700);
     }
-  }
- do { return 0; } while (0);
+    return 0;
 }

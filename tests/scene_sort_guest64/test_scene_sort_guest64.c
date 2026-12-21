@@ -34,8 +34,8 @@ static struct {
     LevelActor objects[OBJ_COUNT];
 } arena;
 
-/* The scene's kept object list has no native replay here (render/native_model.h): the draw plays the kept list. */
-unsigned long native_replay_submit(const void *key, const void *at) { (void)key; (void)at; return 0; }
+/* The scene's kept object list has no native replay here (render/r_model_capture.h): the draw plays the kept list. */
+unsigned long R_CaptureReplaySubmit(const void *key, const void *at) { (void)key; (void)at; return 0; }
 
 void *guest_pointer(unsigned int word) {
     if (word < GUEST_BASE || word - GUEST_BASE >= sizeof arena) return 0;

@@ -16,21 +16,21 @@ extern N64cGuestPtr g_displayListCursor;
 extern Gfx *g_displayListCursor;
 #endif
 #if __SIZEOF_POINTER__ > 4
-/* The native material capture (shim/render/native_model.h): the combine mode and texturing choices below report
+/* The native material capture (shim/render/r_model_capture.h): the combine mode and texturing choices below report
  * themselves, and the gbi.h macros report the render mode and colours, so a native part draw takes the game's own
  * material decision. */
-extern void native_material_combine(unsigned int mode);
-extern void native_material_render(unsigned int c1, unsigned int c2);
-extern void native_material_prim(unsigned int r, unsigned int g, unsigned int b, unsigned int a);
-extern void native_material_untextured(void);
-#define NATIVE_MATERIAL_COMBINE(m_) native_material_combine((unsigned int)(m_))
-#define NATIVE_MATERIAL_UNTEXTURED() native_material_untextured()
+extern void R_CaptureMaterialCombine(unsigned int mode);
+extern void R_CaptureMaterialRender(unsigned int c1, unsigned int c2);
+extern void R_CaptureMaterialPrim(unsigned int r, unsigned int g, unsigned int b, unsigned int a);
+extern void R_CaptureMaterialUntextured(void);
+#define R_CAPTURE_MATERIAL_COMBINE(m_) R_CaptureMaterialCombine((unsigned int)(m_))
+#define R_CAPTURE_MATERIAL_UNTEXTURED() R_CaptureMaterialUntextured()
 #else
-#define NATIVE_MATERIAL_COMBINE(m_) ((void)0)
-#define NATIVE_MATERIAL_UNTEXTURED() ((void)0)
+#define R_CAPTURE_MATERIAL_COMBINE(m_) ((void)0)
+#define R_CAPTURE_MATERIAL_UNTEXTURED() ((void)0)
 #endif
 void Geometry_SetCombineMode(u32 mode) {
-    NATIVE_MATERIAL_COMBINE(mode);
+    R_CAPTURE_MATERIAL_COMBINE(mode);
  if (g_geometryPreviousModePreset != mode) {
  g_geometryPreviousModePreset=mode;
  switch(mode) {
@@ -649,11 +649,11 @@ extern Gfx g_geometryDefaultMaterialDisplayList[], g_geometryAlternateMaterialDi
 extern void TextLoad_ResetTextureCache(void);
 #if __SIZEOF_POINTER__ > 4
 extern unsigned char g_particleQuadVertices[4 * 16]; /* the shared particle quad (EFFECTCONTRIBUTION.H), as records */
-extern void native_material_intensity(const void *texels, unsigned int width, unsigned int height);
-extern void native_material_zbuffer(_Bool on);
-extern void native_material_scale(unsigned int scale_s, unsigned int scale_t);
-extern void native_view_modelview(const void *record);
-extern unsigned long long native_model_submit_vertices(const void *records, unsigned int count,
+extern void R_CaptureMaterialIntensity(const void *texels, unsigned int width, unsigned int height);
+extern void R_CaptureMaterialZbuffer(_Bool on);
+extern void R_CaptureMaterialScale(unsigned int scale_s, unsigned int scale_t);
+extern void R_CaptureViewModelview(const void *record);
+extern unsigned long long R_CaptureModelSubmitVertices(const void *records, unsigned int count,
                                                        const unsigned short *indices, unsigned int index_count);
 extern void R_QueueDraw(const void *at, unsigned long long id);
 #endif
@@ -662,21 +662,21 @@ void Geometry_DrawIntensityMask(void *matrix, s32 pass, u32 alpha) {
     Gfx *list;
 #if __SIZEOF_POINTER__ > 4
     {
-        /* The mask natively (render/native_model.h), as the cartridge's two mask lists draw it: the 16 by 16 I8 mask,
+        /* The mask natively (render/r_model_capture.h), as the cartridge's two mask lists draw it: the 16 by 16 I8 mask,
          * clamped, at G_TEXTURE scale 0.5; colour 0 with the alpha of the texel times the primitive (combine mode 34);
          * forced blend in the translucent depth mode (default list) or the decal one (alternate list), with G_ZBUFFER off;
          * on the shared particle quad's four vertices, triangles 0 1 2 and 0 2 3. */
         static const unsigned short quad[6] = {0, 1, 2, 0, 2, 3};
         unsigned long long nativeId;
-        native_material_intensity(g_materialIntensityMaskTexture, 16, 16);
-        native_material_combine(34);
-        native_material_render(pass != 0 ? 0xC8104E50u : 0xC8104B50u, 0);
-        native_material_prim(255, 255, 255, alpha);
-        native_material_scale(0x8000u, 0x8000u);
-        native_material_zbuffer(0);
-        native_view_modelview(matrix);
-        nativeId = native_model_submit_vertices(g_particleQuadVertices, 4, quad, 6);
-        native_material_zbuffer(1);
+        R_CaptureMaterialIntensity(g_materialIntensityMaskTexture, 16, 16);
+        R_CaptureMaterialCombine(34);
+        R_CaptureMaterialRender(pass != 0 ? 0xC8104E50u : 0xC8104B50u, 0);
+        R_CaptureMaterialPrim(255, 255, 255, alpha);
+        R_CaptureMaterialScale(0x8000u, 0x8000u);
+        R_CaptureMaterialZbuffer(0);
+        R_CaptureViewModelview(matrix);
+        nativeId = R_CaptureModelSubmitVertices(g_particleQuadVertices, 4, quad, 6);
+        R_CaptureMaterialZbuffer(1);
         if (nativeId != 0) {
             R_QueueDraw(GUEST_GET(g_displayListCursor, Gfx *), nativeId);
             g_geometryPreviousCombineMode = -1;
@@ -1136,10 +1136,10 @@ a = Graphu64_NextRandom() % info.count;
 #endif
         }
 #if __SIZEOF_POINTER__ > 4
-        { NATIVE_MATERIAL_UNTEXTURED(); gSPTexture(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, 0, 0, 0); }
+        { R_CAPTURE_MATERIAL_UNTEXTURED(); gSPTexture(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, 0, 0, 0); }
 #else
 #line 534
-        { NATIVE_MATERIAL_UNTEXTURED(); gSPTexture(g_displayListCursor++, 0, 0, 0, 0, 0); }
+        { R_CAPTURE_MATERIAL_UNTEXTURED(); gSPTexture(g_displayListCursor++, 0, 0, 0, 0, 0); }
 #endif
         if (flags & 2) {
             Geometry_SetCombineMode(18);

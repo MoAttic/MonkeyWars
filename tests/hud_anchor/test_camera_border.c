@@ -70,13 +70,13 @@ void R_QueueFill(const void *at, unsigned int r, unsigned int g, unsigned int b,
     (void)at; (void)r; (void)g; (void)b; (void)a; (void)left; (void)top; (void)right; (void)bottom;
 }
 void R_QueueWeapon(const void *at, _Bool begin) { (void)at; (void)begin; }
-void native_view_projection(const void *record) { (void)record; }
+void R_CaptureViewProjection(const void *record) { (void)record; }
 
-/* The view capture of the gbi.h macros (render/native_model.h), modelled: each call keeps the record it was handed. */
+/* The view capture of the gbi.h macros (render/r_model_capture.h), modelled: each call keeps the record it was handed. */
 static const void *captured_matrix, *captured_viewport;
 static int matrix_calls, viewport_calls;
-void native_gbi_matrix(const void *record, unsigned int param) { (void)param; captured_matrix = record; matrix_calls++; }
-void native_gbi_viewport(const void *record) { captured_viewport = record; viewport_calls++; }
+void R_CaptureMatrix(const void *record, unsigned int param) { (void)param; captured_matrix = record; matrix_calls++; }
+void R_CaptureViewport(const void *record) { captured_viewport = record; viewport_calls++; }
 
 /* A matrix or viewport command that names a segment address (an expanded model's list names segment 1 for its matrices)
  * is list data: the capture never reads it. One that names memory reports that memory. */

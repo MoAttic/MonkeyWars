@@ -19,9 +19,9 @@
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
 #include "RENDER/SETN64_GETPACKSECTION.H"
 #if __SIZEOF_POINTER__ > 4
-extern _Bool native_model_remember(const void *packed, const void *expanded); /* render/native_model.h */
-extern void native_material_lights(const void *ambient, const void *directional);
-extern unsigned long long native_model_submit_part(const void *expanded, unsigned int part, const void *bones,
+extern _Bool R_CaptureModelRemember(const void *packed, const void *expanded); /* render/r_model_capture.h */
+extern void R_CaptureMaterialLights(const void *ambient, const void *directional);
+extern unsigned long long R_CaptureModelSubmitPart(const void *expanded, unsigned int part, const void *bones,
                                                         unsigned int bone_count, _Bool lit, const void *vertex_base);
 extern void R_QueueDraw(const void *at, unsigned long long id); /* render/r_queue.h */
 #endif
@@ -504,8 +504,8 @@ void Geometry_ExpandModelCommands(s32 unused, struct CacheResourceBlockView **re
             }
 #if __SIZEOF_POINTER__ > 4
             /* The native mesh of the model, decoded from the packed commands while they are still here
-             * (render/native_model.h): the draws find it by the expanded pack. */
-            native_model_remember(old, dst);
+             * (render/r_model_capture.h): the draws find it by the expanded pack. */
+            R_CaptureModelRemember(old, dst);
 #endif
         }
         Cache_ReplaceResourceBlock(0, res, allocation);
@@ -519,7 +519,7 @@ s32 Geometry_ApplyMaterialLighting(void *model, void *lights, ModelMaterial *mat
     CVector3 position;
     f32 matrix[4][4];
 #if __SIZEOF_POINTER__ > 4
-    native_material_lights(0, 0);
+    R_CaptureMaterialLights(0, 0);
 #endif
 
     if (g_geometryViewEffect != 0 && (material->flagWord & 0x8000)) {
@@ -543,7 +543,7 @@ s32 Geometry_ApplyMaterialLighting(void *model, void *lights, ModelMaterial *mat
 #endif
             gSPMoveWord(cmd, G_MW_NUMLIGHT, 0, 0x18);
 #if __SIZEOF_POINTER__ > 4
-            native_material_lights(g_geometryMaterialLightDirection - 0x10, g_geometryMaterialLightDirection - 8);
+            R_CaptureMaterialLights(g_geometryMaterialLightDirection - 0x10, g_geometryMaterialLightDirection - 8);
             gSPMoveMem(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_MV_LIGHT, 48, 16, GUEST_WORD(unsigned int, (g_geometryMaterialLightDirection - 8)));
             gSPMoveMem(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_MV_LIGHT, 72, 16, GUEST_WORD(unsigned int, (g_geometryMaterialLightDirection - 0x10)));
 #else
@@ -563,7 +563,7 @@ s32 Geometry_ApplyMaterialLighting(void *model, void *lights, ModelMaterial *mat
         gSPMoveWord(g_displayListCursor++, G_MW_NUMLIGHT, 0, 0x18);
 #endif
 #if __SIZEOF_POINTER__ > 4
-        native_material_lights(lights, (char *)lights + 8);
+        R_CaptureMaterialLights(lights, (char *)lights + 8);
         gSPMoveMem(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_MV_LIGHT, 48, 16, GUEST_WORD(unsigned int, ((char *)lights + 8)));
         gSPMoveMem(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_MV_LIGHT, 72, 16, GUEST_WORD(unsigned int, lights));
 #else
@@ -588,14 +588,14 @@ extern s32 Geometry_SetupMaterial(void *material, s32 pass);
  * character 0x12 the part must equal the bits for its variant (or be a fade/bonus part whose flag is set),
  * otherwise the 0x38/0x30/0x10 groups are drawn only when the matching flag (fade, bonus, glow) is set. */
 #if __SIZEOF_POINTER__ > 4
-/* Draws one part of an actor model natively at its place in the list (render/native_model.h), posed by the segment's
+/* Draws one part of an actor model natively at its place in the list (render/r_model_capture.h), posed by the segment's
  * matrix array or the one loaded matrix, or writes the part's display list call when the native path cannot draw it:
  * a lit part with no lights loaded, a material or view it does not model. */
 static void Geometry_DrawActorPart(struct Pack *header, s32 part, void *matrix, s32 segment, void *lights,
                                    void *textures, void *list) {
     /* textures, when set, is the vertex buffer segment 2 names in place of the model's own */
     unsigned long long id =
-        native_model_submit_part(header, (unsigned int)part, matrix, segment != 0 ? 0u : 1u, lights != 0, textures);
+        R_CaptureModelSubmitPart(header, (unsigned int)part, matrix, segment != 0 ? 0u : 1u, lights != 0, textures);
     if (id != 0) {
         R_QueueDraw(GUEST_GET(g_displayListCursor, Gfx *), id);
         return;

@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The load time model converter (render/native_model.h) on a model pack built by hand: the vertices a load takes, the
+/* The load time model converter (render/r_model_capture.h) on a model pack built by hand: the vertices a load takes, the
  * bone each keeps, triangles and double triangles, a texture coordinate change that leaves earlier triangles alone, the
  * packs it refuses, the fixed point matrix and the CPU pose. */
-#include "render/native_model.h"
+#include "render/r_model_capture.h"
 #include "render/native_render.h"
 #include <math.h>
 #include <stdio.h>
@@ -82,8 +82,8 @@ static void test_decode(void) {
         0x88, 0x20, 0x80, 0x22,             /* triangles 2 1 0 and 0 1 2 */
         0x00};
     const size_t bytes = build_model(commands, sizeof commands, 3);
-    NativeModel model = {0};
-    check(native_model_decode(pack, bytes, &model) == NATIVE_MODEL_OK, "the model decodes");
+    R_CaptureModel model = {0};
+    check(R_CaptureModelDecode(pack, bytes, &model) == R_CAPTURE_MODEL_OK, "the model decodes");
     check(model.part_count == 1 && model.parts[0].material_bytes == 8 && model.parts[0].material[0] == 1,
           "the part keeps its material record");
     check(model.vertex_count == 4 && model.records_used == 3, "three loads and one changed copy");
@@ -96,22 +96,22 @@ static void test_decode(void) {
               model.vertices[3].pos[0] == 10,
           "the changed copy has the new st and the old position");
     check(model.bone_count == 2 && model.vertices[0].bone == 1 && model.vertices[3].bone == 1, "vertices keep their bone");
-    native_model_free(&model);
+    R_CaptureModelFree(&model);
 }
 
 static void test_refusals(void) {
-    NativeModel model = {0};
+    R_CaptureModel model = {0};
     const uint8_t unloaded[] = {0x80, 0x22, 0x00};
-    check(native_model_decode(pack, build_model(unloaded, sizeof unloaded, 3), &model) == NATIVE_MODEL_UNLOADED_SLOT &&
+    check(R_CaptureModelDecode(pack, build_model(unloaded, sizeof unloaded, 3), &model) == R_CAPTURE_MODEL_UNLOADED_SLOT &&
               model.vertices == NULL,
           "a triangle on an empty slot is refused and leaves nothing");
     const uint8_t past[] = {0x20, 0x04, 0x00};
-    check(native_model_decode(pack, build_model(past, sizeof past, 3), &model) == NATIVE_MODEL_PAST_RECORDS,
+    check(R_CaptureModelDecode(pack, build_model(past, sizeof past, 3), &model) == R_CAPTURE_MODEL_PAST_RECORDS,
           "a load past the records is refused");
     const uint8_t cut[] = {0x61, 0x00, 0x00};
-    check(native_model_decode(pack, build_model(cut, sizeof cut, 3), &model) == NATIVE_MODEL_TRUNCATED,
+    check(R_CaptureModelDecode(pack, build_model(cut, sizeof cut, 3), &model) == R_CAPTURE_MODEL_TRUNCATED,
           "a change that runs off its bytes is refused");
-    check(native_model_decode(pack, 6, &model) == NATIVE_MODEL_BAD_PACK, "a pack too short for its offsets is refused");
+    check(R_CaptureModelDecode(pack, 6, &model) == R_CAPTURE_MODEL_BAD_PACK, "a pack too short for its offsets is refused");
 }
 
 static void test_matrix_and_skin(void) {
@@ -125,17 +125,17 @@ static void test_matrix_and_skin(void) {
     uint8_t rec[64];
     memcpy(rec, words, sizeof rec);
     float m[16];
-    native_model_matrix_from_fixed(rec, m);
+    R_CaptureModelMatrixFromFixed(rec, m);
     check(m[0] == 1.0f && m[5] == 1.0f && m[10] == 1.0f && m[15] == 1.0f && m[12] == -2.5f && m[1] == 0.0f,
           "the fixed point record is the matrix");
-    NativeModelVertex v[2] = {{{1, 2, 3}, {0, 0}, {0}, 0, 0, 0}, {{4, 5, 6}, {0, 0}, {0}, 7, 0, 1}};
-    NativeModel model = {0};
+    R_CaptureModelVertex v[2] = {{{1, 2, 3}, {0, 0}, {0}, 0, 0, 0}, {{4, 5, 6}, {0, 0}, {0}, 7, 0, 1}};
+    R_CaptureModel model = {0};
     model.vertices = v;
     model.vertex_count = 2;
     float out[2][3];
     float posed[1][16];
     memcpy(posed[0], m, sizeof m);
-    check(native_model_skin(&model, (const float (*)[16])posed, 1, out) == 2, "every vertex is posed");
+    check(R_CaptureModelSkin(&model, (const float (*)[16])posed, 1, out) == 2, "every vertex is posed");
     check(fabsf(out[0][0] + 1.5f) < 1e-6f && out[0][1] == 2.0f && out[0][2] == 3.0f, "a vertex moves by its bone");
     check(out[1][0] == 4.0f && out[1][1] == 5.0f && out[1][2] == 6.0f, "a bone past the frame's keeps the position");
 }
@@ -167,7 +167,7 @@ static size_t build_texture(uint8_t format, const uint8_t *texels, size_t texel_
     return lay_pack(0, sections, sizes, 3);
 }
 
-/* The faked texture lookup (native_model_set_texture_lookup): it keeps what it was handed and gives a 2 by 2 picture. */
+/* The faked texture lookup (R_CaptureModelSetTextureLookup): it keeps what it was handed and gives a 2 by 2 picture. */
 static struct {
     unsigned calls;
     uint8_t info[4];
@@ -206,15 +206,15 @@ static void test_texture_lookup(void) {
     static uint8_t texture[256];
     size_t bytes = build_texture(1, ci4, sizeof ci4, palette, sizeof palette);
     memcpy(texture, pack, bytes);
-    NativeModelMaterial m;
-    native_model_set_texture_lookup(NULL, NULL);
-    native_material_combine(13);
-    native_material_texture(texture, 0, 0, 0u, 0u);
-    check(!native_material_build(&m), "with no lookup a textured material does not build");
-    native_model_set_texture_lookup(fake_lookup, (void *)1);
-    check(!native_material_build(&m) && looked.calls == 1, "a lookup with no picture builds no material");
-    native_model_set_texture_lookup(fake_lookup, NULL);
-    check(native_material_build(&m) && looked.calls == 2, "the lookup's picture builds the material");
+    R_CaptureMaterial m;
+    R_CaptureModelSetTextureLookup(NULL, NULL);
+    R_CaptureMaterialCombine(13);
+    R_CaptureMaterialTexture(texture, 0, 0, 0u, 0u);
+    check(!R_CaptureMaterialBuild(&m), "with no lookup a textured material does not build");
+    R_CaptureModelSetTextureLookup(fake_lookup, (void *)1);
+    check(!R_CaptureMaterialBuild(&m) && looked.calls == 1, "a lookup with no picture builds no material");
+    R_CaptureModelSetTextureLookup(fake_lookup, NULL);
+    check(R_CaptureMaterialBuild(&m) && looked.calls == 2, "the lookup's picture builds the material");
     /* lay_pack pads a section to a word: the lookup gets the section as the pack holds it */
     check(looked.info[0] == 1 && looked.info[2] == 1 && looked.info[3] == 1 && looked.frame_size >= sizeof ci4 &&
               !memcmp(looked.frame, ci4, sizeof ci4) && looked.had_palette && looked.palette_size >= sizeof palette &&
@@ -224,14 +224,14 @@ static void test_texture_lookup(void) {
     const R_Texture *image = R_MaterialFromHandle(m.material, &def) ? R_TextureFromHandle(def.texture) : NULL;
     check(image && image->width == 2 && image->rgba8[0] == 255 && image->rgba8[5] == 255 && m.tex.width == 2.0f,
           "the registered texture is the lookup's picture, as it gave it");
-    check(native_material_build(&m) && looked.calls == 2, "a kept texture is not looked up again");
+    check(R_CaptureMaterialBuild(&m) && looked.calls == 2, "a kept texture is not looked up again");
     /* a frame with no palette pack: the lookup gets none */
     const uint8_t rgba32[16] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
     static uint8_t direct[256];
     bytes = build_texture(2, rgba32, sizeof rgba32, NULL, 0);
     memcpy(direct, pack, bytes);
-    native_material_texture(direct, 0, 0, 0u, 0u);
-    check(native_material_build(&m) && looked.calls == 3 && !looked.had_palette && looked.info[0] == 2,
+    R_CaptureMaterialTexture(direct, 0, 0, 0u, 0u);
+    check(R_CaptureMaterialBuild(&m) && looked.calls == 3 && !looked.had_palette && looked.info[0] == 2,
           "a format with no palette is looked up with none");
     /* a rebuilt texture block with no closing offset: its palettes, the last section, run to the end of the pack */
     static uint8_t open[0x11000]; /* the open section is read up to 64 KiB past its start */
@@ -239,21 +239,21 @@ static void test_texture_lookup(void) {
     memcpy(open, pack, bytes);
     int32_t zero = 0;
     memcpy(open + 4 + 3 * 4, &zero, 4);
-    native_material_texture(open, 0, 0, 0u, 0u);
-    check(native_material_build(&m) && looked.calls == 4 && looked.had_palette && looked.palette_size >= sizeof palette,
+    R_CaptureMaterialTexture(open, 0, 0, 0u, 0u);
+    check(R_CaptureMaterialBuild(&m) && looked.calls == 4 && looked.had_palette && looked.palette_size >= sizeof palette,
           "a pack with no closing offset still hands its frame and palette");
 }
 
 static void test_part_draw(void) {
     const uint8_t commands[] = {0x20, 0x03, 0x80, 0x22, 0x61, 0x00, 0x40, 0x00, 0x80, 0x80, 0x22, 0x00};
-    NativeModel model = {0};
-    check(native_model_decode(pack, build_model(commands, sizeof commands, 3), &model) == NATIVE_MODEL_OK,
+    R_CaptureModel model = {0};
+    check(R_CaptureModelDecode(pack, build_model(commands, sizeof commands, 3), &model) == R_CAPTURE_MODEL_OK,
           "the drawn model decodes");
     R_Vertex vertices[8];
     uint32_t indices[8];
     R_NativeDraw draw;
-    const NativeModelTexFrame tex = {32.0f, 16.0f, 32768u, 65536u};
-    check(native_model_part_draw(&model, 0, NULL, &tex, 5, vertices, indices, &draw), "the part makes a draw");
+    const R_CaptureTexFrame tex = {32.0f, 16.0f, 32768u, 65536u};
+    check(R_CaptureModelPartDraw(&model, 0, NULL, &tex, 5, vertices, indices, &draw), "the part makes a draw");
     check(draw.vertex_count == 4 && draw.index_count == 6 && draw.material == 5 && draw.indices == indices &&
               indices[3] == 0 && indices[4] == 3 && indices[5] == 2,
           "the draw holds the part's triangles on the model's vertices");
@@ -263,8 +263,8 @@ static void test_part_draw(void) {
           "coordinates take the G_TEXTURE scale unless already scaled");
     check(vertices[2].position[0] == 20.0f && fabsf(vertices[2].color[0] - 100.0f / 255.0f) < 1e-6f,
           "positions and colours come from the records");
-    check(!native_model_part_draw(&model, 1, NULL, &tex, 5, vertices, indices, &draw), "a part past the model is refused");
-    native_model_free(&model);
+    check(!R_CaptureModelPartDraw(&model, 1, NULL, &tex, 5, vertices, indices, &draw), "a part past the model is refused");
+    R_CaptureModelFree(&model);
 }
 
 static void test_kept(void) {
@@ -273,58 +273,58 @@ static void test_kept(void) {
     const size_t bytes = build_model(commands, sizeof commands, 3);
     memcpy(packed, pack, bytes);
     memcpy(expanded, pack, bytes); /* the expanded pack keeps the same sections here */
-    native_model_reset();
-    check(native_model_find(expanded) == NULL, "nothing is kept before a load");
-    check(native_model_remember(packed, expanded), "a load keeps the model");
-    const NativeModel *m = native_model_find(expanded);
+    R_CaptureModelReset();
+    check(R_CaptureModelFind(expanded) == NULL, "nothing is kept before a load");
+    check(R_CaptureModelRemember(packed, expanded), "a load keeps the model");
+    const R_CaptureModel *m = R_CaptureModelFind(expanded);
     check(m && m->index_count == 3 && m->part_count == 1, "the draw finds the model by its expanded pack");
     check(m && m->parts[0].material >= expanded && m->parts[0].material < expanded + bytes,
           "the part material is the expanded record");
     memset(packed, 0, sizeof packed); /* the packed pack goes away after the load */
-    check(native_model_find(expanded) == m, "the mesh outlives the packed pack");
+    check(R_CaptureModelFind(expanded) == m, "the mesh outlives the packed pack");
     expanded[40] ^= 0xFF; /* the resource cache reused the address for other bytes */
-    check(native_model_find(expanded) == NULL, "other bytes at the address find no stale mesh");
-    check(!native_model_remember(packed, expanded), "a pack that is no model keeps nothing");
-    native_model_reset();
-    check(native_model_count() == 0, "the reset drops every model");
+    check(R_CaptureModelFind(expanded) == NULL, "other bytes at the address find no stale mesh");
+    check(!R_CaptureModelRemember(packed, expanded), "a pack that is no model keeps nothing");
+    R_CaptureModelReset();
+    check(R_CaptureModelCount() == 0, "the reset drops every model");
 }
 
 static void test_combine(void) {
     R_DrawState s;
     memset(&s, 0, sizeof s);
-    check(native_model_combine_mode(13, &s) && s.combiner_mode == R_COMBINER_N64 && s.two_cycle,
+    check(R_CaptureModelCombineMode(13, &s) && s.combiner_mode == R_COMBINER_N64 && s.two_cycle,
           "a modelled combine mode sets the N64 combiner");
     /* mode 13: TEXEL0, 0, SHADE, 0 then TEXEL0, 0, PRIMITIVE, 0; the second cycle passes COMBINED */
     check(s.combine[R_COMBINE_SLOT(0, 0, 0)] == R_CI_TEXEL && s.combine[R_COMBINE_SLOT(0, 0, 1)] == R_CI_ZERO &&
               s.combine[R_COMBINE_SLOT(0, 0, 2)] == R_CI_SHADE && s.combine[R_COMBINE_SLOT(0, 1, 2)] == R_CI_PRIM &&
               s.combine[R_COMBINE_SLOT(1, 0, 3)] == R_CI_COMBINED && s.combine[R_COMBINE_SLOT(1, 1, 3)] == R_CI_COMBINED,
           "the selectors follow the gDPSetCombineLERP order");
-    check(native_model_combine_mode(8, &s) && s.combine[R_COMBINE_SLOT(1, 0, 2)] == R_CI_ENV_ALPHA,
+    check(R_CaptureModelCombineMode(8, &s) && s.combine[R_COMBINE_SLOT(1, 0, 2)] == R_CI_ENV_ALPHA,
           "the environment alpha input maps");
-    check(native_model_combine_mode(5, &s) && s.combine[R_COMBINE_SLOT(0, 0, 3)] == R_CI_TEXEL &&
+    check(R_CaptureModelCombineMode(5, &s) && s.combine[R_COMBINE_SLOT(0, 0, 3)] == R_CI_TEXEL &&
               s.combine[R_COMBINE_SLOT(0, 0, 2)] == R_CI_ZERO && s.combine[R_COMBINE_SLOT(1, 1, 3)] == R_CI_SHADE,
           "a detail texture mode takes its look at fraction 0, the texel");
     memset(&s, 0, sizeof s);
-    check(!native_model_combine_mode(26, &s) && s.combiner_mode == 0,
+    check(!R_CaptureModelCombineMode(26, &s) && s.combiner_mode == 0,
           "a mode using the second texel as a factor is refused untouched");
-    check(!native_model_combine_mode(NATIVE_MODEL_COMBINE_MODES, &s), "a mode past the table is refused");
+    check(!R_CaptureModelCombineMode(R_CAPTURE_MODEL_COMBINE_MODES, &s), "a mode past the table is refused");
 }
 
 static void test_render_mode(void) {
     R_DrawState s;
     memset(&s, 0, sizeof s);
-    native_model_render_mode(0x00000030u, true, &s); /* Z_CMP and Z_UPD, opaque z mode */
+    R_CaptureModelRenderMode(0x00000030u, true, &s); /* Z_CMP and Z_UPD, opaque z mode */
     check(s.depth_test && s.depth_write && s.blend_mode == R_BLEND_NONE, "an opaque surface tests and writes depth");
-    native_model_render_mode(0x00004830u, true, &s); /* translucent z mode (2) under FORCE_BL */
+    R_CaptureModelRenderMode(0x00004830u, true, &s); /* translucent z mode (2) under FORCE_BL */
     check(s.depth_test && !s.depth_write && s.blend_mode == R_BLEND_ALPHA, "a translucent surface blends and keeps depth");
-    native_model_render_mode(0x00000030u, false, &s);
+    R_CaptureModelRenderMode(0x00000030u, false, &s);
     check(!s.depth_test && !s.depth_write, "with the z buffer off nothing tests or writes");
 }
 
 static void test_material_capture(void) {
-    NativeModelMaterial m;
-    native_material_begin();
-    check(!native_material_build(&m), "a capture with no combine mode is refused");
+    R_CaptureMaterial m;
+    R_CaptureMaterialBegin();
+    check(!R_CaptureMaterialBuild(&m), "a capture with no combine mode is refused");
     uint8_t palette[32] = {0};
     palette[2] = 0xF8;
     palette[3] = 0x01;
@@ -332,13 +332,13 @@ static void test_material_capture(void) {
     static uint8_t texture[256];
     const size_t bytes = build_texture(1, ci4, sizeof ci4, palette, sizeof palette);
     memcpy(texture, pack, bytes);
-    native_material_begin();
-    native_material_combine(13);
-    native_material_render(0x00500000u, 0x00000030u);
-    native_material_texture(texture, 0, 0, 2u, 1u);
-    native_material_scale(32768u, 65536u);
-    native_material_prim(255, 128, 0, 255);
-    check(native_material_build(&m), "the game's choice builds a material");
+    R_CaptureMaterialBegin();
+    R_CaptureMaterialCombine(13);
+    R_CaptureMaterialRender(0x00500000u, 0x00000030u);
+    R_CaptureMaterialTexture(texture, 0, 0, 2u, 1u);
+    R_CaptureMaterialScale(32768u, 65536u);
+    R_CaptureMaterialPrim(255, 128, 0, 255);
+    check(R_CaptureMaterialBuild(&m), "the game's choice builds a material");
     R_MaterialDef def;
     check(R_MaterialFromHandle(m.material, &def) && def.state.combiner_mode == R_COMBINER_N64 &&
               def.texture != R_TEXTURE_NONE && def.state.sampler.wrap_u == R_WRAP_CLAMP &&
@@ -346,26 +346,26 @@ static void test_material_capture(void) {
           "the material holds the combiner, the texture, the wraps and the depth");
     check(m.tex.width == 2.0f && m.tex.scale_s == 32768u && fabsf(m.prim[1] - 128.0f / 255.0f) < 1e-6f,
           "the texture frame and the colours come with it");
-    NativeModelMaterial again;
-    check(native_material_build(&again) && again.material == m.material, "the same choice is the same material");
-    native_material_combine(26);
-    check(!native_material_build(&again), "a combine mode using the second texel as a factor is refused");
-    native_material_combine(13);
-    check(native_material_build(&again) && again.material == m.material, "a kept texture is reused");
+    R_CaptureMaterial again;
+    check(R_CaptureMaterialBuild(&again) && again.material == m.material, "the same choice is the same material");
+    R_CaptureMaterialCombine(26);
+    check(!R_CaptureMaterialBuild(&again), "a combine mode using the second texel as a factor is refused");
+    R_CaptureMaterialCombine(13);
+    check(R_CaptureMaterialBuild(&again) && again.material == m.material, "a kept texture is reused");
     /* the command macros' reports: a render mode with no Z_CMP, then an opaque z buffered one, then the colours */
-    native_gbi_other_mode(0xE2u, 3u, 29u, 0x00504340u);
-    check(native_material_build(&again) && R_MaterialFromHandle(again.material, &def) && !def.state.depth_test &&
+    R_CaptureOtherMode(0xE2u, 3u, 29u, 0x00504340u);
+    check(R_CaptureMaterialBuild(&again) && R_MaterialFromHandle(again.material, &def) && !def.state.depth_test &&
               def.state.blend_mode == R_BLEND_ALPHA,
           "a render mode command with no Z_CMP draws over depth");
-    native_gbi_other_mode(0xE2u, 0u, 3u, 7u); /* the alpha compare bits leave the render mode alone */
-    native_gbi_other_mode(0xE3u, 20u, 2u, 0u); /* a high word command leaves it alone */
-    check(native_material_build(&again) && R_MaterialFromHandle(again.material, &def) && !def.state.depth_test,
+    R_CaptureOtherMode(0xE2u, 0u, 3u, 7u); /* the alpha compare bits leave the render mode alone */
+    R_CaptureOtherMode(0xE3u, 20u, 2u, 0u); /* a high word command leaves it alone */
+    check(R_CaptureMaterialBuild(&again) && R_MaterialFromHandle(again.material, &def) && !def.state.depth_test,
           "commands outside the render mode keep it");
-    native_gbi_other_mode(0xE2u, 3u, 29u, 0x00500030u);
-    check(native_material_build(&again) && again.material == m.material, "a z buffered render mode command tests depth");
-    native_gbi_prim(0x11223344u);
-    native_gbi_env(0x55667788u);
-    check(native_material_build(&again) && fabsf(again.prim[0] - 0x11 / 255.0f) < 1e-6f &&
+    R_CaptureOtherMode(0xE2u, 3u, 29u, 0x00500030u);
+    check(R_CaptureMaterialBuild(&again) && again.material == m.material, "a z buffered render mode command tests depth");
+    R_CapturePrim(0x11223344u);
+    R_CaptureEnv(0x55667788u);
+    check(R_CaptureMaterialBuild(&again) && fabsf(again.prim[0] - 0x11 / 255.0f) < 1e-6f &&
               fabsf(again.prim[3] - 0x44 / 255.0f) < 1e-6f && fabsf(again.env[2] - 0x77 / 255.0f) < 1e-6f,
           "colour commands set the primitive and environment colours");
 }
@@ -409,26 +409,26 @@ static void test_submit_part(void) {
     const size_t bytes = build_model(commands, sizeof commands, 3);
     memcpy(packed, pack, bytes);
     memcpy(expanded, pack, bytes);
-    native_model_reset();
-    native_view_reset();
-    check(native_model_remember(packed, expanded), "the submitted model is kept");
-    native_material_untextured();
-    native_material_combine(19); /* PRIMITIVE times SHADE, untextured */
-    native_material_render(0x00500000u, 0x00000030u);
-    native_material_prim(10, 20, 30, 255);
+    R_CaptureModelReset();
+    R_CaptureViewReset();
+    check(R_CaptureModelRemember(packed, expanded), "the submitted model is kept");
+    R_CaptureMaterialUntextured();
+    R_CaptureMaterialCombine(19); /* PRIMITIVE times SHADE, untextured */
+    R_CaptureMaterialRender(0x00500000u, 0x00000030u);
+    R_CaptureMaterialPrim(10, 20, 30, 255);
     uint8_t bone[64], projection[64];
     identity_record(bone, 5);
     identity_record(projection, 0);
-    check(native_model_submit_part(expanded, 0, bone, 1, false, NULL) == 0, "no projection loaded draws nothing native");
-    native_view_projection(projection);
-    check(native_model_submit_part(expanded, 0, bone, 1, true, NULL) == 0, "a lit part keeps its display list");
-    check(native_model_submit_part(expanded, 1, bone, 1, false, NULL) == 0, "a part past the model keeps its list");
-    const uint64_t id = native_model_submit_part(expanded, 0, bone, 1, false, NULL);
+    check(R_CaptureModelSubmitPart(expanded, 0, bone, 1, false, NULL) == 0, "no projection loaded draws nothing native");
+    R_CaptureViewProjection(projection);
+    check(R_CaptureModelSubmitPart(expanded, 0, bone, 1, true, NULL) == 0, "a lit part keeps its display list");
+    check(R_CaptureModelSubmitPart(expanded, 1, bone, 1, false, NULL) == 0, "a part past the model keeps its list");
+    const uint64_t id = R_CaptureModelSubmitPart(expanded, 0, bone, 1, false, NULL);
     check(id != 0, "an unlit part on a loaded view is drawn natively");
-    native_model_recording(true);
-    check(native_model_submit_part(expanded, 0, bone, 1, false, NULL) == 0,
+    R_CaptureModelRecording(true);
+    check(R_CaptureModelSubmitPart(expanded, 0, bone, 1, false, NULL) == 0,
           "a part recorded into a kept list keeps its display list call");
-    native_model_recording(false);
+    R_CaptureModelRecording(false);
     const Stored draw = take_stored(id);
     check(draw.found && draw.draw.vertex_count == 3 && draw.draw.index_count == 3 && draw.draw.override_colors &&
               fabsf(draw.draw.prim_color[1] - 20.0f / 255.0f) < 1e-6f,
@@ -441,62 +441,62 @@ static void test_submit_part(void) {
     /* lit: ambient 0.2 grey, a red light straight down z; record 1's colour bytes 50, 50, 50 are its normal */
     const uint8_t ambient[8] = {51, 51, 51, 0, 51, 51, 51, 0};
     const uint8_t directional[16] = {204, 0, 0, 0, 204, 0, 0, 0, 0, 0, 127, 0};
-    native_material_lights(ambient, directional);
-    const Stored lit = take_stored(native_model_submit_part(expanded, 0, bone, 1, true, NULL));
+    R_CaptureMaterialLights(ambient, directional);
+    const Stored lit = take_stored(R_CaptureModelSubmitPart(expanded, 0, bone, 1, true, NULL));
     const float want = 0.2f + 0.8f * 0.57735027f;
     check(lit.found && fabsf(lit.v[1].color[0] - want) < 1e-4f && fabsf(lit.v[1].color[1] - 0.2f) < 1e-4f &&
               fabsf(lit.v[0].color[0] - 0.2f) < 1e-4f,
           "a lit part is shaded by the ambient and the clamped cosine of its posed normal");
-    native_material_lights(NULL, NULL);
+    R_CaptureMaterialLights(NULL, NULL);
     /* another vertex buffer: record 2 moved to x 100 with colour 7 */
     uint8_t base[8 + 16 * 3];
     memset(base, 0, sizeof base);
     for (int r = 0; r < 3; ++r)
         record(base + 8 + r * 16, (int16_t)(r == 2 ? 100 : r * 10), (int16_t)(r * 20), (int16_t)(r * 30), 0, 0,
                (uint8_t)(r == 2 ? 7 : r * 50));
-    const Stored moved = take_stored(native_model_submit_part(expanded, 0, bone, 1, false, base));
+    const Stored moved = take_stored(R_CaptureModelSubmitPart(expanded, 0, bone, 1, false, base));
     check(moved.found && fabsf(moved.v[2].position[0] + moved.draw.model[12] - 105.0f) < 1e-3f && fabsf(moved.v[2].color[0] - 7.0f / 255.0f) < 1e-6f &&
               fabsf(moved.v[1].position[0] + moved.draw.model[12] - 15.0f) < 1e-3f,
           "another vertex buffer gives the positions and colours of its records");
     /* a batched mesh names its part by the part's expanded display list */
-    const NativeModel *kept_model = native_model_find(expanded);
+    const R_CaptureModel *kept_model = R_CaptureModelFind(expanded);
     check(kept_model && kept_model->parts[0].list != NULL &&
-              take_stored(native_model_submit_list(kept_model->parts[0].list, bone, 1, false, NULL)).found,
+              take_stored(R_CaptureModelSubmitList(kept_model->parts[0].list, bone, 1, false, NULL)).found,
           "a part is found and drawn by its expanded list");
-    check(native_model_submit_list(base, bone, 1, false, NULL) == 0, "a list no kept part has draws nothing");
+    check(R_CaptureModelSubmitList(base, bone, 1, false, NULL) == 0, "a list no kept part has draws nothing");
     /* loose vertex records, as a particle's quad: posed by the captured modelview */
     const uint16_t tri[3] = {0, 1, 2}, bad[3] = {0, 1, 3};
-    check(native_model_submit_vertices(base + 8, 3, tri, 3) == 0, "no modelview loaded draws no loose triangles");
-    native_view_modelview(bone);
-    const Stored loose = take_stored(native_model_submit_vertices(base + 8, 3, tri, 3));
+    check(R_CaptureModelSubmitVertices(base + 8, 3, tri, 3) == 0, "no modelview loaded draws no loose triangles");
+    R_CaptureViewModelview(bone);
+    const Stored loose = take_stored(R_CaptureModelSubmitVertices(base + 8, 3, tri, 3));
     check(loose.found && loose.draw.vertex_count == 3 && fabsf(loose.v[2].position[0] + loose.draw.model[12] - 105.0f) < 1e-3f,
           "loose vertex records are posed by the captured modelview");
-    check(native_model_submit_vertices(base + 8, 3, bad, 3) == 0, "an index past the records draws nothing");
+    check(R_CaptureModelSubmitVertices(base + 8, 3, bad, 3) == 0, "an index past the records draws nothing");
     /* two rows under two matrices, as a ribbon segment: the second row's records follow the first row's indices */
     uint8_t far_bone[64];
     identity_record(far_bone, 1000);
-    const NativeVertexRun rows[2] = {{base + 8, 3, bone}, {base + 8, 3, far_bone}};
+    const R_CaptureVertexRun rows[2] = {{base + 8, 3, bone}, {base + 8, 3, far_bone}};
     const uint16_t strip[6] = {0, 3, 4, 0, 4, 1};
-    const Stored ribbon = take_stored(native_model_submit_runs(rows, 2, strip, 6));
+    const Stored ribbon = take_stored(R_CaptureModelSubmitRuns(rows, 2, strip, 6));
     check(ribbon.found && ribbon.draw.vertex_count == 6 && fabsf(ribbon.v[0].position[0] + ribbon.draw.model[12] - 5.0f) < 1e-3f &&
               fabsf(ribbon.v[3].position[0] + ribbon.draw.model[12] - 1000.0f) < 1e-2f,
           "each run is posed by its own matrix");
     /* a kept list: recorded once with its display list calls, then drawn natively every frame */
     static const char scene_key[1] = {0};
-    native_replay_begin(scene_key);
-    check(native_model_submit_part(expanded, 0, bone, 1, false, NULL) == 0,
+    R_CaptureReplayBegin(scene_key);
+    check(R_CaptureModelSubmitPart(expanded, 0, bone, 1, false, NULL) == 0,
           "a part recorded into a kept list keeps its display list call");
-    native_replay_end();
-    check(native_replay_submit(scene_key, base) == 1, "the replay draws its part natively each frame");
-    check(native_replay_submit(scene_key, base) == 1, "and again on the next frame");
-    native_replay_begin(scene_key);
-    native_material_combine(26); /* the second texel as a factor: not drawn natively */
-    (void)native_model_submit_part(expanded, 0, bone, 1, false, NULL);
-    native_material_combine(19);
-    native_replay_end();
-    check(native_replay_submit(scene_key, base) == 0, "a replay with a part it cannot draw plays the kept list instead");
-    native_model_reset();
-    native_view_reset();
+    R_CaptureReplayEnd();
+    check(R_CaptureReplaySubmit(scene_key, base) == 1, "the replay draws its part natively each frame");
+    check(R_CaptureReplaySubmit(scene_key, base) == 1, "and again on the next frame");
+    R_CaptureReplayBegin(scene_key);
+    R_CaptureMaterialCombine(26); /* the second texel as a factor: not drawn natively */
+    (void)R_CaptureModelSubmitPart(expanded, 0, bone, 1, false, NULL);
+    R_CaptureMaterialCombine(19);
+    R_CaptureReplayEnd();
+    check(R_CaptureReplaySubmit(scene_key, base) == 0, "a replay with a part it cannot draw plays the kept list instead");
+    R_CaptureModelReset();
+    R_CaptureViewReset();
 }
 
 int main(void) {

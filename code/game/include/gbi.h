@@ -1371,36 +1371,36 @@
 /* Single evaluation of pkt, as in traditional GBI command builders. */
 #define _GBI_CMD(pkt, a, b) { Gfx *_gbi = (Gfx *)(pkt); _gbi->words.w0 = (a); _gbi->words.w1 = (b); }
 #if __SIZEOF_POINTER__ > 4
-/* The native view capture (shim/render/native_model.h): each matrix, viewport, scissor and colour image command also
+/* The native view capture (shim/render/r_model_capture.h): each matrix, viewport, scissor and colour image command also
  * reports what it loads, so a native draw takes the view the list loaded at its place. Weak, so a unit test that links a
  * game unit alone has none and captures nothing. */
-extern void native_gbi_matrix(const void *record, unsigned int param) __attribute__((weak));
-extern void native_gbi_viewport(const void *record) __attribute__((weak));
-extern void native_gbi_scissor(unsigned int ulx, unsigned int uly, unsigned int lrx, unsigned int lry) __attribute__((weak));
-extern void native_gbi_color_image(unsigned int width) __attribute__((weak));
+extern void R_CaptureMatrix(const void *record, unsigned int param) __attribute__((weak));
+extern void R_CaptureViewport(const void *record) __attribute__((weak));
+extern void R_CaptureScissor(unsigned int ulx, unsigned int uly, unsigned int lrx, unsigned int lry) __attribute__((weak));
+extern void R_CaptureColorImage(unsigned int width) __attribute__((weak));
 /* An operand in segments 1 to 15 is a segment address: a list built as data for a later call (an expanded model's matrix
  * loads name segment 1), not memory this place loads. It reports nothing and is never read. */
-#define NATIVE_GBI_SEGMENTED(word) ((unsigned int)(word) - 0x01000000u < 0x0F000000u)
-#define NATIVE_GBI_MATRIX(m, p)                                                                                        \
-    (native_gbi_matrix && !NATIVE_GBI_SEGMENTED(GUEST_WORD_DL(unsigned int, m))                                        \
-         ? native_gbi_matrix(GUEST_PTR(m, const void *), (unsigned int)(p))                                            \
+#define R_CAPTURE_SEGMENTED(word) ((unsigned int)(word) - 0x01000000u < 0x0F000000u)
+#define R_CAPTURE_MATRIX(m, p)                                                                                        \
+    (R_CaptureMatrix && !R_CAPTURE_SEGMENTED(GUEST_WORD_DL(unsigned int, m))                                        \
+         ? R_CaptureMatrix(GUEST_PTR(m, const void *), (unsigned int)(p))                                            \
          : (void)0)
-#define NATIVE_GBI_VIEWPORT(v)                                                                                         \
-    (native_gbi_viewport && !NATIVE_GBI_SEGMENTED(GUEST_WORD_DL(unsigned int, v))                                      \
-         ? native_gbi_viewport(GUEST_PTR(v, const void *))                                                             \
+#define R_CAPTURE_VIEWPORT(v)                                                                                         \
+    (R_CaptureViewport && !R_CAPTURE_SEGMENTED(GUEST_WORD_DL(unsigned int, v))                                      \
+         ? R_CaptureViewport(GUEST_PTR(v, const void *))                                                             \
          : (void)0)
-#define NATIVE_GBI_SCISSOR(a, b, c, d) \
-    (native_gbi_scissor ? native_gbi_scissor((unsigned int)(a), (unsigned int)(b), (unsigned int)(c), (unsigned int)(d)) : (void)0)
-#define NATIVE_GBI_COLOR_IMAGE(w) (native_gbi_color_image ? native_gbi_color_image((unsigned int)(w)) : (void)0)
+#define R_CAPTURE_SCISSOR(a, b, c, d) \
+    (R_CaptureScissor ? R_CaptureScissor((unsigned int)(a), (unsigned int)(b), (unsigned int)(c), (unsigned int)(d)) : (void)0)
+#define R_CAPTURE_COLOR_IMAGE(w) (R_CaptureColorImage ? R_CaptureColorImage((unsigned int)(w)) : (void)0)
 /* The material capture the same way: every other mode, primitive colour and environment colour command reports its bits,
  * so a native draw takes the render mode and colours the list set at its place, whichever code set them. */
-extern void native_gbi_other_mode(unsigned int cmd, unsigned int sft, unsigned int len, unsigned int data) __attribute__((weak));
-extern void native_gbi_prim(unsigned int rgba) __attribute__((weak));
-extern void native_gbi_env(unsigned int rgba) __attribute__((weak));
-#define NATIVE_GBI_OTHER_MODE(c, s, l, d) \
-    (native_gbi_other_mode ? native_gbi_other_mode((unsigned int)(c), (unsigned int)(s), (unsigned int)(l), (d)) : (void)0)
-#define NATIVE_GBI_PRIM(w) (native_gbi_prim ? native_gbi_prim(w) : (void)0)
-#define NATIVE_GBI_ENV(w) (native_gbi_env ? native_gbi_env(w) : (void)0)
+extern void R_CaptureOtherMode(unsigned int cmd, unsigned int sft, unsigned int len, unsigned int data) __attribute__((weak));
+extern void R_CapturePrim(unsigned int rgba) __attribute__((weak));
+extern void R_CaptureEnv(unsigned int rgba) __attribute__((weak));
+#define R_CAPTURE_OTHER_MODE(c, s, l, d) \
+    (R_CaptureOtherMode ? R_CaptureOtherMode((unsigned int)(c), (unsigned int)(s), (unsigned int)(l), (d)) : (void)0)
+#define R_CAPTURE_PRIM(w) (R_CapturePrim ? R_CapturePrim(w) : (void)0)
+#define R_CAPTURE_ENV(w) (R_CaptureEnv ? R_CaptureEnv(w) : (void)0)
 /* The guest triangle source count (shim/render/r_sources.h): each call, segment load and triangle command with the
  * source file that writes it, the measure the native world cutover is planned on. */
 extern void R_SourceCall(unsigned int target, const char *file) __attribute__((weak));
@@ -1410,13 +1410,13 @@ extern void R_SourceTriangles(unsigned int count, const char *file) __attribute_
 #define R_SOURCE_SEGMENT(seg, base) (R_SourceSegment ? R_SourceSegment((unsigned int)(seg), GUEST_WORD_DL(unsigned int, base)) : (void)0)
 #define R_SOURCE_TRIANGLES(n) (R_SourceTriangles ? R_SourceTriangles((n), __FILE__) : (void)0)
 #else
-#define NATIVE_GBI_MATRIX(m, p) ((void)0)
-#define NATIVE_GBI_VIEWPORT(v) ((void)0)
-#define NATIVE_GBI_SCISSOR(a, b, c, d) ((void)0)
-#define NATIVE_GBI_COLOR_IMAGE(w) ((void)0)
-#define NATIVE_GBI_OTHER_MODE(c, s, l, d) ((void)0)
-#define NATIVE_GBI_PRIM(w) ((void)0)
-#define NATIVE_GBI_ENV(w) ((void)0)
+#define R_CAPTURE_MATRIX(m, p) ((void)0)
+#define R_CAPTURE_VIEWPORT(v) ((void)0)
+#define R_CAPTURE_SCISSOR(a, b, c, d) ((void)0)
+#define R_CAPTURE_COLOR_IMAGE(w) ((void)0)
+#define R_CAPTURE_OTHER_MODE(c, s, l, d) ((void)0)
+#define R_CAPTURE_PRIM(w) ((void)0)
+#define R_CAPTURE_ENV(w) ((void)0)
 #define R_SOURCE_CALL(dl) ((void)0)
 #define R_SOURCE_SEGMENT(seg, base) ((void)0)
 #define R_SOURCE_TRIANGLES(n) ((void)0)
@@ -1424,12 +1424,12 @@ extern void R_SourceTriangles(unsigned int count, const char *file) __attribute_
 
 #if defined(F3DEX_GBI_2)
 #define gSPSetOtherMode(pkt, cmd, sft, len, data) \
-    { unsigned int _gbi_om = (unsigned int)(data); NATIVE_GBI_OTHER_MODE(cmd, sft, len, _gbi_om); \
+    { unsigned int _gbi_om = (unsigned int)(data); R_CAPTURE_OTHER_MODE(cmd, sft, len, _gbi_om); \
       _GBI_CMD(pkt, _SHIFTL(cmd, 24, 8) | _SHIFTL(32 - (sft) - (len), 8, 8) | _SHIFTL((len) - 1, 0, 8), _gbi_om) }
 #define gsSPSetOtherMode(cmd, sft, len, data) \
     { { _SHIFTL(cmd, 24, 8) | _SHIFTL(32 - (sft) - (len), 8, 8) | _SHIFTL((len) - 1, 0, 8), (unsigned int)(data) } }
 #define gSPMatrix(pkt, mtx, param) \
-    { NATIVE_GBI_MATRIX(mtx, param); _GBI_CMD(pkt, _SHIFTL(G_MTX, 24, 8) | _SHIFTL(7, 19, 5) | _SHIFTL((param) ^ G_MTX_PUSH, 0, 8), GUEST_WORD_DL(unsigned int, mtx)) }
+    { R_CAPTURE_MATRIX(mtx, param); _GBI_CMD(pkt, _SHIFTL(G_MTX, 24, 8) | _SHIFTL(7, 19, 5) | _SHIFTL((param) ^ G_MTX_PUSH, 0, 8), GUEST_WORD_DL(unsigned int, mtx)) }
 #define gsSPMatrix(mtx, param) \
     { { _SHIFTL(G_MTX, 24, 8) | _SHIFTL(7, 19, 5) | _SHIFTL((param) ^ G_MTX_PUSH, 0, 8), (unsigned int)(mtx) } }
 #define gSPPopMatrixN(pkt, param, n) \
@@ -1444,7 +1444,7 @@ extern void R_SourceTriangles(unsigned int count, const char *file) __attribute_
     _GBI_CMD(pkt, _SHIFTL(G_MOVEMEM, 24, 8) | _SHIFTL(((size) - 1) / 8, 19, 5) | _SHIFTL((offset) / 8, 8, 8) | _SHIFTL(index, 0, 8), GUEST_WORD_DL(unsigned int, data))
 #define gsSPMoveMem(index, offset, size, data) \
     { { _SHIFTL(G_MOVEMEM, 24, 8) | _SHIFTL(((size) - 1) / 8, 19, 5) | _SHIFTL((offset) / 8, 8, 8) | _SHIFTL(index, 0, 8), (unsigned int)(data) } }
-#define gSPViewport(pkt, v) { NATIVE_GBI_VIEWPORT(v); gSPMoveMem(pkt, G_MV_VIEWPORT, 0, 16, v) }
+#define gSPViewport(pkt, v) { R_CAPTURE_VIEWPORT(v); gSPMoveMem(pkt, G_MV_VIEWPORT, 0, 16, v) }
 #define gSPPerspNormalize(pkt, s) gSPMoveWord(pkt, G_MW_PERSPNORM, 0, (s))
 #define gSPLookAtX(pkt, l) gSPMoveMem(pkt, G_MV_LIGHT, G_MVO_LOOKATX, 16, l)
 #define gSPLookAtY(pkt, l) gSPMoveMem(pkt, G_MV_LIGHT, G_MVO_LOOKATY, 16, l)
@@ -1562,12 +1562,12 @@ extern void R_SourceTriangles(unsigned int count, const char *file) __attribute_
 #define gsDPHalf2(data) \
     { { _SHIFTL(G_RDPHALF_2, 24, 8), (unsigned int)(data) } }
 #define gDPSetPrimColor(pkt, m, l, r, g, b, a) \
-    { unsigned int _gbi_c = _SHIFTL(r, 24, 8) | _SHIFTL(g, 16, 8) | _SHIFTL(b, 8, 8) | _SHIFTL(a, 0, 8); NATIVE_GBI_PRIM(_gbi_c); \
+    { unsigned int _gbi_c = _SHIFTL(r, 24, 8) | _SHIFTL(g, 16, 8) | _SHIFTL(b, 8, 8) | _SHIFTL(a, 0, 8); R_CAPTURE_PRIM(_gbi_c); \
       _GBI_CMD(pkt, _SHIFTL(G_SETPRIMCOLOR, 24, 8) | _SHIFTL(m, 8, 8) | _SHIFTL(l, 0, 8), _gbi_c) }
 #define gsDPSetPrimColor(m, l, r, g, b, a) \
     { { _SHIFTL(G_SETPRIMCOLOR, 24, 8) | _SHIFTL(m, 8, 8) | _SHIFTL(l, 0, 8), _SHIFTL(r, 24, 8) | _SHIFTL(g, 16, 8) | _SHIFTL(b, 8, 8) | _SHIFTL(a, 0, 8) } }
 #define gDPSetEnvColor(pkt, r, g, b, a) \
-    { unsigned int _gbi_c = _SHIFTL(r, 24, 8) | _SHIFTL(g, 16, 8) | _SHIFTL(b, 8, 8) | _SHIFTL(a, 0, 8); NATIVE_GBI_ENV(_gbi_c); \
+    { unsigned int _gbi_c = _SHIFTL(r, 24, 8) | _SHIFTL(g, 16, 8) | _SHIFTL(b, 8, 8) | _SHIFTL(a, 0, 8); R_CAPTURE_ENV(_gbi_c); \
       _GBI_CMD(pkt, _SHIFTL(G_SETENVCOLOR, 24, 8), _gbi_c) }
 #define gsDPSetEnvColor(r, g, b, a) \
     { { _SHIFTL(G_SETENVCOLOR, 24, 8), _SHIFTL(r, 24, 8) | _SHIFTL(g, 16, 8) | _SHIFTL(b, 8, 8) | _SHIFTL(a, 0, 8) } }
@@ -1580,7 +1580,7 @@ extern void R_SourceTriangles(unsigned int count, const char *file) __attribute_
 #define gsDPSetBlendColor(r, g, b, a) \
     { { _SHIFTL(G_SETBLENDCOLOR, 24, 8), _SHIFTL(r, 24, 8) | _SHIFTL(g, 16, 8) | _SHIFTL(b, 8, 8) | _SHIFTL(a, 0, 8) } }
 #define gDPSetColorImage(pkt, fmt, siz, width, img) \
-    { NATIVE_GBI_COLOR_IMAGE(width); _GBI_CMD(pkt, _SHIFTL(G_SETCIMG, 24, 8) | _SHIFTL(fmt, 21, 3) | _SHIFTL(siz, 19, 2) | _SHIFTL((width) - 1, 0, 12), GUEST_WORD_DL(unsigned int, img)) }
+    { R_CAPTURE_COLOR_IMAGE(width); _GBI_CMD(pkt, _SHIFTL(G_SETCIMG, 24, 8) | _SHIFTL(fmt, 21, 3) | _SHIFTL(siz, 19, 2) | _SHIFTL((width) - 1, 0, 12), GUEST_WORD_DL(unsigned int, img)) }
 #define gsDPSetColorImage(fmt, siz, width, img) \
     { { _SHIFTL(G_SETCIMG, 24, 8) | _SHIFTL(fmt, 21, 3) | _SHIFTL(siz, 19, 2) | _SHIFTL((width) - 1, 0, 12), (unsigned int)(img) } }
 #define gDPSetTextureImage(pkt, fmt, siz, width, img) \
@@ -1592,7 +1592,7 @@ extern void R_SourceTriangles(unsigned int count, const char *file) __attribute_
 #define gsDPFillRectangle(ulx, uly, lrx, lry) \
     { { _SHIFTL(G_FILLRECT, 24, 8) | _SHIFTL(lrx, 14, 10) | _SHIFTL(lry, 2, 10), _SHIFTL(ulx, 14, 10) | _SHIFTL(uly, 2, 10) } }
 #define gDPSetScissorFrac(pkt, mode, ulx, uly, lrx, lry) \
-    { NATIVE_GBI_SCISSOR(ulx, uly, lrx, lry); _GBI_CMD(pkt, _SHIFTL(G_SETSCISSOR, 24, 8) | _SHIFTL(ulx, 12, 12) | _SHIFTL(uly, 0, 12), _SHIFTL(mode, 24, 2) | _SHIFTL(lrx, 12, 12) | _SHIFTL(lry, 0, 12)) }
+    { R_CAPTURE_SCISSOR(ulx, uly, lrx, lry); _GBI_CMD(pkt, _SHIFTL(G_SETSCISSOR, 24, 8) | _SHIFTL(ulx, 12, 12) | _SHIFTL(uly, 0, 12), _SHIFTL(mode, 24, 2) | _SHIFTL(lrx, 12, 12) | _SHIFTL(lry, 0, 12)) }
 #define gsDPSetScissorFrac(mode, ulx, uly, lrx, lry) \
     { { _SHIFTL(G_SETSCISSOR, 24, 8) | _SHIFTL(ulx, 12, 12) | _SHIFTL(uly, 0, 12), _SHIFTL(mode, 24, 2) | _SHIFTL(lrx, 12, 12) | _SHIFTL(lry, 0, 12) } }
 #define gDPSetTile(pkt, fmt, siz, line, tmem, tile, palette, cmt, maskt, shiftt, cms, masks, shifts) \

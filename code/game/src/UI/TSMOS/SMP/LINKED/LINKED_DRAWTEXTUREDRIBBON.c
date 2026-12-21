@@ -780,9 +780,9 @@ s32 Fx_SelectAnimationFrame(AnimationFrameState *state, AnimationFrameDefinition
  * combiner and colours (greyscale on a monochrome camera), then emits two vertex rows per clock node and the
  * triangle strip between them. */
 #if __SIZEOF_POINTER__ > 4
-/* The ribbon segment as one native draw over two posed rows (render/native_model.h NativeVertexRun). */
-typedef struct { const void *records; unsigned int count; const void *matrix; } NativeRibbonRun;
-extern unsigned long long native_model_submit_runs(const NativeRibbonRun *runs, unsigned int run_count,
+/* The ribbon segment as one native draw over two posed rows (render/r_model_capture.h R_CaptureVertexRun). */
+typedef struct { const void *records; unsigned int count; const void *matrix; } R_CaptureRibbonRun;
+extern unsigned long long R_CaptureModelSubmitRuns(const R_CaptureRibbonRun *runs, unsigned int run_count,
                                                    const unsigned short *indices, unsigned int index_count);
 extern void R_QueueDraw(const void *at, unsigned long long id);
 #endif
@@ -1016,8 +1016,8 @@ void Linked_DrawTexturedRibbon(VertexArena *pool, RibbonActor *actor, GameplayCa
 #endif
 #if __SIZEOF_POINTER__ > 4
         {
-            /* the segment natively (render/native_model.h): the same triangles over the clock row and the next row */
-            NativeRibbonRun runs[2];
+            /* the segment natively (render/r_model_capture.h): the same triangles over the clock row and the next row */
+            R_CaptureRibbonRun runs[2];
             unsigned short tris[6 * 32 + 6];
             unsigned int n = 0;
             unsigned long long nativeId;
@@ -1036,7 +1036,7 @@ void Linked_DrawTexturedRibbon(VertexArena *pool, RibbonActor *actor, GameplayCa
                 tris[n++] = (unsigned short)edges; tris[n++] = (unsigned short)(count + edges); tris[n++] = (unsigned short)count;
                 tris[n++] = (unsigned short)edges; tris[n++] = (unsigned short)count; tris[n++] = 0;
             }
-            nativeId = native_model_submit_runs(runs, 2, tris, n);
+            nativeId = R_CaptureModelSubmitRuns(runs, 2, tris, n);
             if (nativeId != 0) {
                 R_QueueDraw(GUEST_GET(g_displayListCursor, Gfx *), nativeId);
                 nativeDrawn = 1;

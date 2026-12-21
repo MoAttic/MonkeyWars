@@ -27,7 +27,7 @@
 #include "../../code/input/native_input.h"
 #include "../core/n64c_internal.h"
 #include "ui/menu.h"
-#include "render/native_model.h"
+#include "render/r_model_capture.h"
 #include "render/native_ui_filter.h"
 #include "../core/n64c_memory.h"
 #include "../core/n64c_pi.h"
@@ -655,7 +655,7 @@ static void open_world_textures(const char *dir)
 {
     inst_texture_pack_close(world_textures);
     world_textures=dir ? inst_texture_pack_open(dir) : NULL;
-    native_model_set_texture_lookup(world_textures ? world_texture_lookup : NULL,world_textures);
+    R_CaptureModelSetTextureLookup(world_textures ? world_texture_lookup : NULL,world_textures);
     if (world_textures)
         fprintf(stderr,"world-textures: %zu frames and %zu palettes from %s\n",inst_texture_pack_frames(world_textures),
                 inst_texture_pack_palettes(world_textures),dir);

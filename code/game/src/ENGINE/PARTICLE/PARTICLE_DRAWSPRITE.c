@@ -105,10 +105,10 @@ static inline f32 lesser(f32 a, f32 b) { return a > b ? b : a; }
 static inline f32 greater(f32 a, f32 b) { return a < b ? b : a; }
 
 #if __SIZEOF_POINTER__ > 4
-/* The sprite quad as a native draw (render/native_model.h, render/r_queue.h). */
-extern void native_view_modelview(const void *record);
-extern void native_material_scale(unsigned int scale_s, unsigned int scale_t);
-extern unsigned long long native_model_submit_vertices(const void *records, unsigned int count,
+/* The sprite quad as a native draw (render/r_model_capture.h, render/r_queue.h). */
+extern void R_CaptureViewModelview(const void *record);
+extern void R_CaptureMaterialScale(unsigned int scale_s, unsigned int scale_t);
+extern unsigned long long R_CaptureModelSubmitVertices(const void *records, unsigned int count,
                                                        const unsigned short *indices, unsigned int index_count);
 extern void R_QueueDraw(const void *at, unsigned long long id);
 #endif
@@ -291,7 +291,7 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
     }
     if (g_playerWeaponClassMode == 1) {
 #if __SIZEOF_POINTER__ > 4
-        native_view_modelview(&particle->mtx[g_lightingBufferIndex]);
+        R_CaptureViewModelview(&particle->mtx[g_lightingBufferIndex]);
         gSPMatrix(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), &particle->mtx[g_lightingBufferIndex], G_MTX_LOAD);
 #else
 #line 237
@@ -305,7 +305,7 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
         }
         Particle_BuildMatrix(particle, mtx, view, dist);
 #if __SIZEOF_POINTER__ > 4
-        native_view_modelview(mtx);
+        R_CaptureViewModelview(mtx);
         gSPMatrix(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), GUEST_WORD(u32, mtx), G_MTX_LOAD);
 #else
 #line 245
@@ -353,7 +353,7 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
         Geometry_SetModePreset(15);
         {
 #if __SIZEOF_POINTER__ > 4
-            { native_material_scale((unsigned int)shiftS, (unsigned int)shiftT); gSPTextureL(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), shiftS, shiftT, 0, 0xFF, 0, G_ON); }
+            { R_CaptureMaterialScale((unsigned int)shiftS, (unsigned int)shiftT); gSPTextureL(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), shiftS, shiftT, 0, 0xFF, 0, G_ON); }
 #else
 #line 268
             gSPTextureL(g_displayListCursor++, shiftS, shiftT, 0, 0xFF, 0, G_ON);
@@ -469,7 +469,7 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
 #endif
     if (textured) {
 #if __SIZEOF_POINTER__ > 4
-        { native_material_scale((unsigned int)shiftS, (unsigned int)shiftT); gSPTextureL(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), shiftS, shiftT, 0, 0xFF, 0, G_ON); }
+        { R_CaptureMaterialScale((unsigned int)shiftS, (unsigned int)shiftT); gSPTextureL(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), shiftS, shiftT, 0, 0xFF, 0, G_ON); }
 #else
 #line 329
         gSPTextureL(g_displayListCursor++, shiftS, shiftT, 0, 0xFF, 0, G_ON);
@@ -506,7 +506,7 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
 #if __SIZEOF_POINTER__ > 4
     {
         static const unsigned short quad[6] = {0, 1, 2, 0, 2, 3};
-        unsigned long long nativeId = native_model_submit_vertices(&g_particleSpriteVertices, 4, quad, 6);
+        unsigned long long nativeId = R_CaptureModelSubmitVertices(&g_particleSpriteVertices, 4, quad, 6);
         if (nativeId != 0) {
             R_QueueDraw(GUEST_GET(g_displayListCursor, Gfx *), nativeId);
         } else {

@@ -1506,8 +1506,6 @@
 21 shim/render/native_list.h
 80 shim/render/native_markers.c
 5 shim/render/native_markers.h
-3 shim/render/native_model.c
-5 shim/render/native_model.h
 3 shim/render/native_overlay_text.c
 5 shim/render/native_overlay_text.h
 100 shim/render/native_present.c
@@ -1535,10 +1533,12 @@
 3 shim/render/native_widescreen.h
 1 shim/render/r_item_place.cpp
 22 shim/render/r_item_place.h
+3 shim/render/r_model_capture.c
+3 shim/render/r_model_capture.h
 2 shim/render/r_place.h
 19 shim/render/r_queue.c
 5 shim/render/r_queue.h
-652 shim/tests/CMakeLists.txt
+648 shim/tests/CMakeLists.txt
 4 shim/tests/actor_list.h
 2 shim/tests/anim_clip_pack.h
 1 shim/tests/data/boot_tlb_miss_800004.txt
@@ -1608,7 +1608,6 @@
 58 shim/tests/test_native_interp.c
 59 shim/tests/test_native_list.c
 144 shim/tests/test_native_markers.c
-6 shim/tests/test_native_model.c
 19 shim/tests/test_native_overlay_text.c
 16 shim/tests/test_native_pause.c
 63 shim/tests/test_native_present.c
@@ -1636,6 +1635,7 @@
 23 shim/tests/test_pi_relocate.c
 58 shim/tests/test_pi_resources.c
 1 shim/tests/test_pickup_ammo_bundle.sh
+6 shim/tests/test_r_model_capture.c
 34 shim/tests/test_r_queue.c
 8 shim/tests/test_rail_plate.c
 17 shim/tests/test_rdram_layouts.c

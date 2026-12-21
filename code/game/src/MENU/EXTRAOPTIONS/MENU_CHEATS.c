@@ -76,6 +76,10 @@ int Cheat_Enter(unsigned buttons) {
     return 1;
 }
 
+void Cheat_UnlockAll(void) {
+    s_coded = 1;
+}
+
 int Cheat_Poll(void) {
     return Cheat_Enter((unsigned)g_combinedControllerProfile.buttons);
 }

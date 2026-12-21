@@ -168,6 +168,39 @@ static void skill_command(void *context, const Com_Command *command) {
     number_command(console, command, "skill", "skill <0-4>", COM_MATCH_FIELD_DIFFICULTY,
                    console->spec.difficulty);
 }
+static void timelimit_command(void *context, const Com_Command *command) {
+    Com_MatchConsole *console = context;
+    number_command(console, command, "timelimit", "timelimit <0-120>", COM_MATCH_FIELD_MINUTES,
+                   console->spec.minutes);
+}
+static void fraglimit_command(void *context, const Com_Command *command) {
+    Com_MatchConsole *console = context;
+    number_command(console, command, "fraglimit", "fraglimit <0-999>", COM_MATCH_FIELD_FRAGS,
+                   console->spec.frag_limit);
+}
+static void taglimit_command(void *context, const Com_Command *command) {
+    Com_MatchConsole *console = context;
+    number_command(console, command, "taglimit", "taglimit <0-999>", COM_MATCH_FIELD_TAGS, console->spec.tag_limit);
+}
+static void characters_command(void *context, const Com_Command *command) {
+    Com_MatchConsole *console = context;
+    bool query;
+    const char *value = single(console, command, "characters <id,...>", &query);
+    if (query) {
+        char list[32];
+        (void)Com_MatchSeatsFormat(console->spec.characters, list, sizeof list);
+        say(console, "\"characters\" is \"%s\"", list);
+        return;
+    }
+    char err[COM_COMMAND_TEXT - 32];
+    Com_MatchSpec work = console->spec;
+    if (!value)
+        return;
+    if (!Com_MatchSpecSet(&work, COM_MATCH_FIELD_CHARACTERS, value, err, sizeof err))
+        say(console, "characters: %s", err);
+    else
+        (void)commit(console, "characters", &work);
+}
 static void demo_command(void *context, const Com_Command *command) {
     Com_MatchConsole *console = context;
     bool query;
@@ -212,6 +245,10 @@ static const struct {
     {"weapons", "weapons <weapon,...> : set one weapon per seat, - for default", weapons_command},
     {"views", "views <0-4> : set demo split screen views, 0 for default", views_command},
     {"skill", "skill <0-4> : set bot skill, 0 easiest, 4 hardest", skill_command},
+    {"timelimit", "timelimit <0-120> : set the match time limit in minutes, 0 for none", timelimit_command},
+    {"fraglimit", "fraglimit <0-999> : set the frags that win a Blood Lust match, 0 for none", fraglimit_command},
+    {"taglimit", "taglimit <0-999> : set the tags that win a Frag Tag match, 0 for none", taglimit_command},
+    {"characters", "characters <id,...> : set one character 0-18 per seat, - for random", characters_command},
     {"demo", "demo [index] : start a bots only demo, index 0-11", demo_command},
     {"matchspec", "matchspec : print the pending match spec", matchspec_command},
 };

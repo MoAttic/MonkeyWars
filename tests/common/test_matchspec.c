@@ -284,12 +284,12 @@ static void console(void) {
     Com_MatchConsole console;
     Starts starts = {0};
     Test_Check(Com_MatchConsoleInit(&console, &common, fake_start, &starts), "console registers");
-    Test_Check(common.commands.count == 9 && Com_CommandCompleteCount(&common.commands, "m") == 3 &&
-                   Com_CommandCompleteCount(&common.commands, "") == 9 &&
+    Test_Check(common.commands.count == 13 && Com_CommandCompleteCount(&common.commands, "m") == 3 &&
+                   Com_CommandCompleteCount(&common.commands, "") == 13 &&
                    strstr(Com_CommandHelp(&common.commands, "demo"), "demo"),
                "its commands complete and carry help");
     Com_MatchConsole second;
-    Test_Check(!Com_MatchConsoleInit(&second, &common, NULL, NULL) && common.commands.count == 9,
+    Test_Check(!Com_MatchConsoleInit(&second, &common, NULL, NULL) && common.commands.count == 13,
                "a second console is refused and registers nothing");
 
     line(&common, "map hopeless");

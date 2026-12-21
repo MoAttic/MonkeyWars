@@ -20,6 +20,11 @@
 #include "runner/runner.h"
 #include "ui/console.h"
 #include "match_bridge.h"
+#include "qcommon/com_award.h"
+#include "qcommon/com_cheatcmd.h"
+#include "qcommon/com_settings.h"
+#include "../../game/include/PORT/AWARDS.H"
+#include "../../game/include/PORT/CHEATS.H"
 #include "console_input.h"
 #include <stdatomic.h>
 #include <stddef.h>
@@ -728,6 +733,23 @@ static bool console_start_match(void *context, const Com_MatchSpec *spec, char *
     return true;
 }
 static int console_is_open(void) { return mwui_console_is_open(); }
+
+/* badge, medal, icon and unlock edit the four profiles, and cheat is the Cheats screen's own calls (PORT/AWARDS.H and
+ * PORT/CHEATS.H), each over the game's state. */
+static Com_AwardConsole award_console;
+static Com_CheatConsole cheat_console;
+static bool award_present(void *context, int profile) { (void)context; return Award_Present(profile) != 0; }
+static bool award_get(void *context, int profile, Com_AwardBank bank, int index) {
+    (void)context;
+    return Award_Get(profile, (int)bank, index) != 0;
+}
+static void award_set(void *context, int profile, Com_AwardBank bank, int index, bool on) {
+    (void)context;
+    Award_Set(profile, (int)bank, index, on);
+}
+static const Com_AwardStore award_store = {award_present, award_get, award_set};
+static const Com_CheatOps cheat_ops = {CHEAT_COUNT, Cheat_IsOn, Cheat_Set, Cheat_Need, Cheat_Total, Cheat_Locked,
+                                       Cheat_UnlockAll};
 static void console_install(Com_Context *common) {
     if (!console_attach(common, console_execute, common)) {
         fprintf(stderr, "console: cannot attach\n");
@@ -735,6 +757,12 @@ static void console_install(Com_Context *common) {
     }
     if (!Com_MatchConsoleInit(&match_console, common, console_start_match, common))
         fprintf(stderr, "console: cannot register the match commands\n");
+    if (!Com_AwardConsoleInit(&award_console, common, &award_store, NULL))
+        fprintf(stderr, "console: cannot register the award commands\n");
+    if (!Com_CheatConsoleInit(&cheat_console, common, &cheat_ops))
+        fprintf(stderr, "console: cannot register the cheat command\n");
+    if (!Com_SettingsConsoleInit(common))
+        fprintf(stderr, "console: cannot register the settings commands\n");
     native_input_set_console_offer(ConsoleInput_Offer);
     native_input_set_console_open(console_is_open);
     n64c_boot_frame_set_console_text(mwui_console_text);
@@ -745,6 +773,9 @@ static void console_remove(void) {
     n64c_boot_frame_set_console_text(NULL);
     native_input_set_console_open(NULL);
     native_input_set_console_offer(NULL);
+    Com_SettingsConsoleShutdown(match_console.common);
+    Com_CheatConsoleShutdown(&cheat_console);
+    Com_AwardConsoleShutdown(&award_console);
     Com_MatchConsoleShutdown(&match_console);
     console_detach();
 }

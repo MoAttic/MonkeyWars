@@ -32,12 +32,27 @@ command queue and the 8191 byte `exec` file.
 - `Com_MatchSpec` (`code/qcommon/com_matchspec.h`) names a match: arena 0 to
   35, mode, players, bots, difficulty, characters and weapons. One parser, one
   validator and one text form serve the runner and the console.
-- Console commands: `map`, `mode`, `players`, `bots`, `weapons`, `demo`,
+- Console commands: `map`, `mode`, `players`, `bots`, `weapons`, `views`,
+  `skill`, `timelimit`, `fraglimit`, `taglimit`, `characters`, `demo`,
   `matchspec`. `map` and `demo` hand the spec to the game.
 - `code/sys/n64/match_bridge.c` turns the spec into the game's match request.
   `Frontend_RunRunnerRequest` takes a console request after the runner one,
   from the Main Menu (a demo also from Press Any Button).
 - A match cannot be loaded from inside a running match yet.
+
+## Profiles, cheats and settings
+
+- `badge`, `medal`, `icon` and `unlock` (`code/qcommon/com_award.h`) edit the
+  four profiles: `list`, `grant <n|all>`, `revoke <n|all>`, `mask <hex>`,
+  `all` and `none`, each with an optional profile 0 to 3 or `all`. A mask sets
+  the whole bank, bit n is award n, so any combination is one line.
+- `cheat` (`code/qcommon/com_cheatcmd.h`) runs `list`, `on`, `off`, `toggle`
+  and `unlock` over the Cheats screen calls in `PORT/CHEATS.H`.
+- `settings [group]` lists video, sound, player, game or match settings with
+  value, range and default. `settingreset <group|all|variable>` restores
+  defaults and `toggle <variable> [value ...]` flips or steps a variable
+  (`code/qcommon/com_settings.h`). `set` writes any value, and each
+  variable's own check refuses one out of range.
 
 ## In game console
 

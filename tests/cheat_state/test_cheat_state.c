@@ -137,6 +137,12 @@ static void test_code(void) {
     check(Cheat_Poll() && !Cheat_Locked(3), "the code held on the controllers opens every cheat");
     g_combinedControllerProfile.buttons = 0;
     check(!Cheat_Locked(3), "letting go of the code keeps the cheats open until the screen opens again");
+    Cheat_Reset();
+    check(Cheat_Locked(0), "the code is cleared before the console opens the cheats");
+    Cheat_UnlockAll();
+    for (i = 0; i < CHEAT_COUNT; ++i) check(!Cheat_Locked(i), "the console's unlock opens every cheat");
+    Cheat_Reset();
+    check(Cheat_Locked(0), "the console's unlock ends when the screen opens again");
 }
 
 static void test_credits(void) {

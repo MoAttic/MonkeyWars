@@ -16,6 +16,8 @@
 #include "COMMON/GEOMETRY_BLEND_AND_INSTANCE_VIEWS.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "WEAPONS/PLAYER_BUILDWEAPONHANDTRANSFORM.H"
+#include "COMMON/PLAYERPROFILES.H"
+#include "PORT/AWARDS.H"
 
 void Player_SetProfileValue14(void *profileStorage, unsigned char value);
 void Player_SetProfileValue15(void *object, unsigned char value);
@@ -468,4 +470,53 @@ void Player_BuildWeaponHandTransform(char *weaponActor) {
     SwapMatrixUpForward(&offsetMatrix);
     Graphu64_MultiplyAffineMatrices((Matrix *)orientation, &offsetMatrix, &worldMatrix);
     TranslateMatrix((Matrix *)orientation, position.x, position.y, position.z);
+}
+
+/* The award console's view of a profile (PORT/AWARDS.H). Badges and medals share the achievement bits: the first 36 are
+ * the character badges and the 14 after them the match medals. Icons are the character kind bits and unlocks the
+ * unlock bits. */
+extern s8 g_profileSlotIndices[];
+
+enum { AWARD_PROFILE_STRIDE = 400, AWARD_BADGES = 36, AWARD_MEDALS = 14, AWARD_ICONS = 36, AWARD_UNLOCKS = 32 };
+
+int Award_Present(int profile) {
+    return profile >= 0 && profile < AWARD_PROFILES && g_profileSlotIndices[profile * AWARD_PROFILE_STRIDE] >= 0;
+}
+
+static u8 *Award_Bits(int profile, int bank, int index, int *bit) {
+    Profile *record;
+
+    if (profile < 0 || profile >= AWARD_PROFILES || index < 0 || !Award_Present(profile)) {
+        return 0;
+    }
+    record = &g_localPlayerProfiles[profile];
+    *bit = index;
+    switch (bank) {
+    case AWARD_BADGE:
+        return index < AWARD_BADGES ? record->achievementFlags : 0;
+    case AWARD_MEDAL:
+        *bit = AWARD_BADGES + index;
+        return index < AWARD_MEDALS ? record->achievementFlags : 0;
+    case AWARD_ICON:
+        return index < AWARD_ICONS ? record->kindFlags : 0;
+    case AWARD_UNLOCK:
+        return index < AWARD_UNLOCKS ? record->unlockFlags : 0;
+    }
+    return 0;
+}
+
+int Award_Get(int profile, int bank, int index) {
+    int bit = 0;
+    u8 *bits = Award_Bits(profile, bank, index, &bit);
+
+    return bits && Defs_TestBit(bits, bit) == 1;
+}
+
+void Award_Set(int profile, int bank, int index, int on) {
+    int bit = 0;
+    u8 *bits = Award_Bits(profile, bank, index, &bit);
+
+    if (bits) {
+        Defs_SetBitValue(bits, bit, on != 0);
+    }
 }

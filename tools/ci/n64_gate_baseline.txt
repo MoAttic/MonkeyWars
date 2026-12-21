@@ -1354,7 +1354,7 @@
 9 shim/boot/codewords.c
 1 shim/boot/fixtures/names-boot-idle.jsonl
 1 shim/boot/fixtures/shim-bindings.txt
-174 shim/boot/frame.c
+176 shim/boot/frame.c
 56 shim/boot/frame.h
 37 shim/boot/frame_rig.c
 29 shim/boot/frame_rig.h

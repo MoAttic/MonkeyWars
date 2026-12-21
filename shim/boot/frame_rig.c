@@ -3,7 +3,7 @@
  * player asks for. A viewer's picture of the run, a per-picture frame time trace,
  * the first display list written to a file, the options screen driven by a script, a check that the unlock machinery at
  * alpha 1 draws the game's own picture, and the run's speed. Linked only when RAGE_DEBUG_SWITCHES is on, in
- * place of frame_rig_off.c. It reads the loop only through the native_frame_* functions of frame.c. */
+ * place of frame_rig_off.c. It reads the loop only through the n64c_frame_* functions of frame.c. */
 #include "frame.h"
 #include "frame_rig.h"
 #include "../debug/n64c_debug_switches.h"

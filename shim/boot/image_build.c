@@ -758,15 +758,15 @@ static void finish(FILE *f) {
 static void emit_asm(FILE *c, const char *binary, bool android) {
     fprintf(c, "__asm__(\n");
     if (coff)
-        fprintf(c, "    \".section .rdata$native_boot_image,\\\"dr\\\"\\n\"\n");
+        fprintf(c, "    \".section .rdata$n64c_boot_image,\\\"dr\\\"\\n\"\n");
     else if (android)
-        fprintf(c, "    \".section .data.rel.ro.native_boot_image,\\\"aw\\\"\\n\"\n");
+        fprintf(c, "    \".section .data.rel.ro.n64c_boot_image,\\\"aw\\\"\\n\"\n");
     else
-        fprintf(c, "    \".section .rodata.native_boot_image,\\\"a\\\"\\n\"\n");
+        fprintf(c, "    \".section .rodata.n64c_boot_image,\\\"a\\\"\\n\"\n");
     const char *p = coff ? prefix : "";
     fprintf(c,
-            "    \".globl %snative_boot_image_bytes\\n\"\n    \".balign 4\\n\"\n    "
-            "\"%snative_boot_image_bytes:\\n\"\n",
+            "    \".globl %sn64c_boot_image_bytes\\n\"\n    \".balign 4\\n\"\n    "
+            "\"%sn64c_boot_image_bytes:\\n\"\n",
             p, p);
     size_t cursor = 0;
     for (size_t i = 0; i <= (wide ? 0 : npatches); i++) {
@@ -850,12 +850,12 @@ static void emit(const char *directory) {
                 "__attribute__((weak)) long long %s(void) { return n64c_boot_missing(\"%s\"); }\n",
                 name, name);
         }
-    fprintf(c, "const NativeBootImage native_boot_image[] = {\n");
+    fprintf(c, "const NativeBootImage n64c_boot_image[] = {\n");
     for (size_t i = 0; i < resident.count; i++) {
         Extent e = resident.rows[i];
         fprintf(c, "    {%uu, %zuu, %zuu},\n", (unsigned)(e.start - BASE), e.offset, e.size);
     }
-    fprintf(c, "    {0u, 0u, 0u}\n};\nconst size_t native_boot_image_count = %zu;\n", resident.count);
+    fprintf(c, "    {0u, 0u, 0u}\n};\nconst size_t n64c_boot_image_count = %zu;\n", resident.count);
     fprintf(c, "const NativeBootRomImage n64c_boot_rom_image[] = {\n");
     for (size_t i = 0; i < rom_runs.count; i++) {
         Extent e = rom_runs.rows[i];
@@ -865,7 +865,7 @@ static void emit(const char *directory) {
         append(row, integer(e.size));
         append(rom, row);
     }
-    fprintf(c, "    {0u, 0u, 0u}\n};\nconst size_t native_boot_rom_image_count = %zu;\n",
+    fprintf(c, "    {0u, 0u, 0u}\n};\nconst size_t n64c_boot_rom_image_count = %zu;\n",
             rom_runs.count);
     if (wide) {
         fprintf(c, "const N64cCallbackEntry n64c_boot_callbacks[] = {\n");

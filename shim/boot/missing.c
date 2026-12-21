@@ -7,12 +7,12 @@
 #include <stdlib.h>
 #include <string.h>
 #include <pthread.h>
-/* The stop that ended the run, for a debugger holding the process in native_boot_stopped. */
+/* The stop that ended the run, for a debugger holding the process in n64c_boot_stopped. */
 const char *volatile n64c_boot_stop_symbol;
 void (*volatile n64c_boot_stop_hook)(const char *symbol);
 /* The process ends here. A supervisor that keeps the last presented frame on screen breaks on
  * this function and holds the process after the stop has been reported. */
-__attribute__((noinline, noreturn)) void native_boot_stopped(void)
+__attribute__((noinline, noreturn)) void n64c_boot_stopped(void)
 {
     _Exit(78);
 }
@@ -32,7 +32,7 @@ long long n64c_boot_missing(const char *symbol)
     if (hook)
         hook(symbol);
     if (native_coverage_dump) native_coverage_dump();
-    native_boot_stopped();
+    n64c_boot_stopped();
 }
 #if defined(__LP64__) || defined(_WIN64)
 /* 64-bit targets execute 64-bit integer division in hardware and omit libgcc's 32-bit helpers,

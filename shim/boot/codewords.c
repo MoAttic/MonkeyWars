@@ -327,7 +327,7 @@ static void parse_image_c(const char *text, Reloc **rels_out, size_t *rels_n,
     qsort(rels, rn, sizeof(Reloc), cmp_reloc);
     *rels_out = rels;
     *rels_n = rn;
-    parse_extents(text, "native_boot_image", ram_out, ram_n);
+    parse_extents(text, "n64c_boot_image", ram_out, ram_n);
     parse_extents(text, "n64c_boot_rom_image", rom_out, rom_n);
 }
 

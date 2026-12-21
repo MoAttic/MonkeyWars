@@ -63,9 +63,9 @@ static struct {
     N64cNativeHost *host;
     N64cGfxMem memory;
 } frame;
-/* The platform the host runs on: the real one, or a test's fake (native_boot_frame_set_sys). */
+/* The platform the host runs on: the real one, or a test's fake (n64c_boot_frame_set_sys). */
 static const N64cHostSys *host_sys;
-void native_boot_frame_set_sys(const N64cHostSys *sys) { host_sys=sys; }
+void n64c_boot_frame_set_sys(const N64cHostSys *sys) { host_sys=sys; }
 static u32 refresh_hz(void)
 {
     Sys_DisplayInfo info;
@@ -97,7 +97,7 @@ static int poll_events(void)
     return 1;
 }
 static char renderer_name[64];
-const char *native_boot_frame_renderer(void) { return renderer_name; }
+const char *n64c_boot_frame_renderer(void) { return renderer_name; }
 
 /* The times the audio device ran dry since the run began, 0 where the native mixer does not play. */
 static unsigned long long audio_underruns(void)
@@ -1559,7 +1559,7 @@ int n64c_boot_frame_live(void)
             if (n64c_sched_halted()) {
                 show_stop(n64c_boot_stop_symbol);
                 if (native_coverage_dump) native_coverage_dump();
-                native_boot_stopped();
+                n64c_boot_stopped();
             }
             if (!alive) {
                 fprintf(stderr,"boot-frame: no live original threads at retrace %u\n",n64c_vi_retrace_count());
@@ -1653,7 +1653,7 @@ int n64c_frame_unlock(u32 *hz,int *cap_policy)
     if (cap_policy) *cap_policy=present_now.cap_policy;
     return unlock.on;
 }
-size_t native_boot_frame_format_display(const char *gpu_name,char *out,size_t cap)
+size_t n64c_boot_frame_format_display(const char *gpu_name,char *out,size_t cap)
 {
     if (!out || cap==0) return 0;
     out[0]='\0';

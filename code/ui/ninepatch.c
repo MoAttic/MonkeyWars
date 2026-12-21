@@ -17,19 +17,20 @@ static bool good(double v)
  * the three bands in the destination and in the source. The insets shrink together when the span cannot hold them. */
 static void axis(double d0, double d1, double s, double a, double b, double scale, double dedge[4], double sedge[4])
 {
-    if (a + b > s) {
-        const double k = s / (a + b);
-        a *= k;
-        b *= k;
-    }
+    /* The game runs with the divide by zero and invalid traps on, and the compiler may do both axes' divisions side by
+     * side before it knows a shrink is needed. So each divisor is the larger of the sum and the span it must fit:
+     * never zero, and a factor of one when nothing shrinks. */
+    const double need = a + b;
+    const double k_src = s / (need > s ? need : s);
+    a *= k_src;
+    b *= k_src;
     double da = a * scale;
     double db = b * scale;
     const double span = d1 - d0;
-    if (da + db > span) {
-        const double k = span / (da + db);
-        da *= k;
-        db *= k;
-    }
+    const double need_dst = da + db;
+    const double k_dst = span / (need_dst > span ? need_dst : span);
+    da *= k_dst;
+    db *= k_dst;
     dedge[0] = d0;
     dedge[1] = d0 + da;
     dedge[2] = d1 - db;

@@ -1,8 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The engine's submission of a declarative menu (render/native_ui_mesh.h) driven by Screen 25 of the game mod
  * (ui/mwui_screen_notice.h): the draws it hands the sink, the focus skin, a skin with no image and the refusals. */
+#define _GNU_SOURCE
 #include "render/native_ui_mesh.h"
 #include "ui/mwui_screen_notice.h"
+#include <fenv.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -188,8 +190,66 @@ static void tiling(void) {
     check(vertices_of(MWUI_SKIN_SOCKET, 120.0f, 36.0f, 4.5f) == 4 * (5 + 2 * 7 + 2), "a keycap socket tiles its 16 pixel strips");
 }
 
+/* The game runs with the invalid and divide by zero traps on, so a division the compiler runs ahead of its test is a
+ * SIGFPE. A Video Options shaped page (a panel of tabs, choices, sliders and buttons with a socket row) is laid out and
+ * emitted with the traps on at 1562 x 947, 4:3, 21:9, 32:9 and a portrait window, at the scale each of them gives and at
+ * a squeezed one, and every skin is cut over boxes from a sliver to the whole window. */
+static void trapped_video_page(void) {
+    static const MwuiNode socket_cells[] = {{.kind = MWUI_BUTTON, .id = 40, .skin = MWUI_SKIN_SOCKET},
+                                            {.kind = MWUI_BUTTON, .id = 41, .skin = MWUI_SKIN_SOCKET}};
+    static const MwuiNode rows[] = {
+        {.kind = MWUI_TABS, .id = 1},   {.kind = MWUI_CHOICE, .id = 2},  {.kind = MWUI_CHOICE, .id = 3},
+        {.kind = MWUI_SLIDER, .id = 4}, {.kind = MWUI_SLIDER, .id = 5},  {.kind = MWUI_CHOICE, .id = 6, .disabled = 1},
+        {.kind = MWUI_LABEL, .id = 0},  {.kind = MWUI_HBOX, .id = 0, MWUI_CHILDREN(socket_cells)},
+        {.kind = MWUI_SPACER, .weight = 1}, {.kind = MWUI_BUTTON, .id = 7}, {.kind = MWUI_BUTTON, .id = 8},
+    };
+    static const MwuiNode root = {.kind = MWUI_PANEL, .id = 20002, .min_w = 200, MWUI_CHILDREN(rows)};
+    static const float windows[][2] = {{1562, 947}, {1024, 768}, {2560, 1080}, {3440, 1440}, {5120, 1440}, {1080, 1920},
+                                       {720, 1280}, {320, 240}, {64, 48}, {1, 1}};
+    const MwuiTheme *theme = mwui_theme_shared();
+    /* The test's own scales are worked out first: only the engine's arithmetic runs with the traps on. */
+    float scales_of[sizeof windows / sizeof *windows][3];
+    for (size_t i = 0; i < sizeof windows / sizeof *windows; ++i) {
+        scales_of[i][0] = windows[i][1] / 240.0f;
+        scales_of[i][1] = fminf(windows[i][0] / 320.0f, windows[i][1] / 240.0f);
+        scales_of[i][2] = 0.05f;
+    }
+    const int saved = fegetexcept();
+    feclearexcept(FE_ALL_EXCEPT);
+    feenableexcept(FE_INVALID | FE_DIVBYZERO);
+    int drawn = 0;
+    for (size_t i = 0; i < sizeof windows / sizeof *windows; ++i) {
+        const float tw = windows[i][0], th = windows[i][1];
+        const float *scales = scales_of[i];
+        for (int s = 0; s < 3; ++s) {
+            MwuiBox boxes[32];
+            const MwuiRect view = {tw * 0.1f, th * 0.1f, tw * 0.9f, th * 0.9f};
+            const int n = mwui_layout(&root, theme, view, scales[s], boxes, 32);
+            if (n <= 0)
+                continue;
+            Taken t = fresh();
+            int skipped = 0;
+            check(native_ui_mesh_emit(boxes, n, theme, scales[s], 1, tw, th, material_of, (void *)theme, take, &t, &skipped),
+                  "a Video Options page emits under the traps at every window shape");
+            drawn += t.draws;
+        }
+        for (int skin = MWUI_SKIN_PANEL; skin < MWUI_SKIN_COUNT; ++skin)
+            for (int k = 0; k < 6; ++k) {
+                static const float sliver[6] = {0.0f, 0.25f, 1.0f, 9.0f, 100.0f, 5000.0f};
+                (void)vertices_of((MwuiSkin)skin, sliver[k], th * 0.5f, scales[0]);
+                (void)vertices_of((MwuiSkin)skin, tw * 0.5f, sliver[k], scales[0]);
+            }
+    }
+    check(drawn > 0, "the Video Options sweep drew");
+    feclearexcept(FE_ALL_EXCEPT);
+    fedisableexcept(FE_ALL_EXCEPT);
+    if (saved)
+        feenableexcept(saved);
+}
+
 int main(void) {
     register_skins(mwui_theme_shared());
+    trapped_video_page();
     tiling();
     notice_tree();
     notice_panel_is_one_draw(320, 240, "4:3");

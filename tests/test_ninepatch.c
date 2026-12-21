@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The 9-Slice solver (code/ui/ninepatch.c): every branch, from a full nine cell cut to the refusals. */
+#define _GNU_SOURCE
+#include <fenv.h>
 #include "ui/ninepatch.h"
 #include "test_check.h"
 #include <math.h>
@@ -79,8 +81,56 @@ static void refusals(void)
         Test_Check(rect_empty(c[i].dst), "refused cells come back empty");
 }
 
+/* The game runs with the invalid and divide by zero traps unmasked, so a solve that makes a NaN or divides by zero is a
+ * SIGFPE and not a bad number. Every skin's insets are cut into boxes of every shape on the window sizes the menu runs
+ * at, with the traps on: 1562 x 947, 4:3, 21:9, 32:9 and a portrait window, and boxes from nothing to the whole window. */
+typedef struct {
+    double w, h, l, r, t, b;
+} SweepSkin;
+static const SweepSkin k_skins[] = {
+    {64, 64, 16, 16, 16, 16}, {60, 60, 14, 14, 14, 14}, {36, 36, 10, 10, 10, 10}, {80, 80, 20, 20, 20, 20},
+    {8, 1080, 0, 0, 0, 0},    {4, 4, 0, 0, 0, 0},       {48, 24, 8, 8, 4, 4},     {68, 12, 2, 2, 0, 0},
+    {12, 32, 0, 0, 6, 6},     {48, 24, 8, 8, 4, 0},     {36, 40, 14, 14, 0, 15},  {40, 3, 0, 0, 0, 0},
+};
+static const double k_windows[][2] = {{1562, 947}, {1024, 768}, {1280, 960}, {2560, 1080},
+                                      {3440, 1440}, {5120, 1440}, {1080, 1920}, {720, 1280}};
+static const double k_sizes[] = {0.0, 1e-9, 0.25, 0.5, 1.0, 3.0, 7.5, 20.0, 33.3, 100.0, 281.0, 947.0, 1562.0, 5120.0};
+
+static void trapped_sweep(void)
+{
+    const int saved = fegetexcept();
+    feclearexcept(FE_ALL_EXCEPT);
+    feenableexcept(FE_INVALID | FE_DIVBYZERO);
+    int cells = 0;
+    for (size_t wi = 0; wi < sizeof k_windows / sizeof *k_windows; ++wi) {
+        const double scale = k_windows[wi][1] / 240.0;
+        const double texel = (4.0 / 18.0) * scale;
+        for (size_t si = 0; si < sizeof k_skins / sizeof *k_skins; ++si) {
+            const SweepSkin *s = &k_skins[si];
+            for (size_t xi = 0; xi < sizeof k_sizes / sizeof *k_sizes; ++xi)
+                for (size_t yi = 0; yi < sizeof k_sizes / sizeof *k_sizes; ++yi) {
+                    const double ox = k_windows[wi][0] * 0.37, oy = k_windows[wi][1] * 0.11;
+                    NineSlice c[NINE_CELLS];
+                    const int n = ninepatch_solve((NineRect){ox, oy, ox + k_sizes[xi], oy + k_sizes[yi]}, s->w, s->h,
+                                                  (NineInsets){s->l, s->r, s->t, s->b}, texel, c);
+                    cells += n;
+                    Test_Check(n >= 0 && n <= NINE_CELLS, "a solve answers a cell count");
+                    for (int i = 0; i < NINE_CELLS; i++)
+                        Test_Check(isfinite(c[i].dst.x0) && isfinite(c[i].dst.x1) && isfinite(c[i].src.x0) &&
+                                       isfinite(c[i].src.y1),
+                                   "every cell of a solve is a finite number");
+                }
+        }
+    }
+    Test_Check(cells > 0, "the sweep cut real cells");
+    feclearexcept(FE_ALL_EXCEPT);
+    fedisableexcept(FE_ALL_EXCEPT);
+    if (saved) feenableexcept(saved);
+}
+
 int main(void)
 {
+    trapped_sweep();
     full_cut();
     scaled_corners();
     three_slice();

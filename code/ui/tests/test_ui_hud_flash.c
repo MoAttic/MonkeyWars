@@ -44,8 +44,8 @@ int main(void) {
         check(near_to(draw->vertices[0].position[1], 0) && near_to(draw->vertices[0].uv[1], 0.5f),
               "top cut at divider preserves samples");
         for (int v = 0; v < 4; ++v)
-            for (int c = 0; c < 4; ++c)
-                check(near_to(draw->vertices[v].color[c], ((expected[i] >> (24 - 8*c)) & 255u) / 255.0f),
+            for (unsigned c = 0; c < 4; ++c)
+                check(near_to(draw->vertices[v].color[c], (float)((expected[i] >> (24u - 8u * c)) & 255u) / 255.0f),
                       "authentic flash tint and opacity");
         R_RenderDrawPut(id);
     }

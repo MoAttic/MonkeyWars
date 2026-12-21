@@ -30,7 +30,7 @@ void UI_DrawFlashTile(const uint8_t *coverage, int width, int height, float x, f
         abort();
     const float left = x < corner->left ? corner->left : x;
     const float top = y < corner->top ? corner->top : y;
-    float right = x + width * corner->sx, bottom = y + height * corner->sy;
+    float right = x + (float)width * corner->sx, bottom = y + (float)height * corner->sy;
     if (right > corner->right)
         right = corner->right;
     if (bottom > corner->bottom)
@@ -44,8 +44,8 @@ void UI_DrawFlashTile(const uint8_t *coverage, int width, int height, float x, f
         abort();
     for (size_t i = 0; i < count; ++i) {
         const unsigned pair = coverage[i / 2];
-        data[4*i] = data[4*i+1] = data[4*i+2] = 255;
-        data[4*i+3] = (uint8_t)((i & 1 ? pair & 15u : pair >> 4) * 17u);
+        data[4 * i] = data[4 * i + 1] = data[4 * i + 2] = 255;
+        data[4 * i + 3] = (uint8_t)((i & 1u ? pair & 15u : pair >> 4u) * 17u);
     }
     const R_TextureHandle texture = R_RegisterTexture((uint32_t)width, (uint32_t)height, data);
     free(data);

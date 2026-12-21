@@ -43,10 +43,10 @@ static inline uint32_t hud_damage_tint(float fade) {
 
 /* The game subtracts twelve before drawing, so fade ranges from zero through 243. */
 static inline uint32_t hud_hurt_tint(int toxic, float fade) {
-    const uint32_t r = toxic ? 253.0f - (128.0f - fade * 0.512f) : fade * 1.012f;
-    const uint32_t g = toxic ? 198.0f - fade * 0.792f : 105.0f - fade * 0.42f;
-    const uint32_t b = toxic ? 34.0f - fade * 0.136f : 179.0f - fade * 0.716f;
-    return (r << 24) | (g << 16) | (b << 8) | 250u;
+    const uint32_t r = (uint32_t)(toxic ? 253.0f - (128.0f - fade * 0.512f) : fade * 1.012f);
+    const uint32_t g = (uint32_t)(toxic ? 198.0f - fade * 0.792f : 105.0f - fade * 0.42f);
+    const uint32_t b = (uint32_t)(toxic ? 34.0f - fade * 0.136f : 179.0f - fade * 0.716f);
+    return (r << 24u) | (g << 16u) | (b << 8u) | 250u;
 }
 /* The rate the match HUD draws: the measured one, or the fixed one while a movie plays. */
 static inline int hud_frame_rate_for(int measured, int movie_playing)

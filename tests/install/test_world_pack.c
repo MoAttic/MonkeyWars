@@ -6,6 +6,7 @@
 #include "../test_check.h"
 #include "packaging/native/inst.h"
 #include "packaging/native/inst_png.h"
+#include "packaging/native/inst_texture_pack.h"
 #include "packaging/native/inst_world.h"
 #include "qcommon/com_sha256.h"
 #include <ftw.h>
@@ -157,6 +158,50 @@ int main(int argc, char **argv) {
         printf("world pack: %zu frame keys, %zu palette keys, %zu first frames read back\n", frame_keys, palette_keys,
                images);
         Test_Check(frame_keys > 500 && palette_keys > 0 && images > 400, "every texture has its files and keys");
+    }
+
+    /* the run time's lookup: each frame in each palette, keyed from the bytes the game holds, finds the picture the
+     * importer decoded, also when its last section runs on past the data as in a rebuilt variation block */
+    {
+        InstTexturePack *textures = inst_texture_pack_open(stage);
+        Test_Check(textures != NULL, "open the world textures");
+        size_t gs = be32(original + 4 * (INST_WORLD_GROUP_TEXTURES + 1)), n = be32(original + gs), found = 0, missed = 0;
+        for (size_t i = 0; i < n; i++) {
+            uint8_t *owned = NULL;
+            const uint8_t *block, *frame, *palette = NULL;
+            size_t block_size, frame_size, palette_size = 0;
+            InstWorldTexture shape;
+            if (inst_world_texture_block(original, WORLD_SIZE, i, &owned, &block, &block_size) ||
+                inst_world_texture_shape(block, block_size, &shape)) {
+                free(owned);
+                continue;
+            }
+            const uint8_t info[4] = {(uint8_t)shape.format, 0, block[be32(block + 4) + 2], block[be32(block + 4) + 3]};
+            const size_t palettes = inst_world_paletted(shape.format) ? shape.palettes : 1;
+            for (size_t f = 0; f < shape.frames; f++)
+                for (size_t p = 0; p < palettes; p++) {
+                    InstWorldImage want, got;
+                    Test_Check(!inst_world_texture_frame(block, block_size, f, &frame, &frame_size), "a frame's bytes");
+                    if (inst_world_paletted(shape.format))
+                        Test_Check(!inst_world_texture_palette(block, block_size, p, &palette, &palette_size),
+                                   "a palette's bytes");
+                    Test_Check(!inst_world_texture_rgba(block, block_size, f, p, &want), "the importer's picture");
+                    /* the frame as an open section: the bytes after it are the rest of the block */
+                    const size_t open_size = (size_t)(block + block_size - frame);
+                    if (!inst_texture_pack_image(textures, info, frame, open_size, palette, palette_size, &got) &&
+                        got.width == want.width && got.height == want.height &&
+                        !memcmp(got.rgba, want.rgba, (size_t)want.width * want.height * 4))
+                        found++;
+                    else
+                        missed++;
+                    free(want.rgba);
+                    free(got.rgba);
+                }
+            free(owned);
+        }
+        inst_texture_pack_close(textures);
+        printf("world pack: %zu pictures found by their keys, %zu missed\n", found, missed);
+        Test_Check(found == 6175 && !missed, "every frame in every palette is found as the importer decoded it");
     }
 
     /* the served world against the ROM's: only the patched words and the void ranges differ */

@@ -338,7 +338,7 @@ static int index_entry(IndexText *t, size_t index, const uint8_t *block, size_t 
             if (palette_size & 1)
                 recoloured[palette_size - 1] = palette[palette_size - 1];
             snprintf(line, sizeof line, "p %016llx %zu %zu %u\n",
-                     (unsigned long long)inst_world_key(INST_WORLD_KEY_SEED, recoloured, palette_size), index, p, mode);
+                     (unsigned long long)inst_world_palette_key(shape->format, recoloured, palette_size), index, p, mode);
             if (index_line(t, line)) {
                 free(recoloured);
                 return -1;

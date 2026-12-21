@@ -184,6 +184,7 @@ set(install_sources ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_rom.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_media.c ${CMAKE_CURRENT_SOURCE_DIR}/shim/mixer/mixer_ctl.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_png.c ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_texture.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_world.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_texture_pack.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_slideshow.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_midi.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_wav.c ${CMAKE_CURRENT_SOURCE_DIR}/shim/mixer/mixer_adpcm.c

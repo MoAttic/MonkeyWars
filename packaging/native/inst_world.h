@@ -98,18 +98,34 @@ int inst_world_texture_frame_key(const uint8_t *block, size_t size, size_t frame
 /* Whether a texture format reads its texels through a palette. */
 static inline int inst_world_paletted(unsigned format) { return format == 0 || format == 1 || format == 3; }
 
-/* The keys the runtime finds a texture's PNG by: 64 bit FNV-1a over the bytes the game holds. A frame's key covers the
- * format, the two log2 sizes of the info and the frame's bytes. A palette's key covers its bytes as the game holds them
- * after its colour mode. */
+/* The keys the runtime finds a texture's PNG by: 64 bit FNV-1a over the bytes the game reads. A frame's key covers the
+ * format, the two log2 sizes of the info and the bytes its texels take. A palette's key covers the colours its format
+ * reads (16 or 256, fewer when the palette is shorter) as the game holds them after its colour mode. Only the bytes read
+ * are keyed: a block Textload_PrepareTextureVariation rebuilds has no closing offset, so the game's last section has no
+ * known end and runs past the data. */
 #define INST_WORLD_KEY_SEED 0xcbf29ce484222325ull
 static inline uint64_t inst_world_key(uint64_t key, const uint8_t *bytes, size_t size) {
     for (size_t i = 0; i < size; ++i)
         key = (key ^ bytes[i]) * 0x100000001b3ull;
     return key;
 }
+/* The bytes a frame's texels take: the row's bytes times the rows, at the size the texture is sampled at. */
+static inline size_t inst_world_frame_bytes(const uint8_t info[4]) {
+    static const uint8_t bits[6] = {8, 4, 32, 4, 16, 4};
+    if (info[0] > 5)
+        return 0;
+    const unsigned log2_w = info[0] == 4 ? 5u : info[0] == 5 ? 6u : info[2] < 9 ? info[2] : 9u;
+    const unsigned log2_h = info[0] == 4 ? 5u : info[0] == 5 ? 6u : info[3] < 9 ? info[3] : 9u;
+    return ((size_t)bits[info[0]] * ((size_t)1 << log2_w) + 7) / 8 * ((size_t)1 << log2_h);
+}
 static inline uint64_t inst_world_frame_key(const uint8_t info[4], const uint8_t *frame, size_t size) {
     const uint8_t head[3] = {info[0], info[2], info[3]};
-    return inst_world_key(inst_world_key(INST_WORLD_KEY_SEED, head, sizeof head), frame, size);
+    const size_t read = inst_world_frame_bytes(info);
+    return inst_world_key(inst_world_key(INST_WORLD_KEY_SEED, head, sizeof head), frame, size < read ? size : read);
+}
+static inline uint64_t inst_world_palette_key(unsigned format, const uint8_t *palette, size_t size) {
+    const size_t read = format == 0 ? 512u : 32u;
+    return inst_world_key(INST_WORLD_KEY_SEED, palette, size < read ? size : read);
 }
 
 /* The colour modes Textload_PrepareTextureVariation applies to the RGBA16 palettes of formats 0 and 1 in place: 0 as

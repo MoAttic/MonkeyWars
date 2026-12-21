@@ -68,7 +68,8 @@ rage_test_layer(audit .
     ci_android_apk ci_javadoc_lint ci_tidy_gate ci_layer_audit ci_unit_duration_gate weapon_action_record
     particle_graph_overlaps
     # These compile C with Clang or scan the repository in a shell, around 100 ms on a busy host: audit work, not unit work.
-    ci_release_scan ci_proof_build model_bindings decomp_prepare_failclosed decomp_image_build decomp_layout
+    ci_release_scan ci_proof_build ci_playing_roms model_bindings build_host_tools dep_archive
+    decomp_prepare_failclosed decomp_image_build decomp_layout glyph_advance weighted_animation double_constants
     respawn_prompt float_tables target_facing_data record_layouts)
 rage_test_layer(audit tests/audit64
     audit64_class1_guest_globals audit64_class3_unpinned_set audit64_class6_float_abi)

@@ -183,8 +183,22 @@ static void test_texture(void) {
     t = n64c_model_texture(pack, build_texture(2, rgba32, sizeof rgba32, NULL, 0), 0, 0, &w, &h);
     image = R_TextureFromHandle(t);
     check(image && memcmp(image->rgba8, rgba32, sizeof rgba32) == 0, "an RGBA32 frame keeps its bytes");
-    check(n64c_model_texture(pack, build_texture(4, rgba32, sizeof rgba32, NULL, 0), 0, 0, &w, &h) == R_TEXTURE_NONE,
-          "a format this decoder does not model is refused");
+    check(n64c_model_texture(pack, build_texture(6, rgba32, sizeof rgba32, NULL, 0), 0, 0, &w, &h) == R_TEXTURE_NONE,
+          "a format the game does not have is refused");
+    const uint8_t rgba16[8] = {0xF8, 0x01, 0x07, 0xC0, 0, 0, 0, 0}; /* opaque red, then green with alpha clear */
+    image = R_TextureFromHandle(n64c_model_texture(pack, build_texture(4, rgba16, sizeof rgba16, NULL, 0), 0, 0, &w, &h));
+    check(image && image->rgba8[0] == 255 && image->rgba8[3] == 255 && image->rgba8[5] == 255 && image->rgba8[7] == 0,
+          "an RGBA16 frame reads its 5551 texels");
+    const uint8_t i8[4] = {10, 20, 30, 40};
+    image = R_TextureFromHandle(n64c_model_texture(pack, build_texture(5, i8, sizeof i8, NULL, 0), 0, 0, &w, &h));
+    check(image && image->rgba8[4] == 20 && image->rgba8[7] == 20, "an I8 frame puts the intensity in every channel");
+    uint8_t ia[32] = {0};
+    ia[2] = 200; /* entry 1: intensity 200, alpha 50 */
+    ia[3] = 50;
+    const uint8_t ci4_ia[2] = {0x11, 0x11};
+    image = R_TextureFromHandle(n64c_model_texture(pack, build_texture(3, ci4_ia, sizeof ci4_ia, ia, sizeof ia), 0, 0, &w, &h));
+    check(image && image->rgba8[0] == 200 && image->rgba8[2] == 200 && image->rgba8[3] == 50,
+          "format 3 reads its palette as intensity and alpha");
     check(n64c_model_texture(pack, build_texture(1, ci4, sizeof ci4, NULL, 0), 0, 0, &w, &h) == R_TEXTURE_NONE,
           "a paletted frame with no palette is refused");
     check(n64c_model_texture(pack, build_texture(2, rgba32, 8, NULL, 0), 0, 0, &w, &h) == R_TEXTURE_NONE,

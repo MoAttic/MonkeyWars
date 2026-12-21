@@ -94,8 +94,9 @@ size_t n64c_model_skin(const N64cModel *model, const float (*bones)[16], size_t 
 
 /* Decodes one frame of a texture pack, as Textload_LoadTextureFrame reads it (section 0 the info bytes: format, unused,
  * log2 width, log2 height; section 1 the frames; section 2 the palettes, a pack of count 0 when the format has none), and
- * registers it (R_RegisterTexture). Formats 0 (CI8), 1 and 3 (CI4) and 2 (RGBA32) decode. Others, a missing frame or
- * palette, or a short section give R_TEXTURE_NONE. width and height, when not NULL, get the image size. */
+ * registers it (R_RegisterTexture). The formats are the game's six: 0 CI8 and 1 CI4 on RGBA16 colours, 2 RGBA32, 3 CI4
+ * on IA16 colours (intensity, then alpha), 4 RGBA16 and 5 I8 (the intensity in all four channels). Another format, a
+ * missing frame or palette, or a short section give R_TEXTURE_NONE. width and height, when not NULL, get the image size. */
 R_TextureHandle n64c_model_texture(const uint8_t *pack, size_t pack_bytes, uint32_t frame, uint32_t palette,
                                    uint32_t *width, uint32_t *height);
 

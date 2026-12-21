@@ -2,7 +2,6 @@
 /* The load time model converter (native_model.h). */
 #include "native_model.h"
 #include "native_render.h"
-#include "native_sky_data.h"
 #include <math.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -238,20 +237,58 @@ R_TextureHandle n64c_model_texture(const uint8_t *pack, size_t pack_bytes, uint3
         !n64c_model_pack_section(pack, pack_bytes, 2, &palettes, &palettes_bytes))
         return R_TEXTURE_NONE;
     const int format = info[0], log2_w = info[2], log2_h = info[3];
-    const size_t need = n64c_sky_frame_bytes(format, log2_w, log2_h);
-    if (!need || texel_bytes < need)
+    if (format > 5 || log2_w > 10 || log2_h > 10)
         return R_TEXTURE_NONE;
-    const size_t entries = n64c_sky_frame_palette_entries(format);
+    const size_t texels_n = (size_t)1 << (log2_w + log2_h);
+    /* bytes a frame holds and palette entries it reads: CI8, CI4, RGBA32, CI4 on IA16 colours, RGBA16, I8 */
+    static const uint8_t eighths[6] = {8, 4, 32, 4, 16, 8};
+    static const uint16_t palette_entries[6] = {256, 16, 0, 16, 0, 0};
+    const size_t need = (texels_n * eighths[format] + 7) / 8, entries = palette_entries[format];
+    if (texel_bytes < need)
+        return R_TEXTURE_NONE;
     if (entries && (!n64c_model_pack_section(palettes, palettes_bytes, palette, &colors, &color_bytes) ||
                     color_bytes < entries * 2))
         return R_TEXTURE_NONE;
     const uint32_t w = 1u << log2_w, h = 1u << log2_h;
-    uint8_t *rgba = malloc((size_t)w * h * 4);
+    uint8_t *rgba = malloc(texels_n * 4);
     if (!rgba)
         return R_TEXTURE_NONE;
-    R_TextureHandle handle = R_TEXTURE_NONE;
-    if (n64c_sky_decode_frame(format, log2_w, log2_h, texels, colors, rgba))
-        handle = R_RegisterTexture(w, h, rgba);
+    for (size_t i = 0; i < texels_n; ++i) {
+        uint8_t *o = rgba + i * 4;
+        unsigned index = 0, v;
+        switch (format) {
+        case 2: /* RGBA32 */
+            memcpy(o, texels + i * 4, 4);
+            continue;
+        case 4: /* RGBA16 5551, big endian */
+            v = (unsigned)texels[i * 2] << 8 | texels[i * 2 + 1];
+            o[0] = (uint8_t)((v >> 11 & 31) << 3 | (v >> 11 & 31) >> 2);
+            o[1] = (uint8_t)((v >> 6 & 31) << 3 | (v >> 6 & 31) >> 2);
+            o[2] = (uint8_t)((v >> 1 & 31) << 3 | (v >> 1 & 31) >> 2);
+            o[3] = (v & 1) ? 255 : 0;
+            continue;
+        case 5: /* I8: the intensity in every channel, alpha too, as the RDP reads it */
+            o[0] = o[1] = o[2] = o[3] = texels[i];
+            continue;
+        case 0: /* CI8 */
+            index = texels[i];
+            break;
+        default: /* CI4, the high nibble first */
+            index = (i & 1) ? (texels[i >> 1] & 15u) : (texels[i >> 1] >> 4);
+            break;
+        }
+        v = (unsigned)colors[index * 2] << 8 | colors[index * 2 + 1];
+        if (format == 3) { /* IA16 colours: intensity then alpha */
+            o[0] = o[1] = o[2] = colors[index * 2];
+            o[3] = colors[index * 2 + 1];
+        } else { /* RGBA16 colours */
+            o[0] = (uint8_t)((v >> 11 & 31) << 3 | (v >> 11 & 31) >> 2);
+            o[1] = (uint8_t)((v >> 6 & 31) << 3 | (v >> 6 & 31) >> 2);
+            o[2] = (uint8_t)((v >> 1 & 31) << 3 | (v >> 1 & 31) >> 2);
+            o[3] = (v & 1) ? 255 : 0;
+        }
+    }
+    const R_TextureHandle handle = R_RegisterTexture(w, h, rgba);
     free(rgba);
     if (handle != R_TEXTURE_NONE) {
         if (width)

@@ -206,6 +206,8 @@ void Onscrn_DrawFrameRate(s32 rate, f32 screenWidth, f32 screenHeight, s32 alpha
 #if __SIZEOF_POINTER__ > 4
 #include "render/native_overlay_text.h"
 extern void *ESmem_AllocateFrameHeapHigh(s32 size);
+extern bool native_ui_scene_active(void);                                       /* render/native_ui_scene.h */
+extern size_t native_font_missing_glyphs(int language, char *out, size_t cap); /* render/native_console.h */
 extern void SetN64_DrawColorRectangle(void *unused, u8 *color, s32 left, s32 top, s32 right, s32 bottom);
 
 /* The host's overlay text (the options screen and the in game console, shim/render/native_overlay_text.h) as one more
@@ -239,6 +241,24 @@ void Onscrn_DrawHostOverlay(f32 screenWidth, f32 screenHeight) {
     FontStyle savedStyle;
     s32 savedLang;
 
+    if (native_ui_scene_active()) {
+        /* A declarative page draws its words from the font cache, which holds only what the game has drawn. A page that
+           opens before any text has (a start that skips the intro) finds it empty, so the digits and capitals it lacks
+           are drawn here once at no opacity and the cache learns them. */
+        char absent[64];
+
+        if (native_font_missing_glyphs((int)g_creditsTextDrawingEnabled, absent, sizeof absent) > 0) {
+            savedStyle = g_tutorialStatusBars;
+            savedLang = g_creditsTextDrawingEnabled;
+            OnScreen_SetupTextRendering();
+            OnScreen_LoadTextTileModeOne();
+            OnScreen_SetTextScale(screenWidth * HUD_PER_REF_W * (9.0f / FRAME_RATE_GLYPH_PX),
+                                  screenHeight * HUD_PER_REF_H * (9.0f / FRAME_RATE_GLYPH_PX));
+            Onscrn_DrawTextF(absent, 0.0f, 0.0f, 0, 0, 0, 1.0f, 1.0f);
+            g_tutorialStatusBars = savedStyle;
+            g_creditsTextDrawingEnabled = savedLang;
+        }
+    }
     if (!n64c_native_overlay_text_wanted()) {
         return;
     }

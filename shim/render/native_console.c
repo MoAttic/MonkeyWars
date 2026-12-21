@@ -186,16 +186,25 @@ bool n64c_native_console_wanted(void) { return atomic_load(&g_open) || atomic_lo
 
 int n64c_native_console_columns(void) { return atomic_load(&g_columns); }
 
-size_t n64c_native_console_missing_glyphs(int language, char *out, size_t cap) {
-    atomic_store(&g_language, language);
-    if (!out || cap == 0 || !n64c_native_console_wanted())
-        return 0;
+/* The digits and capitals the font cache lacks under language, in out. The game draws a glyph into the cache the first
+ * time it shows it, so a page that opens before the game drew any text has none: the caller has the game draw these once
+ * at no opacity. */
+size_t native_font_missing_glyphs(int language, char *out, size_t cap) {
     size_t n = 0;
+    if (!out || cap == 0)
+        return 0;
     for (unsigned code = GLYPH_FIRST; code <= GLYPH_LAST && n + 1 < cap; ++code)
         if (n64c_native_console_glyph_from_rom(code) && !n64c_native_font_glyph(language, code, NULL))
             out[n++] = (char)code;
     out[n] = '\0';
     return n;
+}
+
+size_t n64c_native_console_missing_glyphs(int language, char *out, size_t cap) {
+    atomic_store(&g_language, language);
+    if (!n64c_native_console_wanted())
+        return 0;
+    return native_font_missing_glyphs(language, out, cap);
 }
 
 /* ---- the drawn console */

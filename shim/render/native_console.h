@@ -67,6 +67,7 @@ bool n64c_native_console_wanted(void);
  * size, so the cache learns them. Returns the count written to out (cap includes the terminator), 0 when the cache is whole
  * or the console is not wanted. Also tells the console which language its glyphs are read under. */
 size_t n64c_native_console_missing_glyphs(int language, char *out, size_t cap);
+size_t native_font_missing_glyphs(int language, char *out, size_t cap); /* the same scan, console open or not */
 
 /* Whether the ROM font is trusted for a character: only the digits and the capitals. The game's font tables send the
  * other ASCII punctuation to slots that hold different pictures, so the console draws those from its own strokes. */

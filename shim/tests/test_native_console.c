@@ -221,6 +221,9 @@ int main(void) {
     char missing[96];
     check(!n64c_native_console_wanted() && n64c_native_console_missing_glyphs(0, missing, sizeof missing) == 0,
           "a closed console asks for no glyphs");
+    check(native_font_missing_glyphs(0, missing, sizeof missing) == 36 && missing[0] == '0' && missing[35] == 'Z' &&
+              native_font_missing_glyphs(0, missing, 1) == 0 && native_font_missing_glyphs(0, NULL, 8) == 0,
+          "a page asks what the cache lacks with no console open: the digits and capitals, and nothing for no room");
     n64c_native_console_set(true, "AB\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n]A_");
     check(n64c_native_console_wanted(), "an open console is wanted");
     const size_t lacking = n64c_native_console_missing_glyphs(0, missing, sizeof missing);
@@ -230,7 +233,10 @@ int main(void) {
     const uint8_t texels[8] = {0xf0, 0x0f, 0xf0, 0x0f, 0xf0, 0x0f, 0xf0, 0x0f};
     for (unsigned code = 0x21; code <= 0x5f; ++code)
         n64c_native_font_remember(0, code, texels, 4, 4);
-    check(n64c_native_console_missing_glyphs(0, missing, sizeof missing) == 0, "a whole cache lacks none");
+    check(n64c_native_console_missing_glyphs(0, missing, sizeof missing) == 0 &&
+              native_font_missing_glyphs(0, missing, sizeof missing) == 0 &&
+              native_font_missing_glyphs(1, missing, sizeof missing) == lacking,
+          "a whole cache lacks none, and the page's scan reads the same cache per language");
     check(n64c_native_console_missing_glyphs(1, missing, sizeof missing) == lacking, "the cache is per language");
     n64c_native_console_missing_glyphs(0, missing, sizeof missing);
 

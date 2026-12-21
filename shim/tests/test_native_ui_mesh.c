@@ -75,7 +75,9 @@ static int notice_boxes(int lines, float tw, float th, MwuiBox *boxes, int cap, 
     *scale_out = scale;
     if (!mwui_screen_notice_view(lines, theme, window, scale, &view))
         return -1;
-    const MwuiNode root = mwui_screen_notice(lines);
+    /* The boxes point at the root node, so it outlives the call. */
+    static MwuiNode root;
+    root = mwui_screen_notice(lines);
     return mwui_layout(&root, theme, view, scale, boxes, cap);
 }
 

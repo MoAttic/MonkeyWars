@@ -58,7 +58,10 @@ typedef struct {
 /* The skin a node wears: its own, or the default of its kind. */
 MwuiSkin mwui_node_skin(const MwuiNode *node);
 
-/* Solves the tree into view. scale is window pixels per design unit. Writes the boxes in tree order (parents before
+/* The boxes point at the tree's nodes, so the tree must outlive them. A screen that builds its root by value keeps that
+ * root in storage that lasts as long as its boxes.
+ *
+ * Solves the tree into view. scale is window pixels per design unit. Writes the boxes in tree order (parents before
  * children) and returns their count, or -1 for a missing argument, a scale not above zero, an empty view or a capacity
  * too small to hold the tree. A box never leaves its parent: a tree that cannot fit shrinks its weighted children first,
  * then every fixed child evenly. */

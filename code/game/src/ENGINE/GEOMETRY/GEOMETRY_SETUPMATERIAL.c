@@ -655,9 +655,45 @@ sw_mode_default:
 
 extern Gfx g_geometryDefaultMaterialDisplayList[], g_geometryAlternateMaterialDisplayList[];
 extern void TextLoad_ResetTextureCache(void);
+#if __SIZEOF_POINTER__ > 4
+extern unsigned char g_particleQuadVertices[4 * 16]; /* the shared particle quad (EFFECTCONTRIBUTION.H), as records */
+extern void native_material_intensity(const void *texels, unsigned int width, unsigned int height);
+extern void native_material_zbuffer(_Bool on);
+extern void native_material_scale(unsigned int scale_s, unsigned int scale_t);
+extern void native_view_modelview(const void *record);
+extern unsigned long long native_model_submit_vertices(const void *records, unsigned int count,
+                                                       const unsigned short *indices, unsigned int index_count);
+extern void native_queue_draw(const void *at, unsigned long long id);
+#endif
 /* Emits a 16 by 16 intensity texture, white tint, matrix and the selected pass list. */
 void Geometry_DrawIntensityMask(void *matrix, s32 pass, u32 alpha) {
     Gfx *list;
+#if __SIZEOF_POINTER__ > 4
+    {
+        /* The mask natively (render/native_model.h), as the cartridge's two mask lists draw it: the 16 by 16 I8 mask,
+         * clamped, at G_TEXTURE scale 0.5; colour 0 with the alpha of the texel times the primitive (combine mode 34);
+         * forced blend in the translucent depth mode (default list) or the decal one (alternate list), with G_ZBUFFER off;
+         * on the shared particle quad's four vertices, triangles 0 1 2 and 0 2 3. */
+        static const unsigned short quad[6] = {0, 1, 2, 0, 2, 3};
+        unsigned long long nativeId;
+        native_material_intensity(g_materialIntensityMaskTexture, 16, 16);
+        native_material_combine(34);
+        native_material_render(pass != 0 ? 0xC8104E50u : 0xC8104B50u, 0);
+        native_material_prim(255, 255, 255, alpha);
+        native_material_scale(0x8000u, 0x8000u);
+        native_material_zbuffer(0);
+        native_view_modelview(matrix);
+        nativeId = native_model_submit_vertices(g_particleQuadVertices, 4, quad, 6);
+        native_material_zbuffer(1);
+        if (nativeId != 0) {
+            native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), nativeId);
+            g_geometryPreviousCombineMode = -1;
+            g_geometryPreviousModePreset = -1;
+            TextLoad_ResetTextureCache();
+            return;
+        }
+    }
+#endif
 #if __SIZEOF_POINTER__ > 4
     gDPSetTextureImage(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_I, G_IM_SIZ_16b, 1, g_materialIntensityMaskTexture);
 #else

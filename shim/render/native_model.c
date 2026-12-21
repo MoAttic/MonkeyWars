@@ -547,21 +547,44 @@ void native_model_render_mode(uint32_t mode_word, bool zbuffer, R_DrawState *sta
 }
 
 typedef struct {
-    bool combine_set, render_set, textured;
+    bool combine_set, render_set, textured, no_zbuffer;
     uint32_t combine, render;
     uint8_t prim[4], env[4];
     const void *pack;
     uint32_t frame, palette, wrap_s, wrap_t;
     uint32_t scale_s, scale_t;
+    R_TextureHandle direct;         /* a texture handed over as pixels (native_material_intensity), or none */
+    uint32_t direct_w, direct_h;
 } Capture;
 
-static Capture capture = {.scale_s = 65536u, .scale_t = 65536u};
+static Capture capture = {.scale_s = 65536u, .scale_t = 65536u, .direct = R_TEXTURE_NONE};
 
 void native_material_begin(void) {
     const uint32_t s = capture.scale_s, t = capture.scale_t;
     memset(&capture, 0, sizeof capture);
     capture.scale_s = s;
     capture.scale_t = t;
+    capture.direct = R_TEXTURE_NONE;
+}
+
+void native_material_zbuffer(bool on) { capture.no_zbuffer = !on; }
+
+void native_material_intensity(const void *texels, uint32_t width, uint32_t height) {
+    capture.textured = false;
+    capture.pack = NULL;
+    capture.direct = R_TEXTURE_NONE;
+    if (!texels || !width || !height || width > 1024 || height > 1024)
+        return;
+    uint8_t *rgba = malloc((size_t)width * height * 4);
+    if (!rgba)
+        return;
+    for (size_t i = 0; i < (size_t)width * height; ++i) /* I8: the intensity in every channel, alpha too */
+        memset(rgba + i * 4, ((const uint8_t *)texels)[i], 4);
+    capture.direct = R_RegisterTexture(width, height, rgba); /* equal pixels register once */
+    free(rgba);
+    capture.direct_w = width;
+    capture.direct_h = height;
+    capture.wrap_s = capture.wrap_t = 2u; /* clamped, as the cartridge's mask tile */
 }
 void native_material_combine(uint32_t mode) {
     capture.combine = mode;
@@ -584,6 +607,7 @@ void native_material_texture(const void *pack, uint32_t frame, uint32_t palette,
     capture.wrap_s = wrap_s;
     capture.wrap_t = wrap_t;
     capture.textured = pack != NULL;
+    capture.direct = R_TEXTURE_NONE;
 }
 typedef struct {
     bool set;
@@ -612,6 +636,7 @@ void native_material_lights(const void *ambient, const void *directional) {
 void native_material_untextured(void) {
     capture.textured = false;
     capture.pack = NULL;
+    capture.direct = R_TEXTURE_NONE;
 }
 void native_material_scale(uint32_t scale_s, uint32_t scale_t) {
     capture.scale_s = scale_s;
@@ -677,7 +702,11 @@ bool native_material_build(NativeModelMaterial *out) {
     }
     uint32_t w = 1, h = 1;
     R_TextureHandle texture = R_TEXTURE_NONE;
-    if (capture.textured && (texture = capture_texture(&w, &h)) == R_TEXTURE_NONE) {
+    if (capture.direct != R_TEXTURE_NONE) {
+        texture = capture.direct;
+        w = capture.direct_w;
+        h = capture.direct_h;
+    } else if (capture.textured && (texture = capture_texture(&w, &h)) == R_TEXTURE_NONE) {
         material_refused[1]++;
         return false;
     }
@@ -687,7 +716,7 @@ bool native_material_build(NativeModelMaterial *out) {
         return false;
     }
     if (capture.render_set)
-        native_model_render_mode(capture.render, true, &def.state);
+        native_model_render_mode(capture.render, !capture.no_zbuffer, &def.state);
     def.state.sampler.wrap_u = wrap_of(capture.wrap_s);
     def.state.sampler.wrap_v = wrap_of(capture.wrap_t);
     out->material = R_RegisterMaterial(&def);

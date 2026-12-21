@@ -147,6 +147,11 @@ void native_material_scale(uint32_t scale_s, uint32_t scale_t);
  * one directional record (colour bytes, then the direction as three signed bytes at offset 8). Both NULL forgets them
  * (a model with no lights). */
 void native_material_lights(const void *ambient, const void *directional);
+/* A texture handed over as I8 pixels (width by height, the intensity in every channel), clamped: the ground shadow's
+ * mask, which the game loads from its own bytes and not from a texture pack. */
+void native_material_intensity(const void *texels, uint32_t width, uint32_t height);
+/* Whether the draws that follow test and write depth at all (the geometry mode's G_ZBUFFER). On by default. */
+void native_material_zbuffer(bool on);
 /* Starts a part's capture: nothing chosen yet. */
 void native_material_begin(void);
 

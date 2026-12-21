@@ -86,7 +86,7 @@ void R_RenderSubmitColorRect(uint8_t r, uint8_t g, uint8_t b, uint8_t a, int32_t
 #define R_REF_HEIGHT 240
 
 /* The renderer tells the seam whether the picture is widescreen, which changes where the interpreter places a fill
- * (the rules are in native_widescreen.h). */
+ * (the rules are in r_widescreen.h). */
 void R_RenderSetWidescreen(bool on);
 /* What the renderer last told the seam. */
 bool R_RenderWidescreen(void);

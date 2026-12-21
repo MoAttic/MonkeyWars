@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The CPU reference of the clean 2D sampling, the half texel bounds and the procedural drop shadow of a menu glyph or
  * sprite: pure float math with no renderer, shader or GL state, so a test reads the pixels a native draw has to match.
- * It lives in N64c::Native, apart from the interpreter's own copy in N64c, so one translation unit may include both. */
+ * It lives in namespace R with the other placement rules. */
 #ifndef N64C_NATIVE_2D_ENHANCE_H
 #define N64C_NATIVE_2D_ENHANCE_H
 
@@ -11,7 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace N64c::Native {
+namespace R {
 
 inline constexpr float k2dMenuTextShadowStrength = 0.42f;
 inline constexpr float k2dSpriteShadowStrength = 0.28f;
@@ -136,6 +136,6 @@ inline std::array<float, 4> CompositeOverShadow(const std::array<float, 4>& fg, 
             std::clamp(out_a, 0.0f, 1.0f)};
 }
 
-} // namespace N64c::Native
+} // namespace R
 
 #endif

@@ -25,20 +25,20 @@ struct Shape {
 constexpr Shape kShapes[] = {{"4:3", 4.0f / 3.0f}, {"16:9", 16.0f / 9.0f}, {"20:9", 20.0f / 9.0f}, {"21:9", 21.0f / 9.0f}};
 constexpr float kHeights[] = {240.0f, 1080.0f, 4320.0f, 76800.0f}; // up to 100 thousand wide at 4:3
 
-N64c::Native::UiRect rect(float l, float t, float r, float b) { return {l, t, r, b, 0.0f, 0.0f, 1.0f, 1.0f}; }
+R::UiRect rect(float l, float t, float r, float b) { return {l, t, r, b, 0.0f, 0.0f, 1.0f, 1.0f}; }
 
 void test_shape(const Shape& s, float h)
 {
     const float w = std::round(h * s.aspect);
     char what[160];
-    const float k = N64c::Native::UiScaleX(w, h);
+    const float k = R::UiScaleX(w, h);
     const float frame = w / k, pillar = (w - frame) * 0.5f;
-    const N64c::Native::UiLive plain;
+    const R::UiLive plain;
 
     // The whole screen lands in the centred 4:3 frame.
-    N64c::Native::UiRect full = rect(0, 0, 320, 240);
+    R::UiRect full = rect(0, 0, 320, 240);
     std::snprintf(what, sizeof what, "%s %.0fx%.0f whole screen places", s.name, w, h);
-    check(N64c::Native::PlaceUiRect(320, 240, w, h, plain, full), what);
+    check(R::PlaceUiRect(320, 240, w, h, plain, full), what);
     std::snprintf(what, sizeof what, "%s %.0f whole screen left edge is the pillar", s.name, h);
     check(near(full.left, pillar, w) && near(full.right, w - pillar, w), what);
     std::snprintf(what, sizeof what, "%s %.0f whole screen fills the height", s.name, h);
@@ -49,48 +49,48 @@ void test_shape(const Shape& s, float h)
     check(std::fabs(full.u0) < cut && std::fabs(full.u1 - 1.0f) < cut && std::fabs(full.v1 - 1.0f) < cut, what);
 
     // A rectangle in the middle keeps its place by proportion inside the frame.
-    N64c::Native::UiRect mid = rect(80, 60, 240, 180);
-    check(N64c::Native::PlaceUiRect(320, 240, w, h, plain, mid), "middle rectangle places");
+    R::UiRect mid = rect(80, 60, 240, 180);
+    check(R::PlaceUiRect(320, 240, w, h, plain, mid), "middle rectangle places");
     std::snprintf(what, sizeof what, "%s %.0f middle rectangle proportion", s.name, h);
     check(near(mid.left, pillar + frame * 0.25f, w) && near(mid.right, pillar + frame * 0.75f, w) &&
               near(mid.top, h * 0.25f, h) && near(mid.bottom, h * 0.75f, h),
           what);
 
     // A rectangle past the native edge is cut to the frame and the texture area is cut with it.
-    N64c::Native::UiRect over = rect(-32, 0, 32, 240);
+    R::UiRect over = rect(-32, 0, 32, 240);
     over.u0 = 0.0f;
     over.u1 = 1.0f;
-    check(N64c::Native::PlaceUiRect(320, 240, w, h, plain, over), "overhanging rectangle places");
+    check(R::PlaceUiRect(320, 240, w, h, plain, over), "overhanging rectangle places");
     std::snprintf(what, sizeof what, "%s %.0f overhang is cut to the frame", s.name, h);
     check(near(over.left, pillar, w) && over.u0 > 0.49f && over.u0 < 0.51f && over.u1 > 0.99f, what);
 
     // A rectangle wholly outside the frame has nothing left to draw.
-    N64c::Native::UiRect off = rect(-80, 0, -20, 240);
+    R::UiRect off = rect(-80, 0, -20, 240);
     std::snprintf(what, sizeof what, "%s %.0f outside rectangle is culled", s.name, h);
-    check(!N64c::Native::PlaceUiRect(320, 240, w, h, plain, off), what);
+    check(!R::PlaceUiRect(320, 240, w, h, plain, off), what);
 
     // A HUD element anchored to a view edge moves into its pillar and is not cut at the frame.
     if (pillar > 1.0f) {
-        N64c::Native::UiLive left = plain;
-        left.hud_anchor = N64c::Native::WideLeft;
-        N64c::Native::UiRect hud = rect(0, 200, 40, 240);
-        check(N64c::Native::PlaceUiRect(320, 240, w, h, left, hud), "left HUD places");
+        R::UiLive left = plain;
+        left.hud_anchor = R::WideLeft;
+        R::UiRect hud = rect(0, 200, 40, 240);
+        check(R::PlaceUiRect(320, 240, w, h, left, hud), "left HUD places");
         std::snprintf(what, sizeof what, "%s %.0f left HUD reaches the target edge", s.name, h);
         check(near(hud.left, 0.0f, w) && near(hud.right, frame * 40.0f / 320.0f, w), what);
 
-        N64c::Native::UiLive right = plain;
-        right.hud_anchor = N64c::Native::WideRight;
-        N64c::Native::UiRect hud2 = rect(280, 200, 320, 240);
-        check(N64c::Native::PlaceUiRect(320, 240, w, h, right, hud2), "right HUD places");
+        R::UiLive right = plain;
+        right.hud_anchor = R::WideRight;
+        R::UiRect hud2 = rect(280, 200, 320, 240);
+        check(R::PlaceUiRect(320, 240, w, h, right, hud2), "right HUD places");
         std::snprintf(what, sizeof what, "%s %.0f right HUD reaches the target edge", s.name, h);
         check(near(hud2.right, w, w) && near(hud2.left, w - frame * 40.0f / 320.0f, w), what);
     }
 
     // The menu zoom scales about the centre of the target.
-    N64c::Native::UiLive zoom = plain;
+    R::UiLive zoom = plain;
     zoom.menu_zoom = 0.5f;
-    N64c::Native::UiRect zoomed = rect(0, 0, 320, 240);
-    check(N64c::Native::PlaceUiRect(320, 240, w, h, zoom, zoomed), "zoomed rectangle places");
+    R::UiRect zoomed = rect(0, 0, 320, 240);
+    check(R::PlaceUiRect(320, 240, w, h, zoom, zoomed), "zoomed rectangle places");
     std::snprintf(what, sizeof what, "%s %.0f zoom halves about the centre", s.name, h);
     check(near(zoomed.left, w * 0.5f - frame * 0.25f, w) && near(zoomed.right, w * 0.5f + frame * 0.25f, w) &&
               near(zoomed.top, h * 0.25f, h) && near(zoomed.bottom, h * 0.75f, h),
@@ -100,13 +100,13 @@ void test_shape(const Shape& s, float h)
 void test_scale_independence()
 {
     // The layout in fractions of the target is the same at every size of one shape.
-    const N64c::Native::UiLive plain;
+    const R::UiLive plain;
     float first_left = 0.0f, first_top = 0.0f;
     bool have = false;
     for (float h : kHeights) {
         const float w = std::round(h * 21.0f / 9.0f);
-        N64c::Native::UiRect r = rect(40, 30, 200, 150);
-        check(N64c::Native::PlaceUiRect(320, 240, w, h, plain, r), "scaled rectangle places");
+        R::UiRect r = rect(40, 30, 200, 150);
+        check(R::PlaceUiRect(320, 240, w, h, plain, r), "scaled rectangle places");
         if (!have) {
             first_left = r.left / w;
             first_top = r.top / h;
@@ -120,13 +120,13 @@ void test_scale_independence()
 
 void test_degenerate()
 {
-    const N64c::Native::UiLive plain;
-    N64c::Native::UiRect r = rect(0, 0, 320, 240);
-    check(N64c::Native::UiScaleX(0, 0) == 1.0f && N64c::Native::UiScaleY(0, 0) == 1.0f, "an empty target has no expansion");
-    check(N64c::Native::PlaceUiRect(320, 240, 1920, 1080, plain, r) && r.right > r.left, "a normal target places");
+    const R::UiLive plain;
+    R::UiRect r = rect(0, 0, 320, 240);
+    check(R::UiScaleX(0, 0) == 1.0f && R::UiScaleY(0, 0) == 1.0f, "an empty target has no expansion");
+    check(R::PlaceUiRect(320, 240, 1920, 1080, plain, r) && r.right > r.left, "a normal target places");
     // A portrait target keeps the picture in a centred 4:3 band.
-    N64c::Native::UiRect p = rect(0, 0, 320, 240);
-    check(N64c::Native::PlaceUiRect(320, 240, 1080, 1920, plain, p), "portrait places");
+    R::UiRect p = rect(0, 0, 320, 240);
+    check(R::PlaceUiRect(320, 240, 1080, 1920, plain, p), "portrait places");
     check(near(p.left, 0, 1080) && near(p.right, 1080, 1080) && p.top > 100.0f && p.bottom < 1820.0f,
           "portrait is a band between margins");
 }
@@ -150,7 +150,7 @@ void test_panel_items()
         float rect[4] = {170.0f, 200.0f, 178.0f, 208.0f};
         char what[160];
         std::snprintf(what, sizeof what, "%.0f right panel item places", h);
-        const bool placed_right = N64c::Native::UiItemPlace(&right, false, w, h, rect, nullptr);
+        const bool placed_right = R::UiItemPlace(&right, false, w, h, rect, nullptr);
         check(placed_right, what);
         std::snprintf(what, sizeof what, "%.0f right panel item lands in the right half", h);
         check(placed_right && rect[0] >= w * 0.5f - 2.0f && rect[2] <= w + 2.0f && rect[2] > rect[0], what);
@@ -160,7 +160,7 @@ void test_panel_items()
         left.panel_left = 0.0f;
         left.panel_right = 240.0f;
         float lrect[4] = {10.0f, 200.0f, 18.0f, 208.0f};
-        const bool placed_left = N64c::Native::UiItemPlace(&left, false, w, h, lrect, nullptr);
+        const bool placed_left = R::UiItemPlace(&left, false, w, h, lrect, nullptr);
         std::snprintf(what, sizeof what, "%.0f left panel item lands in the left half", h);
         check(placed_left && lrect[0] >= -2.0f && lrect[2] <= w * 0.5f + 2.0f && lrect[2] > lrect[0], what);
     }
@@ -182,7 +182,7 @@ void test_backdrop_full_bleed()
             float rect[4] = {r[0], r[1], r[2], r[3]}, uv[4] = {0, 0, 1, 1};
             char what[160];
             std::snprintf(what, sizeof what, "%.0fx%.0f wallpaper %.0fx%.0f places", s[0], s[1], r[2], r[3]);
-            check(N64c::Native::UiItemPlace(&place, false, s[0], s[1], rect, uv), what);
+            check(R::UiItemPlace(&place, false, s[0], s[1], rect, uv), what);
             std::snprintf(what, sizeof what, "%.0fx%.0f wallpaper %.0fx%.0f fills the whole target", s[0], s[1], r[2], r[3]);
             check(rect[0] == 0.0f && rect[1] == 0.0f && rect[2] == s[0] && rect[3] == s[1], what);
             // Cover, never stretched: the part of the picture shown has the target's own shape, is centred and is part
@@ -199,7 +199,7 @@ void test_backdrop_full_bleed()
         hud.panel_slot = -1;
         hud.hud_anchor = R_PLACE_LEFT;
         float rect[4] = {0, 0, 320, 240};
-        N64c::Native::UiItemPlace(&hud, false, s[0], s[1], rect, nullptr);
+        R::UiItemPlace(&hud, false, s[0], s[1], rect, nullptr);
         check(!(rect[0] == 0.0f && rect[2] == s[0] && rect[3] == s[1]) || s[0] / s[1] <= 4.0f / 3.0f + 1e-3f,
               "a HUD element is not stretched to bleed");
     }
@@ -218,7 +218,7 @@ void test_backdrop_span_pieces()
         place.backdrop_top = 18.0f;
         place.backdrop_bottom = 201.0f;
         float rock[4] = {0.0f, 18.0f * sy, 284.0f * sx, 201.0f * sy}, rock_uv[4] = {0, 0, 1, 1};
-        check(N64c::Native::UiItemPlace(&place, false, s[0], s[1], rock, rock_uv), "backdrop rock places");
+        check(R::UiItemPlace(&place, false, s[0], s[1], rock, rock_uv), "backdrop rock places");
         check(near(rock[0], 0.0f, s[0]) && rock[1] == 0.0f && near(rock[2], s[0], s[0]) && near(rock[3], s[1], s[1]),
               "the rock covers the whole target");
         check(rock_uv[0] >= -1e-4f && rock_uv[2] <= 1.0001f && rock_uv[1] >= -1e-4f && rock_uv[3] <= 1.0001f &&
@@ -230,20 +230,20 @@ void test_backdrop_span_pieces()
     open.panel_slot = -1;
     open.backdrop = true;
     float whole[4] = {0, 0, 320, 240}, whole_uv[4] = {0, 0, 1, 1};
-    check(N64c::Native::UiItemPlace(&open, false, 1920, 1080, whole, whole_uv), "a backdrop with no rows places");
+    check(R::UiItemPlace(&open, false, 1920, 1080, whole, whole_uv), "a backdrop with no rows places");
     check(whole[2] == 1920.0f && whole[3] == 1080.0f, "a backdrop with no rows covers the target");
     // A piece that falls wholly outside the target is dropped.
     float off[4] = {-500, -500, -400, -400};
-    check(!N64c::Native::UiItemPlace(&open, false, 1920, 1080, off, nullptr), "a piece outside the target is dropped");
+    check(!R::UiItemPlace(&open, false, 1920, 1080, off, nullptr), "a piece outside the target is dropped");
 }
 
 // Aspect factors have no cap: 64:9 is 5.33 over 4:3 and 9:32 is 5.93 vertically.
 void test_no_aspect_cap()
 {
-    check(std::fabs(N64c::Native::UiScaleX(3840, 540) - (64.0f / 9.0f) / (4.0f / 3.0f)) < 1e-4f, "64:9 horizontal factor");
-    check(std::fabs(N64c::Native::UiScaleY(1080, 3840) - (4.0f / 3.0f) / (9.0f / 32.0f)) < 1e-4f, "9:32 vertical factor");
-    check(std::fabs(N64c::Native::WideScaleX(3840, 540) - (64.0f / 9.0f) / (4.0f / 3.0f)) < 1e-4f, "WideScaleX has no cap");
-    check(std::fabs(N64c::Native::WideScaleY(1080, 3840) - (4.0f / 3.0f) / (9.0f / 32.0f)) < 1e-4f, "WideScaleY has no cap");
+    check(std::fabs(R::UiScaleX(3840, 540) - (64.0f / 9.0f) / (4.0f / 3.0f)) < 1e-4f, "64:9 horizontal factor");
+    check(std::fabs(R::UiScaleY(1080, 3840) - (4.0f / 3.0f) / (9.0f / 32.0f)) < 1e-4f, "9:32 vertical factor");
+    check(std::fabs(R::WideScaleX(3840, 540) - (64.0f / 9.0f) / (4.0f / 3.0f)) < 1e-4f, "WideScaleX has no cap");
+    check(std::fabs(R::WideScaleY(1080, 3840) - (4.0f / 3.0f) / (9.0f / 32.0f)) < 1e-4f, "WideScaleY has no cap");
 }
 
 // A HUD element anchored to the top or bottom edge moves into the margin of a portrait target, by the margin.
@@ -251,21 +251,21 @@ void test_vertical_anchor()
 {
     for (const float w : {1080.0f, 100000.0f}) {
         const float h = w * 32.0f / 9.0f;
-        const float ky = N64c::Native::UiScaleY(w, h);
+        const float ky = R::UiScaleY(w, h);
         const float margin = (h - h / ky) * 0.5f;
         R_ListPlace none = {};
         none.panel_slot = -1;
         float base[4] = {100, 8, 140, 24}, up[4] = {100, 8, 140, 24}, down[4] = {100, 216, 140, 232}, dbase[4] = {100, 216, 140, 232};
-        check(N64c::Native::UiItemPlace(&none, false, w, h, base, nullptr), "portrait item places");
-        check(N64c::Native::UiItemPlace(&none, false, w, h, dbase, nullptr), "portrait bottom item places");
+        check(R::UiItemPlace(&none, false, w, h, base, nullptr), "portrait item places");
+        check(R::UiItemPlace(&none, false, w, h, dbase, nullptr), "portrait bottom item places");
         R_ListPlace top = none, bottom = none;
         top.hud_anchor = R_PLACE_TOP;
         bottom.hud_anchor = R_PLACE_BOTTOM;
         float uv[4] = {0, 0, 1, 1};
-        check(N64c::Native::UiItemPlace(&top, false, w, h, up, uv), "top anchored item places");
+        check(R::UiItemPlace(&top, false, w, h, up, uv), "top anchored item places");
         check(near(base[1] - up[1], margin, h) && near(base[3] - up[3], margin, h), "top anchor moves up by the margin");
         check(uv[1] == 0.0f && uv[3] == 1.0f, "top anchored item keeps its whole texture");
-        check(N64c::Native::UiItemPlace(&bottom, false, w, h, down, nullptr), "bottom anchored item places");
+        check(R::UiItemPlace(&bottom, false, w, h, down, nullptr), "bottom anchored item places");
         check(near(down[1] - dbase[1], margin, h) && near(down[3] - dbase[3], margin, h),
               "bottom anchor moves down by the margin");
         check(down[3] <= h + 1.0f && up[1] >= -1.0f, "anchored items stay on the target");
@@ -277,18 +277,18 @@ void test_vertical_anchor()
         right.hud_anchor = R_PLACE_RIGHT;
         float health[4] = {8, 216, 48, 232}, health_plain[4] = {8, 216, 48, 232};
         float skull[4] = {280, 8, 312, 24}, skull_plain[4] = {280, 8, 312, 24};
-        check(N64c::Native::UiItemPlace(&left, false, w, h, health, nullptr), "lower left element places");
-        check(N64c::Native::UiItemPlace(&bottom, false, w, h, health_plain, nullptr), "bottom tagged element places");
+        check(R::UiItemPlace(&left, false, w, h, health, nullptr), "lower left element places");
+        check(R::UiItemPlace(&bottom, false, w, h, health_plain, nullptr), "bottom tagged element places");
         check(near(health[1], health_plain[1], h) && near(health[3], health_plain[3], h),
               "a lower left element lands in the bottom corner");
-        check(N64c::Native::UiItemPlace(&right, false, w, h, skull, nullptr), "upper right element places");
-        check(N64c::Native::UiItemPlace(&top, false, w, h, skull_plain, nullptr), "top tagged element places");
+        check(R::UiItemPlace(&right, false, w, h, skull, nullptr), "upper right element places");
+        check(R::UiItemPlace(&top, false, w, h, skull_plain, nullptr), "top tagged element places");
         check(near(skull[1], skull_plain[1], h) && near(skull[3], skull_plain[3], h),
               "an upper right element lands in the top corner");
         // A landscape target has no margin, so nothing moves vertically.
         float wide[4] = {8, 216, 48, 232}, wide_plain[4] = {8, 216, 48, 232};
-        check(N64c::Native::UiItemPlace(&left, false, h * 2.0f, h, wide, nullptr) &&
-                  N64c::Native::UiItemPlace(&none, false, h * 2.0f, h, wide_plain, nullptr) &&
+        check(R::UiItemPlace(&left, false, h * 2.0f, h, wide, nullptr) &&
+                  R::UiItemPlace(&none, false, h * 2.0f, h, wide_plain, nullptr) &&
                   near(wide[1], wide_plain[1], h),
               "a landscape target moves nothing vertically");
     }
@@ -332,7 +332,7 @@ void test_panel_icon_top()
             panel.hud_anchor = R_PLACE_LEFT;
             panel.hud_panel = true;
             float rect[4] = {6, 2, 22, 18}, uv[4] = {0, 0, 1, 1};
-            const bool placed = N64c::Native::UiItemPlace(&panel, false, w, h, rect, uv);
+            const bool placed = R::UiItemPlace(&panel, false, w, h, rect, uv);
             check(placed, "panel icon places");
             check(placed && uv[1] == 0.0f && uv[3] == 1.0f, "panel icon keeps its whole texture height");
             check(placed && near(rect[1], 2.0f * h / 240.0f, h) && near(rect[3], 18.0f * h / 240.0f, h),
@@ -370,7 +370,7 @@ void test_4p_divider()
         p1.image_width = (uint16_t)image;
         p1.border = R_PLACE_RIGHT;
         float right[4] = {half - 1.0f, 0.0f, half + 1.0f, rows};
-        const bool right_placed = N64c::Native::UiItemPlace(&p1, true, t.w, t.h, right, nullptr);
+        const bool right_placed = R::UiItemPlace(&p1, true, t.w, t.h, right, nullptr);
         std::snprintf(what, sizeof what, "%s on %.0f: player 1's right border places", t.name, image);
         check(right_placed, what);
         const bool spread = t.w / t.h > 4.0f / 3.0f + 1e-3f;
@@ -388,7 +388,7 @@ void test_4p_divider()
         p2.panel_right = image;
         p2.border = R_PLACE_LEFT;
         float left[4] = {half, 0.0f, half + 1.0f, rows};
-        const bool left_placed = N64c::Native::UiItemPlace(&p2, true, t.w, t.h, left, nullptr);
+        const bool left_placed = R::UiItemPlace(&p2, true, t.w, t.h, left, nullptr);
         std::snprintf(what, sizeof what, "%s: player 2's left border starts on the divider (%.2f of %.2f)", t.name, left[0],
                       t.w / 2.0f);
         check(left_placed && std::fabs(left[0] - t.w / 2.0f) <= 0.5f && left[2] - left[0] <= 2.0f * native_px + 1.0f, what);

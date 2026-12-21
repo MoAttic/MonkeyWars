@@ -4,5 +4,5 @@
 
 extern "C" bool R_ItemPlace(const R_ListPlace *place, bool fill, float target_width,
                                           float target_height, float rect[4], float uv[4]) {
-    return N64c::Native::UiItemPlace(place, fill, target_width, target_height, rect, uv);
+    return R::UiItemPlace(place, fill, target_width, target_height, rect, uv);
 }

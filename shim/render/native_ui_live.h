@@ -30,12 +30,12 @@ inline bool UiLivePlace(R_Sprite* sprite, uint32_t viewport_width, uint32_t view
     }();
     if (skip && (long)sprite->texture == skip)
         return false;
-    Native::UiLive live;
+    R::UiLive live;
     live.hud_anchor = g_wide_hud_anchor;
     live.hud_panel = g_wide_hud_panel;
-    live.panel = Native::WidePanel{g_wide_panel.left, g_wide_panel.right, g_wide_panel.active};
+    live.panel = R::WidePanel{g_wide_panel.left, g_wide_panel.right, g_wide_panel.active};
     live.menu_zoom = g_menu_zoom;
-    Native::UiRect rect;
+    R::UiRect rect;
     rect.left = sprite->left;
     rect.top = sprite->top;
     rect.right = sprite->right;
@@ -44,8 +44,8 @@ inline bool UiLivePlace(R_Sprite* sprite, uint32_t viewport_width, uint32_t view
     rect.v0 = sprite->v0;
     rect.u1 = sprite->u1;
     rect.v1 = sprite->v1;
-    const Native::UiRect before = rect;
-    const bool placed = Native::PlaceUiRect((float)sprite->ref_width, (float)sprite->ref_height, (float)viewport_width,
+    const R::UiRect before = rect;
+    const bool placed = R::PlaceUiRect((float)sprite->ref_width, (float)sprite->ref_height, (float)viewport_width,
                                     (float)viewport_height, live, rect);
     // N64C_NATIVE_UI_TRACE=1 names the first placements of a run, for a parity run to read.
     // 1 names the first 60 draws, 2 names every draw.
@@ -60,8 +60,8 @@ inline bool UiLivePlace(R_Sprite* sprite, uint32_t viewport_width, uint32_t view
                      "native ui place tex %u viewport %ux%u ref %dx%d k %.4f ky %.4f hud %u panel %d zoom %.3f in %.2f %.2f "
                      "%.2f %.2f out %.2f %.2f %.2f %.2f uv %.2f %.2f %.2f %.2f kept %d\n",
                      sprite->texture, viewport_width, viewport_height, sprite->ref_width, sprite->ref_height,
-                     Native::UiScaleX((float)viewport_width, (float)viewport_height),
-                     Native::UiScaleY((float)viewport_width, (float)viewport_height), live.hud_anchor, (int)live.panel.active,
+                     R::UiScaleX((float)viewport_width, (float)viewport_height),
+                     R::UiScaleY((float)viewport_width, (float)viewport_height), live.hud_anchor, (int)live.panel.active,
                      live.menu_zoom, before.left, before.top, before.right, before.bottom, rect.left, rect.top,
                      rect.right, rect.bottom, rect.u0, rect.v0, rect.u1, rect.v1, (int)placed);
     }
@@ -87,7 +87,7 @@ inline bool UiLivePlace(R_Sprite* sprite, uint32_t viewport_width, uint32_t view
 extern "C" __attribute__((weak)) void n64c_native_present_set_place(R_ItemPlaceFn place);
 
 inline const bool g_item_place_registered =
-    (n64c_native_present_set_place ? (n64c_native_present_set_place(&Native::UiItemPlace), true) : false);
+    (n64c_native_present_set_place ? (n64c_native_present_set_place(&R::UiItemPlace), true) : false);
 
 // A build that links the interpreter without the sprite builder (a bare interpreter test) has nothing to register with,
 // so the reference is weak and the registration is skipped when it is absent.

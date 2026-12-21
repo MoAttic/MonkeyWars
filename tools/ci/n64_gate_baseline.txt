@@ -1483,7 +1483,7 @@
 8 shim/os/win_context.h
 51 shim/os/win_space.c
 28 shim/os/win_space.h
-7 shim/render/native_2d_enhance.h
+4 shim/render/native_2d_enhance.h
 3 shim/render/native_bind_caps.c
 5 shim/render/native_bind_caps.h
 56 shim/render/native_console.c
@@ -1503,9 +1503,8 @@
 6 shim/render/native_ui_filter.c
 8 shim/render/native_ui_filter.h
 10 shim/render/native_ui_live.h
-5 shim/render/native_ui_place.h
+3 shim/render/native_ui_place.h
 5 shim/render/native_ui_text.c
-3 shim/render/native_widescreen.h
 2 shim/render/r_font.c
 12 shim/render/r_frame_interp.c
 2 shim/render/r_frame_interp.h
@@ -1513,13 +1512,11 @@
 29 shim/render/r_host.c
 4 shim/render/r_host.h
 1 shim/render/r_host_sys.c
-1 shim/render/r_item_place.cpp
 22 shim/render/r_item_place.h
 12 shim/render/r_marks.c
 1 shim/render/r_model_capture.c
 2 shim/render/r_model_capture.h
 1 shim/render/r_overlay_text.c
-2 shim/render/r_place.h
 19 shim/render/r_queue.c
 4 shim/render/r_queue.h
 32 shim/render/r_render.c
@@ -1602,7 +1599,6 @@
 23 shim/tests/test_native_present_reuse.c
 15 shim/tests/test_native_task.c
 51 shim/tests/test_native_ui.c
-56 shim/tests/test_native_ui_place.cpp
 101 shim/tests/test_pacing.c
 27 shim/tests/test_pacing_sweep.c
 13 shim/tests/test_pack_loader.c
@@ -1700,7 +1696,6 @@
 3 tests/frontend_text_guest64/test_chunk_texture_clamp.c
 37 tests/frontend_text_guest64/test_frontend_text_guest64.c
 1 tests/glyph_reference/glyph_golden.h
-3 tests/glyph_reference/test_glyph_reference.cpp
 2 tests/guest_list_unlink64/CMakeLists.txt
 14 tests/guest_list_unlink64/test_guest_list_unlink64.c
 1 tests/hud_anchor/CMakeLists.txt

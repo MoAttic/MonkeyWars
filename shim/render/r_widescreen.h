@@ -22,9 +22,8 @@
 // - 2D clips to the 4:3 frame. A HUD element the game declares anchored to the left or right view edge moves into that
 //   pillar and opens its scissor on that side.
 //
-// Everything is in N64c::Native, apart from the interpreter's own copy in N64c, so one translation unit may include
-// both. The two hold equal rules (shim/tests/test_native_widescreen.cpp).
-namespace N64c::Native {
+// Everything is in namespace R with the other placement rules.
+namespace R {
 // Horizontal expansion factor relative to 4:3 (Hor+ for targets wider than 4:3, 1 for 4:3 and narrow/portrait).
 inline float WideScaleX(uint32_t width, uint32_t height)
 {
@@ -90,7 +89,7 @@ inline unsigned WideFillVertical(int32_t uly, int32_t lry, uint32_t native_h)
 // The cartridge's scissor as gDPSetScissor gave it (U10.2) against the native surface it was set on. The cartridge's
 // full scissor is (0, 0, W-1, H-1), one native column and row short of the surface, so whether a draw reaches a
 // surface edge is a fact of these integers, the same test a fill uses (WideFillSides, WideFillReachesBottom).
-struct NativeScissor {
+struct GuestScissor {
     int32_t ulx = 0, uly = 0, lrx = 0, lry = 0;
     uint32_t width = 0, height = 0; // the native surface in pixels
     unsigned Sides() const { return WideFillSides(ulx, lrx, width); }
@@ -101,7 +100,7 @@ struct NativeScissor {
 
 // A frame scissor widened to the target's edge on each side of `sides` the cartridge's own scissor reaches (native);
 // WideWhole widens both sides only when it reaches both.
-inline WideSpan WideExtendedScissor(WideSpan frame, unsigned sides, float target_w, const NativeScissor& native)
+inline WideSpan WideExtendedScissor(WideSpan frame, unsigned sides, float target_w, const GuestScissor& native)
 {
     const unsigned reached = native.Sides();
     if (sides & WideWhole)
@@ -146,7 +145,7 @@ template <class Area> void WideScissorY(Area& area, float target_h, float ky)
         WideStoreY(area, WideFrameSpan(area.y, (float)area.height, target_h, ky));
 }
 // The scissor a draw takes: its frame scissor widened toward the target edges `sides` names (WideExtendedScissor).
-template <class Area> Area WideDrawScissor(const Area& frame, unsigned sides, float target_w, const NativeScissor& native)
+template <class Area> Area WideDrawScissor(const Area& frame, unsigned sides, float target_w, const GuestScissor& native)
 {
     Area area = frame;
     if (sides != WideNone)
@@ -156,7 +155,7 @@ template <class Area> Area WideDrawScissor(const Area& frame, unsigned sides, fl
 // Vertical counterpart for narrow/portrait targets (ky > 1): full-frame 3D draws and full-screen fills open to [0, target_h],
 // and vertical viewport borders open only the edge(s) they reach.
 template <class Area>
-Area WideDrawScissorY(const Area& frame, unsigned sides, float target_h, const NativeScissor& native, float ky,
+Area WideDrawScissorY(const Area& frame, unsigned sides, float target_h, const GuestScissor& native, float ky,
                       bool invert_y = true)
 {
     Area area = frame;
@@ -382,7 +381,7 @@ inline unsigned WidePanelFill(int32_t& ulx, int32_t& lrx, const WidePanel& panel
 // panel edge on each side `open` names where the cartridge's scissor reaches that side of the panel (WideWhole: both
 // sides it reaches), and never past the panel's edges, so no panel draws into another or into a pillar.
 template <class Area>
-Area WidePanelScissor(const Area& frame, const WidePanelPlace& place, const NativeScissor& native,
+Area WidePanelScissor(const Area& frame, const WidePanelPlace& place, const GuestScissor& native,
                       const WidePanel& panel, unsigned open)
 {
     Area area = frame;
@@ -411,4 +410,4 @@ template <class Area> Area WidePanelViewport(const Area& viewport, const WidePan
         area.x = (decltype(area.x))std::lround((float)viewport.x + place.shift);
     return area;
 }
-} // namespace N64c::Native
+} // namespace R

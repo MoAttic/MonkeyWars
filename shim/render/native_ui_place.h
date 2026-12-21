@@ -19,7 +19,7 @@
 #include "r_item_place.h"
 #include "r_place.h"
 
-namespace N64c::Native {
+namespace R {
 
 // The facts of the draw that are not geometry: what the list has declared when the rectangle is drawn.
 struct UiLive {
@@ -83,7 +83,7 @@ inline UiArea UiScissor(const PlaceContext& c, const HudPlace& hud, float zoom, 
     frame.height = (int64_t)std::llround(c.target_h);
     WideScissor(frame, c.target_w, c.k);
     WideScissorY(frame, c.target_h, c.ky);
-    NativeScissor native;
+    GuestScissor native;
     native.ulx = 0;
     native.uly = 0;
     native.lrx = (int32_t)(c.native_w * 4u);
@@ -345,6 +345,6 @@ inline bool UiItemPlace(const R_ListPlace* place, bool fill, float target_w, flo
     return true;
 }
 
-} // namespace N64c::Native
+} // namespace R
 
 #endif

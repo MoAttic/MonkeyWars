@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Where the widescreen picture puts a 2D rectangle: the one function both the interpreter (its fill and rectangle draws)
 // and the native draw of the list (a native fill or textured rectangle) call, so a native rectangle lands where the
-// guest's own rectangle lands. The rules are in native_widescreen.h. This file only composes them in the order the draw
+// guest's own rectangle lands. The rules are in r_widescreen.h. This file only composes them in the order the draw
 // takes them, from the facts of the draw named in PlaceContext:
 //   1. the fill widens or moves toward the target edges (PlaceFill: WideFill, WidePanelFill, WideFillY),
 //   2. a HUD element or a view edge moves out by the pillar of the screen or of its panel (PlaceHud),
@@ -14,9 +14,9 @@
 #include <cmath>
 #include <cstdint>
 
-#include "native_widescreen.h"
+#include "r_widescreen.h"
 
-namespace N64c::Native {
+namespace R {
 
 struct PlaceContext {
     uint32_t native_w = 320, native_h = 240; // the native surface the cartridge draws on, in pixels
@@ -83,7 +83,7 @@ inline HudPlace PlaceHud(const PlaceContext& c, bool screen_layer, bool is_rect,
 // The scissor of a 2D rectangle draw: `frame` is the scissor as the renderer holds it, `native` the cartridge's
 // own. `wide` is the target edges the draw reaches, `zoom_target_h` the target height the menu zoom scales about.
 template <class Area>
-inline Area PlaceScissor(const PlaceContext& c, const Area& frame, const NativeScissor& native, unsigned wide,
+inline Area PlaceScissor(const PlaceContext& c, const Area& frame, const GuestScissor& native, unsigned wide,
                          const HudPlace& hud, float zoom_target_h)
 {
     Area scissor =
@@ -213,6 +213,6 @@ inline PlacedRect PlaceRectExact(int32_t ulx, int32_t uly, int32_t lrx, int32_t 
     return r;
 }
 
-} // namespace N64c::Native
+} // namespace R
 
 #endif

@@ -57,7 +57,7 @@ int main()
         // The shadow strength of a menu glyph: none for a black pass, else the sprite value times the fade.
         const bool black = g.prim[0] == 0 && g.prim[1] == 0 && g.prim[2] == 0 && g.env[0] == 0 && g.env[1] == 0 &&
                            g.env[2] == 0;
-        const float strength = black || fade <= 0.01f ? 0.0f : std::min(0.65f, N64c::Native::k2dSpriteShadowStrength * fade);
+        const float strength = black || fade <= 0.01f ? 0.0f : std::min(0.65f, R::k2dSpriteShadowStrength * fade);
         const float bg[3] = {40.0f / 255.0f, 90.0f / 255.0f, 160.0f / 255.0f};
         unsigned worst = 0, ties = 0, over = 0;
         for (uint32_t row = 0; row < rows; ++row)
@@ -69,10 +69,10 @@ int main()
                     const float v = ((float)gy + 0.5f) * step / (float)kTexH;
                     const float du = step / (float)kTexW, dv = step / (float)kTexH;
                     const float coverage =
-                        N64c::Native::Sample2DCleanCpu(texels.data(), kTexW, kTexH, kTexW, kTexH, u, v, du, dv)[3];
+                        R::Sample2DCleanCpu(texels.data(), kTexW, kTexH, kTexW, kTexH, u, v, du, dv)[3];
                     float shadow = 0.0f;
                     if (strength > 0.001f && coverage < 0.999f)
-                        shadow = N64c::Native::DropShadowAlphaCpu(texels.data(), kTexW, kTexH, kTexW, kTexH, u, v) * strength *
+                        shadow = R::DropShadowAlphaCpu(texels.data(), kTexW, kTexH, kTexW, kTexH, u, v) * strength *
                                  (1.0f - coverage);
                     const float fg = coverage * fade;
                     const float out_a = std::min(fg + shadow, 1.0f);

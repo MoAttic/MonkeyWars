@@ -7,9 +7,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-static uint32_t read32(const uint8_t *p, NativePackOrder order)
+static uint32_t read32(const uint8_t *p, Pack_PackOrder order)
 {
-    if (order == NATIVE_PACK_BIG_ENDIAN)
+    if (order == PACK_PACK_BIG_ENDIAN)
         return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3];
     uint32_t v;
     memcpy(&v, p, sizeof v);
@@ -17,11 +17,11 @@ static uint32_t read32(const uint8_t *p, NativePackOrder order)
 }
 
 /* ---- Directory ---- */
-NativePackDirectory *native_pack_directory_decode(const uint8_t *bytes, size_t headerLen, size_t extent, NativePackOrder order)
+Pack_PackDirectory *pack_pack_directory_decode(const uint8_t *bytes, size_t headerLen, size_t extent, Pack_PackOrder order)
 {
     if (!bytes || headerLen < 8 || extent < headerLen || extent > UINT32_MAX) return NULL;
     const uint32_t count = read32(bytes, order);
-    if (count > NATIVE_PACK_MAX_SECTIONS) return NULL;
+    if (count > PACK_PACK_MAX_SECTIONS) return NULL;
     const size_t headerSize = ((size_t)count + 2) * 4;
     if (headerSize > headerLen) return NULL;
     uint32_t previous = (uint32_t)headerSize;
@@ -30,7 +30,7 @@ NativePackDirectory *native_pack_directory_decode(const uint8_t *bytes, size_t h
         if (at < previous || at > extent) return NULL;
         previous = at;
     }
-    NativePackDirectory *directory = malloc(sizeof *directory + (size_t)count * sizeof directory->offset[0]);
+    Pack_PackDirectory *directory = malloc(sizeof *directory + (size_t)count * sizeof directory->offset[0]);
     if (!directory) return NULL;
     directory->count = count;
     directory->headerSize = (uint32_t)headerSize;
@@ -39,12 +39,12 @@ NativePackDirectory *native_pack_directory_decode(const uint8_t *bytes, size_t h
     return directory;
 }
 
-void native_pack_directory_free(NativePackDirectory *directory)
+void pack_pack_directory_free(Pack_PackDirectory *directory)
 {
     free(directory);
 }
 
-bool native_pack_directory_section(const NativePackDirectory *directory, uint32_t index, NativePackSpan *span)
+bool pack_pack_directory_section(const Pack_PackDirectory *directory, uint32_t index, Pack_PackSpan *span)
 {
     if (!directory || !span || index >= directory->count) return false;
     span->offset = directory->offset[index];
@@ -53,20 +53,20 @@ bool native_pack_directory_section(const NativePackDirectory *directory, uint32_
 }
 
 /* ---- One entry ---- */
-bool native_pack_table_offset(const uint8_t *table, size_t avail, NativePackOrder order, int32_t index, uint32_t *offset)
+bool pack_pack_table_offset(const uint8_t *table, size_t avail, Pack_PackOrder order, int32_t index, uint32_t *offset)
 {
     if (!table || !offset || index < 0 || (uint64_t)avail < ((uint64_t)index + 2) * 4) return false;
     const uint32_t at = read32(table + ((size_t)index + 1) * 4, order);
-    if (at > NATIVE_PACK_MAX_EXTENT) return false;
+    if (at > PACK_PACK_MAX_EXTENT) return false;
     *offset = at;
     return true;
 }
 
-bool native_pack_table_span(const uint8_t *table, size_t avail, NativePackOrder order, int32_t index, NativePackSpan *span)
+bool pack_pack_table_span(const uint8_t *table, size_t avail, Pack_PackOrder order, int32_t index, Pack_PackSpan *span)
 {
     uint32_t at, next;
-    if (!span || index == INT32_MAX || !native_pack_table_offset(table, avail, order, index, &at) ||
-        !native_pack_table_offset(table, avail, order, index + 1, &next) || next < at)
+    if (!span || index == INT32_MAX || !pack_pack_table_offset(table, avail, order, index, &at) ||
+        !pack_pack_table_offset(table, avail, order, index + 1, &next) || next < at)
         return false;
     span->offset = at;
     span->size = next - at;
@@ -91,64 +91,64 @@ static size_t ram_avail(const void *host)
     return n64c_memory_region(host, &region);
 }
 
-bool native_pack_ram_offset(const void *table, int32_t index, uint32_t *offset)
+bool pack_pack_ram_offset(const void *table, int32_t index, uint32_t *offset)
 {
-    if (native_pack_table_offset(table, ram_avail(table), NATIVE_PACK_HOST_ORDER, index, offset)) return true;
+    if (pack_pack_table_offset(table, ram_avail(table), PACK_PACK_HOST_ORDER, index, offset)) return true;
     if (offset) *offset = 0;
     pack_stop("table");
     return false;
 }
 
-bool native_pack_ram_span(const void *table, int32_t index, NativePackSpan *span)
+bool pack_pack_ram_span(const void *table, int32_t index, Pack_PackSpan *span)
 {
-    if (native_pack_table_span(table, ram_avail(table), NATIVE_PACK_HOST_ORDER, index, span)) return true;
-    if (span) *span = (NativePackSpan){0, 0};
+    if (pack_pack_table_span(table, ram_avail(table), PACK_PACK_HOST_ORDER, index, span)) return true;
+    if (span) *span = (Pack_PackSpan){0, 0};
     pack_stop("table");
     return false;
 }
 
-int32_t native_pack_ram_section_size(const void *table, int32_t index)
+int32_t pack_pack_ram_section_size(const void *table, int32_t index)
 {
-    NativePackSpan span;
-    if (!native_pack_table_span(table, ram_avail(table), NATIVE_PACK_HOST_ORDER, index, &span) || span.size > INT32_MAX)
+    Pack_PackSpan span;
+    if (!pack_pack_table_span(table, ram_avail(table), PACK_PACK_HOST_ORDER, index, &span) || span.size > INT32_MAX)
         return 0;
     return (int32_t)span.size;
 }
 
-bool native_pack_ram_span_words(const void *table, int32_t index, uint32_t *offset, uint32_t *size)
+bool pack_pack_ram_span_words(const void *table, int32_t index, uint32_t *offset, uint32_t *size)
 {
-    NativePackSpan span;
-    const bool ok = native_pack_ram_span(table, index, &span);
+    Pack_PackSpan span;
+    const bool ok = pack_pack_ram_span(table, index, &span);
     if (offset) *offset = span.offset;
     if (size) *size = span.size;
     return ok;
 }
 
-void *native_pack_ram_section(const void *table, int32_t index)
+void *pack_pack_ram_section(const void *table, int32_t index)
 {
     uint32_t offset;
-    if (!native_pack_ram_offset(table, index, &offset)) return NULL;
+    if (!pack_pack_ram_offset(table, index, &offset)) return NULL;
     uint8_t *section = (uint8_t *)table + offset; /* table is inside a region, so the sum stays within it + 256 MiB */
     if (offset <= ram_avail(table)) return section;
     pack_stop("section");
     return NULL;
 }
 
-bool native_pack_ram_records(const void *table, int32_t index, uint32_t *count, uint32_t *stride, void **records)
+bool pack_pack_ram_records(const void *table, int32_t index, uint32_t *count, uint32_t *stride, void **records)
 {
-    NativePackSpan span;
+    Pack_PackSpan span;
     const size_t avail = ram_avail(table);
     *count = 0;
     *stride = 0;
     *records = NULL;
-    if (!native_pack_table_span(table, avail, NATIVE_PACK_HOST_ORDER, index, &span) || span.size < 8 || (span.offset & 3u) ||
+    if (!pack_pack_table_span(table, avail, PACK_PACK_HOST_ORDER, index, &span) || span.size < 8 || (span.offset & 3u) ||
         span.offset > avail || span.size > avail - span.offset) {
         pack_stop("records");
         return false;
     }
     const uint8_t *block = (const uint8_t *)table + span.offset;
-    const uint32_t n = read32(block + 4, NATIVE_PACK_HOST_ORDER), width = read32(block, NATIVE_PACK_HOST_ORDER);
-    if (n > NATIVE_PACK_MAX_RECORDS || (n != 0 && (width == 0 || (uint64_t)width * n + 8 > span.size))) {
+    const uint32_t n = read32(block + 4, PACK_PACK_HOST_ORDER), width = read32(block, PACK_PACK_HOST_ORDER);
+    if (n > PACK_PACK_MAX_RECORDS || (n != 0 && (width == 0 || (uint64_t)width * n + 8 > span.size))) {
         pack_stop("records");
         return false;
     }
@@ -158,41 +158,41 @@ bool native_pack_ram_records(const void *table, int32_t index, uint32_t *count, 
     return true;
 }
 
-bool native_pack_ram_total(const void *table, uint32_t *total)
+bool pack_pack_ram_total(const void *table, uint32_t *total)
 {
     if (!table || !total || ram_avail(table) < 4) {
         if (total) *total = 0;
         pack_stop("table");
         return false;
     }
-    const uint32_t count = read32(table, NATIVE_PACK_HOST_ORDER);
-    if (count > NATIVE_PACK_MAX_SECTIONS) {
+    const uint32_t count = read32(table, PACK_PACK_HOST_ORDER);
+    if (count > PACK_PACK_MAX_SECTIONS) {
         *total = 0;
         pack_stop("count");
         return false;
     }
-    return native_pack_ram_offset(table, (int32_t)count, total);
+    return pack_pack_ram_offset(table, (int32_t)count, total);
 }
 
 /* ---- RNC ---- */
-bool native_pack_rnc_info(const uint8_t *bytes, size_t len, NativePackRncInfo *info)
+bool pack_pack_rnc_info(const uint8_t *bytes, size_t len, Pack_PackRncInfo *info)
 {
     if (!bytes || !info || len < 18 || bytes[0] != 'R' || bytes[1] != 'N' || bytes[2] != 'C' ||
         (bytes[3] != 1 && bytes[3] != 2))
         return false;
-    const uint32_t unpacked = read32(bytes + 4, NATIVE_PACK_BIG_ENDIAN);
-    const uint32_t packed = read32(bytes + 8, NATIVE_PACK_BIG_ENDIAN);
-    if (unpacked > NATIVE_PACK_MAX_UNPACKED || packed > len - 18 || (packed == 0 && unpacked != 0)) return false;
+    const uint32_t unpacked = read32(bytes + 4, PACK_PACK_BIG_ENDIAN);
+    const uint32_t packed = read32(bytes + 8, PACK_PACK_BIG_ENDIAN);
+    if (unpacked > PACK_PACK_MAX_UNPACKED || packed > len - 18 || (packed == 0 && unpacked != 0)) return false;
     info->method = bytes[3];
     info->unpackedSize = unpacked;
     info->packedSize = packed;
     return true;
 }
 
-uint8_t *native_pack_rnc_unpack(const uint8_t *bytes, size_t len, NativePackRncInfo *info)
+uint8_t *pack_pack_rnc_unpack(const uint8_t *bytes, size_t len, Pack_PackRncInfo *info)
 {
-    NativePackRncInfo local;
-    if (!native_pack_rnc_info(bytes, len, &local)) return NULL;
+    Pack_PackRncInfo local;
+    if (!pack_pack_rnc_info(bytes, len, &local)) return NULL;
     uint8_t *out = malloc(local.unpackedSize ? local.unpackedSize : 1);
     if (!out) return NULL;
     if (!Pack_RncUnpackChecked(bytes, len, out, local.unpackedSize)) {
@@ -203,53 +203,53 @@ uint8_t *native_pack_rnc_unpack(const uint8_t *bytes, size_t len, NativePackRncI
     return out;
 }
 
-void native_pack_free_bytes(uint8_t *bytes)
+void pack_pack_free_bytes(uint8_t *bytes)
 {
     free(bytes);
 }
 
 /* ---- Level and navigation assets ---- */
-struct NativeLevelAsset {
+struct Pack_LevelAsset {
     uint32_t refs;
-    NativePackOrder order;
-    NativePackDirectory *directory;
+    Pack_PackOrder order;
+    Pack_PackDirectory *directory;
     uint8_t *data; /* the pack's total bytes, owned */
 };
 
 static bool scene_section_known(uint32_t section)
 {
     switch (section) {
-    case NATIVE_SCENE_SECTION_INFO:
-    case NATIVE_SCENE_SECTION_COLLISION:
-    case NATIVE_SCENE_SECTION_LEVEL_PATHS:
-    case NATIVE_SCENE_SECTION_ANIMATED:
-    case NATIVE_SCENE_SECTION_SKY:
-    case NATIVE_SCENE_SECTION_LINKS:
-    case NATIVE_SCENE_SECTION_NAV_POINTS:
-    case NATIVE_SCENE_SECTION_NAV_LINKS:
-    case NATIVE_SCENE_SECTION_NAV_VISION:
+    case PACK_SCENE_SECTION_INFO:
+    case PACK_SCENE_SECTION_COLLISION:
+    case PACK_SCENE_SECTION_LEVEL_PATHS:
+    case PACK_SCENE_SECTION_ANIMATED:
+    case PACK_SCENE_SECTION_SKY:
+    case PACK_SCENE_SECTION_LINKS:
+    case PACK_SCENE_SECTION_NAV_POINTS:
+    case PACK_SCENE_SECTION_NAV_LINKS:
+    case PACK_SCENE_SECTION_NAV_VISION:
         return true;
     default:
         return false;
     }
 }
 
-NativeLevelAsset *native_level_asset_decode(const uint8_t *pack, size_t size, NativePackOrder order)
+Pack_LevelAsset *pack_level_asset_decode(const uint8_t *pack, size_t size, Pack_PackOrder order)
 {
     if (!pack) return NULL;
-    NativePackDirectory *directory = native_pack_directory_decode(pack, size, size, order);
+    Pack_PackDirectory *directory = pack_pack_directory_decode(pack, size, size, order);
     if (!directory) return NULL;
     /* The directory's total must be the buffer: a level pack is loaded whole. */
-    if (directory->count < NATIVE_SCENE_SECTION_COUNT || directory->total != size) {
-        native_pack_directory_free(directory);
+    if (directory->count < PACK_SCENE_SECTION_COUNT || directory->total != size) {
+        pack_pack_directory_free(directory);
         return NULL;
     }
-    NativeLevelAsset *asset = calloc(1, sizeof *asset);
+    Pack_LevelAsset *asset = calloc(1, sizeof *asset);
     uint8_t *data = size ? malloc(size) : NULL;
     if (!asset || !data) {
         free(asset);
         free(data);
-        native_pack_directory_free(directory);
+        pack_pack_directory_free(directory);
         return NULL;
     }
     memcpy(data, pack, size);
@@ -260,76 +260,76 @@ NativeLevelAsset *native_level_asset_decode(const uint8_t *pack, size_t size, Na
     return asset;
 }
 
-void native_level_asset_retain(NativeLevelAsset *asset)
+void pack_level_asset_retain(Pack_LevelAsset *asset)
 {
     if (asset) asset->refs++;
 }
 
-void native_level_asset_release(NativeLevelAsset *asset)
+void pack_level_asset_release(Pack_LevelAsset *asset)
 {
     if (!asset || asset->refs == 0 || --asset->refs) return;
-    native_pack_directory_free(asset->directory);
+    pack_pack_directory_free(asset->directory);
     free(asset->data);
     free(asset);
 }
 
-const NativePackDirectory *native_level_asset_directory(const NativeLevelAsset *asset)
+const Pack_PackDirectory *pack_level_asset_directory(const Pack_LevelAsset *asset)
 {
     return asset ? asset->directory : NULL;
 }
 
-const uint8_t *native_level_asset_section(const NativeLevelAsset *asset, uint32_t section, uint32_t *size)
+const uint8_t *pack_level_asset_section(const Pack_LevelAsset *asset, uint32_t section, uint32_t *size)
 {
-    NativePackSpan span;
-    if (!asset || !scene_section_known(section) || !native_pack_directory_section(asset->directory, section, &span))
+    Pack_PackSpan span;
+    if (!asset || !scene_section_known(section) || !pack_pack_directory_section(asset->directory, section, &span))
         return NULL;
     if (size) *size = span.size;
     return asset->data + span.offset;
 }
 
-struct NativeNavGraphAsset {
-    NativeLevelAsset *level; /* one reference held */
+struct Pack_NavGraphAsset {
+    Pack_LevelAsset *level; /* one reference held */
 };
 
-NativeNavGraphAsset *native_nav_graph_decode(NativeLevelAsset *level)
+Pack_NavGraphAsset *pack_nav_graph_decode(Pack_LevelAsset *level)
 {
     if (!level || !level->directory) return NULL;
-    NativeNavGraphAsset *graph = malloc(sizeof *graph);
+    Pack_NavGraphAsset *graph = malloc(sizeof *graph);
     if (!graph) return NULL;
     graph->level = level;
-    native_level_asset_retain(graph->level);
+    pack_level_asset_retain(graph->level);
     return graph;
 }
 
-void native_nav_graph_release(NativeNavGraphAsset *graph)
+void pack_nav_graph_release(Pack_NavGraphAsset *graph)
 {
     if (!graph) return;
-    native_level_asset_release(graph->level);
+    pack_level_asset_release(graph->level);
     free(graph);
 }
 
-const uint8_t *native_nav_graph_section(const NativeNavGraphAsset *graph, uint32_t section, uint32_t *size)
+const uint8_t *pack_nav_graph_section(const Pack_NavGraphAsset *graph, uint32_t section, uint32_t *size)
 {
-    if (!graph || section < NATIVE_SCENE_SECTION_NAV_POINTS || section > NATIVE_SCENE_SECTION_NAV_VISION) return NULL;
-    return native_level_asset_section(graph->level, section, size);
+    if (!graph || section < PACK_SCENE_SECTION_NAV_POINTS || section > PACK_SCENE_SECTION_NAV_VISION) return NULL;
+    return pack_level_asset_section(graph->level, section, size);
 }
 
 /* ---- Actor model asset ---- */
-struct NativeActorModelAsset {
+struct Pack_ActorModelAsset {
     uint32_t refs;
-    NativePackDirectory *directory;
+    Pack_PackDirectory *directory;
     uint8_t *data;
     uint32_t volumes;
 };
 
-NativeActorModelAsset *native_actor_model_decode(const uint8_t *pack, size_t size, NativePackOrder order)
+Pack_ActorModelAsset *pack_actor_model_decode(const uint8_t *pack, size_t size, Pack_PackOrder order)
 {
     if (!pack) return NULL;
-    NativePackDirectory *directory = native_pack_directory_decode(pack, size, size, order);
+    Pack_PackDirectory *directory = pack_pack_directory_decode(pack, size, size, order);
     if (!directory) return NULL;
-    NativePackSpan span;
+    Pack_PackSpan span;
     uint32_t volumes = 0;
-    bool ok = directory->count >= 3 && directory->total == size && native_pack_directory_section(directory, 2, &span) &&
+    bool ok = directory->count >= 3 && directory->total == size && pack_pack_directory_section(directory, 2, &span) &&
               span.size >= 8 && (span.offset & 3u) == 0;
     if (ok) {
         const uint32_t stride = read32(pack + span.offset, order);
@@ -337,11 +337,11 @@ NativeActorModelAsset *native_actor_model_decode(const uint8_t *pack, size_t siz
         ok = volumes <= (1u << 20) && (volumes == 0 || stride != 0) &&
              (uint64_t)stride * volumes + 8 <= span.size;
     }
-    NativeActorModelAsset *asset = ok ? calloc(1, sizeof *asset) : NULL;
+    Pack_ActorModelAsset *asset = ok ? calloc(1, sizeof *asset) : NULL;
     uint8_t *data = asset ? malloc(size) : NULL;
     if (!data) {
         free(asset);
-        native_pack_directory_free(directory);
+        pack_pack_directory_free(directory);
         return NULL;
     }
     memcpy(data, pack, size);
@@ -352,33 +352,33 @@ NativeActorModelAsset *native_actor_model_decode(const uint8_t *pack, size_t siz
     return asset;
 }
 
-void native_actor_model_retain(NativeActorModelAsset *asset)
+void pack_actor_model_retain(Pack_ActorModelAsset *asset)
 {
     if (asset) asset->refs++;
 }
 
-void native_actor_model_release(NativeActorModelAsset *asset)
+void pack_actor_model_release(Pack_ActorModelAsset *asset)
 {
     if (!asset || asset->refs == 0 || --asset->refs) return;
-    native_pack_directory_free(asset->directory);
+    pack_pack_directory_free(asset->directory);
     free(asset->data);
     free(asset);
 }
 
-const NativePackDirectory *native_actor_model_directory(const NativeActorModelAsset *asset)
+const Pack_PackDirectory *pack_actor_model_directory(const Pack_ActorModelAsset *asset)
 {
     return asset ? asset->directory : NULL;
 }
 
-const uint8_t *native_actor_model_section(const NativeActorModelAsset *asset, uint32_t section, uint32_t *size)
+const uint8_t *pack_actor_model_section(const Pack_ActorModelAsset *asset, uint32_t section, uint32_t *size)
 {
-    NativePackSpan span;
-    if (!asset || !native_pack_directory_section(asset->directory, section, &span)) return NULL;
+    Pack_PackSpan span;
+    if (!asset || !pack_pack_directory_section(asset->directory, section, &span)) return NULL;
     if (size) *size = span.size;
     return asset->data + span.offset;
 }
 
-uint32_t native_actor_model_volumes(const NativeActorModelAsset *asset)
+uint32_t pack_actor_model_volumes(const Pack_ActorModelAsset *asset)
 {
     return asset ? asset->volumes : 0;
 }
@@ -391,20 +391,20 @@ typedef struct {
     uint8_t *data;
 } CacheBlob;
 
-struct NativePackCache {
+struct Pack_PackCache {
     size_t budget, bytes;
     CacheBlob *blobs;
     size_t count, capacity;
 };
 
-NativePackCache *native_pack_cache_create(size_t budgetBytes)
+Pack_PackCache *pack_pack_cache_create(size_t budgetBytes)
 {
-    NativePackCache *cache = calloc(1, sizeof *cache);
+    Pack_PackCache *cache = calloc(1, sizeof *cache);
     if (cache) cache->budget = budgetBytes;
     return cache;
 }
 
-void native_pack_cache_destroy(NativePackCache *cache)
+void pack_pack_cache_destroy(Pack_PackCache *cache)
 {
     if (!cache) return;
     for (size_t i = 0; i < cache->count; i++) free(cache->blobs[i].data);
@@ -412,14 +412,14 @@ void native_pack_cache_destroy(NativePackCache *cache)
     free(cache);
 }
 
-static CacheBlob *cache_find(const NativePackCache *cache, uint32_t key)
+static CacheBlob *cache_find(const Pack_PackCache *cache, uint32_t key)
 {
     for (size_t i = 0; i < cache->count; i++)
         if (cache->blobs[i].key == key) return &cache->blobs[i];
     return NULL;
 }
 
-uint8_t *native_pack_cache_acquire(NativePackCache *cache, uint32_t key, size_t size, bool *created)
+uint8_t *pack_pack_cache_acquire(Pack_PackCache *cache, uint32_t key, size_t size, bool *created)
 {
     if (!cache || size == 0) return NULL;
     if (created) *created = false;
@@ -446,7 +446,7 @@ uint8_t *native_pack_cache_acquire(NativePackCache *cache, uint32_t key, size_t 
     return data;
 }
 
-bool native_pack_cache_release(NativePackCache *cache, uint32_t key)
+bool pack_pack_cache_release(Pack_PackCache *cache, uint32_t key)
 {
     CacheBlob *blob = cache ? cache_find(cache, key) : NULL;
     if (!blob || blob->refs == 0) return false;
@@ -457,12 +457,12 @@ bool native_pack_cache_release(NativePackCache *cache, uint32_t key)
     return true;
 }
 
-size_t native_pack_cache_bytes(const NativePackCache *cache)
+size_t pack_pack_cache_bytes(const Pack_PackCache *cache)
 {
     return cache ? cache->bytes : 0;
 }
 
-size_t native_pack_cache_blobs(const NativePackCache *cache)
+size_t pack_pack_cache_blobs(const Pack_PackCache *cache)
 {
     return cache ? cache->count : 0;
 }

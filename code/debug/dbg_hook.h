@@ -5,8 +5,8 @@
  * of those builds, so there a hook's name reads as the absent function, a constant NULL of its type (NATIVE_ABSENT).
  * A function the Windows build always links but another build may not (the game's stop function) is declared plain
  * there; NATIVE_LINKED(f) is the test either way. */
-#ifndef NATIVE_HOOK_H
-#define NATIVE_HOOK_H
+#ifndef DBG_HOOK_H
+#define DBG_HOOK_H
 #ifdef _WIN32
 #define NATIVE_ABSENT(type) ((type)0)
 #define NATIVE_LINKED(function) 1

@@ -298,7 +298,7 @@ char *Match_GetResultText(s32 m) { (void)m; return 0; }
 char *Match_UpdateRankText(s32 p) { (void)p; return (char *)guest_pointer(rank_title_guest.gword); }
 void Achieve_UpdateUnlockTiers(s32 p) { (void)p; }
 s32 Achieve_AwardCharacterCompletionUnlock(s32 p) { (void)p; return 0; }
-int NativeQuickMatch_FormatIntroOverlay(char *mode_line, char *desc_line, char *limit_line, int capacity) {
+int CL_QuickMatch_FormatIntroOverlay(char *mode_line, char *desc_line, char *limit_line, int capacity) {
     (void)mode_line;
     (void)desc_line;
     (void)limit_line;

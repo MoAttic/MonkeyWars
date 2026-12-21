@@ -20,7 +20,7 @@ static int fixed_rate(void)
     return 60;
 }
 
-/* NATIVE_TLB_TRACE: one line per mapped and unmapped TLB entry. */
+/* DBG_TLB_TRACE: one line per mapped and unmapped TLB entry. */
 static void log_tlb(int map, int index, unsigned page_mask, const void *vaddr, unsigned even, unsigned odd)
 {
     if (map)
@@ -29,7 +29,7 @@ static void log_tlb(int map, int index, unsigned page_mask, const void *vaddr, u
         fprintf(stderr, "n64c-tlb: unmap %d\n", index);
 }
 
-/* NATIVE_PI_CUTS: one line per DMA that cuts a typed field (the wave-5 cut table). */
+/* DBG_PI_CUTS: one line per DMA that cuts a typed field (the wave-5 cut table). */
 static void log_pi_cut(const char *field, unsigned rom, unsigned width, unsigned from, unsigned to, unsigned dma, unsigned host)
 {
     fprintf(stderr, "pi-cut: field=%s rom=0x%08x width=%u delivered=%u-%u dma=0x%08x ram=0x%08x\n", field, rom, width, from, to,
@@ -39,7 +39,7 @@ static void log_pi_cut(const char *field, unsigned rom, unsigned width, unsigned
 /* Each blob a DMA reached that nothing types, named once. The most a run names is the table's size, then each is named again. */
 enum { SEEN_MAX = 256 };
 
-/* NATIVE_LAYOUT_GATE=log: a diagnostic run that lists every untyped blob and serves it raw. */
+/* DBG_LAYOUT_GATE=log: a diagnostic run that lists every untyped blob and serves it raw. */
 static int serve_untyped_raw(const char *blob, unsigned rom)
 {
     static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
@@ -54,7 +54,7 @@ static int serve_untyped_raw(const char *blob, unsigned rom)
     return 1;
 }
 
-/* NATIVE_MISSING_SWEEP=1: the sweep boot. Each unlinked symbol is reported once as "boot-missing-sweep: SYMBOL" on its first call
+/* DBG_MISSING_SWEEP=1: the sweep boot. Each unlinked symbol is reported once as "boot-missing-sweep: SYMBOL" on its first call
  * and the call returns 0, so one run lists every stub the match reaches. */
 static int sweep_missing(const char *symbol)
 {
@@ -86,12 +86,12 @@ static int on(NativeDebugSwitch option)
 
 void Dbg_Boot(void)
 {
-    if (n64c_debug_env(NativeDebugAmmoLog)) Dbg_AmmoProbe = log_ammo;
-    if (n64c_debug_env(NativeDebugTasPlay)) Dbg_RateSource = fixed_rate;
-    if (on(NativeDebugTlbTrace)) Dbg_TlbProbe = log_tlb;
-    if (n64c_debug_env(NativeDebugPiCuts)) Dbg_PiCutProbe = log_pi_cut;
-    const char *gate = n64c_debug_env(NativeDebugLayoutGate);
+    if (n64c_debug_env(Dbg_DebugAmmoLog)) Dbg_AmmoProbe = log_ammo;
+    if (n64c_debug_env(Dbg_DebugTasPlay)) Dbg_RateSource = fixed_rate;
+    if (on(Dbg_DebugTlbTrace)) Dbg_TlbProbe = log_tlb;
+    if (n64c_debug_env(Dbg_DebugPiCuts)) Dbg_PiCutProbe = log_pi_cut;
+    const char *gate = n64c_debug_env(Dbg_DebugLayoutGate);
     if (gate && !strcmp(gate, "log")) Dbg_UntypedProbe = serve_untyped_raw;
-    const char *sweep = n64c_debug_env(NativeDebugMissingSweep);
+    const char *sweep = n64c_debug_env(Dbg_DebugMissingSweep);
     if (sweep && !strcmp(sweep, "1")) Dbg_MissingProbe = sweep_missing;
 }

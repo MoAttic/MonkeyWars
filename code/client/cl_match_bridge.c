@@ -23,7 +23,7 @@ void NativeMatch_FromSpec(NativeRunnerMatch *match, const Com_MatchSpec *spec)
     }
 }
 
-void NativeMatch_ToSpec(Com_MatchSpec *spec, const NativeRunnerMatch *match)
+void CL_Match_ToSpec(Com_MatchSpec *spec, const NativeRunnerMatch *match)
 {
     *spec = (Com_MatchSpec){
         .map = match->level,
@@ -56,7 +56,7 @@ bool NativeConsole_RequestMatch(const Com_MatchSpec *spec, char *err, size_t err
     return true;
 }
 
-bool NativeConsole_MatchPending(void)
+bool CL_Console_MatchPending(void)
 {
     pthread_mutex_lock(&lock);
     const bool result = waiting;
@@ -64,21 +64,21 @@ bool NativeConsole_MatchPending(void)
     return result;
 }
 
-void NativeConsole_CancelMatch(void)
+void CL_Console_CancelMatch(void)
 {
     pthread_mutex_lock(&lock);
     waiting = false;
     pthread_mutex_unlock(&lock);
 }
 
-int NativeConsole_TakeMatch(int owner, NativeRunnerMatch *match)
+int CL_Console_TakeMatch(int owner, NativeRunnerMatch *match)
 {
     int taken = 0;
     pthread_mutex_lock(&lock);
     if (waiting) {
         const bool ready = pending.start == NATIVE_RUNNER_ATTRACT
-                               ? owner == NATIVE_MATCH_OWNER_MAIN_MENU || owner == NATIVE_MATCH_OWNER_PRESS_ANY_BUTTON
-                               : owner == NATIVE_MATCH_OWNER_MAIN_MENU;
+                               ? owner == CL_MATCH_OWNER_MAIN_MENU || owner == CL_MATCH_OWNER_PRESS_ANY_BUTTON
+                               : owner == CL_MATCH_OWNER_MAIN_MENU;
         if (ready) {
             *match = pending;
             waiting = false;

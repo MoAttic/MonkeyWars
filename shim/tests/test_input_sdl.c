@@ -1165,7 +1165,7 @@ static void pc_look_and_walk(void)
     CHECK(relative_on);
     mouse_motion(-1, 6);
     check_neutral(sample());
-    NativeModernInput modern = IN_ModernInputRead(0);
+    IN_ModernInput modern = IN_ModernInputRead(0);
     NativeMouseLook step = modern.mouse;
     CHECK(modern.aim.x == 0 && modern.aim.y == 0);
     CHECK(step.x == 32 && step.y == 32);
@@ -1414,7 +1414,7 @@ static void pc_stick_vectors(void)
             devices[0].axes[SDL_GAMEPAD_AXIS_RIGHTX] = (Sint16)lroundf(sx * radius * x * (sx < 0 ? 32768 : 32767));
             devices[0].axes[SDL_GAMEPAD_AXIS_RIGHTY] = (Sint16)lroundf(-sy * radius * y * (sy > 0 ? 32768 : 32767));
             check_neutral(sample());
-            const NativeModernInput aim = IN_ModernInputRead(0);
+            const IN_ModernInput aim = IN_ModernInputRead(0);
             CHECK(fabsf(aim.aim.x - sx * rate * x) < 0.001f);
             CHECK(fabsf(aim.aim.y - sy * rate * y) < 0.001f);
             CHECK(!aim.mouse.x && !aim.mouse.y);
@@ -1546,7 +1546,7 @@ static void menu_game_contexts(void)
     IN_LookScheme(0, 2);
     for (int i = 0; i < 3; ++i) {
         check_neutral(sample());
-        const NativeModernInput modern = IN_ModernInputRead(0);
+        const IN_ModernInput modern = IN_ModernInputRead(0);
         CHECK(!modern.aim.x && !modern.aim.y && !modern.mouse.x && !modern.mouse.y);
     }
     devices[0].axes[SDL_GAMEPAD_AXIS_LEFTX] = -7999;
@@ -1637,7 +1637,7 @@ static void menu_game_contexts(void)
     check_neutral(read_channel());
     check_neutral(sample());
     check_neutral(sample());
-    const NativeModernInput modern = IN_ModernInputRead(0);
+    const IN_ModernInput modern = IN_ModernInputRead(0);
     CHECK(!modern.aim.x && !modern.aim.y && !modern.mouse.x && !modern.mouse.y);
     focus = NULL;
     event(SDL_EVENT_WINDOW_FOCUS_LOST, 0);
@@ -1970,7 +1970,7 @@ static void modern_weapon_input(void)
     CHECK(input.active && input.pressed && input.held && input.mouse_x == 28 && input.mouse_y == -16);
     input = n64c_weapon_input_take(0);
     CHECK(input.held && !input.pressed && input.mouse_x == 0 && input.mouse_y == 0);
-    NativeModernInput camera = IN_ModernInputRead(0);
+    IN_ModernInput camera = IN_ModernInputRead(0);
     CHECK(camera.mouse.x == 0 && camera.mouse.y == 0);
     keyboard[SDL_SCANCODE_TAB] = false;
     check_neutral(sample());

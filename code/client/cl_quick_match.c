@@ -36,7 +36,7 @@ const int QuickMatch_Characters[QUICK_MATCH_CHARACTERS] = {
 
 static int (*character_melee_only)(int character);
 
-void NativeQuickMatch_SetCharacterData(int (*melee_only)(int character))
+void CL_QuickMatch_SetCharacterData(int (*melee_only)(int character))
 {
     character_melee_only = melee_only;
 }
@@ -51,7 +51,7 @@ void QuickMatch_CharacterWeights(int weights[QUICK_MATCH_CHARACTERS], int (*mele
 
 static QuickMatchChoices remembered;
 static bool have_remembered;
-static NativeQuickMatchSetup active_intro_setup;
+static CL_QuickMatchSetup active_intro_setup;
 static bool active_intro_enabled;
 static int active_humans = 1;
 
@@ -122,7 +122,7 @@ static const QuickMatchRule *pick_weighted_rule(QuickMatchRandom *random)
 }
 
 bool QuickMatch_Roll(QuickMatchRandom *random, const QuickMatchChoices *choices, int (*arena_count)(int kind),
-                     NativeQuickMatchSetup *setup)
+                     CL_QuickMatchSetup *setup)
 {
     const QuickMatchRule *rule = pick_weighted_rule(random);
     const int arenas = arena_count(rule->kind);
@@ -180,12 +180,12 @@ void QuickMatch_Remember(const QuickMatchChoices *choices)
     have_remembered = true;
 }
 
-void NativeQuickMatch_LogPlayer(int character, int variant, const NativeQuickMatchSetup *setup)
+void CL_QuickMatch_LogPlayer(int character, int variant, const CL_QuickMatchSetup *setup)
 {
     int on = 0, i;
-    for (i = 0; i < NATIVE_QUICK_WEAPON_BYTES; ++i) on += setup->weapons[i] != 0;
+    for (i = 0; i < CL_QUICK_WEAPON_BYTES; ++i) on += setup->weapons[i] != 0;
     fprintf(stderr, "quick-match: player character %d variant %d, %d of %d weapon switches on, screen 25 next\n",
-            character, variant, on, NATIVE_QUICK_WEAPON_BYTES);
+            character, variant, on, CL_QUICK_WEAPON_BYTES);
 }
 
 /* One generator for the process. It is seeded from the clock at the first draw unless a seed was set before (a rig that needs
@@ -193,17 +193,17 @@ void NativeQuickMatch_LogPlayer(int character, int variant, const NativeQuickMat
 static QuickMatchRandom process_random;
 static bool process_seeded;
 
-void NativeQuickMatch_SetSeed(uint32_t seed)
+void Dbg_QuickMatch_SetSeed(uint32_t seed)
 {
     QuickMatchRandom_Seed(&process_random, seed);
     process_seeded = true;
 }
 
-int NativeQuickMatch_Roll(NativeQuickMatchSetup *setup, int (*arena_count)(int kind))
+int CL_QuickMatch_Roll(CL_QuickMatchSetup *setup, int (*arena_count)(int kind))
 {
     QuickMatchRandom *random = &process_random;
     QuickMatchChoices now;
-    if (!process_seeded) NativeQuickMatch_SetSeed((uint32_t)time(NULL) * 2654435761u ^ (uint32_t)clock());
+    if (!process_seeded) Dbg_QuickMatch_SetSeed((uint32_t)time(NULL) * 2654435761u ^ (uint32_t)clock());
     if (have_remembered) now = remembered;
     else QuickMatch_Defaults(&now);
     if (!QuickMatch_Roll(random, &now, arena_count, setup)) return 0;
@@ -234,38 +234,38 @@ static long long countdown_now(void)
     return clock_ms ? clock_ms() : host_now_ms();
 }
 
-void NativeQuickMatch_SetClock(long long (*now_ms)(void))
+void CL_QuickMatch_SetClock(long long (*now_ms)(void))
 {
     clock_ms = now_ms;
 }
 
-void NativeQuickMatch_StartNextGameCountdown(void)
+void CL_QuickMatch_StartNextGameCountdown(void)
 {
     countdown_start_ms = countdown_now();
     countdown_running = true;
 }
 
-void NativeQuickMatch_StopNextGameCountdown(void)
+void CL_QuickMatch_StopNextGameCountdown(void)
 {
     countdown_running = false;
 }
 
-int NativeQuickMatch_NextGameStep(char *label, int capacity)
+int CL_QuickMatch_NextGameStep(char *label, int capacity)
 {
     long long left_ms;
     int seconds;
-    if (!countdown_running || !label || capacity < NATIVE_QUICK_NEXT_GAME_LABEL_CAPACITY) return NATIVE_QUICK_COUNTDOWN_IDLE;
-    left_ms = NATIVE_QUICK_NEXT_GAME_SECONDS * 1000LL - (countdown_now() - countdown_start_ms);
+    if (!countdown_running || !label || capacity < NATIVE_QUICK_NEXT_GAME_LABEL_CAPACITY) return CL_QUICK_COUNTDOWN_IDLE;
+    left_ms = CL_QUICK_NEXT_GAME_SECONDS * 1000LL - (countdown_now() - countdown_start_ms);
     if (left_ms < 0) left_ms = 0;
-    if (left_ms > NATIVE_QUICK_NEXT_GAME_SECONDS * 1000LL) left_ms = NATIVE_QUICK_NEXT_GAME_SECONDS * 1000LL;
+    if (left_ms > CL_QUICK_NEXT_GAME_SECONDS * 1000LL) left_ms = CL_QUICK_NEXT_GAME_SECONDS * 1000LL;
     seconds = (int)((left_ms + 999) / 1000);
     snprintf(label, (size_t)capacity, "NEXT GAME (%d)", seconds);
-    if (seconds > 0) return NATIVE_QUICK_COUNTDOWN_RUNNING;
+    if (seconds > 0) return CL_QUICK_COUNTDOWN_RUNNING;
     countdown_running = false;
-    return NATIVE_QUICK_COUNTDOWN_LAUNCH;
+    return CL_QUICK_COUNTDOWN_LAUNCH;
 }
 
-void NativeQuickMatch_NoteHumans(int humans)
+void CL_QuickMatch_NoteHumans(int humans)
 {
     if (humans >= 1 && humans <= QUICK_MATCH_COMBATANTS) active_humans = humans;
 }
@@ -273,13 +273,13 @@ void NativeQuickMatch_NoteHumans(int humans)
 /* Redraws until the map or mode and the characters both differ from the running match, up to a fixed count of draws. A
  * draw never repeats the last arena, so a map change nearly always lands on the first draw. */
 enum { QUICK_MATCH_SHUFFLE_DRAWS = 16 };
-int NativeQuickMatch_Shuffle(NativeQuickMatchSetup *setup, int (*arena_count)(int kind), int *humans)
+int CL_QuickMatch_Shuffle(CL_QuickMatchSetup *setup, int (*arena_count)(int kind), int *humans)
 {
-    const NativeQuickMatchSetup running = active_intro_setup;
+    const CL_QuickMatchSetup running = active_intro_setup;
     int draw;
     if (!active_intro_enabled) return 0;
     for (draw = 0; draw < QUICK_MATCH_SHUFFLE_DRAWS; ++draw) {
-        if (!NativeQuickMatch_Roll(setup, arena_count)) return 0;
+        if (!CL_QuickMatch_Roll(setup, arena_count)) return 0;
         if ((setup->kind != running.kind || setup->arena != running.arena) &&
             memcmp(setup->characters, running.characters, sizeof setup->characters) != 0)
             break;
@@ -290,7 +290,7 @@ int NativeQuickMatch_Shuffle(NativeQuickMatchSetup *setup, int (*arena_count)(in
     return 1;
 }
 
-bool QuickMatch_FormatIntroLines(const NativeQuickMatchSetup *setup, char *mode_line, size_t mode_cap,
+bool QuickMatch_FormatIntroLines(const CL_QuickMatchSetup *setup, char *mode_line, size_t mode_cap,
                                  char *desc_line, size_t desc_cap, char *limit_line, size_t limit_cap)
 {
     const char *mode_name;
@@ -338,12 +338,12 @@ bool QuickMatch_FormatIntroLines(const NativeQuickMatchSetup *setup, char *mode_
     return true;
 }
 
-void NativeQuickMatch_ClearIntroOverlay(void)
+void CL_QuickMatch_ClearIntroOverlay(void)
 {
     active_intro_enabled = false;
 }
 
-int NativeQuickMatch_FormatIntroOverlay(char *mode_line, char *desc_line, char *limit_line, int capacity)
+int CL_QuickMatch_FormatIntroOverlay(char *mode_line, char *desc_line, char *limit_line, int capacity)
 {
     if (!active_intro_enabled || capacity < 2) {
         return 0;

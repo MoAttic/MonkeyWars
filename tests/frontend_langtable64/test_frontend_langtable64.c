@@ -65,19 +65,19 @@ void XStdio_ReadStream(void *buffer, s32 size, s32 count, s32 handle) {
 }
 void XStdio_SeekStream(s32 handle, s32 offset, s32 mode) { (void)handle; (void)offset; (void)mode; }
 void XStdio_CloseStream(void) {}
-int native_ui_open(unsigned int a, unsigned int b) { (void)a; (void)b; return 1; }
-void native_ui_close(void) {}
+int pack_ui_open(unsigned int a, unsigned int b) { (void)a; (void)b; return 1; }
+void pack_ui_close(void) {}
 void XPlus_FillBytes(void *p, int v, s32 n) { memset(p, v, (size_t)n); }
 void XPlus_CopyString(char *to, const char *from) { (void)to; (void)from; }
 void XPlus_CopyBytes(void *to, const void *from, s32 length) { memcpy(to, from, (size_t)length); }
 void Image_ResetImage(void *image) { (void)image; }
-int native_ui_screen_extent(int a, int b, int c) { (void)a; (void)b; (void)c; return 0; }
-void native_ui_font_glyphs(int n, u8 *out) { (void)n; (void)out; }
-const u8 *native_ui_font_clut(int n, int *stride, int *count) { (void)n; *stride = 0; *count = 0; return 0; }
+int pack_ui_screen_extent(int a, int b, int c) { (void)a; (void)b; (void)c; return 0; }
+void pack_ui_font_glyphs(int n, u8 *out) { (void)n; (void)out; }
+const u8 *pack_ui_font_clut(int n, int *stride, int *count) { (void)n; *stride = 0; *count = 0; return 0; }
 
 static const char k_text[] = "ab\0cd\0efg\0";
 
-int native_ui_language(int language, const char **text, int *length, int *count) {
+int pack_ui_language(int language, const char **text, int *length, int *count) {
     if (language != 0 && language != 1) return 0; /* two languages of three entries */
     *text = k_text;
     *length = (int)sizeof k_text;

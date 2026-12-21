@@ -16,99 +16,99 @@
  *              ((count * 4 + 15) & ~7)), channel k = frames records of four floats (x y z pad, or x y z w).
  * Every length, alignment, count and offset is checked against the enclosing buffer before a field is written.
  * The pack is read in either host order (the game's resident copy) or big endian (bytes as the ROM stores them). */
-#ifndef NATIVE_ASSETS_ANIM_CLIP_H
-#define NATIVE_ASSETS_ANIM_CLIP_H
+#ifndef PACK_ASSETS_ANIM_CLIP_H
+#define PACK_ASSETS_ANIM_CLIP_H
 #include <stddef.h>
 #include <stdint.h>
 
 typedef enum {
-    NATIVE_ANIM_ORDER_HOST = 0,
-    NATIVE_ANIM_ORDER_BIG = 1
-} NativeAnimByteOrder;
+    PACK_ANIM_ORDER_HOST = 0,
+    PACK_ANIM_ORDER_BIG = 1
+} Pack_AnimByteOrder;
 
 /* Caps that keep a corrupt count from asking for gigabytes. The largest clip of the game stays far below both. */
-#define NATIVE_ANIM_MAX_JOINTS 256u
-#define NATIVE_ANIM_MAX_CHANNELS 1024u
-#define NATIVE_ANIM_MAX_FRAMES 8192u
-#define NATIVE_ANIM_MAX_SAMPLE_BYTES (64u * 1024u * 1024u)
+#define PACK_ANIM_MAX_JOINTS 256u
+#define PACK_ANIM_MAX_CHANNELS 1024u
+#define PACK_ANIM_MAX_FRAMES 8192u
+#define PACK_ANIM_MAX_SAMPLE_BYTES (64u * 1024u * 1024u)
 
 typedef struct {
-    int16_t translation; /* index into NativeAnimClip.translation, or -1 */
-    int16_t rotation;    /* index into NativeAnimClip.rotation, or -1 */
-} NativeAnimBonePair;
+    int16_t translation; /* index into Pack_AnimClip.translation, or -1 */
+    int16_t rotation;    /* index into Pack_AnimClip.rotation, or -1 */
+} Pack_AnimBonePair;
 
 typedef struct {
     float position[3];
     int16_t rotation[4]; /* the quaternion times 32767 */
-} NativeAnimInitialOrientation;
+} Pack_AnimInitialOrientation;
 
 typedef struct {
     float *samples; /* frameCount records of four floats, owned by the clip */
-} NativeAnimChannel;
+} Pack_AnimChannel;
 
-typedef struct NativeAnimClip {
+typedef struct Pack_AnimClip {
     uint32_t jointCount;
     uint32_t frameCount;
     uint32_t translationCount;
     uint32_t rotationCount;
-    NativeAnimBonePair *bones;                /* jointCount */
-    NativeAnimInitialOrientation *initial;    /* jointCount */
-    NativeAnimChannel *translation;           /* translationCount */
-    NativeAnimChannel *rotation;              /* rotationCount */
+    Pack_AnimBonePair *bones;                /* jointCount */
+    Pack_AnimInitialOrientation *initial;    /* jointCount */
+    Pack_AnimChannel *translation;           /* translationCount */
+    Pack_AnimChannel *rotation;              /* rotationCount */
     float *storage;                         /* every channel's samples in one block */
-} NativeAnimClip;
+} Pack_AnimClip;
 
 /* The reason a decode failed, for the load log. Zero means success. */
 typedef enum {
-    NATIVE_ANIM_OK = 0,
-    NATIVE_ANIM_BAD_ARGUMENT,
-    NATIVE_ANIM_BAD_PACK,
-    NATIVE_ANIM_BAD_BONES,
-    NATIVE_ANIM_BAD_INITIAL,
-    NATIVE_ANIM_BAD_MOTION,
-    NATIVE_ANIM_BAD_HEADER,
-    NATIVE_ANIM_BAD_CHANNELS,
-    NATIVE_ANIM_BAD_REFERENCE,
-    NATIVE_ANIM_OUT_OF_MEMORY
-} NativeAnimStatus;
+    PACK_ANIM_OK = 0,
+    PACK_ANIM_BAD_ARGUMENT,
+    PACK_ANIM_BAD_PACK,
+    PACK_ANIM_BAD_BONES,
+    PACK_ANIM_BAD_INITIAL,
+    PACK_ANIM_BAD_MOTION,
+    PACK_ANIM_BAD_HEADER,
+    PACK_ANIM_BAD_CHANNELS,
+    PACK_ANIM_BAD_REFERENCE,
+    PACK_ANIM_OUT_OF_MEMORY
+} Pack_AnimStatus;
 
 /* Decodes the pack at data. Returns NULL with every partial allocation freed when the pack is malformed or too large;
  * *status (when not NULL) says why. */
-NativeAnimClip *native_anim_clip_decode(const uint8_t *data, size_t length, NativeAnimByteOrder order, NativeAnimStatus *status);
-void native_anim_clip_free(NativeAnimClip *clip);
+Pack_AnimClip *pack_anim_clip_decode(const uint8_t *data, size_t length, Pack_AnimByteOrder order, Pack_AnimStatus *status);
+void pack_anim_clip_free(Pack_AnimClip *clip);
 /* Heap blocks owned by live clips: 0 when every clip has been freed and every failed decode cleaned up. */
-long native_anim_live_blocks(void);
-const char *native_anim_status_name(NativeAnimStatus status);
+long pack_anim_live_blocks(void);
+const char *pack_anim_status_name(Pack_AnimStatus status);
 
 /* The samples of translation channel index at record frame, or NULL when either is out of range. */
-const float *native_anim_clip_translation(const NativeAnimClip *clip, int index, uint32_t frame);
-const float *native_anim_clip_rotation(const NativeAnimClip *clip, int index, uint32_t frame);
+const float *pack_anim_clip_translation(const Pack_AnimClip *clip, int index, uint32_t frame);
+const float *pack_anim_clip_rotation(const Pack_AnimClip *clip, int index, uint32_t frame);
 
 /* The two sample records and the blend a pose reads for one animation state. Frame arithmetic is the state's: see
- * native_anim_frame_select. */
+ * pack_anim_frame_select. */
 typedef struct {
     float blend;
     uint32_t rotationFirst, rotationNext;
     uint32_t translationFirst, translationNext;
-} NativeAnimFrames;
+} Pack_AnimFrames;
 
 /* Animation state: the play head the game keeps next to the clip handle. */
 typedef struct {
     float framePosition;
     int32_t frameCount;
     int32_t loopStart; /* 0xFFFF = does not loop */
-} NativeAnimPlayState;
+} Pack_AnimPlayState;
 
 /* The frame selection of Gastate_PrepareAnimationFrames, exactly as the original computes it, with the indices kept
  * inside [0, clip->frameCount). The original reads past the frame table when the play head is out of range, which is the
  * one place the result differs. Returns 0 (frames untouched) when clip is NULL or has no frames. */
-int native_anim_frame_select(const NativeAnimClip *clip, const NativeAnimPlayState *state, NativeAnimFrames *frames);
+int pack_anim_frame_select(const Pack_AnimClip *clip, const Pack_AnimPlayState *state, Pack_AnimFrames *frames);
 
 /* Section 0 of the resource pack an animation object names: a 32 byte record whose last two halfwords are the effect
  * count (+0x1C) and the angle (+0x1E, a float in its high sixteen bits). data is the whole resource pack. */
 typedef struct {
     uint16_t count;
     uint16_t angle;
-} NativeAnimObjectInfo;
-int native_anim_object_info_decode(const uint8_t *data, size_t length, NativeAnimByteOrder order, NativeAnimObjectInfo *out);
+} Pack_AnimObjectInfo;
+int pack_anim_object_info_decode(const uint8_t *data, size_t length, Pack_AnimByteOrder order, Pack_AnimObjectInfo *out);
 #endif

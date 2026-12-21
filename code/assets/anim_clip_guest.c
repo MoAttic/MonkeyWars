@@ -20,7 +20,7 @@ typedef struct {
     int16_t next; /* next slot of the bucket, -1 ends */
     uint8_t used;
     uint8_t failed;
-    NativeAnimClip *clip;
+    Pack_AnimClip *clip;
 } Slot;
 
 static Slot g_slots[SLOTS];
@@ -105,7 +105,7 @@ static void drop_slot(uint32_t index) {
         *link = s->next;
     }
     if (s->clip != NULL) {
-        native_anim_clip_free(s->clip);
+        pack_anim_clip_free(s->clip);
         g_count--;
     }
     s->clip = NULL;
@@ -127,7 +127,7 @@ static uint32_t token_of(uint32_t index) {
     return ((uint32_t)g_slots[index].generation << 16) | (index + 1u);
 }
 
-uint32_t native_anim_clip_for_resource(uint32_t nodeWord, uint32_t packWord) {
+uint32_t pack_anim_clip_for_resource(uint32_t nodeWord, uint32_t packWord) {
     ready();
     const uint8_t *host = NULL;
     uint32_t total = pack_extent(packWord, &host);
@@ -158,11 +158,11 @@ uint32_t native_anim_clip_for_resource(uint32_t nodeWord, uint32_t packWord) {
         }
         return 0u;
     }
-    NativeAnimStatus status = NATIVE_ANIM_OK;
-    NativeAnimClip *clip = native_anim_clip_decode(host, total, NATIVE_ANIM_ORDER_HOST, &status);
+    Pack_AnimStatus status = PACK_ANIM_OK;
+    Pack_AnimClip *clip = pack_anim_clip_decode(host, total, PACK_ANIM_ORDER_HOST, &status);
     if (clip == NULL && g_logged++ < 16u) {
         fprintf(stderr, "n64c-anim: node %08x pack %08x (%u bytes) refused: %s\n", nodeWord, packWord, total,
-                native_anim_status_name(status));
+                pack_anim_status_name(status));
     }
     Slot *s = &g_slots[free_slot];
     s->node = nodeWord;
@@ -181,7 +181,7 @@ uint32_t native_anim_clip_for_resource(uint32_t nodeWord, uint32_t packWord) {
     return clip != NULL ? token_of(free_slot) : 0u;
 }
 
-const NativeAnimClip *native_anim_clip_resolve(uint32_t token) {
+const Pack_AnimClip *pack_anim_clip_resolve(uint32_t token) {
     uint32_t index = (token & 0xFFFFu);
     if (index == 0 || index > SLOTS) {
         return NULL;
@@ -190,8 +190,8 @@ const NativeAnimClip *native_anim_clip_resolve(uint32_t token) {
     return (s->used && s->generation == (token >> 16)) ? s->clip : NULL;
 }
 
-int native_anim_token_bone(uint32_t token, uint32_t joint, int16_t *translation, int16_t *rotation) {
-    const NativeAnimClip *clip = native_anim_clip_resolve(token);
+int pack_anim_token_bone(uint32_t token, uint32_t joint, int16_t *translation, int16_t *rotation) {
+    const Pack_AnimClip *clip = pack_anim_clip_resolve(token);
     if (clip == NULL || joint >= clip->jointCount || translation == NULL || rotation == NULL) {
         return 0;
     }
@@ -200,29 +200,29 @@ int native_anim_token_bone(uint32_t token, uint32_t joint, int16_t *translation,
     return 1;
 }
 
-const float *native_anim_token_initial_position(uint32_t token, uint32_t joint) {
-    const NativeAnimClip *clip = native_anim_clip_resolve(token);
+const float *pack_anim_token_initial_position(uint32_t token, uint32_t joint) {
+    const Pack_AnimClip *clip = pack_anim_clip_resolve(token);
     return (clip != NULL && joint < clip->jointCount) ? clip->initial[joint].position : NULL;
 }
 
-const int16_t *native_anim_token_initial_rotation(uint32_t token, uint32_t joint) {
-    const NativeAnimClip *clip = native_anim_clip_resolve(token);
+const int16_t *pack_anim_token_initial_rotation(uint32_t token, uint32_t joint) {
+    const Pack_AnimClip *clip = pack_anim_clip_resolve(token);
     return (clip != NULL && joint < clip->jointCount) ? clip->initial[joint].rotation : NULL;
 }
 
-const float *native_anim_token_translation(uint32_t token, int channel, uint32_t frame) {
-    return native_anim_clip_translation(native_anim_clip_resolve(token), channel, frame);
+const float *pack_anim_token_translation(uint32_t token, int channel, uint32_t frame) {
+    return pack_anim_clip_translation(pack_anim_clip_resolve(token), channel, frame);
 }
 
-const float *native_anim_token_rotation(uint32_t token, int channel, uint32_t frame) {
-    return native_anim_clip_rotation(native_anim_clip_resolve(token), channel, frame);
+const float *pack_anim_token_rotation(uint32_t token, int channel, uint32_t frame) {
+    return pack_anim_clip_rotation(pack_anim_clip_resolve(token), channel, frame);
 }
 
-int native_anim_token_frames(uint32_t token, float framePosition, int32_t frameCount, int32_t loopStart, float *blend,
+int pack_anim_token_frames(uint32_t token, float framePosition, int32_t frameCount, int32_t loopStart, float *blend,
                            uint32_t frames[4]) {
-    const NativeAnimPlayState state = {framePosition, frameCount, loopStart};
-    NativeAnimFrames pick;
-    if (blend == NULL || frames == NULL || !native_anim_frame_select(native_anim_clip_resolve(token), &state, &pick)) {
+    const Pack_AnimPlayState state = {framePosition, frameCount, loopStart};
+    Pack_AnimFrames pick;
+    if (blend == NULL || frames == NULL || !pack_anim_frame_select(pack_anim_clip_resolve(token), &state, &pick)) {
         return 0;
     }
     *blend = pick.blend;
@@ -233,7 +233,7 @@ int native_anim_token_frames(uint32_t token, float framePosition, int32_t frameC
     return 1;
 }
 
-void native_anim_clip_drop_node(uint32_t nodeWord) {
+void pack_anim_clip_drop_node(uint32_t nodeWord) {
     if (!g_ready || nodeWord == 0) {
         return;
     }
@@ -243,7 +243,7 @@ void native_anim_clip_drop_node(uint32_t nodeWord) {
     }
 }
 
-void native_anim_clip_drop_all(void) {
+void pack_anim_clip_drop_all(void) {
     if (!g_ready) {
         return;
     }
@@ -254,15 +254,15 @@ void native_anim_clip_drop_all(void) {
     }
 }
 
-uint32_t native_anim_clip_count(void) {
+uint32_t pack_anim_clip_count(void) {
     return g_count;
 }
 
-int native_anim_object_info_for_resource(uint32_t packWord, uint16_t info[2]) {
+int pack_anim_object_info_for_resource(uint32_t packWord, uint16_t info[2]) {
     const uint8_t *host = NULL;
-    NativeAnimObjectInfo decoded;
+    Pack_AnimObjectInfo decoded;
     uint32_t total = pack_extent(packWord, &host);
-    if (info == NULL || total == 0 || !native_anim_object_info_decode(host, total, NATIVE_ANIM_ORDER_HOST, &decoded)) {
+    if (info == NULL || total == 0 || !pack_anim_object_info_decode(host, total, PACK_ANIM_ORDER_HOST, &decoded)) {
         return 0;
     }
     info[0] = decoded.count;
@@ -270,7 +270,7 @@ int native_anim_object_info_for_resource(uint32_t packWord, uint16_t info[2]) {
     return 1;
 }
 
-int native_anim_locate_section(uint32_t packWord, int32_t bankKey, int32_t index, int32_t *key, int32_t *size) {
+int pack_anim_locate_section(uint32_t packWord, int32_t bankKey, int32_t index, int32_t *key, int32_t *size) {
     const uint8_t *head = n64c_guest_to_host(packWord, 4u);
     if (head == NULL || (packWord & 3u) != 0 || index < 0 || key == NULL || size == NULL) {
         return 0;

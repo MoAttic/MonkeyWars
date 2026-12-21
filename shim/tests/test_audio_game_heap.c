@@ -10,7 +10,7 @@
 
 static const uint8_t *view(uint32_t word, uint32_t *size)
 {
-    return native_asset_handle_view(n64c_assets_global(), word, N64C_ASSET_AUDIO, size);
+    return pack_asset_handle_view(n64c_assets_global(), word, N64C_ASSET_AUDIO, size);
 }
 
 static AudioGameHeap started(int32_t bytes)
@@ -38,12 +38,12 @@ static void test_take_and_bounds(void)
     CHECK(S_GameHeapTake(&heap, 1, 1) == 0 && heap.count == 2);
     CHECK(view(a, NULL) != view(b, NULL));
     /* a scene change keeps the audio objects */
-    CHECK(native_asset_table_flush(n64c_assets_global()) == 0);
+    CHECK(pack_asset_table_flush(n64c_assets_global()) == 0);
     CHECK(view(a, NULL) == block && view(b, NULL));
     /* starting the heap again releases what it gave */
     S_GameHeapForget(&heap);
     CHECK(view(a, NULL) == NULL && view(b, NULL) == NULL && native_assets_resolve(a) == NULL);
-    CHECK(native_asset_table_live(n64c_assets_global()) == 0);
+    CHECK(pack_asset_table_live(n64c_assets_global()) == 0);
     S_GameHeapForget(&heap); /* twice is harmless */
     S_GameHeapForget(NULL);
     S_GameHeapClose();
@@ -74,7 +74,7 @@ static void test_fail_closed(void)
     heap = started(64);
     CHECK(S_GameHeapTake(&heap, 1, 1) != 0);
     S_GameHeapClose();
-    CHECK(native_asset_table_live(n64c_assets_global()) == 0);
+    CHECK(pack_asset_table_live(n64c_assets_global()) == 0);
 }
 
 static void test_limits(void)
@@ -96,19 +96,19 @@ static void test_limits(void)
     CHECK(S_GameHeapTake(&others[0], 1, 16) != 0);
     S_GameHeapClose();
     for (int i = 0; i < AUDIO_GAME_HEAP_MAX_OBJECTS; i++) CHECK(view(words[i], NULL) == NULL);
-    CHECK(native_asset_table_live(n64c_assets_global()) == 0);
+    CHECK(pack_asset_table_live(n64c_assets_global()) == 0);
 }
 
 static void test_table_gone(void)
 {
     AudioGameHeap heap = started(64);
     CHECK(S_GameHeapTake(&heap, 1, 8));
-    native_assets_close(); /* releases the block */
+    pack_assets_close(); /* releases the block */
     S_GameHeapClose(); /* nothing left to release, no crash */
     heap = started(64);
     CHECK(S_GameHeapTake(&heap, 1, 8) != 0); /* opens a table again */
     S_GameHeapClose();
-    native_assets_close();
+    pack_assets_close();
 }
 
 int main(void)

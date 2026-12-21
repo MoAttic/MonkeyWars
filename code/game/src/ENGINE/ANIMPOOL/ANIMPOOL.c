@@ -105,10 +105,10 @@ SceneEffect *Animpool_SpawnAnimationObject(struct CAnimPool *scene, s32 variant,
         key = SetN64_GetDirectoryEntry(GUEST_PTR(((s32)GUEST_GET_WORD(g_world.indexedDirectory)), void *), g_world.indexedBank, id);
         descriptor = Cache_RequestResource(0, key, key, 24, 0, 0, 0, &s_animObjectIndexText, 1);
         if (descriptor != 0) {
-            if (native_anim_locate_section(GUEST_GET_WORD(*(N64cGuestPtr *)descriptor), key, 0, &clip, &size) != 0) {
+            if (pack_anim_locate_section(GUEST_GET_WORD(*(N64cGuestPtr *)descriptor), key, 0, &clip, &size) != 0) {
                 resource = Cache_RequestResource(0, clip, clip, size, 0, 0, 0, &s_animObjectInfoText, 1);
                 if (resource != 0) {
-                    if (native_anim_object_info_for_resource(GUEST_GET_WORD(*(N64cGuestPtr *)resource), info) != 0) {
+                    if (pack_anim_object_info_for_resource(GUEST_GET_WORD(*(N64cGuestPtr *)resource), info) != 0) {
                         count = GUEST_WORD(int, Scene_GetActorDefinition(&g_world, info[0]));
                         Graphu64_ScaleVector(&color, &color, Menu_ExpandFloatHighWord(info[1]));
                         effect = spawn_effect(scene, id, variant, count, owner, position, scale, direction, color, ref);

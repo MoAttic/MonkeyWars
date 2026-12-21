@@ -2,15 +2,15 @@
 /* Probes: the points where a test rig watches the game. A probe is a function pointer the product leaves NULL. Only a debug
  * unit (dbg_public.h) sets one, so the game and the shim run the same code with or without a rig and a product binary holds
  * no rig code. */
-#ifndef NATIVE_PROBE_H
-#define NATIVE_PROBE_H
+#ifndef DBG_PROBE_H
+#define DBG_PROBE_H
 #ifdef __cplusplus
 extern "C" {
 #endif
 /* The ammo a weapon slot of the local player holds, called when the heads up counter of that slot changes. */
 typedef void (*NativeAmmoProbe)(int slot, int count);
 extern NativeAmmoProbe Dbg_AmmoProbe;
-#define NATIVE_AMMO_PROBE(slot, count) \
+#define DBG_AMMO_PROBE(slot, count) \
     do { \
         if (Dbg_AmmoProbe) Dbg_AmmoProbe((slot), (count)); \
     } while (0)

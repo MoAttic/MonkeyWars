@@ -2199,7 +2199,7 @@ s32 ScenarioSetup_OpenResultsScreen(void *root) {
         /* Quickmatch alone: Next Match and Quit, centered with even spacing. Every other mode keeps all three rows. */
         UI_Options_LayoutQuickmatchResults(root, 567 + RESULTS_MENU_SHIFT, 568 + RESULTS_MENU_SHIFT, 572 + RESULTS_MENU_SHIFT);
         /* The Next row counts NEXT GAME down from 15 and starts the next match at 0 (Frontend_UpdateMatchResultsTransition). */
-        NativeQuickMatch_StartNextGameCountdown();
+        CL_QuickMatch_StartNextGameCountdown();
     }
     Widget_SetWidgetFlag100(Node_FindWidgetByResourceId(root, 568 + RESULTS_MENU_SHIFT), 1);
     i = 0;

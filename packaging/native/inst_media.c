@@ -29,13 +29,13 @@ static bool overlap(size_t a, size_t a_size, size_t b, size_t b_size) {
  * alone and converts exactly (inst_texture_convertible) is listed as an image with its palette, the rest as raw
  * pixels and palettes. */
 static InstPayload *textures(const uint8_t *p, size_t available, size_t size, size_t *count) {
-    if (available < NATIVE_UI_HEADER_BYTES)
+    if (available < PACK_UI_HEADER_BYTES)
         return NULL;
     size_t table = word(p), bytes = word(p + 4), base = word(p + 64), extent = word(p + 68);
-    if (table < NATIVE_UI_HEADER_BYTES || table > available || bytes > available - table ||
-        bytes % NATIVE_UI_TEXTURE_BYTES || base < table + bytes || base > size || extent > size - base)
+    if (table < PACK_UI_HEADER_BYTES || table > available || bytes > available - table ||
+        bytes % PACK_UI_TEXTURE_BYTES || base < table + bytes || base > size || extent > size - base)
         return NULL;
-    size_t records = bytes / NATIVE_UI_TEXTURE_BYTES;
+    size_t records = bytes / PACK_UI_TEXTURE_BYTES;
     TextureRecord *record = calloc(records ? records : 1, sizeof *record);
     InstPayload *list = calloc(2 * records, sizeof *list);
     if (!record || !list) {
@@ -44,7 +44,7 @@ static InstPayload *textures(const uint8_t *p, size_t available, size_t size, si
         return NULL;
     }
     for (size_t i = 0; i < records; ++i) {
-        const uint8_t *r = p + table + i * NATIVE_UI_TEXTURE_BYTES;
+        const uint8_t *r = p + table + i * PACK_UI_TEXTURE_BYTES;
         TextureRecord *t = &record[i];
         t->bits = half(r + 8);
         t->width = half(r + 10);

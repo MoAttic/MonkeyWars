@@ -70,14 +70,14 @@ N64cGuestPtr g_weaponInfoByType[22];
 N64cGuestPtr g_displayListCursor;
 
 static N64cWeaponInput fake_weapon_input;
-static NativeModernInput fake_modern_input;
+static IN_ModernInput fake_modern_input;
 static int staged_look_calls;
 
 int mwui_control_scheme(void) { return 2; }
 int IN_LookCurrentScheme(int port) { (void)port; return 2; }
 int IN_LookScheme(int port, int scheme) { (void)port; (void)scheme; return 1; }
 unsigned UI_MenuCurrent(void) { return 0; }
-NativeModernInput IN_ModernInputRead(int port) { (void)port; return fake_modern_input; }
+IN_ModernInput IN_ModernInputRead(int port) { (void)port; return fake_modern_input; }
 void IN_LookStage(int port, NativeMouseLook look) { (void)port; (void)look; staged_look_calls++; }
 void IN_LookDeferMouse(int port, NativeMouseLook mouse) { (void)port; (void)mouse; }
 N64cWeaponInput n64c_weapon_input_take(int port) {
@@ -152,7 +152,7 @@ static void setup_player(unsigned serial) {
     actor->nextWeapon = 0;
     TeamSelect_ResetWeaponWheel(barrel_of());
     fake_weapon_input = (N64cWeaponInput){.serial = serial, .active = 1};
-    fake_modern_input = (NativeModernInput){.has_sample = 1};
+    fake_modern_input = (IN_ModernInput){.has_sample = 1};
     staged_look_calls = 0;
 }
 

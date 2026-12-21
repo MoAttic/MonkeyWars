@@ -37,12 +37,12 @@ static void counted_free(void *p) {
     }
 }
 
-long native_anim_live_blocks(void) {
+long pack_anim_live_blocks(void) {
     return atomic_load(&g_live_blocks);
 }
 
-static uint32_t rd32(const uint8_t *p, NativeAnimByteOrder order) {
-    if (order == NATIVE_ANIM_ORDER_BIG) {
+static uint32_t rd32(const uint8_t *p, Pack_AnimByteOrder order) {
+    if (order == PACK_ANIM_ORDER_BIG) {
         return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | (uint32_t)p[3];
     }
     uint32_t v;
@@ -50,8 +50,8 @@ static uint32_t rd32(const uint8_t *p, NativeAnimByteOrder order) {
     return v;
 }
 
-static uint16_t rd16(const uint8_t *p, NativeAnimByteOrder order) {
-    if (order == NATIVE_ANIM_ORDER_BIG) {
+static uint16_t rd16(const uint8_t *p, Pack_AnimByteOrder order) {
+    if (order == PACK_ANIM_ORDER_BIG) {
         return (uint16_t)(((uint32_t)p[0] << 8) | (uint32_t)p[1]);
     }
     uint16_t v;
@@ -59,7 +59,7 @@ static uint16_t rd16(const uint8_t *p, NativeAnimByteOrder order) {
     return v;
 }
 
-static float rdf(const uint8_t *p, NativeAnimByteOrder order) {
+static float rdf(const uint8_t *p, Pack_AnimByteOrder order) {
     uint32_t bits = rd32(p, order);
     float f;
     memcpy(&f, &bits, sizeof f);
@@ -68,7 +68,7 @@ static float rdf(const uint8_t *p, NativeAnimByteOrder order) {
 
 /* A pack: word 0 = section count, word 1+i = offset of section i, word 1+count = end. On success *offsets holds count + 1
  * validated offsets (word aligned, ascending, inside length, past the table) read into the caller's array. */
-static int pack_offsets(const uint8_t *data, size_t length, NativeAnimByteOrder order, uint32_t minCount, uint32_t maxCount,
+static int pack_offsets(const uint8_t *data, size_t length, Pack_AnimByteOrder order, uint32_t minCount, uint32_t maxCount,
                         uint32_t *count, uint32_t *offsets) {
     if (length < 8u || length > UINT32_MAX) {
         return 0;
@@ -94,7 +94,7 @@ static int pack_offsets(const uint8_t *data, size_t length, NativeAnimByteOrder 
     return 1;
 }
 
-void native_anim_clip_free(NativeAnimClip *clip) {
+void pack_anim_clip_free(Pack_AnimClip *clip) {
     if (clip == NULL) {
         return;
     }
@@ -106,27 +106,27 @@ void native_anim_clip_free(NativeAnimClip *clip) {
     counted_free(clip);
 }
 
-const char *native_anim_status_name(NativeAnimStatus status) {
+const char *pack_anim_status_name(Pack_AnimStatus status) {
     switch (status) {
-    case NATIVE_ANIM_OK: return "ok";
-    case NATIVE_ANIM_BAD_ARGUMENT: return "bad argument";
-    case NATIVE_ANIM_BAD_PACK: return "resource pack table";
-    case NATIVE_ANIM_BAD_BONES: return "bone index pairs";
-    case NATIVE_ANIM_BAD_INITIAL: return "initial orientations";
-    case NATIVE_ANIM_BAD_MOTION: return "motion pack";
-    case NATIVE_ANIM_BAD_HEADER: return "motion header";
-    case NATIVE_ANIM_BAD_CHANNELS: return "channel pack";
-    case NATIVE_ANIM_BAD_REFERENCE: return "bone channel reference";
-    case NATIVE_ANIM_OUT_OF_MEMORY: return "out of memory";
+    case PACK_ANIM_OK: return "ok";
+    case PACK_ANIM_BAD_ARGUMENT: return "bad argument";
+    case PACK_ANIM_BAD_PACK: return "resource pack table";
+    case PACK_ANIM_BAD_BONES: return "bone index pairs";
+    case PACK_ANIM_BAD_INITIAL: return "initial orientations";
+    case PACK_ANIM_BAD_MOTION: return "motion pack";
+    case PACK_ANIM_BAD_HEADER: return "motion header";
+    case PACK_ANIM_BAD_CHANNELS: return "channel pack";
+    case PACK_ANIM_BAD_REFERENCE: return "bone channel reference";
+    case PACK_ANIM_OUT_OF_MEMORY: return "out of memory";
     }
     return "unknown";
 }
 
 /* One channel pack (count channels of frames records) at data[0, length): checks it and fills channels, copying the
  * samples to out, which has room for count * frames * 4 floats. */
-static int decode_channels(const uint8_t *data, size_t length, NativeAnimByteOrder order, uint32_t count, uint32_t frames,
-                           NativeAnimChannel *channels, float *out) {
-    uint32_t offsets[NATIVE_ANIM_MAX_CHANNELS + 1u];
+static int decode_channels(const uint8_t *data, size_t length, Pack_AnimByteOrder order, uint32_t count, uint32_t frames,
+                           Pack_AnimChannel *channels, float *out) {
+    uint32_t offsets[PACK_ANIM_MAX_CHANNELS + 1u];
     if (length < 4u || rd32(data, order) != count) {
         return 0;
     }
@@ -153,18 +153,18 @@ static int decode_channels(const uint8_t *data, size_t length, NativeAnimByteOrd
     return 1;
 }
 
-NativeAnimClip *native_anim_clip_decode(const uint8_t *data, size_t length, NativeAnimByteOrder order, NativeAnimStatus *status) {
-    NativeAnimStatus st = NATIVE_ANIM_OK;
-    NativeAnimClip *clip = NULL;
+Pack_AnimClip *pack_anim_clip_decode(const uint8_t *data, size_t length, Pack_AnimByteOrder order, Pack_AnimStatus *status) {
+    Pack_AnimStatus st = PACK_ANIM_OK;
+    Pack_AnimClip *clip = NULL;
     uint32_t sec[PACK_MAX_SECTIONS + 1u];
     uint32_t n;
 
-    if (data == NULL || (order != NATIVE_ANIM_ORDER_HOST && order != NATIVE_ANIM_ORDER_BIG)) {
-        st = NATIVE_ANIM_BAD_ARGUMENT;
+    if (data == NULL || (order != PACK_ANIM_ORDER_HOST && order != PACK_ANIM_ORDER_BIG)) {
+        st = PACK_ANIM_BAD_ARGUMENT;
         goto fail;
     }
     if (!pack_offsets(data, length, order, 6u, PACK_MAX_SECTIONS, &n, sec)) {
-        st = NATIVE_ANIM_BAD_PACK;
+        st = PACK_ANIM_BAD_PACK;
         goto fail;
     }
     const uint8_t *bones = data + sec[1];
@@ -175,43 +175,43 @@ NativeAnimClip *native_anim_clip_decode(const uint8_t *data, size_t length, Nati
     size_t motionLen = sec[6] - sec[5];
 
     if (boneLen < 8u || rd32(bones, order) != BONE_STRIDE) {
-        st = NATIVE_ANIM_BAD_BONES;
+        st = PACK_ANIM_BAD_BONES;
         goto fail;
     }
     uint32_t joints = rd32(bones + 4, order);
-    if (joints == 0 || joints > NATIVE_ANIM_MAX_JOINTS || 8u + (uint64_t)joints * BONE_STRIDE > boneLen) {
-        st = NATIVE_ANIM_BAD_BONES;
+    if (joints == 0 || joints > PACK_ANIM_MAX_JOINTS || 8u + (uint64_t)joints * BONE_STRIDE > boneLen) {
+        st = PACK_ANIM_BAD_BONES;
         goto fail;
     }
     if (initialLen < 8u || rd32(initial, order) != INITIAL_STRIDE || rd32(initial + 4, order) != joints ||
         8u + (uint64_t)joints * INITIAL_STRIDE > initialLen) {
-        st = NATIVE_ANIM_BAD_INITIAL;
+        st = PACK_ANIM_BAD_INITIAL;
         goto fail;
     }
 
     uint32_t moff[4];
     uint32_t mn;
     if (!pack_offsets(motion, motionLen, order, 3u, 3u, &mn, moff) || moff[1] - moff[0] < MOTION_HEADER_BYTES) {
-        st = NATIVE_ANIM_BAD_MOTION;
+        st = PACK_ANIM_BAD_MOTION;
         goto fail;
     }
     uint32_t frames = rd32(motion + moff[0] + 4, order);
     uint32_t rotations = rd32(motion + moff[0] + 16, order);
     uint32_t translations = rd32(motion + moff[0] + 20, order);
-    if (frames == 0 || frames > NATIVE_ANIM_MAX_FRAMES || rotations > NATIVE_ANIM_MAX_CHANNELS ||
-        translations > NATIVE_ANIM_MAX_CHANNELS) {
-        st = NATIVE_ANIM_BAD_HEADER;
+    if (frames == 0 || frames > PACK_ANIM_MAX_FRAMES || rotations > PACK_ANIM_MAX_CHANNELS ||
+        translations > PACK_ANIM_MAX_CHANNELS) {
+        st = PACK_ANIM_BAD_HEADER;
         goto fail;
     }
     uint64_t sampleBytes = ((uint64_t)rotations + translations) * frames * SAMPLE_RECORD_BYTES;
-    if (sampleBytes > NATIVE_ANIM_MAX_SAMPLE_BYTES) {
-        st = NATIVE_ANIM_BAD_HEADER;
+    if (sampleBytes > PACK_ANIM_MAX_SAMPLE_BYTES) {
+        st = PACK_ANIM_BAD_HEADER;
         goto fail;
     }
 
     clip = counted_calloc(1, sizeof *clip);
     if (clip == NULL) {
-        st = NATIVE_ANIM_OUT_OF_MEMORY;
+        st = PACK_ANIM_OUT_OF_MEMORY;
         goto fail;
     }
     clip->jointCount = joints;
@@ -225,7 +225,7 @@ NativeAnimClip *native_anim_clip_decode(const uint8_t *data, size_t length, Nati
     clip->storage = counted_malloc((size_t)sampleBytes + sizeof(float));
     if (clip->bones == NULL || clip->initial == NULL || clip->translation == NULL || clip->rotation == NULL ||
         clip->storage == NULL) {
-        st = NATIVE_ANIM_OUT_OF_MEMORY;
+        st = PACK_ANIM_OUT_OF_MEMORY;
         goto fail;
     }
 
@@ -234,7 +234,7 @@ NativeAnimClip *native_anim_clip_decode(const uint8_t *data, size_t length, Nati
         int16_t t = (int16_t)rd16(b, order);
         int16_t r = (int16_t)rd16(b + 2, order);
         if (t < -1 || (t >= 0 && (uint32_t)t >= translations) || r < -1 || (r >= 0 && (uint32_t)r >= rotations)) {
-            st = NATIVE_ANIM_BAD_REFERENCE;
+            st = PACK_ANIM_BAD_REFERENCE;
             goto fail;
         }
         clip->bones[j].translation = t;
@@ -252,30 +252,30 @@ NativeAnimClip *native_anim_clip_decode(const uint8_t *data, size_t length, Nati
     if (!decode_channels(motion + moff[1], moff[2] - moff[1], order, translations, frames, clip->translation, clip->storage) ||
         !decode_channels(motion + moff[2], moff[3] - moff[2], order, rotations, frames, clip->rotation,
                          clip->storage + (size_t)translations * perChannel)) {
-        st = NATIVE_ANIM_BAD_CHANNELS;
+        st = PACK_ANIM_BAD_CHANNELS;
         goto fail;
     }
     if (status != NULL) {
-        *status = NATIVE_ANIM_OK;
+        *status = PACK_ANIM_OK;
     }
     return clip;
 
 fail:
-    native_anim_clip_free(clip);
+    pack_anim_clip_free(clip);
     if (status != NULL) {
         *status = st;
     }
     return NULL;
 }
 
-const float *native_anim_clip_translation(const NativeAnimClip *clip, int index, uint32_t frame) {
+const float *pack_anim_clip_translation(const Pack_AnimClip *clip, int index, uint32_t frame) {
     if (clip == NULL || index < 0 || (uint32_t)index >= clip->translationCount || frame >= clip->frameCount) {
         return NULL;
     }
     return clip->translation[index].samples + (size_t)frame * 4u;
 }
 
-const float *native_anim_clip_rotation(const NativeAnimClip *clip, int index, uint32_t frame) {
+const float *pack_anim_clip_rotation(const Pack_AnimClip *clip, int index, uint32_t frame) {
     if (clip == NULL || index < 0 || (uint32_t)index >= clip->rotationCount || frame >= clip->frameCount) {
         return NULL;
     }
@@ -316,7 +316,7 @@ static uint32_t keep_inside(int32_t frame, uint32_t frames) {
     return (uint32_t)frame >= frames ? frames - 1u : (uint32_t)frame;
 }
 
-int native_anim_frame_select(const NativeAnimClip *clip, const NativeAnimPlayState *state, NativeAnimFrames *out) {
+int pack_anim_frame_select(const Pack_AnimClip *clip, const Pack_AnimPlayState *state, Pack_AnimFrames *out) {
     if (clip == NULL || state == NULL || out == NULL || clip->frameCount == 0) {
         return 0;
     }
@@ -366,10 +366,10 @@ int native_anim_frame_select(const NativeAnimClip *clip, const NativeAnimPlaySta
     return 1;
 }
 
-int native_anim_object_info_decode(const uint8_t *data, size_t length, NativeAnimByteOrder order, NativeAnimObjectInfo *out) {
+int pack_anim_object_info_decode(const uint8_t *data, size_t length, Pack_AnimByteOrder order, Pack_AnimObjectInfo *out) {
     uint32_t sec[PACK_MAX_SECTIONS + 1u];
     uint32_t n;
-    if (data == NULL || out == NULL || (order != NATIVE_ANIM_ORDER_HOST && order != NATIVE_ANIM_ORDER_BIG) ||
+    if (data == NULL || out == NULL || (order != PACK_ANIM_ORDER_HOST && order != PACK_ANIM_ORDER_BIG) ||
         !pack_offsets(data, length, order, 1u, PACK_MAX_SECTIONS, &n, sec) || sec[1] - sec[0] < 0x20u) {
         return 0;
     }

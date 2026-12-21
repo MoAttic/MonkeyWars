@@ -44,7 +44,7 @@ static void send_pad(const char *path, const char *text)
     close(fd);
 }
 
-/* A child with only NATIVE_INPUT + NATIVE_TAS_RECORD: the parent drives it through the socket, a pipe paces the polls. */
+/* A child with only NATIVE_INPUT + DBG_TAS_RECORD: the parent drives it through the socket, a pipe paces the polls. */
 static void live_input(void)
 {
     const char *sock = "n64c_test_tas.sock", *log = "n64c_test_tas.live";
@@ -53,11 +53,11 @@ static void live_input(void)
     CHECK(pipe(go) == 0 && pipe(ready) == 0);
     pid_t child = fork();
     if (child == 0) {
-        unsetenv("NATIVE_TAS_PLAY");
-        unsetenv("NATIVE_TAS_EXIT_AFTER");
-        unsetenv("NATIVE_TAS_HASH");
+        unsetenv("DBG_TAS_PLAY");
+        unsetenv("DBG_TAS_EXIT_AFTER");
+        unsetenv("DBG_TAS_HASH");
         setenv("NATIVE_INPUT", sock, 1);
-        setenv("NATIVE_TAS_RECORD", log, 1);
+        setenv("DBG_TAS_RECORD", log, 1);
         IN_ContSetInput(NULL, NULL);
         IN_PadState pads[MAXCONTROLLERS];
         char c;
@@ -106,11 +106,11 @@ static void take_over(const char *movie)
     CHECK(pipe(go) == 0 && pipe(ready) == 0);
     pid_t child = fork();
     if (child == 0) {
-        setenv("NATIVE_TAS_PLAY", movie, 1);
-        setenv("NATIVE_TAS_EXIT_AFTER", "0", 1);
-        unsetenv("NATIVE_TAS_HASH");
+        setenv("DBG_TAS_PLAY", movie, 1);
+        setenv("DBG_TAS_EXIT_AFTER", "0", 1);
+        unsetenv("DBG_TAS_HASH");
         setenv("NATIVE_INPUT", sock, 1);
-        setenv("NATIVE_TAS_RECORD", log, 1);
+        setenv("DBG_TAS_RECORD", log, 1);
         IN_ContSetInput(NULL, NULL);
         IN_PadState pads[MAXCONTROLLERS];
         char c;
@@ -156,11 +156,11 @@ static void release_after_take(const char *movie)
     CHECK(pipe(go) == 0 && pipe(ready) == 0);
     pid_t child = fork();
     if (child == 0) {
-        setenv("NATIVE_TAS_PLAY", movie, 1);
-        setenv("NATIVE_TAS_EXIT_AFTER", "0", 1);
-        unsetenv("NATIVE_TAS_HASH");
+        setenv("DBG_TAS_PLAY", movie, 1);
+        setenv("DBG_TAS_EXIT_AFTER", "0", 1);
+        unsetenv("DBG_TAS_HASH");
         setenv("NATIVE_INPUT", sock, 1);
-        setenv("NATIVE_TAS_RECORD", log, 1);
+        setenv("DBG_TAS_RECORD", log, 1);
         IN_ContSetInput(NULL, NULL);
         IN_PadState pads[MAXCONTROLLERS];
         char c;
@@ -197,7 +197,7 @@ static void release_after_take(const char *movie)
     close(go[0]); close(go[1]); close(ready[0]); close(ready[1]);
 }
 
-/* NATIVE_TAS_TAKE_AT=2: two movie polls, then the socket's pad from poll 3 with no "take" sent; the pad sent before
+/* DBG_TAS_TAKE_AT=2: two movie polls, then the socket's pad from poll 3 with no "take" sent; the pad sent before
  * that poll counts, exit_after no longer ends the run. */
 static void take_at(const char *movie)
 {
@@ -209,12 +209,12 @@ static void take_at(const char *movie)
     CHECK(pipe(go) == 0 && pipe(ready) == 0);
     pid_t child = fork();
     if (child == 0) {
-        setenv("NATIVE_TAS_PLAY", movie, 1);
-        setenv("NATIVE_TAS_EXIT_AFTER", "0", 1);
-        setenv("NATIVE_TAS_TAKE_AT", "2", 1);
-        unsetenv("NATIVE_TAS_HASH");
+        setenv("DBG_TAS_PLAY", movie, 1);
+        setenv("DBG_TAS_EXIT_AFTER", "0", 1);
+        setenv("DBG_TAS_TAKE_AT", "2", 1);
+        unsetenv("DBG_TAS_HASH");
         setenv("NATIVE_INPUT", sock, 1);
-        setenv("NATIVE_TAS_RECORD", log, 1);
+        setenv("DBG_TAS_RECORD", log, 1);
         IN_ContSetInput(NULL, NULL);
         IN_PadState pads[MAXCONTROLLERS];
         char c;
@@ -261,12 +261,12 @@ static void two_pads(void)
     pid_t child = fork();
     if (child == 0) {
         setenv("IN_PADS", "2", 1);
-        setenv("NATIVE_TAS_PLAY", movie, 1);
-        setenv("NATIVE_TAS_RECORD", log, 1);
+        setenv("DBG_TAS_PLAY", movie, 1);
+        setenv("DBG_TAS_RECORD", log, 1);
         setenv("NATIVE_INPUT", sock, 1);
-        setenv("NATIVE_TAS_TAKE_AT", "2", 1);
-        unsetenv("NATIVE_TAS_EXIT_AFTER");
-        unsetenv("NATIVE_TAS_HASH");
+        setenv("DBG_TAS_TAKE_AT", "2", 1);
+        unsetenv("DBG_TAS_EXIT_AFTER");
+        unsetenv("DBG_TAS_HASH");
         IN_ContSetInput(NULL, NULL);
         OSContStatus status[MAXCONTROLLERS];
         u8 pattern = 0;
@@ -346,12 +346,12 @@ static void take_holds(const char *movie)
     CHECK(pipe(go) == 0 && pipe(ready) == 0 && pipe(errp) == 0);
     pid_t child = fork();
     if (child == 0) {
-        setenv("NATIVE_TAS_PLAY", movie, 1);
-        setenv("NATIVE_TAS_EXIT_AFTER", "0", 1);
-        unsetenv("NATIVE_TAS_HASH");
-        unsetenv("NATIVE_TAS_HOLD_AT");
+        setenv("DBG_TAS_PLAY", movie, 1);
+        setenv("DBG_TAS_EXIT_AFTER", "0", 1);
+        unsetenv("DBG_TAS_HASH");
+        unsetenv("DBG_TAS_HOLD_AT");
         setenv("NATIVE_INPUT", sock, 1);
-        setenv("NATIVE_TAS_RECORD", log, 1);
+        setenv("DBG_TAS_RECORD", log, 1);
         if (dup2(errp[1], 2) < 0) _Exit(7);
         close(errp[0]); close(errp[1]);
         IN_ContSetInput(NULL, NULL);
@@ -393,7 +393,7 @@ static void take_holds(const char *movie)
     close(errp[0]); close(go[0]); close(go[1]); close(ready[0]); close(ready[1]);
 }
 
-/* The poll gate: a run held at poll 2 by NATIVE_TAS_HOLD_AT is stepped, sought and let go through its socket; the
+/* The poll gate: a run held at poll 2 by DBG_TAS_HOLD_AT is stepped, sought and let go through its socket; the
  * pipes pace the polls and the child's stderr says when it is held, so nothing here waits on a clock. */
 static void gate(void)
 {
@@ -405,12 +405,12 @@ static void gate(void)
     CHECK(pipe(go) == 0 && pipe(ready) == 0 && pipe(errp) == 0);
     pid_t child = fork();
     if (child == 0) {
-        unsetenv("NATIVE_TAS_PLAY");
-        unsetenv("NATIVE_TAS_EXIT_AFTER");
-        unsetenv("NATIVE_TAS_HASH");
+        unsetenv("DBG_TAS_PLAY");
+        unsetenv("DBG_TAS_EXIT_AFTER");
+        unsetenv("DBG_TAS_HASH");
         setenv("NATIVE_INPUT", sock, 1);
-        setenv("NATIVE_TAS_RECORD", log, 1);
-        setenv("NATIVE_TAS_HOLD_AT", "2", 1);
+        setenv("DBG_TAS_RECORD", log, 1);
+        setenv("DBG_TAS_HOLD_AT", "2", 1);
         if (dup2(errp[1], 2) < 0) _Exit(7);
         close(errp[0]); close(errp[1]);
         IN_ContSetInput(NULL, NULL);
@@ -471,12 +471,12 @@ static void take_at_gate(const char *movie)
     CHECK(pipe(go) == 0 && pipe(ready) == 0 && pipe(errp) == 0);
     pid_t child = fork();
     if (child == 0) {
-        setenv("NATIVE_TAS_PLAY", movie, 1);
-        setenv("NATIVE_TAS_EXIT_AFTER", "0", 1);
-        unsetenv("NATIVE_TAS_HASH");
+        setenv("DBG_TAS_PLAY", movie, 1);
+        setenv("DBG_TAS_EXIT_AFTER", "0", 1);
+        unsetenv("DBG_TAS_HASH");
         setenv("NATIVE_INPUT", sock, 1);
-        setenv("NATIVE_TAS_RECORD", log, 1);
-        setenv("NATIVE_TAS_HOLD_AT", "2", 1);
+        setenv("DBG_TAS_RECORD", log, 1);
+        setenv("DBG_TAS_HOLD_AT", "2", 1);
         if (dup2(errp[1], 2) < 0) _Exit(7);
         close(errp[0]); close(errp[1]);
         IN_ContSetInput(NULL, NULL);
@@ -531,17 +531,17 @@ static void quit_while_held(const char *movie)
     pid_t child = fork();
     if (child == 0) {
         if (movie) {
-            setenv("NATIVE_TAS_PLAY", movie, 1);
-            setenv("NATIVE_TAS_EXIT_AFTER", "0", 1);
-            unsetenv("NATIVE_TAS_HOLD_AT");
+            setenv("DBG_TAS_PLAY", movie, 1);
+            setenv("DBG_TAS_EXIT_AFTER", "0", 1);
+            unsetenv("DBG_TAS_HOLD_AT");
         } else {
-            unsetenv("NATIVE_TAS_PLAY");
-            unsetenv("NATIVE_TAS_EXIT_AFTER");
-            setenv("NATIVE_TAS_HOLD_AT", "2", 1);
+            unsetenv("DBG_TAS_PLAY");
+            unsetenv("DBG_TAS_EXIT_AFTER");
+            setenv("DBG_TAS_HOLD_AT", "2", 1);
         }
-        unsetenv("NATIVE_TAS_HASH");
+        unsetenv("DBG_TAS_HASH");
         setenv("NATIVE_INPUT", sock, 1);
-        setenv("NATIVE_TAS_RECORD", log, 1);
+        setenv("DBG_TAS_RECORD", log, 1);
         if (dup2(errp[1], 2) < 0) _Exit(7);
         close(errp[0]); close(errp[1]);
         if (Sys_WakeInstall()) _Exit(6);
@@ -669,7 +669,7 @@ static void test_pe_code_range(void)
     lo = 0x400000u + (lo - base); hi = 0x400000u + (hi - base);
     uint32_t w[6] = {0x00401000u, 0x0043b2efu, 0x00442020u, 0x00400800u, 0x00442024u, 0x801043d8u};
     CHECK(Dbg_TasCanonCode(w, 6, lo, hi) == 3);
-    CHECK(w[0] == NATIVE_TAS_CODE_WORD && w[1] == NATIVE_TAS_CODE_WORD && w[2] == NATIVE_TAS_CODE_WORD);
+    CHECK(w[0] == DBG_TAS_CODE_WORD && w[1] == DBG_TAS_CODE_WORD && w[2] == DBG_TAS_CODE_WORD);
     CHECK(w[3] == 0x00400800u && w[4] == 0x00442024u && w[5] == 0x801043d8u);
 }
 
@@ -686,7 +686,7 @@ static void test_canon_tokens(void)
 {
     uint32_t w[5] = {0xCB000114u, 0x80123456u, 0xCB000001u, 7u, 0xCA000114u};
     CHECK(Dbg_TasCanonTokens(w, 5) == 2);
-    CHECK(w[0] == NATIVE_TAS_CODE_WORD && w[2] == NATIVE_TAS_CODE_WORD);
+    CHECK(w[0] == DBG_TAS_CODE_WORD && w[2] == DBG_TAS_CODE_WORD);
     CHECK(w[1] == 0x80123456u && w[3] == 7u && w[4] == 0xCA000114u);
 }
 /* A 64 bit build names a host object by a pin token where a 32 bit build holds its address: both read as CODE. */
@@ -694,7 +694,7 @@ static void test_canon_pins(void)
 {
     uint32_t w[5] = {0xCE000003u, 0x80123456u, 0xCE000001u, 0xCF000003u, 0xCB000003u};
     CHECK(Dbg_TasCanonPins(w, 5) == 2);
-    CHECK(w[0] == NATIVE_TAS_CODE_WORD && w[2] == NATIVE_TAS_CODE_WORD);
+    CHECK(w[0] == DBG_TAS_CODE_WORD && w[2] == DBG_TAS_CODE_WORD);
     CHECK(w[1] == 0x80123456u && w[3] == 0xCF000003u && w[4] == 0xCB000003u); /* a callback token is canon_tokens' */
     /* the host data of a 32 bit image and the pin token of the 64 bit build of the same object read alike */
     uint32_t x32[2] = {0x08a7ea7du, 0x08e8a340u}, x64[2] = {0xCE000005u, 0xCE00000Au}; /* not i386: gcc defines that name as 1 on a 32 bit target */
@@ -712,17 +712,17 @@ static void test_canon_stack(void)
 {
     uint32_t a[5] = {0x601e7848u, 0x80123456u, 0x601e7340u, 0x60000000u, 0x64000000u};
     CHECK(Dbg_TasCanonStack(a, 5, 0x60000000u, 0x64000000u) == 3);
-    CHECK(a[0] == NATIVE_TAS_STACK_WORD && a[2] == NATIVE_TAS_STACK_WORD && a[3] == NATIVE_TAS_STACK_WORD);
+    CHECK(a[0] == DBG_TAS_STACK_WORD && a[2] == DBG_TAS_STACK_WORD && a[3] == DBG_TAS_STACK_WORD);
     CHECK(a[1] == 0x80123456u && a[4] == 0x64000000u);
     uint32_t b[1] = {0x601e7848u};
     CHECK(Dbg_TasCanonStack(b, 1, 0x60000000u, 0x60000000u) == 0 && b[0] == 0x601e7848u); /* no stacks */
 }
 
-/* NATIVE_TAS_SKIP: the ranges named leave the hash and the dump, and the hash of each range before the skip is kept, so a
+/* DBG_TAS_SKIP: the ranges named leave the hash and the dump, and the hash of each range before the skip is kept, so a
  * range two builds never differ in is told from one they do. */
 static void test_skip(void)
 {
-    NativeTasSkip r[4];
+    Dbg_TasSkip r[4];
     CHECK(Dbg_TasSkipParse("80103230-80104000,80156000-8015c000", r, 4) == 2);
     CHECK(r[0].lo == 0x80103230u && r[0].hi == 0x80104000u && r[1].lo == 0x80156000u && r[1].hi == 0x8015c000u);
     CHECK(Dbg_TasSkipParse("", r, 4) == 0);
@@ -732,17 +732,17 @@ static void test_skip(void)
     CHECK(Dbg_TasSkipParse("1-2x", r, 4) == -1);
     uint32_t a[8] = {1, 2, 3, 4, 5, 6, 7, 8}, b[8] = {1, 2, 9, 9, 5, 6, 7, 8}, c[8] = {1, 2, 3, 4, 5, 6, 7, 8};
     uint64_t ha[2], hb[2], hc[2];
-    NativeTasSkip s[2] = {{0x80000008u, 0x80000010u, "", ""}, {0x80000018u, 0x80000020u, "", ""}};
+    Dbg_TasSkip s[2] = {{0x80000008u, 0x80000010u, "", ""}, {0x80000018u, 0x80000020u, "", ""}};
     CHECK(Dbg_TasSkipApply(a, 8, 0x80000000u, s, 2, ha) == 4);
     CHECK(Dbg_TasSkipApply(b, 8, 0x80000000u, s, 2, hb) == 4);
     CHECK(Dbg_TasSkipApply(c, 8, 0x80000000u, s, 2, hc) == 4);
     CHECK(!memcmp(a, b, sizeof a) && a[2] == 0 && a[3] == 0 && a[6] == 0 && a[7] == 0 && a[0] == 1 && a[4] == 5);
     CHECK(ha[0] != hb[0] && ha[1] == hb[1] && hc[0] == ha[0]); /* range 0 held other words in b, range 1 the same */
-    NativeTasSkip out[1] = {{0x70000000u, 0x70000010u, "", ""}};        /* below the base: nothing to skip */
+    Dbg_TasSkip out[1] = {{0x70000000u, 0x70000010u, "", ""}};        /* below the base: nothing to skip */
     uint64_t ho[1] = {7};
     uint32_t d[2] = {1, 2};
     CHECK(Dbg_TasSkipApply(d, 2, 0x80000000u, out, 1, ho) == 0 && d[0] == 1 && ho[0] == 0);
-    NativeTasSkip over[1] = {{0x80000004u, 0x80000100u, "", ""}};       /* past the end: cut to the words held */
+    Dbg_TasSkip over[1] = {{0x80000004u, 0x80000100u, "", ""}};       /* past the end: cut to the words held */
     CHECK(Dbg_TasSkipApply(d, 2, 0x80000000u, over, 1, ho) == 1 && d[0] == 1 && d[1] == 0);
 }
 
@@ -753,7 +753,7 @@ static void test_skip_read_from_the_build(void)
     /* word 0 holds the address of the buffer, word 1 its length in commands of 8 bytes, word 2 the index of a record, words 3 to 5 the
      * records of 4 bytes each; words 8 to 15 are the buffer when it sits at 0x80000020 */
     uint32_t ram[16] = {0x80000020u, 3, 1, 0x70, 0x71, 0x72, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8};
-    NativeTasSkip r[4];
+    Dbg_TasSkip r[4];
     uint64_t v;
     CHECK(Dbg_TasExprEval("[80000000]", ram, 16, 0x80000000u, &v) == 0 && v == 0x80000020u);
     CHECK(Dbg_TasExprEval("[80000004]*8+4", ram, 16, 0x80000000u, &v) == 0 && v == 28);
@@ -771,7 +771,7 @@ static void test_skip_read_from_the_build(void)
     CHECK(!strcmp(r[0].start, "[80000000]") && !strcmp(r[0].size, "[80000004]*8") && r[1].start[0] == 0 && r[1].lo == 0x80103230u);
     CHECK(Dbg_TasSkipParse("[80000000]:", r, 4) == -1 && Dbg_TasSkipParse(":8", r, 4) == -1);
     CHECK(Dbg_TasSkipParse("[80000000:8", r, 4) == -1 && Dbg_TasSkipParse("[80000000]:8+", r, 4) == -1);
-    NativeTasSkip fixed[2];
+    Dbg_TasSkip fixed[2];
     CHECK(Dbg_TasSkipParse("[80000000]:[80000004]*8,80000008-8000000c", r, 4) == 2);
     Dbg_TasSkipResolve(ram, 16, 0x80000000u, r, 2, fixed);
     CHECK(fixed[0].lo == 0x80000020u && fixed[0].hi == 0x80000038u && fixed[1].lo == 0x80000008u && fixed[1].hi == 0x8000000cu);
@@ -795,7 +795,7 @@ static void test_skip_read_from_the_build(void)
     memcpy(a, ram, sizeof a);
     memcpy(b, ram, sizeof b);
     uint64_t ha[2], hb[2];
-    NativeTasSkip two[2];
+    Dbg_TasSkip two[2];
     CHECK(Dbg_TasSkipParse("80000000-80000008,[80000000]:[80000004]*8", two, 2) == 2);
     Dbg_TasSkipResolve(a, 16, 0x80000000u, two, 2, fixed);
     CHECK(Dbg_TasSkipApply(a, 16, 0x80000000u, fixed, 2, ha) == 8);
@@ -820,7 +820,7 @@ int main(void)
         uint32_t x[4] = {0x08199e34u, 0x801043d8u, 0u, 0x081d0a10u}, y[4] = {0x08199cb4u, 0x801043d8u, 0u, 0x081d0890u};
         CHECK(Dbg_TasCanonCode(x, 4, 0x08000000u, 0x08400000u) == 2);
         CHECK(Dbg_TasCanonCode(y, 4, 0x08000000u, 0x08400000u) == 2);
-        CHECK(!memcmp(x, y, sizeof x) && x[0] == NATIVE_TAS_CODE_WORD && x[1] == 0x801043d8u); /* guest data stays */
+        CHECK(!memcmp(x, y, sizeof x) && x[0] == DBG_TAS_CODE_WORD && x[1] == 0x801043d8u); /* guest data stays */
         CHECK(Dbg_TasCanonCode(x, 4, 0x08400000u, 0x08400000u) == 0);                       /* an empty range */
     }
     const char *movie = "n64c_test_tas.movie", *log = "n64c_test_tas.log", *hashes = "n64c_test_tas.hash";
@@ -830,10 +830,10 @@ int main(void)
     fclose(f);
     remove(log);
     remove("n64c_test_tas.lsan");
-    setenv("NATIVE_TAS_PLAY", movie, 1);
-    setenv("NATIVE_TAS_RECORD", log, 1);
-    setenv("NATIVE_TAS_EXIT_AFTER", "2", 1);
-    setenv("NATIVE_TAS_HASH", hashes, 1);
+    setenv("DBG_TAS_PLAY", movie, 1);
+    setenv("DBG_TAS_RECORD", log, 1);
+    setenv("DBG_TAS_EXIT_AFTER", "2", 1);
+    setenv("DBG_TAS_HASH", hashes, 1);
     IN_ContSetInput(live, NULL);
     pid_t child = fork();
     if (child == 0) {

@@ -51,7 +51,7 @@ static int character_roster_index(int id) {
     return -1;
 }
 
-static void check_setup(const NativeQuickMatchSetup *setup) {
+static void check_setup(const CL_QuickMatchSetup *setup) {
     int i, j, rule = -1;
     for (i = 0; i < QUICK_MATCH_RULES; ++i)
         if (!strcmp(setup->rule, QuickMatch_Rules[i].label)) rule = i;
@@ -68,7 +68,7 @@ static void check_setup(const NativeQuickMatchSetup *setup) {
         for (j = i + 1; j < QUICK_MATCH_COMBATANTS; ++j)
             Test_Check(setup->characters[i] != setup->characters[j], "all four combatants have distinct characters");
     }
-    for (i = 0; i < NATIVE_QUICK_WEAPON_BYTES; ++i) Test_Check(setup->weapons[i] == 1, "every weapon switch is on");
+    for (i = 0; i < CL_QUICK_WEAPON_BYTES; ++i) Test_Check(setup->weapons[i] == 1, "every weapon switch is on");
 }
 
 int main(void) {
@@ -170,7 +170,7 @@ int main(void) {
     /* The same seed draws the same matches. */
     {
         QuickMatchRandom first, second, third;
-        NativeQuickMatchSetup a, b, c;
+        CL_QuickMatchSetup a, b, c;
         int i, kinds[4] = {0}, rules_seen[QUICK_MATCH_RULES] = {0}, arena_seen[17] = {0};
         int frag_tag_arena_seen[7] = {0}, char_seen[QUICK_MATCH_CHARACTERS] = {0};
         int human_char_seen[QUICK_MATCH_CHARACTERS] = {0};
@@ -210,7 +210,7 @@ int main(void) {
      * percent) and each mode's internal presets stay balanced. */
     {
         QuickMatchRandom random;
-        NativeQuickMatchSetup setup;
+        CL_QuickMatchSetup setup;
         int kinds[4] = {0};
         int rules_seen[QUICK_MATCH_RULES] = {0};
         int i, r;
@@ -238,21 +238,21 @@ int main(void) {
         }
     }
 
-    /* Across multiple independent seeds, NativeQuickMatch_Roll keeps Frag Tag uncommon (~10 percent). */
+    /* Across multiple independent seeds, CL_QuickMatch_Roll keeps Frag Tag uncommon (~10 percent). */
     {
         static const uint32_t seeds[] = {1u, 42u, 12345u, 98765u, 20261214u};
         size_t s;
         for (s = 0; s < sizeof seeds / sizeof *seeds; ++s) {
-            NativeQuickMatchSetup setup;
+            CL_QuickMatchSetup setup;
             int frag_tags = 0;
             int i;
-            NativeQuickMatch_SetSeed(seeds[s]);
+            Dbg_QuickMatch_SetSeed(seeds[s]);
             for (i = 0; i < 2000; ++i) {
-                Test_Check(NativeQuickMatch_Roll(&setup, fake_arena_count) == 1, "seeded NativeQuickMatch_Roll passes");
+                Test_Check(CL_QuickMatch_Roll(&setup, fake_arena_count) == 1, "seeded CL_QuickMatch_Roll passes");
                 if (setup.kind == QUICK_MATCH_KIND_FRAG_TAG) ++frag_tags;
             }
             Test_Check(frag_tags >= 140 && frag_tags <= 260,
-                       "NativeQuickMatch_Roll keeps Frag Tag near 10 percent across seeds");
+                       "CL_QuickMatch_Roll keeps Frag Tag near 10 percent across seeds");
         }
     }
 
@@ -261,7 +261,7 @@ int main(void) {
         uint32_t seed;
         for (seed = 0; seed < 128; ++seed) {
             QuickMatchRandom random;
-            NativeQuickMatchSetup s[3];
+            CL_QuickMatchSetup s[3];
             QuickMatchRandom_Seed(&random, seed);
             Test_Check(QuickMatch_Roll(&random, &choices, fake_arena_count, &s[0]) &&
                            QuickMatch_Roll(&random, &choices, fake_arena_count, &s[1]) &&
@@ -274,7 +274,7 @@ int main(void) {
 
     {
         QuickMatchRandom random;
-        NativeQuickMatchSetup setup;
+        CL_QuickMatchSetup setup;
         QuickMatchRandom_Seed(&random, 1);
         Test_Check(!QuickMatch_Roll(&random, &choices, no_arenas, &setup), "an empty arena list is refused");
         Test_Check(QuickMatch_Roll(&random, &choices, one_arena, &setup) && setup.arena == 1 &&
@@ -288,7 +288,7 @@ int main(void) {
      * game reads each model's weapon slots), with no cap on how many may seat in one match. */
     {
         QuickMatchRandom random;
-        NativeQuickMatchSetup setup;
+        CL_QuickMatchSetup setup;
         int weights[QUICK_MATCH_CHARACTERS];
         int plain_seats = 0, weighted_seats = 0, all_melee_ok = 1, i, s, seats = 0;
         QuickMatch_CharacterWeights(weights, NULL);
@@ -302,13 +302,13 @@ int main(void) {
         Test_Check(QUICK_MATCH_WEIGHT_MELEE_ONLY > 0 && QUICK_MATCH_WEIGHT_MELEE_ONLY < QUICK_MATCH_WEIGHT_FULL,
                    "a melee only character keeps a positive weight below the full weight");
 
-        NativeQuickMatch_SetCharacterData(NULL);
+        CL_QuickMatch_SetCharacterData(NULL);
         QuickMatchRandom_Seed(&random, 20261218u);
         for (i = 0; i < 20000; ++i) {
             Test_Check(QuickMatch_Roll(&random, &choices, fake_arena_count, &setup), "an unweighted roll succeeds");
             for (s = 0; s < QUICK_MATCH_COMBATANTS; ++s) plain_seats += fake_melee_only(setup.characters[s]);
         }
-        NativeQuickMatch_SetCharacterData(fake_melee_only);
+        CL_QuickMatch_SetCharacterData(fake_melee_only);
         QuickMatchRandom_Seed(&random, 20261218u);
         for (i = 0; i < 20000; ++i) {
             Test_Check(QuickMatch_Roll(&random, &choices, fake_arena_count, &setup), "a weighted roll succeeds");
@@ -327,7 +327,7 @@ int main(void) {
         Test_Check(weighted_seats * 2 < plain_seats, "the weights cut the melee only rate to under half");
 
         /* No cap: when every character is melee only, four still seat and all four are melee only. */
-        NativeQuickMatch_SetCharacterData(all_melee_only);
+        CL_QuickMatch_SetCharacterData(all_melee_only);
         QuickMatchRandom_Seed(&random, 7u);
         for (i = 0; i < 200; ++i) {
             Test_Check(QuickMatch_Roll(&random, &choices, fake_arena_count, &setup), "an all melee roster still rolls");
@@ -335,30 +335,30 @@ int main(void) {
             for (s = 0; s < QUICK_MATCH_COMBATANTS; ++s) all_melee_ok &= all_melee_only(setup.characters[s]);
         }
         Test_Check(all_melee_ok, "no fixed cap keeps a melee only character from seating");
-        NativeQuickMatch_SetCharacterData(NULL);
+        CL_QuickMatch_SetCharacterData(NULL);
     }
 
     /* Shuffle Match in Quickmatch redraws the whole setup and keeps the human player count. */
     {
         int humans, h, i, s;
-        NativeQuickMatchSetup shuffled;
-        NativeQuickMatch_ClearIntroOverlay();
-        NativeQuickMatch_SetCharacterData(fake_melee_only);
-        Test_Check(!NativeQuickMatch_Shuffle(&shuffled, fake_arena_count, &humans), "no Quickmatch match, no shuffle");
+        CL_QuickMatchSetup shuffled;
+        CL_QuickMatch_ClearIntroOverlay();
+        CL_QuickMatch_SetCharacterData(fake_melee_only);
+        Test_Check(!CL_QuickMatch_Shuffle(&shuffled, fake_arena_count, &humans), "no Quickmatch match, no shuffle");
         for (h = 1; h <= QUICK_MATCH_COMBATANTS; ++h) {
-            NativeQuickMatchSetup prev;
+            CL_QuickMatchSetup prev;
             int kinds[4] = {0}, arenas[32] = {0}, rules[QUICK_MATCH_RULES] = {0}, seen_char[19] = {0}, loadouts[16] = {0};
             int n_kinds = 0, n_arenas = 0, n_rules = 0, n_chars = 0, n_loadouts = 0, moved = 1, reseated = 1;
-            Test_Check(NativeQuickMatch_Roll(&prev, fake_arena_count) == 1, "a Quickmatch match rolls");
-            NativeQuickMatch_NoteHumans(h);
+            Test_Check(CL_QuickMatch_Roll(&prev, fake_arena_count) == 1, "a Quickmatch match rolls");
+            CL_QuickMatch_NoteHumans(h);
             for (i = 0; i < 300; ++i) {
                 int sig = 0, r = -1;
                 humans = -1;
-                Test_Check(NativeQuickMatch_Shuffle(&shuffled, fake_arena_count, &humans) == 1,
+                Test_Check(CL_QuickMatch_Shuffle(&shuffled, fake_arena_count, &humans) == 1,
                            "Shuffle Match draws a setup in a Quickmatch match");
                 Test_Check(humans == h, "Shuffle Match keeps the human player count");
                 Test_Check(shuffled.bots == QUICK_MATCH_COMBATANTS - h, "the bots fill every seat the humans leave");
-                for (s = 0; s < NATIVE_QUICK_WEAPON_BYTES; ++s)
+                for (s = 0; s < CL_QUICK_WEAPON_BYTES; ++s)
                     Test_Check(shuffled.weapons[s] == 1, "the shuffled loadout has every weapon switch on");
                 for (s = 0; s < QUICK_MATCH_RULES; ++s)
                     if (!strcmp(shuffled.rule, QuickMatch_Rules[s].label)) r = s;
@@ -386,47 +386,47 @@ int main(void) {
             Test_Check(n_kinds == 2 && n_arenas >= 6 && n_rules >= 8 && n_chars >= 15 && n_loadouts >= 4,
                        "shuffles reach both modes, many maps, many characters and different loadouts");
         }
-        NativeQuickMatch_ClearIntroOverlay();
-        NativeQuickMatch_SetCharacterData(NULL);
+        CL_QuickMatch_ClearIntroOverlay();
+        CL_QuickMatch_SetCharacterData(NULL);
     }
 
     /* The results screen counts NEXT GAME down from 15 to 0 and launches the next match once, at 0. */
     {
         char label[NATIVE_QUICK_NEXT_GAME_LABEL_CAPACITY];
         int s, launches = 0;
-        NativeQuickMatch_SetClock(fake_clock_ms);
+        CL_QuickMatch_SetClock(fake_clock_ms);
         fake_now = 5000;
-        Test_Check(NativeQuickMatch_NextGameStep(label, sizeof label) == NATIVE_QUICK_COUNTDOWN_IDLE,
+        Test_Check(CL_QuickMatch_NextGameStep(label, sizeof label) == CL_QUICK_COUNTDOWN_IDLE,
                    "no countdown runs before the results screen starts one");
-        NativeQuickMatch_StartNextGameCountdown();
+        CL_QuickMatch_StartNextGameCountdown();
         for (s = 15; s >= 1; --s) {
             char expected[NATIVE_QUICK_NEXT_GAME_LABEL_CAPACITY];
             snprintf(expected, sizeof expected, "NEXT GAME (%d)", s);
             fake_now = 5000 + (15 - s) * 1000;
-            Test_Check(NativeQuickMatch_NextGameStep(label, sizeof label) == NATIVE_QUICK_COUNTDOWN_RUNNING &&
+            Test_Check(CL_QuickMatch_NextGameStep(label, sizeof label) == CL_QUICK_COUNTDOWN_RUNNING &&
                            !strcmp(label, expected),
                        "the label shows the whole seconds left and keeps running");
             fake_now += 999;
-            Test_Check(NativeQuickMatch_NextGameStep(label, sizeof label) == NATIVE_QUICK_COUNTDOWN_RUNNING &&
+            Test_Check(CL_QuickMatch_NextGameStep(label, sizeof label) == CL_QUICK_COUNTDOWN_RUNNING &&
                            !strcmp(label, expected),
                        "a second is not over until all of it has passed");
         }
         fake_now = 5000 + 15000;
-        if (NativeQuickMatch_NextGameStep(label, sizeof label) == NATIVE_QUICK_COUNTDOWN_LAUNCH) ++launches;
+        if (CL_QuickMatch_NextGameStep(label, sizeof label) == CL_QUICK_COUNTDOWN_LAUNCH) ++launches;
         Test_Check(launches == 1 && !strcmp(label, "NEXT GAME (0)"), "at 0 the countdown launches the next match");
         fake_now += 60000;
-        Test_Check(NativeQuickMatch_NextGameStep(label, sizeof label) == NATIVE_QUICK_COUNTDOWN_IDLE,
+        Test_Check(CL_QuickMatch_NextGameStep(label, sizeof label) == CL_QUICK_COUNTDOWN_IDLE,
                    "the launch happens once and the countdown then stops");
-        NativeQuickMatch_StartNextGameCountdown();
-        NativeQuickMatch_StopNextGameCountdown();
+        CL_QuickMatch_StartNextGameCountdown();
+        CL_QuickMatch_StopNextGameCountdown();
         fake_now += 60000;
-        Test_Check(NativeQuickMatch_NextGameStep(label, sizeof label) == NATIVE_QUICK_COUNTDOWN_IDLE,
+        Test_Check(CL_QuickMatch_NextGameStep(label, sizeof label) == CL_QUICK_COUNTDOWN_IDLE,
                    "a stopped countdown never launches");
-        NativeQuickMatch_StartNextGameCountdown();
+        CL_QuickMatch_StartNextGameCountdown();
         fake_now += 40000;
-        Test_Check(NativeQuickMatch_NextGameStep(label, sizeof label) == NATIVE_QUICK_COUNTDOWN_LAUNCH,
+        Test_Check(CL_QuickMatch_NextGameStep(label, sizeof label) == CL_QUICK_COUNTDOWN_LAUNCH,
                    "a long stall still launches at 0 and never goes below it");
-        NativeQuickMatch_SetClock(NULL);
+        CL_QuickMatch_SetClock(NULL);
     }
 
     /* Intro fly-through three-line overlay formatting across all rules and modes. */
@@ -434,7 +434,7 @@ int main(void) {
         char mode[NATIVE_QUICK_INTRO_LINE_CAPACITY];
         char desc[NATIVE_QUICK_INTRO_LINE_CAPACITY];
         char limit[NATIVE_QUICK_INTRO_LINE_CAPACITY];
-        NativeQuickMatchSetup setup;
+        CL_QuickMatchSetup setup;
         int i;
 
         for (i = 0; i < QUICK_MATCH_RULES; ++i) {
@@ -510,29 +510,29 @@ int main(void) {
 
         /* The process generator repeats from a set seed. */
         {
-            NativeQuickMatchSetup first, second, other;
+            CL_QuickMatchSetup first, second, other;
             memset(&first, 0, sizeof first);
             memset(&second, 0, sizeof second);
             memset(&other, 0, sizeof other);
-            NativeQuickMatch_SetSeed(42);
-            Test_Check(NativeQuickMatch_Roll(&first, fake_arena_count) == 1, "a draw from the seed 42");
-            NativeQuickMatch_SetSeed(42);
-            Test_Check(NativeQuickMatch_Roll(&second, fake_arena_count) == 1, "the same draw from the seed 42 again");
+            Dbg_QuickMatch_SetSeed(42);
+            Test_Check(CL_QuickMatch_Roll(&first, fake_arena_count) == 1, "a draw from the seed 42");
+            Dbg_QuickMatch_SetSeed(42);
+            Test_Check(CL_QuickMatch_Roll(&second, fake_arena_count) == 1, "the same draw from the seed 42 again");
             Test_Check(!memcmp(&first, &second, sizeof first), "one seed repeats the draw");
-            NativeQuickMatch_SetSeed(43);
-            Test_Check(NativeQuickMatch_Roll(&other, fake_arena_count) == 1, "a draw from the seed 43");
+            Dbg_QuickMatch_SetSeed(43);
+            Test_Check(CL_QuickMatch_Roll(&other, fake_arena_count) == 1, "a draw from the seed 43");
         }
 
         /* NativeQuickMatch overlay lifecycle: inactive before roll, active after roll, inactive after clear. */
-        NativeQuickMatch_ClearIntroOverlay();
-        Test_Check(!NativeQuickMatch_FormatIntroOverlay(mode, desc, limit, NATIVE_QUICK_INTRO_LINE_CAPACITY),
+        CL_QuickMatch_ClearIntroOverlay();
+        Test_Check(!CL_QuickMatch_FormatIntroOverlay(mode, desc, limit, NATIVE_QUICK_INTRO_LINE_CAPACITY),
                    "intro overlay is inactive before a Quickmatch roll");
-        Test_Check(NativeQuickMatch_Roll(&setup, fake_arena_count) == 1, "NativeQuickMatch_Roll activates overlay");
-        Test_Check(NativeQuickMatch_FormatIntroOverlay(mode, desc, limit, NATIVE_QUICK_INTRO_LINE_CAPACITY) == 1 &&
+        Test_Check(CL_QuickMatch_Roll(&setup, fake_arena_count) == 1, "CL_QuickMatch_Roll activates overlay");
+        Test_Check(CL_QuickMatch_FormatIntroOverlay(mode, desc, limit, NATIVE_QUICK_INTRO_LINE_CAPACITY) == 1 &&
                        strlen(mode) > 0 && strlen(desc) > 0 && strlen(limit) > 0,
                    "intro overlay formats three lines for the rolled Quickmatch match");
-        NativeQuickMatch_ClearIntroOverlay();
-        Test_Check(!NativeQuickMatch_FormatIntroOverlay(mode, desc, limit, NATIVE_QUICK_INTRO_LINE_CAPACITY),
+        CL_QuickMatch_ClearIntroOverlay();
+        Test_Check(!CL_QuickMatch_FormatIntroOverlay(mode, desc, limit, NATIVE_QUICK_INTRO_LINE_CAPACITY),
                    "clear deactivates intro overlay for non-Quickmatch matches");
     }
     return 0;

@@ -454,7 +454,7 @@ void Frontend_HideResultBadgeGroup(s32 screenAddress) {
 }
 
 s32 Frontend_DestroyMatchResults(void) {
-    NativeQuickMatch_StopNextGameCountdown();
+    CL_QuickMatch_StopNextGameCountdown();
     UI_Options_ReleaseQuickmatchResults();
 #if __SIZEOF_POINTER__ > 4
     Cache_FreeMemory(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreen *));
@@ -480,12 +480,12 @@ static void Frontend_StepQuickmatchNextGame(void) {
     if (!Menu_IsQuickmatchMatch()) {
         return;
     }
-    step = NativeQuickMatch_NextGameStep(label, sizeof label);
-    if (step == NATIVE_QUICK_COUNTDOWN_IDLE) {
+    step = CL_QuickMatch_NextGameStep(label, sizeof label);
+    if (step == CL_QUICK_COUNTDOWN_IDLE) {
         return;
     }
     UI_Options_SetQuickmatchResultsLabel(label);
-    if (step == NATIVE_QUICK_COUNTDOWN_LAUNCH) {
+    if (step == CL_QUICK_COUNTDOWN_LAUNCH) {
         Frontend_StartNextQuickmatch();
     }
 }

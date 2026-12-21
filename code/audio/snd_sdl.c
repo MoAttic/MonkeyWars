@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "snd_sdl.h"
 
-#ifdef NATIVE_AUDIO_SDL3
+#ifdef S_AUDIO_SDL3
 #include "audio_sink.h"
 #include "snd_dma.h"
 #include "../../shim/boot/pacing.h"

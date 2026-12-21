@@ -2514,7 +2514,7 @@ void Player_UpdateViewAngles(Player *player, Player *body, ViewTuning *tuning) {
             }
             /* Convert the arena's full-stick limits to radians. The device
                rates are angular deltas and do not use the legacy view gains. */
-            const f32 full_pitch = NATIVE_LOOK_STICK_FULL * NATIVE_LOOK_LEGACY_DEGREES_PER_STICK_UNIT * NATIVE_LOOK_RAD_PER_DEGREE_F;
+            const f32 full_pitch = NATIVE_LOOK_STICK_FULL * IN_LOOK_LEGACY_DEGREES_PER_STICK_UNIT * IN_LOOK_RAD_PER_DEGREE_F;
             const f32 low = full_pitch * tuning->downScale;
             const f32 high = full_pitch * tuning->upScale;
             player->pitchOffset = IN_PitchClamp(player->pitchOffset, angles.y, low, high);

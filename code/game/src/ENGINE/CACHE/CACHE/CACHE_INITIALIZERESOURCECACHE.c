@@ -74,7 +74,7 @@ void Cache_InitializeResourceCache(s32 unused, s32 count) {
     } else {
     }
 #if __SIZEOF_POINTER__ > 4
-    native_scene_assets_reset(); /* the node pool starts empty: no handle outlives the nodes that held them */
+    pack_scene_assets_reset(); /* the node pool starts empty: no handle outlives the nodes that held them */
 #endif
     g_resourceCacheNodeCapacity = 1024;
     if (Defs_GetMemorySize() > 0x400000) {
@@ -318,7 +318,7 @@ s32 Cache_EvictResource(s32 unused0, s32 unused1, s32 keep_recent) {
     if (node != 0) {
         Cache_DetachResourceRequest(0, node);
 #if __SIZEOF_POINTER__ > 4
-        result = native_scene_node_release_word((u32)node->resource) ? 0 : Heap_FreeAllocation(&g_runtimeHeap, GUEST_PTR(node->resource, void *));
+        result = pack_scene_node_release_word((u32)node->resource) ? 0 : Heap_FreeAllocation(&g_runtimeHeap, GUEST_PTR(node->resource, void *));
 #else
 #line 271
         result = Heap_FreeAllocation(&g_runtimeHeap, GUEST_PTR(node->resource, void *));

@@ -122,13 +122,13 @@ void Frontend_StartNextQuickmatch(void) { ++next_quickmatches; }
 /* The NEXT GAME countdown, which the real one keeps in quick_match.c: the step it reports, and what the screen took. */
 static int mock_countdown_step, mock_countdown_seconds, countdown_stops, countdown_releases;
 static char shown_label[24];
-int NativeQuickMatch_NextGameStep(char *label, int capacity) {
-    if (mock_countdown_step != NATIVE_QUICK_COUNTDOWN_IDLE) {
+int CL_QuickMatch_NextGameStep(char *label, int capacity) {
+    if (mock_countdown_step != CL_QUICK_COUNTDOWN_IDLE) {
         snprintf(label, (size_t)capacity, "NEXT GAME (%d)", mock_countdown_seconds);
     }
     return mock_countdown_step;
 }
-void NativeQuickMatch_StopNextGameCountdown(void) { ++countdown_stops; }
+void CL_QuickMatch_StopNextGameCountdown(void) { ++countdown_stops; }
 void UI_Options_SetQuickmatchResultsLabel(const char *text) { snprintf(shown_label, sizeof shown_label, "%s", text); }
 void UI_Options_ReleaseQuickmatchResults(void) { ++countdown_releases; }
 void Cache_FreeMemory(void *block) { (void)block; }
@@ -285,7 +285,7 @@ static void test_quickmatch_next_game_countdown_guest64(void) {
     next_quickmatches = 0;
     shown_label[0] = 0;
 
-    mock_countdown_step = NATIVE_QUICK_COUNTDOWN_RUNNING;
+    mock_countdown_step = CL_QUICK_COUNTDOWN_RUNNING;
     mock_countdown_seconds = 15;
     Frontend_UpdateMatchResultsTransition(window, 0, 1);
     assert(!strcmp(shown_label, "NEXT GAME (15)") && next_quickmatches == 0);
@@ -293,17 +293,17 @@ static void test_quickmatch_next_game_countdown_guest64(void) {
     Frontend_UpdateMatchResultsTransition(window, 0, 1);
     assert(!strcmp(shown_label, "NEXT GAME (1)") && next_quickmatches == 0);
 
-    mock_countdown_step = NATIVE_QUICK_COUNTDOWN_LAUNCH;
+    mock_countdown_step = CL_QUICK_COUNTDOWN_LAUNCH;
     mock_countdown_seconds = 0;
     Frontend_UpdateMatchResultsTransition(window, 0, 1);
     assert(!strcmp(shown_label, "NEXT GAME (0)") && next_quickmatches == 1);
 
-    mock_countdown_step = NATIVE_QUICK_COUNTDOWN_IDLE;
+    mock_countdown_step = CL_QUICK_COUNTDOWN_IDLE;
     Frontend_UpdateMatchResultsTransition(window, 0, 1);
     assert(next_quickmatches == 1);
 
     mock_quickmatch_origin = 0;
-    mock_countdown_step = NATIVE_QUICK_COUNTDOWN_LAUNCH;
+    mock_countdown_step = CL_QUICK_COUNTDOWN_LAUNCH;
     shown_label[0] = 0;
     Frontend_UpdateMatchResultsTransition(window, 0, 1);
     assert(shown_label[0] == 0 && next_quickmatches == 1);
@@ -311,7 +311,7 @@ static void test_quickmatch_next_game_countdown_guest64(void) {
     countdown_stops = countdown_releases = 0;
     Frontend_DestroyMatchResults();
     assert(countdown_stops == 1 && countdown_releases == 1);
-    mock_countdown_step = NATIVE_QUICK_COUNTDOWN_IDLE;
+    mock_countdown_step = CL_QUICK_COUNTDOWN_IDLE;
 }
 
 int main(void) {

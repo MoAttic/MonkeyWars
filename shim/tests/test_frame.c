@@ -882,7 +882,7 @@ int main(int argc,char **argv)
         "N64C_VIEW_FPS",
         "N64C_FPS_UNLOCK_CHECK",
         "N64C_SPEED",
-        "NATIVE_MISSING_SWEEP",
+        "DBG_MISSING_SWEEP",
     };
     for (size_t i=0;i<sizeof inherited/sizeof inherited[0];i++) CHECK(unsetenv(inherited[i])==0);
     u32 speed=7;

@@ -20,6 +20,6 @@ bool RageDebug_ParseSeed(const char *text, uint32_t *seed)
 void RageDebug_Boot(void)
 {
     uint32_t seed;
-    if (RageDebug_ParseSeed(n64c_debug_env(NativeDebugQuickMatchSeed), &seed)) NativeQuickMatch_SetSeed(seed);
-    Mods_SetTrace(n64c_debug_env(NativeDebugModsTrace) != NULL);
+    if (RageDebug_ParseSeed(n64c_debug_env(Dbg_DebugQuickMatchSeed), &seed)) Dbg_QuickMatch_SetSeed(seed);
+    Mods_SetTrace(n64c_debug_env(Dbg_DebugModsTrace) != NULL);
 }

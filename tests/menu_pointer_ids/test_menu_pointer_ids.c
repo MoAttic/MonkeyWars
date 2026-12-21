@@ -48,9 +48,9 @@ static uint8_t *read_rom(const char *path)
     return rom;
 }
 
-static const NativeUiWidget *find_id(const NativeUiArchive *archive, unsigned screen, unsigned id, unsigned *count)
+static const Pack_UiWidget *find_id(const Pack_UiArchive *archive, unsigned screen, unsigned id, unsigned *count)
 {
-    const NativeUiWidget *found = NULL;
+    const Pack_UiWidget *found = NULL;
     *count = 0;
     for (uint32_t i = 0; i < archive->screens[screen].widgetCount; ++i) {
         if (archive->screens[screen].widgets[i].id == id) {
@@ -62,22 +62,22 @@ static const NativeUiWidget *find_id(const NativeUiArchive *archive, unsigned sc
 }
 
 /* Each id the cart's set names is one image of its screen. */
-static void image_once(const NativeUiArchive *archive, const char *cart, unsigned screen, int id, const char *what)
+static void image_once(const Pack_UiArchive *archive, const char *cart, unsigned screen, int id, const char *what)
 {
     unsigned count;
-    const NativeUiWidget *node = find_id(archive, screen, (unsigned)id, &count);
+    const Pack_UiWidget *node = find_id(archive, screen, (unsigned)id, &count);
     char name[96];
     snprintf(name, sizeof name, "%s is an image of screen %u", what, screen);
     check(node && node->type == TYPE_IMAGE, cart, name);
 }
 
 /* The bot screen repeats its rank images in every bot row: the id is an image and no other kind. */
-static void images_only(const NativeUiArchive *archive, const char *cart, unsigned screen, int id, const char *what)
+static void images_only(const Pack_UiArchive *archive, const char *cart, unsigned screen, int id, const char *what)
 {
     int found = 0, other = 0;
     char name[96];
     for (uint32_t i = 0; i < archive->screens[screen].widgetCount; ++i) {
-        const NativeUiWidget *node = &archive->screens[screen].widgets[i];
+        const Pack_UiWidget *node = &archive->screens[screen].widgets[i];
         if (node->id != id) continue;
         ++found;
         other += node->type != TYPE_IMAGE;
@@ -86,22 +86,22 @@ static void images_only(const NativeUiArchive *archive, const char *cart, unsign
     check(found > 0 && !other, cart, name);
 }
 
-static const NativeUiWidget *child_at(const NativeUiWidget *row, int place)
+static const Pack_UiWidget *child_at(const Pack_UiWidget *row, int place)
 {
-    const NativeUiWidget *child = row->child;
+    const Pack_UiWidget *child = row->child;
     for (; child && place > 0; --place) child = child->next;
     return child;
 }
 
 /* The selector row is an element whose caption text is the cart's label and whose children at the table's places are
  * the two unnamed arrowheads, the left one to the left of the right one. */
-static void selector_matches(const NativeUiArchive *archive, const char *cart, const OptSelectorIds *ids)
+static void selector_matches(const Pack_UiArchive *archive, const char *cart, const OptSelectorIds *ids)
 {
     unsigned count;
-    const NativeUiWidget *row = find_id(archive, SCREEN_PLAYER, (unsigned)ids->row, &count);
-    const NativeUiWidget *label = row ? child_at(row, 0) : NULL;
-    const NativeUiWidget *left = row ? child_at(row, ids->arrow_left) : NULL;
-    const NativeUiWidget *right = row ? child_at(row, ids->arrow_right) : NULL;
+    const Pack_UiWidget *row = find_id(archive, SCREEN_PLAYER, (unsigned)ids->row, &count);
+    const Pack_UiWidget *label = row ? child_at(row, 0) : NULL;
+    const Pack_UiWidget *left = row ? child_at(row, ids->arrow_left) : NULL;
+    const Pack_UiWidget *right = row ? child_at(row, ids->arrow_right) : NULL;
     check(row && count == 1 && row->type == TYPE_ELEMENT, cart, "the selector row is one element of the player screen");
     check(label && label->type == TYPE_TEXT && label->id == (unsigned)ids->label, cart,
           "the selector's first child is its caption text of the table's id");
@@ -112,18 +112,18 @@ static void selector_matches(const NativeUiArchive *archive, const char *cart, c
 
 /* Every Back row named by the cart's table is an element of its screen with an unnamed caption text child, in each of
  * its copies: Screen 19 repeats two of its four Back rows four times, and the port captions every copy (at most 8). */
-static void backs_match(const NativeUiArchive *archive, const char *cart, const OptCart *table)
+static void backs_match(const Pack_UiArchive *archive, const char *cart, const OptCart *table)
 {
     for (size_t i = 0; i < table->back_count; ++i) {
         const unsigned screen = (unsigned)table->backs[i].screen;
         const unsigned id = (unsigned)table->backs[i].row;
         unsigned copies = 0, good = 0;
         for (uint32_t w = 0; w < archive->screens[screen].widgetCount; ++w) {
-            const NativeUiWidget *row = &archive->screens[screen].widgets[w];
+            const Pack_UiWidget *row = &archive->screens[screen].widgets[w];
             if (row->id != id) continue;
             ++copies;
-            const NativeUiWidget *caption = NULL;
-            for (const NativeUiWidget *c = row->child; c && !caption; c = c->next)
+            const Pack_UiWidget *caption = NULL;
+            for (const Pack_UiWidget *c = row->child; c && !caption; c = c->next)
                 if (c->type == TYPE_TEXT && c->id == UNNAMED) caption = c;
             good += row->type == TYPE_ELEMENT && caption != NULL;
         }
@@ -139,7 +139,7 @@ static void check_cart(const char *rom_dir, const char *id, const MenuPointerIds
     char path[512];
     snprintf(path, sizeof path, "%s/baserom.%s.z64", rom_dir, id);
     uint8_t *rom = read_rom(path);
-    NativeUiArchive *archive = rom ? native_ui_archive_decode(rom + ARCHIVE_ROM, ROM_BYTES - ARCHIVE_ROM) : NULL;
+    Pack_UiArchive *archive = rom ? pack_ui_archive_decode(rom + ARCHIVE_ROM, ROM_BYTES - ARCHIVE_ROM) : NULL;
     check(archive != NULL, id, "the menu archive decodes");
     if (!archive) {
         free(rom);
@@ -153,7 +153,7 @@ static void check_cart(const char *rom_dir, const char *id, const MenuPointerIds
     const OptCart *table = running_cart("test");
     selector_matches(archive, id, table->selector);
     backs_match(archive, id, table);
-    native_ui_archive_free(archive);
+    pack_ui_archive_free(archive);
     free(rom);
 }
 

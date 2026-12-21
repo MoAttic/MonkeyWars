@@ -18,7 +18,7 @@ extern N64cGuestPtr g_frontendResourceTextureTimers;
 /* The static half of texture index's record (size, depth, palette size, data offsets) comes from the decoded native
    UI descriptors (code/assets/ui_archive_host.c). The guest table keeps only the runtime half (handle, flags). The
    returned record is valid until the next call. An index the archive does not hold gives an all zero record. */
-extern int native_ui_texture(u32 texture, s16 *bitsPerPixel, s16 *width, s16 *height, s16 *clutColors, s32 *imageOffset,
+extern int pack_ui_texture(u32 texture, s16 *bitsPerPixel, s16 *width, s16 *height, s16 *clutColors, s32 *imageOffset,
                            s32 *clutOffset);
 static ArchiveTextureEntry s_nativeTextureRecord;
 static ArchiveTextureEntry *Node_NativeTextureRecord(s32 index) {
@@ -26,7 +26,7 @@ static ArchiveTextureEntry *Node_NativeTextureRecord(s32 index) {
     record->imageHandle = 0;
     record->flags = 0;
     record->reservedWord = 0;
-    if (index < 0 || !native_ui_texture((u32)index, &record->bitsPerPixel, &record->width, &record->height,
+    if (index < 0 || !pack_ui_texture((u32)index, &record->bitsPerPixel, &record->width, &record->height,
                                       &record->paletteCount, &record->pixelOffset, &record->paletteOffset)) {
         record->bitsPerPixel = record->width = record->height = record->paletteCount = 0;
         record->pixelOffset = record->paletteOffset = 0;

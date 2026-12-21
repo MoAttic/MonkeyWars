@@ -239,11 +239,11 @@ void Gobjinst_SampleBoneTranslation(void *poseTrack, s32 boneIndex, void *outTra
     out->x = 0.0f;
     out->y = 0.0f;
     out->z = 0.0f;
-    if (!native_anim_token_bone(token, (unsigned int)boneIndex, &translation, &rotation)) {
+    if (!pack_anim_token_bone(token, (unsigned int)boneIndex, &translation, &rotation)) {
         return;
     }
     if (translation == -1) {
-        a = native_anim_token_initial_position(token, (unsigned int)boneIndex);
+        a = pack_anim_token_initial_position(token, (unsigned int)boneIndex);
         if (a != 0) {
             out->x = a[0];
             out->y = a[1];
@@ -251,8 +251,8 @@ void Gobjinst_SampleBoneTranslation(void *poseTrack, s32 boneIndex, void *outTra
         }
         return;
     }
-    a = native_anim_token_translation(token, translation, (unsigned int)o->translationFirst);
-    b = native_anim_token_translation(token, translation, (unsigned int)o->translationNext);
+    a = pack_anim_token_translation(token, translation, (unsigned int)o->translationFirst);
+    b = pack_anim_token_translation(token, translation, (unsigned int)o->translationNext);
     if (a == 0 || b == 0) {
         return;
     }
@@ -275,11 +275,11 @@ void Gobjinst_SampleBoneRotation(void *poseTrack, s32 boneIndex, CQuatern *outRo
     outRotation->y = 0.0f;
     outRotation->z = 0.0f;
     outRotation->w = 1.0f;
-    if (!native_anim_token_bone(token, (unsigned int)boneIndex, &translation, &rotation)) {
+    if (!pack_anim_token_bone(token, (unsigned int)boneIndex, &translation, &rotation)) {
         return;
     }
     if (rotation == -1) {
-        const short *initial = native_anim_token_initial_rotation(token, (unsigned int)boneIndex);
+        const short *initial = pack_anim_token_initial_rotation(token, (unsigned int)boneIndex);
 
         scale = (3.0518509447574615e-05f);
         if (initial != 0) {
@@ -290,8 +290,8 @@ void Gobjinst_SampleBoneRotation(void *poseTrack, s32 boneIndex, CQuatern *outRo
         }
         return;
     }
-    a = native_anim_token_rotation(token, rotation, (unsigned int)o->rotationFirst);
-    b = native_anim_token_rotation(token, rotation, (unsigned int)o->rotationNext);
+    a = pack_anim_token_rotation(token, rotation, (unsigned int)o->rotationFirst);
+    b = pack_anim_token_rotation(token, rotation, (unsigned int)o->rotationNext);
     if (a == 0 || b == 0) {
         return;
     }
@@ -315,11 +315,11 @@ void Gobjinst_SampleInterpolatedBoneRotation(BoneRotationTrackView *animation, s
     rotationOut->y = 0.0f;
     rotationOut->z = 0.0f;
     rotationOut->w = 1.0f;
-    if (!native_anim_token_bone(token, (unsigned int)boneIndex, &translation, &rotation)) {
+    if (!pack_anim_token_bone(token, (unsigned int)boneIndex, &translation, &rotation)) {
         return;
     }
     if (rotation == -1) {
-        const short *initial = native_anim_token_initial_rotation(token, (unsigned int)boneIndex);
+        const short *initial = pack_anim_token_initial_rotation(token, (unsigned int)boneIndex);
 
         scale = g_maskedModelViewEffectScale;
         if (initial != 0) {
@@ -330,8 +330,8 @@ void Gobjinst_SampleInterpolatedBoneRotation(BoneRotationTrackView *animation, s
         }
         return;
     }
-    a = native_anim_token_rotation(token, rotation, (unsigned int)o->rotationFirst);
-    b = native_anim_token_rotation(token, rotation, (unsigned int)o->rotationNext);
+    a = pack_anim_token_rotation(token, rotation, (unsigned int)o->rotationFirst);
+    b = pack_anim_token_rotation(token, rotation, (unsigned int)o->rotationNext);
     if (a == 0 || b == 0) {
         return;
     }

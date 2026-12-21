@@ -92,7 +92,7 @@ static int run_game(int argc, char **argv) {
 }
 
 
-#ifdef NATIVE_PROFILE
+#ifdef DBG_PROFILE
 /* One-shot, app-private capture request. The adb adapter supplies a ROM, movie and
  * environment; the normal installer/game entry still verifies and extracts the ROM.
  * No profile request or cartridge is packaged in the APK. */
@@ -208,7 +208,7 @@ int Android_RunGame(const char *storage) {
         return 1;
     }
     (void)SDL_CreateDirectory(program_dir);
-#ifdef NATIVE_PROFILE
+#ifdef DBG_PROFILE
     bool requested;
     const int profile_rc = run_profile(storage, &requested);
     if (requested)

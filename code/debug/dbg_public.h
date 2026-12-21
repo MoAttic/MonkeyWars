@@ -3,8 +3,8 @@
  * rig (dbg_boot.c, dbg_tas.c, and the units that follow them). A build with it off links the
  * <unit>_off.c file of each in its place, which holds the same functions with empty bodies. Every other unit is the same in
  * both builds and names no flavour. */
-#ifndef NATIVE_DEBUG_H
-#define NATIVE_DEBUG_H
+#ifndef DBG_DEBUG_H
+#define DBG_DEBUG_H
 #ifdef __cplusplus
 extern "C" {
 #endif

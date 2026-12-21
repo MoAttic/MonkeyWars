@@ -11,7 +11,7 @@ static uint32_t seed_given;
 static int trace_calls;
 static bool trace_given;
 
-void NativeQuickMatch_SetSeed(uint32_t seed) {
+void Dbg_QuickMatch_SetSeed(uint32_t seed) {
     seed_calls++;
     seed_given = seed;
 }

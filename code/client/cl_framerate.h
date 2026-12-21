@@ -38,7 +38,7 @@ typedef struct {
 } CL_FramerateSettings;
 
 /* Initialize once after executing startup configs; observed_unlock is actual
- * native state, not a requested cvar. native_unlock is NULL when no explicit
+ * native state, not a requested cvar. cl_unlock is NULL when no explicit
  * native option was selected; otherwise its resolved 0/1 wins over the archive,
  * including explicit 0. The native adapter resolves CLI/environment/options
  * precedence once and passes that result; this module never reads those stores.
@@ -50,7 +50,7 @@ typedef struct {
  * The stateless validator lasts as long as common; settings must outlive commands.
  * The current native default is 0. */
 bool CL_FramerateInit(CL_FramerateSettings *settings, Com_Context *common,
-                      int observed_unlock, const int *native_unlock, CL_FramerateApplyFn apply,
+                      int observed_unlock, const int *cl_unlock, CL_FramerateApplyFn apply,
                       CL_FramerateSaveFn save, void *context);
 /* Register the cap, vsync and vrr archives before executing startup configs. r_vrr defaults to 0, so an archive
  * written before it existed reads as plain vsync; the effective value the window honoured is what gets archived. */

@@ -2,7 +2,7 @@
 /* Slice 2C: the native animation clip decoder. Builds the expanded animation resource the game keeps (the layout
  * Polytrak2_RebuildExpandedAnimationResource writes), decodes it in both byte orders, proves the frame selection equals
  * Gastate_PrepareAnimationFrames' arithmetic, and feeds it truncated, corrupt and impossible packs. A decode that fails
- * must leave no block behind, which native_anim_live_blocks proves and ASan proves for the reads. */
+ * must leave no block behind, which pack_anim_live_blocks proves and ASan proves for the reads. */
 #include "../../code/assets/anim_clip.h"
 
 #include "anim_clip_pack.h"
@@ -109,7 +109,7 @@ static void legacy_select(float framePosition, int frameCountState, int loopStar
     *tn = nextFrame * 4;
 }
 
-static void check_clip(const NativeAnimClip *clip) {
+static void check_clip(const Pack_AnimClip *clip) {
     CHECK(clip != NULL);
     CHECK(clip->jointCount == JOINTS && clip->frameCount == FRAMES);
     CHECK(clip->translationCount == TRANSLATIONS && clip->rotationCount == ROTATIONS);
@@ -120,7 +120,7 @@ static void check_clip(const NativeAnimClip *clip) {
     CHECK(clip->initial[3].rotation[0] == 32467 && clip->initial[3].rotation[3] == 32464);
     for (uint32_t k = 0; k < TRANSLATIONS; k++) {
         for (uint32_t f = 0; f < FRAMES; f++) {
-            const float *s = native_anim_clip_translation(clip, (int)k, f);
+            const float *s = pack_anim_clip_translation(clip, (int)k, f);
             CHECK(s != NULL);
             for (uint32_t c = 0; c < 4; c++) {
                 CHECK(s[c] == sample(1, k, f, c));
@@ -129,18 +129,18 @@ static void check_clip(const NativeAnimClip *clip) {
     }
     for (uint32_t k = 0; k < ROTATIONS; k++) {
         for (uint32_t f = 0; f < FRAMES; f++) {
-            const float *s = native_anim_clip_rotation(clip, (int)k, f);
+            const float *s = pack_anim_clip_rotation(clip, (int)k, f);
             CHECK(s != NULL && s[3] == sample(2, k, f, 3));
         }
     }
-    CHECK(native_anim_clip_translation(clip, -1, 0) == NULL);
-    CHECK(native_anim_clip_translation(clip, TRANSLATIONS, 0) == NULL);
-    CHECK(native_anim_clip_translation(clip, 0, FRAMES) == NULL);
-    CHECK(native_anim_clip_rotation(clip, ROTATIONS, 0) == NULL);
-    CHECK(native_anim_clip_rotation(NULL, 0, 0) == NULL);
+    CHECK(pack_anim_clip_translation(clip, -1, 0) == NULL);
+    CHECK(pack_anim_clip_translation(clip, TRANSLATIONS, 0) == NULL);
+    CHECK(pack_anim_clip_translation(clip, 0, FRAMES) == NULL);
+    CHECK(pack_anim_clip_rotation(clip, ROTATIONS, 0) == NULL);
+    CHECK(pack_anim_clip_rotation(NULL, 0, 0) == NULL);
 }
 
-static void test_select(const NativeAnimClip *clip) {
+static void test_select(const Pack_AnimClip *clip) {
     static const float positions[] = {0.0f, 0.25f, 1.0f, 2.5f, 3.99f, 4.0f, 4.5f, 5.0f, 5.5f, 5.99f, 6.0f, -0.5f, -1.0f, -2.25f};
     static const int loops[] = {0xFFFF, 0, 1, 2, 3, 5};
     unsigned compared = 0;
@@ -149,9 +149,9 @@ static void test_select(const NativeAnimClip *clip) {
             float blend;
             int rf, rn, tf, tn;
             legacy_select(positions[p], (int)FRAMES, loops[l], &blend, &rf, &rn, &tf, &tn);
-            NativeAnimPlayState state = {positions[p], (int32_t)FRAMES, loops[l]};
-            NativeAnimFrames got;
-            CHECK(native_anim_frame_select(clip, &state, &got));
+            Pack_AnimPlayState state = {positions[p], (int32_t)FRAMES, loops[l]};
+            Pack_AnimFrames got;
+            CHECK(pack_anim_frame_select(clip, &state, &got));
             CHECK(got.blend == blend);
             /* the original may read outside the table for a play head outside the clip: only those differ */
             int inside = rf >= 0 && rn >= 0 && tf >= 0 && tn >= 0 && rf < (int)FRAMES * 4 && rn < (int)FRAMES * 4 &&
@@ -169,39 +169,39 @@ static void test_select(const NativeAnimClip *clip) {
     /* a state frame count past the clip's own, an absurd play head and a loop start no frame holds stay inside the table */
     float awkward[] = {1.0e12f, -1.0e12f, NAN, INFINITY};
     for (size_t i = 0; i < 4; i++) {
-        NativeAnimPlayState state = {awkward[i], 30000, 0x7FFFFFFF};
-        NativeAnimFrames got;
-        CHECK(native_anim_frame_select(clip, &state, &got));
+        Pack_AnimPlayState state = {awkward[i], 30000, 0x7FFFFFFF};
+        Pack_AnimFrames got;
+        CHECK(pack_anim_frame_select(clip, &state, &got));
         CHECK(got.rotationFirst < FRAMES && got.rotationNext < FRAMES && got.translationFirst < FRAMES &&
               got.translationNext < FRAMES);
     }
-    NativeAnimFrames untouched = {7.0f, 1, 2, 3, 4};
-    NativeAnimPlayState state = {1.0f, 6, 0xFFFF};
-    CHECK(!native_anim_frame_select(NULL, &state, &untouched) && untouched.blend == 7.0f && untouched.translationNext == 4u);
-    CHECK(!native_anim_frame_select(clip, NULL, &untouched) && !native_anim_frame_select(clip, &state, NULL));
+    Pack_AnimFrames untouched = {7.0f, 1, 2, 3, 4};
+    Pack_AnimPlayState state = {1.0f, 6, 0xFFFF};
+    CHECK(!pack_anim_frame_select(NULL, &state, &untouched) && untouched.blend == 7.0f && untouched.translationNext == 4u);
+    CHECK(!pack_anim_frame_select(clip, NULL, &untouched) && !pack_anim_frame_select(clip, &state, NULL));
 }
 
-static void expect_fail(const uint8_t *data, size_t length, NativeAnimByteOrder order, NativeAnimStatus want) {
-    NativeAnimStatus status = NATIVE_ANIM_OK;
-    NativeAnimClip *clip = native_anim_clip_decode(data, length, order, &status);
+static void expect_fail(const uint8_t *data, size_t length, Pack_AnimByteOrder order, Pack_AnimStatus want) {
+    Pack_AnimStatus status = PACK_ANIM_OK;
+    Pack_AnimClip *clip = pack_anim_clip_decode(data, length, order, &status);
     CHECK(clip == NULL);
-    CHECK(status != NATIVE_ANIM_OK);
-    if (want != NATIVE_ANIM_OK) {
+    CHECK(status != PACK_ANIM_OK);
+    if (want != PACK_ANIM_OK) {
         CHECK(status == want);
     }
-    CHECK(native_anim_live_blocks() == 0);
+    CHECK(pack_anim_live_blocks() == 0);
 }
 
-static uint32_t word_at(const uint8_t *buf, size_t at, NativeAnimByteOrder order) {
+static uint32_t word_at(const uint8_t *buf, size_t at, Pack_AnimByteOrder order) {
     uint32_t v;
-    if (order == NATIVE_ANIM_ORDER_BIG) {
+    if (order == PACK_ANIM_ORDER_BIG) {
         return ((uint32_t)buf[at] << 24) | ((uint32_t)buf[at + 1] << 16) | ((uint32_t)buf[at + 2] << 8) | buf[at + 3];
     }
     memcpy(&v, buf + at, 4);
     return v;
 }
-static void set_word(uint8_t *buf, size_t at, uint32_t v, NativeAnimByteOrder order) {
-    if (order == NATIVE_ANIM_ORDER_BIG) {
+static void set_word(uint8_t *buf, size_t at, uint32_t v, Pack_AnimByteOrder order) {
+    if (order == PACK_ANIM_ORDER_BIG) {
         buf[at] = (uint8_t)(v >> 24);
         buf[at + 1] = (uint8_t)(v >> 16);
         buf[at + 2] = (uint8_t)(v >> 8);
@@ -211,7 +211,7 @@ static void set_word(uint8_t *buf, size_t at, uint32_t v, NativeAnimByteOrder or
     }
 }
 
-static void test_corrupt(const uint8_t *good, size_t size, NativeAnimByteOrder order) {
+static void test_corrupt(const uint8_t *good, size_t size, Pack_AnimByteOrder order) {
     uint8_t *copy = malloc(size);
     CHECK(copy != NULL);
     /* cut short at every length: ASan sees an exact-size allocation, so any read past the cut is an error */
@@ -219,10 +219,10 @@ static void test_corrupt(const uint8_t *good, size_t size, NativeAnimByteOrder o
         uint8_t *exact = malloc(cut ? cut : 1);
         CHECK(exact != NULL);
         memcpy(exact, good, cut);
-        NativeAnimStatus status;
-        NativeAnimClip *clip = native_anim_clip_decode(exact, cut, order, &status);
-        CHECK(clip == NULL && status != NATIVE_ANIM_OK);
-        CHECK(native_anim_live_blocks() == 0);
+        Pack_AnimStatus status;
+        Pack_AnimClip *clip = pack_anim_clip_decode(exact, cut, order, &status);
+        CHECK(clip == NULL && status != PACK_ANIM_OK);
+        CHECK(pack_anim_live_blocks() == 0);
         free(exact);
     }
     /* every aligned word replaced by values that are impossible for a count, an offset or a length */
@@ -232,24 +232,24 @@ static void test_corrupt(const uint8_t *good, size_t size, NativeAnimByteOrder o
         for (size_t p = 0; p < sizeof poison / sizeof *poison; p++) {
             memcpy(copy, good, size);
             set_word(copy, at, poison[p], order);
-            NativeAnimStatus status;
-            NativeAnimClip *clip = native_anim_clip_decode(copy, size, order, &status);
+            Pack_AnimStatus status;
+            Pack_AnimClip *clip = pack_anim_clip_decode(copy, size, order, &status);
             if (clip == NULL) {
-                CHECK(status != NATIVE_ANIM_OK);
-                CHECK(native_anim_live_blocks() == 0);
+                CHECK(status != PACK_ANIM_OK);
+                CHECK(pack_anim_live_blocks() == 0);
                 rejected++;
             } else {
                 /* changed sample or initial orientation data is legitimate: every reachable read must stay inside */
                 for (uint32_t j = 0; j < clip->jointCount; j++) {
                     if (clip->bones[j].translation >= 0) {
-                        CHECK(native_anim_clip_translation(clip, clip->bones[j].translation, clip->frameCount - 1u) != NULL);
+                        CHECK(pack_anim_clip_translation(clip, clip->bones[j].translation, clip->frameCount - 1u) != NULL);
                     }
                     if (clip->bones[j].rotation >= 0) {
-                        CHECK(native_anim_clip_rotation(clip, clip->bones[j].rotation, clip->frameCount - 1u) != NULL);
+                        CHECK(pack_anim_clip_rotation(clip, clip->bones[j].rotation, clip->frameCount - 1u) != NULL);
                     }
                 }
-                native_anim_clip_free(clip);
-                CHECK(native_anim_live_blocks() == 0);
+                pack_anim_clip_free(clip);
+                CHECK(pack_anim_live_blocks() == 0);
                 accepted++;
             }
         }
@@ -258,7 +258,7 @@ static void test_corrupt(const uint8_t *good, size_t size, NativeAnimByteOrder o
     free(copy);
 }
 
-static void test_named_failures(const uint8_t *good, size_t size, NativeAnimByteOrder order) {
+static void test_named_failures(const uint8_t *good, size_t size, Pack_AnimByteOrder order) {
     uint8_t *copy = malloc(size);
     CHECK(copy != NULL);
     uint32_t secs[8];
@@ -267,71 +267,71 @@ static void test_named_failures(const uint8_t *good, size_t size, NativeAnimByte
     }
     memcpy(copy, good, size);
     set_word(copy, 0, 5, order); /* too few sections */
-    expect_fail(copy, size, order, NATIVE_ANIM_BAD_PACK);
+    expect_fail(copy, size, order, PACK_ANIM_BAD_PACK);
     memcpy(copy, good, size);
     set_word(copy, 4u + 6u * 4u, (uint32_t)size + 4u, order); /* section 6 starts past the buffer */
-    expect_fail(copy, size, order, NATIVE_ANIM_BAD_PACK);
+    expect_fail(copy, size, order, PACK_ANIM_BAD_PACK);
     memcpy(copy, good, size);
     set_word(copy, 4u + 3u * 4u, secs[2] - 4u, order); /* sections out of order */
-    expect_fail(copy, size, order, NATIVE_ANIM_BAD_PACK);
+    expect_fail(copy, size, order, PACK_ANIM_BAD_PACK);
     memcpy(copy, good, size);
     set_word(copy, secs[1] + 4, 0, order); /* no joints */
-    expect_fail(copy, size, order, NATIVE_ANIM_BAD_BONES);
+    expect_fail(copy, size, order, PACK_ANIM_BAD_BONES);
     memcpy(copy, good, size);
-    set_word(copy, secs[1] + 4, NATIVE_ANIM_MAX_JOINTS + 1u, order);
-    expect_fail(copy, size, order, NATIVE_ANIM_BAD_BONES);
+    set_word(copy, secs[1] + 4, PACK_ANIM_MAX_JOINTS + 1u, order);
+    expect_fail(copy, size, order, PACK_ANIM_BAD_BONES);
     memcpy(copy, good, size);
     set_word(copy, secs[1] + 4, 0x40000000u, order); /* 4 * count wraps 32 bits */
-    expect_fail(copy, size, order, NATIVE_ANIM_BAD_BONES);
+    expect_fail(copy, size, order, PACK_ANIM_BAD_BONES);
     memcpy(copy, good, size);
     set_word(copy, secs[2] + 4, JOINTS + 1u, order); /* orientation count differs */
-    expect_fail(copy, size, order, NATIVE_ANIM_BAD_INITIAL);
+    expect_fail(copy, size, order, PACK_ANIM_BAD_INITIAL);
     memcpy(copy, good, size);
     set_word(copy, secs[2], 16, order); /* wrong stride */
-    expect_fail(copy, size, order, NATIVE_ANIM_BAD_INITIAL);
+    expect_fail(copy, size, order, PACK_ANIM_BAD_INITIAL);
     uint32_t motion = secs[5];
     uint32_t header = motion + word_at(good, motion + 4, order);
     memcpy(copy, good, size);
     set_word(copy, header + 4, 0, order); /* no frames */
-    expect_fail(copy, size, order, NATIVE_ANIM_BAD_HEADER);
+    expect_fail(copy, size, order, PACK_ANIM_BAD_HEADER);
     memcpy(copy, good, size);
-    set_word(copy, header + 4, NATIVE_ANIM_MAX_FRAMES + 1u, order);
-    expect_fail(copy, size, order, NATIVE_ANIM_BAD_HEADER);
+    set_word(copy, header + 4, PACK_ANIM_MAX_FRAMES + 1u, order);
+    expect_fail(copy, size, order, PACK_ANIM_BAD_HEADER);
     memcpy(copy, good, size);
     set_word(copy, header + 4, 0xFFFFFFFFu, order);
-    expect_fail(copy, size, order, NATIVE_ANIM_BAD_HEADER);
+    expect_fail(copy, size, order, PACK_ANIM_BAD_HEADER);
     memcpy(copy, good, size);
     set_word(copy, header + 20, 0xFFFFFFFFu, order); /* translation count */
-    expect_fail(copy, size, order, NATIVE_ANIM_BAD_HEADER);
+    expect_fail(copy, size, order, PACK_ANIM_BAD_HEADER);
     memcpy(copy, good, size);
-    set_word(copy, header + 16, NATIVE_ANIM_MAX_CHANNELS, order); /* more rotation channels than the pack holds */
-    expect_fail(copy, size, order, NATIVE_ANIM_BAD_CHANNELS);
+    set_word(copy, header + 16, PACK_ANIM_MAX_CHANNELS, order); /* more rotation channels than the pack holds */
+    expect_fail(copy, size, order, PACK_ANIM_BAD_CHANNELS);
     memcpy(copy, good, size);
     set_word(copy, header + 4, FRAMES + 1u, order); /* frames longer than the channels */
-    expect_fail(copy, size, order, NATIVE_ANIM_BAD_CHANNELS);
+    expect_fail(copy, size, order, PACK_ANIM_BAD_CHANNELS);
     uint32_t translations = motion + word_at(good, motion + 8, order);
     memcpy(copy, good, size);
     set_word(copy, translations + 8, word_at(good, translations + 4, order) + 4u, order); /* overlapping channels */
-    expect_fail(copy, size, order, NATIVE_ANIM_BAD_CHANNELS);
+    expect_fail(copy, size, order, PACK_ANIM_BAD_CHANNELS);
     memcpy(copy, good, size);
     set_word(copy, secs[1] + 8, 0x00090002u, order); /* a bone naming channel 9 (halfword order differs per host) */
     {
-        NativeAnimStatus status;
-        NativeAnimClip *clip = native_anim_clip_decode(copy, size, order, &status);
-        CHECK(clip == NULL && status == NATIVE_ANIM_BAD_REFERENCE);
-        CHECK(native_anim_live_blocks() == 0);
+        Pack_AnimStatus status;
+        Pack_AnimClip *clip = pack_anim_clip_decode(copy, size, order, &status);
+        CHECK(clip == NULL && status == PACK_ANIM_BAD_REFERENCE);
+        CHECK(pack_anim_live_blocks() == 0);
     }
-    CHECK(native_anim_clip_decode(NULL, size, order, NULL) == NULL);
-    CHECK(native_anim_clip_decode(good, 0, order, NULL) == NULL);
-    CHECK(native_anim_clip_decode(good, size, (NativeAnimByteOrder)7, NULL) == NULL);
-    CHECK(native_anim_live_blocks() == 0);
+    CHECK(pack_anim_clip_decode(NULL, size, order, NULL) == NULL);
+    CHECK(pack_anim_clip_decode(good, 0, order, NULL) == NULL);
+    CHECK(pack_anim_clip_decode(good, size, (Pack_AnimByteOrder)7, NULL) == NULL);
+    CHECK(pack_anim_live_blocks() == 0);
     free(copy);
 }
 
 static void test_object_info(void) {
     uint8_t buf[128] = {0};
     for (int order = 0; order < 2; order++) {
-        NativeAnimByteOrder o = (NativeAnimByteOrder)order;
+        Pack_AnimByteOrder o = (Pack_AnimByteOrder)order;
         Out out = {buf, 0, sizeof buf, o};
         memset(buf, 0, sizeof buf);
         put32(&out, 2);
@@ -344,14 +344,14 @@ static void test_object_info(void) {
         out.pos = 16 + 0x1C;
         put16(&out, 5);
         put16(&out, 0x3F80);
-        NativeAnimObjectInfo info;
-        CHECK(native_anim_object_info_decode(buf, 64, o, &info) && info.count == 5 && info.angle == 0x3F80);
-        CHECK(!native_anim_object_info_decode(buf, 47, o, &info));        /* the record is cut short */
-        CHECK(!native_anim_object_info_decode(buf, 15, o, &info));        /* the table is cut short */
-        CHECK(!native_anim_object_info_decode(NULL, 64, o, &info) && !native_anim_object_info_decode(buf, 64, o, NULL));
+        Pack_AnimObjectInfo info;
+        CHECK(pack_anim_object_info_decode(buf, 64, o, &info) && info.count == 5 && info.angle == 0x3F80);
+        CHECK(!pack_anim_object_info_decode(buf, 47, o, &info));        /* the record is cut short */
+        CHECK(!pack_anim_object_info_decode(buf, 15, o, &info));        /* the table is cut short */
+        CHECK(!pack_anim_object_info_decode(NULL, 64, o, &info) && !pack_anim_object_info_decode(buf, 64, o, NULL));
         Out bad = {buf, 8, sizeof buf, o};
         put32(&bad, 40); /* a section that holds fewer than 32 bytes */
-        CHECK(!native_anim_object_info_decode(buf, 64, o, &info));
+        CHECK(!pack_anim_object_info_decode(buf, 64, o, &info));
     }
 }
 
@@ -376,51 +376,51 @@ static void test_dumped(void) {
         uint8_t *bytes = malloc((size_t)length);
         CHECK(bytes != NULL && fread(bytes, 1, (size_t)length, f) == (size_t)length);
         fclose(f);
-        NativeAnimStatus status;
-        NativeAnimClip *clip = native_anim_clip_decode(bytes, (size_t)length, NATIVE_ANIM_ORDER_HOST, &status);
+        Pack_AnimStatus status;
+        Pack_AnimClip *clip = pack_anim_clip_decode(bytes, (size_t)length, PACK_ANIM_ORDER_HOST, &status);
         if (clip == NULL) {
-            fprintf(stderr, "%s: %s\n", name, native_anim_status_name(status));
+            fprintf(stderr, "%s: %s\n", name, pack_anim_status_name(status));
         }
         CHECK(clip != NULL);
-        native_anim_clip_free(clip);
+        pack_anim_clip_free(clip);
         free(bytes);
         decoded++;
     }
     fclose(list);
-    CHECK(decoded > 0 && native_anim_live_blocks() == 0);
+    CHECK(decoded > 0 && pack_anim_live_blocks() == 0);
     printf("anim_clip: %u dumped resources decoded\n", decoded);
 }
 
 int main(void) {
     enum { CAP = 16384 };
     static uint8_t host[CAP], big[CAP];
-    size_t hostSize = build_pack(host, CAP, NATIVE_ANIM_ORDER_HOST);
-    size_t bigSize = build_pack(big, CAP, NATIVE_ANIM_ORDER_BIG);
+    size_t hostSize = build_pack(host, CAP, PACK_ANIM_ORDER_HOST);
+    size_t bigSize = build_pack(big, CAP, PACK_ANIM_ORDER_BIG);
     CHECK(hostSize == bigSize);
 
-    NativeAnimStatus status = NATIVE_ANIM_BAD_ARGUMENT;
-    NativeAnimClip *hostClip = native_anim_clip_decode(host, hostSize, NATIVE_ANIM_ORDER_HOST, &status);
-    CHECK(status == NATIVE_ANIM_OK);
+    Pack_AnimStatus status = PACK_ANIM_BAD_ARGUMENT;
+    Pack_AnimClip *hostClip = pack_anim_clip_decode(host, hostSize, PACK_ANIM_ORDER_HOST, &status);
+    CHECK(status == PACK_ANIM_OK);
     check_clip(hostClip);
-    NativeAnimClip *bigClip = native_anim_clip_decode(big, bigSize, NATIVE_ANIM_ORDER_BIG, &status);
+    Pack_AnimClip *bigClip = pack_anim_clip_decode(big, bigSize, PACK_ANIM_ORDER_BIG, &status);
     check_clip(bigClip);
     CHECK(memcmp(hostClip->storage, bigClip->storage, (size_t)(TRANSLATIONS + ROTATIONS) * FRAMES * 16u) == 0);
     test_select(hostClip);
-    native_anim_clip_free(hostClip);
-    native_anim_clip_free(bigClip);
-    native_anim_clip_free(NULL);
-    CHECK(native_anim_live_blocks() == 0);
+    pack_anim_clip_free(hostClip);
+    pack_anim_clip_free(bigClip);
+    pack_anim_clip_free(NULL);
+    CHECK(pack_anim_live_blocks() == 0);
 
-    test_named_failures(host, hostSize, NATIVE_ANIM_ORDER_HOST);
-    test_named_failures(big, bigSize, NATIVE_ANIM_ORDER_BIG);
-    test_corrupt(host, hostSize, NATIVE_ANIM_ORDER_HOST);
-    test_corrupt(big, bigSize, NATIVE_ANIM_ORDER_BIG);
+    test_named_failures(host, hostSize, PACK_ANIM_ORDER_HOST);
+    test_named_failures(big, bigSize, PACK_ANIM_ORDER_BIG);
+    test_corrupt(host, hostSize, PACK_ANIM_ORDER_HOST);
+    test_corrupt(big, bigSize, PACK_ANIM_ORDER_BIG);
     test_object_info();
-    NativeAnimObjectInfo info;
-    CHECK(native_anim_object_info_decode(host, hostSize, NATIVE_ANIM_ORDER_HOST, &info) && info.count == 9 && info.angle == 0x3F80);
-    CHECK(native_anim_object_info_decode(big, bigSize, NATIVE_ANIM_ORDER_BIG, &info) && info.count == 9 && info.angle == 0x3F80);
+    Pack_AnimObjectInfo info;
+    CHECK(pack_anim_object_info_decode(host, hostSize, PACK_ANIM_ORDER_HOST, &info) && info.count == 9 && info.angle == 0x3F80);
+    CHECK(pack_anim_object_info_decode(big, bigSize, PACK_ANIM_ORDER_BIG, &info) && info.count == 9 && info.angle == 0x3F80);
     test_dumped();
-    CHECK(native_anim_live_blocks() == 0);
+    CHECK(pack_anim_live_blocks() == 0);
     puts("anim_clip: ok");
     return 0;
 }

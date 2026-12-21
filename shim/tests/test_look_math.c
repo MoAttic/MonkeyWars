@@ -128,13 +128,13 @@ static void state_hands_the_picture_the_count_before_the_tick(void)
     /* 40 counts right and 20 up at sensitivity scale 1. y is down on the screen, so up is a negative count. */
     IN_ModernInputSample(0, (IN_Stick){0}, (IN_Stick){0}, (NativeMouseLook){40.0, -20.0});
     late = IN_LookLateOffset(0, 1.0);
-    Test_Check(NEAR(late.x, 40.0 * DEG(NATIVE_LOOK_MOUSE_DEGREES_PER_UNIT)) &&
-                   NEAR(late.y, 20.0 * DEG(NATIVE_LOOK_MOUSE_DEGREES_PER_UNIT)),
+    Test_Check(NEAR(late.x, 40.0 * DEG(IN_LOOK_MOUSE_DEGREES_PER_UNIT)) &&
+                   NEAR(late.y, 20.0 * DEG(IN_LOOK_MOUSE_DEGREES_PER_UNIT)),
                "the picture turns right and up for a mouse moved right and up, before any game tick");
     NativeMouseLook any;
     Test_Check(IN_LookLatePrimary(&any, 1.0) && NEAR(any.x, late.x), "the renderer finds the player who moved");
     /* The game tick reads the same counts, then the pictures start from its pose. */
-    const NativeModernInput tick = IN_ModernInputRead(0);
+    const IN_ModernInput tick = IN_ModernInputRead(0);
     Test_Check(NEAR(tick.mouse.x, 40.0) && NEAR(tick.mouse.y, -20.0), "the tick step still holds the whole delta");
     late = IN_LookLateOffset(0, 1.0);
     Test_Check(late.x == 0.0 && late.y == 0.0, "after the tick the late offset is zero, so a turn is never doubled");
@@ -145,13 +145,13 @@ static void a_blocked_tick_keeps_the_mouse(void)
 {
     IN_LookClear(0);
     IN_ModernInputSample(0, (IN_Stick){0}, (IN_Stick){0}, (NativeMouseLook){12.0, 3.0});
-    const NativeModernInput blocked = IN_ModernInputRead(0);
+    const IN_ModernInput blocked = IN_ModernInputRead(0);
     /* A cooldown or the weapon wheel stops the turn: the host hands the delta back instead of dropping it. */
     IN_LookDeferMouse(0, blocked.mouse);
     IN_ModernInputSample(0, (IN_Stick){0}, (IN_Stick){0}, (NativeMouseLook){1.0, 1.0});
-    const NativeModernInput freed = IN_ModernInputRead(0);
+    const IN_ModernInput freed = IN_ModernInputRead(0);
     Test_Check(NEAR(freed.mouse.x, 13.0) && NEAR(freed.mouse.y, 4.0), "the delta of the blocked tick turns the view when it frees");
-    const NativeModernInput after = IN_ModernInputRead(0);
+    const IN_ModernInput after = IN_ModernInputRead(0);
     Test_Check(after.mouse.x == 0.0 && after.mouse.y == 0.0, "and is taken once");
     IN_LookDeferMouse(-1, (NativeMouseLook){1.0, 1.0});
     IN_LookDeferMouse(99, (NativeMouseLook){1.0, 1.0});

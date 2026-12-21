@@ -13,21 +13,21 @@
 #include "../../shim/render/ui_image.h"
 #include "ui_archive.h"
 
-uint8_t *native_ui_texture_rgba(unsigned texture, int *width, int *height);
+uint8_t *pack_ui_texture_rgba(unsigned texture, int *width, int *height);
 
-static NativeUiArchive *g_archive;
+static Pack_UiArchive *g_archive;
 static uint32_t g_rom; /* where the open archive starts on the cartridge */
 
-void native_ui_close(void)
+void pack_ui_close(void)
 {
-    native_ui_archive_free(g_archive);
+    pack_ui_archive_free(g_archive);
     g_archive = NULL;
 }
 
-int native_ui_open(uint32_t rom, uint32_t bytes)
+int pack_ui_open(uint32_t rom, uint32_t bytes)
 {
     uint8_t *raw;
-    native_ui_close();
+    pack_ui_close();
     if (!bytes || bytes > 0x1000000u) return 0;
     raw = malloc(bytes);
     if (!raw) return 0;
@@ -38,26 +38,26 @@ int native_ui_open(uint32_t rom, uint32_t bytes)
         fprintf(stderr, "ui-archive: refused: cannot read %u bytes at ROM 0x%x\n", bytes, rom);
         return 0;
     }
-    g_archive = native_ui_archive_decode(raw, bytes);
+    g_archive = pack_ui_archive_decode(raw, bytes);
     g_rom = rom;
     NATIVE_ZONE_END(zone);
     free(raw);
     if (!g_archive) {
         fprintf(stderr, "ui-archive: refused: the archive at ROM 0x%x failed validation: %s\n", rom,
-                native_ui_archive_refusal());
+                pack_ui_archive_refusal());
         return 0;
     }
     fprintf(stderr, "ui-archive: decoded %u screens %u fonts %u textures %u languages, %zu native bytes\n",
             g_archive->screenCount, g_archive->fontCount, g_archive->textureCount, g_archive->languageCount,
-            native_ui_archive_bytes(g_archive));
+            pack_ui_archive_bytes(g_archive));
     return 1;
 }
 
-int native_ui_is_open(void) { return g_archive != NULL; }
+int pack_ui_is_open(void) { return g_archive != NULL; }
 
-uint32_t native_ui_screen_count(void) { return g_archive ? g_archive->screenCount : 0; }
+uint32_t pack_ui_screen_count(void) { return g_archive ? g_archive->screenCount : 0; }
 
-int native_ui_screen_extent(uint32_t screen, int32_t *offset, int32_t *size)
+int pack_ui_screen_extent(uint32_t screen, int32_t *offset, int32_t *size)
 {
     if (!g_archive || screen >= g_archive->screenCount) return 0;
     *offset = g_archive->screens[screen].offset;
@@ -65,14 +65,14 @@ int native_ui_screen_extent(uint32_t screen, int32_t *offset, int32_t *size)
     return 1;
 }
 
-int native_ui_emit_screen(uint32_t screen, void *dst, uint32_t bytes, uint32_t guestBase, NativeUiResolveRef resolve,
+int pack_ui_emit_screen(uint32_t screen, void *dst, uint32_t bytes, uint32_t guestBase, Pack_UiResolveRef resolve,
                         void *context)
 {
-    return g_archive && native_ui_screen_emit(g_archive, screen, dst, bytes, guestBase, resolve, context);
+    return g_archive && pack_ui_screen_emit(g_archive, screen, dst, bytes, guestBase, resolve, context);
 }
 
 /* One language's text: a copy of its section and the number of strings in it. */
-int native_ui_language(uint32_t language, const char **text, int32_t *textLen, int32_t *count)
+int pack_ui_language(uint32_t language, const char **text, int32_t *textLen, int32_t *count)
 {
     if (!g_archive || language >= g_archive->languageCount) return 0;
     *text = g_archive->languages[language].text;
@@ -81,16 +81,16 @@ int native_ui_language(uint32_t language, const char **text, int32_t *textLen, i
     return 1;
 }
 
-int32_t native_ui_language_count(uint32_t language)
+int32_t pack_ui_language_count(uint32_t language)
 {
     return g_archive && language < g_archive->languageCount ? g_archive->languages[language].count : 0;
 }
 
 /* Texture n's static record (size, depth, data offsets). The guest table keeps only the runtime state. */
-int native_ui_texture(uint32_t texture, int16_t *bitsPerPixel, int16_t *width, int16_t *height, int16_t *clutColors,
+int pack_ui_texture(uint32_t texture, int16_t *bitsPerPixel, int16_t *width, int16_t *height, int16_t *clutColors,
                     int32_t *imageOffset, int32_t *clutOffset)
 {
-    const NativeUiTexture *t;
+    const Pack_UiTexture *t;
     if (!g_archive || texture >= g_archive->textureCount) return 0;
     t = &g_archive->textures[texture];
     *bitsPerPixel = t->bitsPerPixel;
@@ -104,10 +104,10 @@ int native_ui_texture(uint32_t texture, int16_t *bitsPerPixel, int16_t *width, i
 
 /* Texture n as RGBA8 (malloc, the caller frees), read from the cartridge and decoded as the menu loader reads it: a
  * clear palette entry is a clear texel. NULL when the archive or the texture is not there. */
-uint8_t *native_ui_texture_rgba(unsigned texture, int *width, int *height)
+uint8_t *pack_ui_texture_rgba(unsigned texture, int *width, int *height)
 {
     if (!g_archive || texture >= g_archive->textureCount) return NULL;
-    const NativeUiTexture *t = &g_archive->textures[texture];
+    const Pack_UiTexture *t = &g_archive->textures[texture];
     const int type = t->bitsPerPixel == 4 ? UI_PIXEL_CI4 : t->bitsPerPixel == 8 ? UI_PIXEL_CI8 : t->bitsPerPixel == 16 ? UI_PIXEL_RGBA16 : 0;
     if (!type || t->width <= 0 || t->height <= 0) return NULL;
     const size_t stride = type == UI_PIXEL_CI4 ? ((size_t)t->width + 15u) & ~(size_t)15u
@@ -132,16 +132,16 @@ uint8_t *native_ui_texture_rgba(unsigned texture, int *width, int *height)
 }
 
 /* Glyph g of font f: the height and the advance (PhysicalWidth, the record's third byte) the text metrics read. */
-int native_ui_glyph_metrics(uint32_t font, uint32_t glyph, int *height, int *physicalWidth)
+int pack_ui_glyph_metrics(uint32_t font, uint32_t glyph, int *height, int *physicalWidth)
 {
-    if (!g_archive || font >= g_archive->fontCount || glyph >= NATIVE_UI_GLYPHS) return 0;
+    if (!g_archive || font >= g_archive->fontCount || glyph >= PACK_UI_GLYPHS) return 0;
     *height = g_archive->fonts[font].glyphs[glyph].height;
     *physicalWidth = g_archive->fonts[font].glyphs[glyph].offsetX;
     return 1;
 }
 
 /* Texture n's pixel width and height. */
-int native_ui_texture_size(uint32_t texture, int16_t *width, int16_t *height)
+int pack_ui_texture_size(uint32_t texture, int16_t *width, int16_t *height)
 {
     if (!g_archive || texture >= g_archive->textureCount) return 0;
     *width = g_archive->textures[texture].width;
@@ -149,16 +149,16 @@ int native_ui_texture_size(uint32_t texture, int16_t *width, int16_t *height)
     return 1;
 }
 
-uint32_t native_ui_font_count(void) { return g_archive ? g_archive->fontCount : 0; }
+uint32_t pack_ui_font_count(void) { return g_archive ? g_archive->fontCount : 0; }
 
 /* Font n: its glyph records as the guest holds them (8 bytes: bitmap offset word, width, height, offsets) in dst
  * (96 records) and its palette block (bitmapCount * stride bytes, copied when clut is not NULL and fits). */
-int native_ui_font_glyphs(uint32_t font, uint8_t *dst96x8)
+int pack_ui_font_glyphs(uint32_t font, uint8_t *dst96x8)
 {
-    const NativeUiFont *f;
+    const Pack_UiFont *f;
     if (!g_archive || font >= g_archive->fontCount) return 0;
     f = &g_archive->fonts[font];
-    for (int g = 0; g < NATIVE_UI_GLYPHS; g++) {
+    for (int g = 0; g < PACK_UI_GLYPHS; g++) {
         uint8_t *p = dst96x8 + 8 * g;
         memcpy(p, &f->glyphs[g].bitmap, 4);
         p[4] = (uint8_t)f->glyphs[g].width;
@@ -169,7 +169,7 @@ int native_ui_font_glyphs(uint32_t font, uint8_t *dst96x8)
     return 1;
 }
 
-const uint8_t *native_ui_font_clut(uint32_t font, int32_t *stride, int32_t *count)
+const uint8_t *pack_ui_font_clut(uint32_t font, int32_t *stride, int32_t *count)
 {
     if (!g_archive || font >= g_archive->fontCount) return NULL;
     *stride = g_archive->fonts[font].clutStride;

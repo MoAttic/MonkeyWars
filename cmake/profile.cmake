@@ -43,6 +43,6 @@ if(WIN32)
 endif()
 add_library(rage_profile INTERFACE)
 target_link_libraries(rage_profile INTERFACE Tracy::TracyClient)
-target_compile_definitions(rage_profile INTERFACE NATIVE_PROFILE=1)
+target_compile_definitions(rage_profile INTERFACE DBG_PROFILE=1)
 # Frame pointers and symbols stay: sampled stacks and function names come from the binary itself.
 target_compile_options(rage_profile INTERFACE -fno-omit-frame-pointer -g)

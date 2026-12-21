@@ -89,7 +89,7 @@ void NativeRunner_NoteWeapon(int seat, int pinned, int selected, const char *nam
 int NativeRunner_TakeMatch(int owner, NativeRunnerMatch *match);
 /* The console's loader (code/client/cl_match_bridge.c, in every program): the frontend asks beside NativeRunner_TakeMatch.
  * Answers 1 once per request a console command made (map, demo) when the owner can start it, and fills *match. */
-int NativeConsole_TakeMatch(int owner, NativeRunnerMatch *match);
+int CL_Console_TakeMatch(int owner, NativeRunnerMatch *match);
 /* Answers 1 once per request: the frontend then enters every cartridge cheat code through Encoded_ApplyCheatCode. */
 int NativeRunner_TakeCheats(void);
 /* The game tells the runner what it did: the match it seated (characters as seated, after any random pick), and the

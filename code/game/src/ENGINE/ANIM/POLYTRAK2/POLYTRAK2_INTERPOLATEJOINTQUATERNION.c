@@ -43,18 +43,18 @@ void Polytrak2_InterpolateJointTranslation(void *animationLinks, s32 jointIndex,
     f32 second[3];
 
     __builtin_memset(out, 0, sizeof(*out));
-    if (!native_anim_token_bone(token, (unsigned int)jointIndex, &translation, &rotation)) {
+    if (!pack_anim_token_bone(token, (unsigned int)jointIndex, &translation, &rotation)) {
         return;
     }
     if (translation == -1) {
-        a = native_anim_token_initial_position(token, (unsigned int)jointIndex);
+        a = pack_anim_token_initial_position(token, (unsigned int)jointIndex);
         if (a != 0) {
             __builtin_memcpy(out, a, sizeof(*out));
         }
         return;
     }
-    a = native_anim_token_translation(token, translation, (unsigned int)o->translationFirst);
-    b = native_anim_token_translation(token, translation, (unsigned int)o->translationNext);
+    a = pack_anim_token_translation(token, translation, (unsigned int)o->translationFirst);
+    b = pack_anim_token_translation(token, translation, (unsigned int)o->translationNext);
     if (a == 0 || b == 0) {
         return;
     }
@@ -79,11 +79,11 @@ void Polytrak2_InterpolateJointQuaternion(void *animationLinks, s32 jointIndex, 
     out->y = 0.0f;
     out->z = 0.0f;
     out->w = 1.0f;
-    if (!native_anim_token_bone(token, (unsigned int)jointIndex, &translation, &rotation)) {
+    if (!pack_anim_token_bone(token, (unsigned int)jointIndex, &translation, &rotation)) {
         return;
     }
     if (rotation == -1) {
-        const short *initial = native_anim_token_initial_rotation(token, (unsigned int)jointIndex);
+        const short *initial = pack_anim_token_initial_rotation(token, (unsigned int)jointIndex);
 
         scale = g_jointInterpolationAngleScale;
         if (initial != 0) {
@@ -94,8 +94,8 @@ void Polytrak2_InterpolateJointQuaternion(void *animationLinks, s32 jointIndex, 
         }
         return;
     }
-    a = native_anim_token_rotation(token, rotation, (unsigned int)o->rotationFirst);
-    b = native_anim_token_rotation(token, rotation, (unsigned int)o->rotationNext);
+    a = pack_anim_token_rotation(token, rotation, (unsigned int)o->rotationFirst);
+    b = pack_anim_token_rotation(token, rotation, (unsigned int)o->rotationNext);
     if (a == 0 || b == 0) {
         return;
     }

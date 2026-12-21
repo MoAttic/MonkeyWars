@@ -185,10 +185,10 @@ static void apply_command(void *context, const Com_Command *command) {
 }
 
 bool CL_FramerateInit(CL_FramerateSettings *settings, Com_Context *common,
-                      int observed_unlock, const int *native_unlock, CL_FramerateApplyFn apply,
+                      int observed_unlock, const int *cl_unlock, CL_FramerateApplyFn apply,
                       CL_FramerateSaveFn save, void *context) {
     if (!settings || !common || (observed_unlock != 0 && observed_unlock != 1) ||
-        (native_unlock && *native_unlock != 0 && *native_unlock != 1))
+        (cl_unlock && *cl_unlock != 0 && *cl_unlock != 1))
         return false;
     const Com_Cvar *old = Com_CvarFind(&common->cvars, CL_FPS_UNLOCK);
     int requested;
@@ -201,7 +201,7 @@ bool CL_FramerateInit(CL_FramerateSettings *settings, Com_Context *common,
         return false;
     /* Use the common write boundary for set, seta, exec and direct callers.
      * The stateless validator never borrows the settings adapter's lifetime. */
-    const char *initial = native_unlock ? (*native_unlock ? "1" : "0") :
+    const char *initial = cl_unlock ? (*cl_unlock ? "1" : "0") :
                           old ? old->value : (observed_unlock ? "1" : "0");
     char selected[2] = {initial[0], '\0'};
     Com_Cvar *var = Com_CvarRegister(&common->cvars, CL_FPS_UNLOCK, selected, COM_CVAR_ARCHIVE);

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Audio control bank container facts the PI layer needs (s_alctl.c). */
-#ifndef NATIVE_ALCTL_H
-#define NATIVE_ALCTL_H
+#ifndef S_ALCTL_H
+#define S_ALCTL_H
 #include <stdint.h>
 #include "../../shim/n64c_os.h"
 /* The container header: a count, then per file an offset (flag bits included) and one auxiliary word. Returns the

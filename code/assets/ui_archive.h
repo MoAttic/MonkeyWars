@@ -9,22 +9,22 @@
  * offsets, already checked against the section lengths, and the texture loaders stream them as before. Fonts keep
  * their small palette block, strings keep one owned text buffer per language, and every screen keeps its widget tree
  * as one array of records whose links are real host pointers inside that array. */
-#ifndef NATIVE_UI_ARCHIVE_H
-#define NATIVE_UI_ARCHIVE_H
+#ifndef PACK_UI_ARCHIVE_H
+#define PACK_UI_ARCHIVE_H
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
 enum {
-    NATIVE_UI_HEADER_BYTES = 0x54,       /* 21 big endian words */
-    NATIVE_UI_TEXTURE_BYTES = 28,
-    NATIVE_UI_FONT_BYTES = 32,
-    NATIVE_UI_LANGUAGE_BYTES = 8,
-    NATIVE_UI_SCREEN_BYTES = 12,
-    NATIVE_UI_GLYPHS = 96,               /* glyph records per font, 8 bytes each */
-    NATIVE_UI_WIDGET_HEADER_BYTES = 0x2C,
-    NATIVE_UI_WIDGET_TAIL_WORDS = 8,
-    NATIVE_UI_WIDGET_FLAG_LINKS = 0x10   /* tail words 0..3 are links to widgets of the same screen */
+    PACK_UI_HEADER_BYTES = 0x54,       /* 21 big endian words */
+    PACK_UI_TEXTURE_BYTES = 28,
+    PACK_UI_FONT_BYTES = 32,
+    PACK_UI_LANGUAGE_BYTES = 8,
+    PACK_UI_SCREEN_BYTES = 12,
+    PACK_UI_GLYPHS = 96,               /* glyph records per font, 8 bytes each */
+    PACK_UI_WIDGET_HEADER_BYTES = 0x2C,
+    PACK_UI_WIDGET_TAIL_WORDS = 8,
+    PACK_UI_WIDGET_FLAG_LINKS = 0x10   /* tail words 0..3 are links to widgets of the same screen */
 };
 
 /* The resource file header, host order. */
@@ -40,19 +40,19 @@ typedef struct {
     int32_t textureData, textureDataLen;
     int32_t charData, charDataLen;
     int32_t firstScreen;
-} NativeUiHeader;
+} Pack_UiHeader;
 
 /* One texture record (_sm_texture_element, 28 bytes). imageOffset and clutOffset index the texture data section. */
 typedef struct {
     int16_t bitsPerPixel, width, height, clutColors;
     uint16_t flags;
     int32_t imageOffset, clutOffset;
-} NativeUiTexture;
+} Pack_UiTexture;
 
 typedef struct {
     uint32_t bitmap;                   /* offset of the glyph bitmap in the char data section */
     int8_t width, height, offsetX, offsetY;
-} NativeUiGlyph;
+} Pack_UiGlyph;
 
 /* One font. clutColors is the record's halfword at 8, which the loader uses as the palette entry count. */
 typedef struct {
@@ -60,8 +60,8 @@ typedef struct {
     int16_t bitmapCount;               /* palettes of the font, each clutStride bytes in clut */
     int32_t clutStride;
     uint8_t *clut;                     /* bitmapCount * clutStride bytes as the archive holds them, NULL when no bitmap */
-    NativeUiGlyph glyphs[NATIVE_UI_GLYPHS];
-} NativeUiFont;
+    Pack_UiGlyph glyphs[PACK_UI_GLYPHS];
+} Pack_UiFont;
 
 /* One language: count strings, each NUL terminated inside text. */
 typedef struct {
@@ -69,11 +69,11 @@ typedef struct {
     char *text;                        /* owned copy of the language's section */
     int32_t textLen;
     const char **strings;              /* count starts inside text */
-} NativeUiStringTable;
+} Pack_UiStringTable;
 
-typedef struct NativeUiWidget NativeUiWidget;
-struct NativeUiWidget {
-    NativeUiWidget *parent, *next, *child;   /* NULL = none */
+typedef struct Pack_UiWidget Pack_UiWidget;
+struct Pack_UiWidget {
+    Pack_UiWidget *parent, *next, *child;   /* NULL = none */
     uint32_t offset;                       /* record offset inside the screen page */
     uint16_t id, type, flags;
     uint8_t alpha, alpha2;                 /* bytes at 0x10 and 0x11 */
@@ -81,54 +81,54 @@ struct NativeUiWidget {
     float scaleX, scaleY;
     uint32_t word28;
     uint32_t tailWords;                    /* words that follow the 0x2C byte header, by type */
-    uint32_t tail[NATIVE_UI_WIDGET_TAIL_WORDS]; /* host order; link words are kept raw here and resolved in link */
-    uint8_t tailRaw[4 * NATIVE_UI_WIDGET_TAIL_WORDS]; /* the tail bytes as the archive holds them (type 4 packs bytes) */
-    NativeUiWidget *link[4];                 /* tail words 0..3 as widgets when flags & 0x10 */
-    NativeUiWidget *extra;                   /* type 2: the widget its tail word 6 names */
+    uint32_t tail[PACK_UI_WIDGET_TAIL_WORDS]; /* host order; link words are kept raw here and resolved in link */
+    uint8_t tailRaw[4 * PACK_UI_WIDGET_TAIL_WORDS]; /* the tail bytes as the archive holds them (type 4 packs bytes) */
+    Pack_UiWidget *link[4];                 /* tail words 0..3 as widgets when flags & 0x10 */
+    Pack_UiWidget *extra;                   /* type 2: the widget its tail word 6 names */
     struct { uint16_t screen, offset; } ref[3]; /* type 8: tail words as (screen, byte offset in that screen) */
 };
 
 typedef struct {
     int32_t offset, size;              /* the page inside the screen data section */
-    NativeUiWidget *widgets;             /* widgetCount records, widgets[0] is the root, NULL when the page has none */
+    Pack_UiWidget *widgets;             /* widgetCount records, widgets[0] is the root, NULL when the page has none */
     uint32_t widgetCount;
-} NativeUiScreen;
+} Pack_UiScreen;
 
 typedef struct {
-    NativeUiHeader header;
+    Pack_UiHeader header;
     uint32_t textureCount, fontCount, languageCount, screenCount;
-    NativeUiTexture *textures;
-    NativeUiFont *fonts;
-    NativeUiStringTable *languages;
-    NativeUiScreen *screens;
-} NativeUiArchive;
+    Pack_UiTexture *textures;
+    Pack_UiFont *fonts;
+    Pack_UiStringTable *languages;
+    Pack_UiScreen *screens;
+} Pack_UiArchive;
 
 /* Decodes the archive that starts at data (the t_res_header) and spans size bytes. Returns NULL, with nothing
  * allocated, when any section, record, offset, string or widget link is malformed. */
-NativeUiArchive *native_ui_archive_decode(const uint8_t *data, size_t size);
-void native_ui_archive_free(NativeUiArchive *archive);
+Pack_UiArchive *pack_ui_archive_decode(const uint8_t *data, size_t size);
+void pack_ui_archive_free(Pack_UiArchive *archive);
 /* The reason the last refused decode gave, for the loader's log. Valid until the next decode. */
-const char *native_ui_archive_refusal(void);
+const char *pack_ui_archive_refusal(void);
 
 /* A fresh copy of one screen's widget tree (the tree a menu mutates while it is open): links point into the copy.
  * Returns NULL when the index is out of range, the screen has no widgets or the allocation fails. *count is the
- * number of records. Free with native_ui_widgets_free. */
-NativeUiWidget *native_ui_screen_clone(const NativeUiArchive *archive, uint32_t screen, uint32_t *count);
-void native_ui_widgets_free(NativeUiWidget *widgets);
+ * number of records. Free with pack_ui_widgets_free. */
+Pack_UiWidget *pack_ui_screen_clone(const Pack_UiArchive *archive, uint32_t screen, uint32_t *count);
+void pack_ui_widgets_free(Pack_UiWidget *widgets);
 
 /* Native heap bytes the descriptor holds, for the boot telemetry. */
-size_t native_ui_archive_bytes(const NativeUiArchive *archive);
+size_t pack_ui_archive_bytes(const Pack_UiArchive *archive);
 
 /* The address a type 8 widget's (screen, byte offset) reference resolves to in the caller's memory, or 0. */
-typedef uint32_t (*NativeUiResolveRef)(void *context, uint32_t screen, uint32_t offset);
+typedef uint32_t (*Pack_UiResolveRef)(void *context, uint32_t screen, uint32_t offset);
 
 /* Writes screen's widget page, in the 32 bit guest word layout the menu code reads, into dst (bytes long, exactly
  * the screen's size): every record as the archive holds it with the loader's fixes applied, and every link as
  * guestBase plus the target's offset. Type 8 references go through resolve (NULL leaves them 0). Returns false and
  * writes nothing when the screen index or the size is wrong. */
-bool native_ui_screen_emit(const NativeUiArchive *archive, uint32_t screen, uint8_t *dst, size_t bytes, uint32_t guestBase,
-                         NativeUiResolveRef resolve, void *context);
+bool pack_ui_screen_emit(const Pack_UiArchive *archive, uint32_t screen, uint8_t *dst, size_t bytes, uint32_t guestBase,
+                         Pack_UiResolveRef resolve, void *context);
 
 /* The string index of language, or NULL when index or language is out of range. */
-const char *native_ui_string(const NativeUiArchive *archive, uint32_t language, int32_t index);
+const char *pack_ui_string(const Pack_UiArchive *archive, uint32_t language, int32_t index);
 #endif

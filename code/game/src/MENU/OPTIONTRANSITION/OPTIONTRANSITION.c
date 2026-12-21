@@ -203,7 +203,7 @@ s32 Menu_DrawOptionsImageTransition(s32 unused0, s32 unused1, s32 event) {
             return 0;
         }
         if (options_scene_open()) {
-            NativeQuickMatch_ClearIntroOverlay();
+            CL_QuickMatch_ClearIntroOverlay();
 #if defined(VERSION_DE)
         Menu_ReleaseOptionsScene();
 #else

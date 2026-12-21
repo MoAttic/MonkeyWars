@@ -775,7 +775,7 @@ static void test_match_spec(void)
         CHECK(match.start == NATIVE_RUNNER_ATTRACT && match.bots == d->bots && match.level == d->level &&
                   match.kind == RUNNER_DEMO_KIND && match.humans == 0,
               "demo %zu runs as the runner's attract match", i);
-        NativeMatch_ToSpec(&back, &match);
+        CL_Match_ToSpec(&back, &match);
         CHECK(!memcmp(&spec, &back, sizeof spec), "demo %zu survives the round trip", i);
     }
     /* A seed applied through the runner flags and through the spec lands in the same match. */
@@ -801,28 +801,28 @@ static void test_match_spec(void)
     NativeRunnerMatch taken;
     Com_MatchSpec invalid = spec;
     invalid.map = 99;
-    CHECK(!NativeConsole_MatchPending() && !NativeConsole_TakeMatch(NATIVE_MATCH_OWNER_MAIN_MENU, &taken),
+    CHECK(!CL_Console_MatchPending() && !CL_Console_TakeMatch(CL_MATCH_OWNER_MAIN_MENU, &taken),
           "no request, nothing to take");
-    CHECK(!NativeConsole_RequestMatch(&invalid, err, sizeof err) && strstr(err, "arena") && !NativeConsole_MatchPending(),
+    CHECK(!NativeConsole_RequestMatch(&invalid, err, sizeof err) && strstr(err, "arena") && !CL_Console_MatchPending(),
           "an invalid spec is refused and queues nothing");
-    CHECK(NativeConsole_RequestMatch(&spec, err, sizeof err) && NativeConsole_MatchPending(), "a valid spec queues");
-    CHECK(!NativeConsole_TakeMatch(RUNNER_OWNER_PAUSE_ROOT, &taken) && NativeConsole_MatchPending(),
+    CHECK(NativeConsole_RequestMatch(&spec, err, sizeof err) && CL_Console_MatchPending(), "a valid spec queues");
+    CHECK(!CL_Console_TakeMatch(RUNNER_OWNER_PAUSE_ROOT, &taken) && CL_Console_MatchPending(),
           "a Quickmatch request waits out every screen but the main menu");
-    CHECK(!NativeConsole_TakeMatch(NATIVE_MATCH_OWNER_PRESS_ANY_BUTTON, &taken), "and Press Any Button");
-    CHECK(NativeConsole_TakeMatch(NATIVE_MATCH_OWNER_MAIN_MENU, &taken) && !memcmp(&taken, &match, sizeof match) &&
-              !NativeConsole_MatchPending() && !NativeConsole_TakeMatch(NATIVE_MATCH_OWNER_MAIN_MENU, &taken),
+    CHECK(!CL_Console_TakeMatch(CL_MATCH_OWNER_PRESS_ANY_BUTTON, &taken), "and Press Any Button");
+    CHECK(CL_Console_TakeMatch(CL_MATCH_OWNER_MAIN_MENU, &taken) && !memcmp(&taken, &match, sizeof match) &&
+              !CL_Console_MatchPending() && !CL_Console_TakeMatch(CL_MATCH_OWNER_MAIN_MENU, &taken),
           "the main menu takes the match once, as the spec seats it");
     CHECK(Com_MatchSpecDemo(2, &spec) && NativeConsole_RequestMatch(&spec, err, sizeof err) &&
-              NativeConsole_TakeMatch(NATIVE_MATCH_OWNER_PRESS_ANY_BUTTON, &taken) &&
+              CL_Console_TakeMatch(CL_MATCH_OWNER_PRESS_ANY_BUTTON, &taken) &&
               taken.start == NATIVE_RUNNER_ATTRACT && taken.level == 27 && taken.bots == 2,
           "a demo also starts from Press Any Button");
-    CHECK(NativeConsole_RequestMatch(&spec, err, sizeof err) && (NativeConsole_CancelMatch(), !NativeConsole_MatchPending()) &&
-              !NativeConsole_TakeMatch(NATIVE_MATCH_OWNER_MAIN_MENU, &taken),
+    CHECK(NativeConsole_RequestMatch(&spec, err, sizeof err) && (CL_Console_CancelMatch(), !CL_Console_MatchPending()) &&
+              !CL_Console_TakeMatch(CL_MATCH_OWNER_MAIN_MENU, &taken),
           "a cancelled request never starts");
     Com_MatchSpecDefault(&spec);
     spec.map = 9;
     CHECK(NativeConsole_RequestMatch(&spec, err, sizeof err) && (spec.map = 10, NativeConsole_RequestMatch(&spec, err, sizeof err)) &&
-              NativeConsole_TakeMatch(NATIVE_MATCH_OWNER_MAIN_MENU, &taken) && taken.level == 10,
+              CL_Console_TakeMatch(CL_MATCH_OWNER_MAIN_MENU, &taken) && taken.level == 10,
           "a newer request replaces one that has not started");
 }
 

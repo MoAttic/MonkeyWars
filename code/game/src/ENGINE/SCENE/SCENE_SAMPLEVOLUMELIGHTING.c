@@ -1,5 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
-extern _Bool native_pack_ram_records(const void *, int, unsigned int *, unsigned int *, void **);
+extern _Bool pack_pack_ram_records(const void *, int, unsigned int *, unsigned int *, void **);
 #include "COMMON/HOST_LIBC.H"
 #include "include_asm.h"
 #include "COMMON/LEVEL_GOAL.H"
@@ -50,11 +50,11 @@ void Scene_FindLightVolumes(Shared_World *world, CVector3 *point, SceneLightVolu
     } else {
 #if __SIZEOF_POINTER__ > 4
         /* The record block is read through its bounds. A count or stride past the section is a named stop in
-         * native_pack_ram_records; only a run-on diagnostic boot goes on, with no volumes. */
+         * pack_pack_ram_records; only a run-on diagnostic boot goes on, with no volumes. */
         unsigned int blockCount = 0, blockStride = 0;
         void *records = 0;
         (void)list;
-        volumeCount = native_pack_ram_records(GUEST_GET(GUEST_GET(sector->resource, WorldSectorModel *)->pack, void *), 2,
+        volumeCount = pack_pack_ram_records(GUEST_GET(GUEST_GET(sector->resource, WorldSectorModel *)->pack, void *), 2,
                                             &blockCount, &blockStride, &records) ? (s32)blockCount : 0;
         base = records;
 #else
@@ -764,7 +764,7 @@ void Scene_ShowResultsGoal(void) {
         char modeLine[NATIVE_QUICK_INTRO_LINE_CAPACITY];
         char descLine[NATIVE_QUICK_INTRO_LINE_CAPACITY];
         char limitLine[NATIVE_QUICK_INTRO_LINE_CAPACITY];
-        if (NativeQuickMatch_FormatIntroOverlay(modeLine, descLine, limitLine, NATIVE_QUICK_INTRO_LINE_CAPACITY)) {
+        if (CL_QuickMatch_FormatIntroOverlay(modeLine, descLine, limitLine, NATIVE_QUICK_INTRO_LINE_CAPACITY)) {
             Cinema_AddMessage(modeLine);
             Cinema_AddMessage(descLine);
             Cinema_AddMessage(limitLine);

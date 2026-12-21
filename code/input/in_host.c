@@ -1109,7 +1109,7 @@ static WheelSource wheel_source(const InputSample *sample, const NativePlayerBin
                          IN_ActionLevel(sample, gamepad, NATIVE_ACT_A, STICK_MAX) != 0};
 }
 
-static bool sample_weapon_input(int port, IN_PadState *pad, NativeModernInput *modern, IN_Stick aim, NativeMouseLook pixels,
+static bool sample_weapon_input(int port, IN_PadState *pad, IN_ModernInput *modern, IN_Stick aim, NativeMouseLook pixels,
                                 WheelSource source, bool click, bool cancel)
 {
     const IN_KeyboardTuning *tuning = &IN_In.keyboard_tuning;
@@ -1205,7 +1205,7 @@ void IN_Update(void)
     IN_WheelUpdate(has_focus && context != INPUT_CAPTURE);
     for (int p = 0; p < NATIVE_PLAYERS; ++p) {
         IN_PadState pad = {0};
-        NativeModernInput modern = {0};
+        IN_ModernInput modern = {0};
         IN_Stick wheel_stick = {0};
         NativeMouseLook wheel_pixels = {0};
         WheelSource wheel_from = {0};

@@ -30,8 +30,8 @@ void Gastate_PrepareAnimationFrames(AnimationFramePreparationState *state, AnimI
     if (animationHandle != 0 && Cache_IsResourceRetained(animationHandle) != 0) {
         unsigned int packWord = GUEST_GET_WORD(*GUEST_GET(state->animationHandle, N64cGuestPtr *));
 
-        token = native_anim_clip_for_resource(GUEST_GET_WORD(state->animationHandle), packWord);
-        if (token != 0 && !native_anim_token_frames(token, state->framePosition, state->frameCount, state->loopStart, &blend, pick)) {
+        token = pack_anim_clip_for_resource(GUEST_GET_WORD(state->animationHandle), packWord);
+        if (token != 0 && !pack_anim_token_frames(token, state->framePosition, state->frameCount, state->loopStart, &blend, pick)) {
             token = 0;
         }
     }

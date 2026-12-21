@@ -23,7 +23,7 @@
 typedef struct {
     uint8_t *buf;
     size_t pos, cap;
-    NativeAnimByteOrder order;
+    Pack_AnimByteOrder order;
 } Out;
 
 static inline void put8(Out *o, uint8_t v) {
@@ -31,7 +31,7 @@ static inline void put8(Out *o, uint8_t v) {
     o->buf[o->pos++] = v;
 }
 static inline void put16(Out *o, uint16_t v) {
-    if (o->order == NATIVE_ANIM_ORDER_BIG) {
+    if (o->order == PACK_ANIM_ORDER_BIG) {
         put8(o, (uint8_t)(v >> 8));
         put8(o, (uint8_t)v);
     } else {
@@ -42,7 +42,7 @@ static inline void put16(Out *o, uint16_t v) {
     }
 }
 static inline void put32(Out *o, uint32_t v) {
-    if (o->order == NATIVE_ANIM_ORDER_BIG) {
+    if (o->order == PACK_ANIM_ORDER_BIG) {
         put16(o, (uint16_t)(v >> 16));
         put16(o, (uint16_t)v);
     } else {
@@ -95,7 +95,7 @@ static inline void put_channels(Out *o, int kind, uint32_t channels) {
 }
 
 /* the whole resource pack: seven sections */
-static inline size_t build_pack(uint8_t *buf, size_t cap, NativeAnimByteOrder order) {
+static inline size_t build_pack(uint8_t *buf, size_t cap, Pack_AnimByteOrder order) {
     Out o = {buf, 0, cap, order};
     size_t table = 0;
     size_t starts[8];

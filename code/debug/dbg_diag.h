@@ -3,8 +3,8 @@
  * the environment, a failure that would end the boot is recorded as one "boot-diag:" line (in boot order) and the
  * boot goes on past it wherever the failing site has a defined way on. Without the hooks (the shipped build), or
  * with run-on off, every site stops exactly as before: run-on is a diagnostic, never an acceptance path. */
-#ifndef NATIVE_DIAG_H
-#define NATIVE_DIAG_H
+#ifndef DBG_DIAG_H
+#define DBG_DIAG_H
 #include <stdint.h>
 #include "../../shim/n64c_os.h"
 #include "dbg_hook.h"

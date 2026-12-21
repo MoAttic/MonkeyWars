@@ -93,7 +93,7 @@ static int bot_characters[3];
 static int bot_character_count;
 
 /* Quickmatch's draw. */
-int NativeQuickMatch_Roll(NativeQuickMatchSetup *setup, int (*arena_count)(int kind))
+int CL_QuickMatch_Roll(CL_QuickMatchSetup *setup, int (*arena_count)(int kind))
 {
     (void)arena_count;
     memset(setup, 0, sizeof *setup);
@@ -108,19 +108,19 @@ int NativeQuickMatch_Roll(NativeQuickMatchSetup *setup, int (*arena_count)(int k
     memset(setup->weapons, 1, sizeof setup->weapons);
     return 1;
 }
-void NativeQuickMatch_LogPlayer(int character, int variant, const NativeQuickMatchSetup *setup)
+void CL_QuickMatch_LogPlayer(int character, int variant, const CL_QuickMatchSetup *setup)
 {
     (void)character; (void)variant; (void)setup;
 }
-void NativeQuickMatch_ClearIntroOverlay(void) { note("clear-quick-intro"); }
+void CL_QuickMatch_ClearIntroOverlay(void) { note("clear-quick-intro"); }
 static int (*registered_melee_reader)(int character);
-void NativeQuickMatch_SetCharacterData(int (*melee_only)(int character)) { registered_melee_reader = melee_only; }
+void CL_QuickMatch_SetCharacterData(int (*melee_only)(int character)) { registered_melee_reader = melee_only; }
 static int noted_humans;
-void NativeQuickMatch_NoteHumans(int humans) { noted_humans = humans; }
-int NativeQuickMatch_Shuffle(NativeQuickMatchSetup *setup, int (*arena_count)(int kind), int *humans)
+void CL_QuickMatch_NoteHumans(int humans) { noted_humans = humans; }
+int CL_QuickMatch_Shuffle(CL_QuickMatchSetup *setup, int (*arena_count)(int kind), int *humans)
 {
     *humans = noted_humans;
-    return NativeQuickMatch_Roll(setup, arena_count);
+    return CL_QuickMatch_Roll(setup, arena_count);
 }
 int ScenarioSetup_GetCategoryEntryCount(int index) { (void)index; return 5; }
 

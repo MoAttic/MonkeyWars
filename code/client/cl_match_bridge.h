@@ -15,20 +15,20 @@ extern "C" {
 #endif
 
 void NativeMatch_FromSpec(NativeRunnerMatch *match, const Com_MatchSpec *spec);
-void NativeMatch_ToSpec(Com_MatchSpec *spec, const NativeRunnerMatch *match);
+void CL_Match_ToSpec(Com_MatchSpec *spec, const NativeRunnerMatch *match);
 
 /* Screen owners (code/ui/screens.h numbering) a console request may start from: the cartridge starts its idle demo
  * from the main menu and from Press Any Button, and a Quickmatch match from the main menu. */
-enum { NATIVE_MATCH_OWNER_MAIN_MENU = 3, NATIVE_MATCH_OWNER_PRESS_ANY_BUTTON = 24 };
+enum { CL_MATCH_OWNER_MAIN_MENU = 3, CL_MATCH_OWNER_PRESS_ANY_BUTTON = 24 };
 
 /* A console command asks for a match. The spec is validated and kept as the one pending request, replacing an older
  * one that has not started. False, with the reason in err, for an invalid spec. Any thread. */
 bool NativeConsole_RequestMatch(const Com_MatchSpec *spec, char *err, size_t err_size);
 /* True while a request waits for the frontend. */
-bool NativeConsole_MatchPending(void);
+bool CL_Console_MatchPending(void);
 /* Drops a waiting request. */
-void NativeConsole_CancelMatch(void);
-/* NativeConsole_TakeMatch (declared in PORT/NATIVE_RUNNER.H) is the frontend's side: once per frame with the screen
+void CL_Console_CancelMatch(void);
+/* CL_Console_TakeMatch (declared in PORT/NATIVE_RUNNER.H) is the frontend's side: once per frame with the screen
  * owner it answers 1, once per request, when the request can start from that owner, and fills *match. */
 
 #ifdef __cplusplus

@@ -1,37 +1,37 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Controller movies keyed to the guest's own poll count, so a replay is the same
- * run at any host speed. NATIVE_TAS_PLAY names a raw movie that replaces channel 0
+ * run at any host speed. DBG_TAS_PLAY names a raw movie that replaces channel 0
  * (one "BUTTONS STICK_X STICK_Y" line per poll, hex buttons, decimal stick);
  * after its last line the live input source takes over (neutral when there is
- * none), and NATIVE_TAS_EXIT_AFTER polls later the process exits 0. NATIVE_TAS_RECORD appends every poll's channel 0 in the
+ * none), and DBG_TAS_EXIT_AFTER polls later the process exits 0. DBG_TAS_RECORD appends every poll's channel 0 in the
  * same format, flushed per line, so a crash leaves the polls it reached.
- * NATIVE_TAS_HASH writes "<poll> <hash>" of all guest RDRAM at every poll and NATIVE_TAS_DUMP_AT=P with
- * NATIVE_TAS_DUMP_PATH writes RDRAM at poll P: two runs of one movie must give the same lines, and two dumps
+ * DBG_TAS_HASH writes "<poll> <hash>" of all guest RDRAM at every poll and DBG_TAS_DUMP_AT=P with
+ * DBG_TAS_DUMP_PATH writes RDRAM at poll P: two runs of one movie must give the same lines, and two dumps
  * at the first differing poll name the addresses that carry run-to-run state (seeds, clocks, host pointers). Both read
- * RDRAM with every word that points into host code as NATIVE_TAS_CODE_WORD (Dbg_TasCanonCode), so the trace does
+ * RDRAM with every word that points into host code as DBG_TAS_CODE_WORD (Dbg_TasCanonCode), so the trace does
  * not depend on the host build's code layout: on ELF the code is [__executable_start, etext), on Windows the executable
  * sections the loaded image's PE headers name (Dbg_TasPeCodeRange over __ImageBase).
- * NATIVE_TAS_STATE=<spec> (tas_state.h) reads the game state as typed elements, per symbol: NATIVE_TAS_STATE_HASH=<file>
- * writes "<poll> <symbol>:<hash> ..." (the symbols that changed) at every poll, and NATIVE_TAS_STATE_AT=P1,P2 with NATIVE_TAS_STATE_DIR=<dir> writes
+ * DBG_TAS_STATE=<spec> (tas_state.h) reads the game state as typed elements, per symbol: DBG_TAS_STATE_HASH=<file>
+ * writes "<poll> <symbol>:<hash> ..." (the symbols that changed) at every poll, and DBG_TAS_STATE_AT=P1,P2 with DBG_TAS_STATE_DIR=<dir> writes
  * the canonical bytes of every symbol at those polls (state-<poll>.bin), so two sides with different byte order compare.
  * NATIVE_INPUT=<path> is a live controller driven by another process (the TAS page): the port binds a Unix datagram
  * socket there ("@name": Linux abstract namespace). One input path, two sources: channel 0 comes from the movie until live input takes over, then from
  * the socket for the rest of the run. Without a movie live input holds from the first poll; with one, the datagram
- * "take" switches at the poll that reads it (the movie stops, NATIVE_TAS_EXIT_AFTER no longer applies, and the frame
+ * "take" switches at the poll that reads it (the movie stops, DBG_TAS_EXIT_AFTER no longer applies, and the frame
  * loop drops to real time, Dbg_TasLiveTaken; until the first live pad comes the guest is held in that poll, no poll,
  * VI or clock, so a take never feeds it neutral pads nobody sent); the datagram "release" after a take hands the run back: neutral input from
  * the next poll (the input the run is given from then on, recorded like any other), the frame loop returns to the run's own speed (Dbg_TasLiveReleased), the movie does not resume and
- * recording goes on; NATIVE_TAS_TAKE_AT=P makes the same switch by itself at poll P (the first
+ * recording goes on; DBG_TAS_TAKE_AT=P makes the same switch by itself at poll P (the first
  * P polls come from the movie, poll P+1 on from the socket), so a retry from a chosen poll is exact. Each datagram "SEQ BUTTONS STICK_X STICK_Y" (decimal SEQ, hex
  * buttons) is the pad from the next poll on; pads sent before a take are dropped. Every poll reads all waiting
  * datagrams: the pad is the newest, plus any button held in an older one, so a press shorter than one poll still
- * reaches the game. Polls are recorded like any other (NATIVE_TAS_RECORD), so a run taken over mid-movie replays as
+ * reaches the game. Polls are recorded like any other (DBG_TAS_RECORD), so a run taken over mid-movie replays as
  * the movie's prefix plus the human's polls; Dbg_TasLiveSeq names the newest SEQ applied, which the live picture
  * carries so a viewer can time key -> frame.
  * The poll gate (on the same socket, with or without a take) holds the run on its own poll count: the datagram "hold"
  * stops the run before its next poll and waits on the socket (no timer) until one says otherwise; "step N" lets N more
  * polls through and holds again, "seek P" runs unpaced to poll P (P >= the polls taken) and holds there, "run" leaves
- * the hold at the run's own speed. NATIVE_TAS_HOLD_AT=P holds at poll P by itself (a seek from the start, which is how a
+ * the hold at the run's own speed. DBG_TAS_HOLD_AT=P holds at poll P by itself (a seek from the start, which is how a
  * rewind is made: a new run held at the earlier poll). Held at poll P means P polls were taken and the next is not.
  * The log says "held at poll P" and "running from poll P". A run that never holds pays one compare per poll. */
 #include "dbg_switches.h"
@@ -63,10 +63,10 @@ static long exit_after = -1, polls, played, take_at = -1;
 static int play_done;
 static FILE *trace, *hash;
 static unsigned long long host_end;        /* the end of the host data every build of the pair reads as one word, 0 for the end of the code */
-static FILE *skip_hash;                    /* NATIVE_TAS_SKIP_HASH: "<poll> <hash of range 0> <hash of range 1> ..." before the skip */
-static NativeTasSkip skips[NATIVE_TAS_SKIP_MAX]; /* NATIVE_TAS_SKIP: the ranges the hash and dump leave out */
+static FILE *skip_hash;                    /* DBG_TAS_SKIP_HASH: "<poll> <hash of range 0> <hash of range 1> ..." before the skip */
+static Dbg_TasSkip skips[DBG_TAS_SKIP_MAX]; /* DBG_TAS_SKIP: the ranges the hash and dump leave out */
 static int skip_count;
-static uint64_t skip_hashes[NATIVE_TAS_SKIP_MAX];
+static uint64_t skip_hashes[DBG_TAS_SKIP_MAX];
 static long dump_at = -1;
 static const char *dump_path;
 static struct ts_spec state;
@@ -209,32 +209,32 @@ static void live_drain(void)
 static void start(void)
 {
     started = 1;
-    const char *path = n64c_debug_env(NativeDebugTasPlay);
+    const char *path = n64c_debug_env(Dbg_DebugTasPlay);
     if (path && *path && !(play = fopen(path, "r"))) {
         fprintf(stderr, "n64c-tas: cannot read %s\n", path);
         _Exit(2);
     }
-    path = n64c_debug_env(NativeDebugTasRecord);
+    path = n64c_debug_env(Dbg_DebugTasRecord);
     if (path && *path && !(record = fopen(path, "a"))) {
         fprintf(stderr, "n64c-tas: cannot append %s\n", path);
         _Exit(2);
     }
-    path = n64c_debug_env(NativeDebugTasTrace);
+    path = n64c_debug_env(Dbg_DebugTasTrace);
     if (path && *path && !(trace = fopen(path, "w"))) {
         fprintf(stderr, "n64c-tas: cannot write %s\n", path);
         _Exit(2);
     }
-    path = n64c_debug_env(NativeDebugTasHash);
+    path = n64c_debug_env(Dbg_DebugTasHash);
     if (path && *path && !(hash = fopen(path, "w"))) {
         fprintf(stderr, "n64c-tas: cannot write %s\n", path);
         _Exit(2);
     }
-    path = n64c_debug_env(NativeDebugTasSkip);
-    if (path && *path && (skip_count = Dbg_TasSkipParse(path, skips, NATIVE_TAS_SKIP_MAX)) < 0) {
+    path = n64c_debug_env(Dbg_DebugTasSkip);
+    if (path && *path && (skip_count = Dbg_TasSkipParse(path, skips, DBG_TAS_SKIP_MAX)) < 0) {
         fprintf(stderr, "n64c-tas: bad skip list %s\n", path); /* no switch name here: a release executable must not hold one */
         _Exit(2);
     }
-    path = n64c_debug_env(NativeDebugTasHostEnd);
+    path = n64c_debug_env(Dbg_DebugTasHostEnd);
     if (path && *path) {
         char *end;
         host_end = strtoull(path, &end, 16);
@@ -243,13 +243,13 @@ static void start(void)
             _Exit(2);
         }
     }
-    path = n64c_debug_env(NativeDebugTasSkipHash);
+    path = n64c_debug_env(Dbg_DebugTasSkipHash);
     if (path && *path && !(skip_hash = fopen(path, "w"))) {
         fprintf(stderr, "n64c-tas: cannot write %s\n", path);
         _Exit(2);
     }
-    const char *at = n64c_debug_env(NativeDebugTasDumpAt);
-    dump_path = n64c_debug_env(NativeDebugTasDumpPath);
+    const char *at = n64c_debug_env(Dbg_DebugTasDumpAt);
+    dump_path = n64c_debug_env(Dbg_DebugTasDumpPath);
     if (at && *at) {
         if (!dump_path || !*dump_path) {
             fprintf(stderr, "n64c-tas: tas dump at needs tas dump path\n");
@@ -257,26 +257,26 @@ static void start(void)
         }
         dump_at = strtol(at, NULL, 10);
     }
-    path = n64c_debug_env(NativeDebugTasState);
+    path = n64c_debug_env(Dbg_DebugTasState);
     if (path && *path) {
         if (ts_load(path, &state)) {
             fprintf(stderr, "n64c-tas: cannot read state spec %s\n", path);
             _Exit(2);
         }
-        const char *out = n64c_debug_env(NativeDebugTasStateHash);
+        const char *out = n64c_debug_env(Dbg_DebugTasStateHash);
         if (out && *out && !(state_hash = fopen(out, "w"))) {
             fprintf(stderr, "n64c-tas: cannot write %s\n", out);
             _Exit(2);
         }
-        state_dir = n64c_debug_env(NativeDebugTasStateDir);
-        ts_polls_parse(n64c_debug_env(NativeDebugTasStateAt), &state_at);
+        state_dir = n64c_debug_env(Dbg_DebugTasStateDir);
+        ts_polls_parse(n64c_debug_env(Dbg_DebugTasStateAt), &state_at);
     }
     path = n64c_debug_env(NativeDebugInput);
     if (path && *path) {
         live_open(path);
         if (live >= 0 && !play) atomic_store(&taken, 1);
     }
-    const char *hold = n64c_debug_env(NativeDebugTasHoldAt);
+    const char *hold = n64c_debug_env(Dbg_DebugTasHoldAt);
     if (hold && *hold) {
         char *end;
         long at = strtol(hold, &end, 10);
@@ -287,7 +287,7 @@ static void start(void)
             gate_seeking = at > 0;
         }
     }
-    const char *count = n64c_debug_env(NativeDebugPads);
+    const char *count = n64c_debug_env(Dbg_DebugPads);
     if (count && *count) {
         long n = strtol(count, NULL, 10);
         if (n < 1 || n > MAXCONTROLLERS) {
@@ -296,9 +296,9 @@ static void start(void)
         }
         pads = (int)n;
     }
-    const char *take = n64c_debug_env(NativeDebugTasTakeAt);
+    const char *take = n64c_debug_env(Dbg_DebugTasTakeAt);
     if (take && *take && live >= 0) take_at = strtol(take, NULL, 10);
-    const char *after = n64c_debug_env(NativeDebugTasExitAfter);
+    const char *after = n64c_debug_env(Dbg_DebugTasExitAfter);
     if (after && *after) exit_after = strtol(after, NULL, 10);
 }
 
@@ -359,7 +359,7 @@ size_t Dbg_TasCanonCode(uint32_t *words, size_t count, uintptr_t lo, uintptr_t h
 {
     size_t n = 0;
     for (size_t i = 0; i < count; i++)
-        if (words[i] >= lo && words[i] < hi) { words[i] = NATIVE_TAS_CODE_WORD; n++; }
+        if (words[i] >= lo && words[i] < hi) { words[i] = DBG_TAS_CODE_WORD; n++; }
     return n;
 }
 
@@ -367,7 +367,7 @@ size_t Dbg_TasCanonPins(uint32_t *words, size_t count)
 {
     size_t n = 0;
     for (size_t i = 0; i < count; i++)
-        if ((words[i] & 0xFF000000u) == NATIVE_TAS_PIN_TAG) { words[i] = NATIVE_TAS_CODE_WORD; n++; }
+        if ((words[i] & 0xFF000000u) == DBG_TAS_PIN_TAG) { words[i] = DBG_TAS_CODE_WORD; n++; }
     return n;
 }
 
@@ -375,7 +375,7 @@ size_t Dbg_TasCanonStack(uint32_t *words, size_t count, uintptr_t lo, uintptr_t 
 {
     size_t n = 0;
     for (size_t i = 0; i < count; i++)
-        if (words[i] >= lo && words[i] < hi) { words[i] = NATIVE_TAS_STACK_WORD; n++; }
+        if (words[i] >= lo && words[i] < hi) { words[i] = DBG_TAS_STACK_WORD; n++; }
     return n;
 }
 
@@ -383,7 +383,7 @@ size_t Dbg_TasCanonTokens(uint32_t *words, size_t count)
 {
     size_t n = 0;
     for (size_t i = 0; i < count; i++)
-        if ((words[i] & ~N64C_CALLBACK_MASK) == N64C_CALLBACK_TAG) { words[i] = NATIVE_TAS_CODE_WORD; n++; }
+        if ((words[i] & ~N64C_CALLBACK_MASK) == N64C_CALLBACK_TAG) { words[i] = DBG_TAS_CODE_WORD; n++; }
     return n;
 }
 
@@ -446,11 +446,11 @@ int Dbg_TasExprEval(const char *p, const uint32_t *words, size_t count, uint32_t
     return rc ? rc : (*p ? -1 : 0);
 }
 
-void Dbg_TasSkipResolve(const uint32_t *words, size_t count, uint32_t base, const NativeTasSkip *in, int n, NativeTasSkip *out)
+void Dbg_TasSkipResolve(const uint32_t *words, size_t count, uint32_t base, const Dbg_TasSkip *in, int n, Dbg_TasSkip *out)
 {
     for (int i = 0; i < n; i++) {
         uint64_t lo, size;
-        NativeTasSkip fixed = {0, 0, "", ""};
+        Dbg_TasSkip fixed = {0, 0, "", ""};
         if (!in[i].start[0]) {
             out[i] = in[i];
         } else if (!Dbg_TasExprEval(in[i].start, words, count, base, &lo) && !Dbg_TasExprEval(in[i].size, words, count, base, &size) &&
@@ -464,7 +464,7 @@ void Dbg_TasSkipResolve(const uint32_t *words, size_t count, uint32_t base, cons
     }
 }
 
-int Dbg_TasSkipParse(const char *spec, NativeTasSkip *out, int max)
+int Dbg_TasSkipParse(const char *spec, Dbg_TasSkip *out, int max)
 {
     int n = 0;
     while (spec && *spec) {
@@ -472,7 +472,7 @@ int Dbg_TasSkipParse(const char *spec, NativeTasSkip *out, int max)
         if (colon && (!comma || colon < comma)) { /* START:SIZE, both expressions read at every poll */
             size_t start_len = (size_t)(colon - spec), size_len = comma ? (size_t)(comma - colon - 1) : strlen(colon + 1);
             uint64_t unused;
-            if (n >= max || !start_len || !size_len || start_len >= NATIVE_TAS_EXPR_MAX || size_len >= NATIVE_TAS_EXPR_MAX) return -1;
+            if (n >= max || !start_len || !size_len || start_len >= DBG_TAS_EXPR_MAX || size_len >= DBG_TAS_EXPR_MAX) return -1;
             memset(&out[n], 0, sizeof out[n]);
             memcpy(out[n].start, spec, start_len);
             memcpy(out[n].size, colon + 1, size_len);
@@ -497,7 +497,7 @@ int Dbg_TasSkipParse(const char *spec, NativeTasSkip *out, int max)
     return n;
 }
 
-size_t Dbg_TasSkipApply(uint32_t *words, size_t count, uint32_t base, const NativeTasSkip *ranges, int n, uint64_t *hashes)
+size_t Dbg_TasSkipApply(uint32_t *words, size_t count, uint32_t base, const Dbg_TasSkip *ranges, int n, uint64_t *hashes)
 {
     size_t zeroed = 0;
     for (int r = 0; r < n; r++) {
@@ -552,7 +552,7 @@ extern char __executable_start[], etext[]; /* GNU ld and lld: the host image's f
 
 /* The RDRAM image the hash and dump read: guest data holds native function pointers (the game's callback tables are
  * compiled for the host), whose values move whenever any host code changes size. Each word that points into host code
- * reads as NATIVE_TAS_CODE_WORD, so two builds that differ only in host code give the same trace. */
+ * reads as DBG_TAS_CODE_WORD, so two builds that differ only in host code give the same trace. */
 static const void *ram_canonical(const void *ram, uint32_t size)
 {
     static uint32_t *canon;
@@ -584,7 +584,7 @@ static const void *ram_canonical(const void *ram, uint32_t size)
         if (n64c_host_guest_stack_range(&stack_lo, &stack_hi)) Dbg_TasCanonStack(canon, size / 4, stack_lo, stack_hi);
     }
     if (skip_count) {
-        NativeTasSkip fixed[NATIVE_TAS_SKIP_MAX]; /* every range is read from the whole image before the first is zeroed */
+        Dbg_TasSkip fixed[DBG_TAS_SKIP_MAX]; /* every range is read from the whole image before the first is zeroed */
         Dbg_TasSkipResolve(canon, size / 4, N64C_GUEST_KSEG0, skips, skip_count, fixed);
         Dbg_TasSkipApply(canon, size / 4, N64C_GUEST_KSEG0, fixed, skip_count, skip_hashes);
     }
@@ -770,6 +770,6 @@ int Dbg_TasLiveTaken(void) { return atomic_load(&taken); }
 int Dbg_TasLiveReleased(void) { return atomic_load(&released); }
 int Dbg_TasPlaying(void)
 {
-    const char *path = n64c_debug_env(NativeDebugTasPlay);
+    const char *path = n64c_debug_env(Dbg_DebugTasPlay);
     return path != NULL && path[0] != '\0';
 }

@@ -111,13 +111,13 @@ void UI_Options_OpenMultiplayer(void);
 void UI_Options_OpenTrials(void);
 /* One Quickmatch match, drawn fresh on every start by code/client/cl_quick_match.c. The game side only reads it. */
 enum {
-    NATIVE_QUICK_WEAPON_BYTES = 10,
-    NATIVE_QUICK_COMBATANTS = 4,
-    NATIVE_QUICK_CHARACTER_ROSTER = 17,
+    CL_QUICK_WEAPON_BYTES = 10,
+    CL_QUICK_COMBATANTS = 4,
+    CL_QUICK_CHARACTER_ROSTER = 17,
     NATIVE_QUICK_RULE_CAPACITY = 24,
     NATIVE_QUICK_INTRO_LINE_CAPACITY = 40
 };
-typedef struct NativeQuickMatchSetup {
+typedef struct CL_QuickMatchSetup {
     int kind;       /* the match type as g_currentResultMode.kind: 1 frag tag, 2 individual deathmatch */
     int arena;      /* the one based entry of that type's arena list */
     int minutes;    /* the time limit in minutes, 0 for none */
@@ -125,35 +125,35 @@ typedef struct NativeQuickMatchSetup {
     int tag_limit;  /* tags that win a frag tag match, 0 for none */
     int bots;       /* 4 minus human players, 0 to 3 */
     int skill;      /* the bot rank, 0 easiest to 4 hardest */
-    int characters[NATIVE_QUICK_COMBATANTS]; /* deduplicated character ids from all 17: slot 0 human, 1..3 bots */
-    unsigned char weapons[NATIVE_QUICK_WEAPON_BYTES]; /* the multiplayer weapon switches, all on */
+    int characters[CL_QUICK_COMBATANTS]; /* deduplicated character ids from all 17: slot 0 human, 1..3 bots */
+    unsigned char weapons[CL_QUICK_WEAPON_BYTES]; /* the multiplayer weapon switches, all on */
     char rule[NATIVE_QUICK_RULE_CAPACITY]; /* the win condition as the log names it */
-} NativeQuickMatchSetup;
+} CL_QuickMatchSetup;
 /* Draws a setup. arena_count(kind) is the number of entries in the kind's arena list. Returns 0 when it is refused. */
-int NativeQuickMatch_Roll(NativeQuickMatchSetup *setup, int (*arena_count)(int kind));
+int CL_QuickMatch_Roll(CL_QuickMatchSetup *setup, int (*arena_count)(int kind));
 /* Registers the reader of the character data the draw weighs: nonzero for a character whose weapon slots hold melee
  * weapons alone. A melee only character is drawn less often. */
-void NativeQuickMatch_SetCharacterData(int (*melee_only)(int character));
+void CL_QuickMatch_SetCharacterData(int (*melee_only)(int character));
 /* Records how many humans play the running Quickmatch match, so Shuffle Match keeps them. */
-void NativeQuickMatch_NoteHumans(int humans);
+void CL_QuickMatch_NoteHumans(int humans);
 /* Next Match on the pause menu: draws a whole new setup (map, mode, characters, bots and loadouts) that differs from the running
  * Quickmatch match in its map or mode and in its characters, keeps the human count it was told, and gives the other
  * seats to bots. Returns 1 with the setup and the human count, 0 when no Quickmatch match runs. */
-int NativeQuickMatch_Shuffle(NativeQuickMatchSetup *setup, int (*arena_count)(int kind), int *humans);
+int CL_QuickMatch_Shuffle(CL_QuickMatchSetup *setup, int (*arena_count)(int kind), int *humans);
 /* The results screen's NEXT GAME countdown: it starts at 15 and reaches 0 after 15 whole seconds read from the clock
  * (a function of milliseconds, the host's monotonic clock when NULL). Each step writes the row's label, "NEXT GAME (15)"
- * down to "NEXT GAME (0)", and reports NATIVE_QUICK_COUNTDOWN_LAUNCH once, at 0, for the caller to start the next match. */
+ * down to "NEXT GAME (0)", and reports CL_QUICK_COUNTDOWN_LAUNCH once, at 0, for the caller to start the next match. */
 enum {
-    NATIVE_QUICK_NEXT_GAME_SECONDS = 15,
+    CL_QUICK_NEXT_GAME_SECONDS = 15,
     NATIVE_QUICK_NEXT_GAME_LABEL_CAPACITY = 24,
-    NATIVE_QUICK_COUNTDOWN_IDLE = 0,
-    NATIVE_QUICK_COUNTDOWN_RUNNING = 1,
-    NATIVE_QUICK_COUNTDOWN_LAUNCH = 2
+    CL_QUICK_COUNTDOWN_IDLE = 0,
+    CL_QUICK_COUNTDOWN_RUNNING = 1,
+    CL_QUICK_COUNTDOWN_LAUNCH = 2
 };
-void NativeQuickMatch_SetClock(long long (*now_ms)(void));
-void NativeQuickMatch_StartNextGameCountdown(void);
-void NativeQuickMatch_StopNextGameCountdown(void);
-int NativeQuickMatch_NextGameStep(char *label, int capacity);
+void CL_QuickMatch_SetClock(long long (*now_ms)(void));
+void CL_QuickMatch_StartNextGameCountdown(void);
+void CL_QuickMatch_StopNextGameCountdown(void);
+int CL_QuickMatch_NextGameStep(char *label, int capacity);
 /* Starts the next Quickmatch match, as the Quickmatch row does. */
 void Frontend_StartNextQuickmatch(void);
 /* Next Match on the pause menu: starts a reshuffled Quickmatch match with the same human count. Returns 1 when it
@@ -164,15 +164,15 @@ int Menu_IsQuickmatchMatch(void);
 /* The Quickmatch results screen: Save leaves, Continue reads Next Match, and the two rows sit centered with even spacing. */
 void UI_Options_LayoutQuickmatchResults(void *root, int next_id, int save_id, int quit_id);
 /* Writes the player's drawn model to the game log, with the rest of the setup. */
-void NativeQuickMatch_LogPlayer(int character, int variant, const NativeQuickMatchSetup *setup);
+void CL_QuickMatch_LogPlayer(int character, int variant, const CL_QuickMatchSetup *setup);
 /* Clears the active Quickmatch intro overlay state when starting a non-Quickmatch match. */
-void NativeQuickMatch_ClearIntroOverlay(void);
+void CL_QuickMatch_ClearIntroOverlay(void);
 /* Starts the Quickmatch match of a setup for 1 to 4 humans (FRONTEND_INITPLAYMODEMENU.c). level is the level id to play, or
  * -1 for the setup's arena entry of its type's list. */
-void Frontend_StartQuickmatchSetup(int humans, NativeQuickMatchSetup *setup, int level);
+void Frontend_StartQuickmatchSetup(int humans, CL_QuickMatchSetup *setup, int level);
 /* Formats the three intro lines (mode name, short description, frag/tag/time limit) for the active Quickmatch match.
  * Returns 1 when a Quickmatch match is active and all three lines were written, 0 otherwise. */
-int NativeQuickMatch_FormatIntroOverlay(char *mode_line, char *desc_line, char *limit_line, int capacity);
+int CL_QuickMatch_FormatIntroOverlay(char *mode_line, char *desc_line, char *limit_line, int capacity);
 /* The Quickmatch exit case. Every match exit that would open the multiplayer screen select (screen 20) passes that id
  * through here. A match Quickmatch started returns screen 3 (the main menu) once and clears the Quickmatch origin, so
  * the next match starts clean. Any other screen, or a normal multiplayer match, returns the id it was given. */

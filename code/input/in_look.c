@@ -8,7 +8,7 @@
 static pthread_mutex_t look_lock = PTHREAD_MUTEX_INITIALIZER;
 static struct {
     int scheme;
-    NativeModernInput input;
+    IN_ModernInput input;
     NativeMouseLook step;
     IN_LateLatch late;
 } look[NATIVE_PLAYERS];
@@ -30,9 +30,9 @@ float IN_TurnSpringScaleNow(void)
     return scale;
 }
 
-NativeModernInput IN_ModernInputRead(int player)
+IN_ModernInput IN_ModernInputRead(int player)
 {
-    NativeModernInput input = {0};
+    IN_ModernInput input = {0};
     if ((unsigned)player < NATIVE_PLAYERS) {
         pthread_mutex_lock(&look_lock);
         input = look[player].input;
@@ -101,7 +101,7 @@ NativeMouseLook IN_LookTakeStep(int player)
 
 static void clear_look(int player)
 {
-    look[player].input = (NativeModernInput){0};
+    look[player].input = (IN_ModernInput){0};
     look[player].step = (NativeMouseLook){0};
     look[player].late = (IN_LateLatch){0};
 }
@@ -141,14 +141,14 @@ void IN_ModernInputSample(int player, IN_Stick move, IN_Stick aim, NativeMouseLo
 {
     pthread_mutex_lock(&look_lock);
     if (look[player].scheme == 2) {
-        NativeModernInput *input = &look[player].input;
+        IN_ModernInput *input = &look[player].input;
         input->has_sample = 1;
         input->move = move;
         input->aim = aim;
         input->mouse.x += mouse.x;
         input->mouse.y += mouse.y;
-        IN_LateLatchAdd(&look[player].late, mouse.x * NATIVE_LOOK_MOUSE_DEGREES_PER_UNIT * NATIVE_LOOK_RAD_PER_DEGREE,
-                            -mouse.y * NATIVE_LOOK_MOUSE_DEGREES_PER_UNIT * NATIVE_LOOK_RAD_PER_DEGREE);
+        IN_LateLatchAdd(&look[player].late, mouse.x * IN_LOOK_MOUSE_DEGREES_PER_UNIT * IN_LOOK_RAD_PER_DEGREE,
+                            -mouse.y * IN_LOOK_MOUSE_DEGREES_PER_UNIT * IN_LOOK_RAD_PER_DEGREE);
     }
     pthread_mutex_unlock(&look_lock);
 }

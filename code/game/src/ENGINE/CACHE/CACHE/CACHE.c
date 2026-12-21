@@ -90,7 +90,7 @@ void Cache_ReplaceResourceBlock(s32 unused, struct CacheResourceBlockView **hand
     if (!(node->fourth & 0x702)) {
         Cache_DetachResourceRequest(0, node);
 #if __SIZEOF_POINTER__ > 4
-        if (!native_scene_node_release_word((u32)node->first)) {
+        if (!pack_scene_node_release_word((u32)node->first)) {
             Heap_FreeAllocation(&g_runtimeHeap, GUEST_PTR(node->first, void *));
         }
         Cache_ReleasePendingResourceEntry(0, GUEST_WORD(s32, node));

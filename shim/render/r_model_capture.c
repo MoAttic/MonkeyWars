@@ -312,11 +312,12 @@ size_t R_CaptureModelSkin(const R_CaptureModel *model, const float (*bones)[16],
 }
 
 /* Geometry_SetCombineMode's table (code/game/src/ENGINE/GEOMETRY/GEOMETRY_SETUPMATERIAL.c), each row the sixteen
- * gDPSetCombineLERP arguments: colour a b c d, alpha a b c d of the first cycle, then the same of the second. K_X is an
- * input the renderer does not model (TEXEL1, LOD_FRACTION). The detail texture groups of modes 5, 12, 35, 36 and 37,
- * (TEXEL1 - TEXEL0) * LOD_FRACTION + TEXEL0, are written as their value at fraction 0, which is TEXEL0: the close up
- * look, without the fade toward the detail texture with distance. */
-enum { K_C, K_T, K_P, K_S, K_E, K_I, K_Z, K_EA, K_CA, K_X };
+ * gDPSetCombineLERP arguments: colour a b c d, alpha a b c d of the first cycle, then the same of the second. The detail
+ * texture groups of modes 5, 12, 35, 36 and 37, (TEXEL1 - TEXEL0) * LOD_FRACTION + TEXEL0, are written as their value at
+ * fraction 0, which is TEXEL0: the close up look, without the fade toward the detail texture with distance. Modes 26 and
+ * 27 read TEXEL1 as a factor, and their materials load one texture into the one tile they set, so the second tile shows
+ * that texture too: TEXEL1 is written as TEXEL0. */
+enum { K_C, K_T, K_P, K_S, K_E, K_I, K_Z, K_EA, K_CA };
 static const uint8_t k_combine_modes[R_CAPTURE_MODEL_COMBINE_MODES][16] = {
     /*  0 */ {K_P, K_E, K_T, K_E, K_S, K_Z, K_T, K_Z, K_Z, K_Z, K_Z, K_C, K_Z, K_Z, K_Z, K_C},
     /*  1 */ {K_P, K_E, K_T, K_E, K_S, K_Z, K_T, K_Z, K_Z, K_Z, K_Z, K_C, K_C, K_Z, K_E, K_Z},
@@ -344,8 +345,8 @@ static const uint8_t k_combine_modes[R_CAPTURE_MODEL_COMBINE_MODES][16] = {
     /* 23 */ {K_P, K_Z, K_S, K_Z, K_Z, K_Z, K_Z, K_P, K_Z, K_Z, K_Z, K_E, K_C, K_Z, K_E, K_Z},
     /* 24 */ {K_Z, K_Z, K_Z, K_T, K_T, K_Z, K_P, K_Z, K_Z, K_Z, K_Z, K_T, K_T, K_Z, K_P, K_Z},
     /* 25 */ {K_Z, K_Z, K_Z, K_P, K_Z, K_Z, K_Z, K_P, K_Z, K_Z, K_Z, K_P, K_Z, K_Z, K_Z, K_P},
-    /* 26 */ {K_E, K_P, K_X, K_P, K_T, K_Z, K_E, K_Z, K_Z, K_Z, K_Z, K_C, K_Z, K_Z, K_Z, K_C},
-    /* 27 */ {K_T, K_Z, K_E, K_Z, K_X, K_Z, K_E, K_Z, K_Z, K_Z, K_Z, K_C, K_Z, K_Z, K_Z, K_C},
+    /* 26 */ {K_E, K_P, K_T, K_P, K_T, K_Z, K_E, K_Z, K_Z, K_Z, K_Z, K_C, K_Z, K_Z, K_Z, K_C},
+    /* 27 */ {K_T, K_Z, K_E, K_Z, K_T, K_Z, K_E, K_Z, K_Z, K_Z, K_Z, K_C, K_Z, K_Z, K_Z, K_C},
     /* 28 */ {K_Z, K_Z, K_Z, K_S, K_Z, K_Z, K_Z, K_S, K_Z, K_Z, K_Z, K_S, K_Z, K_Z, K_Z, K_S},
     /* 29 */ {K_P, K_E, K_T, K_E, K_T, K_Z, K_P, K_Z, K_P, K_E, K_T, K_E, K_T, K_Z, K_P, K_Z},
     /* 30 */ {K_Z, K_Z, K_Z, K_P, K_Z, K_Z, K_Z, K_I, K_Z, K_Z, K_Z, K_P, K_Z, K_Z, K_Z, K_I},
@@ -370,9 +371,6 @@ bool R_CaptureModelCombineMode(uint32_t mode, R_DrawState *state) {
     if (mode >= R_CAPTURE_MODEL_COMBINE_MODES || !state)
         return false;
     const uint8_t *row = k_combine_modes[mode];
-    for (unsigned i = 0; i < 16; ++i)
-        if (row[i] == K_X)
-            return false;
     for (unsigned cycle = 0; cycle < 2; ++cycle)
         for (unsigned channel = 0; channel < 2; ++channel)
             for (unsigned slot = 0; slot < 4; ++slot)

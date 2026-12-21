@@ -304,9 +304,15 @@ static void test_combine(void) {
     check(R_CaptureModelCombineMode(5, &s) && s.combine[R_COMBINE_SLOT(0, 0, 3)] == R_CI_TEXEL &&
               s.combine[R_COMBINE_SLOT(0, 0, 2)] == R_CI_ZERO && s.combine[R_COMBINE_SLOT(1, 1, 3)] == R_CI_SHADE,
           "a detail texture mode takes its look at fraction 0, the texel");
+    check(R_CaptureModelCombineMode(26, &s) && s.combine[R_COMBINE_SLOT(0, 0, 0)] == R_CI_ENV &&
+              s.combine[R_COMBINE_SLOT(0, 0, 1)] == R_CI_PRIM && s.combine[R_COMBINE_SLOT(0, 0, 2)] == R_CI_TEXEL &&
+              s.combine[R_COMBINE_SLOT(0, 0, 3)] == R_CI_PRIM && s.combine[R_COMBINE_SLOT(0, 1, 0)] == R_CI_TEXEL,
+          "mode 26 blends the primitive toward the environment by the texel");
+    check(R_CaptureModelCombineMode(27, &s) && s.combine[R_COMBINE_SLOT(0, 0, 0)] == R_CI_TEXEL &&
+              s.combine[R_COMBINE_SLOT(0, 0, 2)] == R_CI_ENV && s.combine[R_COMBINE_SLOT(0, 1, 0)] == R_CI_TEXEL &&
+              s.combine[R_COMBINE_SLOT(0, 1, 2)] == R_CI_ENV,
+          "mode 27 tints the texel and its alpha by the environment");
     memset(&s, 0, sizeof s);
-    check(!R_CaptureModelCombineMode(26, &s) && s.combiner_mode == 0,
-          "a mode using the second texel as a factor is refused untouched");
     check(!R_CaptureModelCombineMode(R_CAPTURE_MODEL_COMBINE_MODES, &s), "a mode past the table is refused");
 }
 
@@ -348,8 +354,8 @@ static void test_material_capture(void) {
           "the texture frame and the colours come with it");
     R_CaptureMaterial again;
     check(R_CaptureMaterialBuild(&again) && again.material == m.material, "the same choice is the same material");
-    R_CaptureMaterialCombine(26);
-    check(!R_CaptureMaterialBuild(&again), "a combine mode using the second texel as a factor is refused");
+    R_CaptureMaterialCombine(R_CAPTURE_MODEL_COMBINE_MODES);
+    check(!R_CaptureMaterialBuild(&again), "a combine mode past the table is refused");
     R_CaptureMaterialCombine(13);
     check(R_CaptureMaterialBuild(&again) && again.material == m.material, "a kept texture is reused");
     /* the command macros' reports: a render mode with no Z_CMP, then an opaque z buffered one, then the colours */
@@ -490,7 +496,7 @@ static void test_submit_part(void) {
     check(R_CaptureReplaySubmit(scene_key, base) == 1, "the replay draws its part natively each frame");
     check(R_CaptureReplaySubmit(scene_key, base) == 1, "and again on the next frame");
     R_CaptureReplayBegin(scene_key);
-    R_CaptureMaterialCombine(26); /* the second texel as a factor: not drawn natively */
+    R_CaptureMaterialCombine(R_CAPTURE_MODEL_COMBINE_MODES); /* a mode past the table: not drawn natively */
     (void)R_CaptureModelSubmitPart(expanded, 0, bone, 1, false, NULL);
     R_CaptureMaterialCombine(19);
     R_CaptureReplayEnd();

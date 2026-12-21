@@ -121,8 +121,8 @@ bool R_CaptureModelPartDraw(const R_CaptureModel *model, size_t part, const floa
 /* The colour combiner Geometry_SetCombineMode(mode) selects, as the renderer's own N64 combiner: sets state's combiner
  * mode to R_COMBINER_N64, both cycles' selectors (a, b, c and d of colour then alpha, as gDPSetCombineLERP names them)
  * and two_cycle. The detail texture modes (5, 12, 35, 36, 37) take their look at level of detail fraction 0, the texel
- * alone. False, leaving state as it was, for a mode past the game's table or one that reads the second texel as a factor
- * (26, 27), which the renderer does not model. */
+ * alone, and modes 26 and 27 read their second texel as the first, the one texture their materials load. False, leaving
+ * state as it was, for a mode past the game's table. */
 bool R_CaptureModelCombineMode(uint32_t mode, R_DrawState *state);
 /* The number of combine modes the game's table holds. */
 enum { R_CAPTURE_MODEL_COMBINE_MODES = 42 };
@@ -172,8 +172,8 @@ typedef struct {
     float prim[4], env[4];
 } R_CaptureMaterial;
 /* The registered material of the capture. False when the capture chose something the native path does not model (a
- * combine mode reading the second texel, a texture format it cannot decode, no combine mode at all): the caller keeps the
- * part's display list. The texture of a pack, frame and palette is decoded once and kept. */
+ * combine mode past the table, a texture the lookup has no picture for, no combine mode at all): the caller keeps the
+ * part's display list. The texture of a pack, frame and palette is looked up once and kept. */
 bool R_CaptureMaterialBuild(R_CaptureMaterial *out);
 
 /* ---- the view the game loaded for the draws that follow, captured where it loads it.

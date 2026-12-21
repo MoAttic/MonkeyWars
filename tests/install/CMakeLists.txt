@@ -17,12 +17,6 @@ target_link_libraries(test_world_pack PRIVATE rage_install_test)
 rw_warnings(test_world_pack)
 add_test(NAME install_world_pack COMMAND test_world_pack "${RAGE_DECOMP_ROM}" "${CMAKE_CURRENT_BINARY_DIR}/world_pack")
 set_tests_properties(install_world_pack PROPERTIES LABELS install TIMEOUT 600 SKIP_RETURN_CODE 77)
-# The audio and transition files of that pack: samples as WAV, songs as MIDI and JSON, the whoosh sprite as PNG frames.
-add_executable(test_media_pack test_media_pack.c)
-target_link_libraries(test_media_pack PRIVATE rage_install_test)
-rw_warnings(test_media_pack)
-add_test(NAME install_media_pack COMMAND test_media_pack "${RAGE_DECOMP_ROM}" "${CMAKE_CURRENT_BINARY_DIR}/media_pack")
-set_tests_properties(install_media_pack PROPERTIES LABELS install TIMEOUT 600 SKIP_RETURN_CODE 77)
 # The same installer built from a second, fake game's manifest alone (the module holds no game facts).
 file(SHA256 "${RAGE_INSTALL_FIXTURES}/game2.z64" game2_sha256)
 file(SHA1 "${RAGE_INSTALL_FIXTURES}/game2.z64" GAME2_SHA1)
@@ -85,6 +79,14 @@ if(UNIX AND NOT ANDROID)
         set_tests_properties(install_x11_backend PROPERTIES LABELS "install;unit" TIMEOUT 30)
     endif()
     set(RAGE_INSTALL_ROM_DIR "" CACHE PATH "Directory holding baserom.<id>.z64 files for real-ROM installer tests")
+    # The audio and transition files of the real ROMs' packs: samples as WAV, songs as MIDI and JSON, the whoosh sprite as PNG
+    # frames, and no N64 string in a manifest, a JSON file or a MIDI file.
+    add_executable(test_media_pack test_media_pack.c)
+    target_link_libraries(test_media_pack PRIVATE rage_install_test)
+    rw_warnings(test_media_pack)
+    add_test(NAME install_media_pack COMMAND test_media_pack "${RAGE_INSTALL_ROM_DIR}"
+        "${CMAKE_CURRENT_BINARY_DIR}/media_pack")
+    set_tests_properties(install_media_pack PROPERTIES LABELS install TIMEOUT 900 SKIP_RETURN_CODE 77)
     add_executable(test_layout test_layout.c)
     target_link_libraries(test_layout PRIVATE rage_install)
     rw_warnings(test_layout)

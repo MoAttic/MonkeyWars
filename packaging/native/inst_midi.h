@@ -8,7 +8,7 @@
  * then the tracks: delta times, channel events (a note on carries its length), tempo, end of track,
  * track ids and loops, with runs of earlier bytes copied by 0xfe markers. The MIDI file holds the
  * notes as note on and note off pairs. The ids and loops ride in sequencer specific meta events
- * that begin with the bytes N64C, and so does the compact slot of each track. The original sequence
+ * that begin with the bytes MWSQ, and so does the compact slot of each track. The original sequence
  * rides in one more such event. Read back with the file unchanged it gives the original bytes.
  * Edited, or saved by an editor that drops the event, the file is encoded again without copy
  * markers and must fit the room the cartridge's tables give the sequence. */

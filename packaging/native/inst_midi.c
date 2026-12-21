@@ -5,10 +5,10 @@
 #include <string.h>
 
 enum { TRACKS = 16, HEAD = 68, MAX_EVENTS = 1 << 20 };
-/* the sequencer specific events of this file begin with the four bytes N64C and one of these */
+/* the sequencer specific events of this file begin with the four bytes MWSQ and one of these */
 enum { MARK_LOOP = 0x2d, MARK_ID = 0x2e, MARK_SLOT = 0x54, MARK_KEEP = 0x45 };
 enum { EV_CH, EV_TEMPO, EV_ID, EV_LOOP, EV_OFF, EV_END };
-static const uint8_t tag[4] = {'N', '6', '4', 'C'};
+static const uint8_t tag[4] = {'M', 'W', 'S', 'Q'};
 
 typedef struct {
     uint32_t tick, value; /* a note on's length, a tempo, a loop's target tick */

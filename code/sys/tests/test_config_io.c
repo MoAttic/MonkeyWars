@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #define _POSIX_C_SOURCE 200809L
 #include "sys/sys_public.h"
-#include "../test_check.h"
+#include "test_check.h"
 #include <SDL3/SDL.h>
 #include <stdio.h>
 #include <stdlib.h>

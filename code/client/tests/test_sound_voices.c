@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "client/snd_voices.h"
-#include "../test_check.h"
+#include "test_check.h"
 #include <string.h>
 typedef struct {
     char calls[8];

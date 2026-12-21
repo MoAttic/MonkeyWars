@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "sys/sys_public.h"
-#include "../test_check.h"
+#include "test_check.h"
 int main(void) {
     Sys_Input input;
     Test_Check(!Sys_StartTicks(60) && !Sys_WaitTick(&input), "clock requires initialized platform");

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "renderer/r_imagecache.h"
 #include "sys/sys_thread.h"
-#include "../test_check.h"
+#include "test_check.h"
 #include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>

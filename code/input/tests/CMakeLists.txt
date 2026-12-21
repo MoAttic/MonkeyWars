@@ -2,6 +2,18 @@
 # Co-located unit tests of the input subsystem: the keyboard, the mouse look, the press latch, the pad processing and the
 # controller assignment. cmake/test_discovery.cmake adds this directory after the shim and labels the tests unit. They run
 # against the compat library, so a build without it skips them.
+
+# The client input units of the native build.
+if(NOT RAGE_N64COMPAT_ONLY)
+    foreach(module accessory_enable accessory_maintenance controller_mode controller_rollover controllers input replay snapshot)
+        add_executable(in_test_${module} test_${module}.c)
+        target_link_libraries(in_test_${module} PRIVATE rw_common rw_renderer rw_sound rw_input)
+        target_include_directories(in_test_${module} PRIVATE "${PROJECT_SOURCE_DIR}/tests")
+        rw_warnings(in_test_${module})
+        add_test(NAME in_test_${module} COMMAND in_test_${module})
+    endforeach()
+endif()
+
 if(NOT TARGET n64compat)
     return()
 endif()

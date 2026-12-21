@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "client/in_controllers.h"
-#include "../test_check.h"
+#include "test_check.h"
 #include <string.h>
 
 static void feedback(const In_FeedbackPool *pool, const Com_Link *records, size_t count) {

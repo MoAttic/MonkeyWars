@@ -3,7 +3,7 @@
  * materials apart when any of them differs, and the validators refuse values the backends cannot draw. */
 #include "renderer/r_draw.h"
 #include "renderer/r_public.h"
-#include "../test_check.h"
+#include "test_check.h"
 #include <math.h>
 
 int main(void) {

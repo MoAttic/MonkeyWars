@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "sys/sys_jobs.h"
 #include "sys/sys_thread.h"
-#include "../test_check.h"
+#include "test_check.h"
 #include <stdatomic.h>
 #include <stdlib.h>
 

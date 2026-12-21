@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "client/snd_commands.h"
-#include "../test_check.h"
+#include "test_check.h"
 int main(void) {
     S_CommandState s = {0};
     S_ConstructVoices(&s.voices, &s.voice_owner);

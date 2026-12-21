@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "client/in_public.h"
 #include "client/in_replay.h"
-#include "../test_check.h"
+#include "test_check.h"
 int main(void) {
     In_Replay replay;
     Test_Check(In_ReplayParse(&replay, "# tick forward strafe dx dy jump fire\n"

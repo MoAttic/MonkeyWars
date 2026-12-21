@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "client/snd_public.h"
-#include "../test_check.h"
+#include "test_check.h"
 #include <math.h>
 
 int main(void) {

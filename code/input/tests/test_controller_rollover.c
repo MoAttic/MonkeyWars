@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "client/in_controllers.h"
-#include "../test_check.h"
+#include "test_check.h"
 #include <string.h>
 
 /* Original64404 probes20261018T213447631806Z..20261018T213450914159Z:

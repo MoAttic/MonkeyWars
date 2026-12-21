@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "renderer/r_ui.h"
-#include "../test_check.h"
+#include "test_check.h"
 #include <math.h>
 #include <stdint.h>
 

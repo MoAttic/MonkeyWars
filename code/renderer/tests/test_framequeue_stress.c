@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "renderer/r_framequeue.h"
 #include "sys/sys_thread.h"
-#include "../test_check.h"
+#include "test_check.h"
 #include <stdlib.h>
 
 /* A producer thread captures frames from arrays it rewrites at once after each publish, and a consumer thread checks

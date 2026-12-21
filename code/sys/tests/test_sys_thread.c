@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "sys/sys_thread.h"
-#include "../test_check.h"
+#include "test_check.h"
 
 /* The primitives: a thread's return value, a mutex that serializes an unatomic counter, a condition handoff and the
  * completion fence's monotonic value, timed wait and cross thread signal. */

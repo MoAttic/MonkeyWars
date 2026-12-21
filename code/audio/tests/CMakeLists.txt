@@ -2,6 +2,20 @@
 # Co-located unit tests of the audio subsystem: the sound mixer, the output route, the clock and the release audio bridge.
 # cmake/test_discovery.cmake adds this directory after the shim and labels the tests unit. They run against the compat
 # library, so a build without it skips them.
+
+# The lock-free OS audio thread seam (s_thread.c). The stress test pushes a million records across two threads and runs
+# the seam against its 1 ms thread, so cmake/test_layers.cmake moves it to the slice layer. It needs the native build.
+if(NOT RAGE_N64COMPAT_ONLY)
+    foreach(module thread thread_stress)
+        add_executable(s_test_${module} test_s_${module}.c)
+        target_link_libraries(s_test_${module} PRIVATE rw_sthread)
+        target_include_directories(s_test_${module} PRIVATE "${PROJECT_SOURCE_DIR}/tests")
+        rw_warnings(s_test_${module})
+        add_test(NAME s_test_${module} COMMAND s_test_${module})
+    endforeach()
+    set_tests_properties(s_test_thread_stress PROPERTIES TIMEOUT 120)
+endif()
+
 if(NOT TARGET n64compat)
     return()
 endif()

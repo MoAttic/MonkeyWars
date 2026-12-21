@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "renderer/r_framequeue.h"
-#include "../test_check.h"
+#include "test_check.h"
 #include <string.h>
 
 /* The immutable packet: a deep copy that shares what the source shares, borrows or copies texels on request, keeps no

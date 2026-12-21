@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "client/snd_emitters.h"
-#include "../test_check.h"
+#include "test_check.h"
 static void valid(const Com_List *list) {
     size_t n = 0;
     const Com_Link *previous = 0;

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "client/in_controllers.h"
-#include "../test_check.h"
+#include "test_check.h"
 #include <string.h>
 static bool accessory(In_ControllerProfile *p, void *user) {
     unsigned *n = user;

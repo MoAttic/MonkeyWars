@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "sys/sys_jobs.h"
 #include "sys/sys_thread.h"
-#include "../test_check.h"
+#include "test_check.h"
 #include <stdatomic.h>
 
 /* The pool's contract: com_workerThreads parsing and sizing, the inline pool, completion fences, the bounded queue's

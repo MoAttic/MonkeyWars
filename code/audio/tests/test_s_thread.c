@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "audio/s_thread.h"
-#include "../test_check.h"
+#include "test_check.h"
 #include <string.h>
 
 /* The ring's bounds and order, then the seam unthreaded (s_threaded 0): commands apply in post order before the period

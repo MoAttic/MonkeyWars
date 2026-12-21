@@ -158,6 +158,8 @@ code/qcommon/com_sim.c 4
 code/qcommon/com_simloop.c 1
 code/qcommon/com_snapshot.c 8
 code/qcommon/com_threads.c 1
+code/renderer/r_draw.c 17
+code/renderer/r_draw.h 1
 code/renderer/r_frame.c 1
 code/renderer/r_frame.h 11
 code/renderer/r_framequeue.c 4
@@ -165,14 +167,12 @@ code/renderer/r_imagecache.c 2
 code/renderer/r_interp.c 10
 code/renderer/r_interp.h 1
 code/renderer/r_main.c 1
-code/renderer/r_native.c 17
-code/renderer/r_native.h 1
 code/renderer/r_present.c 3
 code/renderer/r_public.h 4
 code/renderer/r_ui.c 1
 code/renderer/tests/test_aspect.c 6
+code/renderer/tests/test_draw.c 3
 code/renderer/tests/test_interp.c 65
-code/renderer/tests/test_native.c 3
 code/renderer/tests/test_pause_freeze.c 20
 code/sys/audio_dsp.h 4
 code/sys/@/com_config.c 3

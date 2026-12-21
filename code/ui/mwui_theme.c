@@ -13,12 +13,12 @@ static const MwuiTheme k_shared = {
             /* The console drawer: 14 texel side edges, a 15 texel lip, no top edge. */
             [MWUI_SKIN_CONSOLE] = {"ui/console.png", 36, 40, 14, 14, 0, 15, MWUI_FRAME_TEXEL},
             [MWUI_SKIN_CONSOLE_GRIP] = {"ui/console_grip.png", 40, 3, 0, 0, 0, 0, MWUI_FRAME_TEXEL},
-            [MWUI_SKIN_BUTTON] = {"ui/button.png", 48, 24, 8, 8, 4, 4},
-            [MWUI_SKIN_BUTTON_FOCUS] = {"ui/button_focus.png", 48, 24, 8, 8, 4, 4},
-            [MWUI_SKIN_SLIDER_TRACK] = {"ui/slider_track.png", 68, 12, 2, 2, 0, 0},
-            [MWUI_SKIN_SLIDER_FILL] = {"ui/slider_fill.png", 64, 12, 2, 2, 0, 0},
-            [MWUI_SKIN_SCROLL_TRACK] = {"ui/scroll_track.png", 12, 32, 0, 0, 6, 6},
-            [MWUI_SKIN_TAB] = {"ui/tab.png", 48, 24, 8, 8, 4, 0},
+            [MWUI_SKIN_BUTTON] = {"ui/button.png", 48, 24, 8, 8, 4, 4, 0.0f},
+            [MWUI_SKIN_BUTTON_FOCUS] = {"ui/button_focus.png", 48, 24, 8, 8, 4, 4, 0.0f},
+            [MWUI_SKIN_SLIDER_TRACK] = {"ui/slider_track.png", 68, 12, 2, 2, 0, 0, 0.0f},
+            [MWUI_SKIN_SLIDER_FILL] = {"ui/slider_fill.png", 64, 12, 2, 2, 0, 0, 0.0f},
+            [MWUI_SKIN_SCROLL_TRACK] = {"ui/scroll_track.png", 12, 32, 0, 0, 6, 6, 0.0f},
+            [MWUI_SKIN_TAB] = {"ui/tab.png", 48, 24, 8, 8, 4, 0, 0.0f},
         },
     .color =
         {

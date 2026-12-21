@@ -166,6 +166,7 @@ static inline void rectangle(s32 x0,s32 y0,s32 x1,s32 y1,s32 r,s32 g,s32 b,s32 a
 extern s32 Scene_StartWorldEffect(void *world, s32 effectId, s32 flags, s32 extra);
 
 extern void Text_DrawTileGrid(void *handle, s32 index, int initialX, s16 initialY, f32 scaleX, f32 scaleY, s32 scaled);
+extern void Text_DrawTileGridF(void *handle, s32 index, f32 initialX, f32 initialY, f32 scaleX, f32 scaleY, s32 scaled);
 
 extern void Geometry_SetCombineMode(u32 mode);
 
@@ -433,7 +434,9 @@ void OnScreen_DrawSpriteNumber(s32 value, f32 x, f32 y, f32 size, f32 scaleY, s3
             x -= width;
         }
         if ((u32)digit < 10) {
-            Text_DrawTileGrid(GUEST_PTR(sprites, void *), digit, x, y, size, scaleY, scaled);
+            /* The pen moves by a fraction of a pixel a digit (a split screen scale, a digit 1 at 0.7), so the digit is drawn at
+               its exact pen: the integer tile grid cut the pen to a whole pixel and the digits sat unevenly. */
+            Text_DrawTileGridF(GUEST_PTR(sprites, void *), digit, x, y, size, scaleY, scaled);
         }
         if (!rightAlign) {
             x += width;

@@ -39,6 +39,7 @@ if(CMAKE_SIZEOF_VOID_P GREATER 4)
 endif()
 rage_screen25_test(test_setup_indicators test_setup_indicators.c
     UI/TSMOS/SCREENS/SCENARIOSETUPSCREEN/SCENARIOSETUPSCREEN.c)
+rage_screen25_test(test_sprite_number test_sprite_number.c ONSCRN/ONSCRN.c)
 rage_screen25_test(test_options_cue test_options_cue.c
     UI/TSMOS/SCREENS/SCENARIOSETUPSCREEN/SCENARIOSETUPSCREEN.c
     FRONTEND/RESULTS/CTRIALCATALOGUE_SHOWTRIALOPTIONCHILDREN.c)

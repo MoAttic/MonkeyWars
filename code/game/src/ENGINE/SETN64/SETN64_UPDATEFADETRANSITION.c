@@ -14,8 +14,6 @@ extern void SetN64_DrawColorRectangle(void *unused, s8 *color, s32 left, s32 top
                           s32 right, s32 bottom);
 
 
-s32 SetN64_StartGameThreadAndIdle(s32 *, s32);
-
 #include "COMMON/GAME_SESSION.H"
 
 
@@ -89,10 +87,6 @@ u8 *SetN64_CopyString(u8 *destination, u8 *source)
 
 int SetN64_IsModeThirteen(void) {
     return g_gameSession.mode == 13;
-}
-
-void SetN64_RunBootstrapThread(s32 threadArgument) {
-    SetN64_StartGameThreadAndIdle(&g_gameSession, threadArgument);
 }
 
 void SetN64_RunGameThread(void) {

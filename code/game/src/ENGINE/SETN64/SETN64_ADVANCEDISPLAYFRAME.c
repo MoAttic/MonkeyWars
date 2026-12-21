@@ -17,7 +17,6 @@ extern void osCreateThread(void *, s32, void *, void *, void *, s32);
 
 
 
-extern s32 osSetThreadPri(s32 *, s32);
 
 
 
@@ -31,17 +30,11 @@ extern unsigned int g_gameFrameCounter;
 extern int g_gameLoopFrameCount;
 
 
+void SetN64_StartGameThreadAndIdle(s32 *gameSession, s32 threadArgument);
+extern GameSession g_gameSession;
+
 void SetN64_StartBootstrapThread(void) {
-#if __SIZEOF_POINTER__ > 4
-    XPlus_FillMemory(g_bootstrapThreadStack, 0, 128);
-    osCreateThread(g_bootstrapThread, 0, g_SetN64_RunBootstrapThreadPackedAddress24, 0, g_bootstrapThreadStack + 0x80, g_bootstrapThreadPriority);
-#else
-#line 34
-    XPlus_FillMemory(GUEST_PTR(g_bootstrapThreadStack, void *), 0, 128);
-    osCreateThread(g_bootstrapThread, 0, g_SetN64_RunBootstrapThreadPackedAddress24, 0, (g_bootstrapThreadStack + 0x80), g_bootstrapThreadPriority);
-#endif
-#line 36
-    osStartThread(g_bootstrapThread);
+    SetN64_StartGameThreadAndIdle(&g_gameSession, 0);
 }
 
 void SetN64_StartGameThreadAndIdle(s32 *gameSession, s32 threadArgument) {
@@ -55,13 +48,7 @@ void SetN64_StartGameThreadAndIdle(s32 *gameSession, s32 threadArgument) {
 #endif
 #line 42
     osStartThread(g_gameThread);
-    {
-        s32 schedulingPriority = g_videoFrameSchedulingMode;
-        ((GameSession *)gameSession)->enabled = 0;
-        osSetThreadPri(0, schedulingPriority);
-    }
-loop_1:
-    goto loop_1;
+    ((GameSession *)gameSession)->enabled = 0;
 }
 
 void SetN64_AdvanceDisplayFrame(Display *display) {

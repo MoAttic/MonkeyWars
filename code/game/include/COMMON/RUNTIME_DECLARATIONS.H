@@ -508,7 +508,6 @@ extern unsigned char g_languageMenuAlternateTextTable;
 
 extern f32 g_playerMatchCountdownSpriteOffsets[];
 
-extern char g_bootstrapThread[];
 
 extern char g_menuOptionBit11EnabledText[];
 
@@ -2563,7 +2562,6 @@ extern s32 g_textClipRight;
 
 extern const double g_sequenceSecondsToTicksUnsignedBias;
 
-extern char g_SetN64_RunBootstrapThreadPackedAddress24[];
 
 #if __SIZEOF_POINTER__ > 4
 extern N64cGuestPtr g_matchResult5018TextDe;
@@ -3101,7 +3099,6 @@ extern char g_alternateRenderMicrocodeText;
 
 extern s32 g_fragTagSelectionState;
 
-extern char g_bootstrapThreadStack[];
 
 extern s32 g_selectionMenuHandlerEvents;
 

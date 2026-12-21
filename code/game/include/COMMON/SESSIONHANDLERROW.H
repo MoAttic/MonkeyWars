@@ -27,10 +27,8 @@ typedef struct SessionPlayerItemResetView SessionPlayerItemResetView;
 struct SessionPlayerItemResetView;
 
 
-extern int g_bootstrapThreadPriority;
 
 
-extern int g_videoFrameSchedulingMode;
 
 
 

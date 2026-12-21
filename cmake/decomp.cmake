@@ -111,7 +111,7 @@ if(RAGE_DECOMP_SANITIZE)
     target_link_options(n64compat PUBLIC -fsanitize=address,undefined,bounds)
 endif()
 # Boot hit census: every original function reports its entry to decomp/trace.c.
-option(RAGE_DECOMP_TRACE "Instrument the original units; the boot prints boot-step: n/932 at each first hit" ON)
+option(RAGE_DECOMP_TRACE "Instrument the original units; the boot prints boot-step: n/931 at each first hit" ON)
 # The TAS port flavour (RAGE_DECOMP_COVERAGE) also streams the run's reach: the shim's trace.c census is the one entry hook
 # for both, so coverage implies trace (section 10a of the runner plan; the shim reads N64C_REACH_ROWS at start).
 if(RAGE_DECOMP_COVERAGE AND NOT RAGE_DECOMP_TRACE)

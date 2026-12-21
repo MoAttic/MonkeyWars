@@ -1,4 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
+#include "COMMON/BOX_CONTACT.H"
 #include "include_asm.h"
 #include "COMMON/TARGET.H"
 #include "SYSTEM/EVENT_DAMAGE_AND_IMPACT_VIEWS.H"
@@ -13,7 +14,9 @@ extern void Gsky_StartEmitter(void *obj, f32 amplitudeX, f32 amplitudeY, f32 amp
 extern float k_playerEventClipScale;
 #define k_playerEventClipScale STORAGE_VIEW(k_playerEventClipScale, f32 [2])
 
-void Events_StartEnabledCameraEmitter(void *unused0, void *unused1, s32 unused2, CVector3 t, Vec4s v) {
+void Events_StartEnabledCameraEmitter(void *unused0, void *unused1, s32 unused2, CVector3 t, ContactEffectStyle vBits) {
+    Vec4s v;
+    __builtin_memcpy(&v, &vBits, sizeof v);
     Gsky_StartEmitter(&g_frontendScreenStatus, (f32) v.x, (f32) v.y, (f32) v.z, (f32) v.w * k_playerEventClipScale[1], 1, t);
 }
 

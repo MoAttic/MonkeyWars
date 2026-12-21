@@ -5,7 +5,7 @@
 
 /* Sorts num elements of the given width with a comparator and a swap routine using an iterative quicksort: partitions around the middle element, pushes the larger side onto a 30-entry stack and continues with the smaller, and hands ranges of eight or fewer elements to PpDecom_SelectionSortRange. Written from the classic iterative quicksort structure. */
 
-void PpDecom_QuickSortRecords(char *base, u32 num, u32 width, s32 (*compare)(char *, char *), void (*swap)(char *, char *)) {
+void PpDecom_QuickSortRecords(char *base, u32 num, u32 width, s32 (*compare)(void *, void *), void (*swap)(void *, void *)) {
     char *lo;
     char *hi;
     char *loguy;
@@ -80,7 +80,7 @@ recurse:
 
 /* Sorts fixed-stride records by selecting a maximum and swapping it to the end. */
 #if __SIZEOF_POINTER__ > 4
-void PpDecom_SelectionSortRange(char *firstRecord, char *lastRecord, s32 width, s32 (*compareRecords)(char *, char *), void (*swapRecords)(char *, char *)) {
+void PpDecom_SelectionSortRange(char *firstRecord, char *lastRecord, s32 width, s32 (*compareRecords)(void *, void *), void (*swapRecords)(void *, void *)) {
     char *candidateRecord;
     char *scanRecord;
     char *greatestRecord;

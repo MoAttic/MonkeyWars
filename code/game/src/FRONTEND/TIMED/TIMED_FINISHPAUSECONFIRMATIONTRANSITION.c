@@ -1,3 +1,4 @@
+#include <stddef.h>
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/SCREEN.H"
 #include "COMMON/MENU_MATCH_GLOBALS.H"
@@ -63,8 +64,8 @@ s32 Timed_FinishPauseConfirmationTransition(s32 unused0, s32 unused1, s32 event)
         MarkMenuEventHandled();
         pause = &g_frontendScreenStatus.status[7];
         *pause = 0;
-        Pools_ResetActorPools((char *)pause - (((char *)&((Shared_MenuData *)0)->pause - (char *)0) - ((char *)&((Shared_MenuData *)0)->object - (char *)0)), 0);
-        Player_InitializePlayerPool((char *)pause - ((char *)&((Shared_MenuData *)0)->pause - (char *)0), 0, 0);
+        Pools_ResetActorPools((char *)pause - (((ptrdiff_t)offsetof(Shared_MenuData, pause)) - ((ptrdiff_t)offsetof(Shared_MenuData, object))), 0);
+        Player_InitializePlayerPool((char *)pause - ((ptrdiff_t)offsetof(Shared_MenuData, pause)), 0, 0);
         Scene_LoadLevelResources(&g_world, 36, 0);
         if (Cache_GetResourceActivityState() == 0) {
             Cache_SetResourceActivityState(1);

@@ -1,4 +1,5 @@
 #include "PORT/VALUE_BITS.H"
+#include "COMMON/BOX_CONTACT.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "RENDER/RANGENODE.H"
 #include "COMMON/GAME_SESSION.H"
@@ -133,7 +134,10 @@ void Events_PlayTeamClip(EventMaskActorView *sourceActor, EventMaskActorView *ta
 }
 
 #if __SIZEOF_POINTER__ > 4
-void Events_SpawnFilteredActorEffect(void *actor, Filter *filter, s32 unusedEventKind, CVector3 position, struct IntPair effectParams) {
+void Events_SpawnFilteredActorEffect(void *actor, void *filterArg, s32 unusedEventKind, CVector3 position, ContactEffectStyle effectParamsBits) {
+    Filter * filter = filterArg;
+    struct IntPair effectParams;
+    __builtin_memcpy(&effectParams, &effectParamsBits, sizeof effectParams);
     EffectSpawnModeView *object = actor;
     Triple packedPosition;
     switch (filter->type) {
@@ -162,14 +166,18 @@ void Events_FireWithinHeightRange(char *sourceActor, void *target, s32 kind, CVe
     }
 }
 
-void Events_SetActorEventBit(void *sourceActor, void *unused1, s32 unused2, CVector3 unusedPosition, struct IntPair params) {
+void Events_SetActorEventBit(void *sourceActor, void *unused1, s32 unused2, CVector3 unusedPosition, ContactEffectStyle paramsBits) {
+    struct IntPair params;
+    __builtin_memcpy(&params, &paramsBits, sizeof params);
     u8 actorKind = *(u8 *)sourceActor;
     if (actorKind == 1) {
         ((Field_s32_2E0 *)(sourceActor))->value = ((Field_s32_2E0 *)(sourceActor))->value | (actorKind << params.first);
     }
 }
 
-void Events_ClearActorEventBit(void *actor, void *unused1, s32 unused2, CVector3 unusedPosition, struct IntPair params) {
+void Events_ClearActorEventBit(void *actor, void *unused1, s32 unused2, CVector3 unusedPosition, ContactEffectStyle paramsBits) {
+    struct IntPair params;
+    __builtin_memcpy(&params, &paramsBits, sizeof params);
     u8 actorKind = *(u8 *)actor;
     if (actorKind == 1) {
         ((Field_s32_2E0 *)(actor))->value = ((Field_s32_2E0 *)(actor))->value & ~(actorKind << params.first);

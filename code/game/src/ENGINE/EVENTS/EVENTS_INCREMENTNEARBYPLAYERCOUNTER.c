@@ -1,4 +1,5 @@
 #include "COMMON/LEVEL_ACTOR.H"
+#include "COMMON/BOX_CONTACT.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -13,7 +14,10 @@
 extern void Barrel_SetLoopingSound(u8 *, u8 *, s32);
 
 #if __SIZEOF_POINTER__ > 4
-void Events_SetActorLoopingSound(void *unused, u8 *object, s32 third, CVector3 unusedPosition, struct IntPair params) {
+void Events_SetActorLoopingSound(void *unused, void *objectArg, s32 third, CVector3 unusedPosition, ContactEffectStyle paramsBits) {
+    u8 * object = objectArg;
+    struct IntPair params;
+    __builtin_memcpy(&params, &paramsBits, sizeof params);
     if (g_gameSession.clockPaused == 0 && object != 0 && object[0] == 1) {
         do {
             Barrel_SetLoopingSound(object, &((LevelActor *)object)->behaviorFlags, params.first);
@@ -83,7 +87,10 @@ void Events_IncrementNearbyPlayerCounter(EventCounterActorView *sourceActor, Pla
     }
 }
 
-void Events_SetActorEffectMode(LevelActor *actor, void *unusedTarget, s32 unusedKind, CVector3 unusedPosition, struct IntPair blastParams) {
+void Events_SetActorEffectMode(void *actorArg, void *unusedTarget, s32 unusedKind, CVector3 unusedPosition, ContactEffectStyle blastParamsBits) {
+    LevelActor * actor = actorArg;
+    struct IntPair blastParams;
+    __builtin_memcpy(&blastParams, &blastParamsBits, sizeof blastParams);
     actor->effectMode = (u8)blastParams.first;
 }
 #else

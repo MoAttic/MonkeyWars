@@ -699,7 +699,9 @@ void Sky_ReleaseEffectNode(s32 sceneAddress, s32 effectNode) {
 }
 
 /** Swap the two words pointed to by leftEntry and rightEntry. */
-void Sky_SwapEntries(int *leftEntry, int *rightEntry) {
+void Sky_SwapEntries(void *leftRecord, void *rightRecord) {
+    int *leftEntry = leftRecord;
+    int *rightEntry = rightRecord;
     int savedEntry;
 
     savedEntry = *leftEntry;
@@ -707,8 +709,10 @@ void Sky_SwapEntries(int *leftEntry, int *rightEntry) {
     *rightEntry = savedEntry;
 }
 
-s32 Sky_CompareRotorSpeedsDescending(void **leftEntry, void **rightEntry)
+s32 Sky_CompareRotorSpeedsDescending(void *leftRecord, void *rightRecord)
 {
+  void **leftEntry = leftRecord;
+  void **rightEntry = rightRecord;
   f32 leftSortValue;
   int comparisonMagnitude;
   s32 comparisonResult;

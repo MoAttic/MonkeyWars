@@ -1,4 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
+#include "COMMON/BOX_CONTACT.H"
 #include "include_asm.h"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -843,11 +844,15 @@ void Events_PlayClipEvent(s32 unusedSource, ClipEventTargetView *targetActor, s3
 }
 
 #if __SIZEOF_POINTER__ > 4
-void Events_StopClipEvent(void *unused0, void *unused1, s32 unused2, CVector3 unusedPosition, struct IntPair params) {
+void Events_StopClipEvent(void *unused0, void *unused1, s32 unused2, CVector3 unusedPosition, ContactEffectStyle paramsBits) {
+    struct IntPair params;
+    __builtin_memcpy(&params, &paramsBits, sizeof params);
     SoundElement_PlayDialogGroup(params.first);
 }
 
-void Events_SpawnActorEffect(void *actor, void *unused1, s32 unused2, CVector3 input, struct IntPair params) {
+void Events_SpawnActorEffect(void *actor, void *unused1, s32 unused2, CVector3 input, ContactEffectStyle paramsBits) {
+    struct IntPair params;
+    __builtin_memcpy(&params, &paramsBits, sizeof params);
     Triple position;
     __builtin_memcpy(&position, &input, sizeof(position));
     Barrel_SpawnActorEffect(actor, params.first, position, 0);

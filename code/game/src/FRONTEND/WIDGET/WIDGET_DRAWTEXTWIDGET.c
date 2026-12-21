@@ -713,7 +713,7 @@ static void Widget_DrawBindFocusBrackets(const struct CacheResourceBlockView *ar
     f32 armW = (height / sy * 0.25f + 2.0f) * sx, armH = (height / sy * 0.25f + 2.0f) * sy;
     const s32 pulse = UI_BindBracketAlpha(N64Eng_GetTimeSeconds());
     const u32 alpha = (u32)(pulse * (s32)args->alpha / 255);
-    const s32 color = (s32)((alpha << 24) | BIND_BRACKET_GOLD);
+    const s32 color = (s32)(((u32)alpha << 24) | BIND_BRACKET_GOLD);
     Gfx *firstCommand;
     s32 corner;
 
@@ -930,10 +930,10 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
         if (mwui_enhanced_menus() && drawAlpha == 100 && widget->image >= 152 && widget->image <= 179) {
             drawAlpha = 220;
         }
-        color = (drawAlpha << 24) | 0xFFFFFF;
+        color = (s32)((u32)drawAlpha << 24 | 0xFFFFFFu);
     }
 #else
-    color = (args.alpha << 24) | 0xFFFFFF;
+    color = (s32)((u32)args.alpha << 24 | 0xFFFFFFu);
 #endif
     if (g_widgetTextBatchMode != 0x53333 || g_frontendRenderStateInitialized == 0) {
         g_widgetTextBatchMode = 0x53333;
@@ -1102,10 +1102,10 @@ void Widget_DrawGradientWidget(WidgetLayout *widget, sm_dldc args) {
                                         &slideBias, &slideTag);
         Rect_DrawGradientRectangle((f32)area.first + slideBias, area.third, 0.0f, area.second - area.first + 1,
                                    area.fourth - area.third + 1,
-                                   (widget->colors[0] & 0xFFFFFF) | ((args.alpha * (u8)(widget->colors[0] >> 24) / 255) << 24),
-                                   (widget->colors[1] & 0xFFFFFF) | ((args.alpha * (u8)(widget->colors[1] >> 24) / 255) << 24),
-                                   (widget->colors[2] & 0xFFFFFF) | ((args.alpha * (u8)(widget->colors[2] >> 24) / 255) << 24),
-                                   (widget->colors[3] & 0xFFFFFF) | ((args.alpha * (u8)(widget->colors[3] >> 24) / 255) << 24));
+                                   (widget->colors[0] & 0xFFFFFF) | ((u32)(args.alpha * (u8)(widget->colors[0] >> 24) / 255) << 24),
+                                   (widget->colors[1] & 0xFFFFFF) | ((u32)(args.alpha * (u8)(widget->colors[1] >> 24) / 255) << 24),
+                                   (widget->colors[2] & 0xFFFFFF) | ((u32)(args.alpha * (u8)(widget->colors[2] >> 24) / 255) << 24),
+                                   (widget->colors[3] & 0xFFFFFF) | ((u32)(args.alpha * (u8)(widget->colors[3] >> 24) / 255) << 24));
         if (slideActive) {
             Widget_RestoreClipBounds(&slideClip);
         }
@@ -1602,9 +1602,9 @@ static void drawPanelShadow(DraftWidget *widget, const struct CacheResourceBlock
 #endif
     for (i = 0; i < count; i++) {
         cell = &cells[i];
-        Rect_DrawGradientRectangle(cell->x, cell->y, 0.0f, cell->w, cell->h, (s32)(cell->alpha[0] << 24),
-                                   (s32)(cell->alpha[1] << 24), (s32)(cell->alpha[2] << 24),
-                                   (s32)(cell->alpha[3] << 24));
+        Rect_DrawGradientRectangle(cell->x, cell->y, 0.0f, cell->w, cell->h, (s32)((u32)cell->alpha[0] << 24),
+                                   (s32)((u32)cell->alpha[1] << 24), (s32)((u32)cell->alpha[2] << 24),
+                                   (s32)((u32)cell->alpha[3] << 24));
     }
 #if __SIZEOF_POINTER__ > 4
     R_MarkMenuItem(firstCommand, GUEST_GET(g_displayListCursor, Gfx *), widget, 1, pakPartOfWidget(widget));

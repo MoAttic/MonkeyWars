@@ -1,3 +1,4 @@
+#include <stddef.h>
 #include "COMMON/SCREEN.H"
 #include "include_asm.h"
 #include "FRONTEND/PAKMENU.H"
@@ -68,7 +69,7 @@ s32 PAKInterface_MoveNameCursorBackward(s32 unused0, s32 unused1, s32 playerEntr
         base = (char *)g_pakProfileScreenState;
 #endif
         mark = (u8 *)(base + ((((struct PakPanelSelectionView *)(offset + base))->count * 2) +
-                              index * sizeof(PakProfilePanelState)) + (((char *)&((struct PakMenuController *)0)->players - (char *)0) + ((char *)&((PakProfilePanelState *)0)->name - (char *)0)));
+                              index * sizeof(PakProfilePanelState)) + (((ptrdiff_t)offsetof(struct PakMenuController, players)) + ((ptrdiff_t)offsetof(PakProfilePanelState, name))));
         if (*mark == 0) {
             *mark = 65;
         }

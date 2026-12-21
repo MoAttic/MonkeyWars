@@ -20,9 +20,9 @@ extern s32 Scene_TestActorBitForLevel(Field_void_80 *, s32 index, s32);
 extern s32 Scene_TestRecordBitForLevel(Field_void_80 *, s32 index, s32);
 extern s32 Scene_TestTriggerBitForLevel(Field_void_80 *, s32 index, s32);
 extern s32 Scene_GetTriggerCounterAddress(Shared_World *world, s32);
-extern void Scene_SwapDistanceSortEntries(WorldSortEntry *, WorldSortEntry *);
+extern void Scene_SwapDistanceSortEntries(void *, void *);
 extern s32 Scene_CompareDistanceAscending(WorldSortEntry *, WorldSortEntry *);
-extern s32 Scene_CompareDistanceDescending(WorldSortEntry *, WorldSortEntry *);
+extern s32 Scene_CompareDistanceDescending(void *, void *);
 extern void Scene_CollectTypeFourteenActors(Shared_World *world);
 extern void Scene_FindTrackedActors(Shared_World *world);
 #endif

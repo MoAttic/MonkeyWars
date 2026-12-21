@@ -6,6 +6,7 @@ struct CAnimPool;
 #ifndef RENDER_RANGENODE_DECLARATIONS_H
 #define RENDER_RANGENODE_DECLARATIONS_H
 #include "TYPES.H"
+#include "COMMON/BOX_CONTACT.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -123,7 +124,7 @@ struct EventCounterParameters {
 };
 
 #if __SIZEOF_POINTER__ > 4
-extern void Events_SetActorEventBit(void *sourceActor, void *unused1, s32 unused2, CVector3 unusedPosition, struct IntPair params);
+extern void Events_SetActorEventBit(void *sourceActor, void *unused1, s32 unused2, CVector3 unusedPosition, ContactEffectStyle params);
 #else
 extern void Events_SetActorEventBit(void *sourceActor, s32 unused1, s32 unused2, s32 eventPositionBase, s32 unused4, s32 unused5, s32 unused6);
 #endif
@@ -194,9 +195,9 @@ struct ContextEventsStartActorEmitter {
 extern float g_dynamicLightDirectionScale;
 
 #if __SIZEOF_POINTER__ > 4
-extern void Events_ClearActorEventBit(void *actor, void *unused1, s32 unused2, CVector3 unusedPosition, struct IntPair params);
+extern void Events_ClearActorEventBit(void *actor, void *unused1, s32 unused2, CVector3 unusedPosition, ContactEffectStyle params);
 
-extern void Events_SetActorEffectMode(LevelActor *actor, void *unusedTarget, s32 unusedKind, CVector3 unusedPosition, struct IntPair blastParams);
+extern void Events_SetActorEffectMode(void *actor, void *unusedTarget, s32 unusedKind, CVector3 unusedPosition, ContactEffectStyle blastParams);
 #else
 extern void Events_ClearActorEventBit(void *actor, s32 unused1, s32 unused2, s32 context, s32 unused4, s32 unused5, s32 unused6);
 

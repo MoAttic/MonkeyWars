@@ -15,14 +15,18 @@ void CCollision_ExpandBoxCoordinates(float *s, float *d) {
 }
 
 /** Swap two eight-byte pairs. */
-void CRenderSortRecord_Swap(RenderSortRecord *left, RenderSortRecord *right) {
+void CRenderSortRecord_Swap(void *leftRecord, void *rightRecord) {
+    RenderSortRecord *left = leftRecord;
+    RenderSortRecord *right = rightRecord;
     RenderSortRecord temporary = *left;
     *left = *right;
     *right = temporary;
 }
 
 /** Order two records by their scalar at offset four. */
-int CRenderSortRecord_CompareDepth(RenderSortRecord *left, RenderSortRecord *right) {
+int CRenderSortRecord_CompareDepth(void *leftRecord, void *rightRecord) {
+    RenderSortRecord *left = leftRecord;
+    RenderSortRecord *right = rightRecord;
     return left->depth < right->depth ? -1 : 1;
 }
 

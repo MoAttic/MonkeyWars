@@ -741,7 +741,9 @@ s32 Scene_GetTriggerCounterAddress(Shared_World *world, s32 triggerIndex) {
 #line 516
 }
 
-void Scene_SwapDistanceSortEntries(WorldSortEntry *left, WorldSortEntry *right) {
+void Scene_SwapDistanceSortEntries(void *leftEntry, void *rightEntry) {
+    WorldSortEntry *left = leftEntry;
+    WorldSortEntry *right = rightEntry;
     WorldSortEntry tmp;
 
     tmp = *left;
@@ -758,8 +760,10 @@ s32 Scene_CompareDistanceAscending(WorldSortEntry *left, WorldSortEntry *right) 
     return result;
 }
 
-s32 Scene_CompareDistanceDescending(WorldSortEntry *left, WorldSortEntry *right)
+s32 Scene_CompareDistanceDescending(void *leftEntry, void *rightEntry)
 {
+  WorldSortEntry *left = leftEntry;
+  WorldSortEntry *right = rightEntry;
   f32 leftDistance;
   s32 sortOrder;
   leftDistance = left->distance;

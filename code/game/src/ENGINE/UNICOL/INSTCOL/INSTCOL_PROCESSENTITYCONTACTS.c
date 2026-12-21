@@ -493,7 +493,7 @@ extern GUEST_PTR_FIELD(void *) g_collisionCurrentActor;
 #define g_collisionCurrentActor STORAGE_VIEW(g_collisionCurrentActor, LevelActor **)
 #endif
 extern char CInstanceCollision_SwapSortedContacts[], CInstanceCollision_CompareSortedContacts[];
-extern void PpDecom_QuickSortRecords(char *base, u32 num, u32 width, s32 (*compare)(char *, char *), void (*swap)(char *, char *));
+extern void PpDecom_QuickSortRecords(char *base, u32 num, u32 width, s32 (*compare)(void *, void *), void (*swap)(void *, void *));
 extern void CInstanceCollision_BuildSweepQuery(void *, void *);
 void InstCol_ProcessEntityContacts(HitSelf *self) {
 #if __SIZEOF_POINTER__ > 4

@@ -76,8 +76,7 @@ struct Shared_ActorView {
     s16 lives; /* 0x5EA */
     s32 spawn; /* 0x5EC */
     s32 reservedWord5F0; /* 0x5F0 */
-    s16 ammo[3]; /* +0x5F4: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
-    char pad5FA[4];
+    s16 ammo[5]; /* +0x5F4, five slots up to 0x5FE: src/Playerai_HandlePlayerDeath_GameplaySettings.c */
     s16 actionEnabled; /* 0x5FE */
     char pad600[2];
     Shared_ActionSlot actions[22]; /* 0x602 */

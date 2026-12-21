@@ -1,3 +1,4 @@
+#include <stddef.h>
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
@@ -73,10 +74,10 @@ void Preview_DrawMenuModelItem(MenuModelItem *item) {
   gDPSetTextureFilter(PREVIEW_DL_NEXT(), G_TF_BILERP);
   Geometry_InitializeModelRenderState();
 #if __SIZEOF_POINTER__ > 4
-  {Gfx *g=PREVIEW_DL_NEXT(); /* the projection of camera g_lightingBufferIndex in g_fallbackScreenMessageEmitter, as a segment address */ u32 address=(u32)(g_lightingBufferIndex<<6) + (u32)((char *)&((GameplayCamera *)0)->projection - (char *)0) + GUEST_WORD(u32, g_fallbackScreenMessageEmitter); gSPMatrix(g, address, G_MTX_LOAD | G_MTX_PROJECTION);}
+  {Gfx *g=PREVIEW_DL_NEXT(); /* the projection of camera g_lightingBufferIndex in g_fallbackScreenMessageEmitter, as a segment address */ u32 address=(u32)(g_lightingBufferIndex<<6) + (u32)((ptrdiff_t)offsetof(GameplayCamera, projection)) + GUEST_WORD(u32, g_fallbackScreenMessageEmitter); gSPMatrix(g, address, G_MTX_LOAD | G_MTX_PROJECTION);}
 #else
 #line 64
-  {Gfx *g=PREVIEW_DL_NEXT(); /* the projection of camera g_lightingBufferIndex in g_fallbackScreenMessageEmitter, as a segment address */ u32 address=(u32)(g_lightingBufferIndex<<6) + (u32)((char *)&((GameplayCamera *)0)->projection - (char *)0) + (u32)g_fallbackScreenMessageEmitter; gSPMatrix(g, address, G_MTX_LOAD | G_MTX_PROJECTION);}
+  {Gfx *g=PREVIEW_DL_NEXT(); /* the projection of camera g_lightingBufferIndex in g_fallbackScreenMessageEmitter, as a segment address */ u32 address=(u32)(g_lightingBufferIndex<<6) + (u32)((ptrdiff_t)offsetof(GameplayCamera, projection)) + (u32)g_fallbackScreenMessageEmitter; gSPMatrix(g, address, G_MTX_LOAD | G_MTX_PROJECTION);}
 #endif
 #line 65
   position=item->position;

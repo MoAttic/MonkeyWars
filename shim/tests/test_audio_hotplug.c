@@ -43,8 +43,11 @@ static void run_idle_with_pump(void)
     (void)osSendMesg(&pump_queue, (OSMesg){.data32 = 0}, OS_MESG_NOBLOCK);
     n64c_run_idle();
 }
-#define n64c_run_idle() run_idle_with_pump()
-#define n64c_shutdown() (pump_ready = 0, n64c_shutdown())
+static void shutdown_with_pump(void)
+{
+    pump_ready = 0;
+    n64c_shutdown();
+}
 
 enum { RATE = 22050, BLOCK = 512, RAMP = RATE / S_RAMP_CUTOFF_HZ, FAKE_DEVICES_MAX = 16 };
 
@@ -406,7 +409,6 @@ void audio_game_players_step(float *pcm, size_t frames)
 }
 
 void audio_game_players_close(void) {}
-void audio_game_players_resume(void) {}
 bool audio_game_players_blocked(void) { return false; }
 void audio_game_heap_close(void) {}
 
@@ -417,12 +419,12 @@ static void boot_runtime(void)
     release_audio_prepare("fixture", 0x28BB00);
     release_audio_start_worker(1, 0, NULL, 10);
     release_audio_register_control(&fake_control, sizeof fake_control);
-    n64c_run_idle();
+    run_idle_with_pump();
 }
 
 static void shutdown_runtime(void)
 {
-    n64c_shutdown();
+    shutdown_with_pump();
     assert(release_audio_close());
     assert(streams_opened == streams_destroyed);
     assert(audio_subsys_refcount == 0);
@@ -431,7 +433,7 @@ static void shutdown_runtime(void)
 static void tick_audio(void)
 {
     assert(release_audio_service());
-    n64c_run_idle();
+    run_idle_with_pump();
 }
 
 static void prime_audio(void)

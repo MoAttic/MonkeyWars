@@ -20,16 +20,11 @@ int __osSiRawStartDma(int direction, void *buffer);
 void osStartThread(void *thread);
 /* A thread whose whole body is "wait on queue, handle each message, loop", as a task with no thread and no stack. The step
  * gets the message pointer, its guest word and arg, and must not block. */
-void n64c_native_task_create(void *thread, int id, int priority, void *queue,
+void native_task_create(void *thread, int id, int priority, void *queue,
                              void (*step)(void *message, unsigned guest_word, void *arg), void *arg);
 /* A step that can be run again opts in with n64c_native_task_async(1). A request that would wait is then issued without
  * waiting and noted by n64c_native_task_miss. The step asks for another run with n64c_native_task_restart. */
 int n64c_native_task_active(void);
-/* In a step: are the pager mapped pages of a range in? When not, the first missing page is asked of the pager and the step
- * leaves the read for a later run, since a step has no thread a miss could stop. Outside a step always yes. */
-int n64c_native_task_pages_ready(const void *start, unsigned long bytes);
-/* True once after a pages_ready that answered no: the caller reads and clears it to know a page was asked for. */
-int n64c_native_task_take_page_wait(void);
 int n64c_native_task_async(int on);
 int n64c_native_task_async_active(void);
 void n64c_native_task_miss(void);

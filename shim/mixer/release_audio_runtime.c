@@ -525,8 +525,8 @@ static void audio_worker_step(void *message, unsigned guest_word, void *context)
     size_t frames = (uint32_t)(uintptr_t)message;
 #ifdef RAGE_NO_SDK_AUDIO
     if (audio.stopped[0]) return;
-    if (frames == UINT32_MAX) { /* the pager mapped a page this worker asked for */
-        audio_game_players_resume();
+    if (frames == AUDIO_PLAYERS_RESUME) { /* the pager mapped a page this worker asked for */
+        audio_game_players_step(NULL, frames);
         return;
     }
     if (audio_game_players_blocked()) { /* the game's audio update waits for a page: the frames are owed to a later tick */
@@ -700,7 +700,7 @@ void release_audio_start_worker(int physical_voices, unsigned effect_type, const
     }
     audio.started = true;
     osCreateMesgQueue(&audio.queue, &audio.message, 1);
-    n64c_native_task_create(&audio.worker, 8, priority, &audio.queue, audio_worker_step, NULL);
+    native_task_create(&audio.worker, 8, priority, &audio.queue, audio_worker_step, NULL);
     osStartThread(&audio.worker);
     pthread_mutex_lock(&device_lock);
     const char *mode = audio.device ? "SDL" : "silent";
@@ -718,7 +718,7 @@ void __wrap_Audiomgr_InitializeAudioWorker(ALSynConfig *config, s32 priority, vo
         config->outputRate = RATE;
         alInit(&g_audioSynthGlobals, config);
         osCreateMesgQueue(&audio.queue, &audio.message, 1);
-        n64c_native_task_create(&audio.worker, 8, priority, &audio.queue, audio_worker_step, NULL);
+        native_task_create(&audio.worker, 8, priority, &audio.queue, audio_worker_step, NULL);
         osStartThread(&audio.worker);
         char rates[96];
         rates_text(rates, sizeof rates);

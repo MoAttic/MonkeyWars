@@ -827,14 +827,14 @@
 1 code/game/src/ENGINE/CACHE/CACHE/CACHE_ALLOCATERESOURCEAT.c
 2 code/game/src/ENGINE/CACHE/CACHE/CACHE_ALLOCRESOURCEBLOCK.c
 20 code/game/src/ENGINE/CACHE/CACHE/CACHE_DRAWMEMORYUSAGE.c
-10 code/game/src/ENGINE/CACHE/CACHE/CACHE_INITIALIZERESOURCECACHE.c
+9 code/game/src/ENGINE/CACHE/CACHE/CACHE_INITIALIZERESOURCECACHE.c
 1 code/game/src/ENGINE/CACHE/CACHE/CACHE_REQUESTPAIREDRESOURCE.c
 5 code/game/src/ENGINE/CACHE/CACHE/CACHE_REQUESTRESOURCE.c
 1 code/game/src/ENGINE/CACHE/CACHE/CACHE_RUNCOMPACTIONPASSES.c
-8 code/game/src/ENGINE/CACHE/DECMPRSR/DECMPRSR.c
+7 code/game/src/ENGINE/CACHE/DECMPRSR/DECMPRSR.c
 1 code/game/src/ENGINE/CACHE/HASHTABLE/HASHTABLE.c
 3 code/game/src/ENGINE/CACHE/HEAP/HEAP.c
-8 code/game/src/ENGINE/CACHE/LOADER/LOADER.c
+7 code/game/src/ENGINE/CACHE/LOADER/LOADER.c
 1 code/game/src/ENGINE/CACHE/MUTEX/MUTEX.c
 16 code/game/src/ENGINE/CHEATS/G_MENUCHEATCODEDATA.c
 1 code/game/src/ENGINE/CHEATS/S_ALLREGIONSTEXT.c
@@ -987,7 +987,7 @@
 3 code/game/src/ENGINE/UNICOL/POLYCOL/POLYCOL_TRACEMESHTRIANGLE.c
 1 code/game/src/ENGINE/UNICOL/UNICOL/CCINEMA_UPDATESEQUENCE.c
 1 code/game/src/ENGINE/UNICOL/UNICOL/UNICOL.c
-36 code/game/src/ENGINE/VIRTUAL/VHANDLER/VHANDLER.c
+34 code/game/src/ENGINE/VIRTUAL/VHANDLER/VHANDLER.c
 5 code/game/src/ENGINE/VISDATA/VISDATA.c
 1 code/game/src/FRONTEND/EQUIP/EQUIP.c
 2 code/game/src/FRONTEND/EQUIP/EQUIP_ACTIVATEEQUIPMENTPANEL.c
@@ -1398,7 +1398,7 @@
 17 shim/boot/loop_clock.h
 10 shim/boot/missing.c
 1 shim/boot/n64c_guest_gu.h
-14 shim/boot/n64c_guest_os.h
+13 shim/boot/n64c_guest_os.h
 15 shim/boot/n64c_pakfmt.h
 40 shim/boot/native.h
 51 shim/boot/pacing.h
@@ -1472,7 +1472,7 @@
 8 shim/mixer/mixer_ctl.h
 1 shim/mixer/mixer_tree.c
 7 shim/mixer/release_audio_runtime.c
-107 shim/n64c_os.h
+106 shim/n64c_os.h
 71 shim/os/n64c_host.h
 5 shim/os/os_crash_hang.c
 4 shim/os/os_crash_hang_off.c
@@ -1565,7 +1565,7 @@
 1 shim/tests/test_audio_device.c
 7 shim/tests/test_audio_game_heap.c
 1 shim/tests/test_audio_game_players.c
-7 shim/tests/test_audio_hotplug.c
+6 shim/tests/test_audio_hotplug.c
 1 shim/tests/test_audio_recovery.c
 12 shim/tests/test_audio_stall.c
 15 shim/tests/test_boot_image_elf64.sh
@@ -1625,7 +1625,7 @@
 167 shim/tests/test_native_render.c
 32 shim/tests/test_native_shadow.c
 48 shim/tests/test_native_sky.c
-37 shim/tests/test_native_task.c
+33 shim/tests/test_native_task.c
 59 shim/tests/test_native_ui.c
 76 shim/tests/test_native_ui_place.cpp
 1 shim/tests/test_native_ui_scene.c
@@ -1647,7 +1647,7 @@
 8 shim/tests/test_rail_plate.c
 17 shim/tests/test_rdram_layouts.c
 19 shim/tests/test_reach.c
-15 shim/tests/test_release_audio_runtime.c
+7 shim/tests/test_release_audio_runtime.c
 9 shim/tests/test_rnc.c
 2 shim/tests/test_sample_clock.c
 21 shim/tests/test_scene_assets.c

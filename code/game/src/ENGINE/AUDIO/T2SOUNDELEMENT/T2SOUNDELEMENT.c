@@ -1,5 +1,4 @@
 #include "COMMON/STATERECAT34.H"
-#include "n64c_guest_os.h"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -174,7 +173,7 @@ void SoundElement_ResumeMusic(void) {
     if (g_audioMusicRerun) {
         g_audioMusicRerun = 0;
         Audio_UpdateMusicPlayback((char *)&g_soundElementContext.panel);
-        if (n64c_native_task_take_page_wait()) return; /* it asked for the next page */
+        if (native_task_take_page_wait()) return; /* it asked for the next page */
     }
     g_audioPumpDeferred = 0;
     Sound_FinishAudioContext(&g_soundElementContext);

@@ -80,7 +80,7 @@ void Cartridge_StartReadWorker(CartridgeReadWorker *worker, s32 count) {
         s0 += 32;
     } while (s1 < 528);
     XPlus_FillMemory(&worker->stack, count, 0x400);
-    n64c_native_task_create(worker, count, g_cartridgeReadWorkerPriority, &worker->requestQueueStorage, Cartridge_ReadWorkerStep, worker);
+    native_task_create(worker, count, g_cartridgeReadWorkerPriority, &worker->requestQueueStorage, Cartridge_ReadWorkerStep, worker);
     osStartThread(worker);
 }
 

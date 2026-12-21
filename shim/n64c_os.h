@@ -129,7 +129,7 @@ void osSetEventMesg(u32 event, OSMesgQueue *mq, OSMesg msg);
 void osCreateThread(OSThread *t, OSId id, void (*entry)(void *), void *arg, void *sp, OSPri pri);
 /* A thread that only waits on mq, handles each message with step and loops, as a task with no host thread and no stack.
  * osStartThread and osSetThreadPri work on it as on a thread. step must not block. */
-void n64c_native_task_create(OSThread *t, OSId id, OSPri pri, OSMesgQueue *mq, void (*step)(void *, unsigned, void *), void *arg);
+void native_task_create(OSThread *t, OSId id, OSPri pri, OSMesgQueue *mq, void (*step)(void *, unsigned, void *), void *arg);
 int n64c_native_task_active(void);                 /* is a native task step running */
 int n64c_native_task_async(int on);                /* opt the running step in or out of no wait requests, returns the old state */
 int n64c_native_task_async_active(void);           /* is a step running that opted in */
@@ -137,9 +137,9 @@ void n64c_native_task_miss(void);                  /* note a request issued with
 unsigned n64c_native_task_take_misses(void);       /* the noted requests since the last take, and clear */
 void n64c_native_task_restart(void);               /* the running step asks its task to park the message and run it again */
 int n64c_native_task_take_restart(void);           /* the task reads and clears the restart ask and the opt in */
-int n64c_native_task_pages_ready(const void *start, size_t bytes); /* in a step: are the mapped pages of a range in, asking the pager for the first that is not */
-int n64c_native_task_take_page_wait(void);        /* true once after a pages_ready that answered no, and clear it */
-int n64c_native_task_request_page(u32 address);   /* a step asks the pager for a page it would have faulted on, and goes on */
+int native_task_pages_ready(const void *start, size_t bytes); /* in a step: are the mapped pages of a range in, asking the pager for the first that is not */
+int native_task_take_page_wait(void);        /* true once after a pages_ready that answered no, and clear it */
+int native_task_request_page(u32 address);   /* a step asks the pager for a page it would have faulted on, and goes on */
 unsigned n64c_native_task_skips(void); /* host dispatches that passed a runnable native task over */
 unsigned n64c_native_task_steps(void); /* messages the native tasks have handled */
 void osStartThread(OSThread *t);

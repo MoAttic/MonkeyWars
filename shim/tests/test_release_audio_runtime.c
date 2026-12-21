@@ -36,8 +36,11 @@ static void run_idle_with_pump(void)
     (void)osSendMesg(&pump_queue, (OSMesg){.data32 = 0}, OS_MESG_NOBLOCK);
     n64c_run_idle();
 }
-#define n64c_run_idle() run_idle_with_pump()
-#define n64c_shutdown() (pump_ready = 0, n64c_shutdown())
+static void shutdown_with_pump(void)
+{
+    pump_ready = 0;
+    n64c_shutdown();
+}
 
 enum { RATE = 22050, BLOCK = 512, RAMP = RATE / S_RAMP_CUTOFF_HZ };
 static const float tone[2] = {0.75f, -0.5f};
@@ -208,7 +211,6 @@ void audio_game_players_step(float *pcm, size_t frames)
 }
 
 void audio_game_players_close(void) {}
-void audio_game_players_resume(void) {}
 bool audio_game_players_blocked(void) { return false; }
 void audio_game_heap_close(void) {}
 
@@ -228,14 +230,14 @@ static void start(void)
     start_effect(6, effect);
     assert(!release_audio_warning());
     release_audio_register_control(&control, sizeof control);
-    n64c_run_idle();
+    run_idle_with_pump();
     rendered = last_rendered = 0;
 }
 
 static void service(size_t frames)
 {
     assert(release_audio_service());
-    n64c_run_idle();
+    run_idle_with_pump();
     assert(last_rendered == frames);
 }
 
@@ -246,7 +248,7 @@ static void expect_released(void)
 
 static void finish(void)
 {
-    n64c_shutdown();
+    shutdown_with_pump();
     assert(release_audio_close());
     expect_released();
 }
@@ -272,7 +274,7 @@ static void expect_ramp(const float *samples, size_t count, const float from[2],
 static void service_guest_vi(void)
 {
     assert(release_audio_service());
-    n64c_run_idle();
+    run_idle_with_pump();
     assert(last_rendered == 367 || last_rendered == 368);
 }
 
@@ -364,14 +366,14 @@ static void test_effects(void)
     int32_t chorus[2 + 8] = {1, 64, 0, 9, 8192, 0, 4096, 380, 500, 0};
     start_effect(6, chorus);
     assert(release_audio_warning() && strstr(release_audio_warning(), "section 0 is a chorus"));
-    n64c_shutdown();
+    shutdown_with_pump();
     assert(device_opens == device_closes); /* the refused setup holds no device */
     assert(release_audio_close() && !release_audio_warning());
     expect_released();
 
     start_effect(3, NULL);
     assert(release_audio_warning() && strstr(release_audio_warning(), "effect type 3"));
-    n64c_shutdown();
+    shutdown_with_pump();
     assert(device_opens == device_closes); /* the refused setup holds no device */
     assert(release_audio_close() && !release_audio_warning());
     expect_released();
@@ -379,7 +381,7 @@ static void test_effects(void)
     int32_t empty[2] = {0, 64};
     start_effect(6, empty);
     assert(release_audio_warning() && strstr(release_audio_warning(), "0 sections"));
-    n64c_shutdown();
+    shutdown_with_pump();
     assert(device_opens == device_closes); /* the refused setup holds no device */
     assert(release_audio_close() && !release_audio_warning());
     expect_released();
@@ -392,7 +394,7 @@ static void test_stop(void)
     assert(release_audio_service());
     release_audio_register_control(&control, sizeof control + 1);
     assert(!release_audio_service());
-    n64c_shutdown();
+    shutdown_with_pump();
     assert(!release_audio_close());
     expect_released();
 }
@@ -446,7 +448,7 @@ static void test_muted_recovery_and_hotplug(void)
     release_audio_prepare("audio fixture", 0x28BB00);
     release_audio_start_worker(1, 0, NULL, 10);
     release_audio_register_control(&control, sizeof control);
-    n64c_run_idle();
+    run_idle_with_pump();
     assert(release_audio_warning() != NULL && release_audio_warning_recoverable());
     assert(audio_inits > audio_quits); /* SDL audio subsystem stays alive while muted */
 
@@ -502,7 +504,7 @@ static void test_lifecycle_pause(void)
         /* Servicing while paused does not advance the audio worker. */
         const size_t before_rendered = rendered;
         assert(release_audio_service());
-        n64c_run_idle();
+        run_idle_with_pump();
         assert(rendered == before_rendered);
         /* Any callback pull during pause outputs clean silence. */
         output.pull(output.context, pcm, BLOCK);

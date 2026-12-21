@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Native tasks (n64c_native_task_create): a task that waits on a queue and handles each message with a plain function
+/* Native tasks (native_task_create): a task that waits on a queue and handles each message with a plain function
  * runs in the scheduler exactly as the guest thread loop it replaces. The same program is run with a guest thread worker and
  * with a native task. The scheduler trace and the order of events must be equal. Then the order rules are checked on
  * their own: a task of lower priority runs only when the threads above it block, a reply that wakes a higher thread takes
@@ -80,7 +80,7 @@ static void program(int native, char *out_events, char *out_trace)
     use_native = native;
     osCreateMesgQueue(&work, work_slots, 8);
     osCreateMesgQueue(&reply, reply_slots, 8);
-    if (native) n64c_native_task_create(&worker, 3, 11, &work, step, NULL);
+    if (native) native_task_create(&worker, 3, 11, &work, step, NULL);
     else osCreateThread(&worker, 3, worker_thread, NULL, NULL, 11);
     osCreateThread(&producer, 4, producer_thread, NULL, NULL, 13);
     osCreateThread(&consumer, 5, consumer_thread, NULL, NULL, 15);
@@ -127,7 +127,7 @@ static void rules(void)
     events[0] = 0;
     osCreateMesgQueue(&tq, tslots, 8);
     osCreateMesgQueue(&hq, hslots, 8);
-    n64c_native_task_create(&task, 7, 11, &tq, rule_step, NULL);
+    native_task_create(&task, 7, 11, &tq, rule_step, NULL);
     osCreateThread(&high, 8, high_thread, NULL, NULL, 15);
     osCreateThread(&low, 9, low_thread, NULL, NULL, 13);
     /* messages wait in the queue before anything starts. A jam goes to the front. */
@@ -168,7 +168,7 @@ static void run_again(void)
     N64cConfig cfg = {0};
     n64c_init(&cfg);
     osCreateMesgQueue(&tq, tslots, 8);
-    n64c_native_task_create(&task, 7, 11, &tq, again_step, NULL);
+    native_task_create(&task, 7, 11, &tq, again_step, NULL);
     osCreateThread(&low, 9, low_thread, NULL, NULL, 13);
     osSendMesg(&tq, (OSMesg){.data32 = 1}, OS_MESG_NOBLOCK);
     osStartThread(&task);

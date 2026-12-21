@@ -72,7 +72,7 @@ static void Cache_ResourceLoadStep(void *message, unsigned guest_word, void *arg
 void Cache_StartResourceLoadWorker(ResourceLoadWorker *worker, s32 id) {
     osCreateMesgQueue(&worker->requests, worker->messages, 128);
     XPlus_FillMemory(worker->stack, id, 0x1000);
-    n64c_native_task_create(worker, id, g_resourceLoadIdlePriority, &worker->requests, Cache_ResourceLoadStep, worker);
+    native_task_create(worker, id, g_resourceLoadIdlePriority, &worker->requests, Cache_ResourceLoadStep, worker);
     osStartThread(worker);
 }
 

@@ -77,7 +77,7 @@ s32 Sound_UpdateAudioContext(void *context) {
     queue = (char *)&((GameAudioContext *)object)->panel;
     Audio_UpdateMusicFade(queue);
     Audio_UpdateMusicPlayback(queue);
-    if (n64c_native_task_take_page_wait()) {
+    if (native_task_take_page_wait()) {
         /* The music update asked the pager for a page and cannot go on. A thread would be stopped here until the page is in, so
          * the rest of the update waits too: SoundElement_ResumeMusic runs it. */
         g_audioPumpDeferred = 1;

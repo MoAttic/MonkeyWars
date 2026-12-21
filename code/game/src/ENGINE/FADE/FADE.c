@@ -13,7 +13,7 @@ extern void alCSPSetSeq(void *, void *);
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/VECTOR4F.H"
 #include "n64c_guest_al.h"
-#include "n64c_guest_os.h"
+#include "TEXTURE/SOUND_UPDATEAUDIOCONTEXT.H"
 #include "TYPES.H"
 #include "n64c_guest_al.h"
 #include "COMMON/STATERECAT34.H"
@@ -91,13 +91,13 @@ void Audio_UpdateMusicPlayback(Track *queue) {
                 sectionIndex *= 2;
                 /* The audio worker runs this as a native task step, which has no thread a TLB miss could stop. A pack page the
                  * pager has not mapped is asked for and the read waits for the next step. Nothing is changed before this. */
-                if (!n64c_native_task_pages_ready(GUEST_PTR(sequenceContext->songs, void *),
+                if (!native_task_pages_ready(GUEST_PTR(sequenceContext->songs, void *),
                                                   (2ul + 2ul * (unsigned long)sequenceContext->resourceIndexCount) * 4ul)) {
                     g_audioMusicRerun = 1;
                     return;
                 }
 #if __SIZEOF_POINTER__ > 4
-                sequenceData =SetN64_GetPackSection(GUEST_PTR(GUEST_GET(queue->context, struct AudioPlaybackContextView *)->songs, void *), sectionIndex | 1);
+                sequenceData = SetN64_GetPackSection(GUEST_PTR(GUEST_GET(queue->context, struct AudioPlaybackContextView *)->songs, void *), sectionIndex | 1);
                 sequenceInfo = SetN64_GetPackSection(GUEST_PTR(GUEST_GET(queue->context, struct AudioPlaybackContextView *)->songs, void *), sectionIndex);
 #else
 #line 80
@@ -105,7 +105,7 @@ void Audio_UpdateMusicPlayback(Track *queue) {
                 sequenceInfo = SetN64_GetPackSection(GUEST_PTR(queue->context->songs, void *), sectionIndex);
 #endif
 #line 82
-                if (!n64c_native_task_pages_ready(sequenceInfo, sizeof *sequenceInfo)) {
+                if (!native_task_pages_ready(sequenceInfo, sizeof *sequenceInfo)) {
                     g_audioMusicRerun = 1;
                     return;
                 }

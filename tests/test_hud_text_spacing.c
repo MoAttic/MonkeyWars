@@ -62,12 +62,14 @@ f32 g_maskedImageTextureCoordinateScale = 4.0f;
 /* The native glyph draw (renderer/r_glyph.h) is the renderer's: the game units under test only read these two. */
 int R_GlyphMode;
 uint64_t (*R_GlyphSubmit)(const void *glyph);
+int R_GlyphNativeDraws(void) { return 0; }
 /* The native menu switch is off here and the host draws no overlay text in the list (shim/render/ui_image.h,
  * r_overlay_text.h). */
 _Bool UI_ImagesActive(void) { return 0; }
 _Bool UI_ImagesPart(const char *name) { (void)name; return 0; }
 void R_FontRemember(int language, unsigned code, const u8 *texels, int width, int height) { (void)language; (void)code; (void)texels; (void)width; (void)height; }
 u8 *UI_ImageComposeMasked(const u8 *colors, const u8 *opacity, int width, int height) { (void)colors; (void)opacity; (void)width; (void)height; return 0; }
+uint32_t UI_ImageEnvColor(int r, int g, int b, int a) { (void)r; (void)g; (void)b; (void)a; return 0xFFFFFFFFu; }
 _Bool UI_ImagePacket(const void *image, unsigned int words[8]) { (void)image; (void)words; return 0; }
 void R_QueueDraw(const void *at, uint64_t id) { (void)at; (void)id; }
 void R_QueueTexrectWords(const void *at, const unsigned int words[8]) { (void)at; (void)words; }

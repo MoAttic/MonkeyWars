@@ -118,7 +118,7 @@
       "id": "aspect_ratio",
       "label": "Aspect Ratio",
       "group": "Display",
-      "help": "Use Widescreen for modern displays or 4:3 for faithful N64 framing.",
+      "help": "Use Widescreen for modern displays or 4:3 for faithful original framing.",
       "choices": [
         {
           "label": "Widescreen",
@@ -127,7 +127,7 @@
           }
         },
         {
-          "label": "Classic 4:3 (N64)",
+          "label": "Classic 4:3",
           "set": {
             "video/widescreen": "false"
           }
@@ -182,7 +182,7 @@
       "id": "frame_rate",
       "label": "Frame Rate",
       "group": "Display",
-      "help": "Match your monitor refresh rate, set a cap, or lock to the original 30 FPS N64 pace.",
+      "help": "Match your monitor refresh rate, set a cap, or lock to the original 30 FPS pace.",
       "choices": [
         {
           "label": "Auto (Display Refresh)",
@@ -213,7 +213,7 @@
           }
         },
         {
-          "label": "Original N64 (30 FPS)",
+          "label": "Original (30 FPS)",
           "set": {
             "video/unlock_fps": "false",
             "video/fps_cap": "\"auto\""
@@ -352,10 +352,10 @@
       "id": "fov",
       "label": "Field of View",
       "group": "Graphics",
-      "help": "Camera field of view in degrees, or Original for the N64 default.",
+      "help": "Camera field of view in degrees, or Original for the default.",
       "choices": [
         {
-          "label": "Original (N64)",
+          "label": "Original",
           "set": {
             "graphics/fov": "0"
           }
@@ -399,7 +399,7 @@
       "id": "dynamic_lighting",
       "label": "Dynamic Lighting",
       "group": "Graphics",
-      "help": "Enable enhanced dynamic weapon and muzzle lights, or turn off for classic N64 lighting.",
+      "help": "Enable enhanced dynamic weapon and muzzle lights, or turn off for classic lighting.",
       "choices": [
         {
           "label": "On",
@@ -408,7 +408,7 @@
           }
         },
         {
-          "label": "Off (Classic N64)",
+          "label": "Off (Classic)",
           "set": {
             "graphics/dynamic_lighting": "false"
           }
@@ -492,7 +492,7 @@
       "id": "control_scheme",
       "label": "Control Scheme",
       "group": "Controls",
-      "help": "Choose modern PC and dual-stick controls or classic N64 Turok layouts.",
+      "help": "Choose modern PC and dual-stick controls or classic Turok layouts.",
       "choices": [
         {
           "label": "Modern Dual-Stick",
@@ -501,13 +501,13 @@
           }
         },
         {
-          "label": "Classic N64 (Right-Handed)",
+          "label": "Classic (Right-Handed)",
           "set": {
             "controls/scheme": "0"
           }
         },
         {
-          "label": "Classic N64 (Left-Handed)",
+          "label": "Classic (Left-Handed)",
           "set": {
             "controls/scheme": "1"
           }
@@ -600,7 +600,7 @@
           }
         },
         {
-          "label": "4 MB (Standard N64)",
+          "label": "4 MB (Standard)",
           "set": {
             "n64/expansion_pak": "false"
           }
@@ -615,7 +615,7 @@
       "label": "Menu Style",
       "group": "Gameplay",
       "advanced": true,
-      "help": "Switch between enhanced PC menus and the original N64 menu layout.",
+      "help": "Switch between enhanced PC menus and the original menu layout.",
       "choices": [
         {
           "label": "Enhanced PC Menus",
@@ -624,7 +624,7 @@
           }
         },
         {
-          "label": "Original N64 Menus",
+          "label": "Original Menus",
           "set": {
             "menu/enhanced": "false"
           }

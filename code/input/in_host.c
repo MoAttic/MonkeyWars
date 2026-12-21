@@ -815,7 +815,7 @@ void IN_Event(const SDL_Event *event)
     }
     if (menu_pointer_event(event)) return;
     if (event->type == SDL_EVENT_KEY_DOWN && IN_NameEntryOfferKey(event)) {
-        /* Feel quirk kept: the entry's own keys end with the game frame that takes them, as on the N64 pad. Quirk
+        /* Feel quirk kept: the entry's own keys end with the game frame that takes them, as on the original pad. Quirk
          * erased: the held key reads as a fresh Yes or No press once the entry ends (the game takes keys about 30 times
          * a second, the window samples at the display rate, so at 165 Hz the key outlives the entry for several
          * samples and the next prompt answered itself). Hold the key out of the binds until it is released (issue 5). */
@@ -1043,7 +1043,7 @@ static IN_PadState sample_menu(const InputSample *sample, const NativePlayerBind
     }
     if (sample->port == 0 && android_back_down(sample)) pad.button |= IN_PAD_B;
     /* Frontend menus (Trial Catalog OPTIONS, Character SKIN, Equipment DEFAULT, Arena OPTIONS, Bot RANK) draw
-     * PROMPT_OPTION (TAB on keyboard, North face button on standard pads, C-Up on N64) and listen for menu
+     * PROMPT_OPTION (TAB on keyboard, North face button on standard pads, C-Up on the original pad) and listen for menu
      * button event 10 with control 0 (IN_PAD_CUP). Emit IN_PAD_CUP when those inputs are not rebound to another
      * menu action. */
     {

@@ -8,7 +8,7 @@ preserved feel. None of them is a tuning knob.
 | name | value | source |
 | --- | --- | --- |
 | `OS_VI_GUEST_HZ` | 60 | `shim/vi_rate.h` |
-| NTSC wall rate | 60000/1001 Hz | `OS_VI_NTSC_HZ_NUM` and `OS_VI_NTSC_HZ_DEN` in `shim/n64c_os.h` |
+| NTSC wall rate | 60000/1001 Hz | `OS_VI_NTSC_HZ_NUM` and `OS_VI_NTSC_HZ_DEN` in the shim OS header |
 | game clock | 15 units per second | `SETN64_UPDATEFRAMETIMING.c`, `g_frameTimingTicks * 15` |
 | tick step at 2 retraces | `2 * 15 / 60 = 0.5` | `shim/tests/test_physics_sacred.c` |
 | stick scale | 0.0125 per unit | `NATIVE_LOOK_STICK_FULL` is 80 |
@@ -16,13 +16,13 @@ preserved feel. None of them is a tuning knob.
 ## Tick rule
 
 - The simulation tick is one VI retrace of the guest virtual clock
-  (`shim/core/n64c_vi.c`). The wall clock paces retraces at 60000/1001 Hz,
+  (the shim VI source). The wall clock paces retraces at 60000/1001 Hz,
   never at 60.
 - `Com_TickClock` (`code/qcommon/com_tick_core.h`) is the accumulator.
   `shim/boot/loop_clock.h` wraps it with anchoring, a stall clamp and a
   step budget (`NATIVE_SIM_MAX_STEPS_DEFAULT`).
 - A 5 second stall yields at most `NATIVE_SIM_MAX_STEPS_DEFAULT` (8) ticks and
-  `elapsed_ns == N64C_SIM_MAX_ELAPSED_NS` (250000000). Time never runs
+  `elapsed_ns` at the shim simulation maximum (250000000). Time never runs
   backwards into extra ticks.
 - `shim/tests/test_tick_equivalence.c` holds the loop clock and the native
   `Com_TickClock` bit identical.
@@ -52,7 +52,7 @@ preserved feel. None of them is a tuning knob.
 
 The test hashes the numeric literals of the movement, jump, swim, wade,
 gravity, drag and collision sources, and fails if port code appears in them
-(any `n64c_` call except guest pointer helpers, or any field of view or
+(any shim call except guest pointer helpers, or any field of view or
 widescreen name). Recording a new hash is allowed only for a deliberate change
 to the original sources.
 

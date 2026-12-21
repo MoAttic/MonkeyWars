@@ -61,7 +61,7 @@ The list names the draw by id, so a replay of the list draws it again. Release d
 
 `R_BuildPasses` makes passes for `Sys_Render` (SDL_GPU), with no interpreter: matrices folded with depth moved
 to GPU clip, viewport, scissor and fog per draw. Upload the registry table with `R_BuildResources` when
-`table_changed`. A pass picks the hardware, N64 three point or point filter. `test_draw_gpu.c` reads pixels back.
+`table_changed`. A pass picks the hardware, the original three point or point filter. `test_draw_gpu.c` reads pixels back.
 
 ## Not done yet
 

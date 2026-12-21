@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The seam inside the native SDL3 input adapter. in_input.c is the core: devices, assignment, binds host,
  * rebinding, rumble, name entry and the pad table the guest reads. Native sampling and event handling live in
- * in_host.c (cmake/n64compat.cmake). Window thread only, unless a hook says it runs with the snapshot lock
+ * in_host.c (the shim compat CMake module). Window thread only, unless a hook says it runs with the snapshot lock
  * held. */
 #ifndef IN_INPUT_EDITION_H
 #define IN_INPUT_EDITION_H

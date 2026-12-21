@@ -9,7 +9,7 @@ repository root.
 
 ## Pages
 
-- [Engine Quirks Erased](Engine-Quirks-Erased): N64 limits the port removes.
+- [Engine Quirks Erased](Engine-Quirks-Erased): console limits the port removes.
 - [Gameplay Quirks Preserved](Gameplay-Quirks-Preserved): feel the port keeps.
 - [Movement and Feel Spec](Movement-and-Feel-Spec): the numbers behind the feel.
 - [Quake3 Clean Code Audit](Quake3-Clean-Code-Audit): the audit method and log.

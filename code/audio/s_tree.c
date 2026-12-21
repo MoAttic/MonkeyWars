@@ -2,7 +2,7 @@
 /* Program tables of a control container, decoded once (s_tree.h). Two passes over the container bytes: the first
  * walks every record reachable from the header, checking each count, offset and record extent against the buffer and
  * collecting the distinct record offsets of each type; the second allocates the descriptors exactly once and fills them,
- * resolving every link by offset. Record layouts are the public bank file layout, the one n64c_alctl.c maps. */
+ * resolving every link by offset. Record layouts are the public bank file layout, the one the shim audio control loader maps. */
 #include "s_tree.h"
 #include <stdlib.h>
 #include <string.h>

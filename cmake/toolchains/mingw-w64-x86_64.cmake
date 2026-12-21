@@ -28,7 +28,7 @@ set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
 set(CMAKE_C_FLAGS_INIT "-Qunused-arguments -static-libgcc ${rage_mingw_flags}")
 set(CMAKE_CXX_FLAGS_INIT "-Qunused-arguments -static-libgcc -static-libstdc++ ${rage_mingw_flags}")
 set(CMAKE_EXE_LINKER_FLAGS_INIT "-static -static-libgcc")
-# Console programs (n64lint, tests) run under wine when it is installed.
+# Console programs (the tests) run under wine when it is installed.
 if(EXISTS /usr/lib/wine/wine64)
     set(CMAKE_CROSSCOMPILING_EMULATOR "${CMAKE_CURRENT_LIST_DIR}/../../tools/win/wine-run.sh")
 endif()

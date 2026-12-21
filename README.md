@@ -26,7 +26,7 @@ Runs natively on **Linux**, **Windows**, and **Android**.
 * Keyboard and raw mouse support
 * Clickable menus
 * Full control rebinding
-* Native N64 memory card saves
+* Native Controller Pak saves
 * Multi ROM support
 * Experimental mod support ([docs/Modding.md](docs/Modding.md))
 

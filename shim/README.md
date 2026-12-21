@@ -4,19 +4,15 @@ ROM-DMA code (`n64c_*.c`), the Fast3D glue (`fast3d/`), the mixer (`code/audio/`
 tooling that links an original-C game against it (`boot/`). GPL-3.0-or-later; every file keeps its SPDX header.
 It holds no game facts: a port owns those in its own repository and hands them over as below.
 
-- `cmake/`: `n64compat.cmake` (the `n64compat` target and its tests), `fast3d.cmake`,
-  `n64lint.cmake`. Consumer contract: set `N64C_M32` for a 32-bit build, provide an `SDL3::SDL3-static` target for the
+- `cmake/`: `n64compat.cmake` (the `n64compat` target and its tests), `fast3d.cmake`.
+  Consumer contract: set `N64C_M32` for a 32-bit build, provide an `SDL3::SDL3-static` target for the
   window/input/audio backends; Fast3D sources come through `n64c_dep(name repo pin [FetchContent_Declare options])`
   (`cmake/deps.cmake`, shared sources under `N64C_DEPS_DIR`; a consumer may define its own)
   (`CMakeLists.txt` here is the standalone shim build that CI runs: `cmake -S shim -B build && ctest`).
 - `boot/`: the native boot tools (`prepare.c`, `image_select.c`, `image_build.c`, `unitstep.c`, `codewords.c`) and
   their C halves (`game_main.c`, `frame.c`, `runon.c`, `trace.c`, `missing.c`), plus `shim-bindings.txt`,
   `boot-trace.tsv`, `code-words.tsv`, and `code-words-exempt.tsv`. See `boot/README.md`.
-- The port's ledger directory (`--ledger`, default `platform/port`): `ENTRY_POINTS.tsv` is the deprecation ledger (symbol,
-  kind, subsystem, shim_component, native_replacement, removal_lane, status; rows are open or removed), `OPEN_COUNT` may
-  only fall and `VERSION_DEBT` counts VERSION_ conditionals still allowed. `tools/n64lint.c` enforces it on every port
-  build and exempts the shim and that directory, the only places N64 names may appear. Marking a row removed bans the
-  name everywhere, so flip it only in the commit that deletes the last use. The ledger stays per port.
+- `tools/ci/n64_gate.sh` at the repository root counts every N64 name left outside the allowed options and the ROM importer.
 - `decomp port new` (abu-decomp-64) scaffolds a port on this shim.
 
 The shim is hand-written C with no third-party code. `cmake/fast3d_grey_headers.txt` lists the pinned libultraship

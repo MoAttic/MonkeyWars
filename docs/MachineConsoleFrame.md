@@ -32,7 +32,7 @@ Loadout. This is its canonical name in code, comments and docs.
 ## Code and tests
 
 - `code/ui/container.h` and `code/ui/container.c` hold the layout.
-- `n64c_console_frame_fit_rect` answers the fit as four floats for native placement code.
+- The console frame fit function answers the fit as four floats for native placement code.
 - `tests/test_console_frame.c` runs every part over 4:3, 16:9, 16:10, 20:9, 21:9, 32:9, square, portrait, odd shapes
   and windows up to 100000 pixels. It pins three regressions: a label clipped at the bottom edge, strap wings that ran
   past the console toward the window edge, and a bay that left its opening.

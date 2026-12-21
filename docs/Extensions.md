@@ -1,16 +1,16 @@
 # MonkeyWars Extensions
 
-Design spec for post parity enhancements that sit cleanly on top of the classic N64 ruleset without breaking authentic classic parity.
+Design spec for post parity enhancements that sit cleanly on top of the classic ruleset without breaking authentic classic parity.
 
 ## Design principles
 
-* Keep classic N64 gameplay rules, stats, and progression intact when extensions are off.
+* Keep classic gameplay rules, stats, and progression intact when extensions are off.
 * Build every extension as a generic, clean engine capability rather than a mode specific hack.
 * Scale cleanly across arbitrary screen layouts, bot counts, refresh rates, and resolutions.
 
 ## Unified human and AI actor architecture (1 to 1 parity)
 
-In the original N64 codebase, human players and AI bots take separate branches for spawning, HUD slots, trial eligibility, and input plumbing. The clean target architecture treats every participant in the match as one uniform actor driven by a pluggable controller:
+In the original codebase, human players and AI bots take separate branches for spawning, HUD slots, trial eligibility, and input plumbing. The clean target architecture treats every participant in the match as one uniform actor driven by a pluggable controller:
 
 * One `ActorController` interface produces normalized movement, aim, weapon select, fire, jump, and interact intents each simulation tick.
 * Human controllers read keyboard, mouse, or gamepad inputs.

@@ -14,7 +14,7 @@ Quake 3 style common layer already in `code/qcommon`.
 | `COM_COMMAND_QUEUE` | 8192 | scratch buffer size for archives and tests, no longer the queue size |
 | `COM_CONSOLE_LINES` | 32 | the startup log ring, the console keeps its own scrollback |
 
-Erased (old N64 limits): `COM_COMMANDS` (32 commands), `COM_COMMAND_ARGS`
+Erased (old console limits): `COM_COMMANDS` (32 commands), `COM_COMMAND_ARGS`
 (16 arguments), the 255 byte argument, the 63 byte command name, the 8 KiB
 command queue and the 8191 byte `exec` file.
 

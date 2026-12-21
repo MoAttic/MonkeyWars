@@ -87,7 +87,7 @@ p1: "" {
   }
   items: |md
     - Matching C decompilation of all 5 regional ROMs
-    - Portable 64-bit game code over N64 hardware shim
+    - Portable 64-bit game code over a hardware shim
     - Automated ABI, UB, and lockstep parity verification
   | {
     class: bullets
@@ -280,7 +280,7 @@ rehaul: "Engine Rehaul & Shim Purge" {
       width: 270
     }
     items: |md
-      - Retire interrupt pairs, cache stubs, and dead N64 OS calls
+      - Retire interrupt pairs, cache stubs, and dead console OS calls
       - Replace guest threads, queues, timers, and VI event hooks
       - Fixed native simulation tick across gameplay and menus
     | {
@@ -300,7 +300,7 @@ rehaul: "Engine Rehaul & Shim Purge" {
     }
     items: |md
       - Replace asset and afile shims with layered native VFS
-      - Retire N64 controller translation for direct native input
+      - Retire console controller translation for direct native input
     | {
       class: bullets
       width: 440

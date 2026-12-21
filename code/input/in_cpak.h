@@ -19,7 +19,7 @@ extern "C" {
 #define IN_CPAK_FIRST_DATA_PAGE 5u
 #define IN_CPAK_NOTES 16u
 #define IN_CPAK_NOTE_BYTES 32u
-/* DexDrive .n64 container: the ASCII magic at offset 0, a 4160 byte header, then the 32 KiB card image. */
+/* DexDrive container: the ASCII magic at offset 0, a 4160 byte header, then the 32 KiB card image. */
 #define IN_CPAK_DEX_MAGIC "123-456-STD"
 #define IN_CPAK_DEX_MAGIC_BYTES 11u
 #define IN_CPAK_DEX_HEADER 4160u

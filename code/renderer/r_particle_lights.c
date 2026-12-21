@@ -40,7 +40,7 @@ static const R_ParticleLight g_table[] = {
     {7,    275.0f, 2.08f, 1.58f, 0.34f, 0.72f, {1.00f, 0.68f, 0.28f}, 0.72f,
      R_LIGHT_MUZZLE | R_LIGHT_SHADOW, 0},
 
-    /* Wall-stuck glowing flare / tek bolt (86, releases N64 pool handle on wall stick):
+    /* Wall-stuck glowing flare / tek bolt (86, releases original pool handle on wall stick):
      * tasteful radioactive chartreuse glow that fades smoothly over world lifetime */
     {86,   310.0f, 1.92f, 1.36f, 0.58f, 0.58f, {0.56f, 1.00f, 0.30f}, 0.56f,
      R_LIGHT_FLARE | R_LIGHT_SHADOW, 1},
@@ -53,7 +53,7 @@ static const R_ParticleLight g_table[] = {
     {100,  310.0f, 2.30f, 1.38f, 0.46f, 0.62f, {1.00f, 0.76f, 0.40f}, 0.64f,
      R_LIGHT_ROCKET | R_LIGHT_SHADOW, 0},
 
-    /* Wall-stuck burning flare / beacon projectile (294, releases N64 pool handle on stick):
+    /* Wall-stuck burning flare / beacon projectile (294, releases original pool handle on stick):
      * tasteful radioactive yellow-green glow with smooth lifetime fade */
     {294,  330.0f, 2.02f, 1.34f, 0.60f, 0.60f, {0.58f, 1.00f, 0.32f}, 0.58f,
      R_LIGHT_FLARE | R_LIGHT_SHADOW, 1},
@@ -270,7 +270,7 @@ static const R_ParticleLight g_table[] = {
 
 /* Effect types that shine no dynamic light, sorted ascending. Each one sits deployed or waiting in the arena, and a
  * steady glow there gives its place away and fills light slots that combat needs. The game's own pool light for such
- * a particle (its N64 point light) is dropped from the dynamic light frame too. Read from the game code:
+ * a particle (its original point light) is dropped from the dynamic light frame too. Read from the game code:
  *   12, 34     proximity mine colliders (Particle_UpdateSystem, Particle_MarkCrowdedActor arms on an enemy in range)
  *   15, 205    mines stuck to a wall (PARTICLE.c stick list; 205 sticks to the world alone)
  *   1007       napalm gel, set off with 1054 by its owner (Particle_RetireOwnedActors)

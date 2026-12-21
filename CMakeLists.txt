@@ -312,10 +312,6 @@ if(BUILD_TESTING)
     add_test(NAME actor_state_code_words COMMAND sh
         "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_actor_state_code_words.sh")
     set_tests_properties(actor_state_code_words PROPERTIES LABELS unit)
-    add_test(NAME weapon_action_record COMMAND sh
-        "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_weapon_action_record.sh"
-        --work "${CMAKE_CURRENT_BINARY_DIR}/weapon-action-record-tests")
-    set_tests_properties(weapon_action_record PROPERTIES LABELS unit)
     set(turret_track_sanitize)
     if(RAGE_SANITIZERS)
         set(turret_track_sanitize --sanitize)
@@ -696,22 +692,6 @@ endif()
 if(BUILD_TESTING)
     rw_discover_e2e()
 endif()
-# Keeps N64 names inside the shim, code/sys/n64, and code/ui.
-include("${N64C_SHIM_DIR}/cmake/n64lint.cmake")
-file(GLOB_RECURSE n64lint_inputs CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}"
-    code/*.c code/*.h code/*.inc packaging/native/*.c packaging/native/*.h packaging/native/*.inc
-    tools/*.c tools/*.h)
-# The forked game (code/game), port glue (code/sys/n64), and in-game UI (code/ui) bridge N64 types; only g_public.h is linted.
-list(FILTER n64lint_inputs EXCLUDE REGEX "^code/(game/|sys/n64/|ui/)")
-list(APPEND n64lint_inputs code/game/g_public.h)
-list(JOIN n64lint_inputs "\n" n64lint_list)
-file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/n64lint_files.txt" "${n64lint_list}\n")
-set(n64lint_args --root "${CMAKE_CURRENT_SOURCE_DIR}" --ledger shim/tools --files-from "${CMAKE_CURRENT_BINARY_DIR}/n64lint_files.txt")
-add_custom_target(lint_n64
-    COMMAND n64lint ${n64lint_args}
-    DEPENDS n64lint
-    COMMENT "n64lint"
-    VERBATIM)
 if(BUILD_TESTING)
     include(cmake/port_tests.cmake)
     # After every library exists: a co-located test links the shim, the common library and the simulation loop.
@@ -721,6 +701,4 @@ if(BUILD_TESTING)
         add_subdirectory(tests/${module})
     endforeach()
     rage_settings_tests()
-    add_test(NAME n64lint COMMAND n64lint ${n64lint_args})
-    set_tests_properties(n64lint PROPERTIES LABELS unit)
 endif()

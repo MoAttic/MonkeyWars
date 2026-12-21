@@ -36,10 +36,10 @@ uint64_t Dbg_TasHashBytes(const void *data, size_t bytes);
 #define DBG_TAS_CODE_WORD 0x434F4445u
 /* Replace each of count words in [lo, hi) with DBG_TAS_CODE_WORD; answers how many were replaced. */
 size_t Dbg_TasCanonCode(uint32_t *words, size_t count, uintptr_t lo, uintptr_t hi);
-/* Replace each of count words that is a callback token (n64c_memory.h) with DBG_TAS_CODE_WORD, the word a 32 bit build's
+/* Replace each of count words that is a callback token (the shim memory header) with DBG_TAS_CODE_WORD, the word a 32 bit build's
  * host code address reads as, so the hash and dump of the two builds agree; answers how many were replaced. */
 size_t Dbg_TasCanonTokens(uint32_t *words, size_t count);
-/* The tag of a pin token (guest_pin in n64c_memory.c): a 64 bit build names a host object a guest record holds by such a
+/* The tag of a pin token (guest_pin in the shim memory source): a 64 bit build names a host object a guest record holds by such a
  * word. Replace each of count words with that tag by DBG_TAS_CODE_WORD, as the address of the object reads on a 32 bit build. */
 #define DBG_TAS_PIN_TAG 0xCE000000u
 size_t Dbg_TasCanonPins(uint32_t *words, size_t count);

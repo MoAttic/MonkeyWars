@@ -44,7 +44,7 @@ static int cont_initialized; /* libultra's __osContinitialized: the settle and S
 static uint8_t pak_ram[IN_CPAK_BYTES];
 static int pak_ok;
 static uint8_t pak_dex_header[IN_CPAK_DEX_HEADER]; /* the DexDrive header the file came with, kept in front of every save */
-static int pak_dex;                              /* the file is a DexDrive .n64 container */
+static int pak_dex;                              /* the file is a DexDrive container */
 static int pak_on(int channel);
 static int pak_dirty;       /* the card in memory is newer than the file */
 static unsigned pak_gen;    /* counts the changes to the card in memory */
@@ -123,14 +123,14 @@ int IN_ContPakFlush(int force)
     return pak_dirty ? -1 : 0;
 }
 /* The card in the slot is the file. A file that is not there (and only that) is a new card, formatted and saved at
- * once. An existing one must be a whole 32 KiB image or a whole DexDrive .n64 container (its 4160 byte header is kept
+ * once. An existing one must be a whole 32 KiB image or a whole DexDrive container (its 4160 byte header is kept
  * in front of the card on every save). Any other trouble, such as a share that answers with an error,
  * leaves the slot empty with the reason on stderr and the file untouched: it is never replaced by a blank card. */
 static void pak_open(void)
 {
     FILE *f = fopen(pak_path, "rb");
     if (f) {
-        /* a raw .mpk is exactly 32 KiB; a DexDrive .n64 is its magic, a 4160 byte header and the same 32 KiB */
+        /* a raw .mpk is exactly 32 KiB; a DexDrive file is its magic, a 4160 byte header and the same 32 KiB */
         static uint8_t file[IN_CPAK_DEX_BYTES];
         size_t got = fread(file, 1, sizeof file, f);
         int more = fgetc(f);

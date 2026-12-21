@@ -21,7 +21,7 @@
  * consumed, so a value written and restored inside one frame is never seen half-done. Events (EV|FUNC@N|..) carry the
  * counter of the poll they ran after, so the writers of the change seen at poll N are those tagged N-1.
  * The same text lives in abu-decomp-64 shim/tas_state.h (TS_ORACLE unset: native words) and in cake-taste-64
- * hosts/n64recomp/tas_state.h (TS_ORACLE set: word-swizzled RDRAM); change both together. */
+ * the recomp host tas_state.h (TS_ORACLE set: word-swizzled RDRAM); change both together. */
 #ifndef TAS_STATE_H
 #define TAS_STATE_H
 #define TS_CHECKPOINT "poll-entry"

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The debug flavour's start: reads the diagnostic switches and installs the probes. Linked only when RAGE_DEBUG_SWITCHES is
- * on (shim/cmake/n64compat.cmake); dbg_boot_off.c stands in for it otherwise. */
+ * on (the shim compat CMake module); dbg_boot_off.c stands in for it otherwise. */
 #include "dbg_public.h"
 #include "dbg_switches.h"
 #include "dbg_probe.h"

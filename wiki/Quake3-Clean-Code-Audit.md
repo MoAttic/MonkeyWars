@@ -1,7 +1,7 @@
 # Quake 3 clean code audit
 
 Baseline `6217116`. The audit runs slowly, one slice at a time, whenever a
-change touches old N64 game guts. The reference is the Quake 3 engine split:
+change touches old console game guts. The reference is the Quake 3 engine split:
 a small common layer, a virtual file system, cvars and commands, a fixed
 tick simulation and a client command channel.
 

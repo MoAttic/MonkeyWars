@@ -52,8 +52,8 @@ Baseline for this page: `6217116`.
 - Game clock of 15 units a second, VI paced ticks:
   `code/game/src/ENGINE/SETN64/SETN64_UPDATEFRAMETIMING.c`.
 - Display rate interpolation between ticks: `shim/tests/test_fps_decouple.c`.
-- N64 three point texture filter: `Fast::FILTER_THREE_POINT` in
-  `shim/fast3d/n64c_f3d.cpp`.
+- Three point texture filter: `Fast::FILTER_THREE_POINT` in the Fast3D glue
+  under `shim/fast3d`.
 - Weapon behavior: `code/game/src/AI/WEAPON/WEAPON.c`.
 - Arena and Trials structure: `docs/Runner.md`.
 - Canonical game font and console framing: `SOURCES.md`,

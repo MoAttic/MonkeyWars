@@ -84,7 +84,7 @@ size_t R_InterpBindingCount(const R_InterpState *state);
  * Orthonormal/uniformly-scaled affine modelview transforms interpolate rotation via shortest-arc
  * quaternion slerp, scale linearly, and translation linearly. Camera view projections are split into rotation,
  * world position and lens, and each part is blended on its own, so a camera and the world pose of anything held
- * to it stay locked at every subframe (N64 quirk erased: the cartridge showed each pose for a whole tick; the feel
+ * to it stay locked at every subframe (original quirk erased: the cartridge showed each pose for a whole tick; the feel
  * kept: no extrapolation, so a look never runs ahead of the game's own last tick). Anything else that is
  * non-uniform or sheared interpolates component-wise. */
 void R_InterpEvalMatrix(const float prev[16], const float curr[16], float alpha, uint32_t kind, float out[16]);

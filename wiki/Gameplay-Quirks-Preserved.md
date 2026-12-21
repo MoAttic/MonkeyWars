@@ -12,7 +12,7 @@ the behavior. Each row names the file that locks it.
 | turn and aim feel | `tests/turret_track/test_turret_track.c` |
 | 15 unit game clock, VI paced ticks | `code/game/src/ENGINE/SETN64/SETN64_UPDATEFRAMETIMING.c` |
 | fixed tick, display rate interpolation | `shim/tests/test_fps_decouple.c` |
-| N64 three point texture filter | `shim/fast3d/n64c_f3d.cpp` |
+| Three point texture filter | the Fast3D glue under `shim/fast3d` |
 | weapon behavior | `code/game/src/AI/WEAPON/WEAPON.c` |
 | arena and Trials structure | `tests/trials_whoosh`, `docs/Runner.md` |
 | canonical game font | `shim/fast3d/f3d_menu_font.h`, `SOURCES.md` |
@@ -43,9 +43,9 @@ the behavior. Each row names the file that locks it.
   that repeats the last one is not replayed (commit `493ebbd`).
 - Detail: [Movement and Feel Spec](Movement-and-Feel-Spec).
 
-## N64 three point texture filter
+## Three point texture filter
 
-- `n64c_f3d.cpp` lists `Fast::FILTER_THREE_POINT`, `FILTER_LINEAR` and
+- The Fast3D glue lists `Fast::FILTER_THREE_POINT`, `FILTER_LINEAR` and
   `FILTER_NONE` as the user choices. Three point is the cartridge look.
 - `f3d_tmem.h` reads a single texel where the blend weights are 0 or 1, so
   2D rectangles stay sharp (commit `bb28cfd`).

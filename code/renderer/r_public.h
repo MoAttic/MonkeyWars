@@ -30,7 +30,7 @@ typedef enum {
     R_BLEND_SCREEN = 6
 } R_BlendMode;
 /* THRESHOLD keeps a texel whose alpha is at or above the cutoff. LESS keeps one below it. DITHER keeps a texel whose
- * alpha is at or above a fixed per pixel noise, the N64's noise alpha compare, and ignores the cutoff. */
+ * alpha is at or above a fixed per pixel noise, the original's noise alpha compare, and ignores the cutoff. */
 typedef enum {
     R_ALPHA_COMPARE_NONE = 0,
     R_ALPHA_COMPARE_THRESHOLD = 1,
@@ -45,7 +45,7 @@ typedef enum {
     /* A menu or HUD glyph: an intensity image drawn as coverage of the vertex colour, with the clean sampling and the
      * drop shadow the guest's 2D enhance pass gives it. Draw it with R_BLEND_PREMULTIPLIED. */
     R_COMBINER_GLYPH = 4,
-    /* The N64 style programmable combiner: per cycle and per channel (colour, alpha) the result is
+    /* The original style programmable combiner: per cycle and per channel (colour, alpha) the result is
      * (A - B) * C + D over the inputs below, clamped to 0..1. R_DrawState.combine holds the selectors. */
     R_COMBINER_GUEST = 5
 } R_CombinerMode;
@@ -119,7 +119,7 @@ typedef struct {
     /* R_COMBINER_GLYPH only: how dark the drop shadow is, 0 to 1. Zero draws no shadow (the black shadow pass of a glyph). */
     float glyph_shadow_strength;
     R_SamplerState sampler;
-    /* N64 tile shift, 0 to 15, as the guest tile holds it: 1 to 10 shifts the texture coordinate right (a coarser
+    /* Original tile shift, 0 to 15, as the guest tile holds it: 1 to 10 shifts the texture coordinate right (a coarser
      * tile), 11 to 15 shifts it left by 16 minus the value, and 0 leaves it. Applied before wrap, mirror and clamp. */
     uint32_t tile_shift_s;
     uint32_t tile_shift_t;
@@ -214,7 +214,7 @@ typedef struct {
 } R_LightSet;
 
 /* How a pass samples a material that asks for the linear filter. Zero is the hardware filter. The three point filter is
- * the N64's: it blends three texels and the texture is sampled by point. Point ignores the request. */
+ * the original's: it blends three texels and the texture is sampled by point. Point ignores the request. */
 typedef enum {
     R_TEXFILTER_HARDWARE = 0,
     R_TEXFILTER_THREE_POINT = 1,

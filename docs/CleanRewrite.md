@@ -5,7 +5,7 @@ These rules bind every native module written new under `code/`. Old modules are 
 
 ## One build
 
-A new module compiles one way. It has no `VERSION_*` split and no big-endian N64 macro, in source or in a CMake
+A new module compiles one way. It has no `VERSION_*` split and no big-endian console macro, in source or in a CMake
 definition. `tools/ci/native-module-lint.sh` refuses both.
 
 ## CakeUnbakeFramework documentation

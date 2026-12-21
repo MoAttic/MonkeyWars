@@ -17,7 +17,7 @@ typedef struct R_ParticleLight {
     float tint[3];      /* artistic color temperature / RGB tint (0..1) */
     float tint_mix;     /* blend weight toward tint (0 = pure particle color, 1 = pure artistic tint) */
     unsigned flags;     /* R_LIGHT_* kind and shadow casting flags */
-    unsigned upgrades_own; /* 1 when the profile also upgrades an existing N64 pool light at the same position */
+    unsigned upgrades_own; /* 1 when the profile also upgrades an existing original pool light at the same position */
 } R_ParticleLight;
 
 /* The light the particle effect of this type shines, or NULL when it shines none. */

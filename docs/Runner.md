@@ -65,7 +65,7 @@ Other commands:
 - The report's `render` entry sums what the renderer drew over the measured window, from the diagnostics of each
   picture shown: items, fills, texture rectangles, draws, passes, the guest commands it left alone (`foreign`) and the
   draws it skipped. It is read only through the runner's render hooks (`runner_render.h`), which a run with
-  `N64C_NATIVE_SHADOW=1` installs, so a run without them reports `"available": 0` and the GPU frame series stays zero.
+  the native shadow switch installs, so a run without them reports `"available": 0` and the GPU frame series stays zero.
 - `r_renderScale` applies to every 3D view the same way: at a scale other than native each view, alone or in a split
   screen, is drawn into the world target at that scale, sealed there and filtered back over its own clip. A single
   view at 2X draws, seals and filters four times the pixels of the native picture, and so does each view of a split

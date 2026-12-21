@@ -5,12 +5,12 @@
 #ifndef NATIVE_BOOT_FRAME_RIG_H
 #define NATIVE_BOOT_FRAME_RIG_H
 #include "frame.h"
-#include "../render/native_host.h"
+#include "../render/r_host.h"
 #include <stdint.h>
 #include <stdio.h>
 
 /* ---- read by the rig, defined by frame.c */
-N64cNativeHost *n64c_frame_native_host(void);
+R_Host *n64c_frame_native_host(void);
 /* 1 once a picture was presented by a task that was accepted. */
 int Boot_FrameHasPicture(void);
 /* The presented image scaled to width x height (caller frees), NULL when never rendered. shown: the window's picture. */

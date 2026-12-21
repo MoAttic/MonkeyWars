@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #ifndef N64C_TEST_NATIVE_HOST_FAKE_H
 #define N64C_TEST_NATIVE_HOST_FAKE_H
-/* A fake platform for tests of the native host (render/native_host.h) and of the frame loop that runs on it. It stands
+/* A fake platform for tests of the native host (render/r_host.h) and of the frame loop that runs on it. It stands
  * in for every call the loop makes of the platform: window, events, display, topology, present, capture, lifecycle,
  * audio device and window events, and the picture settings. Every call is counted, what it answers is set through
  * host_fake, and a platform event can be raised by hand. Include it in one translation unit of a test. */
-#include "render/native_host.h"
+#include "render/r_host.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -29,7 +29,7 @@ typedef struct {
     Sys_LifecycleHook lifecycle;
     void *lifecycle_user;
     Sys_AudioDeviceHook audio;
-    N64cHostEventHook event;
+    R_HostEventHookFn event;
     void *event_user;
     Sys_PresentMode mode;
 } N64cHostFake;
@@ -188,13 +188,13 @@ static bool fake_window_mode(int mode) {
     host_fake.window_mode = mode;
     return true;
 }
-static void fake_event_hook(N64cHostEventHook hook, void *context) {
+static void fake_event_hook(R_HostEventHookFn hook, void *context) {
     ++host_fake.event_hook_sets;
     host_fake.event = hook;
     host_fake.event_user = context;
 }
 
-static const N64cHostSys host_fake_table FAKE_UNUSED = {
+static const R_HostSys host_fake_table FAKE_UNUSED = {
     .init = fake_init,
     .shutdown = fake_shutdown,
     .poll_input = fake_poll,

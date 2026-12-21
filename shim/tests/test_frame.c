@@ -4,7 +4,7 @@
 #include "../boot/pacing.h"
 #include "../boot/start_options.h"
 #include "../boot/stop.h"
-#include "../render/native_host.h"
+#include "../render/r_host.h"
 #include "../core/n64c_memory.h"
 #include "../../code/debug/native_tas.h"
 #include "../../code/debug/native_diag.h"
@@ -46,12 +46,12 @@ static uint32_t mock_max_w=4096,mock_max_h=4096;
 static unsigned presents,f3d_reads;
 static uint32_t shown;
 static int host_closed;
-/* The native host stand-in. The frame loop is given this in place of render/native_host.c, so the tests drive frame.c
- * alone. N64cNativeHost is an opaque type: the one host here is the address of renderer. */
-#define HOST ((N64cNativeHost *)&renderer)
+/* The native host stand-in. The frame loop is given this in place of render/r_host.c, so the tests drive frame.c
+ * alone. R_Host is an opaque type: the one host here is the address of renderer. */
+#define HOST ((R_Host *)&renderer)
 static int opened_headless,fake_window_object;
-const N64cHostSys *n64c_native_host_sys(void) { static const N64cHostSys none; return &none; }
-N64cNativeHost *n64c_native_host_open(const N64cHostSys *sys,const N64cNativeHostConfig *c)
+const R_HostSys *R_HostGetSys(void) { static const R_HostSys none; return &none; }
+R_Host *R_HostOpen(const R_HostSys *sys,const R_HostConfig *c)
 {
     (void)sys;
     const uint32_t want_w=expected_fb_w ? expected_fb_w : 2;
@@ -67,7 +67,7 @@ N64cNativeHost *n64c_native_host_open(const N64cHostSys *sys,const N64cNativeHos
     return HOST;
 }
 /* The platform window of the stand-in host: a live open has one, a headless open has none. */
-struct SDL_Window *n64c_native_host_window(N64cNativeHost *f)
+struct SDL_Window *R_HostWindow(R_Host *f)
 {
     CHECK(f==HOST);
     return opened_headless ? NULL : (struct SDL_Window *)&fake_window_object;
@@ -80,8 +80,8 @@ static int input_start_hook(void *window,int headless)
     return 1;
 }
 static Sys_AudioDeviceHook audio_device_hook;
-void n64c_native_host_close(N64cNativeHost *f) { CHECK(!f || (f==HOST && renderer));renderer=0;audio_device_hook=NULL; }
-int n64c_native_host_run_task(N64cNativeHost *f,const N64cGfxMem *m,uint32_t address,N64cDlStats *st)
+void R_HostClose(R_Host *f) { CHECK(!f || (f==HOST && renderer));renderer=0;audio_device_hook=NULL; }
+int R_HostRunTask(R_Host *f,const N64cGfxMem *m,uint32_t address,N64cDlStats *st)
 {
     CHECK(f==HOST && m->base==ram && !m->replay && m->mask==sizeof ram-1 && address==0x100);
     if (dump_test) memset(ram+0x100,0xA5,32); /* completion may recycle the list */
@@ -89,7 +89,7 @@ int n64c_native_host_run_task(N64cNativeHost *f,const N64cGfxMem *m,uint32_t add
     if (scenario==6) { st->unknown=1;st->unknown_op=0x42; }
     return scenario==5 ? 0 : 4;
 }
-bool n64c_native_host_read(N64cNativeHost *f,uint32_t *out,uint32_t w,uint32_t h)
+bool R_HostRead(R_Host *f,uint32_t *out,uint32_t w,uint32_t h)
 {
     CHECK(f==HOST);
     f3d_reads++;
@@ -170,20 +170,20 @@ static uint32_t ownership_swaps[32];
 static unsigned ownership_count;
 static const uint32_t ownership_vi[]={0x300,0x600,0,0x900,0xb00,0xb00};
 static void (*in_first_group)(void); /* runs once, inside the first picture group (the settings screen applies there) */
-void n64c_native_host_group_begin(N64cNativeHost *f)
+void R_HostGroupBegin(R_Host *f)
 {
     CHECK(f==HOST);
     group_begins++;
     if (in_first_group) { void (*run)(void)=in_first_group;in_first_group=NULL;run(); }
 }
-int n64c_native_host_group_end(N64cNativeHost *f)
+int R_HostGroupEnd(R_Host *f)
 {
     CHECK(f==HOST);
     group_ends++;
     if (game_30hz && (retraces%2)==1) return 0;
     return group_result;
 }
-uint64_t n64c_native_host_interp_select(N64cNativeHost *f,uint32_t physical,int sequence)
+uint64_t R_HostInterpSelect(R_Host *f,uint32_t physical,int sequence)
 {
     CHECK(f==HOST);
     if (scenario==18) { /* the replays here blend no camera, so a sequence shows none of them */
@@ -194,12 +194,12 @@ uint64_t n64c_native_host_interp_select(N64cNativeHost *f,uint32_t physical,int 
     if (game_30hz) return !sequence && physical && retraces>=2 ? retraces/2 : 0;
     return !sequence && group_result==3 && physical && (scenario!=0 || retraces>1) ? retraces : 0;
 }
-void n64c_native_host_interp_late_look(N64cNativeHost *f,float yaw,float pitch)
+void R_HostInterpLateLook(R_Host *f,float yaw,float pitch)
 {
     CHECK(f==HOST);
     (void)yaw;(void)pitch;
 }
-bool n64c_native_host_interp_draw(N64cNativeHost *f,float alpha)
+bool R_HostInterpDraw(R_Host *f,float alpha)
 {
     CHECK(f==HOST && alpha>=0 && alpha<=1);
     last_alpha=alpha;interp_draws++;
@@ -209,7 +209,7 @@ bool n64c_native_host_interp_draw(N64cNativeHost *f,float alpha)
 #endif
     return scenario!=18 || retraces!=2; /* the latched list's replay fails */
 }
-bool n64c_native_host_interp_present(N64cNativeHost *f)
+bool R_HostInterpPresent(R_Host *f)
 {
     CHECK(f==HOST);interp_presents++;
     if (scenario==18) {
@@ -231,7 +231,7 @@ bool n64c_native_host_interp_present(N64cNativeHost *f)
 static int software_now,vsync_can=1,vrr_can;
 /* What the platform tells of the display: the rate the window reads, whether the present can wait for the display and
  * follow a variable refresh one, and whether the device is a software one. */
-bool n64c_native_host_info(N64cNativeHost *f,Sys_DisplayInfo *info)
+bool R_HostInfo(R_Host *f,Sys_DisplayInfo *info)
 {
     CHECK(f==HOST);
     memset(info,0,sizeof *info);
@@ -244,14 +244,14 @@ bool n64c_native_host_info(N64cNativeHost *f,Sys_DisplayInfo *info)
     info->software=software_now!=0;
     return true;
 }
-static N64cNativeHostLifecycleHook lifecycle_hook;
+static R_HostLifecycleHookFn lifecycle_hook;
 static void *lifecycle_user;
 static int f3d_paused;
 static uint64_t f3d_epoch;
 #ifdef N64C_FRAME_TEST_CLOCK
 static unsigned lifecycle_bg_events, lifecycle_fg_events;
 #endif
-bool n64c_native_host_events(N64cNativeHost *f,Sys_Input *input)
+bool R_HostEvents(R_Host *f,Sys_Input *input)
 {
     (void)input;
     CHECK(f==HOST);
@@ -289,13 +289,13 @@ bool n64c_native_host_events(N64cNativeHost *f,Sys_Input *input)
  * manager clamps): the display call only records the mode, the sizes are what the "window" decided. */
 static int display_calls,display_refuse,display_mode,vsync_calls,vsync_now,present_mode_now=-1;
 static int current_filter,current_samples,current_brightness;
-bool n64c_native_host_msaa_supported(N64cNativeHost *f,uint32_t samples) { CHECK(f==HOST);return samples==4; }
-bool n64c_native_host_texture_filter(N64cNativeHost *f,int mode) { CHECK(f==HOST);current_filter=mode;return true; }
-bool n64c_native_host_msaa(N64cNativeHost *f,uint32_t samples) { CHECK(f==HOST);current_samples=samples==1 ? 0 : (int)samples;return true; }
-bool n64c_native_host_world_smooth(N64cNativeHost *f,int on) { CHECK(f==HOST);(void)on;return true; }
-bool n64c_native_host_brightness(N64cNativeHost *f,int percent) { CHECK(f==HOST);current_brightness=percent;return true; }
-bool n64c_native_host_monitor(N64cNativeHost *f,uint32_t index) { CHECK(f==HOST);(void)index;return true; }
-bool n64c_native_host_topology(N64cNativeHost *f,Sys_MonitorInfo *monitors,size_t capacity,size_t *count,char *renderer_text,
+bool R_HostMsaaSupported(R_Host *f,uint32_t samples) { CHECK(f==HOST);return samples==4; }
+bool R_HostTextureFilter(R_Host *f,int mode) { CHECK(f==HOST);current_filter=mode;return true; }
+bool R_HostMsaa(R_Host *f,uint32_t samples) { CHECK(f==HOST);current_samples=samples==1 ? 0 : (int)samples;return true; }
+bool R_HostWorldSmooth(R_Host *f,int on) { CHECK(f==HOST);(void)on;return true; }
+bool R_HostBrightness(R_Host *f,int percent) { CHECK(f==HOST);current_brightness=percent;return true; }
+bool R_HostMonitor(R_Host *f,uint32_t index) { CHECK(f==HOST);(void)index;return true; }
+bool R_HostTopology(R_Host *f,Sys_MonitorInfo *monitors,size_t capacity,size_t *count,char *renderer_text,
                                size_t renderer_size)
 {
     CHECK(f==HOST);
@@ -305,7 +305,7 @@ bool n64c_native_host_topology(N64cNativeHost *f,Sys_MonitorInfo *monitors,size_
     return true;
 }
 static uint32_t realized_w=1920,realized_h=1080,realized_render_w=960,realized_render_h=540;
-bool n64c_native_host_display(N64cNativeHost *f,const Sys_DisplayRequest *r,float *applied,char *error,size_t capacity)
+bool R_HostDisplay(R_Host *f,const Sys_DisplayRequest *r,float *applied,char *error,size_t capacity)
 {
     CHECK(f==HOST);
     display_calls++;
@@ -313,19 +313,19 @@ bool n64c_native_host_display(N64cNativeHost *f,const Sys_DisplayRequest *r,floa
     display_mode=(int)r->mode;*applied=r->scale;
     return true;
 }
-bool n64c_native_host_sizes(N64cNativeHost *f,uint32_t *ww,uint32_t *wh,uint32_t *rw,uint32_t *rh)
+bool R_HostSizes(R_Host *f,uint32_t *ww,uint32_t *wh,uint32_t *rw,uint32_t *rh)
 {
     CHECK(f==HOST);
     *ww=realized_w;*wh=realized_h;*rw=realized_render_w;*rh=realized_render_h;
     return true;
 }
-void n64c_native_host_target(N64cNativeHost *f,uint32_t *w,uint32_t *h)
+void R_HostTarget(R_Host *f,uint32_t *w,uint32_t *h)
 {
     CHECK(f==HOST);
     if (w) *w=realized_render_w;
     if (h) *h=realized_render_h;
 }
-bool n64c_native_host_max_dimensions(N64cNativeHost *f,uint32_t *mw,uint32_t *mh)
+bool R_HostMaxDimensions(R_Host *f,uint32_t *mw,uint32_t *mh)
 {
     CHECK(f==HOST);
     if (mw) *mw=mock_max_w;
@@ -333,7 +333,7 @@ bool n64c_native_host_max_dimensions(N64cNativeHost *f,uint32_t *mw,uint32_t *mh
     return true;
 }
 /* The swap: only vsync waits for the display. Immediate and mailbox show a picture as soon as it is ready. */
-bool n64c_native_host_present_mode(N64cNativeHost *f,Sys_PresentMode mode)
+bool R_HostPresentMode(R_Host *f,Sys_PresentMode mode)
 {
     CHECK(f==HOST);
     vsync_calls++;
@@ -342,33 +342,33 @@ bool n64c_native_host_present_mode(N64cNativeHost *f,Sys_PresentMode mode)
     vsync_now=0;
     return true;
 }
-bool n64c_native_host_capture_pending(N64cNativeHost *f) { (void)f;return false; }
-void n64c_native_host_lifecycle_hook(N64cNativeHost *f,N64cNativeHostLifecycleHook hook,void *user)
+bool R_HostCapturePending(R_Host *f) { (void)f;return false; }
+void R_HostLifecycleHook(R_Host *f,R_HostLifecycleHookFn hook,void *user)
 {
     CHECK(f==HOST);
     lifecycle_hook=hook;
     lifecycle_user=user;
 }
-bool n64c_native_host_paused(const N64cNativeHost *f)
+bool R_HostPaused(const R_Host *f)
 {
     CHECK(f==HOST);
     return f3d_paused!=0;
 }
-uint64_t n64c_native_host_lifecycle_epoch(const N64cNativeHost *f)
+uint64_t R_HostLifecycleEpoch(const R_Host *f)
 {
     CHECK(f==HOST);
     return f3d_epoch;
 }
-void n64c_native_host_quit(N64cNativeHost *f) { (void)f; host_closed=1; }
-bool n64c_native_host_closed(const N64cNativeHost *f) { CHECK(f==HOST); return host_closed!=0; }
-void n64c_native_host_audio_hook(N64cNativeHost *f,Sys_AudioDeviceHook hook,void *context)
+void R_HostQuit(R_Host *f) { (void)f; host_closed=1; }
+bool R_HostClosed(const R_Host *f) { CHECK(f==HOST); return host_closed!=0; }
+void R_HostAudioHook(R_Host *f,Sys_AudioDeviceHook hook,void *context)
 {
     (void)f;(void)context;
     audio_device_hook=hook;
 }
-bool n64c_native_host_event_hook(N64cNativeHost *f,N64cHostEventHook hook,void *context) { (void)f;(void)hook;(void)context;return true; }
+bool R_HostEventHook(R_Host *f,R_HostEventHookFn hook,void *context) { (void)f;(void)hook;(void)context;return true; }
 /* Window stand-in: records what the VI showed; a live window is closed by its third presentation. */
-bool n64c_native_host_present(N64cNativeHost *f,uint32_t phys)
+bool R_HostPresent(R_Host *f,uint32_t phys)
 {
     CHECK(f==HOST);
     shown=phys;presents++;
@@ -386,7 +386,7 @@ bool n64c_native_host_present(N64cNativeHost *f,uint32_t phys)
 }
 /* Status frames go to a pipe: the stop ends the (forked) process, the parent reads what was shown. */
 static int text_fd=-1;
-void n64c_native_host_stop_text(N64cNativeHost *f,const char *text)
+void R_HostStopText(R_Host *f,const char *text)
 {
     CHECK(f==HOST && text_fd>=0);
     char line[128];int n=snprintf(line,sizeof line,"%x:%s|",shown,text);

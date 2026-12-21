@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Public original-source frame capture. No replay inputs or fabricated tasks. Graphics tasks run
- * through the native renderer (render/native_host.h) on the platform's window; the capture reads back
+ * through the native renderer (render/r_host.h) on the platform's window; the capture reads back
  * the window picture the VI last presented. */
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
 #include "mixer/release_audio_runtime.h"
@@ -10,7 +10,7 @@
 #include "frame_rig.h"
 #include "stop.h"
 #include "trace.h"
-#include "../render/native_host.h"
+#include "../render/r_host.h"
 #include "../../code/input/native_look.h"
 #include "ui/menu.h"
 #include "ui/screens.h"
@@ -60,22 +60,22 @@ static struct {
     u64 generated; /* the commands the walker made for the tasks (n64c_dl.h), which the renderer also runs */
     void *presented;
     uint8_t *ram;
-    N64cNativeHost *host;
+    R_Host *host;
     N64cGfxMem memory;
 } frame;
 /* The platform the host runs on: the real one, or a test's fake (n64c_boot_frame_set_sys). */
-static const N64cHostSys *host_sys;
-void n64c_boot_frame_set_sys(const N64cHostSys *sys) { host_sys=sys; }
+static const R_HostSys *host_sys;
+void n64c_boot_frame_set_sys(const R_HostSys *sys) { host_sys=sys; }
 static u32 refresh_hz(void)
 {
     Sys_DisplayInfo info;
-    if (!n64c_native_host_info(frame.host,&info) || !(info.refresh_hz>0.0f)) return 0;
+    if (!R_HostInfo(frame.host,&info) || !(info.refresh_hz>0.0f)) return 0;
     return (u32)(info.refresh_hz+0.5f);
 }
 static int is_software(void)
 {
     Sys_DisplayInfo info;
-    return n64c_native_host_info(frame.host,&info) && info.software;
+    return R_HostInfo(frame.host,&info) && info.software;
 }
 /* The window's events reach the game's input as the platform raised them, and the input is read once a poll. A wake
  * request (SIGTERM or SIGINT) closes the window as its own close does. 0 when the window is to close. */
@@ -91,9 +91,9 @@ static void window_event(void *user,const void *event)
 }
 static int poll_events(void)
 {
-    if (!n64c_native_host_events(frame.host,NULL)) return 0;
-    if (n64c_wake_requested()) { n64c_native_host_quit(frame.host);return 0; }
-    if (!n64c_native_host_paused(frame.host) && input_hooks.update) input_hooks.update();
+    if (!R_HostEvents(frame.host,NULL)) return 0;
+    if (n64c_wake_requested()) { R_HostQuit(frame.host);return 0; }
+    if (!R_HostPaused(frame.host) && input_hooks.update) input_hooks.update();
     return 1;
 }
 static char renderer_name[64];
@@ -180,12 +180,12 @@ static void graphics_on_host(void *arg)
     const u32 dl=dl_word;
     /* The camera culls for the picture the window shows: the target's Hor+ and Vert+ widening, kept current as it resizes. */
     u32 target_w=0,target_h=0;
-    n64c_native_host_target(frame.host,&target_w,&target_h);
+    R_HostTarget(frame.host,&target_w,&target_h);
     n64c_gu_set_cull_window(target_w,target_h);
-    int commands=n64c_native_host_run_task(frame.host,&frame.memory,dl,&stats);
+    int commands=R_HostRunTask(frame.host,&frame.memory,dl,&stats);
     NATIVE_ZONE_END(zg);
     if (commands<=0) {
-        if (n64c_native_host_paused(frame.host)) return;
+        if (R_HostPaused(frame.host)) return;
         task_stop("gfx-task-refused","graphics renderer refused task");
         return;
     }
@@ -349,7 +349,7 @@ static void menu_update(void)
     static const char *const window_modes[]={"windowed","borderless","fullscreen"};
     /* the host's request already applied the display and the presentation; the applied result is the step's output */
     if (what&DO_WINDOW) fprintf(stderr,"boot-options: applied window=%s %ux%u\n",window_modes[now.display.fullscreen%3],now.display.width,now.display.height);
-    if (what&DO_QUIT) { fprintf(stderr,"boot-frame: quit from the options screen\n");n64c_native_host_quit(frame.host); }
+    if (what&DO_QUIT) { fprintf(stderr,"boot-frame: quit from the options screen\n");R_HostQuit(frame.host); }
     char text[640];
     int selected,scale;
     const size_t n=menu_text(text,sizeof text,&selected,&scale);
@@ -447,8 +447,8 @@ static void menu_update(void)
 static int flip_vi(u32 physical)
 {
     if (live_running) wait_swap(pacing.end);
-    if (!n64c_native_host_present(frame.host,physical))
-        return !n64c_native_host_closed(frame.host);
+    if (!R_HostPresent(frame.host,physical))
+        return !R_HostClosed(frame.host);
     pacing.swaps++;
     n64c_frame_rig_picture(0);
     unlock.flips++;
@@ -487,7 +487,7 @@ static void show_stop(const char *symbol)
     snprintf(text,sizeof text,"BOOT STOP\n%s\nRETRACE %u TASKS %u",symbol ? symbol : "?",
              n64c_vi_retrace_count(),frame.tasks);
     n64c_frame_rig_view(1);
-    n64c_native_host_stop_text(frame.host,text);
+    R_HostStopText(frame.host,text);
     fprintf(stderr,"boot-step: stop shown: %s\n",symbol ? symbol : "?");
     if (native_trace_summary) native_trace_summary();
     fflush(stderr);
@@ -533,7 +533,7 @@ static void publish_topology(void)
     Sys_MonitorInfo monitors[TOPOLOGY_MAX];
     size_t monitor_count=0;
     char renderer[sizeof renderer_name]="";
-    if (n64c_native_host_topology(frame.host,monitors,TOPOLOGY_MAX,&monitor_count,renderer,sizeof renderer)) {
+    if (R_HostTopology(frame.host,monitors,TOPOLOGY_MAX,&monitor_count,renderer,sizeof renderer)) {
         topology.monitors=monitor_count<TOPOLOGY_MAX ? (int)monitor_count : TOPOLOGY_MAX;
         for (int i=0;i<topology.monitors;i++) {
             snprintf(topology.monitor[i],sizeof topology.monitor[i],"%.*s",(int)sizeof topology.monitor[i]-1,monitors[i].name);
@@ -566,7 +566,7 @@ bool n64c_output_apply(const OutputSettings *requested,OutputSettings *effective
         snprintf(error,capacity,"invalid audio output choice");
         return false;
     }
-    if (!n64c_native_host_monitor(frame.host,(uint32_t)requested->monitor)) {
+    if (!R_HostMonitor(frame.host,(uint32_t)requested->monitor)) {
         snprintf(error,capacity,"the monitor change was refused");
         return false;
     }
@@ -635,11 +635,11 @@ static int dims_valid(u32 width,u32 height)
            (size_t)width<=SIZE_MAX/sizeof(uint32_t)/(size_t)height;
 }
 
-static int fits_gpu_limits(N64cNativeHost *native,u32 width,u32 height)
+static int fits_gpu_limits(R_Host *native,u32 width,u32 height)
 {
     if (!dims_valid(width,height)) return 0;
     u32 max_w=0,max_h=0;
-    if (native) (void)n64c_native_host_max_dimensions(native,&max_w,&max_h);
+    if (native) (void)R_HostMaxDimensions(native,&max_w,&max_h);
     if (max_w && width>max_w) return 0;
     if (max_h && height>max_h) return 0;
     return 1;
@@ -655,15 +655,15 @@ int n64c_boot_frame_start(u32 width,u32 height,u32 ram_bytes,u32 window_width,u3
     frame.ram=base;frame.ram_bytes=ram_bytes;
     const int live=window_width!=0;
     const int headless=!live || host.offscreen;
-    const N64cNativeHostConfig config={.application_id="monkeywars",.window_title="MonkeyWars",
+    const R_HostConfig config={.application_id="monkeywars",.window_title="MonkeyWars",
                                        .width=(int)(live ? window_width : width),
                                        .height=(int)(live ? window_height : height),.headless=headless};
-    if (!(frame.host=n64c_native_host_open(host_sys ? host_sys : n64c_native_host_sys(),&config))) {
+    if (!(frame.host=R_HostOpen(host_sys ? host_sys : R_HostGetSys(),&config))) {
         n64c_boot_frame_close();
         return 0;
     }
     if (input_hooks.start) {
-        if (!input_hooks.start(headless ? NULL : (void *)n64c_native_host_window(frame.host),headless)) {
+        if (!input_hooks.start(headless ? NULL : (void *)R_HostWindow(frame.host),headless)) {
             fprintf(stderr,"boot-frame: the input did not start\n");
             n64c_boot_frame_close();
             return 0;
@@ -673,15 +673,15 @@ int n64c_boot_frame_start(u32 width,u32 height,u32 ram_bytes,u32 window_width,u3
     const u32 target_w=live ? window_width : width,target_h=live ? window_height : height;
     if (!fits_gpu_limits(frame.host,width,height) || !fits_gpu_limits(frame.host,target_w,target_h)) {
         u32 max_w=0,max_h=0;
-        (void)n64c_native_host_max_dimensions(frame.host,&max_w,&max_h);
+        (void)R_HostMaxDimensions(frame.host,&max_w,&max_h);
         fprintf(stderr,"boot-frame: requested %ux%u (fb %ux%u) exceeds GPU limit %ux%u\n",
                 target_w,target_h,width,height,max_w,max_h);
         n64c_boot_frame_close();
         return 0;
     }
-    n64c_native_host_lifecycle_hook(frame.host,on_lifecycle_pause,NULL);
-    n64c_native_host_audio_hook(frame.host,on_audio_device_event,NULL);
-    (void)n64c_native_host_event_hook(frame.host,window_event,NULL);
+    R_HostLifecycleHook(frame.host,on_lifecycle_pause,NULL);
+    R_HostAudioHook(frame.host,on_audio_device_event,NULL);
+    (void)R_HostEventHook(frame.host,window_event,NULL);
     publish_topology();
     n64c_gu_set_cull_window(target_w,target_h); /* the first camera culls for the window before any frame draws */
     frame.memory=(N64cGfxMem){base,ram_bytes-1,0};
@@ -703,13 +703,13 @@ int n64c_boot_frame_start(u32 width,u32 height,u32 ram_bytes,u32 window_width,u3
 static void display_realized(DisplaySettings *out,int fallback_scale)
 {
     u32 window_w=0,window_h=0,render_w=0,render_h=0;
-    (void)n64c_native_host_sizes(frame.host,&window_w,&window_h,&render_w,&render_h);
+    (void)R_HostSizes(frame.host,&window_w,&window_h,&render_w,&render_h);
     out->fullscreen=display_mode;out->aspect_ratio=display_aspect_ratio;
     out->width=window_w;out->height=window_h;
     (void)fallback_scale;
     out->render_scale=display_scale;
 }
-/* The window the display settings last took (what a failed apply goes back to is the window's own, in n64c_native_host_display).
+/* The window the display settings last took (what a failed apply goes back to is the window's own, in R_HostDisplay).
  * *effective is what the window realized afterwards, not what was asked. */
 bool n64c_display_apply(const DisplaySettings *requested,DisplaySettings *effective,char *error,size_t capacity)
 {
@@ -728,7 +728,7 @@ bool n64c_display_apply(const DisplaySettings *requested,DisplaySettings *effect
         const Sys_DisplayRequest change={.mode=(Sys_WindowMode)requested->fullscreen,.width=requested->width,
                                          .height=requested->height,.scale=(float)scale/100.0f};
         float applied=change.scale;
-        if (!n64c_native_host_display(frame.host,&change,&applied,error,capacity)) return false;
+        if (!R_HostDisplay(frame.host,&change,&applied,error,capacity)) return false;
         scale=(int)(applied*100.0f+0.5f);
     }
     display_mode=requested->fullscreen;
@@ -776,7 +776,7 @@ void n64c_presentation_caps(PresentationCaps *caps)
     if (!frame.host) return;
     caps->unlock_available=1;
     Sys_DisplayInfo info;
-    const int known=n64c_native_host_info(frame.host,&info);
+    const int known=R_HostInfo(frame.host,&info);
     caps->refresh_hz=refresh_hz();
     caps->vsync_available=frame.window && known && info.vsync_available; /* can the present wait for the display */
     caps->vrr_available=caps->vsync_available && info.vrr_available; /* ... on a variable refresh display */
@@ -830,12 +830,12 @@ static void menu_boost_sync(u32 n)
 static int set_swap(int mode)
 {
     Sys_DisplayInfo info;
-    const int known=n64c_native_host_info(frame.host,&info);
-    if (mode==2 && known && info.vrr_available && n64c_native_host_present_mode(frame.host,SYS_PRESENT_IMMEDIATE)) return 2;
-    if (mode>=1 && known && info.vsync_available && n64c_native_host_present_mode(frame.host,SYS_PRESENT_VSYNC)) return 1;
+    const int known=R_HostInfo(frame.host,&info);
+    if (mode==2 && known && info.vrr_available && R_HostPresentMode(frame.host,SYS_PRESENT_IMMEDIATE)) return 2;
+    if (mode>=1 && known && info.vsync_available && R_HostPresentMode(frame.host,SYS_PRESENT_VSYNC)) return 1;
     if (mode>=1) return 0;
-    if (!n64c_native_host_present_mode(frame.host,SYS_PRESENT_IMMEDIATE))
-        (void)n64c_native_host_present_mode(frame.host,SYS_PRESENT_MAILBOX);
+    if (!R_HostPresentMode(frame.host,SYS_PRESENT_IMMEDIATE))
+        (void)R_HostPresentMode(frame.host,SYS_PRESENT_MAILBOX);
     return 0;
 }
 bool n64c_presentation_apply(const PresentationSettings *requested,PresentationSettings *effective,char *error,size_t capacity)
@@ -893,7 +893,7 @@ bool n64c_advanced_video_validate(const AdvancedVideoSettings *requested,char *e
         }
     }
     const int msaa=requested->value[N64C_MSAA];
-    if (msaa && !n64c_native_host_msaa_supported(frame.host,(uint32_t)msaa)) {
+    if (msaa && !R_HostMsaaSupported(frame.host,(uint32_t)msaa)) {
         snprintf(error,capacity,"settings: %dX MSAA unavailable on this device",msaa);
         return false;
     }
@@ -902,9 +902,9 @@ bool n64c_advanced_video_validate(const AdvancedVideoSettings *requested,char *e
 
 void n64c_advanced_video_commit(const AdvancedVideoSettings *settings)
 {
-    (void)n64c_native_host_texture_filter(frame.host,settings->value[TEXTURE_FILTER]);
-    (void)n64c_native_host_msaa(frame.host,settings->value[N64C_MSAA]>0 ? (uint32_t)settings->value[N64C_MSAA] : 1u);
-    (void)n64c_native_host_world_smooth(frame.host,settings->value[N64C_WORLD_SMOOTH]);
+    (void)R_HostTextureFilter(frame.host,settings->value[TEXTURE_FILTER]);
+    (void)R_HostMsaa(frame.host,settings->value[N64C_MSAA]>0 ? (uint32_t)settings->value[N64C_MSAA] : 1u);
+    (void)R_HostWorldSmooth(frame.host,settings->value[N64C_WORLD_SMOOTH]);
     n64c_gu_set_player_fov(0,settings->value[MWUI_FOV]);
     n64c_lights_set_mode(settings->value[N64C_LIGHTING_MODE]);
     n64c_lights_set_shadow_quality(settings->value[SHADOW_QUALITY]);
@@ -944,7 +944,7 @@ void n64c_boot_frame_advanced_video(AdvancedVideoSettings *settings)
 
 void n64c_brightness_commit(int brightness)
 {
-    (void)n64c_native_host_brightness(frame.host,brightness);
+    (void)R_HostBrightness(frame.host,brightness);
 }
 
 void n64c_boot_frame_options(const MwuiOptions *now)
@@ -959,7 +959,7 @@ void n64c_boot_frame_options(const MwuiOptions *now)
 #endif
     static const char *const modes[]={"windowed","borderless","fullscreen"};
     if (!host.offscreen) {
-        if (!n64c_native_host_monitor(frame.host,(uint32_t)now->output.monitor))
+        if (!R_HostMonitor(frame.host,(uint32_t)now->output.monitor))
             fprintf(stderr,"boot-options: start monitor refused: the monitor change was refused\n");
     }
     if (apply_display) {
@@ -972,9 +972,9 @@ void n64c_boot_frame_options(const MwuiOptions *now)
     }
     if (options_video_features() & VIDEO_ADVANCED) {
         unsigned levels=0;
-        if (n64c_native_host_msaa_supported(frame.host,2)) levels|=VIDEO_MSAA_2X;
-        if (n64c_native_host_msaa_supported(frame.host,4)) levels|=VIDEO_MSAA_4X;
-        if (n64c_native_host_msaa_supported(frame.host,8)) levels|=VIDEO_MSAA_8X;
+        if (R_HostMsaaSupported(frame.host,2)) levels|=VIDEO_MSAA_2X;
+        if (R_HostMsaaSupported(frame.host,4)) levels|=VIDEO_MSAA_4X;
+        if (R_HostMsaaSupported(frame.host,8)) levels|=VIDEO_MSAA_8X;
         settings_video_msaa_caps(levels);
     }
     n64c_player_fov_commit(now->player_fov);
@@ -1001,7 +1001,7 @@ static uint32_t *read_presented(u32 width,u32 height,int quiet,int shown)
     if (!pixels) return NULL;
     /* The picture the window holds is the last one drawn, whether the game drew it or the interpolation did. */
     (void)shown;
-    if (!n64c_native_host_read(frame.host,pixels,width,height)) {
+    if (!R_HostRead(frame.host,pixels,width,height)) {
         if (!quiet) fprintf(stderr,"boot-frame: presented surface 0x%08x was never rendered\n",physical);
         free(pixels);
         return NULL;
@@ -1130,14 +1130,14 @@ int n64c_unlock_rate(const char *text,u32 refresh_hz,u32 *hz)
  * simulation accumulator alpha rather than display swap timing. */
 static void unlock_commit(u32 n,uint64_t sim_ticks)
 {
-    const int groups=n64c_native_host_group_end(frame.host);
+    const int groups=R_HostGroupEnd(frame.host);
     if (groups&1) {
         unlock.groups++;
         unlock.period=n64c_unlock_period(n-unlock.last_n);
         unlock.last_n=n;
     }
     const u32 physical=frame.presented ? n64c_memory_physical(frame.presented) : 0;
-    const u64 serial=n64c_native_host_interp_select(frame.host,physical,title_prompt_up());
+    const u64 serial=R_HostInterpSelect(frame.host,physical,title_prompt_up());
     const int changed=serial!=unlock.replay_serial;
     unlock.replay_serial=serial;
     unlock.live=serial!=0;
@@ -1157,8 +1157,8 @@ static int flip_interpolated(float alpha)
     /* The newest mouse count turns this picture's camera now, not at the next 30 Hz tick. */
     NativeMouseLook late;
     (void)native_look_late_primary(&late,alpha);
-    n64c_native_host_interp_late_look(frame.host,(float)late.x,(float)late.y);
-    if (!n64c_native_host_interp_draw(frame.host,alpha)) {
+    R_HostInterpLateLook(frame.host,(float)late.x,(float)late.y);
+    if (!R_HostInterpDraw(frame.host,alpha)) {
         unlock.live=0;
         const u32 physical=frame.presented ? n64c_memory_physical(frame.presented) : 0;
         if (!flip_vi(physical)) frame.closed=1;
@@ -1169,7 +1169,7 @@ static int flip_interpolated(float alpha)
     unlock.drawn=1;
     wait_swap(pacing.swap);
     const long long t_pres=wall_ns();
-    if (!n64c_native_host_interp_present(frame.host)) { frame.closed=1;return 0; }
+    if (!R_HostInterpPresent(frame.host)) { frame.closed=1;return 0; }
     const long long pres_ns=wall_ns()-t_pres;
     pacing.last_pres_ns=pres_ns>=0 ? pres_ns : 0;
     if (measure) {
@@ -1401,7 +1401,7 @@ int n64c_boot_frame_live(void)
     unsigned gate_seen=native_tas_gate_epoch();
     int held_seen=0; /* the options screen holds the guest: no poll, no VI, no clock while it is open */
     int bg_seen=0; /* app is backgrounded or GL surface is paused: hold guest, audio, and clock */
-    uint64_t lifecycle_epoch=n64c_native_host_lifecycle_epoch(frame.host);
+    uint64_t lifecycle_epoch=R_HostLifecycleEpoch(frame.host);
 
     N64cLoopClock sim;
     const uint64_t start_ns=(uint64_t)start.tv_sec*1000000000ull+(uint64_t)start.tv_nsec;
@@ -1422,13 +1422,13 @@ int n64c_boot_frame_live(void)
                 frame.closed=1;
                 break;
             }
-            if (n64c_native_host_paused(frame.host)) {
+            if (R_HostPaused(frame.host)) {
                 telemetry_frame_done();
                 idle_poll_wait();
                 continue;
             }
             bg_seen=0;
-            lifecycle_epoch=n64c_native_host_lifecycle_epoch(frame.host);
+            lifecycle_epoch=R_HostLifecycleEpoch(frame.host);
             events_polled=1;
             const uint64_t resume_ns=(uint64_t)wall_ns();
             pacing.end=pacing.swap=0;
@@ -1448,7 +1448,7 @@ int n64c_boot_frame_live(void)
             n64c_loop_clock_prime(&sim);
         }
 
-        const uint64_t epoch_now=n64c_native_host_lifecycle_epoch(frame.host);
+        const uint64_t epoch_now=R_HostLifecycleEpoch(frame.host);
         if (epoch_now!=lifecycle_epoch) {
             lifecycle_epoch=epoch_now;
             const uint64_t resume_ns=(uint64_t)wall_ns();
@@ -1513,7 +1513,7 @@ int n64c_boot_frame_live(void)
                 }
             }
             events_polled=0;
-            if (n64c_native_host_paused(frame.host)) {
+            if (R_HostPaused(frame.host)) {
                 bg_seen=1;
                 unlock.live=0;
                 unlock.drawn=0;
@@ -1540,7 +1540,7 @@ int n64c_boot_frame_live(void)
             pacing.speed=pace;
             n64c_frame_rig_interval();
             const u32 tasks_before=frame.tasks;
-            if (unlock.on) n64c_native_host_group_begin(frame.host);
+            if (unlock.on) R_HostGroupBegin(frame.host);
             NATIVE_ZONE(zf,"frame");
             const int alive=run_guest_tick(held);
             if (alive<0) { n64c_sched_trace(NULL,NULL);return 0; }
@@ -1596,7 +1596,7 @@ int n64c_boot_frame_live(void)
         if (!pace) {
             /* A fast movie has no display interval. Present its requested menu picture
              * through the same window capture as a paced interpolated frame. */
-            if (menu_boost && unlock.live && !frame.closed && n64c_native_host_capture_pending(frame.host)) {
+            if (menu_boost && unlock.live && !frame.closed && R_HostCapturePending(frame.host)) {
                 (void)flip_interpolated(1.0f);
             }
             continue;
@@ -1631,20 +1631,20 @@ void n64c_boot_frame_close(void)
     n64c_set_present(NULL,NULL);
     n64c_set_task_handler(M_GFXTASK,NULL,NULL);
     n64c_set_task_handler(M_AUDTASK,NULL,NULL);
-    if (frame.host) n64c_native_host_lifecycle_hook(frame.host,NULL,NULL);
+    if (frame.host) R_HostLifecycleHook(frame.host,NULL,NULL);
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
     release_audio_pause(0);
     release_audio_stop_output(); /* the host close below ends SDL, which takes the audio device with it */
 #endif
     if (frame.input && input_hooks.stop) input_hooks.stop();
-    n64c_native_host_close(frame.host);
+    R_HostClose(frame.host);
     n64c_gu_set_fov(FOV_ORIGINAL);
     frame=(typeof(frame)){0};
     live_running=0;
 }
 
 /* ---- what the rig reads of the loop (frame_rig.h) */
-N64cNativeHost *n64c_frame_native_host(void) { return frame.host; }
+R_Host *n64c_frame_native_host(void) { return frame.host; }
 int Boot_FrameHasPicture(void) { return frame.presented && frame.tasks; }
 uint32_t *n64c_frame_read_presented(u32 width,u32 height,int quiet,int shown) { return read_presented(width,height,quiet,shown); }
 int n64c_frame_unlock(u32 *hz,int *cap_policy)
@@ -1662,7 +1662,7 @@ size_t n64c_boot_frame_format_display(const char *gpu_name,char *out,size_t cap)
     u32 win_w=0,win_h=0,ren_w=0,ren_h=0;
     u32 hz=0;
     if (frame.host) {
-        (void)n64c_native_host_sizes(frame.host,&win_w,&win_h,&ren_w,&ren_h);
+        (void)R_HostSizes(frame.host,&win_w,&win_h,&ren_w,&ren_h);
         hz=refresh_hz();
     }
     int n=0;

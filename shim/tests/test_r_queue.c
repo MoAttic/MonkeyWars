@@ -25,7 +25,7 @@ typedef struct {
     uint32_t root_phys;
 } Taken;
 
-/* The emit native_host uses: an item lands at the root's physical address plus its offset. */
+/* The emit r_host uses: an item lands at the root's physical address plus its offset. */
 static void emit(void *user, size_t offset, uintptr_t w0, uintptr_t w1) {
     Taken *t = user;
     if (t->count < MARKERS_MAX)

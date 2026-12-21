@@ -11,7 +11,7 @@
  * offscreen live run (no visible window). Applies to the next n64c_boot_frame_start. */
 void n64c_boot_frame_host(const char *shaders,const char *settings,int offscreen);
 /* Frame-rate unlock (--fps-unlock, N64C_FPS_UNLOCK=1): between two game frames the live loop draws the scene again with
- * its matrices moved part of the way (n64c_native_host_interp_draw) and presents that, as fast as the cap allows, instead of
+ * its matrices moved part of the way (R_HostInterpDraw) and presents that, as fast as the cap allows, instead of
  * showing the VI's picture once per retrace. Enhanced can replay at 60 Hz when the game draws less often.
  * Lower fixed caps use the VI picture. Both editions pace the pictures with the same slots (frame.c).
  * Presentation only: the guest's clock, the VI, audio, input polls and
@@ -119,10 +119,10 @@ typedef struct {
     void (*resume)(void);
 } N64cFrameInputHooks;
 void n64c_boot_frame_set_input(const N64cFrameInputHooks *hooks);
-/* The platform the native host runs on: the real one by default, or a table a test hands in (render/native_host.h). Before
+/* The platform the native host runs on: the real one by default, or a table a test hands in (render/r_host.h). Before
  * n64c_boot_frame_start. NULL goes back to the real one. */
-struct N64cHostSys;
-void n64c_boot_frame_set_sys(const struct N64cHostSys *sys);
+struct R_HostSys;
+void n64c_boot_frame_set_sys(const struct R_HostSys *sys);
 /* The renderer the platform names, empty before the window opens. */
 const char *n64c_boot_frame_renderer(void);
 /* Format active display and GPU state (renderer, window/render sizes, mode, refresh rate, scale). */

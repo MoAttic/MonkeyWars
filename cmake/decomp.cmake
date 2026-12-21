@@ -732,7 +732,7 @@ function(rage_game target install)
     # Original calls to the 64-bit division helpers of the compiler runtime bind to static host libgcc
     # (the shared libgcc_s of a C++ link does not export all of them).
     # The archive follows the closure objects and precedes the platform libraries its members call.
-    # The native host (render/native_host.h) runs on the platform's window, input and video: rw_native_platform on the
+    # The native host (render/r_host.h) runs on the platform's window, input and video: rw_native_platform on the
     # desktop, and on Android the shell's own Sys sources (packaging/android/android.cmake).
     set(native_platform)
     if(TARGET rw_native_platform)

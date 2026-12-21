@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The real platform's table for the native host (native_host.h). It is its own unit so a test of the host links no window. */
-#include "native_host.h"
+/* The real platform's table for the native host (r_host.h). It is its own unit so a test of the host links no window. */
+#include "r_host.h"
 #include "r_item_place.h"
 #include <stdlib.h>
 
@@ -38,7 +38,7 @@ static bool sys_window_mode(int mode) {
 
 /* The platform's hook takes the SDL event by its own type. The host hands it on as the platform made it. */
 static struct {
-    N64cHostEventHook hook;
+    R_HostEventHookFn hook;
     void *context;
 } event_sink;
 
@@ -48,7 +48,7 @@ static void sys_event(void *context, const union SDL_Event *event) {
         event_sink.hook(event_sink.context, event);
 }
 
-static void sys_event_hook(N64cHostEventHook hook, void *context) {
+static void sys_event_hook(R_HostEventHookFn hook, void *context) {
     event_sink.hook = hook;
     event_sink.context = context;
     Sys_SetEventHook(hook ? sys_event : NULL, NULL);
@@ -93,8 +93,8 @@ static bool sys_init_host(const Sys_Config *config) {
     return Sys_Init(&local);
 }
 
-const N64cHostSys *n64c_native_host_sys(void) {
-    static const N64cHostSys sys = {
+const R_HostSys *R_HostGetSys(void) {
+    static const R_HostSys sys = {
         .init = sys_init_host,
         .shutdown = Sys_Shutdown,
         .poll_input = Sys_PollInput,

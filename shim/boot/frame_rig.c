@@ -7,7 +7,7 @@
 #include "frame.h"
 #include "frame_rig.h"
 #include "../../code/debug/native_debug_switches.h"
-#include "../render/native_host.h"
+#include "../render/r_host.h"
 #include "ui/menu.h"
 #include "../core/n64c_memory.h"
 #include "../../code/debug/native_tas.h"
@@ -156,8 +156,8 @@ void n64c_frame_rig_unlock_check(int live)
 {
     /* debug: the picture the task drew, then the same frame drawn by the interpolation at alpha 1, which must match */
     static uint32_t drawn[CHECK_W*CHECK_H],game[CHECK_W*CHECK_H];
-    if (check_on && live && n64c_native_host_read(HOST,game,CHECK_W,CHECK_H) &&
-        n64c_native_host_interp_draw(HOST,1.0f) && n64c_native_host_read(HOST,drawn,CHECK_W,CHECK_H)) {
+    if (check_on && live && R_HostRead(HOST,game,CHECK_W,CHECK_H) &&
+        R_HostInterpDraw(HOST,1.0f) && R_HostRead(HOST,drawn,CHECK_W,CHECK_H)) {
         int bad=0;
         for (unsigned i=0;i<CHECK_W*CHECK_H;i++) bad+=drawn[i]!=game[i];
         {

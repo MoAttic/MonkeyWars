@@ -483,7 +483,14 @@ static bool WriteArchive(Com_Context *common)
     enum { ARCHIVE_BYTES = 1 << 16 };
     char path[4096];
     char *text = malloc(ARCHIVE_BYTES);
-    const size_t size = text ? Com_CvarWriteArchive(&common->cvars, text, ARCHIVE_BYTES) : 0;
+    size_t size = text ? Com_CvarWriteArchive(&common->cvars, text, ARCHIVE_BYTES) : 0;
+    if (size) {
+        /* The gamepad schemes and control settings follow as the console commands that put them back. */
+        N64cControlSettings controls;
+        NativeControls_Get(&controls);
+        const size_t more = NativeControls_FormatCommands(&controls, text + size, ARCHIVE_BYTES - size);
+        size = more ? size + more : 0;
+    }
     bool written = size && Com_FSPath(&common->files, COM_CONFIG, path, sizeof path);
     /* A user folder that is not there yet is made by the settings writer: wait for it and write again. */
     written = written && (Sys_WriteFile(path, text, size) || (NativeJson_Flush() && Sys_WriteFile(path, text, size)));

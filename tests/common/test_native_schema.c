@@ -352,8 +352,8 @@ static void settings(const char *user)
         /* quit writes config.cfg: the archived variables as seta lines, the text the common layer archives. */
         char expected[1 << 16];
         const size_t size = Com_CvarWriteArchive(&common.cvars, expected, sizeof expected);
-        Test_Check(size && !strcmp(get(legacy), expected),
-                   "quit writes the archived variables to config.cfg");
+        Test_Check(size && !strncmp(get(legacy), expected, size) && strstr(get(legacy) + size, "ctl assign auto_assign "),
+                   "quit writes the archived variables and the controls store to config.cfg");
     }
     Com_Shutdown(&common);
 

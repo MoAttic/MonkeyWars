@@ -281,7 +281,7 @@ add_library(rw_com_config STATIC "${decomp_port}/com_config.c"
 target_compile_definitions(rw_com_config PRIVATE RAGE_NATIVE_CONFIG_IO=1)
 target_include_directories(rw_com_config PUBLIC "${decomp_port}"
     PRIVATE "${PROJECT_SOURCE_DIR}/code" "${N64C_SHIM_DIR}")
-target_link_libraries(rw_com_config PUBLIC rw_common rw_native_controls)
+target_link_libraries(rw_com_config PUBLIC rw_common rw_native_controls rw_config_controls)
 if(NOT WIN32)
     target_link_libraries(rw_com_config PRIVATE m)
 endif()

@@ -6,6 +6,7 @@
 #include <stdarg.h>
 #include <stddef.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 typedef struct {
@@ -649,4 +650,155 @@ void NativeControls_Reset(void)
     N64cControlSettings defaults;
     N64cControls_Defaults(&defaults);
     NativeControls_Replace(&defaults);
+}
+
+/* ---- config.cfg: the store as console command lines ---- */
+static const struct {
+    const char *name;
+    const Item *items;
+    size_t count;
+    size_t offset;
+} command_groups[] = {
+    {"mouse", mouse_items, COUNT(mouse_items), offsetof(N64cControlSettings, mouse)},
+    {"keyboard", keyboard_items, COUNT(keyboard_items), offsetof(N64cControlSettings, keyboard)},
+    {"gamepad", gamepad_items, COUNT(gamepad_items), offsetof(N64cControlSettings, gamepad_default)},
+};
+
+typedef struct {
+    char *out;
+    size_t capacity, length;
+    bool full;
+} Lines;
+
+static void Append(Lines *lines, const char *format, ...)
+{
+    va_list arguments;
+    va_start(arguments, format);
+    const int wrote = lines->full ? -1 : vsnprintf(lines->out + lines->length, lines->capacity - lines->length, format, arguments);
+    va_end(arguments);
+    if (wrote < 0 || (size_t)wrote >= lines->capacity - lines->length)
+        lines->full = true;
+    else
+        lines->length += (size_t)wrote;
+}
+
+/* A pad id the command parser reads back whole: no quote, semicolon, backslash or comment mark. */
+static bool CommandSafe(const char *text)
+{
+    return !strpbrk(text, "\";\\") && !strstr(text, "//");
+}
+
+size_t NativeControls_FormatCommands(const N64cControlSettings *settings, char *out, size_t capacity)
+{
+    Lines lines = {out, capacity, 0, false};
+    if (!capacity)
+        return 0;
+    Append(&lines, "ctl assign auto_assign %d\n", settings->auto_assign);
+    if (settings->kbm_player != N64C_CTL_UNSET)
+        Append(&lines, "ctl assign kbm %d\n", settings->kbm_player);
+    for (size_t g = 0; g < COUNT(command_groups); ++g)
+        for (size_t i = 0; i < command_groups[g].count; ++i)
+            Append(&lines, "ctl %s %s %d\n", command_groups[g].name, command_groups[g].items[i].key,
+                   Get((const char *)settings + command_groups[g].offset, &command_groups[g].items[i]));
+    if (settings->kbm_keyboard[0])
+        Append(&lines, "ctl bindings keyboard %s\n", settings->kbm_keyboard);
+    if (settings->kbm_mouse[0])
+        Append(&lines, "ctl bindings mouse %s\n", settings->kbm_mouse);
+    if (settings->pad_template[0])
+        Append(&lines, "ctl bindings template %s\n", settings->pad_template);
+    /* The pads oldest first, so reading them back in order keeps the order of use. */
+    bool done[N64C_CTL_PADS_MAX] = {false};
+    for (int round = 0; round < settings->pad_count; ++round) {
+        int next = -1;
+        for (int i = 0; i < settings->pad_count; ++i)
+            if (!done[i] && (next < 0 || settings->pads[i].seen < settings->pads[next].seen))
+                next = i;
+        done[next] = true;
+        const N64cStoredPad *pad = &settings->pads[next];
+        if (!CommandSafe(pad->id))
+            continue;
+        Append(&lines, "padcfg \"%s\" %d", pad->id, pad->player);
+        for (size_t i = 0; i < COUNT(gamepad_items); ++i)
+            Append(&lines, " %d", Get(&pad->settings, &gamepad_items[i]));
+        Append(&lines, "\n");
+        if (pad->bindings[0])
+            Append(&lines, "padbind \"%s\" %s\n", pad->id, pad->bindings);
+    }
+    return lines.full ? 0 : lines.length;
+}
+
+static bool ParseWhole(const char *text, int *out)
+{
+    char *end = NULL;
+    const long value = strtol(text, &end, 10);
+    if (end == text || *end || value < -1000000 || value > 1000000)
+        return false;
+    *out = (int)value;
+    return true;
+}
+
+static bool CopyBinding(char *to, const char *text, char *why, size_t capacity)
+{
+    if (!BindText(text) || strlen(text) >= N64C_CTL_BIND_MAX)
+        return Fail(why, capacity, "that is not a binding text");
+    snprintf(to, N64C_CTL_BIND_MAX, "%s", text);
+    return true;
+}
+
+bool NativeControls_ApplyCommand(N64cControlSettings *settings, int argc, char *const *argv, char *why, size_t capacity)
+{
+    int value;
+    if (why && capacity)
+        why[0] = '\0';
+    if (argc < 1)
+        return Fail(why, capacity, "no command");
+    if (!strcmp(argv[0], "ctl") && argc == 4) {
+        if (!strcmp(argv[1], "assign") && ParseWhole(argv[3], &value)) {
+            if (!strcmp(argv[2], "auto_assign"))
+                settings->auto_assign = value;
+            else if (!strcmp(argv[2], "kbm"))
+                settings->kbm_player = value;
+            else
+                return Fail(why, capacity, "ctl assign takes auto_assign or kbm");
+            return N64cControls_Check(settings, why, capacity);
+        }
+        if (!strcmp(argv[1], "bindings")) {
+            if (!strcmp(argv[2], "keyboard"))
+                return CopyBinding(settings->kbm_keyboard, argv[3], why, capacity);
+            if (!strcmp(argv[2], "mouse"))
+                return CopyBinding(settings->kbm_mouse, argv[3], why, capacity);
+            if (!strcmp(argv[2], "template"))
+                return CopyBinding(settings->pad_template, argv[3], why, capacity);
+            return Fail(why, capacity, "ctl bindings takes keyboard, mouse or template");
+        }
+        for (size_t g = 0; g < COUNT(command_groups); ++g) {
+            if (strcmp(argv[1], command_groups[g].name))
+                continue;
+            for (size_t i = 0; i < command_groups[g].count; ++i)
+                if (!strcmp(argv[2], command_groups[g].items[i].key)) {
+                    if (!ParseWhole(argv[3], &value))
+                        return Fail(why, capacity, "the value is not a whole number");
+                    *At((char *)settings + command_groups[g].offset, &command_groups[g].items[i]) = value;
+                    return N64cControls_Check(settings, why, capacity);
+                }
+            return Fail(why, capacity, "no such control setting");
+        }
+        return Fail(why, capacity, "no such control group");
+    }
+    if (!strcmp(argv[0], "padcfg") && argc == 3 + (int)COUNT(gamepad_items)) {
+        N64cStoredPad *pad = N64cControls_TouchPad(settings, argv[1]);
+        if (!pad || !ParseWhole(argv[2], &pad->player))
+            return Fail(why, capacity, "padcfg needs a pad id and a player");
+        for (size_t i = 0; i < COUNT(gamepad_items); ++i)
+            if (!ParseWhole(argv[3 + i], At(&pad->settings, &gamepad_items[i])))
+                return Fail(why, capacity, "a pad setting is not a whole number");
+        return N64cControls_Check(settings, why, capacity);
+    }
+    if (!strcmp(argv[0], "padbind") && argc == 3) {
+        N64cStoredPad *pad = N64cControls_FindPad(settings, argv[1]);
+        if (!pad)
+            return Fail(why, capacity, "padbind names a pad that padcfg has not set");
+        return CopyBinding(pad->bindings, argv[2], why, capacity);
+    }
+    return Fail(why, capacity, "usage: ctl <group> <name> <value>, padcfg <id> <player> <settings>, padbind <id> <text>");
 }

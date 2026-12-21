@@ -266,6 +266,16 @@ bool native_input_assign_defaults(const char *id, char *error, size_t capacity)
     return true;
 }
 void NativeControls_Get(N64cControlSettings *out) { *out = controls_store; }
+/* The ctl commands never run here: the entry registers them and no test line executes one. */
+bool NativeControls_ApplyCommand(N64cControlSettings *settings, int argc, char *const *argv, char *why, size_t capacity)
+{
+    (void)settings;
+    (void)argc;
+    (void)argv;
+    if (why && capacity)
+        why[0] = '\0';
+    return false;
+}
 bool NativeControls_Set(const N64cControlSettings *settings, char *why, size_t capacity)
 {
     (void)why;
@@ -890,6 +900,15 @@ bool native_input_assign_defaults(const char *id, char *error, size_t capacity) 
     (void)id; (void)error; (void)capacity; return true;
 }
 void NativeControls_Get(N64cControlSettings *out) { *out = controls_store; }
+bool NativeControls_ApplyCommand(N64cControlSettings *settings, int argc, char *const *argv, char *why, size_t capacity)
+{
+    (void)settings;
+    (void)argc;
+    (void)argv;
+    if (why && capacity)
+        why[0] = '\0';
+    return false;
+}
 bool NativeControls_Set(const N64cControlSettings *settings, char *why, size_t capacity) {
     (void)why; (void)capacity; controls_store = *settings; return true;
 }

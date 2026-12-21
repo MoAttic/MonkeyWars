@@ -96,6 +96,11 @@ target_include_directories(rw_native_controls PUBLIC "${RAGE_PORT_DIR}" PRIVATE 
 target_link_libraries(rw_native_controls PRIVATE rw_afile Threads::Threads)
 rw_warnings(rw_native_controls)
 set_target_properties(rw_native_controls PROPERTIES C_STANDARD 11)
+# The ctl, padcfg and padbind commands that config.cfg keeps the controls store in.
+add_library(rw_config_controls STATIC "${RAGE_PORT_DIR}/com_config_controls.c")
+target_include_directories(rw_config_controls PUBLIC "${RAGE_PORT_DIR}" "${PROJECT_SOURCE_DIR}/code")
+target_link_libraries(rw_config_controls PUBLIC rw_native_controls rw_common)
+rw_warnings(rw_config_controls)
 if(BUILD_TESTING)
     set(RAGE_INSTALL_TEST_DEFAULT ON)
 else()

@@ -115,6 +115,13 @@ target_include_directories(test_matchspec PRIVATE ../../code ../../code/sys/n64)
 rw_warnings(test_matchspec)
 add_test(NAME matchspec COMMAND test_matchspec)
 set_tests_properties(matchspec PROPERTIES LABELS unit TIMEOUT 10)
+# The controls store as the command lines config.cfg keeps it in.
+add_executable(test_config_controls test_config_controls.c)
+target_link_libraries(test_config_controls PRIVATE rw_config_controls)
+target_include_directories(test_config_controls PRIVATE ../../code ../../code/sys/n64)
+rw_warnings(test_config_controls)
+add_test(NAME config_controls COMMAND test_config_controls)
+set_tests_properties(config_controls PROPERTIES LABELS unit TIMEOUT 10)
 # The award, cheat and settings consoles and the match limit commands, over fake game calls.
 add_executable(test_console_commands test_console_commands.c)
 target_link_libraries(test_console_commands PRIVATE rw_common)

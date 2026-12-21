@@ -406,6 +406,7 @@ bool Persist_FreshLoad(Com_Context *fresh, const char *user)
                  In_BindingsInit(&fresh_settings.bindings, fresh, &fresh_live) &&
                  CL_FramerateInit(&fresh_settings.framerate, fresh, 0, NULL, NULL, NULL, NULL) &&
                  CL_FramerateInitDisplay(&fresh->cvars) && Com_ConfigRegister(&fresh->cvars) &&
+                 Com_ConfigControlsInit(fresh) &&
                  register_quick_match(&fresh->cvars) &&
                  Com_CvarRegister(&fresh->cvars, COM_CONTROLLER_PAK, "default", COM_CVAR_ARCHIVE) &&
                  Update_Register(&fresh->cvars);

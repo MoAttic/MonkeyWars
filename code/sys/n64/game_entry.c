@@ -12,6 +12,7 @@
 #include "sys/sys_crash.h"
 #include "ui/options.h"
 #include "com_config_cvars.h"
+#include "com_config_controls.h"
 #include "com_config.h"
 #include "native_controls_json.h"
 #include "quick_match_cvars.h"
@@ -1001,7 +1002,7 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
                 apply_framerate, save_settings, &settings) &&
             CL_FramerateInitDisplay(&common->cvars);
     if (ready)
-        ready = Com_ConfigRegister(&common->cvars) && register_quick_match(&common->cvars) &&
+        ready = Com_ConfigRegister(&common->cvars) && Com_ConfigControlsInit(common) && register_quick_match(&common->cvars) &&
                 Com_CvarRegister(&common->cvars, COM_CONTROLLER_PAK, "default", COM_CVAR_ARCHIVE);
     if (ready)
         ready = Update_Register(&common->cvars);

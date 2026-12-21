@@ -28,3 +28,24 @@ endif()
 target_link_options(${target} PRIVATE -Wl,--gc-sections)
 add_test(NAME pak_snapshot COMMAND ${target})
 set_tests_properties(pak_snapshot PROPERTIES LABELS unit)
+
+# The note browser close, on the same guest word map.
+set(close_source "${snapshot_dir}/SNAPSHOT_CLOSENOTEBROWSER.c")
+set_source_files_properties("${close_source}" PROPERTIES
+    INCLUDE_DIRECTORIES "${root}/code/game/include"
+    COMPILE_OPTIONS "-std=gnu89;-Wno-incompatible-pointer-types;-Wno-int-conversion;-include;${root}/shim/boot/native.h")
+set_source_files_properties(test_pak_close_browser.c PROPERTIES
+    COMPILE_OPTIONS "-include;${root}/shim/boot/native.h")
+set(close_target test_pak_close_browser)
+add_executable(${close_target} test_pak_close_browser.c "${guest_words}" "${close_source}")
+target_include_directories(${close_target} PRIVATE "${root}/shim" "${root}/code" "${root}/shim/boot")
+target_compile_definitions(${close_target} PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C F3DEX_GBI_2)
+target_compile_options(${close_target} PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections
+    -Werror -UNDEBUG -idirafter "${root}/code/game/include")
+if(RAGE_SANITIZERS)
+    target_compile_options(${close_target} PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(${close_target} PRIVATE -fsanitize=address,undefined)
+endif()
+target_link_options(${close_target} PRIVATE -Wl,--gc-sections)
+add_test(NAME pak_close_browser COMMAND ${close_target})
+set_tests_properties(pak_close_browser PROPERTIES LABELS unit)

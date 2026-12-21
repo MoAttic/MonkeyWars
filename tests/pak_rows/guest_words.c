@@ -48,5 +48,9 @@ unsigned int test_guest_word(const void *host) {
     return 0;
 }
 
-/* The name the game code calls, kept until the guest word API is renamed. */
+/* A callback token is the guest word of the object it stands for. */
+void (*test_guest_callback(unsigned int token))(void) { return (void (*)(void))guest_pointer(token); }
+
+/* The names the game code calls, kept until the guest word API is renamed. */
 unsigned int n64c_guest_word(const void *host) { return test_guest_word(host); }
+void (*n64c_callback_resolve(unsigned int token))(void) { return test_guest_callback(token); }

@@ -37,7 +37,7 @@ void Snapshot_BeginProfileLoad(Shared_PakMenu *menu) {
     const int player = (int)GUEST_GET_WORD(menu->player);
     const int slot = (int)GUEST_GET_WORD(menu->slot);
 
-    ch = (s32)(unsigned char)GUEST_GET(menu->slot, PakMenuSlot *)->controllerPort;
+    ch = (s32)GUEST_GET(menu->slot, PakMenuSlot *)->controllerPort;
     g_pakSaveMenuActiveDe = 0;
     g_pakNoteSelectProbesNote = 0;
     g_pakProfileLoadActive = 1;

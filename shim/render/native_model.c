@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The load time model converter (native_model.h). */
 #include "native_model.h"
+#include "native_render.h"
 #include "native_sky_data.h"
 #include <pthread.h>
 #include <stdlib.h>
@@ -590,4 +591,88 @@ bool n64c_native_material_build(N64cModelMaterial *out) {
         out->env[k] = (float)capture.env[k] / 255.0f;
     }
     return true;
+}
+
+typedef struct {
+    bool projection_set, viewport_set;
+    float projection[16]; /* guest row major, row vectors: the same memory is the column major matrix of column vectors */
+    R_Viewport viewport;
+    float ref_width, ref_height;
+} ViewCapture;
+static ViewCapture view;
+
+void n64c_native_view_projection(const void *record) {
+    if (!record)
+        return;
+    n64c_model_matrix_from_fixed(record, view.projection);
+    view.projection_set = true;
+}
+
+void n64c_native_view_viewport(const void *record, uint32_t screen_width, uint32_t screen_height) {
+    int16_t vp[8];
+    if (!record || !screen_width || !screen_height)
+        return;
+    memcpy(vp, record, sizeof vp);
+    const float sx = vp[0], sy = vp[1], tx = vp[4], ty = vp[5];
+    view.ref_width = (float)screen_width * 4.0f;
+    view.ref_height = (float)screen_height * 4.0f;
+    const float x = tx - sx, y = ty - sy, w = 2.0f * sx, h = 2.0f * sy;
+    view.viewport = (R_Viewport){x, y, w, h, 0.0f, 1.0f, true};
+    /* a viewport that covers the whole colour image is no viewport */
+    if (x <= 0.0f && y <= 0.0f && x + w >= view.ref_width && y + h >= view.ref_height)
+        view.viewport.enabled = false;
+    view.viewport_set = true;
+}
+
+void n64c_native_view_reset(void) { memset(&view, 0, sizeof view); }
+
+uint64_t n64c_native_model_submit_part(const void *expanded, uint32_t part, const void *bones, uint32_t bone_count,
+                                       bool lit) {
+    const N64cModel *model = n64c_native_model_find(expanded);
+    N64cModelMaterial material;
+    if (model && bone_count == 0) /* the matrix array of a segment: as many records as the model selects */
+        bone_count = model->bone_count ? model->bone_count : 1;
+    if (!model || part >= model->part_count || !model->parts[part].index_count || !view.projection_set || lit || !bones ||
+        !bone_count || (model->bone_count > bone_count && bone_count != 1) || !n64c_native_material_build(&material))
+        return 0;
+    float (*matrices)[16] = malloc((size_t)bone_count * sizeof *matrices);
+    float (*posed)[3] = malloc((model->vertex_count ? model->vertex_count : 1) * sizeof *posed);
+    R_Vertex *vertices = malloc((model->vertex_count ? model->vertex_count : 1) * sizeof *vertices);
+    uint32_t *indices = malloc(model->parts[part].index_count * sizeof *indices);
+    uint64_t id = 0;
+    if (matrices && posed && vertices && indices) {
+        for (uint32_t b = 0; b < bone_count; ++b)
+            n64c_model_matrix_from_fixed((const uint8_t *)bones + (size_t)b * 64, matrices[b]);
+        if (bone_count == 1) {
+            /* one record poses every vertex, whatever bone it names */
+            for (size_t i = 0; i < model->vertex_count; ++i) {
+                const N64cModelVertex *v = &model->vertices[i];
+                const float x = v->pos[0], y = v->pos[1], z = v->pos[2], *m = matrices[0];
+                posed[i][0] = x * m[0] + y * m[4] + z * m[8] + m[12];
+                posed[i][1] = x * m[1] + y * m[5] + z * m[9] + m[13];
+                posed[i][2] = x * m[2] + y * m[6] + z * m[10] + m[14];
+            }
+        } else {
+            n64c_model_skin(model, (const float (*)[16])matrices, bone_count, posed);
+        }
+        R_NativeDraw draw;
+        if (n64c_model_part_draw(model, part, (const float (*)[3])posed, &material.tex, material.material, vertices,
+                                 indices, &draw)) {
+            memcpy(draw.projection, view.projection, sizeof draw.projection);
+            if (view.viewport_set) {
+                draw.ref_width = view.ref_width;
+                draw.ref_height = view.ref_height;
+                draw.viewport = view.viewport;
+            }
+            draw.override_colors = true;
+            memcpy(draw.prim_color, material.prim, sizeof draw.prim_color);
+            memcpy(draw.env_color, material.env, sizeof draw.env_color);
+            id = n64c_native_render_submit_draw(&draw);
+        }
+    }
+    free(matrices);
+    free(posed);
+    free(vertices);
+    free(indices);
+    return id;
 }

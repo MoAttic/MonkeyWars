@@ -151,6 +151,24 @@ typedef struct {
  * part's display list. The texture of a pack, frame and palette is decoded once and kept. */
 bool n64c_native_material_build(N64cModelMaterial *out);
 
+/* ---- the view the game loaded for the draws that follow, captured where it loads it.
+ * The projection is the 64 byte fixed point record the camera loads. The viewport is the 16 byte record (scale then
+ * translate, s16 x4 each, quarter pixels) on a colour image of screen_width by screen_height pixels. A new projection
+ * load replaces the old one, and n64c_native_view_reset forgets both (the start of a frame). */
+void n64c_native_view_projection(const void *record);
+void n64c_native_view_viewport(const void *record, uint32_t screen_width, uint32_t screen_height);
+void n64c_native_view_reset(void);
+
+/* Draws part of the model kept for expanded natively with the captured material and view, and returns the stored draw's
+ * id (n64c_native_render_submit_draw) for the caller to queue at its list place (n64c_native_queue_draw). bones are the
+ * part's matrix records (64 byte fixed point modelview records, the camera already in them), bone_count of them: one
+ * record poses every vertex whatever bone it names, and 0 reads as many records as the model selects (the game's matrix
+ * array of segment 1). Returns 0, and the caller keeps the part's display list,
+ * when no model or projection is kept, the part is lit (lit parts carry normals in place of colours, not modelled yet),
+ * the material is not modelled, or the model selects a bone past bone_count. */
+uint64_t n64c_native_model_submit_part(const void *expanded, uint32_t part, const void *bones, uint32_t bone_count,
+                                       bool lit);
+
 /* ---- the models of the running game, kept from load time to draw time.
  * Geometry_ExpandModelCommands replaces a packed model with its expanded pack (the same sections, each part's commands
  * now a guest display list and its material record the 32 byte MeshMaterial). At that moment it hands both to

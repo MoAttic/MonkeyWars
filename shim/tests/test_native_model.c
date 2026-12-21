@@ -3,6 +3,7 @@
  * bone each keeps, triangles and double triangles, a texture coordinate change that leaves earlier triangles alone, the
  * packs it refuses, the fixed point matrix and the CPU pose. */
 #include "render/native_model.h"
+#include "render/native_render.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -296,7 +297,55 @@ static void test_material_capture(void) {
     check(n64c_native_material_build(&again) && again.material == m.material, "a kept texture is reused");
 }
 
+/* A 64 byte fixed point record of the identity with x translated by tx whole units. */
+static void identity_record(uint8_t out[64], int16_t tx) {
+    uint32_t words[16] = {0};
+    words[0] = 1u << 16;
+    words[2] = 1u;
+    words[5] = 1u << 16;
+    words[7] = 1u;
+    words[6] = (uint32_t)(uint16_t)tx << 16;
+    memcpy(out, words, sizeof words);
+}
+
+static void test_submit_part(void) {
+    static uint8_t packed[1024], expanded[1024];
+    const uint8_t commands[] = {0x20, 0x03, 0x80, 0x22, 0x00};
+    const size_t bytes = build_model(commands, sizeof commands, 3);
+    memcpy(packed, pack, bytes);
+    memcpy(expanded, pack, bytes);
+    n64c_native_model_reset();
+    n64c_native_view_reset();
+    check(n64c_native_model_remember(packed, expanded), "the submitted model is kept");
+    n64c_native_material_untextured();
+    n64c_native_material_combine(19); /* PRIMITIVE times SHADE, untextured */
+    n64c_native_material_render(0x00500000u, 0x00000030u);
+    n64c_native_material_prim(10, 20, 30, 255);
+    uint8_t bone[64], projection[64];
+    identity_record(bone, 5);
+    identity_record(projection, 0);
+    check(n64c_native_model_submit_part(expanded, 0, bone, 1, false) == 0, "no projection loaded draws nothing native");
+    n64c_native_view_projection(projection);
+    check(n64c_native_model_submit_part(expanded, 0, bone, 1, true) == 0, "a lit part keeps its display list");
+    check(n64c_native_model_submit_part(expanded, 1, bone, 1, false) == 0, "a part past the model keeps its list");
+    const uint64_t id = n64c_native_model_submit_part(expanded, 0, bone, 1, false);
+    check(id != 0, "an unlit part on a loaded view is drawn natively");
+    const R_NativeDraw *draw = n64c_native_render_draw_acquire(id);
+    check(draw && draw->vertex_count == 3 && draw->index_count == 3 && draw->override_colors &&
+              fabsf(draw->prim_color[1] - 20.0f / 255.0f) < 1e-6f,
+          "the stored draw holds the part and the captured colours");
+    check(draw && draw->vertices[2].position[0] == 25.0f && draw->vertices[2].position[1] == 40.0f,
+          "the vertices are posed by the bone record");
+    check(draw && draw->projection[0] == 1.0f && draw->projection[15] == 1.0f, "the projection is the captured one");
+    if (draw)
+        n64c_native_render_draw_put(id);
+    n64c_native_render_release(id);
+    n64c_native_model_reset();
+    n64c_native_view_reset();
+}
+
 int main(void) {
+    test_submit_part();
     test_render_mode();
     test_material_capture();
     test_combine();

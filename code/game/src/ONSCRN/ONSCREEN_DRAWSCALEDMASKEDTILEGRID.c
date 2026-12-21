@@ -487,7 +487,7 @@ s32 OnScreen_DrawFlareSpriteNative(s32 resourceId, s16 x, s16 y, f32 scaleX, f32
                     } else {
                         u64 parts[N64C_DL_TEXRECT_PARTS];
                         if (!n64c_sky_flare_native_tile(&native, parts)) { done = -1; break; }
-                        n64c_native_queue_texrect(GUEST_GET(g_displayListCursor, Gfx *), parts);
+                        native_queue_texrect(GUEST_GET(g_displayListCursor, Gfx *), parts);
                         done = 1;
                     }
                     px += (f32)width * scaleX;

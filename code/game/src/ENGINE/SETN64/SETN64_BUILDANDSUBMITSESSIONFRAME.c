@@ -83,7 +83,7 @@ void SetN64_BuildAndSubmitSessionFrame(TimingWorld *world) {
     SetN64_BeginFrameDisplayList(world);
     /* The frame names the tick it is built on: the renderer may translate it on a later tick. */
 #if __SIZEOF_POINTER__ > 4
-    n64c_native_queue_build_tick(R_InterpTick(R_InterpGlobal()));
+    native_queue_build_tick(R_InterpTick(R_InterpGlobal()));
 #else
     gDPNoOpTag(g_displayListCursor++, N64C_DL_TAG_BUILD_TICK(R_InterpTick(R_InterpGlobal())));
 #endif

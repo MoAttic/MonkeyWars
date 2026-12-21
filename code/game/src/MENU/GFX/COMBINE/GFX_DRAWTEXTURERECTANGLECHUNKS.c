@@ -577,7 +577,7 @@ static int combine_native_image_rect(f32 x0, f32 y0, f32 x1, f32 y1, f32 u0, f32
     if (!n64c_native_ui_image_packet(&image, words)) {
         return 0;
     }
-    n64c_native_queue_texrect_words(GUEST_GET(g_displayListCursor, Gfx *), words);
+    native_queue_texrect_words(GUEST_GET(g_displayListCursor, Gfx *), words);
     return 1;
 }
 #endif

@@ -21,7 +21,7 @@ extern _Bool n64c_native_spans_wanted(void);
 #define Native_SpanTag(kind_, data_)                                                                                  \
     do {                                                                                                              \
         if (n64c_native_spans_wanted()) {                                                                             \
-            n64c_native_queue_span(NATIVE_LIST_CURSOR(), (kind_), (data_));                                           \
+            native_queue_span(NATIVE_LIST_CURSOR(), (kind_), (data_));                                           \
         }                                                                                                             \
     } while (0)
 
@@ -43,12 +43,12 @@ static inline unsigned Native_SpanFixed(float factor) {
     return factor > 0.0f ? (unsigned)(factor * 65536.0f + 0.5f) : 0u;
 }
 
-/* A colour fill the renderer draws natively at this place in the list (n64c_native_queue_fill), for a fill the game would
+/* A colour fill the renderer draws natively at this place in the list (native_queue_fill), for a fill the game would
    write as a set fill colour and a fill rectangle. n64c_native_fill_wanted says whether the edges fit the native screen
    and the native menu switch is on. The edges are the ones the guest's fill rectangle takes. */
 extern _Bool n64c_native_fill_wanted(int left, int top, int right, int bottom);
 #define NATIVE_FILL_RECT(r_, g_, b_, a_, left_, top_, right_, bottom_)                                                \
-    n64c_native_queue_fill(NATIVE_LIST_CURSOR(), (r_), (g_), (b_), (a_), (left_), (top_), (right_), (bottom_))
+    native_queue_fill(NATIVE_LIST_CURSOR(), (r_), (g_), (b_), (a_), (left_), (top_), (right_), (bottom_))
 extern _Bool n64c_native_ui_part(const char *name);
 /* A fill the game writes with an alpha of 0 (a view's edge mask in a blended pass): it changes no pixel, so with the native
    menu switch on it is not written at all. guest_ is the fill's own statement. */

@@ -17,7 +17,7 @@
  *         four bytes after the tag, in the units the vertex transform leaves (already scaled).
  *   0x00: the end of the part.
  * A vertex is posed by the bone selected when it loads, so one triangle can join vertices of two bones (a skinned seam).
- * The mesh keeps the bone of each vertex, and n64c_model_skin poses the whole mesh on the CPU for a frame's bones.
+ * The mesh keeps the bone of each vertex, and native_model_skin poses the whole mesh on the CPU for a frame's bones.
  *
  * It fails closed: a slot read before any load, a load past the records, or a command that runs off its bytes stops the
  * decode with false. Nothing here has a fixed count. */
@@ -37,67 +37,67 @@ typedef struct {
     uint16_t bone;      /* the matrix selected when the vertex loaded, 0 before any */
     uint8_t st_final;   /* 1: st came from a texture coordinate change and is already scaled */
     uint32_t record;    /* the section 0 record the vertex loaded from, so another vertex buffer can stand in */
-} N64cModelVertex;
+} NativeModelVertex;
 
 typedef struct {
     const uint8_t *material;  /* the part's material record (section 0 of the part pack), borrowed from the pack */
     size_t material_bytes;
     uint32_t first_index;     /* the part's triangles are indices [first_index, first_index + index_count) */
     uint32_t index_count;
-} N64cModelPart;
+} NativeModelPart;
 
 typedef struct {
-    N64cModelVertex *vertices;
+    NativeModelVertex *vertices;
     size_t vertex_count;
     uint32_t *indices;        /* triangle list into vertices */
     size_t index_count;
-    N64cModelPart *parts;
+    NativeModelPart *parts;
     size_t part_count;
     uint32_t bone_count;      /* one more than the highest bone a vertex uses, 0 when none was selected */
     size_t records_used;      /* section 0 records the loads consumed */
-} N64cModel;
+} NativeModel;
 
 /* What stopped a decode, for the caller's report. */
 typedef enum {
-    N64C_MODEL_OK = 0,
-    N64C_MODEL_BAD_PACK,      /* a section offset or count that does not fit the pack */
-    N64C_MODEL_UNLOADED_SLOT, /* a triangle or texture coordinate change named a slot no load filled */
-    N64C_MODEL_PAST_RECORDS,  /* a load reached past the last vertex record */
-    N64C_MODEL_TRUNCATED,     /* a command ran off the end of its bytes */
-    N64C_MODEL_UNKNOWN_TAG,   /* a tag with none of 0x80, 0x60 set and not the end */
-    N64C_MODEL_NO_MEMORY
-} N64cModelError;
+    NATIVE_MODEL_OK = 0,
+    NATIVE_MODEL_BAD_PACK,      /* a section offset or count that does not fit the pack */
+    NATIVE_MODEL_UNLOADED_SLOT, /* a triangle or texture coordinate change named a slot no load filled */
+    NATIVE_MODEL_PAST_RECORDS,  /* a load reached past the last vertex record */
+    NATIVE_MODEL_TRUNCATED,     /* a command ran off the end of its bytes */
+    NATIVE_MODEL_UNKNOWN_TAG,   /* a tag with none of 0x80, 0x60 set and not the end */
+    NATIVE_MODEL_NO_MEMORY
+} NativeModelError;
 
 /* A section of a pack ({count, offsets...} in host words, each offset from the pack's start, then a closing offset).
  * pack_bytes bounds the pack. A last section with no closing offset (zero or not past its start) runs to pack_bytes.
  * False when the index or the section does not fit. */
-bool n64c_model_pack_section(const uint8_t *pack, size_t pack_bytes, uint32_t index, const uint8_t **data, size_t *bytes);
+bool native_model_pack_section(const uint8_t *pack, size_t pack_bytes, uint32_t index, const uint8_t **data, size_t *bytes);
 
 /* Decodes one part's packed commands into the mesh, reading records from *record (advanced past every load). The part's
  * material is not read here. */
-N64cModelError n64c_model_decode_part(const uint8_t *commands, size_t command_bytes, const uint8_t *records,
-                                      size_t record_count, size_t *record, N64cModel *model);
+NativeModelError native_model_decode_part(const uint8_t *commands, size_t command_bytes, const uint8_t *records,
+                                      size_t record_count, size_t *record, NativeModel *model);
 
 /* Decodes a whole model pack of pack_bytes (the unpacked pack Geometry_ExpandModelCommands reads, sections 0 and 2) into
- * model, which starts zeroed. On an error model holds nothing. Free with n64c_model_free. */
-N64cModelError n64c_model_decode(const uint8_t *pack, size_t pack_bytes, N64cModel *model);
-void n64c_model_free(N64cModel *model);
+ * model, which starts zeroed. On an error model holds nothing. Free with native_model_free. */
+NativeModelError native_model_decode(const uint8_t *pack, size_t pack_bytes, NativeModel *model);
+void native_model_free(NativeModel *model);
 
 /* A guest matrix record (64 bytes: the 16 integer halves then the 16 fraction halves, as 32 bit host words, two entries a
  * word with the first in the high half) as 16 floats, row major in the guest's row vector convention. */
-void n64c_model_matrix_from_fixed(const uint8_t record[64], float out[16]);
+void native_model_matrix_from_fixed(const uint8_t record[64], float out[16]);
 
 /* Poses every vertex by its bone: out[i] is the vertex position as a row vector times bones[bone] (16 floats each, row
  * major, row vector convention, the translation in the last row). A vertex whose bone is past bone_count keeps its
  * position. Returns the count written, the model's vertex count. */
-size_t n64c_model_skin(const N64cModel *model, const float (*bones)[16], size_t bone_count, float (*out)[3]);
+size_t native_model_skin(const NativeModel *model, const float (*bones)[16], size_t bone_count, float (*out)[3]);
 
 /* Decodes one frame of a texture pack, as Textload_LoadTextureFrame reads it (section 0 the info bytes: format, unused,
  * log2 width, log2 height; section 1 the frames; section 2 the palettes, a pack of count 0 when the format has none), and
  * registers it (R_RegisterTexture). The formats are the game's six: 0 CI8 and 1 CI4 on RGBA16 colours, 2 RGBA32, 3 CI4
  * on IA16 colours (intensity, then alpha), 4 RGBA16 and 5 I8 (the intensity in all four channels). Another format, a
  * missing frame or palette, or a short section give R_TEXTURE_NONE. width and height, when not NULL, get the image size. */
-R_TextureHandle n64c_model_texture(const uint8_t *pack, size_t pack_bytes, uint32_t frame, uint32_t palette,
+R_TextureHandle native_model_texture(const uint8_t *pack, size_t pack_bytes, uint32_t frame, uint32_t palette,
                                    uint32_t *width, uint32_t *height);
 
 /* The texture coordinate frame of a part's draw: the image size the coordinates are measured on and the G_TEXTURE scale
@@ -105,14 +105,14 @@ R_TextureHandle n64c_model_texture(const uint8_t *pack, size_t pack_bytes, uint3
 typedef struct {
     float width, height;
     uint32_t scale_s, scale_t;
-} N64cModelTexFrame;
+} NativeModelTexFrame;
 
 /* Builds the native draw of one part. vertices gets model->vertex_count entries: the posed positions (posed, as
- * n64c_model_skin writes them, or the rest positions when NULL), the colour bytes over 255, and the texture coordinates
+ * native_model_skin writes them, or the rest positions when NULL), the colour bytes over 255, and the texture coordinates
  * on tex (scaled by its G_TEXTURE scale unless the vertex carries a changed, already scaled coordinate). indices gets the
  * part's index_count entries. The draw borrows both and gets material and identity matrices; the caller sets its matrices,
  * fog, lighting and clip. False for a bad part or an empty one. */
-bool n64c_model_part_draw(const N64cModel *model, size_t part, const float (*posed)[3], const N64cModelTexFrame *tex,
+bool native_model_part_draw(const NativeModel *model, size_t part, const float (*posed)[3], const NativeModelTexFrame *tex,
                           R_MaterialHandle material, R_Vertex *vertices, uint32_t *indices, R_NativeDraw *draw);
 
 /* The colour combiner Geometry_SetCombineMode(mode) selects, as the renderer's own N64 combiner: sets state's combiner
@@ -120,55 +120,55 @@ bool n64c_model_part_draw(const N64cModel *model, size_t part, const float (*pos
  * and two_cycle. The detail texture modes (5, 12, 35, 36, 37) take their look at level of detail fraction 0, the texel
  * alone. False, leaving state as it was, for a mode past the game's table or one that reads the second texel as a factor
  * (26, 27), which the renderer does not model. */
-bool n64c_model_combine_mode(uint32_t mode, R_DrawState *state);
+bool native_model_combine_mode(uint32_t mode, R_DrawState *state);
 /* The number of combine modes the game's table holds. */
-enum { N64C_MODEL_COMBINE_MODES = 42 };
+enum { NATIVE_MODEL_COMBINE_MODES = 42 };
 
 /* The depth and blend a render mode word selects (gDPSetRenderMode's two cycle words or'ed), as the native path has always
  * read them: depth tested on Z_CMP and written on Z_UPD for the opaque and interpenetrating z modes, alpha blended under
  * FORCE_BL. zbuffer false (the geometry mode's G_ZBUFFER off) tests and writes nothing. */
-void n64c_model_render_mode(uint32_t mode_word, bool zbuffer, R_DrawState *state);
+void native_model_render_mode(uint32_t mode_word, bool zbuffer, R_DrawState *state);
 
 /* ---- the material the game's own material code chose, captured for the native part draw.
  * Geometry_SetupMaterial decides a part's look through Geometry_SetCombineMode, Geometry_SetModePreset, the texture frame
  * loader and its primitive and environment colours. Each of those also reports its choice here, so the native draw takes
  * exactly the game's decision without a display list. The state lives on the game thread that builds the frame. */
-void n64c_native_material_combine(uint32_t mode);
-void n64c_native_material_render(uint32_t c1, uint32_t c2);
-void n64c_native_material_prim(uint32_t r, uint32_t g, uint32_t b, uint32_t a);
-void n64c_native_material_env(uint32_t r, uint32_t g, uint32_t b, uint32_t a);
+void native_material_combine(uint32_t mode);
+void native_material_render(uint32_t c1, uint32_t c2);
+void native_material_prim(uint32_t r, uint32_t g, uint32_t b, uint32_t a);
+void native_material_env(uint32_t r, uint32_t g, uint32_t b, uint32_t a);
 /* The texture frame the part samples: its texture pack, the frame and palette, and the G_TX wrap flags of s and t. */
-void n64c_native_material_texture(const void *pack, uint32_t frame, uint32_t palette, uint32_t wrap_s, uint32_t wrap_t);
-void n64c_native_material_untextured(void);
+void native_material_texture(const void *pack, uint32_t frame, uint32_t palette, uint32_t wrap_s, uint32_t wrap_t);
+void native_material_untextured(void);
 /* The G_TEXTURE scale of the loads that follow (0.16 fixed point). */
-void n64c_native_material_scale(uint32_t scale_s, uint32_t scale_t);
+void native_material_scale(uint32_t scale_s, uint32_t scale_t);
 /* The lights a lit model is shaded by, as Geometry_ApplyMaterialLighting loads them: the ambient record (colour bytes) and
  * one directional record (colour bytes, then the direction as three signed bytes at offset 8). Both NULL forgets them
  * (a model with no lights). */
-void n64c_native_material_lights(const void *ambient, const void *directional);
+void native_material_lights(const void *ambient, const void *directional);
 /* Starts a part's capture: nothing chosen yet. */
-void n64c_native_material_begin(void);
+void native_material_begin(void);
 
 typedef struct {
     R_MaterialHandle material;
-    N64cModelTexFrame tex;
+    NativeModelTexFrame tex;
     float prim[4], env[4];
-} N64cModelMaterial;
+} NativeModelMaterial;
 /* The registered material of the capture. False when the capture chose something the native path does not model (a
  * combine mode reading the second texel, a texture format it cannot decode, no combine mode at all): the caller keeps the
  * part's display list. The texture of a pack, frame and palette is decoded once and kept. */
-bool n64c_native_material_build(N64cModelMaterial *out);
+bool native_material_build(NativeModelMaterial *out);
 
 /* ---- the view the game loaded for the draws that follow, captured where it loads it.
  * The projection is the 64 byte fixed point record the camera loads. The viewport is the 16 byte record (scale then
  * translate, s16 x4 each, quarter pixels) on a colour image of screen_width by screen_height pixels. A new projection
- * load replaces the old one, and n64c_native_view_reset forgets both (the start of a frame). */
-void n64c_native_view_projection(const void *record);
-void n64c_native_view_viewport(const void *record, uint32_t screen_width, uint32_t screen_height);
-void n64c_native_view_reset(void);
+ * load replaces the old one, and native_view_reset forgets both (the start of a frame). */
+void native_view_projection(const void *record);
+void native_view_viewport(const void *record, uint32_t screen_width, uint32_t screen_height);
+void native_view_reset(void);
 
 /* Draws part of the model kept for expanded natively with the captured material and view, and returns the stored draw's
- * id (n64c_native_render_submit_draw) for the caller to queue at its list place (n64c_native_queue_draw). bones are the
+ * id (n64c_native_render_submit_draw) for the caller to queue at its list place (native_queue_draw). bones are the
  * part's matrix records (64 byte fixed point modelview records, the camera already in them), bone_count of them: one
  * record poses every vertex whatever bone it names, and 0 reads as many records as the model selects (the game's matrix
  * array of segment 1). A part is lit when lit is set or lights were captured for its model: its colour bytes are then a
@@ -179,26 +179,26 @@ void n64c_native_view_reset(void);
 /* vertex_base, when not NULL, is another vertex buffer laid out as section 0 (an eight byte header, then the records): the
  * part's positions and colours come from its records (a baked lit copy, or the game's own moved vertices), and its
  * triangles, bones and texture coordinates from the model. */
-uint64_t n64c_native_model_submit_part(const void *expanded, uint32_t part, const void *bones, uint32_t bone_count,
+uint64_t native_model_submit_part(const void *expanded, uint32_t part, const void *bones, uint32_t bone_count,
                                        bool lit, const void *vertex_base);
 
 /* ---- the models of the running game, kept from load time to draw time.
  * Geometry_ExpandModelCommands replaces a packed model with its expanded pack (the same sections, each part's commands
  * now a guest display list and its material record the 32 byte MeshMaterial). At that moment it hands both to
- * n64c_native_model_remember, which decodes the packed commands and keeps the mesh for the expanded pack, its part
+ * native_model_remember, which decodes the packed commands and keeps the mesh for the expanded pack, its part
  * materials pointing at the expanded records. A draw finds the mesh by the expanded pack. The entry also keeps a check of
  * the expanded pack's bytes, so an address the resource cache reuses for other bytes finds nothing and never a stale mesh.
  * Both read a pack's size from its own closing offset. Thread safe. */
 
 /* Decodes packed and keeps the mesh for expanded. False when packed does not decode (the game keeps its display lists)
  * or memory ran out. A second call for the same expanded pack replaces the first. */
-bool n64c_native_model_remember(const void *packed, const void *expanded);
+bool native_model_remember(const void *packed, const void *expanded);
 /* The mesh kept for expanded, or NULL. It stays valid until the next remember of the same address or the reset. */
-const N64cModel *n64c_native_model_find(const void *expanded);
+const NativeModel *native_model_find(const void *expanded);
 /* Models kept. */
-size_t n64c_native_model_count(void);
+size_t native_model_count(void);
 /* Drops every kept model (a run's end, and between unit tests). */
-void n64c_native_model_reset(void);
+void native_model_reset(void);
 
 #ifdef __cplusplus
 }

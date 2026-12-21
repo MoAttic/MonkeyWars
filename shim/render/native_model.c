@@ -10,7 +10,7 @@
 
 enum { SLOTS = 32, RECORD_BYTES = 16, VERTEX_HEADER = 8 };
 
-bool n64c_model_pack_section(const uint8_t *pack, size_t pack_bytes, uint32_t index, const uint8_t **data, size_t *bytes) {
+bool native_model_pack_section(const uint8_t *pack, size_t pack_bytes, uint32_t index, const uint8_t **data, size_t *bytes) {
     int32_t count, begin, end;
     if (!pack || pack_bytes < 4)
         return false;
@@ -43,21 +43,21 @@ static bool grow(void **items, size_t *capacity, size_t need, size_t size) {
     return true;
 }
 
-static int32_t add_vertex(N64cModel *m, size_t *capacity, const N64cModelVertex *v) {
+static int32_t add_vertex(NativeModel *m, size_t *capacity, const NativeModelVertex *v) {
     if (!grow((void **)&m->vertices, capacity, m->vertex_count + 1, sizeof *m->vertices))
         return -1;
     m->vertices[m->vertex_count] = *v;
     return (int32_t)m->vertex_count++;
 }
 
-static bool add_index(N64cModel *m, size_t *capacity, uint32_t index) {
+static bool add_index(NativeModel *m, size_t *capacity, uint32_t index) {
     if (!grow((void **)&m->indices, capacity, m->index_count + 1, sizeof *m->indices))
         return false;
     m->indices[m->index_count++] = index;
     return true;
 }
 
-static void read_record(const uint8_t *records, size_t index, uint16_t bone, N64cModelVertex *v) {
+static void read_record(const uint8_t *records, size_t index, uint16_t bone, NativeModelVertex *v) {
     const uint8_t *record = records + index * RECORD_BYTES;
     memcpy(v->pos, record, 6);
     memcpy(v->st, record + 8, 4);
@@ -68,8 +68,8 @@ static void read_record(const uint8_t *records, size_t index, uint16_t bone, N64
 }
 
 /* vcap and icap are the capacities the decode grows the model's arrays into. */
-static N64cModelError decode(const uint8_t *in, size_t bytes, const uint8_t *records, size_t record_count, size_t *record,
-                             N64cModel *m, size_t *vcap, size_t *icap) {
+static NativeModelError decode(const uint8_t *in, size_t bytes, const uint8_t *records, size_t record_count, size_t *record,
+                             NativeModel *m, size_t *vcap, size_t *icap) {
     int32_t slot[SLOTS];
     uint16_t bone = 0;
     for (unsigned i = 0; i < SLOTS; ++i)
@@ -82,23 +82,23 @@ static N64cModelError decode(const uint8_t *in, size_t bytes, const uint8_t *rec
                 if (tri == 1 && !(at < bytes && (in[at] & 0x80)))
                     break;
                 if (at + 2 > bytes)
-                    return N64C_MODEL_TRUNCATED;
+                    return NATIVE_MODEL_TRUNCATED;
                 const uint32_t value = (uint32_t)in[at] << 8 | in[at + 1];
                 at += 2;
                 const uint32_t corner[3] = {value >> 10 & 31, value >> 5 & 31, value & 31};
                 for (int k = 0; k < 3; ++k)
                     if (slot[corner[k]] < 0)
-                        return N64C_MODEL_UNLOADED_SLOT;
+                        return NATIVE_MODEL_UNLOADED_SLOT;
                 for (int k = 0; k < 3; ++k)
                     if (!add_index(m, icap, (uint32_t)slot[corner[k]]))
-                        return N64C_MODEL_NO_MEMORY;
+                        return NATIVE_MODEL_NO_MEMORY;
             }
             continue;
         }
         switch (tag & 0x60) {
         case 0x20: {
             if (at + 2 > bytes)
-                return N64C_MODEL_TRUNCATED;
+                return NATIVE_MODEL_TRUNCATED;
             const uint32_t value = (uint32_t)in[at] << 8 | in[at + 1];
             at += 2;
             const uint32_t first = value >> 5 & 31;
@@ -106,13 +106,13 @@ static N64cModelError decode(const uint8_t *in, size_t bytes, const uint8_t *rec
             if (n == 0)
                 n = 32;
             if (*record + n > record_count)
-                return N64C_MODEL_PAST_RECORDS;
+                return NATIVE_MODEL_PAST_RECORDS;
             for (uint32_t k = 0; k < n; ++k) {
-                N64cModelVertex v;
+                NativeModelVertex v;
                 read_record(records, *record + k, bone, &v);
                 const int32_t index = add_vertex(m, vcap, &v);
                 if (index < 0)
-                    return N64C_MODEL_NO_MEMORY;
+                    return NATIVE_MODEL_NO_MEMORY;
                 slot[(first + k) % SLOTS] = index;
             }
             *record += n;
@@ -120,7 +120,7 @@ static N64cModelError decode(const uint8_t *in, size_t bytes, const uint8_t *rec
         }
         case 0x40:
             if (at + 2 > bytes)
-                return N64C_MODEL_TRUNCATED;
+                return NATIVE_MODEL_TRUNCATED;
             bone = in[at + 1];
             if (bone + 1u > m->bone_count)
                 m->bone_count = bone + 1u;
@@ -129,40 +129,40 @@ static N64cModelError decode(const uint8_t *in, size_t bytes, const uint8_t *rec
         case 0x60: {
             /* the tag, then the four bytes of s and t (Geometry_ExpandModelCommands reads five in all) */
             if (at + 5 > bytes)
-                return N64C_MODEL_TRUNCATED;
+                return NATIVE_MODEL_TRUNCATED;
             const uint32_t s = tag & 31;
             const uint32_t value = (uint32_t)in[at + 1] << 24 | (uint32_t)in[at + 2] << 16 | (uint32_t)in[at + 3] << 8 |
                                    in[at + 4];
             at += 5;
             if (slot[s] < 0)
-                return N64C_MODEL_UNLOADED_SLOT;
-            N64cModelVertex v = m->vertices[slot[s]];
+                return NATIVE_MODEL_UNLOADED_SLOT;
+            NativeModelVertex v = m->vertices[slot[s]];
             v.st[0] = (int16_t)(value >> 16);
             v.st[1] = (int16_t)(value & 0xFFFFu);
             v.st_final = 1;
             const int32_t index = add_vertex(m, vcap, &v);
             if (index < 0)
-                return N64C_MODEL_NO_MEMORY;
+                return NATIVE_MODEL_NO_MEMORY;
             slot[s] = index; /* earlier triangles keep the vertex they drew with */
             break;
         }
         default:
-            return N64C_MODEL_UNKNOWN_TAG;
+            return NATIVE_MODEL_UNKNOWN_TAG;
         }
     }
-    return N64C_MODEL_OK;
+    return NATIVE_MODEL_OK;
 }
 
-N64cModelError n64c_model_decode_part(const uint8_t *commands, size_t command_bytes, const uint8_t *records,
-                                      size_t record_count, size_t *record, N64cModel *model) {
+NativeModelError native_model_decode_part(const uint8_t *commands, size_t command_bytes, const uint8_t *records,
+                                      size_t record_count, size_t *record, NativeModel *model) {
     if (!commands || !record || !model)
-        return N64C_MODEL_BAD_PACK;
+        return NATIVE_MODEL_BAD_PACK;
     /* A capacity no larger than the allocation only costs an early realloc. */
     size_t vcap = model->vertex_count, icap = model->index_count;
     return decode(commands, command_bytes, records, record_count, record, model, &vcap, &icap);
 }
 
-void n64c_model_free(N64cModel *model) {
+void native_model_free(NativeModel *model) {
     if (!model)
         return;
     free(model->vertices);
@@ -171,38 +171,38 @@ void n64c_model_free(N64cModel *model) {
     memset(model, 0, sizeof *model);
 }
 
-N64cModelError n64c_model_decode(const uint8_t *pack, size_t pack_bytes, N64cModel *model) {
+NativeModelError native_model_decode(const uint8_t *pack, size_t pack_bytes, NativeModel *model) {
     const uint8_t *vertex_section, *part_list;
     size_t vertex_bytes, part_list_bytes;
     if (!model)
-        return N64C_MODEL_BAD_PACK;
+        return NATIVE_MODEL_BAD_PACK;
     memset(model, 0, sizeof *model);
-    if (!n64c_model_pack_section(pack, pack_bytes, 0, &vertex_section, &vertex_bytes) ||
-        !n64c_model_pack_section(pack, pack_bytes, 2, &part_list, &part_list_bytes) || vertex_bytes < VERTEX_HEADER)
-        return N64C_MODEL_BAD_PACK;
+    if (!native_model_pack_section(pack, pack_bytes, 0, &vertex_section, &vertex_bytes) ||
+        !native_model_pack_section(pack, pack_bytes, 2, &part_list, &part_list_bytes) || vertex_bytes < VERTEX_HEADER)
+        return NATIVE_MODEL_BAD_PACK;
     const uint8_t *records = vertex_section + VERTEX_HEADER;
     const size_t record_count = (vertex_bytes - VERTEX_HEADER) / RECORD_BYTES;
     int32_t part_count;
     if (part_list_bytes < 4)
-        return N64C_MODEL_BAD_PACK;
+        return NATIVE_MODEL_BAD_PACK;
     memcpy(&part_count, part_list, 4);
     if (part_count < 0)
-        return N64C_MODEL_BAD_PACK;
+        return NATIVE_MODEL_BAD_PACK;
     model->parts = calloc(part_count ? (size_t)part_count : 1, sizeof *model->parts);
     if (!model->parts)
-        return N64C_MODEL_NO_MEMORY;
+        return NATIVE_MODEL_NO_MEMORY;
     size_t record = 0, vcap = 0, icap = 0;
-    N64cModelError error = N64C_MODEL_OK;
-    for (int32_t i = 0; i < part_count && error == N64C_MODEL_OK; ++i) {
+    NativeModelError error = NATIVE_MODEL_OK;
+    for (int32_t i = 0; i < part_count && error == NATIVE_MODEL_OK; ++i) {
         const uint8_t *part, *material, *commands;
         size_t part_bytes, material_bytes, command_bytes;
-        if (!n64c_model_pack_section(part_list, part_list_bytes, (uint32_t)i, &part, &part_bytes) ||
-            !n64c_model_pack_section(part, part_bytes, 0, &material, &material_bytes) ||
-            !n64c_model_pack_section(part, part_bytes, 1, &commands, &command_bytes)) {
-            error = N64C_MODEL_BAD_PACK;
+        if (!native_model_pack_section(part_list, part_list_bytes, (uint32_t)i, &part, &part_bytes) ||
+            !native_model_pack_section(part, part_bytes, 0, &material, &material_bytes) ||
+            !native_model_pack_section(part, part_bytes, 1, &commands, &command_bytes)) {
+            error = NATIVE_MODEL_BAD_PACK;
             break;
         }
-        N64cModelPart *p = &model->parts[model->part_count++];
+        NativeModelPart *p = &model->parts[model->part_count++];
         p->material = material;
         p->material_bytes = material_bytes;
         p->first_index = (uint32_t)model->index_count;
@@ -210,12 +210,12 @@ N64cModelError n64c_model_decode(const uint8_t *pack, size_t pack_bytes, N64cMod
         p->index_count = (uint32_t)(model->index_count - p->first_index);
     }
     model->records_used = record;
-    if (error != N64C_MODEL_OK)
-        n64c_model_free(model);
+    if (error != NATIVE_MODEL_OK)
+        native_model_free(model);
     return error;
 }
 
-void n64c_model_matrix_from_fixed(const uint8_t record[64], float out[16]) {
+void native_model_matrix_from_fixed(const uint8_t record[64], float out[16]) {
     uint32_t words[16];
     memcpy(words, record, sizeof words);
     for (unsigned e = 0; e < 16; ++e) {
@@ -227,14 +227,14 @@ void n64c_model_matrix_from_fixed(const uint8_t record[64], float out[16]) {
     }
 }
 
-R_TextureHandle n64c_model_texture(const uint8_t *pack, size_t pack_bytes, uint32_t frame, uint32_t palette,
+R_TextureHandle native_model_texture(const uint8_t *pack, size_t pack_bytes, uint32_t frame, uint32_t palette,
                                    uint32_t *width, uint32_t *height) {
     const uint8_t *info, *frames, *texels, *palettes, *colors = NULL;
     size_t info_bytes, frames_bytes, texel_bytes, palettes_bytes, color_bytes = 0;
-    if (!n64c_model_pack_section(pack, pack_bytes, 0, &info, &info_bytes) || info_bytes < 4 ||
-        !n64c_model_pack_section(pack, pack_bytes, 1, &frames, &frames_bytes) ||
-        !n64c_model_pack_section(frames, frames_bytes, frame, &texels, &texel_bytes) ||
-        !n64c_model_pack_section(pack, pack_bytes, 2, &palettes, &palettes_bytes))
+    if (!native_model_pack_section(pack, pack_bytes, 0, &info, &info_bytes) || info_bytes < 4 ||
+        !native_model_pack_section(pack, pack_bytes, 1, &frames, &frames_bytes) ||
+        !native_model_pack_section(frames, frames_bytes, frame, &texels, &texel_bytes) ||
+        !native_model_pack_section(pack, pack_bytes, 2, &palettes, &palettes_bytes))
         return R_TEXTURE_NONE;
     const int format = info[0], log2_w = info[2], log2_h = info[3];
     if (format > 5 || log2_w > 10 || log2_h > 10)
@@ -246,7 +246,7 @@ R_TextureHandle n64c_model_texture(const uint8_t *pack, size_t pack_bytes, uint3
     const size_t need = (texels_n * eighths[format] + 7) / 8, entries = palette_entries[format];
     if (texel_bytes < need)
         return R_TEXTURE_NONE;
-    if (entries && (!n64c_model_pack_section(palettes, palettes_bytes, palette, &colors, &color_bytes) ||
+    if (entries && (!native_model_pack_section(palettes, palettes_bytes, palette, &colors, &color_bytes) ||
                     color_bytes < entries * 2))
         return R_TEXTURE_NONE;
     const uint32_t w = 1u << log2_w, h = 1u << log2_h;
@@ -299,15 +299,15 @@ R_TextureHandle n64c_model_texture(const uint8_t *pack, size_t pack_bytes, uint3
     return handle;
 }
 
-bool n64c_model_part_draw(const N64cModel *model, size_t part, const float (*posed)[3], const N64cModelTexFrame *tex,
+bool native_model_part_draw(const NativeModel *model, size_t part, const float (*posed)[3], const NativeModelTexFrame *tex,
                           R_MaterialHandle material, R_Vertex *vertices, uint32_t *indices, R_NativeDraw *draw) {
     if (!model || part >= model->part_count || !vertices || !indices || !draw || !model->parts[part].index_count)
         return false;
-    const N64cModelPart *p = &model->parts[part];
+    const NativeModelPart *p = &model->parts[part];
     const float w = tex && tex->width > 0.0f ? tex->width : 1.0f, h = tex && tex->height > 0.0f ? tex->height : 1.0f;
     const float ss = tex ? (float)tex->scale_s / 65536.0f : 1.0f, st = tex ? (float)tex->scale_t / 65536.0f : 1.0f;
     for (size_t i = 0; i < model->vertex_count; ++i) {
-        const N64cModelVertex *v = &model->vertices[i];
+        const NativeModelVertex *v = &model->vertices[i];
         R_Vertex *o = &vertices[i];
         for (int k = 0; k < 3; ++k)
             o->position[k] = posed ? posed[i][k] : (float)v->pos[k];
@@ -327,11 +327,11 @@ bool n64c_model_part_draw(const N64cModel *model, size_t part, const float (*pos
     return true;
 }
 
-size_t n64c_model_skin(const N64cModel *model, const float (*bones)[16], size_t bone_count, float (*out)[3]) {
+size_t native_model_skin(const NativeModel *model, const float (*bones)[16], size_t bone_count, float (*out)[3]) {
     if (!model || !out)
         return 0;
     for (size_t i = 0; i < model->vertex_count; ++i) {
-        const N64cModelVertex *v = &model->vertices[i];
+        const NativeModelVertex *v = &model->vertices[i];
         const float x = v->pos[0], y = v->pos[1], z = v->pos[2];
         if (!bones || v->bone >= bone_count) {
             out[i][0] = x;
@@ -353,7 +353,7 @@ size_t n64c_model_skin(const N64cModel *model, const float (*bones)[16], size_t 
  * (TEXEL1 - TEXEL0) * LOD_FRACTION + TEXEL0, are written as their value at fraction 0, which is TEXEL0: the close up
  * look, without the fade toward the detail texture with distance. */
 enum { K_C, K_T, K_P, K_S, K_E, K_I, K_Z, K_EA, K_CA, K_X };
-static const uint8_t k_combine_modes[N64C_MODEL_COMBINE_MODES][16] = {
+static const uint8_t k_combine_modes[NATIVE_MODEL_COMBINE_MODES][16] = {
     /*  0 */ {K_P, K_E, K_T, K_E, K_S, K_Z, K_T, K_Z, K_Z, K_Z, K_Z, K_C, K_Z, K_Z, K_Z, K_C},
     /*  1 */ {K_P, K_E, K_T, K_E, K_S, K_Z, K_T, K_Z, K_Z, K_Z, K_Z, K_C, K_C, K_Z, K_E, K_Z},
     /*  2 */ {K_P, K_E, K_T, K_E, K_T, K_Z, K_P, K_Z, K_Z, K_Z, K_Z, K_C, K_Z, K_Z, K_Z, K_C},
@@ -398,12 +398,12 @@ static const uint8_t k_combine_modes[N64C_MODEL_COMBINE_MODES][16] = {
     /* 41 */ {K_P, K_E, K_T, K_E, K_S, K_Z, K_T, K_Z, K_P, K_E, K_T, K_E, K_S, K_Z, K_T, K_Z},
 };
 
-bool n64c_model_combine_mode(uint32_t mode, R_DrawState *state) {
+bool native_model_combine_mode(uint32_t mode, R_DrawState *state) {
     static const uint32_t input[] = {
         [K_C] = R_CI_COMBINED, [K_T] = R_CI_TEXEL,  [K_P] = R_CI_PRIM,     [K_S] = R_CI_SHADE,
         [K_E] = R_CI_ENV,      [K_I] = R_CI_ONE,    [K_Z] = R_CI_ZERO,     [K_EA] = R_CI_ENV_ALPHA,
         [K_CA] = R_CI_COMBINED_ALPHA};
-    if (mode >= N64C_MODEL_COMBINE_MODES || !state)
+    if (mode >= NATIVE_MODEL_COMBINE_MODES || !state)
         return false;
     const uint8_t *row = k_combine_modes[mode];
     for (unsigned i = 0; i < 16; ++i)
@@ -449,25 +449,25 @@ static uint64_t pack_check(const uint8_t *pack, size_t bytes) {
 typedef struct {
     uintptr_t expanded;
     uint64_t check;
-    N64cModel model;
+    NativeModel model;
 } KeptModel;
 
 static pthread_mutex_t kept_lock = PTHREAD_MUTEX_INITIALIZER;
 static KeptModel *kept;
 static size_t kept_count, kept_capacity;
 
-bool n64c_native_model_remember(const void *packed, const void *expanded) {
+bool native_model_remember(const void *packed, const void *expanded) {
     const uint8_t *in = packed, *out = expanded;
     const size_t in_bytes = pack_size(in), out_bytes = pack_size(out);
     const uint8_t *out_parts;
     size_t out_parts_bytes;
-    if (!in_bytes || !out_bytes || !n64c_model_pack_section(out, out_bytes, 2, &out_parts, &out_parts_bytes))
+    if (!in_bytes || !out_bytes || !native_model_pack_section(out, out_bytes, 2, &out_parts, &out_parts_bytes))
         return false;
-    N64cModel model;
-    const N64cModelError error = n64c_model_decode(in, in_bytes, &model);
-    if (error != N64C_MODEL_OK) {
+    NativeModel model;
+    const NativeModelError error = native_model_decode(in, in_bytes, &model);
+    if (error != NATIVE_MODEL_OK) {
         static unsigned refused;
-        if (++refused <= 20) /* the first models the decoder refuses and why (N64cModelError) */
+        if (++refused <= 20) /* the first models the decoder refuses and why (NativeModelError) */
             fprintf(stderr, "native-model: model %p of %zu bytes refused, error %d\n", packed, in_bytes, (int)error);
         return false;
     }
@@ -475,9 +475,9 @@ bool n64c_native_model_remember(const void *packed, const void *expanded) {
     for (size_t i = 0; i < model.part_count; ++i) {
         const uint8_t *part, *material;
         size_t part_bytes, material_bytes;
-        if (!n64c_model_pack_section(out_parts, out_parts_bytes, (uint32_t)i, &part, &part_bytes) ||
-            !n64c_model_pack_section(part, part_bytes, 0, &material, &material_bytes)) {
-            n64c_model_free(&model);
+        if (!native_model_pack_section(out_parts, out_parts_bytes, (uint32_t)i, &part, &part_bytes) ||
+            !native_model_pack_section(part, part_bytes, 0, &material, &material_bytes)) {
+            native_model_free(&model);
             return false;
         }
         model.parts[i].material = material;
@@ -490,7 +490,7 @@ bool n64c_native_model_remember(const void *packed, const void *expanded) {
         if (kept[i].expanded == (uintptr_t)expanded)
             slot = &kept[i];
     if (slot) {
-        n64c_model_free(&slot->model);
+        native_model_free(&slot->model);
     } else if (grow((void **)&kept, &kept_capacity, kept_count + 1, sizeof *kept)) {
         slot = &kept[kept_count++];
     }
@@ -498,16 +498,16 @@ bool n64c_native_model_remember(const void *packed, const void *expanded) {
         *slot = (KeptModel){(uintptr_t)expanded, check, model};
     pthread_mutex_unlock(&kept_lock);
     if (!slot)
-        n64c_model_free(&model);
+        native_model_free(&model);
     return slot != NULL;
 }
 
-const N64cModel *n64c_native_model_find(const void *expanded) {
+const NativeModel *native_model_find(const void *expanded) {
     const size_t bytes = pack_size(expanded);
     if (!bytes)
         return NULL;
     const uint64_t check = pack_check(expanded, bytes);
-    const N64cModel *found = NULL;
+    const NativeModel *found = NULL;
     pthread_mutex_lock(&kept_lock);
     for (size_t i = 0; i < kept_count && !found; ++i)
         if (kept[i].expanded == (uintptr_t)expanded && kept[i].check == check)
@@ -516,17 +516,17 @@ const N64cModel *n64c_native_model_find(const void *expanded) {
     return found;
 }
 
-size_t n64c_native_model_count(void) {
+size_t native_model_count(void) {
     pthread_mutex_lock(&kept_lock);
     const size_t n = kept_count;
     pthread_mutex_unlock(&kept_lock);
     return n;
 }
 
-void n64c_native_model_reset(void) {
+void native_model_reset(void) {
     pthread_mutex_lock(&kept_lock);
     for (size_t i = 0; i < kept_count; ++i)
-        n64c_model_free(&kept[i].model);
+        native_model_free(&kept[i].model);
     free(kept);
     kept = NULL;
     kept_count = kept_capacity = 0;
@@ -535,7 +535,7 @@ void n64c_native_model_reset(void) {
 
 enum { OML_Z_CMP = 0x10, OML_Z_UPD = 0x20, OML_ZMODE_SHIFT = 10, OML_FORCE_BL = 0x4000 };
 
-void n64c_model_render_mode(uint32_t mode_word, bool zbuffer, R_DrawState *state) {
+void native_model_render_mode(uint32_t mode_word, bool zbuffer, R_DrawState *state) {
     if (!state)
         return;
     state->depth_test = zbuffer && (mode_word & OML_Z_CMP);
@@ -554,27 +554,27 @@ typedef struct {
 
 static Capture capture = {.scale_s = 65536u, .scale_t = 65536u};
 
-void n64c_native_material_begin(void) {
+void native_material_begin(void) {
     const uint32_t s = capture.scale_s, t = capture.scale_t;
     memset(&capture, 0, sizeof capture);
     capture.scale_s = s;
     capture.scale_t = t;
 }
-void n64c_native_material_combine(uint32_t mode) {
+void native_material_combine(uint32_t mode) {
     capture.combine = mode;
     capture.combine_set = true;
 }
-void n64c_native_material_render(uint32_t c1, uint32_t c2) {
+void native_material_render(uint32_t c1, uint32_t c2) {
     capture.render = c1 | c2;
     capture.render_set = true;
 }
-void n64c_native_material_prim(uint32_t r, uint32_t g, uint32_t b, uint32_t a) {
+void native_material_prim(uint32_t r, uint32_t g, uint32_t b, uint32_t a) {
     capture.prim[0] = (uint8_t)r, capture.prim[1] = (uint8_t)g, capture.prim[2] = (uint8_t)b, capture.prim[3] = (uint8_t)a;
 }
-void n64c_native_material_env(uint32_t r, uint32_t g, uint32_t b, uint32_t a) {
+void native_material_env(uint32_t r, uint32_t g, uint32_t b, uint32_t a) {
     capture.env[0] = (uint8_t)r, capture.env[1] = (uint8_t)g, capture.env[2] = (uint8_t)b, capture.env[3] = (uint8_t)a;
 }
-void n64c_native_material_texture(const void *pack, uint32_t frame, uint32_t palette, uint32_t wrap_s, uint32_t wrap_t) {
+void native_material_texture(const void *pack, uint32_t frame, uint32_t palette, uint32_t wrap_s, uint32_t wrap_t) {
     capture.pack = pack;
     capture.frame = frame;
     capture.palette = palette;
@@ -588,7 +588,7 @@ typedef struct {
 } LightCapture;
 static LightCapture lights;
 
-void n64c_native_material_lights(const void *ambient, const void *directional) {
+void native_material_lights(const void *ambient, const void *directional) {
     if (!ambient || !directional) {
         lights.set = false;
         return;
@@ -606,11 +606,11 @@ void n64c_native_material_lights(const void *ambient, const void *directional) {
     lights.set = true;
 }
 
-void n64c_native_material_untextured(void) {
+void native_material_untextured(void) {
     capture.textured = false;
     capture.pack = NULL;
 }
-void n64c_native_material_scale(uint32_t scale_s, uint32_t scale_t) {
+void native_material_scale(uint32_t scale_s, uint32_t scale_t) {
     capture.scale_s = scale_s;
     capture.scale_t = scale_t;
 }
@@ -648,7 +648,7 @@ static R_TextureHandle capture_texture(uint32_t *width, uint32_t *height) {
             return k->handle;
         }
     }
-    const R_TextureHandle handle = n64c_model_texture(capture.pack, bytes, capture.frame, capture.palette, width, height);
+    const R_TextureHandle handle = native_model_texture(capture.pack, bytes, capture.frame, capture.palette, width, height);
     static unsigned long decoded;
     if (++decoded <= 20 || decoded % 500 == 0) /* the first frames decoded and then a count, to read what a run loads */
         fprintf(stderr, "native-model: texture %lu pack %p frame %u palette %u -> %u (%ux%u), kept %zu\n", decoded,
@@ -667,7 +667,7 @@ static uint32_t wrap_of(uint32_t g_tx) { return (g_tx & 2u) ? R_WRAP_CLAMP : (g_
  * modelled. */
 static unsigned long material_refused[3];
 
-bool n64c_native_material_build(N64cModelMaterial *out) {
+bool native_material_build(NativeModelMaterial *out) {
     if (!out || !capture.combine_set) {
         material_refused[0]++;
         return false;
@@ -679,18 +679,18 @@ bool n64c_native_material_build(N64cModelMaterial *out) {
         return false;
     }
     R_MaterialDef def = R_MaterialDefault(texture);
-    if (!n64c_model_combine_mode(capture.combine, &def.state)) {
+    if (!native_model_combine_mode(capture.combine, &def.state)) {
         material_refused[2]++;
         return false;
     }
     if (capture.render_set)
-        n64c_model_render_mode(capture.render, true, &def.state);
+        native_model_render_mode(capture.render, true, &def.state);
     def.state.sampler.wrap_u = wrap_of(capture.wrap_s);
     def.state.sampler.wrap_v = wrap_of(capture.wrap_t);
     out->material = R_RegisterMaterial(&def);
     if (out->material == R_MATERIAL_NONE)
         return false;
-    out->tex = (N64cModelTexFrame){(float)w, (float)h, capture.scale_s, capture.scale_t};
+    out->tex = (NativeModelTexFrame){(float)w, (float)h, capture.scale_s, capture.scale_t};
     for (int k = 0; k < 4; ++k) {
         out->prim[k] = (float)capture.prim[k] / 255.0f;
         out->env[k] = (float)capture.env[k] / 255.0f;
@@ -706,14 +706,14 @@ typedef struct {
 } ViewCapture;
 static ViewCapture view;
 
-void n64c_native_view_projection(const void *record) {
+void native_view_projection(const void *record) {
     if (!record)
         return;
-    n64c_model_matrix_from_fixed(record, view.projection);
+    native_model_matrix_from_fixed(record, view.projection);
     view.projection_set = true;
 }
 
-void n64c_native_view_viewport(const void *record, uint32_t screen_width, uint32_t screen_height) {
+void native_view_viewport(const void *record, uint32_t screen_width, uint32_t screen_height) {
     int16_t vp[8];
     if (!record || !screen_width || !screen_height)
         return;
@@ -729,18 +729,18 @@ void n64c_native_view_viewport(const void *record, uint32_t screen_width, uint32
     view.viewport_set = true;
 }
 
-void n64c_native_view_reset(void) { memset(&view, 0, sizeof view); }
+void native_view_reset(void) { memset(&view, 0, sizeof view); }
 
-static uint64_t submit_part(const N64cModel *model, uint32_t part, const void *bones, uint32_t bone_count, bool lit);
+static uint64_t submit_part(const NativeModel *model, uint32_t part, const void *bones, uint32_t bone_count, bool lit);
 /* Parts kept on their display lists, by reason: no model kept, no such part, no projection, lit with no lights, bones,
  * material. */
 static unsigned long refused[6];
 
-uint64_t n64c_native_model_submit_part(const void *expanded, uint32_t part, const void *bones, uint32_t bone_count,
+uint64_t native_model_submit_part(const void *expanded, uint32_t part, const void *bones, uint32_t bone_count,
                                        bool lit, const void *vertex_base) {
-    const N64cModel *model = n64c_native_model_find(expanded);
-    N64cModel swapped_model;
-    N64cModelVertex *swapped = NULL;
+    const NativeModel *model = native_model_find(expanded);
+    NativeModel swapped_model;
+    NativeModelVertex *swapped = NULL;
     if (model && vertex_base && model->vertex_count) {
         /* another vertex buffer of the same layout stands in for section 0: its positions and colours, the model's
          * triangles, bones and texture coordinates */
@@ -766,13 +766,13 @@ uint64_t n64c_native_model_submit_part(const void *expanded, uint32_t part, cons
         fprintf(stderr,
                 "native-model: parts tried %lu drawn %lu, models kept %zu, kept on lists for no model %lu, no part %lu, "
                 "no projection %lu, no lights %lu, bones %lu, material %lu (no combine %lu, texture %lu, combine mode %lu)\n",
-                tried, drawn, n64c_native_model_count(), refused[0], refused[1], refused[2], refused[3], refused[4],
+                tried, drawn, native_model_count(), refused[0], refused[1], refused[2], refused[3], refused[4],
                 refused[5], material_refused[0], material_refused[1], material_refused[2]);
     return id;
 }
 
-static uint64_t submit_part(const N64cModel *model, uint32_t part, const void *bones, uint32_t bone_count, bool lit) {
-    N64cModelMaterial material;
+static uint64_t submit_part(const NativeModel *model, uint32_t part, const void *bones, uint32_t bone_count, bool lit) {
+    NativeModelMaterial material;
     if (model && bone_count == 0) /* the matrix array of a segment: as many records as the model selects */
         bone_count = model->bone_count ? model->bone_count : 1;
     const bool shaded = lit || lights.set;
@@ -781,7 +781,7 @@ static uint64_t submit_part(const N64cModel *model, uint32_t part, const void *b
                     : !view.projection_set                                         ? 2
                     : shaded && !lights.set                                        ? 3
                     : !bones || !bone_count || (model->bone_count > bone_count && bone_count != 1) ? 4
-                    : !n64c_native_material_build(&material)                       ? 5
+                    : !native_material_build(&material)                       ? 5
                                                                                    : -1;
     if (why >= 0) {
         refused[why]++;
@@ -794,25 +794,25 @@ static uint64_t submit_part(const N64cModel *model, uint32_t part, const void *b
     uint64_t id = 0;
     if (matrices && posed && vertices && indices) {
         for (uint32_t b = 0; b < bone_count; ++b)
-            n64c_model_matrix_from_fixed((const uint8_t *)bones + (size_t)b * 64, matrices[b]);
+            native_model_matrix_from_fixed((const uint8_t *)bones + (size_t)b * 64, matrices[b]);
         if (bone_count == 1) {
             /* one record poses every vertex, whatever bone it names */
             for (size_t i = 0; i < model->vertex_count; ++i) {
-                const N64cModelVertex *v = &model->vertices[i];
+                const NativeModelVertex *v = &model->vertices[i];
                 const float x = v->pos[0], y = v->pos[1], z = v->pos[2], *m = matrices[0];
                 posed[i][0] = x * m[0] + y * m[4] + z * m[8] + m[12];
                 posed[i][1] = x * m[1] + y * m[5] + z * m[9] + m[13];
                 posed[i][2] = x * m[2] + y * m[6] + z * m[10] + m[14];
             }
         } else {
-            n64c_model_skin(model, (const float (*)[16])matrices, bone_count, posed);
+            native_model_skin(model, (const float (*)[16])matrices, bone_count, posed);
         }
         R_NativeDraw draw;
-        if (n64c_model_part_draw(model, part, (const float (*)[3])posed, &material.tex, material.material, vertices,
+        if (native_model_part_draw(model, part, (const float (*)[3])posed, &material.tex, material.material, vertices,
                                  indices, &draw)) {
             for (size_t i = 0; shaded && i < model->vertex_count; ++i) {
                 /* the colour bytes are a signed normal: pose it, then light it as the RSP does */
-                const N64cModelVertex *v = &model->vertices[i];
+                const NativeModelVertex *v = &model->vertices[i];
                 const float *m = bone_count == 1 ? matrices[0] : v->bone < bone_count ? matrices[v->bone] : NULL;
                 float n[3] = {(float)(int8_t)v->color[0], (float)(int8_t)v->color[1], (float)(int8_t)v->color[2]}, p[3];
                 for (int k = 0; k < 3; ++k)

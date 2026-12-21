@@ -18,18 +18,18 @@ extern Gfx *g_displayListCursor;
 #if __SIZEOF_POINTER__ > 4
 /* The native material capture (shim/render/native_model.h): each RDP state choice below also reports itself, so a native
  * part draw takes the game's own material decision. */
-extern void n64c_native_material_combine(unsigned int mode);
-extern void n64c_native_material_render(unsigned int c1, unsigned int c2);
-extern void n64c_native_material_prim(unsigned int r, unsigned int g, unsigned int b, unsigned int a);
-extern void n64c_native_material_env(unsigned int r, unsigned int g, unsigned int b, unsigned int a);
-extern void n64c_native_material_untextured(void);
-#define NATIVE_MATERIAL_COMBINE(m_) n64c_native_material_combine((unsigned int)(m_))
-#define NATIVE_MATERIAL_RENDER(c1_, c2_) n64c_native_material_render((unsigned int)(c1_), (unsigned int)(c2_))
+extern void native_material_combine(unsigned int mode);
+extern void native_material_render(unsigned int c1, unsigned int c2);
+extern void native_material_prim(unsigned int r, unsigned int g, unsigned int b, unsigned int a);
+extern void native_material_env(unsigned int r, unsigned int g, unsigned int b, unsigned int a);
+extern void native_material_untextured(void);
+#define NATIVE_MATERIAL_COMBINE(m_) native_material_combine((unsigned int)(m_))
+#define NATIVE_MATERIAL_RENDER(c1_, c2_) native_material_render((unsigned int)(c1_), (unsigned int)(c2_))
 #define NATIVE_MATERIAL_PRIM(r_, g_, b_, a_) \
-    n64c_native_material_prim((unsigned int)(r_), (unsigned int)(g_), (unsigned int)(b_), (unsigned int)(a_))
+    native_material_prim((unsigned int)(r_), (unsigned int)(g_), (unsigned int)(b_), (unsigned int)(a_))
 #define NATIVE_MATERIAL_ENV(r_, g_, b_, a_) \
-    n64c_native_material_env((unsigned int)(r_), (unsigned int)(g_), (unsigned int)(b_), (unsigned int)(a_))
-#define NATIVE_MATERIAL_UNTEXTURED() n64c_native_material_untextured()
+    native_material_env((unsigned int)(r_), (unsigned int)(g_), (unsigned int)(b_), (unsigned int)(a_))
+#define NATIVE_MATERIAL_UNTEXTURED() native_material_untextured()
 #else
 #define NATIVE_MATERIAL_COMBINE(m_) ((void)0)
 #define NATIVE_MATERIAL_RENDER(c1_, c2_) ((void)0)

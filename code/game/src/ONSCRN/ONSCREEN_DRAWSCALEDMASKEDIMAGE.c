@@ -397,7 +397,7 @@ static int onscrn_native_masked(const void *colors, const void *opacity, f32 x0,
     if (!ok) {
         return 0;
     }
-    n64c_native_queue_texrect_words(GUEST_GET(g_displayListCursor, Gfx *), words);
+    native_queue_texrect_words(GUEST_GET(g_displayListCursor, Gfx *), words);
     return 1;
 }
 #endif
@@ -679,7 +679,7 @@ void OnScreen_DrawScaledIntensityTexture(void *pTexture, f32 XPos, f32 YPos, int
         glyph.env_alpha = onscrn_glyphEnvAlpha;
         nativeId = n64c_glyph_native_submit(&glyph);
         if (nativeId != 0 && glyphMode == 2) {
-            n64c_native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), nativeId);
+            native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), nativeId);
             return;
         }
     }
@@ -699,7 +699,7 @@ void OnScreen_DrawScaledIntensityTexture(void *pTexture, f32 XPos, f32 YPos, int
     { Gfx *g=g_displayListCursor++; gDPTexRect(g, xl, yl, xh, yh, 0); gDPHalf1(g_displayListCursor++, 0); gDPHalf2(g_displayListCursor++, (((u32)((dsdx)) & 0xFFFF) << ((16)))|(((u32)((dtdy)) & 0xFFFF) << ((0)))); }
 #endif
 #if __SIZEOF_POINTER__ > 4
-    n64c_native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), nativeId);
+    native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), nativeId);
 #endif
 }
 

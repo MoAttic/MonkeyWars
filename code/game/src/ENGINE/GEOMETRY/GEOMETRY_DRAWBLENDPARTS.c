@@ -323,9 +323,9 @@ void Geometry_FlushModelBatch(void) {
 }
 
 #if __SIZEOF_POINTER__ > 4
-extern unsigned long long n64c_native_model_submit_part(const void *expanded, unsigned int part, const void *bones,
+extern unsigned long long native_model_submit_part(const void *expanded, unsigned int part, const void *bones,
                                                         unsigned int bone_count, _Bool lit, const void *vertex_base);
-extern void n64c_native_queue_draw(const void *at, unsigned long long id); /* render/native_queue.h */
+extern void native_queue_draw(const void *at, unsigned long long id); /* render/native_queue.h */
 #endif
 void Geometry_DrawModelResource(void **resource, void *matrix, s32 segment, void *lights, void *textures, s32 pass) {
     void *header;
@@ -384,11 +384,11 @@ void Geometry_DrawModelResource(void **resource, void *matrix, s32 segment, void
 #if __SIZEOF_POINTER__ > 4
             /* the part natively at its list place (render/native_model.h), or its display list call */
             {
-                unsigned long long nativeId = n64c_native_model_submit_part(header, (unsigned int)i, matrix,
+                unsigned long long nativeId = native_model_submit_part(header, (unsigned int)i, matrix,
                                                                             segment != 0 ? 0u : 1u, lights != 0,
                                                                             textures);
                 if (nativeId != 0) {
-                    n64c_native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), nativeId);
+                    native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), nativeId);
                     continue;
                 }
             }

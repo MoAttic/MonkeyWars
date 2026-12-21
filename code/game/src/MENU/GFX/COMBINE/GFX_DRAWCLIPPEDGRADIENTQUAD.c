@@ -240,7 +240,7 @@ int Combine_DrawGradientQuadNative(f32 x, f32 y, f32 w, f32 h, u32 col0, u32 col
     if (id == 0) {
         return 0;
     }
-    n64c_native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), id);
+    native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), id);
     return 1;
 }
 #endif

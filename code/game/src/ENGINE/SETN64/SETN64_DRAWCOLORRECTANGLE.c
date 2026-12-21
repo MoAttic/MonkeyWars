@@ -25,7 +25,7 @@ void SetN64_DrawColorRectangle(void *unused, u8 *color, s32 left, s32 top, s32 r
 #if __SIZEOF_POINTER__ > 4
     /* The renderer draws the fill natively at this place in the list, submitted in place of the fill's commands. */
     if (color[3] != 0 && n64c_native_render_fill_in_list_exact(left, top, right, bottom)) {
-        n64c_native_queue_fill(GUEST_GET(g_displayListCursor, Gfx *), color[0], color[1], color[2], color[3],
+        native_queue_fill(GUEST_GET(g_displayListCursor, Gfx *), color[0], color[1], color[2], color[3],
                                (u32)left, (u32)top, (u32)right, (u32)bottom);
         return;
     }

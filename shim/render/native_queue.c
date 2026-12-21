@@ -43,7 +43,7 @@ static RootQueue *find_root(uintptr_t root, bool create) {
     return &roots[root_count++];
 }
 
-void n64c_native_queue_begin(const void *root) {
+void native_queue_begin(const void *root) {
     static unsigned long begun;
     if (++begun <= 8) /* the first frames opened, to compare with the roots the tasks translate */
         fprintf(stderr, "native-queue: frame %lu opened on root %p\n", begun, root);
@@ -83,7 +83,7 @@ static void push(const void *at, const uintptr_t (*words)[2], size_t n) {
 
 static uint32_t edge(uint32_t v) { return v > N64C_DL_FILL_MAX ? N64C_DL_FILL_MAX : v; }
 
-void n64c_native_queue_fill(const void *at, uint32_t r, uint32_t g, uint32_t b, uint32_t a, uint32_t left, uint32_t top,
+void native_queue_fill(const void *at, uint32_t r, uint32_t g, uint32_t b, uint32_t a, uint32_t left, uint32_t top,
                             uint32_t right, uint32_t bottom) {
     if (sizeof(uintptr_t) < 8)
         return;
@@ -95,14 +95,14 @@ void n64c_native_queue_fill(const void *at, uint32_t r, uint32_t g, uint32_t b, 
     push(at, words, 2);
 }
 
-void n64c_native_queue_draw(const void *at, uint64_t id) {
+void native_queue_draw(const void *at, uint64_t id) {
     if (sizeof(uintptr_t) < 8 || !id || id > N64C_DL_DRAW_ID_MAX)
         return;
     const uintptr_t words[1][2] = {{N64C_DL_MARKER, (uintptr_t)n64c_dl_draw_marker(n64c_dl_draw_w0(id), n64c_dl_draw_w1(id))}};
     push(at, words, 1);
 }
 
-void n64c_native_queue_texrect(const void *at, const uint64_t part[4]) {
+void native_queue_texrect(const void *at, const uint64_t part[4]) {
     if (sizeof(uintptr_t) < 8 || !part)
         return;
     uintptr_t words[N64C_DL_TEXRECT_PARTS][2];
@@ -113,7 +113,7 @@ void n64c_native_queue_texrect(const void *at, const uint64_t part[4]) {
     push(at, words, N64C_DL_TEXRECT_PARTS);
 }
 
-void n64c_native_queue_texrect_words(const void *at, const uint32_t packet[8]) {
+void native_queue_texrect_words(const void *at, const uint32_t packet[8]) {
     if (sizeof(uintptr_t) < 8 || !packet)
         return;
     uintptr_t words[N64C_DL_TEXRECT_PARTS][2];
@@ -124,17 +124,17 @@ void n64c_native_queue_texrect_words(const void *at, const uint32_t packet[8]) {
     push(at, words, N64C_DL_TEXRECT_PARTS);
 }
 
-void n64c_native_queue_span(const void *at, uint32_t kind, uint32_t data) {
+void native_queue_span(const void *at, uint32_t kind, uint32_t data) {
     const uintptr_t words[1][2] = {{n64c_dl_span_w0(kind, data), n64c_dl_span_w1(kind, data)}};
     push(at, words, 1);
 }
 
-void n64c_native_queue_weapon(const void *at, bool begin) {
+void native_queue_weapon(const void *at, bool begin) {
     const uintptr_t words[1][2] = {{N64C_DL_MARKER, begin ? N64C_DL_WEAPON_BEGIN : N64C_DL_WEAPON_END}};
     push(at, words, 1);
 }
 
-void n64c_native_queue_build_tick(uint32_t tick16) {
+void native_queue_build_tick(uint32_t tick16) {
     pthread_mutex_lock(&lock);
     RootQueue *q = current ? find_root(current, true) : NULL;
     if (q) {
@@ -144,7 +144,7 @@ void n64c_native_queue_build_tick(uint32_t tick16) {
     pthread_mutex_unlock(&lock);
 }
 
-size_t n64c_native_queue_take(const void *root, void (*emit)(void *user, size_t offset, uintptr_t w0, uintptr_t w1),
+size_t native_queue_take(const void *root, void (*emit)(void *user, size_t offset, uintptr_t w0, uintptr_t w1),
                               void *user) {
     pthread_mutex_lock(&lock);
     RootQueue *q = root ? find_root((uintptr_t)root, false) : NULL;
@@ -163,7 +163,7 @@ size_t n64c_native_queue_take(const void *root, void (*emit)(void *user, size_t 
     return emit ? n : 0;
 }
 
-bool n64c_native_queue_take_build_tick(const void *root, uint32_t *tick16) {
+bool native_queue_take_build_tick(const void *root, uint32_t *tick16) {
     pthread_mutex_lock(&lock);
     RootQueue *q = root ? find_root((uintptr_t)root, false) : NULL;
     const bool set = q && q->build_tick_set;
@@ -176,7 +176,7 @@ bool n64c_native_queue_take_build_tick(const void *root, uint32_t *tick16) {
     return set;
 }
 
-size_t n64c_native_queue_pending(void) {
+size_t native_queue_pending(void) {
     pthread_mutex_lock(&lock);
     size_t n = 0;
     for (size_t i = 0; i < root_count; ++i)
@@ -185,14 +185,14 @@ size_t n64c_native_queue_pending(void) {
     return n;
 }
 
-size_t n64c_native_queue_dropped(void) {
+size_t native_queue_dropped(void) {
     pthread_mutex_lock(&lock);
     const size_t n = dropped;
     pthread_mutex_unlock(&lock);
     return n;
 }
 
-void n64c_native_queue_reset(void) {
+void native_queue_reset(void) {
     pthread_mutex_lock(&lock);
     for (size_t i = 0; i < root_count; ++i)
         free(roots[i].items);

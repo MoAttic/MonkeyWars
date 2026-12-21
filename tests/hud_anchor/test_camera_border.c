@@ -64,14 +64,14 @@ _Bool n64c_native_ui_part(const char *name) { (void)name; return 0; }
 int native_span_panel_skipped(void) { return 0; }
 _Bool n64c_native_fill_wanted(int left, int top, int right, int bottom) { (void)left; (void)top; (void)right; (void)bottom; return 0; }
 /* The native submission queue (render/native_queue.h) has no reader here either. */
-void n64c_native_queue_span(const void *at, unsigned int kind, unsigned int data) { (void)at; (void)kind; (void)data; }
-void n64c_native_queue_fill(const void *at, unsigned int r, unsigned int g, unsigned int b, unsigned int a, unsigned int left,
+void native_queue_span(const void *at, unsigned int kind, unsigned int data) { (void)at; (void)kind; (void)data; }
+void native_queue_fill(const void *at, unsigned int r, unsigned int g, unsigned int b, unsigned int a, unsigned int left,
                             unsigned int top, unsigned int right, unsigned int bottom) {
     (void)at; (void)r; (void)g; (void)b; (void)a; (void)left; (void)top; (void)right; (void)bottom;
 }
-void n64c_native_queue_weapon(const void *at, _Bool begin) { (void)at; (void)begin; }
-void n64c_native_view_projection(const void *record) { (void)record; }
-void n64c_native_view_viewport(const void *record, unsigned int w, unsigned int h) { (void)record; (void)w; (void)h; }
+void native_queue_weapon(const void *at, _Bool begin) { (void)at; (void)begin; }
+void native_view_projection(const void *record) { (void)record; }
+void native_view_viewport(const void *record, unsigned int w, unsigned int h) { (void)record; (void)w; (void)h; }
 
 static unsigned fill_ulx(const Gfx *g) { return (g->words.w1 >> 14) & 0x3FF; }
 static unsigned fill_uly(const Gfx *g) { return (g->words.w1 >> 2) & 0x3FF; }

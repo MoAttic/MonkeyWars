@@ -212,7 +212,7 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, ClipView *view) {
                     native.env[1] = descriptor->envGreen;
                     native.env[2] = descriptor->envBlue;
                     nativeId = n64c_sky_fan_native_submit(&native);
-                    n64c_native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), nativeId);
+                    native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), nativeId);
                 }
 #endif
             }

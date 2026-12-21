@@ -47,8 +47,8 @@ extern int Geometry_SetModePreset(int);
 #include "PORT/NATIVE_SPAN.H"
 #if __SIZEOF_POINTER__ > 4
 /* The view the native part draws use (shim/render/native_model.h), captured where the camera loads it. */
-extern void n64c_native_view_projection(const void *record);
-extern void n64c_native_view_viewport(const void *record, unsigned int screen_width, unsigned int screen_height);
+extern void native_view_projection(const void *record);
+extern void native_view_viewport(const void *record, unsigned int screen_width, unsigned int screen_height);
 #endif
 #include "PORT/FRAME_RATE_HUD.H"
 #include "PORT/MOUSE_LOOK.H"
@@ -1346,14 +1346,14 @@ void Camera_SetupViewportAndFog(RacerViewport *view) {
 #line 1257
     frame = g_lightingBufferIndex;
 #if __SIZEOF_POINTER__ > 4
-    n64c_native_view_projection(view->projectionMatrices[frame]);
+    native_view_projection(view->projectionMatrices[frame]);
     gSPMatrix(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), view->projectionMatrices[frame], G_MTX_PROJECTION | G_MTX_LOAD | G_MTX_NOPUSH);
     gSPPerspNormalize(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), view->perspectiveNorm);
     view->viewports[frame].vscale[0] = vx;
     view->viewports[frame].vscale[1] = vy;
     view->viewports[frame].vtrans[0] = (vx * 0.25f + view->viewportX) * 4.0f;
     view->viewports[frame].vtrans[1] = (vy * 0.25f + view->viewportY) * 4.0f;
-    n64c_native_view_viewport(&view->viewports[frame], SCREEN_WD, SCREEN_HT);
+    native_view_viewport(&view->viewports[frame], SCREEN_WD, SCREEN_HT);
     gSPViewport(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), &view->viewports[frame]);
     gDPSetScissor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_SC_NON_INTERLACE, ulx, uly, lrx, lry);
     gSPLookAtX(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), &view->lights[frame][0]);
@@ -1607,7 +1607,7 @@ void Camera_DrawWorldViewLayers(char *view, char *world) {
                                      (uintptr_t)GUEST_PTR(weaponMatrix, void *), weaponProjection->matrix,
                                      R_INTERP_FLAG_NONE);
 #if __SIZEOF_POINTER__ > 4
-                n64c_native_view_projection(GUEST_PTR(weaponMatrix, void *));
+                native_view_projection(GUEST_PTR(weaponMatrix, void *));
                 gSPMatrix(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), weaponMatrix, G_MTX_PROJECTION | G_MTX_LOAD | G_MTX_NOPUSH);
 #else
 #line 1244
@@ -1617,13 +1617,13 @@ void Camera_DrawWorldViewLayers(char *view, char *world) {
         }
         /* The held weapon's commands lie between its begin and end, submitted to the native renderer at their places. */
 #if __SIZEOF_POINTER__ > 4
-        n64c_native_queue_weapon(NATIVE_LIST_CURSOR(), 1);
+        native_queue_weapon(NATIVE_LIST_CURSOR(), 1);
 #else
         gDPNoOpTag(g_displayListCursor++, N64C_DL_TAG_WEAPON_BEGIN);
 #endif
         Playerai_DrawViewPlayer(&g_playerViewRenderContext, view);
 #if __SIZEOF_POINTER__ > 4
-        n64c_native_queue_weapon(NATIVE_LIST_CURSOR(), 0);
+        native_queue_weapon(NATIVE_LIST_CURSOR(), 0);
 #else
         gDPNoOpTag(g_displayListCursor++, N64C_DL_TAG_WEAPON_END);
 #endif
@@ -1631,7 +1631,7 @@ void Camera_DrawWorldViewLayers(char *view, char *world) {
             const ParticlePass weaponPass = {PARTICLE_PASS_WEAPON, weaponProjection->fovy};
             Scene_DrawWorldParticlesPass(world, view, weaponPass);
 #if __SIZEOF_POINTER__ > 4
-            n64c_native_view_projection(camera->projection[g_lightingBufferIndex]);
+            native_view_projection(camera->projection[g_lightingBufferIndex]);
             gSPMatrix(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), camera->projection[g_lightingBufferIndex], G_MTX_PROJECTION | G_MTX_LOAD | G_MTX_NOPUSH);
 #else
 #line 1249

@@ -1367,7 +1367,7 @@ static void pak_tests(void)
      * Game Options < GENERAL > tab (section 1): SKIP INTRO, MOD PACK (+ LANGUAGE/BASE VERSION when present).
      * Game Options < N64 > tab (section 2): FRAG TAG BUG, CENSORED MODELS (when present), CONTROLLER PAK, EXPANSION PAK.
      * ENABLE ALL CHEATS and ENABLE ALL UNLOCKS live in the Cheats menu (screen 28). */
-    enum { GAME_MATCH_THREE = 2, GAME_N64_FRAG = 6, GAME_N64_CPAK = 7, GAME_N64_EPAK = 8 };
+    enum { GAME_MATCH_THREE = 2, GAME_N64_FRAG = 6, GAME_N64_CPAK = 8, GAME_N64_EPAK = 9 };
     stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_GAME, 0);
     open_page(OPT_PAGE_GAME);
     check(label_is(OPT_ROW_ID + 1, "2 PLAYER LAYOUT:") &&
@@ -3954,12 +3954,13 @@ static void spanish_language_tests(void)
  * GENERAL keeping their own. */
 static void game_section_membership_tests(void)
 {
-    enum { ROWS = 12 };
+    enum { ROWS = 13 };
     static const char *const captions[ROWS] = {
         "BLOOD COLOR:", "2 PLAYER LAYOUT:", "3 PLAYER LAYOUT:", "BOT CONFIGURATION", "SKIP INTRO MOVIE:", "LANGUAGE:",
-        "BASE VERSION:", "MOD PACK:", "FRAG TAG BUG:", "CENSORED MODELS:", "CONTROLLER PAK:", "EXPANSION PAK:",
+        "BASE VERSION:", "MOD PACK:", "FRAG TAG BUG:", "FLYOVER RUNNING:", "CENSORED MODELS:", "CONTROLLER PAK:",
+        "EXPANSION PAK:",
     };
-    static const int section_of[ROWS] = {0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2};
+    static const int section_of[ROWS] = {0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 2};
     static const char *const ids[] = {"us-rev1", "us", "de"};
     static const char *const labels[] = {"USA V1.1", "USA", "GERMANY"};
     const N64cPresentationCaps caps = {0};

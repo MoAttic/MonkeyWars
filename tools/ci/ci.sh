@@ -104,9 +104,16 @@ case ${RAGE_DEPS_OFFLINE:-} in
     0|OFF|off|false|FALSE) set -- -DRAGE_DEPS_OFFLINE=OFF -DFETCHCONTENT_FULLY_DISCONNECTED=OFF "$@" ;;
     *) set -- -DRAGE_DEPS_OFFLINE=ON -DFETCHCONTENT_FULLY_DISCONNECTED=ON "$@" ;;
 esac
-cmake --preset linux-x86_64-release -B "$build" -DRAGE_THIN_LTO=$lto -DRAGE_REQUIRE_LLD=ON -DRAGE_INSTALL_TEST=ON -DRAGE_DEBUG_SWITCHES=OFF ${ver_arg} "$@"
+cmake --preset linux-x86_64-release -B "$build" -DRAGE_THIN_LTO=$lto -DRAGE_REQUIRE_LLD=ON -DRAGE_INSTALL_TEST=ON -DRAGE_DEBUG_SWITCHES=OFF \
+    -DCMAKE_EXPORT_COMPILE_COMMANDS=ON ${ver_arg} "$@"
 cmake --build "$build" --parallel "$JOBS"
-ctest --test-dir "$build" -L '^(unit|install)$' --no-tests=error --output-on-failure -j "$JOBS"
+# The fast layers hold a HARD 100 ms bar per test (tools/ci/unit-duration-gate.sh reads the ctest JUnit XML).
+echo "ci: unit and install tests within 100 ms"
+sh tools/ci/unit-duration-gate.sh "$build" "$JOBS"
+# clang-tidy (.clang-tidy: bugprone, clang-analyzer, cert, portability, all errors) over the changed units of code and tests.
+echo "ci: clang-tidy"
+if [ "$full" = 1 ]; then tidy_base=FULL; else tidy_base=$abi_base; fi
+sh tools/ci/tidy-gate.sh "$build" "$tidy_base" "$JOBS"
 # The layers of cmake/test_layers.cmake: whole repository scanners and script self tests (audit), then real runtime
 # work (slice). Both ran in the fast gate before it got its 100 ms bar, so both still run on every pass. One ctest run
 # holds both, so the long slice tests overlap the scanners.

@@ -44,8 +44,13 @@ rage_test_layer(slice tests/sys_thread sys_jobs_stress)
 rage_test_layer(slice tests/renderer framequeue_stress)
 rage_test_layer(slice tests/audio s_thread_stress)
 rage_test_layer(slice tests/common simloop_stress)
-rage_test_layer(slice tests/install install_game install_game2 install_module)
-rage_test_layer(slice "${N64C_SHIM_DIR}/tests" n64c_frame_capture n64c_frame_pingpong n64c_audio_stall n64c_cpak_share)
+# The tests that read a real ROM (RAGE_DECOMP_ROM, RAGE_INSTALL_ROM_DIR) are slice tests: a fast test mocks the ROM.
+rage_test_layer(slice tests/install install_game install_game2 install_module install_world_pack install_media_pack
+    install_layout install_packs_no_first_run)
+rage_test_layer(slice packaging/native/tests pack_world)
+rage_test_layer(slice tests/menu_pointer_ids menu_pointer_ids)
+rage_test_layer(slice "${N64C_SHIM_DIR}/tests" n64c_frame_capture n64c_frame_pingpong n64c_audio_stall n64c_cpak_share
+    n64c_tick_equivalence)
 
 rage_test_layer(audit .
     event_tables mixed_storage_reads turret_track_target shim_source port_clean actor_state_code_words
@@ -53,7 +58,10 @@ rage_test_layer(audit .
     shimmy_no_x11 install_package_version release_audit test_labels
     decomp_prepare decomp_native_link decomp_trace decomp_jobs decomp_unit_step decomp_selection decomp_cache
     ci_release_workflow ci_android_signing ci_format_check ci_commit_msg ci_native_module_lint
-    ci_android_apk ci_javadoc_lint)
+    ci_android_apk ci_javadoc_lint ci_tidy_gate ci_unit_duration_gate weapon_action_record
+    particle_graph_overlaps
+    # These compile C with Clang or scan the repository in a shell, around 100 ms on a busy host: audit work, not unit work.
+    ci_release_scan respawn_prompt float_tables target_facing_data record_layouts)
 rage_test_layer(audit tests/audit64
     audit64_class1_guest_globals audit64_class3_unpinned_set audit64_class6_float_abi)
 rage_test_layer(audit "${N64C_SHIM_DIR}/tests"

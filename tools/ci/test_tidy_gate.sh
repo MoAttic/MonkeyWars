@@ -1,0 +1,98 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Unit tests for tools/ci/tidy-gate.sh with a faked clang-tidy: it logs the unit it was given and prints the findings listed in
+# $FAKE_FINDINGS for that unit as "<unit> <count>" lines. No real clang-tidy runs.
+set -eu
+HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+GATE="$HERE/tidy-gate.sh"
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+
+repo="$tmp/repo"
+mkdir -p "$repo/tools/ci" "$repo/code/a" "$repo/tests/b" "$repo/build"
+cp -- "$GATE" "$repo/tools/ci/tidy-gate.sh"
+printf 'int a;\n' > "$repo/code/a/a.c"
+printf '#include "a.h"\n' > "$repo/code/a/user.c"
+printf '#define A 1\n' > "$repo/code/a/a.h"
+printf 'int b;\n' > "$repo/tests/b/b.c"
+printf 'Checks: x\n' > "$repo/.clang-tidy"
+# The layout CMake writes: one key per line.
+entry() { printf '{\n  "directory": "%s",\n  "command": "cc",\n  "file": "%s/%s",\n  "output": "x.o"\n}' "$repo/build" "$repo" "$1"; }
+{
+    printf '[\n'
+    entry code/a/a.c; printf ',\n'
+    entry code/a/user.c; printf ',\n'
+    entry tests/b/b.c; printf '\n]\n'
+} > "$repo/build/compile_commands.json"
+git -C "$repo" init -q
+git -C "$repo" config user.name mo
+git -C "$repo" config user.email me@itsmo.me
+git -C "$repo" add -A
+git -C "$repo" commit -q -m base
+base=$(git -C "$repo" rev-parse HEAD)
+
+cat > "$tmp/fake-tidy" <<'EOF'
+#!/bin/sh
+for last; do :; done
+echo "$last" >> "$FAKE_LOG"
+# FAKE_FINDINGS lines: "<unit> <count>". Each finding is one line of the clang-tidy format, at a distinct line number.
+while read -r unit n; do
+    [ "$unit" = "$last" ] || continue
+    i=1
+    while [ "$i" -le "$n" ]; do
+        printf '%s/%s:%d:1: warning: a finding [bugprone-fake]\n' "$FAKE_ROOT" "$unit" "$i"
+        i=$((i + 1))
+    done
+done < "$FAKE_FINDINGS"
+exit 1
+EOF
+chmod +x "$tmp/fake-tidy"
+FAKE_LOG="$tmp/log"
+FAKE_FINDINGS="$tmp/findings"
+FAKE_ROOT=$(cd "$repo" && pwd -P)
+export FAKE_LOG FAKE_FINDINGS FAKE_ROOT
+CLANG_TIDY="$tmp/fake-tidy"
+export CLANG_TIDY
+: > "$FAKE_FINDINGS"
+run() { : > "$FAKE_LOG"; (cd "$repo" && sh tools/ci/tidy-gate.sh build "$@") > "$tmp/out" 2>&1; }
+die() { cat "$tmp/out"; echo "FAIL: $1" >&2; exit 1; }
+
+# 1. Nothing changed: skipped, the program never runs.
+run "$base" 2 || die "no change must pass"
+[ ! -s "$FAKE_LOG" ] || die "clang-tidy ran with no change"
+grep -q skipped "$tmp/out"
+
+# 2. A changed header selects the unit that includes it, a changed .c selects itself, and nothing else runs.
+printf '#define A 2\n' > "$repo/code/a/a.h"
+printf 'int b2;\n' > "$repo/tests/b/b.c"
+run "$base" 2 || die "clean units failed"
+sort "$FAKE_LOG" > "$tmp/ran"
+printf 'code/a/user.c\ntests/b/b.c\n' | cmp -s - "$tmp/ran" || { cat "$tmp/ran"; die "wrong incremental selection"; }
+
+# 3. A finding in a unit with no baseline line fails and is printed.
+printf 'tests/b/b.c 1\n' > "$FAKE_FINDINGS"
+if run "$base" 2; then die "a new finding passed"; fi
+grep -q 'tests/b/b.c has 1 finding' "$tmp/out" || die "the file is not named"
+grep -q 'bugprone-fake' "$tmp/out" || die "the finding is not printed"
+
+# 4. The baseline allows the findings it counts, and not one more.
+printf 'tests/b/b.c 1\n' > "$repo/tools/ci/tidy-baseline.txt"
+run "$base" 2 || die "a baseline finding failed"
+printf 'tests/b/b.c 2\n' > "$FAKE_FINDINGS"
+if run "$base" 2; then die "a finding above the baseline passed"; fi
+
+# 5. A change to .clang-tidy scans every unit.
+: > "$FAKE_FINDINGS"
+printf 'Checks: y\n' > "$repo/.clang-tidy"
+run "$base" 2 || die "clean full scan failed"
+[ "$(wc -l < "$FAKE_LOG" | tr -d ' ')" = 3 ] || { cat "$FAKE_LOG"; die ".clang-tidy change did not scan all units"; }
+
+# 6. TIDY_UPDATE rewrites the baseline from a full scan.
+printf 'code/a/a.c 3\n' > "$FAKE_FINDINGS"
+(cd "$repo" && TIDY_UPDATE=1 sh tools/ci/tidy-gate.sh build FULL 2) > "$tmp/out" 2>&1 || die "update failed"
+[ "$(cat "$repo/tools/ci/tidy-baseline.txt")" = "code/a/a.c 3" ] || { cat "$repo/tools/ci/tidy-baseline.txt"; die "wrong baseline"; }
+
+# 7. A missing database stops the run.
+rm -f -- "$repo/build/compile_commands.json"
+if run FULL 2; then die "a missing database passed"; fi
+echo "tidy-gate: ok"

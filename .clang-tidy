@@ -1,7 +1,8 @@
-Checks: '-*,clang-analyzer-*,-clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling,bugprone-*,portability-*'
-WarningsAsErrors: '*'
-HeaderFilterRegex: '(^|/)(src|tests)/.*'
+Checks: '-*,bugprone-*,clang-analyzer-*,-clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling,cert-*,portability-*'
+WarningsAsErrors: 'bugprone-*,clang-analyzer-*,cert-*,portability-*'
+HeaderFilterRegex: '(^|/)(code|tests)/.*'
 CheckOptions:
   bugprone-easily-swappable-parameters.MinimumLength: '4'
 
+# tools/ci/tidy-gate.sh runs this file over code/ and tests/, incrementally, against tools/ci/tidy-baseline.txt.
 # Optional Annex K APIs are unavailable on supported Linux C libraries.

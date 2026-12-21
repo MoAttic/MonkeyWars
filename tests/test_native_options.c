@@ -4030,16 +4030,16 @@ static void base_version_tests(void)
     n64c_options_default(&options);
     n64c_menu_configure(&options, 0, &caps);
     open_page(OPT_PAGE_GAME);
-    check(label_is(OPT_ROW_ID + GAME_BASE_VERSION_ROW + 3, "CENSORED MODELS:") &&
-              disabled(GAME_BASE_VERSION_ROW + 3) && list_at(GAME_BASE_VERSION_ROW + 3)->selected == 1,
+    check(label_is(OPT_ROW_ID + GAME_BASE_VERSION_ROW + 4, "CENSORED MODELS:") &&
+              disabled(GAME_BASE_VERSION_ROW + 4) && list_at(GAME_BASE_VERSION_ROW + 4)->selected == 1,
           "with the de cart as the base the censored models row shows on and locked");
     close_page(OPT_PAGE_GAME);
 
     n64c_censored_models_set(N64C_CENSORED_AVAILABLE);
     n64c_base_versions_set(ids, labels, 1, 0);
     open_page(OPT_PAGE_GAME);
-    check(label_is(OPT_ROW_ID + GAME_BASE_VERSION_ROW + 2, "CENSORED MODELS:") &&
-              !disabled(GAME_BASE_VERSION_ROW + 2),
+    check(label_is(OPT_ROW_ID + GAME_BASE_VERSION_ROW + 3, "CENSORED MODELS:") &&
+              !disabled(GAME_BASE_VERSION_ROW + 3),
           "one cart offers no Base Version row and the censored models row is editable beside a de cart");
     close_page(OPT_PAGE_GAME);
     n64c_censored_models_set(N64C_CENSORED_HIDDEN);

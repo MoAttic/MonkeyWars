@@ -13,6 +13,7 @@ extern int Geometry_SetModePreset(int);
 #include "COMMON/WORLD.H"
 #include "FRONTEND/EQUIP_LOADEQUIPMENTSELECTIONS.H"
 #include "FRONTEND/MENU_IMAGE.H"
+#include "PORT/NATIVE_OPTIONS.H"
 #include "FRONTEND/EQUIP_ACTIVATEEQUIPMENTPANEL.H"
 #include "FRONTEND/WIDGET_FINDWIDGETATPOINT.H"
 #include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
@@ -447,6 +448,7 @@ void Frontend_DrawMenuImage(MenuImage *menu) {
     float *screen;
     if (menu->shown == 1) {
         frame = menu->frame;
+        if (menu->image == 103) NativeOptions_NoteWhoosh(); /* a declarative scene waits while the sweep is on screen */
         /* Sprite 103 has 12 frames (0..11). Frame 12 (the final whoosh tick and the Quit/Back hold frame) would wrap
          * via 12 % 12 in OnScreen_GetImageEntry back to the nearly transparent frame 0, flashing the menu before exit.
          * Cover the entire viewport in solid opaque color stretched edge-to-edge instead. */

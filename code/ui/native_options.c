@@ -454,7 +454,7 @@ static const OptPageHooks k_video_hooks = {.overlay_child = 1, .sections = &k_vi
 static const OptPageHooks k_sound_hooks = {.overlay_child = 1, .host = 1};
 static const OptPageHooks k_sound_output_hooks = {.prepare = options_sound_prepare, .frame = sound_frame, .host = 1};
 static const OptPageHooks k_control_hooks = {.overlay_child = 1, .host = 1};
-static const OptPageHooks k_player_settings_hooks = {.sections = &k_player_settings_sections};
+static const OptPageHooks k_player_settings_hooks = {.sections = &k_player_settings_sections, .host = 1};
 static const OptPageHooks k_bindings_hooks = {.frame = bindings_frame, .accept = bindings_hook_accept,
     .back = bindings_hook_back, .direction = bindings_direction, .destroy = bindings_hook_destroy,
     .value_row = bindings_hook_value_row, .edge_arrows = bindings_hook_value_row, .pulses_controls = 1,
@@ -3519,6 +3519,11 @@ static s32 confirm_frame(const OptPage *page, OptLive *live)
     if (page->hooks && page->hooks->answered) page->hooks->answered(answer);
     Menu_ReturnToPreviousScreen();
     return 0;
+}
+
+void NativeOptions_NoteWhoosh(void)
+{
+    native_ui_scene_whoosh_note();
 }
 
 /* A confirmation takes its answer once: it starts closing and the frame gives the answer when the fade has closed. */

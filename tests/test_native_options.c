@@ -2821,25 +2821,28 @@ static void advanced_video_tests(void)
     options_all_off(&now);
     menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
 
-    /* Player Settings page: HUD LAYOUT across PLAYER 1..4, and no Field of View of its own. */
+    /* Player Settings page: HUD LAYOUT across PLAYER 1..4, and no Field of View of its own. It is a host page with the tab
+     * selector at the top of its scene. */
     NativeControlOptions_SetSelectedPlayer(0);
     options_all_off(&now);
     menu_configure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
     stack_is(2, OPT_PAGE_CONTROL, 0, 0, 0);
     open_page(OPT_PAGE_PLAYER_SETTINGS);
     stack_is(3, OPT_PAGE_CONTROL, OPT_PAGE_PLAYER_SETTINGS, 0, 0);
-    check(label_is(OPT_ROW_ID + OPT_PLAYER_HUD, "HUD LAYOUT:") && OPT_PLAYER_SETTINGS_ROWS == 2 &&
-              k_player_settings_rows[OPT_PLAYER_SETTINGS_ROWS - 1].kind == ROW_BACK &&
-              panel_fits(page_of(OPT_PAGE_PLAYER_SETTINGS)),
+    OptLive *settings = host_live_of(OPT_PAGE_PLAYER_SETTINGS);
+    check(settings != NULL && host_caption_is(OPT_PAGE_PLAYER_SETTINGS, OPT_ROW_ID + OPT_PLAYER_HUD, "HUD LAYOUT:") &&
+              OPT_PLAYER_SETTINGS_ROWS == 2 && k_player_settings_rows[OPT_PLAYER_SETTINGS_ROWS - 1].kind == ROW_BACK &&
+              settings->hs.vroot[settings->hs.vactive].child_count == 3 &&
+              settings->hs.vrows[settings->hs.vactive][0].kind == MWUI_TABS &&
+              !strcmp(host_text(settings, "tab"), "PLAYER 1"),
           "Player Settings shows only HUD Layout under the PLAYER 1..4 selector");
-    MockList *hud = list_at(OPT_PLAYER_HUD);
     /* Turn selector to PLAYER 2 and verify an independent HUD Layout per player. */
-    focused = SECTION_ROW;
-    send(owner, NativeOptions_PageData(owner), EVENT_RIGHT);
-    check(NativeControlOptions_SelectedPlayer() == 1 &&
-              !strcmp((const char *)((OptText *)on_page(SECTION_LABEL))->text, "PLAYER 2"),
+    host_opens();
+    host_focus(SECTION_ROW);
+    send(OPT_PAGE_PLAYER_SETTINGS, NativeOptions_PageData(OPT_PAGE_PLAYER_SETTINGS), EVENT_RIGHT);
+    check(NativeControlOptions_SelectedPlayer() == 1 && !strcmp(host_text(settings, "tab"), "PLAYER 2"),
           "Player Settings selector advances to PLAYER 2 and shares SelectedPlayer");
-    step(hud, 1); /* P2 HUD -> CENTRE (was 1 CORNERS from options_default) */
+    host_step(OPT_PAGE_PLAYER_SETTINGS, OPT_PLAYER_HUD, 1); /* P2 HUD -> CENTRE (was 1 CORNERS from options_default) */
     check(menu_take(&now) == DO_HUD && hud_corners_for(1) == 0 && hud_corners_for(0) == 1,
           "Player 2 HUD Layout updates independently of Player 1");
     frame();
@@ -5514,7 +5517,7 @@ static void horizontal_centering_tests(void)
 {
     static const s32 pages[] = {
         OPT_PAGE_VIDEO, OPT_PAGE_GAME,
-        OPT_PAGE_CONTROL_ASSIGN, OPT_PAGE_PLAYER_SETTINGS, OPT_PAGE_CONTROL_SETTINGS,
+        OPT_PAGE_CONTROL_ASSIGN, OPT_PAGE_CONTROL_SETTINGS,
     };
     const int saved_glyph = glyph_width;
     const int test_glyphs[] = {saved_glyph, 7}; /* standard mock width and wide N64 glyph stress */

@@ -307,6 +307,15 @@ static void scene(void) {
     check(t.draws == 1 + 6 + 2 && skipped == 0, "the panel and the glyphs of the first two lines are drawn");
     check(near((t.min_x + t.max_x) * 0.5f, 960.0f) && near((t.min_y + t.max_y) * 0.5f, 540.0f),
           "the scene is centred in the target");
+    /* The game's whoosh sweep is in its own list, which this scene is drawn after: while it sweeps the scene draws nothing. */
+    native_ui_scene_whoosh_note();
+    t = fresh();
+    check(native_ui_scene_emit(draw, 1920, 1080, take, &t, &skipped) && t.draws == 0,
+          "while the whoosh sweep is on screen the scene waits so the sweep covers the old page");
+    native_ui_scene_whoosh_clear();
+    t = fresh();
+    check(native_ui_scene_emit(draw, 1920, 1080, take, &t, &skipped) && t.draws == 1 + 6 + 2,
+          "the scene draws again once the sweep is gone");
     check(t.min_x >= 0.0f && t.max_x <= 1920.0f && t.min_y >= 0.0f && t.max_y <= 1080.0f, "the scene stays in the target");
     root = mwui_screen_notice(3);
     t = fresh();

@@ -127,6 +127,9 @@ void n64c_native_full_wide_range(const void *root, const void *begin, const void
     last_wide_end = end;
 }
 
+static int whoosh_notes;
+void NativeOptions_NoteWhoosh(void) { whoosh_notes++; }
+
 /* Unused sibling symbols in MENU_IMAGE.c */
 struct Model *Scene_FindActorDefinition(Shared_World *w, s32 a, s32 b) {
     (void)w;

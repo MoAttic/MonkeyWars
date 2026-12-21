@@ -5,8 +5,10 @@
 #include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
+static long long g_whoosh_until; /* while the clock is before this the game's whoosh sweep is on screen: the scene waits */
 static NativeUiScene g_scene;
 static bool g_have;
 static MwuiNav g_nav;            /* the focus of the scene, moved by native_ui_scene_input */
@@ -87,6 +89,24 @@ bool native_ui_scene_input(MwuiInput input, float x, float y, MwuiAction *out) {
     }
     pthread_mutex_unlock(&g_lock);
     return ok;
+}
+
+static long long now_ms(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (long long)ts.tv_sec * 1000ll + ts.tv_nsec / 1000000ll;
+}
+
+void native_ui_scene_whoosh_note(void) {
+    pthread_mutex_lock(&g_lock);
+    g_whoosh_until = now_ms() + NATIVE_UI_WHOOSH_HOLD_MS;
+    pthread_mutex_unlock(&g_lock);
+}
+
+void native_ui_scene_whoosh_clear(void) {
+    pthread_mutex_lock(&g_lock);
+    g_whoosh_until = 0;
+    pthread_mutex_unlock(&g_lock);
 }
 
 int native_ui_scene_hit_at(float window_x, float window_y) {
@@ -230,9 +250,10 @@ bool native_ui_scene_emit(NativeUiSceneDraw *draw, float target_w, float target_
     scene.focus_id = g_nav.focus; /* the engine's own focus, which the input moves */
     g_target_w = target_w;
     g_target_h = target_h;
+    const bool sweeping = g_whoosh_until != 0 && now_ms() < g_whoosh_until;
     pthread_mutex_unlock(&g_lock);
-    if (!have)
-        return true;
+    if (!have || sweeping)
+        return true; /* the sweep of image 103 is drawn in the game's list and the scene lies over it, so it draws after */
     const uint64_t epoch = R_RegistryEpoch();
     if (!draw->have_epoch || draw->epoch != epoch) {
         draw->have_epoch = true;

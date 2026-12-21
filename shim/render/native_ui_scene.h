@@ -56,6 +56,13 @@ bool native_ui_scene_input(MwuiInput input, float x, float y, MwuiAction *out);
  * target's size in pixels. The scene takes the input at its full size even while it opens. */
 bool native_ui_scene_input_at(MwuiInput input, float window_x, float window_y, MwuiAction *out);
 
+/* The game draws the menu whoosh (the 13 frame sweep of image 103) in its own list, which the scene is drawn after: while
+ * the sweep is on screen the scene draws nothing, so the sweep covers the old page and lifts off the new one. A note holds
+ * the scene back for NATIVE_UI_WHOOSH_HOLD_MS, a little over two game ticks, so each draw of the sweep renews it. */
+enum { NATIVE_UI_WHOOSH_HOLD_MS = 80 };
+void native_ui_scene_whoosh_note(void);
+void native_ui_scene_whoosh_clear(void);
+
 /* The id of the focusable row under a point given as window fractions, 0 for none. Nothing changes: it only looks. */
 int native_ui_scene_hit_at(float window_x, float window_y);
 

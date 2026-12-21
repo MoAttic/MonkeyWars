@@ -93,6 +93,8 @@ void NativeOptions_QuitGame(void);
 /* The pointer over a host drawn confirmation (an APPLY CHANGES? or reset question): x and y are fractions of the menu page
  * and action is the menu pointer's action. Returns 1 when a confirmation scene took the event, 0 when none is up. */
 int NativeOptions_HostPointer(float x, float y, int action);
+/* The menu whoosh (the sweep of image 103) is drawn this tick: a declarative scene lies over the game's list, so it waits. */
+void NativeOptions_NoteWhoosh(void);
 void NativeOptions_LayoutRumbleNotice(void *screen);
 void NativeOptions_StepRumbleNotice(void);
 void NativeOptions_ReleaseRumbleNotice(void);

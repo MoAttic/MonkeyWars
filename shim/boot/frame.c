@@ -1025,12 +1025,12 @@ static int run_guest_tick(int held)
 
 /* The pacing oracle: after every tick, the retrace the game has reached and what it has drawn and played by then. The same
  * game on the same ROM reaches every retrace with the same counts, so a change of pace, a dropped frame or a task that runs
- * early or late moves the hash. */
-static void frame_oracle_tick(N64cTraceHash *oracle)
+ * early or late moves the hash. A live run leaves the audio out: the sound device feeds the mixer at the host's pace. */
+static void frame_oracle_tick(N64cTraceHash *oracle,int with_audio)
 {
     char line[128];
     snprintf(line,sizeof line,"tick %u tasks %u commands %llu audio %u",n64c_vi_retrace_count(),frame.tasks,
-             (unsigned long long)frame.commands,audio_count());
+             (unsigned long long)frame.commands,with_audio ? audio_count() : 0u);
     n64c_trace_hash_line(oracle,line);
 }
 
@@ -1063,7 +1063,7 @@ int n64c_boot_frame_retrace(u32 retrace,u32 width,u32 height)
             fprintf(stderr,"boot-frame: the game is not running\n");
             return 0;
         }
-        frame_oracle_tick(&oracle);
+        frame_oracle_tick(&oracle,1);
         telemetry_frame_done();
     }
     fprintf(stderr,"boot-frame: frame hash retrace=%u hash=%016llx lines=%llu\n",retrace,
@@ -1534,7 +1534,7 @@ int n64c_boot_frame_live(void)
             NATIVE_ZONE(zf,"frame");
             const int alive=run_guest_tick(held);
             if (alive<0) return 0;
-            if (!held) frame_oracle_tick(&live_oracle);
+            if (!held) frame_oracle_tick(&live_oracle,0);
             telemetry_frame_done(); /* a frame completed, held or played: the hang watchdog's beat */
             NATIVE_ZONE_END(zf);
             NATIVE_FRAME_MARK();

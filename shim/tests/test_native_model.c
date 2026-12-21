@@ -322,6 +322,28 @@ static void test_material_capture(void) {
     check(native_material_build(&again) && again.material == m.material, "a kept texture is reused");
 }
 
+/* A stored draw's header and first vertices copied out, with the draw released: what the checks read. */
+typedef struct {
+    bool found;
+    R_NativeDraw draw;
+    R_Vertex v[4];
+} Stored;
+static Stored take_stored(uint64_t id) {
+    Stored s;
+    memset(&s, 0, sizeof s);
+    const R_NativeDraw *d = id ? n64c_native_render_draw_acquire(id) : NULL;
+    if (d) {
+        s.found = true;
+        s.draw = *d;
+        for (size_t i = 0; i < 4 && i < d->vertex_count; ++i)
+            s.v[i] = d->vertices[i];
+        n64c_native_render_draw_put(id);
+    }
+    if (id)
+        n64c_native_render_release(id);
+    return s;
+}
+
 /* A 64 byte fixed point record of the identity with x translated by tx whole units. */
 static void identity_record(uint8_t out[64], int16_t tx) {
     uint32_t words[16] = {0};
@@ -359,29 +381,23 @@ static void test_submit_part(void) {
     check(native_model_submit_part(expanded, 0, bone, 1, false, NULL) == 0,
           "a part recorded into a kept list keeps its display list call");
     native_model_recording(false);
-    const R_NativeDraw *draw = n64c_native_render_draw_acquire(id);
-    check(draw && draw->vertex_count == 3 && draw->index_count == 3 && draw->override_colors &&
-              fabsf(draw->prim_color[1] - 20.0f / 255.0f) < 1e-6f,
+    const Stored draw = take_stored(id);
+    check(draw.found && draw.draw.vertex_count == 3 && draw.draw.index_count == 3 && draw.draw.override_colors &&
+              fabsf(draw.draw.prim_color[1] - 20.0f / 255.0f) < 1e-6f,
           "the stored draw holds the part and the captured colours");
-    check(draw && draw->vertices[2].position[0] == 25.0f && draw->vertices[2].position[1] == 40.0f,
+    check(draw.found && draw.v[2].position[0] == 25.0f && draw.v[2].position[1] == 40.0f,
           "the vertices are posed by the bone record");
-    check(draw && draw->projection[0] == 1.0f && draw->projection[15] == 1.0f, "the projection is the captured one");
-    if (draw)
-        n64c_native_render_draw_put(id);
-    n64c_native_render_release(id);
+    check(draw.found && draw.draw.projection[0] == 1.0f && draw.draw.projection[15] == 1.0f,
+          "the projection is the captured one");
     /* lit: ambient 0.2 grey, a red light straight down z; record 1's colour bytes 50, 50, 50 are its normal */
     const uint8_t ambient[8] = {51, 51, 51, 0, 51, 51, 51, 0};
     const uint8_t directional[16] = {204, 0, 0, 0, 204, 0, 0, 0, 0, 0, 127, 0};
     native_material_lights(ambient, directional);
-    const uint64_t lit_id = native_model_submit_part(expanded, 0, bone, 1, true, NULL);
-    const R_NativeDraw *lit = n64c_native_render_draw_acquire(lit_id);
+    const Stored lit = take_stored(native_model_submit_part(expanded, 0, bone, 1, true, NULL));
     const float want = 0.2f + 0.8f * 0.57735027f;
-    check(lit_id != 0 && lit && fabsf(lit->vertices[1].color[0] - want) < 1e-4f &&
-              fabsf(lit->vertices[1].color[1] - 0.2f) < 1e-4f && fabsf(lit->vertices[0].color[0] - 0.2f) < 1e-4f,
+    check(lit.found && fabsf(lit.v[1].color[0] - want) < 1e-4f && fabsf(lit.v[1].color[1] - 0.2f) < 1e-4f &&
+              fabsf(lit.v[0].color[0] - 0.2f) < 1e-4f,
           "a lit part is shaded by the ambient and the clamped cosine of its posed normal");
-    if (lit)
-        n64c_native_render_draw_put(lit_id);
-    n64c_native_render_release(lit_id);
     native_material_lights(NULL, NULL);
     /* another vertex buffer: record 2 moved to x 100 with colour 7 */
     uint8_t base[8 + 16 * 3];
@@ -389,14 +405,24 @@ static void test_submit_part(void) {
     for (int r = 0; r < 3; ++r)
         record(base + 8 + r * 16, (int16_t)(r == 2 ? 100 : r * 10), (int16_t)(r * 20), (int16_t)(r * 30), 0, 0,
                (uint8_t)(r == 2 ? 7 : r * 50));
-    const uint64_t moved_id = native_model_submit_part(expanded, 0, bone, 1, false, base);
-    const R_NativeDraw *moved = n64c_native_render_draw_acquire(moved_id);
-    check(moved_id != 0 && moved && moved->vertices[2].position[0] == 105.0f &&
-              fabsf(moved->vertices[2].color[0] - 7.0f / 255.0f) < 1e-6f && moved->vertices[1].position[0] == 15.0f,
+    const Stored moved = take_stored(native_model_submit_part(expanded, 0, bone, 1, false, base));
+    check(moved.found && moved.v[2].position[0] == 105.0f && fabsf(moved.v[2].color[0] - 7.0f / 255.0f) < 1e-6f &&
+              moved.v[1].position[0] == 15.0f,
           "another vertex buffer gives the positions and colours of its records");
-    if (moved)
-        n64c_native_render_draw_put(moved_id);
-    n64c_native_render_release(moved_id);
+    /* a batched mesh names its part by the part's expanded display list */
+    const NativeModel *kept_model = native_model_find(expanded);
+    check(kept_model && kept_model->parts[0].list != NULL &&
+              take_stored(native_model_submit_list(kept_model->parts[0].list, bone, 1, false, NULL)).found,
+          "a part is found and drawn by its expanded list");
+    check(native_model_submit_list(base, bone, 1, false, NULL) == 0, "a list no kept part has draws nothing");
+    /* loose vertex records, as a particle's quad: posed by the captured modelview */
+    const uint16_t tri[3] = {0, 1, 2}, bad[3] = {0, 1, 3};
+    check(native_model_submit_vertices(base + 8, 3, tri, 3) == 0, "no modelview loaded draws no loose triangles");
+    native_view_modelview(bone);
+    const Stored loose = take_stored(native_model_submit_vertices(base + 8, 3, tri, 3));
+    check(loose.found && loose.draw.vertex_count == 3 && loose.v[2].position[0] == 105.0f,
+          "loose vertex records are posed by the captured modelview");
+    check(native_model_submit_vertices(base + 8, 3, bad, 3) == 0, "an index past the records draws nothing");
     native_model_reset();
     native_view_reset();
 }

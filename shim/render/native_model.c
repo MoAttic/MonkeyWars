@@ -473,15 +473,17 @@ bool native_model_remember(const void *packed, const void *expanded) {
     }
     /* The materials the draws read are the expanded records: the packed ones go with the packed pack. */
     for (size_t i = 0; i < model.part_count; ++i) {
-        const uint8_t *part, *material;
-        size_t part_bytes, material_bytes;
+        const uint8_t *part, *material, *list;
+        size_t part_bytes, material_bytes, list_bytes;
         if (!native_model_pack_section(out_parts, out_parts_bytes, (uint32_t)i, &part, &part_bytes) ||
-            !native_model_pack_section(part, part_bytes, 0, &material, &material_bytes)) {
+            !native_model_pack_section(part, part_bytes, 0, &material, &material_bytes) ||
+            !native_model_pack_section(part, part_bytes, 1, &list, &list_bytes)) {
             native_model_free(&model);
             return false;
         }
         model.parts[i].material = material;
         model.parts[i].material_bytes = material_bytes;
+        model.parts[i].list = list;
     }
     const uint64_t check = pack_check(out, out_bytes);
     pthread_mutex_lock(&kept_lock);
@@ -699,8 +701,9 @@ bool native_material_build(NativeModelMaterial *out) {
 }
 
 typedef struct {
-    bool projection_set, viewport_set;
+    bool projection_set, viewport_set, modelview_set;
     float projection[16]; /* guest row major, row vectors: the same memory is the column major matrix of column vectors */
+    float modelview[16];  /* the same layout */
     R_Viewport viewport;
     float ref_width, ref_height;
 } ViewCapture;
@@ -731,16 +734,100 @@ void native_view_viewport(const void *record, uint32_t screen_width, uint32_t sc
 
 void native_view_reset(void) { memset(&view, 0, sizeof view); }
 
+/* Stores a native draw in the renderer's draw store and returns its id (render/native_render.h). */
+static uint64_t store_draw(const R_NativeDraw *draw) { return n64c_native_render_submit_draw(draw); }
+
+void native_view_modelview(const void *record) {
+    if (!record)
+        return;
+    native_model_matrix_from_fixed(record, view.modelview);
+    view.modelview_set = true;
+}
+
+static int recording;
+
+uint64_t native_model_submit_vertices(const void *records, uint32_t count, const uint16_t *indices, uint32_t index_count) {
+    NativeModelMaterial material;
+    if (recording || !records || !count || !indices || !index_count || !view.projection_set || !view.modelview_set ||
+        !native_material_build(&material))
+        return 0;
+    for (uint32_t i = 0; i < index_count; ++i)
+        if (indices[i] >= count)
+            return 0;
+    R_Vertex *vertices = malloc(count * sizeof *vertices);
+    uint32_t *wide = malloc(index_count * sizeof *wide);
+    uint64_t id = 0;
+    if (vertices && wide) {
+        const float ss = (float)material.tex.scale_s / 65536.0f / material.tex.width;
+        const float st = (float)material.tex.scale_t / 65536.0f / material.tex.height;
+        const float *m = view.modelview;
+        for (uint32_t i = 0; i < count; ++i) {
+            const uint8_t *r = (const uint8_t *)records + (size_t)i * RECORD_BYTES;
+            int16_t p[3], t[2];
+            memcpy(p, r, 6);
+            memcpy(t, r + 8, 4);
+            const float x = p[0], y = p[1], z = p[2];
+            vertices[i].position[0] = x * m[0] + y * m[4] + z * m[8] + m[12];
+            vertices[i].position[1] = x * m[1] + y * m[5] + z * m[9] + m[13];
+            vertices[i].position[2] = x * m[2] + y * m[6] + z * m[10] + m[14];
+            for (int k = 0; k < 4; ++k)
+                vertices[i].color[k] = (float)r[12 + k] / 255.0f;
+            vertices[i].uv[0] = (float)t[0] / 32.0f * ss; /* s10.5 texels times the G_TEXTURE scale */
+            vertices[i].uv[1] = (float)t[1] / 32.0f * st;
+        }
+        for (uint32_t i = 0; i < index_count; ++i)
+            wide[i] = indices[i];
+        R_NativeDraw draw;
+        R_NativeDrawInit(&draw);
+        draw.vertices = vertices;
+        draw.vertex_count = count;
+        draw.indices = wide;
+        draw.index_count = index_count;
+        draw.material = material.material;
+        memcpy(draw.projection, view.projection, sizeof draw.projection);
+        if (view.viewport_set) {
+            draw.ref_width = view.ref_width;
+            draw.ref_height = view.ref_height;
+            draw.viewport = view.viewport;
+        }
+        draw.override_colors = true;
+        memcpy(draw.prim_color, material.prim, sizeof draw.prim_color);
+        memcpy(draw.env_color, material.env, sizeof draw.env_color);
+        id = store_draw(&draw);
+    }
+    free(vertices);
+    free(wide);
+    return id;
+}
+
 static uint64_t submit_part(const NativeModel *model, uint32_t part, const void *bones, uint32_t bone_count, bool lit);
 /* Parts kept on their display lists, by reason: no model kept, no such part, no projection, lit with no lights, bones,
  * material, a kept list being recorded. */
 static unsigned long refused[7];
-static int recording;
 
 void native_model_recording(bool on) {
     recording += on ? 1 : -1;
     if (recording < 0)
         recording = 0;
+}
+
+uint64_t native_model_submit_list(const void *list, const void *bones, uint32_t bone_count, bool lit,
+                                  const void *vertex_base) {
+    uintptr_t expanded = 0;
+    uint32_t part = 0;
+    if (!list)
+        return 0;
+    pthread_mutex_lock(&kept_lock);
+    for (size_t m = 0; m < kept_count && !expanded; ++m)
+        for (size_t p = 0; p < kept[m].model.part_count; ++p)
+            if (kept[m].model.parts[p].list == list) {
+                expanded = kept[m].expanded;
+                part = (uint32_t)p;
+                break;
+            }
+    pthread_mutex_unlock(&kept_lock);
+    /* the submit finds the model again by its expanded pack and its check, so a reused address draws nothing stale */
+    return expanded ? native_model_submit_part((const void *)expanded, part, bones, bone_count, lit, vertex_base) : 0;
 }
 
 uint64_t native_model_submit_part(const void *expanded, uint32_t part, const void *bones, uint32_t bone_count,
@@ -844,7 +931,7 @@ static uint64_t submit_part(const NativeModel *model, uint32_t part, const void 
             draw.override_colors = true;
             memcpy(draw.prim_color, material.prim, sizeof draw.prim_color);
             memcpy(draw.env_color, material.env, sizeof draw.env_color);
-            id = n64c_native_render_submit_draw(&draw);
+            id = store_draw(&draw);
         }
     }
     free(matrices);

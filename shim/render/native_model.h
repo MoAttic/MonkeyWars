@@ -42,6 +42,7 @@ typedef struct {
 typedef struct {
     const uint8_t *material;  /* the part's material record (section 0 of the part pack), borrowed from the pack */
     size_t material_bytes;
+    const uint8_t *list;      /* the part's expanded display list (section 1 of the expanded part pack), when kept */
     uint32_t first_index;     /* the part's triangles are indices [first_index, first_index + index_count) */
     uint32_t index_count;
 } NativeModelPart;
@@ -166,6 +167,15 @@ bool native_material_build(NativeModelMaterial *out);
 void native_view_projection(const void *record);
 void native_view_viewport(const void *record, uint32_t screen_width, uint32_t screen_height);
 void native_view_reset(void);
+/* The modelview record (64 byte fixed point) the game loaded for the loose triangles that follow, such as a particle's
+ * quad. */
+void native_view_modelview(const void *record);
+
+/* Draws index_count indices into count vertex records (16 byte records as section 0 holds them) natively, posed by the
+ * captured modelview, with the captured material, scale and view, and returns the stored draw's id for the caller to
+ * queue. The texture coordinates take the captured G_TEXTURE scale. 0 when no modelview or projection is loaded, the
+ * material is not modelled, or a kept list is being recorded. */
+uint64_t native_model_submit_vertices(const void *records, uint32_t count, const uint16_t *indices, uint32_t index_count);
 
 /* While the game records a display list it keeps and plays again on later frames (the scene cache, the scene's object
  * lists), on is set: native_model_submit_part then draws nothing native, so every part writes its display list call into
@@ -187,6 +197,10 @@ void native_model_recording(bool on);
  * triangles, bones and texture coordinates from the model. */
 uint64_t native_model_submit_part(const void *expanded, uint32_t part, const void *bones, uint32_t bone_count,
                                        bool lit, const void *vertex_base);
+/* native_model_submit_part for the part whose expanded display list is list (the batched draws of
+ * Geometry_DrawMaterialGroups hold a part by its list). 0 when no kept model has a part with that list. */
+uint64_t native_model_submit_list(const void *list, const void *bones, uint32_t bone_count, bool lit,
+                                  const void *vertex_base);
 
 /* ---- the models of the running game, kept from load time to draw time.
  * Geometry_ExpandModelCommands replaces a packed model with its expanded pack (the same sections, each part's commands

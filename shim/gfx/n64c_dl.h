@@ -53,7 +53,6 @@
  * until reset. Cache hits compare source bytes without converting them again.
  * Views referenced in the current task are immutable. Game pixels never change. */
 #include "n64c_dl_tags.h"
-#include "ui/ui_grade.h"
 #include <stddef.h>
 #include <stdint.h>
 #ifdef __cplusplus
@@ -62,20 +61,19 @@ extern "C" {
 /* Host marker commands the walker consumes itself (never handed to the renderer). */
 #define N64C_DL_MARKER UINT32_C(0xFD000000)
 /* A tagged no-op the game writes into its own list (n64c_dl_tags.h) becomes the same marker for the renderer. */
-enum { N64C_DL_MENU_BEGIN = 5, N64C_DL_MENU_END = 6, N64C_DL_WEAPON_BEGIN = 7, N64C_DL_WEAPON_END = 8 };typedef struct N64cGfxMem {
+enum { N64C_DL_WEAPON_BEGIN = 7, N64C_DL_WEAPON_END = 8 };
+typedef struct N64cGfxMem {
     const uint8_t *base;
     uint32_t mask;
     int replay;
 } N64cGfxMem;
 typedef struct N64cDlBlock N64cDlBlock;
 typedef struct N64cDlTexture N64cDlTexture;
-typedef struct N64cDlPalette N64cDlPalette;
 typedef struct N64cDlArena {
     N64cDlBlock *blocks; /* blocks never move, so pointers into the arena stay valid */
     N64cDlBlock *cur;    /* block being filled */
     size_t used;         /* bytes handed out since the last reset */
     N64cDlTexture *textures; /* bounded immutable pixel views retained across resets */
-    N64cDlPalette *palettes; /* bounded graded palette copies retained across resets (Enhanced Menus) */
     uint32_t other_mode_h; /* RDP other-mode high word carried across lists and frames */
     uint32_t scissor_lry; /* lower-right y (10.2) of the latest G_SETSCISSOR, 0 before any */
     uint32_t zimg_phys;
@@ -110,36 +108,11 @@ typedef struct N64cDlMarker {
 typedef struct N64cDlHooks {
     int (*color_image)(void *user, uint32_t phys, uint32_t width, uint32_t height, uintptr_t extra[2]);
     void *user;
-    /* Called for each G_MTX in RSP execution order with its translated command words (cmd[0] holds the
-     * renderer-convention parameter byte, cmd[1] the host pointer to the matrix). May be NULL. */
-    void (*matrix)(void *user, const uintptr_t cmd[2]);
-    /* Called for each G_DL (a call or a branch) the walk enters, in RSP execution order, with the physical address of
-     * the list. May be NULL. */
-    void (*list_call)(void *user, uint32_t phys);
     /* Host-only commands inserted before their guest physical command slots, in ascending address order. */
     const N64cDlMarker *markers;
     size_t marker_count;
-    void (*scale_dependency)(void *user, uint32_t phys, int conditional_branch);
-    /* Enhanced Menus. NULL grades nothing and leaves every command exactly as without the field. A grade colours
-     * the draws between a menu begin marker and the next menu end marker (a marker is a command pair with
-     * N64C_DL_MARKER and N64C_DL_MENU_BEGIN or N64C_DL_MENU_END; the walker replaces it by a no-op), or the whole
-     * walk when grade_all is set. Only native memory is graded: the prim, env and fill colours, the colours of
-     * unlit vertices and the RGBA16 palettes a draw loads. Palettes are graded in private copies and the guest's
-     * bytes never change. */
-    const MenuGrade *grade;
-    int grade_all;
-    /* Adjust a matched menu command in the private interpolated translation. */
-    void (*menu_command)(void *user, uint32_t phys, uint32_t *w0, uint32_t *w1);
-    /* Non-zero: copy referenced geometry/matrix/movemem operands into the arena so the translated list is
-     * self-contained across ticks without snapshotting RDRAM. */
-    int copy_operands;
     /* Called for each G_MTX with the translated command words and the original guest host matrix address. */
     void (*matrix_bound)(void *user, const uintptr_t cmd[2], uintptr_t guest_addr);
-    /* Called after color_image appends OTR_G_SETFB so the caller can rebind the target framebuffer slot
-     * between game surfaces and interpolated sub-surfaces without re-translating the display list. */
-    void (*color_image_slot)(void *user, uintptr_t *fb_slot, uint32_t phys, uint32_t width, uint32_t height);
-    /* Called for the build tick tag (n64c_dl_tags.h) with the low 16 bits of the tick the game built the list on. */
-    void (*build_tick)(void *user, uint32_t tick16);
 } N64cDlHooks;
 /* Limit on commands per translation; a list that exceeds it is cut with G_ENDDL and counted in bad. */
 #define N64C_DL_MAX_COMMANDS (1u << 20)
@@ -150,11 +123,6 @@ void n64c_dl_arena_free(N64cDlArena *arena);
  * cannot grow. hooks may be NULL. */
 const uintptr_t *n64c_dl_translate(const N64cGfxMem *mem, uint32_t dl, N64cDlArena *arena, N64cDlStats *stats,
                                    const N64cDlHooks *hooks);
-/* Copy native game memory to a disjoint buffer in the RSP's word layout.
- * Convert referenced graphics records, word data such as lists and matrices
- * already have the required layout. A failed conversion must be discarded. */
-int n64c_dl_copy_rsp_ram(const N64cGfxMem *mem, uint32_t dl, unsigned char *rsp_ram, size_t capacity,
-                        N64cDlStats *stats);
 #ifdef __cplusplus
 }
 #endif

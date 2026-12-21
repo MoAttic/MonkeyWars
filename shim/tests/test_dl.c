@@ -148,21 +148,6 @@ static N64cGfxMem make_replay_records(int word_order)
     return mem;
 }
 
-static void test_rsp_ram(void)
-{
-    unsigned char expected[sizeof ram], native[sizeof ram], converted[sizeof ram];
-    make_replay_records(1);
-    memcpy(expected, ram, sizeof ram);
-    N64cGfxMem mem = make_replay_records(0);
-    memcpy(native, ram, sizeof ram);
-    N64cDlStats stats;
-    CHECK(!n64c_dl_copy_rsp_ram(&mem, 0x80001000, converted, sizeof converted - 4, &stats));
-    CHECK(n64c_dl_copy_rsp_ram(&mem, 0x80001000, converted, sizeof converted, &stats));
-    CHECK(stats.lists == 2 && stats.commands == 9 && stats.bad == 0);
-    CHECK(!memcmp(expected, converted, sizeof ram));
-    CHECK(!memcmp(native, ram, sizeof ram));
-}
-
 static void test_replay_records(void)
 {
     N64cGfxMem mem = make_replay_records(1);
@@ -608,41 +593,6 @@ static void test_color_image_hook(void)
     CHECK(root && hook_calls == 3 && hook_heights[0] == 360 && hook_heights[1] == 222 && hook_heights[2] == 240);
     n64c_dl_arena_free(&arena);
 }
-static uintptr_t seen_cmd[4][2];
-static uint32_t seen_count;
-static void matrix_hook(void *user, const uintptr_t cmd[2])
-{
-    CHECK(user == &seen_count);
-    if (seen_count < 4) {
-        seen_cmd[seen_count][0] = cmd[0];
-        seen_cmd[seen_count][1] = cmd[1];
-    }
-    seen_count++;
-}
-/* The matrix hook sees each G_MTX once in execution order: the parameter byte
- * (as the game wrote it) and the matrix as a host pointer, including one reached through a called list. */
-static void test_matrix_hook(void)
-{
-    N64cGfxMem mem = begin(0);
-    at = 0x2000;
-    cmd(0xDAu << 24 | 0x38u << 16 | 0x1, 0x3040); /* callee: projection, no load, no push */
-    cmd(0xDFu << 24, 0);
-    at = 0x1000;
-    cmd(0xDAu << 24 | 0x38u << 16 | 0x3, 0x3000); /* modelview load, no push */
-    cmd(0xDEu << 24, 0x2000);                     /* G_DL push */
-    cmd(0xDAu << 24 | 0x38u << 16 | 0x2, 0x3080); /* modelview multiply with push */
-    cmd(0xDFu << 24, 0);
-    N64cDlArena arena = {0};
-    N64cDlStats st;
-    seen_count = 0;
-    const N64cDlHooks with_user = {.user = &seen_count, .matrix = matrix_hook};
-    CHECK(n64c_dl_translate(&mem, 0x1000, &arena, &st, &with_user) != NULL);
-    CHECK(seen_count == 3);
-    CHECK(seen_cmd[0][1] == (uintptr_t)(ram + 0x3000) && seen_cmd[1][1] == (uintptr_t)(ram + 0x3040) &&
-          seen_cmd[2][1] == (uintptr_t)(ram + 0x3080));
-    CHECK((seen_cmd[0][0] & 0xFF) == 0x3 && (seen_cmd[1][0] & 0xFF) == 0x1 && (seen_cmd[2][0] & 0xFF) == 0x2);
-    n64c_dl_arena_free(&arena);
-}
 /* The game tags the weapon's commands in its own list so Fast3D enables viewmodel dynamic lighting. */
 static void test_weapon_tags_in_the_list(void)
 {
@@ -729,38 +679,6 @@ static void test_native_texrect_tags_become_markers(void)
     n64c_dl_arena_free(&arena);
 }
 
-static uint32_t seen_build_ticks[4];
-static int seen_build_tick_count;
-static void build_tick_hook(void *user, uint32_t tick16)
-{
-    (void)user;
-    if (seen_build_tick_count < 4)
-        seen_build_ticks[seen_build_tick_count] = tick16;
-    ++seen_build_tick_count;
-}
-/* The game opens each list with the tick it built it on: the hook gets the low 16 bits, once per tag, and any other
- * no-op leaves it alone. */
-static void test_build_tick_tag_reaches_the_hook(void)
-{
-    N64cGfxMem mem = begin(0);
-    at = 0x1000;
-    cmd(0x00000000u, N64C_DL_TAG_BUILD_TICK(0x1234Au));
-    cmd(0xDAu << 24 | 0x38u << 16 | 0x3, 0x3000);
-    cmd(0x00000000u, 0x12345678u);                /* another tag: not a build tick */
-    cmd(0x00000000u, N64C_DL_TAG_BUILD_TICK(7u)); /* a second list part of the same walk */
-    cmd(0xDFu << 24, 0);
-    N64cDlArena arena = {0};
-    N64cDlStats st;
-    seen_build_tick_count = 0;
-    const N64cDlHooks hooks = {.build_tick = build_tick_hook};
-    CHECK(n64c_dl_translate(&mem, 0x1000, &arena, &st, &hooks) != NULL && st.bad == 0);
-    CHECK(seen_build_tick_count == 2 && seen_build_ticks[0] == 0x234Au && seen_build_ticks[1] == 7u);
-    n64c_dl_arena_free(&arena);
-    N64cDlArena second = {0};
-    seen_build_tick_count = 0;
-    CHECK(n64c_dl_translate(&mem, 0x1000, &second, &st, NULL) != NULL && seen_build_tick_count == 0);
-    n64c_dl_arena_free(&second);
-}
 static void test_texrect_passthrough(void)
 {
     N64cGfxMem mem = begin(0);
@@ -979,200 +897,8 @@ static void test_zero_dxt_cache(void)
     CHECK(!arena.textures && !arena.blocks);
 }
 
-/* Enhanced Menus: the grade reaches only the draws between a menu begin and a menu end marker. */
-enum { BROWN_RGBA = 0x8A5A2AFFu, PRIM = 0xFA, ENV = 0xFB, FILL = 0xF7 };
-static uintptr_t menu_marker_word(void) { return N64C_DL_MARKER; }
-static void test_menu_grade_sections(void)
-{
-    N64cGfxMem mem = begin(0);
-    enum { base = 0x1000 };
-    at = base;
-    cmd(PRIM << 24, BROWN_RGBA);
-    cmd(PRIM << 24, BROWN_RGBA);
-    cmd(ENV << 24, BROWN_RGBA);
-    cmd(PRIM << 24, BROWN_RGBA);
-    cmd(0xDF000000u, 0);
-    const N64cDlMarker markers[] = {{base + 1 * 8, menu_marker_word(), N64C_DL_MENU_BEGIN},
-                                    {base + 3 * 8, menu_marker_word(), N64C_DL_MENU_END}};
-    const N64cDlHooks on = {.markers = markers, .marker_count = 2, .grade = UI_GradeDefault()};
-    N64cDlArena arena = {0};
-    N64cDlStats stats;
-    const uintptr_t *root = n64c_dl_translate(&mem, 0x80000000u + base, &arena, &stats, &on);
-    const uint32_t graded = UI_GradeRgba(UI_GradeDefault(), BROWN_RGBA);
-    CHECK(root && stats.bad == 0);
-    CHECK(graded != BROWN_RGBA && (graded & 0xFF) == 0xFF);
-    if (root) {
-        CHECK(root[1] == BROWN_RGBA);                          /* before the section */
-        CHECK(op(root + 2) == 0 && root[3] == 0);              /* the begin marker is a no-op */
-        CHECK(root[5] == graded && root[7] == graded);         /* prim and env inside */
-        CHECK(op(root + 8) == 0);                              /* the end marker */
-        CHECK(root[11] == BROWN_RGBA);                         /* after the section */
-    }
-    n64c_dl_arena_free(&arena);
-}
-
-static void test_menu_grade_off_is_exact(void)
-{
-    N64cGfxMem mem = begin(0);
-    enum { base = 0x1000 };
-    at = base;
-    cmd(PRIM << 24, BROWN_RGBA);
-    cmd(ENV << 24, 0x30906090u);
-    cmd(FILL << 24, 0x5A9F5A9Fu);
-    cmd(0xDF000000u, 0);
-    N64cDlArena plain_arena = {0}, grade_off_arena = {0};
-    N64cDlStats plain_stats, off_stats;
-    const N64cDlHooks off = {.grade = NULL, .grade_all = 1}; /* no table: nothing is graded whatever else is set */
-    const uintptr_t *plain = n64c_dl_translate(&mem, 0x80000000u + base, &plain_arena, &plain_stats, NULL);
-    const uintptr_t *same = n64c_dl_translate(&mem, 0x80000000u + base, &grade_off_arena, &off_stats, &off);
-    CHECK(plain && same && memcmp(plain, same, 4 * 2 * sizeof *plain) == 0);
-    n64c_dl_arena_free(&plain_arena);
-    n64c_dl_arena_free(&grade_off_arena);
-}
-
-static uint16_t texel5551(unsigned r, unsigned g, unsigned b) { return (uint16_t)(r >> 3 << 11 | g >> 3 << 6 | b >> 3 << 1 | 1); }
-static void test_menu_grade_whole_walk(void)
-{
-    N64cGfxMem mem = begin(0);
-    enum { base = 0x1000, vertices = 0x2000, palette = 0x3000 };
-    at = base;
-    cmd(0xD9000000u | (~0x20000u & 0xFFFFFF), 0); /* lighting off */
-    cmd(0x01000000u | 1u << 12 | 2u << 1, vertices);
-    cmd(0xD9FFFFFFu, 0x20000);                    /* lighting on */
-    cmd(0x01000000u | 1u << 12 | 2u << 1, vertices + 16);
-    cmd(0xFD000000u | 2u << 19 | 3u, palette);
-    cmd(0xF0000000u, 3u << 14);
-    cmd(0xDF000000u, 0);
-    for (int v = 0; v < 2; v++) {
-        put8(vertices + v * 16 + 12, 0x8A);
-        put8(vertices + v * 16 + 13, 0x5A);
-        put8(vertices + v * 16 + 14, 0x2A);
-        put8(vertices + v * 16 + 15, 0xFF);
-    }
-    const uint16_t brown = texel5551(0x8A, 0x5A, 0x2A);
-    for (int e = 0; e < 4; e++) { /* cartridge order: high byte first */
-        put8(palette + e * 2, (uint8_t)(brown >> 8));
-        put8(palette + e * 2 + 1, (uint8_t)brown);
-    }
-    N64cDlArena arena = {0};
-    N64cDlStats stats;
-    const N64cDlHooks hooks = {.grade = UI_GradeDefault(), .grade_all = 1};
-    const uintptr_t *root = n64c_dl_translate(&mem, 0x80000000u + base, &arena, &stats, &hooks);
-    CHECK(root && stats.bad == 0);
-    if (root) {
-        const uint8_t *unlit = (const uint8_t *)root[3], *lit = (const uint8_t *)root[7];
-        uint8_t want[3] = {0x8A, 0x5A, 0x2A};
-        UI_GradeRgb(UI_GradeDefault(), want);
-        CHECK(unlit != ram + vertices && memcmp(unlit + 12, want, 3) == 0 && unlit[15] == 0xFF);
-        CHECK(lit == ram + vertices + 16 && lit[12] == 0x8A && lit[13] == 0x5A); /* a lit vertex holds a normal */
-        const uint8_t *tlut = (const uint8_t *)root[9];
-        CHECK(tlut != ram + palette);
-        const uint16_t first = (uint16_t)(tlut[0] << 8 | tlut[1]);
-        CHECK(first == UI_Grade5551(UI_GradeDefault(), brown) && first != brown);
-        CHECK((uint16_t)(ram[palette] << 8 | ram[palette + 1]) == brown); /* the guest's bytes never change */
-        N64cDlStats again;
-        N64cDlArena second = arena;
-        n64c_dl_arena_reset(&second);
-        const uintptr_t *root2 = n64c_dl_translate(&mem, 0x80000000u + base, &second, &again, &hooks);
-        CHECK(root2 && root2[9] == root[9]); /* the renderer's cache keeps hitting while the palette stays */
-        arena = second;
-    }
-    n64c_dl_arena_free(&arena);
-}
-
-typedef struct {
-    uintptr_t guest[4];
-    uintptr_t target[4];
-    uint32_t mtx_count;
-    uintptr_t *fb_slot;
-    uint32_t fb_phys, fb_width, fb_height;
-    uint32_t fb_count;
-} CopyBindState;
-
-static void copy_matrix_bound(void *user, const uintptr_t cmd[2], uintptr_t guest_addr)
-{
-    CopyBindState *s = user;
-    if (s->mtx_count < 4) {
-        s->guest[s->mtx_count] = guest_addr;
-        s->target[s->mtx_count] = cmd[1];
-    }
-    s->mtx_count++;
-}
-
-static void copy_color_slot(void *user, uintptr_t *fb_slot, uint32_t phys, uint32_t width, uint32_t height)
-{
-    CopyBindState *s = user;
-    s->fb_slot = fb_slot;
-    s->fb_phys = phys;
-    s->fb_width = width;
-    s->fb_height = height;
-    s->fb_count++;
-}
-
-static int copy_color_image(void *user, uint32_t phys, uint32_t width, uint32_t height, uintptr_t extra[2])
-{
-    (void)user;
-    (void)phys;
-    (void)width;
-    (void)height;
-    extra[0] = 0x21u << 24;
-    extra[1] = 42;
-    return 1;
-}
-
-static void test_copy_operands_and_bindings(void)
-{
-    static uint8_t big_ram[65536];
-    memset(big_ram, 0, sizeof big_ram);
-    const N64cGfxMem mem = {big_ram, sizeof big_ram - 1, 0};
-    const uint32_t dl_addr = 1u * 4096u;
-    const uint32_t mtx_addr = 3u * 4096u;
-    const uint32_t vtx_addr = 5u * 4096u;
-    const uint32_t tex_addr = 7u * 4096u;
-    const uint32_t cimg_addr = 11u * 4096u;
-    big_ram[mtx_addr] = 0x5Au;
-    big_ram[vtx_addr] = 0xA5u;
-    const uint32_t cmds[][2] = {
-        {0xFF10013Fu, 0x80000000u + cimg_addr},
-        {0xDA380007u, 0x80000000u + mtx_addr},
-        {0xDA380007u, 0x80000000u + mtx_addr},
-        {0x01001000u, 0x80000000u + vtx_addr},
-        {0xFD10000Fu, 0x80000000u + tex_addr},
-        {0xDF000000u, 0u},
-    };
-    memcpy(big_ram + dl_addr, cmds, sizeof cmds);
-    CopyBindState state = {0};
-    N64cDlArena arena = {0};
-    N64cDlStats stats;
-    const N64cDlHooks hooks = {.color_image = copy_color_image,
-                               .user = &state,
-                               .copy_operands = 1,
-                               .matrix_bound = copy_matrix_bound,
-                               .color_image_slot = copy_color_slot};
-    const uintptr_t *root = n64c_dl_translate(&mem, 0x80000000u + dl_addr, &arena, &stats, &hooks);
-    CHECK(root && stats.bad == 0);
-    CHECK(state.mtx_count == 2);
-    CHECK(state.guest[0] == (uintptr_t)(big_ram + mtx_addr));
-    CHECK(state.guest[1] == (uintptr_t)(big_ram + mtx_addr));
-    CHECK(state.target[0] != (uintptr_t)(big_ram + mtx_addr));
-    CHECK(state.target[0] == state.target[1]); /* deduplicated copy in arena */
-    CHECK(*(const uint8_t *)state.target[0] == 0x5Au);
-    CHECK(root[7] != (uintptr_t)(big_ram + vtx_addr) && *(const uint8_t *)root[7] == 0xA5u);
-    CHECK(root[9] == (uintptr_t)(big_ram + tex_addr)); /* textures stay on guest RDRAM */
-    CHECK(state.fb_count == 1 && state.fb_slot != NULL && *state.fb_slot == 42);
-    CHECK(state.fb_phys == cimg_addr && state.fb_width == 320);
-    *state.fb_slot = 99;
-    const uintptr_t *cimg_sub = (const uintptr_t *)root[1];
-    CHECK(cimg_sub && cimg_sub[3] == 99);
-    n64c_dl_arena_free(&arena);
-}
-
 int main(void)
 {
-    test_menu_grade_sections();
-    test_menu_grade_off_is_exact();
-    test_menu_grade_whole_walk();
-    test_copy_operands_and_bindings();
     test_host_extension_boundary();
     test_texrect_passthrough();
     test_line();
@@ -1180,15 +906,12 @@ int main(void)
     test_modify_vertex_st_kept();
     test_color_image_hook();
     test_inherited_color_image();
-    test_matrix_hook();
     test_weapon_tags_in_the_list();
     test_native_fill_tags_become_markers();
     test_native_texrect_tags_become_markers();
-    test_build_tick_tag_reaches_the_hook();
     test_zero_dxt_golden();
     test_zero_dxt_draw_state();
     test_zero_dxt_cache();
-    test_rsp_ram();
     test_replay_records();
     test_native_branch_z();
     test_branch_path_leaves_no_rdp_state();

@@ -71,18 +71,6 @@ struct N64cDlTexture {
     _Alignas(8) uint8_t pixels[TMEM_BYTES], source[TMEM_BYTES];
 };
 
-/* Enhanced Menus: a graded copy of an RGBA16 palette. Like the texture views these keep their address while the guest's
- * bytes stay the same, so the renderer's cache keeps hitting. The pool is bounded; a palette that finds no room is
- * graded into the task arena. */
-enum { PALETTE_VIEWS = 64, PALETTE_BYTES = 512 };
-struct N64cDlPalette {
-    N64cDlPalette *next;
-    const MenuGrade *grade;
-    uint32_t physical, bytes;
-    int used;
-    _Alignas(8) uint8_t graded[PALETTE_BYTES], source[PALETTE_BYTES];
-};
-
 /* LOADBLOCK with zero DXT leaves the RDP's odd-row word layout in TMEM. Fast3D
  * skips TMEM and imports linear images, so resolve that layout against the tile
  * used by the draw (which may be set before or after the load). */
@@ -95,16 +83,8 @@ typedef struct {
     uint32_t draw_tile, enabled;
 } TextureState;
 
-enum { COPY_CACHE_SLOTS = 512 };
-typedef struct {
-    uint32_t phys;
-    uint32_t bytes;
-    uintptr_t dst;
-} CopyCacheEntry;
-
 typedef struct {
     const N64cGfxMem *mem;
-    unsigned char *rsp_ram;
     N64cDlArena *arena;
     N64cDlStats *stats;
     uint32_t seg[16];
@@ -120,8 +100,7 @@ typedef struct {
     const N64cDlHooks *hooks;
     Geo geo;
     TextureState textures;
-    int grading, cimg_siz, cimg_depth; /* Enhanced Menus: inside a menu section; size of the colour image; it is the depth image */
-    CopyCacheEntry copy_cache[COPY_CACHE_SLOTS];
+    int cimg_depth; /* the colour image is the depth image */
 } Ctx;
 
 static void *arena_alloc(N64cDlArena *a, size_t bytes)
@@ -163,8 +142,6 @@ void n64c_dl_arena_reset(N64cDlArena *a)
     a->used = 0;
     for (N64cDlTexture *t = a->textures; t; t = t->next)
         t->used = 0;
-    for (N64cDlPalette *p = a->palettes; p; p = p->next)
-        p->used = 0;
 }
 
 void n64c_dl_arena_free(N64cDlArena *a)
@@ -176,10 +153,6 @@ void n64c_dl_arena_free(N64cDlArena *a)
     for (N64cDlTexture *t = a->textures, *n; t; t = n) {
         n = t->next;
         free(t);
-    }
-    for (N64cDlPalette *p = a->palettes, *n; p; p = n) {
-        n = p->next;
-        free(p);
     }
     *a = (N64cDlArena){0};
 }
@@ -205,24 +178,6 @@ static const unsigned char *host(const Ctx *c, uint32_t phys)
     if (c->mem->base)
         return c->mem->base + phys;
     return (const unsigned char *)(uintptr_t)(0x80000000u + phys);
-}
-
-static uintptr_t copy_operand_cached(Ctx *c, uint32_t phys, uint32_t bytes)
-{
-    const uint32_t slot = ((phys >> 4) ^ (bytes * 31u)) & (COPY_CACHE_SLOTS - 1u);
-    CopyCacheEntry *e = &c->copy_cache[slot];
-    if (e->dst && e->phys == phys && e->bytes == bytes)
-        return e->dst;
-    unsigned char *dst = arena_alloc(c->arena, bytes);
-    if (!dst) {
-        c->failed = 1;
-        return 0;
-    }
-    memcpy(dst, host(c, phys), bytes);
-    e->phys = phys;
-    e->bytes = bytes;
-    e->dst = (uintptr_t)dst;
-    return e->dst;
 }
 
 static uint32_t word_at(const Ctx *c, uint32_t phys)
@@ -264,18 +219,6 @@ static uint32_t (*const halfword_words[1])(uint32_t) = {rot16};
 static uint32_t (*const byte_words[1])(uint32_t) = {swap32};
 static uint32_t (*const plain_words[1])(uint32_t) = {keep};
 
-/* The replay word conversions are involutions. Apply them to the original
- * host bytes even when a later list references a record already copied. */
-static void copy_to_rsp(Ctx *c, uint32_t phys, uint32_t bytes, uint32_t (*const *convert)(uint32_t), uint32_t period)
-{
-    const uint32_t start = phys & ~3u, words = (phys - start + bytes + 3) / 4;
-    if (!in_memory(c, start, words * 4)) {
-        c->stats->bad++;
-        return;
-    }
-    convert_words(c, c->rsp_ram + start, start, words, convert, period);
-}
-
 /* Host pointer for an operand of bytes length (0 when it lies outside memory); replay records are
  * converted by their word pattern. */
 static uintptr_t operand(Ctx *c, uint32_t a, uint32_t bytes, uint32_t (*const *convert)(uint32_t), uint32_t period)
@@ -287,28 +230,20 @@ static uintptr_t operand(Ctx *c, uint32_t a, uint32_t bytes, uint32_t (*const *c
     }
     if (convert && convert != plain_words) {
         if (c->mem->replay) return (uintptr_t)convert_copy(c, phys, bytes, convert, period);
-        if (c->rsp_ram && bytes) copy_to_rsp(c, phys, bytes, convert, period);
     }
-    if (!c->mem->replay && !c->rsp_ram && bytes && c->hooks && c->hooks->copy_operands)
-        return copy_operand_cached(c, phys, bytes);
     return (uintptr_t)host(c, phys);
 }
 
 /* Replay texture images: make the copy of the latest G_SETTIMG reach texel end (exclusive). */
 static void texture_reach(Ctx *c, uint32_t texels, uint32_t siz)
 {
-    if ((!c->mem->replay && !c->rsp_ram) || !c->timg_cmd)
+    if (!c->mem->replay || !c->timg_cmd)
         return;
     uint32_t bytes = siz == 0 ? (texels + 1) / 2 : texels << (siz - 1);
     if (bytes <= c->timg_bytes)
         return;
     if (!in_memory(c, c->timg_phys, bytes)) {
         c->stats->bad++;
-        return;
-    }
-    if (c->rsp_ram) {
-        copy_to_rsp(c, c->timg_phys, bytes, byte_words, 1);
-        c->timg_bytes = bytes;
         return;
     }
     const void *copy = convert_copy(c, c->timg_phys, bytes, byte_words, 1);
@@ -447,111 +382,6 @@ static int texture_draw(Ctx *c, uintptr_t *draw, uint32_t count, uint32_t tile, 
 }
 
 static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth);
-
-/* Enhanced Menus. While c->grading is set, the colours the walker hands the renderer pass through the grade table.
- * Guest memory is never written: colour words are replaced in the translated copy, and vertices and palettes are
- * graded in copies (the palettes in a bounded pool whose addresses stay put while the guest's bytes do). */
-static uint32_t grade_fill_word(const Ctx *c, uint32_t w1)
-{
-    const MenuGrade *g = c->hooks->grade;
-    if (c->cimg_siz == 3)
-        return UI_GradeRgba(g, w1);
-    if (c->cimg_siz != 2)
-        return w1;
-    return (uint32_t)UI_Grade5551(g, (uint16_t)(w1 >> 16)) << 16 | UI_Grade5551(g, (uint16_t)w1);
-}
-
-/* Unlit vertex colours only: a lit vertex holds a normal in those bytes. */
-static void grade_vertices(Ctx *c, uintptr_t *cmd, uint32_t w0)
-{
-    const uint32_t count = w0 >> 12 & 0xFF;
-    if (!cmd[1] || !count || !(c->geo.mode_known & LIGHTING) || (c->geo.mode & LIGHTING))
-        return;
-    uint8_t *copy = arena_alloc(c->arena, (size_t)count * 16);
-    if (!copy) {
-        c->failed = 1;
-        return;
-    }
-    memcpy(copy, (const void *)cmd[1], (size_t)count * 16);
-    for (uint32_t v = 0; v < count; v++)
-        UI_GradeRgb(c->hooks->grade, copy + v * 16 + 12);
-    cmd[1] = (uintptr_t)copy;
-}
-
-/* The graded copy of the palette the latest G_SETTIMG names, for a G_LOADTLUT of RGBA16 entries. */
-static void grade_palette(Ctx *c, uint32_t w1)
-{
-    const uint32_t bytes = ((w1 >> 14 & 0x3FF) + 1) * 2;
-    if (c->mem->replay || !c->timg_cmd || !c->timg_cmd[1] || c->timg_siz != 2 || (c->other_mode_h >> 14 & 3) == 3 ||
-        bytes > PALETTE_BYTES || !in_memory(c, c->timg_phys, bytes))
-        return;
-    const uint8_t *source = host(c, c->timg_phys);
-    N64cDlPalette *spare = NULL, *found = NULL;
-    uint32_t count = 0;
-    for (N64cDlPalette *p = c->arena->palettes; p && !found; p = p->next) {
-        count++;
-        if (p->physical == c->timg_phys && p->bytes == bytes && p->grade == c->hooks->grade &&
-            !memcmp(p->source, source, bytes))
-            found = p;
-        else if (!p->used)
-            spare = p;
-    }
-    if (!found) {
-        if (!spare && count < PALETTE_VIEWS) {
-            spare = malloc(sizeof *spare);
-            if (spare) {
-                spare->next = c->arena->palettes;
-                c->arena->palettes = spare;
-            }
-        }
-        uint8_t *graded = spare ? spare->graded : arena_alloc(c->arena, bytes);
-        if (!graded) {
-            c->failed = 1;
-            return;
-        }
-        if (spare) {
-            spare->physical = c->timg_phys;
-            spare->bytes = bytes;
-            spare->grade = c->hooks->grade;
-            memcpy(spare->source, source, bytes);
-            found = spare;
-        }
-        for (uint32_t e = 0; e < bytes; e += 2) {
-            /* Palette entries sit in cartridge order in memory: high byte first. */
-            const uint16_t texel = UI_Grade5551(c->hooks->grade, (uint16_t)(source[e] << 8 | source[e + 1]));
-            graded[e] = (uint8_t)(texel >> 8);
-            graded[e + 1] = (uint8_t)texel;
-        }
-        if (!found) {
-            c->timg_cmd[1] = (uintptr_t)graded;
-            return;
-        }
-    }
-    found->used = 1;
-    c->timg_cmd[1] = (uintptr_t)found->graded;
-}
-
-static void grade_command(Ctx *c, uintptr_t *cmd, uint32_t w0, uint32_t w1)
-{
-    switch (w0 >> 24) {
-    case OP_SETPRIMCOLOR:
-    case OP_SETENVCOLOR:
-        cmd[1] = (uintptr_t)UI_GradeRgba(c->hooks->grade, w1);
-        break;
-    case OP_SETFILLCOLOR: /* a fill of the depth image holds depths, not colours */
-        if (!c->cimg_depth)
-            cmd[1] = (uintptr_t)grade_fill_word(c, w1);
-        break;
-    case OP_VTX:
-        grade_vertices(c, cmd, w0);
-        break;
-    case OP_LOADTLUT:
-        grade_palette(c, w1);
-        break;
-    default:
-        break;
-    }
-}
 
 /* Fixed-point Mtx (16.16, integer halves then fraction halves, row-major pairs) as the renderer reads it. */
 static void matrix_read(M4 m, const int32_t *a)
@@ -910,8 +740,6 @@ static const uintptr_t *color_image_list(Ctx *c, const uintptr_t *cmd, uint32_t 
     out[3] = extra[1];
     out[4] = (uintptr_t)OP_ENDDL << 24;
     out[5] = 0;
-    if (c->hooks->color_image_slot)
-        c->hooks->color_image_slot(c->hooks->user, &out[3], phys, width, height);
     c->color_image_seen = 1;
     return out;
 }
@@ -1008,18 +836,10 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
         }
         while (marked < marker_count && markers[marked].phys == phys + i * 8) {
             uintptr_t m0 = markers[marked].w0, m1 = markers[marked].w1;
-            if (m0 == N64C_DL_MARKER && (m1 == N64C_DL_MENU_BEGIN || m1 == N64C_DL_MENU_END)) {
-                /* The walker's own marker: it switches the grade and never reaches the renderer. */
-                c->grading = m1 == N64C_DL_MENU_BEGIN && c->hooks->grade != NULL;
-                m0 = (uintptr_t)OP_NOOP << 24;
-                m1 = 0;
-            }
             *cmd++ = m0;
             *cmd++ = m1;
             marked++;
         }
-        if (c->grading && c->hooks->menu_command)
-            c->hooks->menu_command(c->hooks->user, phys + i * 8, &w0, &w1);
         cmd[0] = w0;
         cmd[1] = w1;
         c->stats->commands++;
@@ -1041,8 +861,6 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
             cmd[1] = operand(c, w1, 64, plain_words, 1);
             if (cmd[1]) {
                 geo_matrix(&c->geo, cmd);
-                if (c->hooks && c->hooks->matrix)
-                    c->hooks->matrix(c->hooks->user, cmd);
                 if (c->hooks && c->hooks->matrix_bound)
                     c->hooks->matrix_bound(c->hooks->user, cmd, guest_addr);
             }
@@ -1068,8 +886,6 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
                 cmd[0] = N64C_DL_MARKER;
                 cmd[1] = (uintptr_t)n64c_dl_draw_marker(w0, w1);
             }
-            if ((w1 & N64C_DL_TAG_BUILD_TICK_MASK) == N64C_DL_TAG_BUILD_TICK_BASE && c->hooks && c->hooks->build_tick)
-                c->hooks->build_tick(c->hooks->user, w1 & 0xFFFFu);
             break;
         case OP_POPMTX:
             for (uint32_t k = w1 / 64; k-- && c->geo.mv_size > 0;)
@@ -1095,10 +911,9 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
                 break;
             }
             /* A run of G_MODIFYVTX with no draw between them reloads each slot once, as the last of them left it. A
-             * menu grade changes the colours of the commands after this one, so a graded walk goes one by one. */
-            const int graded = c->grading && c->hooks && c->hooks->menu_command;
+             * walk of the run is one reload per slot. */
             uint32_t run = 1;
-            while (!graded && i + run < n && (word_at(c, phys + (i + run) * 8) >> 24) == OP_MODIFYVTX)
+            while (i + run < n && (word_at(c, phys + (i + run) * 8) >> 24) == OP_MODIFYVTX)
                 run++;
             uint64_t touched = 0, wanted = 0;
             for (uint32_t k = 0; k < run; k++) {
@@ -1168,8 +983,6 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
             c->stats->ucode_loads++;
             break;
         case OP_DL: {
-            if (c->hooks && c->hooks->list_call)
-                c->hooks->list_call(c->hooks->user, physical(c, w1));
             const uintptr_t *callee = translate(c, w1, depth + 1);
             if (callee)
                 cmd[1] = (uintptr_t)callee;
@@ -1181,8 +994,6 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
         }
         case OP_RDPHALF_1:
             if (i + 1 < n && word_at(c, phys + (i + 1) * 8) >> 24 == OP_BRANCH_Z) {
-                if (c->hooks && c->hooks->scale_dependency)
-                    c->hooks->scale_dependency(c->hooks->user, 0, 1);
                 Ctx *saved = malloc(sizeof *saved); /* the fall-through path keeps its state */
                 if (!saved) {
                     c->failed = 1;
@@ -1202,8 +1013,6 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
             cmd[1] = operand(c, w1, 0, NULL, 1);
             c->timg_cmd = cmd;
             c->timg_phys = physical(c, w1);
-            if (c->hooks && c->hooks->scale_dependency)
-                c->hooks->scale_dependency(c->hooks->user, c->timg_phys, 0);
             c->timg_width = (w0 & 0xFFF) + 1;
             c->timg_siz = w0 >> 19 & 3;
             c->timg_bytes = 0;
@@ -1257,7 +1066,6 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
             break;
         case OP_SETCIMG: {
             cmd[1] = operand(c, w1, 0, NULL, 1);
-            c->cimg_siz = w0 >> 19 & 3;
             c->cimg_depth = c->zimg_known && physical(c, w1) == c->zimg_phys;
             const uintptr_t *list = cmd[1] ? color_image_list(c, cmd, physical(c, w1)) : NULL;
             if (list) {
@@ -1279,8 +1087,6 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
             }
             break;
         }
-        if (c->grading)
-            grade_command(c, cmd, w0, w1);
         if ((w0 >> 24 == OP_TRI1 || w0 >> 24 == 0x06 || w0 >> 24 == 0x07 || w0 >> 24 == OP_LINE3D) &&
             c->textures.enabled)
             texture_draw(c, cmd, 1, c->textures.draw_tile, (c->other_mode_h >> 20 & 3) == 1);
@@ -1299,17 +1105,16 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
 }
 
 static const uintptr_t *translate_root(const N64cGfxMem *mem, uint32_t dl, N64cDlArena *arena, N64cDlStats *stats,
-                                       const N64cDlHooks *hooks, unsigned char *rsp_ram)
+                                       const N64cDlHooks *hooks)
 {
     Ctx *c = calloc(1, sizeof *c);
     *stats = (N64cDlStats){0};
     if (!c)
         return NULL;
-    *c = (Ctx){.mem = mem, .rsp_ram = rsp_ram, .arena = arena, .stats = stats, .hooks = hooks,
+    *c = (Ctx){.mem = mem, .arena = arena, .stats = stats, .hooks = hooks,
                .other_mode_h = arena->other_mode_h, .scissor_lry = arena->scissor_lry,
                .zimg_phys = arena->zimg_phys, .zimg_known = arena->zimg_known};
     c->geo.mv_size = 1; /* the renderer resets its stack to one entry per frame */
-    c->grading = hooks && hooks->grade && hooks->grade_all;
     const uintptr_t *root = translate(c, dl, 0);
     const int failed = c->failed;
     arena->other_mode_h = c->other_mode_h;
@@ -1323,18 +1128,5 @@ static const uintptr_t *translate_root(const N64cGfxMem *mem, uint32_t dl, N64cD
 const uintptr_t *n64c_dl_translate(const N64cGfxMem *mem, uint32_t dl, N64cDlArena *arena, N64cDlStats *stats,
                                    const N64cDlHooks *hooks)
 {
-    return translate_root(mem, dl, arena, stats, hooks, NULL);
-}
-
-int n64c_dl_copy_rsp_ram(const N64cGfxMem *mem, uint32_t dl, unsigned char *rsp_ram, size_t capacity,
-                        N64cDlStats *stats)
-{
-    const uint64_t bytes = (uint64_t)mem->mask + 1;
-    *stats = (N64cDlStats){0};
-    if (!mem->base || mem->replay || !rsp_ram || bytes > capacity || (bytes & 3)) return 0;
-    memcpy(rsp_ram, mem->base, (size_t)bytes);
-    N64cDlArena arena = {0};
-    const int ok = translate_root(mem, dl, &arena, stats, NULL, rsp_ram) != NULL && !stats->bad && !stats->unknown;
-    n64c_dl_arena_free(&arena);
-    return ok;
+    return translate_root(mem, dl, arena, stats, hooks);
 }

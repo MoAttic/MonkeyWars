@@ -1429,8 +1429,8 @@
 1 shim/core/pack_rnc.h
 3 shim/core/sys_fpcr.c
 3 shim/core/sys_fpcr.h
-64 shim/gfx/n64c_dl.c
-36 shim/gfx/n64c_dl.h
+50 shim/gfx/n64c_dl.c
+31 shim/gfx/n64c_dl.h
 98 shim/gfx/n64c_dl_tags.h
 94 shim/n64c_os.h
 71 shim/os/n64c_host.h
@@ -1500,7 +1500,7 @@
 48 shim/tests/test_clock.c
 44 shim/tests/test_cpak.c
 12 shim/tests/test_cpak_share.c
-214 shim/tests/test_dl.c
+160 shim/tests/test_dl.c
 20 shim/tests/test_fov_projection.c
 2 shim/tests/test_fpcr.c
 43 shim/tests/test_fps_decouple.c

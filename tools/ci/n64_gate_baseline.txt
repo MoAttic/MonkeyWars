@@ -29,6 +29,7 @@
 1 code/assets/ui/buttons/README.md
 11 code/assets/ui/buttons/atlas.json
 1 code/assets/ui_archive_host.c
+1 code/audio/mixer.cmake
 1 code/audio/s_alctl.h
 5 code/audio/s_audio_runtime.c
 19 code/audio/s_bank.c

@@ -707,7 +707,7 @@ add_custom_target(lint_n64
 if(BUILD_TESTING)
     include(cmake/port_tests.cmake)
     rage_settings_tests()
-    foreach(module common input sound renderer platform iface sys_thread)
+    foreach(module common input sound renderer platform iface sys_thread audio)
         add_subdirectory(tests/${module})
     endforeach()
     rage_settings_tests()

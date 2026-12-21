@@ -42,6 +42,7 @@ rage_test_layer(slice .
 rage_test_layer(slice tests/common crash_report)
 rage_test_layer(slice tests/sys_thread sys_jobs_stress)
 rage_test_layer(slice tests/renderer framequeue_stress)
+rage_test_layer(slice tests/audio s_thread_stress)
 rage_test_layer(slice tests/install install_game install_game2 install_module)
 rage_test_layer(slice "${N64C_SHIM_DIR}/tests" n64c_frame_capture n64c_frame_pingpong n64c_audio_stall n64c_cpak_share)
 

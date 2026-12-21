@@ -2,6 +2,7 @@
 # The engine's thread boundaries, one library each so a target links only the seams it runs:
 #   rw_thread      code/sys/sys_thread.c and sys_jobs.c: the OS primitives and the bounded async worker pool
 #   rw_framequeue  code/renderer/r_framequeue.c: immutable frame packets between the simulation and present
+#   rw_sthread     code/audio/s_thread.c: the lock-free command ring and the OS audio thread
 # rage_threading_libraries(<sdl target>) defines them once. Both the native build and the game build call it after
 # rw_common and rw_renderer exist.
 include_guard(GLOBAL)
@@ -21,4 +22,8 @@ function(rage_threading_libraries sdl_target)
     add_library(rw_framequeue STATIC "${PROJECT_SOURCE_DIR}/code/renderer/r_framequeue.c")
     target_link_libraries(rw_framequeue PUBLIC rw_renderer rw_thread)
     rw_warnings(rw_framequeue)
+
+    add_library(rw_sthread STATIC "${PROJECT_SOURCE_DIR}/code/audio/s_thread.c")
+    target_link_libraries(rw_sthread PUBLIC rw_thread)
+    rw_warnings(rw_sthread)
 endfunction()

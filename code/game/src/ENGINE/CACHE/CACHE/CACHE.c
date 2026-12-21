@@ -13,6 +13,9 @@
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "PORT/LOAD_SOURCE.H"
 
+/* Locates one section inside a pack directory held in memory (GAMEFLOW.c). */
+extern s32 LocatePackSection(void *directory, s32 bankOffset, s32 sectionIndex, s32 *sectionSizeOut);
+
 /**
  * Queues the release of one frame slot for the simulation thread.
  * @param unusedCache Unused cache argument kept for the call shape.
@@ -195,11 +198,13 @@ void *Cache_RequestWordCountedResourcePinned(s32 unusedCache, void **handle, s32
 }
 
 /**
- * Requests one section of a pack on the caller.
+ * Requests one section of a pack directory that is already in memory, on the caller. The section is located inside
+ * the directory and read from the mapped pack section the directory itself came from, so the bank key must be the
+ * resource address of that directory. Sections of the root world and of a level go through Cache_RequestSection.
  * @param unusedCache Unused cache argument kept for the call shape.
  * @param handle Pack directory.
  * @param sectionSelector Section number inside the pack.
- * @param resourceKey Offset of the bank inside the pack.
+ * @param resourceKey Resource address of the bank the directory belongs to.
  * @param world Owner passed to the decoder.
  * @param resourceTag Decoder of the section.
  * @param loadTag Spare tag passed to the request.
@@ -209,20 +214,7 @@ void **Cache_RequestPackSection(s32 unusedCache, void *handle, s32 sectionSelect
     s32 sectionByteCount;
     s32 sectionSource;
 
-    sectionSource = Pack_LocateSection(handle, resourceKey, sectionSelector, &sectionByteCount);
+    (void)unusedCache;
+    sectionSource = LocatePackSection(handle, resourceKey, sectionSelector, &sectionByteCount);
     return (void **)Cache_RequestResource(0, sectionSource, sectionSource, sectionByteCount, 27, (uintptr_t)world, resourceTag, loadTag, 1);
-}
-
-/**
- * Requests one section of a level pack on the caller.
- * @param handle Pack directory.
- * @param sectionSelector Section number inside the pack.
- * @param resourceKey Offset of the bank inside the pack.
- * @param world Owner passed to the decoder.
- * @param resourceTag Decoder of the section.
- * @param loadTag Spare tag passed to the request.
- * @return The cache node handle.
- */
-void **Cache_RequestLevelSection(void *handle, s32 sectionSelector, s32 resourceKey, void *world, void *resourceTag, void *loadTag) {
-    return Cache_RequestPackSection(0, handle, sectionSelector, resourceKey, world, resourceTag, loadTag);
 }

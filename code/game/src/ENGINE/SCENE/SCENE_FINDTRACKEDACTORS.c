@@ -25,11 +25,10 @@
 
 /* SCENE_14.CPP */
 
-extern s32 GetDirectoryEntry(s32 *directory, s32 bankOffset, s32 level);
+#include "SCENE/LEVEL_SECTIONS.H"
 
-extern void *Cache_RequestWordCountedResourcePinned(s32 cacheAddress, void **handle, s32 resourceKey, void *loadTag);
-
-extern void **Cache_RequestPackSection(s32 cacheAddress, void *handle, s32 sectionSelector, s32 resourceKey, void *world, void *resourceTag, void *loadTag);
+/* Level section 8 of the pack schema holds the level name. */
+enum { LEVEL_NAME_SECTION = 8 };
 
 
 
@@ -98,30 +97,16 @@ s32 Scene_FindNearestRouteFrame(void *worldPointer, s32 routeIndex, void *queryP
     return (s32)bestIndex;
 }
 
+/**
+ * Copies the name of a level from its pack section, whether or not the level is loaded.
+ * @param world The scene, unused because the name comes straight from the pack.
+ * @param type Level id.
+ * @param levelName Buffer that receives the name bytes, zero filled to the limit.
+ * @param maximumBytes Size limit of the copy.
+ */
 void Scene_CopyLevelName(Shared_World *world, s32 type, void *levelName, s32 maximumBytes) {
-    void *specialTable;
-    s32 resourceKey;
-    void *levelIndexHandle;
-    CachedResource *node;
-    s32 count;
-
-    resourceKey = GetDirectoryEntry(((s32 *)(world->resourceDirectory)), world->resourceBank, type);
-#line 104
-    levelIndexHandle = Cache_RequestWordCountedResourcePinned(0, &specialTable, resourceKey, g_levelIndexText);
-    node = (CachedResource *)Cache_RequestPackSection(0, specialTable, 8, resourceKey, world, 0, &g_sceneLevelNameRequestTagDe + 4);
-#line 106
-    count = node->dataSize;
-    if (maximumBytes < count) {
-        count = maximumBytes;
-    }
-    native_copy_bytes(levelName, ((const void *)(node->data)), count);
-#line 111
-    Cache_ReleaseResource(0, node);
-#line 112
-    if (world->level != type) {
-        Cache_ReleaseResource(0, ((void *)(levelIndexHandle)));
-#line 114
-    }
+    (void)world;
+    Cache_LevelSectionCopy((uint32_t)type, LEVEL_NAME_SECTION, levelName, maximumBytes);
 }
 
 void *Scene_GetBlLevelData(void *world, s32 record) {

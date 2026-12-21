@@ -12,6 +12,8 @@
 
 #include "TYPES.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
+#include "SCENE/LEVEL_SECTIONS.H"
+#include "PORT/GAME_FAIL.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 
 /* 80265370.CPP */
@@ -23,7 +25,6 @@ extern s32 Player_EffectLightKind(const void *pattern);
 extern void Scene_NativeLavaLights(f32 x, f32 y, f32 z);
 #line 14
 extern u32 osMemSize;
-extern u32 Pack_CartAudioTable(u32 compiled);
 
 /* Returns whether an address lies in either of two resident memory ranges. */
 extern char g_graphicsTaskYieldBuffer;
@@ -31,11 +32,6 @@ extern unsigned char g_runtimeHeapStart[];
 extern char g_menuResidentRegionStart;
 extern char g_menuResidentRegionEnd;
 
-/* Returns the s32 at a byte offset into a resource loaded from the cartridge, then releases it.
-   The resource's ROM address is each cartridge's own, because the data before it differs in size. */
-extern char g_resourceWordRequestLabel;
-
-extern void Cache_UnlockResource(void *, void *);
 
 /* Update the active view lights and advance its eight slots. */
 
@@ -356,23 +352,17 @@ void Defs_FormatFourIntegers(char *buffer, const char *format, s32 a, s32 b, s32
     native_sprintf(buffer, format, a, b, c, d);
 }
 
+/**
+ * Gives the resource address of the root world data, the only word the game reads from the old header table.
+ * The root world sections come from the pack, so the word at byte 24 is the address of the first root section.
+ * @param byteOffset Byte offset into the table, which must be 24.
+ * @return The resource address of the root world data. Any other offset stops the run.
+ */
 s32 Defs_ReadResourceWord(s32 byteOffset) {
-    void **resource;
-    s32 result;
-
-#if defined(VERSION_DE)
-    u32 table = 0x28BB00;
-#elif defined(VERSION_EU_X)
-    u32 table = 0x290384;
-#else
-    u32 table = 0x28B244;
-#endif
-    table = Pack_CartAudioTable(table);
-    resource = Cache_RequestResource(0, table, table, 32, 16, 0, 0, &g_resourceWordRequestLabel, 1);
-    result = *(s32 *)(((char *)(*(void **)resource)) + byteOffset);
-#line 390
-    Cache_UnlockResource(0, resource);
-    return result;
+    if (byteOffset != 24) {
+        G_Fatal("the resource word at byte %d has no pack source, only byte 24 does", (int)byteOffset);
+    }
+    return Cache_SectionKey(Cache_RootSections(), 0);
 }
 
 void Defs_SetupPointLights(char *view) {

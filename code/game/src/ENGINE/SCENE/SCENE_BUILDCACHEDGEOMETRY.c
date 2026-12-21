@@ -125,7 +125,6 @@ finished:
 }
 /* One geometry vertex of a prop's collision mesh (stride from its section header). */
 typedef struct ScenePoint { s16 x, y, z; } ScenePoint;
-extern void * g_displayListCursor;
 extern struct CacheResourceBlockView *Cache_AllocateResource(s32, s32, u32, void *);
 extern s32 Statinst_GetPropModelIndex(PlacedProp *object);
 extern signed char Statinst_GetPropGeometryIndex(PlacedProp *object);
@@ -133,7 +132,7 @@ extern DraftStreamHandle **Statinst_CollectPropResources(PlacedProp *object, s32
 extern void Statinst_DrawModel(PlacedProp *object);
 extern DraftStreamHandle *Statinst_AcquireGeometry(PlacedProp *object, s32 index);
 extern void Graphu64_ConvertMatrixToFloat(f32 *dst, PackedMatrixWords *src);
-#include "renderer/r_model_capture.h"
+#include "PORT/GAME_FAIL.H"
 void Scene_BuildCachedGeometry(Shared_World *world) {
     f32 matrix[16];
     CVector3 position;
@@ -179,9 +178,7 @@ void Scene_BuildCachedGeometry(Shared_World *world) {
     nextResource = resources;
     nextProp = props;
     firstX = 0;
-    R_CaptureReplayBegin(world);
     z = 0;
-    Geometry_BeginModelBatch();
     xCount = ((DraftStreamTable *)GetPackSection(((void *)(world->gridBoundsAndSections)), 0))->count;
     zCount = ((DraftStreamTable *)GetPackSection(((void *)(world->gridBoundsAndSections)), 2))->count;
     cells = ((DraftStreamTable *)GetPackSection(((void *)(world->gridBoundsAndSections)), 4))->data.cells;
@@ -213,7 +210,11 @@ void Scene_BuildCachedGeometry(Shared_World *world) {
                                     } else {
                                         model = Statinst_GetPropModelIndex(prop);
                                         nextResource = (void * *)Statinst_CollectPropResources(prop, model, Statinst_GetPropGeometryIndex(prop), (DraftStreamHandle **)nextResource);
-                                        Statinst_DrawModel(prop);
+                                        /* A model prop draws each frame with the rest, so the list keeps it. */
+                                        ((*nextProp++) = (prop));
+                                    }
+                                    if (nextProp - props >= (ptrdiff_t)(sizeof props / sizeof props[0]) - 1) {
+                                        G_Fatal("cached geometry holds more than %d props", (int)(sizeof props / sizeof props[0]) - 1);
                                     }
                                     geometry = Statinst_AcquireGeometry(prop, Statinst_GetPropGeometryIndex(prop));
                                     if (geometry != 0) {
@@ -246,7 +247,6 @@ void Scene_BuildCachedGeometry(Shared_World *world) {
     }
     ((*nextResource++) = (void *)(uintptr_t)(0));
     ((*nextProp++) = (void *)(uintptr_t)(0));
-    Geometry_FlushModelBatch();
     /* The cache owns the resource and prop arrays. Native meshes live in the renderer. */
     resourceBytes = (u8 *)nextResource - (u8 *)resources;
     offset = ((resourceBytes + 7) & ~7) + 24;
@@ -267,7 +267,6 @@ void Scene_BuildCachedGeometry(Shared_World *world) {
     ((s32 *)(world->geometryCache))[3] = offset;
     native_copy_bytes(GetPackSection(((void *)(world->geometryCache)), 0), resources, resourceBytes);
     native_copy_bytes(GetPackSection(((void *)(world->geometryCache)), 1), props, propBytes);
-    R_CaptureReplayEnd();
 }
 void Scene_DrawCachedOpaqueGeometry(Shared_World *scene, void *camera) {
     PlacedProp *object;
@@ -279,35 +278,18 @@ void Scene_DrawCachedOpaqueGeometry(Shared_World *scene, void *camera) {
             return;
         }
     }
-    R_CaptureReplaySubmit(scene, ((const void *)(g_displayListCursor)));
-    if (((uintptr_t)(scene->geometryReplay[0]))== 0) {
-        for (pass = 0; pass < 2; pass++) {
-            ((scene->geometryReplay[pass]) = 1);
-            R_CaptureReplayBegin(&scene->geometryReplay[pass]);
-            Geometry_BeginModelBatch();
-            {
-                void **gobjects = GetPackSection(((void *)(scene->geometryCache)), 1);
-                while (((uintptr_t)(*gobjects)) != 0) {
-                    object = ((PlacedProp *)(*gobjects++));
-                    switch (pass) {
-                    case 0:
-                        if (!(object->flags & 4)) {
-                            Statinst_DrawModel(object);
-                        }
-                        break;
-                    case 1:
-                        if (object->flags & 4) {
-                            Statinst_DrawModel(object);
-                        }
-                        break;
-                    }
-                }
+    /* The props draw natively each frame: opaque ones first, then the flagged pass. */
+    for (pass = 0; pass < 2; pass++) {
+        void **gobjects = GetPackSection(((void *)(scene->geometryCache)), 1);
+        Geometry_BeginModelBatch();
+        while (((uintptr_t)(*gobjects)) != 0) {
+            object = ((PlacedProp *)(*gobjects++));
+            if (pass == 0 ? !(object->flags & 4) : (object->flags & 4) != 0) {
+                Statinst_DrawModel(object);
             }
-            Geometry_FlushModelBatch();
-            R_CaptureReplayEnd();
         }
+        Geometry_FlushModelBatch();
     }
-    R_CaptureReplaySubmit(&scene->geometryReplay[0], ((const void *)(g_displayListCursor)));
 }
 extern void Cache_ReleaseResource(void *cacheContext, void *resource);
 /* One sector of the world: its model resource, its x/z extent and its cell in the streaming grid. */

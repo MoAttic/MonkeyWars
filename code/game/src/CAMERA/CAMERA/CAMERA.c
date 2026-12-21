@@ -45,9 +45,13 @@ extern int Geometry_SetModePreset(int);
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "PORT/HUD_ANCHOR.H"
 #include "PORT/RENDER_SPAN.H"
-/* The view the native part draws use (code/renderer/r_model_capture.h), captured where the camera loads it. */
-#include "renderer/r_math.h"
-#include "renderer/r_model_capture.h"
+/* The view the native part draws use: the projection goes to R_ViewSet and the viewport state to Camera_ViewState. */
+#include "renderer/r_model.h"
+#include "renderer/r_hud.h"
+#include "CAMERA/CAMERA_VIEW.H"
+#include "PORT/GAME_FAIL.H"
+#include <stdbool.h>
+#include <string.h>
 #include "PORT/FRAME_RATE_HUD.H"
 #include "PORT/MOUSE_LOOK.H"
 #line 48
@@ -204,6 +208,101 @@ static int camera_owner_port(const void *owner) {
     controller = ((const struct ControllerProfile *)(((const Shared_ActorView *)owner)->controller));
     port = Port_LocalControllerPort(controller);
     return port >= 0 && port < 4 ? port : 0;
+}
+
+enum { CAMERA_HUD_SLOTS = 8, CAMERA_HUD_BUFFERS = 3 };
+
+typedef struct CameraHudSlot {
+    const void *camera;
+    float matrix[CAMERA_HUD_BUFFERS][16];
+    bool built[CAMERA_HUD_BUFFERS];
+} CameraHudSlot;
+
+static CameraViewState s_viewStates[CAMERA_VIEW_PLAYERS];
+static CameraHudSlot s_hudSlots[CAMERA_HUD_SLOTS];
+static const float k_identityModelview[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+
+/**
+ * Gives the view state the camera solved for a player this frame.
+ * @param player Zero based player index.
+ * @return The state, or null when the index is out of range or the player has no solved view.
+ */
+const CameraViewState *Camera_ViewState(int player) {
+    if (player < 0 || player >= CAMERA_VIEW_PLAYERS || !s_viewStates[player].valid) {
+        return NULL;
+    }
+    return &s_viewStates[player];
+}
+
+/**
+ * Gives the player index that owns a camera.
+ * @param camera The gameplay camera.
+ * @return Zero based player index.
+ */
+int Camera_PlayerOf(const void *camera) {
+    return camera_owner_port(find_owner((View *)camera));
+}
+
+/**
+ * Gives the float HUD projection built for a camera and lighting buffer.
+ * @param camera The gameplay camera.
+ * @param index Lighting buffer index.
+ * @return Sixteen floats, or null when none was built for that camera and index.
+ */
+const float *Camera_HudProjection(const void *camera, int index) {
+    if (index < 0 || index >= CAMERA_HUD_BUFFERS) {
+        return NULL;
+    }
+    for (int slot = 0; slot < CAMERA_HUD_SLOTS; slot++) {
+        if (s_hudSlots[slot].camera == camera && s_hudSlots[slot].built[index]) {
+            return s_hudSlots[slot].matrix[index];
+        }
+    }
+    return NULL;
+}
+
+/**
+ * Keeps the float HUD projection of a camera for Camera_HudProjection. A camera takes the first free slot.
+ * @param camera The gameplay camera.
+ * @param index Lighting buffer index.
+ * @param matrix Sixteen floats to keep.
+ */
+static void camera_store_hud_projection(const void *camera, int index, const float *matrix) {
+    CameraHudSlot *free_slot = NULL;
+    for (int slot = 0; slot < CAMERA_HUD_SLOTS; slot++) {
+        if (s_hudSlots[slot].camera == camera) {
+            free_slot = &s_hudSlots[slot];
+            break;
+        }
+        if (free_slot == NULL && s_hudSlots[slot].camera == NULL) {
+            free_slot = &s_hudSlots[slot];
+        }
+    }
+    if (free_slot == NULL || index < 0 || index >= CAMERA_HUD_BUFFERS) {
+        G_Fatal("camera HUD projection store is full at %d cameras", CAMERA_HUD_SLOTS);
+    }
+    free_slot->camera = camera;
+    memcpy(free_slot->matrix[index], matrix, sizeof free_slot->matrix[index]);
+    free_slot->built[index] = true;
+}
+
+/**
+ * Fills a rectangle of the current view in view pixels through the native HUD pass.
+ * @param red Fill red.
+ * @param green Fill green.
+ * @param blue Fill blue.
+ * @param alpha Fill alpha.
+ * @param left Left edge.
+ * @param top Top edge.
+ * @param right Right edge.
+ * @param bottom Bottom edge.
+ */
+static void camera_fill(u8 red, u8 green, u8 blue, u8 alpha, f32 left, f32 top, f32 right, f32 bottom) {
+    const uint8_t rgba[4] = {red, green, blue, alpha};
+    const int status = R_HudFill(left, top, right, bottom, rgba);
+    if (status != MOTECH_OK) {
+        G_Fatal("camera fill of %.0f,%.0f to %.0f,%.0f failed with status %d", left, top, right, bottom, status);
+    }
 }
 
 void Camera_DrawViewportOverlays(View *entity) {
@@ -788,7 +887,6 @@ int Tsmos_GetModeOneFlag(void);
 
 void R_PerspectiveF(float *, u16 *, float, float, float, float, float);
 extern s32 g_lightingBufferIndex;
-extern void *Map_ReserveEntries(s32);
 
 typedef struct CameraWeaponProjection {
     const GameplayCamera *camera;
@@ -798,7 +896,7 @@ typedef struct CameraWeaponProjection {
 
 extern long long dbg_boot_missing(const char *symbol);
 
-/* Keep the weapon projections alive for the same two display list buffers as the world projection, scaling cleanly
+/* Keep the weapon projections alive for the same two frame buffers as the world projection, scaling cleanly
  * across up to 32 simultaneous viewport cameras without hardcoded 1P or 4P limits. */
 #define CAMERA_MAX_VIEWS 32
 static CameraWeaponProjection weaponProjections[2][CAMERA_MAX_VIEWS];
@@ -1130,6 +1228,7 @@ actor_found:
         Graphu64_MultiplyMatrices(hudProjectionMatrix, composedViewMatrix, horizontalFlipMatrix);
         Graphu64_ClampMatrixToFixedRange(hudProjectionMatrix);
         GraphU64_PackFixedMatrix(hudProjectionMatrix, camera->hudProjection[g_lightingBufferIndex]);
+        camera_store_hud_projection(camera, g_lightingBufferIndex, hudProjectionMatrix);
         R_InterpGlobalRecord((uint64_t)(uintptr_t)camera, R_INTERP_CAMERA_HUD_PROJ, 0, 0,
                              (uintptr_t)camera->hudProjection[g_lightingBufferIndex], hudProjectionMatrix,
                              R_INTERP_FLAG_NONE);
@@ -1164,7 +1263,6 @@ actor_found:
 
 extern s32 g_lightingBufferIndex;
 extern s32 g_hudReferenceViewportWidth;
-extern void * g_displayListCursor;
 #undef g_playerWeaponClassMode
 extern unsigned char g_playerWeaponClassMode[];
 #define g_playerWeaponClassMode STORAGE_VIEW(g_playerWeaponClassMode, SharedCameraRenderView)
@@ -1177,7 +1275,6 @@ extern s32 GetMenuScreenOwner(void);
 extern void ClearDepthRect(void *, s32, s32, s32, s32, s32);
 extern s32 Cinema_IsSequenceInWindow(void);
 extern u32 Cinema_GetSequenceProperty(void);
-#include "renderer/r_texrect.h"
 #include "renderer/r_lights.h"
 #line 1204
 extern void Defs_SetupPointLights(void *);
@@ -1225,14 +1322,31 @@ void Camera_SetupViewportAndFog(RacerViewport *view) {
         lry = maxy;
     }
     frame = g_lightingBufferIndex;
-    R_CaptureViewProjection(view->projectionMatrices[frame]);
     view->viewports[frame].vscale[0] = vx;
     view->viewports[frame].vscale[1] = vy;
     view->viewports[frame].vtrans[0] = (vx * 0.25f + view->viewportX) * 4.0f;
     view->viewports[frame].vtrans[1] = (vy * 0.25f + view->viewportY) * 4.0f;
-    R_CaptureSurface((unsigned int)SCREEN_WD, (unsigned int)SCREEN_HT);
-    R_CaptureViewport(&view->viewports[frame]);
-    R_CaptureScissor(ulx * 4, uly * 4, lrx * 4, lry * 4);
+    {
+        const int player = camera_owner_port(find_owner((View *)view));
+        CameraViewState *state = &s_viewStates[player];
+        const int status = R_ViewSet(player, ((const GameplayCamera *)view)->viewProjection, k_identityModelview);
+        if (status != MOTECH_OK) {
+            G_Fatal("R_ViewSet for player %d failed with status %d", player, status);
+        }
+        state->viewport = (R_Viewport){.x = (f32)ulx,
+                                       .y = (f32)uly,
+                                       .width = (f32)(lrx - ulx + 1),
+                                       .height = (f32)(lry - uly + 1),
+                                       .min_depth = 0.0f,
+                                       .max_depth = 1.0f,
+                                       .enabled = true};
+        state->scissor = (R_Scissor){.x = ulx,
+                                     .y = uly,
+                                     .width = (uint32_t)(lrx - ulx + 1),
+                                     .height = (uint32_t)(lry - uly + 1),
+                                     .enabled = true};
+        state->valid = true;
+    }
     Geometry_SetViewEffect(view->effect);
     if (view != (RacerViewport *)&g_gameSession.players->rendering) {
         Textload_SetTextureEffect(view->effect);
@@ -1263,10 +1377,10 @@ void Camera_SetupViewportAndFog(RacerViewport *view) {
         }
         if (view != &g_playerWeaponClassMode.view || g_playerWeaponClassMode.state.mode == 3) {
             if (view->effect != 0) {
-                R_FILL_RECT(0, 0, 0, 255, ulx, uly, lrx + 1, lry + 1);
+                camera_fill(0, 0, 0, 255, ulx, uly, lrx + 1, lry + 1);
             } else {
-                R_FILL_RECT(R_RGB5_TO_8(red), R_RGB5_TO_8(green), R_RGB5_TO_8(blue), 255, ulx,
-                                 uly, lrx + 1, lry + 1);
+                camera_fill((u8)(red | (red >> 5)), (u8)(green | (green >> 5)), (u8)(blue | (blue >> 5)), 255, ulx,
+                            uly, lrx + 1, lry + 1);
             }
         }
     }
@@ -1340,29 +1454,33 @@ void Camera_DrawWorldViewLayers(char *view, char *world) {
     if (Cinema_IsSequenceInWindow() == 0 && IsModeThirteen() != 0) {
         const GameplayCamera *camera = (const GameplayCamera *)view;
         CameraWeaponProjection *weaponProjection = Camera_GetWeaponProjection(camera);
-        void *weaponMatrix = 0;
+        static char weaponRecord[64];
+        const int player = camera_owner_port(find_owner((View *)view));
+        bool weaponActive = false;
         if (weaponProjection != 0 && weaponProjection->camera == camera) {
-            /* Display list operands live in the game's RDRAM frame pool. */
-            weaponMatrix = Map_ReserveEntries(1);
-            if (weaponMatrix != 0) {
-                GraphU64_PackFixedMatrix(weaponProjection->matrix, ((void *)(weaponMatrix)));
-                R_InterpGlobalRecord((uint64_t)(uintptr_t)camera, R_INTERP_CAMERA_WEAPON_PROJ, 0,
-                                     (uint64_t)(uint32_t)camera->mode |
-                                         ((uint64_t)(Cinema_IsSequenceInWindow() != 0) << 32),
-                                     (uintptr_t)((void *)(weaponMatrix)), weaponProjection->matrix,
-                                     R_INTERP_FLAG_NONE);
-                R_CaptureViewProjection(((void *)(uintptr_t)(weaponMatrix)));
+            GraphU64_PackFixedMatrix(weaponProjection->matrix, weaponRecord);
+            R_InterpGlobalRecord((uint64_t)(uintptr_t)camera, R_INTERP_CAMERA_WEAPON_PROJ, 0,
+                                 (uint64_t)(uint32_t)camera->mode |
+                                     ((uint64_t)(Cinema_IsSequenceInWindow() != 0) << 32),
+                                 (uintptr_t)weaponRecord, weaponProjection->matrix, R_INTERP_FLAG_NONE);
+            if (R_ViewSet(player, weaponProjection->matrix, k_identityModelview) != MOTECH_OK) {
+                G_Fatal("R_ViewSet for the weapon view of player %d failed", player);
             }
+            weaponActive = true;
         }
         Playerai_DrawViewPlayer(g_gameSession.menu, view);
-        if (weaponMatrix != 0) {
+        if (weaponActive) {
             const ParticlePass weaponPass = {PARTICLE_PASS_WEAPON, weaponProjection->fovy};
             Scene_DrawWorldParticlesPass(world, view, weaponPass);
-            R_CaptureViewProjection(camera->projection[g_lightingBufferIndex]);
+            if (R_ViewSet(player, camera->viewProjection, k_identityModelview) != MOTECH_OK) {
+                G_Fatal("R_ViewSet restoring the view of player %d failed", player);
+            }
         }
     }
     if (g_gameSettings.flags & 0x200) {
-        R_QueueDepthClear(R_LIST_CURSOR());
+        if (R_HudDepthClear() != MOTECH_OK) {
+            G_Fatal("R_HudDepthClear failed for the debug depth clear");
+        }
     }
     R_LightsCommitFrame();
 }
@@ -1773,10 +1891,22 @@ void Camera_DrawActiveViews(void *owner, void *world)
             racer->viewports[g_lightingBufferIndex].vscale[1] = SCREEN_HT;
             racer->viewports[g_lightingBufferIndex].vtrans[0] = SCREEN_WD;
             racer->viewports[g_lightingBufferIndex].vtrans[1] = SCREEN_HT;
-            R_CaptureSurface((unsigned int)SCREEN_WD, (unsigned int)SCREEN_HT);
-            R_CaptureViewport(&racer->viewports[g_lightingBufferIndex]);
-            R_CaptureScissor(0, 0, (SCREEN_WD - 1) * 4, (SCREEN_HT - 1) * 4);
-            R_FILL_RECT(0, 0, 0, 255, 0, 0, SCREEN_WD, SCREEN_HT);
+            {
+                const R_Viewport full = {.x = 0.0f,
+                                         .y = 0.0f,
+                                         .width = (f32)SCREEN_WD,
+                                         .height = (f32)SCREEN_HT,
+                                         .min_depth = 0.0f,
+                                         .max_depth = 1.0f,
+                                         .enabled = true};
+                if (R_HudBegin(0, &full) != MOTECH_OK) {
+                    G_Fatal("R_HudBegin for the framing transition fill failed");
+                }
+                camera_fill(0, 0, 0, 255, 0, 0, (f32)SCREEN_WD, (f32)SCREEN_HT);
+                if (R_HudEnd() != MOTECH_OK) {
+                    G_Fatal("R_HudEnd for the framing transition fill failed");
+                }
+            }
             Geometry_InvalidateMaterialKeys();
         }
     }
@@ -1784,12 +1914,12 @@ void Camera_DrawActiveViews(void *owner, void *world)
 #line 1686
         const int is_menu_preview = Cinema_IsSequenceInWindow() != 0 && Tsmos_IsFrontendActive() != 0;
         if (is_menu_preview) {
-            R_CapturePreview(1);
+            s_viewStates[camera_owner_port(find_owner((View *)racer))].preview = true;
         }
         HUD_PANEL_BEGIN_PLAYER(cameras->active.count, camera_owner_port(find_owner((View *)racer)), racer->viewportX, racer->viewportWidth); Camera_SetupViewportAndFog(racer);
         Camera_DrawWorldViewLayers((char *) racer, ((char *)(uintptr_t)(world)));
         if (is_menu_preview) {
-            R_CapturePreview(0);
+            s_viewStates[camera_owner_port(find_owner((View *)racer))].preview = false;
         }
 #line 1829
         if (racer->effect != 0) {
@@ -1835,16 +1965,16 @@ void Camera_DrawViewportBorder(RacerViewport *racer) {
     width = ((GameplayCamera *)entity)->viewWidth;
     height = ((GameplayCamera *)entity)->viewHeight;
     HUD_BORDER_BEGIN(HUD_ANCHOR_TOP);
-    R_FILL_RECT(0, 0, 0, 255, x, y, x + width, y + 1);
+    camera_fill(0, 0, 0, 255, x, y, x + width, y + 1);
     HUD_BORDER_END();
     HUD_BORDER_BEGIN(HUD_ANCHOR_BOTTOM);
-    R_FILL_RECT(0, 0, 0, 255, x, y + height - 1, x + width, y + height);
+    camera_fill(0, 0, 0, 255, x, y + height - 1, x + width, y + height);
     HUD_BORDER_END();
     HUD_BORDER_BEGIN(HUD_ANCHOR_LEFT);
-    R_FILL_RECT(0, 0, 0, 255, x, y, x + 1, y + height);
+    camera_fill(0, 0, 0, 255, x, y, x + 1, y + height);
     HUD_BORDER_END();
     HUD_BORDER_BEGIN(HUD_ANCHOR_RIGHT);
-    R_FILL_RECT(0, 0, 0, 255, x + width - 1, y, x + width + 1, y + height);
+    camera_fill(0, 0, 0, 255, x + width - 1, y, x + width + 1, y + height);
     HUD_BORDER_END();
 }
 

@@ -1,4 +1,5 @@
 #include "COMMON/WORLD.H"
+#include "SCENE/LEVEL_SECTIONS.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHARED_WORLDFUNC.H"
 #include "COMMON/STATERECAT34.H"
@@ -84,6 +85,9 @@ void Scene_FreeSceneResources(Shared_World *sceneToFree) {
         *handles[i] = NULL;
     }
     Scene_ReleaseCachedGeometry(sceneToFree);
+    /* The level section mapping goes once every node that reads it is released. */
+    Cache_LevelClose((CacheSectionSet *)sceneToFree->sceneResources);
+    sceneToFree->sceneResources = NULL;
     if (level->searchNodeStorage)
         Cache_FreeMemory(level->searchNodeStorage);
     level->searchNodeStorage = NULL;

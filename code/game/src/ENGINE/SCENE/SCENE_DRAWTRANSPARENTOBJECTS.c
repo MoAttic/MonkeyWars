@@ -169,7 +169,6 @@ first_pass_done:
     }
     SoundVoicePool_RetireFinishedSounds(SoundVoicePool_GetGlobalState());
 }
-extern void * g_displayListCursor;
 extern void Scene_SwapDistanceSortEntries();
 extern s32 Scene_CompareDistanceDescending();
 typedef struct SortEntry { void * object; f32 distance; } SortEntry;
@@ -178,7 +177,7 @@ extern void PpDecom_QuickSortRecords(void *, s32, s32, void *, void *);
 extern void Statinst_DrawForGameMode(void *);
 extern void Simple_DrawCachedModel(void *);
 extern void Gobjinst_DrawVisibleCachedActor(void *, void *);
-/* Draws a world's scene objects back to front: emits the world's static display list if there is one, then
+/* Draws a world's scene objects back to front: then
  * measures each object's squared distance to the camera (offset by a jittered vector from Gsky_GetObjectPositionAt260De),
  * sorts the list with PpDecom_QuickSortRecords and draws each object by its kind (0 actor, 1 prop, 3 effect). */
 #include "COMMON/WORLD.H"
@@ -188,7 +187,6 @@ typedef struct SceneStaticBounds {
     u8 pad0[0xB8];
     Box bounds;
 } SceneStaticBounds;
-#include "renderer/r_model_capture.h"
 void Scene_DrawTransparentObjects(Shared_World *world, void *camera) {
     LevelActor *object;
     SortEntry entries[2048];
@@ -198,8 +196,6 @@ void Scene_DrawTransparentObjects(Shared_World *world, void *camera) {
     f32 ox;
     f32 oy;
     f32 oz;
-    if (world->counter124)
-        R_CaptureReplaySubmit(&world->counter124, ((const void *)(g_displayListCursor)));
     count = world->drawableCount;
     if (count == 0) {
         return;

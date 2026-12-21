@@ -146,7 +146,23 @@ extern struct CacheResourceBlockView * Cache_AllocateResource(s32 unusedCache, s
 extern void Cache_DrainAndCompactResources(s32);
 extern void *Cache_RequestWordCountedResourcePinned(s32, void *, s32, void *);
 extern void **Cache_RequestPackSection(s32 cacheAddress, void *handle, s32 sectionSelector, s32 resourceKey, void *world, void *resourceTag, void *loadTag);
-extern void **Cache_RequestLevelSection(void *handle, s32 sectionSelector, s32 resourceKey, void *world, void *resourceTag, void *loadTag);
+#include "SCENE/LEVEL_SECTIONS.H"
+
+/* Level section numbers of the pack schema (levels/NNNN/<name>.bin). */
+enum {
+    LEVEL_SECTION_INFO = 0,
+    LEVEL_SECTION_COLLISION = 1,
+    LEVEL_SECTION_LEVEL_PATHS = 2,
+    LEVEL_SECTION_ANIMATED_INSTANCES = 3,
+    LEVEL_SECTION_GRID_BOUNDS = 4,
+    LEVEL_SECTION_SCENE_INDEX = 5,
+    LEVEL_SECTION_SKY_LAYERS = 6,
+    LEVEL_SECTION_ACTOR_LINKS = 7,
+    LEVEL_SECTION_NAV_POINTS = 9,
+    LEVEL_SECTION_NAV_LINKS = 10,
+    LEVEL_SECTION_NAV_VISION = 11,
+    LEVEL_SECTION_VISIBILITY = 12
+};
 extern s32 Cache_WaitForResourceLoads(void *);
 extern void SoundVoicePool_Initialize(void *, void *, s32);
 extern void Scene_ShowResultsGoal(void);
@@ -225,7 +241,7 @@ void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
     s32 navigationPointCount;
     s32 primaryDefinitionType;
     s32 secondaryDefinitionType;
-    s32 resourceKey;
+    CacheSectionSet *levelSet;
     s32 sceneDirectoryEntry;
     s32 visibilityResourceKey;
     s32 levelCount;
@@ -478,27 +494,23 @@ scene_size_done:
 #line 449
     Batch_InitEntryBatch(&world->matrixPool, resourceResult->data, count);
 #line 450
-    resourceKey = GetDirectoryEntry((((int *)(world->resourceDirectory))), (world->resourceBank), levelSelection);
-#line 451
-    {
-        void *tmp;
-        (world->resources.levelIndexResourceHandle) = Cache_RequestWordCountedResourcePinned(0, &tmp, resourceKey, g_levelIndexText);
-        ((world->sceneResources) = (tmp));
-    }
-#line 452
-    collisionHandle = Cache_RequestPackSection(0, (((void *)(world->sceneResources))), 1, resourceKey, table, &Scene_BuildCollisionGeometry, &s_collisionText);
+    /* The level opens through Pack_LevelOpen on Sys_Jobs. Its sections are mapped and closed with the scene. */
+    levelSet = Cache_LevelOpen((uint32_t)levelSelection);
+    (world->resources.levelIndexResourceHandle) = 0;
+    ((world->sceneResources) = (levelSet));
+    collisionHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_COLLISION, table, &Scene_BuildCollisionGeometry, &s_collisionText);
 #line 453
     (((world->resources.collisionResourceHandle)) = (collisionHandle));
 #line 454
     (((world->modelSections)) = (void *)(((uintptr_t)(*(void **)collisionHandle))));
 #line 455
-    gridBoundsHandle = Cache_RequestPackSection(0, (((void *)(world->sceneResources))), 4, resourceKey, table, &CResource_UnpackRequest, &g_gridBoundsAndSectionsIndexText);
+    gridBoundsHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_GRID_BOUNDS, table, &CResource_UnpackRequest, &g_gridBoundsAndSectionsIndexText);
 #line 456
     (((world->resources.gridBoundsResourceHandle)) = (gridBoundsHandle));
 #line 457
     (((world->gridBoundsAndSections)) = (void *)(((uintptr_t)(*(void **)gridBoundsHandle))));
 #line 458
-    sceneDirectoryEntry = GetDirectoryEntry((((int *)(world->sceneResources))), resourceKey, 5);
+    sceneDirectoryEntry = Cache_SectionKey(levelSet, LEVEL_SECTION_SCENE_INDEX);
 #line 459
     (world->sceneDirectoryKey) = sceneDirectoryEntry;
     {
@@ -509,7 +521,7 @@ scene_size_done:
 #line 461
     if (*((s32 *)((world->sceneResources))) >= 13) {
 #line 462
-        visibilityResourceKey = GetDirectoryEntry((((int *)(world->sceneResources))), resourceKey, 12);
+        visibilityResourceKey = Cache_SectionKey(levelSet, LEVEL_SECTION_VISIBILITY);
 #line 463
         (world->visibilityResourceKey) = visibilityResourceKey;
         {
@@ -532,12 +544,12 @@ scene_size_done:
     } else {
         (world->resources.hasVisibilityPayload) = 0;
     }
-    (((world->resources.actorLinksResourceHandle)) = (Cache_RequestPackSection(0, (((void *)(world->sceneResources))), 7, resourceKey, table, &Scene_UnpackVisibilityGeometry, &s_linksText)));
+    (((world->resources.actorLinksResourceHandle)) = (Cache_RequestSection(levelSet, LEVEL_SECTION_ACTOR_LINKS, table, &Scene_UnpackVisibilityGeometry, &s_linksText)));
 #line 478
-    (((world->resources.levelPathsResourceHandle)) = (Cache_RequestPackSection(0, (((void *)(world->sceneResources))), 2, resourceKey, table, &Scene_ResolveFrameItemReferences, &s_levelPathsText)));
+    (((world->resources.levelPathsResourceHandle)) = (Cache_RequestSection(levelSet, LEVEL_SECTION_LEVEL_PATHS, table, &Scene_ResolveFrameItemReferences, &s_levelPathsText)));
 #line 479
     /* The level info text is served from the native heap: the node's data word is an asset handle, read through GUEST_GET. */
-    levelInfoHandle = Cache_RequestLevelSection((((void *)(world->sceneResources))), 0, resourceKey, table, 0, &s_levelInfoText);
+    levelInfoHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_INFO, table, 0, &s_levelInfoText);
 #line 480
     (((world->resources.levelInfoResourceHandle)) = (levelInfoHandle));
 #line 481
@@ -550,7 +562,7 @@ scene_size_done:
 #line 485
     if (resource_count >= 9) {
         /* The navigation sections are served from the native heap, unpacked once per node: the guest unpack entry is not run. */
-        navigationPointsHandle = Cache_RequestLevelSection((((void *)(world->sceneResources))), 9, resourceKey, table, &CResource_UnpackRequest, &g_levelNavigationResourceNames);
+        navigationPointsHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_NAV_POINTS, table, &CResource_UnpackRequest, &g_levelNavigationResourceNames);
 #line 487
         (((world->resources.navPointsResourceHandle)) = (navigationPointsHandle));
 #line 488
@@ -563,7 +575,7 @@ scene_size_done:
             (((g_navigationGraph.points)) = (void *)(0));
             (g_navigationGraph.m_nNavNodes) = 0;
         }
-        navigationLinksHandle = Cache_RequestLevelSection((((void *)(world->sceneResources))), 10, resourceKey, table, &CResource_UnpackRequest, &g_navigationLinksResourceName);
+        navigationLinksHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_NAV_LINKS, table, &CResource_UnpackRequest, &g_navigationLinksResourceName);
 #line 492
         (((world->resources.navLinksResourceHandle)) = (navigationLinksHandle));
 #line 493
@@ -594,7 +606,7 @@ scene_size_done:
     }
     if (*((s32 *)((world->sceneResources))) >= 12) {
 #line 512
-        navigationVisionHandle = Cache_RequestLevelSection((((void *)(world->sceneResources))), 11, resourceKey, table, &CResource_UnpackRequest, &s_levelNavVisionText);
+        navigationVisionHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_NAV_VISION, table, &CResource_UnpackRequest, &s_levelNavVisionText);
 #line 513
         (((world->resources.navVisionResourceHandle)) = (navigationVisionHandle));
 #line 514
@@ -608,7 +620,7 @@ scene_size_done:
             (g_navigationGraph.visionCount) = 0;
         }
     }
-    skyLayersHandle = Cache_RequestPackSection(0, (((void *)(world->sceneResources))), 6, resourceKey, table, &CResource_UnpackRequest, &s_skyLayersText);
+    skyLayersHandle = Cache_RequestSection(levelSet, LEVEL_SECTION_SKY_LAYERS, table, &CResource_UnpackRequest, &s_skyLayersText);
 #line 519
     (((world->resources.skyLayersResourceHandle)) = (skyLayersHandle));
 #line 520
@@ -621,7 +633,7 @@ scene_size_done:
     (((world->actors)) = (void *)(0));
 #line 525
     (world->actorCount) = 0;
-    (((world->resources.animatedInstancesResourceHandle)) = (Cache_RequestPackSection(0, (((void *)(world->sceneResources))), 3, resourceKey, table, &Scene_BuildPlacedActors, &s_animatedInstancesText)));
+    (((world->resources.animatedInstancesResourceHandle)) = (Cache_RequestSection(levelSet, LEVEL_SECTION_ANIMATED_INSTANCES, table, &Scene_BuildPlacedActors, &s_animatedInstancesText)));
 #line 527
     Scene_CollectLevelSwitches(table);
 

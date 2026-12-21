@@ -122,20 +122,26 @@ ResourceLoadRequest *Cache_FinalizeResourceLoad(s32 unused, ResourceLoadRequest 
     return 0;
 }
 
-#include "renderer/r_queue.h"
+#include "renderer/r_hud.h"
+#include "PORT/GAME_FAIL.H"
+#include "motech/status.h"
 #include "UTIL/HEAP.H"
 #include "SCENE/RESOURCE_BINDING_AND_FADE_VIEWS.H"
 
 
-extern void * g_displayListCursor;
 extern unsigned char g_resourceCacheFrameStamp[];
 #define g_resourceCacheFrameStamp STORAGE_VIEW(g_resourceCacheFrameStamp, struct MemoryUsageStats)
 extern Manager g_resourceRequestManager;
 static void Cache_DrawBar(s32 left, s32 top, s32 right, s32 bottom, u8 r, u8 g, u8 b) {
     if (top < 0) top = 0;
     if (left < 0) left = 0;
-    if (right > left && bottom > top)
-        R_QueueFill(((const void *)(g_displayListCursor)), r, g, b, 255, left, top, right, bottom);
+    if (right > left && bottom > top) {
+        const uint8_t rgba[4] = {r, g, b, 255};
+        const int status = R_HudFill((float)left, (float)top, (float)right, (float)bottom, rgba);
+        if (status != MOTECH_OK) {
+            G_Fatal("memory usage bar fill failed with status %d", status);
+        }
+    }
 }
 
 /* The main heap (its other users declare g_runtimeHeap as a plain byte); its block list is read through this view. */

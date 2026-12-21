@@ -1,0 +1,246 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The pack backed section layer of the resource cache: the root world sections read from data/world, a level opened
+ * through Pack_LevelOpen on a Sys_Jobs pool, the resource address space that serves the cache, the slack of the word
+ * counted reads, a closed level that leaves no mapping, and the stops for a missing section. Pack_LevelOpen is a faked
+ * seam, the virtual file system is the real one over a generated tree. */
+#include <setjmp.h>
+#include <stdarg.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include "motech/pack.h"
+#include "motech/status.h"
+#include "PORT/GAME_FAIL.H"
+#include "qcommon/com_threads.h"
+#include "SCENE/LEVEL_SECTIONS.H"
+#include "sys/sys_jobs.h"
+
+static int failures;
+#define CHECK(x) do { if (!(x)) { fprintf(stderr, "cache_sections:%d: %s\n", __LINE__, #x); failures++; } } while (0)
+
+static jmp_buf s_stop;
+static char s_stopText[256];
+static int s_stopped;
+static Sys_Jobs *s_pool;
+static int s_levelOpens;
+static int s_levelCloses;
+
+/* The fatal seam: the stop text is kept and control returns to the test that expected it. */
+_Noreturn void G_Fatal(const char *format, ...) {
+    va_list args;
+    va_start(args, format);
+    vsnprintf(s_stopText, sizeof s_stopText, format, args);
+    va_end(args);
+    s_stopped = 1;
+    longjmp(s_stop, 1);
+}
+
+Sys_Jobs *Com_ThreadsJobs(void) {
+    return s_pool;
+}
+
+void Cache_WaitForResourceLoads(void) {}
+
+void *Cache_RequestResource(s32 unused, u32 key, u32 source, u32 size, u32 mode, uintptr_t owner, void *tag,
+                            const char *spare, u32 direct) {
+    (void)unused; (void)key; (void)source; (void)size; (void)mode; (void)owner; (void)tag; (void)spare; (void)direct;
+    return NULL;
+}
+
+/* A level whose sections are named by the test. Sections 0 to 8 are the required ones. */
+static int s_levelHasSection[13];
+
+int Pack_LevelOpen(MoTechVfs *vfs, uint32_t id, Pack_Level *out) {
+    (void)vfs;
+    s_levelOpens++;
+    memset(out, 0, sizeof *out);
+    out->id = id;
+    out->sections = calloc(13, sizeof out->sections[0]);
+    for (int i = 0; i < 13; i++) {
+        static const char *names[13] = {"level_info", "collision", "level_paths", "animated_instances", "grid_bounds",
+                                        "scene_index", "sky_layers", "actor_links", "section_08", "nav_points",
+                                        "nav_links", "nav_vision", "visibility"};
+        if (!s_levelHasSection[i]) {
+            continue;
+        }
+        Pack_LevelSectionData *section = &out->sections[out->section_count++];
+        snprintf(section->name, sizeof section->name, "%s", names[i]);
+        section->size = 16 + (size_t)i;
+        section->bytes = malloc(section->size);
+        memset(section->bytes, 0x40 + i + (int)id, section->size);
+    }
+    return MOTECH_OK;
+}
+
+void Pack_LevelClose(Pack_Level *level) {
+    s_levelCloses++;
+    for (size_t i = 0; i < level->section_count; i++) {
+        free(level->sections[i].bytes);
+    }
+    free(level->sections);
+    memset(level, 0, sizeof *level);
+}
+
+int Pack_LevelSection(const Pack_Level *level, const char *name, const uint8_t **bytes, size_t *size) {
+    for (size_t i = 0; i < level->section_count; i++) {
+        if (strcmp(level->sections[i].name, name) == 0) {
+            *bytes = level->sections[i].bytes;
+            *size = level->sections[i].size;
+            return MOTECH_OK;
+        }
+    }
+    return MOTECH_ERR_NOT_FOUND;
+}
+
+/* Writes one file of a generated pack tree. */
+static void put(const char *root, const char *relative, const void *bytes, size_t size) {
+    char path[512];
+    char parent[512];
+    FILE *file;
+    snprintf(path, sizeof path, "%s/%s", root, relative);
+    snprintf(parent, sizeof parent, "%s", path);
+    for (char *slash = strchr(parent + strlen(root) + 1, '/'); slash != NULL; slash = strchr(slash + 1, '/')) {
+        *slash = 0;
+        mkdir(parent, 0700);
+        *slash = '/';
+    }
+    file = fopen(path, "wb");
+    CHECK(file != NULL);
+    if (file != NULL) {
+        fwrite(bytes, 1, size, file);
+        fclose(file);
+    }
+}
+
+static void put_root_section(const char *root, int index, size_t size) {
+    uint8_t bytes[64];
+    char relative[96];
+    memset(bytes, 0x10 + index, sizeof bytes);
+    snprintf(relative, sizeof relative, "data/world/%s.bin", Cache_RootSectionName(index));
+    put(root, relative, bytes, size);
+}
+
+static void test_names(void) {
+    CHECK(strcmp(Cache_RootSectionName(0), "objects_index") == 0);
+    CHECK(strcmp(Cache_RootSectionName(5), "levels_index") == 0);
+    CHECK(strcmp(Cache_RootSectionName(8), "warp_dests") == 0);
+    CHECK(strcmp(Cache_RootSectionName(23), "bloodlust_weapon_data") == 0);
+    CHECK(Cache_RootSectionName(24) == NULL && Cache_RootSectionName(-1) == NULL);
+    CHECK(strcmp(Cache_LevelSectionName(0), "level_info") == 0);
+    CHECK(strcmp(Cache_LevelSectionName(1), "collision") == 0);
+    CHECK(strcmp(Cache_LevelSectionName(12), "visibility") == 0);
+    CHECK(Cache_LevelSectionName(13) == NULL);
+}
+
+static void test_root_and_levels(const char *root) {
+    const CacheSectionSet *set;
+    uint8_t got[40];
+    /* Root sections 0 to 19 are required, 21 and 23 are the bloodlust pair. */
+    for (int i = 0; i < 20; i++) {
+        put_root_section(root, i, 20 + (size_t)i);
+    }
+    put_root_section(root, 21, 24);
+    put_root_section(root, 23, 28);
+    set = Cache_RootSections();
+    CHECK(set->count == 24);
+    CHECK(set->base[0] != 0 && set->base[1] > set->base[0]);
+    CHECK(Cache_SectionKey(set, 5) == (s32)set->base[5]);
+    CHECK(Cache_SectionSize(set, 5) == 25);
+    CHECK(Cache_SourceRead(set->base[3], 8, got) == MOTECH_OK && got[0] == 0x13 && got[7] == 0x13);
+
+    /* A word counted read rounds past the end: up to 16 bytes read as zero, more is refused. */
+    memset(got, 0xFF, sizeof got);
+    CHECK(Cache_SourceRead(set->base[0] + 16, 20, got) == MOTECH_OK);
+    CHECK(got[0] == 0x10 && got[3] == 0x10 && got[4] == 0 && got[19] == 0);
+    CHECK(Cache_SourceRead(set->base[0] + 16, 40, got) == MOTECH_ERR_NOT_FOUND);
+    CHECK(Cache_SourceRead(0x20, 4, got) == MOTECH_ERR_NOT_FOUND);
+    CHECK(Cache_RootSections() == set);
+
+    /* A level opens on the pool, maps its sections and counts one past the highest present. */
+    for (int i = 0; i < 9; i++) {
+        s_levelHasSection[i] = 1;
+    }
+    s_levelHasSection[12] = 1;
+    CacheSectionSet *first = Cache_LevelOpen(3);
+    CHECK(first != NULL && first->count == 13 && s_levelOpens == 1);
+    CHECK(Cache_SectionSize(first, 1) == 17 && Cache_SectionSize(first, 12) == 28);
+    CHECK(Cache_SourceRead(first->base[2], 4, got) == MOTECH_OK && got[0] == 0x40 + 2 + 3);
+    const uint32_t firstBase = first->base[0];
+    s_stopped = 0;
+    if (setjmp(s_stop) == 0) {
+        (void)Cache_SectionKey(first, 10);
+    }
+    CHECK(s_stopped && strstr(s_stopText, "nav_links") != NULL);
+
+    /* Closing the level removes its mapping, and a second level never reuses the address range. */
+    Cache_LevelClose(first);
+    CHECK(s_levelCloses == 1);
+    CHECK(Cache_SourceRead(firstBase, 4, got) == MOTECH_ERR_NOT_FOUND);
+    CacheSectionSet *second = Cache_LevelOpen(4);
+    CHECK(second->base[0] > firstBase);
+    Cache_LevelClose(second);
+    Cache_LevelClose(NULL);
+}
+
+static void test_missing_sections(const char *root) {
+    s_levelHasSection[5] = 0;
+    s_stopped = 0;
+    if (setjmp(s_stop) == 0) {
+        (void)Cache_LevelOpen(9);
+    }
+    CHECK(s_stopped && strstr(s_stopText, "section 5") != NULL);
+    s_levelHasSection[5] = 1;
+
+    s_stopped = 0;
+    if (setjmp(s_stop) == 0) {
+        (void)Cache_SectionKey(Cache_RootSections(), 22);
+    }
+    CHECK(s_stopped && strstr(s_stopText, "section_22") != NULL);
+    (void)root;
+}
+
+static void test_level_name(const char *root) {
+    char name[64];
+    memset(name, 0x7F, sizeof name);
+    put(root, "levels/0007/section_08.bin", "Lava Pit", 8);
+    CHECK(Cache_LevelSectionCopy(7, 8, name, 63) == 8);
+    CHECK(memcmp(name, "Lava Pit", 8) == 0 && name[8] == 0 && name[62] == 0 && name[63] == 0x7F);
+    s_stopped = 0;
+    if (setjmp(s_stop) == 0) {
+        (void)Cache_LevelSectionCopy(8, 8, name, 63);
+    }
+    CHECK(s_stopped && strstr(s_stopText, "section_08") != NULL);
+}
+
+int main(void) {
+    char root[] = "/tmp/cache_sections_XXXXXX";
+    MoTechVfs *vfs;
+    if (mkdtemp(root) == NULL) {
+        fprintf(stderr, "cache_sections: no temp directory\n");
+        return 1;
+    }
+    vfs = motech_vfs_create();
+    motech_vfs_set_fs(vfs, motech_fs_posix());
+    CHECK(vfs != NULL && motech_vfs_add_layer(vfs, "pack", root) == MOTECH_OK);
+    CHECK(Scene_LevelsBind(NULL) == MOTECH_ERR_INVALID);
+    CHECK(Scene_LevelsBind(vfs) == MOTECH_OK && Scene_LevelsVfs() == vfs);
+    s_pool = Sys_JobsCreate(1, 0);
+    CHECK(s_pool != NULL);
+
+    test_names();
+    test_root_and_levels(root);
+    test_missing_sections(root);
+    test_level_name(root);
+    CHECK(s_levelOpens == 3 && s_levelCloses == 2);
+
+    Scene_LevelsUnbind();
+    Sys_JobsDestroy(s_pool);
+    if (failures == 0) {
+        printf("cache_sections: all checks passed\n");
+    }
+    return failures == 0 ? 0 : 1;
+}

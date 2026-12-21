@@ -3,7 +3,6 @@
 #include "COMMON/DESCRIPTORRECAT29.H"
 #include "SCHED/SKY_POSTSCREENMESSAGE.H"
 #include "COMMON/RESIDENTSTATE.H"
-#include "RENDER/NATIVE_EFFECT.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/APPROACHLOCATION.H"
@@ -20,8 +19,150 @@
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "SYSTEM/LIST.H"
 #include "GSKY/SKY.H"
-#include "renderer/r_sky_data.h"
 #include "RENDER/GETPACKSECTION.H"
+#include "CAMERA/CAMERA_VIEW.H"
+#include "PORT/GAME_FAIL.H"
+#include "SCENE/LEVEL_SECTIONS.H"
+#include "assets/pack_texture.h"
+#include "motech/status.h"
+#include "renderer/r_draw.h"
+#include "renderer/r_model.h"
+#include <stdbool.h>
+#include <stdint.h>
+#include <string.h>
+
+enum { SKY_FAN_MAX_TRIANGLES = 4, SKY_TEXTURE_SLOTS = 32 };
+
+/* The five points of a fan, the centre first, with its fade, texture scroll and colours. */
+typedef struct SkyFanInput {
+    float points[5][3];
+    float fan_centre_y;
+    float fan_rim_y_sum;
+    uint8_t centre[3];
+    uint8_t rim[3];
+    uint8_t env[3];
+    float fade;
+    float offset_s;
+    float offset_t;
+    float scale_s;
+    float scale_t;
+    uint32_t texture_width;
+    uint32_t texture_height;
+} SkyFanInput;
+
+/* One decoded sky frame kept as a registered texture so a fan frame decodes once. */
+typedef struct SkyTextureSlot {
+    uint64_t frame_key;
+    uint64_t palette_key;
+    R_TextureHandle handle;
+} SkyTextureSlot;
+
+static SkyTextureSlot s_skyTextures[SKY_TEXTURE_SLOTS];
+static unsigned s_skyTextureCount;
+
+/**
+ * Builds the visible triangles of a sky fan as render vertices with final float texture coordinates.
+ * The fan faces the viewer or the far side by the sign of the fan centre against its rim, and the texture
+ * coordinates wrap every 10240 units so a long scroll keeps its precision.
+ * @param in The fan points, colours and scroll.
+ * @param out Room for three vertices per triangle.
+ * @return Vertices written, a multiple of three.
+ */
+static size_t sky_fan_build(const SkyFanInput *in, R_Vertex out[3 * SKY_FAN_MAX_TRIANGLES]) {
+    static const uint8_t faces[4][3] = {{0, 1, 3}, {0, 3, 4}, {0, 4, 2}, {0, 2, 1}};
+    const float texture_period = 5120.0f;
+    const float wrap_period = 10240.0f;
+    const bool below = in->fan_centre_y < in->fan_rim_y_sum * 0.25f;
+    const float inv_w = in->scale_s / ((float)in->texture_width * 32.0f);
+    const float inv_h = in->scale_t / ((float)in->texture_height * 32.0f);
+    size_t vertices = 0;
+    for (int face = 0; face < 4; face++) {
+        const float *tri[3] = {in->points[faces[face][0]], in->points[faces[face][1]], in->points[faces[face][2]]};
+        const float ax = tri[1][0] - tri[0][0], az = tri[1][2] - tri[0][2];
+        const float bx = tri[2][0] - tri[1][0], bz = tri[2][2] - tri[1][2];
+        const float normal_y = (az * bx) - (ax * bz);
+        const bool draw = normal_y <= 0.0f ? !below : below;
+        float tex_s[3], tex_t[3];
+        float max_s, min_s, max_t, min_t, shift_s, shift_t;
+        if (!draw) {
+            continue;
+        }
+        for (int i = 0; i < 3; i++) {
+            tex_s[i] = tri[i][0] - tri[0][0] * 0.5f + in->offset_s;
+            tex_t[i] = tri[i][2] - tri[0][2] * 0.5f + in->offset_t;
+        }
+        max_s = tex_s[2];
+        if (!(tex_s[1] <= max_s)) max_s = tex_s[1];
+        if (!(tex_s[0] <= max_s)) max_s = tex_s[0];
+        min_s = tex_s[2];
+        if (!(min_s <= tex_s[1])) min_s = tex_s[1];
+        if (!(min_s <= tex_s[0])) min_s = tex_s[0];
+        max_t = tex_t[2];
+        if (!(tex_t[1] <= max_t)) max_t = tex_t[1];
+        if (!(tex_t[0] <= max_t)) max_t = tex_t[0];
+        min_t = tex_t[2];
+        if (!(min_t <= tex_t[1])) min_t = tex_t[1];
+        if (!(min_t <= tex_t[0])) min_t = tex_t[0];
+        if (wrap_period <= max_s) shift_s = (int32_t)(max_s / wrap_period) * -wrap_period;
+        else if (min_s <= -wrap_period) shift_s = (int32_t)(min_s / wrap_period) * wrap_period;
+        else shift_s = 0.0f;
+        if (wrap_period <= max_t) shift_t = (int32_t)(max_t / wrap_period) * -wrap_period;
+        else if (min_t <= -wrap_period) shift_t = (int32_t)(min_t / wrap_period) * wrap_period;
+        else shift_t = 0.0f;
+        for (int i = 0; i < 3; i++) {
+            R_Vertex *v = &out[vertices++];
+            const bool centre = faces[face][i] == 0;
+            const uint8_t *colour = centre ? in->centre : in->rim;
+            const float factor = 16384.0f / texture_period;
+            v->position[0] = (float)(int32_t)tri[i][0];
+            v->position[1] = (float)(int32_t)tri[i][1];
+            v->position[2] = (float)(int32_t)tri[i][2];
+            v->uv[0] = (float)(int16_t)(int32_t)((tex_s[i] + shift_s) * factor) * inv_w;
+            v->uv[1] = (float)(int16_t)(int32_t)((tex_t[i] + shift_t) * factor) * inv_h;
+            for (int c = 0; c < 3; c++) {
+                v->color[c] = (float)colour[c] / 255.0f * (float)in->env[c] / 255.0f;
+            }
+            v->color[3] = centre ? (float)(uint8_t)(uint32_t)in->fade / 255.0f : 0.0f;
+        }
+    }
+    return vertices;
+}
+
+/**
+ * Gives the registered texture of one frame of a sky texture, loading it from the pack on first use.
+ * The frame key is the texture id in the high word and the frame index in the low word. A palette key of the
+ * texture id in the high word marks a paletted frame and zero a direct colour one, as the pack index names them.
+ * @param texture Texture id of the sky layer.
+ * @param frame Animation frame shown.
+ * @param paletted True when the texture carries a palette.
+ * @return The texture handle. A frame the pack lacks stops the run.
+ */
+static R_TextureHandle sky_texture(uint32_t texture, uint32_t frame, bool paletted) {
+    const uint64_t frame_key = ((uint64_t)texture << 32) | frame;
+    const uint64_t palette_key = paletted ? ((uint64_t)texture << 32) : 0;
+    Pack_Image image;
+    R_TextureHandle handle;
+    int status;
+    for (unsigned i = 0; i < s_skyTextureCount; i++) {
+        if (s_skyTextures[i].frame_key == frame_key && s_skyTextures[i].palette_key == palette_key) {
+            return s_skyTextures[i].handle;
+        }
+    }
+    if (s_skyTextureCount == SKY_TEXTURE_SLOTS) {
+        G_Fatal("sky texture table is full at %d frames", SKY_TEXTURE_SLOTS);
+    }
+    status = Pack_TextureLoad(Scene_LevelsVfs(), frame_key, palette_key, &image);
+    if (status != MOTECH_OK) {
+        G_Fatal("sky texture %u frame %u is not in the pack, status %d", texture, frame, status);
+    }
+    handle = R_RegisterTexture(image.width, image.height, image.rgba);
+    Pack_ImageFree(&image);
+    if (handle == R_TEXTURE_NONE) {
+        G_Fatal("sky texture %u frame %u did not register", texture, frame);
+    }
+    s_skyTextures[s_skyTextureCount++] = (SkyTextureSlot){frame_key, palette_key, handle};
+    return handle;
+}
 
 /* 8023A284_4.CPP */
 extern void Cache_UnlockResource(void *, CacheResourceNode *);
@@ -95,13 +236,18 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, ClipView *view) {
                 }
             }
             {
-                R_SkyFanInput fanInput;
-                R_SkyVertex built[3 * R_SKY_FAN_MAX_TRIANGLES];
-                size_t built_triangles;
+                SkyFanInput fanInput;
+                R_Vertex built[3 * SKY_FAN_MAX_TRIANGLES];
+                size_t built_vertices;
+                const u32 texture = (u32)object->texture;
+                void *pack = ((void *)(*(void * *)resource));
+                void *entries = GetPackSection(pack, 2);
+                const int player = Camera_PlayerOf(view);
+                const CameraViewState *viewState = Camera_ViewState(player);
                 for (i = 0; i < 5; i++) {
-                    fanInput.points[i].x = points[i].x;
-                    fanInput.points[i].y = points[i].y;
-                    fanInput.points[i].z = points[i].z;
+                    fanInput.points[i][0] = points[i].x;
+                    fanInput.points[i][1] = points[i].y;
+                    fanInput.points[i][2] = points[i].z;
                 }
                 fanInput.fan_centre_y = view->fan[0].y;
                 fanInput.fan_rim_y_sum = view->fan[1].y + view->fan[2].y + view->fan[3].y + view->fan[4].y;
@@ -112,26 +258,37 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, ClipView *view) {
                 fanInput.fade = fade;
                 fanInput.offset_s = object->offsetS;
                 fanInput.offset_t = object->offsetT;
-                built_triangles = R_SkyFanBuild(&fanInput, built, NULL);
-                if (built_triangles != 0) {
-                    void *pack = ((void *)(*(void * *)resource));
-                    void *textures = GetPackSection(pack, 1);
-                    void *entries = GetPackSection(pack, 2);
-                    R_SkyFanSubmit native;
-                    native.vertices = built;
-                    native.triangles = built_triangles;
-                    native.texels = (const uint8_t *)GetPackSection(textures, frameIndex);
-                    native.palette = *(s32 *)entries != 0 ? (const uint8_t *)GetPackSection(entries, 0) : 0;
-                    native.format = frame[0];
-                    native.log2_width = frame[2];
-                    native.log2_height = frame[3];
-                    native.scale_s = (float)((u32)scaleS & 0xFFFFu) / 65536.0f;
-                    native.scale_t = (float)((u32)scaleT & 0xFFFFu) / 65536.0f;
-                    native.combine = format == 2 ? 32 : 33;
-                    native.env[0] = descriptor->envRed;
-                    native.env[1] = descriptor->envGreen;
-                    native.env[2] = descriptor->envBlue;
-                    SubmitEffect(((const void *)(g_displayListCursor)), R_SkyFanNativeSubmit(&native));
+                fanInput.scale_s = (float)((u32)scaleS & 0xFFFFu) / 65536.0f;
+                fanInput.scale_t = (float)((u32)scaleT & 0xFFFFu) / 65536.0f;
+                fanInput.texture_width = 1u << frame[2];
+                fanInput.texture_height = 1u << frame[3];
+                if (format == 2) {
+                    fanInput.env[0] = descriptor->envRed;
+                    fanInput.env[1] = descriptor->envGreen;
+                    fanInput.env[2] = descriptor->envBlue;
+                } else {
+                    fanInput.env[0] = fanInput.env[1] = fanInput.env[2] = 255;
+                }
+                built_vertices = sky_fan_build(&fanInput, built);
+                if (built_vertices != 0) {
+                    R_ModelState state = {0};
+                    int status;
+                    if (viewState == NULL) {
+                        G_Fatal("sky fan drawn for player %d before the camera solved its view", player);
+                    }
+                    state.view = viewState->viewport;
+                    state.scissor = viewState->scissor;
+                    state.preview = viewState->preview;
+                    state.prim[0] = state.prim[1] = state.prim[2] = state.prim[3] = 255;
+                    state.env[0] = state.env[1] = state.env[2] = state.env[3] = 255;
+                    state.blend = R_BLEND_ALPHA;
+                    state.zbuffer = true;
+                    state.owner = (uint64_t)(uintptr_t)object;
+                    status = R_SkyDraw(built, (uint32_t)built_vertices,
+                                       sky_texture(texture, (uint32_t)frameIndex, *(s32 *)entries != 0), &state);
+                    if (status != MOTECH_OK) {
+                        G_Fatal("R_SkyDraw of texture %u frame %d failed with status %d", texture, frameIndex, status);
+                    }
                 }
             }
         }
@@ -326,7 +483,6 @@ void Sky_DrawDepthSortedSceneEffects(Scene *scene, ClipView *view) {
     if (scene->active.count == 0 || view->hidden != 0) {
         return;
     }
-    R_CaptureViewModelview(&g_skyEffectProjectionMatrix);
     nearCount = 0;
     farCount = 0;
     for (object = ((SkyLayerRuntimeView *)(scene->active.head)); object != 0; object = ((SkyLayerRuntimeView *)(object->next))) {

@@ -15,6 +15,7 @@
 #include "COMMON/TRIPLE.H"
 #include "ANIM/CPOLYCOLLISION_TRACECEILINGTRIANGLE.H"
 #include "RENDER/GETPACKSECTION.H"
+#include "assets/pack_model.h"
 
 extern void Graphu64_MultiplyAffineMatrices(void *, void *, void *);
 
@@ -43,7 +44,6 @@ void CPolyCollision_TraceElementMesh(void *contextAddress) {
     void *collisionElement;
     void **meshResource;
     void *meshData;
-    s32 *parts;
     s32 partCount;
     s32 index;
 
@@ -54,10 +54,7 @@ void CPolyCollision_TraceElementMesh(void *contextAddress) {
     if (meshResource != 0) {
         Graphu64_MultiplyAffineMatrices(&((ContextB0 *)contextAddress)->transform, &((ElementE8 *)collisionElement)->transform, &((ContextB0 *)contextAddress)->matrix);
         meshData = ((void *)(*(void **)meshResource));
-        ((((ContextB0 *)contextAddress)->vertices) = (GetPackSection(meshData, 0)));
-#line 56
-        parts = GetPackSection(meshData, 2);
-        partCount = *parts;
+        partCount = (s32)((const Pack_Model *)meshData)->part_count;
         index = 0;
         if (partCount > 0) {
             do {

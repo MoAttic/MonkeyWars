@@ -554,9 +554,7 @@ extern void *g_characterPreviewTextReferenceShared1, *g_characterPreviewTextRefe
     *g_resultsGoalTwoFormat, *g_resultsTimeLimitFormat, *g_resultsMinutesSecondsOneFormat, *g_resultsMinutesSecondsTwoFormat, *g_resultsMinutesOneFormat, *g_resultsMinutesTwoFormat, *g_resultsPlayerOrLivesOneFormat,
     *g_pakDialogTextReferenceShared1, *g_resultsGoalLabelFormat, *g_resultsGoalValueFormat, *g_slotSelectionTextReferenceShared4;
 extern void Cinema_AddMessage(char *);
-extern s32 GetDirectoryEntry(s32 *, s32, s32);
-extern void *Cache_RequestWordCountedResourcePinned(s32, void **, s32, void *);
-extern ResultsText *Cache_RequestPackSection(s32, void *, s32, s32, void *, void *, void *);
+#include "SCENE/LEVEL_SECTIONS.H"
 
 extern int XStdio_FormatBuffer(void *, const char *, ...);
 extern int Player_GetLevelProgress(Profile *, s32);
@@ -564,26 +562,10 @@ extern void Scene_ReleaseCachedLevelData(Shared_World *);
 extern void *Cache_RequestResource(s32, u32, u32, u32, u32, uintptr_t, void *, const char *, u32);
 extern s32 LocatePackSection(void *, s32, s32, s32 *);
 extern s32 Key_FindKeyIndex(s32);
+/* Level section 8 of the pack schema holds the level name. */
 static inline void copyLevelName(Shared_World *world, s32 level, char *out, s32 limit) {
-    void *handle;
-    s32 entry;
-    void *bank;
-    ResultsText *name;
-    s32 length;
-
-    entry = GetDirectoryEntry(((s32 *)(world->resourceDirectory)), world->resourceBank, level);
-#line 556
-    bank = Cache_RequestWordCountedResourcePinned(0, &handle, entry, g_levelIndexText);
-    name = Cache_RequestPackSection(0, handle, 8, entry, world, 0, g_levelNameText);
-    length = name->length;
-    if (limit < length) {
-        length = limit;
-    }
-    native_copy_bytes(out, ((char *)(name->text)), length);
-    Cache_ReleaseResource(0, name);
-    if (world->level != level) {
-        Cache_ReleaseResource(0, ((void *)(bank)));
-    }
+    (void)world;
+    Cache_LevelSectionCopy((uint32_t)level, 8, out, limit);
 }
 static inline LevelChallenge *findLevelChallenge(Shared_World *world, s32 level) {
     s32 size;

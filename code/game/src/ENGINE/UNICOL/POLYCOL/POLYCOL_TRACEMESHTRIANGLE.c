@@ -19,28 +19,42 @@
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 
-#include "renderer/r_model_capture.h"
+#include "assets/pack_model.h"
+#include "PORT/GAME_FAIL.H"
 #include <stdlib.h>
 
-/* Use the source record for each corner so the collision result still points into the live vertex buffer. */
+/**
+ * Traces one part of a collision element mesh against the sweep in the context.
+ * The corners point at the live float vertices of the pack model so a hit still refers to the mesh. A part whose
+ * material is double sided traces its triangles both ways, as the sweep kinds 1, 7 and 8 do.
+ * @param context Collision query holding the sweep, the element transform and the reach.
+ * @param mesh The element mesh, a loaded Pack_Model.
+ * @param index Part index inside the model.
+ */
 void PolyCol_TraceMeshPart(ContextB0 *context, void *mesh, u32 index) {
-    const R_CaptureModel *model = R_CaptureModelFind(mesh);
-    if (!model || index >= model->part_count)
-        abort();
-    const R_CaptureModelPart *part = &model->parts[index];
+    const Pack_Model *model = mesh;
+    if (model == NULL || index >= model->part_count) {
+        G_Fatal("collision part %u is not in a mesh of %u parts", (unsigned)index,
+                model != NULL ? (unsigned)model->part_count : 0u);
+    }
+    const Pack_ModelPart *part = &model->parts[index];
+    if (part->material >= model->material_count) {
+        G_Fatal("collision part %u names material %u of %u", (unsigned)index, (unsigned)part->material,
+                (unsigned)model->material_count);
+    }
     Ray180 *ray = ((Ray180 *)(context->ray));
-    s16 *positions = ((s16 *)(context->vertices)) + 4;
-    context->flags = *(const u32 *)part->material;
+    /* Bit 4 of the query flags marks a double sided surface, which is a material that culls nothing. */
+    context->flags = model->materials[part->material].cull_mode == 0 ? 4u : 0u;
     const int reverse = (context->flags & 4) || context->kind == 1 || context->kind == 7 || context->kind == 8;
     for (u32 i = 0; i < part->index_count; i += 3) {
         CollisionVertex vertices[3];
         CollisionVertex *triangle[] = {vertices, vertices + 1, vertices + 2};
         for (u32 corner = 0; corner < 3; ++corner) {
             const u32 v = model->indices[part->first_index + i + corner];
-            s16 *source = positions + 8 * model->vertices[v].record;
+            const float *source = model->vertices[v].position;
             CollisionVertex *vertex = triangle[corner];
             CVector3 point;
-            ((vertex->position) = (source));
+            ((vertex->position) = ((void *)source));
             point.x = source[0];
             point.y = source[1];
             point.z = source[2];
@@ -98,11 +112,11 @@ void PolyCol_TraceMeshTriangle(ContextB0 *mesh,CollisionVertex **points) {
 #line 119
     polygon.vertexCount=3;
     do {
-        s16 *position=((s16 *)((*cursor)->position));
+        const float *position=((const float *)((*cursor)->position));
 #line 122
-        vertex.x=(f32)position[0];
-        vertex.y=(f32)position[1];
-        vertex.z=(f32)position[2];
+        vertex.x=position[0];
+        vertex.y=position[1];
+        vertex.z=position[2];
         Graphu64_TransformPoint(&((ElementE8 *)(mesh->element))->transform,&vertex,(char *)base+byteOffset);
 #line 126
         byteOffset+=(s32)sizeof(polygon.vertices[0]);

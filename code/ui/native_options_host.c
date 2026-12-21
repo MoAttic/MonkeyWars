@@ -12,12 +12,7 @@ static s32 page_accept(const OptPage *page, OptLive *live);
 static s32 page_back(const OptPage *page, OptLive *live);
 
 static struct {
-    MwuiNode rows[OPT_ROWS];
-    MwuiNode root;
-    char key[OPT_ROWS][12];
-    const OptPage *page; /* the page whose scene is built */
-    OptLive *live;       /* the host page whose scene is up or suspended, NULL for none */
-    bool suspended;      /* a page or a question lies over it: its scene is down and comes back when that goes */
+    OptLive *live; /* the host page whose scene the engine holds now, NULL for none (a page or a question may lie over it) */
 } s_host;
 
 static bool page_is_host(const OptPage *page)
@@ -25,15 +20,13 @@ static bool page_is_host(const OptPage *page)
     return page->hooks && page->hooks->host;
 }
 
+/* The words of a host page's scene: the caption of each row, and Go Back with its star while a change waits. */
 static const char *host_text(void *user, const char *key)
 {
-    (void)user;
-    const OptPage *page = s_host.page;
+    const OptLive *live = user;
+    const OptPage *page = live ? live->hs.page : NULL;
     if (!page) return NULL;
-    if (strcmp(key, "row.back") == 0) {
-        const OptLive *live = s_host.live;
-        return live && live->back_dirty > 0 ? options_back_dirty_caption : options_back_caption;
-    }
+    if (strcmp(key, "row.back") == 0) return live->back_dirty > 0 ? options_back_dirty_caption : options_back_caption;
     if (strncmp(key, "row.", 4) != 0) return NULL;
     const int i = atoi(key + 4);
     return i >= 0 && i < page->row_count - 1 ? page->rows[i].caption : NULL;
@@ -53,20 +46,20 @@ static void build_host_page(const OptPage *page, OptLive *live)
     live->root = root;
     live->rows = NULL;
     live->host = true;
-    s_host.page = page;
+    live->hs.page = page;
     for (int i = 0; i < page->row_count; i++) {
         const bool back = page->rows[i].kind == ROW_BACK;
-        snprintf(s_host.key[i], sizeof s_host.key[i], back ? "row.back" : "row.%d", i);
-        s_host.rows[i] = (MwuiNode){.kind = MWUI_BUTTON, .id = back ? live->look->back : OPT_ROW_ID + i,
-                                    .text_key = s_host.key[i]};
+        snprintf(live->hs.key[i], sizeof live->hs.key[i], back ? "row.back" : "row.%d", i);
+        live->hs.rows[i] = (MwuiNode){.kind = MWUI_BUTTON, .id = back ? live->look->back : OPT_ROW_ID + i,
+                                      .text_key = live->hs.key[i]};
     }
-    s_host.root = (MwuiNode){.kind = MWUI_PANEL, .id = page->id, .skin = MWUI_SKIN_PANEL, .min_w = MAIN_PANEL_WIDTH,
-                             .children = s_host.rows, .child_count = page->row_count};
+    live->hs.root = (MwuiNode){.kind = MWUI_PANEL, .id = page->id, .skin = MWUI_SKIN_PANEL, .min_w = MAIN_PANEL_WIDTH,
+                               .children = live->hs.rows, .child_count = page->row_count};
 }
 
 static void host_scene_up(OptLive *live, int focus)
 {
-    const N64cUiScene scene = {.root = &s_host.root,
+    const N64cUiScene scene = {.root = &live->hs.root,
                                .theme = mwui_theme_shared(),
                                .design_w = DESIGN_MENU_W,
                                .design_h = DESIGN_MENU_H,
@@ -76,7 +69,8 @@ static void host_scene_up(OptLive *live, int focus)
                                .open_x = live->view.x,
                                .open_y = live->view.y,
                                .skin_pixels = notice_skin,
-                               .text = host_text};
+                               .text = host_text,
+                               .user = live};
     if (!n64c_native_ui_scene_set(&scene)) NativeOptions_Stop("the engine refused a page scene");
 }
 
@@ -87,48 +81,54 @@ static void host_raise(OptLive *live)
     const int started = mwui_transition_open(&live->view);
     host_scene_up(live, OPT_ROW_ID);
     s_host.live = live;
-    s_host.suspended = false;
+    live->host_down = false;
     if (started & MWUI_EVENT_OPEN_SOUND) SoundElement_PlayFlatSound(MWUI_SOUND_OPEN);
 }
 
-/* A page or a question that lies over a host page takes its scene down, keeping where the focus stood. */
+/* A page or a question that lies over a host page takes its scene down, keeping where the focus stood. Each page keeps its
+ * own mark, so a host page over a host page (a compact parent under its child) comes back in its turn. */
 static void host_suspend(OptLive *owner)
 {
-    if (!owner || !owner->host || s_host.live != owner || s_host.suspended) return;
-    owner->host_focus = n64c_native_ui_scene_focus();
-    n64c_native_ui_scene_clear();
-    s_host.suspended = true;
+    if (!owner || !owner->host || owner->host_down) return;
+    if (s_host.live == owner) {
+        owner->host_focus = n64c_native_ui_scene_focus();
+        n64c_native_ui_scene_clear();
+        s_host.live = NULL;
+    }
+    owner->host_down = true;
 }
 
 /* It comes back when that goes, as it was, with no sound and no new opening. */
 static void host_resume(OptLive *owner)
 {
-    if (!owner || !owner->host || s_host.live != owner || !s_host.suspended || owner->uses <= 0) return;
+    if (!owner || !owner->host || !owner->host_down || owner->uses <= 0) return;
     host_scene_up(owner, owner->host_focus ? owner->host_focus : OPT_ROW_ID);
-    s_host.suspended = false;
+    s_host.live = owner;
+    owner->host_down = false;
 }
 
 /* The page is gone: its scene goes with it, unless something else's scene is up in its place. */
 static void host_lower(OptLive *live)
 {
-    if (s_host.live != live) return;
-    if (!s_host.suspended) n64c_native_ui_scene_clear();
-    s_host.live = NULL;
-    s_host.suspended = false;
+    if (s_host.live == live) {
+        n64c_native_ui_scene_clear();
+        s_host.live = NULL;
+    }
+    live->host_down = false;
 }
 
 /* One menu tick of the page's panel. */
 static void host_tick(OptLive *live)
 {
     mwui_transition_step(&live->view);
-    if (s_host.live == live && !s_host.suspended) n64c_native_ui_scene_set_open(live->view.x, live->view.y);
+    if (s_host.live == live) n64c_native_ui_scene_set_open(live->view.x, live->view.y);
 }
 
 /* An input of the page's scene: a direction moves the focus with the focus tick, A on a row is the page's A, and B its B. */
 static void host_input(const OptPage *page, OptLive *live, MwuiInput input, float x, float y)
 {
     MwuiAction action;
-    if (s_host.live != live || s_host.suspended || live->closing) return;
+    if (s_host.live != live || live->closing) return;
     if (!n64c_native_ui_scene_input(input, x, y, &action)) return;
     if (action.kind == MWUI_ACT_FOCUS) SoundElement_PlayFlatSound(3700);
     if (action.kind == MWUI_ACT_ACTIVATE) page_accept(page, live);

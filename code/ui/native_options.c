@@ -439,8 +439,8 @@ static const SectionSpec k_bindings_sections = {.count = 4, .names = {"PLAYER 1"
     .row_shown = bindings_row_shown, .max_rows = bindings_max_rows, .can_turn = bindings_can_turn_player,
     .turned = bindings_player_changed, .layout = bindings_section_layout, .selector_placed = bindings_selector_placed};
 
-static const OptPageHooks k_main_menu_hooks = {.panel = PANEL_MAIN_MENU};
-static const OptPageHooks k_quickmatch_hooks = {.panel = PANEL_MAIN_MENU, .rows_now = quickmatch_rows_now};
+static const OptPageHooks k_main_menu_hooks = {.panel = PANEL_MAIN_MENU, .host = 1};
+static const OptPageHooks k_quickmatch_hooks = {.panel = PANEL_MAIN_MENU, .rows_now = quickmatch_rows_now, .host = 1};
 static const OptPageHooks k_trial_input_hooks = {.page_room = trial_input_room, .add_nodes = trial_input_nodes};
 static const OptPageHooks k_root_hooks = {.overlay_child = 1, .panel = PANEL_MAIN_MENU_UNLESS_OVERLAY, .host = 1};
 static void video_prepare(void);
@@ -450,7 +450,7 @@ static const OptPageHooks k_video_hooks = {.overlay_child = 1, .sections = &k_vi
     .prepare = video_prepare, .frame = video_frame};
 static const OptPageHooks k_sound_hooks = {.overlay_child = 1};
 static const OptPageHooks k_sound_output_hooks = {.prepare = options_sound_prepare, .frame = sound_frame};
-static const OptPageHooks k_control_hooks = {.overlay_child = 1};
+static const OptPageHooks k_control_hooks = {.overlay_child = 1, .host = 1};
 static const OptPageHooks k_player_settings_hooks = {.sections = &k_player_settings_sections};
 static const OptPageHooks k_bindings_hooks = {.frame = bindings_frame, .accept = bindings_hook_accept,
     .back = bindings_hook_back, .direction = bindings_direction, .destroy = bindings_hook_destroy,
@@ -530,6 +530,13 @@ struct OptLive {
     bool host;     /* a host page: its rows are a scene the host draws and there are no nodes of its own (native_options_host.c) */
     MwuiTransition view; /* a host page's panel, opening and closing on the cartridge's fade curve */
     int host_focus;      /* where the focus stood when the page's scene went down under another page or a question */
+    bool host_down;      /* its scene is down under another page or a question and comes back when that goes */
+    struct {             /* a host page's scene, its own so a page over it never writes the page below */
+        MwuiNode rows[OPT_ROWS];
+        MwuiNode root;
+        char key[OPT_ROWS][12];
+        const OptPage *page;
+    } hs;
     OptList *lists[OPT_ROWS];
     int shown[OPT_ROWS]; /* the widget index each list last showed */
     int long_value[OPT_ROWS]; /* current setting index at the center of a long list */
@@ -3477,7 +3484,7 @@ static void confirm_input(OptLive *live, MwuiInput input, float x, float y)
  * the window. */
 int NativeOptions_HostPointer(float x, float y, int action)
 {
-    OptLive *live = s_confirm.live ? s_confirm.live : (s_host.live && !s_host.suspended ? s_host.live : NULL);
+    OptLive *live = s_confirm.live ? s_confirm.live : s_host.live;
     if (!live || live->uses <= 0) return 0;
     const bool question = live == s_confirm.live;
     const OptPage *owner_page = &k_pages[live - s_live];

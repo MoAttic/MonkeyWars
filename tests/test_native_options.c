@@ -855,9 +855,23 @@ unsigned native_menu_take(MwuiOptions *now)
     return (menu_take)(now);
 }
 
+static void host_focus(int row);
+/* The live record of a page that is up as a host page, or NULL. */
+static OptLive *host_live_of(s32 page)
+{
+    const OptPage *p = page_of(page);
+    OptLive *l = p ? &s_live[p - k_pages] : NULL;
+    return l && l->host && l->uses > 0 ? l : NULL;
+}
 static s32 send(s32 page, void *actor, s32 event)
 {
     s32 (*dispatch)(void *, s32, s32, s32, s32) = (s32 (*)(void *, s32, s32, s32, s32))(size_t)NativeOptions_PageDispatcher(page);
+    OptLive *host = host_live_of(page);
+    if (host && actor && event == EVENT_ACCEPT && s_host.live == host) {
+        /* The older checks name a row by setting the guest focus: a host page's A takes the row its scene has focused. */
+        for (int i = 0; i < host->hs.root.child_count; ++i)
+            if (host->hs.rows[i].id == focused) host_focus(focused);
+    }
     return dispatch(actor, event, 0, 1, 0);
 }
 static void open_page(s32 page)
@@ -875,7 +889,20 @@ static void close_page(s32 page)
     send(page, NativeOptions_PageData(page), EVENT_DESTROY);
     NativeOptions_ReleasePage(page);
 }
-static void frame(void) { send(owner, NativeOptions_PageData(owner), EVENT_FRAME); }
+/* The older checks say a closing panel has finished by setting the guest fade closed before a frame: for a host page that
+ * is the seven ticks of its curve. */
+static void frame(void)
+{
+    OptLive *host = host_live_of(owner);
+    const int ticks = host && host->closing && fade.mode == FADE_CLOSED ? MWUI_CLOSE_TICKS : 1;
+    for (int tick = 0; tick < ticks; ++tick) send(owner, NativeOptions_PageData(owner), EVENT_FRAME);
+}
+/* Whether a page has started closing: its guest fade is closing, or its host panel is. */
+static int closing_started(s32 page)
+{
+    OptLive *host = host_live_of(page);
+    return host ? host->view.state == MWUI_CLOSING : fade.mode == FADE_CLOSING;
+}
 /* A confirmation takes its answer by closing its panel first: the answer and the return come once the panel has closed,
  * after the seven ticks of the cartridge's closing curve and with its close sound. */
 static void confirm_closes(void)
@@ -892,6 +919,17 @@ static void host_focus(int row)
         n64c_native_ui_scene_input(MWUI_IN_DOWN, 0.0f, 0.0f, &moved);
     for (int guard = 0; n64c_native_ui_scene_focus() != row && guard < 16; ++guard)
         n64c_native_ui_scene_input(MWUI_IN_UP, 0.0f, 0.0f, &moved);
+}
+/* Whether a host page's row with this id says these words. */
+static int host_caption_is(s32 page, int id, const char *text)
+{
+    const OptLive *l = host_live_of(page);
+    for (int i = 0; l && i < l->hs.root.child_count; ++i) {
+        if (l->hs.rows[i].id != id) continue;
+        const char *words = host_text((void *)l, l->hs.rows[i].text_key);
+        return words && !strcmp(words, text);
+    }
+    return 0;
 }
 /* A host page's panel opens and closes on the cartridge's curve: seven frames each way. */
 static void host_opens(void)
@@ -1148,16 +1186,16 @@ static void root_tests(void)
           "the root page is a host page: a bare root under its own id and no archive page read");
     check(!on_page(77) && !on_page(3000) && !on_page(80) && wrap_count == 0 && fade_frame == 0 && flicker_group == 0,
           "it has no guest nodes, no wrapped row and no guest fade or flicker");
-    check(n64c_native_ui_scene_active() && s_host.live == root_live && s_host.root.child_count == 6 &&
-              s_host.rows[0].id == 3000 && s_host.rows[4].id == 3004 && s_host.rows[5].id == 80,
+    check(n64c_native_ui_scene_active() && s_host.live == root_live && root_live->hs.root.child_count == 6 &&
+              root_live->hs.rows[0].id == 3000 && root_live->hs.rows[4].id == 3004 && root_live->hs.rows[5].id == 80,
           "its scene holds five leaf options followed by Go Back under the guest's row ids");
-    check(!strcmp(host_text(NULL, "row.0"), "VIDEO OPTIONS") && !strcmp(host_text(NULL, "row.1"), "SOUND OPTIONS") &&
-              !strcmp(host_text(NULL, "row.2"), "PLAYER OPTIONS") && !strcmp(host_text(NULL, "row.3"), "GAME OPTIONS") &&
-              !strcmp(host_text(NULL, "row.4"), "CHEATS") && !strcmp(host_text(NULL, "row.back"), "GO BACK") &&
-              host_text(NULL, "row.5") == NULL && host_text(NULL, "other") == NULL,
+    check(!strcmp(host_text(root_live, "row.0"), "VIDEO OPTIONS") && !strcmp(host_text(root_live, "row.1"), "SOUND OPTIONS") &&
+              !strcmp(host_text(root_live, "row.2"), "PLAYER OPTIONS") && !strcmp(host_text(root_live, "row.3"), "GAME OPTIONS") &&
+              !strcmp(host_text(root_live, "row.4"), "CHEATS") && !strcmp(host_text(root_live, "row.back"), "GO BACK") &&
+              host_text(root_live, "row.5") == NULL && host_text(root_live, "other") == NULL,
           "its words are the rows' captions and GO BACK");
     check(n64c_native_ui_scene_focus() == 3000 && root_live->view.state == MWUI_OPENING &&
-              s_host.root.min_w == MAIN_PANEL_WIDTH && s_host.rows[0].kind == MWUI_BUTTON,
+              root_live->hs.root.min_w == MAIN_PANEL_WIDTH && root_live->hs.rows[0].kind == MWUI_BUTTON,
           "the focus starts on the first row and the panel starts opening at the Main Menu's width");
     {
         MwuiAction moved;
@@ -1276,16 +1314,16 @@ static void root_tests(void)
     host_focus(3003);
     open_page(OPT_PAGE_APPLY_CHANGES); /* the asking page is still the open screen, as the game's switch has it */
     stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_APPLY_CHANGES, 0);
-    check(s_host.suspended && s_confirm.live != NULL && n64c_native_ui_scene_focus() == CONFIRM_NO,
+    check(root_live->host_down && s_host.live == NULL && s_confirm.live != NULL && n64c_native_ui_scene_focus() == CONFIRM_NO,
           "a question over a host page puts the page's scene down and its own up");
-    check(NativeOptions_HostPointer(0.5f, 0.5f, POINTER_HOVER) == 1 && s_host.live == root_live,
+    check(NativeOptions_HostPointer(0.5f, 0.5f, POINTER_HOVER) == 1 && root_live->host_down,
           "the question takes the pointer and the page still holds its place");
     owner = OPT_PAGE_APPLY_CHANGES;
     for (int tick = 0; tick < MWUI_OPEN_TICKS; tick++) frame();
     binding_input(CONFIRM_NO, EVENT_BACK); /* B keeps the asking page: YES and NO send it on its way out */
     confirm_closes();
     close_page(OPT_PAGE_APPLY_CHANGES);
-    check(!s_host.suspended && n64c_native_ui_scene_active() && n64c_native_ui_scene_focus() == 3003 &&
+    check(!root_live->host_down && s_host.live == root_live && n64c_native_ui_scene_active() && n64c_native_ui_scene_focus() == 3003 &&
               s_confirm.live == NULL,
           "when the question goes the page's scene comes back with the focus where it stood");
     owner = OPT_PAGE_ROOT;
@@ -1294,11 +1332,11 @@ static void root_tests(void)
 
     /* Go Back shows its star while a change waits, with no node to write it on. */
     open_page(OPT_PAGE_ROOT);
-    check(!strcmp(host_text(NULL, "row.back"), "GO BACK"), "Go Back is plain while nothing waits");
+    check(!strcmp(host_text(root_live, "row.back"), "GO BACK"), "Go Back is plain while nothing waits");
     back_show(root_live, 1);
-    check(!strcmp(host_text(NULL, "row.back"), "GO BACK*") && root_live->back_dirty == 1, "Go Back shows its star while a change waits");
+    check(!strcmp(host_text(root_live, "row.back"), "GO BACK*") && root_live->back_dirty == 1, "Go Back shows its star while a change waits");
     back_show(root_live, 0);
-    check(!strcmp(host_text(NULL, "row.back"), "GO BACK"), "and drops it when nothing waits");
+    check(!strcmp(host_text(root_live, "row.back"), "GO BACK"), "and drops it when nothing waits");
     close_page(OPT_PAGE_ROOT);
 }
 
@@ -2582,7 +2620,7 @@ static void overlay_gateway_tests(s32 gateway)
 /* No row's label or value text is drawn scaled below 1, and each value fits inside the panel. */
 static void unsquished_text_tests(void)
 {
-    static const s32 pages[] = {OPT_PAGE_VIDEO, OPT_PAGE_GAME, OPT_PAGE_MULTIPLAYER, OPT_PAGE_TRIALS};
+    static const s32 pages[] = {OPT_PAGE_VIDEO, OPT_PAGE_GAME};
     int squeezed = 0, outside = 0, values = 0;
     MwuiOptions now;
     options_all_off(&now);
@@ -2861,6 +2899,11 @@ static void binding_input(int row, int event)
 {
     s32 (*dispatch)(void *, s32, s32, s32, s32) = (s32 (*)(void *, s32, s32, s32, s32))(size_t)NativeOptions_PageDispatcher(owner);
     focused = (s16)row;
+    OptLive *host = host_live_of(owner);
+    if (host && s_host.live == host) {
+        for (int i = 0; i < host->hs.root.child_count; ++i)
+            if (host->hs.rows[i].id == row) host_focus(row);
+    }
     if ((row == CONFIRM_YES || row == CONFIRM_NO) && n64c_native_ui_scene_active()) {
         /* A confirmation's focus is its scene's: move it to the row the way the pad would. */
         MwuiAction moved;
@@ -4308,10 +4351,8 @@ static void multiplayer_tests(void)
     open_page(OPT_PAGE_MULTIPLAYER);
     stack_is(2, 3, OPT_PAGE_MULTIPLAYER, 0, 0);
     OptRoot *root = NativeOptions_PageData(owner);
-    check(root->focus == on_page(OPT_ROW_ID) && panel_fits(page_of(owner)) &&
-              caption_is(OPT_ROW_ID, "QUICKMATCH", MAIN_PANEL_WIDTH, ALIGN_CENTRE) &&
-              caption_is(OPT_ROW_ID + 1, "CREATE MATCH", MAIN_PANEL_WIDTH, ALIGN_CENTRE) &&
-              caption_is(80, "GO BACK", MAIN_PANEL_WIDTH, ALIGN_CENTRE),
+    check(n64c_native_ui_scene_focus() == OPT_ROW_ID && host_caption_is(owner, OPT_ROW_ID, "QUICKMATCH") &&
+              host_caption_is(owner, OPT_ROW_ID + 1, "CREATE MATCH") && host_caption_is(owner, 80, "GO BACK"),
           "Multiplayer shows Quickmatch, Create Match and Back in order");
     focused = 80;
     send(owner, root, EVENT_ACCEPT);
@@ -4325,8 +4366,8 @@ static void multiplayer_tests(void)
     open_page(OPT_PAGE_MULTIPLAYER);
     focused = OPT_ROW_ID;
     send(owner, NativeOptions_PageData(owner), EVENT_ACCEPT);
-    check(quickmatchs == 0 && switches == 0 && fade.mode == FADE_CLOSING,
-          "Quickmatch starts the page's closing fade and does not start the match yet");
+    check(quickmatchs == 0 && switches == 0 && closing_started(owner),
+          "Quickmatch starts the page's closing panel and does not start the match yet");
     fade.mode = FADE_CLOSED;
     frame();
     check(quickmatchs == 1 && quickmatch_humans == 1 && switches == 0 && controller_mode == 1,
@@ -4350,10 +4391,8 @@ static void multiplayer_tests(void)
     stack_is(3, 3, OPT_PAGE_MULTIPLAYER, OPT_PAGE_QUICKMATCH_PLAYERS, 0);
     open_page(OPT_PAGE_QUICKMATCH_PLAYERS);
     root = NativeOptions_PageData(owner);
-    check(root->focus == on_page(OPT_ROW_ID) && panel_fits(page_of(owner)) &&
-              caption_is(OPT_ROW_ID, "1 PLAYER", MAIN_PANEL_WIDTH, ALIGN_CENTRE) &&
-              caption_is(OPT_ROW_ID + 1, "2 PLAYERS", MAIN_PANEL_WIDTH, ALIGN_CENTRE) &&
-              caption_is(80, "GO BACK", MAIN_PANEL_WIDTH, ALIGN_CENTRE),
+    check(n64c_native_ui_scene_focus() == OPT_ROW_ID && host_caption_is(owner, OPT_ROW_ID, "1 PLAYER") &&
+              host_caption_is(owner, OPT_ROW_ID + 1, "2 PLAYERS") && host_caption_is(owner, 80, "GO BACK"),
           "Quickmatch player count menu with 2 inputs shows 1 PLAYER, 2 PLAYERS and GO BACK");
     focused = OPT_ROW_ID + 1;
     send(owner, root, EVENT_ACCEPT);
@@ -4376,10 +4415,8 @@ static void multiplayer_tests(void)
     /* 3 and 4 assigned players: menu lists up to 3 PLAYERS / 4 PLAYERS and launches with H humans. */
     connected_ports = 0x7;
     open_page(OPT_PAGE_QUICKMATCH_PLAYERS);
-    check(caption_is(OPT_ROW_ID, "1 PLAYER", MAIN_PANEL_WIDTH, ALIGN_CENTRE) &&
-              caption_is(OPT_ROW_ID + 1, "2 PLAYERS", MAIN_PANEL_WIDTH, ALIGN_CENTRE) &&
-              caption_is(OPT_ROW_ID + 2, "3 PLAYERS", MAIN_PANEL_WIDTH, ALIGN_CENTRE) &&
-              caption_is(80, "GO BACK", MAIN_PANEL_WIDTH, ALIGN_CENTRE),
+    check(host_caption_is(owner, OPT_ROW_ID, "1 PLAYER") && host_caption_is(owner, OPT_ROW_ID + 1, "2 PLAYERS") &&
+              host_caption_is(owner, OPT_ROW_ID + 2, "3 PLAYERS") && host_caption_is(owner, 80, "GO BACK"),
           "Quickmatch player count menu with 3 inputs lists 1 to 3 players and GO BACK");
     focused = OPT_ROW_ID + 2;
     send(owner, NativeOptions_PageData(owner), EVENT_ACCEPT);
@@ -4390,11 +4427,9 @@ static void multiplayer_tests(void)
 
     connected_ports = 0xf;
     open_page(OPT_PAGE_QUICKMATCH_PLAYERS);
-    check(caption_is(OPT_ROW_ID, "1 PLAYER", MAIN_PANEL_WIDTH, ALIGN_CENTRE) &&
-              caption_is(OPT_ROW_ID + 1, "2 PLAYERS", MAIN_PANEL_WIDTH, ALIGN_CENTRE) &&
-              caption_is(OPT_ROW_ID + 2, "3 PLAYERS", MAIN_PANEL_WIDTH, ALIGN_CENTRE) &&
-              caption_is(OPT_ROW_ID + 3, "4 PLAYERS", MAIN_PANEL_WIDTH, ALIGN_CENTRE) &&
-              caption_is(80, "GO BACK", MAIN_PANEL_WIDTH, ALIGN_CENTRE),
+    check(host_caption_is(owner, OPT_ROW_ID, "1 PLAYER") && host_caption_is(owner, OPT_ROW_ID + 1, "2 PLAYERS") &&
+              host_caption_is(owner, OPT_ROW_ID + 2, "3 PLAYERS") && host_caption_is(owner, OPT_ROW_ID + 3, "4 PLAYERS") &&
+              host_caption_is(owner, 80, "GO BACK"),
           "Quickmatch player count menu with 4 inputs lists 1 to 4 players and GO BACK");
     focused = OPT_ROW_ID + 3;
     send(owner, NativeOptions_PageData(owner), EVENT_ACCEPT);
@@ -4427,16 +4462,11 @@ static void trials_tests(void)
 
     stack_is(2, 3, OPT_PAGE_TRIALS, 0, 0);
     open_page(OPT_PAGE_TRIALS);
-    OptRoot *root = NativeOptions_PageData(owner);
-    OptElement *one = row_node(OPT_ROW_ID), *two = row_node(OPT_ROW_ID + 1), *back = row_node(80);
-    check(root->focus == &one->node && panel_fits(page_of(owner)) && wrap_count == 3 &&
-              caption_is(one->node.id, "1 PLAYER TRIALS", MAIN_PANEL_WIDTH, ALIGN_CENTRE) &&
-              caption_is(two->node.id, "2 PLAYER TRIALS", MAIN_PANEL_WIDTH, ALIGN_CENTRE) &&
-              caption_is(back->node.id, "GO BACK", MAIN_PANEL_WIDTH, ALIGN_CENTRE) &&
-              one->links[1] == &two->node && two->links[1] == &back->node && back->links[1] == &one->node &&
-              !(one->node.flags & NODE_DISABLED) && !(two->node.flags & NODE_DISABLED),
+    check(n64c_native_ui_scene_focus() == OPT_ROW_ID && wrap_count == 0 &&
+              host_caption_is(owner, OPT_ROW_ID, "1 PLAYER TRIALS") && host_caption_is(owner, OPT_ROW_ID + 1, "2 PLAYER TRIALS") &&
+              host_caption_is(owner, 80, "GO BACK"),
           "Trials has three usable rows in order");
-    binding_input(one->node.id, EVENT_ACCEPT);
+    binding_input(OPT_ROW_ID, EVENT_ACCEPT);
     fade.mode = FADE_CLOSED;
     frame();
     check(switches == 1 && switch_opened == GAME_PAGE_TRIAL_PROFILE && controller_mode == 1,
@@ -4448,8 +4478,8 @@ static void trials_tests(void)
         connected_ports = ports;
         controller_mode = 0;
         binding_input(OPT_ROW_ID + 1, EVENT_ACCEPT);
-        check(switches == 0 && fade.mode == FADE_CLOSING,
-              "Two player Trials starts the closing fade before switching screens");
+        check(switches == 0 && closing_started(owner),
+              "Two player Trials starts the closing panel before switching screens");
         fade.mode = FADE_CLOSED;
         frame();
         check(switches == 1 && switch_opened == (ports == 3 ? GAME_PAGE_TRIAL_ARENAS : OPT_PAGE_TRIAL_INPUT) &&
@@ -4566,17 +4596,18 @@ static void control_root_tests(void)
     stack_is(1, OPT_PAGE_ROOT, 0, 0, 0);
     open_page(OPT_PAGE_CONTROL);
     OptRoot *root = NativeOptions_PageData(owner);
-    OptElement *first = row_node(OPT_ROW_ID), *back = row_node(80);
-    check(root && root->node.id == OPT_PAGE_CONTROL && root->focus == &first->node && wrap_count == 5 &&
-              panel_fits(page_of(owner)) && back->links[1] == &first->node && first->links[0] == &back->node,
-          "Player Options is a page of its own with four entries and Go Back");
+    OptLive *control_live = &s_live[page_of(owner) - k_pages];
+    check(root && root->node.id == OPT_PAGE_CONTROL && control_live->host && wrap_count == 0 &&
+              n64c_native_ui_scene_focus() == OPT_ROW_ID && control_live->hs.root.child_count == 5 &&
+              control_live->hs.rows[4].id == 80,
+          "Player Options is a host page of its own with four entries and Go Back, focused on the first");
     for (int i = 0; i < 4; ++i) {
-        check(caption_is(OPT_ROW_ID + i, entries[i].caption, 195, ALIGN_CENTRE) &&
-                  row_node(OPT_ROW_ID + i)->links[1] == &row_node(i == 3 ? 80 : OPT_ROW_ID + i + 1)->node,
+        check(!strcmp(host_text(control_live, i == 0 ? "row.0" : i == 1 ? "row.1" : i == 2 ? "row.2" : "row.3"), entries[i].caption) &&
+                  control_live->hs.rows[i].id == OPT_ROW_ID + i,
               "an entry has its caption and the next row below it");
+        host_opens();
         binding_input(OPT_ROW_ID + i, EVENT_ACCEPT);
-        fade.mode = FADE_CLOSED;
-        frame();
+        host_closes();
         check(switches == 1 && switch_opened == entries[i].opens, "an entry opens its own page after the fade");
         switches = 0;
         close_page(owner);
@@ -4610,8 +4641,8 @@ static void control_root_tests(void)
     open_page(OPT_PAGE_CONTROL);
     stack_is(2, GAME_PAGE_COMPACT_OPTIONS, OPT_PAGE_CONTROL, 0, 0);
     root = NativeOptions_PageData(owner);
-    check((root->node.flags & NODE_OVERLAY) && fade_frame == 77 && flicker_group == 79,
-          "a parent that hosts overlays opens Control Options as an overlay with fade and flicker transitions");
+    check((root->node.flags & NODE_OVERLAY) && n64c_native_ui_scene_active() && s_live[page_of(owner) - k_pages].host,
+          "a parent that hosts overlays opens Control Options as an overlay with its panel opening");
     close_page(owner);
     stack_is(2, 10, 3, 0, 0);
     open_page(OPT_PAGE_CONTROL);
@@ -4622,9 +4653,9 @@ static void control_root_tests(void)
     open_page(OPT_PAGE_CONTROL);
     stack_is(2, GAME_PAGE_COMPACT_OPTIONS, OPT_PAGE_CONTROL, 0, 0);
     root = NativeOptions_PageData(owner);
+    host_opens();
     binding_input(80, EVENT_ACCEPT);
-    fade.mode = FADE_CLOSED;
-    frame();
+    host_closes();
     check(returns == 1 && ready && choice == -1, "Go Back from the pause menu answers the pause menu with its Back choice");
     ready = 0;
     close_page(owner);
@@ -5396,19 +5427,6 @@ static MenuMetrics menu_metrics(OptNode *panel)
     return m;
 }
 
-static int menu_rows_even(OptNode *panel)
-{
-    int previous = -1, pitch = -1;
-    for (OptNode *node = panel->child; node; node = node->next) {
-        if (node->kind != KIND_ELEMENT || !(node->flags & NODE_LINKED) || !(node->flags & NODE_VISIBLE)) continue;
-        if (node->w != panel->w || node->x != 0 || node->offset_x != 0) return 0;
-        if (previous >= 0 && pitch >= 0 && node->y - previous != pitch) return 0;
-        if (previous >= 0) pitch = node->y - previous;
-        previous = node->y;
-    }
-    return 1;
-}
-
 static void print_metrics(const char *name, const MenuMetrics *m)
 {
     printf("LAYOUT %-12s rows=%d panel=%dx%d row=%dx%d pitch=%d top=%d bottom=%d caption_w=%d caption_x=%d font=%d scale=%.2f\n",
@@ -5441,23 +5459,16 @@ static void standard_menu_tests(void)
         glyph_width = g ? 7 : saved_glyph; /* the standard mock glyph, then wide N64 glyph stress */
         for (size_t s = 0; s < sizeof submenus / sizeof *submenus; ++s) {
             open_page(submenus[s].page);
-            OptNode *panel = on_page(k_main_look.panel);
-            const MenuMetrics m = menu_metrics(panel);
-            if (!g) print_metrics(submenus[s].name, &m);
-            check(m.rows == submenus[s].rows, "the submenu shows its rows and Go Back");
-            check(m.panel_w == main_metrics.panel_w, "the submenu panel is as wide as the main menu panel");
-            check(m.row_w == main_metrics.row_w && m.row_h <= MAIN_ROW_SLOT,
-                  "the submenu rows are as wide as the main menu rows and fit its row slot");
-            check(m.pitch == main_metrics.pitch, "the submenu rows are as far apart as the main menu rows");
-            check(m.caption_w == m.row_w && m.caption_x == 0 && m.scale == main_metrics.scale &&
-                      m.font == main_metrics.font,
-                  "the submenu captions fill the row at the main menu font scale");
-            check(menu_rows_even(panel), "the submenu rows are flush with the panel at an even pitch");
-            check(abs(m.top - m.bottom) <= 2 && m.panel_h < 136 && m.panel_h % 8 == 0 &&
-                      m.panel_h == (m.rows * m.pitch - 3 + 2 * OPT_PANEL_PADDING + 7) / 8 * 8,
-                  "the submenu panel height hugs its rows with the same padding");
-            check(panel->x == (((OptRoot *)NativeOptions_PageData(submenus[s].page))->node.w - m.panel_w) / 2,
-                  "the submenu panel is centered on the screen");
+            /* A submenu is a host page: its panel is the scene's, at the Main Menu's width, its rows one theme row apart. */
+            const OptLive *live = host_live_of(submenus[s].page);
+            check(live != NULL && live->hs.root.child_count == submenus[s].rows, "the submenu shows its rows and Go Back");
+            check(live && live->hs.root.min_w == main_metrics.panel_w, "the submenu panel is as wide as the main menu panel");
+            check(live && live->hs.root.kind == MWUI_PANEL && live->hs.root.skin == MWUI_SKIN_PANEL,
+                  "the submenu panel wears the one metallic frame");
+            int rows_alike = live != NULL;
+            for (int r = 0; live && r < live->hs.root.child_count; ++r)
+                rows_alike &= live->hs.rows[r].kind == MWUI_BUTTON && live->hs.rows[r].min_w == 0.0f && live->hs.rows[r].min_h == 0.0f;
+            check(rows_alike, "the submenu rows are all buttons of the theme's one row height");
             close_page(submenus[s].page);
         }
     }
@@ -5470,8 +5481,8 @@ static void standard_menu_tests(void)
 static void horizontal_centering_tests(void)
 {
     static const s32 pages[] = {
-        OPT_PAGE_VIDEO, OPT_PAGE_SOUND, OPT_PAGE_SOUND_OUTPUT, OPT_PAGE_GAME, OPT_PAGE_CONTROL,
-        OPT_PAGE_CONTROL_ASSIGN, OPT_PAGE_PLAYER_SETTINGS, OPT_PAGE_CONTROL_SETTINGS, OPT_PAGE_MULTIPLAYER, OPT_PAGE_QUICKMATCH_PLAYERS, OPT_PAGE_TRIALS,
+        OPT_PAGE_VIDEO, OPT_PAGE_SOUND, OPT_PAGE_SOUND_OUTPUT, OPT_PAGE_GAME,
+        OPT_PAGE_CONTROL_ASSIGN, OPT_PAGE_PLAYER_SETTINGS, OPT_PAGE_CONTROL_SETTINGS,
     };
     const int saved_glyph = glyph_width;
     const int test_glyphs[] = {saved_glyph, 7}; /* standard mock width and wide N64 glyph stress */
@@ -6137,7 +6148,7 @@ static void german_archive_without_blood_row_test(void)
         options_default(&options);
         menu_configure(&options, 0, &caps);
         open_page(OPT_PAGE_TRIALS);
-        check(on_page(OPT_ROW_ID) != NULL, "Trials menu builds on DE and EU-X archive page 4");
+        check(host_live_of(OPT_PAGE_TRIALS) != NULL, "Trials menu builds on DE and EU-X");
         close_page(OPT_PAGE_TRIALS);
         open_page(OPT_PAGE_VIDEO);
         check(on_page(OPT_ROW_ID) != NULL, "Video menu (with slider) builds on DE and EU-X archive page 4");
@@ -6656,10 +6667,11 @@ static void widescreen_frame_tests(void)
     stack_is(2, GAME_PAGE_COMPACT_OPTIONS, OPT_PAGE_CONTROL, 0, 0);
     {
         OptRoot *root = NativeOptions_PageData(owner);
-        OptNode *panel = on_page(k_main_look.panel);
-        check(panel && (root->node.flags & NODE_OVERLAY) && panel->x == options_panel_x(root->node.w, panel->w) &&
-                  panel->x >= OPT_PANEL_SCREEN_MARGIN && panel->x + panel->w <= root->node.w - OPT_PANEL_SCREEN_MARGIN,
-              "the compact panel is centred in the root, inside the frame");
+        const OptLive *live = host_live_of(owner);
+        /* The compact page is a host scene: the engine centres it in the target at one scale, so it is centred at every
+         * aspect and inside the frame as long as its width fits the root with the margin each side. */
+        check(live && (root->node.flags & NODE_OVERLAY) && live->hs.root.min_w <= root->node.w - 2 * OPT_PANEL_SCREEN_MARGIN,
+              "the compact panel is a scene that fits the root inside the frame");
     }
     close_page(owner);
 
@@ -6723,7 +6735,7 @@ static void widescreen_frame_tests(void)
           "a block that fits keeps the margin and gap");
 
     /* Extreme glyph stress: no list row leaves its panel or draws its label over its value. */
-    static const s32 pages[] = {OPT_PAGE_VIDEO, OPT_PAGE_GAME, OPT_PAGE_MULTIPLAYER, OPT_PAGE_TRIALS};
+    static const s32 pages[] = {OPT_PAGE_VIDEO, OPT_PAGE_GAME};
     const int saved_glyph = glyph_width;
     MwuiOptions now;
     options_all_off(&now);
@@ -6903,31 +6915,35 @@ static void options_submenu_transition_tests(void)
     stack_is(2, 1, GAME_PAGE_TAB_OPTIONS, 0, 0);
     open_page(OPT_PAGE_CONTROL);
     OptRoot *ctrl_root = NativeOptions_PageData(OPT_PAGE_CONTROL);
-    check((ctrl_root->node.flags & NODE_OVERLAY) && fade_frame == 77 && flicker_group == 79,
-          "pause Control Options creates its standard fade and flicker transitions");
+    OptLive *ctrl_live = &s_live[page_of(OPT_PAGE_CONTROL) - k_pages];
+    check((ctrl_root->node.flags & NODE_OVERLAY) && ctrl_live->host && n64c_native_ui_scene_active() &&
+              ctrl_live->view.state == MWUI_OPENING,
+          "pause Control Options is a host scene that starts opening");
+    host_opens();
     stack_is(3, 1, GAME_PAGE_TAB_OPTIONS, OPT_PAGE_CONTROL, 0);
     focused = OPT_ROW_ID; /* open first child */
     send(OPT_PAGE_CONTROL, ctrl_root, EVENT_ACCEPT);
-    check(fade.mode == FADE_CLOSING, "entering a child from pause Control Options closes its fade");
-    fade.mode = FADE_CLOSED;
-    frame();
-    check(switches == 1, "Control Options switches after its fade closes");
+    check(ctrl_live->view.state == MWUI_CLOSING, "entering a child from pause Control Options closes its panel");
+    host_closes();
+    check(switches == 1, "Control Options switches after its panel closes");
     open_page(OPT_PAGE_BINDINGS);
-    check(!(ctrl_root->node.flags & NODE_VISIBLE), "compact child hides its parent while open");
-    fade.mode = FADE_CLOSED;
+    check(!(ctrl_root->node.flags & NODE_VISIBLE) && ctrl_live->host_down && s_host.live == NULL,
+          "compact child hides its parent and takes its scene down while open");
     close_page(OPT_PAGE_BINDINGS);
-    check((ctrl_root->node.flags & NODE_VISIBLE) && fade.mode == FADE_OPENING,
-          "closing a compact child restores its parent and re-opens the closed fade");
+    check((ctrl_root->node.flags & NODE_VISIBLE) && !ctrl_live->host_down && s_host.live == ctrl_live,
+          "closing a compact child restores its parent and brings its scene back");
 
-    /* 2. Confirm modal opened without closing parent fade leaves parent fade mode untouched. */
-    fade.mode = 3; /* FADE_OPEN */
-    stack_is(3, 1, GAME_PAGE_TAB_OPTIONS, OPT_PAGE_CONTROL, 0);
+    /* 2. A confirm modal over the open parent takes the parent's scene down and gives it back. */
+    ctrl_live->view.state = MWUI_OPEN;
+    ctrl_live->view.x = ctrl_live->view.y = 1.0f;
+    stack_is(3, 1, GAME_PAGE_TAB_OPTIONS, OPT_PAGE_CONTROL, 0); /* the asking page is the open screen as the question opens */
     open_page(OPT_PAGE_BINDINGS_RESET);
-    check(n64c_native_ui_scene_active() && fade.mode == 3, "compact confirm dialog is a host scene and leaves the parent's fade alone");
+    check(n64c_native_ui_scene_active() && s_confirm.live != NULL && ctrl_live->host_down,
+          "compact confirm dialog is a host scene over the parent's scene");
     close_page(OPT_PAGE_BINDINGS_RESET);
-    check(!n64c_native_ui_scene_active(), "closing the confirm dialog takes its scene down");
-    check((ctrl_root->node.flags & NODE_VISIBLE) && fade.mode == 3,
-          "closing a confirm modal over an open parent does not re-trigger FADE_OPENING");
+    check(s_confirm.live == NULL && !ctrl_live->host_down && s_host.live == ctrl_live &&
+              (ctrl_root->node.flags & NODE_VISIBLE) && ctrl_live->view.state == MWUI_OPEN,
+          "closing a confirm modal over an open parent brings the parent's scene back, still open");
     close_page(OPT_PAGE_CONTROL);
 
     /* 3. TAB metallic console submenu slide state machine and focus preservation. */
@@ -7528,7 +7544,7 @@ static void options_submenus_back_audit_tests(void)
 {
     static const s32 submenus[] = {
         OPT_PAGE_VIDEO,          OPT_PAGE_SOUND,
-        OPT_PAGE_SOUND_OUTPUT,   OPT_PAGE_CONTROL,     OPT_PAGE_CONTROL_ASSIGN,
+        OPT_PAGE_SOUND_OUTPUT,   OPT_PAGE_CONTROL_ASSIGN,
         OPT_PAGE_PLAYER_SETTINGS, OPT_PAGE_CONTROL_SETTINGS, OPT_PAGE_BINDINGS,  OPT_PAGE_GAME,
     };
     MwuiOptions options;

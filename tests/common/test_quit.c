@@ -81,7 +81,7 @@ static bool fail_write;
 static size_t writes;
 
 void Sys_Log(const char *message) {
-    if (strstr(message, "quit:"))
+    if (strstr(message, "Writing ") || strstr(message, "Couldn't write"))
         snprintf(diagnostic, sizeof(diagnostic), "%s", message);
 }
 void Sys_Free(void *memory) {

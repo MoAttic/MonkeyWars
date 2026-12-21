@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The ammo probe: the product leaves it empty and a debug flavour start installs the logging probe only when its switch is
  * set. This test links the debug start (dbg_boot.c) and the switch reader, as the debug flavour does. */
-#include "../../code/debug/dbg_public.h"
-#include "../../code/debug/dbg_probe.h"
+#include "debug/dbg_public.h"
+#include "debug/dbg_probe.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

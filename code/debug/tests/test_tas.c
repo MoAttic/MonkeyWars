@@ -3,9 +3,9 @@
  * hands the pad back to the live source after the movie, and exits cleanly a fixed
  * number of polls after the movie ends. NATIVE_INPUT feeds channel 0 from datagrams: the
  * newest wins, a press released before the poll still counts once, and every poll is recorded. */
-#include "../../code/input/in_cont.h"
-#include "../../code/debug/dbg_tas.h"
-#include "../core/sys_wake.h"
+#include "input/in_cont.h"
+#include "debug/dbg_tas.h"
+#include "core/sys_wake.h"
 #include <poll.h>
 #include <signal.h>
 #include <stddef.h>

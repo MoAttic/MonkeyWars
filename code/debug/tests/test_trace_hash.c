@@ -2,8 +2,8 @@
 /* The scheduler trace hash (core/n64c_trace_hash.h): known FNV-1a vectors, line order and line framing, and the real
  * scheduler trace of two guest threads hashing to the same value on two runs. This is the correctness check under the
  * determinism oracle that holds the guest thread order fixed while the workers are replaced one by one. */
-#include "../core/n64c_internal.h"
-#include "../core/n64c_trace_hash.h"
+#include "core/n64c_internal.h"
+#include "core/n64c_trace_hash.h"
 #include <stdio.h>
 #include <stdlib.h>
 

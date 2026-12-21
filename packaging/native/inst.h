@@ -161,7 +161,7 @@ bool inst_test_map_eu_x_catalogue_fields(uint8_t *image, size_t bytes);
 
 /* The world descriptor of pack.json: the sprites of group 16 of the world member that live as PNG files, and where the
  * overlay holding their unpacked blocks sits. The world textures of group 3 are no part of it: the member keeps their
- * bytes and the installer writes their decoded PNG files beside it (INST_WORLD_TEXTURE_DIR). An entry is a stream the world member no
+ * bytes and the installer writes their decoded PNG files beside it (INST_IMAGES_DIR). An entry is a stream the world member no
  * longer stores (its range reads as zeros). A group is in the descriptor whole or not at all. The arrays are heap
  * allocated, a world holds hundreds of entries. */
 typedef struct {

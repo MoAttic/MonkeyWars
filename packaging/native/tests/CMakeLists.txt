@@ -17,7 +17,7 @@ add_test(NAME pack_format COMMAND test_pack_format)
 set_tests_properties(pack_format PROPERTIES LABELS unit)
 
 add_executable(test_world test_world.c "${format_root}/packaging/native/inst_world.c" "${format_root}/packaging/native/inst_sprite.c"
-    "${format_root}/packaging/native/inst_png.c" "${format_root}/packaging/native/inst_texture_pack.c")
+    "${format_root}/packaging/native/inst_png.c")
 target_include_directories(test_world PRIVATE "${format_root}")
 set_target_properties(test_world PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
 if(MSVC)
@@ -79,3 +79,19 @@ foreach(name png texture)
     add_test(NAME pack_${name} COMMAND test_${name})
     set_tests_properties(pack_${name} PROPERTIES LABELS unit)
 endforeach()
+
+set(native "${format_root}/packaging/native")
+add_executable(test_export test_export.c "${native}/inst_images.c" "${native}/inst_glb.c" "${native}/inst_level.c"
+    "${native}/inst_cues.c" "${native}/inst_model.c" "${native}/inst_world.c" "${native}/inst_sprite.c"
+    "${native}/inst_png.c")
+target_include_directories(test_export PRIVATE "${format_root}")
+set_target_properties(test_export PROPERTIES C_STANDARD 23 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+if(MSVC)
+    target_compile_options(test_export PRIVATE /W4 /WX)
+else()
+    target_compile_options(test_export PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    target_link_libraries(test_export PRIVATE m)
+endif()
+# The real ROM checks run when RAGE_DECOMP_ROM or RAGE_TEST_ROM names the USA rev 1 ROM, else they skip.
+add_test(NAME pack_export COMMAND test_export "${RAGE_DECOMP_ROM}")
+set_tests_properties(pack_export PROPERTIES LABELS unit SKIP_RETURN_CODE 77)

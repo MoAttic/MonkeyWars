@@ -1,0 +1,42 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#ifndef INST_MODEL_H
+#define INST_MODEL_H
+/**
+ * @module The ROM model decoder. An object of the world's root group 0 (objects_index) holds, in its section 1, a pack
+ * whose only section is the RNC stream of the model pack. The model pack has section 0 the vertex records (an eight
+ * byte header, then 16 byte records: position s16 x3, a flag, s and t s16 in s10.5, colour or normal bytes x4),
+ * section 2 the parts (one pack per part: the 24 byte material record, then the packed commands) and, for a skinned
+ * model, section 5 {record bytes, bone count, records}. All words are big endian.
+ *
+ * Commands, a byte and its pair: 0x80 set is a triangle of three 5 bit slots (a second pair with 0x80 set is a second
+ * triangle), 0x20 loads n records into slots, 0x40 selects the bone of the loads that follow, 0x60 changes the s and t of
+ * one slot and 0x00 ends the part.
+ */
+#include <stddef.h>
+#include <stdint.h>
+
+/* The root group of the world slice that lists the objects. */
+#define INST_MODEL_GROUP 0u
+
+/**
+ * Counts the objects of the world slice.
+ *
+ * @param world The world slice, big endian.
+ * @param size Its length.
+ * @param count Receives the object count.
+ * @return 0 on success, -1 for a slice with no objects group.
+ */
+int inst_model_count(const uint8_t *world, size_t size, size_t *count);
+
+/**
+ * Decodes the model of one object into a GLB file.
+ *
+ * @param world The world slice.
+ * @param size Its length.
+ * @param object The portable 0 based index of the object in root group 0.
+ * @param glb Receives a malloc'd file, freed by the caller.
+ * @param glb_size Receives its length.
+ * @return 0 on success. -1 with errno ENOENT for an object that has no model and EILSEQ for bytes that do not decode.
+ */
+int inst_model_build(const uint8_t *world, size_t size, size_t object, uint8_t **glb, size_t *glb_size);
+#endif

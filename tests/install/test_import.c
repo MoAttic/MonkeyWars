@@ -76,10 +76,23 @@ static void import_one(const InstDump *dump, const char *path, const char *work)
 
     MoTechVfs *vfs = motech_vfs_create();
     Test_Check(vfs && motech_vfs_add_layer(vfs, MOTECH_PACK_BASE_DIR, base) == MOTECH_OK, "mount the base pack");
-    const char *const prefixes[] = {"audio/", "music/", "data/music/", "images/ui/"};
+    const char *const prefixes[] = {"audio/", "music/", "data/music/", "images/ui/", "images/world/", "models/", "levels/",
+                                    "data/world/"};
     for (size_t i = 0; i < sizeof prefixes / sizeof prefixes[0]; i++) {
         size_t files = 0;
         Test_Check(motech_vfs_list(vfs, prefixes[i], count, &files) == MOTECH_OK && files > 0, prefixes[i]);
+    }
+    Test_Check(motech_vfs_exists(vfs, "images/world/index.txt"), "the world texture key index is written");
+    Test_Check(motech_vfs_exists(vfs, "data/audio/cues.json"), "the cue table is written");
+    Test_Check(motech_vfs_exists(vfs, "levels/0000/level.json") && motech_vfs_exists(vfs, "levels/0036/level.json") &&
+                   !motech_vfs_exists(vfs, "levels/0037/level.json"),
+               "the 37 levels are written");
+    Test_Check(motech_vfs_exists(vfs, "models/0000.glb") || motech_vfs_exists(vfs, "models/0001.glb"),
+               "the models are written under their object index");
+    for (const char *const *name = (const char *const[]){"objects_index", "levels_index", "textures_index", nullptr}; *name; ++name) {
+        char file[96];
+        snprintf(file, sizeof file, "data/world/%s.bin", *name);
+        Test_Check(motech_vfs_exists(vfs, file), file);
     }
     Test_Check(motech_vfs_exists(vfs, "rom.z64"), "the cartridge image is a plain file of the base pack");
     Refused r = {0, 0};

@@ -3,7 +3,6 @@
 #include "packaging/native/inst_world.h"
 #include "packaging/native/inst_png.h"
 #include "packaging/native/inst_sprite.h"
-#include "packaging/native/inst_texture_pack.h"
 #include "../../../tests/test_check.h"
 #include <stdbool.h>
 #include <stdio.h>
@@ -524,125 +523,6 @@ static void real_textures(const uint8_t *world, size_t size, size_t count) {
     Test_Check(decoded + empty == count, "every world texture decodes in every frame and palette");
 }
 
-/* Writes a 2 by 2 RGBA picture as a PNG file. */
-static void write_picture(const char *path, const uint8_t rgba[16]) {
-    InstPng png = {.width = 2, .height = 2, .depth = 8, .type = INST_PNG_RGBA, .stride = 8, .rows = (uint8_t *)(uintptr_t)rgba};
-    uint8_t *bytes = NULL;
-    size_t size = 0;
-    Test_Check(!inst_png_write(&png, &bytes, &size), "encode a picture");
-    FILE *f = fopen(path, "wb");
-    Test_Check(f && fwrite(bytes, 1, size, f) == size && !fclose(f), "write a picture");
-    free(bytes);
-}
-
-/* The world texture PNG reader (inst_texture_pack.h): a frame found by its key, a palette by its key within the same
- * entry, the palette's colour mode applied to the colours, and nothing for what the index does not hold. */
-static void pack_reader(void) {
-    const char *top = "texture_pack_work";
-    char path[256];
-    snprintf(path, sizeof path, "%s/textures", top);
-    (void)make_dir(top);
-    (void)make_dir(path);
-    snprintf(path, sizeof path, "%s/textures/world", top);
-    (void)make_dir(path);
-    snprintf(path, sizeof path, "%s/textures/world/0003", top);
-    (void)make_dir(path);
-    snprintf(path, sizeof path, "%s/textures/world/0009", top);
-    (void)make_dir(path);
-    /* entry 3: one CI4 frame in two palettes. Entry 9: an RGBA32 frame, and a CI4 frame with entry 3's bytes. */
-    const uint8_t info[4] = {1, 0, 1, 1}, direct_info[4] = {2, 0, 1, 1};
-    const uint8_t frame[2] = {0x12, 0x21}, direct[16] = {7};
-    uint8_t red[32] = {0}, blue[32] = {0}, swapped[32] = {0};
-    red[2] = 0xF8, red[3] = 0x01;
-    blue[2] = 0x00, blue[3] = 0x3F;
-    for (size_t c = 0; c < sizeof red; c += 2) { /* the red palette as the game holds it after colour mode 1 */
-        const unsigned v = inst_world_recolour(1, (unsigned)red[c] << 8 | red[c + 1]);
-        swapped[c] = (uint8_t)(v >> 8);
-        swapped[c + 1] = (uint8_t)v;
-    }
-    const uint8_t ci8_info[4] = {0, 0, 1, 1}, ci8_frame[4] = {0, 1, 2, 20};
-    uint8_t first[64] = {0}, second[64] = {0};
-    second[40] = 0x55; /* colour 20 differs */
-    snprintf(path, sizeof path, "%s/textures/world/0005", top);
-    (void)make_dir(path);
-    const uint8_t red_picture[16] = {248, 0, 0, 255, 248, 0, 0, 255, 248, 0, 0, 255, 0, 0, 0, 0};
-    const uint8_t blue_picture[16] = {0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 0, 0};
-    const uint8_t other_picture[16] = {1, 1, 1, 255, 1, 1, 1, 255, 1, 1, 1, 255, 1, 1, 1, 255};
-    snprintf(path, sizeof path, "%s/textures/world/0003/f00p00.png", top);
-    write_picture(path, red_picture);
-    snprintf(path, sizeof path, "%s/textures/world/0003/f00p01.png", top);
-    write_picture(path, blue_picture);
-    snprintf(path, sizeof path, "%s/textures/world/0009/f00p00.png", top);
-    write_picture(path, other_picture);
-    snprintf(path, sizeof path, "%s/textures/world/0009/f01p00.png", top);
-    write_picture(path, other_picture);
-    snprintf(path, sizeof path, "%s/textures/world/0005/f00p00.png", top);
-    write_picture(path, red_picture);
-    snprintf(path, sizeof path, "%s/textures/world/0005/f00p01.png", top);
-    write_picture(path, blue_picture);
-    snprintf(path, sizeof path, "%s/textures/world/index.txt", top);
-    FILE *f = fopen(path, "w");
-    Test_Check(f != NULL, "write the index");
-    fprintf(f, "f %016llx 3 0\n", (unsigned long long)inst_world_frame_key(info, frame, sizeof frame));
-    fprintf(f, "p %016llx 3 0 0 32 %016llx\n", (unsigned long long)inst_world_palette_key(red, sizeof red),
-            (unsigned long long)inst_world_key(INST_WORLD_KEY_SEED, red, sizeof red));
-    fprintf(f, "p %016llx 3 0 1 32 %016llx\n", (unsigned long long)inst_world_palette_key(swapped, sizeof swapped),
-            (unsigned long long)inst_world_key(INST_WORLD_KEY_SEED, swapped, sizeof swapped));
-    fprintf(f, "p %016llx 3 1 0 32 %016llx\n", (unsigned long long)inst_world_palette_key(blue, sizeof blue),
-            (unsigned long long)inst_world_key(INST_WORLD_KEY_SEED, blue, sizeof blue));
-    /* two CI8 palettes of entry 5 that agree in their first 16 colours and differ after: the whole key picks one */
-    fprintf(f, "f %016llx 5 0\n", (unsigned long long)inst_world_frame_key(ci8_info, ci8_frame, sizeof ci8_frame));
-    fprintf(f, "p %016llx 5 0 0 64 %016llx\n", (unsigned long long)inst_world_palette_key(first, sizeof first),
-            (unsigned long long)inst_world_key(INST_WORLD_KEY_SEED, first, sizeof first));
-    fprintf(f, "p %016llx 5 1 0 64 %016llx\n", (unsigned long long)inst_world_palette_key(second, sizeof second),
-            (unsigned long long)inst_world_key(INST_WORLD_KEY_SEED, second, sizeof second));
-    fprintf(f, "f %016llx 9 0\n", (unsigned long long)inst_world_frame_key(direct_info, direct, sizeof direct));
-    fprintf(f, "f %016llx 9 1\n", (unsigned long long)inst_world_frame_key(info, frame, sizeof frame));
-    Test_Check(!fclose(f), "close the index");
-
-    InstTexturePack *pack = inst_texture_pack_open(top);
-    Test_Check(pack && inst_texture_pack_frames(pack) == 4 && inst_texture_pack_palettes(pack) == 5, "the index reads");
-    InstWorldImage image;
-    /* the game's copy of the second palette as a rebuilt block holds it: the last section, with bytes after it */
-    uint8_t open_second[96];
-    memcpy(open_second, second, sizeof second);
-    memset(open_second + sizeof second, 0xAB, sizeof open_second - sizeof second);
-    Test_Check(!inst_texture_pack_image(pack, ci8_info, ci8_frame, sizeof ci8_frame, open_second, sizeof open_second,
-                                        &image) && !memcmp(image.rgba, blue_picture, 16),
-               "palettes that agree in their first 16 colours are told apart by their whole bytes");
-    free(image.rgba);
-    Test_Check(!inst_texture_pack_image(pack, ci8_info, ci8_frame, sizeof ci8_frame, first, sizeof first, &image) &&
-                   !memcmp(image.rgba, red_picture, 16),
-               "and the other one is found as well");
-    free(image.rgba);
-    Test_Check(!inst_texture_pack_image(pack, info, frame, sizeof frame, red, sizeof red, &image) && image.width == 2 &&
-                   image.height == 2 && !memcmp(image.rgba, red_picture, 16),
-               "a frame in its first palette is its PNG as it is");
-    free(image.rgba);
-    Test_Check(!inst_texture_pack_image(pack, info, frame, sizeof frame, blue, sizeof blue, &image) &&
-                   !memcmp(image.rgba, blue_picture, 16),
-               "a frame in its second palette is that palette's PNG");
-    free(image.rgba);
-    Test_Check(!inst_texture_pack_image(pack, info, frame, sizeof frame, swapped, sizeof swapped, &image) &&
-                   image.rgba[0] == 0 && image.rgba[1] == 255 && image.rgba[2] == 0 && image.rgba[3] == 255 && !image.rgba[15],
-               "a palette in colour mode 1 gives the PNG with red and green swapped");
-    free(image.rgba);
-    Test_Check(!inst_texture_pack_image(pack, direct_info, direct, sizeof direct, NULL, 0, &image) &&
-                   !memcmp(image.rgba, other_picture, 16),
-               "a format with no palette is its frame's PNG");
-    free(image.rgba);
-    const uint8_t unknown[32] = {9};
-    Test_Check(inst_texture_pack_image(pack, info, frame, sizeof frame, unknown, sizeof unknown, &image) == -1 && !image.rgba,
-               "a palette the index does not hold finds nothing, not another entry's");
-    Test_Check(inst_texture_pack_image(pack, info, frame, sizeof frame, NULL, 0, &image) == -1,
-               "a paletted frame with no palette finds nothing");
-    const uint8_t other_frame[2] = {0x33, 0x33};
-    Test_Check(inst_texture_pack_image(pack, info, other_frame, sizeof other_frame, red, sizeof red, &image) == -1,
-               "a frame the index does not hold finds nothing");
-    inst_texture_pack_close(pack);
-    Test_Check(!inst_texture_pack_open("texture_pack_work/none"), "a folder with no index opens no pack");
-}
-
 /* The texture resources of a whole ROM. The game requests a texture by cartridge address, so a texture could lie
  * outside the world's texture group: every RNC stream whose CRCs hold and that unpacks to a texture resource decoding in
  * every frame and palette is counted, by format, with how many lie inside the world slice. */
@@ -689,7 +569,6 @@ int main(int argc, char **argv) {
     synthetic();
     decode();
     keys();
-    pack_reader();
     sprites();
     const char *path = argc > 1 && argv[1][0] ? argv[1] : getenv("RAGE_TEST_ROM");
     if (!path || !path[0]) {

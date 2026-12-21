@@ -7,6 +7,11 @@
  *   music/NNNN.mid         one standard MIDI file for each song sequence
  *   data/music/NNNN.json   the header words of the song of the same number
  *   images/ui/NNNN.png     one PNG for each menu texture of the cartridge's graphics archive
+ *   data/audio/cues.json   the cue table: every WAV as a cue and every song as a track
+ *   images/world/          the world textures by frame and palette key, with index.txt
+ *   models/NNNN.glb        the model of each object of the world's root group 0 that has one
+ *   levels/NNNN/           level.json and one .bin for each of the 13 sections of a level
+ *   data/world/            the 24 root groups of the world slice whole, one .bin each
  * and then validates the whole directory with motech_vfs_validate. A file that does not convert, a file the
  * validator refuses and an import that produced no file of a kind are errors. Nothing is skipped quietly.
  */
@@ -26,13 +31,16 @@ typedef struct {
     size_t sounds;   /**< WAV files below audio */
     size_t songs;    /**< MIDI files below music, each with a JSON file below data/music */
     size_t images;   /**< PNG files below images/ui */
+    size_t world_images; /**< PNG files below images/world */
+    size_t models;   /**< GLB files below models */
+    size_t levels;   /**< folders below levels */
     size_t problems; /**< files motech_vfs_validate refused, 0 after a successful import */
 } InstImportCounts;
 
 /**
  * Imports the audio and graphics slices of a verified cartridge into a pack directory.
  * @param rom The verified big-endian cartridge image.
- * @param slices The slices of the cartridge's layout. Only the ones named "audio" and "graphics" are read.
+ * @param slices The slices of the cartridge's layout. Only the ones named "audio", "graphics" and "world" are read.
  * @param count How many slices.
  * @param dir An existing directory that holds no pack files yet. The pack files are written below it.
  * @param counts Receives what was written, may be nullptr.

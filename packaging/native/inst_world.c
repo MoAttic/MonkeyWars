@@ -88,6 +88,48 @@ int inst_world_texture_block(const uint8_t *world, size_t size, size_t index, ui
     return *block ? 0 : -1;
 }
 
+int inst_world_group_bytes(const uint8_t *world, size_t size, unsigned group, uint8_t **owned, const uint8_t **bytes,
+                           size_t *length) {
+    const uint8_t *raw;
+    size_t raw_size;
+    *owned = NULL;
+    if (section_count(world, size) <= group || !section(world, size, group, &raw, &raw_size) || !raw_size)
+        return -1;
+    *bytes = inst_rnc_unpack_block(raw, raw_size, owned, length);
+    return *bytes ? 0 : -1;
+}
+
+int inst_world_group_count(const uint8_t *world, size_t size, unsigned group, size_t *count) {
+    uint8_t *owned;
+    const uint8_t *bytes;
+    size_t length;
+    if (inst_world_group_bytes(world, size, group, &owned, &bytes, &length))
+        return -1;
+    *count = length >= 8 && word(bytes) <= (length - 4) / 4 - 1 ? word(bytes) : 0;
+    free(owned);
+    return 0;
+}
+
+int inst_world_group_entry(const uint8_t *world, size_t size, unsigned group, size_t index, uint8_t **owned,
+                           const uint8_t **bytes, size_t *length) {
+    const uint8_t *directory, *entry;
+    size_t directory_size, entry_size;
+    *owned = NULL;
+    if (section_count(world, size) <= group || !section(world, size, group, &directory, &directory_size) ||
+        !section(directory, directory_size, index, &entry, &entry_size) || !entry_size)
+        return -1;
+    *bytes = inst_rnc_unpack_block(entry, entry_size, owned, length);
+    return *bytes ? 0 : -1;
+}
+
+int inst_world_pack_section(const uint8_t *pack, size_t size, size_t index, const uint8_t **out, size_t *length) {
+    return section(pack, size, index, out, length) ? 0 : -1;
+}
+
+size_t inst_world_pack_count(const uint8_t *pack, size_t size) {
+    return section_count(pack, size);
+}
+
 static uint8_t widen(unsigned five) {
     return (uint8_t)(five << 3 | five >> 2);
 }

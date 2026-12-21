@@ -5,8 +5,8 @@
 #define _XOPEN_SOURCE 700
 #include "../test_check.h"
 #include "packaging/native/inst.h"
+#include "packaging/native/inst_images.h"
 #include "packaging/native/inst_png.h"
-#include "packaging/native/inst_texture_pack.h"
 #include "packaging/native/inst_world.h"
 #include "qcommon/com_sha256.h"
 #include <ftw.h>
@@ -122,33 +122,44 @@ int main(int argc, char **argv) {
     printf("world pack: %zu converted streams, overlay %zu bytes, peak resident %zu KiB before open and %zu KiB after\n",
            ranges, inst_pack_overlay_bytes(pack), before, after);
 
-    /* the textures: one RGBA PNG for each frame in each palette, and a key for each frame and palette */
+    /* the textures: images/world/<frame key>_<palette key>.png for each frame and palette key of the index */
     {
         char index_path[INST_PATH];
-        snprintf(index_path, sizeof index_path, "%s/%s/%s", stage, INST_WORLD_TEXTURE_DIR, INST_WORLD_TEXTURE_INDEX);
+        snprintf(index_path, sizeof index_path, "%s/" INST_IMAGES_DIR "/" INST_IMAGES_INDEX, stage);
         size_t index_size;
         uint8_t *index = slurp(index_path, &index_size);
-        size_t frame_keys = 0, palette_keys = 0, images = 0;
+        size_t frame_keys = 0, palette_keys = 0, images = 0, entry_frame_key_count = 0;
+        unsigned long long entry_frame_key[1024];
+        unsigned entry_of_key[1024];
         for (const char *line = (const char *)index; *line;) {
-            unsigned entry, frame;
-            if (line[0] == 'f' && sscanf(line, "f %*16[0-9a-f] %u %u", &entry, &frame) == 2) {
+            unsigned entry, frame, mode, palette_bytes;
+            unsigned long long key, palette_key, whole;
+            if (line[0] == 'f' && sscanf(line, "f %llx %u %u", &key, &entry, &frame) == 3) {
                 frame_keys++;
-                char png_path[INST_PATH];
-                snprintf(png_path, sizeof png_path, "%s/%s/" INST_WORLD_TEXTURE_IMAGE, stage, INST_WORLD_TEXTURE_DIR, entry,
-                         frame, 0u);
-                if (frame == 0 && !access(png_path, F_OK)) {
+                if (frame == 0 && entry_frame_key_count < 1024) {
+                    entry_frame_key[entry_frame_key_count] = key;
+                    entry_of_key[entry_frame_key_count++] = entry;
+                }
+            } else {
+                Test_Check(line[0] == 'p' && sscanf(line, "p %llx %u %u %u %u %llx", &palette_key, &entry, &frame, &mode,
+                                                    &palette_bytes, &whole) == 6,
+                           "an index line is a frame or a palette key");
+                palette_keys++;
+                for (size_t k = 0; k < entry_frame_key_count; k++) {
+                    if (entry_of_key[k] != entry)
+                        continue;
+                    char name[64], png_path[INST_PATH];
+                    Test_Check(!inst_images_name(name, sizeof name, entry_frame_key[k], palette_key), "a name");
+                    snprintf(png_path, sizeof png_path, "%s/" INST_IMAGES_DIR "/%s", stage, name);
                     size_t png_size;
                     uint8_t *bytes = slurp(png_path, &png_size);
                     InstPng png;
                     Test_Check(!inst_png_read(bytes, png_size, &png) && png.type == INST_PNG_RGBA && png.depth == 8,
-                               "a texture frame is a plain RGBA PNG");
+                               "a texture frame is a plain RGBA PNG named by its keys");
                     inst_png_free(&png);
                     free(bytes);
                     images++;
                 }
-            } else {
-                Test_Check(line[0] == 'p', "an index line is a frame or a palette key");
-                palette_keys++;
             }
             line = strchr(line, '\n');
             Test_Check(line != NULL, "an index line ends");
@@ -160,52 +171,28 @@ int main(int argc, char **argv) {
         Test_Check(frame_keys > 500 && palette_keys > 0 && images > 400, "every texture has its files and keys");
     }
 
-    /* the run time's lookup: each frame in each palette, keyed from the bytes the game holds, finds the picture the
-     * importer decoded, also when its last section runs on past the data as in a rebuilt variation block */
+    /* models, levels, root groups and cues: every product of the schema is there */
     {
-        /* the boot opens them from the folder of the pack in use, which the pack names */
-        Test_Check(inst_pack_dir(pack) && !strcmp(inst_pack_dir(pack), stage), "the pack names the folder it opened");
-        InstTexturePack *textures = inst_texture_pack_open(inst_pack_dir(pack));
-        Test_Check(textures != NULL, "open the world textures");
-        size_t gs = be32(original + 4 * (INST_WORLD_GROUP_TEXTURES + 1)), n = be32(original + gs), found = 0, missed = 0;
-        for (size_t i = 0; i < n; i++) {
-            uint8_t *owned = NULL;
-            const uint8_t *block, *frame, *palette = NULL;
-            size_t block_size, frame_size, palette_size = 0;
-            InstWorldTexture shape;
-            if (inst_world_texture_block(original, WORLD_SIZE, i, &owned, &block, &block_size) ||
-                inst_world_texture_shape(block, block_size, &shape)) {
-                free(owned);
-                continue;
-            }
-            const uint8_t info[4] = {(uint8_t)shape.format, 0, block[be32(block + 4) + 2], block[be32(block + 4) + 3]};
-            const size_t palettes = inst_world_paletted(shape.format) ? shape.palettes : 1;
-            for (size_t f = 0; f < shape.frames; f++)
-                for (size_t p = 0; p < palettes; p++) {
-                    InstWorldImage want, got;
-                    Test_Check(!inst_world_texture_frame(block, block_size, f, &frame, &frame_size), "a frame's bytes");
-                    if (inst_world_paletted(shape.format)) {
-                        Test_Check(!inst_world_texture_palette(block, block_size, p, &palette, &palette_size),
-                                   "a palette's bytes");
-                        palette_size = (size_t)(block + block_size - palette); /* open, as in a rebuilt block */
-                    }
-                    Test_Check(!inst_world_texture_rgba(block, block_size, f, p, &want), "the importer's picture");
-                    /* the frame as an open section: the bytes after it are the rest of the block */
-                    const size_t open_size = (size_t)(block + block_size - frame);
-                    if (!inst_texture_pack_image(textures, info, frame, open_size, palette, palette_size, &got) &&
-                        got.width == want.width && got.height == want.height &&
-                        !memcmp(got.rgba, want.rgba, (size_t)want.width * want.height * 4))
-                        found++;
-                    else
-                        missed++;
-                    free(want.rgba);
-                    free(got.rgba);
-                }
-            free(owned);
+        char path[INST_PATH];
+        size_t glbs = 0, levels = 0;
+        for (unsigned i = 0; i < 347; i++) {
+            snprintf(path, sizeof path, "%s/models/%04u.glb", stage, i);
+            glbs += !access(path, F_OK);
         }
-        inst_texture_pack_close(textures);
-        printf("world pack: %zu pictures found by their keys, %zu missed\n", found, missed);
-        Test_Check(found == 6175 && !missed, "every frame in every palette is found as the importer decoded it");
+        for (unsigned i = 0; i < 37; i++) {
+            snprintf(path, sizeof path, "%s/levels/%04u/level.json", stage, i);
+            levels += !access(path, F_OK);
+        }
+        Test_Check(glbs == 345 && levels == 37, "345 models and 37 levels are written");
+        snprintf(path, sizeof path, "%s/data/world/objects_index.bin", stage);
+        Test_Check(!access(path, F_OK), "the root groups are written");
+        snprintf(path, sizeof path, "%s/data/audio/cues.json", stage);
+        size_t cues_size;
+        uint8_t *cues = slurp(path, &cues_size);
+        Test_Check(strstr((const char *)cues, "\"id\":1120,") && strstr((const char *)cues, "\"id\":3715,") &&
+                       strstr((const char *)cues, "\"tracks\":[") && strstr((const char *)cues, "\"id\":52,"),
+                   "cues.json holds the cues and the track the screens play");
+        free(cues);
     }
 
     /* the served world against the ROM's: only the patched words and the void ranges differ */

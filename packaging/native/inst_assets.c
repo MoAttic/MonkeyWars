@@ -3,10 +3,11 @@
  * has one product, the verified big-endian cartridge image rom.z64; pack.json lists every file so more
  * extracted archives can join it. The cartridge path the game boots from is resolved through the VFS. */
 #define _XOPEN_SOURCE 700
-#include "assets/pack_cart.h"
 #include "motech/pack.h"
 #include "qcommon/com_sha256.h"
 #include "packaging/native/inst.h"
+#include "packaging/native/inst_cues.h"
+#include "packaging/native/inst_export.h"
 #include "packaging/native/inst_import.h"
 #include "packaging/native/inst_media.h"
 #include "packaging/native/inst_midi.h"
@@ -31,6 +32,9 @@
 #include <time.h>
 #include <unistd.h>
 
+/* The verified cartridge image kept beside the pack's products. The game reads no cartridge byte at run time: the
+ * installer and its verifier are the only readers of this file. */
+#define INST_CART_FILE "rom.z64"
 #define PARTIAL "base.partial-"
 #define OLD "base.old-"
 #define CHUNK (1u << 20)
@@ -285,138 +289,6 @@ static int write_entry_files(const char *top, size_t index, size_t id, const Ins
     return 0;
 }
 
-/* A growing text buffer for the texture index. */
-typedef struct {
-    char *text;
-    size_t size, capacity;
-} IndexText;
-
-static int index_line(IndexText *t, const char *line) {
-    const size_t n = strlen(line);
-    if (t->size + n + 1 > t->capacity) {
-        size_t capacity = t->capacity ? 2 * t->capacity : 1u << 16;
-        while (capacity < t->size + n + 1)
-            capacity *= 2;
-        char *grown = realloc(t->text, capacity);
-        if (!grown)
-            return -1;
-        t->text = grown;
-        t->capacity = capacity;
-    }
-    memcpy(t->text + t->size, line, n + 1);
-    t->size += n;
-    return 0;
-}
-
-/* The keys of one texture entry: each frame's, and each palette's under every colour mode the game may apply to it. */
-static int index_entry(IndexText *t, size_t index, const uint8_t *block, size_t block_size, const InstWorldTexture *shape) {
-    const uint8_t *palette;
-    size_t palette_size;
-    char line[96];
-    for (size_t f = 0; f < shape->frames; f++) {
-        uint64_t key;
-        if (inst_world_texture_frame_key(block, block_size, f, &key))
-            return -1;
-        snprintf(line, sizeof line, "f %016llx %zu %zu\n", (unsigned long long)key, index, f);
-        if (index_line(t, line))
-            return -1;
-    }
-    if (!inst_world_paletted(shape->format))
-        return 0;
-    /* the game recolours the RGBA16 palettes of formats 0 and 1 only */
-    const unsigned modes = shape->format == 3 ? 1u : INST_WORLD_COLOUR_MODES;
-    for (size_t p = 0; p < shape->palettes; p++) {
-        if (inst_world_texture_palette(block, block_size, p, &palette, &palette_size))
-            return -1;
-        uint8_t *recoloured = malloc(palette_size ? palette_size : 1);
-        if (!recoloured)
-            return -1;
-        for (unsigned mode = 0; mode < modes; mode++) {
-            for (size_t c = 0; c + 1 < palette_size; c += 2) {
-                const unsigned v = inst_world_recolour(mode, (unsigned)palette[c] << 8 | palette[c + 1]);
-                recoloured[c] = (uint8_t)(v >> 8);
-                recoloured[c + 1] = (uint8_t)v;
-            }
-            if (palette_size & 1)
-                recoloured[palette_size - 1] = palette[palette_size - 1];
-            snprintf(line, sizeof line, "p %016llx %zu %zu %u %zu %016llx\n",
-                     (unsigned long long)inst_world_palette_key(recoloured, palette_size), index, p, mode, palette_size,
-                     (unsigned long long)inst_world_key(INST_WORLD_KEY_SEED, recoloured, palette_size));
-            if (index_line(t, line)) {
-                free(recoloured);
-                return -1;
-            }
-        }
-        free(recoloured);
-    }
-    return 0;
-}
-
-/* Writes one entry's frames in each of its palettes as plain RGBA PNG files into <dir>/<index>. */
-static int write_texture_images(const char *dir, size_t index, const uint8_t *block, size_t block_size,
-                                const InstWorldTexture *shape) {
-    char path[INST_PATH], folder[INST_PATH];
-    const size_t palettes = inst_world_paletted(shape->format) ? shape->palettes : 1;
-    int n = snprintf(folder, sizeof folder, "%s/%04zu", dir, index);
-    if (n < 0 || (size_t)n >= sizeof folder || !ensure_dir(folder))
-        return -1;
-    for (size_t f = 0; f < shape->frames; f++) {
-        for (size_t p = 0; p < palettes; p++) {
-            InstWorldImage image;
-            if (inst_world_texture_rgba(block, block_size, f, p, &image))
-                return -1;
-            InstPng png = {.width = image.width, .height = image.height, .depth = 8, .type = INST_PNG_RGBA,
-                           .stride = 4 * (size_t)image.width, .rows = image.rgba};
-            uint8_t *bytes = NULL;
-            size_t size = 0;
-            n = snprintf(path, sizeof path, "%s/" INST_WORLD_TEXTURE_IMAGE, dir, (unsigned)index, (unsigned)f, (unsigned)p);
-            int bad = n < 0 || (size_t)n >= sizeof path || inst_png_write(&png, &bytes, &size) ||
-                      write_product(path, bytes, size);
-            free(bytes);
-            free(image.rgba);
-            if (bad)
-                return -1;
-        }
-    }
-    return 0;
-}
-
-/* The world's texture group as plain RGBA PNG files and the key index the native renderer finds them by, decoded once
- * here so the game never decodes a texture format. An entry that does not read is left out: the renderer finds no
- * file for it. The world member keeps the textures' bytes, which the game's own code reads. */
-static int export_world_textures(const char *stage, const uint8_t *world, size_t size) {
-    char dir[INST_PATH], path[INST_PATH];
-    size_t gs, n;
-    IndexText index = {0};
-    int result = -1;
-    if (!group_dir(world, size, INST_WORLD_GROUP_TEXTURES, &gs, &n))
-        return 0; /* a world with no texture group has nothing to export */
-    char top[INST_PATH];
-    if (join(top, sizeof top, stage, "textures") || !ensure_dir(top) || join(dir, sizeof dir, stage, INST_WORLD_TEXTURE_DIR) ||
-        !ensure_dir(dir) || join(path, sizeof path, dir, INST_WORLD_TEXTURE_INDEX))
-        return -1;
-    for (size_t i = 0; i < n; i++) {
-        uint8_t *owned = NULL;
-        const uint8_t *block;
-        size_t block_size = 0;
-        InstWorldTexture shape;
-        if (inst_world_texture_block(world, size, i, &owned, &block, &block_size) ||
-            inst_world_texture_shape(block, block_size, &shape) ||
-            (inst_world_paletted(shape.format) && !shape.palettes)) {
-            free(owned);
-            continue;
-        }
-        int bad = write_texture_images(dir, i, block, block_size, &shape) ||
-                  index_entry(&index, i, block, block_size, &shape);
-        free(owned);
-        if (bad)
-            goto done;
-    }
-    result = write_product(path, (const uint8_t *)(index.text ? index.text : ""), index.size);
-done:
-    free(index.text);
-    return result;
-}
 
 /* The world's sprite group as PNG files. -1 leaves the group raw: an entry that does not read, that the boot has no
  * typed fact for, that cannot be held exactly or whose files do not read back to the same bytes. */
@@ -536,6 +408,7 @@ static int media_files(const char *dir, const InstPackSlice *slice, const uint8_
         join(index_path, sizeof index_path, folder, INST_TABLES_FILE) || mkdir(folder, 0755))
         return -1;
     InstKinds kinds = {0};
+    InstCueList cue_list = {0}, track_list = {0};
     size_t available = slice->size, count, pos = 0, used = 0;
     uint8_t *index = malloc(available);
     if (!index)
@@ -588,9 +461,12 @@ static int media_files(const char *dir, const InstPackSlice *slice, const uint8_
             if (!inst_midi_write(song + INST_SONG_HEADER_BYTES, list[i].size - INST_SONG_HEADER_BYTES, true, &mid,
                                  &mid_size) &&
                 !inst_song_json_write(song, &json, &json_size) &&
-                !payload_path_as(meta, sizeof meta, folder, list[i].kind, ordinal, "json"))
-                bad = write_product(path, mid, mid_size) || write_product(meta, (const uint8_t *)json, json_size);
-            else
+                !payload_path_as(meta, sizeof meta, folder, list[i].kind, ordinal, "json")) {
+                char rel[96];
+                snprintf(rel, sizeof rel, "audio/sequence/%04zu.mid", ordinal);
+                bad = write_product(path, mid, mid_size) || write_product(meta, (const uint8_t *)json, json_size) ||
+                      inst_cue_add(&track_list, (uint32_t)ordinal, rel, 1.0f, true);
+            } else
                 bad = payload_path_as(path, sizeof path, folder, list[i].kind, ordinal, "bin") ||
                       write_product(path, song, list[i].size);
             free(mid);
@@ -609,12 +485,20 @@ static int media_files(const char *dir, const InstPackSlice *slice, const uint8_
             free(wav);
             if (bad)
                 goto done;
+            char rel[96];
+            snprintf(rel, sizeof rel, "audio/adpcm/%04zu.wav", ordinal);
+            if (inst_cue_add(&cue_list, (uint32_t)ordinal, rel, 1.0f, false))
+                goto done;
         } else if (write_product(path, src + next, list[i].size)) {
             goto done;
         }
     }
+    if (!strcmp(slice->name, "audio") && inst_cues_write(dir, &cue_list, &track_list, write_product))
+        goto done;
     result = write_product(index_path, index, used) ? -1 : sync_dir(folder);
 done:
+    inst_cue_free(&cue_list);
+    inst_cue_free(&track_list);
     free(list);
     free(index);
     return result;
@@ -675,7 +559,8 @@ static int extract_slices(const InstRom *rom, const char *stage, const InstPackS
         }
         const uint8_t *data = rom->bytes + slice->offset;
         InstWorldDesc *world = NULL;
-        if (split && world_images && !strcmp(slice->name, "world") && export_world_textures(stage, data, slice->size))
+        if (split && !strcmp(slice->name, "world") &&
+            inst_export_world(stage, data, slice->size, write_product, NULL))
             return -1;
         if (split && world_images && world_out && !strcmp(slice->name, "world"))
             world = world_convert(stage, data, slice->size, slice->offset, (uint32_t)rom->size);
@@ -1198,7 +1083,7 @@ done:
 
 /* Decodes every converted sprite into the overlay member and lays the directory patches of the world member. The
  * overlay is not checked against anything: an edited PNG is what the game gets. The world textures are no part of it:
- * the world member keeps their bytes, and the native renderer loads their PNG files (INST_WORLD_TEXTURE_DIR). */
+ * the world member keeps their bytes, and the native renderer loads their PNG files (INST_IMAGES_DIR). */
 static int build_overlay(InstPack *pack, const char *dir, size_t world_index, const InstWorldDesc *w) {
     InstPackMember *world = &pack->members[world_index];
     const struct {
@@ -2112,7 +1997,7 @@ static bool hash_file(const char *path, uint64_t size, const char *sha256) {
 
 static void cart_name(char *out, size_t capacity, const InstDump *dump) {
     (void)dump;
-    snprintf(out, capacity, "%s", PACK_CART_FILE);
+    snprintf(out, capacity, "%s", INST_CART_FILE);
 }
 
 static void extracted_line(char *out, size_t capacity, const InstGame *game) {
@@ -2314,7 +2199,7 @@ static bool resolve_cart(InstAssets *a, const char *user) {
     const char *mods[1] = {mod_name};
     char path[INST_PATH];
     bool found = motech_vfs_mount(vfs, user, mod_name[0] ? mods : NULL, mod_name[0] ? 1 : 0) == MOTECH_OK &&
-                 motech_vfs_resolve(vfs, PACK_CART_FILE, path, sizeof path, NULL) == MOTECH_OK;
+                 motech_vfs_resolve(vfs, INST_CART_FILE, path, sizeof path, NULL) == MOTECH_OK;
     if (found)
         snprintf(a->cart, sizeof a->cart, "%s", path);
     motech_vfs_destroy(vfs);

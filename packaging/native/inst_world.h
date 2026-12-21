@@ -142,13 +142,70 @@ static inline unsigned inst_world_recolour(unsigned mode, unsigned v) {
     }
 }
 
-/* Where the installer writes the world textures under the extracted folder: one folder per texture entry holding a
- * PNG for each frame in each palette, and an index of keys. An index line is "f <key> <entry> <frame>" or
+/* The key index of the world textures (inst_images.h) has lines "f <key> <entry> <frame>" and
  * "p <key> <entry> <palette> <mode> <bytes> <whole key>": the palette's key over its first 16 colours, its length and
  * the key of all its bytes, which picks one palette among those whose first 16 colours agree. Keys are 16 hex digits. */
-#define INST_WORLD_TEXTURE_DIR "textures/world"
-#define INST_WORLD_TEXTURE_INDEX "index.txt"
-#define INST_WORLD_TEXTURE_IMAGE "%04u/f%02up%02u.png"
+
+/**
+ * Unpacks one root group of the world slice, whole. A group that is no RNC stream comes back as it is.
+ *
+ * @param world The slice's bytes, big endian.
+ * @param size The slice's length.
+ * @param group The root group, 0 to the root count.
+ * @param owned Receives a malloc'd buffer the caller frees, or NULL when the group was plain bytes.
+ * @param bytes Receives the group's bytes.
+ * @param length Receives their length.
+ * @return 0 on success, -1 for a group that is missing, empty or does not unpack.
+ */
+int inst_world_group_bytes(const uint8_t *world, size_t size, unsigned group, uint8_t **owned, const uint8_t **bytes,
+                           size_t *length);
+
+/**
+ * Counts the entries of a root group that is a directory.
+ *
+ * @param world The slice's bytes.
+ * @param size The slice's length.
+ * @param group The root group.
+ * @param count Receives the entry count.
+ * @return 0 on success, -1 for a group that does not read.
+ */
+int inst_world_group_count(const uint8_t *world, size_t size, unsigned group, size_t *count);
+
+/**
+ * Unpacks one entry of a root group that is a directory. An entry that is no RNC stream comes back as it is.
+ *
+ * @param world The slice's bytes.
+ * @param size The slice's length.
+ * @param group The root group.
+ * @param index The entry.
+ * @param owned Receives a malloc'd buffer the caller frees, or NULL when the entry was plain bytes.
+ * @param bytes Receives the entry's bytes.
+ * @param length Receives their length.
+ * @return 0 on success, -1 for an index that does not exist, an empty entry or one that does not unpack.
+ */
+int inst_world_group_entry(const uint8_t *world, size_t size, unsigned group, size_t index, uint8_t **owned,
+                           const uint8_t **bytes, size_t *length);
+
+/**
+ * Gives one section of a pack of {count, count + 1 offsets, sections}.
+ *
+ * @param pack The pack.
+ * @param size Its length.
+ * @param index The section.
+ * @param out Receives the section's bytes.
+ * @param length Receives their length.
+ * @return 0 on success, -1 for a pack or section that does not fit.
+ */
+int inst_world_pack_section(const uint8_t *pack, size_t size, size_t index, const uint8_t **out, size_t *length);
+
+/**
+ * Gives the section count of a pack.
+ *
+ * @param pack The pack.
+ * @param size Its length.
+ * @return The count, 0 for a buffer that is no pack.
+ */
+size_t inst_world_pack_count(const uint8_t *pack, size_t size);
 
 /**
  * Gives the unpacked bytes of one entry of the world's sprite group.

@@ -13,6 +13,8 @@
 
 #include "motech/fs.h"
 #include "motech/pack.h"
+#include "packaging/native/inst_cues.h"
+#include "packaging/native/inst_export.h"
 #include "packaging/native/inst_media.h"
 #include "packaging/native/inst_midi.h"
 #include "packaging/native/inst_texture.h"
@@ -50,14 +52,37 @@ static int store(const char *dir, const char *rel, void *bytes, size_t size)
 }
 
 /**
+ * Writes one new file by its full path, the writer the world exports take.
+ * @param path The file path, which must not exist.
+ * @param bytes The content.
+ * @param size Its length.
+ * @return 0 on success, -1 with errno set.
+ */
+static int write_plain(const char *path, const uint8_t *bytes, size_t size)
+{
+    FILE *file = fopen(path, "wbx");
+    if (!file) return -1;
+    const int bad = (size && fwrite(bytes, 1, size, file) != size) || fflush(file);
+    const int saved = errno;
+    if (fclose(file) || bad) {
+        if (bad) errno = saved;
+        return -1;
+    }
+    return 0;
+}
+
+/**
  * Writes the WAV of every ADPCM sample of the audio slice and the MIDI and JSON of every song.
  * @param rom The cartridge.
  * @param slice The audio slice.
  * @param dir The pack directory.
  * @param counts Receives the sample and song counts.
+ * @param cues Receives one row for each sample written.
+ * @param tracks Receives one row for each song written.
  * @return 0 on success, -1 with errno set.
  */
-static int import_audio(const InstRom *rom, const InstPackSlice *slice, const char *dir, InstImportCounts *counts)
+static int import_audio(const InstRom *rom, const InstPackSlice *slice, const char *dir, InstImportCounts *counts,
+                        InstCueList *cues, InstCueList *tracks)
 {
     const uint8_t *src = rom->bytes + slice->offset;
     size_t count = 0;
@@ -81,7 +106,7 @@ static int import_audio(const InstRom *rom, const InstPackSlice *slice, const ch
                 goto done;
             }
             snprintf(rel, sizeof rel, "audio/%04zu.wav", counts->sounds);
-            if (store(dir, rel, wav, wav_size)) goto done;
+            if (store(dir, rel, wav, wav_size) || inst_cue_add(cues, (uint32_t)counts->sounds, rel, 1.0f, false)) goto done;
             counts->sounds++;
         } else if (!strcmp(payload->kind, "sequence")) {
             const uint8_t *song = src + payload->start;
@@ -97,7 +122,7 @@ static int import_audio(const InstRom *rom, const InstPackSlice *slice, const ch
                 goto done;
             }
             snprintf(rel, sizeof rel, "music/%04zu.mid", counts->songs);
-            if (store(dir, rel, mid, mid_size)) {
+            if (inst_cue_add(tracks, (uint32_t)counts->songs, rel, 1.0f, true) || store(dir, rel, mid, mid_size)) {
                 free(json);
                 goto done;
             }
@@ -203,15 +228,30 @@ int inst_import_media(const InstRom *rom, const InstPackSlice *slices, size_t co
     *counts = (InstImportCounts){0};
     const InstPackSlice *audio = rom && slices && dir ? find_slice(slices, count, "audio") : nullptr;
     const InstPackSlice *graphics = audio ? find_slice(slices, count, "graphics") : nullptr;
-    if (!graphics || !rom->bytes || audio->offset > rom->size || audio->size > rom->size - audio->offset ||
-        graphics->offset > rom->size || graphics->size > rom->size - graphics->offset) {
+    const InstPackSlice *world = graphics ? find_slice(slices, count, "world") : nullptr;
+    if (!world || !rom->bytes || audio->offset > rom->size || audio->size > rom->size - audio->offset ||
+        graphics->offset > rom->size || graphics->size > rom->size - graphics->offset || world->offset > rom->size ||
+        world->size > rom->size - world->offset) {
         errno = EINVAL;
         return -1;
     }
-    if (import_audio(rom, audio, dir, counts) || import_images(rom, graphics, dir, counts)) return -1;
+    InstCueList cues = {0}, tracks = {0};
+    InstExportCounts exported = {0};
+    int result = -1;
+    if (import_audio(rom, audio, dir, counts, &cues, &tracks) || import_images(rom, graphics, dir, counts)) goto done;
     if (!counts->sounds || !counts->songs || !counts->images) {
         errno = EILSEQ;
-        return -1;
+        goto done;
     }
-    return validate(dir, counts);
+    if (inst_cues_write(dir, &cues, &tracks, write_plain) ||
+        inst_export_world(dir, rom->bytes + world->offset, world->size, write_plain, &exported))
+        goto done;
+    counts->world_images = exported.images;
+    counts->models = exported.models;
+    counts->levels = exported.levels;
+    result = validate(dir, counts);
+done:
+    inst_cue_free(&cues);
+    inst_cue_free(&tracks);
+    return result;
 }

@@ -265,7 +265,7 @@ static int collect_shim(const char *path, const struct stat *st, int type) {
     const char *base = strrchr(path, '/'), *ext = strrchr(path, '.');
     if (type != FTW_F || !base ||
         (strncmp(base + 1, "n64c_", 5) && strncmp(base + 1, "boot_", 5) && strncmp(base + 1, "sys_", 4) &&
-         strncmp(base + 1, "pack_", 5)) ||
+         strncmp(base + 1, "pack_", 5) && strncmp(base + 1, "s_", 2)) ||
         !ext || (strcmp(ext, ".c") && strcmp(ext, ".h")))
         return 0;
     char *text = read_text(path, false);

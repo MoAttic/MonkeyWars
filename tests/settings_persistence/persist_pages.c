@@ -119,8 +119,8 @@ static OptNode *cheats_row(OptNode *group, int id, int y, int value_id, int valu
     OptNode *row = add(group, KIND_ELEMENT, id, sizeof(OptElement), 0, y, 195, 12);
     row->flags |= NODE_LINKED;
     if (value_id && value_first) add(row, KIND_TEXT, value_id, sizeof(OptText), 140, 0, 30, 12);
-    opt_set_text((OptText *)(void *)add(row, KIND_TEXT, id == 945 ? 947 : -1, sizeof(OptText), 40, 0, 60, 12),
-                 id == 950 ? "credits" : "cheat");
+    OptText *caption = (OptText *)(void *)add(row, KIND_TEXT, id == 945 ? 947 : -1, sizeof(OptText), 40, 0, 60, 12);
+    caption->string_id = id == 950 ? 101 : 100;
     if (value_id && !value_first) add(row, KIND_TEXT, value_id, sizeof(OptText), 140, 0, 30, 12);
     add(row, KIND_CHOICE, -1, sizeof(OptChoice), 0, 1, 195, 8);
     return row;
@@ -303,7 +303,8 @@ s32 Node_MeasureTextPrefix(s32 font, u8 *text, s32 length)
 }
 char *Node_GetStringByIndex(s32 id)
 {
-    (void)id;
+    if (id == 100) return "cheat";
+    if (id == 101) return "credits";
     return "";
 }
 s16 Node_GetFontLetterSpacing(s32 font)

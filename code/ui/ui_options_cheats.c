@@ -83,7 +83,8 @@ static void cheats_prepare(void)
         OptNode *row = cart_need("cheats page", cart, opt_child(&root->node), id);
         OptText *cap, *val;
         opt_split_cheats_texts(row, i < CHEAT_COUNT ? ids->cheats[i].value : 0, &cap, &val);
-        const u8 *text = cap ? opt_text_get(cap->text) : NULL;
+        /* A freshly acquired archive page has string ids and an empty text cache. */
+        const u8 *text = cap && cap->string_id >= 0 ? (const u8 *)Node_GetStringByIndex(cap->string_id) : NULL;
         if (!text) {
             fprintf(stderr, "boot-options: cheats page refused: cart %s row %d has no caption\n", cart->id, id);
             abort();

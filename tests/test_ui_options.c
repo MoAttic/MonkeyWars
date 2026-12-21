@@ -525,10 +525,15 @@ s32 SmpSlider_GetTransitionMode(void *widget) { return ((MockFade *)widget)->mod
 
 static int glyph_width = 5; /* the width of one glyph, widened by the test of the assign names */
 s32 Node_MeasureTextPrefix(s32 font, u8 *text, s32 length) { return glyph_width * length - 1; }
-/* The menu strings page 25's lines name, as the US cart holds them. */
+/* Menu strings for the rumble notice and the five captions on screen 28. */
 char *Node_GetStringByIndex(s32 id)
 {
     switch (id) {
+    case 100: return "first cheat";
+    case 101: return "second cheat";
+    case 102: return "third cheat";
+    case 103: return "fourth cheat";
+    case 104: return "credits";
     case 827: return "THIS GAME IS RUMBLE";
     case 831: return "pAK COMpaTIBLE.";
     case 833: return "PLEASE INSERT YOUR";
@@ -5924,16 +5929,15 @@ static void cart_gateway_tests(const OptCart *cart)
  * the code, the two port rows are host settings and the Credits row opens the roll. */
 static void cheats_page_tests(const OptCart *cart)
 {
-    static const char *const names[] = {"first cheat", "second cheat", "third cheat", "fourth cheat", "credits"};
     const OptCheatsIds *c = cart->cheats;
     OptRoot *root = cart_screen(GAME_PAGE_CHEATS, 32768);
     OptNode *panel = add(&root->node, KIND_GROUP, c->panel, sizeof(OptNode), 46, 41, 195, 147);
     OptNode *group = add(panel, KIND_GROUP, c->panel + 3, sizeof(OptNode), 0, 5, 195, 125);
     for (int i = 3; i >= 0; --i) {
         OptElement *row = add_row(group, c->cheats[i].row, 71 - 14 * i, 32, c->cheats[i].value, 0);
-        opt_set_text(row_caption(&row->node), names[i]);
+        row_caption(&row->node)->string_id = 100 + i;
     }
-    opt_set_text(row_caption(&add_row(group, c->enter, 27, 74, 0, 0)->node), names[4]);
+    row_caption(&add_row(group, c->enter, 27, 74, 0, 0)->node)->string_id = 104;
     memset(fake_cheat_on, 0, sizeof fake_cheat_on);
     memset(fake_cheat_locked, 0, sizeof fake_cheat_locked);
     fake_cheat_locked[1] = fake_cheat_locked[2] = fake_cheat_locked[3] = 1;

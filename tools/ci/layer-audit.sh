@@ -93,7 +93,9 @@ mocking)
     done
 
     # 3. Always Clang: no test script falls back to gcc.
-    for f in $(git ls-files 'tools/*.sh' 'tests/*.sh' 'cmake/*.sh' 'shim/tests/*.sh' | sort -u); do
+    # This script and its self test spell the pattern out, so they are the one pair left out.
+    for f in $(git ls-files 'tools/*.sh' 'tests/*.sh' 'cmake/*.sh' 'shim/tests/*.sh' | sort -u |
+        grep -v -E '^tools/ci/(layer-audit|test_layer_audit)\.sh$'); do
         if grep -Eq ':-gcc|CC=gcc|CC="gcc' "$f"; then bad "$f defaults the compiler to gcc: use clang"; fi
     done ;;
 *) echo "layer-audit: unknown mode $mode" >&2; exit 2 ;;

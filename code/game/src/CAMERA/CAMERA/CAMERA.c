@@ -1615,13 +1615,13 @@ void Camera_DrawWorldViewLayers(char *view, char *world) {
         }
         /* The held weapon's commands lie between its begin and end, submitted to the native renderer at their places. */
 #if __SIZEOF_POINTER__ > 4
-        native_queue_weapon(NATIVE_LIST_CURSOR(), 1);
+        R_QueueWeapon(NATIVE_LIST_CURSOR(), 1);
 #else
         gDPNoOpTag(g_displayListCursor++, N64C_DL_TAG_WEAPON_BEGIN);
 #endif
         Playerai_DrawViewPlayer(&g_playerViewRenderContext, view);
 #if __SIZEOF_POINTER__ > 4
-        native_queue_weapon(NATIVE_LIST_CURSOR(), 0);
+        R_QueueWeapon(NATIVE_LIST_CURSOR(), 0);
 #else
         gDPNoOpTag(g_displayListCursor++, N64C_DL_TAG_WEAPON_END);
 #endif

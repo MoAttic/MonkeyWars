@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The native submission queue (render/native_queue.h): what a frame keeps and drops, the marker words it hands out, and
+/* The native submission queue (render/r_queue.h): what a frame keeps and drops, the marker words it hands out, and
  * that a list built with queued items walks to the same native items as the same list with the tags written into it. */
-#include "render/native_queue.h"
+#include "render/r_queue.h"
 #include "render/native_list.h"
 #include "gfx/n64c_dl.h"
 #include <stdio.h>
@@ -35,30 +35,30 @@ static void emit(void *user, size_t offset, uintptr_t w0, uintptr_t w1) {
 static void test_frame_keeping(void) {
     static uint8_t a[256], b[256];
     Taken t = {0};
-    native_queue_reset();
-    native_queue_draw(a + 8, 5);
-    check(native_queue_pending() == 0 && native_queue_dropped() == 1, "no open frame drops a submission");
-    native_queue_begin(a);
-    native_queue_draw(a + 16, 7);
-    native_queue_draw(a + 16, 0);
-    check(native_queue_pending() == 1, "a draw id of 0 is no draw");
-    native_queue_begin(b);
-    native_queue_draw(b + 24, 9);
-    native_queue_draw(a + 8, 11); /* before the open root: dropped */
-    check(native_queue_dropped() == 2, "an address before the open root is dropped");
-    check(native_queue_take(a, emit, &t) == 1 && t.count == 1, "a frame built ahead keeps its own items");
+    R_QueueReset();
+    R_QueueDraw(a + 8, 5);
+    check(R_QueuePending() == 0 && R_QueueDropped() == 1, "no open frame drops a submission");
+    R_QueueBegin(a);
+    R_QueueDraw(a + 16, 7);
+    R_QueueDraw(a + 16, 0);
+    check(R_QueuePending() == 1, "a draw id of 0 is no draw");
+    R_QueueBegin(b);
+    R_QueueDraw(b + 24, 9);
+    R_QueueDraw(a + 8, 11); /* before the open root: dropped */
+    check(R_QueueDropped() == 2, "an address before the open root is dropped");
+    check(R_QueueTake(a, emit, &t) == 1 && t.count == 1, "a frame built ahead keeps its own items");
     check(t.markers[0].phys == 16 && t.markers[0].w0 == N64C_DL_MARKER &&
               t.markers[0].w1 == (uintptr_t)n64c_dl_draw_marker(n64c_dl_draw_w0(7), n64c_dl_draw_w1(7)),
           "a draw is the marker the translation makes of its tag");
-    check(native_queue_take(a, emit, &t) == 0, "a take forgets what it took");
-    native_queue_begin(b);
-    check(native_queue_take(b, emit, &t) == 0, "opening a root again drops what no take took");
-    native_queue_build_tick(0x1234A);
+    check(R_QueueTake(a, emit, &t) == 0, "a take forgets what it took");
+    R_QueueBegin(b);
+    check(R_QueueTake(b, emit, &t) == 0, "opening a root again drops what no take took");
+    R_QueueBuildTick(0x1234A);
     uint32_t tick = 0;
-    check(!native_queue_take_build_tick(a, &tick), "the tick belongs to the open root");
-    check(native_queue_take_build_tick(b, &tick) && tick == 0x234A, "the tick keeps its low 16 bits");
-    check(!native_queue_take_build_tick(b, &tick), "a tick is taken once");
-    native_queue_reset();
+    check(!R_QueueTakeBuildTick(a, &tick), "the tick belongs to the open root");
+    check(R_QueueTakeBuildTick(b, &tick) && tick == 0x234A, "the tick keeps its low 16 bits");
+    check(!R_QueueTakeBuildTick(b, &tick), "a tick is taken once");
+    R_QueueReset();
 }
 
 static uint8_t ram[1 << 14];
@@ -77,53 +77,53 @@ enum { ROOT = 0x1000 };
 static void build(bool tags, const uint64_t part[N64C_DL_TEXRECT_PARTS]) {
     memset(ram, 0, sizeof ram);
     at = ROOT;
-    native_queue_begin(ram + ROOT);
+    R_QueueBegin(ram + ROOT);
     cmd(0xE7000000u, 0); /* pipe sync */
     if (tags) {
         cmd(n64c_dl_fill_color_w0(10, 20, 30), n64c_dl_fill_color_w1(255));
         cmd(n64c_dl_fill_rect_w0(1, 2), n64c_dl_fill_rect_w1(300, 200));
     } else {
-        native_queue_fill(ram + at, 10, 20, 30, 255, 1, 2, 300, 200);
+        R_QueueFill(ram + at, 10, 20, 30, 255, 1, 2, 300, 200);
     }
     cmd(0xE7000000u, 0);
     if (tags)
         cmd(n64c_dl_span_w0(N64C_MARK_HUD_LEFT_BEGIN, 0), n64c_dl_span_w1(N64C_MARK_HUD_LEFT_BEGIN, 0));
     else
-        native_queue_span(ram + at, N64C_MARK_HUD_LEFT_BEGIN, 0);
+        R_QueueSpan(ram + at, N64C_MARK_HUD_LEFT_BEGIN, 0);
     if (tags)
         cmd(n64c_dl_draw_w0(42), n64c_dl_draw_w1(42));
     else
-        native_queue_draw(ram + at, 42);
+        R_QueueDraw(ram + at, 42);
     cmd(0xE7000000u, 0);
     if (tags) {
         for (unsigned i = 0; i < N64C_DL_TEXRECT_PARTS; ++i)
             cmd(n64c_dl_texrect_w0(part[i]), n64c_dl_texrect_w1(i, part[i]));
     } else {
-        native_queue_texrect(ram + at, part);
+        R_QueueTexrect(ram + at, part);
     }
     cmd(0xFE000000u, 0x80003000u); /* the depth image */
     if (tags) {
         cmd(0xFF100000u | (320 - 1), 0x80003000u); /* the colour image on the depth image, then a fill: a depth clear */
         cmd(0xF6000000u, 0);
     } else {
-        native_queue_depth_clear(ram + at);
+        R_QueueDepthClear(ram + at);
     }
     if (tags)
         cmd(0, N64C_DL_TAG_WEAPON_BEGIN);
     else
-        native_queue_weapon(ram + at, true);
+        R_QueueWeapon(ram + at, true);
     cmd(0xE7000000u, 0);
     if (tags)
         cmd(0, N64C_DL_TAG_WEAPON_END);
     else
-        native_queue_weapon(ram + at, false);
+        R_QueueWeapon(ram + at, false);
     cmd(0xDF000000u, 0);
 }
 
 static bool walk(bool tags, const uint64_t part[N64C_DL_TEXRECT_PARTS], N64cList *out, N64cDlArena *arena) {
     build(tags, part);
     Taken t = {.root_phys = ROOT};
-    (void)native_queue_take(ram + ROOT, emit, &t);
+    (void)R_QueueTake(ram + ROOT, emit, &t);
     const N64cGfxMem mem = {ram, sizeof ram - 1, 0};
     const N64cDlHooks hooks = {.markers = t.markers, .marker_count = t.count};
     N64cDlStats stats;
@@ -138,7 +138,7 @@ static void test_queue_walks_like_tags(void) {
     n64c_dl_texrect_pack(&rect, part);
     N64cList tagged = {0}, queued = {0};
     N64cDlArena tag_arena = {0}, queue_arena = {0};
-    native_queue_reset();
+    R_QueueReset();
     check(walk(true, part, &tagged, &tag_arena), "the tagged list walks");
     check(walk(false, part, &queued, &queue_arena), "the queued list walks");
     check(tagged.count == 4 && queued.count == tagged.count, "fill, draw, rectangle and depth clear each make one item");
@@ -157,7 +157,7 @@ static void test_queue_walks_like_tags(void) {
     n64c_native_list_free(&queued);
     n64c_dl_arena_free(&tag_arena);
     n64c_dl_arena_free(&queue_arena);
-    native_queue_reset();
+    R_QueueReset();
 }
 
 int main(void) {

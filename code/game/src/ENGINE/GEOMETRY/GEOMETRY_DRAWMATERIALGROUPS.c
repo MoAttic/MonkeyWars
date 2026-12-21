@@ -63,10 +63,10 @@ extern const char s_simpModelText[11];
 #define s_simpModelText STORAGE_VIEW(s_simpModelText, s32)
 
 #if __SIZEOF_POINTER__ > 4
-/* The batched meshes as native part draws (render/native_model.h, render/native_queue.h). */
+/* The batched meshes as native part draws (render/native_model.h, render/r_queue.h). */
 extern unsigned long long native_model_submit_list(const void *list, const void *bones, unsigned int bone_count,
                                                    _Bool lit, const void *vertex_base);
-extern void native_queue_draw(const void *at, unsigned long long id);
+extern void R_QueueDraw(const void *at, unsigned long long id);
 #endif
 /* Draws the opaque material groups (deferring the intensity-pass ones), the deferred groups, then the translucent groups.
  * A group's pass is its key's low byte (lb 0x3 of the key word): -1 animates the textures by the frame count. */
@@ -127,7 +127,7 @@ void Geometry_DrawMaterialGroups(void) {
      scaleS=mesh->sourceHalfFirst;scaleT=mesh->sourceHalfSecond;
     }
 #if __SIZEOF_POINTER__ > 4
-    { unsigned long long nativeId = native_model_submit_list(GUEST_GET(mesh->data, void *), GUEST_PTR(mesh->modelParamFirst, void *), mesh->modelParamFourth ? 0u : 1u, 0, GUEST_PTR(mesh->modelParamThird, void *)); if (nativeId != 0) { native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), nativeId); } else { gSPDisplayList(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), GUEST_GET_WORD(mesh->data)); } }
+    { unsigned long long nativeId = native_model_submit_list(GUEST_GET(mesh->data, void *), GUEST_PTR(mesh->modelParamFirst, void *), mesh->modelParamFourth ? 0u : 1u, 0, GUEST_PTR(mesh->modelParamThird, void *)); if (nativeId != 0) { R_QueueDraw(GUEST_GET(g_displayListCursor, Gfx *), nativeId); } else { gSPDisplayList(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), GUEST_GET_WORD(mesh->data)); } }
 #else
 #line 69
     gSPDisplayList(g_displayListCursor++, ((mesh->data)));
@@ -216,7 +216,7 @@ void Geometry_DrawMaterialGroups(void) {
      gSPSegment(g_displayListCursor++, 2, ((mesh->modelParamThird)));
 #endif
 #if __SIZEOF_POINTER__ > 4
-     { unsigned long long nativeId = native_model_submit_list(GUEST_GET(mesh->data, void *), GUEST_PTR(mesh->modelParamFirst, void *), mesh->modelParamFourth ? 0u : 1u, 0, GUEST_PTR(mesh->modelParamThird, void *)); if (nativeId != 0) { native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), nativeId); } else { gSPDisplayList(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), GUEST_GET_WORD(mesh->data)); } }
+     { unsigned long long nativeId = native_model_submit_list(GUEST_GET(mesh->data, void *), GUEST_PTR(mesh->modelParamFirst, void *), mesh->modelParamFourth ? 0u : 1u, 0, GUEST_PTR(mesh->modelParamThird, void *)); if (nativeId != 0) { R_QueueDraw(GUEST_GET(g_displayListCursor, Gfx *), nativeId); } else { gSPDisplayList(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), GUEST_GET_WORD(mesh->data)); } }
 #else
 #line 88
      gSPDisplayList(g_displayListCursor++, ((mesh->data)));
@@ -295,7 +295,7 @@ void Geometry_DrawMaterialGroups(void) {
      scaleS=mesh->sourceHalfFirst;scaleT=mesh->sourceHalfSecond;
     }
 #if __SIZEOF_POINTER__ > 4
-    { unsigned long long nativeId = native_model_submit_list(GUEST_GET(mesh->data, void *), GUEST_PTR(mesh->modelParamFirst, void *), mesh->modelParamFourth ? 0u : 1u, 0, GUEST_PTR(mesh->modelParamThird, void *)); if (nativeId != 0) { native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), nativeId); } else { gSPDisplayList(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), GUEST_GET_WORD(mesh->data)); } }
+    { unsigned long long nativeId = native_model_submit_list(GUEST_GET(mesh->data, void *), GUEST_PTR(mesh->modelParamFirst, void *), mesh->modelParamFourth ? 0u : 1u, 0, GUEST_PTR(mesh->modelParamThird, void *)); if (nativeId != 0) { R_QueueDraw(GUEST_GET(g_displayListCursor, Gfx *), nativeId); } else { gSPDisplayList(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), GUEST_GET_WORD(mesh->data)); } }
 #else
 #line 110
     gSPDisplayList(g_displayListCursor++, ((mesh->data)));

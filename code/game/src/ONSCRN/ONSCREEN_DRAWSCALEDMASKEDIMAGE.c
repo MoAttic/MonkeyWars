@@ -14,7 +14,7 @@
 #include "render/native_ui.h"
 #include "render/native_font.h"
 extern size_t n64c_native_console_missing_glyphs(int language, char *out, size_t cap); /* render/native_console.h */
-#include "render/native_queue.h"
+#include "render/r_queue.h"
 #endif
 
 /* 802A8A94_3.CPP */
@@ -417,7 +417,7 @@ static int onscrn_native_masked(const void *colors, const void *opacity, f32 x0,
     if (!ok) {
         return 0;
     }
-    native_queue_texrect_words(GUEST_GET(g_displayListCursor, Gfx *), words);
+    R_QueueTexrectWords(GUEST_GET(g_displayListCursor, Gfx *), words);
     return 1;
 }
 #endif
@@ -699,7 +699,7 @@ void OnScreen_DrawScaledIntensityTexture(void *pTexture, f32 XPos, f32 YPos, int
         glyph.env_alpha = onscrn_glyphEnvAlpha;
         nativeId = n64c_glyph_native_submit(&glyph);
         if (nativeId != 0 && glyphMode == 2) {
-            native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), nativeId);
+            R_QueueDraw(GUEST_GET(g_displayListCursor, Gfx *), nativeId);
             return;
         }
     }
@@ -719,7 +719,7 @@ void OnScreen_DrawScaledIntensityTexture(void *pTexture, f32 XPos, f32 YPos, int
     { Gfx *g=g_displayListCursor++; gDPTexRect(g, xl, yl, xh, yh, 0); gDPHalf1(g_displayListCursor++, 0); gDPHalf2(g_displayListCursor++, (((u32)((dsdx)) & 0xFFFF) << ((16)))|(((u32)((dtdy)) & 0xFFFF) << ((0)))); }
 #endif
 #if __SIZEOF_POINTER__ > 4
-    native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), nativeId);
+    R_QueueDraw(GUEST_GET(g_displayListCursor, Gfx *), nativeId);
 #endif
 }
 

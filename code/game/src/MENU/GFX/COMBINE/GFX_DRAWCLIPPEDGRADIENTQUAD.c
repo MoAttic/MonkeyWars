@@ -15,7 +15,7 @@
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #if __SIZEOF_POINTER__ > 4
 #include <stdint.h>
-#include "render/native_queue.h"
+#include "render/r_queue.h"
 #endif
 
 #if __SIZEOF_POINTER__ > 4
@@ -240,7 +240,7 @@ int Combine_DrawGradientQuadNative(f32 x, f32 y, f32 w, f32 h, u32 col0, u32 col
     if (id == 0) {
         return 0;
     }
-    native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), id);
+    R_QueueDraw(GUEST_GET(g_displayListCursor, Gfx *), id);
     return 1;
 }
 #endif

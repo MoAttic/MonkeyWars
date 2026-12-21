@@ -25,7 +25,7 @@
 #include "render/native_sky_data.h"
 #include "RENDER/SETN64_GETPACKSECTION.H"
 #if __SIZEOF_POINTER__ > 4
-#include "render/native_queue.h"
+#include "render/r_queue.h"
 #endif
 
 /* 8023A284_4.CPP */
@@ -212,7 +212,7 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, ClipView *view) {
                     native.env[1] = descriptor->envGreen;
                     native.env[2] = descriptor->envBlue;
                     nativeId = n64c_sky_fan_native_submit(&native);
-                    native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), nativeId);
+                    R_QueueDraw(GUEST_GET(g_displayListCursor, Gfx *), nativeId);
                 }
 #endif
             }

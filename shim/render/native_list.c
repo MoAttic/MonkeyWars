@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "native_list.h"
 #include "gfx/n64c_dl.h"
-#include "native_queue.h"
+#include "r_queue.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -247,8 +247,8 @@ bool n64c_native_list_walk(const uintptr_t *root, N64cList *out) {
             continue;
         }
         if (w0 == (uintptr_t)N64C_DL_MARKER) {
-            /* the game's depth clear, queued natively (native_queue_depth_clear), or a marker of the walk */
-            if (w1 == (uintptr_t)NATIVE_QUEUE_DEPTH_CLEAR_MARK ? !push_depth_clear(out, &w)
+            /* the game's depth clear, queued natively (R_QueueDepthClear), or a marker of the walk */
+            if (w1 == (uintptr_t)R_QUEUE_DEPTH_CLEAR_MARK ? !push_depth_clear(out, &w)
                                                                : !take_marker(out, &w, (uint64_t)w1)) {
                 ok = false;
                 break;

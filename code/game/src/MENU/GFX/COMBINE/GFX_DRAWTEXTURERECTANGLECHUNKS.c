@@ -427,7 +427,7 @@ void Combine_BindImageTexture(Texture *image) {
 }
 
 #if __SIZEOF_POINTER__ > 4
-#include "render/native_queue.h"
+#include "render/r_queue.h"
 extern _Bool n64c_native_ui_part(const char *name);
 extern _Bool n64c_native_ui_image_packet(const void *image, u32 words[8]);
 extern void n64c_native_ui_set_medallion_bar(const void *image);
@@ -503,7 +503,7 @@ void Combine_SetNativeImageUnderlay(void *under, int texelX, int texelY) {
     g_nativeUnderlayY = texelY;
 }
 
-/* Draws the bound menu image natively: one queued packet (render/native_queue.h) in place of the texture load and the
+/* Draws the bound menu image natively: one queued packet (render/r_queue.h) in place of the texture load and the
  * rectangle.
  * Returns 0 when the packet cannot be written (switch off, an image the packet cannot carry), and the
  * caller then writes the guest's own rectangle.
@@ -577,7 +577,7 @@ static int combine_native_image_rect(f32 x0, f32 y0, f32 x1, f32 y1, f32 u0, f32
     if (!n64c_native_ui_image_packet(&image, words)) {
         return 0;
     }
-    native_queue_texrect_words(GUEST_GET(g_displayListCursor, Gfx *), words);
+    R_QueueTexrectWords(GUEST_GET(g_displayListCursor, Gfx *), words);
     return 1;
 }
 #endif

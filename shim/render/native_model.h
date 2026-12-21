@@ -228,7 +228,7 @@ void native_replay_end(void);
 size_t native_replay_submit(const void *key, const void *at);
 
 /* Draws part of the model kept for expanded natively with the captured material and view, and returns the stored draw's
- * id (n64c_native_render_submit_draw) for the caller to queue at its list place (native_queue_draw). bones are the
+ * id (n64c_native_render_submit_draw) for the caller to queue at its list place (R_QueueDraw). bones are the
  * part's matrix records (64 byte fixed point modelview records, the camera already in them), bone_count of them: one
  * record poses every vertex whatever bone it names, and 0 reads as many records as the model selects (the game's matrix
  * array of segment 1). A part is lit when lit is set or lights were captured for its model: its colour bytes are then a

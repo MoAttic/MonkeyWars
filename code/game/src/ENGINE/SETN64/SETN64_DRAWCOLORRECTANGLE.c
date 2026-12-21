@@ -17,7 +17,7 @@ void Player_InitializePlayerPool(void *pool, s32 count, s32 force_active);
 
 #if __SIZEOF_POINTER__ > 4
 #include <stdbool.h>
-#include "render/native_queue.h"
+#include "render/r_queue.h"
 extern bool n64c_native_render_fill_in_list_exact(s32 left, s32 top, s32 right, s32 bottom);
 #endif
 
@@ -25,7 +25,7 @@ void SetN64_DrawColorRectangle(void *unused, u8 *color, s32 left, s32 top, s32 r
 #if __SIZEOF_POINTER__ > 4
     /* The renderer draws the fill natively at this place in the list, submitted in place of the fill's commands. */
     if (color[3] != 0 && n64c_native_render_fill_in_list_exact(left, top, right, bottom)) {
-        native_queue_fill(GUEST_GET(g_displayListCursor, Gfx *), color[0], color[1], color[2], color[3],
+        R_QueueFill(GUEST_GET(g_displayListCursor, Gfx *), color[0], color[1], color[2], color[3],
                                (u32)left, (u32)top, (u32)right, (u32)bottom);
         return;
     }

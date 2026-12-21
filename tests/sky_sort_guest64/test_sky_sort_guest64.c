@@ -31,8 +31,8 @@ static struct {
     SkyLayerRuntimeView layers[LAYER_COUNT];
 } arena;
 
-/* The native submission queue (render/native_queue.h) has no reader here: the sort never draws a native fan. */
-void native_queue_draw(const void *at, uint64_t id) { (void)at; (void)id; }
+/* The native submission queue (render/r_queue.h) has no reader here: the sort never draws a native fan. */
+void R_QueueDraw(const void *at, uint64_t id) { (void)at; (void)id; }
 
 void *guest_pointer(unsigned int word) {
     if (word < GUEST_BASE || word - GUEST_BASE >= sizeof arena) return 0;

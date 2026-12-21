@@ -92,7 +92,7 @@ void n64c_native_render_set_widescreen(bool on);
 bool n64c_native_render_widescreen(void);
 
 /* Game-facing seam for a fill rectangle that must keep its place among the guest's draws (SetN64_DrawColorRectangle).
- * The game submits the fill to the native queue at its list place (native_queue_fill) and the renderer draws it
+ * The game submits the fill to the native queue at its list place (R_QueueFill) and the renderer draws it
  * there, in place of the fill's commands. True when that draw lands where the guest's fill would: the edges fit the list's 10 bits
  * and the picture is not widescreen, where the interpreter places a fill by its own rules. When false the game writes the
  * fill's guest commands. */
@@ -127,7 +127,7 @@ bool n64c_native_render_consume_command_list(uint32_t viewport_width, uint32_t v
                                              R_CommandList *out_list, R_RenderStats *out_stats);
 
 /* In order native mesh and quad draws (r_native.h). The game submits a draw, gets its id, and queues the id at the place
- * of its list the draw belongs (native_queue_draw, render/native_queue.h). The renderer draws it there, in list
+ * of its list the draw belongs (R_QueueDraw, render/r_queue.h). The renderer draws it there, in list
  * order with the draws around it. The translated list names the draw by id and not by value, so a replay of the
  * translated list draws it again.
  * The store keeps a draw until the game releases it. Release the draws of lists that no replay will run again,

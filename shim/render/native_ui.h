@@ -11,7 +11,7 @@ extern "C" {
 #endif
 
 /* Native menu images. The game hands the bound menu image (its pixels, palette and the rectangle it draws) and gets
- * back the textured rectangle packet (gfx/n64c_dl_tags.h) to queue (native_queue_texrect_words) at the place of its
+ * back the textured rectangle packet (gfx/n64c_dl_tags.h) to queue (R_QueueTexrectWords) at the place of its
  * display list where the guest's own texture load and rectangle would go. Nothing here is capped: the image is decoded whole, so the
  * 4 KiB texture memory chunking the cartridge needs is not reproduced. */
 
@@ -26,7 +26,7 @@ bool n64c_native_ui_active(void);
 /* Whether one part of the native UI (image, glyph, masked, gradient, fill) is on: every part is while the switch is. */
 bool n64c_native_ui_part(const char *name);
 
-/* Whether the game submits its placement spans to the native queue (render/native_queue.h): while the native menu switch is
+/* Whether the game submits its placement spans to the native queue (render/r_queue.h): while the native menu switch is
  * on or the native shadow runs, the two readers of them. */
 bool n64c_native_spans_wanted(void);
 

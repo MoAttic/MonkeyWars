@@ -655,7 +655,7 @@ extern void native_material_scale(unsigned int scale_s, unsigned int scale_t);
 extern void native_view_modelview(const void *record);
 extern unsigned long long native_model_submit_vertices(const void *records, unsigned int count,
                                                        const unsigned short *indices, unsigned int index_count);
-extern void native_queue_draw(const void *at, unsigned long long id);
+extern void R_QueueDraw(const void *at, unsigned long long id);
 #endif
 /* Emits a 16 by 16 intensity texture, white tint, matrix and the selected pass list. */
 void Geometry_DrawIntensityMask(void *matrix, s32 pass, u32 alpha) {
@@ -678,7 +678,7 @@ void Geometry_DrawIntensityMask(void *matrix, s32 pass, u32 alpha) {
         nativeId = native_model_submit_vertices(g_particleQuadVertices, 4, quad, 6);
         native_material_zbuffer(1);
         if (nativeId != 0) {
-            native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), nativeId);
+            R_QueueDraw(GUEST_GET(g_displayListCursor, Gfx *), nativeId);
             g_geometryPreviousCombineMode = -1;
             g_geometryPreviousModePreset = -1;
             TextLoad_ResetTextureCache();

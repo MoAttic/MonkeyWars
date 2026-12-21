@@ -784,7 +784,7 @@ s32 Fx_SelectAnimationFrame(AnimationFrameState *state, AnimationFrameDefinition
 typedef struct { const void *records; unsigned int count; const void *matrix; } NativeRibbonRun;
 extern unsigned long long native_model_submit_runs(const NativeRibbonRun *runs, unsigned int run_count,
                                                    const unsigned short *indices, unsigned int index_count);
-extern void native_queue_draw(const void *at, unsigned long long id);
+extern void R_QueueDraw(const void *at, unsigned long long id);
 #endif
 void Linked_DrawTexturedRibbon(VertexArena *pool, RibbonActor *actor, GameplayCamera *camera) {
     struct Shared_AnimInfo info;
@@ -1038,7 +1038,7 @@ void Linked_DrawTexturedRibbon(VertexArena *pool, RibbonActor *actor, GameplayCa
             }
             nativeId = native_model_submit_runs(runs, 2, tris, n);
             if (nativeId != 0) {
-                native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), nativeId);
+                R_QueueDraw(GUEST_GET(g_displayListCursor, Gfx *), nativeId);
                 nativeDrawn = 1;
             }
         }

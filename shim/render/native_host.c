@@ -3,7 +3,7 @@
 
 #include "gfx/n64c_native_markers.h"
 #include "native_overlay_text.h"
-#include "native_queue.h"
+#include "r_queue.h"
 #include "native_render.h"
 
 #include <stdatomic.h>
@@ -356,11 +356,11 @@ static N64cDlMarker *collect_markers(N64cNativeHost *host, const N64cGfxMem *mem
         n64c_native_markers_free(sections, n);
     }
     QueueEmit queued = {&ordered, &count, &cap, dl_phys, mem->mask};
-    const size_t taken = native_queue_take(root_host, emit_queued, &queued);
+    const size_t taken = R_QueueTake(root_host, emit_queued, &queued);
     static unsigned long tasks;
     if (++tasks <= 8 || tasks % 600 == 0) /* the first tasks and then a count: what the native queue hands each root */
-        fprintf(stderr, "native-queue: task %lu root %p took %zu items, %zu pending, %zu dropped\n", tasks, root_host,
-                taken, native_queue_pending(), native_queue_dropped());
+        fprintf(stderr, "r-queue: task %lu root %p took %zu items, %zu pending, %zu dropped\n", tasks, root_host,
+                taken, R_QueuePending(), R_QueueDropped());
     host->ordered = ordered; /* push_marker may have grown it */
     host->ordered_capacity = cap;
     if (!count)
@@ -388,7 +388,7 @@ int n64c_native_host_run_task(N64cNativeHost *host, const N64cGfxMem *mem, uint3
     host->translate.surface = 0;
     uint32_t tick16 = 0;
     if (mem->base && !mem->replay &&
-        native_queue_take_build_tick(mem->base + ((dl & 0x1FFFFFFFu) & mem->mask), &tick16))
+        R_QueueTakeBuildTick(mem->base + ((dl & 0x1FFFFFFFu) & mem->mask), &tick16))
         n64c_native_interp_build_tick(host->interp, tick16); /* before the translation binds the frame's matrices */
     size_t marker_count = 0;
     N64cDlMarker *markers = collect_markers(host, mem, dl, &marker_count);

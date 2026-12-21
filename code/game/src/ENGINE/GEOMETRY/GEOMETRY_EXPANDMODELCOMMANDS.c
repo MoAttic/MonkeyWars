@@ -23,7 +23,7 @@ extern _Bool native_model_remember(const void *packed, const void *expanded); /*
 extern void native_material_lights(const void *ambient, const void *directional);
 extern unsigned long long native_model_submit_part(const void *expanded, unsigned int part, const void *bones,
                                                         unsigned int bone_count, _Bool lit, const void *vertex_base);
-extern void native_queue_draw(const void *at, unsigned long long id); /* render/native_queue.h */
+extern void R_QueueDraw(const void *at, unsigned long long id); /* render/r_queue.h */
 #endif
 
 #if __SIZEOF_POINTER__ > 4
@@ -597,7 +597,7 @@ static void Geometry_DrawActorPart(struct Pack *header, s32 part, void *matrix, 
     unsigned long long id =
         native_model_submit_part(header, (unsigned int)part, matrix, segment != 0 ? 0u : 1u, lights != 0, textures);
     if (id != 0) {
-        native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), id);
+        R_QueueDraw(GUEST_GET(g_displayListCursor, Gfx *), id);
         return;
     }
     gSPDisplayList(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), list);

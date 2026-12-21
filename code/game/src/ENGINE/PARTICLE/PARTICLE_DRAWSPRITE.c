@@ -105,12 +105,12 @@ static inline f32 lesser(f32 a, f32 b) { return a > b ? b : a; }
 static inline f32 greater(f32 a, f32 b) { return a < b ? b : a; }
 
 #if __SIZEOF_POINTER__ > 4
-/* The sprite quad as a native draw (render/native_model.h, render/native_queue.h). */
+/* The sprite quad as a native draw (render/native_model.h, render/r_queue.h). */
 extern void native_view_modelview(const void *record);
 extern void native_material_scale(unsigned int scale_s, unsigned int scale_t);
 extern unsigned long long native_model_submit_vertices(const void *records, unsigned int count,
                                                        const unsigned short *indices, unsigned int index_count);
-extern void native_queue_draw(const void *at, unsigned long long id);
+extern void R_QueueDraw(const void *at, unsigned long long id);
 #endif
 void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
     struct Shared_AnimInfo info;
@@ -508,7 +508,7 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
         static const unsigned short quad[6] = {0, 1, 2, 0, 2, 3};
         unsigned long long nativeId = native_model_submit_vertices(&g_particleSpriteVertices, 4, quad, 6);
         if (nativeId != 0) {
-            native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), nativeId);
+            R_QueueDraw(GUEST_GET(g_displayListCursor, Gfx *), nativeId);
         } else {
         gSP2Triangles(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 1, 2, 0, 2, 3, 0, 0);
         }

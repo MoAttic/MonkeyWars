@@ -300,7 +300,7 @@ extern s32 g_lightingBufferIndex;
 
 #include "COMMON/VIDEO_DIMENSIONS.H"
 #if __SIZEOF_POINTER__ > 4
-#include "render/native_queue.h"
+#include "render/r_queue.h"
 extern void native_view_reset(void);
 #endif
 /* Starts the frame display list in the current ring buffer: segment 0, the two setup lists, the depth image, a
@@ -309,8 +309,8 @@ void SetN64_BeginFrameDisplayList(void *world) {
     UnitVp *viewport;
 #if __SIZEOF_POINTER__ > 4
     GUEST_SET(g_displayListCursor, GUEST_PTR(GUEST_GET(g_gameSession.ring.current, Frame *)->commands, Gfx *));
-    /* The native submissions of this frame belong to its list (render/native_queue.h), on no view loaded yet. */
-    native_queue_begin(GUEST_PTR(GUEST_GET(g_gameSession.ring.current, Frame *)->commands, const void *));
+    /* The native submissions of this frame belong to its list (render/r_queue.h), on no view loaded yet. */
+    R_QueueBegin(GUEST_PTR(GUEST_GET(g_gameSession.ring.current, Frame *)->commands, const void *));
     native_view_reset();
 #else
 #line 260

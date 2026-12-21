@@ -51,8 +51,8 @@ _Bool n64c_native_ui_part(const char *name) { (void)name; return 0; }
 void n64c_native_font_remember(int language, unsigned code, const u8 *texels, int width, int height) { (void)language; (void)code; (void)texels; (void)width; (void)height; }
 u8 *n64c_native_ui_compose_masked(const u8 *colors, const u8 *opacity, int width, int height) { (void)colors; (void)opacity; (void)width; (void)height; return 0; }
 _Bool n64c_native_ui_image_packet(const void *image, unsigned int words[8]) { (void)image; (void)words; return 0; }
-void native_queue_draw(const void *at, uint64_t id) { (void)at; (void)id; }
-void native_queue_texrect_words(const void *at, const unsigned int words[8]) { (void)at; (void)words; }
+void R_QueueDraw(const void *at, uint64_t id) { (void)at; (void)id; }
+void R_QueueTexrectWords(const void *at, const unsigned int words[8]) { (void)at; (void)words; }
 _Bool n64c_native_overlay_text_wanted(void) { return 0; }
 __SIZE_TYPE__ n64c_native_overlay_text_get(char *buf, __SIZE_TYPE__ cap, int *selected, int *scale) { (void)buf; (void)cap; (void)selected; (void)scale; return 0; }
 void SetN64_DrawColorRectangle(void *unused, u8 *color, s32 left, s32 top, s32 right, s32 bottom) { (void)unused; (void)color; (void)left; (void)top; (void)right; (void)bottom; }

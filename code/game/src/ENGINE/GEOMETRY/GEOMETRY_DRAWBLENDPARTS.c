@@ -325,7 +325,7 @@ void Geometry_FlushModelBatch(void) {
 #if __SIZEOF_POINTER__ > 4
 extern unsigned long long native_model_submit_part(const void *expanded, unsigned int part, const void *bones,
                                                         unsigned int bone_count, _Bool lit, const void *vertex_base);
-extern void native_queue_draw(const void *at, unsigned long long id); /* render/native_queue.h */
+extern void R_QueueDraw(const void *at, unsigned long long id); /* render/r_queue.h */
 #endif
 void Geometry_DrawModelResource(void **resource, void *matrix, s32 segment, void *lights, void *textures, s32 pass) {
     void *header;
@@ -388,7 +388,7 @@ void Geometry_DrawModelResource(void **resource, void *matrix, s32 segment, void
                                                                             segment != 0 ? 0u : 1u, lights != 0,
                                                                             textures);
                 if (nativeId != 0) {
-                    native_queue_draw(GUEST_GET(g_displayListCursor, Gfx *), nativeId);
+                    R_QueueDraw(GUEST_GET(g_displayListCursor, Gfx *), nativeId);
                     continue;
                 }
             }

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The load time model converter (native_model.h). */
 #include "native_model.h"
-#include "native_queue.h"
+#include "r_queue.h"
 #include "native_render.h"
 #include <math.h>
 #include <pthread.h>
@@ -1062,7 +1062,7 @@ size_t native_replay_submit(const void *key, const void *at) {
                                                      e->vertex_base);
         material_override = NULL;
         if (id) {
-            native_queue_draw(at, id);
+            R_QueueDraw(at, id);
             ++drawn;
         }
     }

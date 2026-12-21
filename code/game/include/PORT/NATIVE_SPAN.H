@@ -1,6 +1,6 @@
 #ifndef PORT_NATIVE_SPAN_H
 #define PORT_NATIVE_SPAN_H
-/* The placement spans the game submits to the native renderer (render/native_queue.h): a HUD element's anchor, a view
+/* The placement spans the game submits to the native renderer (render/r_queue.h): a HUD element's anchor, a view
    border, a split screen panel with its span, a menu zoom section with its factor. Each goes to the native submission
    queue at the place of the display list cursor, and nothing is written into the list. They are submitted only while a
    reader wants them (the native menu switch or the native shadow, n64c_native_spans_wanted).
@@ -10,7 +10,7 @@
 #include <stdint.h>
 #include "gfx/n64c_dl_tags.h"
 #include "render/native_item_place.h"
-#include "render/native_queue.h"
+#include "render/r_queue.h"
 
 extern _Bool n64c_native_spans_wanted(void);
 
@@ -21,7 +21,7 @@ extern _Bool n64c_native_spans_wanted(void);
 #define Native_SpanTag(kind_, data_)                                                                                  \
     do {                                                                                                              \
         if (n64c_native_spans_wanted()) {                                                                             \
-            native_queue_span(NATIVE_LIST_CURSOR(), (kind_), (data_));                                           \
+            R_QueueSpan(NATIVE_LIST_CURSOR(), (kind_), (data_));                                           \
         }                                                                                                             \
     } while (0)
 
@@ -43,12 +43,12 @@ static inline unsigned Native_SpanFixed(float factor) {
     return factor > 0.0f ? (unsigned)(factor * 65536.0f + 0.5f) : 0u;
 }
 
-/* A colour fill the renderer draws natively at this place in the list (native_queue_fill), for a fill the game would
+/* A colour fill the renderer draws natively at this place in the list (R_QueueFill), for a fill the game would
    write as a set fill colour and a fill rectangle. n64c_native_fill_wanted says whether the edges fit the native screen
    and the native menu switch is on. The edges are the ones the guest's fill rectangle takes. */
 extern _Bool n64c_native_fill_wanted(int left, int top, int right, int bottom);
 #define NATIVE_FILL_RECT(r_, g_, b_, a_, left_, top_, right_, bottom_)                                                \
-    native_queue_fill(NATIVE_LIST_CURSOR(), (r_), (g_), (b_), (a_), (left_), (top_), (right_), (bottom_))
+    R_QueueFill(NATIVE_LIST_CURSOR(), (r_), (g_), (b_), (a_), (left_), (top_), (right_), (bottom_))
 extern _Bool n64c_native_ui_part(const char *name);
 /* A fill the game writes with an alpha of 0 (a view's edge mask in a blended pass): it changes no pixel, so with the native
    menu switch on it is not written at all. guest_ is the fill's own statement. */

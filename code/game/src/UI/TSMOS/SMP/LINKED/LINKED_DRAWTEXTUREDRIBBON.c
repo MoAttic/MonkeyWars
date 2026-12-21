@@ -785,8 +785,6 @@ typedef struct { const void *records; unsigned int count; const void *matrix; } 
 extern unsigned long long native_model_submit_runs(const NativeRibbonRun *runs, unsigned int run_count,
                                                    const unsigned short *indices, unsigned int index_count);
 extern void native_queue_draw(const void *at, unsigned long long id);
-extern void native_material_prim(unsigned int r, unsigned int g, unsigned int b, unsigned int a);
-extern void native_material_env(unsigned int r, unsigned int g, unsigned int b, unsigned int a);
 #endif
 void Linked_DrawTexturedRibbon(VertexArena *pool, RibbonActor *actor, GameplayCamera *camera) {
     struct Shared_AnimInfo info;
@@ -900,27 +898,27 @@ void Linked_DrawTexturedRibbon(VertexArena *pool, RibbonActor *actor, GameplayCa
         if (camera->monochrome) {
             grey = track->env[0] + track->env[1] + track->env[2];
 #if __SIZEOF_POINTER__ > 4
-            { native_material_env(0, 0, grey / 3, 255); gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, grey / 3, 255); }
+            { gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, grey / 3, 255); }
 #else
 #line 596
             gDPSetEnvColor(g_displayListCursor++, 0, 0, grey / 3, 255);
 #endif
             grey = track->prim[0] + track->prim[1] + track->prim[2];
 #if __SIZEOF_POINTER__ > 4
-            { native_material_prim(0, 0, grey / 3, 255); gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, 0, 0, grey / 3, 255); }
+            { gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, 0, 0, grey / 3, 255); }
 #else
 #line 598
             gDPSetPrimColor(g_displayListCursor++, 0, 0, 0, 0, grey / 3, 255);
 #endif
         } else {
 #if __SIZEOF_POINTER__ > 4
-            { native_material_env(track->env[0], track->env[1], track->env[2], 255); gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), track->env[0], track->env[1], track->env[2], 255); }
+            { gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), track->env[0], track->env[1], track->env[2], 255); }
 #else
 #line 600
             gDPSetEnvColor(g_displayListCursor++, track->env[0], track->env[1], track->env[2], 255);
 #endif
 #if __SIZEOF_POINTER__ > 4
-            { native_material_prim(track->prim[0], track->prim[1], track->prim[2], 255); gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, track->prim[0], track->prim[1], track->prim[2], 255); }
+            { gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, track->prim[0], track->prim[1], track->prim[2], 255); }
 #else
 #line 601
             gDPSetPrimColor(g_displayListCursor++, 0, 0, track->prim[0], track->prim[1], track->prim[2], 255);

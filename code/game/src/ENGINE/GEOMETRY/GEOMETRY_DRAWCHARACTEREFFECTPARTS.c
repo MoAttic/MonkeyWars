@@ -18,7 +18,6 @@ extern int Geometry_ApplyMaterialLighting(void *, void *, void *);
 extern unsigned long long native_model_submit_list(const void *list, const void *bones, unsigned int bone_count,
                                                    _Bool lit, const void *vertex_base);
 extern void native_queue_draw(const void *at, unsigned long long id);
-extern void native_material_render(unsigned int c1, unsigned int c2);
 extern void native_material_lights(const void *ambient, const void *directional);
 #endif
 /* Draws every part of a model resource with the shared material g_tintedModelSharedMaterial when the frame's command buffer still has 3000 commands free and Geometry_SetupMaterial accepts the material: sets the render mode, selects blend 2 through Geometry_SetCombineMode_GeometryDrawcharactereffectparts, loads the model matrix (or sets it as segment 1), loads an optional two-light block, registers the resource, sets segment 2 to the given texture base or the model's own and emits each part's display list. Adapted from Geometry_DrawWithMaterialOverride with the render mode, blend and light commands added and the per-part lighting call removed. */
@@ -60,7 +59,7 @@ void Geometry_DrawSharedMaterialModel(void **resource, s32 matrix, s32 segment, 
         return;
     }
 #if __SIZEOF_POINTER__ > 4
-    { native_material_render(0x0C184F50, 0); gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0x0C184F50, 0); }
+    { gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0x0C184F50, 0); }
 #else
 #line 40
     gDPSetRenderMode(g_displayListCursor++, 0x0C184F50, 0);
@@ -193,7 +192,7 @@ void Geometry_DrawOwnerFilteredPass(void **resource, void *owner, void *matrix, 
         return;
     }
 #if __SIZEOF_POINTER__ > 4
-    { native_material_render(0x0C184DD8, 0); gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0x0C184DD8, 0); }
+    { gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0x0C184DD8, 0); }
 #else
 #line 111
     gDPSetRenderMode(g_displayListCursor++, 0x0C184DD8, 0);
@@ -347,7 +346,7 @@ void Geometry_DrawCharacterEffectParts(void **resource, struct Player *owner, vo
     }
     if (Geometry_SetupMaterial(shared, pass) != 0) {
 #if __SIZEOF_POINTER__ > 4
-        { native_material_render(0x0C184DD8, 0); gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0x0C184DD8, 0); }
+        { gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0x0C184DD8, 0); }
 #else
 #line 197
         gDPSetRenderMode(g_displayListCursor++, 0x0C184DD8, 0);
@@ -565,7 +564,7 @@ void Geometry_DrawModelWithSharedMaterial(void **resource, void *matrix, s32 seg
         return;
     }
 #if __SIZEOF_POINTER__ > 4
-    { native_material_render(0x0C184DD8, 0); gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0x0C184DD8, 0); }
+    { gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0x0C184DD8, 0); }
 #else
 #line 316
     gDPSetRenderMode(g_displayListCursor++, 0x0C184DD8, 0);

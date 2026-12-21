@@ -133,11 +133,20 @@ void native_model_render_mode(uint32_t mode_word, bool zbuffer, R_DrawState *sta
 /* ---- the material the game's own material code chose, captured for the native part draw.
  * Geometry_SetupMaterial decides a part's look through Geometry_SetCombineMode, Geometry_SetModePreset, the texture frame
  * loader and its primitive and environment colours. Each of those also reports its choice here, so the native draw takes
- * exactly the game's decision without a display list. The state lives on the game thread that builds the frame. */
+ * exactly the game's decision without a display list. The state lives on the game thread that builds the frame.
+ * The gbi.h command macros report every other mode, primitive colour and environment colour command the game writes
+ * (native_gbi_other_mode, native_gbi_prim, native_gbi_env), wherever it writes them. The native_material_ forms set the
+ * same state for a draw the game makes natively with no command at all. */
 void native_material_combine(uint32_t mode);
 void native_material_render(uint32_t c1, uint32_t c2);
 void native_material_prim(uint32_t r, uint32_t g, uint32_t b, uint32_t a);
 void native_material_env(uint32_t r, uint32_t g, uint32_t b, uint32_t a);
+/* An other mode command: G_SETOTHERMODE_L or _H, the shift and length of the field it sets and its bits in place. The low
+ * word's render mode (bits 3 and up) becomes the capture's render mode. */
+void native_gbi_other_mode(unsigned int cmd, unsigned int sft, unsigned int len, unsigned int data);
+/* A primitive or environment colour command's colour word, red in the high byte. */
+void native_gbi_prim(unsigned int rgba);
+void native_gbi_env(unsigned int rgba);
 /* The texture frame the part samples: its texture pack, the frame and palette, and the G_TX wrap flags of s and t. */
 void native_material_texture(const void *pack, uint32_t frame, uint32_t palette, uint32_t wrap_s, uint32_t wrap_t);
 void native_material_untextured(void);

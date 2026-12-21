@@ -108,8 +108,6 @@ static inline f32 greater(f32 a, f32 b) { return a < b ? b : a; }
 /* The sprite quad as a native draw (render/native_model.h, render/native_queue.h). */
 extern void native_view_modelview(const void *record);
 extern void native_material_scale(unsigned int scale_s, unsigned int scale_t);
-extern void native_material_prim(unsigned int r, unsigned int g, unsigned int b, unsigned int a);
-extern void native_material_env(unsigned int r, unsigned int g, unsigned int b, unsigned int a);
 extern unsigned long long native_model_submit_vertices(const void *records, unsigned int count,
                                                        const unsigned short *indices, unsigned int index_count);
 extern void native_queue_draw(const void *at, unsigned long long id);
@@ -438,7 +436,7 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
             case 0:
             default:
 #if __SIZEOF_POINTER__ > 4
-                { native_material_env(env[0], env[1], env[2], 255); gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), env[0], env[1], env[2], 255); }
+                { gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), env[0], env[1], env[2], 255); }
 #else
 #line 316
                 gDPSetEnvColor(g_displayListCursor++, env[0], env[1], env[2], 255);
@@ -446,7 +444,7 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
                 break;
             case 2:
 #if __SIZEOF_POINTER__ > 4
-                { native_material_env(env[0], env[0], env[2], 255); gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), env[0], env[0], env[2], 255); }
+                { gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), env[0], env[0], env[2], 255); }
 #else
 #line 319
                 gDPSetEnvColor(g_displayListCursor++, env[0], env[0], env[2], 255);
@@ -454,7 +452,7 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
                 break;
             case 1:
 #if __SIZEOF_POINTER__ > 4
-                { native_material_env(env[1], env[0], env[2], 255); gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), env[1], env[0], env[2], 255); }
+                { gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), env[1], env[0], env[2], 255); }
 #else
 #line 322
                 gDPSetEnvColor(g_displayListCursor++, env[1], env[0], env[2], 255);
@@ -482,7 +480,7 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
         case 0:
         default:
 #if __SIZEOF_POINTER__ > 4
-            { native_material_prim(prim[0], prim[1], prim[2], (u32)particle->alpha); gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, prim[0], prim[1], prim[2], (u32)particle->alpha); }
+            { gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, prim[0], prim[1], prim[2], (u32)particle->alpha); }
 #else
 #line 335
             gDPSetPrimColor(g_displayListCursor++, 0, 0, prim[0], prim[1], prim[2], (u32)particle->alpha);
@@ -490,7 +488,7 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
             break;
         case 2:
 #if __SIZEOF_POINTER__ > 4
-            { native_material_prim(prim[0], prim[0], prim[2], (u32)particle->alpha); gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, prim[0], prim[0], prim[2], (u32)particle->alpha); }
+            { gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, prim[0], prim[0], prim[2], (u32)particle->alpha); }
 #else
 #line 338
             gDPSetPrimColor(g_displayListCursor++, 0, 0, prim[0], prim[0], prim[2], (u32)particle->alpha);
@@ -498,7 +496,7 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
             break;
         case 1:
 #if __SIZEOF_POINTER__ > 4
-            { native_material_prim(prim[1], prim[0], prim[2], (u32)particle->alpha); gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, prim[1], prim[0], prim[2], (u32)particle->alpha); }
+            { gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, prim[1], prim[0], prim[2], (u32)particle->alpha); }
 #else
 #line 341
             gDPSetPrimColor(g_displayListCursor++, 0, 0, prim[1], prim[0], prim[2], (u32)particle->alpha);

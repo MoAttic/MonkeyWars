@@ -1383,16 +1383,29 @@ extern void native_gbi_color_image(unsigned int width) __attribute__((weak));
 #define NATIVE_GBI_SCISSOR(a, b, c, d) \
     (native_gbi_scissor ? native_gbi_scissor((unsigned int)(a), (unsigned int)(b), (unsigned int)(c), (unsigned int)(d)) : (void)0)
 #define NATIVE_GBI_COLOR_IMAGE(w) (native_gbi_color_image ? native_gbi_color_image((unsigned int)(w)) : (void)0)
+/* The material capture the same way: every other mode, primitive colour and environment colour command reports its bits,
+ * so a native draw takes the render mode and colours the list set at its place, whichever code set them. */
+extern void native_gbi_other_mode(unsigned int cmd, unsigned int sft, unsigned int len, unsigned int data) __attribute__((weak));
+extern void native_gbi_prim(unsigned int rgba) __attribute__((weak));
+extern void native_gbi_env(unsigned int rgba) __attribute__((weak));
+#define NATIVE_GBI_OTHER_MODE(c, s, l, d) \
+    (native_gbi_other_mode ? native_gbi_other_mode((unsigned int)(c), (unsigned int)(s), (unsigned int)(l), (d)) : (void)0)
+#define NATIVE_GBI_PRIM(w) (native_gbi_prim ? native_gbi_prim(w) : (void)0)
+#define NATIVE_GBI_ENV(w) (native_gbi_env ? native_gbi_env(w) : (void)0)
 #else
 #define NATIVE_GBI_MATRIX(m, p) ((void)0)
 #define NATIVE_GBI_VIEWPORT(v) ((void)0)
 #define NATIVE_GBI_SCISSOR(a, b, c, d) ((void)0)
 #define NATIVE_GBI_COLOR_IMAGE(w) ((void)0)
+#define NATIVE_GBI_OTHER_MODE(c, s, l, d) ((void)0)
+#define NATIVE_GBI_PRIM(w) ((void)0)
+#define NATIVE_GBI_ENV(w) ((void)0)
 #endif
 
 #if defined(F3DEX_GBI_2)
 #define gSPSetOtherMode(pkt, cmd, sft, len, data) \
-    _GBI_CMD(pkt, _SHIFTL(cmd, 24, 8) | _SHIFTL(32 - (sft) - (len), 8, 8) | _SHIFTL((len) - 1, 0, 8), (unsigned int)(data))
+    { unsigned int _gbi_om = (unsigned int)(data); NATIVE_GBI_OTHER_MODE(cmd, sft, len, _gbi_om); \
+      _GBI_CMD(pkt, _SHIFTL(cmd, 24, 8) | _SHIFTL(32 - (sft) - (len), 8, 8) | _SHIFTL((len) - 1, 0, 8), _gbi_om) }
 #define gsSPSetOtherMode(cmd, sft, len, data) \
     { { _SHIFTL(cmd, 24, 8) | _SHIFTL(32 - (sft) - (len), 8, 8) | _SHIFTL((len) - 1, 0, 8), (unsigned int)(data) } }
 #define gSPMatrix(pkt, mtx, param) \
@@ -1529,11 +1542,13 @@ extern void native_gbi_color_image(unsigned int width) __attribute__((weak));
 #define gsDPHalf2(data) \
     { { _SHIFTL(G_RDPHALF_2, 24, 8), (unsigned int)(data) } }
 #define gDPSetPrimColor(pkt, m, l, r, g, b, a) \
-    _GBI_CMD(pkt, _SHIFTL(G_SETPRIMCOLOR, 24, 8) | _SHIFTL(m, 8, 8) | _SHIFTL(l, 0, 8), _SHIFTL(r, 24, 8) | _SHIFTL(g, 16, 8) | _SHIFTL(b, 8, 8) | _SHIFTL(a, 0, 8))
+    { unsigned int _gbi_c = _SHIFTL(r, 24, 8) | _SHIFTL(g, 16, 8) | _SHIFTL(b, 8, 8) | _SHIFTL(a, 0, 8); NATIVE_GBI_PRIM(_gbi_c); \
+      _GBI_CMD(pkt, _SHIFTL(G_SETPRIMCOLOR, 24, 8) | _SHIFTL(m, 8, 8) | _SHIFTL(l, 0, 8), _gbi_c) }
 #define gsDPSetPrimColor(m, l, r, g, b, a) \
     { { _SHIFTL(G_SETPRIMCOLOR, 24, 8) | _SHIFTL(m, 8, 8) | _SHIFTL(l, 0, 8), _SHIFTL(r, 24, 8) | _SHIFTL(g, 16, 8) | _SHIFTL(b, 8, 8) | _SHIFTL(a, 0, 8) } }
 #define gDPSetEnvColor(pkt, r, g, b, a) \
-    _GBI_CMD(pkt, _SHIFTL(G_SETENVCOLOR, 24, 8), _SHIFTL(r, 24, 8) | _SHIFTL(g, 16, 8) | _SHIFTL(b, 8, 8) | _SHIFTL(a, 0, 8))
+    { unsigned int _gbi_c = _SHIFTL(r, 24, 8) | _SHIFTL(g, 16, 8) | _SHIFTL(b, 8, 8) | _SHIFTL(a, 0, 8); NATIVE_GBI_ENV(_gbi_c); \
+      _GBI_CMD(pkt, _SHIFTL(G_SETENVCOLOR, 24, 8), _gbi_c) }
 #define gsDPSetEnvColor(r, g, b, a) \
     { { _SHIFTL(G_SETENVCOLOR, 24, 8), _SHIFTL(r, 24, 8) | _SHIFTL(g, 16, 8) | _SHIFTL(b, 8, 8) | _SHIFTL(a, 0, 8) } }
 #define gDPSetFogColor(pkt, r, g, b, a) \

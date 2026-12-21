@@ -12,12 +12,10 @@
 #include "MENU/GFX/RECT.H"
 #include "MENU/GFX/IMAGE.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
-#if __SIZEOF_POINTER__ > 4
 #include <stdint.h>
 #include "renderer/r_queue.h"
-#endif
 
-extern N64cGuestPtr g_displayListCursor;
+extern GUEST_PTR_FIELD(void *) g_displayListCursor;
 extern unsigned char g_combineRenderSwitches[];
 #define g_combineRenderSwitches STORAGE_VIEW(g_combineRenderSwitches, Triple)
 extern void N64Eng_GetClipBounds(s32 *, s32 *, s32 *, s32 *);

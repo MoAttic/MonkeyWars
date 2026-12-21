@@ -1253,7 +1253,7 @@ actor_found:
 
 extern s32 g_lightingBufferIndex;
 extern s32 g_hudReferenceViewportWidth;
-extern N64cGuestPtr g_displayListCursor;
+extern GUEST_PTR_FIELD(Gfx *) g_displayListCursor;
 #undef g_playerWeaponClassMode
 extern unsigned char g_playerWeaponClassMode[];
 #define g_playerWeaponClassMode STORAGE_VIEW(g_playerWeaponClassMode, SharedCameraRenderView)

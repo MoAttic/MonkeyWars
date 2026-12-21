@@ -2,7 +2,7 @@
 /* The native submission queue (render/r_queue.h): what a frame keeps and drops, the marker words it hands out, and
  * that a list built with queued items walks to the same native items as the same list with the tags written into it. */
 #include "render/r_queue.h"
-#include "render/native_list.h"
+#include "render/r_list.h"
 #include "gfx/n64c_dl.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -120,7 +120,7 @@ static void build(bool tags, const uint64_t part[N64C_DL_TEXRECT_PARTS]) {
     cmd(0xDF000000u, 0);
 }
 
-static bool walk(bool tags, const uint64_t part[N64C_DL_TEXRECT_PARTS], N64cList *out, N64cDlArena *arena) {
+static bool walk(bool tags, const uint64_t part[N64C_DL_TEXRECT_PARTS], R_List *out, N64cDlArena *arena) {
     build(tags, part);
     Taken t = {.root_phys = ROOT};
     (void)R_QueueTake(ram + ROOT, emit, &t);
@@ -128,7 +128,7 @@ static bool walk(bool tags, const uint64_t part[N64C_DL_TEXRECT_PARTS], N64cList
     const N64cDlHooks hooks = {.markers = t.markers, .marker_count = t.count};
     N64cDlStats stats;
     const uintptr_t *root = n64c_dl_translate(&mem, 0x80000000u + ROOT, arena, &stats, tags ? NULL : &hooks);
-    return root && n64c_native_list_walk(root, out);
+    return root && R_ListWalk(root, out);
 }
 
 static void test_queue_walks_like_tags(void) {
@@ -136,25 +136,25 @@ static void test_queue_walks_like_tags(void) {
                           .dsdx = 1024, .dtdy = 1024, .rgba = 0x11223344u, .flags = N64C_DL_TEXRECT_FILTER_LINEAR};
     uint64_t part[N64C_DL_TEXRECT_PARTS];
     n64c_dl_texrect_pack(&rect, part);
-    N64cList tagged = {0}, queued = {0};
+    R_List tagged = {0}, queued = {0};
     N64cDlArena tag_arena = {0}, queue_arena = {0};
     R_QueueReset();
     check(walk(true, part, &tagged, &tag_arena), "the tagged list walks");
     check(walk(false, part, &queued, &queue_arena), "the queued list walks");
     check(tagged.count == 4 && queued.count == tagged.count, "fill, draw, rectangle and depth clear each make one item");
     for (size_t i = 0; i < tagged.count && i < queued.count; ++i) {
-        const N64cListItem *x = &tagged.items[i], *y = &queued.items[i];
+        const R_ListItem *x = &tagged.items[i], *y = &queued.items[i];
         check(x->kind == y->kind && x->draw == y->draw && x->r == y->r && x->g == y->g && x->b == y->b && x->a == y->a &&
                   x->left == y->left && x->top == y->top && x->right == y->right && x->bottom == y->bottom &&
                   memcmp(&x->rect, &y->rect, sizeof x->rect) == 0 && memcmp(&x->place, &y->place, sizeof x->place) == 0,
               "a queued item is the item its tag made, in the same place");
     }
-    check(queued.count == 4 && queued.items[0].kind == N64C_LIST_FILL && queued.items[1].kind == N64C_LIST_DRAW &&
-              queued.items[2].kind == N64C_LIST_TEXRECT,
+    check(queued.count == 4 && queued.items[0].kind == R_LIST_FILL && queued.items[1].kind == R_LIST_DRAW &&
+              queued.items[2].kind == R_LIST_TEXRECT,
           "the items keep the order of the list");
     check(queued.malformed == 0 && tagged.malformed == 0, "no part is out of order");
-    n64c_native_list_free(&tagged);
-    n64c_native_list_free(&queued);
+    R_ListFree(&tagged);
+    R_ListFree(&queued);
     n64c_dl_arena_free(&tag_arena);
     n64c_dl_arena_free(&queue_arena);
     R_QueueReset();

@@ -2,8 +2,8 @@
 /* The CPU reference of the clean 2D sampling, the half texel bounds and the procedural drop shadow of a menu glyph or
  * sprite: pure float math with no renderer, shader or GL state, so a test reads the pixels a native draw has to match.
  * It lives in namespace R with the other placement rules. */
-#ifndef N64C_NATIVE_2D_ENHANCE_H
-#define N64C_NATIVE_2D_ENHANCE_H
+#ifndef R_2D_ENHANCE_H
+#define R_2D_ENHANCE_H
 
 #include <algorithm>
 #include <array>

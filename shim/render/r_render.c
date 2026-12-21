@@ -2,7 +2,7 @@
 #include "r_render.h"
 #include "native_ui_filter.h"
 #include "r_glyph.h"
-#include "native_report.h"
+#include "r_report.h"
 #include "r_sky.h"
 #include "gfx/n64c_dl.h"
 #include "render/native_extract.h"
@@ -24,7 +24,7 @@ static R_Overlay *g_spare_overlays;
 static size_t g_spare_cap;
 static R_RenderStats g_last_stats;
 static bool g_has_stats;
-static N64cReportCause g_overlay_full, g_overlay_no_reference;
+static R_ReportCause g_overlay_full, g_overlay_no_reference;
 
 /* The stored mesh and quad draws, in id order. Ids rise by one, so the array is sorted and a lookup is a binary search.
  * It grows by doubling with no fixed size. The head moves past released slots. */
@@ -37,7 +37,7 @@ typedef struct {
 static DrawSlot *g_slots;
 static size_t g_slot_head, g_slot_end, g_slot_cap;
 static uint64_t g_next_draw_id = 1;
-static N64cReportCause g_draw_refused;
+static R_ReportCause g_draw_refused;
 
 /* Call with the lock held. */
 static void slots_drop_front(void) {
@@ -97,7 +97,7 @@ static uint64_t store_draw(R_NativeDraw *owned) {
     pthread_mutex_unlock(&g_native_render_lock);
     if (!id) {
         R_NativeDrawFree(owned);
-        n64c_report_cause(&g_draw_refused, "native draw refused: memory for the draw store ran out");
+        R_ReportAdd(&g_draw_refused, "native draw refused: memory for the draw store ran out");
     }
     return id;
 }
@@ -105,7 +105,7 @@ static uint64_t store_draw(R_NativeDraw *owned) {
 uint64_t R_RenderSubmitDraw(const R_NativeDraw *draw) {
     R_NativeDraw *owned = R_NativeDrawClone(draw);
     if (!owned) {
-        n64c_report_cause(&g_draw_refused, "native draw refused: the draw is not valid");
+        R_ReportAdd(&g_draw_refused, "native draw refused: the draw is not valid");
         return 0;
     }
     return store_draw(owned);
@@ -115,7 +115,7 @@ uint64_t R_RenderSubmitQuads(const R_Quad *quads, size_t count, R_MaterialHandle
                                          float ref_width, float ref_height, const R_Scissor *scissor) {
     R_NativeDraw *owned = R_NativeDrawFromQuads(quads, count, material, ref_width, ref_height, scissor);
     if (!owned) {
-        n64c_report_cause(&g_draw_refused, "native draw refused: the quads are not valid");
+        R_ReportAdd(&g_draw_refused, "native draw refused: the quads are not valid");
         return 0;
     }
     return store_draw(owned);
@@ -256,7 +256,7 @@ void R_RenderSubmitColorRect(uint8_t r, uint8_t g, uint8_t b, uint8_t a, int32_t
                                           int32_t top, int32_t right, int32_t bottom,
                                           int32_t ref_width, int32_t ref_height) {
     if (ref_width <= 0 || ref_height <= 0) {
-        n64c_report_cause(&g_overlay_no_reference,
+        R_ReportAdd(&g_overlay_no_reference,
                           "overlay refused: its reference size is not positive, so the surface it is laid out on is unknown");
         return;
     }
@@ -277,7 +277,7 @@ void R_RenderSubmitColorRect(uint8_t r, uint8_t g, uint8_t b, uint8_t a, int32_t
                                                                     .ref_height = ref_height};
     pthread_mutex_unlock(&g_native_render_lock);
     if (!room)
-        n64c_report_cause(&g_overlay_full, "overlay dropped: memory for the frame's overlay queue ran out");
+        R_ReportAdd(&g_overlay_full, "overlay dropped: memory for the frame's overlay queue ran out");
 }
 
 static atomic_bool g_widescreen;
@@ -301,9 +301,9 @@ void R_RenderSubmitTransitionOverlay(uint8_t r, uint8_t g, uint8_t b, uint8_t a,
     R_RenderSubmitColorRect(r, g, b, a, 0, 0, ref_width, ref_height, ref_width, ref_height);
 }
 
-unsigned long R_RenderDroppedCount(void) { return n64c_report_count(&g_overlay_full); }
+unsigned long R_RenderDroppedCount(void) { return R_ReportCount(&g_overlay_full); }
 
-unsigned long R_RenderRefusedCount(void) { return n64c_report_count(&g_overlay_no_reference); }
+unsigned long R_RenderRefusedCount(void) { return R_ReportCount(&g_overlay_no_reference); }
 
 bool R_RenderHasPending(void) {
     pthread_mutex_lock(&g_native_render_lock);
@@ -330,7 +330,7 @@ bool R_RenderTakeOverlays(R_Overlay **out, size_t *count) {
     pthread_mutex_unlock(&g_native_render_lock);
     if (!copy) {
         if (pending > 0)
-            n64c_report_cause(&g_overlay_full, "overlay dropped: memory for the frame's overlay queue ran out");
+            R_ReportAdd(&g_overlay_full, "overlay dropped: memory for the frame's overlay queue ran out");
         return false;
     }
     *out = copy;
@@ -786,7 +786,7 @@ bool R_RenderConsumeCommandList(uint32_t viewport_width, uint32_t viewport_heigh
                 g_pending_overlays = queue;
                 g_pending_count = need;
             } else {
-                n64c_report_cause(&g_overlay_full, "overlay dropped: memory for the frame's overlay queue ran out");
+                R_ReportAdd(&g_overlay_full, "overlay dropped: memory for the frame's overlay queue ran out");
             }
         }
     }

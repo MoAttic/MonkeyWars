@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#ifndef N64C_NATIVE_LIST_H
-#define N64C_NATIVE_LIST_H
+#ifndef R_LIST_H
+#define R_LIST_H
 
 #include "gfx/n64c_dl_tags.h"
 #include "r_item_place.h"
@@ -20,35 +20,35 @@ extern "C" {
  * Nothing here has a fixed count: the items and the call stack grow as the list needs. */
 
 typedef enum {
-    N64C_LIST_DRAW = 1, /* a native mesh or quad draw held by id (R_RenderSubmitDraw) */
-    N64C_LIST_FILL = 2, /* a colour fill: a colour tag and the rectangle tag after it, in whole pixels of the colour image */
-    N64C_LIST_TEXRECT = 3, /* a textured rectangle packet of four tags */
-    N64C_LIST_DEPTH_CLEAR = 4 /* the game filled the depth image (G_SETCIMG on the depth image, then G_FILLRECT): the draws
+    R_LIST_DRAW = 1, /* a native mesh or quad draw held by id (R_RenderSubmitDraw) */
+    R_LIST_FILL = 2, /* a colour fill: a colour tag and the rectangle tag after it, in whole pixels of the colour image */
+    R_LIST_TEXRECT = 3, /* a textured rectangle packet of four tags */
+    R_LIST_DEPTH_CLEAR = 4 /* the game filled the depth image (G_SETCIMG on the depth image, then G_FILLRECT): the draws
                                * after it test against a cleared depth buffer, and the colour is kept */
-} N64cListKind;
+} R_ListKind;
 
 typedef struct {
-    N64cListKind kind;
-    uint64_t draw;        /* N64C_LIST_DRAW: the stored draw's id */
-    uint8_t r, g, b, a;   /* N64C_LIST_FILL */
-    int32_t left, top, right, bottom; /* N64C_LIST_FILL, whole pixels */
-    N64cDlTexRect rect;   /* N64C_LIST_TEXRECT */
+    R_ListKind kind;
+    uint64_t draw;        /* R_LIST_DRAW: the stored draw's id */
+    uint8_t r, g, b, a;   /* R_LIST_FILL */
+    int32_t left, top, right, bottom; /* R_LIST_FILL, whole pixels */
+    N64cDlTexRect rect;   /* R_LIST_TEXRECT */
     R_ListPlace place;  /* the HUD, border, panel and zoom spans the item was written inside (r_item_place.h) */
-} N64cListItem;
+} R_ListItem;
 
 typedef struct {
-    N64cListItem *items;
+    R_ListItem *items;
     size_t count;
     size_t capacity;
     size_t foreign;   /* guest GBI commands passed over: drawn by the interpreter and not by the native renderer */
     size_t tags;      /* tag commands read, whole packets counted once */
     size_t malformed; /* tags that did not make a whole item: a rectangle with no colour before it, a part out of order */
-} N64cList;
+} R_List;
 
 /* Appends the items of the list at root to out, which starts zeroed. False when memory ran out (out then holds what was
- * read). Call n64c_native_list_free when done. */
-bool n64c_native_list_walk(const uintptr_t *root, N64cList *out);
-void n64c_native_list_free(N64cList *list);
+ * read). Call R_ListFree when done. */
+bool R_ListWalk(const uintptr_t *root, R_List *out);
+void R_ListFree(R_List *list);
 
 #ifdef __cplusplus
 }

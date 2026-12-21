@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "native_list.h"
+#include "r_list.h"
 #include "gfx/n64c_dl.h"
 #include "r_queue.h"
 
@@ -16,12 +16,12 @@ static bool is_raster_op(unsigned op) {
     return (op >= 0x05 && op <= 0x08) || (op >= 0x0a && op <= 0x0c) || op == 0xe4 || op == 0xe5 || op == 0xf6;
 }
 
-static bool item_push(N64cList *list, const N64cListItem *item) {
+static bool item_push(R_List *list, const R_ListItem *item) {
     if (list->count == list->capacity) {
         const size_t grown = list->capacity ? list->capacity * 2 : 64;
         if (grown < list->capacity || grown > SIZE_MAX / sizeof(*list->items))
             return false;
-        N64cListItem *items = realloc(list->items, grown * sizeof(*items));
+        R_ListItem *items = realloc(list->items, grown * sizeof(*items));
         if (!items)
             return false;
         list->items = items;
@@ -114,20 +114,20 @@ static void take_span(WalkState *w, uint64_t payload, uint32_t data) {
 /* The next native draw must not test against the depth the earlier draws wrote: the first person weapon after the world,
  * and each split screen panel after the one before it. A clear that follows the last one with no draw between is the same
  * clear. False when memory ran out. */
-static bool push_depth_clear(N64cList *list, const WalkState *w) {
-    const N64cListItem clear_item = {.kind = N64C_LIST_DEPTH_CLEAR, .place = w->place};
+static bool push_depth_clear(R_List *list, const WalkState *w) {
+    const R_ListItem clear_item = {.kind = R_LIST_DEPTH_CLEAR, .place = w->place};
     if (list->count != 0 && list->items[list->count - 1].kind == clear_item.kind)
         return true;
     return item_push(list, &clear_item);
 }
 
-static bool take_marker(N64cList *list, WalkState *w, uint64_t marker) {
-    N64cListItem item;
+static bool take_marker(R_List *list, WalkState *w, uint64_t marker) {
+    R_ListItem item;
     memset(&item, 0, sizeof item);
     item.place = w->place;
     const unsigned top = (unsigned)(marker >> 61);
     if (top == 6u) { /* the top two bits and not the third: a draw by id (the third makes a texture rectangle part) */
-        item.kind = N64C_LIST_DRAW;
+        item.kind = R_LIST_DRAW;
         item.draw = n64c_dl_draw_marker_id(marker);
         list->tags++;
         return item_push(list, &item);
@@ -144,7 +144,7 @@ static bool take_marker(N64cList *list, WalkState *w, uint64_t marker) {
         if (++w->parts < N64C_DL_TEXRECT_PARTS)
             return true;
         w->parts = 0;
-        item.kind = N64C_LIST_TEXRECT;
+        item.kind = R_LIST_TEXRECT;
         item.rect = n64c_dl_texrect_unpack(w->part);
         list->tags++;
         return item_push(list, &item);
@@ -165,7 +165,7 @@ static bool take_marker(N64cList *list, WalkState *w, uint64_t marker) {
         /* One colour tag serves one rectangle, as the interpreter takes it: a second rectangle with no colour of
          * its own is dropped there, and here. */
         w->have_color = false;
-        item.kind = N64C_LIST_FILL;
+        item.kind = R_LIST_FILL;
         item.r = w->r;
         item.g = w->g;
         item.b = w->b;
@@ -182,7 +182,7 @@ static bool take_marker(N64cList *list, WalkState *w, uint64_t marker) {
     return true;
 }
 
-bool n64c_native_list_walk(const uintptr_t *root, N64cList *out) {
+bool R_ListWalk(const uintptr_t *root, R_List *out) {
     if (!out)
         return false;
     if (!root)
@@ -301,7 +301,7 @@ bool n64c_native_list_walk(const uintptr_t *root, N64cList *out) {
     return ok;
 }
 
-void n64c_native_list_free(N64cList *list) {
+void R_ListFree(R_List *list) {
     if (!list)
         return;
     free(list->items);

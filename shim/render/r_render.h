@@ -99,7 +99,7 @@ bool R_RenderWidescreen(void);
 bool R_RenderFillInListExact(int32_t left, int32_t top, int32_t right, int32_t bottom);
 
 /* Overlays dropped because memory for the queue ran out, and overlays refused for a reference size that is not positive. Each cause
- * prints one error line the first time it happens (native_report.h) and counts after. */
+ * prints one error line the first time it happens (r_report.h) and counts after. */
 unsigned long R_RenderDroppedCount(void);
 unsigned long R_RenderRefusedCount(void);
 

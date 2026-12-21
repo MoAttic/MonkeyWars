@@ -12,7 +12,7 @@
 typedef struct {
     uint32_t surface;
     uint64_t serial;
-    N64cList list;
+    R_List list;
     uint64_t *held;
     size_t held_count, held_capacity;
     bool camera_track; /* a camera factor moves: the frame has a 3D view that glides */
@@ -55,7 +55,7 @@ static void frame_release(Frame *f) {
     for (size_t i = 0; i < f->held_count; ++i)
         R_RenderDrawPut(f->held[i]);
     free(f->held);
-    n64c_native_list_free(&f->list);
+    R_ListFree(&f->list);
     memset(f, 0, sizeof *f);
 }
 
@@ -245,13 +245,13 @@ void R_FrameInterpTask(R_FrameInterp *interp, const uintptr_t *root, uint32_t su
     if (interp->pending_tasks++ != 0)
         return;
     Frame *f = &interp->pending;
-    if (!n64c_native_list_walk(root, &f->list)) {
+    if (!R_ListWalk(root, &f->list)) {
         interp->pending_tasks = 2; /* a list that could not be read in full is not kept */
         return;
     }
     for (size_t i = 0; i < f->list.count; ++i) {
-        const N64cListItem *item = &f->list.items[i];
-        if (item->kind != N64C_LIST_DRAW)
+        const R_ListItem *item = &f->list.items[i];
+        if (item->kind != R_LIST_DRAW)
             continue;
         const R_NativeDraw *draw = R_RenderDrawAcquire(item->draw);
         if (!draw)

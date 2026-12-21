@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The native list walker (render/native_list.h) on translated lists built by hand: the tags it keeps and their order, the
+/* The native list walker (render/r_list.h) on translated lists built by hand: the tags it keeps and their order, the
  * calls and branches it follows, the guest commands it counts and does not draw, and the tags that make no whole item. */
-#include "render/native_list.h"
+#include "render/r_list.h"
 #include "gfx/n64c_dl.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -61,25 +61,25 @@ int main(void) {
     put(root, 2, (uintptr_t)OP_DL << 24, (uintptr_t)sub);
     put_draw(root, 3, 0xABCDE12345ull);
     put(root, 4, (uintptr_t)OP_ENDDL << 24, 0);
-    N64cList list;
+    R_List list;
     memset(&list, 0, sizeof list);
-    check(n64c_native_list_walk(root, &list), "the list walks");
+    check(R_ListWalk(root, &list), "the list walks");
     check(list.count == 3, "a fill, a textured rectangle and a draw are kept");
     if (list.count == 3) {
-        check(list.items[0].kind == N64C_LIST_FILL && list.items[0].r == 200 && list.items[0].g == 100 &&
+        check(list.items[0].kind == R_LIST_FILL && list.items[0].r == 200 && list.items[0].g == 100 &&
                   list.items[0].b == 50 && list.items[0].a == 128 && list.items[0].left == 10 && list.items[0].top == 20 &&
                   list.items[0].right == 30 && list.items[0].bottom == 40,
               "the fill takes its colour and its edges");
-        check(list.items[1].kind == N64C_LIST_TEXRECT && list.items[1].rect.texture == 0x123456 &&
+        check(list.items[1].kind == R_LIST_TEXRECT && list.items[1].rect.texture == 0x123456 &&
                   list.items[1].rect.left == 400 && list.items[1].rect.bottom == 352 && list.items[1].rect.s == -32 &&
                   list.items[1].rect.dsdx == 1024 && list.items[1].rect.dtdy == 256 && list.items[1].rect.rgba == 0xc8a028ffu &&
                   list.items[1].rect.flags == N64C_DL_TEXRECT_FILTER_LINEAR,
               "the textured rectangle is the packet that was packed");
-        check(list.items[2].kind == N64C_LIST_DRAW && list.items[2].draw == 0xABCDE12345ull,
+        check(list.items[2].kind == R_LIST_DRAW && list.items[2].draw == 0xABCDE12345ull,
               "a draw keeps its 44 bit id, after the call returned");
     }
     check(list.foreign == 2 && list.malformed == 0 && list.tags == 3, "two guest commands are counted and no tag is malformed");
-    n64c_native_list_free(&list);
+    R_ListFree(&list);
     check(list.items == NULL && list.count == 0, "free leaves the list empty");
 
     /* A branch does not return: the draw after it is never read. A second fill reuses the colour of the first. */
@@ -96,10 +96,10 @@ int main(void) {
     put_draw(branched, 1, 9);
     put(branched, 2, (uintptr_t)OP_ENDDL << 24, 0);
     memset(&list, 0, sizeof list);
-    check(n64c_native_list_walk(branched, &list) && list.count == 2 && list.items[0].r == 1 && list.items[1].r == 5 &&
+    check(R_ListWalk(branched, &list) && list.count == 2 && list.items[0].r == 1 && list.items[1].r == 5 &&
               list.items[1].left == 5 && list.malformed == 1,
           "a branch does not return and a colour serves one rectangle");
-    n64c_native_list_free(&list);
+    R_ListFree(&list);
 
     /* A rectangle with no colour before it, a part out of order, and a packet cut short make no item. */
     uintptr_t bad[16];
@@ -111,20 +111,20 @@ int main(void) {
     put_draw(bad, 4, 7);
     put(bad, 5, (uintptr_t)OP_ENDDL << 24, 0);
     memset(&list, 0, sizeof list);
-    check(n64c_native_list_walk(bad, &list) && list.count == 1 && list.items[0].kind == N64C_LIST_DRAW && list.malformed >= 2,
+    check(R_ListWalk(bad, &list) && list.count == 1 && list.items[0].kind == R_LIST_DRAW && list.malformed >= 2,
           "tags that make no whole item are counted and dropped");
-    n64c_native_list_free(&list);
+    R_ListFree(&list);
 
     /* No list, and a list with nothing for the native renderer. */
     memset(&list, 0, sizeof list);
-    check(n64c_native_list_walk(NULL, &list) && list.count == 0, "no list is an empty walk");
-    check(!n64c_native_list_walk(root, NULL), "no destination is refused");
+    check(R_ListWalk(NULL, &list) && list.count == 0, "no list is an empty walk");
+    check(!R_ListWalk(root, NULL), "no destination is refused");
     uintptr_t plain[4];
     memset(plain, 0, sizeof plain);
     put(plain, 0, (uintptr_t)0xFB000000u, 0);
     put(plain, 1, (uintptr_t)OP_ENDDL << 24, 0);
-    check(n64c_native_list_walk(plain, &list) && list.count == 0 && list.foreign == 1, "a guest only list keeps nothing");
-    n64c_native_list_free(&list);
+    check(R_ListWalk(plain, &list) && list.count == 0 && list.foreign == 1, "a guest only list keeps nothing");
+    R_ListFree(&list);
 
     /* A long list grows the items and the call stack with no fixed count. */
     enum { CALLS = 5000, DRAWS = 20000 };
@@ -136,9 +136,9 @@ int main(void) {
             put_draw(wide, i, i + 1);
         put(wide, DRAWS, (uintptr_t)OP_ENDDL << 24, 0);
         memset(&list, 0, sizeof list);
-        check(n64c_native_list_walk(wide, &list) && list.count == DRAWS && list.items[DRAWS - 1].draw == DRAWS,
+        check(R_ListWalk(wide, &list) && list.count == DRAWS && list.items[DRAWS - 1].draw == DRAWS,
               "twenty thousand draws are all kept in order");
-        n64c_native_list_free(&list);
+        R_ListFree(&list);
         /* Each list calls the next, holds one draw, and ends: the draws come back in the order of the returns, the last
          * list's first, so the walk keeps a call stack as deep as the chain. The last list calls the wide one. */
         for (size_t i = 0; i < CALLS; ++i) {
@@ -148,10 +148,10 @@ int main(void) {
             put(entry, 2, (uintptr_t)OP_ENDDL << 24, 0);
         }
         memset(&list, 0, sizeof list);
-        check(n64c_native_list_walk(deep, &list) && list.count == DRAWS + CALLS && list.items[0].draw == 1 &&
+        check(R_ListWalk(deep, &list) && list.count == DRAWS + CALLS && list.items[0].draw == 1 &&
                   list.items[DRAWS].draw == 100000 + CALLS - 1 && list.items[DRAWS + CALLS - 1].draw == 100000,
               "a chain of five thousand calls returns through all of them");
-        n64c_native_list_free(&list);
+        R_ListFree(&list);
     }
     free(deep);
     free(wide);
@@ -180,9 +180,9 @@ int main(void) {
         put_color(spans, at++, 1, 2, 3, 255);
         put_rect(spans, at++, 0, 0, 10, 10); /* every span closed again */
         put(spans, at++, (uintptr_t)OP_ENDDL << 24, 0);
-        N64cList placed;
+        R_List placed;
         memset(&placed, 0, sizeof placed);
-        check(n64c_native_list_walk(spans, &placed) && placed.count == 4, "the span list walks to four fills");
+        check(R_ListWalk(spans, &placed) && placed.count == 4, "the span list walks to four fills");
         if (placed.count == 4) {
             check(placed.items[0].place.hud_anchor == R_PLACE_NONE && placed.items[0].place.panel_slot == -1 &&
                       placed.items[0].place.border == R_PLACE_NONE && !placed.items[0].place.menu_zoom,
@@ -198,7 +198,7 @@ int main(void) {
                       !placed.items[3].place.hud_panel,
                   "closing the spans clears the placement");
         }
-        n64c_native_list_free(&placed);
+        R_ListFree(&placed);
     }
 
     /* The game's own span tags (no-ops in its list): a panel with its span and a zoom section with its factor. */
@@ -218,9 +218,9 @@ int main(void) {
         put_color(tagged, at++, 9, 9, 9, 255);
         put_rect(tagged, at++, 1, 2, 3, 4);
         put(tagged, at++, (uintptr_t)OP_ENDDL << 24, 0);
-        N64cList spans2;
+        R_List spans2;
         memset(&spans2, 0, sizeof spans2);
-        check(n64c_native_list_walk(tagged, &spans2) && spans2.count == 2 && spans2.foreign == 0,
+        check(R_ListWalk(tagged, &spans2) && spans2.count == 2 && spans2.foreign == 0,
               "span tags are read and are not guest commands");
         if (spans2.count == 2) {
             const R_ListPlace *in = &spans2.items[0].place, *out = &spans2.items[1].place;
@@ -229,7 +229,7 @@ int main(void) {
             check(in->menu_zoom && in->zoom == 1.75f, "a zoom tag carries its factor");
             check(!out->panel_known && !out->menu_zoom && out->zoom == 0.0f, "closing them clears both");
         }
-        n64c_native_list_free(&spans2);
+        R_ListFree(&spans2);
     }
 
     /* A mid frame depth clear: the game points the colour image at the depth image and fills it, before the first person
@@ -253,23 +253,23 @@ int main(void) {
         put(zl, at++, (uintptr_t)FILLRECT << 24, 0);
         put_draw(zl, at++, 3);
         put(zl, at++, (uintptr_t)OP_ENDDL << 24, 0);
-        N64cList depth;
+        R_List depth;
         memset(&depth, 0, sizeof depth);
-        check(n64c_native_list_walk(zl, &depth), "the depth clear list walks");
+        check(R_ListWalk(zl, &depth), "the depth clear list walks");
         check(depth.count == 5, "three draws and two depth clears are kept");
         if (depth.count == 5) {
-            check(depth.items[0].kind == N64C_LIST_DRAW && depth.items[1].kind == N64C_LIST_DEPTH_CLEAR &&
-                      depth.items[2].kind == N64C_LIST_DRAW && depth.items[3].kind == N64C_LIST_DEPTH_CLEAR &&
-                      depth.items[4].kind == N64C_LIST_DRAW,
+            check(depth.items[0].kind == R_LIST_DRAW && depth.items[1].kind == R_LIST_DEPTH_CLEAR &&
+                      depth.items[2].kind == R_LIST_DRAW && depth.items[3].kind == R_LIST_DEPTH_CLEAR &&
+                      depth.items[4].kind == R_LIST_DRAW,
                   "each depth clear sits between the draws it separates, two fills in a row make one");
         }
-        n64c_native_list_free(&depth);
+        R_ListFree(&depth);
     }
 
     if (failures) {
-        fprintf(stderr, "native_list: %d failures\n", failures);
+        fprintf(stderr, "r_list: %d failures\n", failures);
         return EXIT_FAILURE;
     }
-    puts("native_list: tags kept in list order, calls and branches followed, guest commands counted");
+    puts("r_list: tags kept in list order, calls and branches followed, guest commands counted");
     return EXIT_SUCCESS;
 }

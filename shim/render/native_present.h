@@ -3,7 +3,7 @@
 #define N64C_NATIVE_PRESENT_H
 
 #include "r_item_place.h"
-#include "native_list.h"
+#include "r_list.h"
 #include "renderer/r_native.h"
 #include "renderer/r_public.h"
 #include <stdbool.h>
@@ -15,7 +15,7 @@ extern "C" {
 #endif
 
 /* The standalone present of a frame, with no Fast3D in it: the list the game built (what n64c_dl_translate returns) is
- * walked for the tags the game wrote for the native renderer (native_list.h), each becomes a native draw, the draws
+ * walked for the tags the game wrote for the native renderer (r_list.h), each becomes a native draw, the draws
  * become the passes of one renderer command list (R_NativeBuildPasses), and a backend draws it. The backend is the three
  * calls of the platform's video (Sys_UpdateRenderResources, Sys_Render, Sys_CaptureFrame), handed in so the unit tests
  * run the module with a fake and the game wires the real ones.
@@ -55,10 +55,10 @@ void n64c_native_present_close(N64cNativePresent *present);
 bool n64c_native_present_frame(N64cNativePresent *present, const uintptr_t *root, uint32_t target_width,
                                uint32_t target_height, const float clear[4], N64cPresentStats *stats);
 
-/* Draws the items of a list the caller already holds (n64c_native_list_walk made it, or the frame interpolation kept it)
+/* Draws the items of a list the caller already holds (R_ListWalk made it, or the frame interpolation kept it)
  * as n64c_native_present_frame draws the items of a root. list_ok false is a list that could not be read in full and
  * draws nothing. The list is only read: the caller frees it. */
-bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list, bool list_ok, uint32_t target_width,
+bool n64c_native_present_list(N64cNativePresent *present, const R_List *list, bool list_ok, uint32_t target_width,
                               uint32_t target_height, const float clear[4], N64cPresentStats *stats);
 
 /* A hook run on every stored draw before it joins the frame. It may return a copy of the draw that the frame draws

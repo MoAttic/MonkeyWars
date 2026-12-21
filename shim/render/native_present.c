@@ -3,7 +3,7 @@
 #include "native_ui_filter.h"
 #include "native_console.h"
 #include "native_ui_scene.h"
-#include "native_list.h"
+#include "r_list.h"
 #include "r_render.h"
 #include "native_ui.h"
 #include "gfx/n64c_lights.h"
@@ -70,13 +70,13 @@ static bool place_rect(const R_ListPlace *place, bool fill, float target_w, floa
 /* The console art the frame drew, for the Container map: the uncut rects of the left and right rail art and the rows of
  * the healed rock, as fractions of the 320 by 240 page. A rail that slides in is cut at the screen edge, so its rect is
  * taken back to the whole art from its start texel and step. The last of each in the list is the one that stands. */
-static void layout_sources_from_list(MenuLayout *layout, const N64cList *list) {
+static void layout_sources_from_list(MenuLayout *layout, const R_List *list) {
     float left[4], right[4], rows[2];
     bool have_left = false, have_right = false, have_rows = false;
     const float ref_w = (float)R_REF_WIDTH, ref_h = (float)R_REF_HEIGHT;
     for (size_t i = 0; i < list->count; ++i) {
-        const N64cListItem *it = &list->items[i];
-        if (it->kind != N64C_LIST_TEXRECT)
+        const R_ListItem *it = &list->items[i];
+        if (it->kind != R_LIST_TEXRECT)
             continue;
         const int role = (int)n64c_dl_texrect_role(it->rect.flags);
         if (role != MENU_ROLE_RAIL_LEFT && role != MENU_ROLE_RAIL_RIGHT && role != MENU_ROLE_ROCK)
@@ -728,13 +728,13 @@ static void destroy_frame(FrameDraws *f) {
 
 bool n64c_native_present_frame(N64cNativePresent *present, const uintptr_t *root, uint32_t target_width,
                                uint32_t target_height, const float clear[4], N64cPresentStats *stats) {
-    N64cList list;
+    R_List list;
     memset(&list, 0, sizeof list);
-    const bool walked = n64c_native_list_walk(root, &list);
+    const bool walked = R_ListWalk(root, &list);
     if (!walked && stats)
         memset(stats, 0, sizeof *stats);
     const bool drawn = n64c_native_present_list(present, &list, walked, target_width, target_height, clear, stats);
-    n64c_native_list_free(&list);
+    R_ListFree(&list);
     return drawn;
 }
 
@@ -1082,7 +1082,7 @@ static bool emit_rail_plates(N64cNativePresent *present, FrameDraws *frame, cons
     return true;
 }
 
-bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_in, bool list_ok, uint32_t target_width,
+bool n64c_native_present_list(N64cNativePresent *present, const R_List *list_in, bool list_ok, uint32_t target_width,
                               uint32_t target_height, const float clear[4], N64cPresentStats *stats) {
     N64cPresentStats none;
     if (!stats)
@@ -1100,7 +1100,7 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
         layout_sources_from_list(&menu_layout, list_in);
     if (use_container)
         menu_shade_sync(&present->shade, (double)(menu_layout.glass[3] - menu_layout.glass[1]));
-    const N64cList list = *list_in; /* a view of the caller's items: they are not freed here */
+    const R_List list = *list_in; /* a view of the caller's items: they are not freed here */
     FrameDraws frame = present->frame; /* the arrays and arena of the last frame, empty, handed back at the end */
     bool ok = list_ok;
     bool emitted_obsidian = false;
@@ -1109,8 +1109,8 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
     stats->items = list.count;
     stats->foreign = list.foreign;
     for (size_t i = 0; ok && i < list.count; ++i) {
-        const N64cListItem *item = &list.items[i];
-        if (item->kind == N64C_LIST_DRAW) {
+        const R_ListItem *item = &list.items[i];
+        if (item->kind == R_LIST_DRAW) {
             const R_NativeDraw *draw = R_RenderDrawAcquire(item->draw);
             if (!draw) {
                 stats->skipped_missing++;
@@ -1191,7 +1191,7 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
                 break;
             }
             stats->draws++;
-        } else if (item->kind == N64C_LIST_DEPTH_CLEAR) {
+        } else if (item->kind == R_LIST_DEPTH_CLEAR) {
             R_NativeDraw *marker = frame_alloc(&frame, sizeof *marker);
             if (!marker) {
                 ok = false;
@@ -1201,7 +1201,7 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
             marker->depth_clear = true;
             stats->depth_clears++;
             ok = add_draw(&frame, marker);
-        } else if (item->kind == N64C_LIST_FILL) {
+        } else if (item->kind == R_LIST_FILL) {
             const R_MaterialHandle flat = ensure_flat_material(present);
             R_Quad quad;
             memset(&quad, 0, sizeof quad);
@@ -1244,7 +1244,7 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
             }
             stats->fills++;
             ok = add_draw(&frame, draw);
-        } else if (item->kind == N64C_LIST_TEXRECT) {
+        } else if (item->kind == R_LIST_TEXRECT) {
             R_Texture texture;
             if (!R_TextureStoreGet(item->rect.texture, &texture)) {
                 stats->skipped_missing++;

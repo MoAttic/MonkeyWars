@@ -4,7 +4,7 @@
  * realloc (the link wraps them) over a run of frames after a warm up, and prints the time a frame takes. The same file
  * builds against the present before the reuse, where the count is not zero, which is the before number of the card. */
 #include "gfx/n64c_dl.h"
-#include "render/native_list.h"
+#include "render/r_list.h"
 #include "render/native_present.h"
 #include "render/r_render.h"
 #include <stdio.h>
@@ -126,9 +126,9 @@ int main(void) {
     }
     put(dl, at++, (uintptr_t)OP_ENDDL << 24, 0);
 
-    N64cList list;
+    R_List list;
     memset(&list, 0, sizeof list);
-    check(n64c_native_list_walk(dl, &list), "the list is read");
+    check(R_ListWalk(dl, &list), "the list is read");
     check(list.count == (size_t)FILLS + TEXRECTS + DRAWS, "the list holds every fill, rectangle and draw");
 
     N64cPresentStats stats;
@@ -151,7 +151,7 @@ int main(void) {
     check(allocations == 0, "a steady frame allocates nothing");
     check(elapsed / FRAMES < 20.0, "a menu frame builds in well under a frame at 60 Hz");
 
-    n64c_native_list_free(&list);
+    R_ListFree(&list);
     free(dl);
     n64c_native_present_close(present);
     return failures ? EXIT_FAILURE : EXIT_SUCCESS;

@@ -1378,8 +1378,17 @@ extern void native_gbi_matrix(const void *record, unsigned int param) __attribut
 extern void native_gbi_viewport(const void *record) __attribute__((weak));
 extern void native_gbi_scissor(unsigned int ulx, unsigned int uly, unsigned int lrx, unsigned int lry) __attribute__((weak));
 extern void native_gbi_color_image(unsigned int width) __attribute__((weak));
-#define NATIVE_GBI_MATRIX(m, p) (native_gbi_matrix ? native_gbi_matrix(GUEST_PTR(m, const void *), (unsigned int)(p)) : (void)0)
-#define NATIVE_GBI_VIEWPORT(v) (native_gbi_viewport ? native_gbi_viewport(GUEST_PTR(v, const void *)) : (void)0)
+/* An operand in segments 1 to 15 is a segment address: a list built as data for a later call (an expanded model's matrix
+ * loads name segment 1), not memory this place loads. It reports nothing and is never read. */
+#define NATIVE_GBI_SEGMENTED(word) ((unsigned int)(word) - 0x01000000u < 0x0F000000u)
+#define NATIVE_GBI_MATRIX(m, p)                                                                                        \
+    (native_gbi_matrix && !NATIVE_GBI_SEGMENTED(GUEST_WORD_DL(unsigned int, m))                                        \
+         ? native_gbi_matrix(GUEST_PTR(m, const void *), (unsigned int)(p))                                            \
+         : (void)0)
+#define NATIVE_GBI_VIEWPORT(v)                                                                                         \
+    (native_gbi_viewport && !NATIVE_GBI_SEGMENTED(GUEST_WORD_DL(unsigned int, v))                                      \
+         ? native_gbi_viewport(GUEST_PTR(v, const void *))                                                             \
+         : (void)0)
 #define NATIVE_GBI_SCISSOR(a, b, c, d) \
     (native_gbi_scissor ? native_gbi_scissor((unsigned int)(a), (unsigned int)(b), (unsigned int)(c), (unsigned int)(d)) : (void)0)
 #define NATIVE_GBI_COLOR_IMAGE(w) (native_gbi_color_image ? native_gbi_color_image((unsigned int)(w)) : (void)0)

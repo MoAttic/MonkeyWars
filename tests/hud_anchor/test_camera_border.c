@@ -72,6 +72,29 @@ void native_queue_fill(const void *at, unsigned int r, unsigned int g, unsigned 
 void native_queue_weapon(const void *at, _Bool begin) { (void)at; (void)begin; }
 void native_view_projection(const void *record) { (void)record; }
 
+/* The view capture of the gbi.h macros (render/native_model.h), modelled: each call keeps the record it was handed. */
+static const void *captured_matrix, *captured_viewport;
+static int matrix_calls, viewport_calls;
+void native_gbi_matrix(const void *record, unsigned int param) { (void)param; captured_matrix = record; matrix_calls++; }
+void native_gbi_viewport(const void *record) { captured_viewport = record; viewport_calls++; }
+
+/* A matrix or viewport command that names a segment address (an expanded model's list names segment 1 for its matrices)
+ * is list data: the capture never reads it. One that names memory reports that memory. */
+static void test_capture_skips_segments(void) {
+    Gfx *cmd = list + 40;
+    matrix_calls = viewport_calls = 0;
+    gSPMatrix(cmd, 0x01000240u, G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
+    gSPViewport(cmd + 1, 0x0F000010u);
+    assert(matrix_calls == 0 && viewport_calls == 0);
+    assert(cmd->words.w1 == 0x01000240u); /* the command itself still names the segment address */
+    gSPMatrix(cmd, &list[48], G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
+    gSPViewport(cmd + 1, &list[56]);
+    assert(matrix_calls == 1 && captured_matrix == (const void *)&list[48]);
+    assert(viewport_calls == 1 && captured_viewport == (const void *)&list[56]);
+    gSPMatrix(cmd, n64c_guest_word(&list[48]), G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
+    assert(matrix_calls == 2 && captured_matrix == (const void *)&list[48]);
+}
+
 static unsigned fill_ulx(const Gfx *g) { return (g->words.w1 >> 14) & 0x3FF; }
 static unsigned fill_uly(const Gfx *g) { return (g->words.w1 >> 2) & 0x3FF; }
 static unsigned fill_lrx(const Gfx *g) { return (g->words.w0 >> 14) & 0x3FF; }
@@ -122,6 +145,7 @@ int main(void) {
     assert(end == spans[7].end);
     assert(spans[4].begin > spans[3].end);
     assert(spans[0].begin > list);
-    printf("camera_border: the view border declares all eight edge rectangles\n");
+    test_capture_skips_segments();
+    printf("camera_border: the view border declares all eight edge rectangles, and view capture skips segment addresses\n");
     return 0;
 }

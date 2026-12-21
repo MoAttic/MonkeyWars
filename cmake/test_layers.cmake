@@ -41,14 +41,15 @@ rage_test_layer(slice .
     sys_pipeline_prewarm sys_audio_exit settings_persistence install_x11_dialogs)
 rage_test_layer(slice tests/common crash_report)
 rage_test_layer(slice tests/install install_game install_game2 install_module)
-rage_test_layer(slice "${N64C_SHIM_DIR}/tests" n64c_frame_capture n64c_audio_stall n64c_cpak_share)
+rage_test_layer(slice "${N64C_SHIM_DIR}/tests" n64c_frame_capture n64c_frame_pingpong n64c_audio_stall n64c_cpak_share)
 
 rage_test_layer(audit .
     event_tables mixed_storage_reads turret_track_target shim_source port_clean actor_state_code_words
     packed_word_readers be_word_halves frame_heap_width widget_idle_panel_width debug_flavour bundle_check
-    shimmy_no_x11 install_package_version
+    shimmy_no_x11 install_package_version release_audit test_labels
     decomp_prepare decomp_native_link decomp_trace decomp_jobs decomp_unit_step decomp_selection decomp_cache
-    ci_release_workflow ci_android_signing ci_format_check ci_commit_msg ci_native_module_lint)
+    ci_release_workflow ci_android_signing ci_format_check ci_commit_msg ci_native_module_lint
+    ci_android_apk ci_javadoc_lint)
 rage_test_layer(audit tests/audit64
     audit64_class1_guest_globals audit64_class3_unpinned_set audit64_class6_float_abi)
 rage_test_layer(audit "${N64C_SHIM_DIR}/tests"

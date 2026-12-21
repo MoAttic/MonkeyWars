@@ -2,21 +2,7 @@ name: Release
 
 on:
   push:
-    branches: ['main']
-    paths:
-      - 'code/**'
-      - 'shim/**'
-      - '!shim/tests/**'
-      - '!shim/**/*.md'
-      - 'packaging/**'
-      - '!packaging/**/tests/**'
-      - '!packaging/**/*.md'
-      - 'cmake/**'
-      - '!cmake/test_*.sh'
-      - 'CMakeLists.txt'
-      - 'CMakePresets.json'
-      - 'port.json'
-      - 'recomplauncher.json'
+    tags: ['v*']
   workflow_dispatch:
     inputs:
       tag:
@@ -76,6 +62,8 @@ jobs:
           base=$(sed -n 's/^project([A-Za-z]* VERSION \([0-9]*\.[0-9]*\)\.[0-9]*.*/\1/p' CMakeLists.txt)
           if [ -n "$INPUT_TAG" ]; then
             release_tag="$INPUT_TAG"
+          elif [ "${GITHUB_REF_TYPE:-}" = "tag" ] && [ -n "${GITHUB_REF_NAME:-}" ]; then
+            release_tag="${GITHUB_REF_NAME}"
           elif [ "$single_release" = "true" ]; then
             release_tag="v${base}.0"
           else
@@ -95,7 +83,7 @@ jobs:
             fi
           fi
           version=$(sh tools/ci/release_names.sh version "$release_tag")
-          if [ "$single_release" != "true" ] && git rev-parse -q --verify "refs/tags/${release_tag}" >/dev/null; then
+          if [ "$single_release" != "true" ] && [ "${GITHUB_REF_TYPE:-}" != "tag" ] && git rev-parse -q --verify "refs/tags/${release_tag}" >/dev/null; then
             echo "Release tag ${release_tag} already exists" >&2
             exit 1
           fi
@@ -120,7 +108,7 @@ jobs:
           echo "single_release=$single_release" >> "$GITHUB_OUTPUT"
           echo "package_version=$package_version" >> "$GITHUB_OUTPUT"
           should_release="true"
-          if [ "${GITHUB_EVENT_NAME:-}" = "push" ] && [ "$single_release" != "true" ]; then
+          if [ "${GITHUB_EVENT_NAME:-}" = "push" ] && [ "${GITHUB_REF_TYPE:-}" != "tag" ] && [ "$single_release" != "true" ]; then
             if [ -n "$prev_tag" ] && git rev-parse --verify -q "${prev_tag}^{commit}" >/dev/null 2>&1; then
               range="${prev_tag}..HEAD"
             else

@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The engine's thread boundaries, one library each so a target links only the seams it runs:
+#   rw_thread      code/sys/sys_thread.c and sys_jobs.c: the OS primitives and the bounded async worker pool
+# rage_threading_libraries(<sdl target>) defines them once. Both the native build and the game build call it after
+# rw_common and rw_renderer exist.
+include_guard(GLOBAL)
+
+function(rage_threading_libraries sdl_target)
+    if(TARGET rw_thread)
+        return()
+    endif()
+    add_library(rw_thread STATIC
+        "${PROJECT_SOURCE_DIR}/code/sys/sys_thread.c"
+        "${PROJECT_SOURCE_DIR}/code/sys/sys_jobs.c")
+    target_include_directories(rw_thread PUBLIC "${PROJECT_SOURCE_DIR}/code")
+    target_link_libraries(rw_thread PRIVATE ${sdl_target})
+    target_compile_features(rw_thread PUBLIC c_std_23)
+    rw_warnings(rw_thread)
+endfunction()

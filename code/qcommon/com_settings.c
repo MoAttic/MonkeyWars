@@ -9,7 +9,7 @@
 #define TEXT(group, name, fallback) {group, name, COM_SETTING_TEXT, 0, 0, fallback}
 #define CHOSEN(group, name, hi) {group, name, COM_SETTING_CHOSEN, 0, hi, ""}
 
-/* The ranges are the ones the options pages offer (code/ui/menu.h, shim/core/n64c_ranges.h). A NULL default is one the
+/* The ranges are the ones the options pages offer (code/ui/menu.h and the shim's range header). A NULL default is one the
  * variable's own registration sets. */
 static const Com_Setting settings[] = {
     RANGE("video", "r_fullscreen", 0, 2, NULL),

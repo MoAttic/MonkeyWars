@@ -16,7 +16,6 @@
 #include "COMMON/GEOMETRY_BLEND_AND_INSTANCE_VIEWS.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "WEAPONS/PLAYER_BUILDWEAPONHANDTRANSFORM.H"
-#include "COMMON/PLAYERPROFILES.H"
 #include "PORT/AWARDS.H"
 
 void Player_SetProfileValue14(void *profileStorage, unsigned char value);
@@ -489,7 +488,7 @@ static u8 *Award_Bits(int profile, int bank, int index, int *bit) {
     if (profile < 0 || profile >= AWARD_PROFILES || index < 0 || !Award_Present(profile)) {
         return 0;
     }
-    record = &g_localPlayerProfiles[profile];
+    record = (Profile *)(g_localPlayerProfiles + profile * AWARD_PROFILE_STRIDE);
     *bit = index;
     switch (bank) {
     case AWARD_BADGE:

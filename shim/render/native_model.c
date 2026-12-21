@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The load time model converter (native_model.h). */
 #include "native_model.h"
+#include "native_queue.h"
 #include "native_render.h"
 #include <math.h>
 #include <pthread.h>
@@ -830,8 +831,89 @@ uint64_t native_model_submit_list(const void *list, const void *bones, uint32_t 
     return expanded ? native_model_submit_part((const void *)expanded, part, bones, bone_count, lit, vertex_base) : 0;
 }
 
+/* ---- kept lists of native part draws (native_replay_*) */
+typedef struct {
+    uintptr_t expanded;
+    uint32_t part, bone_count;
+    const void *bones, *vertex_base;
+    bool lit;
+    NativeModelMaterial material;
+    LightCapture lights;
+} ReplayEntry;
+typedef struct {
+    uintptr_t key;
+    ReplayEntry *entries;
+    size_t count, capacity;
+    bool valid;
+} Replay;
+static Replay *replays;
+static size_t replay_count, replay_capacity;
+static Replay *replay_open; /* the replay being recorded, NULL when none */
+static const NativeModelMaterial *material_override;
+
+static Replay *find_replay(uintptr_t key, bool create) {
+    for (size_t i = 0; i < replay_count; ++i)
+        if (replays[i].key == key)
+            return &replays[i];
+    if (!create || !grow((void **)&replays, &replay_capacity, replay_count + 1, sizeof *replays))
+        return NULL;
+    replays[replay_count] = (Replay){.key = key};
+    return &replays[replay_count++];
+}
+
+void native_replay_begin(const void *key) {
+    replay_open = key ? find_replay((uintptr_t)key, true) : NULL;
+    if (replay_open) {
+        replay_open->count = 0;
+        replay_open->valid = true;
+    }
+}
+
+void native_replay_end(void) { replay_open = NULL; }
+
+/* Records the part draw into the open replay with the material and lights chosen now. */
+static void replay_record(const void *expanded, uint32_t part, const void *bones, uint32_t bone_count, bool lit,
+                          const void *vertex_base) {
+    ReplayEntry e = {(uintptr_t)expanded, part, bone_count, bones, vertex_base, lit, {0}, lights};
+    if (!native_material_build(&e.material) || (lit && !lights.set) ||
+        !grow((void **)&replay_open->entries, &replay_open->capacity, replay_open->count + 1, sizeof e)) {
+        replay_open->valid = false; /* a part the native path cannot draw: the whole kept list stays on its display list */
+        return;
+    }
+    replay_open->entries[replay_open->count++] = e;
+}
+
+size_t native_replay_submit(const void *key, const void *at) {
+    Replay *r = key ? find_replay((uintptr_t)key, false) : NULL;
+    if (!r || !r->valid || !r->count || !view.projection_set || recording || replay_open)
+        return 0;
+    for (size_t i = 0; i < r->count; ++i) /* every part must still be kept, or none is drawn natively */
+        if (!native_model_find((const void *)r->entries[i].expanded))
+            return 0;
+    const LightCapture saved = lights;
+    size_t drawn = 0;
+    for (size_t i = 0; i < r->count; ++i) {
+        const ReplayEntry *e = &r->entries[i];
+        lights = e->lights;
+        material_override = &e->material;
+        const uint64_t id = native_model_submit_part((const void *)e->expanded, e->part, e->bones, e->bone_count, e->lit,
+                                                     e->vertex_base);
+        material_override = NULL;
+        if (id) {
+            native_queue_draw(at, id);
+            ++drawn;
+        }
+    }
+    lights = saved;
+    return drawn;
+}
+
 uint64_t native_model_submit_part(const void *expanded, uint32_t part, const void *bones, uint32_t bone_count,
                                        bool lit, const void *vertex_base) {
+    if (replay_open) { /* the game records a kept list: the part keeps its display list call and joins the replay */
+        replay_record(expanded, part, bones, bone_count, lit, vertex_base);
+        return 0;
+    }
     const NativeModel *model = native_model_find(expanded);
     NativeModel swapped_model;
     NativeModelVertex *swapped = NULL;
@@ -877,7 +959,7 @@ static uint64_t submit_part(const NativeModel *model, uint32_t part, const void 
                     : !view.projection_set                                         ? 2
                     : shaded && !lights.set                                        ? 3
                     : !bones || !bone_count || (model->bone_count > bone_count && bone_count != 1) ? 4
-                    : !native_material_build(&material)                       ? 5
+                    : !(material_override ? (material = *material_override, true) : native_material_build(&material)) ? 5
                                                                                    : -1;
     if (why >= 0) {
         refused[why]++;

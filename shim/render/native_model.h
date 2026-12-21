@@ -183,6 +183,17 @@ uint64_t native_model_submit_vertices(const void *records, uint32_t count, const
  * nest. */
 void native_model_recording(bool on);
 
+/* A kept list of native part draws beside a kept display list (the scene cache). Between native_replay_begin and
+ * native_replay_end every part the game submits keeps its display list call, so the kept display list stays whole, and
+ * joins the replay of key with the material and lights chosen when it was recorded. Each frame native_replay_submit draws
+ * the replay at the list place at, with the view loaded now, and returns the draws made. It returns 0, drawing nothing,
+ * when the replay is not whole (a part the native path could not draw when it was recorded), a part's model is no longer
+ * kept, or no projection is loaded: the caller then plays the kept display list. A new begin of the same key replaces
+ * the replay. */
+void native_replay_begin(const void *key);
+void native_replay_end(void);
+size_t native_replay_submit(const void *key, const void *at);
+
 /* Draws part of the model kept for expanded natively with the captured material and view, and returns the stored draw's
  * id (n64c_native_render_submit_draw) for the caller to queue at its list place (native_queue_draw). bones are the
  * part's matrix records (64 byte fixed point modelview records, the camera already in them), bone_count of them: one

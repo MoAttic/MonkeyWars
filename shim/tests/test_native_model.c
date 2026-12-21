@@ -423,6 +423,20 @@ static void test_submit_part(void) {
     check(loose.found && loose.draw.vertex_count == 3 && loose.v[2].position[0] == 105.0f,
           "loose vertex records are posed by the captured modelview");
     check(native_model_submit_vertices(base + 8, 3, bad, 3) == 0, "an index past the records draws nothing");
+    /* a kept list: recorded once with its display list calls, then drawn natively every frame */
+    static const char scene_key[1] = {0};
+    native_replay_begin(scene_key);
+    check(native_model_submit_part(expanded, 0, bone, 1, false, NULL) == 0,
+          "a part recorded into a kept list keeps its display list call");
+    native_replay_end();
+    check(native_replay_submit(scene_key, base) == 1, "the replay draws its part natively each frame");
+    check(native_replay_submit(scene_key, base) == 1, "and again on the next frame");
+    native_replay_begin(scene_key);
+    native_material_combine(26); /* the second texel as a factor: not drawn natively */
+    (void)native_model_submit_part(expanded, 0, bone, 1, false, NULL);
+    native_material_combine(19);
+    native_replay_end();
+    check(native_replay_submit(scene_key, base) == 0, "a replay with a part it cannot draw plays the kept list instead");
     native_model_reset();
     native_view_reset();
 }

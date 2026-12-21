@@ -483,7 +483,7 @@ static void test_source_invariants(const char *repo_root) {
     char *game_main = read_repo_file(repo_root, "shim/boot/game_main.c");
     CHECK(strstr(game_main, ".frame_done=Sys_CrashFrame") != NULL);
     CHECK(strstr(game_main, "Sys_CrashWatchHangs(n64c_crash_hang_seconds(") != NULL);
-    CHECK(strstr(game_main, "n64c_system_set_thread_arm(Sys_CrashArmThread)") != NULL);
+    CHECK(strstr(game_main, "Boot_SetThreadArm(Sys_CrashArmThread)") != NULL);
     check_absent(game_main, "Sys_CrashInstall(", "shim/boot/game_main.c");
     free(game_main);
 

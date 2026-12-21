@@ -34,7 +34,7 @@
 #include "render/native_ui_filter.h"
 #include "../core/n64c_memory.h"
 #include "../core/pack_cart.h"
-#include "../core/n64c_system.h"
+#include "../core/boot_system.h"
 #include "../core/sys_wake.h"
 #include "os/n64c_host.h"
 #include "sched_glue.h"
@@ -303,7 +303,7 @@ static void crash_watch(const Options *o)
     }
     Sys_CrashWatchHangs(n64c_crash_hang_seconds(30),n64c_host_traced);
     Sys_CrashSetStage(Sys_VideoStage);
-    n64c_system_set_thread_arm(Sys_CrashArmThread);
+    Boot_SetThreadArm(Sys_CrashArmThread);
     Sys_CrashArmThread();
     Sys_CrashSetActivity("starting up");
     char step[128];
@@ -895,7 +895,7 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
         u8 *ram=n64c_memory_ram(0,ram_bytes);
         int copied=-1;
         if (ram && head && (pack ? !read_pack(pack,0,head,want) : again && fread(head,1,want,again)==want))
-            copied=n64c_system_ipl3_copy(ram,ram_bytes,head,want);
+            copied=Boot_Ipl3Copy(ram,ram_bytes,head,want);
         if (copied==0) {
             u32 entry=((u32)head[8]<<24)|((u32)head[9]<<16)|((u32)head[10]<<8)|head[11];
             const u32 start=entry&0x1fffffffu;
@@ -957,7 +957,7 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
         }
     }
     if (n64c_boot_system.initialized) {
-        n64c_system_bind(&n64c_boot_system, ram_bytes);
+        Boot_SystemBind(&n64c_boot_system, ram_bytes);
     }
     int replay_result;
     if (native_replay_boot(&replay_result)) {

@@ -5,7 +5,7 @@
  * Native hardware services are already installed by n64c_init/memory_open.
  * This adapter owns observable globals and the calling thread's initial FPU mode. */
 #define _GNU_SOURCE
-#include "n64c_system.h"
+#include "boot_system.h"
 #include "n64c_memory.h"
 #include "../../code/debug/dbg_diag.h"
 #include "../../code/debug/dbg_hook.h"
@@ -77,7 +77,7 @@ static int environment_saved;
 static _Thread_local u32 soft_trap_enables;
 #endif
 
-void n64c_system_reset(void)
+void Boot_SystemReset(void)
 {
     if (environment_saved) (void)fesetenv(&host_environment);
 #if NATIVE_FPU && !NATIVE_FPCR && N64C_FPU_SOFT_TRAPS
@@ -99,7 +99,7 @@ static _Noreturn void stop(const char *reason)
     _Exit(78);
 }
 
-void n64c_system_bind(const N64cSystemGlobals *globals, u32 memory_size)
+void Boot_SystemBind(const N64cSystemGlobals *globals, u32 memory_size)
 {
     if (!globals) {
         stop("globals");
@@ -136,7 +136,7 @@ void n64c_system_bind(const N64cSystemGlobals *globals, u32 memory_size)
  * until the game overwrites them, and a read of memory the game never wrote sees them. So this is the console's boot state,
  * kept in the shipped game as it is on hardware, and not a test aid. Words are stored in host order like all guest RAM (the
  * ROM is big-endian). */
-int n64c_system_ipl3_copy(u8 *ram, u32 ram_bytes, const u8 *rom, u32 rom_bytes)
+int Boot_Ipl3Copy(u8 *ram, u32 ram_bytes, const u8 *rom, u32 rom_bytes)
 {
     if (!ram || !rom || rom_bytes < N64C_IPL3_ROM_START) {
         return -1;
@@ -266,7 +266,7 @@ u32 n64c_fpu_set_control(u32 control)
  * independently of its creator's current controls or pending IEEE flags.
  * This touches only the calling host thread, not the saved host environment. */
 static void (*volatile thread_arm)(void);
-void n64c_system_set_thread_arm(void (*arm)(void)) { thread_arm = arm; }
+void Boot_SetThreadArm(void (*arm)(void)) { thread_arm = arm; }
 
 void n64c_fpu_thread_start(void)
 {
@@ -289,7 +289,7 @@ void n64c_fpu_thread_start(void)
 #endif
 }
 
-void n64c_system_initialize(void)
+void Boot_SystemInitialize(void)
 {
     if (!state.initialized) stop("globals");
     u32 clock;

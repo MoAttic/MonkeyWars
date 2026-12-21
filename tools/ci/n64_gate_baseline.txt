@@ -1433,8 +1433,8 @@
 24 shim/core/n64c_ranges.h
 93 shim/core/n64c_sched.c
 87 shim/core/n64c_scsched.c
-70 shim/core/n64c_system.c
-30 shim/core/n64c_system.h
+70 shim/core/boot_system.c
+30 shim/core/boot_system.h
 12 shim/core/n64c_trace_hash.h
 30 shim/core/n64c_vi.c
 13 shim/core/sys_wake.c

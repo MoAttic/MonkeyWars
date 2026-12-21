@@ -7,7 +7,7 @@
 #include "n64c_internal.h"
 #include "n64c_memory.h"
 #include "n64c_guestq.h"
-#include "n64c_system.h"
+#include "boot_system.h"
 #include "sys_wake.h"
 #include "../os/n64c_host.h"
 #include "../../code/debug/dbg_hook.h"

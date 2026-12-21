@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #define _GNU_SOURCE
-#include "../core/n64c_system.h"
+#include "../core/boot_system.h"
 #include <fenv.h>
 #include <math.h>
 #include <pthread.h>

@@ -6,7 +6,7 @@
 #define _GNU_SOURCE
 #include "../core/n64c_internal.h"
 #include "../core/n64c_memory.h"
-#include "../core/n64c_system.h"
+#include "../core/boot_system.h"
 #include <fenv.h>
 #include <math.h>
 #include <pthread.h>
@@ -210,7 +210,7 @@ static void test_mask_restore_and_reset(void)
 
     /* Full system init + reset clears soft_trap_enables and restores host environment. */
     CHECK(fesetenv(FE_DFL_ENV) == 0);
-    n64c_system_reset();
+    Boot_SystemReset();
     CHECK(fesetround(FE_DOWNWARD) == 0);
     unsigned host_csr = _mm_getcsr();
     u32 initialized = 0, mem = 0, rom = 0;
@@ -226,14 +226,14 @@ static void test_mask_restore_and_reset(void)
     close(rom_fd);
     CHECK(Pack_Open(rom_path));
     unlink(rom_path);
-    n64c_system_bind(&globals, 0x800000u);
-    n64c_system_initialize();
+    Boot_SystemBind(&globals, 0x800000u);
+    Boot_SystemInitialize();
     CHECK(n64c_fpu_get_control() == 0x01000800u);
     check_hw_traps_masked();
     (void)n64c_fpu_set_control(0x01000f82u);
     CHECK(n64c_fpu_get_control() == 0x01000f82u);
     check_hw_traps_masked();
-    n64c_system_reset();
+    Boot_SystemReset();
     CHECK(_mm_getcsr() == host_csr);
     CHECK(fegetround() == FE_DOWNWARD);
     CHECK(n64c_fpu_get_control() == 3u);
@@ -336,7 +336,7 @@ int main(void)
     test_speculative_divide_and_sticky_flags();
     test_nav_select_player_state();
 
-    n64c_system_reset();
+    Boot_SystemReset();
     CHECK(fesetenv(&saved) == 0);
     printf("FPU soft traps checks=%u; control combinations=256\n", checks);
     return 0;

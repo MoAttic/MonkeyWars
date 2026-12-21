@@ -33,7 +33,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID AND CMAKE_SYSTEM_PROCESSOR
         -include "${CMAKE_CURRENT_SOURCE_DIR}/../boot/native.h")
     add_executable(n64c_test_fpu_soft_traps
         test_fpu_soft_traps.c
-        ../core/n64c_system.c
+        ../core/boot_system.c
         $<TARGET_OBJECTS:n64c_test_fpu_soft_traps_nav>)
     target_compile_definitions(n64c_test_fpu_soft_traps PRIVATE N64C_FPU_SOFT_TRAPS=1)
     target_link_libraries(n64c_test_fpu_soft_traps PRIVATE n64compat)

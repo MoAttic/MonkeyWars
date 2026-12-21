@@ -4,7 +4,7 @@
 #include <stdbool.h>
 #include "n64c_os.h"
 #include "../core/pack_cart.h"
-#include "../core/n64c_system.h"
+#include "../core/boot_system.h"
 typedef enum {
     NATIVE_BOOT_NO_RECIPE, NATIVE_BOOT_MENU_DIGITS, NATIVE_BOOT_FORMAT_PADDING,
     NATIVE_BOOT_PAK_SENTINEL, NATIVE_BOOT_HEX_LOWER, NATIVE_BOOT_HEX_UPPER,

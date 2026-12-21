@@ -20,7 +20,7 @@ typedef struct {
 
 /* The port in use. The default is the CPU's own FPCR on an AArch64 host and none elsewhere; NULL restores it. */
 void Sys_FpcrPortSet(const N64cFpcrPort *port);
-/* Each returns NULL on success, else the stop subject the caller names (n64c_system.c prefixes "system-"). */
+/* Each returns NULL on success, else the stop subject the caller names (boot_system.c prefixes "system-"). */
 const char *Sys_FpcrGetControl(u32 *control);
 const char *Sys_FpcrSetControl(u32 control, u32 *previous);
 /* Host code runs with the trap enables the core keeps cleared; the returned FPCR goes back to restore. */

@@ -427,7 +427,7 @@
     "osCreateThread": "osCreateThread",
     "osStartThread": "osStartThread",
     "osSetThreadPri": "osSetThreadPri",
-    "osInitialize": "n64c_system_initialize",
+    "osInitialize": "Boot_SystemInitialize",
     "__osGetFpcCsr": "n64c_fpu_get_control",
     "__osSetFpcCsr": "n64c_fpu_set_control",
     "Libc_FormatStringOutputCallback": "func_802BD378_de",

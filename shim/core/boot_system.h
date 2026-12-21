@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#ifndef N64C_SYSTEM_H
-#define N64C_SYSTEM_H
+#ifndef BOOT_SYSTEM_H
+#define BOOT_SYSTEM_H
 #include <stdarg.h>
 #include "../n64c_os.h"
 /* SDK-owned state lives in the original bound memory, not a second store. bind seeds the boot words IPL3 leaves
@@ -13,17 +13,17 @@ typedef struct {
 } N64cSystemGlobals;
 #define N64C_BOOT_ROM_BASE 0xB0000000u /* PI domain 1 address 2 (cartridge ROM) through KSEG1 */
 /* Invalid bindings stop with a field-specific system diagnostic (exit 78). */
-void n64c_system_bind(const N64cSystemGlobals *globals, u32 memory_size);
+void Boot_SystemBind(const N64cSystemGlobals *globals, u32 memory_size);
 #define N64C_IPL3_ROM_START 0x1000u /* the first ROM byte past the header and IPL3 */
 #define N64C_IPL3_COPY_BYTES 0x100000u /* IPL3 copies 1 MiB to the header entry point */
 /* The IPL3 boot copy into RDRAM, host-order words; -1 when the header entry or the RAM cannot hold it. */
-int n64c_system_ipl3_copy(u8 *ram, u32 ram_bytes, const u8 *rom, u32 rom_bytes);
-void n64c_system_initialize(void);
-void n64c_system_reset(void);
+int Boot_Ipl3Copy(u8 *ram, u32 ram_bytes, const u8 *rom, u32 rom_bytes);
+void Boot_SystemInitialize(void);
+void Boot_SystemReset(void);
 void n64c_fpu_thread_start(void); /* worker entry: fresh OS FPU mode */
 /* The crash handler's per-thread arm (Sys_CrashArmThread: the alternate stack a stack overflow report needs). Every guest
  * thread calls it in n64c_fpu_thread_start. The player sets it when it installs the handler. NULL: nothing to arm. */
-void n64c_system_set_thread_arm(void (*arm)(void));
+void Boot_SetThreadArm(void (*arm)(void));
 /* Native control-only FCSR boundary. Rounding, five trap enables and flush
  * mode are supported. Cause/condition/status state has no exact host mapping:
  * dirty host flags or unsupported requested bits stop explicitly, except when

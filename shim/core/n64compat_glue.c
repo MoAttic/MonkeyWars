@@ -5,7 +5,7 @@
 #include "n64c_internal.h"
 #include "../../code/debug/dbg_diag.h"
 #include "n64c_memory.h"
-#include "n64c_system.h"
+#include "boot_system.h"
 #include "n64c_host_fpu.h"
 #include <fenv.h>
 #include <stdio.h>
@@ -79,7 +79,7 @@ s32 osDpSetNextBuffer(void *buffer, u64 size)
 void n64c_init(const N64cConfig *cfg)
 {
     n64c_sched_reset();
-    n64c_system_reset();
+    Boot_SystemReset();
     n64c_memory_close();
     n64c_vi_reset();
     Pack_Close();
@@ -93,7 +93,7 @@ void n64c_init(const N64cConfig *cfg)
 void n64c_shutdown(void)
 {
     n64c_sched_reset();
-    n64c_system_reset();
+    Boot_SystemReset();
     n64c_memory_close();
     Pack_Close();
     n64c_cont_close();

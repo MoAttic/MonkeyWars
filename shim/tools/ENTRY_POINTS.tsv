@@ -1,5 +1,5 @@
 symbol	kind	subsystem	shim_component	native_replacement	removal_lane	status
-__osRestoreInt	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery); n64c_system.c (initial OS globals/FPU; osInitialize mapped to native system_initialize)	preserve calls; paired enable-bit contract	port-fork	removed
+__osRestoreInt	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery); boot_system.c (initial OS globals/FPU; osInitialize mapped to native system_initialize)	preserve calls; paired enable-bit contract	port-fork	removed
 Gu_Sqrtf	func	libm	n64c_gu.c (n64c_sqrtf, host sqrtf)	<math.h>	port-fork	open
 Gu_Sinf	func	libm	n64c_gu.c (n64c_sinf, host sinf)	<math.h>	port-fork	open
 __osDisableInt	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery)	preserve calls; paired enable-bit contract	port-fork	removed
@@ -47,9 +47,9 @@ Control_StopMotorDe	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mes
 Control_StopMotorEu	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg, timers; frame driver n64compat_glue.c)	game loop + Com_ events	port-fork	open
 Util_WriteProcessorCompare	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery)	delete call	port-fork	removed
 osPfsRepairId	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	open
-__osSetFpcCsr	func	OS interrupts	n64c_system.c (native FPU get/set control, rounding/traps/flush; unsupported status stops explicitly)	native floating-point environment	port-fork	open
+__osSetFpcCsr	func	OS interrupts	boot_system.c (native FPU get/set control, rounding/traps/flush; unsupported status stops explicitly)	native floating-point environment	port-fork	open
 osPfsFileState	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	open
-Libc_SignedLongLongToDoubleUsRev1	func	libc printf	n64c_system.c (n64c_floatdidf)	snprintf	port-fork	open
+Libc_SignedLongLongToDoubleUsRev1	func	libc printf	boot_system.c (n64c_floatdidf)	snprintf	port-fork	open
 guPerspectiveF	func	libm	n64c_gu.c (guPerspectiveF)	<math.h>	port-fork	open
 Player_RefreshActivePlayerSceneState	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	open
 alSndpSetPriority	func	audio lib (al*, CPU)	code/game/src/LIBAUDIO (the decomp audio library built as original units; PROVENANCE.md "Audio library")	none: the cartridge library itself; the RSP audio list runs through audio_abi	port-fork	removed
@@ -64,7 +64,7 @@ __osInsertTimer	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg, t
 func_802BA910_de	func	audio lib (al*, CPU)	none (keep game al* C; RSP task discarded)	snd_ voice mixer	port-fork	removed
 alCSPNew	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	open
 alFxNew	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	open
-__osGetFpcCsr	func	OS FPU	n64c_system.c n64c_fpu_get_control (32-bit FCR31 result; manifest redirect)	preserve result and native redirect	port-fork	open
+__osGetFpcCsr	func	OS FPU	boot_system.c n64c_fpu_get_control (32-bit FCR31 result; manifest redirect)	preserve result and native redirect	port-fork	open
 __osResetGlobalIntMask	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg, timers; frame driver n64compat_glue.c)	game loop + Com_ events	port-fork	removed
 osPfsFreeBlocks	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	open
 alHeapInit	func	audio lib (al*, CPU)	code/game/src/LIBAUDIO (the decomp audio library built as original units; PROVENANCE.md "Audio library")	none: the cartridge library itself; the RSP audio list runs through audio_abi	port-fork	removed

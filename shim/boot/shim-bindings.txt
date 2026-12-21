@@ -72,7 +72,7 @@ osGetThreadId osGetThreadId sdk/libultra/os/getthreadid.c:18-24 (thread) NULL se
 osPiStartDma osPiStartDma sdk/libultra/io/pidma.c:16 and IO/80200500_3.CPP:18 (io message, priority, direction, cart address, dram, size, queue)
 func_802BA6B0_de n64c_vi_set_mode src/FRONTEND/SCREEN.c:123 (OSViMode *, 0x50-byte register set copied from g_videoModeLabels); body sdk/libultra/io/visetmode.c stores the mode in the next VI context and takes its control word (us-rev1 0x802BF7A0)
 func_802B7B90_de osDpSetNextBuffer src/ENGINE/SCHED/SCHED.c:74 (task output_buff, *output_buff_size); body sdk/libultra/os/dpsetnextbuf.CPP: -1 when DP busy, else DPC_START/END = physical(buf), +size (us-rev1 0x802BCC60)
-osInitialize n64c_system_initialize src/ITEMMENU/ITEMMENU.c:370 boot call; body sdk/libultra/os/initialize.c:82 (__osFinalrom, SR CU1, FPCSR, clock/TV globals, NMI buffer): the port's native initializer (us_rev1.json bindings)
+osInitialize Boot_SystemInitialize src/ITEMMENU/ITEMMENU.c:370 boot call; body sdk/libultra/os/initialize.c:82 (__osFinalrom, SR CU1, FPCSR, clock/TV globals, NMI buffer): the port's native initializer (us_rev1.json bindings)
 Rnc_UnpackMethod2 Pack_GuestRnc2Unpack src/ENGINE/PPDECOM/PPDECOM_UNPACKRESOURCE.c:65 (header, dst, header packed size, header unpacked size): RNC header method byte 2 selects it, method 1 goes to func_802AD4C0_de Pack_GuestRnc1Unpack (us-rev1 0x802B2A10)
 func_802BD378_de n64c_printf_copy sdk/libultra/libc/sprintf.c:19-21 the output routine sprintf hands the formatter: copy the span, return the position after it
 Libc_FindStringByte n64c_string_find sdk/libultra/libc/xprintf.c:90,141 first byte equal to the value in a zero-terminated string (flag and qualifier tables), NULL when absent

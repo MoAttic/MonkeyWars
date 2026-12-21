@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #define _GNU_SOURCE
-#include "../core/n64c_system.h"
+#include "../core/boot_system.h"
 #include "../core/n64c_internal.h"
 #include <fenv.h>
 #include <signal.h>
@@ -19,7 +19,7 @@ static void rom_header(u32 value)
 {
     Pack_Close();
     if (!value) return;
-    char path[]="/tmp/n64c_system_rom_XXXXXX";
+    char path[]="/tmp/boot_system_rom_XXXXXX";
     int fd=mkstemp(path);CHECK(fd>=0);
     u8 bytes[8]={0,0,0,0,(u8)(value>>24),(u8)(value>>16),(u8)(value>>8),(u8)value};
     CHECK(write(fd,bytes,sizeof bytes)==(ssize_t)sizeof bytes);close(fd);
@@ -37,10 +37,10 @@ static void failure(int kind,const char *message,int signal_number)
     pid_t pid=fork();CHECK(pid>=0);
     if (!pid) {
         close(fd[0]);dup2(fd[1],2);close(fd[1]);
-        if (kind==1) n64c_system_reset();
+        if (kind==1) Boot_SystemReset();
         if (kind==2) rom_header(50000000);
         if (kind==3) rom_header(0);
-        n64c_system_initialize();
+        Boot_SystemInitialize();
         if (kind==5) { volatile float zero=0; volatile float invalid=zero/zero;(void)invalid; }
         _Exit(1);
     }
@@ -71,7 +71,7 @@ static void bind_failure(const N64cSystemGlobals *binding, u32 memory_size, cons
         close(fd[0]);
         CHECK(dup2(fd[1], STDERR_FILENO) >= 0);
         close(fd[1]);
-        n64c_system_bind(binding, memory_size);
+        Boot_SystemBind(binding, memory_size);
         _Exit(1);
     }
     close(fd[1]);
@@ -104,12 +104,12 @@ static void test_boot_globals(void)
     for (u32 i = 0; i < 24; i++) {
         CHECK(boot[i] == 0);
     }
-    n64c_system_bind(&bound, 0x800000u);
+    Boot_SystemBind(&bound, 0x800000u);
     CHECK(memcmp(boot, expected, sizeof boot) == 0);
-    n64c_system_reset();
-    n64c_system_bind(&bound, 0x400000u);
+    Boot_SystemReset();
+    Boot_SystemBind(&bound, 0x400000u);
     CHECK(boot[2] == 0xB0000000u && boot[6] == 0x400000u);
-    n64c_system_reset();
+    Boot_SystemReset();
 }
 
 static void test_ipl3_copy(void)
@@ -127,7 +127,7 @@ static void test_ipl3_copy(void)
     memcpy(rom + N64C_IPL3_ROM_START, page0, sizeof page0);
     memcpy(rom + N64C_IPL3_ROM_START + 0xC00, page1, sizeof page1);
     rom[N64C_IPL3_ROM_START + N64C_IPL3_COPY_BYTES] = 0xEE; /* past the 1 MiB: not copied */
-    CHECK(n64c_system_ipl3_copy(ram, sizeof ram, rom, sizeof rom) == 0);
+    CHECK(Boot_Ipl3Copy(ram, sizeof ram, rom, sizeof rom) == 0);
     memcpy(&word, ram + 0x400, 4);
     CHECK(word == 0x3c1d803fu);
     memcpy(&word, ram + 0x40c, 4);
@@ -140,11 +140,11 @@ static void test_ipl3_copy(void)
         CHECK(ram[i] == 0); /* the boot globals and vectors below the entry are not IPL3's copy */
     }
     /* A header entry outside KSEG0/1 or a RAM that cannot hold 1 MiB at it refuses; so does a ROM shorter than IPL3's start. */
-    CHECK(n64c_system_ipl3_copy(ram, 0x100000, rom, sizeof rom) == -1);
-    CHECK(n64c_system_ipl3_copy(ram, sizeof ram, rom, N64C_IPL3_ROM_START - 1) == -1);
+    CHECK(Boot_Ipl3Copy(ram, 0x100000, rom, sizeof rom) == -1);
+    CHECK(Boot_Ipl3Copy(ram, sizeof ram, rom, N64C_IPL3_ROM_START - 1) == -1);
     rom[8] = 0x10;
-    CHECK(n64c_system_ipl3_copy(ram, sizeof ram, rom, sizeof rom) == -1);
-    CHECK(n64c_system_ipl3_copy(NULL, sizeof ram, rom, sizeof rom) == -1);
+    CHECK(Boot_Ipl3Copy(ram, sizeof ram, rom, sizeof rom) == -1);
+    CHECK(Boot_Ipl3Copy(NULL, sizeof ram, rom, sizeof rom) == -1);
 }
 
 /* Original pp-1p-match formatter bytes, eight tuples from 703 paired observations.
@@ -245,10 +245,10 @@ int main(void)
     memset(buffer,0xA5,sizeof buffer);
     bind_failure(NULL,0x800000, "boot-missing: system-globals\n");
     bind_failure(&globals,0x100000, "boot-missing: system-memory-size\n");
-    n64c_system_bind(&globals,0x800000);
+    Boot_SystemBind(&globals,0x800000);
     bind_failure(&globals,0x400000, "boot-missing: system-already-bound\n");
     CHECK(mem==0x800000 && rom==0xB0000000u);
-    n64c_system_initialize();
+    Boot_SystemInitialize();
     CHECK(initialized==1 && rate==46875000);
     CHECK(buffer[0]==0xA5 && buffer[65]==0xA5);
     for (int i=1;i<65;i++) CHECK(buffer[i]==0);
@@ -261,17 +261,17 @@ int main(void)
     failure(2,"boot-missing: system-counter-rate\n",0);
     failure(3,"boot-missing: system-ROM-clock\n",0);
     failure(5,"",SIGFPE);
-    n64c_system_reset();
+    Boot_SystemReset();
     CHECK(_mm_getcsr()==host_csr && fegetround()==FE_DOWNWARD && fegetexcept()==host_excepts);
     {
         memset(buffer,0x5A,sizeof buffer);initialized=0;rom_header(62500015);
-        n64c_system_bind(&globals,0x400000);
-        n64c_system_initialize();
+        Boot_SystemBind(&globals,0x400000);
+        Boot_SystemInitialize();
         CHECK(initialized==1 && rate==OS_CPU_COUNTER && mem==0x400000);
         CHECK(buffer[0]==0x5A && buffer[65]==0x5A);
         for (int i=1;i<65;i++) CHECK(buffer[i]==0);
-        n64c_system_initialize();CHECK(rate==OS_CPU_COUNTER);
-        n64c_system_reset();
+        Boot_SystemInitialize();CHECK(rate==OS_CPU_COUNTER);
+        Boot_SystemReset();
         CHECK(_mm_getcsr()==host_csr);
     }
     test_boot_globals();

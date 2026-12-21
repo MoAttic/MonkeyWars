@@ -23,12 +23,10 @@ for tok in OPT_LABEL_EDGE options_center_columns label_edge; do
         bad "O19: $tok is back in native_options"
     fi
 done
-[ "$(grep -Fh 'room += 2 * sizeof(OptImage)' "$ROOT"/code/ui/native_options* | wc -l | tr -d '[:space:]')" -eq 1 ] ||
-    bad "O19: room += 2 * sizeof(OptImage) count != 1"
-[ "$(grep -Fh '.measure = configure_measure_panel_width' "$ROOT"/code/ui/native_options* | wc -l | tr -d '[:space:]')" -eq 1 ] ||
-    bad "O19: configure_measure_panel_width registration count != 1"
-if grep -Fq 'configure_measure_panel_width(sample_cap' "$ROOT"/code/ui/native_options*; then
-    bad "O19: stray configure_measure_panel_width(sample_cap"
+# No page is a copy of an archive page any more, so the archive row measuring and room checks that guarded it are gone,
+# and nothing may read an archive page into a private copy again.
+if grep -Fq 'Node_ReadArchiveEntryCopy' "$ROOT"/code/ui/native_options*; then
+    bad "O19: a page clones an archive page again"
 fi
 if grep -Fq 'GAME_SKIP_INTRO_ROW' "$ROOT"/code/ui/native_options*; then
     bad "O19: the unread GAME_SKIP_INTRO_ROW is back in native_options"

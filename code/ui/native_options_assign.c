@@ -271,21 +271,6 @@ static void assign_show(OptLive *live, OptRoot *root)
     In_NativeAssignPulse((live->closing || !input || !strcmp(input->id, "kbm")) ? NULL : input->id, player);
 }
 
-/* The page's build: reads the report, names the player and places the rows. The rows are the plain nodes. */
-static void assign_build(OptLive *live, OptRoot *root, OptNode *panel, OptNode *pattern, OptElement *const *rows)
-{
-    assign_read(&s_assign.view);
-    s_assign.pending = 0;
-    s_assign.asked_kind = 0;
-    s_assign.press = s_assign.view.press;
-    snprintf(s_assign.last_focus, sizeof s_assign.last_focus, "%s", s_assign.view.focus);
-    s_assign.alpha = rows[ASSIGN_SELECT_ROW]->node.alpha;
-    memset(s_assign.text, 0, sizeof s_assign.text);
-    live->disabled_rows = 0;
-    assign_place(panel, pattern, live->stripes, rows, root, live->look->back, live->look->fade_item);
-    assign_show(live, root);
-}
-
 /* An edit by left or right on a value row. The window thread answers it, and the frame after shows what the table says. */
 static void assign_direction(OptLive *live, s32 event, s32 press)
 {

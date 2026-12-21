@@ -269,46 +269,6 @@ static int configure_is_percent_bar(const ConfigureItem *item)
     return item->fmt == CFG_FMT_PERCENT && minimum == 0 && maximum == N64C_RANGE_PERCENT_MAX;
 }
 
-static int configure_measure_panel_width(const OptText *sample_cap, const OptText *sample_val, const OptText *sample_btn)
-{
-    int max_label = 0, max_value = 0, needed = 0;
-    const ConfigureItem *sets[2] = {k_cfg_pad, k_cfg_kbm};
-    const int counts[2] = {K_CFG_PAD_COUNT, K_CFG_KBM_COUNT};
-    for (int set = 0; set < 2; ++set) {
-        for (int i = 0; i < counts[set]; ++i) {
-            const ConfigureItem *item = &sets[set][i];
-            if (sample_cap) {
-                const char *const one[] = {item->caption, NULL};
-                const int lw = widest_label(sample_cap, one);
-                if (lw > max_label) max_label = lw;
-            }
-            int vw = 0;
-            if (configure_is_percent_bar(item)) {
-                vw = OPT_SLIDER_WIDTH;
-            } else if (sample_val) {
-                if (item->fmt == CFG_FMT_CHOICE && item->choices) {
-                    vw = widest_label(sample_val, item->choices);
-                } else {
-                    char sample[16];
-                    int minimum, maximum;
-                    configure_range(item, &minimum, &maximum);
-                    configure_format(sample, sizeof sample, item, maximum);
-                    const char *const one[] = {sample, NULL};
-                    vw = widest_label(sample_val, one);
-                }
-            }
-            if (vw > max_value) max_value = vw;
-        }
-    }
-    if (max_label || max_value) needed = max_label + OPT_COLUMN_GAP + max_value + 2 * OPT_MARGIN;
-    if (sample_btn) {
-        const char *const one[] = {"TEST VIBRATION", NULL};
-        const int bw = widest_label(sample_btn, one) + 2 * OPT_MARGIN;
-        if (bw > needed) needed = bw;
-    }
-    return needed;
-}
-
 /* Writes the device selector and tuning rows into the live widgets, keeping every caption and value at scale_x == 1.0f.
  * The second selector hides its arrows when 0 or 1 device is assigned and shows both arrows when more than 1 is assigned.
  * Label plus value rows are justified (label left, value right); 0 to 100 percent options render as bar fill sliders
@@ -317,8 +277,7 @@ static int configure_measure_panel_width(const OptText *sample_cap, const OptTex
  * configure_show. */
 static void configure_tab(OptLive *live)
 {
-    if (live->host) live->sections.current = s_configure.player;
-    else show_section(&live->sections, s_configure.player);
+    live->sections.current = s_configure.player;
 }
 
 /* A host page: the words of each row are the page's own and the scene reads them. */

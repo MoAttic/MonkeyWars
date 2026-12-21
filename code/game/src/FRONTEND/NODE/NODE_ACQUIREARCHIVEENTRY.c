@@ -113,37 +113,6 @@ extern void XStdio_CloseStream(void);
    read from the archive file into a new buffer (and copied into a second buffer when copies are
    kept) and rebased. */
 #include "PORT/NATIVE_OPTIONS.H"
-/* Enhanced edition: the read and rebase of the load below, into a buffer of the caller's own. The archive's tables
-   (use count, data pointer, saved copy) are not touched, so the entry itself loads and frees as without this. */
-void *Node_ReadArchiveEntryCopy(s32 index) {
-    void *data;
-#if __SIZEOF_POINTER__ > 4
-    /* The page is built from the native descriptor tree: a fresh private copy, no archive read. */
-    s32 bytes = GUEST_GET(g_frontendResourceState.Screen, ArchiveMapEntry *)[index].size;
-    data = Cache_AllocateMemory(bytes);
-    if (!data) return 0;
-    Node_BuildArchiveScreen(index, data, bytes);
-    return data;
-#else
-    s32 in;
-
-#line 70
-    data = Cache_AllocateMemory(g_frontendResourceState.Screen[index].size);
-#line 71
-    in = XStdio_OpenStream(g_frontendResourceState.Name, &s_frontendResourceOpenMode);
-#line 72
-    XStdio_SeekStream(in, g_frontendResourceState.Header.ScreenData + g_frontendResourceState.Screen[index].offset, 0);
-#line 73
-    XStdio_ReadStream(data, g_frontendResourceState.Screen[index].size, 1, in);
-#line 74
-    XStdio_CloseStream();
-#line 75
-    Node_RelocateWidgetTree(data, GUEST_WORD(int, data), g_frontendResourceState.Screen[index].offset - g_frontendResourceState.Screen[0].offset ENTRY_BYTES(index));
-#line 76
-    return data;
-#endif
-}
-
 void Node_AcquireArchiveEntry(s32 index) {
     void *data;
     if (NativeOptions_IsPage(index)) { /* a page built in source: no archive entry to index */

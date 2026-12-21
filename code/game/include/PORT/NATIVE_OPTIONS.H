@@ -214,10 +214,6 @@ static inline int NativeOptions_IsTabBotParent(int owner) {
     return owner == GAME_PAGE_TAB_OPTIONS || owner == OPT_PAGE_GAME;
 }
 
-/* Defined in NODE_ACQUIREARCHIVEENTRY.CPP for the port's pages: a private copy of archive entry index, read fresh
-   from the file and rebased, that no screen shares. The caller frees it with Cache_FreeMemory. */
-void *Node_ReadArchiveEntryCopy(int index);
-
 /* Control Options routing: the pause menu's choice 12 and the player the bindings page edits. */
 int NativeControlOptions_Gateway(int id);
 int NativeControlOptions_SelectedPlayer(void);

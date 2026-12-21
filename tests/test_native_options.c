@@ -6170,36 +6170,6 @@ static void cart_sound_tests(const OptCart *cart)
     }
 }
 
-/* The Player Options selector is taken by the cart's row and caption ids and its arrowheads by their places in the
- * row. The port names the four with its own ids, and a row without an image at either place is refused. */
-static void cart_selector_tests(const OptCart *cart)
-{
-    const OptSelectorIds *ids = cart->selector;
-    OptRoot *root = cart_screen(GAME_PAGE_PLAYER, 8192);
-    OptNode *panel = add(&root->node, KIND_GROUP, 9003, sizeof(OptNode), 0, 0, 195, 136);
-    add_player_selector(panel, ids);
-    OptNode *only_one = add(panel, KIND_ELEMENT, 9100, sizeof(OptElement), 0, 30, 195, 10);
-    add(only_one, KIND_TEXT, -1, sizeof(OptText), 69, 0, 79, 10);
-    add(only_one, KIND_IMAGE, -1, sizeof(OptImage), 159, 0, 4, 10);
-    OptNode *text_at_place = add(panel, KIND_ELEMENT, 9101, sizeof(OptElement), 0, 40, 195, 10);
-    add(text_at_place, KIND_TEXT, -1, sizeof(OptText), 69, 0, 79, 10);
-    add(text_at_place, KIND_TEXT, -1, sizeof(OptText), 69, 0, 79, 10);
-    add(text_at_place, KIND_IMAGE, -1, sizeof(OptImage), 55, 0, 4, 10);
-    OptText *caption = NULL;
-    OptNode *row = selector_open("test", root, &caption);
-    OptNode *left = opt_selector_arrow(row, OPT_ARROW_LEFT_ID), *right = opt_selector_arrow(row, OPT_ARROW_RIGHT_ID);
-    const int named = row->id == SECTION_ROW && caption && caption->node.id == SECTION_LABEL &&
-                      left && right && left->x == 55 && right->x == 159;
-    options_center_selector(panel, row, caption);
-    check(named && left->x < right->x && (left->flags & NODE_VISIBLE) && (right->flags & NODE_VISIBLE) &&
-              caption->node.x == left->x + left->w + 2,
-          "each cart's player selector is taken by its ids and its arrowheads by their places, left and right apart");
-    check(!selector_tag_arrows(ids, only_one) && !selector_tag_arrows(ids, text_at_place) &&
-              !opt_selector_arrow(only_one, OPT_ARROW_LEFT_ID) && !opt_selector_arrow(text_at_place, OPT_ARROW_RIGHT_ID),
-          "a selector row with no image at an arrowhead's place is refused and none of its nodes is named");
-    cart_screen_free(root);
-}
-
 /* Every cart's table drives the port's code on a mock of that cart's screens. */
 static void cart_table_tests(void)
 {
@@ -6214,7 +6184,6 @@ static void cart_table_tests(void)
         cart_pause_tests(&k_carts[i]);
         cart_pause_label_tests(&k_carts[i]);
         cart_sound_tests(&k_carts[i]);
-        cart_selector_tests(&k_carts[i]);
     }
     run_cart("us");
 }

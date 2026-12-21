@@ -64,7 +64,6 @@ _Static_assert(offsetof(OptRoot, focus) == 0x44, "root focus offset");
 _Static_assert(sizeof(OptRoot) == 0x4C, "root node size");
 #endif
 
-extern void *Node_ReadArchiveEntryCopy(s32 index); /* NODE_ACQUIREARCHIVEENTRY.c: a private, rebased copy of an archive page */
 extern void *Cache_AllocateMemory(s32 size);
 extern void Cache_FreeMemory(void *allocation);
 extern void *SmpFade_CreateFadeWidget(s32 frame, s32 item);
@@ -184,44 +183,6 @@ static OptNode *cart_need(const char *what, const OptCart *cart, OptNode *from, 
  * on each cart (OptSelectorIds). They sit above every archive id, as the arrowheads' do. */
 enum { SECTION_ROW = 3600, SECTION_LABEL = 3601 };
 
-/* The child of a row at a place counted from 0, when it is an image. */
-static OptNode *selector_child_image(OptNode *row, int place)
-{
-    OptNode *child = opt_child(row);
-    for (; child && place > 0; --place) child = opt_next(child);
-    return child && child->kind == KIND_IMAGE ? child : NULL;
-}
-
-/* Names the selector's two arrowheads with the port's ids, from the places the cart's table gives them. The archive
- * gives them no id. Returns 0, naming nothing, when the row has no image at either place. */
-static int selector_tag_arrows(const OptSelectorIds *ids, OptNode *row)
-{
-    OptNode *left = selector_child_image(row, ids->arrow_left);
-    OptNode *right = selector_child_image(row, ids->arrow_right);
-    if (!left || !right || left == right) return 0;
-    left->id = OPT_ARROW_LEFT_ID;
-    right->id = OPT_ARROW_RIGHT_ID;
-    return 1;
-}
-
-/* Takes the Player Options selector out of a copy of screen 5: its row and caption by the running cart's ids, which the
- * port renames to its own, and its arrowheads by their places in the row. A screen without them is a stop. */
-static OptNode *selector_open(const char *what, OptRoot *archive, OptText **caption)
-{
-    const OptCart *cart = running_cart(what);
-    OptNode *row = cart_need(what, cart, opt_child(&archive->node), cart->selector->row);
-    OptNode *label = cart_need(what, cart, opt_child(row), cart->selector->label);
-    if (row->kind != KIND_ELEMENT || label->kind != KIND_TEXT || !selector_tag_arrows(cart->selector, row)) {
-        fprintf(stderr, "boot-options: %s refused: cart %s selector row %d lacks its caption or its arrow nodes %d and %d\n",
-                what, cart->id, cart->selector->row, cart->selector->arrow_left, cart->selector->arrow_right);
-        abort();
-    }
-    row->id = SECTION_ROW;
-    label->id = SECTION_LABEL;
-    if (caption) *caption = (OptText *)(void *)label;
-    return row;
-}
-
 /* A page on a look of archive page 4 takes the look of the running cart. */
 static const OptLook *resolve_look(const OptPage *page, const OptLook *base)
 {
@@ -257,16 +218,11 @@ typedef struct HostRow {
 typedef struct SectionSpec {
     int count;
     const char *names[OPT_MAX_SECTIONS];
-    int status_id;                                  /* a line under Back that the page writes, 0 for none */
-    int pinned_top;                                 /* a row that sits beside the selector at the top, 0 for none */
     int (*initial)(void);                           /* the tab shown first, NULL for the first */
     int (*tab_enabled)(int tab);                    /* NULL: every tab is selectable */
     int (*row_shown)(const OptSections *sections, int slot, int current); /* NULL: the tab the row belongs to */
-    int (*max_rows)(const OptSections *sections);   /* NULL: the rows of the fullest tab */
     int (*can_turn)(void);                          /* NULL: always */
     void (*turned)(OptLive *live, int tab);         /* the selector moved to this tab */
-    void (*layout)(OptSections *sections, OptNode *selector, OptNode **middle, size_t middle_count, OptNode *back);
-    void (*selector_placed)(const struct OptPage *page, OptNode *panel, OptNode *selector, u8 **room);
 } SectionSpec;
 
 struct OptSections {
@@ -279,10 +235,6 @@ struct OptSections {
     int count, back_id, status_id, fade_id, current, slot_height, max_rows;
 };
 
-static void prepare_sections(OptSections *sections, const SectionSpec *spec, const OptPage *page, OptRoot *root,
-                             OptNode *panel, OptNode *pattern, OptImage *stripes,
-                             OptNode *const *layout, size_t count, u8 **room);
-static void show_section(OptSections *sections, int current);
 
 static int turn_section(OptLive *live, int event, int press);
 static void host_disabled_sync(OptLive *live);
@@ -290,7 +242,6 @@ static void host_refresh(OptLive *live);
 static int page_focused_id(const OptLive *live);
 static void host_turn(const OptPage *page, OptLive *live, int step);
 static int widest_label(const OptText *text, const char *const *labels);
-static void list_moved(void *list, int index, void *context);
 
 _Static_assert(sizeof k_video_rows / sizeof k_video_rows[0] <= OPT_ROWS, "video rows fit the page");
 _Static_assert(sizeof k_game_locale_base_rows / sizeof k_game_locale_base_rows[0] <= OPT_ROWS, "game rows fit the page");
@@ -314,16 +265,7 @@ typedef struct OptPageHooks {
     const OptRow *(*rows_now)(void);                            /* the page has several row lists under one id: the one in use now */
     int overlay_child;                                          /* a screen that hosts overlays opens this page as one */
     int panel;                                                  /* PANEL_FROM_ROWS: the widest row, PANEL_FROM_PAGE: measure alone */
-    int (*measure)(const OptText *caption, const OptText *value, const OptText *button); /* the width the page needs */
     int (*row_locked)(const OptRow *row);                       /* the row builds disabled and keeps its colour */
-    size_t (*row_room)(const OptPage *page, int row, const OptTemplates *templates); /* bytes a row adds beyond its copy */
-    size_t (*page_room)(const OptPage *page, const OptTemplates *templates);         /* bytes the page adds beyond its rows */
-    void (*row_built)(const OptPage *page, OptLive *live, OptNode *node, int row, const OptTemplates *templates,
-                      OptNode *panel, u8 **room);               /* a row's node is finished */
-    void (*add_nodes)(const OptPage *page, OptLive *live, OptRoot *root, OptNode *panel, OptNode **layout,
-                      size_t *slots, u8 **room);                /* nodes the page adds after its rows, before Back */
-    OptNode *(*after_back)(OptNode *panel);                     /* the node laid out after Back, NULL for none */
-    void (*build)(OptLive *live, OptRoot *root, OptNode *panel, OptNode *pattern, OptElement *const *rows); /* the page lays out and links its own rows */
     void (*create)(const OptPage *page, OptLive *live);         /* the create event: the widgets the page owns */
     int (*focus_locked)(void);                                  /* the pointer may not move the focus */
     int (*gate)(OptLive *live);                                 /* each frame first: zero holds the frame back */
@@ -375,8 +317,6 @@ static void configure_hook_destroy(OptLive *live);
 static int configure_hook_value_row(int row);
 static int configure_hook_edge_arrows(int row);
 static int configure_hook_settling(void);
-static void assign_build(OptLive *live, OptRoot *root, OptNode *panel, OptNode *pattern, OptElement *const *rows);
-static int configure_measure_panel_width(const OptText *sample_cap, const OptText *sample_val, const OptText *sample_btn);
 static int game_hook_gate(OptLive *live);
 static int game_hook_row_locked(const OptRow *row);
 static int game_row_shown(const OptSections *sections, int slot, int current);
@@ -384,31 +324,15 @@ static const OptRow *game_rows_now(void);
 static const OptRow *quickmatch_rows_now(void);
 static void bindings_hook_create(const OptPage *page, OptLive *live);
 static int bindings_hook_focus_locked(void);
-static int bindings_measure(const OptText *caption, const OptText *value, const OptText *button);
-static size_t bindings_page_room(const OptPage *page, const OptTemplates *templates);
-static void bindings_add_nodes(const OptPage *page, OptLive *live, OptRoot *root, OptNode *panel, OptNode **layout,
-                               size_t *slots, u8 **room);
-static OptNode *bindings_after_back(OptNode *panel);
 static int bindings_initial_player(void);
 static int bindings_tab_enabled(int tab);
 static int bindings_row_shown(const OptSections *sections, int slot, int current);
-static int bindings_max_rows(const OptSections *sections);
 static int bindings_can_turn_player(void);
 static void bindings_player_changed(OptLive *live, int player);
-static void bindings_selector_placed(const OptPage *page, OptNode *panel, OptNode *selector, u8 **room);
-static void bindings_section_layout(OptSections *sections, OptNode *selector, OptNode **middle, size_t middle_count,
-                                    OptNode *back);
 static void assign_hook_create(const OptPage *page, OptLive *live);
-static void assign_row_built(const OptPage *page, OptLive *live, OptNode *node, int row,
-                             const OptTemplates *templates, OptNode *panel, u8 **room);
 static void configure_hook_create(const OptPage *page, OptLive *live);
-static size_t configure_row_room(const OptPage *page, int row, const OptTemplates *templates);
-static void configure_row_built(const OptPage *page, OptLive *live, OptNode *node, int row,
-                                const OptTemplates *templates, OptNode *panel, u8 **room);
 static int configure_row_shown(const OptSections *sections, int slot, int current);
-static int configure_max_rows(const OptSections *sections);
 static void configure_player_changed(OptLive *live, int player);
-static void configure_selector_placed(const OptPage *page, OptNode *panel, OptNode *selector, u8 **room);
 
 static int video_row_shown(const OptSections *sections, int slot, int current)
 {
@@ -427,12 +351,6 @@ static int player_settings_row_shown(const OptSections *sections, int slot, int 
     return 1;
 }
 
-static int player_settings_max_rows(const OptSections *sections)
-{
-    (void)sections;
-    return OPT_PLAYER_SETTINGS_ROWS - 1;
-}
-
 static void player_settings_turned(OptLive *live, int player);
 
 static const SectionSpec k_video_sections = {.count = 3, .names = {"DISPLAY", "GRAPHICS", "INTERFACE"},
@@ -442,16 +360,14 @@ static const SectionSpec k_game_sections = {.count = 3, .names = {"MATCH", "GENE
 static const SectionSpec k_player_settings_sections = {.count = 4,
     .names = {"PLAYER 1", "PLAYER 2", "PLAYER 3", "PLAYER 4"},
     .initial = NativeControlOptions_SelectedPlayer,
-    .row_shown = player_settings_row_shown, .max_rows = player_settings_max_rows,
+    .row_shown = player_settings_row_shown,
     .turned = player_settings_turned};
 static const SectionSpec k_configure_sections = {.count = 4, .names = {"PLAYER 1", "PLAYER 2", "PLAYER 3", "PLAYER 4"},
-    .pinned_top = OPT_ROW_ID + CONFIGURE_DEVICE_ROW, .initial = NativeControlOptions_SelectedPlayer,
-    .row_shown = configure_row_shown, .max_rows = configure_max_rows, .turned = configure_player_changed,
-    .selector_placed = configure_selector_placed};
+    .initial = NativeControlOptions_SelectedPlayer, .row_shown = configure_row_shown, .turned = configure_player_changed};
 static const SectionSpec k_bindings_sections = {.count = 4, .names = {"PLAYER 1", "PLAYER 2", "PLAYER 3", "PLAYER 4"},
-    .status_id = BIND_STATUS_ID, .initial = bindings_initial_player, .tab_enabled = bindings_tab_enabled,
-    .row_shown = bindings_row_shown, .max_rows = bindings_max_rows, .can_turn = bindings_can_turn_player,
-    .turned = bindings_player_changed, .layout = bindings_section_layout, .selector_placed = bindings_selector_placed};
+    .initial = bindings_initial_player, .tab_enabled = bindings_tab_enabled,
+    .row_shown = bindings_row_shown, .can_turn = bindings_can_turn_player,
+    .turned = bindings_player_changed};
 
 static const OptPageHooks k_main_menu_hooks = {.panel = PANEL_MAIN_MENU, .host = 1};
 static const OptPageHooks k_quickmatch_hooks = {.panel = PANEL_MAIN_MENU, .rows_now = quickmatch_rows_now, .host = 1};
@@ -473,18 +389,16 @@ static const OptPageHooks k_bindings_hooks = {.frame = bindings_frame, .accept =
     .pointer_cell = bindings_pointer_cell, .host = 1, .host_view = bindings_host_view, .host_word = bindings_host_word,
     .host_min_w = 224,
     .sections = &k_bindings_sections,
-    .panel = PANEL_FROM_PAGE, .measure = bindings_measure, .page_room = bindings_page_room,
-    .add_nodes = bindings_add_nodes, .after_back = bindings_after_back, .create = bindings_hook_create,
+    .panel = PANEL_FROM_PAGE, .create = bindings_hook_create,
     .focus_locked = bindings_hook_focus_locked, .settling = bindings_hook_settling};
 static const OptPageHooks k_assign_hooks = {.frame = assign_frame, .accept = assign_hook_accept,
     .direction = assign_direction, .destroy = assign_hook_destroy, .value_row = assign_hook_value_row,
-    .pulses_controls = 1, .build = assign_build, .row_built = assign_row_built, .create = assign_hook_create,
+    .pulses_controls = 1, .create = assign_hook_create,
     .settling = assign_hook_settling, .host = 1};
 static const OptPageHooks k_configure_hooks = {.frame = configure_frame, .accept = configure_hook_accept,
     .direction = configure_direction, .destroy = configure_hook_destroy, .value_row = configure_hook_value_row,
     .settling = configure_hook_settling,
     .edge_arrows = configure_hook_edge_arrows, .pulses_controls = 1, .sections = &k_configure_sections,
-    .measure = configure_measure_panel_width, .row_room = configure_row_room, .row_built = configure_row_built,
     .create = configure_hook_create, .slide = configure_hook_slide, .host_row = configure_host_row,
     .host_slide = configure_host_slide, .host = 1};
 static const OptPageHooks k_game_hooks = {.gate = game_hook_gate, .overlay_child = 1, .sections = &k_game_sections,
@@ -633,13 +547,6 @@ static const OptRow *game_rows_now(void)
 static const SectionSpec *page_sections(const OptPage *page)
 {
     return page && page->hooks ? page->hooks->sections : NULL;
-}
-
-/* Trials, Arcade Mode and Main Menu Options are sized like the main menu; Options is not when it is an overlay. */
-static int page_menu_sized(const OptPage *page, int compact)
-{
-    const OptPageHooks *hooks = page->hooks;
-    return hooks && (hooks->panel == PANEL_MAIN_MENU || (hooks->panel == PANEL_MAIN_MENU_UNLESS_OVERLAY && !compact));
 }
 
 /* The page this one opens as an overlay over a screen that hosts them: the pause tabs and the compact options screen.
@@ -856,56 +763,6 @@ static void set_button_caption(OptText *caption, const char *text, s16 width)
 #define CONFIGURE_RUNTIME 1
 #include "native_options_configure.c"
 
-/* Transplant the whole Player Options selector. Its focus art can reference other
- * nodes in the rebased archive, so retain that private copy until page release. */
-static void prepare_sections(OptSections *sections, const SectionSpec *spec, const OptPage *page, OptRoot *root,
-                             OptNode *panel, OptNode *pattern, OptImage *stripes,
-                             OptNode *const *layout, size_t count, u8 **room)
-{
-    int per_section[OPT_MAX_SECTIONS] = {0};
-    sections->spec = spec;
-    sections->archive = Node_ReadArchiveEntryCopy(GAME_PAGE_PLAYER);
-    OptNode *selector = selector_open(page->name, sections->archive, &sections->caption);
-    take_out(selector);
-    OptNodePtr *position = &panel->child;
-    while (opt_node_get(*position) != layout[0]) position = &opt_node_get(*position)->next;
-    opt_set_parent(selector, panel);
-    selector->next = *position;
-    *position = opt_node_set(selector);
-    if (selector->w != panel->w) widen_node_tree(selector, selector->w, panel->w);
-    options_center_selector(panel, selector, sections->caption);
-    if (spec->selector_placed) spec->selector_placed(page, panel, selector, room);
-    OptElement *row = (OptElement *)selector;
-    memset(row->links, 0, sizeof row->links);
-    row->linked_id = 0;
-    root->focus = opt_node_set(selector);
-
-    sections->panel = panel;
-    sections->pattern = pattern;
-    sections->stripes = stripes;
-    sections->back_id = s_live[page - k_pages].look ? s_live[page - k_pages].look->back : page->look->back;
-    sections->fade_id = s_live[page - k_pages].look ? s_live[page - k_pages].look->fade_item : page->look->fade_item;
-    sections->status_id = spec->status_id;
-    sections->count = 0;
-    sections->slot_height = OPT_ROW_SLOT;
-    sections->max_rows = 0;
-    for (size_t i = 0; i < count; ++i)
-        if (layout[i]->h > sections->slot_height) sections->slot_height = layout[i]->h;
-    for (size_t i = 0; i < count; ++i) {
-        if (layout[i]->id == sections->back_id || (sections->status_id && layout[i]->id == sections->status_id))
-            continue;
-        u8 s = 0;
-        if (layout[i]->id >= OPT_ROW_ID && layout[i]->id < OPT_ROW_ID + page->row_count - 1)
-            s = page->rows[layout[i]->id - OPT_ROW_ID].section;
-        sections->slots[sections->count].id = layout[i]->id;
-        sections->slots[sections->count].section = s;
-        ++sections->count;
-        if (s < OPT_MAX_SECTIONS && ++per_section[s] > sections->max_rows)
-            sections->max_rows = per_section[s];
-    }
-    if (spec->max_rows) sections->max_rows = spec->max_rows(sections);
-}
-
 static int section_enabled_count(const SectionSpec *spec)
 {
     if (!spec || !spec->tab_enabled) return spec ? spec->count : 0;
@@ -925,55 +782,6 @@ static int section_first_enabled(const SectionSpec *spec, int preferred)
     return 0;
 }
 
-/* Rebuild navigation on the outer, wrapped widgets. Their values and any host
- * request in flight survive the turn. Pin the selector at the top, pin Go Back
- * at the bottom, and vertically center the tab's option rows between them. */
-static void show_section(OptSections *sections, int current)
-{
-    OptNode *middle[OPT_ROWS + 2], *focusable[OPT_ROWS + 2];
-    OptNode *children = opt_child(sections->panel);
-    OptNode *selector = find(children, SECTION_ROW);
-    OptNode *back = find(children, sections->back_id);
-    size_t mid_count = 0, links = 1;
-    focusable[0] = selector;
-    current = section_first_enabled(sections->spec, current);
-    sections->current = current;
-    opt_set_text(sections->caption, sections->spec->names[current]);
-    options_center_selector(sections->panel, selector, sections->caption);
-    if (sections->spec->tab_enabled)
-        options_set_selector_arrows(selector, section_enabled_count(sections->spec) > 1);
-    OptNode *second_top = NULL;
-    for (int i = 0; i < sections->count; ++i) {
-        OptNode *node = find(children, sections->slots[i].id);
-        const int show = sections->spec->row_shown ? sections->spec->row_shown(sections, i, current)
-                                                   : sections->slots[i].section == current;
-        if (show) {
-            node->flags |= NODE_VISIBLE;
-            if (sections->spec->pinned_top && sections->slots[i].id == sections->spec->pinned_top)
-                second_top = node;
-            else
-                middle[mid_count++] = node;
-            if (node->kind != KIND_TEXT) focusable[links++] = node;
-        } else {
-            node->flags &= (u16)~NODE_VISIBLE;
-        }
-    }
-    focusable[links++] = back;
-    if (sections->spec->layout) {
-        sections->spec->layout(sections, selector, middle, mid_count, back);
-    } else if (second_top) {
-        OptNode *tops[2] = {selector, second_top};
-        options_layout_pinned_top_bg(sections->panel, sections->pattern, sections->stripes,
-                                     tops, 2, middle, mid_count, back, sections->slot_height,
-                                     (size_t)sections->max_rows, sections->fade_id);
-    } else {
-        options_layout_pinned_bg(sections->panel, sections->pattern, sections->stripes,
-                                 selector, middle, mid_count, back, sections->slot_height,
-                                 (size_t)sections->max_rows, sections->fade_id);
-    }
-    link_vertical(focusable, links);
-}
-
 static int turn_section(OptLive *live, int event, int press)
 {
     OptSections *sections = &live->sections;
@@ -986,19 +794,6 @@ static int turn_section(OptLive *live, int event, int press)
             host_turn(live->hs.page, live, event == EVENT_RIGHT ? 1 : -1);
             return 1;
         }
-        const int step = event == EVENT_RIGHT ? 1 : -1;
-        const int count = sections->spec->count;
-        int next = sections->current;
-        for (int n = 1; n < count; ++n) {
-            const int cand = (sections->current + step * n + count * count) % count;
-            if (!sections->spec->tab_enabled || sections->spec->tab_enabled(cand)) {
-                next = cand;
-                break;
-            }
-        }
-        if (next == sections->current) return 1;
-        show_section(sections, next);
-        if (sections->spec->turned) sections->spec->turned(live, next);
         SoundElement_PlayFlatSound(3713);
     }
     return 1;
@@ -1241,13 +1036,6 @@ void NativeOptions_ResetTabSubmenuTransition(void)
     s_tab_submenu_transition.return_focus_row = 0;
 }
 
-static int row_has_value(const OptRow *row)
-{
-    return row->kind == ROW_FS_GAME || row->kind == ROW_LIST || row->kind == ROW_RESOLUTION || row->kind == ROW_SLIDER ||
-           row->kind == ROW_BINDING_VALUE || row->kind == ROW_LONG_LIST || row->kind == ROW_MSAA || row->kind == ROW_PAK ||
-           row->kind == ROW_ASSIGN;
-}
-
 /* The archive scales around each text box's center. Keep its left edge at the value column. */
 static int widest_label(const OptText *text, const char *const *labels)
 {
@@ -1273,25 +1061,6 @@ static void fit_text_column(OptText *text, int x, int width, const char *const *
         const int own_w = widest_label(text, labels);
         if (own_w > width) text->node.scale_x = (float)width / (float)own_w;
     }
-}
-
-static int widest_mod_label(const OptText *text)
-{
-    int widest = 0;
-    const int count = Mods_Count();
-    if (count <= 0) {
-        const char *const fallback[] = {"VANILLA", NULL};
-        return widest_label(text, fallback);
-    }
-    for (int m = 0; m < count; ++m) {
-        char upper[32];
-        snprintf(upper, sizeof upper, "%s", Mods_Name(m));
-        for (char *p = upper; *p; ++p) *p = (char)toupper((unsigned char)*p);
-        const char *const one[] = {upper, NULL};
-        const int w = widest_label(text, one);
-        if (w > widest) widest = w;
-    }
-    return widest;
 }
 
 /* A confirmation is a declarative scene the host draws (render/native_ui_scene.h): a panel of the prompt, YES and NO, the
@@ -1464,49 +1233,6 @@ void NativeOptions_ReleaseRumbleNotice(void)
     s_rumble_notice.up = 0;
 }
 
-static OptText *make_slider_text(const OptPage *page, const OptNode *text_tpl, OptNode *parent, int id,
-                                 int x, int y, int w, int h, u8 **at)
-{
-    OptText *label = (OptText *)(void *)copy_tree(page, text_tpl, NULL, at);
-    label->node.id = (s16)id;
-    label->node.offset_x = 0;
-    label->node.offset_y = 0;
-    label->node.x = (s16)x;
-    label->node.y = (s16)y;
-    label->node.w = (s16)w;
-    label->node.h = (s16)h;
-    label->node.scale_x = 1.0f;
-    label->node.scale_y = 1.0f;
-    label->font = label->focus_font = label->off_font = OPT_SLIDER_FONT;
-    label->style = label->focus_style = label->off_style = 0;
-    label->align = (u8)(ALIGN_CENTRE | 4);
-    label->string_id = -1;
-    opt_set_text(label, "");
-    label->node.flags |= NODE_VISIBLE | NODE_SLIDER_TEXT;
-    put_last(parent, &label->node);
-    return label;
-}
-
-/* The assign page's selector row takes the two arrowheads of the Player Options selector. The copy of that screen stays
- * with the page, since the arrowheads are its nodes. A cart whose screen lacks them is a stop. */
-static void attach_assign_arrows(OptLive *live, OptNode *select_row)
-{
-    static const int arrow_ids[2] = {OPT_ARROW_LEFT_ID, OPT_ARROW_RIGHT_ID};
-    OptRoot *archive = Node_ReadArchiveEntryCopy(GAME_PAGE_PLAYER);
-    if (!archive) {
-        fprintf(stderr, "boot-options: assign page refused: no copy of archive screen %d\n", GAME_PAGE_PLAYER);
-        abort();
-    }
-    OptNode *selector = selector_open("assign page", archive, NULL);
-    for (int a = 0; a < 2; ++a) {
-        OptNode *arrow = opt_selector_arrow_need(selector, arrow_ids[a]);
-        take_out(arrow);
-        arrow->flags |= NODE_VISIBLE;
-        put_last(select_row, arrow);
-    }
-    live->sections.archive = archive;
-}
-
 static bool page_is_host(const OptPage *page);
 static void build_host_page(const OptPage *page, OptLive *live);
 
@@ -1525,287 +1251,8 @@ static void page_build(const OptPage *page, OptLive *live)
         build_host_page(page, live);
         return;
     }
-    OptRoot *root = Node_ReadArchiveEntryCopy(look->archive_page);
-    look = resolve_look(page, look);
-    live->look = look;
-    OptNode *panel = need(page, root, look->panel, KIND_GROUP);
-    OptNode *button = need(page, root, look->button, KIND_ELEMENT), *list = need(page, root, look->list, KIND_ELEMENT);
-    OptNode *slider = need(page, root, look->slider, KIND_ELEMENT);
-    OptNode *const templates[] = {[ROW_OPEN] = button, [ROW_LIST] = list, [ROW_RESOLUTION] = list,
-                                  [ROW_SLIDER] = slider, [ROW_LONG_LIST] = list, [ROW_MSAA] = list,
-                                  [ROW_BINDING_VALUE] = list, [ROW_BINDING_BUTTON] = button, [ROW_FS_GAME] = list,
-                                  [ROW_PAK] = list, [ROW_ASSIGN] = list};
-    OptElement *rows[OPT_ROWS];
-    OptNode *layout[OPT_ROWS + 3];
-    size_t slots = 0;
-    size_t room = 0;
-    unsigned available = 0;
-    u8 *at;
-    int i, count = page->row_count;
-
-    if (count < 1 || count > OPT_ROWS || page->rows[count - 1].kind != ROW_BACK)
-        refuse(page, "rows must end in Back and fit the panel:", count);
-    live->disabled_rows = 0;
-    static const OptPageHooks k_plain = {0};
-    const OptPageHooks *hooks = page->hooks ? page->hooks : &k_plain;
-    available = options_video_features(); /* what a row's `requires` asks of */
-    live->video_features = available;
-    OptNode *text_tpl = need(page, root, look->list_value, KIND_TEXT);
-    OptNode *slider_frame_tpl = NULL;
-    for (OptNode *child = opt_child(slider); child; child = opt_next(child)) {
-        if (child->kind == KIND_GROUP) {
-            slider_frame_tpl = child;
-            break;
-        }
-    }
-    OptNode *slider_bar_tpl = find(opt_child(slider), look->slider_bar);
-    const OptTemplates tpl = {text_tpl, slider_frame_tpl, slider_bar_tpl};
-    for (i = 0; i < count - 1; i++) {
-        room += tree_size(page, templates[page->rows[i].kind]);
-        if (page->rows[i].kind == ROW_SLIDER)
-            room += node_size(page, text_tpl);
-        if (hooks->row_room) room += hooks->row_room(page, i, &tpl);
-    }
-    if (hooks->page_room) room += hooks->page_room(page, &tpl);
-    live->rows = at = room ? Cache_AllocateMemory((s32)room) : NULL;
-    /* Value and label text never scale below 1. Measure each section's widest label and widest value, widen the
-     * panel when a section needs more room, and center each section's two column block around panel->w / 2. */
-    static const char *const k_widest_resolution[] = {"AUTO 3840X2160", "UNSUPPORTED", NULL};
-    static const char *const k_unsupported[] = {"UNSUPPORTED", NULL};
-    const SectionSpec *sections = page_sections(page);
-    const OptText *sample_val = (const OptText *)(void *)find(opt_child(list), look->list_value);
-    const OptText *sample_cap = caption_of(list);
-    const OptText *sample_btn = caption_of(button);
-    int sec_max_label[OPT_MAX_SECTIONS] = {0};
-    int sec_max_value[OPT_MAX_SECTIONS] = {0};
-    int row_label_w[OPT_ROWS] = {0};
-    int row_value_need[OPT_ROWS] = {0};
-    const int standard = page_menu_sized(page, live->compact);
-    int needed_w = panel->w;
-    if (standard) needed_w = 0; /* the archive's width is no need: only the captions are */
-    memset(live->row_value_x, 0, sizeof live->row_value_x);
-    memset(live->row_value_w, 0, sizeof live->row_value_w);
-    for (i = 0; hooks->panel != PANEL_FROM_PAGE && i < count - 1; i++) {
-        const OptRow *row = &page->rows[i];
-        const int s = sections && row->section < OPT_MAX_SECTIONS ? (int)row->section : 0;
-        if (!row_has_value(row)) {
-            if (sample_btn) {
-                const char *const one[] = {row->caption, NULL};
-                const int bw = widest_label(sample_btn, one) + 2 * OPT_MARGIN;
-                if (bw > needed_w) needed_w = bw;
-            }
-            continue;
-        }
-        if (row->kind == ROW_ASSIGN && !row->caption[0]) continue;
-        if (sample_cap && row->caption && row->caption[0]) {
-            const char *const one[] = {row->caption, NULL};
-            const int lw = widest_label(sample_cap, one);
-            row_label_w[i] = lw;
-            if (lw > sec_max_label[s]) sec_max_label[s] = lw;
-        }
-        int vw = 0;
-        if (row->kind == ROW_SLIDER) {
-            vw = OPT_SLIDER_WIDTH;
-        } else if (sample_val) {
-            if (row->kind == ROW_RESOLUTION) vw = widest_label(sample_val, k_widest_resolution);
-            else if (row->kind == ROW_FS_GAME) vw = widest_mod_label(sample_val);
-            else if (row->values) vw = widest_label(sample_val, row->values);
-            if (row->requires) {
-                const int uw = widest_label(sample_val, k_unsupported);
-                if (uw > vw) vw = uw;
-            }
-        }
-        row_value_need[i] = vw;
-        if (vw > sec_max_value[s]) sec_max_value[s] = vw;
-    }
-    const int sec_count = sections ? sections->count : 1;
-    for (int s = 0; s < sec_count; ++s) {
-        if (sec_max_label[s] || sec_max_value[s]) {
-            const int req = sec_max_label[s] + OPT_COLUMN_GAP + sec_max_value[s] + 2 * OPT_MARGIN;
-            if (req > needed_w) needed_w = req;
-        }
-    }
-    if (hooks->measure) {
-        const int page_w = hooks->measure(sample_cap, sample_val, sample_btn);
-        if (page_w > needed_w) needed_w = page_w;
-    }
-    if (needed_w > panel->w) {
-        const int max_panel = options_panel_max_width(root->node.w);
-        const s16 target_w = (s16)(needed_w < max_panel ? needed_w : max_panel);
-        if (target_w > panel->w) widen_node_tree(panel, panel->w, target_w);
-    }
-    if (standard) {
-        /* The main menu's width, unless a caption needs more. The archive's own width is wider. */
-        const int max_panel = options_panel_max_width(root->node.w);
-        int target_w = needed_w > MAIN_PANEL_WIDTH ? needed_w : MAIN_PANEL_WIDTH;
-        if (target_w > max_panel) target_w = max_panel;
-        widen_node_tree(panel, panel->w, (s16)target_w);
-        panel->h = 0; /* the layout below grows it to just fit the rows */
-    }
-    panel->x = (s16)options_panel_x(root->node.w, panel->w);
-    panel->offset_x = 0;
-    OptColumnLayout sec_col[OPT_MAX_SECTIONS];
-    for (int s = 0; s < OPT_MAX_SECTIONS; ++s)
-        sec_col[s] = options_justify_columns(panel->w, sec_max_label[s], sec_max_value[s], OPT_COLUMN_GAP, OPT_MARGIN);
-    live->value_x = sec_max_label[0] || sec_max_value[0] ? sec_col[0].value_x : OPT_VALUE_X;
-    for (i = 0; i < count - 1; i++) {
-        const OptRow *row = &page->rows[i];
-        OptNode *node = copy_tree(page, templates[row->kind], NULL, &at);
-        OptText *caption = caption_of(node);
-        if (!caption) refuse(page, "the copied row has no caption, row", i);
-        node->id = (s16)(OPT_ROW_ID + i);
-        node->offset_x = 0;
-        if (standard) widen_node_tree(node, node->w, panel->w); /* as wide as the panel, like the main menu rows */
-        node->x = (s16)((panel->w - node->w) / 2);
-        node->offset_x = 0;
-        ((OptElement *)(void *)node)->linked_id = 0;
-        const int locked = hooks->row_locked && hooks->row_locked(row);
-        if ((row->requires && !(available & row->requires)) || locked) {
-            live->disabled_rows |= 1u << i;
-            node->flags |= NODE_DISABLED;
-            if (!locked) node->alpha = 128;
-        }
-        if (!row_has_value(row)) {
-            set_button_caption(caption, row->caption, node->w);
-        } else {
-            const int is_slider = row->kind == ROW_SLIDER;
-            OptNode *value = find(opt_child(node), is_slider ? look->slider_bar : look->list_value);
-            if (!value || value->kind != (is_slider ? KIND_GRADIENT : KIND_TEXT))
-                refuse(page, "the copied row has no value node, row", i);
-            value->id = (s16)(OPT_VALUE_ID + i);
-            value->offset_x = 0;
-            opt_set_text(caption, row->caption);
-            caption->node.offset_x = 0;
-            caption->node.scale_x = 1.0f;
-            caption->align &= (u8)~ALIGN_MASK;
-            if (locked) {
-                OptText *value_text = (OptText *)(void *)value;
-                caption->off_font = caption->font;
-                caption->off_style = caption->style;
-                value_text->off_font = value_text->font;
-                value_text->off_style = value_text->style;
-            }
-            if (row->kind == ROW_BINDING_VALUE && i < BIND_FIRST) {
-                /* Category selector row: centered between its arrows by bindings_draw(). */
-                OptText *cat = (OptText *)(void *)value;
-                cat->node.offset_x = 0;
-                cat->node.scale_x = 1.0f;
-                cat->align = (u8)((cat->align & ~ALIGN_MASK) | ALIGN_CENTRE);
-            } else if (row->kind == ROW_BINDING_VALUE) {
-                OptNode *secondary = copy_tree(page, value, node, &at);
-                secondary->id = BIND_SECOND_ID + i - BIND_FIRST;
-                put_last(node, secondary);
-                caption->align &= (u8)~ALIGN_MASK;
-                value->offset_x = secondary->offset_x = 0;
-                value->scale_x = secondary->scale_x = 1.0f;
-                OptText *primary = (OptText *)value;
-                OptText *extra = (OptText *)secondary;
-                primary->align = (u8)((primary->align & ~ALIGN_MASK) | ALIGN_CENTRE);
-                extra->align = primary->align;
-            } else if (row->kind == ROW_ASSIGN && !row->caption[0]) {
-                /* The input selector: the name takes the whole row and is never scaled. */
-                OptText *name = (OptText *)(void *)value;
-                name->node.offset_x = 0;
-                name->node.x = OPT_LABEL_X;
-                name->node.w = (s16)(panel->w - 2 * OPT_LABEL_X);
-                name->node.scale_x = 1.0f;
-                name->align = (u8)((name->align & ~ALIGN_MASK) | ALIGN_CENTRE);
-            } else {
-                const int s = sections && row->section < OPT_MAX_SECTIONS ? (int)row->section : 0;
-                const OptColumnLayout col = sec_col[s];
-                live->row_value_x[i] = col.value_x;
-                live->row_value_w[i] = col.value_w;
-                caption->node.x = (s16)col.label_x;
-                caption->node.w = (s16)col.label_w;
-                /* A caption wider than the label column the panel can give it is squeezed to the column, never drawn
-                 * over its value. */
-                if (row_label_w[i] > col.label_w && col.label_w > 0)
-                    caption->node.scale_x = (float)col.label_w / (float)row_label_w[i];
-                if (is_slider) {
-                    const int frame_w = slider_frame_tpl ? slider_frame_tpl->w : OPT_SLIDER_WIDTH;
-                    const int inset_x = slider_frame_tpl && slider_bar_tpl ? slider_bar_tpl->x - slider_frame_tpl->x : 2;
-                    const int inset_w = slider_frame_tpl && slider_bar_tpl ? slider_frame_tpl->w - slider_bar_tpl->w : 4;
-                    const int slider_x = panel->w - OPT_MARGIN - frame_w;
-                    int frame_y = 0, frame_h = node->h;
-                    live->row_value_x[i] = slider_x;
-                    live->row_value_w[i] = frame_w;
-                    value->offset_x = 0;
-                    value->x = (s16)(slider_x + inset_x);
-                    value->w = (s16)(frame_w - inset_w);
-                    live->track_x[i] = value->x;
-                    live->track_w[i] = value->w;
-                    for (OptNode *frame = opt_child(node); frame; frame = opt_next(frame)) {
-                        if (frame->kind != KIND_GROUP) continue;
-                        frame->offset_x = 0;
-                        frame->x = (s16)slider_x;
-                        frame->w = (s16)frame_w;
-                        frame_y = frame->y;
-                        frame_h = frame->h;
-                        for (OptNode *edge = opt_child(frame); edge; edge = opt_next(edge)) {
-                            if (edge->w > 1) edge->w = (s16)frame_w;
-                            if (edge->x > 0) edge->x = (s16)(frame_w - 1);
-                        }
-                    }
-                    make_slider_text(page, text_tpl, node, OPT_SLIDER_TEXT_ID + i,
-                                     slider_x, frame_y, frame_w, frame_h, &at);
-                } else {
-                    OptText *val = (OptText *)(void *)value;
-                    val->node.offset_x = 0;
-                    val->node.x = (s16)col.value_x;
-                    val->node.w = (s16)col.value_w;
-                    val->node.scale_x = 1.0f;
-                    /* A value wider than its column is squeezed into it, never drawn past the panel's right margin. */
-                    if (row_value_need[i] > col.value_w && col.value_w > 0)
-                        val->node.scale_x = (float)col.value_w / (float)row_value_need[i];
-                    val->align = (u8)((val->align & ~ALIGN_MASK) | ALIGN_RIGHT);
-                }
-            }
-        }
-        if (hooks->row_built) hooks->row_built(page, live, node, i, &tpl, panel, &at);
-        put_last(panel, node);
-        rows[i] = (OptElement *)(void *)node;
-        layout[slots++] = node;
-    }
-    if (hooks->add_nodes) hooks->add_nodes(page, live, root, panel, layout, &slots, &at);
-    OptNode *back = need(page, root, look->back, KIND_ELEMENT);
-    OptText *back_caption = caption_of(back);
-    if (!back_caption) refuse(page, "the archive Back row has no caption", look->back);
-    back->offset_x = 0;
-    if (standard) widen_node_tree(back, back->w, panel->w);
-    back->x = (s16)((panel->w - back->w) / 2);
-    back->offset_x = 0;
-    options_set_back_caption(back_caption, back->w);
-    take_out(back);
-    put_last(panel, back);
-    rows[count - 1] = (OptElement *)(void *)back;
-    layout[slots++] = back;
-    if (hooks->after_back) layout[slots++] = hooks->after_back(panel);
-
-    for (i = 0; i < OPT_ROWS && look->own_rows[i]; i++) take_out(need(page, root, look->own_rows[i], KIND_ELEMENT));
-    if (live->compact) root->node.flags |= NODE_OVERLAY;
-    OptNode *pattern = need(page, root, look->flicker, KIND_GROUP);
-    if (live->compact) pattern->alpha = (u8)look->flicker_alpha;
-    int row_slot = OPT_ROW_SLOT;
-    if (button->h > row_slot) row_slot = button->h;
-    if (list->h > row_slot) row_slot = list->h;
-    if (hooks->build)
-        hooks->build(live, root, panel, pattern, rows);
-    else if (standard)
-        options_layout_slots_pad_bg(panel, pattern, live->stripes, layout, slots, MAIN_ROW_SLOT,
-                                    OPT_ROW_GAP, OPT_PANEL_PADDING, look->fade_item);
-    else if (!sections)
-        options_layout_pinned_bg(panel, pattern, live->stripes, NULL, layout, slots - 1,
-                                 layout[slots - 1], row_slot, 0, look->fade_item);
-    for (i = 0; !hooks->build && i < count; i++) { /* up and down in the order written, around the ends as the game's pages go */
-        rows[i]->node.flags |= NODE_VISIBLE | NODE_LINKED;
-        rows[i]->links[0] = opt_node_set(&rows[(i + count - 1) % count]->node);
-        rows[i]->links[1] = opt_node_set(&rows[(i + 1) % count]->node);
-        rows[i]->links[2] = rows[i]->links[3] = opt_node_set(NULL);
-    }
-    root->focus = opt_node_set(&rows[0]->node);
-    if (sections) prepare_sections(&live->sections, sections, page, root, panel, pattern, live->stripes, layout, slots, &at);
-    root->node.id = (s16)page->id;
-    live->root = root;
+    /* No page is a copy of an archive page any more: a page is a host scene or a confirmation. */
+    refuse(page, "a page that is no host scene and no confirmation, id", page->id);
 }
 
 static int row_at(const OptPage *page, const OptLook *look, int node_id)
@@ -2101,6 +1548,12 @@ static int bindings_row_visible(int node_id)
     if (node_id >= OPT_ROW_ID + BIND_FIRST && node_id < OPT_ROW_ID + BIND_FIRST + BIND_VISIBLE)
         return (node_id - (OPT_ROW_ID + BIND_FIRST)) < s_bindings.count;
     return 1;
+}
+
+static int bindings_row_shown(const OptSections *sections, int slot, int current)
+{
+    (void)current;
+    return bindings_row_visible(sections->slots[slot].id);
 }
 
 static int bindings_font_text(char *out, size_t cap, const char *in)
@@ -2584,8 +2037,7 @@ static void bindings_draw(OptLive *live)
 /* The tab of the player: a guest page turns its widgets, a host page's scene is built again by bindings_draw. */
 static void bindings_tab(OptLive *live)
 {
-    if (live->host) live->sections.current = s_bindings.player;
-    else show_section(&live->sections, s_bindings.player);
+    live->sections.current = s_bindings.player;
 }
 
 /* The words a host page's scene asks of the page: the category, the headings, the status and each cell. */
@@ -2693,110 +2145,6 @@ static void bindings_hook_create(const OptPage *page, OptLive *live)
 
 static int bindings_hook_focus_locked(void) { return s_bindings.capturing || s_bindings.asking; }
 
-/* The panel holds an action column and two binding columns: the widest sample of each. */
-static int bindings_measure(const OptText *caption, const OptText *value, const OptText *button)
-{
-    static const char *const k_bind_sample_action[] = {"PREVIOUS WEAPON", "LOOK RIGHT STEP", "WEAPON SELECT", NULL};
-    static const char *const k_bind_sample_cell[] = {"RIGHT BRACKET", "LEFT BRACKET", "SECONDARY", "MOUSE RIGHT", NULL};
-    (void)button;
-    const int aw = caption ? widest_label(caption, k_bind_sample_action) : 84;
-    const int cw = value ? widest_label(value, k_bind_sample_cell) : 64;
-    return aw + 2 * cw + 2 * OPT_COLUMN_GAP + 2 * OPT_MARGIN;
-}
-
-/* Room for the two column headings, the status line, the [X], the cell text of every visible row, and the two Category
- * arrows. */
-static size_t bindings_page_room(const OptPage *page, const OptTemplates *templates)
-{
-    return (BIND_VISIBLE + 4) * node_size(page, templates->text) + 2 * sizeof(OptImage);
-}
-
-static void bindings_selector_placed(const OptPage *page, OptNode *panel, OptNode *selector, u8 **room)
-{
-    if (!room) return;
-    OptNode *cat_row = find(opt_child(panel), OPT_ROW_ID + BIND_CATEGORY);
-    if (!cat_row) return;
-    static const int arrow_ids[2] = {OPT_ARROW_LEFT_ID, OPT_ARROW_RIGHT_ID};
-    for (int i = 0; i < 2; ++i) {
-        OptNode *arrow = copy_tree(page, opt_selector_arrow_need(selector, arrow_ids[i]), NULL, room);
-        arrow->flags |= NODE_VISIBLE;
-        put_last(cat_row, arrow);
-    }
-}
-
-/* The column headings sit above the first binding row, the status line under Back. */
-static void bindings_add_nodes(const OptPage *page, OptLive *live, OptRoot *root, OptNode *panel, OptNode **layout,
-                               size_t *slots, u8 **room)
-{
-    const OptLook *look = live->look;
-    OptNode *primary = copy_tree(page, need(page, root, look->list_value, KIND_TEXT), NULL, room);
-    OptNode *secondary = copy_tree(page, primary, NULL, room);
-    primary->id = BIND_PRIMARY_HEADING;
-    secondary->id = BIND_SECONDARY_HEADING;
-    set_button_caption((OptText *)primary, "PRIMARY", panel->w);
-    set_button_caption((OptText *)secondary, "SECONDARY", panel->w);
-    put_last(panel, primary);
-    put_last(panel, secondary);
-    memmove(layout + BIND_FIRST + 1, layout + BIND_FIRST, (*slots - BIND_FIRST) * sizeof *layout);
-    layout[BIND_FIRST] = primary;
-    ++*slots;
-    OptNode *status = copy_tree(page, need(page, root, look->list_value, KIND_TEXT), NULL, room);
-    status->id = BIND_STATUS_ID;
-    set_button_caption((OptText *)(void *)status, "", panel->w);
-    put_last(panel, status);
-    /* The [X] the hovered bound cell shows: last on the panel, so it draws over the rows. */
-    OptNode *clear_mark = copy_tree(page, need(page, root, look->list_value, KIND_TEXT), NULL, room);
-    clear_mark->id = BIND_CLEAR_MARK_ID;
-    set_button_caption((OptText *)(void *)clear_mark, "[X]", panel->w);
-    clear_mark->flags &= (u16)~NODE_VISIBLE;
-    put_last(panel, clear_mark);
-}
-
-static OptNode *bindings_after_back(OptNode *panel) { return find(opt_child(panel), BIND_STATUS_ID); }
-
-static int bindings_row_shown(const OptSections *sections, int slot, int current)
-{
-    (void)current;
-    return bindings_row_visible(sections->slots[slot].id);
-}
-
-static int bindings_max_rows(const OptSections *sections) { return sections->count; }
-
-/* Selector at the top, one slot per bindings row, spacers up to the busiest tab, Back and the status line. */
-static void bindings_section_layout(OptSections *sections, OptNode *selector, OptNode **middle, size_t middle_count,
-                                    OptNode *back)
-{
-    OptNode *children = opt_child(sections->panel);
-    OptNode *layout[OPT_ROWS + 4];
-    size_t visible = 0;
-    layout[visible++] = selector;
-    for (size_t i = 0; i < middle_count; ++i) layout[visible++] = middle[i];
-    OptNode spacer = {0};
-    while (visible < 1 + (size_t)sections->max_rows) layout[visible++] = &spacer;
-    layout[visible++] = back;
-    if (sections->status_id) {
-        OptNode *status = find(children, sections->status_id);
-        if (status) layout[visible++] = status;
-    }
-    options_layout_slots_pad_bg(sections->panel, sections->pattern, sections->stripes, layout, visible,
-                                sections->slot_height, 2, OPT_PANEL_PADDING, sections->fade_id);
-    const s16 top_y = (s16)(OPT_PANEL_PADDING + (sections->slot_height - selector->h) / 2);
-    if (selector->y > top_y) selector->y = top_y;
-    OptNode *primary = find(children, BIND_PRIMARY_HEADING);
-    OptNode *secondary = find(children, BIND_SECONDARY_HEADING);
-    if (primary && secondary) secondary->y = primary->y;
-}
-
-/* The input selector's arrowheads. */
-static void assign_row_built(const OptPage *page, OptLive *live, OptNode *node, int row,
-                             const OptTemplates *templates, OptNode *panel, u8 **room)
-{
-    (void)templates;
-    (void)panel;
-    (void)room;
-    if (page->rows[row].kind == ROW_ASSIGN && !page->rows[row].caption[0]) attach_assign_arrows(live, node);
-}
-
 /* The widgets now own the rows: show and place them again. */
 static void assign_hook_create(const OptPage *page, OptLive *live)
 {
@@ -2829,72 +2177,6 @@ static int configure_row_shown(const OptSections *sections, int slot, int curren
     (void)sections;
     (void)current;
     return configure_row_visible(slot);
-}
-
-static int configure_max_rows(const OptSections *sections)
-{
-    (void)sections;
-    return CONFIGURE_MAX_SLOTS;
-}
-
-/* The device row takes the selector's two arrowheads. */
-static size_t configure_row_room(const OptPage *page, int row, const OptTemplates *templates)
-{
-    size_t room = 0;
-    if (row == CONFIGURE_DEVICE_ROW) room += 2 * sizeof(OptImage);
-    if (row >= CONFIGURE_SLOT_FIRST && templates->slider_bar) {
-        if (templates->slider_frame) room += tree_size(page, templates->slider_frame);
-        room += node_size(page, templates->slider_bar) + node_size(page, templates->text);
-    }
-    return room;
-}
-
-static void configure_selector_placed(const OptPage *page, OptNode *panel, OptNode *selector, u8 **room)
-{
-    if (!room) return;
-    OptNode *dev_row = find(opt_child(panel), OPT_ROW_ID + CONFIGURE_DEVICE_ROW);
-    if (!dev_row) return;
-    static const int arrow_ids[2] = {OPT_ARROW_LEFT_ID, OPT_ARROW_RIGHT_ID};
-    for (int i = 0; i < 2; ++i) {
-        OptNode *arrow = copy_tree(page, opt_selector_arrow_need(selector, arrow_ids[i]), NULL, room);
-        arrow->flags |= NODE_VISIBLE;
-        put_last(dev_row, arrow);
-    }
-}
-
-/* Each option row carries a slider bar, its frame and a percent text, hidden until the row shows a slider. */
-static void configure_row_built(const OptPage *page, OptLive *live, OptNode *node, int row,
-                                const OptTemplates *templates, OptNode *panel, u8 **room)
-{
-    (void)live;
-    if (row < CONFIGURE_SLOT_FIRST || !templates->slider_bar) return;
-    OptNode *frame_tpl = templates->slider_frame;
-    const int frame_w = frame_tpl ? frame_tpl->w : OPT_SLIDER_WIDTH;
-    const int inset_x = frame_tpl ? templates->slider_bar->x - frame_tpl->x : 2;
-    const int inset_w = frame_tpl ? frame_tpl->w - templates->slider_bar->w : 4;
-    const int slider_x = panel->w - OPT_MARGIN - frame_w;
-    int frame_y = 0, frame_h = node->h;
-    if (frame_tpl) {
-        OptNode *frame = copy_tree(page, frame_tpl, NULL, room);
-        frame->id = (s16)(OPT_SLIDER_FRAME_ID + row);
-        frame->offset_x = 0;
-        frame->x = (s16)slider_x;
-        frame->w = (s16)frame_w;
-        frame_y = frame->y;
-        frame_h = frame->h;
-        frame->flags &= (u16)~NODE_VISIBLE;
-        put_last(node, frame);
-    }
-    OptNode *bar = copy_tree(page, templates->slider_bar, NULL, room);
-    bar->id = (s16)(OPT_SLIDER_BAR_ID + row);
-    bar->offset_x = 0;
-    bar->x = (s16)(slider_x + inset_x);
-    bar->w = (s16)(frame_w - inset_w);
-    bar->flags &= (u16)~NODE_VISIBLE;
-    put_last(node, bar);
-    OptText *pct = make_slider_text(page, templates->text, node, OPT_SLIDER_TEXT_ID + row,
-                                    slider_x, frame_y, frame_w, frame_h, room);
-    pct->node.flags &= (u16)~NODE_VISIBLE;
 }
 
 /* A game option the build lacks stays listed and cannot be changed. */
@@ -3320,7 +2602,6 @@ static s32 page_create(const OptPage *page, OptLive *live)
 {
     const OptLook *look = live->look;
     MwuiOptions now;
-    int i;
     live->closing = 0;
     live->unseen = 0;
     if (!look) {
@@ -3355,51 +2636,7 @@ static s32 page_create(const OptPage *page, OptLive *live)
         }
         return 0;
     }
-    live->fade = apply_leaving ? NULL : SmpFade_CreateFadeWidget(look->panel, look->fade_item);
-    for (i = 0; i < page->row_count; i++) {
-        const OptRow *row = &page->rows[i];
-        live->lists[i] = NULL;
-        if (row->kind == ROW_BACK) {
-            SmpButton_WrapButtonWidget(look->back);
-        } else if (row->kind == ROW_OPEN || row->kind == ROW_BINDING_VALUE || row->kind == ROW_BINDING_BUTTON) {
-            SmpButton_WrapButtonWidget(OPT_ROW_ID + i);
-        } else if (row->kind == ROW_SLIDER) {
-            live->sliders[i] = SmpSlider_CreateSliderWidget(OPT_ROW_ID + i, OPT_VALUE_ID + i, slider_max(row));
-            slider_show(page, live, i, slider_direct(row) ? row->level_read() : slider_level_of(row, &now));
-        } else if (row->kind == ROW_ASSIGN) {
-            SmpButton_WrapButtonWidget(OPT_ROW_ID + i); /* the page writes the value text and takes left and right */
-        } else {
-            live->lists[i] = SmpButton_CreateListWidget(OPT_ROW_ID + i, OPT_VALUE_ID + i);
-            live->watch[i] = (OptWatch){page, live, i};
-            SmpButton_ObserveList(live->lists[i], list_moved, &live->watch[i]);
-            if (row->kind == ROW_FS_GAME || row->kind == ROW_RESOLUTION || windowed_list(row)) {
-                u8 empty[] = "";
-                for (int j = 0; j < RES_CHOICES; j++) SmpButton_AppendListText(live->lists[i], empty);
-            } else {
-                const char *const *value;
-                for (value = row->values; *value; value++) SmpButton_AppendListText(live->lists[i], (u8 *)(size_t)*value);
-            }
-            list_show(row, live, i, &now);
-        }
-    }
-    if (live->sections.spec) {
-        SmpButton_WrapButtonWidget(SECTION_ROW);
-        int initial = live->sections.spec->initial ? live->sections.spec->initial() : 0;
-        if (initial < 0 || initial >= live->sections.spec->count) initial = 0;
-        show_section(&live->sections, initial);
-    }
-    if (page->hooks && page->hooks->create) page->hooks->create(page, live);
-    if (!apply_leaving) SmpFlicker_CreateFlickerWidget(look->flicker, look->flicker_alpha);
-    live->asked = -1;
-    live->leaves_to = -1;
-    if (apply_leaving) { /* made again under APPLY CHANGES?: YES or NO leaves cleanly without re-fading */
-        live->leave.state = BACK_ASKING;
-        live->closing = 1;
-        live->launch = NULL;
-        OptNode *shown = live->root ? find(opt_child(&live->root->node), look->panel) : NULL;
-        if (shown) shown->flags &= (u16)~NODE_VISIBLE;
-        live->unseen = 1;
-    }
+    refuse(page, "a page that is no host scene, id", page->id);
     return 0;
 }
 
@@ -3459,13 +2696,6 @@ static void list_changed(const OptPage *page, OptLive *live, int i, int chosen)
     live->asked = i;
     if (windowed_list(row)) list_show(row, live, i, &now);
     else live->shown[i] = chosen;
-}
-
-static void list_moved(void *list, int index, void *context)
-{
-    const OptWatch *watch = context;
-    (void)list;
-    list_changed(watch->page, watch->live, watch->row, index);
 }
 
 /* The player steps list i to its next entry (delta 1) or its last (delta -1), around. The game's list widget reports its

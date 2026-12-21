@@ -9,7 +9,7 @@
  *   mirror   Options_CreateOptionsPage, Frontend_HandleOptionsPageShortcut, Frontend_CloseOptionsPage,
  *            Frontend_UpdateOptionsPageExit: the game's page 4, whose handlers these follow step by step
  *   seam     menu.h: options_now / options_ask / options_answer (the host applies and stages),
- *            In_NativeSettingsStage / In_NativeSettingsDirty / In_NativeSettingsCommit / In_NativeSettingsDiscard (a
+ *            In_ConfigStage / In_ConfigDirty / In_ConfigCommit / In_ConfigDiscard (a
  *            page stages its changes, GO BACK shows an asterisk while they differ from the saved settings, and Go Back
  *            asks APPLY CHANGES? before YES saves them or NO puts the saved ones back)
  * Game symbols are plain externs; the link binds them. The game calls in through code/game/include/PORT/UI_OPTIONS.H. */
@@ -2360,7 +2360,7 @@ static void bindings_direction(OptLive *live, s32 event, s32 press)
     bindings_draw(live);
 }
 
-/* The Options session as the pages see it (In_NativeSettingsStage). It keeps the game's own record (the volume, blood
+/* The Options session as the pages see it (In_ConfigStage). It keeps the game's own record (the volume, blood
  * colour and split screen bytes) as it was when the session started, which NO puts back, and which of those settings
  * the player had chosen then. */
 static struct {
@@ -2399,7 +2399,7 @@ static void options_session_stage(void)
         for (int i = 0; i < GAME_SETTINGS; ++i) s_session.value[i] = game_record_read(i);
         s_session.open = 1;
     }
-    In_NativeSettingsStage();
+    In_ConfigStage();
 }
 
 /* The window thread served the end of the session. A discard puts the game's own record back as the session found it. */
@@ -2466,8 +2466,8 @@ static int options_leave_end(OptLeave *leave, int end, const char *name)
     leave->ending = end;
     fprintf(stderr, "boot-options: %s ends the Options session with a %s\n", name,
             end == SETTINGS_DISCARD ? "discard" : "commit");
-    if (end == SETTINGS_DISCARD) In_NativeSettingsDiscard();
-    else In_NativeSettingsCommit();
+    if (end == SETTINGS_DISCARD) In_ConfigDiscard();
+    else In_ConfigCommit();
     return options_leave_step(leave, 0, name);
 }
 
@@ -2480,7 +2480,7 @@ static int options_leave_step(OptLeave *leave, int settling, const char *name)
 {
     unsigned take;
     if (leave->ending) {
-        const int answer = In_NativeSettingsAnswer();
+        const int answer = In_ConfigAnswer();
         if (answer == N64C_ASK_PENDING) return LEAVE_WAIT;
         if (answer == N64C_ASK_REFUSED) fprintf(stderr, "boot-options: %s could not save settings.json\n", name);
         options_session_ended(leave->ending);
@@ -2505,10 +2505,10 @@ static int options_leave_step(OptLeave *leave, int settling, const char *name)
         return LEAVE_WAIT;
     }
     if (leave->state != BACK_READING) { /* answered: the take count now, and a later take decides (it may be this one) */
-        (void)In_NativeSettingsDirty(&leave->take);
+        (void)In_ConfigDirty(&leave->take);
         leave->state = BACK_READING;
     }
-    const int dirty = In_NativeSettingsDirty(&take);
+    const int dirty = In_ConfigDirty(&take);
     if (take == leave->take) return LEAVE_WAIT;
     if (!dirty) return options_leave_end(leave, SETTINGS_COMMIT, name);
     leave->state = BACK_ASKING;
@@ -2958,7 +2958,7 @@ static s32 page_frame(const OptPage *page, OptLive *live)
     /* An open page keeps the session going: a page under one that ended it (YES or NO) starts the next one. */
     if (!live->leave.ending && live->leave.state != BACK_GONE) {
         options_session_stage();
-        back_show(live, In_NativeSettingsDirty(NULL));
+        back_show(live, In_ConfigDirty(NULL));
     }
     if (page->hooks && page->hooks->frame && !live->closing) page->hooks->frame(live);
     if (asked >= 0) {
@@ -3548,7 +3548,7 @@ static void match_volume_keep(void)
         what = DO_GAME_SETTINGS;
     }
     if (what) options_ask(&now, what);
-    In_NativeSettingsCommit(); /* the screen is left: the window thread saves after it applies the request */
+    In_ConfigCommit(); /* the screen is left: the window thread saves after it applies the request */
     options_session_ended(SETTINGS_COMMIT);
 }
 

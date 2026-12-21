@@ -1294,8 +1294,8 @@
 91 code/sys/n64/native_controls.c
 31 code/sys/n64/native_controls.h
 3 code/sys/n64/native_controls_json.h
-18 code/sys/n64/native_settings.c
-13 code/sys/n64/native_settings_cvars.h
+18 code/sys/n64/com_config.c
+13 code/sys/n64/com_config_cvars.h
 3 code/sys/n64/release-image.json
 7 code/sys/n64/resolution_settings.c
 2 code/sys/n64/resolution_settings.h

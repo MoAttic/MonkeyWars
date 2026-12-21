@@ -616,24 +616,24 @@ static struct {
     unsigned takes;
     bool hold; /* the window thread has not served the end yet */
 } commit_host;
-void In_NativeSettingsStage(void) { commit_host.stages++; }
-int In_NativeSettingsDirty(unsigned *serial)
+void In_ConfigStage(void) { commit_host.stages++; }
+int In_ConfigDirty(unsigned *serial)
 {
     if (serial) *serial = ++commit_host.takes;
     return commit_host.dirty;
 }
-void In_NativeSettingsCommit(void)
+void In_ConfigCommit(void)
 {
     commit_host.commits++;
     commit_host.answer = commit_host.hold ? N64C_ASK_PENDING : ASK_APPLIED;
 }
-void In_NativeSettingsDiscard(void)
+void In_ConfigDiscard(void)
 {
     commit_host.discards++;
     commit_host.dirty = 0;
     commit_host.answer = commit_host.hold ? N64C_ASK_PENDING : ASK_APPLIED;
 }
-int In_NativeSettingsAnswer(void) { return commit_host.answer; }
+int In_ConfigAnswer(void) { return commit_host.answer; }
 void In_NativeAssignPulse(const char *id, int player)
 {
     assign_host.pulse_calls++;

@@ -9,7 +9,7 @@
 #include "ui/menu.h"
 #include "input/native_look_host.h"
 #include "sys/n64/native_controls.h"
-#include "sys/n64/native_settings.h"
+#include "sys/n64/com_config.h"
 #include <pthread.h>
 #include <stdatomic.h>
 
@@ -1138,7 +1138,7 @@ static void assign_service(In_BindingMenu *menu)
     snprintf(view->focus, sizeof view->focus, "%s", native_input_last_pad());
 }
 
-/* The Options session (NativeSettings_Stage): the end the page posted (YES or a clean Go Back commits, NO discards) is
+/* The Options session (Com_ConfigStage): the end the page posted (YES or a clean Go Back commits, NO discards) is
  * served at the end of the window thread's take. Each take says whether the settings differ from the saved ones. */
 static struct {
     int end, answer;
@@ -1146,7 +1146,7 @@ static struct {
     unsigned serial;
 } settings_session;
 
-void In_NativeSettingsStage(void) { NativeSettings_Stage(); }
+void In_ConfigStage(void) { Com_ConfigStage(); }
 
 static void settings_end(int end)
 {
@@ -1156,11 +1156,11 @@ static void settings_end(int end)
     pthread_mutex_unlock(&native_lock);
 }
 
-void In_NativeSettingsCommit(void) { settings_end(SETTINGS_COMMIT); }
+void In_ConfigCommit(void) { settings_end(SETTINGS_COMMIT); }
 
-void In_NativeSettingsDiscard(void) { settings_end(SETTINGS_DISCARD); }
+void In_ConfigDiscard(void) { settings_end(SETTINGS_DISCARD); }
 
-int In_NativeSettingsAnswer(void)
+int In_ConfigAnswer(void)
 {
     pthread_mutex_lock(&native_lock);
     const int answer = settings_session.answer;
@@ -1168,7 +1168,7 @@ int In_NativeSettingsAnswer(void)
     return answer;
 }
 
-int In_NativeSettingsDirty(unsigned *serial)
+int In_ConfigDirty(unsigned *serial)
 {
     pthread_mutex_lock(&native_lock);
     const int dirty = settings_session.dirty;
@@ -1203,8 +1203,8 @@ static void assign_follow(const N64cControlSettings *store)
 static bool settings_discard(In_BindingMenu *menu)
 {
     Com_Context *common = menu->bindings->common;
-    if (!NativeSettings_Restore(common)) {
-        NativeSettings_Discard(common);
+    if (!Com_ConfigRestore(common)) {
+        Com_ConfigDiscard(common);
         return true;
     }
     N64cControlSettings store;
@@ -1222,7 +1222,7 @@ static bool settings_discard(In_BindingMenu *menu)
     assign_follow(&store);
     /* The bindings Game Bindings staged are the saved ones again: nothing is left for In_BindingsFlush to write. */
     menu->bindings->unsaved = false;
-    NativeSettings_Discard(common);
+    Com_ConfigDiscard(common);
     notify_change_hook();
     return ok;
 }
@@ -1231,7 +1231,7 @@ unsigned native_menu_take(MwuiOptions *now)
 {
     In_BindingMenu *menu = native_menu;
     /* A session that has just started keeps the saved settings before any change of this take is served. */
-    if (active(menu)) NativeSettings_Keep(menu->bindings->common);
+    if (active(menu)) Com_ConfigKeep(menu->bindings->common);
     unsigned effective = (menu_take)(now);
     /* The original frame runs the guest to idle before this window callback.
      * Keep the mailbox coherent even if a reader checks it concurrently. */
@@ -1259,10 +1259,10 @@ unsigned native_menu_take(MwuiOptions *now)
         if (active(menu) && settings_session.end == SETTINGS_DISCARD)
             ok = settings_discard(menu);
         else if (active(menu))
-            ok = In_BindingsFlush(menu->bindings, NULL, 0) && NativeSettings_Commit(menu->bindings->common);
+            ok = In_BindingsFlush(menu->bindings, NULL, 0) && Com_ConfigCommit(menu->bindings->common);
         settings_session.answer = ok ? ASK_APPLIED : N64C_ASK_REFUSED;
     }
-    settings_session.dirty = active(menu) && NativeSettings_Dirty(menu->bindings->common);
+    settings_session.dirty = active(menu) && Com_ConfigDirty(menu->bindings->common);
     settings_session.serial++;
     pthread_mutex_unlock(&native_lock);
     return effective;

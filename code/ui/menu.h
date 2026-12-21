@@ -490,11 +490,11 @@ void In_NativeAssignPulse(const char *id, int player);
  * any, and a discard (NO) puts the saved settings back in force and writes nothing. The end is served at the next take,
  * after the requests posted before it, and answers N64C_ASK_* (NONE, PENDING, APPLIED or REFUSED). */
 enum { SETTINGS_COMMIT = 1, SETTINGS_DISCARD = 2 };
-void In_NativeSettingsStage(void);
-int In_NativeSettingsDirty(unsigned *serial);
-void In_NativeSettingsCommit(void);
-void In_NativeSettingsDiscard(void);
-int In_NativeSettingsAnswer(void);
+void In_ConfigStage(void);
+int In_ConfigDirty(unsigned *serial);
+void In_ConfigCommit(void);
+void In_ConfigDiscard(void);
+int In_ConfigAnswer(void);
 #endif
 #ifdef __cplusplus
 }

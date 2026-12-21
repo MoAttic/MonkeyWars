@@ -19,7 +19,7 @@
 #include "packaging/native/inst_portable.h"
 #include "packaging/native/inst_texture_pack.h"
 #include "mods.h"
-#include "native_settings.h"
+#include "com_config.h"
 #include "qcommon/com_fs.h"
 #include "qcommon/com_sha256.h"
 #include "sys/sys_crash.h"
@@ -1145,7 +1145,7 @@ static int i18n_finish(InstI18nSet **set,const char *user,const char *assets,con
     char folder[INST_PATH],mod[64];
     if (snprintf(folder,sizeof folder,"%s/i18n",assets)>=(int)sizeof folder) return -1;
     if (inst_i18n_set_write(*set,folder)) fprintf(stderr,"i18n: cannot write %s\n",folder);
-    if (NativeSettings_Mod(user,mod,sizeof mod) && mod_id_valid(mod)) {
+    if (Com_ConfigMod(user,mod,sizeof mod) && mod_id_valid(mod)) {
         const char *roots[]={assets,user};
         for (size_t i=0;i<2 && (i==0 || strcmp(roots[0],roots[1]));i++) {
             if (snprintf(folder,sizeof folder,"%s/mods/%s/i18n",roots[i],mod)>=(int)sizeof folder) continue;
@@ -1249,7 +1249,7 @@ static int open_installation(Options *o,const char *user,const char *assets,Inst
     o->has_german=inst_cart_censored_models(plan.target,plan.count);
     o->cart_count=0;
     for (size_t i=0;i<plan.count;i++) o->carts[o->cart_count++]=plan.target[i].dump;
-    (void)NativeSettings_BaseVersion(user,o->base_choice,sizeof o->base_choice);
+    (void)Com_ConfigBaseVersion(user,o->base_choice,sizeof o->base_choice);
     const InstDump *const want=inst_cart_base(plan.target,plan.count,o->base_choice);
     if (plan.count && (rom_count || o->remove_count)) {
         for (size_t i=0;i<plan.count;i++) w->wanted[i]=plan.target[i].dump;

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "native_settings.h"
+#include "com_config.h"
 #include "native_json.h"
 #include "native_controls_json.h"
 #include "quick_match.h"
@@ -314,7 +314,7 @@ static Captured Capture(const Com_Cvars *vars, NativeJson *document, char *why, 
     return CAPTURED;
 }
 
-bool NativeSettings_Load(Com_Context *common)
+bool Com_ConfigLoad(Com_Context *common)
 {
     if (!common->files.root[0])
         return false;
@@ -371,17 +371,17 @@ static bool GameText(const char *user, const char *member, char *id, size_t capa
     return found;
 }
 
-bool NativeSettings_BaseVersion(const char *user, char *id, size_t capacity)
+bool Com_ConfigBaseVersion(const char *user, char *id, size_t capacity)
 {
     return GameText(user, "base_version", id, capacity);
 }
 
-bool NativeSettings_Mod(const char *user, char *id, size_t capacity)
+bool Com_ConfigMod(const char *user, char *id, size_t capacity)
 {
     return GameText(user, "mod", id, capacity);
 }
 
-/* The Options session (NativeSettings_Stage): while staging is on a save only notes that it is owed. The window thread
+/* The Options session (Com_ConfigStage): while staging is on a save only notes that it is owed. The window thread
  * keeps the settings as saved when the session starts: the archived cvars as they are, the controls store, and the
  * capture a save would write of them. */
 static atomic_bool staging, owed;
@@ -391,7 +391,7 @@ static struct {
     NativeJson *captured;
 } kept;
 
-void NativeSettings_Stage(void) { atomic_store(&staging, true); }
+void Com_ConfigStage(void) { atomic_store(&staging, true); }
 
 /* The capture a save would write of the settings in memory. NULL when one will not encode. */
 static NativeJson *Captures(const Com_Cvars *vars)
@@ -412,7 +412,7 @@ static void Forget(void)
     memset(&kept, 0, sizeof kept);
 }
 
-void NativeSettings_Keep(Com_Context *common)
+void Com_ConfigKeep(Com_Context *common)
 {
     if (kept.cvars || !atomic_load(&staging))
         return;
@@ -427,9 +427,9 @@ void NativeSettings_Keep(Com_Context *common)
     NativeControls_Get(&kept.controls);
 }
 
-bool NativeSettings_Dirty(Com_Context *common)
+bool Com_ConfigDirty(Com_Context *common)
 {
-    NativeSettings_Keep(common);
+    Com_ConfigKeep(common);
     if (!kept.captured)
         return false;
     NativeJson *now = Captures(&common->cvars);
@@ -438,7 +438,7 @@ bool NativeSettings_Dirty(Com_Context *common)
     return dirty;
 }
 
-bool NativeSettings_Restore(Com_Context *common)
+bool Com_ConfigRestore(Com_Context *common)
 {
     if (!kept.cvars)
         return false;
@@ -457,26 +457,26 @@ bool NativeSettings_Restore(Com_Context *common)
     return true;
 }
 
-bool NativeSettings_Commit(Com_Context *common)
+bool Com_ConfigCommit(Com_Context *common)
 {
     /* A session that could not keep the saved settings saves what it owes. */
-    const bool dirty = NativeSettings_Dirty(common) || !kept.captured;
+    const bool dirty = Com_ConfigDirty(common) || !kept.captured;
     atomic_store(&staging, false);
     const bool was_owed = atomic_exchange(&owed, false);
     Forget();
-    return !(was_owed && dirty) || NativeSettings_Save(common);
+    return !(was_owed && dirty) || Com_ConfigSave(common);
 }
 
-void NativeSettings_Discard(Com_Context *common)
+void Com_ConfigDiscard(Com_Context *common)
 {
-    (void)NativeSettings_Restore(common);
+    (void)Com_ConfigRestore(common);
     atomic_store(&staging, false);
     atomic_store(&owed, false);
     Forget();
 }
 
-/* The save is queued for the writer thread and returns at once. NativeSettings_Flush waits for the file. */
-bool NativeSettings_Save(Com_Context *common)
+/* The save is queued for the writer thread and returns at once. Com_ConfigFlush waits for the file. */
+bool Com_ConfigSave(Com_Context *common)
 {
     if (atomic_load(&staging)) {
         atomic_store(&owed, true);
@@ -515,7 +515,7 @@ bool NativeSettings_Save(Com_Context *common)
     return saved;
 }
 
-bool NativeSettings_Flush(void)
+bool Com_ConfigFlush(void)
 {
     return NativeJson_Flush();
 }

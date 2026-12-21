@@ -23,7 +23,7 @@ int Persist_GameEntryMain(int argc, char **argv);
 void Persist_WindowTick(void);
 /* The window as the frame module opens it: the bound host's options, observed and configured on the menu. */
 void Persist_OpenWindow(MwuiOptions *options);
-/* A fresh program start into a new context: the same cvars entry_main registers, then NativeSettings_Load. */
+/* A fresh program start into a new context: the same cvars entry_main registers, then Com_ConfigLoad. */
 bool Persist_FreshLoad(Com_Context *fresh, const char *user);
 /* The options a start reads from a context's cvars (load_settings of game_entry.c). */
 bool Persist_ReadOptions(Com_Context *common, MwuiOptions *options);

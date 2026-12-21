@@ -5,7 +5,7 @@
 #include "../test_check.h"
 #include "ui/menu.h"
 #include "sys/n64/framerate_settings.h"
-#include "sys/n64/native_settings_cvars.h"
+#include "sys/n64/com_config_cvars.h"
 #include "sys/n64/resolution_settings.h"
 #include "sys/n64/update_check.h"
 #include <SDL3/SDL_scancode.h>
@@ -212,7 +212,7 @@ static void enhanced_defaults(void) {
         Test_Check(CL_FramerateInit(&framerate, &common, 0, NULL, NULL, NULL, NULL), "register frame unlock");
         Test_Check(CL_FramerateInitDisplay(&common.cvars), "register presentation");
         Test_Check(In_BindingsInit(&bindings, &common, &live), "register input");
-        Test_Check(register_native_settings(&common.cvars), "register native options");
+        Test_Check(Com_ConfigRegister(&common.cvars), "register native options");
         Test_Check(Update_Register(&common.cvars), "register the update check");
         /* Every setting the console lists is a variable the startup registers. Two come from later owners: the quick
          * match skill and the console's scrollback. */
@@ -302,7 +302,7 @@ static void menu_preferences_persist(void)
     };
     Com_Context common;
     exists = false;
-    Test_Check(Com_Init(&common, "user", "system") && register_native_settings(&common.cvars),
+    Test_Check(Com_Init(&common, "user", "system") && Com_ConfigRegister(&common.cvars),
                "register menu preferences before startup");
     Com_CommandExecute(&common.commands, COM_COMMAND_QUEUE);
     for (size_t i = 0; i < sizeof prefs / sizeof *prefs; ++i) {
@@ -315,7 +315,7 @@ static void menu_preferences_persist(void)
     }
     Test_Check(Com_WriteConfig(&common, COM_CONFIG), "write menu preferences to the common config");
     Com_Shutdown(&common);
-    Test_Check(Com_Init(&common, "user", "system") && register_native_settings(&common.cvars),
+    Test_Check(Com_Init(&common, "user", "system") && Com_ConfigRegister(&common.cvars),
                "reopen the written config with registered menu preferences");
     Com_CommandExecute(&common.commands, COM_COMMAND_QUEUE);
     for (size_t i = 0; i < sizeof prefs / sizeof *prefs; ++i)
@@ -324,7 +324,7 @@ static void menu_preferences_persist(void)
     Test_Check(Com_CvarSet(&common.cvars, "r_showFps", "0") && Com_WriteConfig(&common, COM_CONFIG),
                "toggling r_showFps back off persists");
     Com_Shutdown(&common);
-    Test_Check(Com_Init(&common, "user", "system") && register_native_settings(&common.cvars),
+    Test_Check(Com_Init(&common, "user", "system") && Com_ConfigRegister(&common.cvars),
                "reopen config after toggling r_showFps back off");
     Com_CommandExecute(&common.commands, COM_COMMAND_QUEUE);
     Test_Check(!strcmp(Com_CvarFind(&common.cvars, "r_showFps")->value, "0"),
@@ -338,7 +338,7 @@ static void menu_preferences_persist(void)
                    Com_WriteConfig(&common, COM_CONFIG),
                    "g_weaponModels rejects out of range and persists LOW");
         Com_Shutdown(&common);
-        Test_Check(Com_Init(&common, "user", "system") && register_native_settings(&common.cvars),
+        Test_Check(Com_Init(&common, "user", "system") && Com_ConfigRegister(&common.cvars),
                    "reopen config after saving g_weaponModels");
         Com_CommandExecute(&common.commands, COM_COMMAND_QUEUE);
         Test_Check(!strcmp(Com_CvarFind(&common.cvars, "g_weaponModels")->value, "2"),
@@ -353,7 +353,7 @@ static void menu_preferences_persist(void)
                    Com_WriteConfig(&common, COM_CONFIG),
                    "g_threePlayerLayout rejects out of range and persists CLASSIC");
         Com_Shutdown(&common);
-        Test_Check(Com_Init(&common, "user", "system") && register_native_settings(&common.cvars),
+        Test_Check(Com_Init(&common, "user", "system") && Com_ConfigRegister(&common.cvars),
                    "reopen config after saving g_threePlayerLayout");
         Com_CommandExecute(&common.commands, COM_COMMAND_QUEUE);
         Test_Check(!strcmp(Com_CvarFind(&common.cvars, "g_threePlayerLayout")->value, "1"),

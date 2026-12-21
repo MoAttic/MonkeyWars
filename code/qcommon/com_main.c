@@ -2,7 +2,7 @@
 #include "com_public.h"
 #include "sys/sys_public.h"
 #if defined(RAGE_NATIVE_CONFIG_IO)
-#include "native_settings.h"
+#include "com_config.h"
 #endif
 #include <stdio.h>
 #include <stdlib.h>
@@ -171,7 +171,7 @@ bool Com_InitWithDefaults(Com_Context *common, const char *data_directory,
 bool Com_WriteConfig(Com_Context *common, const char *name) {
 #if defined(RAGE_NATIVE_CONFIG_IO)
     if (name && (!strcmp(name, COM_CONFIG) || !strcmp(name, RAGE_SETTINGS_FILE)))
-        return NativeSettings_Save(common);
+        return Com_ConfigSave(common);
 #endif
     /* exec reloads an archive through this same bounded command queue. */
     char text[COM_COMMAND_QUEUE], path[4096];

@@ -77,16 +77,6 @@ SDL_GamepadAxis SDL_GetGamepadAxisFromString(const char *name) { (void)name; ret
 SDL_GamepadButton SDL_GetGamepadButtonFromString(const char *name) { (void)name; return SDL_GAMEPAD_BUTTON_INVALID; }
 const char *SDL_GetGamepadStringForAxis(SDL_GamepadAxis axis) { (void)axis; return NULL; }
 const char *SDL_GetGamepadStringForButton(SDL_GamepadButton button) { (void)button; return NULL; }
-/* The game's profile and cheat calls the console reads: no profile in use and every cheat locked. */
-int Award_Present(int profile) { (void)profile; return 0; }
-int Award_Get(int profile, int bank, int index) { (void)profile; (void)bank; (void)index; return 0; }
-void Award_Set(int profile, int bank, int index, int on) { (void)profile; (void)bank; (void)index; (void)on; }
-int Cheat_IsOn(int i) { (void)i; return 0; }
-void Cheat_Set(int i, int on) { (void)i; (void)on; }
-int Cheat_Need(int i) { (void)i; return 0; }
-int Cheat_Total(void) { return 0; }
-int Cheat_Locked(int i) { (void)i; return 1; }
-void Cheat_UnlockAll(void) {}
 int native_input_capture_begin(int device) {
     ++starts;
     capture_device = device;
@@ -298,21 +288,21 @@ N64cStoredPad *N64cControls_TouchPad(N64cControlSettings *settings, const char *
     pad->player = N64C_CTL_UNSET;
     return pad;
 }
-/* The settings store's Options staging (native_settings.c): this archive test saves through config.cfg at once. */
-void NativeSettings_Stage(void) {}
-void NativeSettings_Keep(Com_Context *common) { (void)common; }
-bool NativeSettings_Dirty(Com_Context *common)
+/* The settings store's Options staging (com_config.c): this archive test saves through config.cfg at once. */
+void Com_ConfigStage(void) {}
+void Com_ConfigKeep(Com_Context *common) { (void)common; }
+bool Com_ConfigDirty(Com_Context *common)
 {
     (void)common;
     return false;
 }
-bool NativeSettings_Restore(Com_Context *common)
+bool Com_ConfigRestore(Com_Context *common)
 {
     (void)common;
     return false;
 }
-bool NativeSettings_Commit(Com_Context *common) { return Com_WriteConfig(common, COM_CONFIG); }
-void NativeSettings_Discard(Com_Context *common) { (void)common; }
+bool Com_ConfigCommit(Com_Context *common) { return Com_WriteConfig(common, COM_CONFIG); }
+void Com_ConfigDiscard(Com_Context *common) { (void)common; }
 bool options_reload(void) { return true; }
 
 static void assign_bridge_test(void)
@@ -927,14 +917,14 @@ void NativeJson_Free(NativeJson *value) { (void)value; }
 void Mods_Open(const char *user, const char *fs_game, ModSave save) { (void)user; (void)fs_game; (void)save; }
 void Mods_Close(void) {}
 void Mods_Follow(const char *fs_game) { (void)fs_game; }
-bool NativeSettings_Load(Com_Context *common) { (void)common; return true; }
-bool NativeSettings_Flush(void) { return true; }
-void NativeSettings_Stage(void) {}
-void NativeSettings_Keep(Com_Context *common) { (void)common; }
-bool NativeSettings_Dirty(Com_Context *common) { (void)common; return false; }
-bool NativeSettings_Restore(Com_Context *common) { (void)common; return false; }
-bool NativeSettings_Commit(Com_Context *common) { (void)common; return true; }
-void NativeSettings_Discard(Com_Context *common) { (void)common; }
+bool Com_ConfigLoad(Com_Context *common) { (void)common; return true; }
+bool Com_ConfigFlush(void) { return true; }
+void Com_ConfigStage(void) {}
+void Com_ConfigKeep(Com_Context *common) { (void)common; }
+bool Com_ConfigDirty(Com_Context *common) { (void)common; return false; }
+bool Com_ConfigRestore(Com_Context *common) { (void)common; return false; }
+bool Com_ConfigCommit(Com_Context *common) { (void)common; return true; }
+void Com_ConfigDiscard(Com_Context *common) { (void)common; }
 bool options_reload(void) { return true; }
 size_t language_count(void) { return 0; }
 const char *language_code(int index) { (void)index; return NULL; }
@@ -1181,7 +1171,7 @@ static void display_archive_round_trip(void) {
               CL_ResolutionInit(&settings.resolution, &common, NULL, NULL) &&
               CL_FramerateInit(&settings.framerate, &common, 0, NULL, NULL, NULL, NULL) &&
               CL_FramerateInitDisplay(&common.cvars) &&
-              register_native_settings(&common.cvars), "open display archive through the entry's adapters");
+              Com_ConfigRegister(&common.cvars), "open display archive through the entry's adapters");
         Com_CommandExecute(&common.commands, COM_COMMAND_QUEUE);
         check(load_settings(&settings, &options), "the entry loads the display archive");
         if (restarting) {

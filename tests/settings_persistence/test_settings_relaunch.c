@@ -13,7 +13,7 @@
 #include "persist.h"
 #include "game/include/PORT/UI_OPTIONS.H"
 #include "native_json.h"
-#include "native_settings.h"
+#include "com_config.h"
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_init.h>
 #include <errno.h>

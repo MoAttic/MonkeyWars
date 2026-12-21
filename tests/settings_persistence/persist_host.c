@@ -404,13 +404,13 @@ bool Persist_FreshLoad(Com_Context *fresh, const char *user)
                  CL_ResolutionInit(&fresh_settings.resolution, fresh, NULL, NULL) &&
                  In_BindingsInit(&fresh_settings.bindings, fresh, &fresh_live) &&
                  CL_FramerateInit(&fresh_settings.framerate, fresh, 0, NULL, NULL, NULL, NULL) &&
-                 CL_FramerateInitDisplay(&fresh->cvars) && register_native_settings(&fresh->cvars) &&
+                 CL_FramerateInitDisplay(&fresh->cvars) && Com_ConfigRegister(&fresh->cvars) &&
                  register_quick_match(&fresh->cvars) &&
                  Com_CvarRegister(&fresh->cvars, COM_CONTROLLER_PAK, "default", COM_CVAR_ARCHIVE) &&
                  Update_Register(&fresh->cvars);
     if (ready) {
         Com_CommandExecute(&fresh->commands, COM_COMMAND_QUEUE);
-        ready = NativeSettings_Load(fresh);
+        ready = Com_ConfigLoad(fresh);
     }
     return ready;
 }

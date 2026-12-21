@@ -15,7 +15,7 @@
  *   was queued would be on the disk).
  *   On Go Back: the page is left while its last change is still unanswered and the disk is slow. It leaves only once
  *   that change is answered, the staged changes are saved and the writer has them on the disk, read as raw bytes with
- *   nothing flushed by the test. Then settings.json alone, loaded into a new context (NativeSettings_Load), gives every
+ *   nothing flushed by the test. Then settings.json alone, loaded into a new context (Com_ConfigLoad), gives every
  *   archived cvar and the controls store of the running game.
  * At the end a fresh start reads the game's own record (volume, blood colour, split screen) back. A setting row this
  * test does not check is a failure, so a new Options row cannot ship without these two proofs. */
@@ -23,7 +23,7 @@
 #include "game/include/PORT/UI_OPTIONS.H"
 #include "native_json.h"
 #include "native_controls_json.h"
-#include "native_settings.h"
+#include "com_config.h"
 #include "afile/native_afile.h"
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_init.h>
@@ -126,7 +126,7 @@ static size_t opened_length;
 static unsigned long opened_saves;
 static void remember_disk(void)
 {
-    Persist_Check(NativeSettings_Flush(), "the writer has every save on the disk as the page opens");
+    Persist_Check(Com_ConfigFlush(), "the writer has every save on the disk as the page opens");
     free(opened_bytes);
     opened_bytes = disk_bytes(&opened_length);
     opened_saves = saves_submitted();
@@ -143,7 +143,7 @@ static void open_page(int page)
  * opened, and no save was handed to the writer since. */
 static bool disk_untouched(void)
 {
-    if (!NativeSettings_Flush()) return false;
+    if (!Com_ConfigFlush()) return false;
     size_t length;
     char *bytes = disk_bytes(&length);
     const bool same = saves_submitted() == opened_saves && length == opened_length &&
@@ -152,11 +152,11 @@ static bool disk_untouched(void)
     return same;
 }
 
-/* settings.json as a new start reads it (NativeSettings_Load into a new context) gives every archived cvar the running
+/* settings.json as a new start reads it (Com_ConfigLoad into a new context) gives every archived cvar the running
  * game keeps for the next start, and its controls store. */
 static bool disk_is_game(const char *when)
 {
-    if (!NativeSettings_Flush()) return false;
+    if (!Com_ConfigFlush()) return false;
     NativeJson *store = controls_json();
     Com_Context *fresh = calloc(1, sizeof *fresh);
     bool same = fresh && Persist_FreshLoad(fresh, user);
@@ -395,7 +395,7 @@ static void session_checks(const char *name, int page, SessionEdit edit)
     Persist_Check(!strcmp(Persist_BackCaption(), "GO BACK") && state_is(saved, name), what);
     if (strcmp(Persist_BackCaption(), "GO BACK"))
         fprintf(stderr, "%s: GO BACK shows \"%s\", the window thread says dirty %d\n", name, Persist_BackCaption(),
-                In_NativeSettingsDirty(NULL));
+                In_ConfigDirty(NULL));
 
     int leaves = Persist_Leaves(), asked = Persist_AppliesAsked();
     go_back_until(leaves, asked, true);

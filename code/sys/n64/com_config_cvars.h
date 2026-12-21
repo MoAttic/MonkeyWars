@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#ifndef RWE_NATIVE_SETTINGS_CVARS_H
-#define RWE_NATIVE_SETTINGS_CVARS_H
+#ifndef RW_COM_CONFIG_CVARS_H
+#define RW_COM_CONFIG_CVARS_H
 
 #include "ui/menu.h"
 #include "core/n64c_ranges.h"
@@ -95,7 +95,7 @@ static inline bool register_audio_output(Com_Cvars *vars) {
            Com_CvarSetValidator(vars, COM_CVAR_AUDIO_SPATIAL, validate_choice, (void *)(uintptr_t)audio_spatial_choices);
 }
 
-/* register_native_settings runs before the settings load, so a missing cvar is a startup defect: named, never defaulted. */
+/* Com_ConfigRegister runs before the settings load, so a missing cvar is a startup defect: named, never defaulted. */
 static inline const char *native_cvar_text(const Com_Cvars *vars, const char *name) {
     const Com_Cvar *var = Com_CvarFind(vars, name);
     if (!var)
@@ -203,7 +203,7 @@ static const char *const player_hud_cvars[MWUI_PLAYER_SLOTS] = {
     "r_hudCorners1", "r_hudCorners2", "r_hudCorners3", "r_hudCorners4"
 };
 
-static inline bool register_native_settings(Com_Cvars *vars) {
+static inline bool Com_ConfigRegister(Com_Cvars *vars) {
     for (int i = 0; i < N64C_VIDEO_ADVANCED_FIELDS; ++i)
         if (!Com_CvarRegister(vars, advanced_names[i], advanced_defaults[i], COM_CVAR_ARCHIVE))
             return false;

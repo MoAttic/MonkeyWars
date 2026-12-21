@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The settings.json side of the controls store. Used by native_settings.c only. */
+/* The settings.json side of the controls store. Used by com_config.c only. */
 #ifndef RAGE_NATIVE_CONTROLS_JSON_H
 #define RAGE_NATIVE_CONTROLS_JSON_H
 #include "native_controls.h"

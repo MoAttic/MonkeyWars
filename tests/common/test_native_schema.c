@@ -2,7 +2,7 @@
 #define _XOPEN_SOURCE 700 /* nftw */
 #include "native_json.h"
 #include "native_controls.h"
-#include "native_settings.h"
+#include "com_config.h"
 #include "native_afile.h"
 #include "core/n64c_ranges.h"
 #include "../test_check.h"
@@ -261,7 +261,7 @@ static void settings(const char *user)
     Com_Context common;
     start(&common, user);
     expect(&common, "volume", "0.15");
-    Test_Check(NativeSettings_Load(&common) && !Exists(current), "a first startup keeps every default and writes nothing");
+    Test_Check(Com_ConfigLoad(&common) && !Exists(current), "a first startup keeps every default and writes nothing");
     expect(&common, "volume", "0.15");
     expect(&common, "r_showFps", "0");
     Test_Check(!strcmp(get(legacy), legacy_text), "config.cfg is never read");
@@ -305,7 +305,7 @@ static void settings(const char *user)
     put(current, Dump(data));
     Com_Shutdown(&common);
     start(&common, user);
-    Test_Check(NativeSettings_Load(&common), "load native schema on restart");
+    Test_Check(Com_ConfigLoad(&common), "load native schema on restart");
     expect(&common, "volume", "1.0");
     expect(&common, "in_deadzone", "0");
     expect(&common, "r_renderScale", "200");
@@ -366,7 +366,7 @@ static void settings(const char *user)
     {
         put(current, "{\"schema_version\":2,\"graphics\":{\"fov\":95},\"hud\":{\"corners\":false}}");
         start(&common, user);
-        Test_Check(NativeSettings_Load(&common), "load scalar fov and hud corners");
+        Test_Check(Com_ConfigLoad(&common), "load scalar fov and hud corners");
         expect(&common, "r_fov1", "0");
         expect(&common, "r_fov4", "0");
         expect(&common, "r_hudCorners1", "1");
@@ -377,7 +377,7 @@ static void settings(const char *user)
             "\"players\":{\"p1_fov\":80,\"p2_fov\":105,\"p3_fov\":0,\"p4_fov\":70,"
             "\"p1_hud_corners\":true,\"p2_hud_corners\":false,\"p3_hud_corners\":true,\"p4_hud_corners\":false}}");
         start(&common, user);
-        Test_Check(NativeSettings_Load(&common), "load explicit per-player fov and hud_corners");
+        Test_Check(Com_ConfigLoad(&common), "load explicit per-player fov and hud_corners");
         expect(&common, "r_fov1", "80");
         expect(&common, "r_fov2", "105");
         expect(&common, "r_fov3", "0");
@@ -396,7 +396,7 @@ static void settings(const char *user)
     for (size_t i = 0; i < sizeof invalids / sizeof *invalids; ++i) {
         put(current, invalids[i]);
         start(&common, user);
-        Test_Check(!NativeSettings_Load(&common) && !Com_WriteConfig(&common, RAGE_SETTINGS_FILE) &&
+        Test_Check(!Com_ConfigLoad(&common) && !Com_WriteConfig(&common, RAGE_SETTINGS_FILE) &&
                        !strcmp(get(current), invalids[i]),
                    "refuse unsupported or malformed settings without replacement");
         Com_Shutdown(&common);
@@ -417,7 +417,7 @@ static void failures(const char *root)
     Com_Context common;
 
     start(&common, user);
-    Test_Check(NativeSettings_Load(&common) && Com_WriteConfig(&common, RAGE_SETTINGS_FILE), "save a good state");
+    Test_Check(Com_ConfigLoad(&common) && Com_WriteConfig(&common, RAGE_SETTINGS_FILE), "save a good state");
     const char *baseline = get(current);
     Test_Check(Com_CvarSet(&common.cvars, "g_skipIntro", "maybe"), "hold a value that is not a switch");
     Test_Check(!Com_WriteConfig(&common, RAGE_SETTINGS_FILE) && !strcmp(get(current), baseline) &&
@@ -432,7 +432,7 @@ static void failures(const char *root)
     remove(current);
     put(Path(user, "config.cfg"), "seta g_skipIntro maybe\n");
     start(&common, user);
-    Test_Check(NativeSettings_Load(&common) && !Exists(current), "a stray config.cfg is ignored");
+    Test_Check(Com_ConfigLoad(&common) && !Exists(current), "a stray config.cfg is ignored");
     expect(&common, "g_skipIntro", "0");
     Com_Shutdown(&common);
     remove(Path(user, "config.cfg"));
@@ -443,14 +443,14 @@ static void failures(const char *root)
         Set(tagged, NativeJson_Integer(1), "game", "language", NULL);
         put(current, Dump(tagged));
         start(&common, user);
-        Test_Check(NativeSettings_Load(&common), "a settings file with an integer language loads");
+        Test_Check(Com_ConfigLoad(&common), "a settings file with an integer language loads");
         expect(&common, "g_language", "en");
         Test_Check(strstr(last_line(&common), "g_language") != NULL, "the integer language is named");
         Com_Shutdown(&common);
         Set(tagged, NativeJson_String("pt-BR"), "game", "language", NULL);
         put(current, Dump(tagged));
         start(&common, user);
-        Test_Check(NativeSettings_Load(&common), "a BCP 47 language loads");
+        Test_Check(Com_ConfigLoad(&common), "a BCP 47 language loads");
         expect(&common, "g_language", "pt-BR");
         Com_Shutdown(&common);
     }
@@ -471,7 +471,7 @@ static void failures(const char *root)
     Set(refused, NativeJson_String("yes"), "game", "skip_intro", NULL);
     put(current, Dump(refused));
     start(&common, user);
-    Test_Check(NativeSettings_Load(&common) && strstr(last_line(&common), "g_skipIntro") != NULL,
+    Test_Check(Com_ConfigLoad(&common) && strstr(last_line(&common), "g_skipIntro") != NULL,
                "a stored value of the wrong type is named and ignored");
     Com_Shutdown(&common);
 }
@@ -501,7 +501,7 @@ static void save_config_separation(const char *root)
         start(&common, user);
         Test_Check(Com_CvarRegister(&common.cvars, "g_baseVersion", "", COM_CVAR_ARCHIVE) != NULL,
                    "register base version for region separation check");
-        Test_Check(NativeSettings_Load(&common), "load host defaults for cartridge region");
+        Test_Check(Com_ConfigLoad(&common), "load host defaults for cartridge region");
         Test_Check(Com_CvarSet(&common.cvars, "g_baseVersion", regions[r]) &&
                        Com_CvarSet(&common.cvars, "r_renderScale", r % 2 ? "125" : "150") &&
                        Com_CvarSet(&common.cvars, "volume", r % 2 ? "0.6" : "0.4") &&
@@ -513,7 +513,7 @@ static void save_config_separation(const char *root)
         ctl.gamepad_default.move_dead_zone = (int)(15 + r * 3);
         char why[128];
         Test_Check(NativeControls_Set(&ctl, why, sizeof why), "update host controls store");
-        Test_Check(Com_Quit(&common) && NativeSettings_Flush(), "quit writes and flushes settings.json");
+        Test_Check(Com_Quit(&common) && Com_ConfigFlush(), "quit writes and flushes settings.json");
 
         const NativeJson *saved = Parse(get(Path(user, "settings.json")));
         for (size_t i = 0; i < NativeJson_Size(saved); ++i) {
@@ -549,7 +549,7 @@ static void save_config_separation(const char *root)
     put(Path(mig, "config.cfg"), "seta volume \"0.55\"\nseta com_controllerPak \"off\"\n");
     Com_Context common;
     start(&common, mig);
-    Test_Check(NativeSettings_Load(&common) && !Exists(Path(mig, "settings.json")),
+    Test_Check(Com_ConfigLoad(&common) && !Exists(Path(mig, "settings.json")),
                "a config.cfg beside the controller pak is not imported");
     expect(&common, "volume", "0.15");
     expect(&common, COM_CONTROLLER_PAK, "default");
@@ -573,7 +573,7 @@ static void display_restart(const char *root)
     Com_Context common;
     Test_Check(Com_InitWithDefaults(&common, user, user, defaults, true), "first start");
     Com_CommandExecute(&common.commands, COM_COMMAND_QUEUE);
-    Test_Check(NativeSettings_Load(&common), "first start loads settings");
+    Test_Check(Com_ConfigLoad(&common), "first start loads settings");
     expect(&common, "r_fullscreen", "2");
     expect(&common, "r_renderScale", "100");
     expect(&common, "r_brightness", "50");
@@ -606,7 +606,7 @@ static void display_restart(const char *root)
                "settings.json holds the display and audio output choices");
     Test_Check(Com_InitWithDefaults(&common, user, user, defaults, true), "second start");
     Com_CommandExecute(&common.commands, COM_COMMAND_QUEUE);
-    Test_Check(NativeSettings_Load(&common), "second start loads settings");
+    Test_Check(Com_ConfigLoad(&common), "second start loads settings");
     expect(&common, "r_renderScale", "75");
     expect(&common, "r_fullscreen", "0");
     expect(&common, "r_windowWidth", "1280");
@@ -626,14 +626,14 @@ static void display_restart(const char *root)
         "{\"schema_version\":2,\"video\":{\"widescreen\":false},\"menu\":{\"enhanced\":false}}\n");
     Test_Check(Com_InitWithDefaults(&common, mig_dir, mig_dir, defaults, true), "legacy widescreen=false init");
     Com_CommandExecute(&common.commands, COM_COMMAND_QUEUE);
-    Test_Check(NativeSettings_Load(&common), "legacy widescreen=false load");
+    Test_Check(Com_ConfigLoad(&common), "legacy widescreen=false load");
     expect(&common, "r_aspectRatio", "0");
     Com_Shutdown(&common);
     put(Path(mig_dir, "settings.json"),
         "{\"schema_version\":2,\"video\":{\"widescreen\":true}}\n");
     Test_Check(Com_InitWithDefaults(&common, mig_dir, mig_dir, defaults, true), "legacy widescreen=true init");
     Com_CommandExecute(&common.commands, COM_COMMAND_QUEUE);
-    Test_Check(NativeSettings_Load(&common), "legacy widescreen=true load");
+    Test_Check(Com_ConfigLoad(&common), "legacy widescreen=true load");
     expect(&common, "r_aspectRatio", "0");
     Com_Shutdown(&common);
 
@@ -643,7 +643,7 @@ static void display_restart(const char *root)
     put(Path(user, "settings.json"), Dump(clamped));
     Test_Check(Com_InitWithDefaults(&common, user, user, defaults, true), "clamped high start");
     Com_CommandExecute(&common.commands, COM_COMMAND_QUEUE);
-    Test_Check(NativeSettings_Load(&common), "load clamped high brightness");
+    Test_Check(Com_ConfigLoad(&common), "load clamped high brightness");
     expect(&common, "r_brightness", "100");
     Com_Shutdown(&common);
 
@@ -651,7 +651,7 @@ static void display_restart(const char *root)
     put(Path(user, "settings.json"), Dump(clamped));
     Test_Check(Com_InitWithDefaults(&common, user, user, defaults, true), "clamped low start");
     Com_CommandExecute(&common.commands, COM_COMMAND_QUEUE);
-    Test_Check(NativeSettings_Load(&common), "load clamped low brightness");
+    Test_Check(Com_ConfigLoad(&common), "load clamped low brightness");
     expect(&common, "r_brightness", "0");
     Com_Shutdown(&common);
 
@@ -659,7 +659,7 @@ static void display_restart(const char *root)
     put(Path(user, "settings.json"), Dump(clamped));
     Test_Check(Com_InitWithDefaults(&common, user, user, defaults, true), "invalid type brightness start");
     Com_CommandExecute(&common.commands, COM_COMMAND_QUEUE);
-    Test_Check(NativeSettings_Load(&common), "ignore invalid brightness type and keep default");
+    Test_Check(Com_ConfigLoad(&common), "ignore invalid brightness type and keep default");
     expect(&common, "r_brightness", "50");
     Com_Shutdown(&common);
 }
@@ -691,14 +691,14 @@ static void controls(const char *root)
                              "\"deadzone\":30},\"bindings\":{\"1_keyboard\":\"vAAkb-_\"},\"future_root\":[1,2]}\n";
     put(current, schema_one);
     start(&common, user);
-    Test_Check(!NativeSettings_Load(&common) && !strcmp(get(current), schema_one),
+    Test_Check(!Com_ConfigLoad(&common) && !strcmp(get(current), schema_one),
                "a schema 1 settings file is refused and left as it is");
     Com_Shutdown(&common);
     remove(current);
 
     /* The store set through the seam is what the file holds. */
     start(&common, user);
-    Test_Check(NativeSettings_Load(&common), "load with no settings file");
+    Test_Check(Com_ConfigLoad(&common), "load with no settings file");
     N64cControlSettings now = stored();
     now.mouse.sensitivity = 120;
     now.mouse.invert_y = 1;
@@ -735,7 +735,7 @@ static void controls(const char *root)
     /* The new file round trips byte for byte. */
     const char *first = get(current);
     start(&common, user);
-    Test_Check(NativeSettings_Load(&common), "load the schema 2 file");
+    Test_Check(Com_ConfigLoad(&common), "load the schema 2 file");
     N64cControlSettings reloaded = stored();
     Test_Check(same(&now, &reloaded), "a reload gives the same store");
     Test_Check(Com_Quit(&common) && !strcmp(get(current), first), "save after load rewrites the same file");
@@ -743,7 +743,7 @@ static void controls(const char *root)
 
     /* Edits through the seam persist, with an assignment, per pad changes and a pad binding. */
     start(&common, user);
-    Test_Check(NativeSettings_Load(&common), "load before an edit");
+    Test_Check(Com_ConfigLoad(&common), "load before an edit");
     now = stored();
     now.auto_assign = 0;
     now.kbm_player = 2;
@@ -778,7 +778,7 @@ static void controls(const char *root)
                    IsText(At(saved, "bindings", "pads", "pad:030000005e040000:1", NULL), "vPad1"),
                "a pad stores its assignment and only its changed keys");
     start(&common, user);
-    Test_Check(NativeSettings_Load(&common), "load the edited file");
+    Test_Check(Com_ConfigLoad(&common), "load the edited file");
     N64cControlSettings again = stored();
     Test_Check(again.kbm_player == 2 && again.auto_assign == 0 && again.mouse.sensitivity == 15 &&
                    again.mouse.accel_strength == 55 &&
@@ -834,7 +834,7 @@ static void controls(const char *root)
     for (size_t i = 0; i < case_count; ++i) {
         put(current, cases[i].file);
         start(&common, user);
-        Test_Check(!NativeSettings_Load(&common) && !Com_WriteConfig(&common, RAGE_SETTINGS_FILE) &&
+        Test_Check(!Com_ConfigLoad(&common) && !Com_WriteConfig(&common, RAGE_SETTINGS_FILE) &&
                        !strcmp(get(current), cases[i].file),
                    cases[i].name);
         N64cControlSettings defaults;
@@ -852,7 +852,7 @@ static void controls(const char *root)
     Set(future, Literal("{\"a\":1}"), "controls", "future_group", NULL);
     put(current, Dump(future));
     start(&common, user);
-    Test_Check(NativeSettings_Load(&common), "load a file with an unseen pad");
+    Test_Check(Com_ConfigLoad(&common), "load a file with an unseen pad");
     now = stored();
     Test_Check(now.pad_count == 2 && N64cControls_FindPad(&now, "pad:future:3") != NULL &&
                    N64cControls_FindPad(&now, "pad:future:3")->player == 4 && now.seen_next == 41,
@@ -868,7 +868,7 @@ static void controls(const char *root)
 
     /* A 17th pad drops the oldest unseen one, in memory and in the file. */
     start(&common, user);
-    Test_Check(NativeSettings_Load(&common), "load before 17 pads");
+    Test_Check(Com_ConfigLoad(&common), "load before 17 pads");
     now = stored();
     for (int i = 0; i < 16; ++i)
         Test_Check(N64cControls_TouchPad(&now, Text("pad:g%d:1", i)) != NULL, "touch a pad id");
@@ -891,7 +891,7 @@ static void controls(const char *root)
                    NativeJson_Contains(At(saved, "controls", "gamepads", NULL), "pad:g16:1"),
                "the dropped pads leave the file");
     start(&common, user);
-    Test_Check(NativeSettings_Load(&common) && stored().pad_count == 16, "16 pads load back");
+    Test_Check(Com_ConfigLoad(&common) && stored().pad_count == 16, "16 pads load back");
     Com_Shutdown(&common);
 }
 
@@ -901,29 +901,29 @@ static void base_version(const char *user)
     const char *current = Path(user, "settings.json");
     char id[16];
     remove(current);
-    Test_Check(!NativeSettings_BaseVersion(user, id, sizeof id) && !id[0], "no settings file chooses no base version");
+    Test_Check(!Com_ConfigBaseVersion(user, id, sizeof id) && !id[0], "no settings file chooses no base version");
     put(current, "{\"schema_version\":2,\"game\":{\"base_version\":\"de\"}}");
-    Test_Check(NativeSettings_BaseVersion(user, id, sizeof id) && !strcmp(id, "de"), "the saved base version is read");
+    Test_Check(Com_ConfigBaseVersion(user, id, sizeof id) && !strcmp(id, "de"), "the saved base version is read");
     put(current, "{\"schema_version\":2,\"game\":{\"base_version\":\"much-too-long-to-be-a-cart-id\"}}");
-    Test_Check(!NativeSettings_BaseVersion(user, id, sizeof id) && !id[0], "a value that does not fit is refused");
+    Test_Check(!Com_ConfigBaseVersion(user, id, sizeof id) && !id[0], "a value that does not fit is refused");
     put(current, "{\"schema_version\":2,\"game\":{\"base_version\":7}}");
-    Test_Check(!NativeSettings_BaseVersion(user, id, sizeof id) && !id[0], "a value that is not text is refused");
+    Test_Check(!Com_ConfigBaseVersion(user, id, sizeof id) && !id[0], "a value that is not text is refused");
     put(current, "{\"schema_version\":3,\"game\":{\"base_version\":\"de\"}}");
-    Test_Check(!NativeSettings_BaseVersion(user, id, sizeof id), "a settings file of a newer schema chooses nothing");
+    Test_Check(!Com_ConfigBaseVersion(user, id, sizeof id), "a settings file of a newer schema chooses nothing");
 
     put(current, "{\"schema_version\":2,\"game\":{\"base_version\":\"eu-x\"},\"future_root\":1}");
     Com_Context common;
     start(&common, user);
     Test_Check(Com_CvarRegister(&common.cvars, "g_baseVersion", "", COM_CVAR_ARCHIVE) != NULL,
                "register the base version before loading");
-    Test_Check(NativeSettings_Load(&common), "load the saved base version");
+    Test_Check(Com_ConfigLoad(&common), "load the saved base version");
     expect(&common, "g_baseVersion", "eu-x");
     Test_Check(Com_CvarSet(&common.cvars, "g_baseVersion", "us"), "the options screen changes the base version");
     Test_Check(Com_Quit(&common), "quit saves the base version");
     const NativeJson *saved = Parse(get(current));
     Test_Check(IsText(At(saved, "game", "base_version", NULL), "us") && IsInt(At(saved, "future_root", NULL), 1),
                "the changed base version is saved with the rest of the file");
-    Test_Check(NativeSettings_BaseVersion(user, id, sizeof id) && !strcmp(id, "us"),
+    Test_Check(Com_ConfigBaseVersion(user, id, sizeof id) && !strcmp(id, "us"),
                "the next start reads the changed base version");
     Com_Shutdown(&common);
 }
@@ -938,10 +938,10 @@ static void burst(const char *root)
     const char *staging = Path(user, "settings.json.tmp");
     Com_Context common;
     start(&common, user);
-    Test_Check(NativeSettings_Load(&common), "load initial burst settings");
+    Test_Check(Com_ConfigLoad(&common), "load initial burst settings");
     Test_Check(Com_CvarRegister(&common.cvars, "r_windowWidth", "640", COM_CVAR_ARCHIVE) != NULL,
                "register r_windowWidth for burst test");
-    Test_Check(Com_CvarSet(&common.cvars, "r_windowWidth", "640") && NativeSettings_Save(&common) && NativeJson_Flush(),
+    Test_Check(Com_CvarSet(&common.cvars, "r_windowWidth", "640") && Com_ConfigSave(&common) && NativeJson_Flush(),
                "save the first settings file");
 
     NativeAFileStats before;
@@ -949,7 +949,7 @@ static void burst(const char *root)
     pthread_mutex_lock(&gate_lock);
     hold_next_sync = true;
     pthread_mutex_unlock(&gate_lock);
-    Test_Check(Com_CvarSet(&common.cvars, "r_windowWidth", "642") && NativeSettings_Save(&common),
+    Test_Check(Com_CvarSet(&common.cvars, "r_windowWidth", "642") && Com_ConfigSave(&common),
                "queue the save the writer will hold");
     pthread_mutex_lock(&gate_lock);
     while (!held_in_sync)
@@ -958,7 +958,7 @@ static void burst(const char *root)
     for (int width = 643; width <= 662; ++width) {
         char buf[16];
         snprintf(buf, sizeof buf, "%d", width);
-        Test_Check(Com_CvarSet(&common.cvars, "r_windowWidth", buf) && NativeSettings_Save(&common),
+        Test_Check(Com_CvarSet(&common.cvars, "r_windowWidth", buf) && Com_ConfigSave(&common),
                    "a save returns while the writer is held");
     }
     const NativeJson *onfile = Parse(raw(path));
@@ -978,7 +978,7 @@ static void burst(const char *root)
                "the file holds the last save and no staging file");
 
     /* the shutdown flushes a save made just before it */
-    Test_Check(Com_CvarSet(&common.cvars, "r_windowWidth", "663") && NativeSettings_Save(&common), "queue a last save");
+    Test_Check(Com_CvarSet(&common.cvars, "r_windowWidth", "663") && Com_ConfigSave(&common), "queue a last save");
     NativeJson_Shutdown();
     Test_Check(IsInt(At(Parse(raw(path)), "video", "window_width", NULL), 663),
                "the shutdown leaves the last save on the disk");
@@ -1040,10 +1040,10 @@ static void recovery(const char *root)
         const char *path = Path(user, "settings.json");
         Com_Context common;
         start(&common, user);
-        Test_Check(NativeSettings_Load(&common), "load with missing user directory succeeds");
+        Test_Check(Com_ConfigLoad(&common), "load with missing user directory succeeds");
         Test_Check(Com_CvarRegister(&common.cvars, "r_windowWidth", "640", COM_CVAR_ARCHIVE) != NULL,
                    "register r_windowWidth for missing directory test");
-        Test_Check(Com_CvarSet(&common.cvars, "r_windowWidth", "800") && Com_Quit(&common) && NativeSettings_Flush(),
+        Test_Check(Com_CvarSet(&common.cvars, "r_windowWidth", "800") && Com_Quit(&common) && Com_ConfigFlush(),
                    "quit save creates missing parent directories and flushes settings.json");
         Test_Check(Exists(path) && IsInt(At(Parse(raw(path)), "video", "window_width", NULL), 800),
                    "settings.json exists in newly created user directory with saved value");
@@ -1057,7 +1057,7 @@ static void recovery(const char *root)
         const char *path = Path(user, "settings.json");
         Com_Context common;
         start(&common, user);
-        Test_Check(NativeSettings_Load(&common), "load initial state for failed-first test");
+        Test_Check(Com_ConfigLoad(&common), "load initial state for failed-first test");
         Test_Check(Com_CvarRegister(&common.cvars, "r_windowWidth", "640", COM_CVAR_ARCHIVE) != NULL,
                    "register r_windowWidth for failed-first test");
 
@@ -1065,7 +1065,7 @@ static void recovery(const char *root)
         hold_next_sync = true;
         refuse_next_syncs = 1;
         pthread_mutex_unlock(&gate_lock);
-        Test_Check(Com_CvarSet(&common.cvars, "r_windowWidth", "640") && NativeSettings_Save(&common),
+        Test_Check(Com_CvarSet(&common.cvars, "r_windowWidth", "640") && Com_ConfigSave(&common),
                    "queue first save that will fail in fsync");
         pthread_mutex_lock(&gate_lock);
         while (!held_in_sync)
@@ -1073,7 +1073,7 @@ static void recovery(const char *root)
         pthread_mutex_unlock(&gate_lock);
 
         /* Second save peeks the running first save (previous.present=true) and queues behind it. */
-        Test_Check(Com_CvarSet(&common.cvars, "r_windowWidth", "720") && NativeSettings_Save(&common),
+        Test_Check(Com_CvarSet(&common.cvars, "r_windowWidth", "720") && Com_ConfigSave(&common),
                    "queue second save while first save is held");
         pthread_mutex_lock(&gate_lock);
         held_in_sync = false;
@@ -1093,7 +1093,7 @@ static void recovery(const char *root)
         const char *path = Path(user, "settings.json");
         Com_Context common;
         start(&common, user);
-        Test_Check(NativeSettings_Load(&common), "load initial state for peek-race test");
+        Test_Check(Com_ConfigLoad(&common), "load initial state for peek-race test");
         Test_Check(Com_CvarRegister(&common.cvars, "r_windowWidth", "640", COM_CVAR_ARCHIVE) != NULL,
                    "register r_windowWidth for peek-race test");
 
@@ -1101,7 +1101,7 @@ static void recovery(const char *root)
         hold_next_sync = true;
         refuse_next_syncs = 1;
         pthread_mutex_unlock(&gate_lock);
-        Test_Check(Com_CvarSet(&common.cvars, "r_windowWidth", "640") && NativeSettings_Save(&common),
+        Test_Check(Com_CvarSet(&common.cvars, "r_windowWidth", "640") && Com_ConfigSave(&common),
                    "queue first save for peek-race test");
         pthread_mutex_lock(&gate_lock);
         while (!held_in_sync)
@@ -1137,7 +1137,7 @@ static void recovery(const char *root)
         const char *path = Path(user, "settings.json");
         Com_Context common;
         start(&common, user);
-        Test_Check(NativeSettings_Load(&common), "load initial state for external-after-fail test");
+        Test_Check(Com_ConfigLoad(&common), "load initial state for external-after-fail test");
         Test_Check(Com_CvarRegister(&common.cvars, "r_windowWidth", "640", COM_CVAR_ARCHIVE) != NULL,
                    "register r_windowWidth for external-after-fail test");
 
@@ -1145,7 +1145,7 @@ static void recovery(const char *root)
         hold_next_sync = true;
         refuse_next_syncs = 1;
         pthread_mutex_unlock(&gate_lock);
-        Test_Check(Com_CvarSet(&common.cvars, "r_windowWidth", "640") && NativeSettings_Save(&common),
+        Test_Check(Com_CvarSet(&common.cvars, "r_windowWidth", "640") && Com_ConfigSave(&common),
                    "queue first save for external-after-fail test");
         pthread_mutex_lock(&gate_lock);
         while (!held_in_sync)

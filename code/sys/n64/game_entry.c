@@ -11,8 +11,8 @@
 #include "sys/sys_cpu_budget.h"
 #include "sys/sys_crash.h"
 #include "ui/options.h"
-#include "native_settings_cvars.h"
-#include "native_settings.h"
+#include "com_config_cvars.h"
+#include "com_config.h"
 #include "native_controls_json.h"
 #include "quick_match_cvars.h"
 #include "mods.h"
@@ -1001,7 +1001,7 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
                 apply_framerate, save_settings, &settings) &&
             CL_FramerateInitDisplay(&common->cvars);
     if (ready)
-        ready = register_native_settings(&common->cvars) && register_quick_match(&common->cvars) &&
+        ready = Com_ConfigRegister(&common->cvars) && register_quick_match(&common->cvars) &&
                 Com_CvarRegister(&common->cvars, COM_CONTROLLER_PAK, "default", COM_CVAR_ARCHIVE);
     if (ready)
         ready = Update_Register(&common->cvars);
@@ -1018,7 +1018,7 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
         ready = !common->commands.length;
     }
     if (ready && common->running) {
-        ready = NativeSettings_Load(common) && Com_CommandAppend(&common->commands, "exec autoexec.cfg");
+        ready = Com_ConfigLoad(common) && Com_CommandAppend(&common->commands, "exec autoexec.cfg");
         if (ready) {
             execute_commands(common);
             ready = !common->commands.length;
@@ -1124,7 +1124,7 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
         SDL_RemoveEventWatch(dispatch_commands, common);
         SDL_QuitSubSystem(SDL_INIT_EVENTS);
         /* An Options menu the game left without Go Back still holds staged changes: the quit save writes them. */
-        (void)NativeSettings_Commit(common);
+        (void)Com_ConfigCommit(common);
         /* Menu Quit and window close unwind through the shim's public game entry. */
         if (!result && !Com_Quit(common))
             result = 1;
@@ -1144,7 +1144,7 @@ cleanup:
         settings_unbind();
     Com_Shutdown(common);
     /* Host settings saves are queued for the writer thread: the last ones reach the disk before the exit. */
-    (void)NativeSettings_Flush(); /* a failed save was already said on stderr by the writer */
+    (void)Com_ConfigFlush(); /* a failed save was already said on stderr by the writer */
     free(common);
     Sys_CrashUninstall();
     return result;

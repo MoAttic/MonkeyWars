@@ -35,4 +35,15 @@ void native_input_set_console_offer(NativeInputConsoleOffer offer) { (void)offer
 void native_input_set_console_open(NativeInputConsoleOpen query) { (void)query; }
 void n64c_boot_frame_set_console_text(N64cFrameConsoleText source) { (void)source; }
 void n64c_boot_frame_set_console_view(N64cFrameConsoleView view) { (void)view; }
+/* The game calls the award and cheat commands read: no profile is in use and every cheat is locked. The cheat calls are
+ * weak so a unit that fakes the cheats itself (the pages' unit) keeps its own. */
+int Award_Present(int profile) { (void)profile; return 0; }
+int Award_Get(int profile, int bank, int index) { (void)profile; (void)bank; (void)index; return 0; }
+void Award_Set(int profile, int bank, int index, int on) { (void)profile; (void)bank; (void)index; (void)on; }
+int Cheat_Need(int i) { (void)i; return 0; }
+int Cheat_Total(void) { return 0; }
+void Cheat_UnlockAll(void) {}
+__attribute__((weak)) int Cheat_IsOn(int i) { (void)i; return 0; }
+__attribute__((weak)) void Cheat_Set(int i, int on) { (void)i; (void)on; }
+__attribute__((weak)) int Cheat_Locked(int i) { (void)i; return 1; }
 #endif

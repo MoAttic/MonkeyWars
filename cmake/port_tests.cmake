@@ -119,13 +119,13 @@ if(BUILD_TESTING AND TARGET n64compat AND NOT TARGET n64c_test_ui_options)
 endif()
 # Every Options row through the pages, the real settings host of game_entry.c and settings.json on the disk, on change
 # and on Go Back, then read back by a fresh start (tests/settings_persistence).
-if(BUILD_TESTING AND TARGET n64compat AND TARGET rw_native_settings AND TARGET shimmy
+if(BUILD_TESTING AND TARGET n64compat AND TARGET rw_com_config AND TARGET shimmy
    AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT TARGET test_settings_persistence)
     set(persist_dir "${PROJECT_SOURCE_DIR}/tests/settings_persistence")
     # The host and the pages both scenarios run on, compiled once. The scenario unit names the target.
     add_library(test_settings_host OBJECT "${persist_dir}/persist_host.c"
         "${persist_dir}/persist_pages.c" packaging/native/inst_paths.c code/ui/ui_options_video_adv.c
-        code/ui/ui_options_sound.c code/ui/binding_menu.c code/client/in_bindings.c
+        code/ui/ui_options_sound.c code/ui/binding_menu.c code/client/in_bindings.c code/client/in_bindcmd.c
         code/sys/n64/resolution_settings.c code/sys/n64/framerate_settings.c code/sys/n64/update_check.c
         code/sys/n64/update_http.c code/sys/n64/quick_match.c code/sys/n64/debug_boot_off.c
         code/sys/n64/runner/runner_off.c)
@@ -142,7 +142,7 @@ if(BUILD_TESTING AND TARGET n64compat AND TARGET rw_native_settings AND TARGET s
         target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}" code code/ui code/sys/n64
             "${N64C_SHIM_DIR}" "${N64C_SHIM_DIR}/boot" $<TARGET_PROPERTY:shimmy,INTERFACE_INCLUDE_DIRECTORIES>)
         target_compile_definitions(${target} PRIVATE NATIVE_INPUT_SDL3)
-        target_link_libraries(${target} PRIVATE rw_native_settings n64compat rw_cpu_budget SDL3::SDL3-static
+        target_link_libraries(${target} PRIVATE rw_com_config n64compat rw_cpu_budget SDL3::SDL3-static
             Threads::Threads)
         if(TARGET rw_n64_platform)
             target_link_libraries(${target} PRIVATE rw_n64_platform)

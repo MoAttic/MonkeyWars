@@ -80,10 +80,6 @@ typedef struct N64cDlArena {
     uint32_t scissor_lry; /* lower-right y (10.2) of the latest G_SETSCISSOR, 0 before any */
     uint32_t zimg_phys;
     int zimg_known;
-    /* What the renderer owns for as long as the lists of this arena live (native draws the lists name by id). The arena
-     * calls release once, with its user pointer, when it is reset or freed, and clears both fields. */
-    void (*release)(void *user);
-    void *release_user;
 } N64cDlArena;
 typedef struct N64cDlStats {
     uint32_t commands;   /* commands copied */
@@ -152,13 +148,6 @@ void n64c_dl_arena_free(N64cDlArena *arena);
 /* Translate the list at dl. Returns the host copy of the root list as pairs of pointer-width words
  * (a display-list command in host renderers: 8 bytes on the 32-bit port), or NULL when the arena
  * cannot grow. hooks may be NULL. */
-/* The native renderer's look at a translated root, set once when it starts (r_render.c) and null in tests that do
- * not link it. It returns a replacement root that lives as long as the translated list does, or NULL to keep the root
- * the walker made. It runs on every translation, so it must be quick when it has nothing to do. */
-typedef const uintptr_t *(*N64cDlRootObserver)(const uintptr_t *root, const N64cDlStats *stats, N64cDlArena *arena);
-/* Memory from the arena, valid until it is reset. NULL when memory ran out. */
-void *n64c_dl_arena_alloc(N64cDlArena *arena, size_t bytes);
-extern N64cDlRootObserver n64c_dl_root_observer;
 const uintptr_t *n64c_dl_translate(const N64cGfxMem *mem, uint32_t dl, N64cDlArena *arena, N64cDlStats *stats,
                                    const N64cDlHooks *hooks);
 /* Copy native game memory to a disjoint buffer in the RSP's word layout.

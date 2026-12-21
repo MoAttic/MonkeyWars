@@ -16,7 +16,7 @@ extern "C" {
 
 /* The boot frame loop's host with no Fast3D in it: one window and one native renderer. It owns the platform window, its
  * events, display settings, lifecycle, capture and present (the Sys calls of sys_public.h), and it draws every graphics
- * task the game submits through the native extractor, the native present and the native frame interpolation.
+ * task the game submits through the native submission queue, the native present and the native frame interpolation.
  *
  * A task is translated (n64c_dl_translate), its native items are drawn at once on the render target and kept for
  * interpolation when the picture glides. The surface the task drew (its physical colour image) is remembered, so the VI's

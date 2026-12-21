@@ -136,7 +136,7 @@ R_Host *R_HostOpen(const R_HostSys *sys, const R_HostConfig *config) {
         return NULL;
     }
     host->translate.interp = host->interp;
-    /* The extractor keeps the factors of the matrices that move only through this lookup. Without it every frame is a
+    /* The model capture keeps the factors of the matrices that move only through this lookup. Without it every frame is a
      * still frame and the present waits for the 60 Hz retrace. */
     R_RenderSetMatrixSample(R_FrameInterpMatrixSample, host->interp);
     R_HostTarget(host, &host->target_w, &host->target_h);

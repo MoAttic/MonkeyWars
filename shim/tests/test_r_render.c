@@ -393,24 +393,6 @@ int main(void) {
     }
     R_RenderReset();
 
-    /* The root observer measures and never rewrites a root. */
-    check(n64c_dl_root_observer != NULL, "the renderer installs the root observer");
-    {
-        const uintptr_t root[4] = {(uintptr_t)0xDF000000u, 0, 0, 0};
-        const int saved = R_WorldMode;
-        N64cDlArena arena = {0};
-        R_WorldMode = 0;
-        check(n64c_dl_root_observer(root, NULL, &arena) == NULL, "the observer keeps the root with the mode off");
-        R_WorldMode = 2;
-        check(n64c_dl_root_observer(root, NULL, &arena) == NULL, "the observer keeps a root with nothing to cover");
-        const uintptr_t refused[4] = {(uintptr_t)0xE0000000u, 0, (uintptr_t)0xDF000000u, 0};
-        check(n64c_dl_root_observer(refused, NULL, &arena) == NULL, "the observer keeps a root the extractor stops on");
-        check(arena.release != NULL, "the arena holds the release of the draws its lists name");
-        n64c_dl_arena_free(&arena);
-        check(arena.release == NULL, "freeing the arena runs the release once");
-        R_WorldMode = saved;
-    }
-
     /* Text glyphs: the image as the interpreter imports it, the shadow strength, and the quad the guest's rectangle becomes. */
     {
         const uint8_t i4[2] = {0x1F, 0xA0}; /* the high nibble is the first texel */

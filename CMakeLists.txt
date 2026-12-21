@@ -678,16 +678,6 @@ if(BUILD_TESTING)
     add_executable(bench_native_frames tests/renderer/bench_native_frames.c)
     target_link_libraries(bench_native_frames PRIVATE rw_renderer rw_platform)
     rw_warnings(bench_native_frames)
-    # The same backend against the pictures the interpreter drew, stored in tests/reference/native_mesh. It compiles the
-    # extractor itself, so it needs no interpreter and no shim library.
-    add_executable(test_native_reference tests/renderer/test_native_reference.c shim/render/native_extract.c)
-    target_include_directories(test_native_reference PRIVATE shim)
-    target_link_libraries(test_native_reference PRIVATE rw_renderer rw_platform)
-    rw_warnings(test_native_reference)
-    add_test(NAME renderer_native_reference COMMAND test_native_reference
-        "${CMAKE_CURRENT_SOURCE_DIR}/tests/reference/native_mesh" "${CMAKE_CURRENT_BINARY_DIR}/native-reference")
-    set_tests_properties(renderer_native_reference PROPERTIES LABELS image
-        ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy")
 endif()
 option(RAGE_N64COMPAT "Build the N64 compat shim target" OFF)
 if(RAGE_DECOMP_SRC)

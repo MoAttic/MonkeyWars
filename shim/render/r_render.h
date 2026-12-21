@@ -142,8 +142,8 @@ uint64_t R_RenderSubmitQuads(const R_Quad *quads, size_t count, R_MaterialHandle
  * two triangles that split the quad on its top left to bottom right diagonal. Zero when the quad is empty. */
 uint64_t R_RenderSubmitGradient(float left, float top, float right, float bottom, const uint8_t rgba[4][4],
                                             float ref_width, float ref_height);
-/* Sets the lookup the extractor asks for the engine's published sample of each matrix operand (the frame interpolation,
- * render/r_frame_interp.h, supplies it). Draws extracted afterwards keep the factors of the matrices that move. NULL
+/* Sets the lookup the model capture asks for the engine's published sample of each matrix operand (the frame interpolation,
+ * render/r_frame_interp.h, supplies it). Draws captured afterwards keep the factors of the matrices that move. NULL
  * clears it. Set once at start, before lists are translated. */
 void R_RenderSetMatrixSample(bool (*sample)(void *user, const void *matrix, R_NativeInterpFactor *out),
                                           void *user);

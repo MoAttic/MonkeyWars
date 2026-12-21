@@ -57,12 +57,6 @@ The list names the draw by id, so a replay of the list draws it again. Release d
 - No edge or count is capped here. A texture edge only has to be nonzero with a byte size that fits `size_t`, and a
   viewport or scissor edge has to fit the signed pixel type. The GPU backend refuses what its device cannot make.
 
-## Extracting a guest list
-
-`shim/render/native_extract.c` decodes a translated guest list once into stored native draws. Its test against the
-interpreter shows shading, cull, depth, alpha blend, fog and point sampled textures draw the same pixels. A list with
-lighting, texture generation, a call, the blend colour blender or an unmodelled combiner is refused and stays GBI.
-
 ## The standalone backend
 
 `R_NativeBuildPasses` makes passes for `Sys_Render` (SDL_GPU), with no interpreter: matrices folded with depth moved

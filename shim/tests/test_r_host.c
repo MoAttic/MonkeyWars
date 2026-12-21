@@ -250,7 +250,7 @@ int main(void) {
     }
     R_RenderReset();
 
-    /* An open host hands the extractor the interpolation's matrix lookup, so moving matrices keep their factors and the
+    /* An open host hands the model capture the interpolation's matrix lookup, so moving matrices keep their factors and the
      * frames glide. A host that closes takes it back, and another host's lookup is left alone. */
     check(R_RenderMatrixSampleUser() == NULL, "no lookup before a host opens");
     R_Host *glide = R_HostOpen(&host_fake_table, &config);

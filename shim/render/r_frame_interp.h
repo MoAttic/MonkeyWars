@@ -2,8 +2,8 @@
 #ifndef R_FRAME_INTERP_H
 #define R_FRAME_INTERP_H
 
-#include "native_extract.h"
 #include "r_present.h"
+#include "renderer/r_native.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -47,7 +47,7 @@ void R_FrameInterpClose(R_FrameInterp *interp);
 void R_FrameInterpSetTarget(R_FrameInterp *interp, uint32_t width, uint32_t height);
 
 /* The translator's hooks (N64cDlHooks.matrix_bound and build_tick) that tell the interpolation which engine sample each
- * matrix operand of the list holds, and the extractor hook that reads it back. matrix_bound runs while a list is
+ * matrix operand of the list holds, and the lookup the model capture reads it back with. matrix_bound runs while a list is
  * translated, so the user pointer of the translation's hooks is the interpolation. */
 void R_FrameInterpMatrixBound(void *interp, const uintptr_t cmd[2], uintptr_t guest_addr);
 void R_FrameInterpBuildTick(void *interp, uint32_t tick16);
@@ -55,7 +55,7 @@ bool R_FrameInterpMatrixSample(void *interp, const void *matrix, R_NativeInterpF
 
 /* Before the tick's tasks run: forgets the matrix samples of the tick before and starts an empty group. */
 void R_FrameInterpGroupBegin(R_FrameInterp *interp);
-/* A task of the group, with the root the extractor returned for it and the physical address of the colour image it drew. */
+/* A task of the group, with the root its translation returned and the physical address of the colour image it drew. */
 void R_FrameInterpTask(R_FrameInterp *interp, const uintptr_t *root, uint32_t surface);
 /* After the tasks: 0 when none ran, else 1, plus 2 when the group is kept for interpolation (one task, moving matrices).
  * A group that is not kept leaves no frame behind, of its image or of any other: the picture the game drew last is the one

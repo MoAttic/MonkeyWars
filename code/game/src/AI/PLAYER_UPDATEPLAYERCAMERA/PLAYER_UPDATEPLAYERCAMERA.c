@@ -243,7 +243,7 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
             x = view->y + view->height * 0.5f;
             Onscrn_SetupSpriteMode(250);
 #if __SIZEOF_POINTER__ > 4
-            Onscrn_SetSpriteEnvColor((((u32)(s32)(r) & 0xFFu) << 24) | (((u32)(s32)(g) & 0xFFu) << 16) | (((u32)(s32)(b) & 0xFFu) << 8) | 250u);
+            Onscrn_SetSpriteEnvColor((((u32)(s32)(r) & 0xFFu) << 24u) | (((u32)(s32)(g) & 0xFFu) << 16u) | (((u32)(s32)(b) & 0xFFu) << 8u) | 250u);
 #else
 #line 198
             gDPSetEnvColor(g_displayListCursor++, (r), (g), (b), 250);
@@ -265,7 +265,7 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
                 g = 0;
                 b = 0;
 #if __SIZEOF_POINTER__ > 4
-                Onscrn_SetSpriteEnvColor((((u32)(s32)(r) & 0xFFu) << 24) | (((u32)(s32)(g) & 0xFFu) << 16) | (((u32)(s32)(b) & 0xFFu) << 8) | ((u32)(s32)(player->flashAlpha) & 0xFFu));
+                Onscrn_SetSpriteEnvColor((((u32)(s32)(r) & 0xFFu) << 24u) | (((u32)(s32)(g) & 0xFFu) << 16u) | (((u32)(s32)(b) & 0xFFu) << 8u) | ((u32)(s32)(player->flashAlpha) & 0xFFu));
 #else
 #line 215
                 gDPSetEnvColor(g_displayListCursor++, (r), (g), (b), (player->flashAlpha));

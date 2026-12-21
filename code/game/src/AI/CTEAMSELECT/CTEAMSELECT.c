@@ -78,7 +78,7 @@ void TeamSelect_DrawWeaponIcons(CBarrel *menu, Item *items, s32 count, Player *p
                 blue = red;
             }
 #if __SIZEOF_POINTER__ > 4
-            Onscrn_SetSpriteEnvColor((((u32)(s32)red & 0xFFu) << 24) | (((u32)(s32)green & 0xFFu) << 16) | (((u32)(s32)blue & 0xFFu) << 8) | ((u32)(alpha * fade) & 0xFFu));
+            Onscrn_SetSpriteEnvColor((((u32)(s32)red & 0xFFu) << 24u) | (((u32)(s32)green & 0xFFu) << 16u) | (((u32)(s32)blue & 0xFFu) << 8u) | ((u32)(alpha * fade) & 0xFFu));
 #else
 #line 71
             gDPSetEnvColor(g_displayListCursor++, red, green, blue, (u32)(alpha * fade));

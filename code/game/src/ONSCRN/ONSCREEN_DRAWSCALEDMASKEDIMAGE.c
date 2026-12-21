@@ -430,16 +430,18 @@ static Gfx *onscrn_next_gfx(void) { return (Gfx *)n64c_guest_postinc(&g_displayL
 
 /* Sets the environment colour of the sprite pass, the tint its texels take, and writes the guest's command for it. */
 void Onscrn_SetSpriteEnvColor(u32 rgba) {
-    s32 red = (s32)((rgba >> 24) & 0xFFu);
-    s32 green = (s32)((rgba >> 16) & 0xFFu);
-    s32 blue = (s32)((rgba >> 8) & 0xFFu);
-    s32 alpha = (s32)(rgba & 0xFFu);
+    u32 red = (rgba >> 24u) & 0xFFu;
+    u32 green = (rgba >> 16u) & 0xFFu;
+    u32 blue = (rgba >> 8u) & 0xFFu;
+    u32 alpha = rgba & 0xFFu;
 #if __SIZEOF_POINTER__ > 4
-    onscrn_spriteRed = red;
-    onscrn_spriteGreen = green;
-    onscrn_spriteBlue = blue;
-    onscrn_spriteAlpha = alpha;
-    gDPSetEnvColor(onscrn_next_gfx(), red, green, blue, alpha);
+    Gfx *cmd = onscrn_next_gfx();
+    onscrn_spriteRed = (s32)red;
+    onscrn_spriteGreen = (s32)green;
+    onscrn_spriteBlue = (s32)blue;
+    onscrn_spriteAlpha = (s32)alpha;
+    cmd->words.w0 = (u32)G_SETENVCOLOR << 24u;
+    cmd->words.w1 = rgba;
 #else
     gDPSetEnvColor(g_displayListCursor++, red, green, blue, alpha);
 #endif

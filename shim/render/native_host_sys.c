@@ -2,6 +2,7 @@
 /* The real platform's table for the native host (native_host.h). It is its own unit so a test of the host links no window. */
 #include "native_host.h"
 #include "native_item_place.h"
+#include <stdlib.h>
 
 extern bool n64c_native_ui_item_place(const N64cListPlace *place, bool fill, float target_width, float target_height,
                                       float rect[4], float uv[4]);
@@ -53,12 +54,39 @@ static void sys_event_hook(N64cHostEventHook hook, void *context) {
     Sys_SetEventHook(hook ? sys_event : NULL, NULL);
 }
 
+/* The null video path: the picture size the run was asked for stands in for a render target no GPU device makes. */
+static struct {
+    bool on;
+    uint32_t width, height;
+} null_video;
+
+static bool sys_render_target_size(uint32_t *width, uint32_t *height) {
+    if (!null_video.on)
+        return Sys_RenderTargetSize(width, height);
+    if (!width || !height)
+        return false;
+    *width = null_video.width;
+    *height = null_video.height;
+    return true;
+}
+
+static bool sys_video_size(uint32_t *width, uint32_t *height) {
+    return null_video.on ? sys_render_target_size(width, height) : Sys_VideoSize(width, height);
+}
+
 static bool sys_init_host(const Sys_Config *config) {
     if (!config)
         return false;
     n64c_native_present_set_place(n64c_native_ui_item_place);
     Sys_Config local = *config;
-    if (local.headless) {
+    /* A headless host renders offscreen, so a capture has pixels. RAGE_NULL_VIDEO keeps it headless: no GPU device, no
+     * texture upload and no draw, for a run that only reads the game's logic, such as the thread order oracles. */
+    null_video.on = false;
+    if (local.headless && getenv("RAGE_NULL_VIDEO")) {
+        null_video.on = true;
+        null_video.width = local.width > 0 ? (uint32_t)local.width : 0;
+        null_video.height = local.height > 0 ? (uint32_t)local.height : 0;
+    } else if (local.headless) {
         local.headless = false;
         local.offscreen = true;
     }
@@ -85,10 +113,10 @@ const N64cHostSys *n64c_native_host_sys(void) {
         .arm_capture = Sys_ArmCapture,
         .read_armed_capture = Sys_ReadArmedCapture,
         .capture_file = Sys_CaptureFrame,
-        .render_target_size = Sys_RenderTargetSize,
+        .render_target_size = sys_render_target_size,
         .update_resources = Sys_UpdateRenderResources,
         .render = Sys_Draw, /* the host presents each picture itself, once */
-        .video_size = Sys_VideoSize,
+        .video_size = sys_video_size,
         .window = Sys_Window,
         .msaa_supported = Sys_MsaaSupported,
         .capture_pending = Sys_CapturePending,

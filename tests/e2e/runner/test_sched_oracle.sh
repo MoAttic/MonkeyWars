@@ -9,7 +9,13 @@
 # whole run. Use one golden file per scenario.
 # --game-only compares only the game thread and scheduler thread hash. A change that replaces a
 # worker thread moves the full hash by design and must keep those.
+# The retrace run uses the null video path (RAGE_NULL_VIDEO): the thread order is the game's logic, so no GPU device is made
+# and no picture is drawn or uploaded. A scenario run counts the frames it presents, so it draws them.
 set -eu
+# A hung scheduler must fail the run, not hold the worker: each run has this many seconds. A scenario run plays the live loop
+# with its pictures drawn, so it gets longer than the retrace run.
+LIMIT=${SCHED_ORACLE_LIMIT:-120}
+SCENARIO_LIMIT=${SCHED_ORACLE_SCENARIO_LIMIT:-450}
 
 BIN=""; ROM=""; GOLDEN=""; WORK=""; RECORD=0; GAME_ONLY=0; SCENARIO=""
 while [ "$#" -gt 0 ]; do
@@ -35,7 +41,7 @@ run_scenario() {
     tag=$1
     rm -rf "$WORK/user-$tag"
     mkdir -p "$WORK/user-$tag"
-    SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy "$BIN" --runner "$SCENARIO" --runner-report "$WORK/$tag.json" \
+    SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy timeout "$SCENARIO_LIMIT" "$BIN" --runner "$SCENARIO" --runner-report "$WORK/$tag.json" \
         --window 1920x1080 --rom "$ROM" --user-dir "$WORK/user-$tag" --offscreen --no-dialog \
         > "$WORK/$tag.out" 2> "$WORK/$tag.err" || {
         tail -n 5 "$WORK/$tag.err" >&2
@@ -49,7 +55,7 @@ run() {
     if [ -n "$SCENARIO" ]; then run_scenario "$tag"; return; fi
     rm -rf "$WORK/user-$tag"
     mkdir -p "$WORK/user-$tag"
-    SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy "$BIN" --rom "$ROM" --user-dir "$WORK/user-$tag" --no-dialog \
+    RAGE_NULL_VIDEO=1 SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy timeout "$LIMIT" "$BIN" --rom "$ROM" --user-dir "$WORK/user-$tag" --no-dialog \
         --window 1920x1080 --retrace 600 --offscreen > "$WORK/$tag.out" 2> "$WORK/$tag.err" || {
         tail -n 5 "$WORK/$tag.err" >&2
         echo "FAIL: the retrace run $tag did not finish" >&2
